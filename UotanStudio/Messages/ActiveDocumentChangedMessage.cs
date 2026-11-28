@@ -2,7 +2,6 @@ namespace UotanStudio.Messages;
 
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.ViewModels.Editors;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Shell.ScreenMirror;
 
 /// <summary>

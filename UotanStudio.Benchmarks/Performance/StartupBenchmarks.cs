@@ -6,7 +6,6 @@ using UotanStudio.Services;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Nodes;
 using UotanStudio.ViewModels.Settings;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Shell.Devices;
 using UotanStudio.ViewModels.Workspace;
 using UotanStudio.Views;

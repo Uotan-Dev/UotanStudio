@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using UotanStudio.ViewModels;
-using UotanStudio.ViewModels.Shell;
 
 namespace UotanStudio.Views;
 

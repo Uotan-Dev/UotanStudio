@@ -11,7 +11,6 @@ using UotanStudio.Services;
 using UotanStudio.Services.Projects;
 using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Workspace;
 using UotanStudio.Views.Shell;
 using Ursa.Controls;

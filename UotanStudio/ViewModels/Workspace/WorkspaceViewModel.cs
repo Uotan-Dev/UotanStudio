@@ -13,7 +13,6 @@ using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.UiAbstractions;
 using UotanStudio.ViewModels.Editors;
 using UotanStudio.ViewModels.Editors.MultiColumnBrowser;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Shell.ScreenMirror;
 
 namespace UotanStudio.ViewModels.Workspace;

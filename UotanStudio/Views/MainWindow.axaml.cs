@@ -8,7 +8,6 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using UotanStudio.ViewModels;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Shell.Devices;
 
 namespace UotanStudio.Views;

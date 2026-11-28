@@ -7,7 +7,6 @@ using Avalonia.VisualTree;
 using NodifyM.Avalonia.Controls;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Nodes;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.Workflow.Nodes;
 
 namespace UotanStudio.Views.Nodes;

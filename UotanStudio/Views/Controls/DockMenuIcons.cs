@@ -10,7 +10,6 @@ using Dock.Avalonia.Controls;
 using Dock.Model.Core;
 using UotanStudio.Services;
 using UotanStudio.ViewModels;
-using UotanStudio.Views.Controls;
 
 namespace UotanStudio.Views.Controls;
 

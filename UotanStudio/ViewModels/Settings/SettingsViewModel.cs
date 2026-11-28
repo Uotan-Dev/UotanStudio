@@ -11,7 +11,6 @@ using UotanStudio.Services.Keys;
 using UotanStudio.Services.Mcp;
 using UotanStudio.Services.Ui;
 using UotanStudio.Services.Workspace;
-using UotanStudio.ViewModels.Shell;
 
 namespace UotanStudio.ViewModels.Settings;
 

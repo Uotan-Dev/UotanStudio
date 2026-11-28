@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.ViewModels.Delivery;
-using UotanStudio.ViewModels.Shell;
 using Xunit;
 
 namespace UotanStudio.Tests.Delivery;

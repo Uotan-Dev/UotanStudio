@@ -4,7 +4,6 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Rendering.Composition;
 using UotanStudio.ViewModels;
-using UotanStudio.ViewModels.Shell;
 using Ursa.Controls;
 
 namespace UotanStudio.Views;

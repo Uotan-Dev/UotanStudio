@@ -8,7 +8,6 @@ using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Tests.TestInfrastructure;
 using UotanStudio.ViewModels.Delivery;
-using UotanStudio.ViewModels.Shell;
 using Xunit;
 
 namespace UotanStudio.Tests.Delivery;

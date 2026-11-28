@@ -7,7 +7,6 @@ using UotanStudio.Services;
 using UotanStudio.Services.Keys;
 using UotanStudio.Services.Projects;
 using UotanStudio.Services.Ui.Projects;
-using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Workflow.Nodes;
 
 namespace UotanStudio.ViewModels.Nodes.Schemes;
