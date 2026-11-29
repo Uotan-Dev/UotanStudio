@@ -253,7 +253,7 @@
     <value>重启设备</value>
   </data>
   <data name="Node_Device_Table_Read" xml:space="preserve">
-    <value>读取分区表</value>
+    <value>获取分区表</value>
   </data>
   <data name="Node_Device_Partition_Read" xml:space="preserve">
     <value>回读分区</value>
@@ -667,7 +667,7 @@
     <value>远程端口</value>
   </data>
   <data name="Node_PluginWorkspace" xml:space="preserve">
-    <value>插件工作区</value>
+    <value>自动化流工作区</value>
   </data>
   <data name="Node_Prop_Category" xml:space="preserve">
     <value>类别</value>
@@ -1252,7 +1252,7 @@
     <value>包 {0} 已被禁用、移除、更新或变得不可用。请刷新复合节点后再执行。</value>
   </data>
   <data name="Plugin_CodeRuntimeDisabled" xml:space="preserve">
-    <value>当前构建为 AOT 或裁剪发布，依赖代码的插件无法运行；数据插件不受影响，JIT 构建支持所有插件种类。</value>
+    <value>当前构建为 AOT 或裁剪发布，依赖代码的自动化流无法运行；数据自动化流不受影响，JIT 构建支持所有自动化流种类。</value>
   </data>
   <data name="Plugin_Dependencies" xml:space="preserve">
     <value>依赖包</value>
@@ -2127,13 +2127,112 @@
   <data name="Node_Document_TextRequired" xml:space="preserve">
     <value>需要文本值，空文本将清空文档。</value>
   </data>
-  <data name="Node_Load_RetiredType" xml:space="preserve">
-    <value>该节点类型已从节点库删除，请用现存节点重建该流程。</value>
-  </data>
   <data name="Node_UI_Dialog" xml:space="preserve">
     <value>对话框</value>
   </data>
   <data name="Node_UI_Progress" xml:space="preserve">
     <value>进度</value>
+  </data>
+  <data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
+    <value>将所选镜像刷入设备分区。</value>
+  </data>
+  <data name="Node_Desc_Device_Partition_Read" xml:space="preserve">
+    <value>回读设备分区并保存为本地镜像。</value>
+  </data>
+  <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
+    <value>将固件容器解包为组成镜像。</value>
+  </data>
+  <data name="Node_Desc_Firmware_Container_Pack" xml:space="preserve">
+    <value>将组成镜像打包为固件容器。</value>
+  </data>
+  <data name="Node_Desc_Validation_Data_Hash" xml:space="preserve">
+    <value>计算输入数据的哈希值以用于完整性校验。</value>
+  </data>
+  <data name="Node_Desc_Validation_Signature_Verify" xml:space="preserve">
+    <value>验证输入数据的 AVB 签名是否有效。</value>
+  </data>
+  <data name="Node_Desc_Network_File_Download" xml:space="preserve">
+    <value>从 URL 下载文件并作为工作流输入。</value>
+  </data>
+  <data name="Node_Desc_Flow_Condition_Branch" xml:space="preserve">
+    <value>根据条件选择一条执行分支。</value>
+  </data>
+  <data name="Node_Desc_Flow_Collection_Loop" xml:space="preserve">
+    <value>对集合中的每个项重复执行一组节点。</value>
+  </data>
+  <data name="Node_Desc_Flow_Execution_Parallel" xml:space="preserve">
+    <value>并行执行多个节点分支。</value>
+  </data>
+  <data name="Node_Desc_File_Artifact_Publish" xml:space="preserve">
+    <value>将产出数据发布为文件产物。</value>
+  </data>
+  <data name="Node_Desc_Config_Edit" xml:space="preserve">
+    <value>编辑暂存镜像中的配置文件或属性。</value>
+  </data>
+  <data name="Node_Desc_Resource_Project_Image" xml:space="preserve">
+    <value>将所选工程镜像作为工作流输入提供。</value>
+  </data>
+  <data name="Node_Desc_Device_Target_Select" xml:space="preserve">
+    <value>为后续设备节点选择目标设备。</value>
+  </data>
+  <data name="Node_Desc_Resource_Asset_Read" xml:space="preserve">
+    <value>读取内嵌资源并将字节提供给工作流。</value>
+  </data>
+  <data name="Node_Risk_None" xml:space="preserve">
+    <value>安全只读</value>
+  </data>
+  <data name="Node_Risk_Caution" xml:space="preserve">
+    <value>会写出文件或使用网络</value>
+  </data>
+  <data name="Node_Risk_Destructive" xml:space="preserve">
+    <value>危险设备操作，可能不可恢复</value>
+  </data>
+  <data name="Node_Flow_Execution_Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Node_Data_Record_Collect" xml:space="preserve">
+    <value>汇总记录</value>
+  </data>
+  <data name="Node_Desc_Flow_Execution_Retry" xml:space="preserve">
+    <value>按配置的次数重复执行连接的流程体。</value>
+  </data>
+  <data name="Node_Desc_Data_Record_Collect" xml:space="preserve">
+    <value>把多个命名值汇总为一条记录并输出字段数。</value>
+  </data>
+  <data name="Node_Desc_Data_List_FromDirectory" xml:space="preserve">
+    <value>按可选模式列出目录中的文件。</value>
+  </data>
+  <data name="Node_Desc_Device_Match_Select" xml:space="preserve">
+    <value>按序列号或协议选择匹配的连接设备。</value>
+  </data>
+  <data name="Node_Data_List_FromDirectory" xml:space="preserve">
+    <value>列出目录文件</value>
+  </data>
+  <data name="Node_Device_Match_Select" xml:space="preserve">
+    <value>选择匹配设备</value>
+  </data>
+  <data name="Node_Device_File_Push" xml:space="preserve">
+    <value>发送文件到设备</value>
+  </data>
+  <data name="Node_Device_File_Pull" xml:space="preserve">
+    <value>从设备拉取文件</value>
+  </data>
+  <data name="Node_Device_Shell" xml:space="preserve">
+    <value>设备 shell</value>
+  </data>
+  <data name="Node_Device_Command" xml:space="preserve">
+    <value>执行命令</value>
+  </data>
+  <data name="Node_Desc_Device_File_Push" xml:space="preserve">
+    <value>将本地文件或目录发送到选中的 ADB 或 HDC 设备。</value>
+  </data>
+  <data name="Node_Desc_Device_File_Pull" xml:space="preserve">
+    <value>从 ADB 或 HDC 设备拉取远端文件到本地路径。</value>
+  </data>
+  <data name="Node_Desc_Device_Shell" xml:space="preserve">
+    <value>在 ADB 或 HDC 设备上执行 shell 命令并返回输出。</value>
+  </data>
+  <data name="Node_Desc_Device_Command" xml:space="preserve">
+    <value>在匹配的设备端点上执行 shell、变量查询、安装或卸载操作。</value>
   </data>
 </root>

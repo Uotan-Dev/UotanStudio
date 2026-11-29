@@ -667,7 +667,7 @@
     <value>Remote Port</value>
   </data>
   <data name="Node_PluginWorkspace" xml:space="preserve">
-    <value>Plugin workspace</value>
+    <value>Automation Flow Workspace</value>
   </data>
   <data name="Node_Prop_Category" xml:space="preserve">
     <value>Category</value>
@@ -1252,7 +1252,7 @@
     <value>Package {0} was disabled, removed, updated or became unavailable. Refresh the composite before running it.</value>
   </data>
   <data name="Plugin_CodeRuntimeDisabled" xml:space="preserve">
-    <value>This build runs ahead-of-time (AOT) or trimmed, so code-dependent plugins cannot run. Data plugins are unaffected, and JIT builds support every plugin kind.</value>
+    <value>This build runs ahead-of-time (AOT) or trimmed, so code-dependent automation flows cannot run. Data automation flows are unaffected, and JIT builds support every automation flow kind.</value>
   </data>
   <data name="Plugin_Dependencies" xml:space="preserve">
     <value>Required packages</value>
@@ -2127,13 +2127,112 @@
   <data name="Node_Document_TextRequired" xml:space="preserve">
     <value>A text value is required. Empty text clears the document.</value>
   </data>
-  <data name="Node_Load_RetiredType" xml:space="preserve">
-    <value>This node type was removed from the node library; rebuild the workflow with the surviving nodes.</value>
-  </data>
   <data name="Node_UI_Dialog" xml:space="preserve">
     <value>Dialog</value>
   </data>
   <data name="Node_UI_Progress" xml:space="preserve">
     <value>Progress</value>
+  </data>
+  <data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
+    <value>Writes a firmware image to the selected device partition.</value>
+  </data>
+  <data name="Node_Desc_Device_Partition_Read" xml:space="preserve">
+    <value>Reads a device partition and saves it as a local image.</value>
+  </data>
+  <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
+    <value>Unpacks a firmware container into its component images.</value>
+  </data>
+  <data name="Node_Desc_Firmware_Container_Pack" xml:space="preserve">
+    <value>Packs component images into a firmware container.</value>
+  </data>
+  <data name="Node_Desc_Validation_Data_Hash" xml:space="preserve">
+    <value>Computes the hash of the input data for integrity checks.</value>
+  </data>
+  <data name="Node_Desc_Validation_Signature_Verify" xml:space="preserve">
+    <value>Verifies that the input data has a valid AVB signature.</value>
+  </data>
+  <data name="Node_Desc_Network_File_Download" xml:space="preserve">
+    <value>Downloads a file from a URL into the workflow.</value>
+  </data>
+  <data name="Node_Desc_Flow_Condition_Branch" xml:space="preserve">
+    <value>Selects one execution branch based on a condition.</value>
+  </data>
+  <data name="Node_Desc_Flow_Collection_Loop" xml:space="preserve">
+    <value>Repeats a block of nodes for each item in a collection.</value>
+  </data>
+  <data name="Node_Desc_Flow_Execution_Parallel" xml:space="preserve">
+    <value>Runs multiple branches of nodes in parallel.</value>
+  </data>
+  <data name="Node_Desc_File_Artifact_Publish" xml:space="preserve">
+    <value>Publishes the produced data to a file artifact.</value>
+  </data>
+  <data name="Node_Desc_Config_Edit" xml:space="preserve">
+    <value>Edits configuration files or properties in a staged image.</value>
+  </data>
+  <data name="Node_Desc_Resource_Project_Image" xml:space="preserve">
+    <value>Provides the selected project image as a workflow input.</value>
+  </data>
+  <data name="Node_Desc_Device_Target_Select" xml:space="preserve">
+    <value>Selects the target device for subsequent device nodes.</value>
+  </data>
+  <data name="Node_Desc_Resource_Asset_Read" xml:space="preserve">
+    <value>Reads a bundled asset and exposes its bytes to the workflow.</value>
+  </data>
+  <data name="Node_Risk_None" xml:space="preserve">
+    <value>Safe</value>
+  </data>
+  <data name="Node_Risk_Caution" xml:space="preserve">
+    <value>Writes output or uses network</value>
+  </data>
+  <data name="Node_Risk_Destructive" xml:space="preserve">
+    <value>Destructive device operation</value>
+  </data>
+  <data name="Node_Flow_Execution_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Node_Data_Record_Collect" xml:space="preserve">
+    <value>Collect record</value>
+  </data>
+  <data name="Node_Desc_Flow_Execution_Retry" xml:space="preserve">
+    <value>Repeats the connected body flow up to the configured number of attempts.</value>
+  </data>
+  <data name="Node_Desc_Data_Record_Collect" xml:space="preserve">
+    <value>Gathers named values into one record and reports the field count.</value>
+  </data>
+  <data name="Node_Desc_Data_List_FromDirectory" xml:space="preserve">
+    <value>Lists files in a directory with an optional pattern.</value>
+  </data>
+  <data name="Node_Desc_Device_Match_Select" xml:space="preserve">
+    <value>Selects a connected device matching the given serial or protocol.</value>
+  </data>
+  <data name="Node_Data_List_FromDirectory" xml:space="preserve">
+    <value>List directory files</value>
+  </data>
+  <data name="Node_Device_Match_Select" xml:space="preserve">
+    <value>Select matching device</value>
+  </data>
+  <data name="Node_Device_File_Push" xml:space="preserve">
+    <value>Send File to Device</value>
+  </data>
+  <data name="Node_Device_File_Pull" xml:space="preserve">
+    <value>Pull File from Device</value>
+  </data>
+  <data name="Node_Device_Shell" xml:space="preserve">
+    <value>Device Shell</value>
+  </data>
+  <data name="Node_Device_Command" xml:space="preserve">
+    <value>Execute Command</value>
+  </data>
+  <data name="Node_Desc_Device_File_Push" xml:space="preserve">
+    <value>Sends a local file or directory to the selected ADB or HDC device.</value>
+  </data>
+  <data name="Node_Desc_Device_File_Pull" xml:space="preserve">
+    <value>Pulls a remote file from an ADB or HDC device into a local path.</value>
+  </data>
+  <data name="Node_Desc_Device_Shell" xml:space="preserve">
+    <value>Runs a shell command on an ADB or HDC device and returns its output.</value>
+  </data>
+  <data name="Node_Desc_Device_Command" xml:space="preserve">
+    <value>Runs shell, variable-query, install or uninstall operations on a matching device endpoint.</value>
   </data>
 </root>

@@ -16,12 +16,8 @@
         <DataTemplate x:Key="ToolboxOperationTemplate" DataType="{x:Type vm:NodeToolboxItem}">
             <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,1">
                 <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        Padding="6,4" Click="OnToolboxItemClicked" ToolTip.Tip="{Binding TypeKey}">
-                    <StackPanel Spacing="1">
-                        <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
-                        <TextBlock Text="{DynamicResource Node_Toolbox_Destructive}" FontSize="10"
-                                   Foreground="{DynamicResource LogErrorBrush}" IsVisible="{Binding RequiresConfirmation}" />
-                    </StackPanel>
+                        Padding="6,4" Click="OnToolboxItemClicked">
+                    <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
                 </Button>
                 <Button Grid.Column="1" Content="⋯" Width="28" Padding="0"
                         Margin="4,0,0,0"
@@ -91,6 +87,11 @@
         </Style>
         <Style Selector="Button.favorite">
             <Setter Property="Foreground" Value="{DynamicResource AccentColor}" />
+        </Style>
+        <!-- 风险标签仅 Destructive 使用错误色，其余等级沿用默认前景。 -->
+        <!-- The risk label uses the error brush only for Destructive; other levels keep the default foreground. -->
+        <Style Selector="TextBlock.destructive">
+            <Setter Property="Foreground" Value="{DynamicResource LogErrorBrush}" />
         </Style>
         <!-- 彩色运行图标在禁用时使用次要文本色，明确区分当前可执行状态。 -->
         <!-- Coloured run icons use the secondary text colour when disabled to make executability clear. -->
@@ -606,6 +607,26 @@
                 <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Node_Toolbox}"
                            FontWeight="SemiBold" FontSize="13"
                            Margin="8,8,8,4" />
+                <!-- 官方工作流模板入口：折叠时仅占一行标题，展开后在有界滚动区内显示模板名称与说明。 -->
+                <!-- Official workflow templates: one collapsed header, expanding to a bounded scrollable list of names and summaries. -->
+                <Expander DockPanel.Dock="Top" Header="{DynamicResource Node_DefaultTemplateName}"
+                          IsExpanded="False" Margin="8,0,8,4" Padding="4,2">
+                    <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding WorkflowTemplates}" IsEnabled="{Binding CanEditGraph}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:WorkflowTemplateItem}">
+                                    <Button Command="{Binding CreateCommand}" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left" Padding="6,4" Margin="0,1">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Summary}" FontSize="10" Opacity="0.7" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Expander>
                 <ScrollViewer>
                     <ItemsControl ItemsSource="{Binding ToolboxGroups}" Margin="4,2" IsEnabled="{Binding CanEditGraph}">
                         <ItemsControl.ItemTemplate>

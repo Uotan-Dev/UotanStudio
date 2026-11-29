@@ -22,7 +22,11 @@ public enum NodeFlowRole
     Body = 3,
 
     /// <summary>Continuation after a loop finishes. <para>循环结束后的后续路径。</para></summary>
-    Completed = 4
+    Completed = 4,
+
+    /// <summary>Branch taken when the node fails; the engine skips it on success.
+    /// <para>节点失败时被激活的分支；成功时引擎会跳过该分支。</para></summary>
+    Failed = 5
 }
 
 /// <summary>

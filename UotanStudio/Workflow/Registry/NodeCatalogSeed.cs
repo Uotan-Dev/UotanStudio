@@ -44,7 +44,6 @@ internal static class NodeCatalogSeed
         D("Device.Partition.Erase", "Node_Device_Partition_Erase", "Device", DevicePartitionEraseNodeViewModel.CreateEraseNode, true),
         D("Device.Slot.Query", "Node_Device_Slot_Query", "Device", DeviceSlotNodeViewModel.CreateQueryNode),
         D("Device.Slot.Switch", "Node_Device_Slot_Switch", "Device", DeviceSlotNodeViewModel.CreateSwitchNode, true),
-        D("Device.Shell.Command", "Node_Device_Shell_Command", "Device", DeviceServiceNodeViewModel.CreateShellCommandNode, true),
         .. DeviceProtocolNodeSpecs.CreateDescriptors().Select(PrepareDescriptor),
         .. MtkHdcNodeSpecs.CreateDescriptors().Select(PrepareDescriptor),
         D("File.Binary.Read", "Node_File_Binary_Read", "Data", DataNodeViewModel.CreateFileReadNode),
@@ -65,44 +64,21 @@ internal static class NodeCatalogSeed
         D("Data.List.ElementAt", "Node_Data_List_ElementAt", "Data", DataListNodeViewModel.CreateElementAtNode),
         D("Data.List.Count", "Node_Data_List_Count", "Data", DataListNodeViewModel.CreateCountNode),
         D("Data.List.Map", "Node_Data_List_Map", "Data", ListMapNodeViewModel.CreateMapNode),
+        D("Data.Record.Collect", "Node_Data_Record_Collect", "Data", RecordCollectNodeViewModel.CreateCollectNode),
+        D("Data.List.FromDirectory", "Node_Data_List_FromDirectory", "Data", DirectoryListNodeViewModel.CreateDirectoryListNode),
+        D("Device.Match.Select", "Node_Device_Match_Select", "Device", DeviceMatchNodeViewModel.CreateMatchNode),
         D("Network.File.Download", "Node_Network_File_Download", "Inputs", () => NetworkNodeViewModel.CreateDownloadNode()),
         D("Flow.Condition.Branch", "Node_Flow_Condition_Branch", "Flow", FlowControlNodeViewModel.CreateBranchNode),
         D("Flow.Collection.Loop", "Node_Flow_Collection_Loop", "Flow", FlowControlNodeViewModel.CreateLoopNode),
         D("Flow.Execution.Delay", "Node_Flow_Execution_Delay", "Flow", FlowControlNodeViewModel.CreateDelayNode),
         D("Flow.Execution.Parallel", "Node_Flow_Execution_Parallel", "Flow", FlowControlNodeViewModel.CreateParallelNode),
         D("Flow.Execution.Terminate", "Node_Flow_Execution_Terminate", "Flow", FlowControlNodeViewModel.CreateTerminateNode),
+        D("Flow.Execution.Retry", "Node_Flow_Execution_Retry", "Flow", RetryNodeViewModel.CreateRetryNode),
         D("Feedback.Progress.Report", "Node_Feedback_Progress_Report", "Interaction", OutputNodeViewModel.CreateProgressNode),
         D("File.Artifact.Publish", "Node_File_Artifact_Publish", "Data", OutputNodeViewModel.CreateSaveNode),
         .. InteractionNodeViewModel.TypeKeys.Select(typeKey => D(typeKey, "Node_" + typeKey.Replace('.', '_'), "Interaction",
             () => InteractionNodeViewModel.Create(typeKey)))
     ];
-
-    /// <summary>
-    /// Retired or toolbox-withdrawn type keys grouped under the node that serves them, used as toolbox search
-    /// terms only. Load-time migration lives in <see cref="Services.Projects.NodeTypeAlias"/>.
-    /// <para>已停用或已从工具箱撤下的类型键，按其现任继任节点分组，仅用作工具箱检索词。加载期迁移位于
-    /// <see cref="Services.Projects.NodeTypeAlias"/>。</para>
-    /// </summary>
-    private static readonly IReadOnlyDictionary<string, string[]> MergedTypeKeys =
-        new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["Image.Text.Edit"] = ["Image.Text.Read", "Image.Text.Stage"],
-            ["Image.File.Attributes"] = ["Image.File.ReadAttributes", "Image.File.SetAttributes"],
-            ["Image.Xattr.Edit"] = ["Image.Xattr.Read", "Image.Xattr.Set", "Image.Xattr.Delete"],
-            ["Resource.Asset.Read"] = ["Resource.Asset.Open", "Resource.Asset.ReadText"],
-            ["Binary.Search"] = ["Binary.Pattern.Find", "Binary.Pattern.Replace"],
-            ["Workspace.File"] = ["Workspace.File.Find", "Workspace.File.Exists", "Workspace.File.Import",
-                "Workspace.File.Delete", "Workspace.Text.Stage"],
-            ["UI.Field.Create"] = ["UI.Field.Text", "UI.Field.Number", "UI.Field.Boolean", "UI.Field.Choice",
-                "UI.Field.MultiChoice", "UI.Field.File", "UI.Field.Directory", "UI.Field.SavePath"],
-            ["UI.Layout.Create"] = ["UI.Layout.Row", "UI.Layout.Column", "UI.Layout.Group", "UI.Layout.Pages"],
-            ["UI.Content.Create"] = ["UI.Content.Text", "UI.Content.Divider", "UI.Content.Image"],
-            ["Config.Edit"] = ["Config.Text.Edit", "Config.Json.Edit", "Config.Ini.Edit", "Config.Xml.Edit",
-                "Config.AndroidProperty.Edit", "Config.Fstab.Edit", "Config.FileContexts.Edit",
-                "Config.FsConfig.Edit", "Config.InitRc.Edit", "Config.InitRc.Query", "Config.InitRc.EditCommand",
-                "Config.InitRc.EditArgument", "Config.InitRc.EditHeader", "Config.InitRc.AddSection",
-                "Config.InitRc.AddCommand", "Config.InitRc.FindReferences"]
-        };
 
     /// <summary>Builds the toolbox descriptor for one composite-node package.<para>为单个组合节点软件包构建工具箱描述符。</para></summary>
     /// <param name="package">Composite package supplying the graph and manifest.<para>提供图与清单的组合软件包。</para></param>
@@ -138,8 +114,7 @@ internal static class NodeCatalogSeed
             RequiresConfirmation = capabilities.HasFlag(NodeCapability.MutatesDevice),
             RequiredDeviceState = capabilities.HasFlag(NodeCapability.RequiresDevice)
                 ? DeviceRequiredState.AnyDevice
-                : DeviceRequiredState.None,
-            Aliases = string.IsNullOrWhiteSpace(package.Manifest.Name) ? [] : [package.Manifest.Name]
+                : DeviceRequiredState.None
         };
     }
 
@@ -208,8 +183,7 @@ internal static class NodeCatalogSeed
             CategoryPath = category,
             RequiresConfirmation = requiresConfirmation,
             RequiredDeviceState = DeviceRequiredStateFor(typeKey),
-            DeclaredFamily = typeKey == "Config.Edit" ? "Config" : null,
-            Aliases = MergedTypeKeys.TryGetValue(typeKey, out var merged) ? merged : []
+            DeclaredFamily = typeKey == "Config.Edit" ? "Config" : null
         };
     }
 
@@ -221,7 +195,10 @@ internal static class NodeCatalogSeed
     /// <param name="descriptor">The protocol descriptor to prepare.<para>待准备的协议描述符。</para></param>
     /// <returns>The descriptor whose factory prepares each created node.<para>工厂会准备每个已创建节点的描述符。</para></returns>
     private static NodeDescriptor PrepareDescriptor(NodeDescriptor descriptor) =>
-        descriptor with { Factory = () => Prepare(descriptor.Factory(), descriptor.Capabilities) };
+        descriptor with
+        {
+            Factory = () => Prepare(descriptor.Factory(), descriptor.Capabilities)
+        };
 
     private static DeviceRequiredState DeviceRequiredStateFor(string typeKey) => typeKey switch
     {
@@ -234,7 +211,6 @@ internal static class NodeCatalogSeed
         "Device.Partition.Erase" => DeviceRequiredState.Fastboot,
         "Device.Slot.Query" => DeviceRequiredState.Fastboot,
         "Device.Slot.Switch" => DeviceRequiredState.Fastboot,
-        "Device.Shell.Command" => DeviceRequiredState.Adb,
         _ => DeviceRequiredState.None
     };
 
@@ -278,6 +254,13 @@ internal static class NodeCatalogSeed
                 Title = "Completed",
                 PortType = NodePortType.Flow,
                 PortId = "completed"
+            });
+            node.Output.Add(new NodeConnectorViewModel
+            {
+                Title = "Failed",
+                PortType = NodePortType.Flow,
+                PortId = "failed",
+                FlowRole = NodeFlowRole.Failed
             });
         }
         foreach (var port in node.Input.Concat(node.Output))

@@ -341,7 +341,7 @@
     <value>打包设置</value>
   </data>
   <data name="Menu_WindowPlugins" xml:space="preserve">
-    <value>插件</value>
+    <value>自动化流</value>
   </data>
   <data name="Menu_WindowImages" xml:space="preserve">
     <value>镜像管理</value>
@@ -455,7 +455,7 @@
     <value>密钥管理</value>
   </data>
   <data name="Menu_VisualPluginManager" xml:space="preserve">
-    <value>插件管理器</value>
+    <value>自动化流管理器</value>
   </data>
   <data name="Menu_ApkSigner" xml:space="preserve">
     <value>应用签名器</value>
@@ -470,7 +470,7 @@
     <value>搜索名称、标识符或作者</value>
   </data>
   <data name="Plugin_Library" xml:space="preserve">
-    <value>已安装的插件包</value>
+    <value>已安装的自动化流包</value>
   </data>
   <data name="Plugin_Import" xml:space="preserve">
     <value>导入</value>
@@ -479,10 +479,10 @@
     <value>刷新</value>
   </data>
   <data name="Plugin_Empty" xml:space="preserve">
-    <value>尚未安装可视化插件。</value>
+    <value>尚未安装自动化流。</value>
   </data>
   <data name="Plugin_SelectHint" xml:space="preserve">
-    <value>选择一个插件包以查看详情。</value>
+    <value>选择一个自动化流包以查看详情。</value>
   </data>
   <data name="Plugin_Template" xml:space="preserve">
     <value>工作流模板</value>
@@ -506,7 +506,7 @@
     <value>移除</value>
   </data>
   <data name="Plugin_RemoveConfirm" xml:space="preserve">
-    <value>要从已安装的可视化插件中移除“{0}”吗？</value>
+    <value>要从已安装的自动化流中移除“{0}”吗？</value>
   </data>
   <data name="Plugin_Id" xml:space="preserve">
     <value>标识符</value>
@@ -527,10 +527,10 @@
     <value>诊断</value>
   </data>
   <data name="Plugin_Installed" xml:space="preserve">
-    <value>可视化插件已安装</value>
+    <value>自动化流已安装</value>
   </data>
   <data name="Plugin_Removed" xml:space="preserve">
-    <value>可视化插件已移除</value>
+    <value>自动化流已移除</value>
   </data>
   <data name="Plugin_TemplateApplied" xml:space="preserve">
     <value>模板已添加到节点画布</value>
@@ -539,7 +539,7 @@
     <value>节点编辑器当前不可用。</value>
   </data>
   <data name="Plugin_OperationFailed" xml:space="preserve">
-    <value>插件操作失败：{0}</value>
+    <value>自动化流操作失败：{0}</value>
   </data>
   <data name="Keys_Search" xml:space="preserve">
     <value>搜索名称、用途或指纹</value>
@@ -812,13 +812,13 @@
     <value>已移除发布者信任。</value>
   </data>
   <data name="Plugin_PublisherUntrusted" xml:space="preserve">
-    <value>发布者未受信任；请确认其指纹后启用插件。</value>
+    <value>发布者未受信任；请确认其指纹后启用自动化流。</value>
   </data>
   <data name="Plugin_PublisherFingerprintChanged" xml:space="preserve">
     <value>发布者密钥自上次信任后已变更；请确认新的指纹。</value>
   </data>
   <data name="Plugin_PermissionMissing" xml:space="preserve">
-    <value>插件缺少已授权限：{0}。</value>
+    <value>自动化流缺少已授权限：{0}。</value>
   </data>
   <data name="Plugin_PermissionsNone" xml:space="preserve">
     <value>无</value>
@@ -848,7 +848,7 @@
     <value>在设备上安装软件包</value>
   </data>
   <data name="Plugin_InstallTitle" xml:space="preserve">
-    <value>安装插件</value>
+    <value>安装自动化流</value>
   </data>
   <data name="Plugin_InstallTrustPrompt" xml:space="preserve">
     <value>“{0}”由 {1}（{2}）签名。所需权限：{3}。信任该发布者并安装？</value>
@@ -860,7 +860,7 @@
     <value>“{0}”由 {1} 签名，但指纹 {2} 与已信任密钥不同。确认新密钥并安装？所需权限：{3}。</value>
   </data>
   <data name="Plugin_InstallUnsignedTitle" xml:space="preserve">
-    <value>安装未签名插件</value>
+    <value>安装未签名自动化流</value>
   </data>
   <data name="Plugin_InstallUnsignedPrompt" xml:space="preserve">
     <value>“{0}”未签名，无法校验其发布者。仍然本地安装并授予权限：{1}？</value>
@@ -1002,5 +1002,47 @@
   </data>
   <data name="Menu_CheckUpdate" xml:space="preserve">
     <value>检查更新...</value>
+  </data>
+  <data name="FlowManager_Tab_Flows" xml:space="preserve">
+    <value>自动化流</value>
+  </data>
+  <data name="FlowManager_Tab_Nodes" xml:space="preserve">
+    <value>节点目录</value>
+  </data>
+  <data name="FlowManager_AllowDeviceModification" xml:space="preserve">
+    <value>允许修改设备</value>
+  </data>
+  <data name="FlowManager_Rename" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="FlowManager_RenamePlaceholder" xml:space="preserve">
+    <value>新名称</value>
+  </data>
+  <data name="FlowManager_Renamed" xml:space="preserve">
+    <value>自动化流已重命名</value>
+  </data>
+  <data name="FlowManager_Node_Search" xml:space="preserve">
+    <value>搜索节点</value>
+  </data>
+  <data name="FlowManager_Node_Description" xml:space="preserve">
+    <value>介绍</value>
+  </data>
+  <data name="FlowManager_Node_Permissions" xml:space="preserve">
+    <value>权限、风险与端点</value>
+  </data>
+  <data name="FlowManager_Node_Inputs" xml:space="preserve">
+    <value>输入预期</value>
+  </data>
+  <data name="FlowManager_Node_Outputs" xml:space="preserve">
+    <value>输出预期</value>
+  </data>
+  <data name="FlowManager_Node_NoDevice" xml:space="preserve">
+    <value>不需要设备</value>
+  </data>
+  <data name="FlowManager_Node_AnyDevice" xml:space="preserve">
+    <value>任意受支持设备</value>
+  </data>
+  <data name="FlowManager_BuiltIn" xml:space="preserve">
+    <value>内置</value>
   </data>
 </root>

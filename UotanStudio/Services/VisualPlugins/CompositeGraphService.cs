@@ -97,7 +97,7 @@ public static class CompositeGraphService
         {
             throw new InvalidOperationException("The composite does not belong to this graph.");
         }
-        var runtime = WorkflowRuntimeBuilder.Build(composite.Package.Graph, preserveUnknown: false);
+        var runtime = WorkflowRuntimeBuilder.Build(composite.Package.Graph);
         if (runtime.Errors.Count != 0)
         {
             throw new InvalidDataException(string.Join(Environment.NewLine, runtime.Errors));

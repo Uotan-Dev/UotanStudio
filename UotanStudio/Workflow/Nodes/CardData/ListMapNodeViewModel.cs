@@ -112,7 +112,7 @@ public sealed class ListMapNodeViewModel : FlowNodeViewModel
     private async Task<object?> MapOneAsync(WorkflowSnapshot graph, object? element,
         INodeExecutionContext context)
     {
-        var runtime = WorkflowRuntimeBuilder.Build(graph, preserveUnknown: false);
+        var runtime = WorkflowRuntimeBuilder.Build(graph);
         if (runtime.Errors.Count > 0)
         {
             throw new InvalidOperationException(string.Join(Environment.NewLine, runtime.Errors));

@@ -166,7 +166,7 @@
     <value>Packing Settings</value>
   </data>
   <data name="Dock_Plugins" xml:space="preserve">
-    <value>Plugins</value>
+    <value>Automation Flows</value>
   </data>
   <data name="PluginTool_Description" xml:space="preserve">
     <value>Apply a patch plan from an installed workflow template.</value>

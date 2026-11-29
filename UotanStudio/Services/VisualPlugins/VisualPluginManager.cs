@@ -64,6 +64,7 @@ public sealed record VisualPluginInstallConsent
 public sealed class VisualPluginManager
 {
     private const long MaximumStateFileSize = 256 * 1024;
+    private const int MaximumDisplayNameLength = 120;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _directory;
     private readonly string _statePath;
@@ -72,6 +73,7 @@ public sealed class VisualPluginManager
     private readonly HashSet<string> _registeredTypeKeys = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _disabledIds = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, PluginPermission> _grants = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _displayNames = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Application-wide visual-plugin manager.
@@ -252,7 +254,8 @@ public sealed class VisualPluginManager
             var enabled = IsNodeKind(package.Kind) && !_disabledIds.Contains(package.Manifest.Id);
             Registrations.Add(new VisualPluginRegistration(path, package, enabled,
                 [.. errorsById[package.Manifest.Id]], _grants.GetValueOrDefault(package.Manifest.Id),
-                trustById.GetValueOrDefault(package.Manifest.Id, PublisherTrustStatus.Unsigned)));
+                trustById.GetValueOrDefault(package.Manifest.Id, PublisherTrustStatus.Unsigned),
+                _displayNames.GetValueOrDefault(package.Manifest.Id)));
         }
         foreach (var registration in invalid) Registrations.Add(registration);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -723,6 +726,15 @@ public sealed class VisualPluginManager
             var state = JsonSerializer.Deserialize(stream, VisualPluginManagerJsonContext.Default.VisualPluginManagerState);
             if (state is null) return;
             _disabledIds = (state.DisabledIds ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _displayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, name) in state.DisplayNames ?? [])
+            {
+                if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name)
+                    && name.Trim().Length <= MaximumDisplayNameLength)
+                {
+                    _displayNames[id.Trim()] = name.Trim();
+                }
+            }
             if (state.Grants is { } grants)
             {
                 foreach (var (pluginId, names) in grants)
@@ -754,6 +766,8 @@ public sealed class VisualPluginManager
                 var state = new VisualPluginManagerState
                 {
                     DisabledIds = [.. _disabledIds.Order()],
+                    DisplayNames = _displayNames.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
                     Grants = _grants.Where(pair => pair.Value != PluginPermission.None)
                         .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
                         .ToDictionary(pair => pair.Key, pair => PluginPermissions.Known
@@ -872,6 +886,49 @@ public sealed class VisualPluginManager
         return errors;
     }
 
+    /// <summary>
+    /// Renames one installed flow locally without changing its package file.
+    /// <para>仅在本地重命名已安装自动化流，不改动其包文件。</para>
+    /// </summary>
+    /// <param name="id">Package identifier of the flow to rename. <para>待重命名自动化流的包标识。</para></param>
+    /// <param name="displayName">New display name; empty text restores the manifest name. <para>新的显示名称；空文本恢复清单名称。</para></param>
+    /// <returns>A task completing after the new name is persisted. <para>新名称持久化后完成的异步任务。</para></returns>
+    /// <exception cref="InvalidOperationException">Thrown when no installed flow has the given identifier.
+    /// <para>不存在给定标识的已安装自动化流时抛出。</para></exception>
+    /// <exception cref="ArgumentException">Thrown when the name is too long. <para>名称过长时抛出。</para></exception>
+    public async Task RenameAsync(string id, string displayName)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(displayName);
+        var name = displayName.Trim();
+        if (name.Length > MaximumDisplayNameLength)
+        {
+            throw new ArgumentException("Display name is too long.", nameof(displayName));
+        }
+        if (!Registrations.Any(registration => string.Equals(registration.Id, id, StringComparison.OrdinalIgnoreCase))
+            && !_registry.BuiltInTypeKeys.Contains(id))
+        {
+            throw new InvalidOperationException($"No flow or built-in node has identifier '{id}'.");
+        }
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (name.Length == 0) _displayNames.Remove(id);
+            else _displayNames[id] = name;
+            await SaveStateAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+        RefreshCore();
+    }
+
+    /// <summary>Gets a locally stored display name for a flow or built-in node.<para>获取自动化流或内置节点的本地显示名称。</para></summary>
+    /// <param name="id">Flow identifier or built-in node type key. <para>自动化流标识或内置节点类型键。</para></param>
+    /// <returns>The local name, or null when none is stored. <para>本地名称；未存储时为 null。</para></returns>
+    public string? GetDisplayName(string id) => _displayNames.GetValueOrDefault(id);
+
     private static List<string> GetRequirementErrors(VisualPluginPackage package, IReadOnlyList<VisualPluginPackage> enabled)
     {
         List<string> errors = [];
@@ -929,9 +986,11 @@ public sealed class VisualPluginManager
 /// </summary>
 public sealed class VisualPluginRegistration
 {
+    private readonly string? _displayName;
+
     internal VisualPluginRegistration(string filePath, VisualPluginPackage package, bool enabled,
         IReadOnlyList<string> errors, PluginPermission grantedPermissions = PluginPermission.None,
-        PublisherTrustStatus trustStatus = PublisherTrustStatus.Unsigned)
+        PublisherTrustStatus trustStatus = PublisherTrustStatus.Unsigned, string? displayName = null)
     {
         FilePath = filePath;
         Package = package;
@@ -939,6 +998,7 @@ public sealed class VisualPluginRegistration
         Errors = errors;
         GrantedPermissions = grantedPermissions;
         TrustStatus = trustStatus;
+        _displayName = displayName;
     }
 
     internal static VisualPluginRegistration Invalid(string path, string error) => new(path,
@@ -987,7 +1047,18 @@ public sealed class VisualPluginRegistration
     /// The package name.
     /// <para>包的名称。</para>
     /// </value>
-    public string Name => Package.Manifest.Name;
+    public string Name => string.IsNullOrWhiteSpace(_displayName) ? Package.Manifest.Name : _displayName!;
+
+    /// <summary>
+    /// Display name, using the local rename when present and the manifest name otherwise.
+    /// <para>显示名称：存在本地重命名时使用新名称，否则使用清单名称。</para>
+    /// </summary>
+    /// <value>The effective display name. <para>实际显示的名称。</para></value>
+    public string DisplayName => Name;
+
+    /// <summary>Whether this flow has a locally stored rename.<para>该自动化流是否具有本地重命名。</para></summary>
+    /// <value>True when a local display name is stored. <para>存在本地显示名称时为 true。</para></value>
+    public bool HasLocalName => !string.IsNullOrWhiteSpace(_displayName);
     /// <summary>
     /// Version declared by the package manifest.
     /// <para>包清单声明的版本。</para>
@@ -1254,6 +1325,8 @@ public sealed class VisualPluginRegistration
 internal sealed class VisualPluginManagerState
 {
     public List<string> DisabledIds { get; set; } = [];
+
+    public Dictionary<string, string> DisplayNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public Dictionary<string, List<string>> Grants { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

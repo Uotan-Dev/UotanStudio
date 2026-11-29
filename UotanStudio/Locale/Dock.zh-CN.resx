@@ -166,7 +166,7 @@
     <value>打包设置</value>
   </data>
   <data name="Dock_Plugins" xml:space="preserve">
-    <value>插件</value>
+    <value>自动化流</value>
   </data>
   <data name="PluginTool_Description" xml:space="preserve">
     <value>从已安装的工作流模板中一键应用修补方案。</value>

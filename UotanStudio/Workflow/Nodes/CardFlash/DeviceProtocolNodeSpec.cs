@@ -16,6 +16,8 @@ namespace UotanStudio.Workflow.Nodes;
 /// <param name="NameResourceKey">Optional locale resource key for the toolbox label; derived from <paramref name="TypeKey"/> when omitted.<para>工具箱标签的可选本地化资源键；省略时由 <paramref name="TypeKey"/> 推导。</para></param>
 /// <param name="CategoryPath">Optional toolbox category path; defaults to <c>Device</c>.<para>可选工具箱分类路径；默认为 <c>Device</c>。</para></param>
 /// <param name="DisplayName">Optional fixed display name that replaces the localized label.<para>可选的固定显示名称，用于取代本地化标签。</para></param>
+/// <param name="RequiredStates">Optional explicit device-state restriction; takes precedence over the <paramref name="RequiredProtocol"/> mapping.<para>可选的显式设备状态限制；优先于 <paramref name="RequiredProtocol"/> 的映射。</para></param>
+/// <param name="DescriptionResourceKey">Optional locale resource key for the toolbox description.<para>工具箱说明文本的可选本地化资源键。</para></param>
 public sealed record DeviceProtocolNodeSpec(
     string TypeKey,
     DeviceProtocolKind? RequiredProtocol,
@@ -23,7 +25,9 @@ public sealed record DeviceProtocolNodeSpec(
     Func<FlowNodeViewModel> Factory,
     string? NameResourceKey = null,
     string? CategoryPath = null,
-    string? DisplayName = null)
+    string? DisplayName = null,
+    DeviceRequiredState? RequiredStates = null,
+    string? DescriptionResourceKey = null)
 {
     private const string DefaultCategory = "Device";
 
@@ -46,17 +50,19 @@ public sealed record DeviceProtocolNodeSpec(
     /// </summary>
     /// <remarks>
     /// <see cref="RequiredProtocol"/> maps onto the matching <see cref="DeviceRequiredState"/> flag for every
-    /// supported protocol, and a protocol-agnostic node maps to <see cref="DeviceRequiredState.AnyDevice"/>.
+    /// supported protocol, and a protocol-agnostic node maps to <see cref="DeviceRequiredState.AnyDevice"/>;
+    /// an explicit <see cref="RequiredStates"/> restriction takes precedence over that mapping.
     /// <para><see cref="RequiredProtocol"/> 对每个受支持协议映射到对应的 <see cref="DeviceRequiredState"/> 标志，
-    /// 与协议无关的节点映射到 <see cref="DeviceRequiredState.AnyDevice"/>。</para>
+    /// 与协议无关的节点映射到 <see cref="DeviceRequiredState.AnyDevice"/>；声明了 <see cref="RequiredStates"/> 时以显式限制为准。</para>
     /// </remarks>
     /// <returns>The descriptor carrying the same key, factory, capabilities, confirmation flag and device state requirement.<para>携带相同类型键、工厂、能力、确认标志与设备状态要求的描述符。</para></returns>
     public NodeDescriptor ToCatalogDescriptor() =>
         new(TypeKey, EffectiveNameResourceKey, Factory, Capabilities, DisplayName)
         {
             CategoryPath = CategoryPath ?? DefaultCategory,
+            DescriptionResourceKey = DescriptionResourceKey,
             RequiresConfirmation = RequiresConfirmation,
-            RequiredDeviceState = RequiredProtocol switch
+            RequiredDeviceState = RequiredStates ?? (RequiredProtocol switch
             {
                 DeviceProtocolKind.Adb => DeviceRequiredState.Adb,
                 DeviceProtocolKind.Fastboot => DeviceRequiredState.Fastboot,
@@ -66,6 +72,6 @@ public sealed record DeviceProtocolNodeSpec(
                 DeviceProtocolKind.Hdc => DeviceRequiredState.Hdc,
                 null => DeviceRequiredState.AnyDevice,
                 _ => DeviceRequiredState.None
-            }
+            })
         };
 }

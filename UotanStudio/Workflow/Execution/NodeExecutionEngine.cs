@@ -359,14 +359,39 @@ public sealed class NodeExecutionEngine
             {
                 lock (failLock) { failedNodes.Add(node.InstanceId); }
 
-                switch (options.FailurePolicy)
+                var failedFlow = FlowOutput(node, NodeFlowRole.Failed);
+                HashSet<FlowNodeViewModel> errorBranch = [];
+                if (failedFlow is not null)
                 {
-                    case ExecutionFailurePolicy.FailFast:
-                        aborted = true;
-                        break;
-                    case ExecutionFailurePolicy.SkipDependents:
-                        MarkDownstreamSkipped(node, byId, connections, skippedByFailure);
-                        break;
+                    errorBranch = CollectFlowReachable(node, failedFlow.Title, flowOut);
+                    var alternate = node.Output
+                        .Where(port => port.PortType == NodePortType.Flow && !ReferenceEquals(port, failedFlow))
+                        .SelectMany(port => CollectFlowReachable(node, port.Title, flowOut))
+                        .ToHashSet();
+                    alternate.ExceptWith(errorBranch);
+                    foreach (var target in alternate)
+                    {
+                        skippedByBranch.Add(target.InstanceId);
+                    }
+                    foreach (var target in errorBranch)
+                    {
+                        skippedByFailure.Remove(target.InstanceId);
+                    }
+                    _log.Write(LogLevel.Info, "Engine",
+                        $"Node '{node.InstanceId}' failed; activated error branch with {errorBranch.Count} node(s)");
+                }
+
+                if (errorBranch.Count == 0)
+                {
+                    switch (options.FailurePolicy)
+                    {
+                        case ExecutionFailurePolicy.FailFast:
+                            aborted = true;
+                            break;
+                        case ExecutionFailurePolicy.SkipDependents:
+                            MarkDownstreamSkipped(node, byId, connections, skippedByFailure);
+                            break;
+                    }
                 }
 
                 if (aborted)
@@ -743,7 +768,7 @@ public sealed class NodeExecutionEngine
             foreach (var output in node.Output.Where(port => port.PortType == NodePortType.Flow))
             {
                 var reachable = CollectFlowReachable(node, output.Title, flowOut);
-                if (output.Data is false)
+                if (output.Data is false || output.FlowRole == NodeFlowRole.Failed)
                 {
                     inactive.UnionWith(reachable);
                 }
@@ -808,9 +833,14 @@ public sealed class NodeExecutionEngine
                     _log.Write(LogLevel.Info, "Engine",
                         $"Loop '{node.InstanceId}' iterating body of {bodyOrder.Count} node(s) for {iterations} iteration(s)");
 
+                    var delayMs = Math.Max(0, NodeDataUtil.ToInt(node.ReadInput("DelayMs"), 0));
                     for (var i = 0; i < iterations; i++)
                     {
                         token.ThrowIfCancellationRequested();
+                        if (delayMs > 0)
+                        {
+                            await Task.Delay(delayMs, token).ConfigureAwait(false);
+                        }
                         node.WriteOutput("Index", i);
                         _log.Write(LogLevel.Debug, "Engine", $"Loop '{node.InstanceId}' iteration {i + 1}/{iterations}");
                         var scope = await ExecuteScopeAsync(bodyOrder, byId, connections, flowOut,

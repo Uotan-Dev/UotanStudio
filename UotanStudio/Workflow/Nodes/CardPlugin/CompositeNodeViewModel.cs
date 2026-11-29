@@ -83,7 +83,7 @@ public sealed class CompositeNodeViewModel : FlowNodeViewModel
                 throw new InvalidOperationException(string.Join(Environment.NewLine, errors));
             }
         }
-        var runtime = WorkflowRuntimeBuilder.Build(_package.Graph, preserveUnknown: false);
+        var runtime = WorkflowRuntimeBuilder.Build(_package.Graph);
         if (runtime.Errors.Count > 0)
             throw new InvalidOperationException(string.Join(Environment.NewLine, runtime.Errors));
 

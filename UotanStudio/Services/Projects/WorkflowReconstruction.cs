@@ -43,13 +43,11 @@ internal static class WorkflowReconstruction
     /// <para>创建已注册的节点，或按需创建无损保留的不可用节点占位符。</para></summary>
     /// <param name="dto">The serialized node description.<para>序列化后的节点描述。</para></param>
     /// <param name="node">The created node when this method returns <see langword="true"/>.<para>返回 <see langword="true"/> 时创建出的节点。</para></param>
-    /// <param name="preserveUnknown">Whether unknown types yield a lossless placeholder.<para>未知类型是否生成无损占位符。</para></param>
     /// <param name="restoreInstanceId">Whether the stored instance identity is reapplied.<para>是否重新应用已存储的实例标识。</para></param>
     /// <returns><see langword="true"/> when a node was created.<para>成功创建节点时为 <see langword="true"/>。</para></returns>
-    internal static bool TryCreateNode(NodeDto dto, out FlowNodeViewModel node, bool preserveUnknown = false,
-        bool restoreInstanceId = false)
+    internal static bool TryCreateNode(NodeDto dto, out FlowNodeViewModel node, bool restoreInstanceId = false)
     {
-        if (!TryCreateCore(dto, out node, preserveUnknown, restoreInstanceId))
+        if (!TryCreateCore(dto, out node, restoreInstanceId))
         {
             return false;
         }
@@ -57,8 +55,7 @@ internal static class WorkflowReconstruction
         return true;
     }
 
-    private static bool TryCreateCore(NodeDto dto, out FlowNodeViewModel node, bool preserveUnknown,
-        bool restoreInstanceId)
+    private static bool TryCreateCore(NodeDto dto, out FlowNodeViewModel node, bool restoreInstanceId)
     {
         node = null!;
         if (string.IsNullOrEmpty(dto.TypeKey)) return false;
@@ -75,30 +72,9 @@ internal static class WorkflowReconstruction
             RestoreInstanceId(node, dto, restoreInstanceId);
             return true;
         }
-        if (NodeTypeAlias.RefusedTypeKeys.Contains(dto.TypeKey))
-        {
-            return false;
-        }
         if (!NodeTypeRegistry.Contains(dto.TypeKey))
         {
-            var alias = NodeTypeAlias.Find(dto.TypeKey);
-            if (alias is null || !NodeTypeRegistry.Contains(alias.TargetTypeKey))
-            {
-                if (!preserveUnknown) return false;
-                node = new MissingNodeViewModel(dto, $"Node type '{dto.TypeKey}' is unavailable.");
-                node.CustomName = dto.CustomName ?? string.Empty;
-                RestoreInstanceId(node, dto, restoreInstanceId);
-                RestoreInitialValues(node, dto.InputInitialValues, dto.InputInitialValuesByPortId);
-                return true;
-            }
-            node = NodeTypeRegistry.Create(alias.TargetTypeKey)!;
-            NodeTypeAlias.ApplyDefaults(node, alias);
-            if (!string.IsNullOrWhiteSpace(dto.CustomName))
-            {
-                node.CustomName = dto.CustomName;
-            }
-            RestoreInstanceId(node, dto, restoreInstanceId);
-            return true;
+            return false;
         }
         node = NodeTypeRegistry.Create(dto.TypeKey)!;
         if (dto.SelectedImage is not null && node.IsProjectImageNode)
@@ -150,35 +126,6 @@ internal static class WorkflowReconstruction
                 if (input is null || input.PortType == NodePortType.Flow) continue;
                 input.InitialValue = ConvertInputValue(input.PortType, value);
             }
-        }
-    }
-
-    /// <summary>Restores a retired node's saved values onto its merged successor.
-    /// <para>把退役节点已保存的取值恢复到合并后的继任节点上。</para></summary>
-    /// <param name="node">The successor node created from the alias. <para>由别名创建出的继任节点。</para></param>
-    /// <param name="values">Initial values keyed by the retired node's port title. <para>按退役节点端口标题索引的初始值。</para></param>
-    /// <param name="alias">The matched alias supplying the port and value renames. <para>命中的别名，提供端口与取值改名。</para></param>
-    /// <remarks>Only the title-keyed map is consulted: a retired node's stable port identity can name the
-    /// successor's discriminator port with a value that belongs to a different port.
-    /// <para>只使用按标题索引的映射：退役端口的稳定标识可能正好指向继任节点的判别端口，而该取值其实属于另一个端口。</para></remarks>
-    internal static void RestoreAliasedValues(FlowNodeViewModel node, Dictionary<string, string>? values,
-        NodeTypeAliasEntry alias)
-    {
-        if (values is not { Count: > 0 })
-        {
-            return;
-        }
-
-        foreach (var (title, rawValue) in values)
-        {
-            var targetTitle = alias.PortRenames is { } renames
-                && renames.TryGetValue(title, out var renamed) ? renamed : title;
-            var value = alias.ValueRenames is { } overrides
-                && overrides.TryGetValue(targetTitle + "=" + rawValue, out var replacement)
-                    ? replacement : rawValue;
-            var input = node.Input.FirstOrDefault(port => string.Equals(port.Title, targetTitle, StringComparison.Ordinal));
-            if (input is null || input.PortType == NodePortType.Flow) continue;
-            input.InitialValue = ConvertInputValue(input.PortType, value);
         }
     }
 

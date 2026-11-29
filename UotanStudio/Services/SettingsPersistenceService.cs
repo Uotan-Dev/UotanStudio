@@ -59,6 +59,14 @@ public class AppSettings : IJsonOnDeserialized
     public Comm.DeviceCommunicationConfiguration DeviceCommunication { get; set; } = new();
 
     /// <summary>
+    /// Whether device-mutating nodes may be offered in the node toolbox.
+    /// <para>是否允许在节点工具箱中提供会修改设备的节点。</para>
+    /// </summary>
+    /// <value>True when mutating device nodes are visible; false hides them until explicitly enabled.<para>为 true 时显示会修改设备的节点；为 false 时隐藏，直到显式启用。</para></value>
+    [JsonPropertyName("allowDeviceModification")]
+    public bool AllowDeviceModification { get; set; }
+
+    /// <summary>
     /// Maximum concurrent firmware workers. Missing or invalid persisted values use the detected physical core count.
     /// <para>并发固件工作线程上限；缺失或无效的持久值使用检测到的物理核心数。</para>
     /// </summary>

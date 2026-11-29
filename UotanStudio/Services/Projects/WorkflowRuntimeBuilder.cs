@@ -8,7 +8,7 @@ namespace UotanStudio.Services.Projects;
 /// <para>重建可执行工作流，不创建编辑画布也不改动源快照。</para></summary>
 internal static class WorkflowRuntimeBuilder
 {
-    internal static WorkflowRuntime Build(WorkflowSnapshot snapshot, bool preserveUnknown,
+    internal static WorkflowRuntime Build(WorkflowSnapshot snapshot,
         bool restoreInstanceIds = true, bool canvasIdentityComparison = false)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -20,25 +20,15 @@ internal static class WorkflowRuntimeBuilder
 
         foreach (var dto in snapshot.Nodes)
         {
-            if (!WorkflowReconstruction.TryCreateNode(dto, out var node, preserveUnknown,
+            if (!WorkflowReconstruction.TryCreateNode(dto, out var node,
                     restoreInstanceId: restoreInstanceIds))
             {
-                errors.Add(NodeTypeAlias.RefusedTypeKeys.Contains(dto.TypeKey)
-                    ? $"{LanguageService.Instance.GetString("Node_Load_RetiredType")} {dto.TypeKey}"
-                    : $"Node type '{dto.TypeKey}' is unavailable.");
+                errors.Add($"Node type '{dto.TypeKey}' is unavailable.");
                 continue;
             }
 
-            var alias = NodeTypeAlias.Find(dto.TypeKey);
-            if (alias is not null && node.TypeKey == alias.TargetTypeKey)
-            {
-                WorkflowReconstruction.RestoreAliasedValues(node, dto.InputInitialValues, alias);
-            }
-            else
-            {
-                WorkflowReconstruction.RestoreInitialValues(node, dto.InputInitialValues,
-                    dto.InputInitialValuesByPortId);
-            }
+            WorkflowReconstruction.RestoreInitialValues(node, dto.InputInitialValues,
+                dto.InputInitialValuesByPortId);
 
             node.Location = new Avalonia.Point(dto.X, dto.Y);
             nodes.Add(node);

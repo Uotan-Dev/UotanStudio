@@ -508,7 +508,7 @@ public sealed class SchemeRunner
             return FailedStage(stage, error.Message);
         }
 
-        var runtime = WorkflowRuntimeBuilder.Build(snapshot, preserveUnknown: false, restoreInstanceIds: true);
+        var runtime = WorkflowRuntimeBuilder.Build(snapshot, restoreInstanceIds: true);
         if (runtime.Errors.Count > 0)
         {
             return FailedStage(stage, string.Join(Environment.NewLine, runtime.Errors));

@@ -63,6 +63,32 @@ public sealed record NodeDescriptor(
     /// <value>The presentation category path.<para>呈现用的分类路径。</para></value>
     public required string CategoryPath { get; init; }
 
+    private NodeRiskLevel? _explicitRiskLevel;
+
+    /// <summary>Resource key of the short description displayed beneath the node name in the toolbox.<para>工具箱中节点名称下方显示的简短说明所对应的资源键。</para></summary>
+    /// <value>The description resource key, or null when no description is declared.<para>说明文本的资源键；未声明时为 null。</para></value>
+    public string? DescriptionResourceKey { get; init; }
+
+    /// <summary>Risk level used for toolbox labelling, derived from confirmation and declared capabilities unless explicitly set.<para>工具箱标签使用的风险等级；未显式指定时由确认要求与声明的能力推导。</para></summary>
+    /// <value>Destructive when <see cref="RequiresConfirmation"/> is true, Caution when risky capabilities are declared, otherwise None.<para><see cref="RequiresConfirmation"/> 为 true 时为 Destructive；声明了风险能力时为 Caution；否则为 None。</para></value>
+    public NodeRiskLevel RiskLevel
+    {
+        get => _explicitRiskLevel ?? ComputeRiskLevel(Capabilities, RequiresConfirmation);
+        init => _explicitRiskLevel = value;
+    }
+
+    private static NodeRiskLevel ComputeRiskLevel(NodeCapability capabilities, bool requiresConfirmation)
+    {
+        if (requiresConfirmation || (capabilities & NodeCapability.MutatesDevice) != 0)
+        {
+            return NodeRiskLevel.Destructive;
+        }
+
+        const NodeCapability riskyCapabilities = NodeCapability.ProducesArtifact | NodeCapability.PublishesFile
+            | NodeCapability.RequiresNetwork | NodeCapability.StagedWrite;
+        return (capabilities & riskyCapabilities) != 0 ? NodeRiskLevel.Caution : NodeRiskLevel.None;
+    }
+
     /// <summary>Whether the node mutates device state and therefore needs explicit consent before a run.<para>节点是否会改变设备状态，因而运行前需要明确同意。</para></summary>
     /// <value>True when a run must be confirmed first.<para>运行前必须先确认时为 True。</para></value>
     public bool RequiresConfirmation { get; init; }
@@ -83,23 +109,26 @@ public sealed record NodeDescriptor(
     /// <value>The family segment derived from the type key.<para>由类型键推导出的族名段。</para></value>
     public string Family => DeclaredFamily ?? (TypeKey.Split('.') is [_, var family, ..] ? family : TypeKey);
 
-    /// <summary>
-    /// Retired type keys merged into this node. Kept as stable search terms so a name that disappeared from the
-    /// catalog still resolves to its successor in the toolbox.
-    /// <para>已并入本节点的停用类型键，保留为稳定检索词，使已从目录消失的名称仍能在工具箱中命中继任节点。</para>
-    /// </summary>
-    /// <value>The retired type keys served by this node.<para>由本节点承接的停用类型键。</para></value>
-    public IReadOnlyList<string> Aliases { get; init; } = [];
-
     /// <summary>Stable technical search terms augment localized display labels.<para>补充本地化显示标签的稳定技术检索词。</para></summary>
     /// <value>The technical search terms for this node.<para>该节点的技术检索词条。</para></value>
     public IReadOnlyList<string> SearchKeywords => TypeKey switch
     {
-        "Binary.Search" => [TypeKey, CategoryPath, Family, "hexpatch", "hex", "binary", .. Aliases],
-        "Config.Edit" => [TypeKey, CategoryPath, Family, "build.prop", "property", .. Aliases],
-        "Device.Partition.Flash" => [TypeKey, CategoryPath, Family, "boot", "bootloader", "super", "fastboot", .. Aliases],
-        _ => [TypeKey, CategoryPath, Family, .. Aliases]
+        "Binary.Search" => [TypeKey, CategoryPath, Family, "hexpatch", "hex", "binary"],
+        "Config.Edit" => [TypeKey, CategoryPath, Family, "build.prop", "property"],
+        "Device.Partition.Flash" => [TypeKey, CategoryPath, Family, "boot", "bootloader", "super", "fastboot"],
+        _ => [TypeKey, CategoryPath, Family]
     };
+}
+
+/// <summary>Risk classification of a workflow node, used to label toolbox operations.<para>工作流节点的风险分类，用于标注工具箱中的操作。</para></summary>
+public enum NodeRiskLevel
+{
+    /// <summary>No elevated risk is declared.<para>未声明额外风险。</para></summary>
+    None,
+    /// <summary>May produce artifacts, publish files, access the network or mutate a device.<para>可能产生产物、发布文件、访问网络或改变设备状态。</para></summary>
+    Caution,
+    /// <summary>Mutates device state and requires explicit confirmation before a run.<para>会改变设备状态，运行前必须明确确认。</para></summary>
+    Destructive
 }
 
 [Flags]

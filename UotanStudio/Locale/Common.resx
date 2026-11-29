@@ -3236,7 +3236,7 @@ Continue?</value>
     <value>Partition "{0}" overlaps partition "{1}".</value>
   </data>
   <data name="UserError_PluginUnavailable" xml:space="preserve">
-    <value>The plugin is unavailable. Check compatibility and required dependencies.</value>
+    <value>The automation flow is unavailable. Check compatibility and required dependencies.</value>
   </data>
   <data name="UserError_QcnUnrecognized" xml:space="preserve">
     <value>The file is not a Qualcomm QCN NV backup.</value>

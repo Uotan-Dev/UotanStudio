@@ -3236,7 +3236,7 @@
     <value>分区“{0}”与分区“{1}”重叠。</value>
   </data>
   <data name="UserError_PluginUnavailable" xml:space="preserve">
-    <value>插件不可用。请检查兼容性和所需依赖。</value>
+    <value>自动化流不可用。请检查兼容性和所需依赖。</value>
   </data>
   <data name="UserError_QcnUnrecognized" xml:space="preserve">
     <value>该文件不是 Qualcomm QCN NV 备份文件。</value>

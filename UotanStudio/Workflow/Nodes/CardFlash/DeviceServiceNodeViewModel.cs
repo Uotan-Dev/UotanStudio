@@ -55,23 +55,6 @@ public class DeviceServiceNodeViewModel : FlowNodeViewModel
         return node;
     }
 
-    /// <summary>
-    /// Creates a default shell command execution node.
-    /// <para>创建默认的 shell 命令执行节点。</para>
-    /// </summary>
-    public static DeviceServiceNodeViewModel CreateShellCommandNode()
-    {
-        var node = new DeviceServiceNodeViewModel("Run Shell Command")
-        {
-            Location = new Point(100, 100),
-            TypeKey = "Device.Shell.Command"
-        };
-        node.Input.Add(new NodeConnectorViewModel { Title = "Device", PortType = NodePortType.Device });
-        node.Input.Add(new NodeConnectorViewModel { Title = "Command", PortType = NodePortType.Text });
-        node.Output.Add(new NodeConnectorViewModel { Title = "Output", PortType = NodePortType.Text });
-        return node;
-    }
-
     /// <inheritdoc />
     public override async Task ExecuteAsync(INodeExecutionContext context)
     {
@@ -82,9 +65,6 @@ public class DeviceServiceNodeViewModel : FlowNodeViewModel
             {
                 case "Device.Table.Read":
                     await ExecutePartitionTableReadAsync(context).ConfigureAwait(false);
-                    break;
-                case "Device.Shell.Command":
-                    await ExecuteShellCommandAsync(context).ConfigureAwait(false);
                     break;
                 default:
                     await base.ExecuteAsync(context).ConfigureAwait(false);
@@ -112,18 +92,6 @@ public class DeviceServiceNodeViewModel : FlowNodeViewModel
         WriteOutput("Partitions", string.Join('\n', partitions.Select(entry => $"{entry.Name}={entry.Size}")));
         WriteOutput("Entries", (IReadOnlyList<object?>)[.. partitions.Select(entry => (object?)$"{entry.Name}={entry.Size}")]);
         WriteOutput("Names", (IReadOnlyList<object?>)[.. partitions.Select(entry => (object?)entry.Name)]);
-    }
-
-    private async Task ExecuteShellCommandAsync(INodeExecutionContext context)
-    {
-        var device = RequireDevice(context);
-        var command = Text(ReadInput("Command"));
-        if (string.IsNullOrWhiteSpace(command))
-        {
-            throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Device_InvalidInput"));
-        }
-        var output = await _gateway.ShellAsync(device, command, context.CancellationToken).ConfigureAwait(false);
-        WriteOutput("Output", output);
     }
 
     private DetectedDevice RequireDevice(INodeExecutionContext context)

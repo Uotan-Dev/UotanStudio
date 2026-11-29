@@ -72,20 +72,25 @@ public partial class NodeEditorViewModel
     internal void RefreshVisibleToolbox()
     {
         var keyword = (SearchText ?? string.Empty).Trim();
+        var allowDeviceModification = SettingsPersistenceService.Instance.LoadSettings().AllowDeviceModification;
+        static bool IsAllowed(NodeToolboxItem item, bool allow)
+            => allow || !item.Capabilities.HasFlag(NodeCapability.MutatesDevice);
         VisibleToolboxItems.Clear();
         var byKey = ToolboxItems.ToDictionary(item => item.TypeKey, StringComparer.Ordinal);
         var favorites = _favoriteNodeTypes.ToHashSet(StringComparer.Ordinal);
 
         foreach (var key in _favoriteNodeTypes.Distinct(StringComparer.Ordinal))
         {
-            if (byKey.TryGetValue(key, out var item) && (keyword.Length == 0 || item.Matches(keyword)))
+            if (byKey.TryGetValue(key, out var item) && IsAllowed(item, allowDeviceModification)
+                && (keyword.Length == 0 || item.Matches(keyword)))
             {
                 VisibleToolboxItems.Add(item);
             }
         }
         foreach (var item in ToolboxItems)
         {
-            if (favorites.Contains(item.TypeKey) || (keyword.Length != 0 && !item.Matches(keyword)))
+            if (!IsAllowed(item, allowDeviceModification) || favorites.Contains(item.TypeKey)
+                || (keyword.Length != 0 && !item.Matches(keyword)))
             {
                 continue;
             }
@@ -101,7 +106,8 @@ public partial class NodeEditorViewModel
         favoritesGroup.Items.Clear();
         foreach (var key in _favoriteNodeTypes.Distinct(StringComparer.Ordinal))
         {
-            if (byKey.TryGetValue(key, out var item) && (keyword.Length == 0 || item.Matches(keyword)))
+            if (byKey.TryGetValue(key, out var item) && IsAllowed(item, allowDeviceModification)
+                && (keyword.Length == 0 || item.Matches(keyword)))
             {
                 favoritesGroup.Items.Add(item);
             }
@@ -123,6 +129,7 @@ public partial class NodeEditorViewModel
             group.Items.Clear();
 
             var matchingItems = ToolboxItems
+                .Where(item => IsAllowed(item, allowDeviceModification))
                 .Where(item => categories.Contains(item.CategoryPath, StringComparer.OrdinalIgnoreCase))
                 .Where(item => keyword.Length == 0 || item.Matches(keyword));
 
@@ -186,6 +193,17 @@ public sealed class NodeToolboxItem : ViewModelBase
     public string FamilyName { get; } = string.Empty;
     public bool RequiresConfirmation { get; }
     public NodeCapability Capabilities { get; }
+    public string Description { get; } = string.Empty;
+    public string RiskLabel { get; } = string.Empty;
+    public NodeRiskLevel RiskLevel { get; }
+    public bool IsDestructive { get; }
+    public string DeviceHint { get; } = string.Empty;
+    public bool HasDescription => !string.IsNullOrEmpty(Description);
+    public bool HasRisk => RiskLevel != NodeRiskLevel.None;
+
+    /// <summary>Tooltip combining the stable type key, device requirement and short description.<para>结合稳定类型键、设备要求与简短说明的提示文本。</para></summary>
+    public string ToolboxTooltip => string.Join(Environment.NewLine,
+        new[] { TypeKey, DeviceHint, Description }.Where(part => !string.IsNullOrWhiteSpace(part)));
     public IRelayCommand ToggleFavoriteCommand { get; }
     public IReadOnlyList<NodeToolboxPreset> Presets { get; } = [];
     public bool HasPresets => Presets.Count > 0;
@@ -218,6 +236,23 @@ public sealed class NodeToolboxItem : ViewModelBase
         FamilyName = family == familyKey ? FamilyId : family;
         RequiresConfirmation = descriptor.RequiresConfirmation;
         Capabilities = descriptor.Capabilities;
+        RiskLevel = descriptor.RiskLevel;
+        IsDestructive = descriptor.RiskLevel == NodeRiskLevel.Destructive;
+        var descriptionKey = string.IsNullOrWhiteSpace(descriptor.DescriptionResourceKey)
+            ? "Node_Desc_" + TypeKey.Replace('.', '_')
+            : descriptor.DescriptionResourceKey!;
+        var description = language.GetString(descriptionKey);
+        Description = description == descriptionKey ? string.Empty : description;
+        var risk = RiskLevel switch
+        {
+            NodeRiskLevel.Destructive => "Destructive",
+            NodeRiskLevel.Caution => "Caution",
+            _ => "None"
+        };
+        var riskKey = "Node_Risk_" + risk;
+        var riskLabel = language.GetString(riskKey);
+        RiskLabel = riskLabel == riskKey ? risk : riskLabel;
+        DeviceHint = BuildDeviceHint(descriptor.RequiredDeviceState);
         IsFavorite = isFavorite;
         _keywords = [.. descriptor.SearchKeywords, .. NodeSearchIndex.GetLabels(descriptor.NameResourceKey)];
         ToggleFavoriteCommand = new RelayCommand(() => toggleFavorite?.Invoke(this));
@@ -233,11 +268,53 @@ public sealed class NodeToolboxItem : ViewModelBase
         }
     }
 
-    /// <summary>Finds localized names, technical identities and aliases without depending on the active category.<para>在不依赖当前分类的情况下匹配本地化名称、技术标识与别名。</para></summary>
+    private static string BuildDeviceHint(DeviceRequiredState state)
+    {
+        if (state == DeviceRequiredState.None)
+        {
+            return string.Empty;
+        }
+
+        if (state == DeviceRequiredState.AnyDevice)
+        {
+            return "Any supported device";
+        }
+
+        var transports = new List<string>(6);
+        if (state.HasFlag(DeviceRequiredState.Adb))
+        {
+            transports.Add("ADB");
+        }
+        if (state.HasFlag(DeviceRequiredState.Fastboot))
+        {
+            transports.Add("Fastboot");
+        }
+        if (state.HasFlag(DeviceRequiredState.Edl))
+        {
+            transports.Add("EDL");
+        }
+        if (state.HasFlag(DeviceRequiredState.Rkdl))
+        {
+            transports.Add("RKDL");
+        }
+        if (state.HasFlag(DeviceRequiredState.Mtk))
+        {
+            transports.Add("MTK");
+        }
+        if (state.HasFlag(DeviceRequiredState.Hdc))
+        {
+            transports.Add("HDC");
+        }
+        return transports.Count == 0 ? string.Empty : "Requires " + string.Join(" / ", transports);
+    }
+
+    /// <summary>Finds localized names, descriptions, risk labels, technical identities and aliases without depending on the active category.<para>在不依赖当前分类的情况下匹配本地化名称、说明、风险标签、技术标识与别名。</para></summary>
     /// <param name="keyword">Search text compared case-insensitively.<para>按不区分大小写方式比较的搜索文本。</para></param>
-    /// <returns>True when a name, family or alias contains the keyword.<para>名称、族名或别名包含该关键字时为 True。</para></returns>
+    /// <returns>True when a name, description, risk label, family or alias contains the keyword.<para>名称、说明、风险标签、族名或别名包含该关键字时为 True。</para></returns>
     public bool Matches(string keyword) => Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
         || FamilyName.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+        || Description.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+        || RiskLabel.Contains(keyword, StringComparison.OrdinalIgnoreCase)
         || _keywords.Any(value => value.Contains(keyword, StringComparison.OrdinalIgnoreCase));
 }
 

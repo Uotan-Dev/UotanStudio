@@ -444,6 +444,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         PendingConnection = new PendingConnectionViewModel(this);
         RefreshVisibleToolbox();
         WeakReferenceMessenger.Default.Register<NodeEditorActionMessage>(this, OnNodeEditorAction);
+        WeakReferenceMessenger.Default.Register<DeviceModificationPolicyChangedMessage>(this,
+            (_, _) => OnDescriptorsChanged(this, EventArgs.Empty));
         LanguageService.Instance.LanguageChanged += OnLanguageChanged;
         NodeFactoryRegistrar.DescriptorsChanged += OnDescriptorsChanged;
     }
@@ -1623,7 +1625,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
 
     private static WorkflowRuntime BuildEditableGraph(WorkflowSnapshot snapshot, bool restoreInstanceIds)
     {
-        var graph = WorkflowRuntimeBuilder.Build(snapshot, preserveUnknown: true, restoreInstanceIds,
+        var graph = WorkflowRuntimeBuilder.Build(snapshot, restoreInstanceIds,
             canvasIdentityComparison: true);
         if (graph.Errors.Count > 0)
         {
@@ -1669,6 +1671,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         NodeFactoryRegistrar.DescriptorsChanged -= OnDescriptorsChanged;
         PluginWorkspace.Dispose();
         WeakReferenceMessenger.Default.Unregister<NodeEditorActionMessage>(this);
+        WeakReferenceMessenger.Default.Unregister<DeviceModificationPolicyChangedMessage>(this);
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _runCts?.Cancel();

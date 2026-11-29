@@ -341,7 +341,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Packing Settings</value>
   </data>
   <data name="Menu_WindowPlugins" xml:space="preserve">
-    <value>Plugins</value>
+    <value>Automation Flows</value>
   </data>
   <data name="Menu_WindowImages" xml:space="preserve">
     <value>Images</value>
@@ -455,7 +455,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Key manager</value>
   </data>
   <data name="Menu_VisualPluginManager" xml:space="preserve">
-    <value>Plugin manager</value>
+    <value>Automation Flow Manager</value>
   </data>
   <data name="Menu_ApkSigner" xml:space="preserve">
     <value>Application signer</value>
@@ -479,7 +479,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Refresh</value>
   </data>
   <data name="Plugin_Empty" xml:space="preserve">
-    <value>No visual plugins are installed.</value>
+    <value>No automation flows are installed.</value>
   </data>
   <data name="Plugin_SelectHint" xml:space="preserve">
     <value>Select a package to view its details.</value>
@@ -506,7 +506,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Remove</value>
   </data>
   <data name="Plugin_RemoveConfirm" xml:space="preserve">
-    <value>Remove “{0}” from installed visual plugins?</value>
+    <value>Remove “{0}” from installed automation flows?</value>
   </data>
   <data name="Plugin_Id" xml:space="preserve">
     <value>Identifier</value>
@@ -527,10 +527,10 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Diagnostics</value>
   </data>
   <data name="Plugin_Installed" xml:space="preserve">
-    <value>Visual plugin installed</value>
+    <value>Automation flow installed</value>
   </data>
   <data name="Plugin_Removed" xml:space="preserve">
-    <value>Visual plugin removed</value>
+    <value>Automation flow removed</value>
   </data>
   <data name="Plugin_TemplateApplied" xml:space="preserve">
     <value>Template added to the node canvas</value>
@@ -539,7 +539,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>The node editor is not available.</value>
   </data>
   <data name="Plugin_OperationFailed" xml:space="preserve">
-    <value>Plugin operation failed: {0}</value>
+    <value>Automation flow operation failed: {0}</value>
   </data>
   <data name="Keys_Search" xml:space="preserve">
     <value>Search name, purpose or fingerprint</value>
@@ -812,13 +812,13 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Publisher trust removed.</value>
   </data>
   <data name="Plugin_PublisherUntrusted" xml:space="preserve">
-    <value>Publisher is not trusted; confirm its fingerprint to activate the plugin.</value>
+    <value>Publisher is not trusted; confirm its fingerprint to activate the automation flow.</value>
   </data>
   <data name="Plugin_PublisherFingerprintChanged" xml:space="preserve">
     <value>Publisher key changed since it was trusted; confirm the new fingerprint.</value>
   </data>
   <data name="Plugin_PermissionMissing" xml:space="preserve">
-    <value>The plugin lacks granted permissions: {0}.</value>
+    <value>The automation flow lacks granted permissions: {0}.</value>
   </data>
   <data name="Plugin_PermissionsNone" xml:space="preserve">
     <value>None</value>
@@ -848,7 +848,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>install packages on devices</value>
   </data>
   <data name="Plugin_InstallTitle" xml:space="preserve">
-    <value>Install plugin</value>
+    <value>Install automation flow</value>
   </data>
   <data name="Plugin_InstallTrustPrompt" xml:space="preserve">
     <value>&apos;{0}&apos; is signed by {1} ({2}). Requested permissions: {3}. Trust this publisher and install?</value>
@@ -860,7 +860,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>&apos;{0}&apos; is signed by {1}, but fingerprint {2} differs from the trusted key. Confirm the new key and install? Requested permissions: {3}.</value>
   </data>
   <data name="Plugin_InstallUnsignedTitle" xml:space="preserve">
-    <value>Install unsigned plugin</value>
+    <value>Install unsigned automation flow</value>
   </data>
   <data name="Plugin_InstallUnsignedPrompt" xml:space="preserve">
     <value>&apos;{0}&apos; is not signed, so its publisher cannot be verified. Install it locally and grant these permissions anyway: {1}?</value>
@@ -1002,5 +1002,47 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   </data>
   <data name="Menu_CheckUpdate" xml:space="preserve">
     <value>Check for Updates...</value>
+  </data>
+  <data name="FlowManager_Tab_Flows" xml:space="preserve">
+    <value>Automation Flows</value>
+  </data>
+  <data name="FlowManager_Tab_Nodes" xml:space="preserve">
+    <value>Node Catalog</value>
+  </data>
+  <data name="FlowManager_AllowDeviceModification" xml:space="preserve">
+    <value>Allow device modification</value>
+  </data>
+  <data name="FlowManager_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="FlowManager_RenamePlaceholder" xml:space="preserve">
+    <value>New name</value>
+  </data>
+  <data name="FlowManager_Renamed" xml:space="preserve">
+    <value>Automation flow renamed</value>
+  </data>
+  <data name="FlowManager_Node_Search" xml:space="preserve">
+    <value>Search nodes</value>
+  </data>
+  <data name="FlowManager_Node_Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="FlowManager_Node_Permissions" xml:space="preserve">
+    <value>Permissions / risk / endpoints</value>
+  </data>
+  <data name="FlowManager_Node_Inputs" xml:space="preserve">
+    <value>Expected inputs</value>
+  </data>
+  <data name="FlowManager_Node_Outputs" xml:space="preserve">
+    <value>Expected outputs</value>
+  </data>
+  <data name="FlowManager_Node_NoDevice" xml:space="preserve">
+    <value>No device required</value>
+  </data>
+  <data name="FlowManager_Node_AnyDevice" xml:space="preserve">
+    <value>Any supported device</value>
+  </data>
+  <data name="FlowManager_BuiltIn" xml:space="preserve">
+    <value>Built-in</value>
   </data>
 </root>

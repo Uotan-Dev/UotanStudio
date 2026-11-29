@@ -17,9 +17,9 @@ public static class DeviceProtocolNodeSpecs
     [
         .. DeviceEdlNodeViewModel.Specs,
         .. DeviceRkdlNodeViewModel.Specs,
-        .. DeviceAdbNodeViewModel.Specs,
-        .. DeviceWaitNodeViewModel.Specs,
-        .. DeviceFastbootNodeViewModel.Specs
+        .. DeviceFileTransferNodeViewModel.Specs,
+        .. DeviceShellNodeViewModel.Specs,
+        .. DeviceWaitNodeViewModel.Specs
     ];
 
     /// <summary>

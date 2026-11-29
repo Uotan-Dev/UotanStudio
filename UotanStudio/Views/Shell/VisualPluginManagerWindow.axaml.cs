@@ -154,6 +154,7 @@ public partial class VisualPluginManagerWindow : Window
 
     private void RefreshClick(object? sender, RoutedEventArgs e) => Model.Refresh();
 
+
     private void UseTemplateClick(object? sender, RoutedEventArgs e)
     {
         if (Model.SelectedPlugin is not { Package.Kind: VisualPluginKind.WorkflowTemplate } registration) return;
