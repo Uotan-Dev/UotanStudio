@@ -157,15 +157,14 @@ sealed class Program
 
         App.StartupFiles = [.. args.Where(File.Exists)];
 
-        // A plain GUI launch joins the running desktop instance: the first process owns the per-user lock and
-        // receives later launches over a named pipe, so double-clicking a file opens it in the existing window.
-        // Companion MCP launches keep their own process because they own the client's stdio channel.
-        // <para>普通 GUI 启动加入正在运行的桌面实例：首个进程持有按用户锁并经命名管道接收后续启动，
-        // 因此双击文件会打开到现有窗口。MCP 伴随模式保持独立进程，因为它独占客户端的 stdio 通道。</para>
         if (!Mcp.McpLauncher.IsCompanionRequested(args))
         {
-            var relay = Services.Launch.DesktopInstanceRelay.Start(App.StartupFiles, App.StartupScreenMirrorSerial);
-            if (relay is null)
+            var hasForwardedLaunch = App.StartupFiles.Length > 0 ||
+                !string.IsNullOrWhiteSpace(App.StartupScreenMirrorSerial);
+            var relay = hasForwardedLaunch
+                ? Services.Launch.DesktopInstanceRelay.Start(App.StartupFiles, App.StartupScreenMirrorSerial)
+                : Services.Launch.DesktopInstanceRelay.StartPrimary();
+            if (relay is null && hasForwardedLaunch)
             {
                 return 0;
             }

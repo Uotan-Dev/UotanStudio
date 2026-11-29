@@ -64,13 +64,30 @@ public sealed class DesktopInstanceRelay : IDisposable
     public static DesktopInstanceRelay? Start(IReadOnlyList<string> files, string? screenMirrorSerial)
         => StartInDirectory(AppPaths.Root, files, screenMirrorSerial);
 
+    /// <summary>
+    /// Starts the primary desktop listener without forwarding a plain GUI launch.
+    /// <para>启动主桌面监听器，不转发普通 GUI 启动。</para>
+    /// </summary>
+    /// <returns>The primary relay when this process acquired the lock; otherwise <see langword="null"/>.<para>本进程取得锁时返回主实例中继；否则返回 <see langword="null"/>。</para></returns>
+    public static DesktopInstanceRelay? StartPrimary()
+        => StartPrimaryInDirectory(AppPaths.Root);
+
     /// <summary>Starts coordination in an explicit state directory; used by tests.<para>在显式状态目录中启动协调；供测试使用。</para></summary>
     /// <param name="directory">The directory holding the lock and pipe-name files.<para>承载锁与管道名文件的目录。</para></param>
     /// <param name="files">The launch files to open in the primary instance.<para>要在主实例中打开的启动文件。</para></param>
     /// <param name="screenMirrorSerial">The screen-mirror serial carried by the launch, or null.<para>启动携带的投屏序列号；无则为 null。</para></param>
     /// <returns>The primary relay, or null when the launch was forwarded.<para>主实例中继；转发成功时为 null。</para></returns>
     internal static DesktopInstanceRelay? StartInDirectory(string directory, IReadOnlyList<string> files, string? screenMirrorSerial)
-        => StartCore(directory, new DesktopLaunchRequest([.. files], screenMirrorSerial));
+        => StartCore(directory, new DesktopLaunchRequest([.. files], screenMirrorSerial), forwardExisting: true);
+
+    /// <summary>
+    /// Starts the listener for the first desktop instance without forwarding or rejecting later GUI launches.
+    /// <para>为首个桌面实例启动监听器；不转发也不拒绝后续 GUI 启动。</para>
+    /// </summary>
+    /// <param name="directory">The directory holding the lock and pipe-name files.<para>承载锁与管道名文件的目录。</para></param>
+    /// <returns>The primary relay when this process acquired the lock; otherwise <see langword="null"/>.<para>本进程取得锁时返回主实例中继；否则返回 <see langword="null"/>。</para></returns>
+    internal static DesktopInstanceRelay? StartPrimaryInDirectory(string directory)
+        => StartCore(directory, new DesktopLaunchRequest([], null), forwardExisting: false);
 
     /// <summary>
     /// Registers the handler that receives forwarded launches. Requests that arrived before registration are
@@ -118,7 +135,7 @@ public sealed class DesktopInstanceRelay : IDisposable
         _lockFile?.Dispose();
     }
 
-    private static DesktopInstanceRelay? StartCore(string directory, DesktopLaunchRequest request)
+    private static DesktopInstanceRelay? StartCore(string directory, DesktopLaunchRequest request, bool forwardExisting)
     {
         try
         {
@@ -135,6 +152,11 @@ public sealed class DesktopInstanceRelay : IDisposable
         if (TryAcquire(lockPath, out var lockFile))
         {
             return CreatePrimary(directory, lockFile!);
+        }
+
+        if (!forwardExisting)
+        {
+            return new DesktopInstanceRelay(null, null, null);
         }
 
         if (TryForward(directory, request))

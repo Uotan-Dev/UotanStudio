@@ -31,6 +31,18 @@ public class DesktopInstanceRelayTests
     }
 
     [Fact]
+    public void StartPrimaryInDirectory_WhenAnotherPrimaryExists_StartsIndependentInstance()
+    {
+        using var temp = new TempDirectory();
+        using var primary = DesktopInstanceRelay.StartPrimaryInDirectory(temp.Path);
+
+        Assert.NotNull(primary);
+        using var secondary = DesktopInstanceRelay.StartPrimaryInDirectory(temp.Path);
+
+        Assert.NotNull(secondary);
+    }
+
+    [Fact]
     public async Task StartInDirectory_SecondLaunch_ForwardsFilesAndMirrorToPrimary()
     {
         using var temp = new TempDirectory();
