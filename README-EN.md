@@ -2,7 +2,10 @@
 
 <div id="header" align="center">
  <img src="UotanStudio/Assets/UotanStudio.png" alt="UotanStudio logo" width="160"/>
- <h3><span style="color:#FF5F17">Uotan</span>Studio</h3>
+ <br/>
+ <br/>
+ <img src=".github/assets/uotanstudio-wordmark-light.png#gh-light-mode-only" alt="UotanStudio" width="300"/>
+ <img src=".github/assets/uotanstudio-wordmark-dark.png#gh-dark-mode-only" alt="UotanStudio" width="300"/>
  <h4><i>An IDE for firmware editing, device flashing and node-based automation</i></h4>
  <div id="badges">
   <a href="https://www.uotan.cn/">
