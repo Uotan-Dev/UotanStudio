@@ -205,7 +205,8 @@ internal sealed class AdbConnection : IDisposable
             Send(AdbMessaging.BuildConnect());
         }
         catch (Exception ex) when ((ex is System.ComponentModel.Win32Exception or IOException)
-            && _transport is UsbDeviceTransport { Session.ResetReenumeratesDevice: false })
+            && _transport is UsbDeviceTransport { Session.ResetReenumeratesDevice: false }
+            && Volatile.Read(ref _connected))
         {
             _transport.Reset();
             Send(AdbMessaging.BuildConnect());
@@ -236,7 +237,8 @@ internal sealed class AdbConnection : IDisposable
             await SendAsync(AdbMessaging.BuildConnect(), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when ((ex is System.ComponentModel.Win32Exception or IOException)
-            && _transport is UsbDeviceTransport { Session.ResetReenumeratesDevice: false })
+            && _transport is UsbDeviceTransport { Session.ResetReenumeratesDevice: false }
+            && Volatile.Read(ref _connected))
         {
             _transport.Reset();
             await SendAsync(AdbMessaging.BuildConnect(), cancellationToken).ConfigureAwait(false);
