@@ -772,26 +772,28 @@ internal static class DevicePropertyReader
     }
 
     /// <summary>
-    /// Replaces the resolved slot label with the A-only label when the device reports a single boot slot. A
-    /// single-slot device has no counterpart partition, so reporting a bare A or B would wrongly suggest a
-    /// switchable slot; the A-only label states that the device has only the one slot the label already names.
-    /// The count is the decisive signal: without <c>ohos.boot.bootslots</c> the resolved label is kept as is, so
-    /// a device that never reports the count is never relabelled. The update partition type is not used here
-    /// because it describes the payload format rather than how many slots the device actually has.
-    /// <para>设备报告单个启动槽位时，把已解析的槽位标签换成 A-only 标签。单槽设备没有对应分区，只报 A 或 B 会
-    /// 误示槽位可切换；A-only 标签说明设备只有该标签已经指明的那个槽位。数量是决定性信号：缺少
-    /// <c>ohos.boot.bootslots</c> 时保留原标签，因此从不上报数量的设备不会被改写标签。此处不使用升级分区类型，
-    /// 因为该类型描述的是 payload 形态而不是设备实际有多少个槽位。</para>
+    /// Replaces the resolved slot label with the A-only label unless the device reports more than one boot slot.
+    /// A single-slot device has no counterpart partition, so reporting a bare A or B would wrongly suggest a
+    /// switchable slot; the A-only label states that the device has only the one slot it runs from. A dump that
+    /// does not report <c>ohos.boot.bootslots</c> at all is treated the same way, because a device that cannot
+    /// name its slot count is not one this tool may offer a switch on. Only a count of two or more keeps the
+    /// parsed Slot A or Slot B. The update partition type is not used here because it describes the payload
+    /// format rather than how many slots the device actually has.
+    /// <para>除非设备报告多于一个启动槽位，否则把已解析的槽位标签换成 A-only 标签。单槽设备没有对应分区，
+    /// 只报 A 或 B 会误示槽位可切换；A-only 标签说明设备只有一个运行槽位。完全没有报告
+    /// <c>ohos.boot.bootslots</c> 的转储按同样方式处理，因为无法说明槽位数量的设备不是本工具可以为其提供切换的
+    /// 对象。只有数量为两个及以上时才保留已解析的 Slot A 或 Slot B。此处不使用升级分区类型，因为该类型描述的
+    /// 是 payload 形态而不是设备实际有多少个槽位。</para>
     /// </summary>
     /// <param name="slotLabel">Resolved slot label from the same dump.<para>同一次转储解析出的槽位标签。</para></param>
     /// <param name="bootSlots">Raw <c>ohos.boot.bootslots</c> value, or "--" when absent.<para>原始 <c>ohos.boot.bootslots</c> 值；缺失时为 "--"。</para></param>
     /// <param name="getString">Resolves a localized resource key into display text.<para>将本地化资源键解析为显示文本。</para></param>
-    /// <returns>The A-only label for a single-slot device, otherwise the resolved slot label.<para>单槽设备返回 A-only 标签，否则返回已解析的槽位标签。</para></returns>
+    /// <returns>The resolved slot label only for two or more boot slots, otherwise the A-only label.<para>仅在两个及以上启动槽位时返回已解析的槽位标签，否则返回 A-only 标签。</para></returns>
     internal static string ResolveSlotLabel(string slotLabel, string bootSlots, Func<string, string> getString)
         => int.TryParse(bootSlots.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var slots)
-            && slots == 1
-                ? getString("Device_SlotAOnly")
-                : slotLabel;
+            && slots > 1
+                ? slotLabel
+                : getString("Device_SlotAOnly");
 
     /// <summary>
     /// Reads the main display resolution from a DisplayManagerService dump.
