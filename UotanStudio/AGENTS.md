@@ -66,4 +66,4 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 ```
 
 - 触摸全局窗口、Dock、XAML 渲染或真实 FolderPicker 的改动没有可靠的自动化覆盖，必须人工验证，不能把编译通过写成界面已验证。
-- `UotanStudio.Tests.Services` 里的 `WorkspaceDockEmptyDocumentPaneTests` 与 `WorkspaceDockWindowLifetimeTests` 在整命名空间并行跑时稳定失败 2–3 项（单跑各自全通过），所以不要把它整段当作门禁；需要时按类单跑。
+- 共享 `WorkspacePanelService` 单例的 Dock 测试统一登记在禁用并行的 `Workspace panel state` 集合中，并在用例前后重置面板注册表；`UotanStudio.Tests.Services` 整命名空间可以直接作为门禁，无需按类单跑。
