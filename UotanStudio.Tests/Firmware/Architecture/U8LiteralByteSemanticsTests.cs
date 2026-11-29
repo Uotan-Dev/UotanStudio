@@ -38,6 +38,11 @@ public partial class U8LiteralByteSemanticsTests
                     {
                         offenders.Add($"{Path.GetRelativePath(repositoryRoot, file)}:{lineNumber}: {escape} inside {literal.Value}");
                     }
+
+                    foreach (var escape in ReadEscapedBackslashEscapes(literal.Groups[1].Value))
+                    {
+                        offenders.Add($"{Path.GetRelativePath(repositoryRoot, file)}:{lineNumber}: {escape} inside {literal.Value}");
+                    }
                 }
             }
         }
@@ -45,9 +50,10 @@ public partial class U8LiteralByteSemanticsTests
         Assert.True(inspected > 0, "The scan found no u8 literals, so it never reached the repository sources.");
         Assert.True(
             offenders.Count == 0,
-            "A u8 literal must not use an escape wider than one byte. High bytes belong in a byte collection "
-            + "expression such as [0xD0, 0x0D, 0xFE, 0xED], and 0x7F belongs in the fixed-width \\u form. "
-            + "Offenders:\n" + string.Join("\n", offenders));
+            "A u8 literal must not use an escape wider than one byte, and an escaped backslash followed by an "
+            + "escape form (\\x, \\u) encodes those characters literally instead of the intended bytes. High bytes "
+            + "belong in a byte collection expression such as [0xD0, 0x0D, 0xFE, 0xED], and 0x7F belongs in the "
+            + "fixed-width \\u form. Offenders:\n" + string.Join("\n", offenders));
     }
 
     [Fact]
@@ -62,6 +68,24 @@ public partial class U8LiteralByteSemanticsTests
         Assert.Empty(ReadWideEscapes(@"adb pair client\0"));
         Assert.Empty(ReadWideEscapes(@"\0.text\0.strtab"));
         Assert.Empty(ReadWideEscapes(@"C:\\x7fELF"));
+        Assert.Empty(ReadEscapedBackslashEscapes(@"PK\x03\x04"));
+        Assert.Empty(ReadEscapedBackslashEscapes(@"\x00\x7F"));
+    }
+
+    private static IEnumerable<string> ReadEscapedBackslashEscapes(string content)
+    {
+        for (var index = 0; index < content.Length - 2; index++)
+        {
+            if (content[index] != '\\' || content[index + 1] != '\\')
+            {
+                continue;
+            }
+
+            if (content[index + 2] is 'x' or 'u' or 'U')
+            {
+                yield return content.Substring(index, 3);
+            }
+        }
     }
 
     private static IEnumerable<string> ReadWideEscapes(string content)

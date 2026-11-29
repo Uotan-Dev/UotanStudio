@@ -16,7 +16,7 @@ internal sealed class SonyFtfFormatHandler : IReadonlyFormatHandler
 
     public bool CanHandle(string filePath)
     {
-        if (!HeaderProbe.ProbeMagic(filePath, 4, 0, "PK\\x03\\x04"u8)) return false;
+        if (!HeaderProbe.ProbeMagic(filePath, 4, 0, "PK\x03\x04"u8)) return false;
         try
         {
             using var archive = ZipContainer.OpenRead(filePath, new(MaximumEntries, MaximumEntryBytes, MaximumTotalBytes));
