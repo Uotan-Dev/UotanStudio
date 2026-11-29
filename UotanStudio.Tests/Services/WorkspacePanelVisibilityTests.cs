@@ -3,7 +3,6 @@ using Dock.Model.Core;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Services.Workspace;
 using UotanStudio.ViewModels.Settings;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.Views.Workspace;
 using Xunit;
 

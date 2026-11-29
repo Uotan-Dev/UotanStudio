@@ -36,6 +36,19 @@ public enum FlashRowState
 }
 
 /// <summary>
+/// The fastboot userspace group represented by a TXT row.
+/// <para>TXT 条目所属的 fastboot 用户空间分组。</para>
+/// </summary>
+public enum FlashTxtMode
+{
+    /// <summary>Bootloader fastboot. <para>Bootloader fastboot。</para></summary>
+    Fastboot,
+
+    /// <summary>Userspace fastbootd. <para>用户空间 fastbootd。</para></summary>
+    Fastbootd
+}
+
+/// <summary>
 /// A single partition row on the flash page: selection state, fastboot command, partition name, size and image file.
 /// <para>烧录页面的单个分区条目：勾选状态、fastboot 命令、分区名、大小与镜像文件。</para>
 /// </summary>
@@ -45,6 +58,14 @@ public sealed partial class FlashPartitionEntry : ObservableObject
     /// <para>导入脚本行所表示的显式操作；没有则为空。</para>
     /// </summary>
     public FlashStep? Step { get; set; }
+
+    /// <summary>TXT fastboot mode for this row; non-TXT rows use the default bootloader group.
+    /// <para>该行的 TXT fastboot 模式；非 TXT 行使用默认 bootloader 分组。</para></summary>
+    public FlashTxtMode TxtMode { get; set; } = FlashTxtMode.Fastboot;
+
+    /// <summary>Whether this row originated from a TXT fastboot manifest.
+    /// <para>该条目是否来自 TXT fastboot 指导文件。</para></summary>
+    public bool IsTxtRow { get; set; }
     /// <summary>
     /// Whether the row is a package script step — a boot-chain <c>stage</c> transfer or a storage-phase OEM write —
     /// rather than a storage partition target. Its check box is disabled and the storage selection sets skip it,
@@ -703,9 +724,14 @@ public sealed partial class FlashViewModel : ObservableObject
     private void RefreshVisiblePartitions()
     {
         var query = SearchText.Trim();
-        VisiblePartitions.Replace(query.Length == 0
+        var filtered = query.Length == 0
             ? Partitions
-            : Partitions.Where(entry => entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase)));
+            : Partitions.Where(entry => entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+        var ordered = filtered.Any(entry => entry.IsTxtRow)
+            ? filtered.OrderBy(entry => entry.IsTxtRow ? entry.TxtMode : FlashTxtMode.Fastboot)
+                .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            : filtered;
+        VisiblePartitions.Replace(ordered);
 
         HasVisiblePartitions = VisiblePartitions.Count > 0;
         UpdateSelectionState();

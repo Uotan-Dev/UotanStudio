@@ -28,7 +28,6 @@ using UotanStudio.UiAbstractions;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Shell;
 using UotanStudio.Views;
-using UotanStudio.Views.Shell;
 
 namespace UotanStudio;
 

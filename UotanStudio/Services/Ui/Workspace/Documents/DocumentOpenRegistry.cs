@@ -9,7 +9,6 @@ using UotanStudio.UiAbstractions;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Editors;
 using UotanStudio.ViewModels.Editors.MultiColumnBrowser;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Shell.ScreenMirror;
 
 namespace UotanStudio.Services.Ui.Workspace.Documents;

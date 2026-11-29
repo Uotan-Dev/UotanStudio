@@ -4,7 +4,6 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Messages;
 using UotanStudio.ViewModels;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.Views.Delivery;
 
 namespace UotanStudio.Views;

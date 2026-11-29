@@ -1,11 +1,8 @@
 using System.Collections.Frozen;
 using Avalonia.Controls;
-using UotanStudio.ViewModels.Delivery;
 using UotanStudio.ViewModels.Editors;
 using UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 using UotanStudio.ViewModels.Settings;
-using UotanStudio.ViewModels.Shell;
-using UotanStudio.ViewModels.Shell.Devices;
 using UotanStudio.ViewModels.Shell.ScreenMirror;
 using UotanStudio.ViewModels.Workspace;
 using UotanStudio.Views.Delivery;
@@ -14,7 +11,6 @@ using UotanStudio.Views.Editors.MultiColumnBrowser;
 using UotanStudio.Views.Flash;
 using UotanStudio.Views.Nodes;
 using UotanStudio.Views.Settings;
-using UotanStudio.Views.Shell;
 using UotanStudio.Views.Shell.ScreenMirror;
 using UotanStudio.Views.Workspace;
 

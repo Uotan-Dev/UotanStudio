@@ -12,7 +12,6 @@ using UotanStudio.Services.Workspace;
 using UotanStudio.UiAbstractions;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Settings;
-using UotanStudio.ViewModels.Shell.Devices;
 using UotanStudio.ViewModels.Workspace;
 using UotanStudio.Views.Controls;
 

@@ -267,6 +267,10 @@ public sealed partial class FlashViewModel
                 new FilePickerFileType(_localizer.GetString("Flash_RkConfigFileType"))
                 {
                     Patterns = ["*.cfg"]
+                },
+                new FilePickerFileType("Fastboot TXT (*.txt)")
+                {
+                    Patterns = ["*fastboot*.txt", "*flashall*.txt"]
                 }
             ]
         });
@@ -541,6 +545,27 @@ public sealed partial class FlashViewModel
             {
                 AppendLog(string.Format(CultureInfo.InvariantCulture,
                     _localizer.GetString("Flash_FolderPath"), path));
+                var txtFiles = Directory.EnumerateFiles(path, "*.txt", SearchOption.TopDirectoryOnly)
+                    .Where(file => Path.GetFileName(file).Contains("fastboot", StringComparison.OrdinalIgnoreCase) ||
+                                   Path.GetFileName(file).Contains("flashall", StringComparison.OrdinalIgnoreCase))
+                    .Where(file => !LooksLikeScatter(file))
+                    .Order(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                if (txtFiles.Length > 0)
+                {
+                    var txtRows = new List<FlashPartitionEntry>();
+                    foreach (var txtFile in txtFiles)
+                    {
+                        var parsed = ParseManifestText(txtFile, await File.ReadAllLinesAsync(txtFile, cancellation.Token),
+                            out var codeName, out var requiresFastbootd);
+                        _requiredCodeName ??= codeName;
+                        _requiresFastbootd |= requiresFastbootd;
+                        txtRows.AddRange(parsed);
+                    }
+                    Partitions.Apply(0, txtRows.OrderBy(row => row.TxtMode).ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray());
+                    AppendFolderLoadResult(path, Partitions.Count);
+                    return;
+                }
                 var (folderKind, folderDocument) = ClassifyFolder(path);
                 switch (folderKind)
                 {
@@ -4148,7 +4173,9 @@ public sealed partial class FlashViewModel
         }
         var selected = Partitions.Where(entry => entry.IsSelected &&
             IsWritableEntry(entry) &&
-            (!erase || entry.Name != "reboot" && entry.EffectiveCommand is not ("set_active" or "reboot" or "wipe_super"))).ToArray();
+            (!erase || entry.Name != "reboot" && entry.EffectiveCommand is not ("set_active" or "reboot" or "wipe_super")))
+            .OrderBy(entry => entry.TxtMode)
+            .ToArray();
         if (selected.Length == 0) return;
         var rkForceAddress = device.Protocol == DeviceProtocolKind.Rkdl && RkForceAddress;
         var rkParameterPath = device.Protocol == DeviceProtocolKind.Rkdl && !rkForceAddress
@@ -4401,6 +4428,22 @@ public sealed partial class FlashViewModel
                 return;
             }
             var target = new DeviceInfo(device);
+            var hasTxtRows = selected.Any(entry => entry.IsTxtRow);
+            var deviceIsFastbootd = false;
+            if (hasTxtRows)
+            {
+                var userspace = await FlashService.Default.GetDevicePropertyAsync(target, "is-userspace", cancellation.Token);
+                deviceIsFastbootd = userspace.Success && userspace.Summary.Equals("is-userspace=yes", StringComparison.OrdinalIgnoreCase);
+                if (deviceIsFastbootd)
+                {
+                    selected = selected.Where(entry => !entry.IsTxtRow || entry.TxtMode == FlashTxtMode.Fastbootd).ToArray();
+                }
+            }
+            if (selected.Length == 0)
+            {
+                AppendLog(language.GetString("Flash_ModeMismatch"));
+                return;
+            }
             if (_requiredCodeName is { } required)
             {
                 var product = await FlashService.Default.GetDevicePropertyAsync(target, "product", cancellation.Token);
@@ -4411,7 +4454,7 @@ public sealed partial class FlashViewModel
                     return;
                 }
             }
-            if (_requiresFastbootd)
+            if (_requiresFastbootd && !hasTxtRows)
             {
                 var userspace = await FlashService.Default.GetDevicePropertyAsync(target, "is-userspace", cancellation.Token);
                 if (!userspace.Success || !userspace.Summary.Equals("is-userspace=yes", StringComparison.OrdinalIgnoreCase))
@@ -4496,8 +4539,16 @@ public sealed partial class FlashViewModel
                 AppendLog($"{language.GetString("Flash_DeleteCow")}: {count}");
             }
             var succeeded = true;
+            var switchedToFastbootd = deviceIsFastbootd;
             foreach (var entry in selected)
             {
+                if (entry.IsTxtRow && entry.TxtMode == FlashTxtMode.Fastbootd && !switchedToFastbootd)
+                {
+                    AppendLog(language.GetString("Flash_RequiresFastbootd"));
+                    await FastbootStepService.RebootAsync(device, "fastboot", cancellation.Token);
+                    await Task.Delay(TimeSpan.FromSeconds(2), cancellation.Token);
+                    switchedToFastbootd = true;
+                }
                 if (cancellation.IsCancellationRequested)
                 {
                     AppendLog(language.GetString("Flash_Canceled"));
@@ -7053,6 +7104,9 @@ public sealed partial class FlashViewModel
     {
         var scriptDir = Path.GetDirectoryName(path) ?? string.Empty;
         var txtRows = new List<FlashPartitionEntry>();
+        var txtMode = Path.GetFileNameWithoutExtension(path).Contains("fastbootd", StringComparison.OrdinalIgnoreCase)
+            ? FlashTxtMode.Fastbootd
+            : FlashTxtMode.Fastboot;
         codeName = null;
         requiresFastbootd = false;
 
@@ -7067,9 +7121,12 @@ public sealed partial class FlashViewModel
                 codeName = trimmedLine["codename:".Length..].Trim();
                 continue;
             }
-            if (trimmedLine.Equals("mode:fastbootd", StringComparison.OrdinalIgnoreCase))
+            if (trimmedLine.StartsWith("mode:", StringComparison.OrdinalIgnoreCase))
             {
-                requiresFastbootd = true;
+                txtMode = trimmedLine["mode:".Length..].Trim().Equals("fastbootd", StringComparison.OrdinalIgnoreCase)
+                    ? FlashTxtMode.Fastbootd
+                    : FlashTxtMode.Fastboot;
+                requiresFastbootd |= txtMode == FlashTxtMode.Fastbootd;
                 continue;
             }
 
@@ -7154,8 +7211,12 @@ public sealed partial class FlashViewModel
             txtRows.Add(new FlashPartitionEntry
             {
                 Step = step,
+                TxtMode = txtMode,
+                IsTxtRow = true,
                 Name = cleanName,
                 Size = sizeStr,
+                StorageMedium = txtMode == FlashTxtMode.Fastbootd ? "fastbootd" : "fastboot",
+                Offset = string.Empty,
                 Command = command.Replace(" ", ""),
                 AcceptsFile = FlashPartitionEntry.CommandTakesFile(command),
                 FileName = fileName,

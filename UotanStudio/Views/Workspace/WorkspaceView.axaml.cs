@@ -10,7 +10,6 @@ using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.ViewModels;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Workspace;
 using UotanStudio.Views.Controls;
 

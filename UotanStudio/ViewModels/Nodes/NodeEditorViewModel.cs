@@ -9,7 +9,6 @@ using UotanStudio.Services;
 using UotanStudio.Services.Projects;
 using UotanStudio.Services.Ui.Projects;
 using UotanStudio.Services.VisualPlugins;
-using UotanStudio.ViewModels.Shell;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Nodes.EditorCommands;
