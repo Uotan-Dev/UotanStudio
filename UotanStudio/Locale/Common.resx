@@ -3259,6 +3259,9 @@ Continue?</value>
   <data name="Common_Cancelling" xml:space="preserve">
     <value>Cancelling…</value>
   </data>
+  <data name="Common_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
   <data name="ImageView_Refreshing" xml:space="preserve">
     <value>Refreshing images</value>
   </data>
@@ -3956,12 +3959,6 @@ Continue?</value>
   </data>
   <data name="RegexGenerator_Copy" xml:space="preserve">
     <value>Copy</value>
-  </data>
-  <data name="RegexGenerator_Copied" xml:space="preserve">
-    <value>Copied to clipboard</value>
-  </data>
-  <data name="RegexGenerator_EmptyInput" xml:space="preserve">
-    <value>Please enter source data and find content</value>
   </data>
   <data name="RegexGenerator_NoMatchFallback" xml:space="preserve">
     <value>Find content not found in source data; generated escaped literal pattern</value>

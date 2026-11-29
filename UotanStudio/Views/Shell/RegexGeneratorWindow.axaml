@@ -23,7 +23,7 @@
   </Window.Styles>
 
   <Grid Margin="20,44,20,16"
-        RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto"
+        RowDefinitions="Auto,*,Auto,Auto,Auto,Auto"
         ColumnDefinitions="*,Auto"
         RowSpacing="6" ColumnSpacing="10">
     <!-- 原始数据 -->
@@ -61,12 +61,21 @@
             HorizontalContentAlignment="Center"
             VerticalAlignment="Center"
             Content="{DynamicResource RegexGenerator_Generate}"
-            Command="{Binding GenerateCommand}" />
+            IsEnabled="{Binding CanGenerate}"
+            Click="OnGenerateClick" />
 
-    <!-- 正则表达式 -->
-    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
-               Text="{DynamicResource RegexGenerator_Pattern}"
-               FontWeight="Medium" />
+    <!-- 正则表达式：标题旁显示复制成功后的绿勾与「已复制」 -->
+    <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
+                Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+      <TextBlock Text="{DynamicResource RegexGenerator_Pattern}" FontWeight="Medium"
+                 VerticalAlignment="Center" />
+      <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                  IsVisible="{Binding Copied.IsVisible}">
+        <icons:CheckCircle Width="16" Height="16" Stroke1="Green" />
+        <TextBlock Text="{DynamicResource Common_Copied}" Foreground="Green"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
     <TextBox Grid.Row="5" Grid.Column="0"
              Name="PatternTextBox"
              Height="32"
@@ -83,11 +92,5 @@
             VerticalAlignment="Center"
             Content="{DynamicResource RegexGenerator_Copy}"
             Click="OnCopyClick" />
-
-    <!-- 底部状态提示 -->
-    <TextBlock Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2"
-               Text="{Binding StatusMessage}"
-               Opacity="0.75" FontSize="12" Margin="2,4,0,0"
-               IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
   </Grid>
 </Window>

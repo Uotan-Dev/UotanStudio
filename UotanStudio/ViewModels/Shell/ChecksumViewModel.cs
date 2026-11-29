@@ -89,6 +89,30 @@ public sealed partial class ChecksumViewModel : ObservableObject
     private ChecksumMatchResult _matchResult;
 
     /// <summary>
+    /// Short-lived "copied" confirmation for the MD5 row.
+    /// <para>MD5 行复制成功后的「已复制」确认提示。</para>
+    /// </summary>
+    public CopyFeedback CopiedMd5 { get; } = new();
+
+    /// <summary>
+    /// Short-lived "copied" confirmation for the SHA-1 row.
+    /// <para>SHA-1 行复制成功后的「已复制」确认提示。</para>
+    /// </summary>
+    public CopyFeedback CopiedSha1 { get; } = new();
+
+    /// <summary>
+    /// Short-lived "copied" confirmation for the SHA-256 row.
+    /// <para>SHA-256 行复制成功后的「已复制」确认提示。</para>
+    /// </summary>
+    public CopyFeedback CopiedSha256 { get; } = new();
+
+    /// <summary>
+    /// Short-lived "copied" confirmation for the CRC-32 row.
+    /// <para>CRC-32 行复制成功后的「已复制」确认提示。</para>
+    /// </summary>
+    public CopyFeedback CopiedCrc { get; } = new();
+
+    /// <summary>
     /// Whether a valid file is selected (decides whether copy and paste are available).
     /// <para>是否已选择有效文件（决定复制与粘贴是否可用）。</para>
     /// </summary>
@@ -177,6 +201,7 @@ public sealed partial class ChecksumViewModel : ObservableObject
         _verifyCts = cts;
         var path = FilePath;
         var algorithms = new ChecksumAlgorithms(Md5Selected, Sha1Selected, Sha256Selected, CrcSelected);
+        HideCopyFeedback();
         IsBusy = true;
         try
         {
@@ -236,7 +261,20 @@ public sealed partial class ChecksumViewModel : ObservableObject
         CrcValue = string.Empty;
         PastedText = string.Empty;
         MatchResult = ChecksumMatchResult.None;
+        HideCopyFeedback();
         NotifyDerived();
+    }
+
+    /// <summary>
+    /// Hides every row's "copied" confirmation (file switch and new verification make the old hint stale).
+    /// <para>隐藏各行的「已复制」确认提示（切换文件或重新校验后旧提示不再有效）。</para>
+    /// </summary>
+    private void HideCopyFeedback()
+    {
+        CopiedMd5.Hide();
+        CopiedSha1.Hide();
+        CopiedSha256.Hide();
+        CopiedCrc.Hide();
     }
 
     partial void OnFilePathChanged(string value) => ClearResults();

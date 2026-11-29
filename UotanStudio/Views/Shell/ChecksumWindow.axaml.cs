@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using UotanStudio.Composition;
 using UotanStudio.Services;
+using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Shell;
 
 namespace UotanStudio.Views.Shell;
@@ -68,13 +69,17 @@ public partial class ChecksumWindow : Window
 
     private async void OnVerify(object? sender, RoutedEventArgs e) => await ViewModel.VerifyAsync();
 
-    private async void OnCopyMd5(object? sender, RoutedEventArgs e) => await CopyAsync(ViewModel.Md5Value);
+    private async void OnCopyMd5(object? sender, RoutedEventArgs e) =>
+        await CopyAsync(ViewModel.Md5Value, ViewModel.CopiedMd5);
 
-    private async void OnCopySha1(object? sender, RoutedEventArgs e) => await CopyAsync(ViewModel.Sha1Value);
+    private async void OnCopySha1(object? sender, RoutedEventArgs e) =>
+        await CopyAsync(ViewModel.Sha1Value, ViewModel.CopiedSha1);
 
-    private async void OnCopySha256(object? sender, RoutedEventArgs e) => await CopyAsync(ViewModel.Sha256Value);
+    private async void OnCopySha256(object? sender, RoutedEventArgs e) =>
+        await CopyAsync(ViewModel.Sha256Value, ViewModel.CopiedSha256);
 
-    private async void OnCopyCrc(object? sender, RoutedEventArgs e) => await CopyAsync(ViewModel.CrcValue);
+    private async void OnCopyCrc(object? sender, RoutedEventArgs e) =>
+        await CopyAsync(ViewModel.CrcValue, ViewModel.CopiedCrc);
 
     private async void OnPaste(object? sender, RoutedEventArgs e)
     {
@@ -96,7 +101,7 @@ public partial class ChecksumWindow : Window
         }
     }
 
-    private async Task CopyAsync(string value)
+    private async Task CopyAsync(string value, CopyFeedback feedback)
     {
         try
         {
@@ -107,6 +112,7 @@ public partial class ChecksumWindow : Window
 
             await clipboard.SetTextAsync(value);
             await clipboard.FlushAsync();
+            feedback.Show();
         }
         catch (Exception ex)
         {

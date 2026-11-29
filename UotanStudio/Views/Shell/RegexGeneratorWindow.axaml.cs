@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using UotanStudio.Composition;
 using UotanStudio.Services;
+using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels.Shell;
 
 namespace UotanStudio.Views.Shell;
@@ -55,6 +56,20 @@ public partial class RegexGeneratorWindow : Window
         }
     }
 
+    private async void OnGenerateClick(object? sender, RoutedEventArgs e)
+    {
+        // 查找内容未出现在原始数据中时已回退为转义字面量，这里用弹窗告知用户。
+        // When the find content never occurs in the source data the escaped literal fallback is used; report it here.
+        if (!ViewModel.Generate())
+        {
+            return;
+        }
+
+        var language = LanguageService.Instance;
+        await DialogService.ShowAsync(this, language.GetString("RegexGenerator_Title"),
+            language.GetString("RegexGenerator_NoMatchFallback"), Ursa.Controls.MessageBoxIcon.Warning);
+    }
+
     private async void OnCopyClick(object? sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(ViewModel.Pattern) || Clipboard is not { } clipboard)
@@ -66,7 +81,7 @@ public partial class RegexGeneratorWindow : Window
         {
             await clipboard.SetTextAsync(ViewModel.Pattern);
             await clipboard.FlushAsync();
-            ViewModel.StatusMessage = LanguageService.Instance.GetString("RegexGenerator_Copied");
+            ViewModel.Copied.Show();
         }
         catch (Exception ex)
         {

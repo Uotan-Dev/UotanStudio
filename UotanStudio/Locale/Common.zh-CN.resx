@@ -3259,6 +3259,9 @@
   <data name="Common_Cancelling" xml:space="preserve">
     <value>正在取消…</value>
   </data>
+  <data name="Common_Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
   <data name="ImageView_Refreshing" xml:space="preserve">
     <value>正在刷新镜像列表</value>
   </data>
@@ -3956,12 +3959,6 @@
   </data>
   <data name="RegexGenerator_Copy" xml:space="preserve">
     <value>复制</value>
-  </data>
-  <data name="RegexGenerator_Copied" xml:space="preserve">
-    <value>已复制到剪贴板</value>
-  </data>
-  <data name="RegexGenerator_EmptyInput" xml:space="preserve">
-    <value>请输入原始数据和查找内容</value>
   </data>
   <data name="RegexGenerator_NoMatchFallback" xml:space="preserve">
     <value>查找内容未在原始数据中找到，已生成精确转义正则</value>

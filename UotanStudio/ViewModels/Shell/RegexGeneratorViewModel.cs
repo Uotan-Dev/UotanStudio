@@ -1,8 +1,6 @@
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using UotanStudio.RegexInfer;
-using UotanStudio.Services;
 
 namespace UotanStudio.ViewModels.Shell;
 
@@ -17,6 +15,7 @@ public sealed partial class RegexGeneratorViewModel : ObservableObject
     /// <para>用于推导模式的原始数据。</para>
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGenerate))]
     private string _sourceText = string.Empty;
 
     /// <summary>
@@ -24,6 +23,7 @@ public sealed partial class RegexGeneratorViewModel : ObservableObject
     /// <para>在原始数据中待查找的目标内容。</para>
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGenerate))]
     private string _findContent = string.Empty;
 
     /// <summary>
@@ -34,23 +34,35 @@ public sealed partial class RegexGeneratorViewModel : ObservableObject
     private string _pattern = string.Empty;
 
     /// <summary>
-    /// Status or feedback message.
-    /// <para>状态或反馈提示消息。</para>
+    /// Short-lived "copied" confirmation shown next to the pattern title.
+    /// <para>显示在正则表达式标题旁的「已复制」确认提示。</para>
     /// </summary>
-    [ObservableProperty]
-    private string _statusMessage = string.Empty;
+    public CopyFeedback Copied { get; } = new();
+
+    /// <summary>
+    /// Whether "generate" is available: both the source data and the find content must be filled, so the
+    /// button stays disabled instead of reporting an empty-input message.
+    /// <para>「生成」是否可用：原始数据与查找内容都必须已填写，按钮据此禁用，不再弹出空输入提示。</para>
+    /// </summary>
+    public bool CanGenerate =>
+        !string.IsNullOrWhiteSpace(SourceText) && !string.IsNullOrWhiteSpace(FindContent);
 
     /// <summary>
     /// Generates a regular expression based on <see cref="SourceText"/> and <see cref="FindContent"/>.
     /// <para>基于 <see cref="SourceText"/> 与 <see cref="FindContent"/> 生成正则表达式。</para>
     /// </summary>
-    [RelayCommand]
-    public void Generate()
+    /// <returns>
+    /// <c>true</c> when the find content never occurs in the source data and the escaped literal fallback was
+    /// used, so the caller can report it; otherwise <c>false</c>.
+    /// <para>查找内容未出现在原始数据中、已回退为转义字面量时返回 <c>true</c>，由调用方提示；否则返回 <c>false</c>。</para>
+    /// </returns>
+    public bool Generate()
     {
-        if (string.IsNullOrWhiteSpace(SourceText) || string.IsNullOrWhiteSpace(FindContent))
+        Copied.Hide();
+
+        if (!CanGenerate)
         {
-            StatusMessage = LanguageService.Instance.GetString("RegexGenerator_EmptyInput");
-            return;
+            return false;
         }
 
         var targets = FindContent
@@ -75,8 +87,7 @@ public sealed partial class RegexGeneratorViewModel : ObservableObject
                 if (candidates.Count > 0)
                 {
                     Pattern = candidates[0].Pattern;
-                    StatusMessage = string.Empty;
-                    return;
+                    return false;
                 }
             }
             catch
@@ -85,8 +96,6 @@ public sealed partial class RegexGeneratorViewModel : ObservableObject
         }
 
         Pattern = Regex.Escape(FindContent);
-        StatusMessage = validTargets.Length == 0
-            ? LanguageService.Instance.GetString("RegexGenerator_NoMatchFallback")
-            : string.Empty;
+        return validTargets.Length == 0;
     }
 }
