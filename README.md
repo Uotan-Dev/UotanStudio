@@ -37,6 +37,7 @@
 
 ```mermaid
 flowchart TD
+ %%{init: {"theme":"base","themeVariables":{"background":"transparent","primaryColor":"#2d333b","primaryTextColor":"#e6edf3","primaryBorderColor":"#444c56","lineColor":"#768390","secondaryColor":"#22272e","tertiaryColor":"#22272e","edgeLabelBackground":"#2d333b","clusterBkg":"#22272e","clusterBorder":"#444c56","fontFamily":"-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif","fontSize":"14px"}}}%%
  Hash["UotanStudio.Hash<br/>校验和 · 哈希算法"]
  Compress["UotanStudio.Compress<br/>压缩 · 容器编解码"]
  Assets["UotanStudio.Assets<br/>内嵌资源 · 清单"]
