@@ -8,7 +8,7 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
         WindowDecorations="Full"
-        Icon="/Assets/UotanToolbox.png"
+        Icon="/Assets/UotanStudio.ico"
         x:Class="UotanStudio.Views.Shell.UsbTreeWindow"
         x:DataType="vm:UsbTreeViewModel">
   <Window.Styles>

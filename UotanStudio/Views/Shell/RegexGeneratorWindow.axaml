@@ -9,7 +9,7 @@
         Width="680" Height="480" MinWidth="540" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
-        WindowDecorations="Full" Icon="/Assets/UotanToolbox.png">
+        WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Styles>
     <Style Selector="TextBlock">
       <Setter Property="FontSize" Value="13" />

@@ -10,7 +10,7 @@
         Width="820" Height="600" MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
-        WindowDecorations="Full" Icon="/Assets/UotanToolbox.png">
+        WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
     <Window.Resources>
         <CornerRadius x:Key="KeyFieldCornerRadius">6</CornerRadius>
         <SolidColorBrush x:Key="KeyEntryBorderBrush" Color="{DynamicResource BorderForegroundColor}" />

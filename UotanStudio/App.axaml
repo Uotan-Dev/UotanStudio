@@ -91,7 +91,7 @@
         <StyleInclude Source="avares://NodifyM.Avalonia/Styles/ControlStyles.axaml" />
         <Style Selector="HostWindow[IsToolWindow=False]">
             <Setter Property="Title" Value="{DynamicResource Dock_Documents}" />
-            <Setter Property="Icon" Value="/Assets/UotanToolbox.png" />
+            <Setter Property="Icon" Value="/Assets/UotanStudio.ico" />
             <Setter Property="ExtendClientAreaToDecorationsHint" Value="True" />
             <Setter Property="ExtendClientAreaTitleBarHeightHint" Value="32" />
             <Setter Property="WindowDecorations" Value="Full" />
@@ -101,11 +101,11 @@
         </Style>
         <Style Selector="HostWindow[IsToolWindow=False] WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
             <Setter Property="Background">
-                <ImageBrush Source="/Assets/UotanToolbox.png" DestinationRect="5,3.5,25,25" Stretch="Uniform" />
+                <ImageBrush Source="/Assets/UotanStudio-64.png" DestinationRect="6,6,20,20" Stretch="Uniform" />
             </Setter>
         </Style>
         <Style Selector="HostWindow[IsToolWindow=False] WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel > TextBlock">
-            <Setter Property="Margin" Value="40,0,136,0" />
+            <Setter Property="Margin" Value="34,0,136,0" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <!-- 自绘标题栏的应用图标：所有 Window 与 HostWindow 共用，窗口不再各自声明一份。
@@ -116,24 +116,24 @@
              close is available. A window may still override the same selector in its own Window.Styles. -->
         <Style Selector="Window WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
             <Setter Property="Background">
-                <ImageBrush Source="/Assets/UotanToolbox.png" DestinationRect="5,3.5,25,25" Stretch="Uniform" />
+                <ImageBrush Source="/Assets/UotanStudio-64.png" DestinationRect="6,6,20,20" Stretch="Uniform" />
             </Setter>
         </Style>
         <Style Selector="Window WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
-            <Setter Property="Margin" Value="40,0,48,0" />
+            <Setter Property="Margin" Value="34,0,48,0" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="Window[CanMaximize=True] WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
-            <Setter Property="Margin" Value="40,0,136,0" />
+            <Setter Property="Margin" Value="34,0,136,0" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="HostWindow WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
             <Setter Property="Background">
-                <ImageBrush Source="/Assets/UotanToolbox.png" DestinationRect="5,3.5,25,25" Stretch="Uniform" />
+                <ImageBrush Source="/Assets/UotanStudio-64.png" DestinationRect="6,6,20,20" Stretch="Uniform" />
             </Setter>
         </Style>
         <Style Selector="HostWindow WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
-            <Setter Property="Margin" Value="40,0,136,0" />
+            <Setter Property="Margin" Value="34,0,136,0" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="MenuItem">

@@ -29,7 +29,7 @@
             </Panel>
         </StackPanel>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-            <Image Source="/Assets/UotanToolbox.png" Width="72" Height="72" />
+            <Image Source="/Assets/UotanStudio-128.png" Width="72" Height="72" />
             <TextBlock Text="UotanStudio" FontSize="26" FontWeight="Bold"
                        FontFamily="{Binding SplashFontFamily}"
                        HorizontalAlignment="Center" />

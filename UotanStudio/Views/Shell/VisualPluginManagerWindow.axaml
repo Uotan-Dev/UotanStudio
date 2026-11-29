@@ -10,7 +10,7 @@
         Width="900" Height="620" MinWidth="760" MinHeight="500"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
         WindowDecorations="Full" WindowStartupLocation="CenterScreen"
-        Icon="/Assets/UotanToolbox.png">
+        Icon="/Assets/UotanStudio.ico">
     <Window.Resources>
         <CornerRadius x:Key="PluginCardCornerRadius">6</CornerRadius>
         <SolidColorBrush x:Key="PluginCardBackgroundBrush" Color="{DynamicResource CardBackground}" />

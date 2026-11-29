@@ -10,7 +10,7 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
         WindowDecorations="Full"
-        Icon="/Assets/UotanToolbox.png"
+        Icon="/Assets/UotanStudio.ico"
         x:Class="UotanStudio.Views.Shell.LogWindow"
         x:DataType="vm:LogViewModel">
   <Grid RowDefinitions="Auto,*" Margin="0,32,0,0">

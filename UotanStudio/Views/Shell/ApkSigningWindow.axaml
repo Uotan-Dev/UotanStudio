@@ -11,7 +11,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
         CanMinimize="False" CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
-        WindowDecorations="Full" Icon="/Assets/UotanToolbox.png">
+        WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Resources>
     <DataTemplate x:Key="ManagedKeyTemplate" x:DataType="keys:ManagedKey">
       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />

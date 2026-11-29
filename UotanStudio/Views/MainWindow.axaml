@@ -11,7 +11,7 @@
    mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
    x:Class="UotanStudio.Views.MainWindow"
    x:DataType="vm:MainViewModel"
-   Icon="/Assets/UotanToolbox.png"
+   Icon="/Assets/UotanStudio.ico"
    Title="{OnPlatform Default={Binding WindowTitle}, macOS=''}"
    MinWidth="720"
    ExtendClientAreaToDecorationsHint="True"
@@ -57,7 +57,11 @@
 		<Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="32">
 		<Grid x:Name="TitleBarControls" ColumnDefinitions="Auto,Auto,*,Auto"
 			  Margin="{OnPlatform Default='0,0,136,0', macOS='80,0,0,0'}">
-			<Image Grid.Column="0" Height="25" Margin="5" Source="/Assets/UotanToolbox.png" HorizontalAlignment="Left"
+			<!-- 使用预缩放的 64px 位图并启用高质量插值，避免 Skia 从 1024px 直接缩到 18px 时细节糊掉。 -->
+			<!-- Use the pre-scaled 64px bitmap with high-quality interpolation; scaling 1024px straight down to 18px blurs the glyph edges. -->
+			<Image Grid.Column="0" Height="18" Margin="6,0,4,0" Source="/Assets/UotanStudio-64.png"
+				   HorizontalAlignment="Left" VerticalAlignment="Center"
+				   RenderOptions.BitmapInterpolationMode="HighQuality"
 				   IsVisible="{OnPlatform Default=True, macOS=False}"/>
 			<Menu Grid.Column="1" x:Name="TopMenu" HorizontalAlignment="Left">
 

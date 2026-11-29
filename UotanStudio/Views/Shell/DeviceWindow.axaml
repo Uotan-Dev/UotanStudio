@@ -12,7 +12,7 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
         WindowDecorations="Full"
-        Icon="/Assets/UotanToolbox.png"
+        Icon="/Assets/UotanStudio.ico"
         x:Class="UotanStudio.Views.Shell.DeviceWindow"
         x:DataType="vm:DeviceViewModel">
     <Window.Resources>

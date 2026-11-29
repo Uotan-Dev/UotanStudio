@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         CanMinimize="False" CanMaximize="False" CanResize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
-        WindowDecorations="Full" Icon="/Assets/UotanToolbox.png">
+        WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
     <Window.Styles>
         <Style Selector="WindowDrawnDecorations /template/ StackPanel#PART_OverlayPanel">
             <Setter Property="MinWidth" Value="0" />
