@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:UotanStudio.ViewModels.Editors"
-        xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:ursa="using:Ursa.Controls"
         xmlns:keys="using:UotanStudio.Services.Keys"
         x:Class="UotanStudio.Views.Shell.ApkSigningWindow"
@@ -9,8 +8,9 @@
         Title="{DynamicResource Menu_ApkSigner}"
         Width="560" Height="360" MinWidth="500" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
-        CanMinimize="False" CanMaximize="False"
+        CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Resources>
     <DataTemplate x:Key="ManagedKeyTemplate" x:DataType="keys:ManagedKey">
@@ -21,11 +21,13 @@
     <Style Selector="TextBlock"><Setter Property="FontSize" Value="13" /></Style>
     <Style Selector="Button"><Setter Property="FontSize" Value="13" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
     <Style Selector="TextBox"><Setter Property="FontSize" Value="13" /><Setter Property="Height" Value="32" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+    <!-- 工具窗口只保留最小化与关闭按钮：按钮区按两个按钮计宽，标题文字同步留白。 -->
+    <!-- Tool windows keep only the minimize and close buttons: size the button area for two and inset the title text. -->
     <Style Selector="WindowDrawnDecorations /template/ StackPanel#PART_OverlayPanel">
-      <Setter Property="MinWidth" Value="0" /><Setter Property="Width" Value="{DynamicResource CaptionButtonWidth}" />
+      <Setter Property="MinWidth" Value="0" /><Setter Property="Width" Value="64" />
     </Style>
-    <Style Selector="WindowDrawnDecorations /template/ Button[(chrome|WindowDecorationProperties.ElementRole)=MinimizeButton], WindowDrawnDecorations /template/ Button[(chrome|WindowDecorationProperties.ElementRole)=MaximizeButton], WindowDrawnDecorations /template/ Button[(chrome|WindowDecorationProperties.ElementRole)=FullScreenButton]">
-      <Setter Property="IsVisible" Value="False" /><Setter Property="IsEnabled" Value="False" />
+    <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
+      <Setter Property="Margin" Value="34,0,72,0" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
   </Window.Styles>
   <Grid RowDefinitions="*,Auto" Margin="0,32,0,0">

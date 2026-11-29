@@ -1,6 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:vm="using:UotanStudio.ViewModels.Shell"
         xmlns:icons="https://irihi.tech/iconica/tdesign"
         x:Class="UotanStudio.Views.Shell.RegexGeneratorWindow"
@@ -8,9 +7,17 @@
         Title="{DynamicResource RegexGenerator_Title}"
         Width="680" Height="480" MinWidth="540" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
+        CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Styles>
+    <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->
+    <!-- Tool windows keep only the minimize and close buttons; reserve two caption buttons on the right. -->
+    <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
+      <Setter Property="Margin" Value="34,0,72,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
     <Style Selector="TextBlock">
       <Setter Property="FontSize" Value="13" />
     </Style>

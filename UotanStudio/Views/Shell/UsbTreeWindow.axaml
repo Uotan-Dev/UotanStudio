@@ -5,13 +5,21 @@
         Width="1040" Height="640"
         MinWidth="760" MinHeight="420"
         WindowStartupLocation="CenterOwner"
+        CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
         WindowDecorations="Full"
         Icon="/Assets/UotanStudio.ico"
         x:Class="UotanStudio.Views.Shell.UsbTreeWindow"
         x:DataType="vm:UsbTreeViewModel">
   <Window.Styles>
+    <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->
+    <!-- Tool windows keep only the minimize and close buttons; reserve two caption buttons on the right. -->
+    <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
+      <Setter Property="Margin" Value="34,0,72,0" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
     <Style Selector="TextBlock.toolbar-label">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="VerticalAlignment" Value="Center" />

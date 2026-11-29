@@ -9,13 +9,21 @@
         Title="{DynamicResource Avb_Title}"
         Width="820" Height="600" MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
+        CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
     <Window.Resources>
         <CornerRadius x:Key="KeyFieldCornerRadius">6</CornerRadius>
         <SolidColorBrush x:Key="KeyEntryBorderBrush" Color="{DynamicResource BorderForegroundColor}" />
     </Window.Resources>
     <Window.Styles>
+        <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->
+        <!-- Tool windows keep only the minimize and close buttons; reserve two caption buttons on the right. -->
+        <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
+            <Setter Property="Margin" Value="34,0,72,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
         <Style Selector="TextBlock">
             <Setter Property="FontSize" Value="13" />
         </Style>
