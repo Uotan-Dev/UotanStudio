@@ -14,6 +14,7 @@ public sealed class DevicePropertyReaderTests
         "Device_UptimeHour" => "h",
         "Device_UptimeMinute" => "m",
         "Device_UptimeSecond" => "s",
+        "Device_SlotAOnly" => "A-only",
         _ => key,
     };
 
@@ -654,6 +655,63 @@ public sealed class DevicePropertyReaderTests
             "/proc/cmdline\n\n" + tokens + "\n", LocalizeCompact);
 
         Assert.Equal(expected, details.Slot);
+    }
+
+    [Theory]
+    [InlineData("ohos.boot.bootslots=1 ohos.boot.currentslot=1", "A-only")]
+    [InlineData("ohos.boot.bootslots=1 ohos.boot.slot_suffix=_a", "A-only")]
+    [InlineData("ohos.boot.bootslots=2 ohos.boot.currentslot=1", "Slot A")]
+    [InlineData("ohos.boot.bootslots=2 ohos.boot.currentslot=2", "Slot B")]
+    [InlineData("ohos.boot.currentslot=1", "Slot A")]
+    [InlineData("ohos.boot.bootslots=1", "A-only")]
+    public void ParseHarmonyBootDetails_SingleBootSlot_ReportsAOnlyInsideTheSlotField(string tokens, string expected)
+    {
+        var details = DevicePropertyReader.ParseHarmonyBootDetails(
+            "/proc/cmdline" + "\n\n" + tokens + "\n", LocalizeCompact);
+
+        Assert.Equal(expected, details.Slot);
+    }
+
+    [Theory]
+    [InlineData("ro.build.ab_update", "false", true)]
+    [InlineData("ro.build.ab_update", "0", true)]
+    [InlineData("ro.build.ab_update", "true", false)]
+    [InlineData("ro.boot.dynamic_partitions", "true", false)]
+    public void AdbProperties_AbUpdateSignal_DecidesAOnlyWithoutGuessing(string key, string value, bool expected)
+    {
+        string Run(string command) => command switch
+        {
+            "getprop" => $"[{key}]: [{value}]\r\n[ro.boot.slot_suffix]: [_a]\r\n",
+            _ => "",
+        };
+
+        var properties = DevicePropertyReader.ReadAdbProperties(Run, LocalizeCompact);
+
+        Assert.Equal(expected, properties["slot"] == "aonly");
+    }
+
+    [Fact]
+    public void AdbProperties_WithoutAbUpdateSignal_KeepsReportedSlot()
+    {
+        string Run(string command) => command switch
+        {
+            "getprop" => "[ro.boot.slot_suffix]: [_b]\r\n",
+            _ => "",
+        };
+
+        var properties = DevicePropertyReader.ReadAdbProperties(Run, LocalizeCompact);
+
+        Assert.Equal("_b", properties["slot"]);
+        Assert.Equal("Slot B", DevicePropertyReader.ParseSlot(properties["slot"]));
+    }
+
+    [Fact]
+    public void ParseSlot_AOnlyMarker_ReportsSingleSlotInsideTheSlotField()
+    {
+        Assert.Equal("A-only", DevicePropertyReader.ParseSlot("aonly"));
+        Assert.Equal("Slot A", DevicePropertyReader.ParseSlot("_a"));
+        Assert.Equal("Slot B", DevicePropertyReader.ParseSlot("_b"));
+        Assert.Equal("--", DevicePropertyReader.ParseSlot(""));
     }
 
     [Fact]
