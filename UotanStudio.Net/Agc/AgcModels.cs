@@ -43,7 +43,10 @@ public sealed record AgcProvision(string ProvisionId, string ProvisionName, stri
 /// <param name="UserId">Account user id carried as the <c>uid</c> header.
 /// <para>作为 <c>uid</c> 头携带的账号用户 ID。</para></param>
 /// <param name="UserName">Account display name. <para>账号显示名。</para></param>
-public sealed record AgcSession(string AccessToken, string UserId, string UserName);
+/// <param name="JwtToken">Outer JWT returned by login, used as the <c>oauth2Token</c> header for material APIs;
+/// <para>登录返回的外层 JWT，作为材料 API 的 <c>oauth2Token</c> 头；</para>
+/// <c>null</c> when the response is a plain JSON token object. <para>响应为普通 JSON 令牌对象时为 <c>null</c>。</para></param>
+public sealed record AgcSession(string AccessToken, string UserId, string UserName, string? JwtToken = null);
 
 /// <summary>Raw response of one AGC call: the parsed envelope plus the untouched body for diagnostics.
 /// <para>一次 AGC 调用的原始响应：解析后的信封加上未加工的响应体供诊断。</para></summary>
