@@ -1,7 +1,8 @@
 <a href="README-EN.md">Go to English version</a>
 
 <div id="header" align="center">
- <h3>UotanStudio</h3>
+ <img src="UotanStudio/Assets/UotanStudio.png" alt="UotanStudio 标志" width="160"/>
+ <h3><span style="color:#FF5F17">Uotan</span>Studio</h3>
  <h4><i>面向固件编辑、设备烧录与节点式自动化的 IDE</i></h4>
  <div id="badges">
   <a href="https://www.uotan.cn/">
@@ -34,18 +35,18 @@
 ```mermaid
 flowchart TD
  Hash["UotanStudio.Hash<br/>校验和 · 哈希算法"]
- Compress["UotanStudio.Compress<br/>通用压缩 · 容器编解码"]
- Assets["UotanStudio.Assets<br/>内嵌二进制资源 · 清单 · 准备与抽取"]
- Firmware["UotanStudio.Firmware<br/>固件格式 · 文件系统 · 签名"]
- MagicGen["UotanStudio.Firmware.MagicGen<br/>魔术号表生成"]
- Pipeline["UotanStudio.Pipeline<br/>工程会话 · 持久化 · 交付输出"]
- Media["UotanStudio.Media<br/>音视频解码与呈现"]
- Comm["UotanStudio.Comm<br/>ADB / HDC / Fastboot / EDL / MTK / RKDL / Sunxi<br/>USB · TCP · UDP · 串口"]
- Mirroring["UotanStudio.Mirroring<br/>scrcpy 投屏协议与会话"]
+ Compress["UotanStudio.Compress<br/>压缩 · 容器编解码"]
+ Assets["UotanStudio.Assets<br/>内嵌资源 · 清单"]
+ Firmware["UotanStudio.Firmware<br/>固件 · 文件系统 · 签名"]
+ MagicGen["UotanStudio.<br/>Firmware.MagicGen<br/>魔术号表生成"]
+ Pipeline["UotanStudio.Pipeline<br/>工程会话 · 交付输出"]
+ Media["UotanStudio.Media<br/>音视频解码"]
+ Comm["UotanStudio.Comm<br/>ADB / HDC / Fastboot<br/>EDL / MTK / RKDL / Sunxi<br/>USB · TCP · UDP · 串口"]
+ Mirroring["UotanStudio.Mirroring<br/>scrcpy 投屏协议"]
  Mcp["UotanStudio.Mcp<br/>内嵌 MCP 服务器"]
- Host["UotanStudio<br/>Avalonia 宿主：界面 · ViewModel · 应用服务"]
- Desktop["UotanStudio.Desktop<br/>桌面入口 · NativeAOT 发布"]
- Tests["UotanStudio.Tests<br/>唯一可执行测试宿主"]
+ Host["UotanStudio<br/>Avalonia 宿主"]
+ Desktop["UotanStudio.Desktop<br/>桌面入口 · NativeAOT"]
+ Tests["UotanStudio.Tests<br/>唯一测试宿主"]
 
  MagicGen --> Firmware
  Compress --> Hash

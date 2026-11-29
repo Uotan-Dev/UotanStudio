@@ -1,7 +1,8 @@
 <a href="README.md">查看中文说明</a>
 
 <div id="header" align="center">
- <h3>UotanStudio</h3>
+ <img src="UotanStudio/Assets/UotanStudio.png" alt="UotanStudio logo" width="160"/>
+ <h3><span style="color:#FF5F17">Uotan</span>Studio</h3>
  <h4><i>An IDE for firmware editing, device flashing and node-based automation</i></h4>
  <div id="badges">
   <a href="https://www.uotan.cn/">
@@ -33,19 +34,19 @@ The edges below match the `ProjectReference` entries in each project file.
 
 ```mermaid
 flowchart TD
- Hash["UotanStudio.Hash<br/>Checksums · hash algorithms"]
- Compress["UotanStudio.Compress<br/>General-purpose compression · container codecs"]
- Assets["UotanStudio.Assets<br/>Bundled binaries · manifest · prepare and extract"]
- Firmware["UotanStudio.Firmware<br/>Firmware formats · file systems · signing"]
- MagicGen["UotanStudio.Firmware.MagicGen<br/>Magic number table generation"]
- Pipeline["UotanStudio.Pipeline<br/>Project sessions · persistence · delivery output"]
- Media["UotanStudio.Media<br/>Audio/video decoding and presentation"]
- Comm["UotanStudio.Comm<br/>ADB / HDC / Fastboot / EDL / MTK / RKDL / Sunxi<br/>USB · TCP · UDP · serial"]
- Mirroring["UotanStudio.Mirroring<br/>scrcpy protocol and sessions"]
+ Hash["UotanStudio.Hash<br/>Checksums · hashing"]
+ Compress["UotanStudio.Compress<br/>Compression · containers"]
+ Assets["UotanStudio.Assets<br/>Bundled assets · manifest"]
+ Firmware["UotanStudio.Firmware<br/>Formats · file systems<br/>Signing"]
+ MagicGen["UotanStudio.<br/>Firmware.MagicGen<br/>Magic tables"]
+ Pipeline["UotanStudio.Pipeline<br/>Sessions · delivery"]
+ Media["UotanStudio.Media<br/>Audio/video decoding"]
+ Comm["UotanStudio.Comm<br/>ADB / HDC / Fastboot<br/>EDL / MTK / RKDL / Sunxi<br/>USB · TCP · UDP · serial"]
+ Mirroring["UotanStudio.Mirroring<br/>scrcpy protocol"]
  Mcp["UotanStudio.Mcp<br/>Embedded MCP server"]
- Host["UotanStudio<br/>Avalonia host: views · view models · app services"]
- Desktop["UotanStudio.Desktop<br/>Desktop entry point · NativeAOT publish"]
- Tests["UotanStudio.Tests<br/>Single executable test host"]
+ Host["UotanStudio<br/>Avalonia host"]
+ Desktop["UotanStudio.Desktop<br/>Entry point · NativeAOT"]
+ Tests["UotanStudio.Tests<br/>Single test host"]
 
  MagicGen --> Firmware
  Compress --> Hash
