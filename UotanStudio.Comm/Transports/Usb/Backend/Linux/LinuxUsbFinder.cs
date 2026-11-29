@@ -368,7 +368,14 @@ internal static class LinuxUsbFinder
         byte epIn = 0, epOut = 0;
         byte matchedIfcClass = 0, matchedIfcSubClass = 0, matchedIfcProtocol = 0, matchedIfcId = 0;
         var matched = false;
-        foreach (var iface in interfaces)
+
+        var candidates = interfaces
+            .Where(iface => InterfaceMatchesFilter(iface.Class, iface.SubClass, iface.Protocol, filter) &&
+                (filter?.InterfaceNumber is not byte requested || iface.InterfaceNumber == requested))
+            .OrderByDescending(iface => IsDebugBridgeInterface(iface.Class, iface.SubClass, iface.Protocol))
+            .ToList();
+
+        foreach (var iface in candidates)
         {
             epIn = 0;
             epOut = 0;
@@ -377,13 +384,6 @@ internal static class LinuxUsbFinder
             var ifcProtocol = iface.Protocol;
             var ifcId = iface.InterfaceNumber;
             var endpoints = iface.Endpoints;
-
-            var matchesFilter = InterfaceMatchesFilter(ifcClass, ifcSubClass, ifcProtocol, filter) &&
-                (filter?.InterfaceNumber is not byte fn || ifcId == fn);
-            if (!matchesFilter)
-            {
-                continue;
-            }
 
             foreach (var ep in endpoints)
             {
@@ -490,6 +490,28 @@ internal static class LinuxUsbFinder
 
     private static bool InterfaceMatchesFilter(byte interfaceClass, byte interfaceSubClass, byte interfaceProtocol, UsbDeviceFilter? filter)
         => (filter?.InterfaceClass is not byte c || interfaceClass == c) && (filter?.InterfaceSubClass is not byte s || interfaceSubClass == s) && (filter?.InterfaceProtocol is not byte p || interfaceProtocol == p);
+
+    /// <summary>
+    /// Reports whether an interface carries one of the debug-bridge triples (ADB, HDC, fastboot or Apple
+    /// mux), which is the interface a direct session of that protocol has to bind instead of whichever
+    /// bulk pair the configuration happens to list first.
+    /// <para>判断接口是否携带某个调试桥三元组（ADB、HDC、fastboot 或 Apple mux）；这类接口才是对应协议的
+    /// 直连会话必须绑定的接口，而不是配置中恰好最先列出的那一对 bulk 端点。</para>
+    /// </summary>
+    /// <param name="interfaceClass">bInterfaceClass of the interface. <para>接口的 bInterfaceClass。</para></param>
+    /// <param name="interfaceSubClass">bInterfaceSubClass of the interface. <para>接口的 bInterfaceSubClass。</para></param>
+    /// <param name="interfaceProtocol">bInterfaceProtocol of the interface. <para>接口的 bInterfaceProtocol。</para></param>
+    /// <returns><see langword="true"/> for a known debug-bridge triple.
+    /// <para>属于已知调试桥三元组时返回 <see langword="true"/>。</para></returns>
+    internal static bool IsDebugBridgeInterface(byte interfaceClass, byte interfaceSubClass, byte interfaceProtocol)
+        => (interfaceClass, interfaceSubClass, interfaceProtocol) switch
+        {
+            (0xff, 0x42, 0x01) => true,
+            (0xff, 0x42, 0x03) => true,
+            (0xff, 0x50, 0x01) => true,
+            (0xff, 0xfe, 0x02) => true,
+            _ => false
+        };
 
     /// <summary>
     /// Approximates the USB speed from the device descriptor's BcdUSB version.

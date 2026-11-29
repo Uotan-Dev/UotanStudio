@@ -75,6 +75,40 @@ internal sealed class AdbDeviceSessionFactory : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Adb;
 
+    /// <summary>
+    /// Rejects a direct USB session whose lease is not bound to the ADB interface. The observed protocol on
+    /// the endpoint comes from classification, while the lease binds whichever interface the discovered key
+    /// names; when those disagree the CNXN frame would be written into an unrelated bulk pipe (a PTP/MTP
+    /// interface, for example) and the device answers by closing it, which reads as a failed handshake
+    /// instead of the wrong interface it actually is.
+    /// <para>拒绝未绑定到 ADB 接口的直连 USB 会话。端点上的协议来自分类结果，而租约绑定的是发现键所指定的
+    /// 接口；两者不一致时，CNXN 帧会被写进无关的 bulk 管道（例如 PTP/MTP 接口），设备以关闭管道作答，
+    /// 表现为握手失败，而不是它真正的原因——接口选错了。</para>
+    /// </summary>
+    /// <param name="info">The device metadata carried by the leased session.
+    /// <para>租约会话携带的设备元数据。</para></param>
+    /// <exception cref="IOException">The leased interface is not an ADB interface and its metadata was
+    /// observed, so the device genuinely does not expose one.
+    /// <para>租约接口不是 ADB 接口且其元数据为实测所得，即设备确实没有暴露 ADB 接口。</para></exception>
+    private static void RequireAdbInterface(UsbDeviceInfo info)
+    {
+        if (!info.InterfaceMetadataObserved)
+        {
+            return;
+        }
+
+        if (info.InterfaceClass == AdbConstants.InterfaceClass &&
+            info.InterfaceSubClass == AdbConstants.InterfaceSubclass &&
+            info.InterfaceProtocol == AdbConstants.InterfaceProtocol)
+        {
+            return;
+        }
+
+        throw new IOException(
+            $"The leased USB interface {info.InterfaceClass:X2}/{info.InterfaceSubClass:X2}/{info.InterfaceProtocol:X2} " +
+            "is not the ADB interface (FF/42/01); the direct ADB session was not opened.");
+    }
+
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -85,6 +119,7 @@ internal sealed class AdbDeviceSessionFactory : IDeviceSessionFactory
         }
 
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
+        RequireAdbInterface(usb.DeviceInfo);
         return Task.FromResult<object>(AdbSession.ForDirectUsb(usb));
     }
 }
