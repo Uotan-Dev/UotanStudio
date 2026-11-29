@@ -53,23 +53,26 @@ public partial class FirmwareNodeViewModel
         if (dt.CanHandle(path))
         {
             var result = await dt.UnpackAsync(path, outputDir, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+            LogUnpackResult(context, result, "DT");
             if (!result.Success)
             {
                 throw new InvalidDataException(result.Summary);
             }
             WriteOutput("Output Dir", outputDir);
             WriteOutput("Partitions", result.Entries);
-            context.Log.Write(LogLevel.Info, Title, result.Summary);
             return;
         }
         var service = FirmwareService.Instance;
         var boot = await service.UnpackBootAsync(path, outputDir, context.CancellationToken).ConfigureAwait(false);
         if (!boot.Success)
         {
+            context.Log.Write(LogLevel.Warn, Title, $"Boot image unpack probe failed: {boot.Summary}  Boot 镜像解包探测失败。");
             var oppo = await service.ExtractOppoAsync(path, outputDir, true, context.CancellationToken).ConfigureAwait(false);
             if (!oppo.Success)
             {
+                context.Log.Write(LogLevel.Warn, Title, $"Oppo package unpack probe failed: {oppo.Summary}  Oppo 包解包探测失败。");
                 var detected = await service.UnpackDetectedAsync(path, outputDir, context.CancellationToken).ConfigureAwait(false);
+                LogUnpackResult(context, detected, "detected");
                 if (!detected.Success)
                 {
                     throw new InvalidDataException($"Unpack failed: {boot.Summary} | {oppo.Summary} | {detected.Summary}");
@@ -77,19 +80,18 @@ public partial class FirmwareNodeViewModel
 
                 WriteOutput("Output Dir", outputDir);
                 WriteOutput("Partitions", detected.Entries);
-                context.Log.Write(LogLevel.Info, Title, $"{detected.Summary}  已解包。");
                 return;
             }
 
+            LogUnpackResult(context, oppo, "Oppo");
             WriteOutput("Output Dir", outputDir);
             WriteOutput("Partitions", oppo.Entries);
-            context.Log.Write(LogLevel.Info, Title, $"{oppo.Summary}  已解包。");
             return;
         }
 
+        LogUnpackResult(context, boot, "boot");
         WriteOutput("Output Dir", outputDir);
         WriteOutput("Partitions", boot.Entries);
-        context.Log.Write(LogLevel.Info, Title, $"{boot.Summary}  已解包。");
     }
 
     private bool IsMetadataOnlyRequested() => ReadInput("Metadata Only") switch
@@ -106,6 +108,7 @@ public partial class FirmwareNodeViewModel
             ?? throw new InvalidDataException("No format handler can read this container, so repack metadata cannot be exported alone.");
         var result = await handler.UnpackAsync(path, outputDir,
             new UnpackOptions { MetadataOnly = true }, context.CancellationToken).ConfigureAwait(false);
+        LogUnpackResult(context, result, "metadata-only");
         if (!result.Success)
         {
             throw new InvalidDataException(result.Summary);
@@ -113,6 +116,28 @@ public partial class FirmwareNodeViewModel
 
         WriteOutput("Output Dir", outputDir);
         WriteOutput("Partitions", result.Entries);
-        context.Log.Write(LogLevel.Info, Title, result.Summary);
+    }
+
+    private void LogUnpackResult(INodeExecutionContext context, FirmwareOpResult result, string operation)
+        => LogUnpackResult(context, result.Success, result.Summary, result.Entries, result.Metadata, operation);
+
+    private void LogUnpackResult(INodeExecutionContext context, FirmwareOperationResult result, string operation)
+        => LogUnpackResult(context, result.Success, result.Summary, result.Entries, result.Metadata, operation);
+
+    private void LogUnpackResult(INodeExecutionContext context, bool success, string summary,
+        IReadOnlyList<string> entries, IReadOnlyDictionary<string, string> metadata, string operation)
+    {
+        var level = success ? LogLevel.Info : LogLevel.Error;
+        context.Log.Write(level, Title, $"Firmware unpack ({operation}): {summary}");
+        foreach (var pair in metadata.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
+        {
+            context.Log.Write(LogLevel.Info, Title, $"Firmware unpack metadata: {pair.Key} = {pair.Value}");
+        }
+
+        if (entries.Count > 0)
+        {
+            context.Log.Write(LogLevel.Info, Title,
+                $"Firmware unpack entries ({entries.Count}): {string.Join(", ", entries)}");
+        }
     }
 }
