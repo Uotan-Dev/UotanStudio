@@ -309,7 +309,12 @@ internal static class DevicePropertyReader
             map["cpucode"] = ReadSocPlatform(GetProperty);
             map["kernel"] = Clean(Section("K", "uname -r"));
             map["boardid"] = Clean(Section("B", "cat /sys/devices/soc0/serial_number"));
-            map["slot"] = GetProperty("ro.boot.slot_suffix");
+            var slotSuffix = GetProperty("ro.boot.slot_suffix");
+            map["slot"] = slotSuffix;
+            if (IsAdbAOnly(GetProperty))
+            {
+                map["slot"] = "aonly";
+            }
             map["compile"] = FirstAvailable(GetProperty,
                 "ro.system.build.version.incremental", "ro.build.version.incremental", "ro.build.display.id");
             map["vndk"] = FirstAvailable(GetProperty, "ro.vndk.version", "ro.product.vndk.version");
@@ -373,6 +378,22 @@ internal static class DevicePropertyReader
 
         return table.Count == 0 ? null : table;
     }
+
+    /// <summary>
+    /// Decides whether an ADB device is A-only from the properties Android sets on a single-slot build. Only an
+    /// explicit <c>ro.build.ab_update=false</c> counts, because an absent A/B marker is also what an old build
+    /// without the property looks like, and guessing A-only from a missing slot suffix would mislabel a device
+    /// that simply did not report one. A build that reports A/B support is never treated as A-only even when no
+    /// slot suffix is set, because the suffix only names the running slot.
+    /// <para>依据 Android 在单槽构建上设置的属性判定设备是否为 A-only。只有显式的
+    /// <c>ro.build.ab_update=false</c> 才算数，因为缺少 A/B 标记同样是没有该属性的旧构建的样子，按「缺少槽位
+    /// 后缀」猜测会把只是没上报后缀的设备判错。上报支持 A/B 的构建即使没有槽位后缀也不算 A-only，因为后缀只
+    /// 命名正在运行的槽位。</para>
+    /// </summary>
+    /// <param name="getProperty">Resolves one property name and returns the cleaned value; a missing key resolves to "--".<para>解析单个属性名并返回清理后的值；缺失的键解析为 "--"。</para></param>
+    /// <returns><see langword="true"/> only when the device explicitly reports no A/B support.<para>仅当设备明确上报不支持 A/B 时为 <see langword="true"/>。</para></returns>
+    private static bool IsAdbAOnly(Func<string, string> getProperty)
+        => getProperty("ro.build.ab_update").ToLowerInvariant() is "false" or "0";
 
     /// <summary>
     /// Aggregates ADB bootloader lock-state signals into an unlocked, locked, or unknown verdict. Unlocked evidence
@@ -453,11 +474,12 @@ internal static class DevicePropertyReader
     }
 
     /// <summary>
-    /// Parses an A/B slot id into a human-readable value.
-    /// <para>解析 A/B 槽位号为可读字符串。</para>
+    /// Parses an A/B slot id into a human-readable value. The A-only marker resolves to the A-only label so a
+    /// single-slot device never reads as a switchable A or B slot.
+    /// <para>把 A/B 槽位号解析为可读字符串。A-only 标记解析为 A-only 标签，使单槽设备不会被读成可切换的 A 或 B 槽位。</para>
     /// </summary>
     /// <param name="slot">Raw slot suffix value.<para>原始槽位后缀值。</para></param>
-    /// <returns>Slot A or Slot B, and "--" when the slot cannot be recognised.<para>识别出的 A 或 B 槽位；无法识别时返回 "--"。</para></returns>
+    /// <returns>Slot A, Slot B, the A-only label for a single-slot device, or "--" when the slot cannot be recognised.<para>识别出的 A 或 B 槽位；单槽设备返回 A-only 标签；无法识别时返回 "--"。</para></returns>
     internal static string ParseSlot(string slot)
     {
         if (string.IsNullOrEmpty(slot))
@@ -466,6 +488,11 @@ internal static class DevicePropertyReader
         }
 
         var normalized = slot.Trim().ToLowerInvariant();
+        if (normalized is "aonly" or "a-only" or "a_only")
+        {
+            return "A-only";
+        }
+
         return normalized.EndsWith("_a") || normalized.Equals("a") || normalized.Contains("current-slot: a")
             ? "Slot A"
             : normalized.EndsWith("_b") || normalized.Equals("b") || normalized.Contains("current-slot: b") ? "Slot B" : "--";
@@ -707,8 +734,9 @@ internal static class DevicePropertyReader
     /// <param name="SocPlatform">SoC platform name.<para>SoC 平台名称。</para></param>
     /// <param name="BoardId">Board identifier.<para>主板标识。</para></param>
     /// <param name="LockState">Localized bootloader lock state.<para>本地化的 Bootloader 锁定状态。</para></param>
-    /// <param name="Slot">Current A/B slot label.<para>当前 A/B 槽位标签。</para></param>
-    internal readonly record struct HarmonyBootDetails(string SocPlatform, string BoardId, string LockState, string Slot);
+    /// <param name="Slot">Current slot label; a single-slot device reports the A-only label instead of A or B.<para>当前槽位标签；单槽设备报告 A-only 标签而不是 A 或 B。</para></param>
+    internal readonly record struct HarmonyBootDetails(string SocPlatform, string BoardId, string LockState,
+        string Slot);
 
     /// <summary>
     /// Parses HarmonyOS boot parameters from a <c>hidumper -c base</c> dump.
@@ -739,8 +767,31 @@ internal static class DevicePropertyReader
             "2" => "Slot B",
             _ => ParseSlot(slot),
         };
-        return new HarmonyBootDetails(soc, boardId, lockState, slotLabel);
+        var resolvedSlot = ResolveSlotLabel(slotLabel, Value("ohos.boot.bootslots"), getString);
+        return new HarmonyBootDetails(soc, boardId, lockState, resolvedSlot);
     }
+
+    /// <summary>
+    /// Replaces the resolved slot label with the A-only label when the device reports a single boot slot. A
+    /// single-slot device has no counterpart partition, so reporting a bare A or B would wrongly suggest a
+    /// switchable slot; the A-only label states that the device has only the one slot the label already names.
+    /// The count is the decisive signal: without <c>ohos.boot.bootslots</c> the resolved label is kept as is, so
+    /// a device that never reports the count is never relabelled. The update partition type is not used here
+    /// because it describes the payload format rather than how many slots the device actually has.
+    /// <para>设备报告单个启动槽位时，把已解析的槽位标签换成 A-only 标签。单槽设备没有对应分区，只报 A 或 B 会
+    /// 误示槽位可切换；A-only 标签说明设备只有该标签已经指明的那个槽位。数量是决定性信号：缺少
+    /// <c>ohos.boot.bootslots</c> 时保留原标签，因此从不上报数量的设备不会被改写标签。此处不使用升级分区类型，
+    /// 因为该类型描述的是 payload 形态而不是设备实际有多少个槽位。</para>
+    /// </summary>
+    /// <param name="slotLabel">Resolved slot label from the same dump.<para>同一次转储解析出的槽位标签。</para></param>
+    /// <param name="bootSlots">Raw <c>ohos.boot.bootslots</c> value, or "--" when absent.<para>原始 <c>ohos.boot.bootslots</c> 值；缺失时为 "--"。</para></param>
+    /// <param name="getString">Resolves a localized resource key into display text.<para>将本地化资源键解析为显示文本。</para></param>
+    /// <returns>The A-only label for a single-slot device, otherwise the resolved slot label.<para>单槽设备返回 A-only 标签，否则返回已解析的槽位标签。</para></returns>
+    internal static string ResolveSlotLabel(string slotLabel, string bootSlots, Func<string, string> getString)
+        => int.TryParse(bootSlots.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var slots)
+            && slots == 1
+                ? getString("Device_SlotAOnly")
+                : slotLabel;
 
     /// <summary>
     /// Reads the main display resolution from a DisplayManagerService dump.
