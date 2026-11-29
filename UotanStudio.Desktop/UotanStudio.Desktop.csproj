@@ -28,6 +28,11 @@
 
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Windows 可执行文件图标（资源管理器、任务栏、Alt-Tab）。此前未设置，exe 一直是 .NET 的默认图标。
+         该 .ico 含 16/24/32/48/64/128/256 七种尺寸，同时被 FileAssociationService 用作 .uotan 的 DefaultIcon。
+         The Windows executable icon (Explorer, taskbar, Alt-Tab). Previously unset, so the exe kept the
+         default .NET icon. This .ico carries seven sizes and doubles as the .uotan DefaultIcon. -->
+    <ApplicationIcon Condition="$(RuntimeIdentifier.StartsWith('win')) or '$(RuntimeIdentifier)' == ''">Assets\uotan.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
