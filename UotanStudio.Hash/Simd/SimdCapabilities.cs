@@ -51,7 +51,7 @@ public static class SimdCapabilities
     /// </summary>
     /// <value>The effective family; <see cref="SimdIsa.Scalar"/> while a fallback is in force.
     /// <para>实际生效的指令族；回退生效期间为 <see cref="SimdIsa.Scalar"/>。</para></value>
-    public static SimdIsa EffectiveIsa => ToIsa(SimdOps.DispatchingKernel);
+    public static SimdIsa EffectiveIsa => SimdOps.DispatchingIsa;
 
     /// <summary>
     /// Gets the block width of the kernel byte-block operations actually dispatch to.
@@ -60,13 +60,13 @@ public static class SimdCapabilities
     public static int EffectiveVectorWidthBytes => WidthOf(SimdOps.DispatchingKernel);
 
     /// <summary>
-    /// Reports whether one instruction family can execute byte-block kernels on the running processor, so a settings
-    /// page only offers ceilings this machine can honour.
-    /// <para>报告某个指令族能否在当前处理器上执行字节块内核，使设置页只提供本机能够兑现的上限。</para>
+    /// Reports whether one instruction family is both detected on the running processor and backed by a byte-block
+    /// kernel that can execute here, so a settings page only offers ceilings this machine can honour.
+    /// <para>报告某个指令族是否既被当前处理器检测到，又有可在本机执行的字节块内核，使设置页只提供本机能够兑现的上限。</para>
     /// </summary>
     /// <param name="isa">The instruction family to test.<para>待检测的指令族。</para></param>
-    /// <returns><see langword="true"/> when the family has a kernel that runs here.
-    /// <para>该族存在可在本机运行的内核时为 <see langword="true"/>。</para></returns>
+    /// <returns><see langword="true"/> when the family is reported and its kernel runs here.
+    /// <para>该族已被报告且其内核可在本机运行时为 <see langword="true"/>。</para></returns>
     public static bool IsUsable(SimdIsa isa) => SimdOps.IsIsaUsable(isa);
 
     /// <summary>
@@ -110,6 +110,10 @@ public static class SimdCapabilities
         SimdOps.SimdKernel.Vector512 => Vector512.IsHardwareAccelerated && (Avx10v1.V512.IsSupported || Avx10v2.V512.IsSupported)
             ? SimdIsa.Avx10
             : SimdIsa.Avx512,
+        SimdOps.SimdKernel.Avx2 => SimdIsa.Avx2,
+        SimdOps.SimdKernel.Sse42 => SimdIsa.Sse42,
+        SimdOps.SimdKernel.Sse41 => SimdIsa.Sse41,
+        SimdOps.SimdKernel.Sse2 => SimdIsa.Sse2,
         SimdOps.SimdKernel.Vector256 => SimdIsa.Avx2,
         SimdOps.SimdKernel.Vector128 => Sse2.IsSupported ? SimdIsa.Sse2 : SimdIsa.AdvSimd,
         SimdOps.SimdKernel.LoongArchVector => NativeVectorKernels.LoongArchWide ? SimdIsa.LoongArchLasx : SimdIsa.LoongArchLsx,
@@ -128,8 +132,10 @@ public static class SimdCapabilities
     {
         SimdOps.SimdKernel.Sve or SimdOps.SimdKernel.PortableVectors => System.Numerics.Vector<byte>.Count,
         SimdOps.SimdKernel.Vector512 => Vector512<byte>.Count,
+        SimdOps.SimdKernel.Avx2 => Vector256<byte>.Count,
         SimdOps.SimdKernel.Vector256 => Vector256<byte>.Count,
-        SimdOps.SimdKernel.Vector128 => Vector128<byte>.Count,
+        SimdOps.SimdKernel.Sse2 or SimdOps.SimdKernel.Sse41 or SimdOps.SimdKernel.Sse42
+            or SimdOps.SimdKernel.Vector128 => Vector128<byte>.Count,
         SimdOps.SimdKernel.LoongArchVector => NativeVectorKernels.LoongArchWide ? 32 : 16,
         SimdOps.SimdKernel.RiscVVector => NativeVectorKernels.RiscVBlockBytes,
         _ => 1,
@@ -146,6 +152,21 @@ public static class SimdCapabilities
         if (Sse2.IsSupported)
         {
             isas |= SimdIsa.Sse2;
+        }
+
+        if (Ssse3.IsSupported)
+        {
+            isas |= SimdIsa.Ssse3;
+        }
+
+        if (Sse41.IsSupported)
+        {
+            isas |= SimdIsa.Sse41;
+        }
+
+        if (Sse42.IsSupported)
+        {
+            isas |= SimdIsa.Sse42;
         }
 
         if (Avx2.IsSupported)
@@ -217,7 +238,10 @@ public static class SimdCapabilities
         AppendName(names, isas, SimdIsa.Scalar);
         AppendName(names, isas, SimdIsa.PortableVectors);
         AppendName(names, isas, SimdIsa.Sse2);
+        AppendName(names, isas, SimdIsa.Ssse3);
         AppendName(names, isas, SimdIsa.Avx2);
+        AppendName(names, isas, SimdIsa.Sse42);
+        AppendName(names, isas, SimdIsa.Sse41);
         AppendName(names, isas, SimdIsa.Avx512);
         AppendName(names, isas, SimdIsa.Avx10);
         AppendName(names, isas, SimdIsa.AdvSimd);

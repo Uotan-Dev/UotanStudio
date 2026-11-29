@@ -561,6 +561,24 @@
   <data name="Settings_HardwareAccelerationPathPortableVectorsHint" xml:space="preserve">
     <value>宽度无关的向量运算，由运行时降级到最宽可用寄存器。</value>
   </data>
+  <data name="Settings_HardwareAccelerationPathSsse3" xml:space="preserve">
+    <value>SSSE3</value>
+  </data>
+  <data name="Settings_HardwareAccelerationPathSsse3Hint" xml:space="preserve">
+    <value>x86 128 位整数运算，含字节重排与乘加。</value>
+  </data>
+  <data name="Settings_HardwareAccelerationPathSse42" xml:space="preserve">
+    <value>SSE4.2</value>
+  </data>
+  <data name="Settings_HardwareAccelerationPathSse42Hint" xml:space="preserve">
+    <value>x86 128 位整数运算，含 SSE4.1 字节扩宽。</value>
+  </data>
+  <data name="Settings_HardwareAccelerationPathSse41" xml:space="preserve">
+    <value>SSE4.1</value>
+  </data>
+  <data name="Settings_HardwareAccelerationPathSse41Hint" xml:space="preserve">
+    <value>x86 128 位整数运算，累加时用字节到双字扩宽。</value>
+  </data>
   <data name="Settings_HardwareAccelerationPathSse2" xml:space="preserve">
     <value>SSE2</value>
   </data>

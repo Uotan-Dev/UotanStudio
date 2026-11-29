@@ -8,11 +8,12 @@ using ArmSve = System.Runtime.Intrinsics.Arm.Sve;
 namespace UotanStudio.Hash.Simd;
 
 /// <summary>
-/// Byte-block XOR and additive-sum primitives dispatched across AVX-512, AVX10, AVX2, SSE2, ARM SVE, AdvSIMD,
-/// runtime-emitted LoongArch LSX/LASX and RISC-V RVV native kernels, and portable vectors, with a scalar software
-/// fallback on every processor.
-/// <para>在 AVX-512、AVX10、AVX2、SSE2、ARM SVE、AdvSIMD、运行时发射的 LoongArch LSX/LASX 与 RISC-V RVV 原生内核
-/// 以及可移植向量之间分派的字节块异或及累加原语，并在所有处理器上提供标量软件回退。</para>
+/// Byte-block XOR and additive-sum primitives dispatched across explicit x86 SSE2, SSE4.1, SSE4.2 and AVX2
+/// intrinsic kernels, AVX-512 and AVX10 fixed-width vectors, ARM SVE, AdvSIMD, runtime-emitted LoongArch LSX/LASX
+/// and RISC-V RVV native kernels, and portable vectors, with a scalar software fallback on every processor.
+/// <para>在显式 x86 SSE2、SSE4.1、SSE4.2 与 AVX2 intrinsic 内核、AVX-512 与 AVX10 定宽向量、ARM SVE、AdvSIMD、
+/// 运行时发射的 LoongArch LSX/LASX 与 RISC-V RVV 原生内核以及可移植向量之间分派的字节块异或及累加原语，
+/// 并在所有处理器上提供标量软件回退。</para>
 /// </summary>
 /// <remarks>
 /// The widest kernel the processor and runtime can execute is selected once. Every kernel consumes whole fixed-width
@@ -50,6 +51,20 @@ public static class SimdOps
 
         /// <summary>Fixed 512-bit register loop.<para>固定 512 位寄存器循环。</para></summary>
         Vector512,
+
+        /// <summary>Explicit x86 SSE2 128-bit intrinsic loop.<para>显式 x86 SSE2 128 位 intrinsic 循环。</para></summary>
+        Sse2,
+
+        /// <summary>Explicit x86 SSE4.1 128-bit intrinsic loop, using <c>pmovzxbd</c> to widen bytes for sums.
+        /// <para>显式 x86 SSE4.1 128 位 intrinsic 循环，用 <c>pmovzxbd</c> 扩宽字节后累加。</para></summary>
+        Sse41,
+
+        /// <summary>Explicit x86 SSE4.2 128-bit intrinsic loop, a superset of SSE4.1.
+        /// <para>显式 x86 SSE4.2 128 位 intrinsic 循环，为 SSE4.1 的超集。</para></summary>
+        Sse42,
+
+        /// <summary>Explicit x86 AVX2 256-bit intrinsic loop.<para>显式 x86 AVX2 256 位 intrinsic 循环。</para></summary>
+        Avx2,
 
         /// <summary>ARM scalable-vector loop.<para>ARM 可伸缩向量循环。</para></summary>
         Sve,
@@ -130,14 +145,18 @@ public static class SimdOps
     /// <para>获取或设置进程级的指令族上限，使宿主能够刻意选择比处理器最宽实现更窄的内核。</para>
     /// </summary>
     /// <remarks>
-    /// <see cref="SimdIsa.None"/> means no ceiling and restores the kernel selected at type initialization. Any other
-    /// value restricts dispatch to that family or a narrower one listed after it in <see cref="DispatchOrder"/>; when
-    /// the requested family is not usable on this processor the next narrower usable kernel runs instead, and the
-    /// scalar loop remains the final fallback. Because every kernel hands its tail bytes to the same scalar loop, a
-    /// ceiling never changes results.
-    /// <para><see cref="SimdIsa.None"/> 表示不设上限，恢复类型初始化时选定的内核。其它取值把分派限制在该指令族或
-    /// <see cref="DispatchOrder"/> 中排在它之后更窄的指令族；请求的指令族在本机不可用时，改选下一个更窄的可用内核，
-    /// 标量循环始终是最终回退。因为每个内核都把尾部字节交给同一个标量循环，上限绝不改变结果。</para>
+    /// This ceiling governs only the byte-block primitives on this class; algorithm-specific SIMD paths such as
+    /// Adler32, Crc32c and AVB FEC keep their own dispatch and are unaffected. <see cref="SimdIsa.None"/> means no
+    /// ceiling and restores the kernel selected at type initialization. Any other value restricts dispatch to that
+    /// family or a narrower one listed after it in <see cref="DispatchOrder"/>, but only when the processor reports
+    /// the family; unreported families are skipped and the next narrower reported, usable kernel runs instead, with the
+    /// scalar loop as the final fallback. Because every kernel hands its tail bytes to the same scalar loop, a ceiling
+    /// never changes results.
+    /// <para>此上限只约束本类的字节块原语；Adler32、Crc32c 与 AVB FEC 等按算法定制的 SIMD 路径保留自身分派，不受影响。
+    /// <see cref="SimdIsa.None"/> 表示不设上限，恢复类型初始化时选定的内核。其它取值把分派限制在该指令族或
+    /// <see cref="DispatchOrder"/> 中排在它之后更窄的指令族，但要求处理器确实报告该指令族；未报告的族会被跳过，
+    /// 改选下一个更窄的已报告且可用内核，标量循环始终是最终回退。因为每个内核都把尾部字节交给同一个标量循环，
+    /// 上限绝不改变结果。</para>
     /// </remarks>
     public static SimdIsa ProcessIsaCeiling
     {
@@ -170,6 +189,9 @@ public static class SimdOps
         SimdIsa.Avx10,
         SimdIsa.Avx512,
         SimdIsa.Avx2,
+        SimdIsa.Sse42,
+        SimdIsa.Sse41,
+        SimdIsa.Ssse3,
         SimdIsa.Sse2,
         SimdIsa.AdvSimd,
         SimdIsa.ArmCrc,
@@ -192,6 +214,31 @@ public static class SimdOps
             return SelectedKernel;
         }
 
+        var isa = FindUsableIsa(ceiling);
+        return KernelOf(isa) ?? SimdKernel.Software;
+    }
+
+    /// <summary>
+    /// Gets the instruction family byte-block operations dispatch to right now, keeping a family chosen explicitly by
+    /// a ceiling even when it shares a kernel with a narrower family.
+    /// <para>获取字节块运算此刻实际分派到的指令族；即使某指令族与更窄的指令族共用内核，显式的上限选择仍会被保留。</para>
+    /// </summary>
+    internal static SimdIsa DispatchingIsa
+        => ForceSoftwareFallback || ProcessSoftwareFallback
+            ? SimdIsa.Scalar
+            : s_processIsaCeiling == SimdIsa.None
+                ? SimdCapabilities.ToIsa(SelectedKernel)
+                : FindUsableIsa(s_processIsaCeiling);
+
+    /// <summary>
+    /// Finds the first usable family at or after <paramref name="ceiling"/> in dispatch order.
+    /// <para>按分派顺序找到位于 <paramref name="ceiling"/> 或其后的首个可用指令族。</para>
+    /// </summary>
+    /// <param name="ceiling">The ceiling family.<para>上限指令族。</para></param>
+    /// <returns>The usable family, or <see cref="SimdIsa.Scalar"/> when none remains.
+    /// <para>可用的指令族；没有可用族时为 <see cref="SimdIsa.Scalar"/>。</para></returns>
+    private static SimdIsa FindUsableIsa(SimdIsa ceiling)
+    {
         var start = DispatchOrder.Count;
         for (var index = 0; index < DispatchOrder.Count; index++)
         {
@@ -204,24 +251,28 @@ public static class SimdOps
 
         for (var index = start; index < DispatchOrder.Count; index++)
         {
-            var kernel = KernelOf(DispatchOrder[index]);
-            if (kernel is not null && IsKernelUsable(kernel.Value))
+            if (IsIsaUsable(DispatchOrder[index]))
             {
-                return kernel.Value;
+                return DispatchOrder[index];
             }
         }
 
-        return SimdKernel.Software;
+        return SimdIsa.Scalar;
     }
 
     /// <summary>
-    /// Reports whether one instruction family has a kernel that can run on the running processor.
-    /// <para>报告某个指令族是否存在可在当前处理器上运行的内核。</para>
+    /// Reports whether one instruction family is detected on the running processor and maps to a byte-block kernel
+    /// that can execute here. A family that merely shares a portable kernel with an unavailable ISA is not usable.
+    /// <para>报告某个指令族是否被当前处理器检测到，且映射到可在本机执行的字节块内核。仅与不可用 ISA 共用可移植内核
+    /// 的指令族不算可用。</para>
     /// </summary>
     /// <param name="isa">The instruction family to test.<para>待检测的指令族。</para></param>
-    /// <returns><see langword="true"/> when the family maps to a usable kernel.
-    /// <para>该族映射到可用内核时为 <see langword="true"/>。</para></returns>
-    public static bool IsIsaUsable(SimdIsa isa) => KernelOf(isa) is { } kernel && IsKernelUsable(kernel);
+    /// <returns><see langword="true"/> when the family is reported and its kernel runs here.
+    /// <para>该族已被报告且其内核可在本机运行时为 <see langword="true"/>。</para></returns>
+    public static bool IsIsaUsable(SimdIsa isa)
+        => (SimdCapabilities.SupportedIsas & isa) != 0
+            && KernelOf(isa) is { } kernel
+            && IsKernelUsable(kernel);
 
     /// <summary>
     /// Maps one instruction family to the kernel that executes it.
@@ -236,8 +287,11 @@ public static class SimdOps
         SimdIsa.RiscVVector => SimdKernel.RiscVVector,
         SimdIsa.Sve or SimdIsa.Sve2 => SimdKernel.Sve,
         SimdIsa.Avx10 or SimdIsa.Avx512 => SimdKernel.Vector512,
-        SimdIsa.Avx2 => SimdKernel.Vector256,
-        SimdIsa.Sse2 or SimdIsa.AdvSimd or SimdIsa.ArmCrc or SimdIsa.ArmCrypto => SimdKernel.Vector128,
+        SimdIsa.Avx2 => SimdKernel.Avx2,
+        SimdIsa.Sse42 => SimdKernel.Sse42,
+        SimdIsa.Sse41 => SimdKernel.Sse41,
+        SimdIsa.Ssse3 or SimdIsa.Sse2 => SimdKernel.Sse2,
+        SimdIsa.AdvSimd or SimdIsa.ArmCrc or SimdIsa.ArmCrypto => SimdKernel.Vector128,
         SimdIsa.PortableVectors => SimdKernel.PortableVectors,
         SimdIsa.Scalar => SimdKernel.Software,
         _ => null,
@@ -255,6 +309,10 @@ public static class SimdOps
     {
         SimdKernel.Software => true,
         SimdKernel.PortableVectors => Vector.IsHardwareAccelerated,
+        SimdKernel.Sse2 => Sse2.IsSupported,
+        SimdKernel.Sse41 => Sse41.IsSupported,
+        SimdKernel.Sse42 => Sse42.IsSupported,
+        SimdKernel.Avx2 => Avx2.IsSupported,
         SimdKernel.Vector128 => Vector128.IsHardwareAccelerated,
         SimdKernel.Vector256 => Vector256.IsHardwareAccelerated,
         SimdKernel.Vector512 => Vector512.IsHardwareAccelerated
@@ -331,6 +389,18 @@ public static class SimdOps
     {
         switch (kernel)
         {
+            case SimdKernel.Avx2:
+                XorAvx2(destination, source);
+                break;
+            case SimdKernel.Sse42:
+                XorSse42(destination, source);
+                break;
+            case SimdKernel.Sse41:
+                XorSse41(destination, source);
+                break;
+            case SimdKernel.Sse2:
+                XorSse2(destination, source);
+                break;
             case SimdKernel.Sve:
                 XorSve(destination, source);
                 break;
@@ -370,6 +440,18 @@ public static class SimdOps
     {
         switch (kernel)
         {
+            case SimdKernel.Avx2:
+                XorConstantAvx2(destination, value);
+                break;
+            case SimdKernel.Sse42:
+                XorConstantSse42(destination, value);
+                break;
+            case SimdKernel.Sse41:
+                XorConstantSse41(destination, value);
+                break;
+            case SimdKernel.Sse2:
+                XorConstantSse2(destination, value);
+                break;
             case SimdKernel.Sve:
                 XorConstantSve(destination, value);
                 break;
@@ -406,6 +488,10 @@ public static class SimdOps
     /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
     internal static uint SumBytesKernel(ReadOnlySpan<byte> data, SimdKernel kernel) => kernel switch
     {
+        SimdKernel.Avx2 => SumBytesAvx2(data),
+        SimdKernel.Sse42 => SumBytesSse42(data),
+        SimdKernel.Sse41 => SumBytesSse41(data),
+        SimdKernel.Sse2 => SumBytesSse2(data),
         SimdKernel.Vector512 => SumBytesVector512(data),
         SimdKernel.Vector256 => SumBytesVector256(data),
         SimdKernel.Vector128 => SumBytesVector128(data),
@@ -425,6 +511,10 @@ public static class SimdOps
     /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
     internal static ushort XorFoldWordsKernel(ReadOnlySpan<ushort> words, SimdKernel kernel) => kernel switch
     {
+        SimdKernel.Avx2 => XorFoldWordsAvx2(words),
+        SimdKernel.Sse42 => XorFoldWordsSse42(words),
+        SimdKernel.Sse41 => XorFoldWordsSse41(words),
+        SimdKernel.Sse2 => XorFoldWordsSse2(words),
         SimdKernel.Vector512 => XorFoldWordsVector512(words),
         SimdKernel.Vector256 => XorFoldWordsVector256(words),
         SimdKernel.Vector128 => XorFoldWordsVector128(words),
@@ -466,6 +556,26 @@ public static class SimdOps
             && (Avx512F.IsSupported || Avx512BW.IsSupported || Avx10v1.V512.IsSupported || Avx10v2.V512.IsSupported))
         {
             return SimdKernel.Vector512;
+        }
+
+        if (Avx2.IsSupported)
+        {
+            return SimdKernel.Avx2;
+        }
+
+        if (Sse42.IsSupported)
+        {
+            return SimdKernel.Sse42;
+        }
+
+        if (Sse41.IsSupported)
+        {
+            return SimdKernel.Sse41;
+        }
+
+        if (Sse2.IsSupported)
+        {
+            return SimdKernel.Sse2;
         }
 
         if (Vector256.IsHardwareAccelerated)
@@ -1315,6 +1425,402 @@ public static class SimdOps
         }
 
         return sum + SumBytesSoftware(tail);
+    }
+
+    /// <summary>XORs whole 128-bit blocks through SSE2 intrinsics, then the scalar tail.
+    /// <para>用 SSE2 intrinsic 异或完整的 128 位块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
+    private static void XorSse2(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (!Sse2.IsSupported)
+        {
+            XorSoftware(destination, source);
+            return;
+        }
+
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Sse2.Xor(
+                Vector128.Create(destination.Slice(offset, width)),
+                Vector128.Create(source.Slice(offset, width)));
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorSoftware(destination[offset..], source[offset..]);
+    }
+
+    /// <summary>XORs whole 128-bit blocks through SSE4.1 intrinsics, then the scalar tail.
+    /// <para>用 SSE4.1 intrinsic 异或完整的 128 位块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
+    private static void XorSse41(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (!Sse41.IsSupported)
+        {
+            XorSoftware(destination, source);
+            return;
+        }
+
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Sse41.Xor(
+                Vector128.Create(destination.Slice(offset, width)),
+                Vector128.Create(source.Slice(offset, width)));
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorSoftware(destination[offset..], source[offset..]);
+    }
+
+    /// <summary>XORs whole 128-bit blocks through SSE4.2 intrinsics, then the scalar tail.
+    /// <para>用 SSE4.2 intrinsic 异或完整的 128 位块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
+    private static void XorSse42(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (!Sse42.IsSupported)
+        {
+            XorSoftware(destination, source);
+            return;
+        }
+
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Sse42.Xor(
+                Vector128.Create(destination.Slice(offset, width)),
+                Vector128.Create(source.Slice(offset, width)));
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorSoftware(destination[offset..], source[offset..]);
+    }
+
+    /// <summary>XORs whole 256-bit blocks through AVX2 intrinsics, then the scalar tail.
+    /// <para>用 AVX2 intrinsic 异或完整的 256 位块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
+    private static void XorAvx2(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (!Avx2.IsSupported)
+        {
+            XorSoftware(destination, source);
+            return;
+        }
+
+        var width = Vector256<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Avx2.Xor(
+                Vector256.Create(destination.Slice(offset, width)),
+                Vector256.Create(source.Slice(offset, width)));
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorSoftware(destination[offset..], source[offset..]);
+    }
+
+    /// <summary>XORs a repeated 128-bit SSE2 constant into whole blocks, then the scalar tail.
+    /// <para>把重复的 128 位 SSE2 常量异或进完整块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
+    private static void XorConstantSse2(Span<byte> destination, byte value)
+    {
+        if (!Sse2.IsSupported)
+        {
+            XorConstantSoftware(destination, value);
+            return;
+        }
+
+        var constant = Vector128.Create(value);
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Sse2.Xor(Vector128.Create(destination.Slice(offset, width)), constant);
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorConstantSoftware(destination[offset..], value);
+    }
+
+    /// <summary>XORs a repeated 128-bit SSE4.1 constant into whole blocks, then the scalar tail.
+    /// <para>把重复的 128 位 SSE4.1 常量异或进完整块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
+    private static void XorConstantSse41(Span<byte> destination, byte value)
+    {
+        if (!Sse41.IsSupported)
+        {
+            XorConstantSoftware(destination, value);
+            return;
+        }
+
+        var constant = Vector128.Create(value);
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Sse41.Xor(Vector128.Create(destination.Slice(offset, width)), constant);
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorConstantSoftware(destination[offset..], value);
+    }
+
+    /// <summary>XORs a repeated 128-bit SSE4.2 constant into whole blocks, then the scalar tail.
+    /// <para>把重复的 128 位 SSE4.2 常量异或进完整块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
+    private static void XorConstantSse42(Span<byte> destination, byte value)
+    {
+        if (!Sse42.IsSupported)
+        {
+            XorConstantSoftware(destination, value);
+            return;
+        }
+
+        var constant = Vector128.Create(value);
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Sse42.Xor(Vector128.Create(destination.Slice(offset, width)), constant);
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorConstantSoftware(destination[offset..], value);
+    }
+
+    /// <summary>XORs a repeated 256-bit AVX2 constant into whole blocks, then the scalar tail.
+    /// <para>把重复的 256 位 AVX2 常量异或进完整块，再处理标量尾部。</para></summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
+    private static void XorConstantAvx2(Span<byte> destination, byte value)
+    {
+        if (!Avx2.IsSupported)
+        {
+            XorConstantSoftware(destination, value);
+            return;
+        }
+
+        var constant = Vector256.Create(value);
+        var width = Vector256<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            var block = Avx2.Xor(Vector256.Create(destination.Slice(offset, width)), constant);
+            block.CopyTo(destination.Slice(offset, width));
+        }
+
+        XorConstantSoftware(destination[offset..], value);
+    }
+
+    /// <summary>Sums bytes widened into 32-bit lanes with SSE2 unpack instructions.
+    /// <para>用 SSE2 解包指令把字节扩宽到 32 位通道后累加。</para></summary>
+    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
+    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
+    private static uint SumBytesSse2(ReadOnlySpan<byte> data)
+    {
+        if (!Sse2.IsSupported)
+        {
+            return SumBytesSoftware(data);
+        }
+
+        var accumulator = Vector128<uint>.Zero;
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= data.Length; offset += width)
+        {
+            var bytes = Vector128.Create(data.Slice(offset, width));
+            (var lower, var upper) = Vector128.Widen(bytes);
+            (var first, var second) = Vector128.Widen(lower);
+            (var third, var fourth) = Vector128.Widen(upper);
+            accumulator = Sse2.Add(accumulator,
+                Sse2.Add(Sse2.Add(first, second), Sse2.Add(third, fourth)));
+        }
+
+        return ReduceVector128(accumulator, data[offset..]);
+    }
+
+    /// <summary>Sums bytes widened into 32-bit lanes with the SSE4.1 <c>pmovzxbd</c> instruction.
+    /// <para>用 SSE4.1 的 <c>pmovzxbd</c> 指令把字节扩宽到 32 位通道后累加。</para></summary>
+    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
+    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
+    private static uint SumBytesSse41(ReadOnlySpan<byte> data)
+    {
+        if (!Sse41.IsSupported)
+        {
+            return SumBytesSoftware(data);
+        }
+
+        var accumulator = Vector128<uint>.Zero;
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= data.Length; offset += width)
+        {
+            var bytes = Vector128.Create(data.Slice(offset, width));
+            var first = Sse41.ConvertToVector128Int32(bytes).AsUInt32();
+            var second = Sse41.ConvertToVector128Int32(Sse41.ShiftRightLogical128BitLane(bytes, 4)).AsUInt32();
+            var third = Sse41.ConvertToVector128Int32(Sse41.ShiftRightLogical128BitLane(bytes, 8)).AsUInt32();
+            var fourth = Sse41.ConvertToVector128Int32(Sse41.ShiftRightLogical128BitLane(bytes, 12)).AsUInt32();
+            accumulator = Sse41.Add(accumulator,
+                Sse41.Add(Sse41.Add(first, second), Sse41.Add(third, fourth)));
+        }
+
+        return ReduceVector128(accumulator, data[offset..]);
+    }
+
+    /// <summary>Sums bytes widened into 32-bit lanes with the SSE4.2 <c>pmovzxbd</c> instruction.
+    /// <para>用 SSE4.2 的 <c>pmovzxbd</c> 指令把字节扩宽到 32 位通道后累加。</para></summary>
+    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
+    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
+    private static uint SumBytesSse42(ReadOnlySpan<byte> data)
+    {
+        if (!Sse42.IsSupported)
+        {
+            return SumBytesSoftware(data);
+        }
+
+        var accumulator = Vector128<uint>.Zero;
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= data.Length; offset += width)
+        {
+            var bytes = Vector128.Create(data.Slice(offset, width));
+            var first = Sse42.ConvertToVector128Int32(bytes).AsUInt32();
+            var second = Sse42.ConvertToVector128Int32(Sse42.ShiftRightLogical128BitLane(bytes, 4)).AsUInt32();
+            var third = Sse42.ConvertToVector128Int32(Sse42.ShiftRightLogical128BitLane(bytes, 8)).AsUInt32();
+            var fourth = Sse42.ConvertToVector128Int32(Sse42.ShiftRightLogical128BitLane(bytes, 12)).AsUInt32();
+            accumulator = Sse42.Add(accumulator,
+                Sse42.Add(Sse42.Add(first, second), Sse42.Add(third, fourth)));
+        }
+
+        return ReduceVector128(accumulator, data[offset..]);
+    }
+
+    /// <summary>Sums bytes widened into 32-bit lanes with the AVX2 <c>vpmovzxbd</c> instruction.
+    /// <para>用 AVX2 的 <c>vpmovzxbd</c> 指令把字节扩宽到 32 位通道后累加。</para></summary>
+    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
+    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
+    private static uint SumBytesAvx2(ReadOnlySpan<byte> data)
+    {
+        if (!Avx2.IsSupported)
+        {
+            return SumBytesSoftware(data);
+        }
+
+        var accumulator = Vector256<uint>.Zero;
+        var width = Vector256<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= data.Length; offset += width)
+        {
+            var lower = Vector128.Create(data.Slice(offset, 16));
+            var upper = Vector128.Create(data.Slice(offset + 16, 16));
+            var first = Avx2.ConvertToVector256Int32(lower).AsUInt32();
+            var second = Avx2.ConvertToVector256Int32(Sse2.ShiftRightLogical128BitLane(lower, 8)).AsUInt32();
+            var third = Avx2.ConvertToVector256Int32(upper).AsUInt32();
+            var fourth = Avx2.ConvertToVector256Int32(Sse2.ShiftRightLogical128BitLane(upper, 8)).AsUInt32();
+            accumulator = Avx2.Add(accumulator,
+                Avx2.Add(Avx2.Add(first, second), Avx2.Add(third, fourth)));
+        }
+
+        return ReduceVector256(accumulator, data[offset..]);
+    }
+
+    /// <summary>XOR-folds whole 128-bit word blocks through SSE2 intrinsics, then the scalar tail.
+    /// <para>用 SSE2 intrinsic 折叠完整 128 位字块，再以标量收尾。</para></summary>
+    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
+    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
+    private static ushort XorFoldWordsSse2(ReadOnlySpan<ushort> words)
+    {
+        if (!Sse2.IsSupported)
+        {
+            return XorFoldWordsSoftware(words);
+        }
+
+        var width = Vector128<ushort>.Count;
+        var accumulator = Vector128<ushort>.Zero;
+        var index = 0;
+        for (; index + width <= words.Length; index += width)
+        {
+            accumulator = Sse2.Xor(accumulator, Vector128.Create(words.Slice(index, width)));
+        }
+
+        return (ushort)(ReduceWords128(accumulator) ^ XorFoldWordsSoftware(words[index..]));
+    }
+
+    /// <summary>XOR-folds whole 128-bit word blocks through SSE4.1 intrinsics, then the scalar tail.
+    /// <para>用 SSE4.1 intrinsic 折叠完整 128 位字块，再以标量收尾。</para></summary>
+    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
+    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
+    private static ushort XorFoldWordsSse41(ReadOnlySpan<ushort> words)
+    {
+        if (!Sse41.IsSupported)
+        {
+            return XorFoldWordsSoftware(words);
+        }
+
+        var width = Vector128<ushort>.Count;
+        var accumulator = Vector128<ushort>.Zero;
+        var index = 0;
+        for (; index + width <= words.Length; index += width)
+        {
+            accumulator = Sse41.Xor(accumulator, Vector128.Create(words.Slice(index, width)));
+        }
+
+        return (ushort)(ReduceWords128(accumulator) ^ XorFoldWordsSoftware(words[index..]));
+    }
+
+    /// <summary>XOR-folds whole 128-bit word blocks through SSE4.2 intrinsics, then the scalar tail.
+    /// <para>用 SSE4.2 intrinsic 折叠完整 128 位字块，再以标量收尾。</para></summary>
+    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
+    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
+    private static ushort XorFoldWordsSse42(ReadOnlySpan<ushort> words)
+    {
+        if (!Sse42.IsSupported)
+        {
+            return XorFoldWordsSoftware(words);
+        }
+
+        var width = Vector128<ushort>.Count;
+        var accumulator = Vector128<ushort>.Zero;
+        var index = 0;
+        for (; index + width <= words.Length; index += width)
+        {
+            accumulator = Sse42.Xor(accumulator, Vector128.Create(words.Slice(index, width)));
+        }
+
+        return (ushort)(ReduceWords128(accumulator) ^ XorFoldWordsSoftware(words[index..]));
+    }
+
+    /// <summary>XOR-folds whole 256-bit word blocks through AVX2 intrinsics, then the scalar tail.
+    /// <para>用 AVX2 intrinsic 折叠完整 256 位字块，再以标量收尾。</para></summary>
+    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
+    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
+    private static ushort XorFoldWordsAvx2(ReadOnlySpan<ushort> words)
+    {
+        if (!Avx2.IsSupported)
+        {
+            return XorFoldWordsSoftware(words);
+        }
+
+        var width = Vector256<ushort>.Count;
+        var accumulator = Vector256<ushort>.Zero;
+        var index = 0;
+        for (; index + width <= words.Length; index += width)
+        {
+            accumulator = Avx2.Xor(accumulator, Vector256.Create(words.Slice(index, width)));
+        }
+
+        return (ushort)(ReduceWords256(accumulator) ^ XorFoldWordsSoftware(words[index..]));
     }
 }
 #pragma warning restore SYSLIB5003

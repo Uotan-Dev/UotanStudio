@@ -27,7 +27,7 @@ public enum SimdIsa
     /// <para>由 JIT 降级到最宽可用寄存器的 <c>System.Numerics.Vector&lt;T&gt;</c> 运算，包含带向量运行时的 RISC-V 主机。</para></summary>
     PortableVectors = 1 << 1,
 
-    /// <summary>x86 SSE2 and SSSE3 128-bit integer operations.<para>x86 SSE2 与 SSSE3 的 128 位整数运算。</para></summary>
+    /// <summary>x86 SSE2 128-bit integer operations.<para>x86 SSE2 的 128 位整数运算。</para></summary>
     Sse2 = 1 << 2,
 
     /// <summary>x86 AVX and AVX2 256-bit integer operations.<para>x86 AVX 与 AVX2 的 256 位整数运算。</para></summary>
@@ -70,4 +70,19 @@ public enum SimdIsa
     /// with the length-agnostic loop adapting to the hart's register width.
     /// <para>经运行时发射的原生内核执行的 RISC-V 向量扩展（RVV 1.0）运算，长度无关循环自适应核心的寄存器宽度。</para></summary>
     RiscVVector = 1 << 13,
+
+    /// <summary>x86 SSE4.1 128-bit integer operations, including the <c>pmovzxbd</c> byte widening used by the
+    /// explicit byte-sum kernel.
+    /// <para>x86 SSE4.1 的 128 位整数运算，包含显式字节累加内核使用的 <c>pmovzxbd</c> 字节扩宽指令。</para></summary>
+    Sse41 = 1 << 14,
+
+    /// <summary>x86 SSE4.2 128-bit integer operations, a superset of SSE4.1 used by the explicit 128-bit kernel on
+    /// processors that advertise it.
+    /// <para>x86 SSE4.2 的 128 位整数运算，是 SSE4.1 的超集；宣称支持该指令族的处理器使用显式 128 位内核。</para></summary>
+    Sse42 = 1 << 15,
+
+    /// <summary>x86 SSSE3 128-bit integer operations required by algorithms that use byte shuffles and
+    /// multiply-add; reported separately so an SSE2-only processor is not offered an implementation it cannot run.
+    /// <para>x86 SSSE3 的 128 位整数运算，字节重排与乘加算法需要它；单独报告以免仅支持 SSE2 的处理器看到无法兑现的选项。</para></summary>
+    Ssse3 = 1 << 16,
 }

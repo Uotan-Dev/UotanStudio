@@ -112,7 +112,8 @@ internal static class HardwareAccelerationService
     internal static int WidthOf(SimdIsa isa) => isa switch
     {
         SimdIsa.Scalar => 1,
-        SimdIsa.Sse2 or SimdIsa.AdvSimd or SimdIsa.LoongArchLsx => 16,
+        SimdIsa.Sse2 or SimdIsa.Ssse3 or SimdIsa.Sse41 or SimdIsa.Sse42 or SimdIsa.AdvSimd
+            or SimdIsa.LoongArchLsx => 16,
         SimdIsa.Avx2 or SimdIsa.LoongArchLasx => 32,
         SimdIsa.Avx512 or SimdIsa.Avx10 => 64,
         _ => SimdCapabilities.ActiveVectorWidthBytes,
@@ -128,10 +129,10 @@ internal static class HardwareAccelerationService
     /// <see cref="SimdIsa.Scalar"/>.
     /// <para>按显示顺序排列的目标；首项是自动选择，末项始终是 <see cref="SimdIsa.Scalar"/>。</para></returns>
     /// <remarks>
-    /// Families are filtered by <see cref="SimdCapabilities.SupportedIsas"/> rather than by kernel usability: the ARM
-    /// families map to the shared 128-bit kernel, so a usability probe alone would list them on x64.
-    /// <para>指令族按 <see cref="SimdCapabilities.SupportedIsas"/> 过滤，而不是按内核可用性：ARM 系列映射到共用的
-    /// 128 位内核，仅靠可用性探测会在 x64 上把它们列出。</para>
+    /// Families are filtered by <see cref="SimdCapabilities.IsUsable"/>, which requires both processor detection and
+    /// a runnable byte-block kernel, so ARM families are not offered on x64 through their shared 128-bit kernel.
+    /// <para>指令族按 <see cref="SimdCapabilities.IsUsable"/> 过滤，它同时要求处理器报告与可运行的字节块内核，
+    /// 因此 ARM 系列不会因共用 128 位内核而被错误列在 x64 上。</para>
     /// </remarks>
     internal static IReadOnlyList<HardwareAccelerationTarget> Targets()
     {
@@ -142,7 +143,7 @@ internal static class HardwareAccelerationService
 
         foreach (var isa in SimdOps.DispatchOrder)
         {
-            if (isa != SimdIsa.Scalar && IsReportedByProcessor(isa))
+            if (isa != SimdIsa.Scalar && IsUsableTarget(isa))
             {
                 targets.Add(new HardwareAccelerationTarget(isa, TitleKeyOf(isa), DescriptionKeyOf(isa), WidthOf(isa)));
             }
@@ -157,14 +158,14 @@ internal static class HardwareAccelerationService
     }
 
     /// <summary>
-    /// Reports whether the running processor reports one instruction family, so the settings page only lists families
-    /// this machine really has.
-    /// <para>报告当前处理器是否报告了某个指令族，使设置页只列出本机真实具备的指令族。</para>
+    /// Reports whether one instruction family is both detected on the running processor and backed by a runnable
+    /// byte-block kernel, so the settings page only lists targets this machine can honour.
+    /// <para>报告某个指令族是否既被当前处理器检测到，又有可运行的字节块内核，使设置页只列出本机能够兑现的目标。</para>
     /// </summary>
     /// <param name="isa">The instruction family to test.<para>待检测的指令族。</para></param>
-    /// <returns><see langword="true"/> when the family appears in <see cref="SimdCapabilities.SupportedIsas"/>.
-    /// <para>该族出现在 <see cref="SimdCapabilities.SupportedIsas"/> 中时为 <see langword="true"/>。</para></returns>
-    private static bool IsReportedByProcessor(SimdIsa isa) => (SimdCapabilities.SupportedIsas & isa) == isa;
+    /// <returns><see langword="true"/> when <see cref="SimdCapabilities.IsUsable"/> accepts the family.
+    /// <para><see cref="SimdCapabilities.IsUsable"/> 接受该指令族时为 <see langword="true"/>。</para></returns>
+    private static bool IsUsableTarget(SimdIsa isa) => SimdCapabilities.IsUsable(isa);
 
     /// <summary>
     /// Gets the architecture token shown next to the detected family.
@@ -194,6 +195,9 @@ internal static class HardwareAccelerationService
         SimdIsa.Avx10 => "Settings_HardwareAccelerationPathAvx10",
         SimdIsa.Avx512 => "Settings_HardwareAccelerationPathAvx512",
         SimdIsa.Avx2 => "Settings_HardwareAccelerationPathAvx2",
+        SimdIsa.Ssse3 => "Settings_HardwareAccelerationPathSsse3",
+        SimdIsa.Sse42 => "Settings_HardwareAccelerationPathSse42",
+        SimdIsa.Sse41 => "Settings_HardwareAccelerationPathSse41",
         SimdIsa.Sse2 => "Settings_HardwareAccelerationPathSse2",
         SimdIsa.Sve2 => "Settings_HardwareAccelerationPathSve2",
         SimdIsa.Sve => "Settings_HardwareAccelerationPathSve",
@@ -218,6 +222,9 @@ internal static class HardwareAccelerationService
         SimdIsa.Avx10 => "Settings_HardwareAccelerationPathAvx10Hint",
         SimdIsa.Avx512 => "Settings_HardwareAccelerationPathAvx512Hint",
         SimdIsa.Avx2 => "Settings_HardwareAccelerationPathAvx2Hint",
+        SimdIsa.Ssse3 => "Settings_HardwareAccelerationPathSsse3Hint",
+        SimdIsa.Sse42 => "Settings_HardwareAccelerationPathSse42Hint",
+        SimdIsa.Sse41 => "Settings_HardwareAccelerationPathSse41Hint",
         SimdIsa.Sse2 => "Settings_HardwareAccelerationPathSse2Hint",
         SimdIsa.Sve2 => "Settings_HardwareAccelerationPathSve2Hint",
         SimdIsa.Sve => "Settings_HardwareAccelerationPathSveHint",

@@ -20,7 +20,7 @@
 ## 硬件加速
 
 - `Simd/` 是字节块异或与累加的唯一分派门面：`SimdCapabilities` 报告指令族与块宽，`SimdOps` 选择最宽内核，`ForceSoftwareFallback` 是线程级强制回退开关。新增字节块运算先扩展这里，不要在业务项目里各自写 `IsHardwareAccelerated` 分支。
-- 每个内核都必须把整块之外的尾部字节以及无向量 ISA 的处理器交给同一个标量循环；新增 ISA 分支要同时登记到 `SimdIsa`、`SimdCapabilities.DetectSupported`、`SimdOps.SelectKernel` 与 `SimdOpsEquivalenceTests` 的逐内核断言。
+- 每个内核都必须把整块之外的尾部字节以及无向量 ISA 的处理器交给同一个标量循环；新增 ISA 分支要同时登记到 `SimdIsa`、`SimdCapabilities.DetectSupported` 与 `Names`、`SimdOps.DispatchOrder`/`KernelOf`/`SelectKernel`/四个 `XxxKernel` 分派开关、`HardwareAccelerationService` 的块宽与中英文资源键，以及 `SimdOpsEquivalenceTests` 的逐内核断言。x86 的 SSE2/SSE4.1/SSE4.2/AVX2 使用显式 intrinsic 内核，并在不支持该指令族的处理器上回退到同一个标量循环；SSSE3 单独报告但与 SSE2 共用内核。
 - ARM SVE 的 `SYSLIB5003` 只在引用它的文件内局部抑制，不得加项目级 `NoWarn`。新增 public 成员仍需中英双语 XML 注释。
 
 ## 文档与验证

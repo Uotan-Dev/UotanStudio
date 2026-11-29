@@ -1,3 +1,5 @@
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using UotanStudio.Hash.Simd;
 using UotanStudio.Hash.Sums;
 using Xunit;
@@ -206,6 +208,99 @@ public class SimdOpsEquivalenceTests
 
         Assert.Equal(SimdCapabilities.ActiveIsa, SimdCapabilities.ToIsa(activeKernel));
         Assert.Equal(SimdCapabilities.ActiveVectorWidthBytes, SimdCapabilities.WidthOf(activeKernel));
+    }
+
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    [InlineData(1024)]
+    public void X86IntrinsicKernels_AllPrimitives_MatchScalarOracle(int length)
+    {
+        var left = Pattern(length, 37, 11);
+        var right = Pattern(length, 91, 203);
+        const byte value = 0xA5;
+        var expectedXor = new byte[length];
+        var expectedConstant = new byte[length];
+        for (var index = 0; index < length; index++)
+        {
+            expectedXor[index] = (byte)(left[index] ^ right[index]);
+            expectedConstant[index] = (byte)(left[index] ^ value);
+        }
+
+        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(Pattern(length, 37, 11));
+        ushort expectedFold = 0;
+        foreach (var word in words)
+        {
+            expectedFold ^= word;
+        }
+
+        SimdOps.SimdKernel[] kernels =
+        [
+            SimdOps.SimdKernel.Sse2,
+            SimdOps.SimdKernel.Sse41,
+            SimdOps.SimdKernel.Sse42,
+            SimdOps.SimdKernel.Avx2,
+        ];
+
+        foreach (var kernel in kernels)
+        {
+            var xored = (byte[])left.Clone();
+            SimdOps.XorKernel(xored, right, kernel);
+            Assert.Equal(expectedXor, xored);
+
+            var constant = (byte[])left.Clone();
+            SimdOps.XorConstantKernel(constant, value, kernel);
+            Assert.Equal(expectedConstant, constant);
+
+            Assert.Equal(ByteWiseSum(left), SimdOps.SumBytesKernel(left, kernel));
+            Assert.Equal(expectedFold, SimdOps.XorFoldWordsKernel(words, kernel));
+        }
+    }
+
+    [Fact]
+    public void SimdCapabilities_SupportedIsas_TrackX86IntrinsicSupport()
+    {
+        Assert.Equal(Sse2.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Sse2) != 0);
+        Assert.Equal(Sse41.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Sse41) != 0);
+        Assert.Equal(Sse42.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Sse42) != 0);
+        Assert.Equal(Avx2.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Avx2) != 0);
+    }
+
+    [Fact]
+    public void SimdCapabilities_X86Kernels_MapToTheirIsaAndWidth()
+    {
+        Assert.Equal(SimdIsa.Sse2, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Sse2));
+        Assert.Equal(SimdIsa.Sse41, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Sse41));
+        Assert.Equal(SimdIsa.Sse42, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Sse42));
+        Assert.Equal(SimdIsa.Avx2, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Avx2));
+
+        Assert.Equal(Vector128<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Sse2));
+        Assert.Equal(Vector128<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Sse41));
+        Assert.Equal(Vector128<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Sse42));
+        Assert.Equal(Vector256<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Avx2));
+    }
+
+    [Fact]
+    public void SimdOps_DispatchOrder_PlacesX86FamiliesWidestFirst()
+    {
+        var order = System.Linq.Enumerable.ToArray(SimdOps.DispatchOrder);
+        var avx2 = Array.IndexOf(order, SimdIsa.Avx2);
+        var sse42 = Array.IndexOf(order, SimdIsa.Sse42);
+        var sse41 = Array.IndexOf(order, SimdIsa.Sse41);
+        var sse3 = Array.IndexOf(order, SimdIsa.Ssse3);
+        var sse2 = Array.IndexOf(order, SimdIsa.Sse2);
+
+        Assert.True(avx2 >= 0 && sse42 > avx2 && sse41 > sse42 && sse3 > sse41 && sse2 > sse3);
+        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Ssse3) == Ssse3.IsSupported);
+        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Sse41) == Sse41.IsSupported);
+        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Sse42) == Sse42.IsSupported);
+        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Avx2) == Avx2.IsSupported);
     }
 
     public static TheoryData<int> LengthCases()
