@@ -381,6 +381,15 @@ public static class ContainerEntryExtractor
 
         await using var stream = new FileStream(containerPath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
         using var archive = ZipContainer.OpenRead(stream);
+        var nestedUpdateNames = names
+            .Where(name => name.StartsWith("update.bin/", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (nestedUpdateNames.Length > 0)
+        {
+            return await ExtractNestedUpdateBinAsync(archive, nestedUpdateNames, outputDirectory, progress, byteProgress,
+                maximumOutputBytes, cancellationToken).ConfigureAwait(false);
+        }
+
         var selectedEntries = archive.Entries.Where(entry => names.Contains(entry.FullName) && !string.IsNullOrEmpty(entry.Name)).ToArray();
         if (selectedEntries.Length != names.Count) throw new InvalidDataException("A selected ZIP entry is missing or duplicated.");
         var totalBytes = selectedEntries.Sum(entry => entry.Length);
@@ -417,6 +426,106 @@ public static class ContainerEntryExtractor
         progress?.Report(100);
         byteProgress?.Report((totalBytes, totalBytes));
         return new ContainerExtractionResult(outputNames, outputPaths);
+    }
+
+    /// <summary>
+    /// Streams selected components from a ZIP-wrapped <c>update.bin</c> without materializing the outer entry.
+    /// <para>不物化外层条目的情况下，从 ZIP 包裹的 <c>update.bin</c> 流式提取选中组件。</para>
+    /// </summary>
+    private static async Task<ContainerExtractionResult> ExtractNestedUpdateBinAsync(
+        System.IO.Compression.ZipArchive archive, IReadOnlyList<string> selectedNames, string outputDirectory,
+        IProgress<double>? progress, IProgress<(long Processed, long Total)>? byteProgress,
+        long maximumOutputBytes, CancellationToken cancellationToken)
+    {
+        var entry = archive.Entries.SingleOrDefault(item =>
+            string.Equals(item.Name, "update.bin", StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            throw new InvalidDataException("The ZIP does not contain update.bin.");
+        }
+
+        var requested = new HashSet<string>(selectedNames.Select(name => name["update.bin/".Length..]),
+            StringComparer.OrdinalIgnoreCase);
+        using var source = new VendorFirmware.HarmonyOS.ForwardSeekableStream(entry.Open(), entry.Length);
+        var package = VendorFirmware.HarmonyOS.HarmonyUpdateBinReader.Read(source, entry.Length, cancellationToken);
+        var selected = package.Components.Where(component =>
+            requested.Contains(component.Name) || requested.Contains(component.OutputName)).ToArray();
+        if (selected.Length != requested.Count)
+        {
+            throw new InvalidDataException("A selected nested update.bin component is missing or duplicated.");
+        }
+
+        var totalBytes = selected.Sum(component => component.Size);
+        if (totalBytes > maximumOutputBytes)
+        {
+            throw new InvalidDataException("Selected nested update.bin components exceed the extraction budget.");
+        }
+
+        var outputNames = new List<string>(selected.Length);
+        var outputPaths = new List<string>(selected.Length);
+        var selectedSet = selected.ToHashSet();
+        long copiedBytes = 0;
+        progress?.Report(0);
+        byteProgress?.Report((0, totalBytes));
+        foreach (var component in package.Components)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (selectedSet.Contains(component))
+            {
+                var outputPath = BuildOutputPath(Path.Combine(outputDirectory, "update.bin"), component.OutputName);
+                var temporary = outputPath + ".extract-" + Guid.NewGuid().ToString("N");
+                try
+                {
+                    await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                        64 * 1024, FileOptions.Asynchronous))
+                    {
+                        await CopyWithProgressAsync(source, output, component.Size, copiedBytes, totalBytes,
+                            progress, cancellationToken, byteProgress).ConfigureAwait(false);
+                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    File.Move(temporary, outputPath);
+                }
+                finally
+                {
+                    File.Delete(temporary);
+                }
+                copiedBytes += component.Size;
+                outputNames.Add(component.OutputName);
+                outputPaths.Add(outputPath);
+            }
+            else
+            {
+                await SkipAsync(source, component.Size, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        progress?.Report(100);
+        byteProgress?.Report((totalBytes, totalBytes));
+        return new ContainerExtractionResult(outputNames, outputPaths);
+    }
+
+    private static async Task SkipAsync(Stream source, long length, CancellationToken cancellationToken)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            var remaining = length;
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), cancellationToken)
+                    .ConfigureAwait(false);
+                if (read == 0)
+                {
+                    throw new EndOfStreamException("The nested update.bin payload is truncated.");
+                }
+                remaining -= read;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>

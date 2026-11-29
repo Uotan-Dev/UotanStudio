@@ -1,6 +1,7 @@
 using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
 
 namespace UotanStudio.Firmware.Application.Containers;
 
@@ -143,6 +144,7 @@ public static class ContainerStructureAnalyzer
         var entries = new List<ContainerEntry>();
         var hasPayload = false;
         string? payloadMemberPath = null;
+        System.IO.Compression.ZipArchiveEntry? updateBinEntry = null;
 
         foreach (var entry in archive.Entries)
         {
@@ -155,6 +157,20 @@ public static class ContainerStructureAnalyzer
             {
                 hasPayload = true;
                 if (payloadMemberPath is null || entry.FullName == PayloadMarker) payloadMemberPath = entry.FullName;
+                continue;
+            }
+
+            if (string.Equals(entry.Name, "update.bin", StringComparison.OrdinalIgnoreCase))
+            {
+                if (updateBinEntry is not null)
+                {
+                    throw new InvalidDataException("The ZIP contains multiple update.bin entries.");
+                }
+                updateBinEntry = entry;
+                entries.Add(new ContainerEntry(entry.FullName, "update.bin", (long)entry.Length, FromPayload: false)
+                {
+                    InnerFormat = "HarmonyOS update.bin"
+                });
                 continue;
             }
 
@@ -172,6 +188,20 @@ public static class ContainerStructureAnalyzer
             var info = OtaDelta.Payload.PayloadParser.GetPartitionInfo(filePath);
             entries.AddRange(info.Select(p => new ContainerEntry(p.Name, "payload", (long)p.SizeBytes, FromPayload: true)
             { PayloadMemberPath = payloadMemberPath }));
+        }
+
+        if (updateBinEntry is not null)
+        {
+            using var updateStream = new ForwardSeekableStream(updateBinEntry.Open(), updateBinEntry.Length);
+            var package = HarmonyUpdateBinReader.Read(updateStream, updateBinEntry.Length);
+            entries.AddRange(package.Components.Select(component => new ContainerEntry(
+                $"{updateBinEntry.FullName}/{component.OutputName}",
+                Path.GetExtension(component.OutputName).TrimStart('.') is { Length: > 0 } extension ? extension : "update.bin",
+                component.Size,
+                FromPayload: false)
+            {
+                InnerFormat = component.ComponentType == 1 ? "zip" : null
+            }));
         }
 
         return new ContainerStructure(ContainerKind.Zip, entries);

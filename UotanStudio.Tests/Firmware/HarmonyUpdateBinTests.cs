@@ -414,4 +414,22 @@ public sealed class HarmonyUpdateBinTests
 
         Assert.False(result.Success);
     }
+
+    [Fact]
+    public void ForwardSeekableStream_SequentialReadBeyondCacheLimit_PreservesBytes()
+    {
+        var expected = Enumerable.Range(0, 32).Select(static value => (byte)value).ToArray();
+        using var source = new MemoryStream(expected);
+        using var stream = new ForwardSeekableStream(source, expected.Length, maximumCacheBytes: 8);
+        var actual = new byte[expected.Length];
+
+        for (var offset = 0; offset < actual.Length;)
+        {
+            var read = stream.Read(actual, offset, 4);
+            Assert.Equal(4, read);
+            offset += read;
+        }
+
+        Assert.Equal(expected, actual);
+    }
 }

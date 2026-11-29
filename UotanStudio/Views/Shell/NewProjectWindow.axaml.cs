@@ -302,6 +302,13 @@ public partial class NewProjectWindow : Window, INewProjectDialog
             using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
             var analysis = await new RemoteRomService(client).AnalyzeAsync(uri.ToString());
             if (generation != _analysisGeneration || !IsVisible) return;
+            LogService.Instance.Write(LogLevel.Info, "Images",
+                $"Detected remote {analysis.Kind} container with {analysis.Entries.Count} entries.");
+            foreach (var entry in analysis.Entries)
+            {
+                LogService.Instance.Write(LogLevel.Info, "Images",
+                    $"Remote container metadata: {entry.Name}, format={entry.InnerFormat ?? "unknown"}, size={entry.SizeBytes} bytes, payload={entry.FromPayload}.");
+            }
             _remoteUrl = analysis.Url.ToString();
             _containerKind = analysis.Kind;
             _containerPath = null;
@@ -322,6 +329,8 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         }
         catch (Exception ex)
         {
+            LogService.Instance.Write(LogLevel.Error, "Images",
+                $"Remote container analysis failed: {ex.Message}");
             _remoteUrl = null;
             _containerKind = ContainerKind.None;
             _containerEntries = [];
@@ -372,14 +381,33 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         if (single is null) return;
         ResetProgressStats();
         ReportProgress(LanguageService.Instance.GetString("NewProject_Analyzing"));
+        LogService.Instance.Write(LogLevel.Info, "Images",
+            $"Analyzing firmware container: {Path.GetFileName(single)}");
         try
         {
             var structure = await Task.Run(() => ContainerStructureAnalyzer.Analyze(single));
             if (generation != _analysisGeneration || !IsVisible) return;
-            if (structure.Kind != ContainerKind.None) ApplyContainerStructure(single, structure);
+            if (structure.Kind == ContainerKind.None)
+            {
+                LogService.Instance.Write(LogLevel.Warn, "Images",
+                    $"No supported container structure found in {Path.GetFileName(single)}.");
+            }
+            else
+            {
+                LogService.Instance.Write(LogLevel.Info, "Images",
+                    $"Detected {structure.Kind} container with {structure.Entries.Count} entries.");
+                foreach (var entry in structure.Entries)
+                {
+                    LogService.Instance.Write(LogLevel.Info, "Images",
+                        $"Container metadata: {entry.Name}, format={entry.InnerFormat ?? "unknown"}, size={entry.SizeBytes} bytes, payload={entry.FromPayload}.");
+                }
+                ApplyContainerStructure(single, structure);
+            }
         }
         catch (Exception ex)
         {
+            LogService.Instance.Write(LogLevel.Error, "Images",
+                $"Container analysis failed for {Path.GetFileName(single)}: {ex.Message}");
             if (generation == _analysisGeneration && IsVisible) await ShowPickerErrorAsync(ex);
         }
         finally
