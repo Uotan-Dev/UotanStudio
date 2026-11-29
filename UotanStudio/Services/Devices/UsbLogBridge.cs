@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Routing;
+using UotanStudio.Firmware.VendorFirmware.OnePlusOps;
 
 namespace UotanStudio.Services.Devices;
 
@@ -7,7 +8,7 @@ namespace UotanStudio.Services.Devices;
 /// Routes USB diagnostics into the unified log service.
 /// <para>将 USB 诊断输出汇入统一日志服务。</para>
 /// </summary>
-public sealed class UsbLogBridge : IUsbLogger, ICommLogger
+public sealed class UsbLogBridge : IUsbLogger, ICommLogger, IOnePlusLogger
 {
     /// <summary>
     /// Writes a diagnostic message into the unified log service at Trace level; error
@@ -58,9 +59,34 @@ public sealed class UsbLogBridge : IUsbLogger, ICommLogger
         LogService.Instance.Write(hostLevel, string.IsNullOrWhiteSpace(category) ? "Comm" : category, message);
     }
 
+    public void Log(OnePlusLogLevel level, string message)
+    {
+        if (string.IsNullOrEmpty(message))
+        {
+            return;
+        }
+
+        var hostLevel = level switch
+        {
+            OnePlusLogLevel.Critical or OnePlusLogLevel.Error => LogLevel.Error,
+            OnePlusLogLevel.Warning => LogLevel.Warn,
+            OnePlusLogLevel.Information => LogLevel.Info,
+            OnePlusLogLevel.Debug => LogLevel.Debug,
+            _ => LogLevel.Trace
+        };
+        LogService.Instance.Write(hostLevel, "OnePlusOps", message);
+    }
+
+    public void Trace(string message) => Log(OnePlusLogLevel.Trace, message);
+    public void Debug(string message) => Log(OnePlusLogLevel.Debug, message);
+    public void Information(string message) => Log(OnePlusLogLevel.Information, message);
+    public void Warning(string message) => Log(OnePlusLogLevel.Warning, message);
+    public void Error(string message) => Log(OnePlusLogLevel.Error, message);
+    public void Critical(string message) => Log(OnePlusLogLevel.Critical, message);
+
     /// <summary>
-    /// Installs this bridge as the Comm-layer USB and Comm diagnostics logger.
-    /// <para>将本桥安装为 Comm 层的 USB 与 Comm 诊断记录器。</para>
+    /// Installs this bridge as the Comm-layer, USB and OnePlus OPS diagnostics logger.
+    /// <para>将本桥安装为 Comm 层、USB 与 OnePlus OPS 诊断记录器。</para>
     /// </summary>
     public static void Install()
     {
@@ -69,6 +95,7 @@ public sealed class UsbLogBridge : IUsbLogger, ICommLogger
             var installed = new UsbLogBridge();
             UsbTrace.Logger = installed;
             CommTrace.Logger = installed;
+            OnePlusLogger.Instance = installed;
             DebugBridgeRoute.ServerAvailabilityChanged -= LogServerAvailability;
             DebugBridgeRoute.ServerAvailabilityChanged += LogServerAvailability;
         }
