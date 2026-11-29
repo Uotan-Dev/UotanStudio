@@ -191,6 +191,27 @@ public static class DocumentFormatPolicy
         IsApkExtension(Path.GetExtension(path ?? string.Empty)) || IsHarmonyApplicationPackage(path);
 
     /// <summary>
+    /// Whether the path is a vendor firmware container that happens to be a ZIP archive, such as a Sony
+    /// FTF bundle. Such a file is a firmware package even though the ZIP magic would otherwise make it a
+    /// browsable filesystem image; application packages are never treated as firmware containers.
+    /// <para>路径是否为恰好使用 ZIP 归档的厂商固件容器（如 Sony FTF 包）。这类文件应作为固件包处理，
+    /// 否则 ZIP 魔数会让它被当作可浏览的文件系统镜像；应用包永远不会被当作固件容器。</para>
+    /// </summary>
+    /// <param name="path">Candidate file path.<para>候选文件路径。</para></param>
+    /// <returns><see langword="true"/> for the Sony FTF extension, which is a ZIP container; application
+    /// packages are excluded so an APK is never routed here.
+    /// <para><c>.ftf</c> 扩展名（ZIP 容器）返回 <see langword="true"/>；应用包被排除，因此 APK 不会走到这里。</para></returns>
+    public static bool IsZipFirmwareContainer(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || IsApplicationPackage(path))
+        {
+            return false;
+        }
+
+        return Path.GetExtension(path).ToLowerInvariant() is ".ftf";
+    }
+
+    /// <summary>
     /// Whether the extension is a QCN one. The OLE2/CFB magic is shared with .doc/.msi files, so
     /// routing is extension-only; non-QCN content surfaces a localized error at load time.
     /// <para>是否为 QCN 扩展名。注意 OLE2/CFB 魔数与 .doc/.msi 共用，因此仅按扩展名路由，

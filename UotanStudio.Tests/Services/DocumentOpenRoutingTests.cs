@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.Core;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.Tests.TestInfrastructure;
 using UotanStudio.UiAbstractions;
@@ -33,5 +36,67 @@ public class DocumentOpenRoutingTests
         var mode = DocumentFormatPolicy.ResolveMode(path, header);
 
         Assert.Equal(EditorOpenMode.Text, mode);
+    }
+
+    [Fact]
+    public void ResolveMode_SonyFtfBundle_RoutesToFirmwareNotFileSystem()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateZipFirmware(temp, "bundle.ftf", "kernel.sin", "system.sin");
+        var header = FormatDetector.ReadHeader(path, 65536);
+        FirmwareFormatRegistry.RegisterAll();
+        var detection = FormatDetector.DetectDetailed(path);
+
+        var extensionOnly = DocumentFormatPolicy.ResolveMode(path);
+        var withHeader = DocumentFormatPolicy.ResolveMode(path, header, detection);
+
+        Assert.Equal("Sony FTF", detection!.Handler.FormatName);
+        Assert.Equal(EditorOpenMode.Firmware, extensionOnly);
+        Assert.Equal(EditorOpenMode.Firmware, withHeader);
+    }
+
+    [Fact]
+    public void ResolveMode_PlainZipWithoutFirmwareExtension_StaysFileSystem()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateZipFirmware(temp, "bundle.zip", "readme.txt");
+        var header = FormatDetector.ReadHeader(path, 65536);
+        FirmwareFormatRegistry.RegisterAll();
+        var detection = FormatDetector.DetectDetailed(path);
+
+        var withHeader = DocumentFormatPolicy.ResolveMode(path, header, detection);
+
+        Assert.Equal(EditorOpenMode.FileSystem, withHeader);
+    }
+
+    [Fact]
+    public void ResolveMode_ApkExtension_StaysApplicationPackage()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateZipFirmware(temp, "package.apk", "classes.dex");
+        var header = FormatDetector.ReadHeader(path, 65536);
+        FirmwareFormatRegistry.RegisterAll();
+        var detection = FormatDetector.DetectDetailed(path);
+
+        var extensionOnly = DocumentFormatPolicy.ResolveMode(path);
+        var withHeader = DocumentFormatPolicy.ResolveMode(path, header, detection);
+
+        Assert.Equal(EditorOpenMode.Apk, extensionOnly);
+        Assert.Equal(EditorOpenMode.Apk, withHeader);
+    }
+
+    private static string CreateZipFirmware(TempDirectory temp, string fileName, params string[] entryNames)
+    {
+        var path = System.IO.Path.Combine(temp.Path, fileName);
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            foreach (var entryName in entryNames)
+            {
+                using var stream = archive.CreateEntry(entryName).Open();
+                stream.Write([0x03, 0x53, 0x49, 0x4E]);
+            }
+        }
+
+        return path;
     }
 }

@@ -492,6 +492,14 @@ internal static class DocumentOpenRegistry
         new(EditorOpenMode.Firmware, static (_, header, _, _) =>
             header is not null && DocumentFormatPolicy.IsFirmwareMagic(header)),
 
+        new(EditorOpenMode.Firmware, static (path, header, detection, _) =>
+            header is not null && DocumentFormatPolicy.IsZipMagic(header)
+            && detection is not null
+            && !string.Equals(detection.Handler.FormatName, "Android Package (APK)", StringComparison.Ordinal)
+            && !DocumentFormatPolicy.IsApkExtension(Path.GetExtension(path))
+            && !DocumentFormatPolicy.IsHarmonyApplicationPackage(path)
+            && !DocumentFormatPolicy.IsJarExtension(Path.GetExtension(path))),
+
         new(EditorOpenMode.FileSystem, static (path, header, _, _) =>
             header is not null && DocumentFormatPolicy.IsZipMagic(header)
             && !DocumentFormatPolicy.IsApkExtension(Path.GetExtension(path))
@@ -654,6 +662,11 @@ internal static class DocumentOpenRegistry
         if (DocumentFormatPolicy.IsFilesystemImageExtension(ext) && DocumentFormatPolicy.IsFilesystemImage(path))
         {
             return EditorOpenMode.FileSystem;
+        }
+
+        if (DocumentFormatPolicy.IsZipFirmwareContainer(path))
+        {
+            return EditorOpenMode.Firmware;
         }
 
         if (UotanStudio.Firmware.Archive.Browsing.ArchiveBrowser.SupportsPath(path))
