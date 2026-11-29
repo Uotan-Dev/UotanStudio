@@ -82,10 +82,15 @@ public partial class DeviceViewModel
         var cacheEndpoint = device.Device.Endpoint;
         var cached = cacheEndpoint is null ? null : monitor.CachedDeviceProperties(cacheEndpoint);
         var fresh = new Dictionary<string, string>(StringComparer.Ordinal);
+        var serverTargetUnavailable = false;
 
         async Task<string> Run(string command)
         {
             queryCount++;
+            if (serverTargetUnavailable)
+            {
+                throw new IOException("The HDC server target is no longer available.");
+            }
             if (session is not null)
             {
                 return await HdcDeviceService.ShellOnSessionAsync(session, command, token);
@@ -98,6 +103,12 @@ public partial class DeviceViewModel
         {
             async Task Parameter(string name, string cacheKey, Action<string> apply)
             {
+                if (serverTargetUnavailable)
+                {
+                    apply("--");
+                    return;
+                }
+
                 if (cached is not null && cached.TryGetValue(cacheKey, out var cachedValue))
                 {
                     apply(cachedValue);
@@ -115,8 +126,18 @@ public partial class DeviceViewModel
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    _log.Write(LogLevel.Warn, "DeviceManager",
-                        $"HDC parameter '{name}' for {device.Serial} failed: {ex.GetType().Name}: {ex.Message}");
+                    if (IsHdcTargetUnavailable(ex))
+                    {
+                        serverTargetUnavailable = true;
+                        _log.Write(LogLevel.Warn, "DeviceManager",
+                            $"HDC target {device.Serial} became unavailable while reading parameter '{name}': {ex.Message}");
+                    }
+                    else
+                    {
+                        _log.Write(LogLevel.Warn, "DeviceManager",
+                            $"HDC parameter '{name}' for {device.Serial} failed: {ex.GetType().Name}: {ex.Message}");
+                    }
+
                     value = "--";
                 }
 
@@ -130,6 +151,11 @@ public partial class DeviceViewModel
 
             async Task Optional(string command, Action<string> apply)
             {
+                if (serverTargetUnavailable)
+                {
+                    return;
+                }
+
                 string text;
                 try
                 {
@@ -141,8 +167,18 @@ public partial class DeviceViewModel
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    _log.Write(LogLevel.Warn, "DeviceManager",
-                        $"HDC detail command '{command}' for {device.Serial} failed: {ex.GetType().Name}: {ex.Message}");
+                    if (IsHdcTargetUnavailable(ex))
+                    {
+                        serverTargetUnavailable = true;
+                        _log.Write(LogLevel.Warn, "DeviceManager",
+                            $"HDC target {device.Serial} became unavailable while running detail command '{command}': {ex.Message}");
+                    }
+                    else
+                    {
+                        _log.Write(LogLevel.Warn, "DeviceManager",
+                            $"HDC detail command '{command}' for {device.Serial} failed: {ex.GetType().Name}: {ex.Message}");
+                    }
+
                     return;
                 }
 
@@ -264,6 +300,14 @@ public partial class DeviceViewModel
         }
     }
 
+    private static bool IsHdcTargetUnavailable(Exception exception)
+    {
+        var message = exception.ToString();
+        return message.Contains("E001005", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("need connect-key", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Device not found or connected", StringComparison.OrdinalIgnoreCase);
+    }
+
     private bool CanHdcOperation() => SelectedDevice?.IsHdc == true;
 
     [RelayCommand(CanExecute = nameof(CanHdcOperation), IncludeCancelCommand = true)]
@@ -332,7 +376,10 @@ public partial class DeviceViewModel
                 result = await monitor.HdcUninstallAsync(device.Device, bundle, cancellationToken);
             }
             else throw new NotSupportedException(operation);
-            StatusText = $"{title}: {result.Trim()}";
+            var displayResult = operation is "Install" or "Uninstall"
+                ? HdcDeviceService.LocalizeApplicationResult(result, operation == "Uninstall")
+                : result.Trim();
+            StatusText = $"{title}: {displayResult}";
             _log.Write(LogLevel.Info, "DeviceManager", StatusText);
         }
         catch (OperationCanceledException) { StatusText = language.GetString("Device_HdcCancelled"); }

@@ -301,6 +301,21 @@ internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = nu
             throw new IOException("HDC application operation did not report success: " + output.Trim());
     }
 
+    /// <summary>Maps a successful HDC application marker to the active locale for UI display.
+    /// <para>将成功的 HDC 应用操作标记映射为当前语言的界面文本。</para></summary>
+    /// <param name="output">Raw HDC response text. <para>HDC 原始响应文本。</para></param>
+    /// <param name="uninstall">Whether the operation was an uninstall. <para>操作是否为卸载。</para></param>
+    /// <returns>Localized success text when the marker is present; otherwise the trimmed raw response.
+    /// <para>存在成功标记时返回本地化文本；否则返回去除首尾空白的原始响应。</para></returns>
+    public static string LocalizeApplicationResult(string output, bool uninstall)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var marker = uninstall ? "msg:uninstall bundle successfully." : "msg:install bundle successfully.";
+        return output.Contains(marker, StringComparison.Ordinal)
+            ? LanguageService.Instance.GetString(uninstall ? "Device_HdcUninstallSuccess" : "Device_HdcInstallSuccess")
+            : output.Trim();
+    }
+
     /// <summary>Creates a forward or reverse TCP mapping.<para>创建正向或反向 TCP 映射。</para></summary>
     /// <param name="device">Target device.<para>目标设备。</para></param>
     /// <param name="localPort">Local TCP port.<para>本地 TCP 端口。</para></param>

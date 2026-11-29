@@ -489,6 +489,12 @@
   <data name="Device_HdcCancel" xml:space="preserve">
     <value>Cancel HDC task</value>
   </data>
+  <data name="Device_HdcInstallSuccess" xml:space="preserve">
+    <value>Install bundle successfully.</value>
+  </data>
+  <data name="Device_HdcUninstallSuccess" xml:space="preserve">
+    <value>Uninstall bundle successfully.</value>
+  </data>
   <data name="Device_HdcCancelled" xml:space="preserve">
     <value>HDC task cancelled</value>
   </data>

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Firmware.AndroidMeta.Apk;
@@ -10,6 +11,7 @@ using UotanStudio.Firmware.HarmonyMeta.Hap;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
+using UotanStudio.Services.Harmony;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.ViewModels.Shell.Devices;
 
@@ -131,7 +133,13 @@ public partial class ApkEditorViewModel : Document, ITool
     [ObservableProperty] private bool _hasIcon;
 
     /// <summary>Whether the APK can currently be installed to the selected online ADB device.</summary>
-    [ObservableProperty] private bool _isInstalling;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignHapCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallHapCommand))]
+    private bool _isInstalling;
+
+    /// <summary>Path of the signed HAP produced by the automatic signing flow. <para>自动签名流程产出的已签名 HAP 路径。</para></summary>
+    [ObservableProperty] private string _hapSigningOutputPath = string.Empty;
 
     /// <summary>
     /// The parsed APK metadata (for the properties panel).
@@ -180,11 +188,29 @@ public partial class ApkEditorViewModel : Document, ITool
     /// <summary>Refreshes the install button state after device selection or connection changes.
     /// <para>设备选择或连接变化后刷新安装按钮状态。</para>
     /// </summary>
-    public void RefreshInstallAvailability() => OnPropertyChanged(nameof(CanInstall));
+    public bool CanSignHap => !IsInstalling
+        && IsHarmonyApplication
+        && !string.IsNullOrWhiteSpace(FilePath)
+        && File.Exists(FilePath)
+        && DeviceViewModel.Instance?.SelectedDevice is { IsHdc: true, State: var state }
+        && string.Equals(state, "device", StringComparison.OrdinalIgnoreCase);
 
-    partial void OnIsInstallingChanged(bool value) => OnPropertyChanged(nameof(CanInstall));
+    public bool CanInstallHap => CanSignHap;
+
+    public void RefreshInstallAvailability()
+    {
+        OnPropertyChanged(nameof(CanInstall));
+        OnPropertyChanged(nameof(CanSignHap));
+        OnPropertyChanged(nameof(CanInstallHap));
+        SignHapCommand.NotifyCanExecuteChanged();
+        InstallHapCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsInstallingChanged(bool value) => RefreshInstallAvailability();
 
     partial void OnIsAndroidApplicationChanged(bool value) => RefreshInstallAvailability();
+
+    partial void OnIsHarmonyApplicationChanged(bool value) => RefreshInstallAvailability();
 
     /// <summary>
     /// Extracts every APK entry into the directory containing the APK.
@@ -212,9 +238,75 @@ public partial class ApkEditorViewModel : Document, ITool
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Installs this APK on the currently selected online ADB device.
-    /// <para>把该 APK 安装到当前选中的在线 ADB 设备。</para>
-    /// </summary>
+    /// <summary>Signs the HAP with cached or AGC-provisioned materials for the selected HDC device.
+    /// <para>使用缓存或 AGC 申请的材料为选中的 HDC 设备签署 HAP。</para></summary>
+    [RelayCommand(CanExecute = nameof(CanSignHap), IncludeCancelCommand = true)]
+    private async Task SignHapAsync(CancellationToken cancellationToken)
+    {
+        await SignHapForSelectedDeviceAsync(cancellationToken).ConfigureAwait(true);
+    }
+
+    /// <summary>Signs when necessary and installs the HAP through HDC.
+    /// <para>必要时先签名，再通过 HDC 安装 HAP。</para></summary>
+    [RelayCommand(CanExecute = nameof(CanInstallHap), IncludeCancelCommand = true)]
+    private async Task InstallHapAsync(CancellationToken cancellationToken)
+    {
+        await InstallHapToSelectedDeviceAsync(cancellationToken).ConfigureAwait(true);
+    }
+
+    public async Task<HapSigningOutcome> SignHapForSelectedDeviceAsync(CancellationToken cancellationToken = default)
+    {
+        var device = DeviceViewModel.Instance?.SelectedDevice;
+        var path = FilePath;
+        if (!CanSignHap || device is null || string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidOperationException("Select an online HDC device before signing the HAP.");
+        }
+
+        IsInstalling = true;
+        try
+        {
+            var outcome = await new HapSigningService().EnsureSignedAsync(path, device.Device, null, cancellationToken)
+                .ConfigureAwait(false);
+            HapSigningOutputPath = outcome.PackagePath;
+            SigningStateDisplay = $"{LanguageService.Instance.GetString("Apk_HarmonySignature")} · {outcome.PackagePath}";
+            return outcome;
+        }
+        finally
+        {
+            IsInstalling = false;
+        }
+    }
+
+    public async Task<string> InstallHapToSelectedDeviceAsync(CancellationToken cancellationToken = default)
+    {
+        var device = DeviceViewModel.Instance?.SelectedDevice;
+        var path = FilePath;
+        if (!CanInstallHap || device is null || string.IsNullOrWhiteSpace(path))
+        {
+            return "Select an online HDC device before installing the HAP.";
+        }
+
+        IsInstalling = true;
+        try
+        {
+            if (!HapInspector.IsSigned(path))
+            {
+                var outcome = await new HapSigningService().EnsureSignedAsync(path, device.Device, null, cancellationToken)
+                    .ConfigureAwait(false);
+                path = outcome.PackagePath;
+                HapSigningOutputPath = path;
+            }
+
+            var result = await App.DeviceMonitor.HdcInstallAsync(device.Device, path, cancellationToken).ConfigureAwait(false);
+            return HdcDeviceService.LocalizeApplicationResult(result, uninstall: false);
+        }
+        finally
+        {
+            IsInstalling = false;
+        }
+    }
+
     public async Task<FlashResult> InstallToSelectedDeviceAsync(CancellationToken cancellationToken = default)
     {
         var device = DeviceViewModel.Instance?.SelectedDevice;

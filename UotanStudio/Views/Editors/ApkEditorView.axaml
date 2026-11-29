@@ -61,6 +61,10 @@
                   IsEnabled="{Binding CanInstall}" IsVisible="{Binding IsAndroidApplication}" HorizontalContentAlignment="Center" />
           <Button Content="{DynamicResource Apk_Sign}" MinWidth="72" Click="OnSignClick"
                   IsVisible="{Binding IsAndroidApplication}" HorizontalContentAlignment="Center" />
+           <Button Content="{DynamicResource Apk_Install}" MinWidth="72" Click="OnHapInstallClick"
+                   IsEnabled="{Binding CanInstallHap}" IsVisible="{Binding IsHarmonyApplication}" HorizontalContentAlignment="Center" />
+           <Button Content="{DynamicResource Apk_Sign}" MinWidth="72" Click="OnHapSignClick"
+                   IsEnabled="{Binding CanSignHap}" IsVisible="{Binding IsHarmonyApplication}" HorizontalContentAlignment="Center" />
         </StackPanel>
       </Grid>
     </Border>

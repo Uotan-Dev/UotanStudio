@@ -3807,6 +3807,8 @@ internal static class LocaleKeySets
         "Device_HdcUninstall",
         "Device_HdcRemotePath",
         "Device_HdcBundleName",
+        "Device_HdcInstallSuccess",
+        "Device_HdcUninstallSuccess",
         "Device_HdcCancel",
         "Device_HdcCancelled",
         "UsbTree_Refresh",

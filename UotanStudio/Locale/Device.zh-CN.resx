@@ -489,6 +489,12 @@
   <data name="Device_HdcCancel" xml:space="preserve">
     <value>取消 HDC 任务</value>
   </data>
+  <data name="Device_HdcInstallSuccess" xml:space="preserve">
+    <value>应用包安装成功。</value>
+  </data>
+  <data name="Device_HdcUninstallSuccess" xml:space="preserve">
+    <value>应用包卸载成功。</value>
+  </data>
   <data name="Device_HdcCancelled" xml:space="preserve">
     <value>HDC 任务已取消</value>
   </data>

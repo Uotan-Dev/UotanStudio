@@ -128,4 +128,44 @@ public partial class ApkEditorView : UserControl
         await window.ShowDialog(owner);
     }
 
+    private async void OnHapSignClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanSignHap)
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = await vm.SignHapForSelectedDeviceAsync();
+            await DialogService.ShowAsync(owner, LanguageService.Instance.GetString("Apk_Sign"),
+                outcome.PackagePath, Ursa.Controls.MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            await DialogService.ShowAsync(owner, LanguageService.Instance.GetString("Apk_Sign"),
+                UserError.Describe(ex), Ursa.Controls.MessageBoxIcon.Error);
+        }
+    }
+
+    private async void OnHapInstallClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanInstallHap)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await vm.InstallHapToSelectedDeviceAsync();
+            await DialogService.ShowAsync(owner, LanguageService.Instance.GetString("Apk_Install"),
+                result, Ursa.Controls.MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            await DialogService.ShowAsync(owner, LanguageService.Instance.GetString("Apk_Install"),
+                UserError.Describe(ex), Ursa.Controls.MessageBoxIcon.Error);
+        }
+    }
+
 }
