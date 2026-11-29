@@ -150,7 +150,7 @@ public sealed class ArchiveBrowser : IDisposable
     /// <returns><see langword="true"/> when the extension claims a supported archive or compression format, or the container magic matches; otherwise <see langword="false"/>.
     /// <para>扩展名声明了受支持的归档或压缩格式、或容器魔数匹配时返回 <see langword="true"/>， 否则返回 <see langword="false"/>。</para></returns>
     public static bool SupportsPath(string path) => Path.GetExtension(path).ToLowerInvariant() is ".cpio" or ".tar"
-        or ".zip" or ".apk" or ".rar" or ".7z" or ".arj" or ".ace" or ".arc"
+        or ".zip" or ".apk" or ".hap" or ".hsp" or ".app" or ".rar" or ".7z" or ".arj" or ".ace" or ".arc"
         or ".lzw" or ".z"
         || CompressionForPath(path) != CompressionFormat.None
         || HasContainerMagic(path);
@@ -408,7 +408,7 @@ public sealed class ArchiveBrowser : IDisposable
     private static bool IsSharpArchivePath(string path)
     {
         return Path.GetExtension(path).ToLowerInvariant() is
-            ".zip" or ".apk" or ".rar" or ".7z" or ".arj" or ".ace" or ".arc"
+            ".zip" or ".apk" or ".hap" or ".hsp" or ".app" or ".rar" or ".7z" or ".arj" or ".ace" or ".arc"
             or ".lzw" or ".z";
     }
 }

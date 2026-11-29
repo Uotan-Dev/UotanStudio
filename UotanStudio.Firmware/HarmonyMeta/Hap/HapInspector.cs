@@ -15,7 +15,7 @@ namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 /// </remarks>
 public static class HapInspector
 {
-    private const int MaximumContainerBytes = 4 << 30;
+    private const long MaximumContainerBytes = 4L << 30;
     private const int MaximumModuleBytes = 4 << 20;
 
     /// <summary>
