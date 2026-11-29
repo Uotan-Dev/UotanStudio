@@ -453,28 +453,79 @@ public static class AgcClient
     /// <para>响应体不是有效 JSON 或 UTF-8。</para></exception>
     internal static AgcSession? ParseTokenResponse(ReadOnlyMemory<byte> body)
     {
-        using var document = JsonDocument.Parse(body);
+        using var document = ParseTokenDocument(body);
         string? accessToken = null;
         string? userId = null;
         string? userName = null;
         CollectObjects(document.RootElement, static _ => true, element =>
         {
-            if (accessToken is null && TryFindString(element, "accessToken", out var token))
+            if (accessToken is null
+                && (TryFindString(element, "accessToken", out var token)
+                    || TryFindString(element, "access_token", out token)))
             {
                 accessToken = token;
             }
 
-            if (userId is null && (TryFindString(element, "userId", out var id) || TryFindString(element, "uid", out id)))
+            if (userId is null
+                && (TryFindString(element, "userId", out var id)
+                    || TryFindString(element, "user_id", out id)
+                    || TryFindString(element, "uid", out id)))
             {
                 userId = id;
             }
 
-            if (userName is null && (TryFindString(element, "userName", out var name) || TryFindString(element, "displayName", out name)))
+            if (userName is null
+                && (TryFindString(element, "userName", out var name)
+                    || TryFindString(element, "user_name", out name)
+                    || TryFindString(element, "displayName", out name)))
             {
                 userName = name;
             }
         });
-        return string.IsNullOrEmpty(accessToken) ? null : new AgcSession(accessToken!, userId ?? string.Empty, userName ?? string.Empty);
+        if (string.IsNullOrEmpty(accessToken))
+        {
+            return null;
+        }
+
+        var jwtToken = TryGetOuterJwt(body);
+        return new AgcSession(accessToken!, userId ?? string.Empty, userName ?? string.Empty, jwtToken);
+    }
+
+    private static string? TryGetOuterJwt(ReadOnlyMemory<byte> body)
+    {
+        var token = Encoding.UTF8.GetString(body.Span).Trim();
+        var parts = token.Split('.');
+        return parts.Length == 3 ? token : null;
+    }
+
+    private static JsonDocument ParseTokenDocument(ReadOnlyMemory<byte> body)
+    {
+        try
+        {
+            return JsonDocument.Parse(body);
+        }
+        catch (JsonException)
+        {
+            var token = Encoding.UTF8.GetString(body.Span).Trim();
+            var parts = token.Split('.');
+            if (parts.Length == 3)
+            {
+                try
+                {
+                    var payload = parts[1].Replace('-', '+').Replace('_', '/');
+                    payload = payload.PadRight(payload.Length + ((4 - payload.Length % 4) % 4), '=');
+                    return JsonDocument.Parse(Convert.FromBase64String(payload));
+                }
+                catch (FormatException)
+                {
+                }
+                catch (JsonException)
+                {
+                }
+            }
+
+            throw;
+        }
     }
 
     /// <summary>Searches the body for the first string value under the given key.

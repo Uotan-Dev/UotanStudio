@@ -84,6 +84,28 @@ public sealed class AgcClientTests
     }
 
     [Fact]
+    public void ParseTokenResponse_AcceptsJwtPayloadFromAgc()
+    {
+        static string Base64Url(string value)
+            => Convert.ToBase64String(Encoding.UTF8.GetBytes(value))
+                .TrimEnd('=')
+                .Replace('+', '-')
+                .Replace('/', '_');
+
+        var jwt = string.Join('.',
+            Base64Url("{\"alg\":\"HS256\"}"),
+            Base64Url("{\"access_token\":\"access-jwt\",\"user_id\":\"u-2\",\"user_name\":\"Test User\"}"),
+            "signature");
+
+        var session = AgcClient.ParseTokenResponse(Encoding.UTF8.GetBytes(jwt));
+
+        Assert.NotNull(session);
+        Assert.Equal("access-jwt", session.AccessToken);
+        Assert.Equal("u-2", session.UserId);
+        Assert.Equal("Test User", session.UserName);
+    }
+
+    [Fact]
     public void BuildLoginUrl_CarriesPortAppIdAndCode()
     {
         var url = AgcClient.BuildLoginUrl(53412, "abc123");

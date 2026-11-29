@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
 using UotanStudio.Net.Agc;
@@ -11,7 +12,7 @@ namespace UotanStudio.Services.Harmony;
 /// <param name="UserId">Account user id. <para>账号用户 ID。</para></param>
 /// <param name="UserName">Account display name. <para>账号显示名。</para></param>
 /// <param name="CreatedAtUtc">Creation timestamp. <para>创建时间。</para></param>
-public sealed record AgcSessionState(string AccessToken, string UserId, string UserName, DateTimeOffset CreatedAtUtc);
+public sealed record AgcSessionState(string AccessToken, string UserId, string UserName, DateTimeOffset CreatedAtUtc, string? JwtToken = null);
 
 /// <summary>
 /// Manages the AGC login session: opens the DevEco-style browser login with a one-shot loopback callback, exchanges
@@ -43,6 +44,7 @@ internal sealed class AgcSessionService
     public async Task<AgcSessionState> GetValidSessionAsync(HttpClient client, IProgress<string>? progress,
         CancellationToken cancellationToken = default)
     {
+        LogService.Instance.Write(LogLevel.Debug, "Harmony", "AGC session validation started.");
         var stored = LoadSession();
         if (stored is not null)
         {
@@ -51,10 +53,13 @@ internal sealed class AgcSessionService
             {
                 var checkedSession = await AgcClient.CheckTokenAsync(client, stored.AccessToken, cancellationToken)
                     .ConfigureAwait(false);
-                return stored with { UserName = checkedSession.UserName, UserId = checkedSession.UserId };
+                LogService.Instance.Write(LogLevel.Info, "Harmony", "AGC stored session validated.");
+                return stored with { UserName = checkedSession.UserName, UserId = checkedSession.UserId, JwtToken = checkedSession.JwtToken ?? stored.JwtToken };
             }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or InvalidDataException)
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or InvalidDataException or InvalidCredentialException)
             {
+                LogService.Instance.Write(LogLevel.Warn, "Harmony", $"AGC stored session validation failed; clearing it and starting browser login: {ex.GetType().Name}: {ex.Message}");
+                ClearSession();
                 progress?.Report("The stored AGC session expired; signing in again  已存 AGC 会话失效，重新登录");
             }
         }
@@ -86,9 +91,21 @@ internal sealed class AgcSessionService
 
             var callback = await AcceptCallbackAsync(listener, code, cancellationToken).ConfigureAwait(false);
             progress?.Report("Exchanging the login token  交换登录令牌");
-            var session = await AgcClient.ExchangeTempTokenAsync(client, callback, cancellationToken)
-                .ConfigureAwait(false);
-            var state = new AgcSessionState(session.AccessToken, session.UserId, session.UserName, DateTimeOffset.UtcNow);
+            LogService.Instance.Write(LogLevel.Info, "Harmony", "AGC login callback received; exchanging temporary token.");
+            AgcSession session;
+            try
+            {
+                session = await AgcClient.ExchangeTempTokenAsync(client, callback, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogService.Instance.Write(LogLevel.Error, "Harmony", $"AGC temporary token exchange failed: {ex.GetType().Name}: {ex.Message}");
+                throw;
+            }
+
+            LogService.Instance.Write(LogLevel.Info, "Harmony", "AGC temporary token exchange completed.");
+            var state = new AgcSessionState(session.AccessToken, session.UserId, session.UserName, DateTimeOffset.UtcNow, session.JwtToken);
             SaveSession(state);
             return state;
         }
@@ -152,9 +169,7 @@ internal sealed class AgcSessionService
         }
 
         var stream = client.GetStream();
-        var buffer = new byte[16 << 10];
-        var length = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-        var request = Encoding.ASCII.GetString(buffer, 0, length);
+        var request = await ReadHttpRequestAsync(stream, cancellationToken).ConfigureAwait(false);
         var lineEnd = request.IndexOf("\r\n", StringComparison.Ordinal);
         if (lineEnd < 0)
         {
@@ -163,15 +178,26 @@ internal sealed class AgcSessionService
 
         var requestLine = request[..lineEnd];
         var queryStart = requestLine.IndexOf('?');
-        if (queryStart < 0)
-        {
-            await WriteResponseAsync(stream, "missing query", cancellationToken).ConfigureAwait(false);
-            return null;
-        }
+        var query = queryStart >= 0 ? requestLine[queryStart..] : string.Empty;
+        var bodyStart = request.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        var body = bodyStart >= 0 && bodyStart + 4 < request.Length
+            ? request[(bodyStart + 4)..].Trim()
+            : string.Empty;
 
-        var query = requestLine[queryStart..];
-        var values = System.Web.HttpUtility.ParseQueryString(query);
-        var siteId = values.Get("siteId");
+        var queryValues = System.Web.HttpUtility.ParseQueryString(query);
+        var bodyValues = System.Web.HttpUtility.ParseQueryString(body);
+        LogService.Instance.Write(LogLevel.Debug, "Harmony",
+            $"AGC callback fields: query=[{string.Join(",", queryValues.AllKeys)}] body=[{string.Join(",", bodyValues.AllKeys)}].");
+        var tempToken = queryValues.Get("tempToken");
+        if (string.IsNullOrWhiteSpace(tempToken))
+        {
+            tempToken = bodyValues.Get("tempToken");
+        }
+        var siteId = queryValues.Get("siteId");
+        if (string.IsNullOrWhiteSpace(siteId))
+        {
+            siteId = bodyValues.Get("siteId");
+        }
         if (siteId is not null && siteId != "1")
         {
             await WriteResponseAsync(stream, "unsupported site; mainland China site required", cancellationToken)
@@ -180,16 +206,52 @@ internal sealed class AgcSessionService
                 "AGC 登录返回了不受支持的站点；当前仅支持大陆站点。");
         }
 
-        var tempToken = values.Get("tempToken");
         if (string.IsNullOrWhiteSpace(tempToken))
         {
-            await WriteResponseAsync(stream, "missing tempToken", cancellationToken).ConfigureAwait(false);
+            await WriteResponseAsync(stream, "The login page has not returned a token yet; you can close this page and retry if needed.", cancellationToken)
+                .ConfigureAwait(false);
             return null;
         }
 
         await WriteResponseAsync(stream, "login complete; you can close this page", cancellationToken)
             .ConfigureAwait(false);
+        LogService.Instance.Write(LogLevel.Info, "Harmony", "AGC browser login completed and callback acknowledged.");
         return tempToken;
+    }
+
+    private static async Task<string> ReadHttpRequestAsync(NetworkStream stream, CancellationToken cancellationToken)
+    {
+        var builder = new StringBuilder();
+        var buffer = new byte[16 << 10];
+        var headerEnd = -1;
+        var contentLength = 0;
+        do
+        {
+            var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            builder.Append(Encoding.ASCII.GetString(buffer, 0, read));
+            var text = builder.ToString();
+            headerEnd = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (headerEnd < 0)
+            {
+                continue;
+            }
+
+            foreach (var line in text[..headerEnd].Split("\r\n", StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(line["Content-Length:".Length..].Trim(), out var parsed))
+                {
+                    contentLength = parsed;
+                }
+            }
+        }
+        while (headerEnd < 0 || builder.Length < headerEnd + 4 + contentLength);
+        return builder.ToString();
     }
 
     private static async Task WriteResponseAsync(NetworkStream stream, string message,
@@ -230,7 +292,8 @@ internal sealed class AgcSessionService
                     root.TryGetProperty("userName", out var nameElement) ? nameElement.GetString() ?? string.Empty : string.Empty,
                     root.TryGetProperty("createdAtUtc", out var createdElement) && createdElement.TryGetDateTimeOffset(out var created)
                         ? created
-                        : DateTimeOffset.MinValue);
+                        : DateTimeOffset.MinValue,
+                    root.TryGetProperty("jwtToken", out var jwtElement) ? jwtElement.GetString() : null);
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
@@ -253,6 +316,10 @@ internal sealed class AgcSessionService
                 writer.WriteString("userId", state.UserId);
                 writer.WriteString("userName", state.UserName);
                 writer.WriteString("createdAtUtc", state.CreatedAtUtc);
+                if (!string.IsNullOrEmpty(state.JwtToken))
+                {
+                    writer.WriteString("jwtToken", state.JwtToken);
+                }
                 writer.WriteEndObject();
             }
 

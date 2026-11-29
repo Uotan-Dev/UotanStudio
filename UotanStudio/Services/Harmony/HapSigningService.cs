@@ -52,83 +52,103 @@ internal sealed class HapSigningService
     public async Task<HapSigningOutcome> EnsureSignedAsync(string packagePath, DetectedDevice device,
         IProgress<string>? progress, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
-        if (HapInspector.IsSigned(packagePath))
+        try
         {
-            return new HapSigningOutcome(packagePath, SignedNow: false, BundleName: string.Empty);
-        }
+            ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+            if (HapInspector.IsSigned(packagePath))
+            {
+                return new HapSigningOutcome(packagePath, SignedNow: false, BundleName: string.Empty);
+            }
 
-        var bundleName = await HapInspector.GetBundleNameAsync(packagePath, cancellationToken).ConfigureAwait(false);
-        if (bundleName.Length == 0)
-        {
-            throw new InvalidOperationException("The HAP module metadata declares no bundleName; enter it manually. " +
-                "HAP 模块元数据未声明 bundleName；请手动填写。");
-        }
+            var bundleName = await HapInspector.GetBundleNameAsync(packagePath, cancellationToken).ConfigureAwait(false);
+            if (bundleName.Length == 0)
+            {
+                bundleName = HapParser.Analyze(packagePath).PackageName;
+                LogService.Instance.Write(LogLevel.Warn, "Harmony", $"HapInspector returned no bundleName; HapParser fallback produced '{bundleName}'.");
+            }
 
-        var materialDirectory = Path.Combine(AppPaths.Root, "harmony", "hap-signing", bundleName);
-        var keystorePath = Path.Combine(materialDirectory, "debug.p12");
-        var certificatePath = Path.Combine(materialDirectory, "debug.cer");
-        var profilePath = Path.Combine(materialDirectory, "debug.p7b");
+            if (bundleName.Length == 0)
+            {
+                throw new InvalidOperationException("The HAP module metadata declares no bundleName; enter it manually. " +
+                    "HAP 模块元数据未声明 bundleName；请手动填写。");
+            }
 
-        progress?.Report("Checking cached signing materials  检查缓存的签名材料");
-        if (File.Exists(keystorePath) && File.Exists(certificatePath) && File.Exists(profilePath)
-            && OfflineMaterialsValid(profilePath, bundleName))
-        {
+            var materialDirectory = Path.Combine(AppPaths.Root, "harmony", "hap-signing", bundleName);
+            var keystorePath = Path.Combine(materialDirectory, "debug.p12");
+            var certificatePath = Path.Combine(materialDirectory, "debug.cer");
+            var profilePath = Path.Combine(materialDirectory, "debug.p7b");
+
+            progress?.Report("Checking cached signing materials  检查缓存的签名材料");
+            if (File.Exists(keystorePath) && File.Exists(certificatePath) && File.Exists(profilePath)
+                && OfflineMaterialsValid(profilePath, bundleName))
+            {
+                return await SignAsync(packagePath, materialDirectory, bundleName, progress, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var client = SharedHttpClient.Shared;
+            var session = await _sessions.GetValidSessionAsync(client, progress, cancellationToken).ConfigureAwait(false);
+
+            progress?.Report("Resolving the developer team  解析开发者团队");
+            var apiToken = string.IsNullOrEmpty(session.JwtToken) ? session.AccessToken : session.JwtToken;
+            var teams = await AgcClient.GetTeamsAsync(client, new AgcCallContext(apiToken, session.UserId),
+                    cancellationToken).ConfigureAwait(false);
+            var team = teams.Count > 0 ? teams[0] : throw new InvalidOperationException(
+                "The account has no developer team; create one on the AGC console first. 账号没有开发者团队；请先在 AGC 控制台创建。");
+            var context = new AgcCallContext(apiToken, session.UserId, team.TeamId);
+
+            progress?.Report("Reading the device UDID  读取设备 UDID");
+            var udid = await ReadUdidAsync(device, cancellationToken).ConfigureAwait(false);
+
+            progress?.Report("Registering the device on AGC  在 AGC 注册设备");
+            var deviceType = await ReadDeviceTypeAsync(device, cancellationToken).ConfigureAwait(false);
+            var deviceIds = await EnsureDeviceAsync(client, context, device, udid, deviceType, cancellationToken)
+                .ConfigureAwait(false);
+
+            progress?.Report("Preparing the local keystore  准备本地 keystore");
+            if (!File.Exists(keystorePath))
+            {
+                var password = HapPassword.Generate();
+                var generated = await FirmwareService.Instance.GenerateHapSigningKeyAsync(
+                    new HapSigningKeyOptions(KeyPassword: password), materialDirectory, cancellationToken).ConfigureAwait(false);
+                File.WriteAllText(Path.Combine(materialDirectory, "debug.pwd"), password);
+                if (!string.Equals(generated.KeystorePath, keystorePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Move(generated.KeystorePath, keystorePath, overwrite: true);
+                    File.Move(generated.CsrPath, Path.Combine(materialDirectory, "debug.csr"), overwrite: true);
+                }
+            }
+
+            var csrPath = Path.Combine(materialDirectory, "debug.csr");
+            var certName = $"auto_debug_{team.TeamId}.cer";
+
+            progress?.Report("Applying for the debug certificate  申请调试证书");
+            var certId = await EnsureCertificateAsync(client, context, csrPath, certName, certificatePath, cancellationToken)
+                .ConfigureAwait(false);
+
+            progress?.Report("Applying for the debug profile  申请调试 Profile");
+            var provisionName = BuildProvisionName(bundleName);
+            var provisionResponse = await AgcClient.AddDebugProvisionAsync(client, context,
+                [certId], bundleName, provisionName, deviceIds, cancellationToken).ConfigureAwait(false);
+            var profileUrl = FindFileUrl(provisionResponse.RawBody)
+                ?? throw new InvalidOperationException("The profile response carries no file URL. Profile 响应不含文件地址。");
+            var profileBytes = await DownloadMaterialAsync(client, context, profileUrl, cancellationToken).ConfigureAwait(false);
+            Directory.CreateDirectory(materialDirectory);
+            WriteAtomic(profilePath, profileBytes);
+
             return await SignAsync(packagePath, materialDirectory, bundleName, progress, cancellationToken)
                 .ConfigureAwait(false);
         }
-
-        var client = SharedHttpClient.Shared;
-        var session = await _sessions.GetValidSessionAsync(client, progress, cancellationToken).ConfigureAwait(false);
-
-        progress?.Report("Resolving the developer team  解析开发者团队");
-        var teams = await AgcClient.GetTeamsAsync(client, new AgcCallContext(session.AccessToken, session.UserId),
-            cancellationToken).ConfigureAwait(false);
-        var team = teams.Count > 0 ? teams[0] : throw new InvalidOperationException(
-            "The account has no developer team; create one on the AGC console first. 账号没有开发者团队；请先在 AGC 控制台创建。");
-        var context = new AgcCallContext(session.AccessToken, session.UserId, team.TeamId);
-
-        progress?.Report("Reading the device UDID  读取设备 UDID");
-        var udid = await ReadUdidAsync(device, cancellationToken).ConfigureAwait(false);
-
-        progress?.Report("Registering the device on AGC  在 AGC 注册设备");
-        var deviceType = await ReadDeviceTypeAsync(device, cancellationToken).ConfigureAwait(false);
-        var deviceIds = await EnsureDeviceAsync(client, context, device, udid, deviceType, cancellationToken)
-            .ConfigureAwait(false);
-
-        progress?.Report("Preparing the local keystore  准备本地 keystore");
-        if (!File.Exists(keystorePath))
+        catch (OperationCanceledException)
         {
-            var password = HapPassword.Generate();
-            var generated = await FirmwareService.Instance.GenerateHapSigningKeyAsync(
-                new HapSigningKeyOptions(KeyPassword: password), materialDirectory, cancellationToken).ConfigureAwait(false);
-            File.WriteAllText(Path.Combine(materialDirectory, "debug.pwd"), password);
-            if (!string.Equals(generated.KeystorePath, keystorePath, StringComparison.OrdinalIgnoreCase))
-            {
-                File.Move(generated.KeystorePath, keystorePath, overwrite: true);
-                File.Move(generated.CsrPath, Path.Combine(materialDirectory, "debug.csr"), overwrite: true);
-            }
+            LogService.Instance.Write(LogLevel.Warn, "Harmony", "HAP signing was cancelled.");
+            throw;
         }
-
-        var csrPath = Path.Combine(materialDirectory, "debug.csr");
-        var certName = $"auto_debug_{team.TeamId}.cer";
-
-        progress?.Report("Applying for the debug certificate  申请调试证书");
-        var certId = await EnsureCertificateAsync(client, context, csrPath, certName, certificatePath, cancellationToken)
-            .ConfigureAwait(false);
-
-        progress?.Report("Applying for the debug profile  申请调试 Profile");
-        var provisionName = BuildProvisionName(bundleName);
-        var provisionResponse = await AgcClient.AddDebugProvisionAsync(client, context,
-            [certId], bundleName, provisionName, deviceIds, cancellationToken).ConfigureAwait(false);
-        var profileUrl = FindFileUrl(provisionResponse.RawBody)
-            ?? throw new InvalidOperationException("The profile response carries no file URL. Profile 响应不含文件地址。");
-        var profileBytes = await DownloadMaterialAsync(client, context, profileUrl, cancellationToken).ConfigureAwait(false);
-        Directory.CreateDirectory(materialDirectory);
-        WriteAtomic(profilePath, profileBytes);
-
-        return await SignAsync(packagePath, materialDirectory, bundleName, progress, cancellationToken)
-            .ConfigureAwait(false);
+        catch (Exception ex)
+        {
+            LogService.Instance.Write(LogLevel.Error, "Harmony", $"HAP signing failed: {ex.GetType().Name}: {ex.Message}");
+            throw;
+        }
     }
 
     /// <summary>
