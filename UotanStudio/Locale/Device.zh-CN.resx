@@ -345,6 +345,9 @@
   <data name="Device_Slot" xml:space="preserve">
     <value>当前槽位</value>
   </data>
+  <data name="Device_SlotAOnly" xml:space="preserve">
+    <value>A-only</value>
+  </data>
   <data name="Device_CompileVersion" xml:space="preserve">
     <value>编译版本</value>
   </data>

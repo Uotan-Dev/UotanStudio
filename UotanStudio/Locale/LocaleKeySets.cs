@@ -3739,6 +3739,7 @@ internal static class LocaleKeySets
         "Device_BoardId",
         "Device_BlStatus",
         "Device_Slot",
+        "Device_SlotAOnly",
         "Device_CompileVersion",
         "Device_PowerOnTime",
         "Device_DiskType",
