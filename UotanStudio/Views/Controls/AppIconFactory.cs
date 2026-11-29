@@ -29,7 +29,7 @@ internal static class AppIconFactory
         AppIconKind.DeviceTree => new Td.Sitemap(),
         AppIconKind.FileCode => new Td.FileCode(),
         AppIconKind.Database => new Td.DataBase(),
-        AppIconKind.FileXml => new Td.FileCode(),
+        AppIconKind.FileXml => new Td.FileCode1(),
         AppIconKind.Xml => new Td.Code(),
         AppIconKind.Json => new Td.FileJson(),
         AppIconKind.FileCog => new Td.FileSetting(),
@@ -72,6 +72,10 @@ internal static class AppIconFactory
         AppIconKind.Checksum => new Td.FileSafety(),
         AppIconKind.Extract => new Td.FileDownload(),
         AppIconKind.OpenFolder => new Td.FolderOpen(),
+        AppIconKind.FileTxt => new Td.FileTxt(),
+        AppIconKind.Layers => new Td.Layers(),
+        AppIconKind.SimCard => new Td.SimCard(),
+        AppIconKind.EntryChain => new Td.TreeCatalog(),
         _ => new Td.File(),
     };
 }

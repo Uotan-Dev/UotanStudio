@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -42,6 +43,29 @@ public sealed class OpenAsMenuItem : MenuItem
     /// 右键文件看不到「打开方式」正是由此产生。</para>
     /// </summary>
     protected override Type StyleKeyOverride => typeof(MenuItem);
+
+    /// <summary>
+    /// Keeps the submenu from being clipped to the theme's fixed <c>MenuFlyoutMaxHeight</c> (Semi caps every
+    /// menu flyout at 400px) when the screen has room for the whole list. The registry currently contributes
+    /// twenty children, so the cap forces a scrollbar on ordinary desktop resolutions; instead the cap is
+    /// recomputed from the screen working area each time the submenu opens, so the list shows in full when it
+    /// fits and still scrolls when the window sits near a screen edge. The value is written to the entry's own
+    /// resource dictionary because the popup border inside the <see cref="MenuItem"/> template resolves
+    /// <c>MenuFlyoutMaxHeight</c> through the templated parent.
+    /// <para>屏幕有足够空间时，避免子菜单被主题固定的 <c>MenuFlyoutMaxHeight</c>（Semi 把所有菜单浮层限制在 400px）
+    /// 截断。注册表目前提供二十个子项，该上限会在常见桌面分辨率上强制出现滚动条；改为每次打开子菜单时按屏幕工作区
+    /// 重新计算上限，使列表在放得下时完整显示、靠近屏幕边缘时仍然滚动。数值写入本入口自身的资源字典，因为
+    /// <see cref="MenuItem"/> 模板里弹出层的边框会经模板化父级解析 <c>MenuFlyoutMaxHeight</c>。</para>
+    /// </summary>
+    /// <param name="change">The property change payload. <para>属性变更信息。</para></param>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsSubMenuOpenProperty && IsSubMenuOpen)
+        {
+            ApplySubMenuMaxHeight();
+        }
+    }
 
     /// <summary>
     /// Creates the entry and fills its "Open As" children from the registry immediately.
@@ -107,6 +131,39 @@ public sealed class OpenAsMenuItem : MenuItem
             var descriptor = entries[index];
             Items.Add(BuildItem(descriptor.LocaleKey, descriptor.Mode, descriptor.IconKind));
         }
+    }
+
+    /// <summary>The smallest height the submenu may shrink to on very small screens. <para>极小屏幕上子菜单允许收缩到的最小高度。</para></summary>
+    private const double MinimumSubMenuHeight = 160;
+
+    /// <summary>Screen margin kept free around the submenu. <para>子菜单四周保留的屏幕边距。</para></summary>
+    private const double SubMenuScreenMargin = 16;
+
+    /// <summary>
+    /// Recomputes the submenu cap from the working area of the screen under the entry. The popup aligns its
+    /// top with the entry and flips upward when the space below is short, so the larger of the two gaps
+    /// bounds the height; the entry's own resource dictionary then feeds the popup border's
+    /// <c>MenuFlyoutMaxHeight</c> lookup.
+    /// <para>按入口所在屏幕的工作区重新计算子菜单上限。弹出层顶部与入口对齐，下方空间不足时向上翻转，
+    /// 因此取上下两段间隙中较大的一段作为边界；入口自身的资源字典随后为弹出层边框的
+    /// <c>MenuFlyoutMaxHeight</c> 查找提供数值。</para>
+    /// </summary>
+    private void ApplySubMenuMaxHeight()
+    {
+        if (TopLevel.GetTopLevel(this)?.Screens is not { } screens
+            || screens.ScreenFromVisual(this) is not { } screen
+            || screen.Scaling <= 0)
+        {
+            return;
+        }
+
+        var area = screen.WorkingArea;
+        var origin = this.PointToScreen(new Point(0, 0));
+        var itemTop = (origin.Y - area.Y) / screen.Scaling;
+        var itemBottom = itemTop + Bounds.Height;
+        var below = area.Height / screen.Scaling - itemTop;
+        var height = Math.Max(below, itemBottom) - SubMenuScreenMargin;
+        Resources["MenuFlyoutMaxHeight"] = Math.Max(height, MinimumSubMenuHeight);
     }
 
     /// <summary>

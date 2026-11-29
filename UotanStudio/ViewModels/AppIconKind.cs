@@ -72,4 +72,8 @@ public enum AppIconKind
     FileQcn,
     FileRc,
     FileImg,
+    FileTxt,
+    Layers,
+    SimCard,
+    EntryChain,
 }
