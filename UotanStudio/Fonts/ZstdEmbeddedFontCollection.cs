@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
+using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
+using SkiaSharp;
 using UotanStudio.Assets;
 
 namespace UotanStudio.Fonts;
@@ -26,10 +28,13 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     private static readonly AssetEntry _monospaceFace = AssetCatalog.Fonts[AssetNames.Fonts.Monospace];
     private static readonly AssetEntry _monospaceItalicFace = AssetCatalog.Fonts[AssetNames.Fonts.MonospaceItalic];
 
+    private const uint WghtAxisTag = 0x77676874; // 'wght'
+
     private readonly Uri _key;
     private readonly int _minimumWeight;
     private readonly int _maximumWeight;
     private readonly int _faceCount;
+    private readonly ConcurrentDictionary<(FontStyle Style, int Weight), GlyphTypeface> _variedFaces = new();
 
     /// <summary>
     /// Registers the already-decoded MiSans variable face supplied by <see cref="DecompressFaces"/>.
@@ -159,8 +164,24 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
         }
 
         var wght = Math.Clamp((int)weight, _minimumWeight, _maximumWeight);
-        glyphTypeface = baseFace.WithVariations(FontVariationSettings.Parse(
-            string.Create(CultureInfo.InvariantCulture, $"wght={wght}")));
+        glyphTypeface = _variedFaces.GetOrAdd((baseFace.Style, wght), static (key, face) =>
+        {
+            var baseSkia = SkiaTypefaceAccessor.GetSKTypeface(face.PlatformTypeface);
+            var clonedSkia = baseSkia.Clone([new SKFontVariationPositionCoordinate { Axis = WghtAxisTag, Value = key.Weight }]);
+            var platformTypeface = (IPlatformTypeface)SkiaTypefaceAccessor.Create(clonedSkia, FontSimulations.None);
+            return new GlyphTypeface(platformTypeface, FontSimulations.None);
+        }, baseFace);
         return true;
+    }
+
+    private static class SkiaTypefaceAccessor
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
+        [return: UnsafeAccessorType("Avalonia.Skia.SkiaTypeface, Avalonia.Skia")]
+        public static extern object Create(SKTypeface typeface, FontSimulations fontSimulations);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_SKTypeface")]
+        public static extern SKTypeface GetSKTypeface(
+            [UnsafeAccessorType("Avalonia.Skia.SkiaTypeface, Avalonia.Skia")] object platformTypeface);
     }
 }

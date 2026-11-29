@@ -30,9 +30,11 @@
         </StackPanel>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
             <Image Source="/Assets/UotanStudio-128.png" Width="72" Height="72" />
-            <TextBlock Text="UotanStudio" FontSize="26" FontWeight="Bold"
+            <TextBlock FontSize="26" FontWeight="Medium"
                        FontFamily="{Binding SplashFontFamily}"
-                       HorizontalAlignment="Center" />
+                       HorizontalAlignment="Center">
+                <Run Text="Uotan" Foreground="#FF5F17" /><Run Text="Studio" />
+            </TextBlock>
             <TextBlock Text="{DynamicResource Splash_Subtitle}" FontSize="13" Opacity="0.6"
                        FontFamily="{Binding SplashFontFamily}"
                        HorizontalAlignment="Center" />
