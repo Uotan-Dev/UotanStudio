@@ -1683,7 +1683,7 @@
     <value>打开拖入文件失败</value>
   </data>
   <data name="Splash_Subtitle" xml:space="preserve">
-    <value>固件工具箱 · Firmware Toolbox</value>
+    <value>面向固件编辑、设备烧录与节点式自动化的 IDE</value>
   </data>
   <data name="Splash_Initializing" xml:space="preserve">
     <value>正在初始化...</value>
@@ -1725,7 +1725,7 @@
     <value>正在构建工作区...</value>
   </data>
   <data name="MainWindow_Title" xml:space="preserve">
-    <value>UotanStudio 固件工具箱</value>
+    <value>UotanStudio</value>
   </data>
   <data name="Window_RestoreOutOfScreenTitle" xml:space="preserve">
     <value>窗口位置已重置</value>

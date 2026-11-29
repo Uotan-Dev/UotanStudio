@@ -1683,7 +1683,7 @@ Continue anyway?</value>
     <value>Failed to open dropped files.</value>
   </data>
   <data name="Splash_Subtitle" xml:space="preserve">
-    <value>Firmware Toolbox</value>
+    <value>An IDE for firmware editing, flashing and node-based automation</value>
   </data>
   <data name="Splash_Initializing" xml:space="preserve">
     <value>Initializing...</value>

@@ -413,7 +413,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>About UotanStudio</value>
   </data>
   <data name="About_Description" xml:space="preserve">
-    <value>A development platform for firmware unpack/pack, board flashing and automation nodes.</value>
+    <value>An IDE for firmware editing, device flashing and node-based automation</value>
   </data>
   <data name="About_Close" xml:space="preserve">
     <value>Close</value>

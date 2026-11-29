@@ -413,7 +413,7 @@
     <value>关于 UotanStudio</value>
   </data>
   <data name="About_Description" xml:space="preserve">
-    <value>集固件解打包、开发板烧录与自动化节点于一体的开发平台。</value>
+    <value>面向固件编辑、设备烧录与节点式自动化的 IDE</value>
   </data>
   <data name="About_Close" xml:space="preserve">
     <value>关闭</value>
