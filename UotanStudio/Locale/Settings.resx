@@ -846,4 +846,49 @@
   <data name="Toolbox_EntryDeleteFailed" xml:space="preserve">
     <value>Could not delete {0}: {1}</value>
   </data>
+  <data name="Toolbox_UdevRule" xml:space="preserve">
+    <value>Linux device rules (udev)</value>
+  </data>
+  <data name="Toolbox_UdevRuleHint" xml:space="preserve">
+    <value>One rule file grants access to the download and bootrom ports this app supports. Installing requires system authorization.</value>
+  </data>
+  <data name="Toolbox_UdevInstall" xml:space="preserve">
+    <value>Install rules</value>
+  </data>
+  <data name="Toolbox_UdevRemove" xml:space="preserve">
+    <value>Remove rules</value>
+  </data>
+  <data name="Settings_UdevInstallTitle" xml:space="preserve">
+    <value>Install udev rules</value>
+  </data>
+  <data name="Settings_UdevInstallMessage" xml:space="preserve">
+    <value>Install the UotanStudio udev rule into /etc/udev/rules.d? A system authorization prompt will ask for permission.</value>
+  </data>
+  <data name="Settings_UdevInstallConfirm" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Settings_UdevInstallSucceeded" xml:space="preserve">
+    <value>udev rules installed.</value>
+  </data>
+  <data name="Settings_UdevInstallElevation" xml:space="preserve">
+    <value>udev rule installation needs system authorization.</value>
+  </data>
+  <data name="Settings_UdevInstallFailed" xml:space="preserve">
+    <value>udev rules could not be installed.</value>
+  </data>
+  <data name="Settings_UdevUninstallTitle" xml:space="preserve">
+    <value>Remove udev rules</value>
+  </data>
+  <data name="Settings_UdevUninstallMessage" xml:space="preserve">
+    <value>Remove the UotanStudio udev rule from /etc/udev/rules.d? A system authorization prompt will ask for permission.</value>
+  </data>
+  <data name="Settings_UdevUninstallConfirm" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Settings_UdevUninstallSucceeded" xml:space="preserve">
+    <value>udev rules removed.</value>
+  </data>
+  <data name="Settings_UdevUninstallFailed" xml:space="preserve">
+    <value>udev rules could not be removed.</value>
+  </data>
 </root>

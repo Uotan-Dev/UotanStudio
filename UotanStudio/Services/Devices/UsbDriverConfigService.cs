@@ -99,40 +99,30 @@ public interface IUsbDriverConfigService
     WinUsbDriverOperationResult UninstallPackage(string packageId);
 
     /// <summary>
-    /// Reports whether the Linux udev access configuration for this vendor/product pair is installed. The
-    /// check is read-only, needs no elevation, and reports <see langword="false"/> outside Linux.
-    /// <para>报告该厂商/产品组合的 Linux udev 访问配置是否已安装。检查只读、无需提权，Linux 之外返回
+    /// Reports whether the shipped udev rule is currently installed. The check is read-only, needs no
+    /// elevation, and reports <see langword="false"/> outside Linux.
+    /// <para>报告随包 udev 规则当前是否已安装。检查只读、无需提权，Linux 之外返回
     /// <see langword="false"/>。</para>
     /// </summary>
-    /// <param name="vendorId">The USB vendor id. <para>USB 厂商 ID。</para></param>
-    /// <param name="productId">The USB product id. <para>USB 产品 ID。</para></param>
-    /// <returns><see langword="true"/> when the access rule is installed.
-    /// <para>访问规则已安装时为 <see langword="true"/>。</para></returns>
-    bool IsDeviceAccessConfigured(ushort vendorId, ushort productId);
+    /// <returns><see langword="true"/> when the installed rule matches the shipped text.
+    /// <para>已安装规则与随包文本一致时为 <see langword="true"/>。</para></returns>
+    bool IsUdevRuleInstalled();
 
     /// <summary>
-    /// Installs the Linux udev access configuration for this vendor/product pair: the elevated child
-    /// process writes the per-device rule and the usb-serial module block, unbinds the current claimant
-    /// and re-applies the rules. Fails outside Linux.
-    /// <para>为该厂商/产品组合安装 Linux udev 访问配置：提权子进程写入按设备规则与 usb-serial 模块屏蔽、
-    /// 解绑当前占用者并重新应用规则。Linux 之外返回失败。</para>
+    /// Installs the shipped udev rule through an elevated child process, which writes the rule file and
+    /// re-applies udev. Fails outside Linux.
+    /// <para>通过提权子进程安装随包 udev 规则：写入规则文件并重新应用 udev。Linux 之外返回失败。</para>
     /// </summary>
-    /// <param name="vendorId">The USB vendor id. <para>USB 厂商 ID。</para></param>
-    /// <param name="productId">The USB product id. <para>USB 产品 ID。</para></param>
     /// <returns>The operation result; never throws. <para>操作结果；绝不抛出。</para></returns>
-    LinuxDeviceAccessResult ConfigureDeviceAccess(ushort vendorId, ushort productId);
+    LinuxDeviceAccessResult InstallUdevRule();
 
     /// <summary>
-    /// Removes the Linux udev access configuration for this vendor/product pair: the elevated child
-    /// process deletes the per-device rule and the usb-serial module block and re-applies the rules.
-    /// Fails outside Linux.
-    /// <para>移除该厂商/产品组合的 Linux udev 访问配置：提权子进程删除按设备规则与 usb-serial 模块屏蔽并
-    /// 重新应用规则。Linux 之外返回失败。</para>
+    /// Removes the installed udev rule through an elevated child process and re-applies udev. Fails outside
+    /// Linux.
+    /// <para>通过提权子进程移除已安装的 udev 规则并重新应用 udev。Linux 之外返回失败。</para>
     /// </summary>
-    /// <param name="vendorId">The USB vendor id. <para>USB 厂商 ID。</para></param>
-    /// <param name="productId">The USB product id. <para>USB 产品 ID。</para></param>
     /// <returns>The operation result; never throws. <para>操作结果；绝不抛出。</para></returns>
-    LinuxDeviceAccessResult UnconfigureDeviceAccess(ushort vendorId, ushort productId);
+    LinuxDeviceAccessResult UninstallUdevRule();
 }
 
 /// <summary>
@@ -239,20 +229,19 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
         return RunElevated([UsbDriverElevatedCommand.PackageInstallSwitch, packageId]);
     }
 
-    /// <inheritdoc cref="IUsbDriverConfigService.IsDeviceAccessConfigured" />
-    public bool IsDeviceAccessConfigured(ushort vendorId, ushort productId)
-        => OperatingSystem.IsLinux() && LinuxUdevDeviceAccess.IsConfigured(vendorId, productId);
+    /// <inheritdoc cref="IUsbDriverConfigService.IsUdevRuleInstalled" />
+    public bool IsUdevRuleInstalled() => LinuxUdevDeviceAccess.IsInstalled();
 
-    /// <inheritdoc cref="IUsbDriverConfigService.ConfigureDeviceAccess" />
-    public LinuxDeviceAccessResult ConfigureDeviceAccess(ushort vendorId, ushort productId)
+    /// <inheritdoc cref="IUsbDriverConfigService.InstallUdevRule" />
+    public LinuxDeviceAccessResult InstallUdevRule()
         => OperatingSystem.IsLinux()
-            ? LinuxUdevDeviceAccess.Configure(vendorId, productId)
+            ? LinuxUdevDeviceAccess.Install()
             : new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.Failed, "Linux only");
 
-    /// <inheritdoc cref="IUsbDriverConfigService.UnconfigureDeviceAccess" />
-    public LinuxDeviceAccessResult UnconfigureDeviceAccess(ushort vendorId, ushort productId)
+    /// <inheritdoc cref="IUsbDriverConfigService.UninstallUdevRule" />
+    public LinuxDeviceAccessResult UninstallUdevRule()
         => OperatingSystem.IsLinux()
-            ? LinuxUdevDeviceAccess.Unconfigure(vendorId, productId)
+            ? LinuxUdevDeviceAccess.Uninstall()
             : new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.Failed, "Linux only");
 
     /// <inheritdoc cref="IUsbDriverConfigService.UninstallPackage" />

@@ -17,6 +17,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The canonical Linux udev rule is embedded as text so the elevated installer and the installed-state
+         check both read the exact same bytes; the rule text stays a real .rules file in source control. -->
+    <EmbeddedResource Include="Transports\Usb\Backend\Linux\51-uotan.rules"
+                      LogicalName="UotanStudio.Comm.Transports.Usb.Backend.Linux.51-uotan.rules"
+                      WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="Native\LibUsb\**\*" />
     <!-- Always copy, never PreserveNewest: the per-RID files share the checkout's LastWriteTime, so switching
          the RID over a reused output/publish directory compares equal timestamps, skips the copy and leaves the
@@ -56,7 +64,7 @@
     <!-- Shared AVB signature verification lives in UotanStudio.Firmware (no circular dependency:
          Firmware does not reference Comm). -->
     <!-- Vendor driver packages ship as drivers/<packageId> bundles in UotanStudio.Assets and are staged
-         through AssetStore; this project embeds no assembly resources of its own. -->
+         through AssetStore; the only assembly resource here is the small Linux udev rule declared above. -->
     <ProjectReference Include="..\UotanStudio.Assets\UotanStudio.Assets.csproj" />
     <ProjectReference Include="..\UotanStudio.Firmware\UotanStudio.Firmware.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />

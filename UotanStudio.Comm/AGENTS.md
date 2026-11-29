@@ -29,6 +29,7 @@
 - 生成的设备级 INF 只导入系统 `winusb.inf` 的 `WINUSB.NT`、`WINUSB.NT.Services` 与 `WINUSB.NT.HW` 段，不重述 WinUSB 服务、不写 `AddService`/`KmdfService`，否则设备装得上却启动不了；设备描述按识别到的模式命名（`UotanStudio WinUSB (Rockchip RKDL)` 等），未识别出模式时回退硬件 ID。
 - 驱动包负载是 `UotanStudio.Assets` 的 `drivers/<packageId>` 资源包，本库经 `AssetStore` 读取，自己不内嵌任何程序集资源。资源路径只能是纯文件名，所以包内目录用 `__` 编码（`x64__usb2ser.sys` 代表 `x64/usb2ser.sys`），`DriverPackageAssets` 物化时还原目录，因为暂存要求原始布局。换包或换源后跑 `dotnet run tools/compress-embedded-assets.cs` 重生成帧与清单，来源与排除规则以 `reference/driver/driver-pkg/` 内的原始驱动包为准。
 - 只内置可独立暂存的 INF/CAT/SYS/DLL。只有 EXE 自解压安装器的厂商包（例如 WCH 串口）与因许可与体积不宜内置的厂商包（例如 HiSuite）一律不进目录：`DriverPackageCatalog` 只列出真正带可暂存载荷的包，不为缺载荷的包保留占位条目。
+- Linux 侧只有一个 udev 规则文件：`Transports/Usb/Backend/Linux/51-uotan.rules` 作为程序集内嵌资源随包，`LinuxUdevDeviceAccess` 经 `pkexec` 子进程安装或移除它并按内嵌文本判定是否已安装；USB 树不再提供按设备 udev 规则操作，设置页工具箱的 Linux 专属行是唯一入口。
 
 ## 危险操作
 

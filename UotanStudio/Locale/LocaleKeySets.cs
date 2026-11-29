@@ -3639,6 +3639,21 @@ internal static class LocaleKeySets
         "Toolbox_EntryDeleteConfirm",
         "Toolbox_EntryDeleteSucceeded",
         "Toolbox_EntryDeleteFailed",
+        "Toolbox_UdevRule",
+        "Toolbox_UdevRuleHint",
+        "Toolbox_UdevInstall",
+        "Toolbox_UdevRemove",
+        "Settings_UdevInstallTitle",
+        "Settings_UdevInstallMessage",
+        "Settings_UdevInstallConfirm",
+        "Settings_UdevInstallSucceeded",
+        "Settings_UdevInstallElevation",
+        "Settings_UdevInstallFailed",
+        "Settings_UdevUninstallTitle",
+        "Settings_UdevUninstallMessage",
+        "Settings_UdevUninstallConfirm",
+        "Settings_UdevUninstallSucceeded",
+        "Settings_UdevUninstallFailed",
     ];
 
     internal static readonly string[] Device =

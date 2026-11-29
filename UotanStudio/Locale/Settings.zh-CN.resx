@@ -846,4 +846,49 @@
   <data name="Toolbox_EntryDeleteFailed" xml:space="preserve">
     <value>无法删除 {0}：{1}</value>
   </data>
+  <data name="Toolbox_UdevRule" xml:space="preserve">
+    <value>Linux 设备规则（udev）</value>
+  </data>
+  <data name="Toolbox_UdevRuleHint" xml:space="preserve">
+    <value>一个规则文件为本应用支持的下载与启动端口授予访问权限。安装需要系统授权。</value>
+  </data>
+  <data name="Toolbox_UdevInstall" xml:space="preserve">
+    <value>安装规则</value>
+  </data>
+  <data name="Toolbox_UdevRemove" xml:space="preserve">
+    <value>移除规则</value>
+  </data>
+  <data name="Settings_UdevInstallTitle" xml:space="preserve">
+    <value>安装 udev 规则</value>
+  </data>
+  <data name="Settings_UdevInstallMessage" xml:space="preserve">
+    <value>将 UotanStudio 的 udev 规则安装到 /etc/udev/rules.d 吗？系统会在单独的提示中请求授权。</value>
+  </data>
+  <data name="Settings_UdevInstallConfirm" xml:space="preserve">
+    <value>安装</value>
+  </data>
+  <data name="Settings_UdevInstallSucceeded" xml:space="preserve">
+    <value>udev 规则已安装。</value>
+  </data>
+  <data name="Settings_UdevInstallElevation" xml:space="preserve">
+    <value>安装 udev 规则需要系统授权。</value>
+  </data>
+  <data name="Settings_UdevInstallFailed" xml:space="preserve">
+    <value>udev 规则安装失败。</value>
+  </data>
+  <data name="Settings_UdevUninstallTitle" xml:space="preserve">
+    <value>移除 udev 规则</value>
+  </data>
+  <data name="Settings_UdevUninstallMessage" xml:space="preserve">
+    <value>从 /etc/udev/rules.d 移除 UotanStudio 的 udev 规则吗？系统会在单独的提示中请求授权。</value>
+  </data>
+  <data name="Settings_UdevUninstallConfirm" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="Settings_UdevUninstallSucceeded" xml:space="preserve">
+    <value>udev 规则已移除。</value>
+  </data>
+  <data name="Settings_UdevUninstallFailed" xml:space="preserve">
+    <value>udev 规则移除失败。</value>
+  </data>
 </root>

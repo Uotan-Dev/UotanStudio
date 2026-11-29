@@ -1,4 +1,5 @@
 using UotanStudio.Assets;
+using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Drivers;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.PatchPackages;
@@ -22,6 +23,10 @@ internal enum ToolboxContentKind
     /// <summary>A vendor driver package that can be staged into the Windows driver store.
     /// <para>可以暂存到 Windows 驱动仓库的厂商驱动包。</para></summary>
     DriverPackage,
+
+    /// <summary>The single Linux udev rule file this application installs and removes.
+    /// <para>本应用安装与移除的唯一 Linux udev 规则文件。</para></summary>
+    UdevRule,
 
     /// <summary>A root patch package the application downloaded from a root project's releases.
     /// <para>应用从 root 项目 Release 下载的补丁包。</para></summary>
@@ -55,9 +60,9 @@ internal enum ToolboxContentKind
 /// <para>该行的派生缓存是否可删除。</para></param>
 /// <param name="CanInstall">Whether the row offers a driver-staging action.
 /// <para>该行是否提供驱动暂存动作。</para></param>
-/// <param name="IsInstalled">Whether the driver package is currently staged in the Windows driver store; always
-/// <see langword="false"/> for rows that are not driver packages.
-/// <para>该驱动包当前是否已暂存到 Windows 驱动仓库；非驱动包的行始终为 <see langword="false"/>。</para></param>
+/// <param name="IsInstalled">Whether the driver package is staged in the Windows driver store or the udev rule is
+/// installed; always <see langword="false"/> for other rows.
+/// <para>驱动包是否已暂存到 Windows 驱动仓库，或 udev 规则是否已安装；其它行始终为 <see langword="false"/>。</para></param>
 /// <param name="Detail">Optional secondary detail such as a driver availability reason.
 /// <para>可选附加细节，例如驱动不可用原因。</para></param>
 /// <param name="Entries">The individual downloaded artifacts behind a cache or patch row, each with its own path;
@@ -137,6 +142,7 @@ internal static class ToolboxContentService
         List<ToolboxContentRow> rows = [];
         rows.AddRange(EnumerateBundles());
         rows.AddRange(EnumerateDrivers());
+        rows.AddRange(EnumerateUdevRule());
         rows.AddRange(EnumerateCaches());
         rows.AddRange(EnumerateRootPatches());
         return rows;
@@ -335,6 +341,12 @@ internal static class ToolboxContentService
                 continue;
             }
 
+            if (!OperatingSystem.IsWindows() &&
+                string.Equals(bundle.Key, AssetNames.Bundles.WinUsbCoinstaller, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             long declared = 0;
             foreach (var entry in bundle.Entries)
             {
@@ -363,6 +375,11 @@ internal static class ToolboxContentService
 
     private static IEnumerable<ToolboxContentRow> EnumerateDrivers()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            yield break;
+        }
+
         foreach (var package in DriverPackageCatalog.Packages)
         {
             yield return new ToolboxContentRow(
@@ -381,6 +398,39 @@ internal static class ToolboxContentService
                 IsInstalled: package.IsAvailable && IsDriverInstalled(package.Id),
                 Detail: package.UnavailableReasonKey);
         }
+    }
+
+    /// <summary>
+    /// Lists the single Linux udev rule row. It exists only on Linux, because Windows and macOS never install
+    /// udev rules; the row reports the embedded rule as shipped and takes its installed state from the file the
+    /// elevated child writes.
+    /// <para>列出唯一的 Linux udev 规则行。它仅在 Linux 上存在，因为 Windows 与 macOS 从不安装 udev 规则；
+    /// 该行把内嵌规则报告为随包，并从提权子进程写入的文件读取已安装状态。</para>
+    /// </summary>
+    /// <returns>One row on Linux, nothing on any other platform.
+    /// <para>Linux 上一行，其它平台无行。</para></returns>
+    private static IEnumerable<ToolboxContentRow> EnumerateUdevRule()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            yield break;
+        }
+
+        yield return new ToolboxContentRow(
+            ToolboxContentKind.UdevRule,
+            "udev-rules",
+            "Toolbox_UdevRule",
+            LiteralTitle: null,
+            "Toolbox_UdevRuleHint",
+            System.Text.Encoding.UTF8.GetByteCount(LinuxUdevDeviceAccess.RuleContent),
+            0,
+            1,
+            Locator: LinuxUdevDeviceAccess.RulePath,
+            IsShipped: true,
+            CanPurge: false,
+            CanInstall: true,
+            IsInstalled: LinuxUdevDeviceAccess.IsInstalled(),
+            Detail: null);
     }
 
     /// <summary>

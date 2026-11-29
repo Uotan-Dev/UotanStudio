@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Drivers;
 using UotanStudio.Hash.Simd;
 using UotanStudio.Services;
@@ -140,16 +141,21 @@ public partial class SettingsViewModel
         DownloadedToolboxItems.Clear();
         foreach (var row in rows)
         {
-            var item = row.Kind == ToolboxContentKind.DriverPackage
-                ? new ToolboxContentItem(row, IgnoreToolboxAction,
+            var item = row.Kind switch
+            {
+                ToolboxContentKind.DriverPackage => new ToolboxContentItem(row, IgnoreToolboxAction,
                     target => RunToolboxAction(ExportToolboxBundle, target),
-                    target => RunToolboxAction(ToggleDriverPackage, target))
-                : new ToolboxContentItem(row,
+                    target => RunToolboxAction(ToggleDriverPackage, target)),
+                ToolboxContentKind.UdevRule => new ToolboxContentItem(row, IgnoreToolboxAction,
+                    IgnoreToolboxAction,
+                    target => RunToolboxAction(ToggleUdevRule, target)),
+                _ => new ToolboxContentItem(row,
                     target => RunToolboxAction(PurgeToolboxCache, target),
                     target => RunToolboxAction(ExportToolboxBundle, target),
                     null,
                     (target, entry) => RunToolboxAction(
-                        _ => DeleteToolboxEntryAsync(target, entry), target));
+                        _ => DeleteToolboxEntryAsync(target, entry), target)),
+            };
             ToolboxItems.Add(item);
             if (row.Kind is ToolboxContentKind.DownloadCache or ToolboxContentKind.RootPatchPackage)
             {
@@ -388,6 +394,107 @@ public partial class SettingsViewModel
 
         await RebuildToolboxRowsAsync();
     }
+
+    /// <summary>
+    /// Installs or removes the Linux udev rule, following the state the row currently reports.
+    /// <para>按该行当前报告的状态安装或移除 Linux udev 规则。</para>
+    /// </summary>
+    /// <param name="item">The udev rule row to toggle.<para>要切换的 udev 规则行。</para></param>
+    private Task ToggleUdevRule(ToolboxContentItem item)
+        => item.IsInstalled ? UninstallUdevRuleAsync(item) : InstallUdevRuleAsync(item);
+
+    /// <summary>
+    /// Installs the shipped udev rule after confirmation. The elevated child presents its own authorization
+    /// prompt; a declined prompt reports an inline error and leaves the row unchanged.
+    /// <para>确认后安装随包 udev 规则。提权子进程自行呈现授权提示；授权被拒绝时显示行内错误且该行不变。</para>
+    /// </summary>
+    /// <param name="item">The udev rule row.<para>udev 规则行。</para></param>
+    private async Task InstallUdevRuleAsync(ToolboxContentItem item)
+    {
+        if (!item.IsUdevRule || !OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var language = LanguageService.Instance;
+        var owner = DialogService.GetOwnerWindow();
+        if (owner is null || !await DialogService.ConfirmAsync(
+                owner,
+                language.GetString("Settings_UdevInstallTitle"),
+                language.GetString("Settings_UdevInstallMessage"),
+                language.GetString("Settings_UdevInstallConfirm")))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await Task.Run(() => UsbDriverConfigService.Default.InstallUdevRule());
+            var (key, isError, detail) = result.Status switch
+            {
+                LinuxDeviceAccessStatus.Succeeded => ("Settings_UdevInstallSucceeded", false, string.Empty),
+                LinuxDeviceAccessStatus.ElevationRequired =>
+                    ("Settings_UdevInstallElevation", true, UdevDetail(result.Message)),
+                _ => ("Settings_UdevInstallFailed", true, UdevDetail(result.Message)),
+            };
+            SetToolboxStatus(language.GetString(key) + detail, isError);
+        }
+        catch (Exception ex)
+        {
+            SetToolboxStatus(language.GetString("Settings_UdevInstallFailed") + " " + UserError.Describe(ex),
+                isError: true);
+        }
+
+        await RebuildToolboxRowsAsync();
+    }
+
+    /// <summary>
+    /// Removes the installed udev rule after confirmation and refreshes the row so its action turns back into an
+    /// install button.
+    /// <para>确认后移除已安装的 udev 规则并刷新该行，使按钮变回安装规则。</para>
+    /// </summary>
+    /// <param name="item">The udev rule row.<para>udev 规则行。</para></param>
+    private async Task UninstallUdevRuleAsync(ToolboxContentItem item)
+    {
+        if (!item.IsUdevRule || !OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var language = LanguageService.Instance;
+        var owner = DialogService.GetOwnerWindow();
+        if (owner is null || !await DialogService.ConfirmAsync(
+                owner,
+                language.GetString("Settings_UdevUninstallTitle"),
+                language.GetString("Settings_UdevUninstallMessage"),
+                language.GetString("Settings_UdevUninstallConfirm")))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await Task.Run(() => UsbDriverConfigService.Default.UninstallUdevRule());
+            var (key, isError, detail) = result.Status switch
+            {
+                LinuxDeviceAccessStatus.Succeeded => ("Settings_UdevUninstallSucceeded", false, string.Empty),
+                LinuxDeviceAccessStatus.ElevationRequired =>
+                    ("Settings_UdevInstallElevation", true, UdevDetail(result.Message)),
+                _ => ("Settings_UdevUninstallFailed", true, UdevDetail(result.Message)),
+            };
+            SetToolboxStatus(language.GetString(key) + detail, isError);
+        }
+        catch (Exception ex)
+        {
+            SetToolboxStatus(language.GetString("Settings_UdevUninstallFailed") + " " + UserError.Describe(ex),
+                isError: true);
+        }
+
+        await RebuildToolboxRowsAsync();
+    }
+
+    private static string UdevDetail(string? message)
+        => message is { Length: > 0 } text ? " " + text : string.Empty;
 
     private void IgnoreToolboxAction(ToolboxContentItem item)
     {

@@ -1003,7 +1003,7 @@
                                                     </Button>
                                                     <Button Classes="settings-action"
                                                             Command="{Binding InstallCommand}"
-                                                            IsVisible="{Binding IsDriverRow}"
+                                                            IsVisible="{Binding IsActionRow}"
                                                             IsEnabled="{Binding CanInstall}">
                                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                                             <icons:Setting Width="14" Height="14" />

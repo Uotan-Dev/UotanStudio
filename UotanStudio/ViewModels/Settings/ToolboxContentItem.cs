@@ -34,6 +34,7 @@ public sealed partial class ToolboxContentItem : ObservableObject
             : [];
 
         IsDriverRow = row.Kind == ToolboxContentKind.DriverPackage;
+        IsUdevRuleRow = row.Kind == ToolboxContentKind.UdevRule;
     }
 
     internal ToolboxContentRow Row => _row;
@@ -72,6 +73,10 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <para>获取该行是否描述已下载的 root 补丁包。</para>
     /// </summary>
     public bool IsRootPatch => _row.Kind == ToolboxContentKind.RootPatchPackage;
+
+    /// <summary>Gets whether the row describes the Linux udev rule file.
+    /// <para>获取该行是否描述 Linux udev 规则文件。</para></summary>
+    public bool IsUdevRule => _row.Kind == ToolboxContentKind.UdevRule;
 
     /// <summary>Gets whether the payload is shipped with this build, which for a driver package means the embedded
     /// INFs are present and Windows can stage them.
@@ -128,6 +133,12 @@ public sealed partial class ToolboxContentItem : ObservableObject
                     _row.Detail is { Length: > 0 } ? "Toolbox_StateUnavailable" : "Toolbox_StateInstallable");
             }
 
+            if (IsUdevRule)
+            {
+                return LanguageService.Instance.GetString(
+                    _row.IsInstalled ? "Toolbox_StateInstalled" : "Toolbox_StateInstallable");
+            }
+
             if (IsCache || IsRootPatch)
             {
                 return LanguageService.Instance.GetString(
@@ -164,7 +175,9 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <para>获取驱动动作的本地化标签；包已暂存时读作移除。两个标签取自同一组键，使这对文案在任何语言下都保持对齐。</para>
     /// </summary>
     public string InstallActionText => LanguageService.Instance.GetString(
-        _row.IsInstalled ? "Toolbox_DriverUninstall" : "Toolbox_DriverInstall");
+        IsUdevRule
+            ? (_row.IsInstalled ? "Toolbox_UdevRemove" : "Toolbox_UdevInstall")
+            : (_row.IsInstalled ? "Toolbox_DriverUninstall" : "Toolbox_DriverInstall"));
 
     /// <summary>Gets the command that deletes this row's derived cache.
     /// <para>获取删除该行派生缓存的命令。</para>
@@ -186,6 +199,14 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <para>获取该行是否可以渲染驱动动作。只有驱动行可以；其它类别隐藏按钮而不是禁用它。</para>
     /// </summary>
     public bool IsDriverRow { get; }
+
+    /// <summary>Gets whether this row describes the Linux udev rule and renders the install/remove rule button.
+    /// <para>获取该行是否描述 Linux udev 规则并渲染安装/移除规则按钮。</para></summary>
+    public bool IsUdevRuleRow { get; }
+
+    /// <summary>Gets whether this row renders the shared install/remove action button.
+    /// <para>获取该行是否渲染共用的安装/移除动作按钮。</para></summary>
+    public bool IsActionRow => IsDriverRow || IsUdevRuleRow;
 
     /// <summary>Gets whether the row offers the expander that reveals each downloaded version and its path.
     /// <para>获取该行是否提供展开箭头，用以显示每个已下载版本及其路径。</para>

@@ -1,0 +1,56 @@
+# UotanStudio device access rules for download, bootrom and debug-bridge USB ports.
+# Installed by UotanStudio into /etc/udev/rules.d/51-uotan.rules. MODE:="0666" grants every
+# local user read/write access to the device node; ENV{MODALIAS}="" stops a serial driver
+# from being requested automatically for these boot/download ports.
+# UotanStudio 为下载、启动与调试桥 USB 端口安装的访问规则：MODE:="0666" 授予所有本地用户读写权限，
+# ENV{MODALIAS}="" 阻止系统为这些启动/下载端口自动请求串口驱动。
+
+# Qualcomm EDL and diagnostic ports / 高通 EDL 与诊断端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="9006", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="9008", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="900e", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="9025", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="9307", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", ATTR{idProduct}=="901d", MODE:="0666", ENV{MODALIAS}=""
+# Sony EDL and MediaTek OEM download ports / 索尼 EDL 与联发科 OEM 下载端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="9dde", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="ade3", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="ade5", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="aded", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="f200", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="d1e9", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="d1e2", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="d1ec", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", ATTR{idProduct}=="d1dd", MODE:="0666", ENV{MODALIAS}=""
+# Sierra and Netgear EDL ports / Sierra 与 Netgear EDL 端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1199", ATTR{idProduct}=="9071", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1199", ATTR{idProduct}=="9091", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1199", ATTR{idProduct}=="9062", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1199", ATTR{idProduct}=="9070", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1199", ATTR{idProduct}=="9090", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0846", ATTR{idProduct}=="68e2", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0846", ATTR{idProduct}=="68e0", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="19d2", ATTR{idProduct}=="0016", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="19d2", ATTR{idProduct}=="0076", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="2c7c", ATTR{idProduct}=="0125", MODE:="0666", ENV{MODALIAS}=""
+# MediaTek bootrom/preloader and OEM download ports / 联发科启动与 OEM 下载端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="0003", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="2000", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="2001", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="201d", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="20ff", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="3000", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="6000", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1004", ATTR{idProduct}=="6000", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="22d9", ATTR{idProduct}=="0006", MODE:="0666", ENV{MODALIAS}=""
+# Rockchip bootrom/loader ports: product ids outside the 00xx mass-storage range / 瑞芯微启动端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="2207", ATTR{idProduct}!="00??", MODE:="0666", ENV{MODALIAS}=""
+# UNISOC, Allwinner FES and SpacemiT download ports / 展锐、全志与进迭时空下载端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1782", ATTR{idProduct}=="4d00", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="efe8", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="361c", ATTR{idProduct}=="1001", MODE:="0666", ENV{MODALIAS}=""
+# NVIDIA Tegra RCM ports / NVIDIA Tegra RCM 端口
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7820", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7330", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7135", MODE:="0666", ENV{MODALIAS}=""
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="0955", ATTR{idProduct}=="7140", MODE:="0666", ENV{MODALIAS}=""
