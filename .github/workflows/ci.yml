@@ -204,8 +204,12 @@ jobs:
 
           file_prefix=$(sed -n 's:.*<VersionPrefix>\([^<]*\)</VersionPrefix>.*:\1:p' Version.props | head -1)
           file_channel=$(sed -n 's:.*<VersionChannel>\([^<]*\)</VersionChannel>.*:\1:p' Version.props | head -1)
-          prefix="${file_prefix:-1.0.0}"
-          channel="${file_channel:-beta}"
+          if [ -z "$file_prefix" ] || [ -z "$file_channel" ]; then
+            echo "::error::Version.props must define both VersionPrefix and VersionChannel; refusing to guess a version." >&2
+            exit 1
+          fi
+          prefix="$file_prefix"
+          channel="$file_channel"
           version=""
 
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -231,6 +235,15 @@ jobs:
           if [ -n "$INPUT_CHANNEL" ] && [ "$INPUT_CHANNEL" != "auto" ]; then
             channel="$INPUT_CHANNEL"
           fi
+
+          channel=$(printf '%s' "$channel" | tr '[:upper:]' '[:lower:]')
+          case "$channel" in
+            release|beta) ;;
+            *)
+              echo "::error::Channel must be release or beta (got '$channel')." >&2
+              exit 1
+              ;;
+          esac
 
           if [ -z "$version" ]; then
             if [ "$channel" = "release" ]; then

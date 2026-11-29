@@ -229,7 +229,7 @@ public sealed class McpServerHost
             ServerInfo = new Implementation
             {
                 Name = "uotanstudio",
-                Version = typeof(McpServerHost).Assembly.GetName().Version?.ToString(3) ?? "0.1.0"
+                Version = McpProductInfo.Version
             },
             ToolCollection = [.. tools],
             ServerInstructions = "UotanStudio firmware workbench. Read structure with resources before "

@@ -29,14 +29,15 @@ public partial class AboutDialog : Window
     }
 
     /// <summary>
-    /// Fills the version, the two channel badges and the commit link from the compiled build
-    /// metadata.
-    /// <para>从编译期构建元数据填充版本、两个通道徽标与提交链接。</para>
+    /// Fills the version, the copyright notice, the two channel badges and the commit link from the
+    /// compiled build metadata.
+    /// <para>从编译期构建元数据填充版本、版权声明、两个通道徽标与提交链接。</para>
     /// </summary>
     private void ApplyBuildInfo()
     {
         var language = LanguageService.Instance;
         VersionText.Text = string.Concat(language.GetString("About_Version"), " ", BuildInfo.Version);
+        CopyrightText.Text = BuildInfo.Copyright;
 
         var badges = new (BuildChannel Channel, Border Badge, TextBlock Label)[]
         {

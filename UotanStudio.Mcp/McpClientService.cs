@@ -213,7 +213,7 @@ public sealed class McpClientService
 
         return await McpClient.CreateAsync(
             transport,
-            new McpClientOptions { ClientInfo = new() { Name = "UotanStudio", Version = "1.0.0" } },
+            new McpClientOptions { ClientInfo = new() { Name = "UotanStudio", Version = McpProductInfo.Version } },
             loggerFactory: null,
             cancellationToken).ConfigureAwait(false);
     }

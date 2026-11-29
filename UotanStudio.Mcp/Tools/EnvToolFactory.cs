@@ -49,7 +49,7 @@ internal static class EnvToolHandlers
         var handlers = FormatDetector.RegisteredHandlers.ToList();
         var writable = handlers.OfType<IWritableFormatHandler>().Select(h => h.FormatName).ToList();
         var codecs = CompressionFormats.All.Select(info => info.Format.ToString()).ToList();
-        var version = typeof(EnvToolFactory).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        var version = McpProductInfo.Version;
 
         var payload = new EnvPayload(
             "uotanstudio",

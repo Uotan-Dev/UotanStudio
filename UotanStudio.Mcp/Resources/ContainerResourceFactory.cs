@@ -203,9 +203,9 @@ internal static class ContainerResourceFactory
             new(FilesystemUriTemplate, "Directory and file entries inside an EXT4, EROFS or F2FS image.")
         ];
 
-        var version = typeof(McpServerHost).Assembly.GetName().Version?.ToString(3);
+        var version = McpProductInfo.Version;
         var document = new SandboxOverviewDocument(
-            version is { Length: > 0 } ? "uotanstudio/" + version : "uotanstudio",
+            "uotanstudio/" + version,
             sandbox.Root,
             sandbox.IsUnrestricted,
             MaximumContainerEntries,
