@@ -626,7 +626,7 @@ public sealed class DevicePropertyReaderTests
         Assert.Equal("hmos.emulator", details.SocPlatform);
         Assert.Equal("--", details.BoardId);
         Assert.Equal("--", details.LockState);
-        Assert.Equal("--", details.Slot);
+        Assert.Equal("A-only", details.Slot);
     }
 
     [Theory]
@@ -644,11 +644,11 @@ public sealed class DevicePropertyReaderTests
     }
 
     [Theory]
-    [InlineData("ohos.boot.currentslot=1", "Slot A")]
-    [InlineData("ohos.boot.currentslot=2", "Slot B")]
-    [InlineData("ohos.boot.slot_suffix=_a", "Slot A")]
-    [InlineData("ohos.boot.slot_suffix=_b", "Slot B")]
-    [InlineData("hardware=Kirin9030Pro", "--")]
+    [InlineData("ohos.boot.bootslots=2 ohos.boot.currentslot=1", "Slot A")]
+    [InlineData("ohos.boot.bootslots=2 ohos.boot.currentslot=2", "Slot B")]
+    [InlineData("ohos.boot.bootslots=2 ohos.boot.slot_suffix=_a", "Slot A")]
+    [InlineData("ohos.boot.bootslots=2 ohos.boot.slot_suffix=_b", "Slot B")]
+    [InlineData("hardware=Kirin9030Pro", "A-only")]
     public void ParseHarmonyBootDetails_SlotEvidence_UsesOneBasedSlotOrSuffix(string tokens, string expected)
     {
         var details = DevicePropertyReader.ParseHarmonyBootDetails(
@@ -662,7 +662,8 @@ public sealed class DevicePropertyReaderTests
     [InlineData("ohos.boot.bootslots=1 ohos.boot.slot_suffix=_a", "A-only")]
     [InlineData("ohos.boot.bootslots=2 ohos.boot.currentslot=1", "Slot A")]
     [InlineData("ohos.boot.bootslots=2 ohos.boot.currentslot=2", "Slot B")]
-    [InlineData("ohos.boot.currentslot=1", "Slot A")]
+    [InlineData("ohos.boot.currentslot=1", "A-only")]
+    [InlineData("ohos.boot.slot_suffix=_b", "A-only")]
     [InlineData("ohos.boot.bootslots=1", "A-only")]
     public void ParseHarmonyBootDetails_SingleBootSlot_ReportsAOnlyInsideTheSlotField(string tokens, string expected)
     {
@@ -715,13 +716,34 @@ public sealed class DevicePropertyReaderTests
     }
 
     [Fact]
-    public void ParseHarmonyBootDetails_MissingCmdline_ResolvesEveryFieldToUnavailable()
+    public void ParseHarmonyBootDetails_MissingCmdline_LeavesHardwareUnavailableAndSlotsAOnly()
     {
         var details = DevicePropertyReader.ParseHarmonyBootDetails(
             "-------------------------------[base]-------------------------------\n\nBuildId: SGT-AL10\n", LocalizeCompact);
 
-        Assert.Equal(("--", "--", "--", "--"),
+        Assert.Equal(("--", "--", "--", "A-only"),
             (details.SocPlatform, details.BoardId, details.LockState, details.Slot));
+    }
+
+    [Theory]
+    [InlineData("ohos.boot.bootslots")]
+    [InlineData("ohos.boot.bootslots=0")]
+    [InlineData("ohos.boot.bootslots=abc")]
+    public void ParseHarmonyBootDetails_UnusableBootSlotCount_ReportsAOnly(string tokens)
+    {
+        var details = DevicePropertyReader.ParseHarmonyBootDetails(
+            "/proc/cmdline" + "\n\n" + "ohos.boot.currentslot=2 " + tokens + "\n", LocalizeCompact);
+
+        Assert.Equal("A-only", details.Slot);
+    }
+
+    [Fact]
+    public void ResolveSlotLabel_TwoOrMoreBootSlots_KeepsTheResolvedSlot()
+    {
+        Assert.Equal("Slot B", DevicePropertyReader.ResolveSlotLabel("Slot B", "2", LocalizeCompact));
+        Assert.Equal("Slot A", DevicePropertyReader.ResolveSlotLabel("Slot A", "3", LocalizeCompact));
+        Assert.Equal("A-only", DevicePropertyReader.ResolveSlotLabel("Slot A", "1", LocalizeCompact));
+        Assert.Equal("A-only", DevicePropertyReader.ResolveSlotLabel("Slot A", "--", LocalizeCompact));
     }
 
     [Fact]
