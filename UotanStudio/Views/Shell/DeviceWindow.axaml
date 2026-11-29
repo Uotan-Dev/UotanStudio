@@ -1,3 +1,8 @@
+<!-- 最小宽度取工具栏最宽状态：9 个 32 宽动作按钮 + 两处分隔线 + 16 间距 + 500 宽的远程连接面板
+     + 工具栏左右各 20 内边距，合计 922；配合下面的隐藏横向滚动条，缩窄时不会再出现按钮与远程面板互相压盖。 -->
+<!-- The minimum width follows the widest toolbar state: nine 32-wide action buttons, two dividers, the 16 column
+     spacing, the 500-wide remote panel and the toolbar's 20-per-side padding, 922 in total; together with the hidden
+     horizontal scrollbar below, narrowing can no longer overlap the actions with the remote panel. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -7,7 +12,7 @@
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="640"
         Title="{DynamicResource Menu_DeviceManager}"
         Width="960" Height="640"
-        MinWidth="720" MinHeight="400"
+        MinWidth="960" MinHeight="400"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
@@ -109,16 +114,18 @@
     </Window.Styles>
 
         <DockPanel Margin="0,32,0,0">
-            <!-- 顶部工具栏：设备会话操作按用途分组。 -->
-            <!-- Top toolbar: device session actions grouped by purpose. -->
+            <!-- 顶部工具栏：设备会话操作按用途分组。横向滚动条完全隐藏——窗口最小宽度已保证工具栏整排放下，
+                 隐藏后滚动条不会压在按钮下沿。 -->
+            <!-- Top toolbar: device session actions grouped by purpose. The horizontal scrollbar stays hidden: the
+                 window minimum width already fits the whole row, and hiding it keeps the bar off the button baseline. -->
             <Border DockPanel.Dock="Top" Padding="20,6"
                     BorderBrush="{StaticResource DeviceCardBorderBrush}" BorderThickness="0,0,0,1">
                 <ScrollViewer x:Name="DeviceToolbarScrollViewer"
-                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <Grid x:Name="DeviceToolbarGrid" ColumnDefinitions="*,Auto"
                           ColumnSpacing="16">
                         <StackPanel x:Name="DeviceActionsPanel" Orientation="Horizontal" VerticalAlignment="Top" Spacing="6">
-                            <Button x:Name="DisconnectDeviceButton" Classes="DeviceIconButton device-disconnect"
+                            <Button Classes="DeviceIconButton device-disconnect"
                                     Command="{Binding DisconnectCommand}"
                                     ToolTip.Tip="{DynamicResource Device_Disconnect}">
                                 <avalonia:LinkUnlink Width="16" Height="16" />
@@ -184,7 +191,7 @@
                                 Width="500" MaxWidth="500" HorizontalAlignment="Right" VerticalAlignment="Top">
                             <StackPanel Spacing="6">
                                 <Grid ColumnDefinitions="96,*,Auto,Auto,Auto,Auto">
-                                    <ComboBox x:Name="RemoteProtocolBox" SelectedIndex="{Binding RemoteProtocolIndex, Mode=TwoWay}"
+                                    <ComboBox SelectedIndex="{Binding RemoteProtocolIndex, Mode=TwoWay}"
                                               IsEnabled="{Binding !IsConnectionBusy}" Height="32"
                                               HorizontalAlignment="Stretch"
                                               ToolTip.Tip="{DynamicResource Device_RemoteProtocol}">
@@ -193,7 +200,7 @@
                                         <ComboBoxItem Content="Fastboot" />
                                         <ComboBoxItem Content="Fastboot (UDP)" />
                                     </ComboBox>
-                                    <TextBox x:Name="RemoteAddressBox" Grid.Column="1" Height="32" Margin="4,0,0,0"
+                                    <TextBox Grid.Column="1" Height="32" Margin="4,0,0,0"
                                              Text="{Binding RemoteAddress, Mode=TwoWay}"
                                              IsEnabled="{Binding !IsConnectionBusy}"
                                              PlaceholderText="{DynamicResource Device_RemoteAddress}"
@@ -208,7 +215,7 @@
                                              IsEnabled="{Binding !IsConnectionBusy}"
                                              PlaceholderText="{DynamicResource Device_RemotePairingCode}"
                                              ToolTip.Tip="{DynamicResource Device_RemotePairingCodeHint}" />
-                                    <Button x:Name="ConnectRemoteButton" Grid.Column="3" Classes="DeviceIconButton" Margin="4,0,0,0"
+                                    <Button Grid.Column="3" Classes="DeviceIconButton" Margin="4,0,0,0"
                                             Command="{Binding ConnectRemoteCommand}"
                                             ToolTip.Tip="{DynamicResource Device_RemoteConnect}">
                                         <avalonia:Link Width="16" Height="16" />
@@ -219,7 +226,7 @@
                                             ToolTip.Tip="{DynamicResource Device_QrPair}">
                                         <avalonia:Scan Width="16" Height="16" />
                                     </Button>
-                                    <Button x:Name="CancelConnectionButton" Grid.Column="5" Classes="DeviceIconButton" Margin="4,0,0,0"
+                                    <Button Grid.Column="5" Classes="DeviceIconButton" Margin="4,0,0,0"
                                             Command="{Binding CancelConnectionCommand}"
                                             ToolTip.Tip="{DynamicResource Device_RemoteCancel}">
                                         <avalonia:Close Width="16" Height="16" />
@@ -236,9 +243,9 @@
             <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" IsVisible="{Binding IsDeviceOperationBusy}" Height="3" />
 
             <!-- 左右两栏主区域 -->
-            <Grid x:Name="DeviceContentGrid" Margin="20,20,4,16" ColumnDefinitions="300,*" ColumnSpacing="20">
+            <Grid Margin="20,20,4,16" ColumnDefinitions="300,*" ColumnSpacing="20">
                 <!-- ===== 左栏：设备列表 ===== -->
-                <Grid x:Name="DeviceListPanel" Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="10">
+                <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBlock Text="{DynamicResource Device_List}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="DeviceIconButton"
@@ -265,7 +272,7 @@
                         </StackPanel>
 
                         <!-- 全部设备 -->
-                        <ListBox x:Name="DeviceListBox" Classes="DeviceList"
+                        <ListBox Classes="DeviceList"
                                  ItemsSource="{Binding Devices}"
                                  SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
                                  IsVisible="{Binding HasNoDevices, Converter={x:Static BoolConverters.Not}}"
@@ -356,7 +363,7 @@
                 </Grid>
 
                 <!-- ===== 右栏：设备详情 ===== -->
-                <Grid x:Name="DeviceDetailPanel" Grid.Column="1">
+                <Grid Grid.Column="1">
                     <!-- 占位提示 -->
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6"
                                 IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNull}}">
@@ -727,7 +734,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- RKDL 模式信息 -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsIos}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_IosInfo}" />
@@ -761,6 +767,7 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- RKDL 模式信息 -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsRkdl}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_RkdlInfo}" />

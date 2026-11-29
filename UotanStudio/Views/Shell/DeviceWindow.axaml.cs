@@ -20,11 +20,8 @@ public partial class DeviceWindow : Window
     {
         InitializeComponent();
         DataContext = DeviceViewModel.EnsureInstance();
-        SizeChanged += OnViewSizeChanged;
         LayoutUpdated += OnToolbarLayoutUpdated;
     }
-
-    private bool _isCompact;
 
     private void OnToolbarLayoutUpdated(object? sender, EventArgs e)
     {
@@ -51,23 +48,6 @@ public partial class DeviceWindow : Window
         {
             RemoteConnectionPanel.Width = remoteWidth;
         }
-    }
-
-    private void OnViewSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        var compact = e.NewSize.Width < 720;
-        if (_isCompact == compact)
-        {
-            return;
-        }
-        _isCompact = compact;
-        DeviceContentGrid.ColumnDefinitions = new ColumnDefinitions(compact ? "*" : "300,*");
-        DeviceContentGrid.RowDefinitions = new RowDefinitions(compact ? "Auto,*" : "*");
-        DeviceContentGrid.ColumnSpacing = compact ? 0 : 20;
-        DeviceContentGrid.RowSpacing = compact ? 12 : 0;
-        DeviceListPanel.MaxHeight = compact ? 240 : double.PositiveInfinity;
-        Grid.SetColumn(DeviceDetailPanel, compact ? 0 : 1);
-        Grid.SetRow(DeviceDetailPanel, compact ? 1 : 0);
     }
 
     private void OnHdcOperationMenuClick(object? sender, RoutedEventArgs e)
