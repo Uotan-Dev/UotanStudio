@@ -4,17 +4,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Native content depends on the consuming application's RID. -->
     <IsRidAgnostic>false</IsRidAgnostic>
   </PropertyGroup>
 
-  <!-- Explicit RID wins for cross-publishing; ordinary builds use the SDK host RID.
-       Content items propagate through ProjectReference to the application's root. -->
-  <PropertyGroup>
-    <LibUsbRuntimeIdentifier Condition="'$(LibUsbRuntimeIdentifier)' == ''">$(RuntimeIdentifier)</LibUsbRuntimeIdentifier>
-    <LibUsbRuntimeIdentifier Condition="'$(LibUsbRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</LibUsbRuntimeIdentifier>
-    <LibUsbRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(PlatformTarget)' != '' and '$(PlatformTarget)' != 'AnyCPU'">$([System.Text.RegularExpressions.Regex]::Replace('$(NETCoreSdkRuntimeIdentifier)', '-[^-]+$', '-$(PlatformTarget)'))</LibUsbRuntimeIdentifier>
-  </PropertyGroup>
 
   <ItemGroup>
     <!-- The canonical Linux udev rule is embedded as text so the elevated installer and the installed-state
@@ -24,37 +16,12 @@
                       WithCulture="false" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Remove="Native\LibUsb\**\*" />
-    <!-- Always copy, never PreserveNewest: the per-RID files share the checkout's LastWriteTime, so switching
-         the RID over a reused output/publish directory compares equal timestamps, skips the copy and leaves the
-         previous architecture's library next to a binary of the new one. Always makes the switch self-heal. -->
-    <Content Include="Native\LibUsb\$(LibUsbRuntimeIdentifier)\*"
-             Condition="Exists('Native\LibUsb\$(LibUsbRuntimeIdentifier)\')"
-             Link="%(Filename)%(Extension)"
-             TargetPath="%(Filename)%(Extension)"
-             CopyToOutputDirectory="Always"
-             CopyToPublishDirectory="Always" />
-    <Content Include="Native\LibUsb\COPYING"
-             Link="libusb-LICENSE.txt"
-             TargetPath="libusb-LICENSE.txt"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
 
-  <Target Name="ValidateLibUsbRuntime" BeforeTargets="PrepareForBuild">
-    <Warning Condition="!Exists('$(MSBuildProjectDirectory)/Native/LibUsb/$(LibUsbRuntimeIdentifier)')"
-             Text="No bundled libusb runtime for '$(LibUsbRuntimeIdentifier)' under Native/LibUsb. Place a compatible libusb next to the application or register its absolute path with UsbCommunicationLayer.SetLibusbLibraryPath (or CommKit.SetLibusbLibraryPath); a system-installed libusb that is neither bundled nor registered does not enable the backend." />
-    <Message Condition="!Exists('$(MSBuildProjectDirectory)/Native/LibUsb/$(LibUsbRuntimeIdentifier)')"
-             Importance="High"
-             Text="libusb binaries are vendored under Native/LibUsb for the supported RIDs; this RID has no bundled file, so the libusb backend stays disabled unless a compatible library is placed next to the application or its absolute path is registered through UsbCommunicationLayer.SetLibusbLibraryPath (or CommKit.SetLibusbLibraryPath)." />
-  </Target>
 
   <ItemGroup>
     <!-- The serverless pairing protocol and the adb smart-socket client are implemented in
          Protocols/Adb; no third-party adb client is referenced. -->
     <PackageReference Include="BouncyCastle.Cryptography" />
-    <PackageReference Include="LibUsbDotNet" />
     <PackageReference Include="Makaretu.Dns.Multicast" />
     <PackageReference Include="System.IO.Ports" />
     <!-- UTF-8 interpolation handler: protocol frames are encoded to bytes without an intermediate string. -->

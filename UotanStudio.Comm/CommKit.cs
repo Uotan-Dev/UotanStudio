@@ -138,13 +138,6 @@ internal sealed class CommKit : ICommKit
     public static bool RegisterApi(string apiName, Func<IUsbApiProvider> providerFactory) => Default._usb.RegisterApi(apiName, providerFactory);
 
     /// <summary>
-    /// Configures the absolute path to the native libusb runtime for the libusb backend.
-    /// <para>为 libusb 后端配置原生 libusb 运行时的绝对路径。</para>
-    /// </summary>
-    /// <param name="libraryPath">Absolute path to the native libusb runtime. <para>原生 libusb 运行时的绝对路径。</para></param>
-    public static void SetLibusbLibraryPath(string libraryPath) => UsbCommunicationLayer.SetLibusbLibraryPath(libraryPath);
-
-    /// <summary>
     /// Initializes a new facade with the default USB communication layer.
     /// <para>使用默认 USB 通信层初始化门面。</para>
     /// </summary>

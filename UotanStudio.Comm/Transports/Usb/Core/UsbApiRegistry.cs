@@ -78,17 +78,14 @@ internal sealed class UsbApiRegistry
     public IReadOnlyList<string> GetApiNames() => [.. _factories.Keys.OrderBy(name => name, StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
-    /// Creates the default registry with native and libusb providers.
-    /// <para>创建包含 native 与 libusb 提供器的默认注册表。</para>
+    /// Creates the default registry with the platform-native provider.
+    /// <para>创建包含平台原生提供器的默认注册表。</para>
     /// </summary>
     /// <returns>The default registry. <para>默认注册表实例。</para></returns>
     public static UsbApiRegistry CreateDefault()
     {
         var registry = new UsbApiRegistry();
         registry.Register(NativeUsbApiProvider.ApiNameConst, () => new NativeUsbApiProvider());
-        registry.Register(LibUsbApiProvider.ApiNameConst, () => new LibUsbApiProvider());
-        registry.Register(AndroidUsbApiProvider.ApiNameConst, () => new AndroidUsbApiProvider());
-        registry.Register(HarmonyUsbApiProvider.ApiNameConst, () => new HarmonyUsbApiProvider());
         return registry;
     }
 

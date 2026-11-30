@@ -1,5 +1,4 @@
 using UotanStudio.Comm.Transports.Usb.Abstractions;
-using UotanStudio.Comm.Transports.Usb.Backend.LibUsb;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
@@ -70,22 +69,6 @@ public sealed class UsbTopologyBackendCapabilityTests
     }
 
     [Fact]
-    public void LibUsb_Capabilities_DeclareOnlyDescriptorFeatures()
-    {
-        var capabilities = LibUsbTopologyProvider.Instance.Capabilities;
-
-        Assert.True(capabilities.SupportsInterfaceNodes);
-        Assert.False(capabilities.SupportsDriverInfo);
-        Assert.False(capabilities.SupportsHostControllerNodes);
-        Assert.False(capabilities.SupportsDeviceInterfaceGuids);
-        Assert.False(capabilities.SupportsProblemCodes);
-        Assert.False(capabilities.SupportsClassGuid);
-        Assert.False(capabilities.SupportsDriverInfPath);
-        Assert.False(capabilities.SupportsContainerId);
-        Assert.False(capabilities.SupportsCompatibleIds);
-    }
-
-    [Fact]
     public void MacShape_ReportsIoClassAsDriverServiceAndRegistryLocation()
     {
         var node = MacIoRegistryTopology.Shape(new MacIoRegistryEntry
@@ -101,35 +84,6 @@ public sealed class UsbTopologyBackendCapabilityTests
         Assert.Equal("AppleUSBHostDevice", node.ClassName);
         Assert.Equal("AppleUSBHostDevice", node.DriverService);
         Assert.Equal(["ioreg:IOService:/AppleACPIPlatformExpert/PCI0/XHC1@14000000"], node.LocationPaths);
-    }
-
-    [Fact]
-    public void DetailRows_LibUsbCapabilities_EmitOnlyProvidedEntries()
-    {
-        var capabilities = new UsbTopologyCapabilities
-        {
-            Backend = UsbTopologyBackendKind.LibUsb,
-            SupportsInterfaceNodes = true
-        };
-        var node = new UsbTopologyNode
-        {
-            InstanceId = "libusb-port:1:2",
-            Kind = UsbTopologyNodeKind.Device
-        };
-        var viewModel = CreateViewModel(capabilities, node);
-
-        var labels = viewModel.DetailRows.Select(row => row.Label).ToArray();
-
-        Assert.Equal([
-            Localized("UsbTree_Detail_InstanceId"),
-            Localized("UsbTree_Detail_Parent"),
-            Localized("UsbTree_Detail_Kind"),
-            Localized("UsbTree_Detail_Vendor"),
-            Localized("UsbTree_Detail_Speed"),
-            Localized("UsbTree_Detail_Interface"),
-            Localized("UsbTree_Detail_Location"),
-            Localized("UsbTree_Detail_HardwareIds")
-        ], labels);
     }
 
     [Fact]
@@ -180,10 +134,10 @@ public sealed class UsbTopologyBackendCapabilityTests
     [Fact]
     public void NodeTexts_WithoutGatingCapability_RenderNotProvided()
     {
-        var capabilities = new UsbTopologyCapabilities { Backend = UsbTopologyBackendKind.LibUsb };
+        var capabilities = new UsbTopologyCapabilities { Backend = UsbTopologyBackendKind.MacOSIoRegistry };
         var node = new UsbTopologyNode
         {
-            InstanceId = "libusb-port:1:2",
+            InstanceId = "ioreg:IOService:/AppleACPIPlatformExpert/XHC1",
             Kind = UsbTopologyNodeKind.Device,
             ClassGuid = TestGuid(1),
             ContainerId = TestGuid(2),

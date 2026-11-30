@@ -425,12 +425,6 @@ internal enum UsbDeviceType
     Linux = 2,
 
     /// <summary>
-    /// LibUSB cross-platform backend.
-    /// <para>LibUSB 跨平台后端。</para>
-    /// </summary>
-    LibUSB = 3,
-
-    /// <summary>
     /// macOS native backend.
     /// <para>macOS 原生后端。</para>
     /// </summary>

@@ -49,7 +49,6 @@
     <PackageVersion Include="Semi.Avalonia.DataGrid" Version="12.1.0.2" />
     <PackageVersion Include="Semi.Avalonia.Dock" Version="12.0.0.2" />
     <PackageVersion Include="NodifyM.Avalonia" Version="12.0.0" />
-    <PackageVersion Include="LibUsbDotNet" Version="3.0.224" />
     <PackageVersion Include="Makaretu.Dns.Multicast" Version="0.27.0" />
     <PackageVersion Include="SkiaSharp" Version="4.158.0" />
     <PackageVersion Include="SkiaSharp.HarfBuzz" Version="4.158.0" />

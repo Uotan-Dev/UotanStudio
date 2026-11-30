@@ -33,7 +33,6 @@ public sealed class InstallDirectoryBoundaryTests
     /// <para>允许从 <see cref="AppContext.BaseDirectory"/> 派生路径的文件；全部为只读用途。</para></summary>
     private static readonly IReadOnlyList<string> BaseDirectoryAllowList =
     [
-        "UotanStudio.Comm/Transports/Usb/Backend/LibUsb/LibUsbNativeLoader.cs",
         "UotanStudio/Services/Scrcpy/ScrcpyServerService.cs",
         "UotanStudio/Services/FileAssociationService.cs",
         "UotanStudio.Firmware.MagicGen/Program.cs",

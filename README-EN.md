@@ -100,7 +100,7 @@ flowchart TD
 - **Qualcomm EDL**: Sahara handshake and transfer, Firehose flash/read/erase, partition operations named from the device GPT, GPT repair, UFS descriptors and provisioning plans, memory debug and crash dump, project-level authentication
 - **MediaTek**: XFlash and Legacy DA paths, BootROM and DA interaction, chip table, scatter/GPT plans, DA patching and digest repair
 - **Rockchip RKDL**: BootROM USB protocol, fail-closed geometry checks, transfer and flashing
-- **Native USB**: interface selection by exact physical path, with libusb natives bundled per RID
+- **Native USB**: interface selection by exact physical path through platform-native backends
 
 ## 🚀 Delivery packaging and scripts
 

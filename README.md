@@ -100,7 +100,7 @@ flowchart TD
 - **Qualcomm EDL**：Sahara 握手与传输、Firehose 刷写/读取/擦除、按 GPT 分区名操作、GPT 修复、UFS 描述符与 provision 计划、内存调试与 crashdump、项目级认证
 - **MediaTek**：XFlash、Legacy DA、BootROM 与 DA 交互、芯片表、scatter/GPT 计划、DA 补丁与摘要修复
 - **Rockchip RKDL**：BootROM USB 协议、失败即拒的几何校验、传输与刷写
-- **原生 USB**：按物理路径精确筛选接口，libusb 原生库按 RID 随包提供
+- **原生 USB**：按物理路径精确筛选接口，使用各平台原生后端
 
 ## 🚀 交付打包与脚本
 

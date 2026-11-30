@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
-using UotanStudio.Comm.Transports.Usb.Backend.LibUsb;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
@@ -36,8 +35,8 @@ public sealed partial class DeviceController
     /// <para>读取系统 USB 总线拓扑。</para>
     /// </summary>
     /// <param name="backend">
-    /// Explicit backend selection; <see langword="null"/> prefers the platform-native backend and falls
-    /// back to libusb. <para>显式后端；为 <see langword="null"/> 时优先平台原生后端，并回退到 libusb。</para>
+    /// Explicit backend selection; <see langword="null"/> prefers the platform-native backend.
+    /// <para>显式后端；为 <see langword="null"/> 时优先平台原生后端。</para>
     /// </param>
     /// <returns>
     /// The topology result, or <see langword="null"/> when the requested or selected backend cannot run.
@@ -101,8 +100,6 @@ public sealed partial class DeviceController
         {
             yield return UsbTopologyBackendKind.MacOSIoRegistry;
         }
-
-        yield return UsbTopologyBackendKind.LibUsb;
     }
 
     private static IUsbTopologyProvider? ProviderFor(UsbTopologyBackendKind backend) => backend switch
@@ -110,7 +107,6 @@ public sealed partial class DeviceController
         UsbTopologyBackendKind.WindowsPnp => OperatingSystem.IsWindows() ? WindowsUsbTopologyProvider.Instance : null,
         UsbTopologyBackendKind.LinuxSysfs => OperatingSystem.IsLinux() ? LinuxSysfsTopologyProvider.Instance : null,
         UsbTopologyBackendKind.MacOSIoRegistry => OperatingSystem.IsMacOS() ? MacIoRegistryTopologyProvider.Instance : null,
-        UsbTopologyBackendKind.LibUsb => LibUsbTopologyProvider.Instance,
         _ => null
     };
 }

@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
-using UotanStudio.Comm.Transports.Usb.Backend.LibUsb;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
@@ -18,22 +17,9 @@ namespace UotanStudio.Comm.Transports.Usb.Core;
 /// <para>初始化新的通信层。</para>
 /// </remarks>
 /// <param name="registry">Optional registry to use. <para>可选注册表实例。</para></param>
-/// <param name="configuration">Optional isolated configuration; otherwise uses the process configuration.<para>可选的隔离配置；缺省时使用进程级配置。</para></param>
-internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null, DeviceCommunicationConfiguration? configuration = null)
+internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null)
 {
     private readonly UsbApiRegistry _registry = registry ?? UsbApiRegistry.CreateDefault();
-
-    private DeviceCommunicationConfiguration Configuration => configuration ?? DeviceCommunicationConfiguration.Current;
-
-    /// <summary>
-    /// Configures the absolute path to the native libusb runtime for the libusb backend. Must be called before the first enumeration or session open; the library is pre-loaded by absolute path so the bare SONAME resolves without relying on the loader's default search path. Registering after a failed availability probe re-enables the backend; switching the runtime after a successful native call is not supported.
-    /// <para>为 libusb 后端配置原生 libusb 运行库的绝对路径。必须在首次枚举或会话打开之前调用；通过绝对路径预加载，使裸 SONAME 的解析不依赖加载器的默认搜索路径。探测失败之后再注册会重新启用后端；已经成功调用原生接口之后再切换运行库不受支持。</para>
-    /// </summary>
-    /// <param name="libraryPath">Absolute path to the native libusb runtime.
-    /// <para>原生 libusb 运行时的绝对路径。</para></param>
-    /// <exception cref="FileNotFoundException">The path does not exist.
-    /// <para>路径不存在。</para></exception>
-    public static void SetLibusbLibraryPath(string libraryPath) => LibUsbNativeLoader.SetLibraryPath(libraryPath);
 
     /// <summary>
     /// Gets the names of the APIs that are supported on the current platform.
@@ -224,31 +210,6 @@ internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null, Dev
         }
 
         var initialDevices = Enumerator();
-
-        if (apiKind == UsbApiKind.LibUsbDotNet)
-        {
-            try
-            {
-                return new UsbLibUsbHotplugMonitor(IncrementalPass, initialDevices, onChanged, onError, filter, fireInitialSnapshot);
-            }
-            catch (PlatformNotSupportedException)
-            {
-                UsbTrace.Log("libusb hotplug unavailable on this platform - falling back to polling monitor.");
-            }
-            catch (DllNotFoundException)
-            {
-                UsbTrace.Log("libusb native runtime absent - falling back to polling monitor.");
-            }
-            catch (EntryPointNotFoundException)
-            {
-                UsbTrace.Log("libusb hotplug entry point absent - falling back to polling monitor.");
-            }
-            catch (Exception ex)
-            {
-                onError?.Invoke(ex);
-                UsbTrace.Log($"UsbLibUsbHotplugMonitor creation failed: {ex.GetType().Name}: {ex.Message} - falling back to polling monitor.");
-            }
-        }
 
         if (apiKind == UsbApiKind.Native && RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
@@ -630,10 +591,6 @@ internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null, Dev
     {
         if (apiKind == UsbApiKind.Auto)
         {
-            apiKind = Configuration.UsbBackend;
-        }
-        if (apiKind == UsbApiKind.Auto)
-        {
             var preferredName = PreferredAutoApiName();
             return preferredName is not null &&
                 _registry.TryCreate(preferredName, out var preferred) &&
@@ -649,7 +606,6 @@ internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null, Dev
         var apiName = apiKind switch
         {
             UsbApiKind.Native => NativeUsbApiProvider.ApiNameConst,
-            UsbApiKind.LibUsbDotNet => LibUsbApiProvider.ApiNameConst,
             UsbApiKind.Auto => string.Empty,
             UsbApiKind.Custom => string.Empty,
             _ => string.Empty
@@ -662,25 +618,12 @@ internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null, Dev
 
     /// <summary>
     /// Returns the default backend that <see cref="UsbApiKind.Auto"/> resolves to on the
-    /// current platform. Every supported desktop platform prefers its native backend
-    /// (Windows → winusb, Linux → usbfs, macOS → IOKit/IOUSBHost); libusb is an explicit
-    /// opt-in fallback via <see cref="DeviceCommunicationConfiguration.UsbBackend"/>.
-    /// <para>返回 <see cref="UsbApiKind.Auto"/> 在当前平台解析到的默认后端。所有受支持桌面
-    /// 平台均默认原生后端（Windows → winusb、Linux → usbfs、macOS → IOKit/IOUSBHost）；
-    /// libusb 仅作为经 <see cref="DeviceCommunicationConfiguration.UsbBackend"/> 显式选择的回退。</para>
+    /// current platform: Windows → winusb, Linux → usbfs, macOS → IOKit/IOUSBHost.
+    /// <para>返回 <see cref="UsbApiKind.Auto"/> 在当前平台解析到的默认后端：
+    /// Windows → winusb、Linux → usbfs、macOS → IOKit/IOUSBHost。</para>
     /// </summary>
-    private UsbApiKind PreferredAutoApiKind()
+    private static UsbApiKind PreferredAutoApiKind()
     {
-        if (Configuration.UsbBackend != UsbApiKind.Auto)
-        {
-            return Configuration.UsbBackend;
-        }
-
-        if (PlatformDetection.IsHarmonyOs)
-        {
-            return UsbApiKind.Auto;
-        }
-
         return RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ||
             RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ||
             RuntimeInformation.IsOSPlatform(OSPlatform.OSX)
@@ -694,20 +637,12 @@ internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null, Dev
     /// <para>返回 <see cref="UsbApiKind.Auto"/> 在当前平台上解析到的默认后端名称
     /// （Windows/Linux/macOS 均为原生；见 <see cref="PreferredAutoApiKind"/>）。</para>
     /// </summary>
-    private string? PreferredAutoApiName()
-    {
-        if (PlatformDetection.IsHarmonyOs)
-        {
-            return HarmonyUsbApiProvider.ApiNameConst;
-        }
-
-        return PreferredAutoApiKind() switch
+    private static string? PreferredAutoApiName()
+        => PreferredAutoApiKind() switch
         {
             UsbApiKind.Native => NativeUsbApiProvider.ApiNameConst,
-            UsbApiKind.LibUsbDotNet => LibUsbApiProvider.ApiNameConst,
             _ => null
         };
-    }
 
     /// <summary>
     /// Returns a compact diagnostic summary of the last enumeration on the current platform, exposing per-backend observability state so a device-less environment can assert that enumeration actually ran instead of silently returning empty.

@@ -1,5 +1,4 @@
 using UotanStudio.Comm.Routing;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm;
 
@@ -26,23 +25,6 @@ public sealed record DeviceCommunicationConfiguration
     {
         get => Volatile.Read(ref _current);
         set => Volatile.Write(ref _current, value ?? throw new ArgumentNullException(nameof(value)));
-    }
-
-    /// <summary>
-    /// Default USB backend. Auto retains platform defaults; forced modes do not fall back.
-    /// <para>默认 USB 后端。Auto 保留平台默认值；强制指定的模式不会回退。</para>
-    /// </summary>
-    /// <value>
-    /// <see cref="UsbApiKind.Auto"/>, <see cref="UsbApiKind.Native"/> or
-    /// <see cref="UsbApiKind.LibUsbDotNet"/>; any other value normalizes to <c>Auto</c>.
-    /// <para>取值为 <see cref="UsbApiKind.Auto"/>、<see cref="UsbApiKind.Native"/> 或
-    /// <see cref="UsbApiKind.LibUsbDotNet"/>；其他值都会归一为 <c>Auto</c>。</para>
-    /// </value>
-    public UsbApiKind UsbBackend
-    {
-        get;
-        init => field = value is UsbApiKind.Auto or UsbApiKind.Native or UsbApiKind.LibUsbDotNet
-            ? value : UsbApiKind.Auto;
     }
 
     /// <summary>

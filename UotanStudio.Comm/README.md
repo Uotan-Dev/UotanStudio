@@ -60,7 +60,7 @@ leaves that every upper layer may reference.
 
 | Boundary | Code | Responsibility |
 | --- | --- | --- |
-| OS adapters | `Transports/Usb/Backend/{Windows,Linux,MacOS,LibUsb}` | Native enumeration, handles, endpoint I/O and hotplug. |
+| OS adapters | `Transports/Usb/Backend/{Windows,Linux,MacOS}` | Native enumeration, handles, endpoint I/O and hotplug. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
 | Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi}` | Framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
 | Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds). No internal dependencies. |
@@ -77,16 +77,6 @@ for custom ones):
 | Provider | `UsbApiKind` | Backends | Platform gate | Notes |
 | --- | --- | --- | --- | --- |
 | `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost) | Windows/Linux/macOS | Default on Windows/Linux/macOS (`Auto`). |
-| `LibUsbApiProvider` | `LibUsbDotNet` | libusb (opt-in) | Requires an external runtime (see below) | Bulk/interrupt via libusb transfer API; hot-plug callbacks on Linux/macOS. |
-| `AndroidUsbApiProvider` | `LibUsbDotNet` | OTG via libusb | `OperatingSystem.IsAndroid()` | Enable OTG USB on Android; needs `libusb-1.0.so.0`/`libusb-1.0.so` resolvable on the device. |
-| `HarmonyUsbApiProvider` | `LibUsbDotNet` | OHOS via libusb | RID contains `ohos`/`harmony` | Default for HarmonyOS via `Auto`; needs a libusb runtime on the device. |
-
-Runtime requirements for libusb-based providers (`AndroidUsbApiProvider`, `HarmonyUsbApiProvider`):
-place a compatible libusb next to the application or call
-`UsbCommunicationLayer.SetLibusbLibraryPath(path)` (supported file names: `libusb-1.0.so.0`,
-`libusb-1.0.so` on Android/OHOS, `libusb-1.0.dylib`, `libusb-1.0.0.dylib`, `libusb-1.0.dll`).
-On Android/OHOS there is no native hot-plug; discovery runs through the polling monitor
-(`UsbDeviceMonitor`).
 
 `DeviceEndpointId` includes the discovery source, transport and address. A
 physical USB association requires unique, verified identity evidence; matching
@@ -209,15 +199,13 @@ check. Without a configured policy, ADB/HDC debug interfaces fail closed.
 ## USB backend defaults and hotplug matrix
 
 `UsbApiKind.Auto` resolves to the platform-native backend everywhere: Windows → WinUSB,
-Linux → usbfs, macOS → IOKit/IOUSBHost. libusb is an explicit opt-in through
-`DeviceCommunicationConfiguration.UsbBackend = UsbApiKind.LibUsbDotNet`.
+Linux → usbfs, macOS → IOKit/IOUSBHost.
 
 | Platform (native backend) | Change-event source | Fallback |
 | --- | --- | --- |
 | Windows (WinUSB) | `WM_DEVICECHANGE` message-only window | polling |
 | Linux (usbfs) | uevent netlink socket (`NETLINK_KOBJECT_UEVENT`) | polling |
 | macOS (IOKit/IOUSBHost) | IOKit `IOServiceAddMatchingNotification` (matched + terminated) | polling |
-| libusb (opt-in) | libusb hotplug callbacks (Linux/macOS; the monitor falls back to polling when libusb reports no hotplug support) | polling |
 
 ## Lifecycle services
 
@@ -403,32 +391,6 @@ methods. The bounded memory and security primitives the host does use are presen
 
 Exposing any of them requires device evidence for the specific operation plus a dedicated dangerous-operation
 confirmation, not just a button.
-
-## Native runtime registration
-
-`Native/LibUsb` carries the libusb binaries for the supported RIDs. `UotanStudio.Comm.csproj` selects the
-directory matching the build's `LibUsbRuntimeIdentifier`, copies its platform library
-(`libusb-1.0.dll`; macOS `libusb-1.0.0.dylib`; Linux `libusb-1.0.so.0`) and `libusb-LICENSE.txt` next to the
-application, and the content items flow through
-`ProjectReference`; the host neither downloads nor copies the library for a supported RID. The bundled name per
-platform matches LibUsbDotNet's own resolver probe, so the backend resolves the bundled file instead of falling
-back to a system libusb; the loader prefers that same name so both assemblies bind one image. The unversioned
-names (`libusb-1.0.dylib`/`libusb-1.0.so`) are not bundled; the loader accepts them only as a fallback for
-externally supplied files.
-
-The libusb backend is enabled only when that platform file is present in the application directory or an explicit
-path is registered. A libusb installed elsewhere on the system does not enable it. Availability additionally requires
-that LibUsbDotNet can initialize a context of its own, so a forced backend that cannot resolve the runtime reports
-itself unavailable and logs the reason instead of enumerating an empty device list. `Transports/Usb/Backend/LibUsb/LibUsbRuntime.cs`
-is the public entry a host uses to register the absolute path of a prepared native library; it forwards to the
-internal `LibUsbNativeLoader`, which stays out of reach across assemblies. The same registration is surfaced as
-`CommKit.SetLibusbLibraryPath` and, internally, as `UsbCommunicationLayer.SetLibusbLibraryPath`; the path is
-validated and pre-loaded, so a system installation is usable once its file is named explicitly. Registering after a
-failed availability probe re-enables the backend; switching the runtime after a successful native call is not
-supported.
-
-`UotanStudio/Services/NativeBin/NativeBinProvisioner.cs` remains the fallback for a RID without a bundled file: it
-downloads the runtime for the active RID, verifies its SHA-256 and registers the cached path through that entry.
 
 ## Validation
 

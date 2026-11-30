@@ -19,12 +19,6 @@ public enum UsbApiKind
     Native = 1,
 
     /// <summary>
-    /// Uses the LibUsbDotNet backend.
-    /// <para>使用 LibUsbDotNet 后端。</para>
-    /// </summary>
-    LibUsbDotNet = 2,
-
-    /// <summary>
     /// Represents a custom backend registration.
     /// <para>表示自定义后端注册类型。</para>
     /// </summary>

@@ -2,10 +2,10 @@ namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
 /// <summary>
 /// The role of a node in the USB bus topology. The role only describes where the node sits in the
-/// tree and carries no platform-specific notion, so the Windows, Linux, macOS and libusb
+/// tree and carries no platform-specific notion, so the Windows, Linux and macOS
 /// backends can share one tree shape.
 /// <para>USB 总线拓扑中一类节点的角色。角色只描述该节点在拓扑里的位置，不携带平台专有概念，
-/// 以便 Windows、Linux、macOS 与 libusb 后端共用同一棵树。</para>
+/// 以便 Windows、Linux 与 macOS 后端共用同一棵树。</para>
 /// </summary>
 public enum UsbTopologyNodeKind
 {
@@ -44,10 +44,7 @@ public enum UsbTopologyBackendKind
     LinuxSysfs,
 
     /// <summary>macOS I/O Registry USB plane. <para>macOS 的 I/O Registry USB 层。</para></summary>
-    MacOSIoRegistry,
-
-    /// <summary>libusb device list, reconstructed into a bus/port tree. <para>libusb 设备清单，重建为总线/端口树。</para></summary>
-    LibUsb
+    MacOSIoRegistry
 }
 
 /// <summary>

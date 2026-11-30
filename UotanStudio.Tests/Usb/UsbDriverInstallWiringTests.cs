@@ -73,7 +73,7 @@ public sealed class UsbDriverInstallWiringTests
     [Fact]
     public void InstallAction_WithoutWindowsDriverInfo_WithholdsAction()
     {
-        var capabilities = new UsbTopologyCapabilities { Backend = UsbTopologyBackendKind.LibUsb };
+        var capabilities = new UsbTopologyCapabilities { Backend = UsbTopologyBackendKind.MacOSIoRegistry };
         var node = new UsbTopologyNode
         {
             InstanceId = @"USB\VID_1782&PID_4D00\5&2A1B3C4D&0&1",
