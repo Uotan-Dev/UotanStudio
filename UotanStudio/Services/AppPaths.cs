@@ -56,10 +56,6 @@ public static class AppPaths
     /// <value><c><see cref="Root"/>/Native</c>. <para><c><see cref="Root"/>/Native</c>。</para></value>
     public static string Native => Path.Combine(Root, "Native");
 
-    /// <summary>Apple lockdown and remote-pairing record directory. <para>Apple lockdown 与 remote-pairing 配对记录目录。</para></summary>
-    /// <value><c><see cref="Root"/>/apple-lockdown</c>. <para><c><see cref="Root"/>/apple-lockdown</c>。</para></value>
-    public static string AppleLockdown => Path.Combine(Root, "apple-lockdown");
-
     /// <summary>Downloaded delivery tool cache (pinned platform-tools and zstd). <para>交付工具下载缓存（钉定的 platform-tools 与 zstd）。</para></summary>
     /// <value>The shared cache directory resolved by the delivery facade. <para>由交付门面解析的共享缓存目录。</para></value>
     public static string DeliveryTools => Pipeline.Delivery.DeliveryService.DefaultToolCacheDirectory;
@@ -82,10 +78,10 @@ public static class AppPaths
     /// </summary>
     /// <remarks>
     /// macOS consolidates the pre-2026-11 XDG root; Windows consolidates the former
-    /// <c>%LOCALAPPDATA%\UotanStudio</c> children (Apple pairing records, delivery tool cache). Failures are
-    /// logged and leave both locations intact, so the app keeps working with a re-downloadable cache.
+    /// <c>%LOCALAPPDATA%\UotanStudio</c> children (delivery tool cache). Failures are logged and leave both
+    /// locations intact, so the app keeps working with a re-downloadable cache.
     /// <para>macOS 收编 2026-11 之前的 XDG 根目录；Windows 收编原 <c>%LOCALAPPDATA%\UotanStudio</c> 的子目录
-    /// （Apple 配对记录、交付工具缓存）。失败会记录日志并保持两处原样，应用仍可借助可重新下载的缓存继续工作。</para>
+    /// （交付工具缓存）。失败会记录日志并保持两处原样，应用仍可借助可重新下载的缓存继续工作。</para>
     /// </remarks>
     public static void MigrateLegacyLocations()
     {
@@ -102,7 +98,6 @@ public static class AppPaths
             {
                 var legacy = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UotanStudio");
-                MigrateDirectoryContents(Path.Combine(legacy, "apple-lockdown"), AppleLockdown);
                 MigrateDirectoryContents(Path.Combine(legacy, "delivery-tools"), DeliveryTools);
             }
         }

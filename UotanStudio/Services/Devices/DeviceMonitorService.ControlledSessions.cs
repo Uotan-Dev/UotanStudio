@@ -385,13 +385,6 @@ public sealed partial class DeviceMonitorService
                 endpoint.Route == "server" && string.Equals(endpoint.Address, device.Serial, StringComparison.Ordinal));
         }
 
-        if (device.Key.StartsWith("apple:", StringComparison.Ordinal))
-        {
-            return snapshot.Endpoints.SingleOrDefault(endpoint =>
-                endpoint.Source == "usbmuxd" &&
-                string.Equals(endpoint.Address, device.Key["apple:".Length..], StringComparison.Ordinal));
-        }
-
         if (device.Key.StartsWith("adb:", StringComparison.Ordinal) ||
             device.Key.StartsWith("hdc:", StringComparison.Ordinal))
         {
@@ -425,7 +418,6 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Rkdl => "rkdl",
         DeviceProtocolKind.Hdc => "hdc",
         DeviceProtocolKind.Mtk => "mtk",
-        DeviceProtocolKind.Ios => "apple",
         DeviceProtocolKind.Diagnostic => "diag",
         DeviceProtocolKind.Sunxi => "sunxi",
         DeviceProtocolKind.Unisoc => "unisoc",

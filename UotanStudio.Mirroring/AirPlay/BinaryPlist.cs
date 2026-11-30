@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace UotanStudio.Comm.Protocols.Apple;
+namespace UotanStudio.Mirroring.AirPlay;
 
 /// <summary>
 /// Decodes binary property list (bplist00) payloads into the shared object graph:

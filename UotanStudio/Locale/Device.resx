@@ -138,6 +138,9 @@
   <data name="Device_QrPairManualInvalidPort" xml:space="preserve">
     <value>Enter a port between 1 and 65535.</value>
   </data>
+  <data name="Device_ManagerInitializing" xml:space="preserve">
+    <value>Initializing device manager...</value>
+  </data>
   <data name="Device_RefreshFailed" xml:space="preserve">
     <value>Device refresh failed. Check the log.</value>
   </data>
@@ -405,36 +408,6 @@
   <data name="Flash_Canceled" xml:space="preserve">
     <value>Flash canceled</value>
   </data>
-  <data name="Device_IosInfo" xml:space="preserve">
-    <value>iOS 设备信息</value>
-  </data>
-  <data name="Device_IosName" xml:space="preserve">
-    <value>设备名称</value>
-  </data>
-  <data name="Device_IosVersion" xml:space="preserve">
-    <value>系统版本</value>
-  </data>
-  <data name="Device_IosModel" xml:space="preserve">
-    <value>机型标识</value>
-  </data>
-  <data name="Device_IosBattery" xml:space="preserve">
-    <value>电量</value>
-  </data>
-  <data name="Device_IosTrust" xml:space="preserve">
-    <value>信任状态</value>
-  </data>
-  <data name="Device_IosSshTunnelOpen" xml:space="preserve">
-    <value>打开 SSH 通道</value>
-  </data>
-  <data name="Device_IosSshTunnelClose" xml:space="preserve">
-    <value>关闭 SSH 通道</value>
-  </data>
-  <data name="Device_IosExportCrashLogs" xml:space="preserve">
-    <value>导出崩溃日志</value>
-  </data>
-  <data name="Device_IosAirPlayReceive" xml:space="preserve">
-    <value>Receive AirPlay mirroring</value>
-  </data>
   <data name="Device_BackupPartition" xml:space="preserve">
     <value>Backup Partition</value>
   </data>
@@ -645,11 +618,11 @@
   <data name="UsbTree_ConfigureDevice" xml:space="preserve">
     <value>Configure device</value>
   </data>
-  <data name="UsbTree_UnconfigureDevice" xml:space="preserve">
-    <value>Unconfigure device</value>
-  </data>
   <data name="UsbTree_ConfigureConfirmTitle" xml:space="preserve">
     <value>Configure device access</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailMacCapture" xml:space="preserve">
+    <value>Terminate other drivers and exclusively capture this USB device for UotanStudio. The device resets when the application exits.</value>
   </data>
   <data name="UsbTree_ConfigureDetailWinUsb" xml:space="preserve">
     <value>This replaces the current driver of {0} with a self-signed WinUSB package so the device can be opened through WinUSB, and adds the signing certificate to the local machine trusted stores. Administrator rights are required.</value>
@@ -657,26 +630,23 @@
   <data name="UsbTree_ConfigureDetailUdev" xml:space="preserve">
     <value>This installs an udev rule for {0} that grants every user read/write access to the device node and keeps claiming serial-driver modules away from it, then unbinds the driver currently holding the device and applies the rules. Authorization is requested in a separate prompt.</value>
   </data>
-  <data name="UsbTree_UnconfigureConfirmTitle" xml:space="preserve">
-    <value>Unconfigure device access</value>
-  </data>
-  <data name="UsbTree_UnconfigureDetailWinUsb" xml:space="preserve">
-    <value>This removes the self-signed WinUSB package and certificate this app installed for {0} and restores the system driver. Administrator rights are required.</value>
-  </data>
-  <data name="UsbTree_UnconfigureDetailUdev" xml:space="preserve">
-    <value>This removes the udev rule and the serial-driver module block this app installed for {0} and re-applies the rules, so the kernel regains its original driver behaviour. Authorization is requested in a separate prompt.</value>
-  </data>
   <data name="UsbTree_Configuring" xml:space="preserve">
     <value>Configuring device access for {0}...</value>
   </data>
+  <data name="UsbTree_ConfiguringUdev" xml:space="preserve">
+    <value>Installing the bundled udev rule for {0}.</value>
+  </data>
+  <data name="UsbTree_ConfiguredUdev" xml:space="preserve">
+    <value>udev access rule installed for {0}.</value>
+  </data>
+  <data name="UsbTree_UdevElevationRequired" xml:space="preserve">
+    <value>The udev rule could not be installed because elevation was declined or unavailable.</value>
+  </data>
+  <data name="UsbTree_UdevConfigurationFailed" xml:space="preserve">
+    <value>udev access configuration failed: {0}</value>
+  </data>
   <data name="UsbTree_Configured" xml:space="preserve">
     <value>Device access configured for {0}</value>
-  </data>
-  <data name="UsbTree_Unconfiguring" xml:space="preserve">
-    <value>Unconfiguring device access for {0}...</value>
-  </data>
-  <data name="UsbTree_Unconfigured" xml:space="preserve">
-    <value>Device access unconfigured for {0}; the system behaviour is restored</value>
   </data>
   <data name="UsbTree_ConfigurationElevationRequired" xml:space="preserve">
     <value>Configuring a device requires administrator rights</value>
@@ -695,21 +665,6 @@
   </data>
   <data name="UsbTree_DriverStateRefreshFailed" xml:space="preserve">
     <value>Driver state query failed: {0}</value>
-  </data>
-  <data name="UsbTree_InstallDriver" xml:space="preserve">
-    <value>Install driver</value>
-  </data>
-  <data name="UsbTree_DriverInstalling" xml:space="preserve">
-    <value>Installing the {0} driver for {1}...</value>
-  </data>
-  <data name="UsbTree_DriverInstalled" xml:space="preserve">
-    <value>{0} installed for {1}; the device binding completes in the background</value>
-  </data>
-  <data name="UsbTree_DriverElevationRequired" xml:space="preserve">
-    <value>Administrator rights are required to install the driver</value>
-  </data>
-  <data name="UsbTree_DriverInstallFailed" xml:space="preserve">
-    <value>Driver installation failed: {0}</value>
   </data>
   <data name="DriverPackage_Rockusb_Name" xml:space="preserve">
     <value>Rockchip Rockusb (DriverAssistant v5.14)</value>

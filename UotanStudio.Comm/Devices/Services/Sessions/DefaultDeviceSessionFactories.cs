@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Adb;
-using UotanStudio.Comm.Protocols.Apple;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Diag;
 using UotanStudio.Comm.Protocols.Edl;
@@ -29,7 +28,6 @@ internal static class DefaultDeviceSessionFactories
         new EdlDeviceSessionFactory(),
         new BootromDeviceSessionFactory(),
         new MtkDeviceSessionFactory(),
-        new AppleDeviceSessionFactory(),
         new DiagnosticDeviceSessionFactory(),
         new SunxiDeviceSessionFactory(),
         new UnisocDeviceSessionFactory(),
@@ -197,29 +195,6 @@ internal sealed class BootromDeviceSessionFactory : IDeviceSessionFactory
         LeasedTransport.RequireProtocol(endpoint, "rkdl");
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         return Task.FromResult<object>(new RkdlSession(new UsbDeviceTransport(usb)));
-    }
-}
-
-internal sealed class AppleDeviceSessionFactory : IDeviceSessionFactory
-{
-    public DeviceSessionKind Kind => DeviceSessionKind.Apple;
-
-    public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "apple");
-        if (LeasedTransport.TryUnwrap<AppleSession>(transport, out var session))
-        {
-            return Task.FromResult<object>(session);
-        }
-
-        var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
-        if (string.IsNullOrWhiteSpace(endpoint.Serial))
-        {
-            throw new IOException("The endpoint does not carry an Apple device serial.");
-        }
-
-        return Task.FromResult<object>(AppleSession.ForDirectUsb(usb, endpoint.Serial));
     }
 }
 

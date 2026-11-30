@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using UotanStudio.Comm.Protocols.Apple;
 using UotanStudio.Mirroring;
 using UotanStudio.Mirroring.AirPlay;
 using Xunit;

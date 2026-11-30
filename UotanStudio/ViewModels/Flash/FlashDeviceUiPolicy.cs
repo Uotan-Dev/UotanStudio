@@ -14,9 +14,9 @@ internal enum FlashDeviceMode
     /// </summary>
     None,
 
-    /// <summary>A selected device without a dedicated protocol section; fastboot, ADB, HDC and Apple endpoints all
+    /// <summary>A selected device without a dedicated protocol section; fastboot, ADB and HDC endpoints all
     /// fall in this mode, and the kind dimension decides which shared actions each of them keeps.
-    /// <para>没有专属协议分类的已选设备；fastboot、ADB、HDC 与 Apple 端点都属该模式，由种类维度决定各自保留
+    /// <para>没有专属协议分类的已选设备；fastboot、ADB 与 HDC 端点都属该模式，由种类维度决定各自保留
     /// 哪些通用动作。</para>
     /// </summary>
     Shared,

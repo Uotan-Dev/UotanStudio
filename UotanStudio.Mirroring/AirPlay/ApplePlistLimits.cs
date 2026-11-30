@@ -1,4 +1,4 @@
-namespace UotanStudio.Comm.Protocols.Apple;
+namespace UotanStudio.Mirroring.AirPlay;
 
 /// <summary>
 /// Resource bounds applied while decoding Apple property lists from untrusted input.

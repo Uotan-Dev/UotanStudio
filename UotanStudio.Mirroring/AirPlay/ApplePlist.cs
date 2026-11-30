@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 
-namespace UotanStudio.Comm.Protocols.Apple;
+namespace UotanStudio.Mirroring.AirPlay;
 
 /// <summary>
 /// Parses and serializes Apple property lists in both the XML and binary (bplist00) forms over the

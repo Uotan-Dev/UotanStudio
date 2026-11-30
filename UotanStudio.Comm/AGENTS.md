@@ -25,23 +25,14 @@
 - `Transports/Usb/Drivers/` 是全部 Windows 驱动逻辑的唯一位置：`WinUsbDriverInstaller` 只做设备接管（`QueryState`/`InstallTakeover`/`UninstallTakeover`），`WinUsbSelfSignedDriverPackage` 生成设备级 INF、自签代码签名证书、目录（catalog）签名并把证书写入本机 `Root` 与 `TrustedPublisher`，`WinUsbTakeoverNativeMethods` 保存 crypt32/advapi32/wintrust/mssign32 的 P/Invoke。厂商驱动包由 `DriverPackageCatalog`（只带本地化 key 后缀）、`DriverPackageAssets`（唯一接触内嵌资源的地方）、`DriverPackageInfReader` 与 `DriverPackageInstaller` 组成。
 - 接管失败必须如实报错：取消接管先读回设备绑定，绑定的 provider 不是 `UotanStudio` 时拒绝删除并报失败；厂商包卸载只遍历 `%SystemRoot%\inf\oem*.inf` 并按 provider 与服务商 catalog 双匹配，同一 catalog 但 provider 不同时同样拒绝。删除成功后固定移除暂存包与接管证书，不做“留着下次用”的优化；接管开始时顺带清除 `CN=UotanStudio Driver Signing` 证书（本机与当前用户信任存储，失败忽略，不能因此挡住接管）。
 - 暂存走 `SetupCopyOEMInfW(SPOST_PATH)`，随后就地绑定：接管与厂商包安装先经 `CMP_WaitNoPendingInstallEvents` 有界等待 PnP 安装队列排空，队列仍忙时拒绝并如实上报，不得把新工作排进已堵塞的队列。对在位设备的绑定主路径是在提权助手进程里调用 `UpdateDriverForPlugAndPlayDevices`（`INSTALLFLAG_FORCE`/`INSTALLFLAG_NONINTERACTIVE`）——它是唯一能在进程内让在位设备完成绑定与启动的原语，好的设备周期秒级完成，坏周期会等满设备启动；`CM_Reenumerate_DevNode(RETRY_INSTALLATION | ASYNCHRONOUS)`（leaf 加 `CM_Get_Parent` 父级）只作 Update 未绑定时的次级重试，物理重插会触发自动安装。设备不在位时只报"下次枚举绑定"。绑定与问题码由有界轮询读回，失败且队列仍有挂起安装时，失败消息必须写明 PnP 队列仍被占用、拔插被接管设备才能解除，不得把堵塞报成普通未绑定。厂商包安装不调 Update，只对硬件 ID 与包内 INF 声明相交的问题节点（INF 硬件 ID 由 `DriverPackageInfReader` 从模型段解析）重枚举，队列转忙时停止继续排队。禁止同步重枚举与 `CM_Query_And_Remove_SubTree`：卡住的设备节点会让它们无限期不返回，`CM_Query_And_Remove_SubTree` 还会把节点留在无法启动的待移除状态。`UpdateDriverForPlugAndPlayDevices`/`DiInstallDriverW` 只允许出现在助手进程，宿主进程不得直接调用，它们会长时间阻塞枚举；因此接管安装即使宿主已提权也经助手重启执行。宿主等待提权助手有上限（180 秒），超时终止子进程并按失败上报，避免卡住的设备冻结界面。
-- 生成的设备级 INF 只导入系统 `winusb.inf` 的 `WINUSB.NT`、`WINUSB.NT.Services` 与 `WINUSB.NT.HW` 段，不重述 WinUSB 服务、不写 `AddService`/`KmdfService`，否则设备装得上却启动不了；设备描述按识别到的模式命名（`UotanStudio WinUSB (Rockchip RKDL)` 等），未识别出模式时回退硬件 ID。
+- Linux 侧只有一个 udev 规则文件：`Transports/Usb/Backend/Linux/51-uotan.rules` 作为程序集内嵌资源随包，`LinuxUdevDeviceAccess` 经 `pkexec` 子进程安装或移除它并按内嵌文本判定是否已安装；USB 树的「配置设备」按需现场安装该规则，设置页工具箱的 Linux 专属行仍可安装或移除。
 - 驱动包负载是 `UotanStudio.Assets` 的 `drivers/<packageId>` 资源包，本库经 `AssetStore` 读取，自己不内嵌任何程序集资源。资源路径只能是纯文件名，所以包内目录用 `__` 编码（`x64__usb2ser.sys` 代表 `x64/usb2ser.sys`），`DriverPackageAssets` 物化时还原目录，因为暂存要求原始布局。换包或换源后跑 `dotnet run tools/compress-embedded-assets.cs` 重生成帧与清单，来源与排除规则以 `reference/driver/driver-pkg/` 内的原始驱动包为准。
 - 只内置可独立暂存的 INF/CAT/SYS/DLL。只有 EXE 自解压安装器的厂商包（例如 WCH 串口）与因许可与体积不宜内置的厂商包（例如 HiSuite）一律不进目录：`DriverPackageCatalog` 只列出真正带可暂存载荷的包，不为缺载荷的包保留占位条目。
-- Linux 侧只有一个 udev 规则文件：`Transports/Usb/Backend/Linux/51-uotan.rules` 作为程序集内嵌资源随包，`LinuxUdevDeviceAccess` 经 `pkexec` 子进程安装或移除它并按内嵌文本判定是否已安装；USB 树不再提供按设备 udev 规则操作，设置页工具箱的 Linux 专属行是唯一入口。
 
 ## 危险操作
 
 - EDL `FlashBundleOptions.WipeConfirmation` 必须携带精确短语 `WIPE`，整存储擦除还需要 `AllowEntireStorageWipe`；两道门都在生成命令文档之前拒绝，设备零写入。
 - MTK preloader 内存写/跳转、EDL streaming 写与 flash mode 等危险入口必须有显式确认参数；未确认时在任何字节上线前失败。
-
-## Apple 协议族
-
-- `DeviceControllerFactory` 只注册 USB/adb/HDC 发现源；`Devices/Discovery`、`CommDeviceTransportOpener` 与宿主扫描均不处理 usbmuxd 端点。`Protocols/Apple/` 只经显式直连 USB 会话消费。
-- `Protocols/Apple/` 是 Apple 设备（iPhone/iPad）的唯一实现处：usbmuxd 管道客户端（Windows TCP 27015 / Unix 套接字，可用 `USBMUXD_SOCKET_ADDRESS` 覆盖）、lockdownd 与配对、AFC、syslog 中继、iOS 17.4+ 受信隧道（`Protocols/Apple/Tunnel/`）与直连 USB 复用（`AppleUsbMuxDirect`，接口 class 0xFF/subclass 0xFE/protocol 2）。
-- 直连 USB 复用与 Apple Mobile Device Service 驱动互斥：本库不做任何驱动替换；直连仅在 WinUSB 可打开接口时可用，属于显式 opt-in 路径。
-- 配对记录保存在 `%LOCALAPPDATA%/UotanStudio/apple-lockdown`，可只读导入 `C:\ProgramData\Apple\Lockdown` 的 Apple 记录；配对私钥是该目录的敏感数据，不得写入日志或诊断输出。
-- 所有 plist/TTLV/隧道帧的解码都有界（见 `ApplePlistLimits` 与各编解码器的上限常量），设备返回数据按不可信输入处理；流式工作（syslog、投屏）不进命令池。
 
 ## 文档与验证
 

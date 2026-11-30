@@ -1,7 +1,6 @@
 using UotanStudio.Comm.Protocols.Unisoc;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
-using UotanStudio.Services.Flash;
 
 namespace UotanStudio.ViewModels.Shell.Devices;
 
@@ -44,9 +43,6 @@ public partial class DeviceViewModel
     /// </summary>
     private const int AdbDetailCommandTimeoutMs = 30_000;
 
-    private static readonly CancellationTokenSource AppleQueryCts =
-        new(TimeSpan.FromSeconds(45));
-
     /// <summary>
     /// Dispatches to the mode-specific enrichment method based on the device protocol.
     /// <para>按设备协议分发到对应的信息丰富方法。</para>
@@ -58,19 +54,12 @@ public partial class DeviceViewModel
         DeviceProtocolKind.Fastboot => EnrichFastbootInfoAsync(device),
         DeviceProtocolKind.Edl => EnrichEdlInfoAsync(device),
         DeviceProtocolKind.Mtk => EnrichMtkInfoAsync(device),
-        DeviceProtocolKind.Ios => EnrichIosInfoAsync(device),
         DeviceProtocolKind.Rkdl => EnrichRkdlInfoAsync(device),
         DeviceProtocolKind.Sunxi => EnrichSunxiInfoAsync(device),
         DeviceProtocolKind.Unisoc => EnrichUnisocInfoAsync(device),
         _ => Task.CompletedTask,
     };
 
-    /// <summary>
-    /// Queries one Apple device over a bounded background session and records the lockdown values.
-    /// <para>在受限的后台会话上查询一台 Apple 设备并记录 lockdown 取值。</para>
-    /// </summary>
-    /// <param name="device">The device entry to enrich. <para>待丰富的设备条目。</para></param>
-    /// <returns>A task completing after the query or its bounded failure. <para>查询或其受限失败后完成的任务。</para></returns>
     /// <summary>
     /// <para>仅对尚未识别过模式的全志端点做一次只读身份握手，把 FEL/FES 写进设备徽章；两种模式以相同的
     /// VID/PID 枚举，发现阶段无法区分。握手只发送身份查询命令，不写内存、不切换模式；失败或超时仅留下
@@ -147,28 +136,6 @@ public partial class DeviceViewModel
         {
             _log.Write(LogLevel.Debug, "DeviceManager",
                 $"Unisoc stage query for {endpoint.Key} failed: {exception.Message}");
-        }
-    }
-
-    private async Task EnrichIosInfoAsync(DeviceInfo device)
-    {
-        if (device.HasIosInfo)
-        {
-            return;
-        }
-
-        try
-        {
-            var info = await Task.Run(() => App.DeviceMonitor.RunApple(device.Device,
-                session => session.ReadDeviceInfoAsync(AppleQueryCts.Token).GetAwaiter().GetResult(),
-                AppleQueryCts.Token), AppleQueryCts.Token).ConfigureAwait(true);
-            device.SetIosInfo(info);
-        }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException
-            or TimeoutException or OperationCanceledException)
-        {
-            _log.Write(LogLevel.Debug, "DeviceManager",
-                $"iOS info query for {device.Serial} reported {exception.GetType().Name}: {exception.Message}");
         }
     }
 
@@ -311,9 +278,20 @@ public partial class DeviceViewModel
             (info, hasSu) = await Task.Run(async () =>
             {
                 var queryWatch = System.Diagnostics.Stopwatch.StartNew();
-                var queried = await Task.Factory.StartNew(
-                    () => QueryViaAdbServer(device, cachedProperties) ?? QueryViaAdbSession(device, token, cachedProperties),
-                    token, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
+                var rootAvailable = false;
+                var queried = await Task.Factory.StartNew(() =>
+                {
+                    var fromServer = QueryViaAdbServer(device, cachedProperties, out var serverRoot);
+                    if (fromServer is not null)
+                    {
+                        rootAvailable = serverRoot;
+                        return fromServer;
+                    }
+
+                    var fromSession = QueryViaAdbSession(device, token, cachedProperties, out var sessionRoot);
+                    rootAvailable = sessionRoot;
+                    return fromSession;
+                }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default).ConfigureAwait(false);
                 queryWatch.Stop();
                 if (queried is null)
                 {
@@ -322,22 +300,8 @@ public partial class DeviceViewModel
                     return ((Dictionary<string, string>?)null, false);
                 }
 
-                var rootAvailable = false;
-                var rootWatch = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    rootAvailable = await FlashSuService.HasSuAsync(device.Device, token).ConfigureAwait(false);
-                }
-                catch (Exception error) when (error is not OutOfMemoryException)
-                {
-                    _log.Write(LogLevel.Debug, "DeviceManager",
-                        $"Root probe for {endpoint.Key} stopped: {error.GetType().Name}: {error.Message}");
-                }
-
-                rootWatch.Stop();
                 _log.Write(LogLevel.Info, "DeviceManager",
-                    $"ADB detail for {endpoint.Key}: session and property query {queryWatch.ElapsedMilliseconds} ms, "
-                    + $"root probe {rootWatch.ElapsedMilliseconds} ms.");
+                    $"ADB detail for {endpoint.Key}: property, detail and root query {queryWatch.ElapsedMilliseconds} ms.");
                 return (queried, rootAvailable);
             }, token).ConfigureAwait(true);
         }
@@ -377,19 +341,25 @@ public partial class DeviceViewModel
     /// <param name="device">The device entry being enriched.<para>待丰富的设备条目。</para></param>
     /// <param name="cachedProperties">Stable properties from an earlier pass, or <see langword="null"/>.
     /// <para>较早一次拉取得到的稳定属性；可为 <see langword="null"/>。</para></param>
+    /// <param name="hasSu">Root verdict resolved together with the properties.
+    /// <para>与属性一起解析出的 root 结论。</para></param>
     private static Dictionary<string, string>? QueryViaAdbServer(DeviceInfo device,
-        IReadOnlyDictionary<string, string>? cachedProperties)
+        IReadOnlyDictionary<string, string>? cachedProperties, out bool hasSu)
     {
+        hasSu = false;
         var monitor = App.DeviceMonitor;
+        // The device row came from this pass's server target list; reuse that identity instead of asking the
+        // server to list targets twice before a single shell.
+        // 设备行来自本轮扫描的 server 目标列表，直接复用该身份，不再为了一次 shell 两次向 server 列举目标。
         if (!monitor.HasAdbServer ||
             !device.Device.Key.StartsWith("adb:", StringComparison.Ordinal) &&
-            !Comm.Devices.Services.DebugBridgeSessionOpener.AdbServerOwns(device.Device.Serial))
+            !monitor.IsAdbServerTargetFromScan(device.Device.Serial))
         {
             return null;
         }
 
         monitor.RequireAdbServerDevice(device.Device);
-        return DevicePropertyReader.ReadAdbProperties(cmd =>
+        return DevicePropertyReader.ReadAdbPropertiesWithRoot(cmd =>
         {
             try
             {
@@ -401,7 +371,7 @@ public partial class DeviceViewModel
                     $"ADB server shell for {device.Device.Key} failed on '{cmd}': {ex.GetType().Name}: {ex.Message}");
                 return string.Empty;
             }
-        }, LanguageService.Instance.GetString, cachedProperties);
+        }, LanguageService.Instance.GetString, cachedProperties, out hasSu);
     }
 
     /// <summary>
@@ -417,14 +387,21 @@ public partial class DeviceViewModel
     /// <param name="token">Cancels the endpoint open and every shell command.<para>取消端点打开与全部 shell 命令。</para></param>
     /// <param name="cachedProperties">Stable properties from an earlier pass, or <see langword="null"/>.
     /// <para>较早一次拉取得到的稳定属性；可为 <see langword="null"/>。</para></param>
+    /// <param name="hasSu">Root verdict resolved together with the properties.
+    /// <para>与属性一起解析出的 root 结论。</para></param>
     private static Dictionary<string, string>? QueryViaAdbSession(DeviceInfo device, CancellationToken token,
-        IReadOnlyDictionary<string, string>? cachedProperties)
+        IReadOnlyDictionary<string, string>? cachedProperties, out bool hasSu)
     {
+        hasSu = false;
         try
         {
-            return App.DeviceMonitor.RunAdb(device.Device,
-                session => DevicePropertyReader.ReadAdbProperties(
-                    cmd => RunShell(session, cmd, token), LanguageService.Instance.GetString, cachedProperties), token);
+            var rootAvailable = false;
+            var properties = App.DeviceMonitor.RunAdb(device.Device,
+                session => DevicePropertyReader.ReadAdbPropertiesWithRoot(
+                    cmd => RunShell(session, cmd, token), LanguageService.Instance.GetString, cachedProperties,
+                    out rootAvailable), token);
+            hasSu = rootAvailable;
+            return properties;
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or TimeoutException)
         {

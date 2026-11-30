@@ -9,6 +9,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:avalonia="https://irihi.tech/iconica/tdesign"
         xmlns:vm="using:UotanStudio.ViewModels.Shell.Devices"
+        xmlns:ursa="using:Ursa.Controls"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="640"
         Title="{DynamicResource Menu_DeviceManager}"
         Width="960" Height="640"
@@ -113,7 +114,10 @@
     
     </Window.Styles>
 
-        <DockPanel Margin="0,32,0,0">
+        <Grid RowDefinitions="32,*">
+        <!-- 标题栏区域保持空置且不绘制遮罩，确保窗口在初始化期间仍可拖动。 -->
+        <!-- The title-bar row stays empty and uncovered so the window remains draggable during initialization. -->
+        <DockPanel Grid.Row="1">
             <!-- 顶部工具栏：设备会话操作按用途分组。横向滚动条完全隐藏——窗口最小宽度已保证工具栏整排放下，
                  隐藏后滚动条不会压在按钮下沿。 -->
             <!-- Top toolbar: device session actions grouped by purpose. The horizontal scrollbar stays hidden: the
@@ -298,10 +302,6 @@
                                                 <MenuItem Header="{DynamicResource Device_HdcReceive}" IsVisible="{Binding IsHdc}" Click="OnHdcOperationMenuClick" CommandParameter="Receive" />
                                                 <MenuItem Header="{DynamicResource Device_HdcInstall}" IsVisible="{Binding IsHdc}" Click="OnHdcOperationMenuClick" CommandParameter="Install" />
                                                 <MenuItem Header="{DynamicResource Device_HdcUninstall}" IsVisible="{Binding IsHdc}" Click="OnHdcOperationMenuClick" CommandParameter="Uninstall" />
-                                                <MenuItem Header="{DynamicResource Device_IosSshTunnelOpen}" IsVisible="{Binding IsIos}" Click="OnIosSshTunnelOpenMenuClick" />
-                                                <MenuItem Header="{DynamicResource Device_IosSshTunnelClose}" IsVisible="{Binding IsIos}" Click="OnIosSshTunnelCloseMenuClick" />
-                                                <MenuItem Header="{DynamicResource Device_IosExportCrashLogs}" IsVisible="{Binding IsIos}" Click="OnIosExportCrashLogsMenuClick" />
-                                                <MenuItem Header="{DynamicResource Device_IosAirPlayReceive}" IsVisible="{Binding IsIos}" Click="OnIosAirPlayMenuClick" />
                                                 <MenuItem Header="{DynamicResource Device_FastbootReadInfo}" Click="OnFastbootReadInfoMenuClick" />
                                                 <MenuItem Header="{DynamicResource Device_QuickFlash}" Click="OnQuickFlashMenuClick" />
                                                 <MenuItem Header="{DynamicResource Device_BackupPartition}" Click="OnBackupMenuClick" />
@@ -335,10 +335,6 @@
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                             IsVisible="{Binding IsSunxi}">
                                                         <TextBlock Text="{Binding SunxiBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
-                                                    </Border>
-                                                    <Border Classes="ModeChip" Background="#37474F"
-                                                            IsVisible="{Binding IsIos}">
-                                                        <TextBlock Text="iOS" FontSize="10" Foreground="White" />
                                                     </Border>
                                                     <!-- 链接端口/传输类型 -->
                                                     <Border Classes="ModeChip"
@@ -568,9 +564,11 @@
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_ResourceOverview}" />
                                     <StackPanel Spacing="14">
                                         <StackPanel Spacing="4">
-                                            <Grid ColumnDefinitions="150,*">
+                                            <Grid ColumnDefinitions="150,Auto,*,Auto" ColumnSpacing="8">
                                                 <TextBlock Classes="CardLabel" Text="{DynamicResource Device_Battery}" />
-                                                <TextBlock Grid.Column="1" Classes="CardValue"
+                                                <TextBlock Grid.Column="1" Classes="CardValue" FontWeight="SemiBold"
+                                                           Text="{Binding BatteryPercentText}" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="3" Classes="CardValue"
                                                            Text="{Binding BatteryText}" HorizontalAlignment="Right" />
                                             </Grid>
                                             <ProgressBar Classes="ResourceBar" Value="{Binding BatteryLevel}" />
@@ -734,39 +732,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Classes="InfoCard" IsVisible="{Binding IsIos}">
-                                <StackPanel>
-                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_IosInfo}" />
-                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
-                                          RowSpacing="8" IsVisible="{Binding HasIosInfo}">
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_IosName}" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding IosName}" />
-
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_IosVersion}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding IosVersion}" />
-
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_IosModel}" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding IosProductType}" />
-
-                                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_IosBattery}" />
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding IosBattery}" />
-
-                                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_IosTrust}" />
-                                        <TextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding IosTrust}" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
                             <!-- RKDL 模式信息 -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsRkdl}">
                                 <StackPanel>
@@ -873,4 +838,19 @@
                 </Grid>
             </Grid>
         </DockPanel>
+
+        <!-- 设备监视器启动并完成首次扫描前遮住内容区；顶部 32px 是扩展标题栏，必须留空才能拖动窗口。 -->
+        <!-- Covers the content area until the device monitor finishes its first scan; the top 32 px is the
+             extended title bar and must stay hit-testable so the window remains draggable. -->
+        <Border Grid.Row="1" IsVisible="{Binding IsInitializing}" IsHitTestVisible="{Binding IsInitializing}"
+                ZIndex="10" Background="{DynamicResource CardBackground}" Opacity="0.92">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360">
+                <Viewbox Width="52" Height="52" HorizontalAlignment="Center">
+                    <ursa:LoadingIcon Classes="Large" IsLoading="{Binding IsInitializing}" />
+                </Viewbox>
+                <TextBlock Text="{DynamicResource Device_ManagerInitializing}" FontSize="17" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" TextAlignment="Center" />
+            </StackPanel>
+        </Border>
+        </Grid>
 </Window>

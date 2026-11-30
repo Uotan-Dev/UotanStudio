@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
-using UotanStudio.Comm.Protocols.Apple;
 using UotanStudio.Mirroring.AirPlay.FairPlay;
 using UotanStudio.Mirroring.AirPlay.Mdns;
 using UotanStudio.Mirroring.AirPlay.Rtsp;

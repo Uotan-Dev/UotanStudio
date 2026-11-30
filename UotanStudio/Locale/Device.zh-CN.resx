@@ -138,6 +138,9 @@
   <data name="Device_QrPairManualInvalidPort" xml:space="preserve">
     <value>请输入 1-65535 之间的端口号。</value>
   </data>
+  <data name="Device_ManagerInitializing" xml:space="preserve">
+    <value>正在初始化设备管理...</value>
+  </data>
   <data name="Device_RefreshFailed" xml:space="preserve">
     <value>设备刷新失败，请查看日志。</value>
   </data>
@@ -405,36 +408,6 @@
   <data name="Flash_Canceled" xml:space="preserve">
     <value>刷入已取消</value>
   </data>
-  <data name="Device_IosInfo" xml:space="preserve">
-    <value>iOS 设备信息</value>
-  </data>
-  <data name="Device_IosName" xml:space="preserve">
-    <value>设备名称</value>
-  </data>
-  <data name="Device_IosVersion" xml:space="preserve">
-    <value>系统版本</value>
-  </data>
-  <data name="Device_IosModel" xml:space="preserve">
-    <value>机型标识</value>
-  </data>
-  <data name="Device_IosBattery" xml:space="preserve">
-    <value>电量</value>
-  </data>
-  <data name="Device_IosTrust" xml:space="preserve">
-    <value>信任状态</value>
-  </data>
-  <data name="Device_IosSshTunnelOpen" xml:space="preserve">
-    <value>打开 SSH 通道</value>
-  </data>
-  <data name="Device_IosSshTunnelClose" xml:space="preserve">
-    <value>关闭 SSH 通道</value>
-  </data>
-  <data name="Device_IosExportCrashLogs" xml:space="preserve">
-    <value>导出崩溃日志</value>
-  </data>
-  <data name="Device_IosAirPlayReceive" xml:space="preserve">
-    <value>接收 AirPlay 投屏</value>
-  </data>
   <data name="Device_BackupPartition" xml:space="preserve">
     <value>备份分区</value>
   </data>
@@ -645,11 +618,11 @@
   <data name="UsbTree_ConfigureDevice" xml:space="preserve">
     <value>配置设备</value>
   </data>
-  <data name="UsbTree_UnconfigureDevice" xml:space="preserve">
-    <value>取消配置</value>
-  </data>
   <data name="UsbTree_ConfigureConfirmTitle" xml:space="preserve">
     <value>配置设备访问</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailMacCapture" xml:space="preserve">
+    <value>终止该 USB 设备的其它驱动并由 UotanStudio 独占；应用退出时设备会复位。</value>
   </data>
   <data name="UsbTree_ConfigureDetailWinUsb" xml:space="preserve">
     <value>将把 {0} 当前的驱动替换为本应用生成的自签名 WinUSB 驱动包，使设备可通过 WinUSB 打开，并把签名证书加入本机受信任存储。需要管理员权限。</value>
@@ -657,26 +630,23 @@
   <data name="UsbTree_ConfigureDetailUdev" xml:space="preserve">
     <value>将为 {0} 写入 udev 规则，向所有用户授予设备节点读写权限并阻止抢占型串口驱动模块加载，同时解绑当前占用该设备的驱动并重新应用规则。授权将在单独的提示中请求。</value>
   </data>
-  <data name="UsbTree_UnconfigureConfirmTitle" xml:space="preserve">
-    <value>取消设备访问配置</value>
-  </data>
-  <data name="UsbTree_UnconfigureDetailWinUsb" xml:space="preserve">
-    <value>将移除本应用为 {0} 安装的自签名 WinUSB 驱动包与证书，并恢复系统驱动。需要管理员权限。</value>
-  </data>
-  <data name="UsbTree_UnconfigureDetailUdev" xml:space="preserve">
-    <value>将移除本应用为 {0} 写入的 udev 规则与串口驱动模块屏蔽，并重新应用规则，使内核恢复原有的驱动行为。授权将在单独的提示中请求。</value>
-  </data>
   <data name="UsbTree_Configuring" xml:space="preserve">
     <value>正在配置 {0} 的设备访问...</value>
   </data>
+  <data name="UsbTree_ConfiguringUdev" xml:space="preserve">
+    <value>正在为 {0} 安装随包 udev 规则。</value>
+  </data>
+  <data name="UsbTree_ConfiguredUdev" xml:space="preserve">
+    <value>已为 {0} 安装 udev 访问规则。</value>
+  </data>
+  <data name="UsbTree_UdevElevationRequired" xml:space="preserve">
+    <value>提权被拒绝或不可用，无法安装 udev 规则。</value>
+  </data>
+  <data name="UsbTree_UdevConfigurationFailed" xml:space="preserve">
+    <value>udev 访问配置失败：{0}</value>
+  </data>
   <data name="UsbTree_Configured" xml:space="preserve">
     <value>已配置 {0} 的设备访问</value>
-  </data>
-  <data name="UsbTree_Unconfiguring" xml:space="preserve">
-    <value>正在取消 {0} 的设备访问配置...</value>
-  </data>
-  <data name="UsbTree_Unconfigured" xml:space="preserve">
-    <value>已取消 {0} 的设备访问配置，系统行为已恢复</value>
   </data>
   <data name="UsbTree_ConfigurationElevationRequired" xml:space="preserve">
     <value>配置设备需要管理员权限</value>
@@ -695,21 +665,6 @@
   </data>
   <data name="UsbTree_DriverStateRefreshFailed" xml:space="preserve">
     <value>驱动状态查询失败：{0}</value>
-  </data>
-  <data name="UsbTree_InstallDriver" xml:space="preserve">
-    <value>安装驱动</value>
-  </data>
-  <data name="UsbTree_DriverInstalling" xml:space="preserve">
-    <value>正在为 {1} 安装 {0} 驱动...</value>
-  </data>
-  <data name="UsbTree_DriverInstalled" xml:space="preserve">
-    <value>已为 {1} 安装 {0}，设备绑定在后台完成</value>
-  </data>
-  <data name="UsbTree_DriverElevationRequired" xml:space="preserve">
-    <value>安装驱动需要管理员权限</value>
-  </data>
-  <data name="UsbTree_DriverInstallFailed" xml:space="preserve">
-    <value>驱动安装失败：{0}</value>
   </data>
   <data name="DriverPackage_Rockusb_Name" xml:space="preserve">
     <value>瑞芯微 Rockusb（DriverAssistant v5.14）</value>

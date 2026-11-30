@@ -112,9 +112,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(EdlSectorSize), nameof(EdlCapacity), nameof(EdlMaxPayload),
                 nameof(IsMtk), nameof(HasMtkInfo), nameof(MtkHardware), nameof(MtkFirmware),
                 nameof(MtkSecurityBits), nameof(MtkBootLoaderVersion), nameof(MtkBootRomVersion),
-                nameof(MtkMeidHex), nameof(MtkSocidHex),
-                nameof(IsIos), nameof(HasIosInfo), nameof(IosName), nameof(IosVersion),
-                nameof(IosProductType), nameof(IosBattery), nameof(IosTrust)
+                nameof(MtkMeidHex), nameof(MtkSocidHex)
             })
                 OnPropertyChanged(property);
             owner?.NotifyConnectionChanged(this);
@@ -900,12 +898,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     internal void SetUnisocSecureBoot(bool secure) => IsUnisocSecureBoot = secure;
 
     /// <summary>
-    /// Whether the device is an Apple (iOS) target.
-    /// <para>是否为 iOS 设备。</para>
-    /// </summary>
-    public bool IsIos => Device.Protocol == DeviceProtocolKind.Ios;
-
-    /// <summary>
     /// The MediaTek hardware code and subcode (<c>0x8A00 / 0x0001</c>); empty until queried.
     /// <para>MTK 硬件代码与子代码（<c>0x8A00 / 0x0001</c>），未查询时为空。</para>
     /// </summary>
@@ -954,65 +946,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>是否已查询到 MTK 身份信息。</para>
     /// </summary>
     public bool HasMtkInfo => MtkHardware.Length > 0;
-
-    /// <summary>
-    /// The iOS device name reported by lockdownd; empty until queried.
-    /// <para>lockdownd 上报的 iOS 设备名称，未查询时为空。</para>
-    /// </summary>
-    public string IosName { get; set => SetProperty(ref field, value); } = string.Empty;
-
-    /// <summary>
-    /// The iOS version reported by lockdownd; empty until queried.
-    /// <para>lockdownd 上报的 iOS 版本，未查询时为空。</para>
-    /// </summary>
-    public string IosVersion { get; set => SetProperty(ref field, value); } = string.Empty;
-
-    /// <summary>
-    /// The hardware identifier (for example <c>iPhone15,3</c>); empty until queried.
-    /// <para>硬件标识（例如 <c>iPhone15,3</c>），未查询时为空。</para>
-    /// </summary>
-    public string IosProductType { get; set => SetProperty(ref field, value); } = string.Empty;
-
-    /// <summary>
-    /// The battery percentage as a short text like <c>86%</c>; empty until queried.
-    /// <para>电量百分比短文本（如 <c>86%</c>），未查询时为空。</para>
-    /// </summary>
-    public string IosBattery { get; set => SetProperty(ref field, value); } = string.Empty;
-
-    /// <summary>
-    /// The trust state text; empty until queried.
-    /// <para>信任状态文本，未查询时为空。</para>
-    /// </summary>
-    public string IosTrust { get; set => SetProperty(ref field, value); } = string.Empty;
-
-    /// <summary>
-    /// Whether iOS device info has been queried.
-    /// <para>是否已查询到 iOS 设备信息。</para>
-    /// </summary>
-    public bool HasIosInfo => IosName.Length > 0;
-
-    /// <summary>
-    /// Records the Apple device info obtained from lockdownd; labels come from the view.
-    /// <para>记录 lockdownd 得到的 Apple 设备信息；标签由视图本地化。</para>
-    /// </summary>
-    /// <param name="info">The device info. <para>设备信息。</para></param>
-    internal void SetIosInfo(UotanStudio.Comm.Contracts.AppleDeviceInfo info)
-    {
-        ArgumentNullException.ThrowIfNull(info);
-        IosName = info.Name ?? string.Empty;
-        IosVersion = info.ProductVersion ?? string.Empty;
-        IosProductType = info.ProductType ?? string.Empty;
-        IosBattery = info.BatteryPercent is { } percent
-            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{percent}%")
-            : string.Empty;
-        IosTrust = info.TrustState switch
-        {
-            UotanStudio.Comm.Contracts.AppleTrustState.Trusted => "trusted",
-            UotanStudio.Comm.Contracts.AppleTrustState.Untrusted => "untrusted",
-            _ => "unpaired",
-        };
-        OnPropertyChanged(nameof(HasIosInfo));
-    }
 
     /// <summary>
     /// The Rockchip SoC name read via READ_CHIP_INFO (for example <c>RK3566</c>); empty until queried.
@@ -1229,7 +1162,13 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public int BatteryLevel
     {
         get;
-        set => SetProperty(ref field, Math.Clamp(value, 0, 100));
+        set
+        {
+            if (SetProperty(ref field, Math.Clamp(value, 0, 100)))
+            {
+                OnPropertyChanged(nameof(BatteryPercentText));
+            }
+        }
     }
 
     /// <summary>
@@ -1239,8 +1178,21 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public string BatteryText
     {
         get;
-        set => SetProperty(ref field, string.IsNullOrWhiteSpace(value) ? "--" : value);
+        set
+        {
+            if (SetProperty(ref field, string.IsNullOrWhiteSpace(value) ? "--" : value))
+            {
+                OnPropertyChanged(nameof(BatteryPercentText));
+            }
+        }
     } = "--";
+
+    /// <summary>
+    /// Battery level rendered as a percentage, or <c>--</c> when the voltage/temperature report is absent.
+    /// <para>以百分比显示的电量；缺少电压/温度报告时显示 <c>--</c>。</para>
+    /// </summary>
+    public string BatteryPercentText
+        => BatteryText == "--" ? "--" : $"{BatteryLevel}%";
 
     /// <summary>
     /// Memory usage percent, clamped to 0–100; unavailable values display as zero.

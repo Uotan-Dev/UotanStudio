@@ -492,10 +492,10 @@ internal static class LinuxUsbFinder
         => (filter?.InterfaceClass is not byte c || interfaceClass == c) && (filter?.InterfaceSubClass is not byte s || interfaceSubClass == s) && (filter?.InterfaceProtocol is not byte p || interfaceProtocol == p);
 
     /// <summary>
-    /// Reports whether an interface carries one of the debug-bridge triples (ADB, HDC, fastboot or Apple
-    /// mux), which is the interface a direct session of that protocol has to bind instead of whichever
+    /// Reports whether an interface carries one of the debug-bridge triples (ADB, HDC or fastboot),
+    /// which is the interface a direct session of that protocol has to bind instead of whichever
     /// bulk pair the configuration happens to list first.
-    /// <para>判断接口是否携带某个调试桥三元组（ADB、HDC、fastboot 或 Apple mux）；这类接口才是对应协议的
+    /// <para>判断接口是否携带某个调试桥三元组（ADB、HDC 或 fastboot）；这类接口才是对应协议的
     /// 直连会话必须绑定的接口，而不是配置中恰好最先列出的那一对 bulk 端点。</para>
     /// </summary>
     /// <param name="interfaceClass">bInterfaceClass of the interface. <para>接口的 bInterfaceClass。</para></param>
@@ -509,7 +509,6 @@ internal static class LinuxUsbFinder
             (0xff, 0x42, 0x01) => true,
             (0xff, 0x42, 0x03) => true,
             (0xff, 0x50, 0x01) => true,
-            (0xff, 0xfe, 0x02) => true,
             _ => false
         };
 

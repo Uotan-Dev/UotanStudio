@@ -1,4 +1,4 @@
-namespace UotanStudio.Comm.Protocols.Apple;
+namespace UotanStudio.Mirroring.AirPlay;
 
 /// <summary>
 /// A binary property list UID value (keyed archives); round-trips as an unsigned integer tag.
