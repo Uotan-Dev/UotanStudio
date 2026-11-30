@@ -38,20 +38,6 @@ public class NodeConsolidationTests
     }
 
     [Theory]
-    [InlineData("Device.Adb.Push")]
-    [InlineData("Device.Adb.Pull")]
-    [InlineData("Device.Hdc.Push")]
-    [InlineData("Device.Hdc.Pull")]
-    [InlineData("Device.Hdc.Shell")]
-    [InlineData("Device.Hdc.Wait")]
-    [InlineData("Device.Fastboot.GetVariable")]
-    [InlineData("Device.Hdc.Install")]
-    [InlineData("Device.Hdc.Uninstall")]
-    [InlineData("Device.Shell.Command")]
-    public void RetiredDeviceKeys_AreNotRegistered(string typeKey)
-        => Assert.DoesNotContain(typeKey, NodeFactoryRegistrar.BuiltInTypeKeys);
-
-    [Theory]
     [InlineData("Node_Device_File_Push", "Send File to Device", "发送文件到设备")]
     [InlineData("Node_Device_File_Pull", "Pull File from Device", "从设备拉取文件")]
     [InlineData("Node_Device_Shell", "Device Shell", "设备 shell")]

@@ -19,6 +19,7 @@ public class FileAssociationServiceTests
     public static TheoryData<string, string> FormatIconCases => new()
     {
         { ".apk", "apk.ico" },
+        { ".apk.1", "apk.ico" },
         { ".arsc", "arsc.ico" },
         { ".dex", "dex.ico" },
         { ".hap", "hap.ico" },
@@ -29,6 +30,18 @@ public class FileAssociationServiceTests
         { ".img", "img.ico" },
         { ".f2fs", "img.ico" },
         { ".ruu", "img.ico" },
+        { ".pac", "img.ico" },
+        { ".ops", "img.ico" },
+        { ".ofp", "img.ico" },
+        { ".ozip", "img.ico" },
+        { ".nb0", "img.ico" },
+        { ".dz", "img.ico" },
+        { ".kdz", "img.ico" },
+        { ".app", "img.ico" },
+        { ".sin", "img.ico" },
+        { ".mpk", "img.ico" },
+        { ".cpb", "img.ico" },
+        { ".ntpi", "img.ico" },
     };
 
     [Theory]
@@ -36,6 +49,25 @@ public class FileAssociationServiceTests
     public void IconFileFor_FormatExtension_ReturnsMatchingIcon(string extension, string expected)
     {
         Assert.Equal(expected, FileAssociationService.IconFileFor(extension));
+    }
+
+    [Fact]
+    public void RecognizedExtensions_IncludeQQRenamedApkForSettingsUi()
+    {
+        Assert.Contains(".apk.1", FileAssociationService.RecognizedExtensions);
+
+        var specs = FileAssociationService.BuildSpecs([".apk.1"]);
+
+        Assert.Contains(specs, spec => spec.Extension == ".apk.1"
+            && spec.ProgId == "UotanStudio.apk.1"
+            && spec.IconFile == "apk.ico");
+    }
+
+    [Fact]
+    public void IconFileFor_UnmappedRegisteredExtensions_FallsBackToFileIcon()
+    {
+        Assert.Equal("file.ico", FileAssociationService.IconFileFor(".dtb"));
+        Assert.Equal("file.ico", FileAssociationService.IconFileFor(".br"));
     }
 
     [Fact]

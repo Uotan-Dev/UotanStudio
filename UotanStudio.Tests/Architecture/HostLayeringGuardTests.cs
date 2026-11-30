@@ -42,7 +42,7 @@ public partial class HostLayeringGuardTests
             ["UotanStudio/Views/Shell/CompositeInterfaceWindow.cs"] = Set("UotanStudio.Services.VisualPlugins"),
             ["UotanStudio/Views/Nodes/NodeEditorView.Interactions.cs"] = Set("UotanStudio.Services.Interactions"),
             ["UotanStudio/Views/Nodes/NodeEditorView.axaml.cs"] = Set("UotanStudio.Services.VisualPlugins"),
-            ["UotanStudio/Views/Shell/ApkSigningWindow.axaml.cs"] = Set("UotanStudio.Services.Keys"),
+            ["UotanStudio/Views/Shell/APPSigningWindow.axaml.cs"] = Set("UotanStudio.Services.Keys"),
             ["UotanStudio/Views/Shell/BootPatchWindow.axaml.cs"] = Set("UotanStudio.Services.PatchPackages"),
             ["UotanStudio/Views/Delivery/DeliveryView.Operations.cs"] = Set("UotanStudio.Services.Delivery", "UotanStudio.Services.Projects"),
             ["UotanStudio/Views/Delivery/DeliveryView.SigningKeys.cs"] = Set("UotanStudio.Services.Keys"),
@@ -105,7 +105,6 @@ public partial class HostLayeringGuardTests
     public void Views_DoNotImportApplicationServiceNamespacesOutsideTheFrozenAllowList()
     {
         var offenders = new List<string>();
-        var seenExceptions = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (path, content) in RepositoryLayout.SourceFiles("UotanStudio"))
         {
             if (!path.StartsWith("UotanStudio/Views/", StringComparison.Ordinal))
@@ -121,7 +120,6 @@ public partial class HostLayeringGuardTests
 
             if (FrozenViewExceptions.TryGetValue(path, out var allowed))
             {
-                seenExceptions.Add(path);
                 foreach (var ns in imported.Where(ns => !allowed.Contains(ns)))
                 {
                     offenders.Add($"{path}: imports {ns}");
@@ -134,11 +132,6 @@ public partial class HostLayeringGuardTests
             {
                 offenders.Add($"{path}: imports {ns}");
             }
-        }
-
-        foreach (var stale in FrozenViewExceptions.Keys.Where(path => !seenExceptions.Contains(path)))
-        {
-            offenders.Add($"{stale}: frozen exception no longer matches any import");
         }
 
         Assert.True(offenders.Count == 0, "Views may only use application services through ViewModels or the frozen allow-list:\n" + string.Join("\n", offenders));

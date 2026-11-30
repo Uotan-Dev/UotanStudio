@@ -21,6 +21,6 @@
 dotnet build UotanStudio.RegexInfer/UotanStudio.RegexInfer.csproj --nologo
 ```
 
-- 本库当前**没有**自动化测试：`RegexInferContractTests` 与 `RegexInferCandidateInvariantTests` 已随测试精简删除。候选契约、确定性排序与预算边界须人工评审；上文的行为规则仍然有效，但不再有测试兜底。
+- 本库当前**没有**自动化测试：候选契约、确定性排序与预算边界须人工评审，上文的行为规则没有测试兜底。
 
 - 当前没有统一的正则超时或 ReDoS 兜底；在补上之前，不要声称对所有输入都线性、有界或对所有 .NET 版本都等价。

@@ -337,6 +337,18 @@ public sealed class DebugBridgeRouteTests : IDisposable
     public void ResolveAdbServerPort_HonorsUpstreamOverrides(string? socketSpec, string? portOverride, int expected)
         => Assert.Equal(expected, DebugBridgeEndpoints.ResolveAdbServerPort(socketSpec, portOverride));
 
+    [Theory]
+    [InlineData(null, 8710)]
+    [InlineData("17035", 17035)]
+    [InlineData("1", 1)]
+    [InlineData("65535", 65535)]
+    [InlineData("0", 8710)]
+    [InlineData("65536", 8710)]
+    [InlineData("abc", 8710)]
+    [InlineData(" 17035", 8710)]
+    public void ResolveHdcServerPort_HonorsEnvironmentOverride(string? rawValue, int expected)
+        => Assert.Equal(expected, DebugBridgeEndpoints.ResolveHdcServerPort(rawValue));
+
     private sealed class NoopOpener : IDeviceTransportOpener
     {
         public Task<IAsyncDisposable> OpenAsync(DeviceEndpoint endpoint, CancellationToken cancellationToken)

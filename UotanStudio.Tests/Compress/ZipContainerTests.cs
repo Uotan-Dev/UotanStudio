@@ -12,6 +12,9 @@ public sealed class ZipContainerTests
     [InlineData("images/system.img", "images/system.img")]
     [InlineData("images\\system.img", "images/system.img")]
     [InlineData("images\\sub\\system.img", "images/sub/system.img")]
+    [InlineData(".hidden", ".hidden")]
+    [InlineData("images/.../system.img", "images/.../system.img")]
+    [InlineData("images/a..b", "images/a..b")]
     public void NormalizeEntryPath_RelativeName_ReturnsForwardSeparators(string entryName, string expected)
     {
         var normalized = ZipContainer.NormalizeEntryPath(entryName);
@@ -22,14 +25,22 @@ public sealed class ZipContainerTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
+    [InlineData("/")]
     [InlineData("/boot.img")]
+    [InlineData("//boot.img")]
     [InlineData("\\boot.img")]
     [InlineData("../boot.img")]
     [InlineData("images/../boot.img")]
     [InlineData("images/./boot.img")]
     [InlineData("images//system.img")]
-    [InlineData("C:/boot.img")]
     [InlineData("images/")]
+    [InlineData("images\\")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("./boot.img")]
+    [InlineData("C:/boot.img")]
+    [InlineData("C:\\boot.img")]
+    [InlineData("images/C:boot.img")]
     public void NormalizeEntryPath_UnsafeName_ThrowsArgumentException(string entryName)
     {
         Assert.Throws<ArgumentException>(() => ZipContainer.NormalizeEntryPath(entryName));

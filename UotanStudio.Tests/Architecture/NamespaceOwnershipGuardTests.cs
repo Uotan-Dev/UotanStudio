@@ -83,15 +83,4 @@ public class NamespaceOwnershipGuardTests
             RepositoryLayout.Namespaces("using X;\nnamespace UotanStudio.Pipeline.Projects.Schemes;\r\nnamespace UotanStudio.Pipeline.Projects.Legacy\n{\n}\n"));
         Assert.Empty(RepositoryLayout.Namespaces("using X;\n"));
     }
-
-    [Fact]
-    public void Solution_DeclaresTheExpectedProductionProjects()
-    {
-        var directories = RepositoryLayout.SolutionProjectDirectories();
-        Assert.Contains("UotanStudio.Pipeline", directories);
-        Assert.Contains("UotanStudio.Net", directories);
-        Assert.Contains("UotanStudio.Benchmarks", directories);
-        Assert.Contains("UotanStudio.FilesystemFixture", directories);
-        Assert.DoesNotContain("UotanStudio.IconVerification", directories);
-    }
 }

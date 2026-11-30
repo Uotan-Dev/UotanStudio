@@ -536,6 +536,9 @@ public sealed class DevicePropertyReaderTests
     [InlineData(" 02:51:44 up 7 days,  2:01,  0 users,  load average: 14.22, 14.35, 14.72", "7d2h1m0s")]
     [InlineData(" 02:51:48 up  2:31,  0 users,  load average: 0.30, 0.19, 0.17", "0d2h31m0s")]
     [InlineData(" 07:06:43 up 1 day, 16:11,  0 users,  load average: 14.47, 14.30, 14.34", "1d16h11m0s")]
+    [InlineData("22:28:54 up 10 days, 39 min,  0 users,  load average: 14.78, 14.68, 14.55", "10d0h39m0s")]
+    [InlineData("up 2 hours, 3 min, 4 sec", "0d2h3m4s")]
+    [InlineData("up 1 day, 2 hours, 3 min, 4 sec,  0 users", "1d2h3m4s")]
     [InlineData("9017.51 70122.81", "0d2h30m17s")]
     public void FormatUptime_HarmonyAndProcOutputs_ProduceLocalizedDuration(string output, string expected) =>
         Assert.Equal(expected, DevicePropertyReader.FormatUptime(output, LocalizeCompact));

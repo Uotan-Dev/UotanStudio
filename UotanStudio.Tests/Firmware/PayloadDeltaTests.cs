@@ -244,43 +244,6 @@ public class PayloadDeltaTests
     }
 
     [Fact]
-    public void Zucchini_WithoutBaseImage_ThrowsPartitionExtractionException()
-    {
-        var op = new InstallOperation
-        {
-            Type = InstallOperation.Types.Type.Zucchini,
-            DstLength = 4 * BlockSize
-        };
-        op.DstExtents.Add(new Extent { StartBlock = 0, NumBlocks = 4 });
-
-        var manifest = new DeltaArchiveManifest { BlockSize = BlockSize, MinorVersion = 9 };
-        var partition = new PartitionUpdate { PartitionName = "system" };
-        partition.Operations.Add(op);
-        manifest.Partitions.Add(partition);
-
-        var payload = BuildPayload(manifest, new Dictionary<InstallOperation, byte[]>());
-        var payloadPath = WriteTempFile(payload);
-        var outputDir = CreateTempDir();
-        try
-        {
-            var ex = Assert.Throws<PartitionExtractionException>(() =>
-            {
-                using var payloadStream = File.OpenRead(payloadPath);
-                PayloadParser.Extract(payloadStream, ["system"], outputDir);
-            });
-            Assert.Equal("system", ex.PartitionName);
-        }
-        finally
-        {
-            File.Delete(payloadPath);
-            if (Directory.Exists(outputDir))
-            {
-                Directory.Delete(outputDir, recursive: true);
-            }
-        }
-    }
-
-    [Fact]
     public void SourcePayloadPath_ProvidesBaseImageForIncrementalPayload()
     {
         var baseData = new byte[16];

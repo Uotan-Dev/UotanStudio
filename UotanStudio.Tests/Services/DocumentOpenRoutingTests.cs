@@ -81,8 +81,26 @@ public class DocumentOpenRoutingTests
         var extensionOnly = DocumentFormatPolicy.ResolveMode(path);
         var withHeader = DocumentFormatPolicy.ResolveMode(path, header, detection);
 
-        Assert.Equal(EditorOpenMode.Apk, extensionOnly);
-        Assert.Equal(EditorOpenMode.Apk, withHeader);
+        Assert.Equal(EditorOpenMode.APP, extensionOnly);
+        Assert.Equal(EditorOpenMode.APP, withHeader);
+    }
+
+    [Fact]
+    public void ResolveMode_QQRenamedApk_StaysApplicationPackage()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateZipFirmware(temp, "package.apk.1", "classes.dex");
+        var header = FormatDetector.ReadHeader(path, 65536);
+        FirmwareFormatRegistry.RegisterAll();
+        var detection = FormatDetector.DetectDetailed(path);
+
+        var extensionOnly = DocumentFormatPolicy.ResolveMode(path);
+        var withHeader = DocumentFormatPolicy.ResolveMode(path, header, detection);
+
+        Assert.True(DocumentFormatPolicy.IsApplicationPackage(path));
+        Assert.False(DocumentFormatPolicy.IsApplicationPackage("package.1"));
+        Assert.Equal(EditorOpenMode.APP, extensionOnly);
+        Assert.Equal(EditorOpenMode.APP, withHeader);
     }
 
     private static string CreateZipFirmware(TempDirectory temp, string fileName, params string[] entryNames)

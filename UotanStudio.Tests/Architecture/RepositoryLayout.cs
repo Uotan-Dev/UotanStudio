@@ -130,12 +130,6 @@ internal static partial class RepositoryLayout
         return results;
     }
 
-    internal static string FirstNamespace(string content)
-    {
-        var match = NamespacePattern().Match(content);
-        return match.Success ? match.Groups["name"].Value : string.Empty;
-    }
-
     internal static IReadOnlyList<string> Matches(string relativePath, string content, Regex pattern)
     {
         var matches = new List<string>();

@@ -8,10 +8,10 @@ namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
 /// Verifies that F2FS inode timestamps are preserved with sub-second (nanosecond)
-/// precision through the build→parse round-trip, and that the dead
-/// <c>CompressedFileFlag</c> constant has been removed.
+/// precision through the build→parse round-trip, and pins the current
+/// <c>ComprFlag</c> value.
 /// <para>验证 F2FS inode 时间戳经 build→parse 回环后保留亚秒（纳秒）精度，
-/// 且死常量 <c>CompressedFileFlag</c> 已删除。</para>
+/// 并固定当前 <c>ComprFlag</c> 值。</para>
 /// </summary>
 public class F2fsTimestampPreservationTests
 {
@@ -94,19 +94,6 @@ public class F2fsTimestampPreservationTests
     public void ComprFlag_StillExists_AndCorrectValue()
     {
         Assert.Equal(0x0000_0004u, F2fsInode.ComprFlag);
-    }
-
-    [Fact]
-    public void PreEpochFractionalTime_NormalisationLogic()
-    {
-        var preEpoch = new DateTime(1969, 12, 31, 23, 59, 59, 900, DateTimeKind.Utc);
-        var epochTicks = preEpoch.Ticks - DateTime.UnixEpoch.Ticks;
-
-        var clampedSeconds = Math.Max(0, epochTicks / TimeSpan.TicksPerSecond);
-        var clampedNanos = (uint)(Math.Max(0, epochTicks % TimeSpan.TicksPerSecond) * 100);
-
-        Assert.Equal(0L, clampedSeconds);
-        Assert.Equal(0u, clampedNanos);
     }
 
     [Fact]

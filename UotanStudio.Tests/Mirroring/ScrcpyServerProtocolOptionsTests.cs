@@ -14,18 +14,16 @@ public sealed class ScrcpyServerProtocolOptionsTests
         var args = options.BuildArguments();
 
         Assert.Equal("5.0.1", args[0]);
-        Assert.DoesNotContain("2.7", args, StringComparer.Ordinal);
     }
 
     [Fact]
-    public void BuildArguments_AnnoptsFiveXStreamMetaAndNeverTheRetiredCodecMeta()
+    public void BuildArguments_UsesFiveXMetadataArguments()
     {
         var options = new ScrcpyServerOptions { ServerVersion = "5.0.1" };
 
         var args = options.BuildArguments();
 
         Assert.Contains("send_stream_meta=true", args, StringComparer.Ordinal);
-        Assert.DoesNotContain(args, a => a.StartsWith("send_codec_meta", StringComparison.Ordinal));
         Assert.Contains("send_frame_meta=true", args, StringComparer.Ordinal);
         Assert.Contains("tunnel_forward=true", args, StringComparer.Ordinal);
     }

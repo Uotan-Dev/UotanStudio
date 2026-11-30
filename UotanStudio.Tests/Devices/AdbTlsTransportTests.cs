@@ -11,8 +11,20 @@ using CertificateRequest = System.Security.Cryptography.X509Certificates.Certifi
 
 namespace UotanStudio.Tests.Devices;
 
+/// <summary>Serialises the TLS transport tests: the managed TLS fallback performs blocking I/O on pool threads.
+/// <para>串行化 TLS 传输测试：托管 TLS 回退会在线程池线程上执行阻塞 I/O。</para></summary>
+[CollectionDefinition(AdbTlsTransportTests.CollectionName, DisableParallelization = true)]
+public sealed class AdbTlsTransportCollection
+{
+}
+
+[Collection(AdbTlsTransportTests.CollectionName)]
 public sealed class AdbTlsTransportTests
 {
+    internal const string CollectionName = "ADB TLS transport";
+
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(30);
+
     [Fact]
     public async Task UpgradeToTls_DeviceRebuildsItsCertificateEachHandshake_CompletesBothHandshakes()
     {
@@ -55,10 +67,15 @@ public sealed class AdbTlsTransportTests
     private static async Task<HandshakeObservation> ExchangeAsync(TcpListener listener, int port, RSA hostKey,
         CancellationToken cancellationToken)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(HandshakeTimeout);
         using var clientCertificate = AdbHostCertificate.Create(hostKey);
-        using var transport = new AdbTlsTransport(IPAddress.Loopback.ToString(), port, clientCertificate, 120_000);
-        var accepted = AcceptServerAsync(listener, cancellationToken);
-        await Task.WhenAll(Task.Run(transport.UpgradeToTls, cancellationToken), accepted);
+        using var transport = new AdbTlsTransport(IPAddress.Loopback.ToString(), port, clientCertificate,
+            (int)HandshakeTimeout.TotalMilliseconds);
+        using var serverKey = RSA.Create(2048);
+        using var serverCertificate = CreateServerCertificate(serverKey);
+        var accepted = AcceptServerAsync(listener, serverCertificate, timeout.Token);
+        await Task.WhenAll(Task.Run(transport.UpgradeToTls, timeout.Token), accepted);
 
         Assert.True(transport.IsEncrypted);
         Assert.True(transport.IsConnected);
@@ -68,11 +85,10 @@ public sealed class AdbTlsTransportTests
         return session.Observation;
     }
 
-    private static async Task<ServerSession> AcceptServerAsync(TcpListener listener, CancellationToken cancellationToken)
+    private static async Task<ServerSession> AcceptServerAsync(TcpListener listener, X509Certificate2 serverCertificate,
+        CancellationToken cancellationToken)
     {
         var client = await listener.AcceptTcpClientAsync(cancellationToken);
-        using var serverKey = RSA.Create(2048);
-        using var serverCertificate = CreateServerCertificate(serverKey);
         var clientCertificatePresent = false;
         var ssl = new SslStream(client.GetStream(), leaveInnerStreamOpen: false,
             (_, certificate, _, _) =>

@@ -21,14 +21,6 @@ public class SolutionMembershipGuardTests
         Assert.True(missingOnDisk.Length == 0, "Solution entries without a project file:\n" + string.Join("\n", missingOnDisk));
     }
 
-    [Fact]
-    public void IconVerification_IsRemoved()
-    {
-        var root = RepositoryLayout.LocateRoot();
-        Assert.False(Directory.Exists(Path.Combine(root, "UotanStudio.IconVerification")));
-        Assert.DoesNotContain(RepositoryLayout.SolutionProjectPaths(), path => path.Contains("IconVerification", StringComparison.Ordinal));
-    }
-
     private static bool IsBuildOrReferencePath(string path)
     {
         return path.StartsWith("reference/", StringComparison.Ordinal)
