@@ -113,7 +113,11 @@ public sealed partial class ProjectSession
         var closed = false;
         await RunOperationAsync(async () =>
         {
-            if (_workspace.IsImageOperationRunning) return;
+            if (_workspace.IsImageOperationRunning)
+            {
+                ProjectDiagnostics.Write(ProjectLogLevel.Warn, "Projects", "Close aborted: wait for the image operation before closing the project.");
+                return;
+            }
             if (persistProject && CurrentProjectPath is { } path) await PersistCoreAsync(path, true, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             _workspace.ClearImages();

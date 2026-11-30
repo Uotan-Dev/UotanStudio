@@ -49,6 +49,22 @@ public sealed record DangerousConfirmRequest
 }
 
 /// <summary>
+/// Choice made when the save that runs before shutdown did not complete.
+/// <para>退出前保存未完成时用户的选择。</para>
+/// </summary>
+internal enum CloseFailureChoice
+{
+    /// <summary>Try the save again. <para>重新尝试保存。</para></summary>
+    Retry,
+
+    /// <summary>Close without a completed save. <para>不等待保存完成直接关闭。</para></summary>
+    CloseWithoutSaving,
+
+    /// <summary>Stay open and keep working. <para>留在应用内继续工作。</para></summary>
+    Cancel
+}
+
+/// <summary>
 /// Shows localized message windows without an overlay or owner mask.
 /// <para>显示本地化的消息窗口，不使用遮罩或所有者遮挡。</para>
 /// </summary>
@@ -78,6 +94,35 @@ internal static class DialogService
         // Only "Save" keeps the accent solid fill here; "Discard" renders as a neutral button (Themes/AccentControls.axaml).
         dialog.Classes.Add(UnsavedChangesDialogClass);
         return dialog.ShowDialog<MessageBoxResult>(owner);
+    }
+
+    /// <summary>
+    /// Asks what to do when the save that runs before shutdown did not complete.
+    /// <para>询问退出前保存未完成时应当如何处理。</para>
+    /// </summary>
+    /// <param name="owner">The owner window. <para>所有者窗口。</para></param>
+    /// <param name="message">Localized description of the failure. <para>本地化的失败说明。</para></param>
+    /// <returns>
+    /// The chosen action; closing the window without answering counts as <see cref="CloseFailureChoice.Cancel"/>.
+    /// <para>所选动作；未作答直接关窗时视为 <see cref="CloseFailureChoice.Cancel"/>。</para>
+    /// </returns>
+    internal static async Task<CloseFailureChoice> AskCloseFailureAsync(Window owner, string message)
+    {
+        var language = LanguageService.Instance;
+        var dialog = CreateWindow(language.GetString("Dialog_CloseSaveFailedTitle"), message,
+            MessageBoxIcon.Error, MessageBoxButton.YesNoCancel);
+        dialog.Resources["STRING_MENU_DIALOG_YES"] = language.GetString("Dialog_CloseSaveRetry");
+        dialog.Resources["STRING_MENU_DIALOG_NO"] = language.GetString("Dialog_CloseSaveAnyway");
+        // 与未保存修改提示一致：「放弃保存并关闭」按中性按钮显示，只有「重试」保留主色实心。
+        // Same as the unsaved-changes prompt: "close without saving" renders neutral, only "Retry" keeps the accent fill.
+        dialog.Classes.Add(UnsavedChangesDialogClass);
+        var result = await dialog.ShowDialog<MessageBoxResult>(owner);
+        return result switch
+        {
+            MessageBoxResult.Yes => CloseFailureChoice.Retry,
+            MessageBoxResult.No => CloseFailureChoice.CloseWithoutSaving,
+            _ => CloseFailureChoice.Cancel
+        };
     }
 
     internal static Task<MessageBoxResult> ShowAsync(

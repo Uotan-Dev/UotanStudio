@@ -1331,6 +1331,36 @@ Continue anyway?</value>
   <data name="Dialog_SaveIncomplete" xml:space="preserve">
     <value>Changes remain unsaved. Please check the document and try again.</value>
   </data>
+  <data name="Dialog_CloseSaveFailedTitle" xml:space="preserve">
+    <value>Cannot Save Before Closing</value>
+  </data>
+  <data name="Dialog_CloseSaveFailedMessage" xml:space="preserve">
+    <value>Saving before closing did not finish:
+
+{0}
+
+Retry the save, or close without saving and lose the unsaved changes?</value>
+  </data>
+  <data name="Dialog_CloseSaveTimeoutMessage" xml:space="preserve">
+    <value>Saving before closing did not finish within {0} seconds and may still be running.
+
+Retry the save, or close without saving and lose the unsaved changes?</value>
+  </data>
+  <data name="Dialog_CloseSaveUnknown" xml:space="preserve">
+    <value>The save reported no reason.</value>
+  </data>
+  <data name="Dialog_CloseSaveRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Dialog_CloseSaveAnyway" xml:space="preserve">
+    <value>Close Without Saving</value>
+  </data>
+  <data name="Dialog_CloseConfirmUnavailable" xml:space="preserve">
+    <value>Unsaved changes could not be confirmed because no window was available to ask.</value>
+  </data>
+  <data name="Dialog_CloseSessionBusy" xml:space="preserve">
+    <value>The project session did not close, possibly because an image operation is still running.</value>
+  </data>
   <data name="DangerousConfirm_Title" xml:space="preserve">
     <value>Dangerous operation</value>
   </data>

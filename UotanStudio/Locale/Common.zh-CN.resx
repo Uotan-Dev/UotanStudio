@@ -1320,6 +1320,36 @@
   <data name="Dialog_SaveIncomplete" xml:space="preserve">
     <value>仍有未保存的修改，请检查文档后重试。</value>
   </data>
+  <data name="Dialog_CloseSaveFailedTitle" xml:space="preserve">
+    <value>关闭前无法保存</value>
+  </data>
+  <data name="Dialog_CloseSaveFailedMessage" xml:space="preserve">
+    <value>关闭前的保存未完成：
+
+{0}
+
+要重试保存，还是放弃未保存的修改直接关闭？</value>
+  </data>
+  <data name="Dialog_CloseSaveTimeoutMessage" xml:space="preserve">
+    <value>关闭前的保存在 {0} 秒内仍未完成，可能仍在进行。
+
+要重试保存，还是放弃未保存的修改直接关闭？</value>
+  </data>
+  <data name="Dialog_CloseSaveUnknown" xml:space="preserve">
+    <value>保存没有报告具体原因。</value>
+  </data>
+  <data name="Dialog_CloseSaveRetry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Dialog_CloseSaveAnyway" xml:space="preserve">
+    <value>放弃保存并关闭</value>
+  </data>
+  <data name="Dialog_CloseConfirmUnavailable" xml:space="preserve">
+    <value>无法确认未保存的修改：没有可用的窗口来询问。</value>
+  </data>
+  <data name="Dialog_CloseSessionBusy" xml:space="preserve">
+    <value>工程会话未能关闭，可能仍有镜像操作在进行。</value>
+  </data>
   <data name="DangerousConfirm_Title" xml:space="preserve">
     <value>危险操作</value>
   </data>

@@ -20,7 +20,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     internal Task InitializeAutoSaveAsync() => _autoSave.InitializeAsync();
     internal void AttachMainWindow(Window window) => _autoSave.AttachMainWindow(window);
     internal void ResumeAutoSave() => _autoSave.Resume();
-    internal async Task<bool> FlushAutoSaveAsync()
+    internal async Task<Services.Ui.Workspace.CloseSaveResult> FlushAutoSaveAsync()
     {
         SettingsVM.FlushPendingSave();
         return await _autoSave.SaveOnCloseAsync();

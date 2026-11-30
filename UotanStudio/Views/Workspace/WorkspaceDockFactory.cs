@@ -529,7 +529,7 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
 
         try
         {
-            if (!await DocumentSaveService.ConfirmCloseAsync(dockable))
+            if (await DocumentSaveService.ConfirmCloseAsync(dockable) != CloseConfirmOutcome.Confirmed)
             {
                 return;
             }
@@ -538,7 +538,7 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         }
         catch (Exception ex)
         {
-            LogService.Instance.Write(LogLevel.Error, "Editor", $"Close failed: {ex.Message}");
+            LogService.Instance.Write(LogLevel.Error, "Editor", $"Close failed: {ex}");
         }
         finally
         {

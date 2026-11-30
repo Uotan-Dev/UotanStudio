@@ -356,15 +356,25 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
         catch (Exception ex) { LogService.Instance.Write(LogLevel.Error, "AutoSave", ex.Message); }
     }
 
-    internal async Task SaveSessionAsync()
+    /// <summary>
+    /// Writes the workspace session snapshot when its signature changed.
+    /// <para>会话签名变化时写入工作区会话快照。</para>
+    /// </summary>
+    /// <returns>
+    /// <see langword="true"/> when the snapshot was written, unchanged, or skipped because autosave is inactive;
+    /// <see langword="false"/> when the write threw, so the close path can report it instead of silently losing the session.
+    /// <para>快照已写入、内容未变，或因自动保存未启用而跳过时为 <see langword="true"/>；写入抛异常时为
+    /// <see langword="false"/>，使关闭路径能报告它，而不是静默丢失会话。</para>
+    /// </returns>
+    internal async Task<bool> SaveSessionAsync()
     {
-        if (!_initialized || _projects.IsBusy) return;
+        if (!_initialized || _projects.IsBusy) return true;
         try
         {
             await WaitForDeferredRestoreAsync();
             SaveWindowPlacement();
             var signature = ComputeSessionSignature();
-            if (string.Equals(signature, _lastSessionSignature, StringComparison.Ordinal)) return;
+            if (string.Equals(signature, _lastSessionSignature, StringComparison.Ordinal)) return true;
 
             var documents = WorkspaceSessionCapture.Documents(_workspace.Layout, null);
             var snapshot = new WorkspaceSessionSnapshot
@@ -391,8 +401,13 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
             }
             await AtomicJsonFile.WriteIfChangedAsync(_sessionPath, snapshot, AppSettingsJsonContext.Default.WorkspaceSessionSnapshot);
             _lastSessionSignature = signature;
+            return true;
         }
-        catch (Exception ex) { LogService.Instance.Write(LogLevel.Error, "AutoSave", $"Save workspace failed: {ex.Message}"); }
+        catch (Exception ex)
+        {
+            LogService.Instance.Write(LogLevel.Error, "AutoSave", $"Save workspace session failed: {ex}");
+            return false;
+        }
     }
 
     internal async Task<bool> FlushAsync()
@@ -400,7 +415,7 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
         _timer.Stop();
         try
         {
-            if (!await WaitAndConfirmDocumentsAsync())
+            if (await WaitAndConfirmDocumentsAsync() != CloseConfirmOutcome.Confirmed)
                 return false;
             if (_initialized && _projects.CurrentProjectPath is { Length: > 0 } path)
                 await _projects.PersistToAsync(path, persistPageState: true);
@@ -415,22 +430,57 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
         if (_initialized && !_disposed) _timer.Start();
     }
 
-    internal async Task<bool> SaveOnCloseAsync()
+    /// <summary>
+    /// Saves project and session data for shutdown and reports why the save did not complete.
+    /// <para>为退出保存工程与会话数据，并报告保存未完成的原因。</para>
+    /// </summary>
+    /// <returns>
+    /// A result that separates a user cancellation from a failure, so the window can offer a retry or an explicit
+    /// force-close instead of staying open silently.
+    /// <para>区分用户取消与失败的结果，使窗口可以提示重试或显式强制关闭，而不是静默留在原地。</para>
+    /// </returns>
+    internal async Task<CloseSaveResult> SaveOnCloseAsync()
     {
         _timer.Stop();
-        if (!await WaitAndConfirmDocumentsAsync())
+        var confirm = await WaitAndConfirmDocumentsAsync();
+        if (confirm == CloseConfirmOutcome.Declined)
         {
             Resume();
-            return false;
+            return CloseSaveResult.Cancelled;
         }
-        SaveWindowPlacement();
-        if (_initialized)
+
+        if (confirm == CloseConfirmOutcome.Unavailable)
+            return CloseSaveResult.Failed(LanguageService.Instance.GetString("Dialog_CloseConfirmUnavailable"));
+
+        try
         {
-            if (_projects.CurrentProjectPath is { Length: > 0 } path)
-                await _projects.PersistToAsync(path);
-            await SaveSessionAsync();
+            SaveWindowPlacement();
+            if (_initialized)
+            {
+                if (_projects.CurrentProjectPath is { Length: > 0 } path)
+                    await _projects.PersistToAsync(path);
+                if (!await SaveSessionAsync())
+                {
+                    // 会话快照写不进去不该阻止关闭，但必须在退出前留下可见记录，否则下次启动只会「什么都没恢复」。
+                    // A failed session write must not block closing, but it has to leave a visible record before exit.
+                    LogService.Instance.Write(LogLevel.Error, "AutoSave",
+                        "Close save: the workspace session could not be written; the next launch may not restore the workspace.");
+                    LogService.Instance.FlushFileLog();
+                }
+                if (!string.IsNullOrEmpty(_projects.CurrentProjectPath) && !await _projects.CloseAfterSaveAsync())
+                    return CloseSaveResult.Failed(LanguageService.Instance.GetString("Dialog_CloseSessionBusy"));
+            }
+
+            return CloseSaveResult.Saved;
         }
-        return string.IsNullOrEmpty(_projects.CurrentProjectPath) || await _projects.CloseAfterSaveAsync();
+        catch (Exception ex)
+        {
+            // 关闭路径上的异常此前只写 ex.Message 且留在缓冲里，窗口不关也没有任何可见记录。
+            // This path used to log ex.Message into a buffered sink, so a failed close left no visible trace.
+            LogService.Instance.Write(LogLevel.Error, "AutoSave", $"Close save failed: {ex}");
+            LogService.Instance.FlushFileLog();
+            return CloseSaveResult.Failed(ex.Message);
+        }
     }
 
     /// <summary>
@@ -438,10 +488,11 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
     /// <para>先等待进行中的工作结束再提示，确认之前不发起任何保存。</para>
     /// </summary>
     /// <returns>
-    /// True when each dirty document's confirmation was accepted.
-    /// <para>每个脏文档的确认均被接受时为真。</para>
+    /// <see cref="CloseConfirmOutcome.Confirmed"/> when each dirty document's confirmation was accepted; otherwise
+    /// the reason the confirmation stopped.
+    /// <para>每个脏文档的确认均被接受时为 <see cref="CloseConfirmOutcome.Confirmed"/>；否则给出确认中止的原因。</para>
     /// </returns>
-    private async Task<bool> WaitAndConfirmDocumentsAsync()
+    private async Task<CloseConfirmOutcome> WaitAndConfirmDocumentsAsync()
     {
         await _coordinator.WaitForIdleAsync();
         await _projects.WaitForIdleAsync();
