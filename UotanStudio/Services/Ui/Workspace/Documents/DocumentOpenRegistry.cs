@@ -178,14 +178,14 @@ internal static class DocumentOpenRegistry
         new()
         {
             Kind = "Apk",
-            Mode = EditorOpenMode.Apk,
-            ViewModelType = typeof(ApkEditorViewModel),
+            Mode = EditorOpenMode.APP,
+            ViewModelType = typeof(APPEditorViewModel),
             LocaleKey = "Explorer_OpenAsApplication",
             MenuOrder = 5,
             IconKind = AppIconKind.Android,
             Probe = static r => DocumentFormatPolicy.IsApplicationPackage(r.Path),
-            Open = static (w, r) => w.OpenApkAsync(r.Path!, r.Activate),
-            GetPath = vm => ((ApkEditorViewModel)vm).FilePath,
+            Open = static (w, r) => w.OpenAPPAsync(r.Path!, r.Activate),
+            GetPath = vm => ((APPEditorViewModel)vm).FilePath,
         },
         new()
         {
@@ -416,6 +416,28 @@ internal static class DocumentOpenRegistry
     public static DocumentOpenDescriptor? ByInstance(object dockable) =>
         _descriptors.FirstOrDefault(d => d.ViewModelType.IsInstanceOfType(dockable));
 
+    /// <summary>
+    /// Reads the load or parse error recorded by a registered editor document, when it exposes one.
+    /// <para>读取已登记编辑器文档记录的载入或解析错误（若该编辑器提供此状态）。</para>
+    /// </summary>
+    /// <param name="dockable">The document instance to inspect. <para>待检查的文档实例。</para></param>
+    /// <returns>The recorded error text, or <see langword="null"/> when the editor has no error surface.
+    /// <para>记录的错误文本；编辑器未提供错误状态时为 <see langword="null"/>。</para></returns>
+    internal static string? LoadError(object dockable) => dockable switch
+    {
+        APPEditorViewModel apk => apk.CompileError,
+        ArscEditorViewModel arsc => arsc.CompileError,
+        ManifestEditorViewModel manifest => manifest.CompileError,
+        DexEditorViewModel dex => dex.CompileError,
+        DtbEditorViewModel dtb => dtb.CompileError,
+        QcnEditorViewModel qcn => qcn.CompileError,
+        PartitionEditorViewModel partition => partition.CompileError,
+        RockchipConfigEditorViewModel rockchip => rockchip.CompileError,
+        QualcommImageViewModel qualcomm => qualcomm.HasError ? qualcomm.ErrorMessage : string.Empty,
+        FileViewModel file => file.CompileError,
+        _ => null,
+    };
+
     /// <summary>Automatic-mode format routing: evaluates the detection predicates in priority order and returns the first matching mode, degrading to extension-only routing without a header sample.
     /// <para>自动模式格式路由：按优先级顺序判定检测谓词，取首个命中规则的打开方式；无头部样本时退化为扩展名路由。</para></summary>
     /// <param name="path">A file name or full path.<para>文件名或完整路径。</para></param>
@@ -461,7 +483,7 @@ internal static class DocumentOpenRegistry
     [
         // Application containers must outrank format detection: their ZIP magic is otherwise
         // claimed by a firmware handler and would open the firmware metadata view.
-        new(EditorOpenMode.Apk, static (path, _, _, _) =>
+        new(EditorOpenMode.APP, static (path, _, _, _) =>
             DocumentFormatPolicy.IsApplicationPackage(path)),
 
         // A JAR is a ZIP container holding classes*.dex, but the generic ZIP handler reports it as an
@@ -557,7 +579,7 @@ internal static class DocumentOpenRegistry
         new(EditorOpenMode.Dtb, static (_, _, _, extension) => extension.Value == EditorOpenMode.Dtb),
         new(EditorOpenMode.Dex, static (_, _, _, extension) => extension.Value == EditorOpenMode.Dex),
         new(EditorOpenMode.Arsc, static (_, _, _, extension) => extension.Value == EditorOpenMode.Arsc),
-        new(EditorOpenMode.Apk, static (_, _, _, extension) => extension.Value == EditorOpenMode.Apk),
+        new(EditorOpenMode.APP, static (_, _, _, extension) => extension.Value == EditorOpenMode.APP),
         new(EditorOpenMode.Qcn, static (_, _, _, extension) => extension.Value == EditorOpenMode.Qcn),
         new(EditorOpenMode.RockchipConfig, static (_, _, _, extension) => extension.Value == EditorOpenMode.RockchipConfig),
         new(EditorOpenMode.FileSystem, static (_, _, _, extension) => extension.Value == EditorOpenMode.FileSystem),
@@ -641,7 +663,7 @@ internal static class DocumentOpenRegistry
 
         if (DocumentFormatPolicy.IsApplicationPackage(path))
         {
-            return EditorOpenMode.Apk;
+            return EditorOpenMode.APP;
         }
 
         if (DocumentFormatPolicy.IsQcnExtension(ext))
