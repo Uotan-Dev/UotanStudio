@@ -36,6 +36,17 @@ public static class Adler32
         Avx512BW.IsSupported || Avx2.IsSupported || (Sse2.IsSupported && Ssse3.IsSupported) || AdvSimd.IsSupported;
 
     /// <summary>
+    /// Reports whether at least one vector family the algorithm can use is permitted by the current process ceiling.
+    /// <para>报告当前进程上限是否允许至少一种本算法可用的向量指令族。</para>
+    /// </summary>
+    /// <returns><see langword="true"/> when a vector path may run. <para>可以运行向量路径时为 <see langword="true"/>。</para></returns>
+    private static bool ComputeVectorizedIsAllowed()
+        => (Avx512BW.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx512))
+        || (Avx2.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx2))
+        || (Sse2.IsSupported && Ssse3.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Ssse3))
+        || (AdvSimd.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.AdvSimd));
+
+    /// <summary>
     /// The signed byte weights for the low 16 bytes of a 32-byte block, <c>32</c> down to <c>17</c>.
     /// <para>32 字节块低 16 字节的有符号权重，从 <c>32</c> 递减到 <c>17</c>。</para>
     /// </summary>
@@ -134,7 +145,7 @@ public static class Adler32
     /// </returns>
     public static uint Compute(ReadOnlySpan<byte> data)
     {
-        if (CanVectorize && data.Length >= MinimumVectorizedBytes)
+        if (CanVectorize && data.Length >= MinimumVectorizedBytes && ComputeVectorizedIsAllowed())
         {
             return ComputeVectorized(data);
         }
@@ -180,9 +191,15 @@ public static class Adler32
         }
 
         var added = Compute(data);
-        var carry = (long)(previousResult & 0xFFFF) - 1;
+
+        // <c>a</c> is reduced modulo <see cref="Mod"/>, so zero is a legal packed lane. Subtracting one in the
+        // modular domain avoids a negative dividend: C# keeps the sign of a remainder, and a negative low lane
+        // would set every upper bit once the two halves are combined. 域内减法保持被除数为非负：C# 的余数保留
+        // 被除数符号，负的低半部在拼装时会把所有高位都置一。
+        var previousA = previousResult & 0xFFFF;
+        var carry = previousA == 0 ? Mod - 1 : previousA - 1;
         var low = ((added & 0xFFFF) + carry) % Mod;
-        var high = ((added >> 16) + (previousResult >> 16) + (long)data.Length * carry) % Mod;
+        var high = ((added >> 16) + (previousResult >> 16) + (ulong)data.Length * carry) % Mod;
         return (uint)((high << 16) | low);
     }
 
@@ -225,22 +242,22 @@ public static class Adler32
     /// <para>数据的 Adler-32 值，任意长度下都与 <see cref="ComputeScalar"/> 相同。</para></returns>
     internal static uint ComputeVectorized(ReadOnlySpan<byte> data)
     {
-        if (Avx512BW.IsSupported)
+        if (Avx512BW.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx512))
         {
             return ComputeAvx512Bw(data);
         }
 
-        if (Avx2.IsSupported)
+        if (Avx2.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx2))
         {
             return ComputeAvx2(data);
         }
 
-        if (Sse2.IsSupported && Ssse3.IsSupported)
+        if (Sse2.IsSupported && Ssse3.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Ssse3))
         {
             return ComputeSsse3(data);
         }
 
-        if (AdvSimd.IsSupported)
+        if (AdvSimd.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.AdvSimd))
         {
             return ComputeAdvSimd(data);
         }

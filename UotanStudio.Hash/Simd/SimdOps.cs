@@ -527,6 +527,46 @@ public static class SimdOps
     /// <summary>Returns the scalar loop when either fallback switch is set; otherwise the selected kernel.
     /// <para>任一回退开关打开时返回标量循环，否则返回所选内核。</para></summary>
     /// <returns>The kernel used by the public entry points.<para>公共入口使用的内核。</para></returns>
+    /// <summary>
+    /// Reports whether the process-wide instruction-set ceiling permits an algorithm-level kernel of the given family.
+    /// Algorithm-specific SIMD paths (Adler32, CRC, AVB FEC, NV12) keep their own dispatch but must honour this ceiling
+    /// so the settings page reflects their real behaviour.
+    /// <para>报告进程级指令族上限是否允许给定族的算法级内核。Adler32、CRC、AVB FEC 与 NV12 保留各自分派，
+    /// 但必须遵守该上限，使设置页与实际行为一致。</para>
+    /// </summary>
+    /// <param name="family">The family required by the candidate kernel. <para>候选内核要求的指令族。</para></param>
+    /// <returns><see langword="true"/> when the kernel may run. <para>内核可以运行时为 <see langword="true"/>。</para></returns>
+    public static bool IsFamilyAllowed(SimdIsa family)
+    {
+        if (ForceSoftwareFallback || ProcessSoftwareFallback)
+        {
+            return false;
+        }
+
+        var ceiling = s_processIsaCeiling;
+        if (ceiling == SimdIsa.None)
+        {
+            return true;
+        }
+
+        var familyIndex = -1;
+        var ceilingIndex = -1;
+        for (var index = 0; index < DispatchOrder.Count; index++)
+        {
+            if (DispatchOrder[index] == family)
+            {
+                familyIndex = index;
+            }
+
+            if (DispatchOrder[index] == ceiling)
+            {
+                ceilingIndex = index;
+            }
+        }
+
+        return familyIndex >= 0 && ceilingIndex >= 0 && familyIndex >= ceilingIndex;
+    }
+
     private static SimdKernel CurrentKernel() => DispatchingKernel;
 
     /// <summary>Selects the widest kernel the processor and runtime can execute. On LoongArch64 and RiscV64 the JIT

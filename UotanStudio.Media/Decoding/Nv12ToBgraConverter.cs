@@ -23,6 +23,61 @@ namespace UotanStudio.Media.Decoding;
 /// </remarks>
 public static unsafe class Nv12ToBgraConverter
 {
+    /// <summary>
+    /// Process-wide switches that let the host mirror its hardware-acceleration ceiling without adding a project
+    /// reference to this zero-dependency library.
+    /// <para>进程级开关，让宿主镜像其硬件加速上限，而无需让这个零依赖库新增项目引用。</para>
+    /// </summary>
+    /// <remarks>
+    /// The host republishes its choice here whenever <c>Hash.Simd.SimdOps.ProcessIsaCeiling</c> or
+    /// <c>Hash.Simd.SimdOps.ProcessSoftwareFallback</c> changes. A family is allowed when there is no ceiling and no
+    /// software fallback, or when it is at or after the ceiling in <c>Hash.Simd.SimdOps.DispatchOrder</c>. The mapping
+    /// lives in the host because this project cannot reference the hash library; the converter only reads the resulting
+    /// booleans and every SIMD kernel hands its remainder to the same scalar loop, so a closed gate never changes bytes.
+    /// <para>宿主在 <c>Hash.Simd.SimdOps.ProcessIsaCeiling</c> 或 <c>Hash.Simd.SimdOps.ProcessSoftwareFallback</c> 变化时
+    /// 把选择重新发布到这里。未设上限且未强制软件回退时允许全部指令族；否则仅允许在
+    /// <c>Hash.Simd.SimdOps.DispatchOrder</c> 中位于上限位置或其后的指令族。映射由宿主负责，因为本项目不能引用哈希库；
+    /// 转换器只读取映射后的布尔值，且每个 SIMD 内核都把剩余像素交给同一标量循环，因此关闭门控不会改变输出字节。</para>
+    /// </remarks>
+    public static class SimdGate
+    {
+        /// <summary>Forces every conversion to the scalar path, matching the host's software-fallback switches.
+        /// <para>强制所有转换走标量路径，对应宿主的软件回退开关。</para></summary>
+        public static bool SoftwareFallback { get; set; }
+
+        /// <summary>Whether the AVX2 pixel kernel may run, provided SSSE3 is also allowed for chroma expansion.
+        /// <para>是否允许运行 AVX2 像素内核；色度展开还要求 SSSE3 同时被允许。</para></summary>
+        public static bool AllowAvx2 { get; set; } = true;
+
+        /// <summary>Whether the SSSE3 chroma precompute may run, provided SSE2 is also allowed for packing.
+        /// <para>是否允许运行 SSSE3 色度预计算；打包还要求 SSE2 同时被允许。</para></summary>
+        public static bool AllowSsse3 { get; set; } = true;
+
+        /// <summary>Whether the SSE2 chroma averaging kernel may run.
+        /// <para>是否允许运行 SSE2 色度平均内核。</para></summary>
+        public static bool AllowSse2 { get; set; } = true;
+
+        /// <summary>Whether the portable 128-bit pixel kernel may run.
+        /// <para>是否允许运行可移植 128 位像素内核。</para></summary>
+        public static bool AllowVector128 { get; set; } = true;
+
+        /// <summary>Gets whether the AVX2 kernel is currently permitted, including its SSSE3 dependency.
+        /// <para>获取当前是否允许 AVX2 内核，包括其 SSSE3 依赖。</para></summary>
+        internal static bool MayUseAvx2 => !SoftwareFallback && AllowAvx2 && AllowSsse3;
+
+        /// <summary>Gets whether the 128-bit pixel kernel is currently permitted.
+        /// <para>获取当前是否允许 128 位像素内核。</para></summary>
+        internal static bool MayUseVector128 => !SoftwareFallback && AllowVector128;
+
+        /// <summary>Gets whether the SSSE3 chroma precompute is currently permitted, including its SSE2 dependency.
+        /// <para>获取当前是否允许 SSSE3 色度预计算，包括其 SSE2 依赖。</para></summary>
+        internal static bool MayUseSsse3 => !SoftwareFallback && AllowSsse3 && AllowSse2;
+
+        /// <summary>Gets whether the SSE2 chroma averaging kernel is currently permitted.
+        /// <para>获取当前是否允许 SSE2 色度平均内核。</para></summary>
+        internal static bool MayUseSse2 => !SoftwareFallback && AllowSse2;
+    }
+
     /// <summary>Shuffle mask that gathers the even chroma bytes (Cb) into the low half of a register.
     /// <para>把偶数位置的色度字节（Cb）收集到寄存器低半部的洗牌掩码。</para></summary>
     private static readonly Vector128<byte> EvenBytesMask = Vector128.Create(
@@ -157,6 +212,10 @@ public static unsafe class Nv12ToBgraConverter
     private static void ConvertCore(byte* src, byte* dst, int width, int height, int nv12Stride, int dstStride, VideoColorMatrix matrix, VideoColorRange range)
     {
         var coefficients = Nv12ConversionTable.For(matrix, range);
+        var allowAvx2 = SimdGate.MayUseAvx2;
+        var allowVector128 = SimdGate.MayUseVector128;
+        var allowSsse3 = SimdGate.MayUseSsse3;
+        var allowSse2 = SimdGate.MayUseSse2;
         int yOffset = coefficients.LumaOffset, yScale = coefficients.LumaScale;
         var red = coefficients.RedFromChromaRed;
         var greenU = -coefficients.GreenFromChromaBlue;
@@ -214,7 +273,7 @@ public static unsafe class Nv12ToBgraConverter
                         }
                         else
                         {
-                            PrecomputeChromaRow(uvPlane + (long)chromaRow * nv12Stride, upperCb, upperCr, chromaWidth, nv12Stride);
+                            PrecomputeChromaRow(uvPlane + (long)chromaRow * nv12Stride, upperCb, upperCr, chromaWidth, nv12Stride, allowSsse3);
                             cachedUpper = chromaRow;
                         }
                     }
@@ -226,18 +285,18 @@ public static unsafe class Nv12ToBgraConverter
                         var nextChromaRow = chromaRow + 1 < chromaRows ? chromaRow + 1 : chromaRow;
                         if (cachedLower != nextChromaRow)
                         {
-                            PrecomputeChromaRow(uvPlane + (long)nextChromaRow * nv12Stride, lowerCb, lowerCr, chromaWidth, nv12Stride);
+                            PrecomputeChromaRow(uvPlane + (long)nextChromaRow * nv12Stride, lowerCb, lowerCr, chromaWidth, nv12Stride, allowSsse3);
                             cachedLower = nextChromaRow;
                         }
-                        BlendChromaRows(upperCb, lowerCb, blendedCb, chromaWidth);
-                        BlendChromaRows(upperCr, lowerCr, blendedCr, chromaWidth);
+                        BlendChromaRows(upperCb, lowerCb, blendedCb, chromaWidth, allowSse2);
+                        BlendChromaRows(upperCr, lowerCr, blendedCr, chromaWidth, allowSse2);
                         rowCb = blendedCb;
                         rowCr = blendedCr;
                     }
 
                     var dstRow = dst + (long)row * dstStride;
                     var col = 0;
-                    if (Avx2.IsSupported)
+                    if (allowAvx2 && Avx2.IsSupported)
                     {
                         for (; col <= width - 8; col += 8)
                         {
@@ -257,7 +316,7 @@ public static unsafe class Nv12ToBgraConverter
                         }
                     }
 
-                    if (Vector128.IsHardwareAccelerated)
+                    if (allowVector128 && Vector128.IsHardwareAccelerated)
                     {
                         for (; col <= width - 4; col += 4)
                         {
@@ -320,11 +379,13 @@ public static unsafe class Nv12ToBgraConverter
     /// <param name="chromaWidth">Number of chroma cells to produce. <para>要生成的色度单元数。</para></param>
     /// <param name="rowStride">Row pitch in bytes of the chroma plane, used to bound the vector reads.
     /// <para>色度平面的行距（字节），用于界定向量读取范围。</para></param>
+    /// <param name="allowSsse3">Whether the SSSE3 kernel may run; otherwise every cell uses the scalar recurrence.
+    /// <para>是否允许运行 SSSE3 内核；否则所有色度单元都走标量递推。</para></param>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static void PrecomputeChromaRow(byte* row, byte* destinationCb, byte* destinationCr, int chromaWidth, int rowStride)
+    private static void PrecomputeChromaRow(byte* row, byte* destinationCb, byte* destinationCr, int chromaWidth, int rowStride, bool allowSsse3)
     {
         var cell = 0;
-        if (Ssse3.IsSupported)
+        if (allowSsse3 && Ssse3.IsSupported)
         {
             var vectorCells = chromaWidth - 9;
             var pitchCells = (rowStride - 18) >> 1;
@@ -376,11 +437,13 @@ public static unsafe class Nv12ToBgraConverter
     /// <param name="lower">Horizontally precomputed row of the next chroma row. <para>下一条色度行的水平预计算结果。</para></param>
     /// <param name="destination">Blended value per cell. <para>每个色度单元的混合结果。</para></param>
     /// <param name="chromaWidth">Number of chroma cells in both rows. <para>两条行的色度单元数。</para></param>
+    /// <param name="allowSse2">Whether the SSE2 averaging kernel may run; otherwise every cell uses the scalar average.
+    /// <para>是否允许运行 SSE2 平均内核；否则所有色度单元都走标量平均。</para></param>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static void BlendChromaRows(byte* upper, byte* lower, byte* destination, int chromaWidth)
+    private static void BlendChromaRows(byte* upper, byte* lower, byte* destination, int chromaWidth, bool allowSse2)
     {
         var cell = 0;
-        if (Sse2.IsSupported)
+        if (allowSse2 && Sse2.IsSupported)
         {
             for (; cell + 16 <= chromaWidth; cell += 16)
             {

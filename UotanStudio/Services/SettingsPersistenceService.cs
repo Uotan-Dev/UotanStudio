@@ -46,8 +46,7 @@ public class AppSettings : IJsonOnDeserialized
     /// </summary>
     private void ApplyHardwareAccelerationPolicy()
     {
-        Hash.Simd.SimdOps.ProcessSoftwareFallback = UseSoftwareFallback;
-        Hash.Simd.SimdOps.ProcessIsaCeiling = IsaCeiling;
+        Services.HardwareAcceleration.HardwareAccelerationService.ApplyPolicy(IsaCeiling, UseSoftwareFallback);
     }
 
     /// <summary>

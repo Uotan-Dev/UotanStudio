@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.Arm;
+using System.Runtime.Intrinsics.X86;
+using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Hash.Crc32Register;
 
@@ -20,6 +23,11 @@ namespace UotanStudio.Hash.Crc32Register;
 /// <c>System.IO.Hashing.Crc32</c>, and a continued register (any other seed) of at least 128 KiB reaches the same
 /// hardware path through the linearity of the CRC update: <c>C(seed, data) == ~Crc32(data) ^ C(~seed, zeros^len)</c>,
 /// where the zero-run term advances the complemented seed through a 32×32 GF(2) matrix power cached by length.
+/// That matrix-vector product, and the matrix composition used to build the cached power, use PCLMULQDQ
+/// carry-less multiplication when the processor reports it and <see cref="SimdOps.IsFamilyAllowed"/> permits the
+/// SSE4.2 family; otherwise the identical scalar parity loop runs. Every hardware path is gated by
+/// <see cref="SimdOps.IsFamilyAllowed"/>: a ceiling below <see cref="SimdIsa.ArmCrc"/> or
+/// <see cref="SimdIsa.Sse42"/>, or either software fallback switch, selects the slice-by-8 table walk.
 /// Everything else keeps the eight-table loop that consumes eight bytes per iteration (slice-by-8) and falls back to
 /// the byte-at-a-time table for the trailing remainder, so the register semantics stay identical for every length
 /// and seed.
@@ -27,8 +35,11 @@ namespace UotanStudio.Hash.Crc32Register;
 /// 其他处理器上，初值 <c>0xFFFF_FFFF</c> 且长度不少于 512 字节的区间先取反再转发给硬件加速的
 /// <c>System.IO.Hashing.Crc32</c>；其余 seed 的续算只要达到 128 KiB 也经 CRC 更新的线性性到达同一硬件路径：
 /// <c>C(seed, data) == ~Crc32(data) ^ C(~seed, zeros^len)</c>，其中零串项把取反后的 seed 经 32×32 GF(2)
-/// 矩阵幂推进（按长度缓存）。其余情况仍走 8 张 256 项表的热循环（每轮消费 8 字节，slice-by-8），
-/// 尾部余数字节回退到逐字节查表，因此任意长度与初值下的寄存器语义完全一致。</para>
+/// 矩阵幂推进（按长度缓存）。该矩阵向量乘以及构造缓存幂所用的矩阵复合，在处理器支持 PCLMULQDQ 且
+/// <see cref="SimdOps.IsFamilyAllowed"/> 允许 SSE4.2 族时使用无进位乘法；否则运行逐位等价的标量奇偶循环。
+/// 所有硬件路径都受 <see cref="SimdOps.IsFamilyAllowed"/> 约束：上限低于 <see cref="SimdIsa.ArmCrc"/> 或
+/// <see cref="SimdIsa.Sse42"/>，或任一软件回退开关打开时改走 slice-by-8 查表路径。其余情况仍走 8 张 256 项表的
+/// 热循环（每轮消费 8 字节，slice-by-8），尾部余数字节回退到逐字节查表，因此任意长度与初值下的寄存器语义完全一致。</para>
 /// </remarks>
 public static class Crc32Register
 {
@@ -46,9 +57,22 @@ public static class Crc32Register
 
     private static ZeroMatrixCache? _cachedZeroMatrix;
 
+    private sealed class ZeroMatrix
+    {
+        internal ZeroMatrix(uint[] rows, uint[] packed)
+        {
+            Rows = rows;
+            Packed = packed;
+        }
+
+        internal uint[] Rows { get; }
+
+        internal uint[] Packed { get; }
+    }
+
     private sealed class ZeroMatrixCache
     {
-        internal ZeroMatrixCache(long length, uint[] matrix)
+        internal ZeroMatrixCache(long length, ZeroMatrix matrix)
         {
             Length = length;
             Matrix = matrix;
@@ -56,7 +80,7 @@ public static class Crc32Register
 
         internal long Length { get; }
 
-        internal uint[] Matrix { get; }
+        internal ZeroMatrix Matrix { get; }
     }
 
     /// <summary>Computes the CRC-32 of the data starting from <paramref name="seed"/> (register semantics, no final XOR).
@@ -69,9 +93,16 @@ public static class Crc32Register
     /// <para>消费完数据后的 CRC-32 寄存器值。</para></returns>
     public static uint Compute(ReadOnlySpan<byte> data, uint seed)
     {
-        if (Crc32.IsSupported)
+        if (Crc32.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.ArmCrc))
         {
             return ComputeArm(data, seed);
+        }
+
+        var hardwareCrcAllowed = (!Crc32.IsSupported || SimdOps.IsFamilyAllowed(SimdIsa.ArmCrc))
+            && (!Sse42.IsSupported || SimdOps.IsFamilyAllowed(SimdIsa.Sse42));
+        if (!hardwareCrcAllowed)
+        {
+            return ComputeSoftware(data, seed);
         }
 
         if (seed == AllOnesSeed && data.Length >= HardwareFastPathMinimumLength)
@@ -168,9 +199,10 @@ public static class Crc32Register
 
     /// <summary>
     /// Advances a register over a run of zero bytes by applying the length-cached GF(2) matrix power, which is the
-    /// linear half of the CRC update — the term that lets a continued seed reuse the hardware path.
+    /// linear half of the CRC update — the term that lets a continued seed reuse the hardware path. The matrix
+    /// product uses PCLMULQDQ when available and allowed, and the scalar parity loop otherwise.
     /// <para>通过按长度缓存的 GF(2) 矩阵幂把寄存器推进一段零字节，即 CRC 更新的线性部分——正是让续算 seed 复用
-    /// 硬件路径的那一项。</para>
+    /// 硬件路径的那一项。矩阵乘在可用且允许时使用 PCLMULQDQ，否则走标量奇偶循环。</para>
     /// </summary>
     /// <param name="value">Register value to advance. <para>待推进的寄存器值。</para></param>
     /// <param name="length">Number of zero bytes. <para>零字节的个数。</para></param>
@@ -183,29 +215,67 @@ public static class Crc32Register
             return value;
         }
 
-        var matrix = ObtainZeroMatrix(length);
-        var result = 0u;
-        var bits = value;
-        while (bits != 0)
-        {
-            result ^= matrix[BitOperations.TrailingZeroCount(bits)];
-            bits &= bits - 1;
-        }
-
-        return result;
+        return ApplyLinear(ObtainZeroMatrix(length), value);
     }
 
     /// <summary>
-    /// Returns the zero-run advance matrix for the given length, memoizing the most recent power because callers
+    /// Applies a cached GF(2) operator to a 32-bit vector. With PCLMULQDQ the two bit-reversed packed columns in each
+    /// 64-bit half are multiplied by the vector in one carry-less product; bits 31 and 63 of that product carry the two
+    /// result bits. The scalar branch XORs the rows indexed by the set bits of <paramref name="value"/>, which is the
+    /// same linear map and therefore produces bit-identical results.
+    /// <para>把缓存的 GF(2) 算子作用到 32 位向量。PCLMULQDQ 路径把两个按位反转的打包列放入 64 位半字，一次无进位
+    /// 乘积同时给出两行点积，乘积的第 31 与第 63 位即两个结果位。标量分支对 <paramref name="value"/> 置位索引的
+    /// 各行做异或，二者是同一线性映射，结果逐位一致。</para>
+    /// </summary>
+    /// <param name="matrix">Cached operator with row and packed-column views. <para>带行视图与打包列视图的缓存算子。</para></param>
+    /// <param name="value">Vector to transform. <para>待变换的向量。</para></param>
+    /// <returns>The transformed 32-bit vector. <para>变换后的 32 位向量。</para></returns>
+    private static uint ApplyLinear(ZeroMatrix matrix, uint value)
+    {
+        if (Pclmulqdq.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Sse42))
+        {
+            var vector = Vector128.Create((ulong)value);
+            var result = 0u;
+            for (var pair = 0; pair < MatrixRows; pair += 2)
+            {
+                var encoded = Vector128.Create((ulong)matrix.Packed[pair] | ((ulong)matrix.Packed[pair + 1] << 32));
+                var product = Pclmulqdq.CarrylessMultiply(vector, encoded, 0x00);
+                if (((product.GetElement(0) >> 31) & 1) != 0)
+                {
+                    result |= 1u << pair;
+                }
+
+                if (((product.GetElement(0) >> 63) & 1) != 0)
+                {
+                    result |= 1u << (pair + 1);
+                }
+            }
+
+            return result;
+        }
+
+        var scalar = 0u;
+        var bits = value;
+        while (bits != 0)
+        {
+            scalar ^= matrix.Rows[BitOperations.TrailingZeroCount(bits)];
+            bits &= bits - 1;
+        }
+
+        return scalar;
+    }
+
+    /// <summary>
+    /// Returns the zero-run advance operator for the given length, memoizing the most recent power because callers
     /// continue block-shaped data whose lengths repeat. The cached entry is published as one immutable snapshot
     /// through a single field, so concurrent callers never pair one length with another length's matrix.
-    /// <para>返回给定长度的零串推进矩阵并记忆最近一次结果，因为调用方按固定块长续算，长度高度重复。缓存条目以
+    /// <para>返回给定长度的零串推进算子并记忆最近一次结果，因为调用方按固定块长续算，长度高度重复。缓存条目以
     /// 不可变快照形式经单个字段原子发布，并发调用方不会把一个长度配上另一个长度的矩阵。</para>
     /// </summary>
     /// <param name="length">Number of zero bytes; must be positive. <para>零字节的个数；必须为正。</para></param>
-    /// <returns>The matrix whose row <c>i</c> is the register <c>1 &lt;&lt; i</c> after that many zero bytes.
-    /// <para>行 <c>i</c> 为寄存器 <c>1 &lt;&lt; i</c> 推进相应零字节后的矩阵。</para></returns>
-    private static uint[] ObtainZeroMatrix(long length)
+    /// <returns>The operator whose row <c>i</c> is the register <c>1 &lt;&lt; i</c> after that many zero bytes.
+    /// <para>行 <c>i</c> 为寄存器 <c>1 &lt;&lt; i</c> 推进相应零字节后的算子。</para></returns>
+    private static ZeroMatrix ObtainZeroMatrix(long length)
     {
         var cached = Volatile.Read(ref _cachedZeroMatrix);
         if (cached is not null && cached.Length == length)
@@ -225,22 +295,22 @@ public static class Crc32Register
     /// 对数级的矩阵乘法次数。</para>
     /// </summary>
     /// <param name="length">Number of zero bytes; must be positive. <para>零字节的个数；必须为正。</para></param>
-    /// <returns>The composed advance matrix. <para>复合后的推进矩阵。</para></returns>
-    private static uint[] BuildZeroMatrix(long length)
+    /// <returns>The composed advance operator. <para>复合后的推进算子。</para></returns>
+    private static ZeroMatrix BuildZeroMatrix(long length)
     {
-        var result = IdentityMatrix();
-        var factor = OneByteZeroAdvanceMatrix();
+        var result = IdentityZeroMatrix();
+        var factor = OneByteZeroMatrix();
         while (length > 0)
         {
             if ((length & 1) != 0)
             {
-                result = MatrixCompose(result, factor);
+                result = ComposeZeroMatrices(result, factor);
             }
 
             length >>= 1;
             if (length > 0)
             {
-                factor = MatrixCompose(factor, factor);
+                factor = ComposeZeroMatrices(factor, factor);
             }
         }
 
@@ -252,59 +322,95 @@ public static class Crc32Register
     /// <c>1 &lt;&lt; i</c>.
     /// <para>构造推进一个零字节的线性算子：行 <c>i</c> 是寄存器 <c>1 &lt;&lt; i</c> 经查表步进后的结果。</para>
     /// </summary>
-    /// <returns>The 32-row advance matrix. <para>32 行推进矩阵。</para></returns>
-    private static uint[] OneByteZeroAdvanceMatrix()
+    /// <returns>The 32-row advance operator. <para>32 行推进算子。</para></returns>
+    private static ZeroMatrix OneByteZeroMatrix()
     {
-        var matrix = new uint[MatrixRows];
+        var rows = new uint[MatrixRows];
         for (var bit = 0; bit < MatrixRows; bit++)
         {
             var state = 1u << bit;
-            matrix[bit] = Table[state & 0xFF] ^ (state >> 8);
+            rows[bit] = Table[state & 0xFF] ^ (state >> 8);
         }
 
-        return matrix;
+        return new ZeroMatrix(rows, BuildPacked(rows));
     }
 
     /// <summary>
-    /// Composes two advance operators represented as rows of basis images.
-    /// <para>复合两个以基向量为行的推进算子。</para>
+    /// Composes two advance operators represented as rows of basis images, using the same PCLMULQDQ-or-scalar
+    /// matrix-vector product as <see cref="ApplyLinear"/>.
+    /// <para>复合两个以基向量为行的推进算子，使用与 <see cref="ApplyLinear"/> 相同的 PCLMULQDQ 或标量矩阵向量乘。</para>
     /// </summary>
     /// <param name="first">Operator applied last. <para>后施加的算子。</para></param>
     /// <param name="second">Operator applied first. <para>先施加的算子。</para></param>
-    /// <returns>The matrix of applying <paramref name="second"/> then <paramref name="first"/>.
-    /// <para>先施加 <paramref name="second"/> 再施加 <paramref name="first"/> 的复合矩阵。</para></returns>
-    private static uint[] MatrixCompose(uint[] first, uint[] second)
+    /// <returns>The operator of applying <paramref name="second"/> then <paramref name="first"/>.
+    /// <para>先施加 <paramref name="second"/> 再施加 <paramref name="first"/> 的算子。</para></returns>
+    private static ZeroMatrix ComposeZeroMatrices(ZeroMatrix first, ZeroMatrix second)
     {
-        var composed = new uint[MatrixRows];
+        var rows = new uint[MatrixRows];
         for (var row = 0; row < MatrixRows; row++)
         {
-            var acc = 0u;
-            var bits = second[row];
-            while (bits != 0)
-            {
-                acc ^= first[BitOperations.TrailingZeroCount(bits)];
-                bits &= bits - 1;
-            }
-
-            composed[row] = acc;
+            rows[row] = ApplyLinear(first, second.Rows[row]);
         }
 
-        return composed;
+        return new ZeroMatrix(rows, BuildPacked(rows));
+    }
+
+    /// <summary>
+    /// Packs each column of the row-form operator as a bit-reversed 32-bit word, so a PCLMULQDQ product with a vector
+    /// places that column's parity at bit 31; pairs of columns occupy the low and high halves of one 64-bit operand.
+    /// <para>把行视图算子的每一列按位反转打包为一个 32 位字，使其与向量做 PCLMULQDQ 乘积时该列奇偶值落在第 31 位；
+    /// 两列分别占据同一个 64 位操作数的低半与高半。</para>
+    /// </summary>
+    /// <param name="rows">Row-form operator. <para>行视图算子。</para></param>
+    /// <returns>The packed column array. <para>打包后的列数组。</para></returns>
+    private static uint[] BuildPacked(uint[] rows)
+    {
+        var packed = new uint[MatrixRows];
+        for (var bit = 0; bit < MatrixRows; bit++)
+        {
+            var column = 0u;
+            for (var row = 0; row < MatrixRows; row++)
+            {
+                if (((rows[row] >> bit) & 1) != 0)
+                {
+                    column |= 1u << row;
+                }
+            }
+
+            packed[bit] = ReverseBits(column);
+        }
+
+        return packed;
     }
 
     /// <summary>
     /// The identity advance operator. <para>单位推进算子。</para>
     /// </summary>
-    /// <returns>The identity matrix. <para>单位矩阵。</para></returns>
-    private static uint[] IdentityMatrix()
+    /// <returns>The identity operator. <para>单位算子。</para></returns>
+    private static ZeroMatrix IdentityZeroMatrix()
     {
-        var matrix = new uint[MatrixRows];
+        var rows = new uint[MatrixRows];
         for (var bit = 0; bit < MatrixRows; bit++)
         {
-            matrix[bit] = 1u << bit;
+            rows[bit] = 1u << bit;
         }
 
-        return matrix;
+        return new ZeroMatrix(rows, BuildPacked(rows));
+    }
+
+    /// <summary>
+    /// Reverses the 32 bits of a word so column bit <c>i</c> lands at position <c>31 - i</c> for the carry-less product.
+    /// <para>把 32 位字逐位反转，使列的第 <c>i</c> 位落到位置 <c>31 - i</c>，以适配无进位乘积。</para>
+    /// </summary>
+    /// <param name="value">Word to reverse. <para>待反转的字。</para></param>
+    /// <returns>The bit-reversed word. <para>逐位反转后的字。</para></returns>
+    private static uint ReverseBits(uint value)
+    {
+        value = ((value >> 1) & 0x5555_5555u) | ((value & 0x5555_5555u) << 1);
+        value = ((value >> 2) & 0x3333_3333u) | ((value & 0x3333_3333u) << 2);
+        value = ((value >> 4) & 0x0F0F_0F0Fu) | ((value & 0x0F0F_0F0Fu) << 4);
+        value = ((value >> 8) & 0x00FF_00FFu) | ((value & 0x00FF_00FFu) << 8);
+        return (value >> 16) | (value << 16);
     }
 
     private static uint[] InitTable()

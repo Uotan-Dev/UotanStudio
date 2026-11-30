@@ -610,8 +610,7 @@ public partial class SettingsViewModel
             var target = _hardwareAccelerationTargets[value].Isa;
             _appSettings.IsaCeiling = target;
             _appSettings.UseSoftwareFallback = target == SimdIsa.Scalar;
-            SimdOps.ProcessSoftwareFallback = _appSettings.UseSoftwareFallback;
-            SimdOps.ProcessIsaCeiling = target;
+            Services.HardwareAcceleration.HardwareAccelerationService.ApplyPolicy(target, _appSettings.UseSoftwareFallback);
             OnPropertyChanged();
             OnPropertyChanged(nameof(HardwareAccelerationSummary));
             OnPropertyChanged(nameof(HardwareAccelerationAutoLabel));

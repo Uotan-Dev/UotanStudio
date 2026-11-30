@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
+using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb;
 
@@ -38,13 +39,23 @@ internal static class AvbFecCodec
     private static readonly Vector512<byte> NibbleMask512 = Vector512.Create(NibbleMask256, NibbleMask256);
 
     /// <summary>
-    /// Whether the processor lowers a 16-byte lane permute to a single instruction, which the nibble-split field multiply
-    /// requires: <c>pshufb</c> under SSSE3 on x86 and <c>tbl</c> under AdvSIMD on ARM. Without it the portable permute
-    /// degrades into software emulation that is slower than the scalar table walk, so the scalar path is kept.
-    /// <para>处理器是否把 16 字节通道置换降为单条指令，nibble-split 域乘法依赖该能力：x86 上是 SSSE3 的 <c>pshufb</c>，
-    /// ARM 上是 AdvSIMD 的 <c>tbl</c>。不具备时，可移植置换会退化为比标量查表更慢的软件模拟，因此保留标量路径。</para>
+    /// Whether the process instruction-set ceiling still permits a vector field-multiply kernel on this processor.
+    /// The nibble-split multiply needs a single-instruction 16-byte lane permute: <c>pshufb</c> under SSSE3 on x86 and
+    /// <c>tbl</c> under AdvSIMD on ARM; GFNI provides an equivalent single-instruction affine transform on x86. Without
+    /// either, the portable permute degrades into software emulation slower than the scalar table walk, so the scalar
+    /// path is kept. Every candidate is gated by <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> so the settings page's
+    /// downgrade choices are honoured by this algorithm-level dispatch.
+    /// <para>进程级指令族上限是否仍允许本处理器执行向量域乘法内核。nibble-split 乘法依赖单条指令完成 16 字节通道置换：
+    /// x86 上是 SSSE3 的 <c>pshufb</c>，ARM 上是 AdvSIMD 的 <c>tbl</c>；x86 的 GFNI 用单条仿射变换指令提供等价能力。
+    /// 两者皆无时，可移植置换会退化为比标量查表更慢的软件模拟，因此保留标量路径。每个候选内核都经
+    /// <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> 门控，使设置页的降级选择对这种算法级分派同样生效。</para>
     /// </summary>
-    private static bool CanVectorizeMultiply => Ssse3.IsSupported || AdvSimd.IsSupported;
+    private static bool CanVectorizeMultiply
+        => (Ssse3.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Ssse3))
+           || (AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd))
+           || (Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Ssse3))
+           || (Avx2.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2))
+           || (Avx512BW.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx512));
 
     /// <summary>
     /// Builds the two 16-entry tables that multiply any byte by <paramref name="coefficient"/> through a nibble split.
@@ -65,6 +76,47 @@ internal static class AvbFecCodec
         }
 
         return (Vector128.Create(low), Vector128.Create(high));
+    }
+
+    /// <summary>
+    /// Builds the GFNI affine matrices that multiply every lane byte by <paramref name="coefficient"/> in GF(2^8) with
+    /// polynomial <c>0x11d</c>, replicating the eight matrix rows into every 64-bit half of <paramref name="destination"/>.
+    /// <para>构造 GFNI 仿射矩阵，使每个通道字节按多项式 <c>0x11d</c> 乘以 <paramref name="coefficient"/>，并把八行矩阵
+    /// 复制到 <paramref name="destination"/> 的每个 64 位半区。</para>
+    /// </summary>
+    /// <remarks>
+    /// Matrix row <c>r</c> stores input bit <c>k</c> at bit <c>k</c> when field bit <c>7 - r</c> of
+    /// <c>coefficient x (1 &lt;&lt; k)</c> is set. That bit order is what the GFNI affine transform expects: the matrix
+    /// operand's byte <c>r</c> controls output bit <c>7 - r</c>. Replication is required because the transform consumes one
+    /// independent matrix per 64-bit half of the operand. An exhaustive probe over all 255 nonzero coefficients and all
+    /// 256 input bytes matched the scalar table multiply at 128, 256 and 512-bit widths before this path was introduced.
+    /// <para>当 <c>coefficient x (1 &lt;&lt; k)</c> 的域第 <c>7 - r</c> 位为 1 时，矩阵第 <c>r</c> 行的第 <c>k</c> 位置 1。
+    /// 这正是 GFNI 仿射变换要求的位序：矩阵操作数第 <c>r</c> 个字节控制输出第 <c>7 - r</c> 位。由于变换按操作数的每个
+    /// 64 位半区各取一张矩阵，必须复制矩阵。引入该路径前，已用全部 255 个非零系数与全部 256 个输入字节在 128、256、
+    /// 512 位宽度上逐位对照标量查表乘法。</para>
+    /// </remarks>
+    /// <param name="coefficient">Nonzero field element the matrix multiplies by. <para>矩阵相乘所用的非零域元素。</para></param>
+    /// <param name="destination">Buffer of at least eight bytes; its length must be a positive multiple of eight.
+    /// <para>至少八字节的缓冲区；长度必须是八的正倍数。</para></param>
+    private static void BuildGfniMatrix(byte coefficient, Span<byte> destination)
+    {
+        Span<byte> rows = stackalloc byte[8];
+        for (var inputBit = 0; inputBit < 8; inputBit++)
+        {
+            var product = Multiply(coefficient, (byte)(1 << inputBit));
+            for (var row = 0; row < 8; row++)
+            {
+                if (((product >> (7 - row)) & 1) != 0)
+                {
+                    rows[row] |= (byte)(1 << inputBit);
+                }
+            }
+        }
+
+        for (var offset = 0; offset < destination.Length; offset += 8)
+        {
+            rows.CopyTo(destination.Slice(offset, 8));
+        }
     }
 
     /// <summary>
@@ -117,11 +169,13 @@ internal static class AvbFecCodec
     }
 
     /// <summary>
-    /// XORs <paramref name="source"/> scaled by <paramref name="coefficient"/> into <paramref name="destination"/>,
-    /// vectorized when the processor can permute a 16-byte lane in one instruction, running 64-byte lanes under
-    /// AVX512BW, 32-byte lanes under AVX2 and 16-byte lanes otherwise.
+    /// XORs <paramref name="source"/> scaled by <paramref name="coefficient"/> into <paramref name="destination"/> using
+    /// the widest vector kernel the processor and the process instruction-set ceiling allow: a GFNI affine transform or
+    /// a nibble-split shuffle at 64, 32 and 16-byte lanes, with the scalar loop for the tail and for every disallowed
+    /// family. All kernels compute the same GF(2^8) product with polynomial <c>0x11d</c>.
     /// <para>把按 <paramref name="coefficient"/> 缩放的 <paramref name="source"/> 异或进 <paramref name="destination"/>；
-    /// 处理器能以单条指令置换 16 字节通道时向量化执行：AVX512BW 下按 64 字节道，AVX2 下按 32 字节道，其余按 16 字节道。</para>
+    /// 使用处理器与进程指令族上限允许的最宽向量内核：GFNI 仿射变换或 nibble-split 置换按 64、32、16 字节道执行，
+    /// 尾部及所有被禁止的指令族交回标量循环。所有内核都按多项式 <c>0x11d</c> 计算相同的 GF(2^8) 乘积。</para>
     /// </summary>
     /// <remarks>
     /// A zero coefficient leaves the destination untouched, which reproduces the scalar loop's short circuit on a zero
@@ -148,9 +202,60 @@ internal static class AvbFecCodec
             return;
         }
 
+        var gfni512 = Gfni.V512.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx512);
+        var gfni256 = Gfni.V256.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2);
+        var gfni128 = Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Ssse3);
+        var nibble512 = Avx512BW.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx512);
+        var nibble256 = Avx2.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2);
+        var nibble128 = Ssse3.IsSupported
+            ? SimdOps.IsFamilyAllowed(SimdIsa.Ssse3)
+            : AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd);
+
         var (low, high) = BuildMultiplyTables(coefficient);
+        Span<byte> matrix = stackalloc byte[Vector512Lane];
+        if (gfni512 || gfni256 || gfni128)
+        {
+            BuildGfniMatrix(coefficient, matrix);
+        }
+
         var offset = 0;
-        if (Avx512BW.IsSupported)
+        if (gfni512)
+        {
+            var affine = Vector512.Create<byte>(matrix);
+            for (; offset <= source.Length - Vector512Lane; offset += Vector512Lane)
+            {
+                var product = Gfni.V512.GaloisFieldAffineTransform(
+                    Vector512.Create<byte>(source.Slice(offset, Vector512Lane)), affine, 0);
+                var lane = destination.Slice(offset, Vector512Lane);
+                (product ^ Vector512.Create(lane)).CopyTo(lane);
+            }
+        }
+
+        if (gfni256)
+        {
+            var affine = Vector256.Create<byte>(matrix.Slice(0, Vector256Lane));
+            for (; offset <= source.Length - Vector256Lane; offset += Vector256Lane)
+            {
+                var product = Gfni.V256.GaloisFieldAffineTransform(
+                    Vector256.Create<byte>(source.Slice(offset, Vector256Lane)), affine, 0);
+                var lane = destination.Slice(offset, Vector256Lane);
+                (product ^ Vector256.Create(lane)).CopyTo(lane);
+            }
+        }
+
+        if (gfni128)
+        {
+            var affine = Vector128.Create<byte>(matrix.Slice(0, VectorLane));
+            for (; offset <= source.Length - VectorLane; offset += VectorLane)
+            {
+                var product = Gfni.GaloisFieldAffineTransform(
+                    Vector128.Create<byte>(source.Slice(offset, VectorLane)), affine, 0);
+                var lane = destination.Slice(offset, VectorLane);
+                (product ^ Vector128.Create(lane)).CopyTo(lane);
+            }
+        }
+
+        if (nibble512)
         {
             var tableLow = Vector512.Create(Vector256.Create(low, low), Vector256.Create(low, low));
             var tableHigh = Vector512.Create(Vector256.Create(high, high), Vector256.Create(high, high));
@@ -163,7 +268,7 @@ internal static class AvbFecCodec
             }
         }
 
-        if (Avx2.IsSupported)
+        if (nibble256)
         {
             var tableLow = Vector256.Create(low, low);
             var tableHigh = Vector256.Create(high, high);
@@ -176,11 +281,14 @@ internal static class AvbFecCodec
             }
         }
 
-        for (; offset <= source.Length - VectorLane; offset += VectorLane)
+        if (nibble128)
         {
-            var product = MultiplyVector(Vector128.Create(source.Slice(offset, VectorLane)), low, high);
-            var lane = destination.Slice(offset, VectorLane);
-            (product ^ Vector128.Create(lane)).CopyTo(lane);
+            for (; offset <= source.Length - VectorLane; offset += VectorLane)
+            {
+                var product = MultiplyVector(Vector128.Create(source.Slice(offset, VectorLane)), low, high);
+                var lane = destination.Slice(offset, VectorLane);
+                (product ^ Vector128.Create(lane)).CopyTo(lane);
+            }
         }
 
         for (; offset < source.Length; offset++)

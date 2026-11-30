@@ -79,6 +79,54 @@ internal static class HardwareAccelerationService
     internal static SimdIsa DowngradeTarget => SimdOps.ProcessIsaCeiling;
 
     /// <summary>
+    /// Publishes the process-wide dispatch policy to every SIMD facade, including the media converter's gate that
+    /// cannot reference the hash library.
+    /// <para>把进程级分派策略发布到所有 SIMD 门面，包括无法引用哈希库的媒体转换器门控。</para>
+    /// </summary>
+    /// <param name="ceiling">The instruction-family ceiling.<para>指令族上限。</para></param>
+    /// <param name="softwareFallback">Whether the scalar fallback is forced.<para>是否强制标量回退。</para></param>
+    internal static void ApplyPolicy(SimdIsa ceiling, bool softwareFallback)
+    {
+        SimdOps.ProcessSoftwareFallback = softwareFallback;
+        SimdOps.ProcessIsaCeiling = ceiling;
+
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.SoftwareFallback = softwareFallback;
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowAvx2 = Allowed(SimdIsa.Avx2, ceiling, softwareFallback);
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowSsse3 = Allowed(SimdIsa.Ssse3, ceiling, softwareFallback);
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowSse2 = Allowed(SimdIsa.Sse2, ceiling, softwareFallback);
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowVector128 =
+            RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64
+                ? Allowed(SimdIsa.AdvSimd, ceiling, softwareFallback)
+                : Allowed(SimdIsa.Sse2, ceiling, softwareFallback);
+    }
+
+    private static bool Allowed(SimdIsa family, SimdIsa ceiling, bool softwareFallback)
+    {
+        if (softwareFallback || ceiling == SimdIsa.None)
+        {
+            return !softwareFallback;
+        }
+
+        var order = SimdOps.DispatchOrder;
+        var familyIndex = -1;
+        var ceilingIndex = -1;
+        for (var index = 0; index < order.Count; index++)
+        {
+            if (order[index] == family)
+            {
+                familyIndex = index;
+            }
+
+            if (order[index] == ceiling)
+            {
+                ceilingIndex = index;
+            }
+        }
+
+        return familyIndex >= 0 && ceilingIndex >= 0 && familyIndex >= ceilingIndex;
+    }
+
+    /// <summary>
     /// Gets the instruction family the byte-block kernels dispatch to right now.
     /// <para>获取字节块内核当前分派到的指令族。</para>
     /// </summary>
