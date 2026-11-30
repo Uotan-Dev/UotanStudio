@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Firmware.HarmonyMeta.Hap;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Comm.Routing;
 using UotanStudio.Net.Agc;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Firmware;
@@ -97,6 +98,7 @@ internal sealed class HapSigningService
             var context = new AgcCallContext(session.AccessToken, session.UserId, team.TeamId);
 
             progress?.Report("Reading the device UDID  读取设备 UDID");
+            DebugBridgeRoute.InitializeHdcServerProbe();
             var udid = await ReadUdidAsync(device, cancellationToken).ConfigureAwait(false);
 
             progress?.Report("Registering the device on AGC  在 AGC 注册设备");
