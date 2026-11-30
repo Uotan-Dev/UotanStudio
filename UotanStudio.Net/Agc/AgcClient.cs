@@ -257,6 +257,49 @@ public static class AgcClient
     }
 
     /// <summary>
+    /// Looks up the AGC application id for a package name.
+    /// <para>按包名查询 AGC 应用 ID。</para></summary>
+    /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>
+    /// <param name="context">Authorization context. <para>授权上下文。</para></param>
+    /// <param name="packageName">Application bundle name. <para>应用包名。</para></param>
+    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The application id, or <see langword="null"/> when the package is not registered.
+    /// <para>应用 ID；包未注册时为 <see langword="null"/>。</para></returns>
+    public static async Task<string?> GetAppIdByPackageNameAsync(HttpClient client, AgcCallContext context,
+        string packageName, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageName);
+        var url = $"{ApiOrigin}/api/amis/app-manage/v1/manage/app/brief-info/list?packageNames={Uri.EscapeDataString(packageName)}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("oauth2Token", context.AccessToken);
+        request.Headers.TryAddWithoutValidation("uid", context.UserId);
+        if (!string.IsNullOrEmpty(context.TeamId))
+        {
+            request.Headers.TryAddWithoutValidation("teamId", context.TeamId);
+        }
+
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var body = await ReadBoundedAsync(stream, MaximumResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.TryGetProperty("appInfos", out var infos)
+            && infos.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var info in infos.EnumerateArray())
+            {
+                if (info.TryGetProperty("appId", out var id) && id.ValueKind == JsonValueKind.String)
+                {
+                    return id.GetString();
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Requests cloud-managed signing materials (profile and certificate URLs) for an application.
     /// <para>请求应用的云托管签名材料（Profile 与证书下载地址）。</para></summary>
     /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>

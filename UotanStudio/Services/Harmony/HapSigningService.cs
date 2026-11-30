@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Comm.Routing;
@@ -120,22 +121,32 @@ internal sealed class HapSigningService
                 }
             }
 
-            var csrPath = Path.Combine(materialDirectory, "debug.csr");
-            var certName = $"auto_debug_{team.TeamId}.cer";
+            progress?.Report("Resolving the AGC application  解析 AGC 应用");
+            var appId = await AgcClient.GetAppIdByPackageNameAsync(client, context, bundleName, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException(
+                    $"The bundle '{bundleName}' is not registered on AGC. 包名 '{bundleName}' 未在 AGC 注册。");
 
-            progress?.Report("Applying for the debug certificate  申请调试证书");
-            var certId = await EnsureCertificateAsync(client, context, csrPath, certName, certificatePath, cancellationToken)
+            progress?.Report("Requesting cloud-managed signing materials  请求云托管签名材料");
+            var signResponse = await AgcClient.GetCloudManagedSignAsync(client, context, appId, bundleName, cancellationToken)
                 .ConfigureAwait(false);
+            using (var signDocument = JsonDocument.Parse(signResponse.RawBody))
+            {
+                var signInfo = signDocument.RootElement.GetProperty("signInfo");
+                var certFileUrl = signInfo.GetProperty("certFileUrl").GetString();
+                var profileFileUrl = signInfo.GetProperty("provisionFileUrl").GetString();
+                if (string.IsNullOrEmpty(certFileUrl) || string.IsNullOrEmpty(profileFileUrl))
+                {
+                    throw new InvalidOperationException(
+                        "The cloud signing response carries no certificate or profile URL. 云签名响应不含证书或 Profile 地址。");
+                }
 
-            progress?.Report("Applying for the debug profile  申请调试 Profile");
-            var provisionName = BuildProvisionName(bundleName);
-            var provisionResponse = await AgcClient.AddDebugProvisionAsync(client, context,
-                [certId], bundleName, provisionName, deviceIds, cancellationToken).ConfigureAwait(false);
-            var profileUrl = FindFileUrl(provisionResponse.RawBody)
-                ?? throw new InvalidOperationException("The profile response carries no file URL. Profile 响应不含文件地址。");
-            var profileBytes = await DownloadMaterialAsync(client, context, profileUrl, cancellationToken).ConfigureAwait(false);
-            Directory.CreateDirectory(materialDirectory);
-            WriteAtomic(profilePath, profileBytes);
+                var certBytes = await DownloadMaterialAsync(client, context, certFileUrl, cancellationToken).ConfigureAwait(false);
+                var profileBytes = await DownloadMaterialAsync(client, context, profileFileUrl, cancellationToken).ConfigureAwait(false);
+                Directory.CreateDirectory(materialDirectory);
+                WriteAtomic(certificatePath, certBytes);
+                WriteAtomic(profilePath, profileBytes);
+            }
 
             return await SignAsync(packagePath, materialDirectory, bundleName, progress, cancellationToken)
                 .ConfigureAwait(false);
@@ -283,8 +294,6 @@ internal sealed class HapSigningService
 
         if (!File.Exists(certificatePath))
         {
-            // Reuse an existing cloud-managed debug certificate instead of applying for a new one;
-            // AGC rejects a second certificate with the same name.
             var reusable = certificates.FirstOrDefault(item =>
                 !string.IsNullOrEmpty(item.CertId)
                 && string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase));
