@@ -6,15 +6,39 @@
 
 | 平台 | 最近验证 | 结果 |
 | --- | --- | --- |
-| Windows x64，Debug / Release | 2026-11-16 | 全量 9562 用例，9532 通过，0 失败，30 跳过；两配置构建 0 警告 0 错误；format whitespace/style 均零退出码 |
-| Windows x64，Debug（发射内核批次） | 2026-11-21 | 全量 6421 用例（测试集精简后），6415 通过，5 失败（`AirPlayReceiverSessionTests` 全部为 Windows 保留端口段撞上 `RtspPort=0` 临时端口的 bind WSAEACCES，环境问题非回归），1 跳过；format whitespace/style 均零退出码；AOT 发布通过且 `UotanStudio.Hash` 零新告警 |
+| Windows x64，Debug（测试集全量审查与精简） | 2026-11-30 | Debug 全量构建 0 警告 0 错误；本次改动文件的 format whitespace/style 双门零退出码；全量 6926 用例，6926 通过，0 失败，0 跳过。精简前基线 7024 用例，2 次复跑分别 2/1 失败，均由并行会话在仓库内遗留的 `undefined/temp/simd-probe-*/probe.csproj` 触发解决方案成员门，非产品回归；NativeAOT win-x64 self-contained 发布成功（exit 0），告警仍为既有 IL2026/IL3053/IL2104/SATORI002 集合 |
 | Windows x64，Debug（C# 15/.NET 11 优化批次） | 2026-11-24 | restore、Debug 全量构建成功，0 警告 0 错误；format whitespace/style 均零退出码；全量 6643 用例，6643 通过，0 失败，0 跳过；NativeAOT win-x64 self-contained 发布成功，告警集合与未修改 HEAD 基线完全相同 |
 | Linux ARM64，Debug | 2026-11-12 | 全量 9334 用例，9304 通过，0 失败，30 跳过；构建 0 警告 0 错误 |
 | RISC-V（SpacemiT X60），Debug | 2026-11-12 | 全量 9334 用例，9287 通过，11 失败，36 跳过；失败均为平台环境缺口 |
 
+- 2026-11-30 精简：删除 12 个测试/夹具文件（守墓式架构门、历史批次 Net11/Regression、零引用 SyntheticElfBuilder），剔除 16 处重复/恒真/冻结基线与退役键断言；4 个仍有唯一覆盖的批次用例按行为重命名。日志服务、MCP 检索、脚本 JSON 桥与 Adler32 向量的自动化覆盖保留。
+- 2026-11-30 SIMD 全量应用批次：Debug 全量构建受并行会话遗留的 `undefined/temp/simd-probe-*` 与 `.tmp-hap-probe/` 临时目录干扰（解决方案成员门），排除该环境门后全量 7444 用例 7444 通过、0 失败、0 跳过；NativeAOT win-x64 self-contained 发布 exit 0，告警仍为既有 IL2026/IL3053/IL2104/SATORI002 集合。受影响项目单独构建均 0 警告 0 错误；`dotnet format` whitespace/style 对全部改动文件均零退出码。
 - NativeAOT win-x64 发布在 2026-11-21 批次已可完成（此前记录的 `ilc` NullReferenceException 不再复现）。2026-11-24 在同一机器、同一发布命令下对照 detached HEAD `6ed78b74` 与优化工作树：两侧均为 39 条告警，代码分布为 `IL2104`×7、`IL3053`×4、`IL2026`×27、`SATORI002`×1，规范化路径后逐行比较多出 0 条、缺少 0 条；`UotanStudio.Hash` 未产生新的裁剪/AOT 警告。
 - Linux ARM64 的 SIMD 内核在 AdvSIMD、SVE、SVE2 硬件上执行，`Vector<T>` 宽度为 128 位。
 - RISC-V 当前 SDK 的 Roslyn 编译存在多核/R2R 冻结缺陷。测试环境使用 `DOTNET_ReadyToRun=0`、`DOTNET_PROCESSOR_COUNT=4`、`DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1`，并关闭构建期裁剪分析器与 Roslyn 分析器。11 个失败中 10 个疑与 SkiaSharp 相关；`skiasharp.nativeassets.linux` 自 3.119.0 起即含 `runtimes/linux-riscv64/native/libSkiaSharp.so`（4.157.0 要求 `GLIBC_2.38`），故这 10 个失败的根因需按新版依赖重跑复核。
+
+## SIMD 指令族实测与进程级回退
+
+以下分「本机实测」「静态审查」「未验证边界」三类记录。指令族支持只说明处理器或运行时报告了哪些能力，不等于对应算法内核在本机真正执行。
+
+**本机实测（Windows x64，SDK / 运行时 11.0.100）**
+
+- 一次性 .NET 11 探针（在 `%TEMP%` 构建、运行后删除）报告 `Avx512F`/`Avx512BW`/`Avx512DQ`/`Avx512VBMI`/`Avx512VBMI2`、`Pclmulqdq` 的 V256/V512 形态、`Gfni`/`Gfni.V256`/`Gfni.V512`、`AvxVnni` 均可用；`Avx10v1.IsSupported=false`（AVX10 不可用），`Vector512<byte>.Count=64`。这属于运行时能力探测，不是算法内核的正确性或性能实测。
+- 同一探针确认三个强制回退开关在本机生效：`DOTNET_EnableAVX2=0` 令 `Avx2`/`Avx512F`/`Avx512BW` 同时不可用；`DOTNET_EnableAVX512=0` 只令 AVX-512 族不可用、`Avx2` 仍可用；`DOTNET_EnableHWIntrinsic=0` 令上述 x86 intrinsic 与 `Vector128.IsHardwareAccelerated` 全部不可用，而 `Vector512<byte>.Count` 仍为 64（编译期形状不随开关变化）。
+- 2026-11-30 用 `tools/simd/Invoke-SimdIsaFallback.ps1 -NoBuild` 跑四场景（baseline、`DOTNET_EnableAVX2=0`、`DOTNET_EnableAVX512=0`、`DOTNET_EnableHWIntrinsic=0`），每场是独立 `dotnet test` 进程，默认类为 `SimdOpsEquivalenceTests`、`SimdOpsProcessCeilingTests`、`Adler32VectorTests`、`AvbFecVectorMultiplicationTests`，均带 `--minimum-expected-tests 1`：四场各 461 用例、461 通过、0 失败、0 跳过、退出码 0。包装脚本 `Force-Avx2Off.ps1`、`Force-Avx512Off.ps1`、`Force-HwIntrinsicOff.ps1` 均已实测，其中 `Force-Avx512Off.ps1` 另以显式 `-Project` 参数复跑 baseline 与 AVX512-off 两场，退出码同为 0。脚本逐场打印实际环境变量、完整测试命令、结果摘要与退出码；测试宿主输出留在仓库默认 `bin/obj`，未重定向到仓库外。
+- 上述通过只证明强制回退后结果与基线一致，不证明各场景实际选中了哪条内核，也未测吞吐。
+
+**静态审查（截至 2026-11-30 22:40 +08:00）**
+
+- `SimdOps.IsFamilyAllowed` 同时尊重 `ForceSoftwareFallback`、`ProcessSoftwareFallback` 与 `ProcessIsaCeiling`；算法级调用方 `Adler32`、`Crc32c`、`Crc32Register` 与 `AvbFecCodec` 均已在各自分派入口调用它， ceiling 拒绝时回退各自标量/查表路径。`Nv12ToBgraConverter` 因 Media 项目零依赖不能引用哈希库，改由宿主 `HardwareAccelerationService.ApplyPolicy` 把 ceiling 映射为 `Nv12ToBgraConverter.SimdGate` 的布尔开关，映射规则与 `DispatchOrder` 一致。
+- `SimdOpsEquivalenceTests` 显式调用每个内核，处理器不支持的内核静默回退标量。因此该套测试全绿不能推出某个 ISA 在本机执行过；进程级强制回退必须靠独立进程的环境变量开关，即上述脚本。
+- `SimdIsa.Avx10` 只用于指令族登记、分派顺序与 `Vector512<T>` 由 JIT 降级到 512 位寄存器的准入判断；仓库没有 AVX10 专属 intrinsic，本机 AVX10 不可用，故该族不会被选中。
+
+**未验证边界**
+
+- AVX10 路径本机不可执行，`Vector512<T>` 的 JIT 降级只经静态审查。
+- NV12 转换已新增 `UotanStudio.Tests/Media/Nv12ConversionTests.cs`（170 用例，独立标量参考 + 多几何/matrix/range/stride/门控组合）；`tools/simd/` 脚本默认类清单需纳入该测试类后，进程级强制回退才会覆盖媒体路径。宿主 SimdGate 映射只做静态审查与单元门控等价验证，未做设置页人工点击验证。
+- 脚本只屏蔽运行时 ISA 报告，不模拟物理上不支持该指令的 CPU；回退后的实际内核选择没有断言。
 
 ## 真机验证覆盖
 
@@ -67,18 +91,18 @@ C# 15/.NET 11 优化前后（2026-11-24）：Windows x64、Ryzen 7 8845HS、.NET
 | 位置 | 采用项与理由 | 性能假设与证据 |
 | --- | --- | --- |
 | `UotanStudio.Hash/Adler32/Adler32.cs` | 各 SIMD 宽度的水平归约改用 `Vector128/256/512<T>.Sum`，保持块大小、Nmax 窗口、非零 seed、标量尾和溢出契约 | 减少逐 lane 提取；上方 64 B/65536 B 基准分别约 −82.1%/−87.1%，标量、禁用 AVX2/AVX512、禁用全部硬件内建路径各 35/0/0 |
-| `UotanStudio.Compress/Internal/Lzma2Encoder.cs` | 用固定分块长度直接计算窗口起点，删除只保存索引的 `List<int>` | 减少一次列表分配与写入；无独立基准，保留窗口边界字节稳定与解码测试 |
-| `UotanStudio.Compress/Codecs/Zstd/ZstdBlockCodec.cs` | 精确填满时直接返回原缓冲，短结果使用 `GC.AllocateUninitializedArray<byte>`；截断帧在部分消费后明确失败 | 减少短输出清零与重复缓冲；1024 B/1 MiB 基准分配约减半，未知内容大小的单段与非单段帧、拼接帧、截断尾帧均有测试 |
+| `UotanStudio.Compress/Internal/Lzma2Encoder.cs` | 用固定分块长度直接计算窗口起点，删除只保存索引的 `List<int>` | 减少一次列表分配与写入；无独立基准，该批次窗口边界用例已随测试集精简删除，改动须人工复核 |
+| `UotanStudio.Compress/Codecs/Zstd/ZstdBlockCodec.cs` | 精确填满时直接返回原缓冲，短结果使用 `GC.AllocateUninitializedArray<byte>`；截断帧在部分消费后明确失败 | 减少短输出清零与重复缓冲；1024 B/1 MiB 基准分配约减半，该批次 DecompressAuto 用例已随测试集精简删除 |
 | `UotanStudio.Compress/Zip/ZipContainer.cs` | 使用 `ReadOnlySpan<char>.Split(char)` 与 `SpanSplitEnumerator<char>` 校验路径段 | 避免路径分段字符串分配；无独立基准，合法/非法路径边界测试通过 |
-| `UotanStudio.Compress/Internal/NonDisposingStream.cs` | 直接转发 `Stream` 的 `Memory<byte>`/`ReadOnlyMemory<byte>` 异步重载与可取消 `FlushAsync` | 避免异步数组路径的额外桥接；测试用计数流验证数据、重载选择和令牌透传，未测吞吐 |
-| `UotanStudio.Firmware/BlockImage/Lp/MetadataReader.cs`、`MetadataBuilder.cs` | descriptor 完整校验后 `EnsureCapacity`；名称查重改用 `HashSet<T>`；构建前 checked 计数并预留表容量 | 消除重复名称扫描的 O(n²) 成本与多次扩容；256 分区基准耗时约 −71.1%、分配约 −11.8%，golden SHA-256 不变 |
+| `UotanStudio.Compress/Internal/NonDisposingStream.cs` | 直接转发 `Stream` 的 `Memory<byte>`/`ReadOnlyMemory<byte>` 异步重载与可取消 `FlushAsync` | 避免异步数组路径的额外桥接；该批次计数流用例已随测试集精简删除，未测吞吐 |
+| `UotanStudio.Firmware/BlockImage/Lp/MetadataReader.cs`、`MetadataBuilder.cs` | descriptor 完整校验后 `EnsureCapacity`；名称查重改用 `HashSet<T>`；构建前 checked 计数并预留表容量 | 消除重复名称扫描的 O(n²) 成本与多次扩容；256 分区基准耗时约 −71.1%、分配约 −11.8%，该批次 golden/容量用例已随测试集精简删除 |
 | `UotanStudio.Firmware/BlockImage/Gpt/GptReader.cs` | 仅对 entries 副本 `Array.Sort` 检查重叠，移除 LINQ 排序管道 | 减少排序分配并保持 image order；重叠/反序非重叠测试通过，未测大分区表耗时 |
-| `UotanStudio.DD/Images/ImageProbe.cs` | 单遍统计 ZIP 文件条目并限制诊断名称数量与长度 | 消除二次枚举并限制异常消息分配；计数、长名称截断测试通过，未测大型 ZIP |
-| `UotanStudio.Comm/Routing/DebugBridgeRoute.cs` | 用 .NET 11 `Socket.ConnectAsync(EndPoint, CancellationToken)` 替换手工 SAEA/TCS/取消注册 | 降低连接探针实现与分配复杂度；实时 loopback、缓存、拒绝重试、调用方取消和 deadline 映射 9/0/0，未测吞吐 |
-| `UotanStudio.Net/Agc/AgcClient.cs` | 六个 JSON 解析入口接受 `ReadOnlyMemory<byte>`，数组热路径直接 `JsonDocument.Parse`，Span 入口保持兼容 | 避免 Span 入口为 JSON 文档复制整包；非零 offset、周边哨兵字节、畸形 JSON/UTF-8 测试通过，未测真实 AGC 网络吞吐 |
+| `UotanStudio.DD/Images/ImageProbe.cs` | 单遍统计 ZIP 文件条目并限制诊断名称数量与长度 | 消除二次枚举并限制异常消息分配；该批次诊断消息用例已随测试集精简删除，未测大型 ZIP |
+| `UotanStudio.Comm/Routing/DebugBridgeRoute.cs` | 用 .NET 11 `Socket.ConnectAsync(EndPoint, CancellationToken)` 替换手工 SAEA/TCS/取消注册 | 降低连接探针实现与分配复杂度；当前由 `DebugBridgeRouteTests` 覆盖模式、TTL、取消与 deadline 映射，未测吞吐 |
+| `UotanStudio.Net/Agc/AgcClient.cs` | 六个 JSON 解析入口接受 `ReadOnlyMemory<byte>`，数组热路径直接 `JsonDocument.Parse`，Span 入口保持兼容 | 避免 Span 入口为 JSON 文档复制整包；该批次 Memory/span 用例已随测试集精简删除，当前由 `AgcClientTests` 覆盖解析语义，未测真实网络吞吐 |
 | `UotanStudio.Net/Http/HttpDownload.cs` | 32 个镜像源测速共用 `ArrayPool<byte>` 租借的 64 KiB 缓冲 | 减少每轮镜像探测的固定大数组分配；超时、取消、重试与发布语义不变，未测真实网络吞吐 |
 | `UotanStudio/Services/Logging/LogFileService.cs`、`LogFileSink.cs` | `Utf8JsonWriter` 直接写 UTF-8 NDJSON，配合 `PipeWriter`、源生成 JSON、`Utf8JsonWriter.Reset` 连续输出多个根值 | 移除 JSON 中间字符串和重复 UTF-8 编码；1 条日志耗时约 −57.7%、分配约 −77.9%，256 条分配约 −3.4%；golden、Unicode/转义/空枚举、预取消不写入、多记录 sink 均有测试 |
-| `UotanStudio.Pipeline/Delivery/Tools/Tools.cs` | 首次 await 前判定 zstd 需求，统一准备目标平台；同时补齐 Recovery-only Linux zstd 暂存遗漏 | 避免按不完整平台集合重复执行异步准备；定向测试通过，未测完整交付耗时 |
+| `UotanStudio.Pipeline/Delivery/Tools/Tools.cs` | 首次 await 前判定 zstd 需求，统一准备目标平台；同时补齐 Recovery-only Linux zstd 暂存遗漏 | 避免按不完整平台集合重复执行异步准备；该批次定向用例已随测试集精简删除，当前未测完整交付耗时 |
 | `UotanStudio.Scripting/Apis/ScriptApis.cs` | 模拟 API 的手写 JSON 改为具体 record 与 `JsonSerializerContext` 源生成 | 降低字符串拼接分配并适合 NativeAOT；字段、转义、Unicode、NUL 与字符串桥测试通过，未测脚本吞吐 |
 | `UotanStudio.Mcp/Tools/McpMetaToolFactory.cs` | 构造时缓存规范化 `SearchIndex`，查询只规范化一次，结果列表按目录容量预留 | 避免每次搜索重复规范化全部 action；golden 排序/分数、limit、domain fallback 测试通过，未测大目录搜索耗时 |
 
@@ -93,16 +117,14 @@ C# 15/.NET 11 优化前后（2026-11-24）：Windows x64、Ryzen 7 8845HS、.NET
 
 ## 已知不稳定项与门控
 
-- 环境变量未设置时按门控跳过：`UOTAN_MAGISKBOOT_ORACLE`、`UOTAN_SELINUX_POLICY_SAMPLE`、`UOTAN_SAMSUNG_*`、`UOTAN_EROFS_CORPUS`、`UOTAN_HDC_MIRROR_DIRECT`、`UOTAN_DEVICE_SHELL_TARGET`、`UOTAN_QCN_SAMPLE`、`UOTAN_APK_CORPUS`、`UOTAN_HAP_SIGN_TOOL_JAR`；RKDL 真机与未随包的 scrcpy jar 同样跳过。
-- `UOTAN_HAP_JAVA` 需指向真实存在的 java；缺失时按 `Assert.Skip` 跳过而非失败。
-- `UOTAN_APK_CORPUS` 指向真实 APK 目录后 `ApkCorpusTests` 覆盖真实 APK 语料；ARSC 解析支持 AOSP `FLAG_WEAK`（0x0004）条目，smali 汇编器支持数组类型作为成员所有者，`Repair` 断言结构等价而非字节长度不变（真实 DEX 存在 map 之后的未映射尾部载荷）。
-- HAP 官方差分用例对 `hap-sign-tool.jar` 无 `-permSign` 参数的构建先用 `-h` 探测能力，仅在支持时才追加该参数与权限子块断言；签名属性比较使用规范化属性列表而非逐字节比较（ECDSA DER 签名长度每次不同会带动外层长度变化）。
-- `FileMagicDifferentialTests` 依赖 GNU `file`。`PATH` 指向 WinuxCmd 等替代实现时，XZ/Zstandard/bzip2/cpio 夹具会被报成 `data`/`ASCII text`，导致 4 例失败。
-- `ErofsRebuildOptimizerTests`、`ErofsCaptureFidelityTests` 与 `PackingOptionPropagationTests` 共用进程级 `ErofsBuildDefaults.RebuildOptimization`，必须在 `[Collection("Workspace state")]` 中串行。`NodeTypeRegistry`/`PluginRegistry.Shared` 的写入方必须在 `[Collection("Node type registry")]` 中串行。
+- 当前测试集不含环境变量门控或 `Assert.Skip`；外部样本、原生工具与真机验证在仓库外完成。
+- SIMD 进程级强制回退不在测试内做环境门控，而是由 `tools/simd/` 脚本在独立 `dotnet test` 进程设置 `DOTNET_Enable*`；测试集本身仍无 `Assert.Skip`。
+- `RealSampleIndex` 在样本变量缺失时抛错，`SelinuxPolicyParserTests` 以异常文案断言该路径；`FileMagicDifferentialTests` 依赖 GNU `file`，`PATH` 指向 WinuxCmd 等替代实现时会误报 4 例。
+- `ErofsRebuildOptimizerTests` 与 `ErofsCaptureFidelityTests` 共用进程级 `ErofsBuildDefaults.RebuildOptimization`，必须在 `[Collection("Workspace state")]` 中串行。`NodeTypeRegistry`/`PluginRegistry.Shared` 的写入方必须在 `[Collection("Node type registry")]` 中串行。
 - `HdcServerTransferTests` 在并行负载下出现并发计时抖动，单类复跑通过；全量失败不能直接归为协议缺陷。
 - EROFS 用例断言 inode 形态、advise 位或镜像字节时必须固定 `BuildTime` 与源 mtime。EXT4 默认日志超级块 UUID 随机，默认参数下不保证逐字节相同。
 - 测试宿主输出目录必须留在仓库内；测试临时文件必须写入 `%TEMP%` 并在结束后删除。
-- 架构门存在已知缺口：`FormatProbeBoundaryGuardTests` 只匹配字面拼写；`ContainerBoundaryGuardTests.AllowedPaths` 为空；分层门未覆盖 `Views/Editors/ScreenMirrorPixelBuffer.cs` 对 `UotanStudio.Media.Decoding` 的导入；`ProjectReferenceDirectionGuardTests` 跳过 `UotanStudio.Tests`。
+- 架构门已知缺口：`FormatProbeBoundaryGuardTests` 只匹配字面拼写；`ContainerBoundaryGuardTests.AllowedPaths` 为空；分层门未覆盖 `Views/Editors/ScreenMirrorPixelBuffer.cs` 对 `UotanStudio.Media.Decoding` 的导入；`ProjectReferenceDirectionGuardTests` 跳过 `UotanStudio.Tests`。
 - 终端包装命令拦截：会话的 ESC/CSI/OSC 状态机已实现（协议序列原样转发、不进镜像、不置失步；仅方向键、Home/End/Delete、Tab 等行编辑序列交还 shell），包装命令定向测试 71/71 通过。真实 GUI 人工键盘输入的端到端复核未执行，属未验证边界。
 
 ## 未验证边界
@@ -117,11 +139,12 @@ C# 15/.NET 11 优化前后（2026-11-24）：Windows x64、Ryzen 7 8845HS、.NET
 
 - LoongArch `crcc.w.*.w` 指令族与 crc32c_le 寄存器约定不匹配（16 个 (seed, byte) 采样点与正常域/反射域共 32 种假设均不符），LoongArch64 上 CRC32C 维持查表路径；指令语义反推未完成，属开放项。
 - RiscV64 的 CRC32C Zbc clmul 折叠未实现（反射域寄存器与多项式消息的映射推导未完成），维持 slice-by-8。
+- Windows x64 的 AVX10 不可用，AVX10 路径与 `Vector512<T>` 的 JIT 降级未实测；算法级 `IsFamilyAllowed` 接入与 NV12 自动化门禁状态见「SIMD 指令族实测与进程级回退」。
 
 **设备与协议**
 
 - 没有全志设备：FEL/FES 握手、DRAM 轮询、组件槽位上传与整机烧录未上机；`Flash` tag、4 字节 flash 类型内联负载、稀疏分区写入、`(Normal, action)` 工具模式与 NAND/SPI NAND boot0 查询待真机确认。
-- 没有展锐下载设备：BSL 探测（CHECK_BAUD 单字节/CRC16 修正线/静默重试线）、FDL 上传 528 分块、原生表 0x4C 记录与 64 位长度布局（80/88 字节）、原生表容量单位、USB 直连批量路径与 512 字节端点 ZLP 特例、macOS 串口形态均未实测；`1782:4D00` 之外的产品 id 未纳入发现；`UOTAN_UNISOC_DL_DEVICE` 门控的实机用例缺省跳过。
+- 没有展锐下载设备：BSL 探测（CHECK_BAUD 单字节/CRC16 修正线/静默重试线）、FDL 上传 528 分块、原生表 0x4C 记录与 64 位长度布局（80/88 字节）、原生表容量单位、USB 直连批量路径与 512 字节端点 ZLP 特例、macOS 串口形态均未实测；`1782:4D00` 之外的产品 id 未纳入发现。
 - RKDL `WIPE`、子码返回值、坏块位图与 SDRAM 重枚举只有线格式证据；maskrom→usbplug 端到端与无 loader 烧录未复测；`bcdUSB` 阶段证据未在真机观测。
 - SPINOR/SPINAND/SATA/PCIE/UFS/RVD 的存储切换只有 eMMC/SD 可对照官方工具；READ_STORAGE 多位置位语义未观测。
 - Windows 未覆盖 alt setting 切换与 Legacy/Rockusb 分支；Linux、macOS、HarmonyOS 后端只有编译与静态核对；macOS IOKit 与 HarmonyOS DDK 路径未上机。
