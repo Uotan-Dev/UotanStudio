@@ -16,10 +16,19 @@ public sealed partial class DeviceMonitorService
     internal sealed class SharedAdbSession(DeviceLease lease, IAdbDeviceSession session)
     {
         private int _disposed;
+        private readonly TaskCompletionSource _teardownCompleted =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public DeviceLease Lease { get; } = lease;
 
         public IAdbDeviceSession Session { get; } = session;
+
+        /// <summary>
+        /// Completes once the single teardown of this session and its lease has fully finished, including the
+        /// release of the exclusive USB interface.
+        /// <para>在本会话及其租约的唯一一次拆除（含独占 USB 接口的归还）完全结束后完成。</para>
+        /// </summary>
+        public Task Teardown => _teardownCompleted.Task;
 
         /// <summary>Borrowers still holding the session; the last one releases the lease and the transport.
         /// <para>仍持有会话的借用方数量；最后一个借用方释放租约与传输。</para></summary>
@@ -34,6 +43,12 @@ public sealed partial class DeviceMonitorService
         /// </summary>
         /// <returns><see langword="true"/> for the first caller only. <para>仅首次调用方得到 <see langword="true"/>。</para></returns>
         public bool TryBeginTeardown() => Interlocked.Exchange(ref _disposed, 1) == 0;
+
+        /// <summary>
+        /// Publishes that teardown has finished, releasing every caller waiting on <see cref="Teardown"/>.
+        /// <para>发布拆除已结束，释放所有等待 <see cref="Teardown"/> 的调用方。</para>
+        /// </summary>
+        public void CompleteTeardown() => _teardownCompleted.TrySetResult();
     }
 
     /// <summary>
@@ -206,7 +221,10 @@ public sealed partial class DeviceMonitorService
 
         if (closing is not null)
         {
-            DisposeSharedAdbSession(closing);
+            lock (_sharedAdbOpenLock)
+            {
+                DisposeSharedAdbSession(closing);
+            }
         }
     }
 
@@ -233,9 +251,12 @@ public sealed partial class DeviceMonitorService
             _sharedAdbSessions.Clear();
         }
 
-        foreach (var shared in closing)
+        lock (_sharedAdbOpenLock)
         {
-            DisposeSharedAdbSession(shared);
+            foreach (var shared in closing)
+            {
+                DisposeSharedAdbSession(shared);
+            }
         }
     }
 
@@ -265,7 +286,10 @@ public sealed partial class DeviceMonitorService
 
         if (closing is not null)
         {
-            DisposeSharedAdbSession(closing);
+            lock (_sharedAdbOpenLock)
+            {
+                DisposeSharedAdbSession(closing);
+            }
         }
     }
 
@@ -287,33 +311,49 @@ public sealed partial class DeviceMonitorService
 
         if (closing)
         {
-            DisposeSharedAdbSession(shared);
+            lock (_sharedAdbOpenLock)
+            {
+                DisposeSharedAdbSession(shared);
+            }
         }
     }
 
-    private static void DisposeSharedAdbSession(SharedAdbSession shared)
+    internal static void DisposeSharedAdbSession(SharedAdbSession shared)
     {
         if (!shared.TryBeginTeardown())
         {
+            // Another caller owns the teardown. A USB interface stays exclusive until its handle is really
+            // closed, so opening a replacement here would fail with "another owner holds it". Wait for the
+            // owner to finish instead of racing it to CreateFileW.
+            // 另一个调用方正在拆除。USB 接口在句柄真正关闭前始终被独占，此时打开替代会话只会以
+            // “another owner holds it” 告败；必须等待拆除方完成，而不是与它竞争 CreateFileW。
+            shared.Teardown.GetAwaiter().GetResult();
             return;
         }
 
         try
         {
-            shared.Session.Dispose();
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            CommTrace.Debug("adb-session", $"Disposing the shared ADB session failed: {ex.GetType().Name}: {ex.Message}");
-        }
+            try
+            {
+                shared.Session.Dispose();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                CommTrace.Debug("adb-session", $"Disposing the shared ADB session failed: {ex.GetType().Name}: {ex.Message}");
+            }
 
-        try
-        {
-            shared.Lease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            try
+            {
+                shared.Lease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                CommTrace.Debug("adb-session", $"Releasing the shared ADB lease failed: {ex.GetType().Name}: {ex.Message}");
+            }
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        finally
         {
-            CommTrace.Debug("adb-session", $"Releasing the shared ADB lease failed: {ex.GetType().Name}: {ex.Message}");
+            shared.CompleteTeardown();
         }
     }
 }
