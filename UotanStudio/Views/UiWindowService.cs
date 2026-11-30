@@ -24,7 +24,7 @@ public sealed class UiWindowService : IWindowService
     private Window? _usbTreeWindow;
     private Window? _keyManagerWindow;
     private Window? _visualPluginManagerWindow;
-    private Window? _apkSigningWindow;
+    private Window? _appSigningWindow;
     private Window? _bootPatchWindow;
     private Window? _avbToolWindow;
     private Window? _regexGeneratorWindow;
@@ -77,8 +77,8 @@ public sealed class UiWindowService : IWindowService
             case HostWindowKind.VisualPluginManager:
                 ShowToolWindow(ref _visualPluginManagerWindow, static () => new VisualPluginManagerWindow());
                 break;
-            case HostWindowKind.ApkSigning:
-                ShowToolWindow(ref _apkSigningWindow, static () => new ApkSigningWindow());
+            case HostWindowKind.APPSigning:
+                ShowToolWindow(ref _appSigningWindow, static () => new APPSigningWindow());
                 break;
             case HostWindowKind.BootPatch:
                 ShowToolWindow(ref _bootPatchWindow, static () => new BootPatchWindow());

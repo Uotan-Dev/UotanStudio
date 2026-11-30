@@ -94,7 +94,7 @@ public class ActiveDocumentChangedMessage
     /// activated.
     /// <para>已激活的 APK 文档，激活的是其他类型文档时为空。</para>
     /// </value>
-    public ApkEditorViewModel? ApkDocument { get; }
+    public APPEditorViewModel? APPDocument { get; }
 
     /// <summary>
     /// Gets the activated firmware information document, present only when one was activated.
@@ -213,14 +213,14 @@ public class ActiveDocumentChangedMessage
     /// Creates a message for an activated APK document.
     /// <para>为已激活的 APK 文档创建消息。</para>
     /// </summary>
-    /// <param name="apkDocument">
+    /// <param name="appDocument">
     /// The APK document that became active, possibly <see langword="null"/>.
     /// <para>变为活动状态的 APK 文档，可以为空。</para>
     /// </param>
-    public ActiveDocumentChangedMessage(ApkEditorViewModel? apkDocument)
+    public ActiveDocumentChangedMessage(APPEditorViewModel? appDocument)
     {
-        ApkDocument = apkDocument;
-        ActiveDocument = apkDocument;
+        APPDocument = appDocument;
+        ActiveDocument = appDocument;
     }
 
     /// <summary>

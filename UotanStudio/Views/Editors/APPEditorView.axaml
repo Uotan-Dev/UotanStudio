@@ -6,8 +6,8 @@
              xmlns:controls="using:UotanStudio.Views.Controls"
              xmlns:viewmodels="using:UotanStudio.ViewModels.Editors"
              mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="600"
-             x:Class="UotanStudio.Views.Editors.ApkEditorView"
-             x:DataType="viewmodels:ApkEditorViewModel">
+             x:Class="UotanStudio.Views.Editors.APPEditorView"
+             x:DataType="viewmodels:APPEditorViewModel">
   <UserControl.Styles>
     <Style Selector="TabItem">
       <Setter Property="HeaderTemplate">

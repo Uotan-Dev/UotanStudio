@@ -14,13 +14,13 @@ namespace UotanStudio.Views.Editors;
 /// metadata and permission details for APK and HarmonyOS packages.
 /// <para>应用信息编辑器视图：主视图展示 APK 与 HarmonyOS 包的应用图标、包名、版本、平台信息与权限等详细信息。</para>
 /// </summary>
-public partial class ApkEditorView : UserControl
+public partial class APPEditorView : UserControl
 {
     /// <summary>
-    /// Creates the APK metadata editor view and initializes its components.
-    /// <para>创建 APK 元数据编辑器视图并初始化组件。</para>
+    /// Creates the application package editor view and initializes its components.
+    /// <para>创建应用包编辑器视图并初始化组件。</para>
     /// </summary>
-    public ApkEditorView()
+    public APPEditorView()
     {
         InitializeComponent();
         AttachedToVisualTree += OnAttachedToVisualTree;
@@ -33,7 +33,7 @@ public partial class ApkEditorView : UserControl
     {
         _deviceViewModel = DeviceViewModel.EnsureInstance();
         _deviceViewModel.PropertyChanged += OnDevicePropertyChanged;
-        (DataContext as ApkEditorViewModel)?.RefreshInstallAvailability();
+        (DataContext as APPEditorViewModel)?.RefreshInstallAvailability();
     }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -51,13 +51,13 @@ public partial class ApkEditorView : UserControl
             or nameof(DeviceViewModel.HasDevices)
             or nameof(DeviceViewModel.HasSelectedDevice))
         {
-            (DataContext as ApkEditorViewModel)?.RefreshInstallAvailability();
+            (DataContext as APPEditorViewModel)?.RefreshInstallAvailability();
         }
     }
 
     private async void OnExtractClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner)
+        if (DataContext is not APPEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner)
         {
             return;
         }
@@ -78,7 +78,7 @@ public partial class ApkEditorView : UserControl
 
     private async void OnViewClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || string.IsNullOrWhiteSpace(vm.FilePath))
+        if (DataContext is not APPEditorViewModel vm || string.IsNullOrWhiteSpace(vm.FilePath))
         {
             return;
         }
@@ -99,7 +99,7 @@ public partial class ApkEditorView : UserControl
 
     private async void OnInstallClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanInstall)
+        if (DataContext is not APPEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanInstall)
         {
             return;
         }
@@ -119,18 +119,18 @@ public partial class ApkEditorView : UserControl
 
     private async void OnSignClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner)
+        if (DataContext is not APPEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner)
         {
             return;
         }
 
-        var window = new Shell.ApkSigningWindow(vm);
+        var window = new Shell.APPSigningWindow(vm);
         await window.ShowDialog(owner);
     }
 
     private async void OnHapSignClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanSignHap)
+        if (DataContext is not APPEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanSignHap)
         {
             return;
         }
@@ -150,7 +150,7 @@ public partial class ApkEditorView : UserControl
 
     private async void OnHapInstallClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanInstallHap)
+        if (DataContext is not APPEditorViewModel vm || TopLevel.GetTopLevel(this) is not Window owner || !vm.CanInstallHap)
         {
             return;
         }

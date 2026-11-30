@@ -55,7 +55,7 @@ internal static class ViewModelViewRegistry
         [typeof(HexEditorViewModel)] = new(() => new HexEditorView(), IsDocumentStyle: true),
         [typeof(LogEditorViewModel)] = new(() => new LogEditorView(), IsDocumentStyle: true),
         [typeof(ScreenMirrorViewModel)] = new(() => new ScreenMirrorView()),
-        [typeof(ApkEditorViewModel)] = new(() => new ApkEditorView(), IsDocumentStyle: true),
+        [typeof(APPEditorViewModel)] = new(() => new APPEditorView(), IsDocumentStyle: true),
         [typeof(FirmwareInfoViewModel)] = new(() => new FirmwareInfoView(), IsDocumentStyle: true),
         [typeof(FileManagerEditorViewModel)] = new(() => new FileManagerEditorView(), IsDocumentStyle: true),
         [typeof(ImageViewerViewModel)] = new(() => new ImageViewerView(), IsDocumentStyle: true),

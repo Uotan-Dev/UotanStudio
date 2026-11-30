@@ -30,7 +30,7 @@ internal static class DocumentNotifications
         DexEditorViewModel dex => new(dex),
         ManifestEditorViewModel manifest => new(manifest),
         ArscEditorViewModel arsc => new(arsc),
-        ApkEditorViewModel apk => new(apk),
+        APPEditorViewModel apk => new(apk),
         FirmwareInfoViewModel firmware => new(firmware),
         HexEditorViewModel hex => new(hex),
         FileViewModel file => new(file),

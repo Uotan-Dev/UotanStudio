@@ -7,20 +7,20 @@ using UotanStudio.ViewModels.Editors;
 
 namespace UotanStudio.Views.Shell;
 
-public partial class ApkSigningWindow : Window
+public partial class APPSigningWindow : Window
 {
     private readonly KeyLibraryService _keyLibrary = new();
     private IReadOnlyList<ManagedKey> _keys = [];
 
-    public ApkSigningWindow() : this(null)
+    public APPSigningWindow() : this(null)
     {
     }
 
-    public ApkSigningWindow(ApkEditorViewModel? model)
+    public APPSigningWindow(APPEditorViewModel? model)
     {
         InitializeComponent();
-        DataContext = model ?? ServiceHub.TryGet<ApkEditorViewModel>() ?? new ApkEditorViewModel();
-        ApkPathBox.Text = (DataContext as ApkEditorViewModel)?.FilePath;
+        DataContext = model ?? ServiceHub.TryGet<APPEditorViewModel>() ?? new APPEditorViewModel();
+        ApkPathBox.Text = (DataContext as APPEditorViewModel)?.FilePath;
         Opened += (_, _) => RefreshKeys();
     }
 
@@ -29,7 +29,7 @@ public partial class ApkSigningWindow : Window
         _keys = [.. _keyLibrary.List().Where(key => key.Kind == ManagedKeyKind.Apk)];
         SigningKeyBox.ItemsSource = _keys;
         SigningCertificateBox.ItemsSource = _keys;
-        if (DataContext is ApkEditorViewModel vm)
+        if (DataContext is APPEditorViewModel vm)
         {
             SigningKeyBox.SelectedItem = _keys.FirstOrDefault(key =>
                 string.Equals(_keyLibrary.PrivatePath(key), vm.SigningKeyPath, StringComparison.OrdinalIgnoreCase));
@@ -40,7 +40,7 @@ public partial class ApkSigningWindow : Window
 
     private async void OnBrowseApk(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || StorageProvider is not { } storage) return;
+        if (DataContext is not APPEditorViewModel vm || StorageProvider is not { } storage) return;
         try
         {
             var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -62,7 +62,7 @@ public partial class ApkSigningWindow : Window
 
     private async void OnBrowseOutputDirectory(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || StorageProvider is not { } storage) return;
+        if (DataContext is not APPEditorViewModel vm || StorageProvider is not { } storage) return;
         try
         {
             var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { AllowMultiple = false });
@@ -84,13 +84,13 @@ public partial class ApkSigningWindow : Window
 
     private void OnSigningKeyChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || SigningKeyBox.SelectedItem is not ManagedKey key) return;
+        if (DataContext is not APPEditorViewModel vm || SigningKeyBox.SelectedItem is not ManagedKey key) return;
         vm.SigningKeyPath = _keyLibrary.PrivatePath(key);
     }
 
     private void OnSigningCertificateChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is not ApkEditorViewModel vm || SigningCertificateBox.SelectedItem is not ManagedKey key) return;
+        if (DataContext is not APPEditorViewModel vm || SigningCertificateBox.SelectedItem is not ManagedKey key) return;
         try
         {
             vm.SigningCertificatePath = File.Exists(_keyLibrary.CertificatePath(key))

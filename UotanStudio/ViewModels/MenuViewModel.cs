@@ -1395,7 +1395,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     private void OpenVisualPluginManager() => _windows.ShowHostWindow(HostWindowKind.VisualPluginManager);
 
     [RelayCommand]
-    private void OpenApkSigner() => _windows.ShowHostWindow(HostWindowKind.ApkSigning);
+    private void OpenAPPSigner() => _windows.ShowHostWindow(HostWindowKind.APPSigning);
 
     /// <summary>打开 Boot 修补窗口；窗口已打开时前置聚焦。</summary>
     [RelayCommand]

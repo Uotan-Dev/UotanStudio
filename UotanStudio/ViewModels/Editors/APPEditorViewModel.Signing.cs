@@ -4,7 +4,7 @@ using UotanStudio.Services.Firmware;
 
 namespace UotanStudio.ViewModels.Editors;
 
-public partial class ApkEditorViewModel
+public partial class APPEditorViewModel
 {
     /// <summary>Private key path. <para>私钥路径。</para></summary>
     [ObservableProperty]

@@ -342,7 +342,7 @@ internal partial class PropertiesViewModel : Tool
                 PropertiesContentType.DexDocument => _localizer.GetString("Dock_Properties_Type_DexDocument"),
                 PropertiesContentType.ManifestDocument => _localizer.GetString("Dock_Properties_Type_ManifestDocument"),
                 PropertiesContentType.ArscDocument => _localizer.GetString("Dock_Properties_Type_ArscDocument"),
-                PropertiesContentType.ApkDocument => _localizer.GetString("Dock_Properties_Type_ApkDocument"),
+                PropertiesContentType.APPDocument => _localizer.GetString("Dock_Properties_Type_APPDocument"),
                 PropertiesContentType.FirmwareDocument => _localizer.GetString("Dock_Properties_Type_FirmwareDocument"),
                 PropertiesContentType.HexDocument => _localizer.GetString("Dock_Properties_Type_HexDocument"),
                 PropertiesContentType.CompareEntry => _localizer.GetString("Dock_Properties_Type_CompareEntry"),
@@ -443,7 +443,7 @@ internal partial class PropertiesViewModel : Tool
                 || ContentType == PropertiesContentType.DexDocument
                 || ContentType == PropertiesContentType.ManifestDocument
                 || ContentType == PropertiesContentType.ArscDocument
-                || ContentType == PropertiesContentType.ApkDocument
+                || ContentType == PropertiesContentType.APPDocument
                 || ContentType == PropertiesContentType.FirmwareDocument
                 || ContentType == PropertiesContentType.HexDocument
                 || ContentType == PropertiesContentType.FileManagerDocument
@@ -492,7 +492,7 @@ internal partial class PropertiesViewModel : Tool
             case { ManifestDocument: { } manifest }: RefreshForManifestDocument(manifest); return true;
             case { ArscDocument: { SelectedNode: { } node } arsc }: RefreshForArscNode(arsc, node); return true;
             case { ArscDocument: { } arsc }: RefreshForArscDocument(arsc); return true;
-            case { ApkDocument: { } apk }: RefreshForApkDocument(apk); return true;
+            case { APPDocument: { } apk }: RefreshForAPPDocument(apk); return true;
             case { FirmwareDocument: { } firmware }: RefreshForFirmwareDocument(firmware); return true;
             case { HexDocument: { } hex }: RefreshForHexDocument(hex); return true;
             case { FileManagerDocument: { } manager }: RefreshForFileManagerEntry(manager.SelectedEntry, manager); return true;
@@ -936,7 +936,7 @@ internal partial class PropertiesViewModel : Tool
     /// version, SDK and permission count), for both APK and HarmonyOS packages.
     /// <para>刷新应用信息文档的属性行（文件名、路径、大小、包名、版本、SDK、权限数），同时适用于 APK 与 HarmonyOS 包。</para>
     /// </summary>
-    public void RefreshForApkDocument(ApkEditorViewModel doc)
+    public void RefreshForAPPDocument(APPEditorViewModel doc)
     {
         ClearProperties();
         if (doc is null)
@@ -945,7 +945,7 @@ internal partial class PropertiesViewModel : Tool
             return;
         }
 
-        ShowProperties(PropertiesContentType.ApkDocument);
+        ShowProperties(PropertiesContentType.APPDocument);
         AddMagicRow(doc.FilePath);
         SelectedNodeTitle = doc.FilePath ?? doc.Title;
 
@@ -1505,7 +1505,7 @@ public enum PropertiesContentType
     /// APK document information.
     /// <para>APK 文档信息。</para>
     /// </summary>
-    ApkDocument,
+    APPDocument,
 
     /// <summary>
     /// Firmware-info document.

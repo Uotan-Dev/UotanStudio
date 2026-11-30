@@ -49,10 +49,10 @@ public enum EditorOpenMode
     Arsc,
 
     /// <summary>
-    /// Open in the APK metadata editor (Android Package; shows icon/package/version/permissions/ABIs).
-    /// <para>以 APK 元数据编辑器打开（Android Package，展示图标/包名/版本/权限/ABI）。</para>
+    /// Open in the application package metadata editor (APK/HAP; shows icon/package/version/permissions/ABIs).
+    /// <para>以应用包元数据编辑器打开（APK/HAP，展示图标/包名/版本/权限/ABI）。</para>
     /// </summary>
-    Apk,
+    APP,
 
     /// <summary>
     /// Open in the firmware metadata panel (format name/summary/metadata/entries, driven by the

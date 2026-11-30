@@ -24,7 +24,7 @@ namespace UotanStudio.ViewModels.Editors;
 /// <para>应用信息编辑器视图模型：承载 <see cref="ApkParser"/> 或 <see cref="HapParser"/> 提取的元数据
 /// （包名/版本/SDK/权限/设备支持/图标），主视图展示图标与全部详细信息。</para>
 /// </summary>
-public partial class ApkEditorViewModel : Document, ITool
+public partial class APPEditorViewModel : Document, ITool
 {
     /// <summary>
     /// The localized title of the busy/loading label.
@@ -169,7 +169,7 @@ public partial class ApkEditorViewModel : Document, ITool
     /// Creates the APK metadata editor view model.
     /// <para>创建 APK 元数据编辑器视图模型。</para>
     /// </summary>
-    public ApkEditorViewModel()
+    public APPEditorViewModel()
     {
     }
 
@@ -359,7 +359,7 @@ public partial class ApkEditorViewModel : Document, ITool
             }
             else
             {
-                await LoadApkAsync(path).ConfigureAwait(true);
+                await LoadAPPAsync(path).ConfigureAwait(true);
             }
 
             CompileError = string.Empty;
@@ -380,7 +380,7 @@ public partial class ApkEditorViewModel : Document, ITool
         }
     }
 
-    private async Task LoadApkAsync(string path)
+    private async Task LoadAPPAsync(string path)
     {
         var info = await Task.Run(() => ApkParser.Analyze(path, LanguageService.Instance.CurrentLanguage), default).ConfigureAwait(true);
 

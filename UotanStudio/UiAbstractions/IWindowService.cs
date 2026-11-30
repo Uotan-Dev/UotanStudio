@@ -21,8 +21,8 @@ public enum HostWindowKind
     /// <summary>The visual plugin manager window. <para>可视化插件管理窗口。</para></summary>
     VisualPluginManager,
 
-    /// <summary>The APK signing window. <para>APK 签名窗口。</para></summary>
-    ApkSigning,
+    /// <summary>The application package signing window (APK/HAP). <para>应用包签名窗口（APK/HAP）。</para></summary>
+    APPSigning,
 
     /// <summary>The boot image patch window. <para>Boot 镜像修补窗口。</para></summary>
     BootPatch,

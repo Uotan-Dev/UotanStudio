@@ -64,7 +64,7 @@ internal static class ServiceRegistration
 
         services.AddTransient<AvbToolViewModel>(_ => new AvbToolViewModel());
         services.AddTransient<ChecksumViewModel>(_ => new ChecksumViewModel());
-        services.AddTransient<ApkEditorViewModel>(_ => new ApkEditorViewModel());
+        services.AddTransient<APPEditorViewModel>(_ => new APPEditorViewModel());
         services.AddTransient<KeyManagerViewModel>(_ => new KeyManagerViewModel());
         services.AddTransient<SchemeEditorViewModel>(_ => new SchemeEditorViewModel());
         services.AddTransient<UsbTreeViewModel>(_ => new UsbTreeViewModel());
