@@ -19,7 +19,6 @@ using UotanStudio.Services.Devices;
 using UotanStudio.Services.Launch;
 using UotanStudio.Services.Logging;
 using UotanStudio.Services.Mcp;
-using UotanStudio.Services.NativeBin;
 using UotanStudio.Services.Plugins;
 using UotanStudio.Services.Ui.Launch;
 using UotanStudio.Services.Update;
@@ -212,40 +211,6 @@ public partial class App : Application
         }
     }
 
-    /// <summary>
-    /// <summary>
-    /// Kicks off the libusb runtime provisioning in the background. Device scanning may start
-    /// before registration completes: the libusb backend reports itself unavailable first and
-    /// re-enables once <c>LibUsbRuntime.SetLibraryPath</c> succeeds, which the loader documents
-    /// as a supported path. Failures are logged only and never block startup.
-    /// <para>在后台启动 libusb 运行库准备。设备扫描可能先于注册完成：libusb 后端先报告不可用，
-    /// 待 <c>LibUsbRuntime.SetLibraryPath</c> 成功后重新启用，加载器文档明确支持该路径。
-    /// 失败只记日志，绝不阻塞启动。</para>
-    /// </summary>
-    private static void ProvisionNativeRuntimeInBackground()
-    {
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                if (ServiceHub.TryGet<NativeBinProvisioner>() is not { } provisioner)
-                {
-                    return;
-                }
-
-                var path = await provisioner.EnsureForCurrentProcessAsync().ConfigureAwait(false);
-                if (path is not null)
-                {
-                    LogService.Instance.Write(LogLevel.Info, "Startup", $"libusb runtime provisioned at '{path}'.");
-                }
-            }
-            catch (Exception ex)
-            {
-                LogService.Instance.Write(LogLevel.Warn, "Startup", $"libusb runtime provisioning failed: {ex.Message}");
-            }
-        });
-    }
-
     /// Startup sequence: applies persisted settings and pre-builds the main window without waiting for device
     /// enumeration; the device panel starts the USB/debug-bridge scan in the background after the shell exists.
     /// <para>启动序列：应用持久化设置并在不等待设备枚举的情况下预构建主窗口；设备面板在 Shell 建好后于后台
@@ -275,7 +240,6 @@ public partial class App : Application
         _ = PluginHost.Current.Capability;
 
         Comm.DeviceCommunicationConfiguration.Current = settings.DeviceCommunication;
-        ProvisionNativeRuntimeInBackground();
         _ = RefreshFileAssociationsAsync([.. settings.AssociatedFileExtensions]);
         Firmware.Core.FirmwareParallelism.Workers = settings.FirmwareParallelism;
         _desktopServices = new DesktopApplicationServices();

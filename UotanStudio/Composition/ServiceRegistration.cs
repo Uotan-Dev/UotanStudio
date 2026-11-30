@@ -93,8 +93,6 @@ internal static class ServiceRegistration
         services.AddSingleton<ScrcpyServerService>(_ => ScrcpyServerService.Shared);
         services.AddSingleton<Services.Update.AppUpdateService>(sp =>
             new Services.Update.AppUpdateService(sp.GetRequiredService<HttpClient>()));
-        services.AddSingleton<Services.NativeBin.NativeBinProvisioner>(sp =>
-            new Services.NativeBin.NativeBinProvisioner(sp.GetRequiredService<HttpClient>()));
         services.AddTransient<CheckUpdateViewModel>(sp => new CheckUpdateViewModel(
             sp.GetRequiredService<Services.Update.AppUpdateService>(),
             sp.GetRequiredService<ILocalizer>()));

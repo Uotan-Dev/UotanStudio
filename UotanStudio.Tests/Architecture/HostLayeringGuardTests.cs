@@ -21,7 +21,6 @@ public partial class HostLayeringGuardTests
         "UotanStudio.Services.Scripting",
         "UotanStudio.Services.Network",
         "UotanStudio.Services.Keys",
-        "UotanStudio.Services.NativeBin",
         "UotanStudio.Services.Mcp",
     ];
 
