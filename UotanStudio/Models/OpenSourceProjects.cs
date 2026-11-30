@@ -202,28 +202,6 @@ public static class OpenSourceProjects
         },
         new OpenSourceProject
         {
-            Name = "LibUsbDotNet",
-            DescriptionKey = "About_Project_LibUsbDotNet",
-            RepositoryUrl = "https://github.com/LibUsbDotNet/LibUsbDotNet",
-            LicenseName = "LGPL-3.0-or-later",
-            LicenseUrl = "https://licenses.nuget.org/LGPL-3.0-or-later",
-            AuthorName = "LibUsbDotNet contributors",
-            AuthorGitHubUrl = "https://github.com/LibUsbDotNet",
-            AuthorAvatarUrl = "https://github.com/LibUsbDotNet.png"
-        },
-        new OpenSourceProject
-        {
-            Name = "libusb",
-            DescriptionKey = "About_Project_Libusb",
-            RepositoryUrl = "https://github.com/libusb/libusb",
-            LicenseName = "LGPL-2.1-or-later",
-            LicenseUrl = "https://github.com/libusb/libusb/blob/master/COPYING",
-            AuthorName = "libusb contributors",
-            AuthorGitHubUrl = "https://github.com/libusb",
-            AuthorAvatarUrl = "https://github.com/libusb.png"
-        },
-        new OpenSourceProject
-        {
             Name = "Makaretu.Dns.Multicast",
             DescriptionKey = "About_Project_MakaretuDnsMulticast",
             RepositoryUrl = "https://github.com/richardschneider/net-mdns",

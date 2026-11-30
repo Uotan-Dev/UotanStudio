@@ -51,8 +51,8 @@ public class AppSettings : IJsonOnDeserialized
     }
 
     /// <summary>
-    /// USB backend policy, applied at the next application startup.
-    /// <para>USB 后端策略，在下次应用启动时生效。</para>
+    /// Device-communication policy, applied at the next application startup.
+    /// <para>设备通信策略，在下次应用启动时生效。</para>
     /// </summary>
     /// <value>The persisted device-communication policy. <para>持久化的设备通信策略。</para></value>
     [JsonPropertyName("deviceCommunication")]

@@ -434,11 +434,8 @@ internal static class ToolboxContentService
     }
 
     /// <summary>
-    /// Lists the rebuildable download caches the toolbox manages. The libusb runtime cache is deliberately absent:
-    /// the native loader binds the library for the whole process, so purging it does not take effect until the next
-    /// launch and is not a toolbox concern.
-    /// <para>列出工具箱管理的可重建下载缓存。libusb 运行库缓存被有意排除：原生加载器为整个进程绑定该库，清除它要到
-    /// 下次启动才生效，不属于工具箱的职责。</para>
+    /// Lists the rebuildable download caches the toolbox manages.
+    /// <para>列出工具箱管理的可重建下载缓存。</para>
     /// </summary>
     /// <returns>The cache descriptors in display order.<para>按显示顺序排列的缓存描述。</para></returns>
     private static (string Id, string TitleKey, string DescriptionKey, string Root)[] DownloadCacheCatalog() =>

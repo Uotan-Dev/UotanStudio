@@ -919,12 +919,6 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="About_Project_QrCoder" xml:space="preserve">
     <value>QR code generation library (wireless debugging pairing codes, managed PNG output).</value>
   </data>
-  <data name="About_Project_LibUsbDotNet" xml:space="preserve">
-    <value>.NET USB access library; LGPL-3.0-or-later, statically linked under NativeAOT, with the corresponding sources and relinking instructions provided.</value>
-  </data>
-  <data name="About_Project_Libusb" xml:space="preserve">
-    <value>Native USB runtime 1.0.30 (LGPL-2.1-or-later, shipped as a replaceable dynamic library).</value>
-  </data>
   <data name="About_Project_MakaretuDnsMulticast" xml:space="preserve">
     <value>mDNS/DNS-SD library (local network device discovery).</value>
   </data>

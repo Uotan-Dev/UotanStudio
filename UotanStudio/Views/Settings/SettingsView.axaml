@@ -477,23 +477,6 @@
                 <TextBlock Text="{DynamicResource Settings_DeviceCommunication}" Classes="settings-group-header" />
                 <Border Classes="settings-card">
                     <StackPanel>
-                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings_UsbBackend}" Classes="settings-label" />
-                                <TextBlock Text="{DynamicResource Settings_UsbBackendHint}"
-                                           Classes="settings-description" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1" Classes="settings-choice"
-                                      ItemsSource="{Binding UsbBackendOptions}"
-                                      SelectedIndex="{Binding DeviceUsbBackendIndex, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vms:LocalizedOption">
-                                        <TextBlock Text="{Binding DisplayName}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
-
                         <Border Classes="settings-row-divider" />
 
                         <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20">

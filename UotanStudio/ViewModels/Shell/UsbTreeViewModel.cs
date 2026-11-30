@@ -31,7 +31,7 @@ public enum UsbDriverChangeOutcome
 
 /// <summary>
 /// View model of the USB tree window: it reads the USB bus topology through the host device-monitor
-/// service, renders node texts against the reporting backend's capabilities, and supports backend
+/// service, renders node texts against the reporting backend's capabilities, and supports an
 /// selection, an Android-only filter, expand/collapse, text export and auto-refresh on device changes.
 /// Reads always run on a background thread while UI state is updated on the UI thread only.
 /// <para>USB 树窗口视图模型：经宿主设备监视服务读取 USB 总线拓扑，按后端能力生成节点文本，支持后端切换、
@@ -39,56 +39,11 @@ public enum UsbDriverChangeOutcome
 /// </summary>
 public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
 {
-    /// <summary>
-    /// One entry of the backend selector; a <see cref="Backend"/> of <c>null</c> lets Comm prefer the
-    /// platform-native backend automatically.
-    /// <para>后端选择器的一项：<c>null</c> 表示由 Comm 自动优先平台原生后端。</para>
-    /// </summary>
-    public sealed partial class UsbTreeBackendOption : ObservableObject
-    {
-        private readonly Func<string> _displayFactory;
-        private readonly Func<string> _descriptionFactory;
-
-        /// <summary>The localized display text. <para>本地化的显示文本。</para></summary>
-        [ObservableProperty] private string _display = string.Empty;
-
-        /// <summary>The capability summary shown as the selector tooltip. <para>能力摘要，用作选择器提示。</para></summary>
-        [ObservableProperty] private string _description = string.Empty;
-
-        /// <summary>Creates a backend option.<para>创建后端选项。</para></summary>
-        /// <param name="backend">The backend this option stands for; <see langword="null"/> means automatic selection.
-        /// <para>该选项代表的后端；<see langword="null"/> 表示自动选择。</para></param>
-        /// <param name="displayFactory">The display-text factory.<para>显示文本工厂。</para></param>
-        /// <param name="descriptionFactory">The capability-summary factory.<para>能力摘要工厂。</para></param>
-        public UsbTreeBackendOption(UsbTopologyBackendKind? backend, Func<string> displayFactory,
-            Func<string> descriptionFactory)
-        {
-            Backend = backend;
-            _displayFactory = displayFactory;
-            _descriptionFactory = descriptionFactory;
-            RefreshTexts();
-        }
-
-        /// <summary><para>该后端的标识；自动选择时为 <see langword="null"/>。</para>
-        /// The backend identity; <see langword="null"/> for automatic selection.</summary>
-        public UsbTopologyBackendKind? Backend { get; }
-
-        /// <summary><para>语言切换后重新求值显示文本与能力摘要。</para>
-        /// Re-evaluates the display text and capability summary after a language change.</summary>
-        internal void RefreshTexts()
-        {
-            Display = _displayFactory();
-            Description = _descriptionFactory();
-        }
-    }
-
     private const int DebounceMilliseconds = 250;
     private const int ExpansionMemoryLimit = 4096;
     private const string TextSeparator = " · ";
 
-    private readonly Func<UsbTopologyBackendKind?, UsbTopologyResult?> _readTopology;
-    private readonly Func<UsbTopologyBackendKind, UsbTopologyCapabilities> _capabilitiesOf;
-    private readonly IReadOnlyList<UsbTopologyBackendKind> _backendKinds;
+    private readonly Func<UsbTopologyResult?> _readTopology;
     private readonly IUsbDriverConfigService _driverConfig;
     private readonly Dictionary<string, bool> _expandedById = new(StringComparer.Ordinal);
     private readonly bool _monitorsDevices;
@@ -103,13 +58,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
 
     /// <summary>The roots of the currently visible tree. <para>当前可见树的根节点。</para></summary>
     public ObservableCollection<UsbTreeNodeViewModel> Roots { get; } = [];
-
-    /// <summary><para>后端选择器条目，首项始终是自动选择。</para>
-    /// The backend selector entries; the first one is always automatic selection.</summary>
-    public ObservableCollection<UsbTreeBackendOption> Backends { get; } = [];
-
-    /// <summary>The backend option selected in the view model. <para>视图模型选中的后端选项。</para></summary>
-    [ObservableProperty] private UsbTreeBackendOption? _selectedBackend;
 
     /// <summary>The "Android related only" switch. <para>「只看 Android 相关」开关。</para></summary>
     [ObservableProperty] private bool _onlyAndroid;
@@ -145,7 +93,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// <see cref="UsbDriverConfigService.Default"/>。</para>
     /// </param>
     public UsbTreeViewModel(
-        Func<UsbTopologyBackendKind?, UsbTopologyResult?>? topologySource = null,
+        Func<UsbTopologyResult?>? topologySource = null,
         IUsbDriverConfigService? driverConfig = null)
         : this(monitorDeviceChanges: true, topologySource, driverConfig: driverConfig)
     {
@@ -165,17 +113,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// The topology source; <see langword="null"/> uses the host service.
     /// <para>拓扑来源；为 <see langword="null"/> 时使用宿主服务。</para>
     /// </param>
-    /// <param name="backends">
-    /// The backend candidates; <see langword="null"/> uses the host-reported available list. When a list is
-    /// supplied, <paramref name="capabilitiesSource"/> has to describe every backend in it, including
-    /// backends that cannot run here.
-    /// <para>后端候选列表；为 <see langword="null"/> 时使用宿主报告的可用列表。传入的列表若包含本机无法
-    /// 运行的后端，<paramref name="capabilitiesSource"/> 必须仍能描述它。</para>
-    /// </param>
-    /// <param name="capabilitiesSource">
-    /// The backend capability source.
-    /// <para>后端能力来源。</para>
-    /// </param>
     /// <param name="driverConfig">
     /// The WinUSB driver configuration service; <see langword="null"/> uses
     /// <see cref="UsbDriverConfigService.Default"/>.
@@ -183,20 +120,15 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// <see cref="UsbDriverConfigService.Default"/>。</para>
     /// </param>
     internal UsbTreeViewModel(bool monitorDeviceChanges,
-        Func<UsbTopologyBackendKind?, UsbTopologyResult?>? topologySource = null,
-        IReadOnlyList<UsbTopologyBackendKind>? backends = null,
-        Func<UsbTopologyBackendKind, UsbTopologyCapabilities>? capabilitiesSource = null,
+        Func<UsbTopologyResult?>? topologySource = null,
         IUsbDriverConfigService? driverConfig = null)
     {
         _monitorsDevices = monitorDeviceChanges;
-        _backendKinds = backends ?? DeviceMonitorService.TopologyBackends;
-        _readTopology = topologySource ?? (backend => DeviceMonitorService.IsUsbTopologySupported
-            ? App.DeviceMonitor.ReadUsbTopology(backend)
+        _readTopology = topologySource ?? (() => DeviceMonitorService.IsUsbTopologySupported
+            ? App.DeviceMonitor.ReadUsbTopology()
             : null);
-        _capabilitiesOf = capabilitiesSource ?? DeviceMonitorService.TopologyCapabilities;
         _driverConfig = driverConfig ?? UsbDriverConfigService.Default;
 
-        BuildBackendOptions();
         StatusText = Localized(IsTopologySupported ? "UsbTree_Ready" : "UsbTree_NoBackend");
         LanguageService.Instance.LanguageChanged += OnLanguageChanged;
         if (_monitorsDevices)
@@ -211,7 +143,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// <summary><para>是否存在可用的 USB 拓扑后端；为 <see langword="false"/> 时界面必须显示不支持而非空树。</para>
     /// Whether any USB topology backend is available; when <see langword="false"/> the UI must state the
     /// platform is unsupported instead of showing an empty tree.</summary>
-    public bool IsTopologySupported => _backendKinds.Count > 0;
+    public bool IsTopologySupported => DeviceMonitorService.IsUsbTopologySupported;
 
     /// <summary>The message shown when no backend is available. <para>不支持时的提示文本。</para></summary>
     public string UnsupportedMessage => Localized("UsbTree_NoBackend");
@@ -589,14 +521,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void CollapseAll() => SetExpanded(Roots, false);
 
-    partial void OnSelectedBackendChanged(UsbTreeBackendOption? value)
-    {
-        if (_initialized && !_disposed)
-        {
-            _ = RefreshAsync();
-        }
-    }
-
     partial void OnOnlyAndroidChanged(bool value)
     {
         if (_initialized)
@@ -625,11 +549,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(UnsupportedMessage));
-        foreach (var option in Backends)
-        {
-            option.RefreshTexts();
-        }
-
         foreach (var node in Roots)
         {
             node.RefreshTextsRecursively();
@@ -638,22 +557,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
         StatusText = _lastResult is not null
             ? BuildSummary()
             : Localized(IsTopologySupported ? "UsbTree_Ready" : "UsbTree_NoBackend");
-    }
-
-    private void BuildBackendOptions()
-    {
-        Backends.Add(new UsbTreeBackendOption(null,
-            () => Localized("UsbTree_BackendAuto"),
-            () => Localized("UsbTree_BackendAutoDescription")));
-        foreach (var kind in _backendKinds)
-        {
-            var backend = kind;
-            Backends.Add(new UsbTreeBackendOption(backend,
-                backend.ToString,
-                () => DescribeCapabilities(_capabilitiesOf(backend))));
-        }
-
-        SelectedBackend = Backends[0];
     }
 
     private async Task RefreshLoopAsync()
@@ -680,8 +583,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
         StatusText = Localized("UsbTree_Reading");
         try
         {
-            var backend = SelectedBackend?.Backend;
-            var result = await Task.Run(() => _readTopology(backend)).ConfigureAwait(true);
+            var result = await Task.Run(() => _readTopology()).ConfigureAwait(true);
             if (_disposed)
             {
                 return;
@@ -988,18 +890,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
         return JoinNonEmpty(Localized("UsbTree_NodeCount", _visibleCount),
             Localized("UsbTree_Elapsed", elapsed));
     }
-
-    private static string DescribeCapabilities(UsbTopologyCapabilities capabilities)
-        => JoinNonEmpty(
-            Segment(capabilities.SupportsDriverInfo, "UsbTree_CapDriver_Yes", "UsbTree_CapDriver_No"),
-            Segment(capabilities.SupportsInterfaceNodes, "UsbTree_CapInterfaces_Yes",
-                "UsbTree_CapInterfaces_No"),
-            Segment(capabilities.SupportsHostControllerNodes, "UsbTree_CapHost_Yes", "UsbTree_CapHost_No"),
-            Segment(capabilities.SupportsDeviceInterfaceGuids, "UsbTree_CapGuids_Yes",
-                "UsbTree_CapGuids_No"));
-
-    private static string Segment(bool supported, string yesKey, string noKey)
-        => Localized(supported ? yesKey : noKey);
 
     private void AppendExportNodes(StringBuilder builder, IReadOnlyList<UsbTreeNodeViewModel> nodes, int depth)
     {

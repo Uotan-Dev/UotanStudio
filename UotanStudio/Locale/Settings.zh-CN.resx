@@ -180,9 +180,6 @@
   <data name="Settings_FileAssociationSortHint" xml:space="preserve">
     <value>切换按类别排序或按首字母排序。</value>
   </data>
-  <data name="Settings_UsbBackendHint" xml:space="preserve">
-    <value>选择设备连接使用的 USB 实现。</value>
-  </data>
   <data name="Settings_McpExposeHint" xml:space="preserve">
     <value>允许本机 MCP 客户端连接并调用工具。</value>
   </data>
@@ -296,30 +293,6 @@
   </data>
   <data name="Settings_DeviceCommunication" xml:space="preserve">
     <value>设备通信</value>
-  </data>
-  <data name="Settings_UsbBackend" xml:space="preserve">
-    <value>USB 通信后端</value>
-  </data>
-  <data name="Settings_UsbAuto" xml:space="preserve">
-    <value>自动（平台默认）</value>
-  </data>
-  <data name="Settings_UsbNative" xml:space="preserve">
-    <value>强制平台原生</value>
-  </data>
-  <data name="Settings_UsbLibusb" xml:space="preserve">
-    <value>强制 libusb</value>
-  </data>
-  <data name="Settings_UsbBackendRestartTitle" xml:space="preserve">
-    <value>USB 通信后端</value>
-  </data>
-  <data name="Settings_UsbBackendRestartMessage" xml:space="preserve">
-    <value>切换 USB 后端设置需要重启程序。</value>
-  </data>
-  <data name="Settings_UsbBackendRestartConfirm" xml:space="preserve">
-    <value>保存并重启</value>
-  </data>
-  <data name="Settings_UsbBackendRestartFailed" xml:space="preserve">
-    <value>设置已保存，但自动重启失败，请手动重启程序。</value>
   </data>
   <data name="Settings_AdbServer" xml:space="preserve">
     <value>ADB Server</value>

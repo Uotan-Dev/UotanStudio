@@ -919,12 +919,6 @@
   <data name="About_Project_QrCoder" xml:space="preserve">
     <value>二维码生成库（无线调试配对码，纯托管 PNG 输出）</value>
   </data>
-  <data name="About_Project_LibUsbDotNet" xml:space="preserve">
-    <value>.NET USB 访问库；LGPL-3.0-or-later，NativeAOT 静态链接，需提供对应源码与重链接说明</value>
-  </data>
-  <data name="About_Project_Libusb" xml:space="preserve">
-    <value>USB 原生运行库 1.0.30（LGPL-2.1-or-later，随程序以可替换动态库分发）</value>
-  </data>
   <data name="About_Project_MakaretuDnsMulticast" xml:space="preserve">
     <value>mDNS/DNS-SD 库（本地网络设备发现）</value>
   </data>

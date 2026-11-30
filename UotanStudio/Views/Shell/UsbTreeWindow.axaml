@@ -88,26 +88,10 @@
     </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto" Margin="0,32,0,0">
-    <!-- 工具栏：后端选择、过滤、展开折叠、文本导出与刷新 -->
+    <!-- 工具栏：过滤、展开折叠、文本导出与刷新 -->
     <Border Grid.Row="0" Padding="8,5" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <WrapPanel Grid.IsSharedSizeScope="True" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
-        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <TextBlock Classes="toolbar-label" MinWidth="28" Text="{DynamicResource UsbTree_Backend}" />
-          <ComboBox Name="UsbTreeBackendSelector" MinWidth="150" Height="26" MinHeight="26" Padding="8,0"
-                    VerticalAlignment="Center" FontSize="12"
-                    ItemsSource="{Binding Backends}"
-                    SelectedItem="{Binding SelectedBackend, Mode=TwoWay}"
-                    IsEnabled="{Binding !IsDriverOperationRunning}"
-                    ToolTip.Tip="{Binding SelectedBackend.Description}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate DataType="vm:UsbTreeViewModel+UsbTreeBackendOption">
-                <TextBlock Text="{Binding Display}" FontSize="12" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </StackPanel>
         <CheckBox Classes="toolbar-action" Name="OnlyAndroidCheckBox" MinWidth="92"
-                  Content="{DynamicResource UsbTree_OnlyAndroid}"
                   IsChecked="{Binding OnlyAndroid, Mode=TwoWay}"
                   IsEnabled="{Binding !IsDriverOperationRunning}" />
         <Grid>

@@ -180,9 +180,6 @@
   <data name="Settings_FileAssociationSortHint" xml:space="preserve">
     <value>Switch between category order and alphabetical order.</value>
   </data>
-  <data name="Settings_UsbBackendHint" xml:space="preserve">
-    <value>Select the USB implementation used for device connections.</value>
-  </data>
   <data name="Settings_McpExposeHint" xml:space="preserve">
     <value>Allows local MCP clients to connect and call tools.</value>
   </data>
@@ -296,30 +293,6 @@
   </data>
   <data name="Settings_DeviceCommunication" xml:space="preserve">
     <value>Device communication</value>
-  </data>
-  <data name="Settings_UsbBackend" xml:space="preserve">
-    <value>USB backend</value>
-  </data>
-  <data name="Settings_UsbAuto" xml:space="preserve">
-    <value>Automatic (platform default)</value>
-  </data>
-  <data name="Settings_UsbNative" xml:space="preserve">
-    <value>Force platform native</value>
-  </data>
-  <data name="Settings_UsbLibusb" xml:space="preserve">
-    <value>Force libusb</value>
-  </data>
-  <data name="Settings_UsbBackendRestartTitle" xml:space="preserve">
-    <value>USB backend</value>
-  </data>
-  <data name="Settings_UsbBackendRestartMessage" xml:space="preserve">
-    <value>Changing the USB backend setting requires restarting the application.</value>
-  </data>
-  <data name="Settings_UsbBackendRestartConfirm" xml:space="preserve">
-    <value>Save and restart</value>
-  </data>
-  <data name="Settings_UsbBackendRestartFailed" xml:space="preserve">
-    <value>The setting was saved, but automatic restart failed. Restart the application manually.</value>
   </data>
   <data name="Settings_AdbServer" xml:space="preserve">
     <value>ADB Server</value>

@@ -504,12 +504,6 @@
   <data name="UsbTree_Backend" xml:space="preserve">
     <value>Backend</value>
   </data>
-  <data name="UsbTree_BackendAuto" xml:space="preserve">
-    <value>Automatic</value>
-  </data>
-  <data name="UsbTree_BackendAutoDescription" xml:space="preserve">
-    <value>Prefers the platform-native backend and falls back to libusb when needed.</value>
-  </data>
   <data name="UsbTree_OnlyAndroid" xml:space="preserve">
     <value>Filter mode</value>
   </data>
@@ -599,30 +593,6 @@
   </data>
   <data name="UsbTree_Speed_SuperPlus" xml:space="preserve">
     <value>SuperSpeed Plus</value>
-  </data>
-  <data name="UsbTree_CapDriver_Yes" xml:space="preserve">
-    <value>Reports driver info</value>
-  </data>
-  <data name="UsbTree_CapDriver_No" xml:space="preserve">
-    <value>No driver info</value>
-  </data>
-  <data name="UsbTree_CapInterfaces_Yes" xml:space="preserve">
-    <value>Reports interface nodes</value>
-  </data>
-  <data name="UsbTree_CapInterfaces_No" xml:space="preserve">
-    <value>No interface nodes</value>
-  </data>
-  <data name="UsbTree_CapHost_Yes" xml:space="preserve">
-    <value>Reports host controllers and root hubs</value>
-  </data>
-  <data name="UsbTree_CapHost_No" xml:space="preserve">
-    <value>No host controllers or root hubs</value>
-  </data>
-  <data name="UsbTree_CapGuids_Yes" xml:space="preserve">
-    <value>Reports device-interface GUIDs</value>
-  </data>
-  <data name="UsbTree_CapGuids_No" xml:space="preserve">
-    <value>No device-interface GUIDs</value>
   </data>
   <data name="UsbTree_Detail_InstanceId" xml:space="preserve">
     <value>Instance ID</value>

@@ -504,12 +504,6 @@
   <data name="UsbTree_Backend" xml:space="preserve">
     <value>后端</value>
   </data>
-  <data name="UsbTree_BackendAuto" xml:space="preserve">
-    <value>自动选择</value>
-  </data>
-  <data name="UsbTree_BackendAutoDescription" xml:space="preserve">
-    <value>优先平台原生后端，必要时回退 libusb。</value>
-  </data>
   <data name="UsbTree_OnlyAndroid" xml:space="preserve">
     <value>过滤显示</value>
   </data>
@@ -599,30 +593,6 @@
   </data>
   <data name="UsbTree_Speed_SuperPlus" xml:space="preserve">
     <value>超速增强</value>
-  </data>
-  <data name="UsbTree_CapDriver_Yes" xml:space="preserve">
-    <value>提供驱动信息</value>
-  </data>
-  <data name="UsbTree_CapDriver_No" xml:space="preserve">
-    <value>不提供驱动信息</value>
-  </data>
-  <data name="UsbTree_CapInterfaces_Yes" xml:space="preserve">
-    <value>提供接口节点</value>
-  </data>
-  <data name="UsbTree_CapInterfaces_No" xml:space="preserve">
-    <value>不提供接口节点</value>
-  </data>
-  <data name="UsbTree_CapHost_Yes" xml:space="preserve">
-    <value>提供主机控制器与根集线器</value>
-  </data>
-  <data name="UsbTree_CapHost_No" xml:space="preserve">
-    <value>不提供主机控制器与根集线器</value>
-  </data>
-  <data name="UsbTree_CapGuids_Yes" xml:space="preserve">
-    <value>提供设备接口 GUID</value>
-  </data>
-  <data name="UsbTree_CapGuids_No" xml:space="preserve">
-    <value>不提供设备接口 GUID</value>
   </data>
   <data name="UsbTree_Detail_InstanceId" xml:space="preserve">
     <value>实例标识</value>
