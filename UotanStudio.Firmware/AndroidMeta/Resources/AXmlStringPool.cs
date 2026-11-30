@@ -45,8 +45,8 @@ public sealed class AXmlStringPool
     /// <para>数据块在 <paramref name="data"/> 中的绝对起始位置。</para></param>
     /// <param name="chunkSize">Total chunk length in bytes, including its header; at least 28.
     /// <para>含头部在内的数据块总字节数，至少为 28。</para></param>
-    /// <exception cref="AXmlException">The window is outside <paramref name="data"/>, the header or offset-table geometry is inconsistent (header size below 28, counts exceeding the available space, malformed <c>stringsStart</c>/<c>stylesStart</c>), a string or style lies outside its region, or a length prefix, NUL terminator or declared UTF-8 character count does not match. State from a previous parse is cleared only after all header checks pass.
-    /// <para>窗口超出 <paramref name="data"/> 范围、头部或偏移表几何不一致（头部小于 28、数量超出可用空间、 <c>stringsStart</c>/<c>stylesStart</c> 非法）、字符串或样式越出其区域，或长度前缀、NUL 结束符、 声明的 UTF-8 字符数不匹配时抛出。仅在全部头部检查通过后才清除上次解析的状态。</para></exception>
+    /// <exception cref="AXmlException">The window is outside <paramref name="data"/>, the header or offset-table geometry is inconsistent (header size below 28, counts exceeding the available space, malformed <c>stringsStart</c>/<c>stylesStart</c>), a string or style lies outside its region, or a length prefix, NUL terminator or declared UTF-8 character count does not match; three-byte sequences encoding surrogate code units are decoded into UTF-16 code units as Android does. State from a previous parse is cleared only after all header checks pass.
+    /// <para>窗口超出 <paramref name="data"/> 范围、头部或偏移表几何不一致（头部小于 28、数量超出可用空间、 <c>stringsStart</c>/<c>stylesStart</c> 非法）、字符串或样式越出其区域，或长度前缀、NUL 结束符、 声明的 UTF-8 字符数不匹配时抛出；编码代理码元的三字节序列按 Android 方式解码为 UTF-16 码元。仅在全部头部检查通过后才清除上次解析的状态。</para></exception>
     public void Parse(byte[] data, int offset, int chunkSize)
     {
         if (offset < 0 || chunkSize < 28 || offset > data.Length || chunkSize > data.Length - offset)
@@ -136,14 +136,60 @@ public sealed class AXmlStringPool
 
     private static string ReadUtf8String(byte[] data, int pos, int end)
     {
-
-
         var charLen = DecodeLength8(data, ref pos, end);
         var byteLen = DecodeLength8(data, ref pos, end);
         if (byteLen >= end - pos || data[pos + byteLen] != 0) throw new AXmlException("Truncated UTF-8 string.");
-        var value = Encoding.UTF8.GetString(data, pos, byteLen);
+        var value = DecodeAndroidUtf8(data, pos, byteLen);
         if (value.Length != charLen) throw new AXmlException("UTF-8 string length mismatch.");
         return value;
+    }
+
+    private static string DecodeAndroidUtf8(byte[] data, int pos, int byteLen)
+    {
+        var value = new StringBuilder(byteLen);
+        var end = pos + byteLen;
+        while (pos < end)
+        {
+            var b0 = data[pos++];
+            if (b0 < 0x80)
+            {
+                value.Append((char)b0);
+                continue;
+            }
+            if ((b0 & 0xe0) == 0xc0)
+            {
+                if (end - pos < 1) throw new AXmlException("Truncated UTF-8 string.");
+                var b1 = data[pos++];
+                if ((b1 & 0xc0) != 0x80) throw new AXmlException("Invalid UTF-8 sequence.");
+                value.Append((char)(((b0 & 0x1f) << 6) | (b1 & 0x3f)));
+                continue;
+            }
+            if ((b0 & 0xf0) == 0xe0)
+            {
+                if (end - pos < 2) throw new AXmlException("Truncated UTF-8 string.");
+                var b1 = data[pos++];
+                var b2 = data[pos++];
+                if ((b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80) throw new AXmlException("Invalid UTF-8 sequence.");
+                value.Append((char)(((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f)));
+                continue;
+            }
+            if ((b0 & 0xf8) == 0xf0)
+            {
+                if (end - pos < 3) throw new AXmlException("Truncated UTF-8 string.");
+                var b1 = data[pos++];
+                var b2 = data[pos++];
+                var b3 = data[pos++];
+                if ((b1 & 0xc0) != 0x80 || (b2 & 0xc0) != 0x80 || (b3 & 0xc0) != 0x80) throw new AXmlException("Invalid UTF-8 sequence.");
+                var scalar = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+                if (scalar is < 0x10000 or > 0x10ffff) throw new AXmlException("Invalid UTF-8 sequence.");
+                scalar -= 0x10000;
+                value.Append((char)(0xd800 + (scalar >> 10)));
+                value.Append((char)(0xdc00 + (scalar & 0x3ff)));
+                continue;
+            }
+            throw new AXmlException("Invalid UTF-8 sequence.");
+        }
+        return value.ToString();
     }
 
     private static string ReadUtf16String(byte[] data, int pos, int end)
