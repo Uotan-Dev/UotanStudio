@@ -610,9 +610,11 @@
                 <!-- 官方工作流模板入口：折叠时仅占一行标题，展开后在有界滚动区内显示模板名称与说明。 -->
                 <!-- Official workflow templates: one collapsed header, expanding to a bounded scrollable list of names and summaries. -->
                 <Expander DockPanel.Dock="Top" Header="{DynamicResource Node_DefaultTemplateName}"
-                          IsExpanded="False" Margin="8,0,8,4" Padding="4,2">
-                    <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding WorkflowTemplates}" IsEnabled="{Binding CanEditGraph}">
+                          IsExpanded="False" Margin="4,0,4,4" Padding="4,2">
+                    <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Hidden">
+                        <ItemsControl ItemsSource="{Binding WorkflowTemplates}" IsEnabled="{Binding CanEditGraph}"
+                                      Margin="0,2,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:WorkflowTemplateItem}">
                                     <Button Command="{Binding CreateCommand}" HorizontalAlignment="Stretch"
