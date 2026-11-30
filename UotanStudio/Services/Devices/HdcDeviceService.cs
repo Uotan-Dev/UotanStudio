@@ -48,7 +48,8 @@ internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = nu
         else
         {
             using var client = new HdcServerClient(host, _port);
-            text = Encoding.UTF8.GetString(await client.ExecuteAsync(device.Serial, wrapped, cancellationToken: ct).ConfigureAwait(false));
+            var connectKey = ResolveServerConnectKey(client, device.Serial);
+            text = Encoding.UTF8.GetString(await client.ExecuteAsync(connectKey, wrapped, cancellationToken: ct).ConfigureAwait(false));
         }
 
         return RequireRemoteSuccess(text, marker);
@@ -152,6 +153,28 @@ internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = nu
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return ShellAsync(device, "param get " + HdcDeviceServices.QuoteShellArgument(name), ct);
+    }
+
+    private static string ResolveServerConnectKey(HdcServerClient client, string serial)
+    {
+        try
+        {
+            foreach (var target in client.ListTargetDetails())
+            {
+                if (string.Equals(target.ConnectKey, serial, StringComparison.OrdinalIgnoreCase))
+                {
+                    return target.ConnectKey;
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        return serial;
     }
 
     private bool IsDirect(DetectedDevice device)
