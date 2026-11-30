@@ -348,9 +348,6 @@ public partial class DeviceViewModel
     {
         hasSu = false;
         var monitor = App.DeviceMonitor;
-        // The device row came from this pass's server target list; reuse that identity instead of asking the
-        // server to list targets twice before a single shell.
-        // 设备行来自本轮扫描的 server 目标列表，直接复用该身份，不再为了一次 shell 两次向 server 列举目标。
         if (!monitor.HasAdbServer ||
             !device.Device.Key.StartsWith("adb:", StringComparison.Ordinal) &&
             !monitor.IsAdbServerTargetFromScan(device.Device.Serial))

@@ -11,9 +11,6 @@ public sealed partial class DeviceMonitorService
     /// <summary>Coordinates the 3s classification-plus-handshake path for every device-arrival signal.</summary>
     private readonly DeviceArrivalPipeline _arrivalPipeline;
 
-    // Weak references to the leases the EDL probe parked, kept only so a read-only evidence adapter can observe
-    // the session that actually answered. A collected or replaced lease yields no facts, never a fabricated one.
-    // EDL 探测暂存租约的弱引用，仅供只读证据适配器观测真正应答的会话；已回收或被替换的租约不产生事实，绝不伪造。
     private readonly ConcurrentDictionary<string, WeakReference<DeviceLease>> _edlHandshakeLeases =
         new(StringComparer.Ordinal);
 
@@ -160,9 +157,6 @@ public sealed partial class DeviceMonitorService
 
         Action<IReadOnlyList<UsbDeviceChange>> handler = changes =>
         {
-            // Capture the event instant before any logging or scheduling; the pipeline measures its 500 ms
-            // budget from this value, not from the time a worker thread finally submits the arrival.
-            // 在任何日志或调度之前捕获事件时刻；流水线从这个值而不是工作线程最终提交到达的时刻计算 500 ms 预算。
             var observedAtUtc = DateTimeOffset.UtcNow;
             var observedTimestamp = DeviceArrival.CaptureTimestamp();
             LogDeviceChanges(changes);
@@ -183,11 +177,6 @@ public sealed partial class DeviceMonitorService
                 ScheduleChange();
             }
         };
-        // Comm owns the server watch and publishes one availability event per conclusive flip; the host
-        // no longer polls adb/HDC target snapshots. This handler only schedules the debounced list refresh:
-        // handshake arrivals use the immediate path above and never wait for the 300 ms debounce.
-        // Comm 负责 server 监视，仅在确定性翻转时发布可用性事件；宿主不再轮询 adb/HDC 目标快照。
-        // 该处理器只调度去抖动后的列表刷新；握手到达走上面的即时路径，不等待 300 ms 去抖动。
         Action<bool, bool> availabilityHandler = OnDebugBridgeAvailabilityChanged;
         _controller.DebugBridgeAvailabilityChanged += availabilityHandler;
         _controller.UsbTopologyChanged += handler;

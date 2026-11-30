@@ -133,9 +133,6 @@ internal sealed class CommDeviceTransportOpener(
                 var serial = DownloadSerialPortLease.TryOpen(portName, cancellationToken);
                 if (serial is null)
                 {
-                    // Fail closed: a serial driver owns this endpoint, so a native open would re-enumerate and
-                    // disturb a download window that is only a few seconds long.
-                    // Fail-closed：串口驱动占用该端点，原生打开会重枚举并惊扰只有数秒的下载窗口。
                     throw new IOException(
                         $"The download endpoint at '{usb.Path}' is bound to driver " +
                         $"'{arbitration.BindingService ?? "unknown"}' and its exact port '{portName}' could not be " +

@@ -432,10 +432,6 @@ internal sealed class UnisocSerialTransport(SerialTransport serial) : IUnisocTra
     {
         try
         {
-            // Session receive buffers are array-backed and reused; read into them directly so a wider read does
-            // not allocate a full-frame temporary for every short reply. Non-array-backed callers keep the copy.
-            // 会话接收缓冲区是数组支撑且复用的，直接读入可避免每次短应答都分配整帧临时数组；非数组支撑的
-            // 调用方仍走原来的复制路径。
             if (MemoryMarshal.TryGetArray<byte>(buffer, out var segment) && segment.Array is { } serialArray)
             {
                 return await serial.ReadAsync(serialArray, segment.Offset, segment.Count,
@@ -522,9 +518,6 @@ internal sealed class UnisocUsbTransport(IUsbDeviceSession session) : IUnisocTra
     public async Task<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken,
         int? timeoutMilliseconds = null)
     {
-        // Read straight into the session's array-backed buffer; the temporary array would otherwise add one
-        // full-frame allocation and copy per command.
-        // 直接读入会话的数组支撑缓冲区，否则每条命令都要多一次整帧数组分配与复制。
         if (MemoryMarshal.TryGetArray<byte>(buffer, out var segment) && segment.Array is { } usbArray)
         {
             return await session.ReadIntoAsync(usbArray, segment.Offset, segment.Count,

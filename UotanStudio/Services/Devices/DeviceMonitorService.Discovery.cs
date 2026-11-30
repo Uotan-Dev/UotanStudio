@@ -63,10 +63,6 @@ public sealed partial class DeviceMonitorService
                 return cached;
             }
 
-            // The scan's observation instant, captured before enumeration; arrivals submitted from this pass
-            // must be measured from it so bus work is not charged against the 500 ms handshake budget.
-            // 本轮扫描的观测时刻，在枚举之前捕获；本轮提交的到达必须从该时刻计量，
-            // 不能把总线枚举耗时算进 500 ms 握手预算。
             var observedAtUtc = DateTimeOffset.UtcNow;
             var observedTimestamp = DeviceArrival.CaptureTimestamp();
             var version = Interlocked.Read(ref _scanVersion);
@@ -203,10 +199,6 @@ public sealed partial class DeviceMonitorService
         var usbInfos = usbEndpoints.Select(endpoint => endpoint.UsbInfo!).ToArray();
         var adbDevices = endpoints.Where(endpoint => endpoint.Protocol == "adb" &&
             endpoint.Route == "server").ToArray();
-        // Detail enrichment runs immediately after this scan; publish its server target identities once so the
-        // property query neither lists targets itself nor asks the Comm ownership helper to list them again.
-        // 详情丰富紧随本次扫描执行；一次性发布其中的 server 目标身份，使属性查询既不自行列举目标，也不让 Comm
-        // 归属助手再次列举。
         RecordAdbServerTargets(adbDevices);
         var hdcTargets = endpoints.Where(endpoint => endpoint.Protocol == "hdc" &&
             endpoint.Route == "server").ToArray();

@@ -148,10 +148,6 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
         {
             if (_closed || _disposed) return;
             RemoteId = remoteId;
-            // OPEN's OKAY grants the write pipeline; seed the bounded window so consecutive WRTE frames do not
-            // each wait for their own OKAY. Extra acknowledgements saturate and are ignored by Release.
-            // OPEN 的 OKAY 授予写流水线权限；预置有界窗口，使连续 WRTE 不必各自等待 OKAY。多余确认会由
-            // Release 饱和忽略。
             for (var i = 0; i < WriteWindow; i++)
             {
                 ReleaseWritePermit();

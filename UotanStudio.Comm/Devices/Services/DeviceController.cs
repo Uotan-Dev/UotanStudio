@@ -120,8 +120,6 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
                 _startupLeaseDeadlines.Remove(deviceKey);
             }
 
-            // A removal watch, server-route reconciliation or an expired TTL may have invalidated this lease.
-            // 移除监视、server 路由对账或 TTL 到期都可能已使该租约失效。
             if (candidate is null || candidate.IsTornDown || deadline <= TimeProvider.System.GetUtcNow())
             {
                 continue;

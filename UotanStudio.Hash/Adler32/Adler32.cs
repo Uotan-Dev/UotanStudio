@@ -192,10 +192,6 @@ public static class Adler32
 
         var added = Compute(data);
 
-        // <c>a</c> is reduced modulo <see cref="Mod"/>, so zero is a legal packed lane. Subtracting one in the
-        // modular domain avoids a negative dividend: C# keeps the sign of a remainder, and a negative low lane
-        // would set every upper bit once the two halves are combined. 域内减法保持被除数为非负：C# 的余数保留
-        // 被除数符号，负的低半部在拼装时会把所有高位都置一。
         var previousA = previousResult & 0xFFFF;
         var carry = previousA == 0 ? Mod - 1 : previousA - 1;
         var low = ((added & 0xFFFF) + carry) % Mod;

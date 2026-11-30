@@ -40,7 +40,6 @@ public static partial class FileAssociationService
     private static readonly Dictionary<string, string> ExtensionIconNames = new(StringComparer.OrdinalIgnoreCase)
     {
         [".apk"] = "apk",
-        // QQ renames sent APK files to *.apk.1; keep the same artwork as a normal APK.
         [".apk.1"] = "apk",
         [".arsc"] = "arsc",
         [".dex"] = "dex",
@@ -60,7 +59,6 @@ public static partial class FileAssociationService
         [".f2fs"] = "img",
         [".ruu"] = "img",
         [".ftf"] = "img",
-        // Vendor firmware packages use the same image artwork as partition images.
         [".pac"] = "img",
         [".ops"] = "img",
         [".ofp"] = "img",

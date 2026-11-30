@@ -1,8 +1,4 @@
 #if false
-// Superseded by UsbTreeDriverActionTests.cs after the driver-install action was replaced by the
-// unified device-access configuration action. Kept only to preserve the file history.
-// 驱动安装操作已被统一的设备访问配置操作取代，本文件由 UsbTreeDriverActionTests.cs 替代；
-// 保留文件仅为维护历史。
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Drivers;
 using UotanStudio.ViewModels.Shell;

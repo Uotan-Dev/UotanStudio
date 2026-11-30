@@ -154,9 +154,6 @@ public static class DebugBridgeRoute
     /// <para>在不阻塞调用方的情况下启动两个独立的默认端点探测；两者结果到齐后原子提交快照。</para></summary>
     internal static async Task BeginDefaultEndpointProbeAsync()
     {
-        // A refused loopback connect costs ~2 s per endpoint on Windows; running them together halves
-        // the startup boundary and lets a speculative USB open proceed while they are in flight.
-        // Windows 上每个回环拒绝连接约 2 s；并行执行可把启动边界减半，并允许投机 USB 打开与探测同时进行。
         var adbTask = ProbeDefaultEndpointAsync(DebugBridgeEndpoints.AdbServerPort);
         var hdcTask = ProbeDefaultEndpointAsync(DebugBridgeEndpoints.HdcServerPort);
         var adb = await adbTask.ConfigureAwait(false);

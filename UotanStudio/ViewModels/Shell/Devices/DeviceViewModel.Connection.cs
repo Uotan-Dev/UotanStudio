@@ -305,9 +305,6 @@ public partial class DeviceViewModel
         {
             _connectionCancellation = null;
             IsConnectionBusy = false;
-            // The success path already scanned after the change; another force refresh here would schedule a
-            // second scan and a second detail pull. Keep one notification only for the failure path.
-            // 成功路径在变更后已经扫描过，这里再强制刷新会再排一轮扫描与详情拉取；失败路径才保留一次通知。
             if (_monitorDevices && !refreshedAfterChange)
             {
                 await App.DeviceMonitor.ForceRefreshAsync();

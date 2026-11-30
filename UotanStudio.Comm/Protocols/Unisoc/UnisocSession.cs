@@ -82,10 +82,6 @@ public sealed record UnisocSessionOptions(
 /// </summary>
 internal class UnisocSession : IDisposable
 {
-    // One escaped BSL reply can occupy up to MaximumEncodedFrame wire bytes; reading at that width keeps a
-    // large storage-read reply to a single transport read while preserving the per-exchange deadline and faults.
-    // 一条转义后的 BSL 应答在线上最多占 MaximumEncodedFrame 字节；按该宽度读取可让大型存储读应答只需一次
-    // 传输读取，同时保留每次交互的截止时间与失效语义。
     private const int ReceiveChunkSize = UnisocConstants.MaximumEncodedFrame;
 
     private readonly IUnisocTransport _transport;

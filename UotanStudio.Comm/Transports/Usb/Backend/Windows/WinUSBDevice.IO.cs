@@ -89,11 +89,6 @@ internal partial class WinUSBDevice
                     return UsbChunkResult.Timeout(err);
                 }
 
-                // WinUSB reports ERROR_CRC when another host briefly owns the interface (for example an
-                // adb/hdc server racing the debug endpoint). It is transient on real cables; retry within
-                // the shared policy instead of tearing down a healthy session.
-                // 当另一主机短暂占用接口（如 adb/hdc server 与调试端点竞争）时 WinUSB 会报 ERROR_CRC；
-                // 真实线缆上它是瞬态错误，按共享策略重试，不要拆掉健康会话。
                 if (err == ERROR_CRC && retryCount < Math.Min(retryPolicy.MaxRetries, 3))
                 {
                     retryCount++;

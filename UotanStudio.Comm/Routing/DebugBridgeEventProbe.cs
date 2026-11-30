@@ -75,10 +75,6 @@ internal sealed class DebugBridgeEventProbe
     private async Task<DebugBridgeEventProbeResult> ProbeCoreAsync(
         int adbPort, int hdcPort, CancellationToken callerToken)
     {
-        // One budget covers both ports: if the first connect consumes it, the second is inconclusive
-        // and the caller keeps its state instead of treating the timeout as an absent server.
-        // 两个端口共用一份预算：若首个连接耗尽预算，第二个结果为无结论，调用方保持原状态，
-        // 不会把超时误判为 server 不存在。
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
         deadline.CancelAfter(_deadline);
         var adb = await ProbeOneAsync(adbPort, deadline.Token, callerToken).ConfigureAwait(false);
@@ -96,8 +92,6 @@ internal sealed class DebugBridgeEventProbe
         catch (OperationCanceledException)
             when (deadlineToken.IsCancellationRequested && !callerToken.IsCancellationRequested)
         {
-            // The bounded deadline elapsed: inconclusive, never "server absent".
-            // 有界时限到期属于无结论，绝不等于「server 不存在」。
             return DebugBridgeProbeOutcome.Unknown;
         }
     }

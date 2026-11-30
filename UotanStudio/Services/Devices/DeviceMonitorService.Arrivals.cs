@@ -49,9 +49,6 @@ public sealed partial class DeviceMonitorService
 
     private DeviceArrivalWork BuildMtkArrivalWork(DeviceArrival arrival)
     {
-        // Captured on the handshake continuation from the lease that actually answered; the validation reader
-        // only returns this immutable snapshot and never touches the device.
-        // 在握手延续段上从真正应答的租约捕获；校验读取器只返回该不可变快照，绝不触碰设备。
         var facts = HandshakeEvidenceFacts.Empty;
 
         async Task HandshakeAsync(CancellationToken token)
@@ -165,9 +162,6 @@ public sealed partial class DeviceMonitorService
             // rolling back into the application. The identity it captures is written back by the detail pass.
             // 打开紫光会话会执行阶段握手，正是该动作阻止下载端口退回应用态；其捕获的身份由详情阶段写回。
             var status = await QueryUnisocStatusAsync(device, token).ConfigureAwait(false);
-            // A successful stage handshake passed the first CHECK_BAUD ACK; the stage it identified is the
-            // handshake's own observation, not a descriptor guess.
-            // 成功的阶段握手必然通过首包 CHECK_BAUD ACK；识别出的阶段是握手自身的观测，而非描述符猜测。
             facts = facts.Union(HandshakeEvidenceAdapters.FromUnisocStage(status.Stage, true));
             // The detail snapshot is published through the scan; an arrival has no inventoried endpoint yet to
             // attach these properties to, so they stay on the session identity rather than a stale endpoint.
@@ -197,9 +191,6 @@ public sealed partial class DeviceMonitorService
             // ProbeAsync 一次完成租约暂存、Sahara/Firehose 分类与详情采集；预算内不应答的慢速 bootrom
             // 上报 Unknown，由现有扫描探测异步继续，绝不阻塞设备列表。
             await ProbeEdlProtocolAsync(device, token).ConfigureAwait(false);
-            // The probe parks its lease in the connection cache. Read that same lease back through the recorded
-            // weak reference; nothing here opens a second transport or changes the parked session.
-            // 探测把租约暂存在连接缓存中。这里通过记录的弱引用回读同一租约，不打开第二个传输，也不改动暂存会话。
             facts = facts.Union(ReadEdlHandshakeEvidence(arrival.StableKey));
         }
 

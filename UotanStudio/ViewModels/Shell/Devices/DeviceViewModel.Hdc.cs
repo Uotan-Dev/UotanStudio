@@ -80,9 +80,6 @@ public partial class DeviceViewModel
 
         if (session is null && DeviceMonitorService.UseHdcServerFor(device.Device))
         {
-            // One server connection for the whole detail pass; a fresh client per command measured roughly
-            // 230 ms each against about 15 ms when the connection is reused.
-            // 整轮详情共用一条 server 连接：每条命令新建客户端实测约 230 ms，复用连接约 15 ms。
             serverClient = new HdcServerClient(
                 UotanStudio.Comm.DeviceCommunicationConfiguration.ServerHost, HdcServerClient.DefaultServerPort);
         }

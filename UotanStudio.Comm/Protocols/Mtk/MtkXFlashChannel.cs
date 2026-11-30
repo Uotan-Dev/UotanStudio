@@ -15,11 +15,6 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 internal sealed class MtkXFlashChannel
 {
     private const uint Magic = 0xFEEEEEEF;
-    // The frame header carries the full payload length, so this is only a host-side write-granularity knob:
-    // chunk boundaries are invisible on the wire. 32 KiB replaces up to 64 awaited writes per 32 KiB payload
-    // with one, and still fits the default 5 s write timeout at 115200 baud; transports split it internally.
-    // 帧头已声明完整负载长度，因此这里只是主机侧写入粒度：分块边界在线上不可见。32 KiB 把每 32 KiB 负载
-    // 最多 64 次等待写压到一次，且在 115200 波特率下仍低于默认 5 秒写超时；传输层会在内部继续拆分。
     private const int StreamChunkLength = 32 * 1024;
     private readonly ICommTransport _transport;
     private readonly int _timeoutMs;

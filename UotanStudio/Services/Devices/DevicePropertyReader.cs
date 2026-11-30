@@ -322,10 +322,6 @@ internal static class DevicePropertyReader
         hasSu = false;
         var staticCache = cached is not null && HasEveryStaticProperty(cached) ? cached : null;
         var propertyTable = staticCache is null ? TryReadPropertyTable(run) : null;
-        // The enrichment path never falls back to one getprop per key: a single grouped getprop supplies the
-        // same table so a verbose or hiccuping device cannot turn one detail pass into twenty serial shells.
-        // 丰富路径不回退到逐键 getprop：一条分组 getprop 提供同一张表，避免啰嗦或抖动的设备把一次详情拉取变成
-        // 二十多条串行 shell。
         if (includeRoot && propertyTable is null)
         {
             propertyTable = TryReadPropertyTableBundled(run);
@@ -733,8 +729,6 @@ internal static class DevicePropertyReader
                 }
             }
 
-            // A bare H:M or H:M:S clock follows the day/minute sections on Harmony and Linux uptime.
-            // Harmony/Linux 的 uptime 在天数/分钟段之后还可能给出裸 H:M 或 H:M:S 时钟。
             var clock = token.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             if (clock.Length is < 2 or > 3
                 || !int.TryParse(clock[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours)
