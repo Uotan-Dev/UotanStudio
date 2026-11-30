@@ -25,6 +25,7 @@ public sealed class DesktopInstanceRelay : IDisposable
     private const string LockFileName = "desktop-instance.lock";
     private const string PipeFileName = "desktop-instance.pipe";
     private const string PipeNamePrefix = "UotanStudio.Desktop.";
+    private const int PipeNameSuffixLength = 12;
     private const int ProtocolVersion = 1;
     private const int MaxFiles = 64;
     private const int MaxStringBytes = 128 * 1024;
@@ -180,7 +181,7 @@ public sealed class DesktopInstanceRelay : IDisposable
 
     private static DesktopInstanceRelay CreatePrimary(string directory, FileStream lockFile)
     {
-        var pipeName = PipeNamePrefix + Guid.NewGuid().ToString("N");
+        var pipeName = PipeNamePrefix + Guid.NewGuid().ToString("N")[..PipeNameSuffixLength];
         var pipeNamePath = Path.Combine(directory, PipeFileName);
         TryDelete(pipeNamePath);
         try
@@ -235,11 +236,7 @@ public sealed class DesktopInstanceRelay : IDisposable
 
                 LogService.Instance.Write(LogLevel.Debug, "Launch",
                     $"Single-instance connection failed: {ex.Message}");
-                try
-                {
-                    await Task.Delay(ListenerRetryDelayMilliseconds, token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
+                if (!await WaitBeforeRetryAsync(token).ConfigureAwait(false))
                 {
                     break;
                 }
@@ -253,7 +250,24 @@ public sealed class DesktopInstanceRelay : IDisposable
 
                 LogService.Instance.Write(LogLevel.Warn, "Launch",
                     $"Single-instance listener failed: {ex.GetType().Name}: {ex.Message}");
+                if (!await WaitBeforeRetryAsync(token).ConfigureAwait(false))
+                {
+                    break;
+                }
             }
+        }
+    }
+
+    private static async Task<bool> WaitBeforeRetryAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(ListenerRetryDelayMilliseconds, token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 

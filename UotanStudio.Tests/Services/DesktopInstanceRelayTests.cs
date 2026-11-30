@@ -18,6 +18,18 @@ public class DesktopInstanceRelayTests
     }
 
     [Fact]
+    public void StartInDirectory_PrimaryInstance_PipeNameFitsUnixSocketPathLimit()
+    {
+        using var temp = new TempDirectory();
+        using var primary = DesktopInstanceRelay.StartInDirectory(temp.Path, [], null);
+
+        Assert.NotNull(primary);
+        var pipeName = File.ReadAllText(Path.Combine(temp.Path, "desktop-instance.pipe")).Trim();
+
+        Assert.True(pipeName.Length <= 32);
+    }
+
+    [Fact]
     public void StartInDirectory_AfterPrimaryDisposed_StartsANewPrimary()
     {
         using var temp = new TempDirectory();
