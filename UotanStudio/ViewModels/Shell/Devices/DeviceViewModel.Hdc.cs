@@ -43,6 +43,7 @@ public partial class DeviceViewModel
 
         HdcSessionHandle? lease = null;
         HdcSession? session = null;
+        HdcServerClient? serverClient = null;
         if (!DeviceMonitorService.UseHdcServerFor(device.Device))
         {
             var openedLease = System.Diagnostics.Stopwatch.StartNew();
@@ -77,6 +78,15 @@ public partial class DeviceViewModel
                 $"HDC direct session for {device.Serial} opened in {openedLease.ElapsedMilliseconds} ms.");
         }
 
+        if (session is null && DeviceMonitorService.UseHdcServerFor(device.Device))
+        {
+            // One server connection for the whole detail pass; a fresh client per command measured roughly
+            // 230 ms each against about 15 ms when the connection is reused.
+            // 整轮详情共用一条 server 连接：每条命令新建客户端实测约 230 ms，复用连接约 15 ms。
+            serverClient = new HdcServerClient(
+                UotanStudio.Comm.DeviceCommunicationConfiguration.ServerHost, HdcServerClient.DefaultServerPort);
+        }
+
         var detailWatch = System.Diagnostics.Stopwatch.StartNew();
         var queryCount = 0;
         var cacheEndpoint = device.Device.Endpoint;
@@ -94,6 +104,11 @@ public partial class DeviceViewModel
             if (session is not null)
             {
                 return await HdcDeviceService.ShellOnSessionAsync(session, command, token);
+            }
+
+            if (serverClient is not null)
+            {
+                return await HdcDeviceService.ShellOnClientAsync(serverClient, device.Device, command, token);
             }
 
             return await monitor.HdcShellAsync(device.Device, command, token);
@@ -297,6 +312,7 @@ public partial class DeviceViewModel
                 $"HDC detail for {device.Serial}: {queryCount} query(ies) in {detailWatch.ElapsedMilliseconds} ms "
                 + $"over {(session is null ? "the server route" : "one shared direct session")}.");
             lease?.Dispose();
+            serverClient?.Dispose();
         }
     }
 

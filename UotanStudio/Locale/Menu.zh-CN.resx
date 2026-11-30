@@ -457,7 +457,7 @@
   <data name="Menu_VisualPluginManager" xml:space="preserve">
     <value>自动化流管理器</value>
   </data>
-  <data name="Menu_ApkSigner" xml:space="preserve">
+  <data name="Menu_APPSigner" xml:space="preserve">
     <value>应用签名器</value>
   </data>
   <data name="Menu_FileChecksum" xml:space="preserve">

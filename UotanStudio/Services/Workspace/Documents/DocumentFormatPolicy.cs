@@ -182,13 +182,21 @@ public static class DocumentFormatPolicy
 
     /// <summary>
     /// Whether the path holds any supported application package, Android APK or HarmonyOS app package.
-    /// <para>路径是否为受支持的应用包，包括 Android APK 与 HarmonyOS 应用包。</para>
+    /// QQ renames sent APK files to <c>*.apk.1</c>, which is recognized here as well.
+    /// <para>路径是否为受支持的应用包，包括 Android APK 与 HarmonyOS 应用包；QQ 发送时改名的
+    /// <c>*.apk.1</c> 同样视为 APK。</para>
     /// </summary>
     /// <param name="path">Candidate file path.<para>候选文件路径。</para></param>
-    /// <returns><see langword="true"/> for APK, HAP, HSP and APP containers.
-    /// <para>对 APK、HAP、HSP 与 APP 容器返回 <see langword="true"/>。</para></returns>
+    /// <returns><see langword="true"/> for APK (including QQ's <c>*.apk.1</c>), HAP, HSP and APP containers.
+    /// <para>对 APK（含 QQ 的 <c>*.apk.1</c>）、HAP、HSP 与 APP 容器返回 <see langword="true"/>。</para></returns>
     public static bool IsApplicationPackage(string? path) =>
-        IsApkExtension(Path.GetExtension(path ?? string.Empty)) || IsHarmonyApplicationPackage(path);
+        IsApkExtension(Path.GetExtension(path ?? string.Empty))
+        || IsRenamedApkPath(path)
+        || IsHarmonyApplicationPackage(path);
+
+    private static bool IsRenamedApkPath(string? path) =>
+        path is not null
+        && Path.GetFileName(path).EndsWith(".apk.1", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether the path is a vendor firmware container that happens to be a ZIP archive, such as a Sony

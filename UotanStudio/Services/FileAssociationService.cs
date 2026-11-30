@@ -40,6 +40,8 @@ public static partial class FileAssociationService
     private static readonly Dictionary<string, string> ExtensionIconNames = new(StringComparer.OrdinalIgnoreCase)
     {
         [".apk"] = "apk",
+        // QQ renames sent APK files to *.apk.1; keep the same artwork as a normal APK.
+        [".apk.1"] = "apk",
         [".arsc"] = "arsc",
         [".dex"] = "dex",
         [".hap"] = "hap",
@@ -58,6 +60,19 @@ public static partial class FileAssociationService
         [".f2fs"] = "img",
         [".ruu"] = "img",
         [".ftf"] = "img",
+        // Vendor firmware packages use the same image artwork as partition images.
+        [".pac"] = "img",
+        [".ops"] = "img",
+        [".ofp"] = "img",
+        [".ozip"] = "img",
+        [".nb0"] = "img",
+        [".dz"] = "img",
+        [".kdz"] = "img",
+        [".app"] = "img",
+        [".sin"] = "img",
+        [".mpk"] = "img",
+        [".cpb"] = "img",
+        [".ntpi"] = "img",
     };
 
     /// <summary>
@@ -73,7 +88,7 @@ public static partial class FileAssociationService
         ".pac", ".ops", ".ofp", ".ozip", ".nb0", ".dz", ".kdz", ".app", ".sin",
         ".mpk", ".cpb", ".ntpi", ".ruu", ".ftf",
         // Android / HarmonyOS app & system metadata/config
-        ".apk", ".hap", ".dex", ".arsc", ".prop", ".rc",
+        ".apk", ".apk.1", ".hap", ".dex", ".arsc", ".prop", ".rc",
         // Device logs
         ".logcat"
     ];

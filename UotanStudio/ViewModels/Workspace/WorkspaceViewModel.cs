@@ -306,8 +306,8 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
         => OpenDocumentAsync(path, mode, activate: true);
 
     /// <summary>
-    /// Opens the resolved document; when <paramref name="activate"/> is false the foreground window is left untouched.
-    /// <para>打开解析后的文档；<paramref name="activate"/> 为 false 时不改动前台窗口。</para>
+    /// Opens the resolved document; when <paramref name="activate"/> is false the foreground window is left untouched. In automatic mode a failed specialized editor is logged and replaced by the hex view.
+    /// <para>打开解析后的文档；<paramref name="activate"/> 为 false 时不改动前台窗口。自动模式下专用编辑器失败时记录日志并改用十六进制视图。</para>
     /// </summary>
     /// <param name="path">The document path. <para>文档路径。</para></param>
     /// <param name="mode">The requested open mode. <para>请求的打开方式。</para></param>
@@ -320,38 +320,79 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        var automatic = mode == EditorOpenMode.Auto;
         FormatDetectionResult? detection = null;
-        if (mode == EditorOpenMode.Auto)
+        if (automatic)
         {
-
-            byte[]? header = null;
             try
             {
-                header = FormatDetector.ReadHeader(path, DocumentFormatPolicy.ContentProbeLength);
-            }
-            catch
-            {
+                byte[]? header = null;
+                try
+                {
+                    header = FormatDetector.ReadHeader(path, DocumentFormatPolicy.ContentProbeLength);
+                }
+                catch
+                {
+                }
 
-            }
+                FirmwareFormatRegistry.RegisterAll();
+                if (header is null || !header.AsSpan().StartsWith("\u007fELF"u8))
+                {
+                    detection = await Task.Run(() => FormatDetector.DetectDetailed(path)).ConfigureAwait(true);
+                }
 
-            FirmwareFormatRegistry.RegisterAll();
-            if (header is null || !header.AsSpan().StartsWith("\u007fELF"u8))
-            {
-                detection = await Task.Run(() => FormatDetector.DetectDetailed(path)).ConfigureAwait(true);
+                mode = DocumentOpenRegistry.ResolveMode(path, header, detection);
             }
-            mode = DocumentOpenRegistry.ResolveMode(path, header, detection);
+            catch (Exception ex)
+            {
+                LogService.Instance.Write(LogLevel.Error, "Workspace",
+                    $"Automatic format detection failed for '{path}': {ex.Message}; falling back to the hex editor.");
+                await OpenHexAsync(path, activate);
+                return;
+            }
         }
 
         var descriptor = DocumentOpenRegistry.ByMode(mode);
         if (descriptor?.Open is { } open)
         {
-            await open(this, new DocumentOpenRequest
+            var fullPath = Path.GetFullPath(path);
+            var alreadyOpen = automatic && FindDocumentForDescriptor(descriptor, fullPath) is not null;
+
+            try
             {
-                Path = path,
-                Mode = mode,
-                Detection = detection,
-                Activate = activate
-            });
+                await open(this, new DocumentOpenRequest
+                {
+                    Path = path,
+                    Mode = mode,
+                    Detection = detection,
+                    Activate = activate
+                });
+            }
+            catch (Exception ex)
+            {
+                if (!automatic)
+                {
+                    throw;
+                }
+
+                LogService.Instance.Write(LogLevel.Error, "Workspace",
+                    $"Automatic open failed in the '{descriptor.Kind}' editor for '{path}': {ex.Message}; falling back to the hex editor.");
+                await FallbackToHexAsync(path, descriptor, activate);
+                return;
+            }
+
+            if (automatic && !alreadyOpen && descriptor.Mode != EditorOpenMode.Hex && descriptor.GetPath is not null)
+            {
+                var opened = FindDocumentForDescriptor(descriptor, fullPath);
+                var error = opened is null ? null : DocumentOpenRegistry.LoadError(opened);
+                if (!string.IsNullOrEmpty(error))
+                {
+                    LogService.Instance.Write(LogLevel.Error, "Workspace",
+                        $"Automatic open in the '{descriptor.Kind}' editor failed for '{path}': {error}; falling back to the hex editor.");
+                    await FallbackToHexAsync(path, descriptor, activate);
+                }
+            }
+
             return;
         }
 
@@ -696,15 +737,15 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
 
     /// <summary>
     /// Opens the given APK file in the APK metadata editor in the document area: focuses it if already
-    /// open; otherwise creates and loads an <see cref="ApkEditorViewModel"/>.
+    /// open; otherwise creates and loads an <see cref="APPEditorViewModel"/>.
     /// <para>在文档区以 APK 元数据编辑器打开指定的 APK 文件：若已打开则聚焦并返回；
-    /// 否则创建并加载 <see cref="ApkEditorViewModel"/>。</para>
+    /// 否则创建并加载 <see cref="APPEditorViewModel"/>。</para>
     /// </summary>
     /// <param name="path">
     /// The path of the APK file to open.
     /// <para>要打开的 APK 文件路径。</para>
     /// </param>
-    public Task OpenApkAsync(string path) => OpenApkAsync(path, activate: true);
+    public Task OpenAPPAsync(string path) => OpenAPPAsync(path, activate: true);
 
     /// <summary>
     /// Opens or focuses the document for <paramref name="path"/>; when <paramref name="activate"/> is false it is
@@ -714,9 +755,9 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
     /// <param name="path">The document path. <para>文档路径。</para></param>
     /// <param name="activate">Whether the document becomes active. <para>文档是否成为活动项。</para></param>
     /// <returns>Completion of the load. <para>载入完成的完成任务。</para></returns>
-    internal Task OpenApkAsync(string path, bool activate) => OpenOrActivateDocumentAsync(
+    internal Task OpenAPPAsync(string path, bool activate) => OpenOrActivateDocumentAsync(
         path, static document => document.FilePath,
-        static fullPath => new ApkEditorViewModel { Title = Path.GetFileName(fullPath), FilePath = fullPath },
+        static fullPath => new APPEditorViewModel { Title = Path.GetFileName(fullPath), FilePath = fullPath },
         static (document, fullPath) => document.LoadAsync(fullPath), activate);
 
     /// <summary>
@@ -1359,6 +1400,58 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
         }
 
         _factory.SetActiveDockable(dockable);
+    }
+
+    /// <summary>
+    /// Finds an already opened document owned by a descriptor, matching its dedup key against a full path.
+    /// <para>按登记项的类型与其去重键查找已打开的同路径文档。</para>
+    /// </summary>
+    /// <param name="descriptor">The descriptor owning the document type. <para>拥有该文档类型的登记项。</para></param>
+    /// <param name="fullPath">The normalized path to match. <para>待匹配的规范化路径。</para></param>
+    /// <returns>The matching dockable, or <see langword="null"/>. <para>匹配的停靠项；无匹配时为 <see langword="null"/>。</para></returns>
+    private IDockable? FindDocumentForDescriptor(UotanStudio.Services.Ui.Workspace.Documents.DocumentOpenDescriptor descriptor, string fullPath)
+        => descriptor.GetPath is null ? null : FindOpenDocument<IDockable>(dockable =>
+            descriptor.ViewModelType.IsInstanceOfType(dockable)
+            && string.Equals(descriptor.GetPath(dockable), fullPath, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Removes a document that failed automatic loading and opens the same path in the hex view instead.
+    /// <para>移除自动载入失败的文档，并改用十六进制视图打开同一路径。</para>
+    /// </summary>
+    /// <param name="path">The original document path. <para>原始文档路径。</para></param>
+    /// <param name="descriptor">The descriptor of the editor that failed. <para>失败的编辑器对应的登记项。</para></param>
+    /// <param name="activate">Whether the hex document becomes active. <para>十六进制文档是否成为活动项。</para></param>
+    /// <returns>Completion of the fallback open. <para>回退打开完成的完成任务。</para></returns>
+    private async Task FallbackToHexAsync(string path, UotanStudio.Services.Ui.Workspace.Documents.DocumentOpenDescriptor descriptor, bool activate)
+    {
+        var documentDock = FindDocumentsPane();
+        if (documentDock is null)
+        {
+            return;
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var failed = FindDocumentForDescriptor(descriptor, fullPath);
+        if (failed is not null)
+        {
+            try
+            {
+                descriptor.Cleanup?.Invoke(failed);
+            }
+            catch (Exception ex)
+            {
+                LogService.Instance.Write(LogLevel.Warn, "Workspace",
+                    $"Cleaning up the failed '{descriptor.Kind}' document for '{path}' failed: {ex.Message}");
+            }
+
+            documentDock.VisibleDockables?.Remove(failed);
+            if (ReferenceEquals(documentDock.ActiveDockable, failed))
+            {
+                documentDock.ActiveDockable = documentDock.VisibleDockables?.FirstOrDefault();
+            }
+        }
+
+        await OpenHexAsync(path, activate);
     }
 
     /// <summary>

@@ -387,8 +387,8 @@
   <data name="Dock_Properties_Type_ArscDocument" xml:space="preserve">
     <value>ARSC</value>
   </data>
-  <data name="Dock_Properties_Type_ApkDocument" xml:space="preserve">
-    <value>APK</value>
+  <data name="Dock_Properties_Type_APPDocument" xml:space="preserve">
+    <value>APP</value>
   </data>
   <data name="Dock_Properties_Type_FirmwareDocument" xml:space="preserve">
     <value>固件</value>

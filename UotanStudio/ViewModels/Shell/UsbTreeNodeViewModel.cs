@@ -22,8 +22,6 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     private readonly UsbTopologyCapabilities _capabilities;
     private readonly IReadOnlyList<string> _protocols;
     private readonly Func<UsbTreeNodeViewModel, Task>? _configureDevice;
-    private readonly Func<UsbTreeNodeViewModel, Task>? _unconfigureDevice;
-    private readonly Func<UsbTreeNodeViewModel, Task>? _installDriver;
 
     /// <summary><para>节点是否展开，与 <c>TreeViewItem.IsExpanded</c> 双向绑定。</para>
     /// Whether the node is expanded, bound two-way to <c>TreeViewItem.IsExpanded</c>.</summary>
@@ -40,35 +38,13 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     [ObservableProperty] private bool _showDriverAction;
 
     /// <summary>
-    /// Whether the device access is currently configured by this application — on Windows bound to the
-    /// self-signed WinUSB package, on Linux covered by the installed udev access rule — deciding whether
-    /// the row offers configuration or its cancellation.
-    /// <para>设备访问当前是否已由本应用配置——Windows 上为绑定自签名 WinUSB 包，Linux 上为已安装 udev
-    /// 访问规则——决定该行提供配置还是取消配置。</para>
+    /// Whether the device access is currently configured by this application: on Windows bound to the
+    /// self-signed WinUSB package, on Linux covered by the installed udev access rule. Once configured,
+    /// the configuration button is hidden.
+    /// <para>设备访问当前是否已由本应用配置：Windows 上为绑定自签名 WinUSB 包，Linux 上为已安装 udev
+    /// 访问规则。配置生效后隐藏配置按钮。</para>
     /// </summary>
     [ObservableProperty] private bool _isConfigured;
-
-    /// <summary>
-    /// Whether the row may offer the vendor driver installation; the row keeps the action when a bundled
-    /// driver package covers the device, and the observed driver state decides whether it is shown.
-    /// <para>该行是否可提供厂商驱动安装；捆绑驱动包覆盖该设备时行保留此操作，观测到的驱动状态决定是否显示。</para>
-    /// </summary>
-    [ObservableProperty] private bool _showDriverInstallAction;
-
-    /// <summary>
-    /// Whether the device currently has a driver bound, observed from the topology the row was built
-    /// from; a bound driver hides the install action.
-    /// <para>设备当前是否已绑定驱动，取自行构建时依据的拓扑；已绑定驱动时隐藏安装操作。</para>
-    /// </summary>
-    [ObservableProperty] private bool _isDriverInstalled;
-
-    /// <summary>
-    /// The identifier of the bundled driver package that covers this device, resolved in the background
-    /// after the tree read; <see langword="null"/> when no bundled package matches.
-    /// <para>覆盖该设备的捆绑驱动包标识，在树读取之后于后台解析；没有匹配的包时为
-    /// <see langword="null"/>。</para>
-    /// </summary>
-    [ObservableProperty] private string? _matchedDriverPackageId;
 
     /// <summary>
     /// Whether a driver operation is running on this node; the row buttons stay disabled until it
@@ -91,29 +67,15 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     /// <para><c>ConfigureDeviceCommand</c> 调用的可选回调，配置该节点的设备访问：Linux 上经 udev 访问配置，
     /// Windows 上经自签名 WinUSB 包。</para>
     /// </param>
-    /// <param name="unconfigureDevice">
-    /// The optional callback invoked by <c>UnconfigureDeviceCommand</c> to remove the device access this
-    /// app configured.
-    /// <para><c>UnconfigureDeviceCommand</c> 调用的可选回调，移除本应用配置的设备访问。</para>
-    /// </param>
-    /// <param name="installDriver">
-    /// The optional callback invoked by <c>InstallDriverCommand</c> to install the bundled vendor driver
-    /// package that covers the node's device.
-    /// <para><c>InstallDriverCommand</c> 调用的可选回调，安装覆盖该节点设备的捆绑厂商驱动包。</para>
-    /// </param>
     public UsbTreeNodeViewModel(UsbTopologyNode node, UsbTopologyCapabilities capabilities,
         IReadOnlyList<UsbTreeNodeViewModel> children, int depth,
-        Func<UsbTreeNodeViewModel, Task>? configureDevice = null,
-        Func<UsbTreeNodeViewModel, Task>? unconfigureDevice = null,
-        Func<UsbTreeNodeViewModel, Task>? installDriver = null)
+        Func<UsbTreeNodeViewModel, Task>? configureDevice = null)
     {
         Node = node;
         _capabilities = capabilities;
         Children = children;
         _protocols = CollectProtocols(node, children);
         _configureDevice = configureDevice;
-        _unconfigureDevice = unconfigureDevice;
-        _installDriver = installDriver;
         IsExpanded = depth <= 1 || _protocols.Count > 0;
     }
 
@@ -125,21 +87,6 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     public bool CanConfigureDevice => ShowDriverAction && !IsConfigured;
 
     /// <summary>
-    /// Whether the row may offer the cancellation action: the action is shown and the device access is
-    /// configured by this application.
-    /// <para>该行是否可提供取消配置操作：显示该操作且设备访问已由本应用配置。</para>
-    /// </summary>
-    public bool CanUnconfigureDevice => ShowDriverAction && IsConfigured;
-
-    /// <summary>
-    /// Whether the row shows the vendor-driver installation action: the row keeps the action, no driver is
-    /// bound yet, and a bundled package covering the device was resolved.
-    /// <para>该行是否显示厂商驱动安装操作：行保留此操作、设备尚未绑定驱动，且已解析出覆盖该设备的捆绑包。</para>
-    /// </summary>
-    public bool CanInstallDriver => ShowDriverInstallAction && !IsDriverInstalled &&
-        MatchedDriverPackageId is not null;
-
-    /// <summary>
     /// Forwards to the injected configuration callback; without one the command completes without doing
     /// anything.
     /// <para>转发到注入的配置回调；未注入时命令直接完成，不做任何事。</para>
@@ -147,42 +94,15 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     [RelayCommand]
     private Task ConfigureDeviceAsync() => _configureDevice?.Invoke(this) ?? Task.CompletedTask;
 
-    /// <summary>
-    /// Forwards to the injected unconfiguration callback; without one the command completes without
-    /// doing anything.
-    /// <para>转发到注入的取消配置回调；未注入时命令直接完成，不做任何事。</para>
-    /// </summary>
-    [RelayCommand]
-    private Task UnconfigureDeviceAsync() => _unconfigureDevice?.Invoke(this) ?? Task.CompletedTask;
-
-    /// <summary>
-    /// Forwards to the injected driver-install callback; without one the command completes without doing
-    /// anything.
-    /// <para>转发到注入的驱动安装回调；未注入时命令直接完成，不做任何事。</para>
-    /// </summary>
-    [RelayCommand]
-    private Task InstallDriverAsync() => _installDriver?.Invoke(this) ?? Task.CompletedTask;
-
     partial void OnShowDriverActionChanged(bool value)
     {
         OnPropertyChanged(nameof(CanConfigureDevice));
-        OnPropertyChanged(nameof(CanUnconfigureDevice));
     }
-
-    partial void OnShowDriverInstallActionChanged(bool value)
-        => OnPropertyChanged(nameof(CanInstallDriver));
 
     partial void OnIsConfiguredChanged(bool value)
     {
         OnPropertyChanged(nameof(CanConfigureDevice));
-        OnPropertyChanged(nameof(CanUnconfigureDevice));
     }
-
-    partial void OnIsDriverInstalledChanged(bool value)
-        => OnPropertyChanged(nameof(CanInstallDriver));
-
-    partial void OnMatchedDriverPackageIdChanged(string? value)
-        => OnPropertyChanged(nameof(CanInstallDriver));
 
     /// <summary><para>底层扁平节点，供详情面板与文本导出读取原始字段。</para>
     /// The underlying flat node, read by the detail panel and the text export.</summary>

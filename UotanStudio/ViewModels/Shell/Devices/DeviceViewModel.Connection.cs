@@ -239,6 +239,7 @@ public partial class DeviceViewModel
         _connectionCancellation = cancellation;
         IsConnectionBusy = true;
         var operation = pairing ? "Pair" : disconnect is null ? "Connect" : "Disconnect";
+        var refreshedAfterChange = false;
         try
         {
             var connectedAddress = address;
@@ -261,6 +262,7 @@ public partial class DeviceViewModel
                 }
                 await App.DeviceMonitor.ForceRefreshAsync();
                 await RefreshDevicesAsync().WaitAsync(cancellation.Token);
+                refreshedAfterChange = true;
             }
             if (disconnect is null)
             {
@@ -303,7 +305,10 @@ public partial class DeviceViewModel
         {
             _connectionCancellation = null;
             IsConnectionBusy = false;
-            if (_monitorDevices)
+            // The success path already scanned after the change; another force refresh here would schedule a
+            // second scan and a second detail pull. Keep one notification only for the failure path.
+            // 成功路径在变更后已经扫描过，这里再强制刷新会再排一轮扫描与详情拉取；失败路径才保留一次通知。
+            if (_monitorDevices && !refreshedAfterChange)
             {
                 await App.DeviceMonitor.ForceRefreshAsync();
             }

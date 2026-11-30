@@ -25,12 +25,30 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private Task? _refreshTask;
     private bool _monitorSubscribed;
     private bool _disposed;
+    private bool _isInitializing;
+
+    /// <summary>
+    /// Whether the shared device monitor is still starting and the first inventory pass has not completed.
+    /// <para>共享设备监视器仍在启动、首次清单遍历尚未完成时为 <see langword="true"/>。</para>
+    /// </summary>
+    /// <value><see langword="true"/> while the initialization overlay must stay visible.
+    /// <para>初始化遮罩仍需显示时为 <see langword="true"/>。</para></value>
+    public bool IsInitializing
+    {
+        get => _isInitializing;
+        private set => SetProperty(ref _isInitializing, value);
+    }
 
     /// <summary>Non-zero when a refresh request arrived during a running pass; written and read across the
     /// UI thread and the posted change handler, so it is touched only through <see cref="System.Threading.Volatile"/>.
     /// <para>遍历运行期间收到过刷新请求时为非零；它在 UI 线程与被投递的变更处理之间共享，因此只经
     /// <see cref="System.Threading.Volatile"/> 读写。</para></summary>
     private int _refreshQueued;
+
+    /// <summary>Scan version already observed by this panel. A debounced change notification carrying the same version is redundant because the panel's own refresh has read that snapshot.
+    /// <para>本面板已经观察过的扫描版本。携带相同版本的去抖动变更通知是冗余的，因为面板自己的刷新已经读取了该快照。</para></summary>
+    private long _lastObservedScanVersion = -1;
+
     private readonly Dictionary<string, (string Signature, long Ticks)> _enrichedDevices = new(StringComparer.Ordinal);
     private const long EnrichmentRefreshMilliseconds = 30_000;
 
@@ -290,6 +308,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         if (monitorDevices)
         {
             Instance = this;
+            IsInitializing = true;
             _ = InitializeMonitorAsync();
         }
         WeakReferenceMessenger.Default.Register<BackupProgressMessage>(this, OnBackupProgress);
@@ -330,11 +349,13 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         {
             _log.Write(LogLevel.Warn, "Devices",
                 $"Starting the device monitor failed: {ex.GetType().Name}: {ex.Message}");
+            IsInitializing = false;
             return;
         }
 
         if (_disposed)
         {
+            IsInitializing = false;
             return;
         }
 
@@ -352,10 +373,28 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             _log.Write(LogLevel.Warn, "Devices",
                 $"Initial device refresh failed: {ex.GetType().Name}: {ex.Message}");
         }
+        finally
+        {
+            // The overlay goes away once the monitor works, even when the first scan reported no device.
+            // 即使首次扫描未发现设备，只要监视器已经开始工作就撤掉遮罩。
+            IsInitializing = false;
+        }
     }
 
-    private void OnDevicesChanged(object? sender, EventArgs e) =>
+    private void OnDevicesChanged(object? sender, EventArgs e)
+    {
+        // The startup pass, a manual refresh or a connection change scans immediately after scheduling this
+        // notification. When no new change arrived since, the debounced event describes a snapshot this panel
+        // already applied; other subscribers still receive it and refresh their own state.
+        // 启动、手动刷新或连接变更都会在调度本通知后立即扫描。期间没有新变更时，去抖动事件描述的是本面板已经
+        // 应用的快照；其它订阅者仍会收到通知并刷新各自状态。
+        if (App.DeviceMonitor.CurrentScanVersion == Volatile.Read(ref _lastObservedScanVersion))
+        {
+            return;
+        }
+
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshDevicesAsync());
+    }
 
     /// <summary>
     /// Responds to backup/restore progress messages, forwarding progress to the unified log
@@ -477,6 +516,10 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         var selectedKey = SelectedDevice?.Key;
         try
         {
+            // Capture the version before scanning: a debounced notification for this same version is already
+            // covered by the scan below and must not queue a second pass with a second detail pull.
+            // 扫描前记录版本：同一版本的去抖动通知已被下面的扫描覆盖，不能再排队一轮新的扫描与详情拉取。
+            Volatile.Write(ref _lastObservedScanVersion, App.DeviceMonitor.CurrentScanVersion);
             var scanned = await Task.Run(() =>
                 DeviceMonitorService.GroupPhysicalDevices(App.DeviceMonitor.Scan())).ConfigureAwait(true);
 
@@ -530,7 +573,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
 
             var enrichable = Devices
                 .Where(x => x.Protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Fastboot
-                        or DeviceProtocolKind.Hdc or DeviceProtocolKind.Edl or DeviceProtocolKind.Ios
+                        or DeviceProtocolKind.Hdc or DeviceProtocolKind.Edl
                         or DeviceProtocolKind.Rkdl
                     || (x.Protocol is DeviceProtocolKind.Mtk && x.State is "brom" or "preloader"))
                 .Where(ShouldEnrich)

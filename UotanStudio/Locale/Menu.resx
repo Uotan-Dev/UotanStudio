@@ -457,8 +457,8 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="Menu_VisualPluginManager" xml:space="preserve">
     <value>Automation Flow Manager</value>
   </data>
-  <data name="Menu_ApkSigner" xml:space="preserve">
-    <value>Application signer</value>
+  <data name="Menu_APPSigner" xml:space="preserve">
+    <value>APP signer</value>
   </data>
   <data name="Menu_FileChecksum" xml:space="preserve">
     <value>File Checksum</value>

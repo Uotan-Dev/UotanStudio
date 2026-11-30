@@ -10,9 +10,8 @@ namespace UotanStudio.Views.Shell;
 
 /// <summary>
 /// USB tree-view window: shows the system USB bus topology in the same hierarchical shape as the Windows
-/// device manager, with backend selection, an Android filter, node details, text export and auto-refresh
-/// on device changes.
-/// <para>USB 树状视图窗口：以 Windows 设备管理器同款层级展示系统 USB 总线拓扑，并提供后端选择、
+/// device manager, with an Android filter, node details, text export and auto-refresh on device changes.
+/// <para>USB 树状视图窗口：以 Windows 设备管理器同款层级展示系统 USB 总线拓扑，并提供
 /// Android 过滤、节点详情、文本导出与设备变更自动刷新。</para>
 /// </summary>
 public partial class UsbTreeWindow : Window
@@ -110,7 +109,9 @@ public partial class UsbTreeWindow : Window
         var language = LanguageService.Instance;
         var detailKey = OperatingSystem.IsWindows()
             ? "UsbTree_ConfigureDetailWinUsb"
-            : "UsbTree_ConfigureDetailUdev";
+            : OperatingSystem.IsMacOS()
+                ? "UsbTree_ConfigureDetailMacCapture"
+                : "UsbTree_ConfigureDetailUdev";
         var confirmed = await DialogService.ConfirmDangerousAsync(this, new DangerousConfirmRequest
         {
             TabTitle = language.GetString("Menu_UsbTreeWindow"),
@@ -130,44 +131,6 @@ public partial class UsbTreeWindow : Window
         }
     }
 
-    /// <summary>
-    /// Asks for the dangerous-operation confirmation and, when confirmed, unconfigures the clicked row's
-    /// device access: on Linux by removing the udev access rule and the usb-serial module block, on
-    /// Windows by uninstalling the self-signed package and its certificate. A restart notice is shown only
-    /// when the device still runs the takeover driver and needs a restart or a replug.
-    /// <para>弹出危险操作确认，确认后取消点击行对应的设备访问配置：Linux 上移除 udev 访问规则与
-    /// usb-serial 模块屏蔽，Windows 上卸载自签名包与证书；只有设备仍运行接管驱动、需要重启或重新插拔时
-    /// 才弹出重启提示。</para>
-    /// </summary>
-    private async void OnUnconfigureDeviceClick(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is not UsbTreeNodeViewModel node)
-        {
-            return;
-        }
-
-        var language = LanguageService.Instance;
-        var detailKey = OperatingSystem.IsWindows()
-            ? "UsbTree_UnconfigureDetailWinUsb"
-            : "UsbTree_UnconfigureDetailUdev";
-        var confirmed = await DialogService.ConfirmDangerousAsync(this, new DangerousConfirmRequest
-        {
-            TabTitle = language.GetString("Menu_UsbTreeWindow"),
-            Title = language.GetString("UsbTree_UnconfigureConfirmTitle"),
-            Detail = language.GetString(detailKey, node.DisplayText),
-            DeviceIdentifier = node.Node.InstanceId
-        });
-        if (!confirmed)
-        {
-            return;
-        }
-
-        var outcome = await _model.UnconfigureDeviceAsync(node);
-        if (outcome == UsbDriverChangeOutcome.RestartRequired && OperatingSystem.IsWindows())
-        {
-            await ShowRestartRequiredAsync();
-        }
-    }
 
     /// <summary>
     /// Shows the restart notice when a device-configuration change cannot finish without a restart or a
@@ -183,18 +146,4 @@ public partial class UsbTreeWindow : Window
             Ursa.Controls.MessageBoxIcon.Information);
     }
 
-    /// <summary>
-    /// Installs the bundled vendor driver package covering the clicked row's device; the package only
-    /// stages into the driver store and installs on driverless devices, so no confirmation is needed.
-    /// <para>安装覆盖点击行设备的捆绑厂商驱动包；包只暂存到驱动仓库并在无驱动设备上安装，因此无需确认。</para>
-    /// </summary>
-    private void OnInstallDriverClick(object? sender, RoutedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is not UsbTreeNodeViewModel node)
-        {
-            return;
-        }
-
-        _ = _model.InstallDriverAsync(node);
-    }
 }
