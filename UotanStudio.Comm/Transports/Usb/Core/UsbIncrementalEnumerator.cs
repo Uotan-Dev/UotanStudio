@@ -12,6 +12,7 @@ internal sealed class UsbIncrementalEnumerator
     private readonly IReadOnlyList<IUsbApiProvider> _providers;
     private readonly UsbDeviceFilter? _filter;
     private readonly UsbEnumerationSnapshot _snapshot = new();
+    private IReadOnlyList<UsbDeviceInfo> _cached = [];
 
     public UsbIncrementalEnumerator(IReadOnlyList<IUsbApiProvider> providers, UsbDeviceFilter? filter)
     {
@@ -29,10 +30,10 @@ internal sealed class UsbIncrementalEnumerator
     {
         if (forceFull || !_snapshot.HasBaseline)
         {
-            return _snapshot.Reset(FullEnumerate());
+            _cached = _snapshot.Reset(FullEnumerate());
         }
 
-        return _snapshot.Current;
+        return _cached;
     }
 
     /// <summary>
@@ -44,8 +45,19 @@ internal sealed class UsbIncrementalEnumerator
     internal IReadOnlyList<UsbDeviceChange> Apply(IReadOnlyList<UsbDeviceProbeHint> hints)
     {
         ArgumentNullException.ThrowIfNull(hints);
-        var before = UsbDeviceMonitor.BuildMap(_snapshot.Current);
-        var devices = _snapshot.Apply(hints, ProbeOne, FullEnumerate);
+        // An event pass must never walk the bus. Enumerate seeds the baseline once; every later pass
+        // resolves hints against that cache, and an unresolvable hint keeps the cached inventory for a
+        // later explicit refresh instead of turning one event into a full rescan.
+        // 事件轮次绝不遍历总线。Enumerate 只播种一次基线，后续轮次都针对该缓存解析提示；
+        // 无法解析的提示保留缓存清单，留待显式刷新，而不会把一个事件变成全量重扫。
+        if (!_snapshot.HasBaseline)
+        {
+            return [];
+        }
+
+        var before = UsbDeviceMonitor.BuildMap(_cached);
+        var devices = _snapshot.Apply(hints, ProbeOne, () => _cached);
+        _cached = devices;
         var after = UsbDeviceMonitor.BuildMap(devices);
         return UsbDeviceMonitor.ComputeChanges(after, before) ?? [];
     }

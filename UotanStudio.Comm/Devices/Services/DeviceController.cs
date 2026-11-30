@@ -24,16 +24,136 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     private readonly ImmutableArray<IDeviceDiscoverySource> _sources;
     private readonly IDeviceTransportOpener _opener;
     private readonly ImmutableDictionary<DeviceSessionKind, IDeviceSessionFactory> _factories;
+    private readonly IRoutePolicy? _injectedRoutePolicy;
     private readonly Lock _gate = new();
     private DeviceSnapshot _snapshot = new(0, []);
     private long _requestedGeneration;
     private int _lifecycle;
-    private readonly HashSet<DeviceEndpointId> _leased = [];
-    private readonly Dictionary<DeviceEndpointId, long> _placeholderSince = [];
-    private readonly Dictionary<DeviceEndpointId, DeviceLease> _openLeases = [];
+    private readonly LeaseRegistry _leases = new();
+    private HashSet<DeviceEndpointId> _leased => _leases.Leased;
+    private Dictionary<DeviceEndpointId, DeviceLease> _openLeases => _leases.OpenLeases;
     private readonly Dictionary<string, ulong> _transportGenerations = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DeviceLease> _startupLeases =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How long an unclaimed speculative lease may hold a USB interface before it is released.
+    /// <para>未被领取的投机租约持有 USB 接口的最长时间，超时后自动释放。</para></summary>
+    private static readonly TimeSpan StartupLeaseTtl = TimeSpan.FromSeconds(15);
+    private readonly Dictionary<string, DateTimeOffset> _startupLeaseDeadlines = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _startupLeaseCollector;
     private readonly Dictionary<DeviceEndpointId, EndpointAvailability> _availability = [];
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+
+    /// <summary>Adopts a speculative startup lease so the first regular open can reuse it.
+    /// <para>登记投机预打开的租约，使第一次常规打开可以直接复用。</para></summary>
+    internal void AdoptStartupLease(string deviceKey, DeviceLease lease)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceKey);
+        ArgumentNullException.ThrowIfNull(lease);
+        _startupLeases[deviceKey] = lease;
+        lock (_gate)
+        {
+            _startupLeaseDeadlines[deviceKey] = TimeProvider.System.GetUtcNow() + StartupLeaseTtl;
+            if (_startupLeaseCollector is null)
+            {
+                _startupLeaseCollector = new CancellationTokenSource();
+                _ = CollectExpiredStartupLeasesAsync(_startupLeaseCollector.Token);
+            }
+        }
+    }
+
+    private async Task CollectExpiredStartupLeasesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+                List<string>? expired = null;
+                lock (_gate)
+                {
+                    var now = TimeProvider.System.GetUtcNow();
+                    foreach (var pair in _startupLeaseDeadlines)
+                    {
+                        if (pair.Value <= now)
+                        {
+                            (expired ??= []).Add(pair.Key);
+                        }
+                    }
+                }
+
+                if (expired is null)
+                {
+                    if (_startupLeases.IsEmpty)
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                foreach (var key in expired)
+                {
+                    DisposeStartupLease(key);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            UsbTrace.Log($"Startup lease collector failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Takes a speculative startup lease for a regular open. <para>为常规打开取出投机预打开租约。</para></summary>
+    internal bool TryTakeStartupLease(string deviceKey, out DeviceLease? lease)
+    {
+        lease = null;
+        while (_startupLeases.TryRemove(deviceKey, out var candidate))
+        {
+            DateTimeOffset deadline;
+            lock (_gate)
+            {
+                deadline = _startupLeaseDeadlines.GetValueOrDefault(deviceKey);
+                _startupLeaseDeadlines.Remove(deviceKey);
+            }
+
+            // A removal watch, server-route reconciliation or an expired TTL may have invalidated this lease.
+            // 移除监视、server 路由对账或 TTL 到期都可能已使该租约失效。
+            if (candidate is null || candidate.IsTornDown || deadline <= TimeProvider.System.GetUtcNow())
+            {
+                continue;
+            }
+
+            lease = candidate;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Releases a speculative lease when the server route wins the startup race.
+    /// <para>当 server 路由赢得启动竞态时释放投机租约。</para></summary>
+    internal void DisposeStartupLease(string deviceKey)
+    {
+        lock (_gate)
+        {
+            _startupLeaseDeadlines.Remove(deviceKey);
+        }
+
+        if (!_startupLeases.TryRemove(deviceKey, out var lease))
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try { await lease.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception ex) { UsbTrace.Log($"Startup lease release failed: {ex.GetType().Name}: {ex.Message}"); }
+        });
+    }
     private Dictionary<string, (PhysicalDeviceIdentity Identity, string Protocols)>? _modeProjection;
     private (ulong Sum, ulong Xor, int Count) _modeProjectionDigest;
     private long _modeProjectionGeneration = -1;
@@ -138,7 +258,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     {
         lock (_gate)
         {
-            return AvailabilityForLocked(id).CurrentGeneration;
+            return new ReleaseGeneration(AvailabilityForLocked(id).CurrentGeneration).Value;
         }
     }
 
@@ -164,7 +284,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             availability = AvailabilityForLocked(id);
         }
 
-        return availability.WaitForChange(observedGeneration, timeout);
+        return availability.WaitForChange(new ReleaseGeneration(observedGeneration).Value, timeout);
     }
 
     private EndpointAvailability AvailabilityForLocked(DeviceEndpointId id)
@@ -178,18 +298,21 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         return availability;
     }
 
+    private IRoutePolicy RoutePolicy => _injectedRoutePolicy ?? DebugBridgeRoute.Policy;
+
     internal DeviceController(IEnumerable<IDeviceDiscoverySource> sources, IDeviceTransportOpener opener)
         : this(sources, opener, DefaultDeviceSessionFactories.All)
     {
     }
 
     internal DeviceController(IEnumerable<IDeviceDiscoverySource> sources, IDeviceTransportOpener opener,
-        IEnumerable<IDeviceSessionFactory> factories, ICommKit? kit = null)
+        IEnumerable<IDeviceSessionFactory> factories, ICommKit? kit = null, IRoutePolicy? routePolicy = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(factories);
         _opener = opener ?? throw new ArgumentNullException(nameof(opener));
         _kit = kit;
+        _injectedRoutePolicy = routePolicy;
         _sources = [.. sources];
         if (_sources.Any(source => source is null) ||
             _sources.Select(source => source.Name).Distinct(StringComparer.Ordinal).Count() != _sources.Length ||
@@ -237,7 +360,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     {
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
-        var observedGeneration = Snapshot.Generation;
+        var observedGeneration = DeviceGenerations.Snapshot(Snapshot.Generation);
         await _refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         DeviceSnapshot result;
         ModeTransition[] transitions = [];
@@ -249,7 +372,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
                 result = _snapshot;
             }
 
-            if (result.Generation > observedGeneration)
+            if (DeviceGenerations.Snapshot(result.Generation).IsAfter(observedGeneration))
             {
                 return result;
             }
@@ -350,7 +473,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         catch (DeviceEndpointBusyException busy)
         {
             CommTrace.State("lease",
-                $"busy: {id.Source}/{id.Transport} {id.Address} is held by another lease (snapshot generation {snapshot.Generation}); {busy.Message} Reservations: {string.Join(", ", DescribeReservations(id.Address))}.");
+                $"busy: {id.Source}/{id.Transport} {id.Address} is held by another lease (snapshot generation {DeviceGenerations.Snapshot(snapshot.Generation)}); {busy.Message} Reservations: {string.Join(", ", DescribeReservations(id.Address))}.");
             throw;
         }
 
@@ -399,9 +522,9 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         {
             ThrowIfDisposed();
             ValidateRouteForOpen(endpoint);
-            if (!_leased.Add(endpoint.Id) && !ReclaimStalePlaceholderLocked(endpoint.Id, endpoint))
+            if (TryReserveForOpenLocked(endpoint.Id, out _) != LeaseRegistry.ReservationOutcome.Acquired)
             {
-                throw new DeviceEndpointBusyException(endpoint, AvailabilityForLocked(endpoint.Id).CurrentGeneration);
+                throw new DeviceEndpointBusyException(endpoint, new ReleaseGeneration(AvailabilityForLocked(endpoint.Id).CurrentGeneration));
             }
         }
 
@@ -434,14 +557,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     private DeviceLease RegisterLease(DeviceEndpoint endpoint, IAsyncDisposable transport, object? session,
         DeviceEndpointId id, TransportGeneration? generation)
     {
-        DeviceLease? lease = null;
-        lease = new DeviceLease(endpoint, transport, session, () => Release(id, lease!), generation);
-        lock (_gate)
-        {
-            _openLeases[id] = lease;
-        }
-
-        return lease;
+        return _leases.Register(endpoint, transport, session, id, generation, lease => Release(id, lease));
     }
 
     private async Task<(DeviceEndpoint Endpoint, IAsyncDisposable Transport, TransportGeneration? Generation)> OpenTransportAsync(
@@ -450,6 +566,8 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(snapshot);
         cancellationToken.ThrowIfCancellationRequested();
         DeviceEndpoint endpoint;
+        Task? pendingTeardown;
+        var reserved = false;
         lock (_gate)
         {
             ThrowIfDisposed();
@@ -461,14 +579,42 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             endpoint = snapshot.Endpoints.FirstOrDefault(candidate => candidate.Id == id)
                 ?? throw new KeyNotFoundException("Endpoint is not present in the snapshot.");
             ValidateRouteForOpen(endpoint);
-            if (!_leased.Add(id) && !ReclaimStalePlaceholderLocked(id, endpoint))
+            var outcome = TryReserveForOpenLocked(id, out pendingTeardown);
+            reserved = outcome == LeaseRegistry.ReservationOutcome.Acquired;
+            if (outcome == LeaseRegistry.ReservationOutcome.Busy)
             {
-                throw new DeviceEndpointBusyException(endpoint, AvailabilityForLocked(endpoint.Id).CurrentGeneration);
+                throw new DeviceEndpointBusyException(endpoint, new ReleaseGeneration(AvailabilityForLocked(endpoint.Id).CurrentGeneration));
             }
         }
 
         try
         {
+            if (pendingTeardown is not null)
+            {
+                var finished = await WaitForPlaceholderTeardownAsync(pendingTeardown).ConfigureAwait(false);
+                if (!finished)
+                {
+                    throw new DeviceEndpointBusyException(endpoint, new ReleaseGeneration(AvailabilityForLocked(endpoint.Id).CurrentGeneration));
+                }
+
+                lock (_gate)
+                {
+                    ThrowIfDisposed();
+                    if (!ReferenceEquals(snapshot, _snapshot))
+                    {
+                        throw new InvalidOperationException("Device snapshot is stale.");
+                    }
+
+                    ValidateRouteForOpen(endpoint);
+                    if (TryReserveForOpenLocked(id, out _) != LeaseRegistry.ReservationOutcome.Acquired)
+                    {
+                        throw new DeviceEndpointBusyException(endpoint, new ReleaseGeneration(AvailabilityForLocked(endpoint.Id).CurrentGeneration));
+                    }
+
+                    reserved = true;
+                }
+            }
+
             var transport = await _opener.OpenAsync(endpoint, cancellationToken).ConfigureAwait(false);
             if (transport is null)
             {
@@ -489,7 +635,11 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         }
         catch
         {
-            Release(id, null);
+            if (reserved)
+            {
+                Release(id, null);
+            }
+
             throw;
         }
     }
@@ -779,11 +929,10 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Validates that an endpoint may still be opened under the fixed route: its stamped epoch must
-    /// match the current snapshot, the mode must allow its route, and no open lease on the same
-    /// physical device may already hold the other route. Callers hold <c>_gate</c>.
-    /// <para>校验端点仍可在固定路由下打开：其盖章 epoch 必须与当前快照一致，模式必须允许该路由，
-    /// 且同一物理设备上不能已有租约持有另一条路由。调用方持有 <c>_gate</c>。</para>
+    /// Validates that an endpoint may still be opened under the fixed route. The single injected
+    /// <see cref="IRoutePolicy"/> performs every check, so opens and adopted sessions share one verdict.
+    /// <para>校验端点仍可在固定路由下打开。唯一注入的 <see cref="IRoutePolicy"/> 完成全部检查，
+    /// 因此打开与纳入管理的会话共用同一判定。</para>
     /// </summary>
     /// <param name="endpoint">The endpoint about to be leased. <para>即将被租用的端点。</para></param>
     /// <exception cref="IOException">The route snapshot changed after discovery.
@@ -792,74 +941,14 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     /// <para>路由模式禁止该端点的路由，或设备已被另一条路由持有。</para></exception>
     private void ValidateRouteForOpen(DeviceEndpoint endpoint)
     {
-        if (endpoint.RouteEpoch != 0 && endpoint.RouteEpoch != DebugBridgeRoute.Current.Epoch)
-        {
-            throw new IOException(
-                "The debug bridge route changed after discovery; refresh the device list and retry.");
-        }
-
-        if (string.Equals(endpoint.Route, "server", StringComparison.Ordinal) &&
-            DebugBridgeRoute.Mode == DebugBridgeRouteMode.DirectOnly)
-        {
-            throw new InvalidOperationException(
-                "The DirectOnly route mode forbids debug-bridge server sessions.");
-        }
-
-        if (HasConflictingRouteLeaseLocked(endpoint))
-        {
-            throw new InvalidOperationException(
-                "The device is already held by another route; release that lease before opening this endpoint.");
-        }
-    }
-
-    /// <summary>
-    /// Decides whether an open lease already holds the same physical device through a different
-    /// route, which would let two writers touch one debug interface. Correlation uses container or
-    /// physical-port evidence first, then the exact OS device path, and finally the exact protocol
-    /// serial for server-backed leases that carry no USB metadata. Callers hold <c>_gate</c>.
-    /// <para>判定是否已有活动租约通过另一条路由持有同一物理设备——那会让两个写入方操作同一调试接口。
-    /// 关联优先使用容器或物理端口证据，其次精确操作系统设备路径，最后对没有 USB 元数据的 server 租约
-    /// 使用精确协议序列号。调用方持有 <c>_gate</c>。</para>
-    /// </summary>
-    /// <param name="candidate">The endpoint about to be leased. <para>即将被租用的端点。</para></param>
-    /// <returns><see langword="true"/> when another route already holds the device.
-    /// <para>另一条路由已持有该设备时为 <see langword="true"/>。</para></returns>
-    private bool HasConflictingRouteLeaseLocked(DeviceEndpoint candidate)
-    {
+        var holds = new RouteHold[_openLeases.Count];
+        var index = 0;
         foreach (var lease in _openLeases.Values)
         {
-            var existing = lease.Endpoint;
-            if (existing.Id == candidate.Id ||
-                string.Equals(existing.Route, candidate.Route, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (RoutesConflict(existing, candidate))
-            {
-                return true;
-            }
+            holds[index++] = new RouteHold(lease.Endpoint);
         }
 
-        return false;
-    }
-
-    private static bool RoutesConflict(DeviceEndpoint existing, DeviceEndpoint candidate)
-    {
-        if (CorrelatePhysicalObservation(existing.UsbInfo, candidate.UsbInfo) is { } correlated)
-        {
-            return correlated;
-        }
-
-        if (existing.Usb is { Path.Length: > 0 } first && candidate.Usb is { Path.Length: > 0 } second &&
-            string.Equals(first.Path, second.Path, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return !string.IsNullOrWhiteSpace(existing.Serial) &&
-            string.Equals(existing.Serial, candidate.Serial, StringComparison.Ordinal) &&
-            string.Equals(existing.Protocol, candidate.Protocol, StringComparison.Ordinal);
+        RoutePolicy.ValidateForOpen(new RouteOpenRequest(endpoint, holds));
     }
 
     /// <summary>
@@ -893,27 +982,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     /// </summary>
     private void Release(DeviceEndpointId id, DeviceLease? lease)
     {
-        var returned = false;
-        var detached = false;
-        lock (_gate)
-        {
-            var current = _openLeases.GetValueOrDefault(id);
-            if (current is null || ReferenceEquals(current, lease))
-            {
-                returned = _leased.Remove(id);
-                _placeholderSince.Remove(id);
-            }
-
-            if (lease is null || ReferenceEquals(current, lease))
-            {
-                detached = _openLeases.Remove(id);
-                if (!returned && detached)
-                {
-                    _placeholderSince[id] = Environment.TickCount64;
-                }
-            }
-        }
-
+        var (returned, detached) = _leases.Release(id, lease);
         if (returned)
         {
             CommTrace.Debug("lease", $"released reservation for {id.Source}/{id.Transport} {id.Address}.");
@@ -950,38 +1019,36 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             : $"{endpoint.Id.Source}|{endpoint.Id.Transport}|{endpoint.Id.Address}";
     }
 
-    private const long PlaceholderReclaimMilliseconds = 1000;
-
     /// <summary>
-    /// Reclaims a reservation that has been stuck as a releasing placeholder longer than
-    /// <see cref="PlaceholderReclaimMilliseconds"/>, so a teardown that never completes cannot make one endpoint
-    /// permanently unopenable. Runs under <c>_gate</c>; a live lease is never preempted.
-    /// <para>回收停留为“释放中”占位超过 <see cref="PlaceholderReclaimMilliseconds"/> 的占用，使永不完成的清理不会让
-    /// 某个端点永久无法打开。在 <c>_gate</c> 下运行；绝不抢占仍存活的租约。</para>
+    /// Bounded upper limit for an open that is waiting on a detached lease's teardown. A timeout fails
+    /// closed: the reservation is never handed to a new open before that teardown has completed.
+    /// <para>开启等待已摘除租约清理时的有界上限。超时一律 fail-closed：清理完成之前占用绝不会
+    /// 交给新的开启操作。</para>
     /// </summary>
-    /// <param name="id">Endpoint whose reservation is tested. <para>被测占用登记的端点。</para></param>
-    /// <param name="endpoint">Endpoint used for the diagnostic line. <para>用于诊断行的端点。</para></param>
-    /// <returns><see langword="true"/> when the reservation was reclaimed and may be taken again.
-    /// <para>占用已回收、可以重新取得时为 <see langword="true"/>。</para></returns>
-    private bool ReclaimStalePlaceholderLocked(DeviceEndpointId id, DeviceEndpoint endpoint)
+    private static readonly TimeSpan PlaceholderTeardownBudget = TimeSpan.FromMilliseconds(1000);
+
+    private LeaseRegistry.ReservationOutcome TryReserveForOpenLocked(DeviceEndpointId id, out Task? teardown)
+        => _leases.TryReserve(id, out teardown);
+
+    private static async Task<bool> WaitForPlaceholderTeardownAsync(Task teardown)
     {
-        if (_openLeases.ContainsKey(id) || !_placeholderSince.TryGetValue(id, out var since))
+        if (teardown.IsCompleted)
+        {
+            return true;
+        }
+
+        try
+        {
+            await teardown.WaitAsync(PlaceholderTeardownBudget).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException)
         {
             return false;
         }
-
-        var age = Environment.TickCount64 - since;
-        if (age < PlaceholderReclaimMilliseconds)
-        {
-            return false;
-        }
-
-        CommTrace.Error("lease",
-            $"reclaiming {id.Source}/{id.Transport} {id.Address} from a releasing placeholder stuck for {age} ms; " +
-            $"its teardown never finished, so {endpoint.Protocol}/{endpoint.Route} could not be opened again.");
-        _placeholderSince.Remove(id);
-        return _leased.Remove(id) && _leased.Add(id);
     }
+
+    private void DetachLeaseLocked(DeviceEndpointId id, DeviceLease lease) => _leases.Detach(id, lease);
 
     /// <summary>Describes the leases currently bound to one endpoint address, so a caller that cannot acquire the
     /// endpoint can name what still holds it.
@@ -1028,9 +1095,9 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             var matches = _openLeases
                 .Where(pair => string.Equals(pair.Value.Endpoint.Address, address, StringComparison.OrdinalIgnoreCase))
                 .ToList();
-            foreach (var (id, _) in matches)
+            foreach (var (id, lease) in matches)
             {
-                _openLeases.Remove(id);
+                DetachLeaseLocked(id, lease);
             }
 
             leases = [.. matches.Select(pair => pair.Value)];
@@ -1040,21 +1107,6 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         {
             CommTrace.State("lease",
                 $"force-detached {leases.Length} reservation(s) for {address}: {string.Join(", ", leases.Select(lease => $"{lease.Endpoint.Protocol}/{lease.Endpoint.Route}"))}.");
-        }
-
-        foreach (var lease in leases)
-        {
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await lease.DisposeAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    UsbTrace.Log($"Forced lease detach failed: {ex.GetType().Name}: {ex.Message}");
-                }
-            });
         }
 
         return leases.Length;
@@ -1077,37 +1129,20 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     /// </remarks>
     internal void HandleDeviceRemoved(UsbDeviceInfo removedDevice, bool metadataChanged)
     {
-        DeviceLease[] leases;
         DeviceEndpoint[] endpoints;
         lock (_gate)
         {
             var matches = _openLeases.Where(pair => MatchesRemovedDevice(pair.Value.Endpoint, removedDevice)).ToList();
-            foreach (var (id, _) in matches)
+            foreach (var (id, lease) in matches)
             {
-                _openLeases.Remove(id);
+                DetachLeaseLocked(id, lease);
             }
 
-            leases = [.. matches.Select(pair => pair.Value)];
             endpoints = [.. matches.Select(pair => pair.Value.Endpoint)];
             if (!metadataChanged)
             {
                 PruneTransportGenerationsLocked(removedDevice, endpoints);
             }
-        }
-
-        foreach (var lease in leases)
-        {
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await lease.DisposeAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    UsbTrace.Log($"Lease removal dispose failed: {ex.GetType().Name}: {ex.Message}");
-                }
-            });
         }
 
         foreach (var endpoint in endpoints)
@@ -1124,58 +1159,9 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Decides whether an endpoint belongs to the physical USB device that was removed (or whose
-    /// metadata changed). Correlation runs through <see cref="PhysicalDeviceIdentity.CorrelatesWith"/>
-    /// with container id first and usable physical-port path second; the OS device path is consulted
-    /// only when that correlation is indeterminate, because bus/device paths are recycled by the OS
-    /// and a path match never overrides a decisive container or port verdict.
-    /// <para>判定某端点是否对应被移除（或元数据变化）的那台物理 USB 设备。优先使用
-    /// <see cref="PhysicalDeviceIdentity.CorrelatesWith"/>：容器 ID 优先、可用物理端口链次之；
-    /// 容器 ID 与端口链都缺失时回退到 OS 设备路径，而路径会被操作系统回收复用，所以路径
-    /// 相等只在关联不确定时成立，且绝不覆盖确定性的身份判定。</para>
-    /// </summary>
-    private static bool MatchesRemovedDevice(DeviceEndpoint endpoint, UsbDeviceInfo removedDevice)
-    {
-        if (CorrelatePhysicalObservation(endpoint.UsbInfo, removedDevice) is { } correlated)
-        {
-            return correlated;
-        }
-
-        var path = endpoint.Usb?.Path;
-        return !string.IsNullOrEmpty(path)
-            && string.Equals(path, removedDevice.DevicePath, StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>
-    /// Decides whether two USB observations describe the same physical hardware from container-id
-    /// first and physical-port-path evidence second; returns <see langword="null"/> when evidence is
-    /// missing or no identity can be derived, leaving the indeterminate fallback (device path or
-    /// refusing the operation) to the caller. Never uses VID/PID or enumeration order.
-    /// <para>在容器 ID 优先、物理端口链次之的证据下判定两个 USB 观测是否指向同一物理硬件；
-    /// 证据缺失或无法推导身份时返回 <see langword="null"/>，由调用方决定其不确定兜底
-    /// （设备路径或拒绝操作），绝不使用 VID/PID 或枚举顺序。</para>
-    /// </summary>
-    private static bool? CorrelatePhysicalObservation(UsbDeviceInfo? observed, UsbDeviceInfo? candidate)
-    {
-        if (observed is null || candidate is null ||
-            PhysicalDeviceIdentity.From(observed) is not { } first ||
-            PhysicalDeviceIdentity.From(candidate) is not { } second)
-        {
-            return null;
-        }
-
-        return first.CorrelatesWith(second) switch
-        {
-            DeviceCorrelationResult.Same => true,
-            DeviceCorrelationResult.Different => false,
-            _ => null,
-        };
-    }
-
     private void ThrowIfDisposed()
     {
-        if (Volatile.Read(ref _lifecycle) != 0)
+        if (DeviceGenerations.Lifecycle(Volatile.Read(ref _lifecycle)).IsDisposed)
         {
             throw new ObjectDisposedException(nameof(DeviceController), "The device controller has been disposed.");
         }
@@ -1192,7 +1178,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     /// <para>所有未完成的租约完成清理后返回的任务。</para></returns>
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _lifecycle, 1) != 0)
+        if (Interlocked.Exchange(ref _lifecycle, ControllerLifecycle.Disposed.Value) != ControllerLifecycle.Active.Value)
         {
             return;
         }
@@ -1212,7 +1198,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _lifecycle, 1) != 0)
+        if (Interlocked.Exchange(ref _lifecycle, ControllerLifecycle.Disposed.Value) != ControllerLifecycle.Active.Value)
         {
             return;
         }
@@ -1240,7 +1226,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     /// <para>全部租约在预算内释放完成时为 <see langword="true"/>；等待超时、剩余部分转后台完成时为 <see langword="false"/>。</para></returns>
     public bool ReleaseAllLeases(TimeSpan timeout)
     {
-        if (Interlocked.Exchange(ref _lifecycle, 1) != 0)
+        if (Interlocked.Exchange(ref _lifecycle, ControllerLifecycle.Disposed.Value) != ControllerLifecycle.Active.Value)
         {
             return true;
         }
@@ -1271,8 +1257,20 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     {
         lock (_gate)
         {
-            var leases = new List<DeviceLease>(_openLeases.Values);
-            _openLeases.Clear();
+            _startupLeaseDeadlines.Clear();
+            _startupLeaseCollector?.Cancel();
+            _startupLeaseCollector?.Dispose();
+            _startupLeaseCollector = null;
+            var leases = _leases.TakeAllOpenLeases();
+            foreach (var pair in _startupLeases)
+            {
+                if (!leases.Any(existing => ReferenceEquals(existing, pair.Value)))
+                {
+                    leases.Add(pair.Value);
+                }
+            }
+
+            _startupLeases.Clear();
             return (leases, _serverWatch, _removalWatch);
         }
     }

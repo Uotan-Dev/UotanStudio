@@ -73,6 +73,7 @@ internal sealed class AdbConnection : IDisposable
 
     private readonly IReadOnlyList<AdbAuthentication> _authentications;
     private readonly AdbServerServices? _server;
+    private readonly IAdbServerServiceSource? _serverChannel;
     private readonly ICommTransport? _transport;
     private readonly Lock _lock = new();
     private readonly Dictionary<uint, AdbStream> _streams = [];
@@ -92,9 +93,18 @@ internal sealed class AdbConnection : IDisposable
         _authentications = [];
     }
 
+    /// <summary>Creates a connection whose services are opened on one reusable server channel.
+    /// <para>创建在单条可复用 server 通道上打开服务的连接。</para></summary>
+    /// <param name="channel">The already transported server channel.<para>已完成传输升级的 server 通道。</para></param>
+    internal AdbConnection(IAdbServerServiceSource channel)
+    {
+        _serverChannel = channel ?? throw new ArgumentNullException(nameof(channel));
+        _authentications = [];
+    }
+
     /// <summary>Whether services are owned by an external ADB server. <para>服务是否由外部 ADB server 持有。</para></summary>
     /// <value>True when an external ADB server owns the services. <para>外部 ADB server 持有服务时为真。</para></value>
-    public bool UsesServer => _server is not null;
+    public bool UsesServer => _server is not null || _serverChannel is not null;
 
     private int _authKeyIndex;
 
@@ -284,6 +294,19 @@ internal sealed class AdbConnection : IDisposable
             return false;
         }
 
+        if (_serverChannel is not null)
+        {
+            lock (_lock)
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+                _connected = true;
+            }
+
+            Volatile.Write(ref _peerReadyObserved, 1);
+            Release(_peerReady);
+            return false;
+        }
+
         if (_transport is UsbDeviceTransport directUsb)
         {
             Transports.Usb.Core.UsbAccessPolicy.RequireDirect(0xff, 0x42, 1,
@@ -334,7 +357,7 @@ internal sealed class AdbConnection : IDisposable
     internal AdbStream OpenStream(string service, int receiveBudgetBytes, int writePermitWaitMs)
     {
         var stream = RegisterStream(service, receiveBudgetBytes, writePermitWaitMs);
-        if (_server is null)
+        if (!UsesServer)
         {
             Send(AdbMessaging.BuildOpen(stream.LocalId, service));
         }
@@ -363,7 +386,7 @@ internal sealed class AdbConnection : IDisposable
     internal async ValueTask<AdbStream> OpenProtocolStreamAsync(string service, CancellationToken cancellationToken)
     {
         var stream = RegisterStream(service, AdbStream.ProtocolReceiveBudgetBytes, AdbStream.DefaultWritePermitWaitMs);
-        if (_server is null)
+        if (!UsesServer)
         {
             await SendAsync(AdbMessaging.BuildOpen(stream.LocalId, service), cancellationToken).ConfigureAwait(false);
         }
@@ -405,6 +428,24 @@ internal sealed class AdbConnection : IDisposable
                 var serverStream = new AdbStream(this, id, serviceStream);
                 _streams.Add(id, serverStream);
                 return serverStream;
+            }
+        }
+
+        if (_serverChannel is not null)
+        {
+            var serviceStream = _serverChannel.Open(service);
+            lock (_lock)
+            {
+                if (Volatile.Read(ref _disposed))
+                {
+                    serviceStream.Dispose();
+                    throw new ObjectDisposedException(nameof(AdbConnection));
+                }
+
+                var id = _nextLocalId++;
+                var channelStream = new AdbStream(this, id, serviceStream);
+                _streams.Add(id, channelStream);
+                return channelStream;
             }
         }
 
@@ -609,7 +650,7 @@ internal sealed class AdbConnection : IDisposable
     internal void CloseStream(AdbStream stream)
     {
         lock (_lock) { _streams.Remove(stream.LocalId); }
-        if (_server is null) Send(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId));
+        if (!UsesServer) Send(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId));
     }
 
     /// <summary>
@@ -620,7 +661,7 @@ internal sealed class AdbConnection : IDisposable
     internal async ValueTask CloseStreamAsync(AdbStream stream)
     {
         lock (_lock) { _streams.Remove(stream.LocalId); }
-        if (_server is null)
+        if (!UsesServer)
         {
             await SendAsync(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId), CancellationToken.None)
                 .ConfigureAwait(false);
@@ -1013,7 +1054,7 @@ internal sealed class AdbConnection : IDisposable
     private async ValueTask<bool> TryResynchronizeHandshakeAsync(string? rejectedHeader, byte[]? rejectedFrame,
         CancellationToken cancellationToken)
     {
-        if (Volatile.Read(ref _peerReadyObserved) != 0 || _server is not null || _transport is null ||
+        if (Volatile.Read(ref _peerReadyObserved) != 0 || UsesServer || _transport is null ||
             _transport is Transports.Tcp.AdbTlsTransport)
         {
             return false;

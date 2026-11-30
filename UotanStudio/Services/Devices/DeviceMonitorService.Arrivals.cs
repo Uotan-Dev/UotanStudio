@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
@@ -21,11 +22,11 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
-    /// Builds the bounded handshake and best-effort detail work for one classified arrival. Only protocols with a
-    /// short-lived download port claim the 3s path; debug bridges and ordinary download ports get their identity
-    /// refreshed asynchronously after the handshake settles.
-    /// <para>为一次已分类到达构建有界握手与尽力详情工作。只有短暂下载端口的协议占用 3s 路径；调试桥与普通
-    /// 下载端口在握手结束后异步刷新身份。</para>
+    /// Builds the minimal HandshakeReady work and the detached OperationReady pass for one classified arrival.
+    /// The handshake must settle inside the 500 ms critical path; identity refresh and other heavy work are
+    /// deferred to OperationReady and bounded separately.
+    /// <para>为一次已分类到达构建最小 HandshakeReady 工作与独立的 OperationReady 阶段。握手必须在 500 ms
+    /// 关键路径内结束；身份刷新与其它重工作延后至 OperationReady 并单独设硬上限。</para>
     /// </summary>
     private DeviceArrivalWork? BuildArrivalWork(DeviceArrival arrival)
     {
@@ -40,12 +41,19 @@ public sealed partial class DeviceMonitorService
             DeviceProtocolKind.Unisoc => BuildUnisocArrivalWork(arrival),
             DeviceProtocolKind.Edl => BuildEdlArrivalWork(arrival),
             _ => new DeviceArrivalWork(_ => Task.CompletedTask,
-                _ => RefreshDeviceListAsync()),
+                _ => RefreshDeviceListAsync(), ResolveProfile(arrival),
+                () => ProtocolHandshakeEvidence.FromFacts(
+                    HandshakeEvidenceAdapters.FromUsbDescriptor(FindUsbInfoByKey(arrival.StableKey)))),
         };
     }
 
     private DeviceArrivalWork BuildMtkArrivalWork(DeviceArrival arrival)
     {
+        // Captured on the handshake continuation from the lease that actually answered; the validation reader
+        // only returns this immutable snapshot and never touches the device.
+        // 在握手延续段上从真正应答的租约捕获；校验读取器只返回该不可变快照，绝不触碰设备。
+        var facts = HandshakeEvidenceFacts.Empty;
+
         async Task HandshakeAsync(CancellationToken token)
         {
             // A bare arrival path or COM port carries no USB descriptors: handshake it on that exact path first,
@@ -61,6 +69,7 @@ public sealed partial class DeviceMonitorService
                         .ConfigureAwait(false);
                 if (lease is not null)
                 {
+                    facts = facts.Union(HandshakeEvidenceAdapters.FromLease(lease));
                     RememberMtkIdentity(arrival.StableKey, lease);
                     if (!LooksLikeComPort(fallback))
                     {
@@ -94,16 +103,19 @@ public sealed partial class DeviceMonitorService
                     .ConfigureAwait(false);
                 if (vcom is not null)
                 {
+                    facts = facts.Union(HandshakeEvidenceAdapters.FromLease(vcom));
                     RememberMtkIdentity(arrival.StableKey, vcom);
                     return;
                 }
             }
 
             var handshaken = await _mtkConnections.HandshakeAsync(device, token, info).ConfigureAwait(false);
+            facts = facts.Union(HandshakeEvidenceAdapters.FromLease(handshaken));
             RememberMtkIdentity(arrival.StableKey, handshaken);
         }
 
-        return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync());
+        return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync(), ResolveProfile(arrival),
+            () => ProtocolHandshakeEvidence.FromFacts(facts));
     }
 
     private void RememberMtkIdentity(string stableKey, DeviceLease lease)
@@ -116,6 +128,8 @@ public sealed partial class DeviceMonitorService
 
     private DeviceArrivalWork BuildUnisocArrivalWork(DeviceArrival arrival)
     {
+        var facts = HandshakeEvidenceFacts.Empty;
+
         async Task HandshakeAsync(CancellationToken token)
         {
             // A raw arrival path names the transient download port before the inventory walk. Handshake it on
@@ -135,6 +149,7 @@ public sealed partial class DeviceMonitorService
                         $"Unisoc arrival path '{fallbackKey}' answered neither the serial nor the USB shape.");
                 }
 
+                facts = facts.Union(HandshakeEvidenceAdapters.FromLease(lease));
                 lease.Dispose();
                 return;
             }
@@ -150,16 +165,23 @@ public sealed partial class DeviceMonitorService
             // rolling back into the application. The identity it captures is written back by the detail pass.
             // 打开紫光会话会执行阶段握手，正是该动作阻止下载端口退回应用态；其捕获的身份由详情阶段写回。
             var status = await QueryUnisocStatusAsync(device, token).ConfigureAwait(false);
+            // A successful stage handshake passed the first CHECK_BAUD ACK; the stage it identified is the
+            // handshake's own observation, not a descriptor guess.
+            // 成功的阶段握手必然通过首包 CHECK_BAUD ACK；识别出的阶段是握手自身的观测，而非描述符猜测。
+            facts = facts.Union(HandshakeEvidenceAdapters.FromUnisocStage(status.Stage, true));
             // The detail snapshot is published through the scan; an arrival has no inventoried endpoint yet to
             // attach these properties to, so they stay on the session identity rather than a stale endpoint.
             _ = status;
         }
 
-        return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync());
+        return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync(), ResolveProfile(arrival),
+            () => ProtocolHandshakeEvidence.FromFacts(facts));
     }
 
     private DeviceArrivalWork BuildEdlArrivalWork(DeviceArrival arrival)
     {
+        var facts = HandshakeEvidenceFacts.Empty;
+
         async Task HandshakeAsync(CancellationToken token)
         {
             var device = new DetectedDevice
@@ -175,9 +197,14 @@ public sealed partial class DeviceMonitorService
             // ProbeAsync 一次完成租约暂存、Sahara/Firehose 分类与详情采集；预算内不应答的慢速 bootrom
             // 上报 Unknown，由现有扫描探测异步继续，绝不阻塞设备列表。
             await ProbeEdlProtocolAsync(device, token).ConfigureAwait(false);
+            // The probe parks its lease in the connection cache. Read that same lease back through the recorded
+            // weak reference; nothing here opens a second transport or changes the parked session.
+            // 探测把租约暂存在连接缓存中。这里通过记录的弱引用回读同一租约，不打开第二个传输，也不改动暂存会话。
+            facts = facts.Union(ReadEdlHandshakeEvidence(arrival.StableKey));
         }
 
-        return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync());
+        return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync(), ResolveProfile(arrival),
+            () => ProtocolHandshakeEvidence.FromFacts(facts));
     }
 
     private static bool LooksLikeComPort(string key)
@@ -205,11 +232,22 @@ public sealed partial class DeviceMonitorService
 
     private Task OnArrivalResult(DeviceArrivalResult result)
     {
-        var level = result.HandshakeCompleted ? LogLevel.Info : LogLevel.Debug;
+        var level = result.HandshakeState is ArrivalStageState.Ready ? LogLevel.Info : LogLevel.Debug;
         LogService.Instance.Write(level, "DeviceMonitor",
             $"Arrival '{result.StableKey}' ({result.Protocol?.ToString() ?? "unknown"}): " +
-            $"handshake={(result.HandshakeCompleted ? "ok" : "no")} in {result.HandshakeMilliseconds} ms, " +
-            $"details={(result.DetailsCompleted ? "ok" : "skipped")}" +
+            $"handshake={result.HandshakeState} in {result.HandshakeMilliseconds} ms, " +
+            $"operation={result.OperationState} in {result.OperationMilliseconds} ms" +
+            (string.IsNullOrEmpty(result.OverLimitReason) ? string.Empty : $" [{result.OverLimitReason}]") +
+            (string.IsNullOrEmpty(result.Reason) ? string.Empty : $" ({result.Reason})"));
+        return Task.CompletedTask;
+    }
+
+    private Task OnArrivalOperationReady(DeviceArrivalResult result)
+    {
+        LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
+            $"Arrival '{result.StableKey}' operation ready: {result.OperationState} in " +
+            $"{result.OperationMilliseconds} ms" +
+            (string.IsNullOrEmpty(result.OverLimitReason) ? string.Empty : $" [{result.OverLimitReason}]") +
             (string.IsNullOrEmpty(result.Reason) ? string.Empty : $" ({result.Reason})"));
         return Task.CompletedTask;
     }
@@ -218,8 +256,32 @@ public sealed partial class DeviceMonitorService
         => LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
             $"Arrival pipeline fault: {exception.GetType().Name}: {exception.Message}");
 
+    private static IProtocolHandshakeProfile? ResolveProfile(DeviceArrival arrival)
+    {
+        if (arrival.Protocol is null)
+        {
+            return null;
+        }
+
+        var route = LooksLikeServerTarget(arrival.FallbackKey)
+            ? HandshakeRoute.Server
+            : HandshakeRoute.Direct;
+        return ProtocolHandshakeProfiles.Resolve(arrival.Protocol.Value, route);
+    }
+
+    private static bool LooksLikeServerTarget(string? key)
+        => key is not null
+            && (key.StartsWith("tcp:", StringComparison.Ordinal)
+                || key.StartsWith("adb:", StringComparison.Ordinal)
+                || key.StartsWith("hdc:", StringComparison.Ordinal));
+
     /// <summary>Submits a USB arrival carrying full descriptors to the pipeline.</summary>
-    internal void OnDeviceArrived(UsbDeviceInfo info, int quality)
+    /// <param name="info">The USB descriptors carried by the arrival event.</param>
+    /// <param name="quality">Evidence quality of this arrival signal.</param>
+    /// <param name="observedAtUtc">Wall-clock instant the original USB event was received.</param>
+    /// <param name="observedTimestamp">Pipeline-clock instant the original USB event was received.</param>
+    internal void OnDeviceArrived(UsbDeviceInfo info, int quality,
+        DateTimeOffset? observedAtUtc = null, long? observedTimestamp = null)
     {
         var protocol = Classify(info);
         if (protocol is null)
@@ -232,12 +294,16 @@ public sealed partial class DeviceMonitorService
             protocol,
             quality,
             NeedsHandshake(protocol.Value),
-            null));
+            null,
+            ObservedAtUtc: observedAtUtc ?? DateTimeOffset.UtcNow,
+            ObservedTimestamp: observedTimestamp ?? DeviceArrival.CaptureTimestamp()));
     }
 
     /// <summary>Submits an OS arrival path to the pipeline using the canonical VID/PID classification.</summary>
     internal void OnArrivalPathArrived(string devicePath)
     {
+        var observedAtUtc = DateTimeOffset.UtcNow;
+        var observedTimestamp = DeviceArrival.CaptureTimestamp();
         var token = UotanStudio.Comm.Devices.Discovery.UsbProtocolClassifier.ClassifyPath(devicePath);
         var protocol = ProtocolKindFromToken(token);
         if (protocol is null || !NeedsHandshake(protocol.Value))
@@ -251,12 +317,16 @@ public sealed partial class DeviceMonitorService
             ArrivalQuality.ArrivalPath,
             true,
             null,
-            devicePath));
+            devicePath,
+            observedAtUtc,
+            observedTimestamp));
     }
 
     /// <summary>Submits a bare COM port arrival using the canonical PnP hardware-id classification.</summary>
     internal void OnComPortArrivedForPipeline(string port)
     {
+        var observedAtUtc = DateTimeOffset.UtcNow;
+        var observedTimestamp = DeviceArrival.CaptureTimestamp();
         string? token = null;
         if (OperatingSystem.IsWindows())
         {
@@ -275,7 +345,9 @@ public sealed partial class DeviceMonitorService
             ArrivalQuality.ComPort,
             true,
             null,
-            port));
+            port,
+            observedAtUtc,
+            observedTimestamp));
     }
 
     private static bool NeedsHandshake(DeviceProtocolKind protocol) => protocol is

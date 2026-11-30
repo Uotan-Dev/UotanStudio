@@ -72,13 +72,43 @@ internal partial class WinUSBDevice
         try
         {
             SetWritePipeTimeout(timeoutMs);
-            if (WinUsb_WritePipe(usb, _writeBulkID, buffer, (uint)length, out var bytesWritten, IntPtr.Zero))
+            var retryPolicy = UsbTransferPolicies.DefaultRetryPolicy;
+            var retryCount = 0;
+            while (true)
             {
-                return UsbChunkResult.Success((int)bytesWritten);
-            }
+                if (WinUsb_WritePipe(usb, _writeBulkID, buffer, (uint)length, out var bytesWritten, IntPtr.Zero))
+                {
+                    return retryCount == 0
+                        ? UsbChunkResult.Success((int)bytesWritten)
+                        : new UsbChunkResult(UsbChunkStatus.Success, (int)bytesWritten, 0, retryCount);
+                }
 
-            var err = Marshal.GetLastWin32Error();
-            return err is ERROR_SEM_TIMEOUT or ERROR_TIMEOUT ? UsbChunkResult.Timeout(err) : UsbChunkResult.Fatal(err);
+                var err = Marshal.GetLastWin32Error();
+                if (err is ERROR_SEM_TIMEOUT or ERROR_TIMEOUT)
+                {
+                    return UsbChunkResult.Timeout(err);
+                }
+
+                // WinUSB reports ERROR_CRC when another host briefly owns the interface (for example an
+                // adb/hdc server racing the debug endpoint). It is transient on real cables; retry within
+                // the shared policy instead of tearing down a healthy session.
+                // 当另一主机短暂占用接口（如 adb/hdc server 与调试端点竞争）时 WinUSB 会报 ERROR_CRC；
+                // 真实线缆上它是瞬态错误，按共享策略重试，不要拆掉健康会话。
+                if (err == ERROR_CRC && retryCount < Math.Min(retryPolicy.MaxRetries, 3))
+                {
+                    retryCount++;
+                    if (retryPolicy.RetryDelayMs > 0)
+                    {
+                        Thread.Sleep(retryPolicy.RetryDelayMs);
+                    }
+
+                    continue;
+                }
+
+                return retryCount == 0
+                    ? UsbChunkResult.Fatal(err)
+                    : new UsbChunkResult(UsbChunkStatus.FatalError, 0, err, retryCount);
+            }
         }
         finally
         {

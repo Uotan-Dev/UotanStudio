@@ -42,12 +42,6 @@ internal sealed class MtkConnectionCache(
     /// 因此保留逻辑不得把它当作已消失的设备。</para></summary>
     private const string ArrivalKeyPrefix = "arrival:";
 
-    /// <summary>How long a lease stays eligible for same-vid/pid adoption. Identical preloader models share one
-    /// vid/pid pair, so the heuristic only matches while the handshake window is plausibly still open.
-    /// <para>租约可按相同 vid/pid 被接管的最长时间。同型号 preloader 共享同一组 vid/pid，
-    /// 因此该启发式只在握手窗口可能仍开的时限内匹配。</para></summary>
-    private const long SamePidAdoptionWindowMilliseconds = 15_000;
-
     /// <summary>
     /// How long an explicit handshake waits for one already running on the same endpoint before reporting the
     /// state that run leaves behind; the window covers one full handshake without letting a pathological holder
@@ -366,7 +360,7 @@ internal sealed class MtkConnectionCache(
                     continue;
                 }
 
-                if (Covers(parked, key, info, portName, Volatile.Read(ref candidate.ParkedAtMilliseconds)))
+                if (Covers(parked, key, info, portName))
                 {
                     matches.Add((candidate, parked));
                 }
@@ -408,11 +402,10 @@ internal sealed class MtkConnectionCache(
     /// <summary>Reports whether a parked lease belongs to the same physical endpoint the caller is about to open.
     /// <para>报告暂存租约是否属于调用方即将打开的同一物理端点。</para></summary>
     /// <remarks>Matching runs from the strongest evidence down: the exact serial port, the exact USB device path,
-    /// vid/pid with equal serials, and finally vid/pid alone while the handshake window is plausibly still open.
-    /// <para>按证据强度递减匹配：精确串口、精确 USB 设备路径、vid/pid 加相同序列号，最后是握手窗口可能仍开
-    /// 时段内的仅 vid/pid。</para></remarks>
-    private bool Covers(DeviceLease lease, string leaseKey, UsbDeviceInfo? info, string? portName,
-        long parkedAtMilliseconds)
+    /// and vid/pid together with an equal serial. A vid/pid pair alone is never enough to adopt a lease.
+    /// <para>按证据强度递减匹配：精确串口、精确 USB 设备路径，以及 VID/PID 加相同序列号。仅凭 VID/PID 一对值
+    /// 绝不足以接管租约。</para></remarks>
+    private bool Covers(DeviceLease lease, string leaseKey, UsbDeviceInfo? info, string? portName)
     {
         if (portName is not null && leaseKey.StartsWith(PortKeyPrefix, StringComparison.Ordinal)
             && string.Equals(leaseKey[PortKeyPrefix.Length..], portName, StringComparison.OrdinalIgnoreCase))
@@ -440,11 +433,7 @@ internal sealed class MtkConnectionCache(
                 && leaseInfo.ProductId == info.ProductId;
         }
 
-        var usb = lease.Endpoint.Usb;
-        return usb is not null
-            && usb.VendorId == info.VendorId
-            && usb.ProductId == info.ProductId
-            && Environment.TickCount64 - parkedAtMilliseconds < SamePidAdoptionWindowMilliseconds;
+        return false;
     }
 
     internal async Task<TResult> RunAsync<TResult>(DetectedDevice device,
@@ -570,7 +559,7 @@ internal sealed class MtkConnectionCache(
                     continue;
                 }
 
-                if (Covers(parked, key, info, portName, Volatile.Read(ref entry.ParkedAtMilliseconds)))
+                if (Covers(parked, key, info, portName))
                 {
                     candidates.Add(parked);
                 }

@@ -302,12 +302,12 @@ internal static class HdcTransferEngine
         {
             var message = Expect(channel, HdcCommand.FileData, ct);
             var payload = message.Payload ?? [];
-            var chunk = HdcTransferCodec.DecodeChunk(payload);
+            var chunk = HdcTransferCodec.DecodeChunkView(payload);
             if (chunk.Offset != received || chunk.Data.Length > config.FileSize - received)
                 throw new InvalidDataException("HDC file chunk exceeds expected range.");
             if (chunk.Data.Length == 0 && received != config.FileSize)
                 throw new EndOfStreamException("Premature HDC file EOF.");
-            destination.Write(chunk.Data);
+            destination.Write(chunk.Data.Span);
             received += chunk.Data.Length;
             progress?.Invoke(received, config.FileSize);
             if (received == config.FileSize) break;

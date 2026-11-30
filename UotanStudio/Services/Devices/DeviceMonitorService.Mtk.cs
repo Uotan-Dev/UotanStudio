@@ -105,6 +105,8 @@ public sealed partial class DeviceMonitorService
     /// </summary>
     private void OnUsbArrivalPath(string devicePath)
     {
+        var observedAtUtc = DateTimeOffset.UtcNow;
+        var observedTimestamp = DeviceArrival.CaptureTimestamp();
         // The canonical Comm classifier is the only vendor/protocol authority. A path that names no known
         // boot protocol stays untouched for its own discovery path instead of being forced into MTK.
         // 通用 Comm 分类器是厂商与协议的唯一判定入口；不指向已知启动协议的路径保持原样，
@@ -124,7 +126,9 @@ public sealed partial class DeviceMonitorService
             ArrivalQuality.ArrivalPath,
             NeedsHandshake(protocol.Value),
             null,
-            devicePath));
+            devicePath,
+            observedAtUtc,
+            observedTimestamp));
     }
 
     private async Task HandshakeArrivalPathInBackgroundAsync(string devicePath)
@@ -211,6 +215,8 @@ public sealed partial class DeviceMonitorService
     /// </summary>
     private void SubmitAlreadyPresentBootPorts()
     {
+        var observedAtUtc = DateTimeOffset.UtcNow;
+        var observedTimestamp = DeviceArrival.CaptureTimestamp();
         IReadOnlyList<UotanStudio.Comm.Transports.Usb.Backend.Windows.FastBootPort> bootPorts;
         try
         {
@@ -234,7 +240,8 @@ public sealed partial class DeviceMonitorService
             LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
                 $"{protocol.Value} boot port '{port.PortName}' ({port.VendorId:X4}:{port.ProductId:X4}) was already present at startup; submitting handshake.");
             _ = _arrivalPipeline.Submit(new DeviceArrival(
-                port.PortName, protocol, ArrivalQuality.ComPort, true, null, port.PortName));
+                port.PortName, protocol, ArrivalQuality.ComPort, true, null, port.PortName,
+                observedAtUtc, observedTimestamp));
         }
     }
 
@@ -291,7 +298,8 @@ public sealed partial class DeviceMonitorService
     /// </summary>
     /// <param name="info">The freshly enumerated USB device from the topology event.
     /// <para>来自拓扑事件的刚枚举出的 USB 设备。</para></param>
-    private void ScheduleImmediateMtkHandshake(UsbDeviceInfo info)
+    private void ScheduleImmediateMtkHandshake(UsbDeviceInfo info,
+        DateTimeOffset observedAtUtc, long observedTimestamp)
     {
         if (!ShouldHandshakeArrival(info))
         {
@@ -300,7 +308,7 @@ public sealed partial class DeviceMonitorService
 
         LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
             $"MTK arrival: submitting descriptor for '{info.DeviceKey}' ({info.VendorId:X4}:{info.ProductId:X4}).");
-        OnDeviceArrived(info, ArrivalQuality.Descriptor);
+        OnDeviceArrived(info, ArrivalQuality.Descriptor, observedAtUtc, observedTimestamp);
     }
 
     /// <summary>
@@ -432,7 +440,8 @@ public sealed partial class DeviceMonitorService
     /// <para>为每个新发现的 MTK BROM/preloader 端点调度自动握手；已调度或已握手的端点由键集跳过。</para>
     /// </summary>
     /// <param name="devices">The devices produced by this scan. <para>本次扫描得到的设备。</para></param>
-    private void ScheduleMtkHandshakes(IReadOnlyList<DetectedDevice> devices)
+    private void ScheduleMtkHandshakes(IReadOnlyList<DetectedDevice> devices,
+        DateTimeOffset observedAtUtc, long observedTimestamp)
     {
         foreach (var device in devices)
         {
@@ -452,13 +461,14 @@ public sealed partial class DeviceMonitorService
 
             if (device.Endpoint?.UsbInfo is { } info)
             {
-                OnDeviceArrived(info, ArrivalQuality.Inventoried);
+                OnDeviceArrived(info, ArrivalQuality.Inventoried, observedAtUtc, observedTimestamp);
             }
             else
             {
                 _ = _arrivalPipeline.Submit(new DeviceArrival(
                     device.Key, DeviceProtocolKind.Mtk, ArrivalQuality.Inventoried,
-                    NeedsHandshake(DeviceProtocolKind.Mtk), null));
+                    NeedsHandshake(DeviceProtocolKind.Mtk), null,
+                    ObservedAtUtc: observedAtUtc, ObservedTimestamp: observedTimestamp));
             }
         }
     }

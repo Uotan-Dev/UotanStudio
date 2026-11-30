@@ -71,7 +71,7 @@ public static class DebugBridgeSessionOpener
     internal static bool HdcTargetListOwns(IReadOnlyList<HdcTargetInfo> targets, string? serial)
         => string.IsNullOrWhiteSpace(serial)
             ? targets.Count != 0
-            : targets.Any(target => string.Equals(target.ConnectKey, serial, StringComparison.Ordinal));
+            : targets.Any(target => string.Equals(target.ConnectKey, serial, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Rejects raw debug USB access according to the fixed route mode: server-only always refuses, direct-only refuses while a server is listening instead of switching, startup-frozen refuses when a server is present at startup or appears later, and automatic mode refuses only when the selected server owns the target.
     /// <para>按固定路由模式拒绝裸 USB 调试访问：仅 server 模式一律拒绝；仅直连模式在 server 正在监听时拒绝而不是切换；

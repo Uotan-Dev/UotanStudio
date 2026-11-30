@@ -104,6 +104,19 @@ internal static class DevicePropertyReader
     ];
 
     /// <summary>
+    /// Root identity sections folded into the same bundle as the detail queries. <c>id -u</c> recognizes an
+    /// already elevated adbd and <c>su -c id -u</c> recognizes a noninteractive su; device stderr is discarded so
+    /// a missing su or a consent prompt leaves an empty section instead of a failed shell.
+    /// <para>与详情查询同批执行的 root 身份段：<c>id -u</c> 识别已提权的 adbd，<c>su -c id -u</c> 识别非交互式
+    /// su；设备 stderr 被丢弃，缺失 su 或授权弹窗只会留下空段而不会让整条 shell 失败。</para>
+    /// </summary>
+    private static readonly (string Key, string Command)[] RootSections =
+    [
+        ("U", "id -u"),
+        ("S", "su -c 'id -u' 2>/dev/null"),
+    ];
+
+    /// <summary>
     /// Builds one shell invocation that runs the given sections in order, each preceded by a marker line.
     /// Device-side work dominates the detail fetch — on a real target one stream per command measured
     /// 87–337 ms while six of the same queries in a single shell measured 638 ms — so one fork with markers
@@ -138,13 +151,18 @@ internal static class DevicePropertyReader
     /// <para>在设备上执行 shell 命令并返回原始输出。</para></param>
     /// <param name="includeStatic">Whether the known-static sections are part of this pass.
     /// <para>本次是否包含已知静态段。</para></param>
+    /// <param name="includeRoot">Whether the root identity sections join this bundle.
+    /// <para>root 身份段是否加入本次批量命令。</para></param>
     /// <returns>The per-section raw outputs, or <see langword="null"/> when the bundle is unusable.
     /// <para>各段的原始输出；批量结果不可用时为 <see langword="null"/>。</para></returns>
-    private static Dictionary<string, string>? TryReadBundle(Func<string, string> run, bool includeStatic)
+    private static Dictionary<string, string>? TryReadBundle(Func<string, string> run, bool includeStatic,
+        bool includeRoot = false)
     {
-        (string Key, string Command)[] expected = includeStatic
-            ? [.. StaticSections, .. DynamicSections]
-            : DynamicSections;
+        (string Key, string Command)[] expected = includeRoot
+            ? [.. StaticSections, .. DynamicSections, .. RootSections]
+            : includeStatic
+                ? [.. StaticSections, .. DynamicSections]
+                : DynamicSections;
         var raw = run(BuildBundleCommand(expected));
         if (string.IsNullOrEmpty(raw))
         {
@@ -157,7 +175,7 @@ internal static class DevicePropertyReader
         {
             var marker = line.Trim();
             if (marker.Length != 2 || marker[0] != '@' || marker[1] is not ('K' or 'R' or 'D' or 'B' or 'P'
-                    or 'Y' or 'M' or 'F' or 'Z'))
+                    or 'Y' or 'M' or 'F' or 'U' or 'S' or 'Z'))
             {
                 if (current is not null)
                 {
@@ -272,10 +290,48 @@ internal static class DevicePropertyReader
     /// <returns>A key-to-value map of device properties and derived detail strings.<para>设备属性与派生详情字符串的键值映射。</para></returns>
     internal static Dictionary<string, string> ReadAdbProperties(Func<string, string> run, Func<string, string> getString,
         IReadOnlyDictionary<string, string>? cached = null)
+        => ReadAdbPropertiesCore(run, getString, cached, includeRoot: false, out _);
+
+    /// <summary>
+    /// Reads the same property and detail map as <see cref="ReadAdbProperties"/> and resolves the root verdict in
+    /// the same one-or-two shell calls: <c>id -u</c> and <c>su -c id -u</c> travel with the detail bundle instead of
+    /// opening a second ADB session. When the whole-table <c>getprop</c> yields no parsable line, every property this
+    /// reader consumes is fetched in one marker-separated shell rather than one command per key.
+    /// <para>读取与 <see cref="ReadAdbProperties"/> 相同的属性和详情映射，并在同样的一到两次 shell 调用内解析 root
+    /// 结论：<c>id -u</c> 与 <c>su -c id -u</c> 随详情批量命令一起执行，不再另开 ADB 会话。全表 <c>getprop</c>
+    /// 没有可解析输出时，本读取器用到的全部属性经一条带标记的 shell 取回，而不是逐键各开一条命令。</para>
+    /// </summary>
+    /// <param name="run">Runs a shell command on the device and returns its raw output.
+    /// <para>在设备上执行 shell 命令并返回原始输出。</para></param>
+    /// <param name="getString">Resolves a localized resource key into display text.
+    /// <para>将本地化资源键解析为显示文本。</para></param>
+    /// <param name="cached">Stable properties from a previous pass, or <see langword="null"/> for a full query.
+    /// <para>上一次拉取得到的稳定属性；为 <see langword="null"/> 时执行完整查询。</para></param>
+    /// <param name="hasSu">Whether a direct shell is uid 0 or a noninteractive <c>su</c> reaches uid 0.
+    /// <para>直接 shell 已是 uid 0，或非交互式 <c>su</c> 可达 uid 0 时为 <see langword="true"/>。</para></param>
+    /// <returns>A key-to-value map of device properties and derived detail strings.
+    /// <para>设备属性与派生详情字符串的键值映射。</para></returns>
+    internal static Dictionary<string, string> ReadAdbPropertiesWithRoot(Func<string, string> run,
+        Func<string, string> getString, IReadOnlyDictionary<string, string>? cached, out bool hasSu)
+        => ReadAdbPropertiesCore(run, getString, cached, includeRoot: true, out hasSu);
+
+    private static Dictionary<string, string> ReadAdbPropertiesCore(Func<string, string> run,
+        Func<string, string> getString, IReadOnlyDictionary<string, string>? cached, bool includeRoot,
+        out bool hasSu)
     {
+        hasSu = false;
         var staticCache = cached is not null && HasEveryStaticProperty(cached) ? cached : null;
         var propertyTable = staticCache is null ? TryReadPropertyTable(run) : null;
-        var bundle = TryReadBundle(run, includeStatic: staticCache is null);
+        // The enrichment path never falls back to one getprop per key: a single grouped getprop supplies the
+        // same table so a verbose or hiccuping device cannot turn one detail pass into twenty serial shells.
+        // 丰富路径不回退到逐键 getprop：一条分组 getprop 提供同一张表，避免啰嗦或抖动的设备把一次详情拉取变成
+        // 二十多条串行 shell。
+        if (includeRoot && propertyTable is null)
+        {
+            propertyTable = TryReadPropertyTableBundled(run);
+        }
+
+        var bundle = TryReadBundle(run, includeStatic: staticCache is null, includeRoot);
 
         string GetProperty(string name)
         {
@@ -338,6 +394,11 @@ internal static class DevicePropertyReader
         map["diskLevel"] = dLevel.ToString(CultureInfo.InvariantCulture);
         map["diskText"] = dText;
 
+        if (includeRoot)
+        {
+            hasSu = ResolveHasSu(bundle, run);
+        }
+
         return map;
     }
 
@@ -377,6 +438,96 @@ internal static class DevicePropertyReader
         }
 
         return table.Count == 0 ? null : table;
+    }
+
+    /// <summary>Property names consumed by the detail map, used by the grouped-getprop fallback.
+    /// <para>详情映射用到的属性名，供分组 getprop 回退使用。</para></summary>
+    private static readonly string[] PropertyNames =
+    [
+        "ro.product.brand", "ro.product.model", "ro.build.version.release", "ro.build.version.sdk",
+        "ro.product.device", "ro.product.cpu.abi", "ro.soc.model", "ro.board.platform",
+        "ro.hardware", "ro.boot.hardware", "ro.boot.slot_suffix", "ro.build.ab_update",
+        "ro.system.build.version.incremental", "ro.build.version.incremental", "ro.build.display.id",
+        "ro.vndk.version", "ro.product.vndk.version", "ro.secureboot.lockstate",
+        "ro.boot.vbmeta.device_state", "ro.boot.verifiedbootstate", "ro.fastboot.unlock",
+    ];
+
+    /// <summary>
+    /// Reads every property this reader consumes in one marker-separated shell, used only when the whole-table
+    /// <c>getprop</c> produced nothing parsable. Unlike the standalone reader this never returns <see langword="null"/>,
+    /// so the caller never degrades to one serial <c>getprop</c> per key.
+    /// <para>整表 <c>getprop</c> 没有可解析输出时，用一条带标记的 shell 读取本读取器消费的全部属性。
+    /// 与独立读取器不同，本方法永不返回 <see langword="null"/>，因此调用方不会退化成逐键串行 <c>getprop</c>。</para>
+    /// </summary>
+    /// <param name="run">Runs a shell command on the device and returns its raw output.
+    /// <para>在设备上执行 shell 命令并返回原始输出。</para></param>
+    /// <returns>The parsed property table, empty when the device answers nothing.
+    /// <para>解析出的属性表；设备没有应答时为空表。</para></returns>
+    private static Dictionary<string, string> TryReadPropertyTableBundled(Func<string, string> run)
+    {
+        var command = new System.Text.StringBuilder("{ ");
+        for (var index = 0; index < PropertyNames.Length; index++)
+        {
+            command.Append("echo '@q").Append(index).Append("'; getprop ").Append(PropertyNames[index]).Append("; ");
+        }
+
+        command.Append("echo '@qZ'; } 2>/dev/null");
+        var raw = run(command.ToString());
+        var table = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(raw))
+        {
+            return table;
+        }
+
+        string? current = null;
+        foreach (var line in raw.Split('\r', '\n'))
+        {
+            var marker = line.Trim();
+            if (marker == "@qZ")
+            {
+                current = null;
+                continue;
+            }
+
+            if (marker.Length > 2 && marker[0] == '@' && marker[1] == 'q'
+                && int.TryParse(marker[2..], out var index) && index >= 0 && index < PropertyNames.Length)
+            {
+                current = PropertyNames[index];
+                continue;
+            }
+
+            if (current is null)
+            {
+                continue;
+            }
+
+            var value = line.Trim();
+            if (value.Length > 0)
+            {
+                table[current] = value;
+            }
+        }
+
+        return table;
+    }
+
+    /// <summary>
+    /// Resolves root availability from the bundle when it came back, issuing the two identity commands on their own
+    /// only for an unusable bundle. Either an already elevated adbd or a noninteractive su counts as root.
+    /// <para>批量结果可用时从其中解析 root 结论；只有批量结果不可用时才单独执行两条身份命令。已提权的 adbd 与
+    /// 非交互式 su 都算有 root。</para>
+    /// </summary>
+    private static bool ResolveHasSu(Dictionary<string, string>? bundle, Func<string, string> run)
+    {
+        var direct = bundle is not null && bundle.TryGetValue("U", out var u) ? u : run("id -u");
+        var elevated = bundle is not null && bundle.TryGetValue("S", out var s) ? s : run("su -c 'id -u' 2>/dev/null");
+        return IsRootUid(direct) || IsRootUid(elevated);
+    }
+
+    private static bool IsRootUid(string output)
+    {
+        var value = output.Trim();
+        return value == "0" || value.Contains("uid=0(", StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -551,54 +702,59 @@ internal static class DevicePropertyReader
     private static TimeSpan? ParseUptimeRemainder(string remainder)
     {
         var sections = remainder.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (sections.Length == 0)
+        TimeSpan total = TimeSpan.Zero;
+        var recognized = false;
+        foreach (var section in sections)
         {
-            return null;
-        }
-
-        var days = 0;
-        var clock = sections[0];
-        if (clock.EndsWith("days", StringComparison.OrdinalIgnoreCase)
-            || clock.EndsWith("day", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!int.TryParse(clock.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0],
-                NumberStyles.Integer, CultureInfo.InvariantCulture, out days))
+            var token = section.Trim();
+            if (token.Length == 0)
             {
-                return null;
+                continue;
             }
 
-            if (sections.Length < 2)
+            var words = token.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length >= 2
+                && int.TryParse(words[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var amount))
             {
-                return TimeSpan.FromDays(days);
+                var unit = words[1].TrimEnd('.');
+                TimeSpan? component = unit.ToLowerInvariant() switch
+                {
+                    "day" or "days" => TimeSpan.FromDays(amount),
+                    "hour" or "hours" or "hr" or "hrs" => TimeSpan.FromHours(amount),
+                    "min" or "mins" or "minute" or "minutes" => TimeSpan.FromMinutes(amount),
+                    "sec" or "secs" or "second" or "seconds" => TimeSpan.FromSeconds(amount),
+                    _ => null,
+                };
+                if (component is not null)
+                {
+                    total += component.Value;
+                    recognized = true;
+                    continue;
+                }
             }
 
-            clock = sections[1];
-        }
-        else if (clock.EndsWith("mins", StringComparison.OrdinalIgnoreCase)
-            || clock.EndsWith("min", StringComparison.OrdinalIgnoreCase))
-        {
-            return int.TryParse(clock.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0],
-                NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes)
-                ? TimeSpan.FromMinutes(minutes)
-                : null;
+            // A bare H:M or H:M:S clock follows the day/minute sections on Harmony and Linux uptime.
+            // Harmony/Linux 的 uptime 在天数/分钟段之后还可能给出裸 H:M 或 H:M:S 时钟。
+            var clock = token.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (clock.Length is < 2 or > 3
+                || !int.TryParse(clock[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours)
+                || !int.TryParse(clock[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+            {
+                continue;
+            }
+
+            var seconds = 0;
+            if (clock.Length == 3
+                && !int.TryParse(clock[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out seconds))
+            {
+                continue;
+            }
+
+            total += TimeSpan.FromSeconds(hours * 3600L + minutes * 60L + seconds);
+            recognized = true;
         }
 
-        var parts = clock.Split(':', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is < 2 or > 3
-            || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours)
-            || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutePart))
-        {
-            return null;
-        }
-
-        var secondPart = 0;
-        if (parts.Length == 3
-            && !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out secondPart))
-        {
-            return null;
-        }
-
-        return TimeSpan.FromSeconds(days * 86400L + hours * 3600L + minutePart * 60L + secondPart);
+        return recognized ? total : null;
     }
 
     /// <summary>

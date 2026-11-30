@@ -1,5 +1,7 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.Sessions;
+using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
@@ -52,7 +54,6 @@ public static class DeviceControllerFactory
     {
         ArgumentNullException.ThrowIfNull(kit);
         DebugBridgeRoute.ConfigureMode(DeviceCommunicationConfiguration.Current.RouteMode);
-        DebugBridgeRoute.InitializeDefaultEndpoints();
         var controller = new DeviceController(
             [
                 new UsbDiscoverySource(kit, UsbApiKind.Auto),
@@ -64,6 +65,56 @@ public static class DeviceControllerFactory
             kit);
         controller.StartRemovalWatch();
         controller.StartServerStateWatch();
+        var probe = DebugBridgeRoute.BeginDefaultEndpointProbeAsync();
+        _ = SpeculativeUsbOpenAsync(controller, kit, probe);
         return controller;
+    }
+
+    private static async Task SpeculativeUsbOpenAsync(DeviceController controller, ICommKit kit, Task probe)
+    {
+        try
+        {
+            var devices = await kit.EnumerateUsbDevicesAsync(UsbApiKind.Auto, null, CancellationToken.None).ConfigureAwait(false);
+            var candidates = new List<(UsbDeviceInfo Info, DeviceSessionKind Kind)>();
+            foreach (var info in devices)
+            {
+                var protocol = UsbProtocolClassifier.Classify(info);
+                if (protocol is "adb") candidates.Add((info, DeviceSessionKind.Adb));
+                else if (protocol is "hdc") candidates.Add((info, DeviceSessionKind.Hdc));
+            }
+
+            var opens = candidates.Select(async candidate =>
+            {
+                try
+                {
+                    var lease = await controller.OpenLeaseByKeyAsync(candidate.Info.DeviceKey, candidate.Kind,
+                        CancellationToken.None).ConfigureAwait(false);
+                    if (lease is not null)
+                    {
+                        controller.AdoptStartupLease(candidate.Info.DeviceKey, lease);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    UsbTrace.Log($"Speculative USB open for {candidate.Info.DeviceKey} failed: {ex.GetType().Name}: {ex.Message}");
+                }
+            });
+            await Task.WhenAll(opens).ConfigureAwait(false);
+            await probe.ConfigureAwait(false);
+            foreach (var candidate in candidates)
+            {
+                var serverOwns = candidate.Kind == DeviceSessionKind.Adb
+                    ? DebugBridgeRoute.AdbServerAvailable
+                    : DebugBridgeRoute.HdcServerAvailable;
+                if (serverOwns)
+                {
+                    controller.DisposeStartupLease(candidate.Info.DeviceKey);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            UsbTrace.Log($"Speculative startup open failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 }

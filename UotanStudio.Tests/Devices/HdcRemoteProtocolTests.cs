@@ -114,6 +114,18 @@ public sealed class HdcRemoteProtocolTests
         });
 
     [Fact]
+    public void HdcTargetListOwns_SerialCaseDiff_MatchesServerTarget()
+    {
+        IReadOnlyList<HdcTargetInfo> targets =
+        [
+            new("5XM0225C18001159", "USB", "Connected", "phone"),
+        ];
+
+        Assert.True(DebugBridgeSessionOpener.HdcTargetListOwns(targets, "5xm0225c18001159"));
+        Assert.True(DebugBridgeSessionOpener.HdcTargetListOwns(targets, "5XM0225C18001159"));
+    }
+
+    [Fact]
     public void HdcTargetListOwns_OfflineAndUnauthorizedTargets_RemainServerOwned()
     {
         IReadOnlyList<HdcTargetInfo> targets =

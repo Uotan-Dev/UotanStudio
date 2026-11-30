@@ -373,7 +373,7 @@ public sealed partial class DeviceController
                 onError: onError);
             lock (_gate)
             {
-                if (Volatile.Read(ref _lifecycle) == 0 && _removalWatch is null)
+                if (DeviceGenerations.Lifecycle(Volatile.Read(ref _lifecycle)) == ControllerLifecycle.Active && _removalWatch is null)
                 {
                     _removalWatch = watch;
                     return;

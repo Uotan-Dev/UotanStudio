@@ -34,6 +34,12 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
     /// <summary>Default write-permit wait in milliseconds. <para>默认的写入许可等待毫秒数。</para></summary>
     internal const int DefaultWritePermitWaitMs = 10_000;
 
+    /// <summary>Outstanding WRTE frames allowed before the next OKAY is required. adbd acknowledges each WRTE
+    /// independently, so a bounded window removes one round trip per chunk on high-latency links.
+    /// <para>要求下一个 OKAY 之前允许在途的 WRTE 帧数。adbd 会独立确认每个 WRTE，因此有界窗口可在高延迟链路上
+    /// 消除每块一次往返。</para></summary>
+    private const int WriteWindow = 8;
+
     /// <summary>Release ceiling for the data signal: one wake-up per queued chunk plus the terminal signals, so a
     /// saturated release never throws while buffered payloads always have a waiter to wake.
     /// <para>数据信号的释放上限：每个排队块一次唤醒再加上终止信号，使饱和释放永不抛出，同时缓冲负载总能有等待者被唤醒。</para></summary>
@@ -49,7 +55,7 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
     private readonly Queue<byte[]> _incoming = new();
     private readonly SemaphoreSlim _dataAvailable = new(0, SignalCapacity);
     private readonly SemaphoreSlim _ready = new(0, 1);
-    private readonly SemaphoreSlim _writePermit = new(0, 1);
+    private readonly SemaphoreSlim _writePermit = new(0, WriteWindow);
     private readonly SemaphoreSlim _responseSignal = new(0, 1);
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly int _receiveBudgetBytes = receiveBudgetBytes;
@@ -142,7 +148,14 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
         {
             if (_closed || _disposed) return;
             RemoteId = remoteId;
-            ReleaseWritePermit();
+            // OPEN's OKAY grants the write pipeline; seed the bounded window so consecutive WRTE frames do not
+            // each wait for their own OKAY. Extra acknowledgements saturate and are ignored by Release.
+            // OPEN 的 OKAY 授予写流水线权限；预置有界窗口，使连续 WRTE 不必各自等待 OKAY。多余确认会由
+            // Release 饱和忽略。
+            for (var i = 0; i < WriteWindow; i++)
+            {
+                ReleaseWritePermit();
+            }
         }
 
         Release(_ready);
@@ -659,8 +672,8 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
     }
 
     /// <summary>
-    /// Releases the single outstanding-write permit, ignoring the extra acknowledgements a peer may send.
-    /// <para>释放唯一的在途写入许可，并忽略对端可能多发的确认。</para>
+    /// Releases one outstanding-write permit, ignoring extra acknowledgements beyond the bounded window.
+    /// <para>释放一个在途写入许可，并忽略超出有界窗口的多余确认。</para>
     /// </summary>
     private void ReleaseWritePermit() => Release(_writePermit);
 

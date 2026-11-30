@@ -475,6 +475,23 @@ public sealed partial class DeviceMonitorService
         return opened;
     }
 
+    /// <summary>ADB server serials observed by the most recent scan. A detail pass runs against a row that scan produced, so its identity is authoritative without another <c>list targets</c> exchange.
+    /// <para>最近一次扫描观察到的 adb server 序列号。详情拉取针对该扫描产生的行执行，其身份已经权威，无需再进行一次 <c>list targets</c> 交互。</para></summary>
+    private volatile HashSet<string> _scanAdbServerSerials = new(StringComparer.Ordinal);
+
+    /// <summary>Records the server-owned ADB endpoints produced by one scan as the identity snapshot for detail queries.
+    /// <para>记录一次扫描产生的、由 server 持有的 adb 端点，作为详情查询使用的身份快照。</para></summary>
+    /// <param name="targets">Server ADB endpoints from this pass.<para>本轮扫描得到的 server adb 端点。</para></param>
+    internal void RecordAdbServerTargets(IEnumerable<DeviceEndpoint> targets)
+        => _scanAdbServerSerials = [.. targets.Select(target => target.Address)
+            .Where(serial => !string.IsNullOrEmpty(serial))];
+
+    /// <summary>Whether the last scan listed this serial as an ADB server target.
+    /// <para>最近一次扫描是否把该序列号列为 adb server 目标。</para></summary>
+    /// <param name="serial">Target serial to test.<para>待检查的目标序列号。</para></param>
+    /// <returns><see langword="true"/> when the scan owns the serial.<para>扫描拥有该序列号时为 <see langword="true"/>。</para></returns>
+    internal bool IsAdbServerTargetFromScan(string serial) => _scanAdbServerSerials.Contains(serial);
+
     /// <summary>Executes a shell command against the exact selected ADB server target; the caller must have verified the target with <see cref="RequireAdbServerDevice"/> so a property batch does not re-list targets per command.<para>针对精确选中的 ADB server 目标执行一条 shell 命令；调用方须先用 <see cref="RequireAdbServerDevice"/> 校验目标，使一次属性批量不必每条命令都重新列出目标。</para></summary>
     /// <param name="device">The ADB server target to run against.<para>要执行命令的 ADB server 目标。</para></param>
     /// <param name="command">The shell command text.<para>shell 命令文本。</para></param>
@@ -543,9 +560,9 @@ public sealed partial class DeviceMonitorService
         new AdbServerServices(string.Empty, DeviceCommunicationConfiguration.ServerHost,
             DeviceCommunicationConfiguration.AdbServerPort).ListTargets();
 
-    private static void EnsureAdbServerTarget(string serial)
+    private void EnsureAdbServerTarget(string serial)
     {
-        if (!ListAdbServerTargets().Any(target => string.Equals(target.Serial, serial, StringComparison.Ordinal)))
+        if (!IsAdbServerTargetFromScan(serial))
             throw new IOException("The ADB server does not contain the selected target. Direct USB fallback is prohibited while the server is running.");
     }
 

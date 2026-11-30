@@ -100,6 +100,27 @@ internal static class HdcTransferCodec
     /// <summary>Decodes bounded raw transfer data; unsupported compression is rejected. <para>解码有界的原始传输数据；不支持的压缩方式被拒绝。</para></summary>
     public static (long Offset, byte[] Data) DecodeChunk(ReadOnlySpan<byte> payload)
     {
+        var (offset, dataOffset, dataLength, decoded) = DecodeChunkCore(payload);
+        return (offset, decoded ?? payload.Slice(dataOffset, dataLength).ToArray());
+    }
+
+    /// <summary>
+    /// Decodes a bounded transfer frame and views its raw data in place, avoiding a second full-size copy in the
+    /// receive loop; compressed frames still return a freshly decoded buffer.
+    /// <para>解码有界的传输帧并就地引用原始数据，接收循环不再做第二次满尺寸拷贝；压缩帧仍返回新解码缓冲区。</para>
+    /// </summary>
+    /// <param name="payload">The complete transfer frame delivered by the channel. <para>通道交付的完整传输帧。</para></param>
+    /// <returns>The chunk offset and a memory view of its data. <para>块偏移及其数据的内存视图。</para></returns>
+    /// <exception cref="InvalidDataException">The frame violates transfer bounds or lengths.
+    /// <para>帧违反传输边界或长度约束。</para></exception>
+    public static (long Offset, ReadOnlyMemory<byte> Data) DecodeChunkView(byte[] payload)
+    {
+        var (offset, dataOffset, dataLength, decoded) = DecodeChunkCore(payload);
+        return (offset, decoded is null ? payload.AsMemory(dataOffset, dataLength) : decoded.AsMemory());
+    }
+
+    private static (long Offset, int DataOffset, int DataLength, byte[]? Decoded) DecodeChunkCore(ReadOnlySpan<byte> payload)
+    {
         if (payload.Length < 64 || payload.Length > HdcConstants.MaxPayloadSize)
             throw new InvalidDataException("Invalid HDC transfer packet size.");
         var fields = HdcDaemonCodec.ReadFields(payload[..64], allowPadding: true);
@@ -114,10 +135,10 @@ internal static class HdcTransferCodec
             var decoded = new byte[(int)expanded];
             if (Lz4BlockCodec.Decode(payload[64..], decoded) != decoded.Length)
                 throw new InvalidDataException("Invalid HDC LZ4 chunk.");
-            return ((long)offset, decoded);
+            return ((long)offset, 0, decoded.Length, decoded);
         }
         if (compression != 0) throw new NotSupportedException($"HDC transfer compression {compression} is unsupported.");
         if (size != expanded) throw new InvalidDataException("HDC raw transfer size mismatch.");
-        return ((long)offset, payload[64..].ToArray());
+        return ((long)offset, 64, payload.Length - 64, null);
     }
 }

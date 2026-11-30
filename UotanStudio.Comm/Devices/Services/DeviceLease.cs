@@ -87,6 +87,38 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
         return session is not null;
     }
 
+    /// <summary>
+    /// Gets the typed session view when the boxed <see cref="Session"/> implements <see cref="IDeviceSession"/>.
+    /// The boxed session stays available through <see cref="Session"/>, so object-based consumers keep working.
+    /// <para>装箱的 <see cref="Session"/> 实现 <see cref="IDeviceSession"/> 时给出其强类型视图。
+    /// 装箱会话仍可通过 <see cref="Session"/> 取得，基于 object 的消费方继续可用。</para>
+    /// </summary>
+    /// <value>The typed view, or <see langword="null"/> for a transport-only or untyped session.
+    /// <para>强类型视图；纯传输租约或未类型化的会话为 <see langword="null"/>。</para></value>
+    public IDeviceSession? TypedSession => Session as IDeviceSession;
+
+    /// <summary>
+    /// Tries to read the typed session view without boxing it into a protocol-specific type.
+    /// <para>尝试取出强类型会话视图，无需把它装箱为协议专属类型。</para>
+    /// </summary>
+    /// <param name="session">The typed session when this method returns <see langword="true"/>; otherwise
+    /// <see langword="null"/>. <para>方法返回 <see langword="true"/> 时为强类型会话；否则为
+    /// <see langword="null"/>。</para></param>
+    /// <returns><see langword="true"/> when the lease carries an <see cref="IDeviceSession"/>.
+    /// <para>租约携带 <see cref="IDeviceSession"/> 时为 <see langword="true"/>。</para></returns>
+    public bool TryGetSession([NotNullWhen(true)] out IDeviceSession? session)
+    {
+        session = TypedSession;
+        return session is not null;
+    }
+
+    /// <summary>Whether teardown has started; a speculative lease in this state must never be handed to a caller.
+    /// <para>清理是否已开始；处于该状态的投机租约绝不能交给调用方。</para></summary>
+    internal bool IsTornDown
+    {
+        get { lock (_lifecycleGate) { return _teardown is not null; } }
+    }
+
     /// <summary>Registers a directly opened streaming resource with this lease. Registered streams close before the session and transport, and registration after teardown has started fails.
     /// <para>把直开的流式资源登记到本租约。登记的流先于会话与传输关闭，清理开始后的登记会失败。</para></summary>
     /// <param name="stream">The stream to close together with the lease.<para>随租约一同关闭的流。</para></param>
@@ -130,16 +162,25 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     /// <para>仅执行一次清理：关闭流、排空指令池、发送协议自身的告别、释放会话与传输，再归还端点占用；并发与后续
     /// 调用等待同一次清理。</para>
     /// </summary>
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(GetOrStartTeardown());
+
+    /// <summary>
+    /// The single teardown task shared by every disposer. The controller registers it as the evidence
+    /// that a detached lease has finished releasing its endpoint, so a reservation can never be handed
+    /// to a new open before this task completes.
+    /// <para>所有释放方共享的唯一清理任务。控制器把它登记为已摘除租约完成端点归还的证据，
+    /// 因此在该任务完成之前占用绝不会交给新的开启操作。</para>
+    /// </summary>
+    /// <value>The shared teardown task; reading it starts teardown when it has not started.
+    /// <para>共享的清理任务；读取时若尚未开始则启动清理。</para></value>
+    internal Task Teardown => GetOrStartTeardown();
+
+    private Task GetOrStartTeardown()
     {
-        Task teardown;
         lock (_lifecycleGate)
         {
-            _teardown ??= DisposeCoreAsync();
-            teardown = _teardown;
+            return _teardown ??= DisposeCoreAsync();
         }
-
-        return new ValueTask(teardown);
     }
 
     private async Task DisposeCoreAsync()

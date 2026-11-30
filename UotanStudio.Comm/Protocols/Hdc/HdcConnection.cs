@@ -664,8 +664,13 @@ public sealed class HdcConnection : IDisposable
             Send(new HdcMessage(HdcCommand.HeartbeatMsg, 0, _sessionId, HdcDaemonCodec.Heartbeat(_heartbeatCount++)));
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or ObjectDisposedException
-            or InvalidOperationException or System.Net.Sockets.SocketException)
+            or InvalidOperationException or System.Net.Sockets.SocketException
+            or System.ComponentModel.Win32Exception)
         {
+            // A heartbeat is best effort. A failed write means the link is unhealthy; it must never
+            // escape the timer callback and crash the process.
+            // 心跳是尽力而为；写入失败说明链路不健康，但绝不能从定时器回调逸出导致进程崩溃。
+            UsbTrace.Log($"HDC heartbeat failed for session {_sessionId}: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

@@ -54,6 +54,26 @@ internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = nu
         return RequireRemoteSuccess(text, marker);
     }
 
+    /// <summary>Runs one shell command on a server client the caller already holds, avoiding a fresh handshake per command.
+    /// <para>在调用方已持有的 server 客户端上执行一条 Shell 命令，避免每条命令重新握手。</para></summary>
+    /// <param name="client">An open HDC server client.<para>已打开的 HDC server 客户端。</para></param>
+    /// <param name="device">Target device.<para>目标设备。</para></param>
+    /// <param name="command">Shell command text.<para>Shell 命令文本。</para></param>
+    /// <param name="ct">Cancellation token.<para>取消令牌。</para></param>
+    /// <returns>The command output.<para>命令输出。</para></returns>
+    internal static async Task<string> ShellOnClientAsync(HdcServerClient client, DetectedDevice device,
+        string command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ValidateDevice(device);
+        ArgumentException.ThrowIfNullOrWhiteSpace(command);
+        var marker = NewStatusMarker();
+        var wrapped = WrapWithStatus(command, marker);
+        var text = Encoding.UTF8.GetString(await client.ExecuteAsync(device.Serial, wrapped,
+            cancellationToken: ct).ConfigureAwait(false));
+        return RequireRemoteSuccess(text, marker);
+    }
+
     /// <summary>Runs one shell command on a session the caller already holds, verifying its remote exit status.
     /// Detail enrichment opens one direct session and issues every query through it, because each additional
     /// session costs a USB interface open plus a fresh daemon handshake.

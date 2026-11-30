@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Hash.Crc16Xmodem;
@@ -431,8 +432,17 @@ internal sealed class UnisocSerialTransport(SerialTransport serial) : IUnisocTra
     {
         try
         {
-            // SerialTransport fills a byte[]; Memory<byte>.ToArray() would make a copy that is discarded here,
-            // so read into a temporary array and copy the received bytes back into the caller's buffer.
+            // Session receive buffers are array-backed and reused; read into them directly so a wider read does
+            // not allocate a full-frame temporary for every short reply. Non-array-backed callers keep the copy.
+            // 会话接收缓冲区是数组支撑且复用的，直接读入可避免每次短应答都分配整帧临时数组；非数组支撑的
+            // 调用方仍走原来的复制路径。
+            if (MemoryMarshal.TryGetArray<byte>(buffer, out var segment) && segment.Array is { } serialArray)
+            {
+                return await serial.ReadAsync(serialArray, segment.Offset, segment.Count,
+                    timeoutMilliseconds ?? UnisocConstants.DefaultCommandTimeoutMs, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
             var received = new byte[buffer.Length];
             var count = await serial.ReadAsync(received, 0, received.Length,
                 timeoutMilliseconds ?? UnisocConstants.DefaultCommandTimeoutMs, cancellationToken)
@@ -512,6 +522,15 @@ internal sealed class UnisocUsbTransport(IUsbDeviceSession session) : IUnisocTra
     public async Task<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken,
         int? timeoutMilliseconds = null)
     {
+        // Read straight into the session's array-backed buffer; the temporary array would otherwise add one
+        // full-frame allocation and copy per command.
+        // 直接读入会话的数组支撑缓冲区，否则每条命令都要多一次整帧数组分配与复制。
+        if (MemoryMarshal.TryGetArray<byte>(buffer, out var segment) && segment.Array is { } usbArray)
+        {
+            return await session.ReadIntoAsync(usbArray, segment.Offset, segment.Count,
+                timeoutMilliseconds ?? session.DefaultTimeoutMs, cancellationToken).ConfigureAwait(false);
+        }
+
         var destination = new byte[buffer.Length];
         var read = await session.ReadIntoAsync(destination, 0, destination.Length,
             timeoutMilliseconds ?? session.DefaultTimeoutMs, cancellationToken).ConfigureAwait(false);

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Services;
 
 namespace UotanStudio.Comm.Routing;
 
@@ -33,6 +35,17 @@ public static class DebugBridgeRoute
     private static int _mode;
     private static int _modeConfigured;
     private static DebugBridgeRouteSnapshot _snapshot = DebugBridgeRouteSnapshot.Empty;
+
+    /// <summary>
+    /// The route decision instance used by the controller. All route checks for an open — including
+    /// <c>AdoptSession</c> — go through this one injectable object; the static API below is kept as a
+    /// compatibility surface and forwards its decisions here.
+    /// <para>供控制器使用的路由判定实例。开启时的全部路由校验（含 <c>AdoptSession</c>）都经过这个可注入对象；
+    /// 下方静态 API 作为兼容面保留，并把判定转发到这里。</para>
+    /// </summary>
+    /// <value>The active policy; a test may replace it and <see cref="ResetForTests"/> restores the default.
+    /// <para>当前策略；测试可替换它，<see cref="ResetForTests"/> 会恢复默认策略。</para></value>
+    public static IRoutePolicy Policy { get; internal set; } = new DebugBridgeRoutePolicy();
 
     /// <summary>
     /// Gets the route mode fixed for this process. It is captured once by
@@ -134,9 +147,20 @@ public static class DebugBridgeRoute
     /// 使发现层不会观察到只更新了一半的路由。</para>
     /// </summary>
     internal static void InitializeDefaultEndpoints()
+        => BeginDefaultEndpointProbeAsync().GetAwaiter().GetResult();
+
+    /// <summary>Starts the two independent default-endpoint probes without blocking the caller; the snapshot
+    /// is applied atomically once both outcomes arrive.
+    /// <para>在不阻塞调用方的情况下启动两个独立的默认端点探测；两者结果到齐后原子提交快照。</para></summary>
+    internal static async Task BeginDefaultEndpointProbeAsync()
     {
-        var adb = ProbeDefaultEndpoint(DebugBridgeEndpoints.AdbServerPort);
-        var hdc = ProbeDefaultEndpoint(DebugBridgeEndpoints.HdcServerPort);
+        // A refused loopback connect costs ~2 s per endpoint on Windows; running them together halves
+        // the startup boundary and lets a speculative USB open proceed while they are in flight.
+        // Windows 上每个回环拒绝连接约 2 s；并行执行可把启动边界减半，并允许投机 USB 打开与探测同时进行。
+        var adbTask = ProbeDefaultEndpointAsync(DebugBridgeEndpoints.AdbServerPort);
+        var hdcTask = ProbeDefaultEndpointAsync(DebugBridgeEndpoints.HdcServerPort);
+        var adb = await adbTask.ConfigureAwait(false);
+        var hdc = await hdcTask.ConfigureAwait(false);
         ApplySnapshot(adb, hdc);
     }
 
@@ -167,10 +191,13 @@ public static class DebugBridgeRoute
     public static void InitializeAdbServerProbe() => ApplySnapshot(ProbeDefaultEndpoint(DebugBridgeEndpoints.AdbServerPort), null);
 
     private static bool? ProbeDefaultEndpoint(int port)
+        => ProbeDefaultEndpointAsync(port).GetAwaiter().GetResult();
+
+    private static async Task<bool?> ProbeDefaultEndpointAsync(int port)
     {
         try
         {
-            var outcome = TryProbeAsync(DebugBridgeEndpoints.ServerHost, port).GetAwaiter().GetResult();
+            var outcome = await TryProbeAsync(DebugBridgeEndpoints.ServerHost, port).ConfigureAwait(false);
             return outcome switch
             {
                 DebugBridgeProbeOutcome.Listening => true,
@@ -237,6 +264,7 @@ public static class DebugBridgeRoute
 
         _scopeCache = null;
         _scopeDepth = 0;
+        Policy = new DebugBridgeRoutePolicy();
     }
 
     /// <summary>
@@ -532,8 +560,7 @@ public static class DebugBridgeRoute
     /// <returns>
     /// <see langword="true"/> when the adb server route is selected for the default endpoint.
     /// <para>默认端点选择了 adb server 路由时为 <see langword="true"/>。</para></returns>
-    public static bool UseAdbServer()
-        => Mode == DebugBridgeRouteMode.DirectOnly ? false : Current.AdbServerAvailable;
+    public static bool UseAdbServer() => Policy.UseAdbServer();
 
     /// <summary>
     /// Selects the availability source per endpoint: the default endpoint reads the snapshot
@@ -548,10 +575,7 @@ public static class DebugBridgeRoute
     /// <returns>
     /// <see langword="true"/> when the endpoint is marked available.
     /// <para>端点被标记为可用时为 <see langword="true"/>。</para></returns>
-    public static bool UseAdbServer(string host, int port)
-        => host == DebugBridgeEndpoints.ServerHost && port == DebugBridgeEndpoints.AdbServerPort
-            ? UseAdbServer()
-            : Mode == DebugBridgeRouteMode.DirectOnly ? false : ProbeEndpoint(host, port);
+    public static bool UseAdbServer(string host, int port) => Policy.UseAdbServer(host, port);
 
     /// <summary>
     /// Selects the HDC availability source per endpoint: the default endpoint (including the port
@@ -569,16 +593,7 @@ public static class DebugBridgeRoute
     /// <returns><see langword="true"/> when the endpoint is marked available.
     /// <para>端点被标记为可用时为 <see langword="true"/>。</para></returns>
     public static bool UseHdcServer(string host = DebugBridgeEndpoints.ServerHost, int? port = null)
-    {
-        var defaultPort = DebugBridgeEndpoints.HdcServerPort;
-        var effectivePort = port ?? defaultPort;
-        if (host != DebugBridgeEndpoints.ServerHost || effectivePort != defaultPort)
-        {
-            return Mode == DebugBridgeRouteMode.DirectOnly ? false : ProbeEndpoint(host, effectivePort);
-        }
-
-        return Mode == DebugBridgeRouteMode.DirectOnly ? false : Current.HdcServerAvailable;
-    }
+        => Policy.UseHdcServer(host, port);
 
     /// <summary>
     /// Decides whether direct USB debug endpoints of one protocol are hidden from discovery under the
@@ -593,23 +608,7 @@ public static class DebugBridgeRoute
     /// <para>该协议的已发现直连端点必须被抑制时为 <see langword="true"/>。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="protocol"/> is <see langword="null"/>.
     /// <para><paramref name="protocol"/> 为 <see langword="null"/>。</para></exception>
-    public static bool SuppressDirectUsb(string protocol)
-    {
-        ArgumentNullException.ThrowIfNull(protocol);
-        var mode = Mode;
-        var serverAvailable = protocol switch
-        {
-            "adb" => Current.AdbServerAvailable,
-            "hdc" => Current.HdcServerAvailable,
-            _ => false,
-        };
-        return mode switch
-        {
-            DebugBridgeRouteMode.ServerOnly => protocol is "adb" or "hdc",
-            DebugBridgeRouteMode.DirectOnly => false,
-            _ => serverAvailable && protocol is "adb" or "hdc",
-        };
-    }
+    public static bool SuppressDirectUsb(string protocol) => Policy.SuppressDirectUsb(protocol);
 
     private sealed class ProbeScope : IDisposable
     {
@@ -648,4 +647,188 @@ public enum DebugBridgeProbeOutcome
     /// keep the previous state.
     /// <para>探测未能得出结论：截止时间到期、主机不可达、DNS 解析失败或连接复位；应保持上次状态。</para></summary>
     Unknown
+}
+
+/// <summary>
+/// The single injectable authority for debug-bridge routing decisions. The controller consults one
+/// instance for every open, including adopted sessions, and the static <see cref="DebugBridgeRoute"/>
+/// API keeps its compatibility shape by forwarding its decisions here.
+/// <para>调试桥路由判定的唯一可注入权威。控制器每次开启（包括纳入管理的会话）都查询同一实例；
+/// 静态 <see cref="DebugBridgeRoute"/> API 保留兼容形态，并把判定转发到这里。</para>
+/// </summary>
+public interface IRoutePolicy
+{
+    /// <summary>Gets the route mode fixed for this process.</summary>
+    /// <para>获取本进程固定的路由模式。</para>
+    /// <value>The configured mode.<para>已配置的模式。</para></value>
+    DebugBridgeRouteMode Mode { get; }
+
+    /// <summary>Gets the immutable route snapshot all decisions read.</summary>
+    /// <para>获取所有判定共同读取的不可变路由快照。</para>
+    /// <value>The retained snapshot.<para>保留的快照。</para></value>
+    DebugBridgeRouteSnapshot Current { get; }
+
+    /// <summary>Decides whether the default adb server route is selected.</summary>
+    /// <para>判定是否选择默认 adb server 路由。</para>
+    /// <returns><see langword="true"/> when the server route is selected.<para>选择 server 路由时为 <see langword="true"/>。</para></returns>
+    bool UseAdbServer();
+
+    /// <summary>Decides whether an explicit adb server endpoint is selected.</summary>
+    /// <para>判定是否选择显式 adb server 端点。</para>
+    /// <param name="host">Server host.<para>server 主机。</para></param>
+    /// <param name="port">Server port.<para>server 端口。</para></param>
+    /// <returns><see langword="true"/> when the server route is selected.<para>选择 server 路由时为 <see langword="true"/>。</para></returns>
+    bool UseAdbServer(string host, int port);
+
+    /// <summary>Decides whether an explicit HDC server endpoint is selected.</summary>
+    /// <para>判定是否选择显式 HDC server 端点。</para>
+    /// <param name="host">Server host.<para>server 主机。</para></param>
+    /// <param name="port">Explicit port, or <see langword="null"/> for the default.<para>显式端口；为 <see langword="null"/> 时使用默认值。</para></param>
+    /// <returns><see langword="true"/> when the server route is selected.<para>选择 server 路由时为 <see langword="true"/>。</para></returns>
+    bool UseHdcServer(string host = DebugBridgeEndpoints.ServerHost, int? port = null);
+
+    /// <summary>Decides whether a discovered direct USB endpoint must be suppressed.</summary>
+    /// <para>判定已发现的直连 USB 端点是否必须被抑制。</para>
+    /// <param name="protocol">Observed protocol tag.<para>已观测的协议标记。</para></param>
+    /// <returns><see langword="true"/> when the endpoint must be hidden.<para>端点必须隐藏时为 <see langword="true"/>。</para></returns>
+    bool SuppressDirectUsb(string protocol);
+
+    /// <summary>
+    /// Validates one endpoint against the fixed route, the live snapshot and the routes currently held by
+    /// other leases. This is the one check shared by transport opens and session adoption.
+    /// <para>按固定路由、当前快照以及其他租约正在持有的路由校验一个端点。这是传输开启与会话纳入共用
+    /// 的唯一校验。</para>
+    /// </summary>
+    /// <param name="request">The candidate endpoint and the holds to compare it with.
+    /// <para>候选端点以及用于比较的已持有路由。</para></param>
+    /// <exception cref="IOException">The route snapshot changed after discovery.
+    /// <para>发现之后路由快照已改变。</para></exception>
+    /// <exception cref="InvalidOperationException">The mode forbids the route or another route holds the device.
+    /// <para>模式禁止该路由，或设备已被另一条路由持有。</para></exception>
+    void ValidateForOpen(RouteOpenRequest request);
+}
+
+/// <summary>
+/// One candidate endpoint plus the routes held by other leases at validation time.
+/// <para>一个候选端点，以及校验时其他租约正在持有的路由集合。</para>
+/// </summary>
+/// <param name="Endpoint">The endpoint about to be opened.<para>即将开启的端点。</para></param>
+/// <param name="Holds">Route evidence from live leases.<para>活动租约提供的路由证据。</para></param>
+public readonly record struct RouteOpenRequest(DeviceEndpoint Endpoint, IReadOnlyList<RouteHold> Holds);
+
+/// <summary>
+/// Route evidence from one live lease, reduced to the endpoint it holds.
+/// <para>一条活动租约的路由证据，缩减为其持有的端点。</para>
+/// </summary>
+/// <param name="Endpoint">The leased endpoint.<para>已被租用的端点。</para></param>
+public readonly record struct RouteHold(DeviceEndpoint Endpoint);
+
+/// <summary>
+/// Default route policy backed by the process-global debug-bridge snapshot. It owns no separate state,
+/// so static compatibility calls and controller decisions observe exactly the same mode and epoch.
+/// <para>由进程级调试桥快照支撑的默认路由策略。它不持有独立状态，因此静态兼容调用与控制器判定看到
+/// 完全相同的模式与 epoch。</para>
+/// </summary>
+internal sealed class DebugBridgeRoutePolicy : IRoutePolicy
+{
+    /// <inheritdoc/>
+    public DebugBridgeRouteMode Mode => DebugBridgeRoute.Mode;
+
+    /// <inheritdoc/>
+    public DebugBridgeRouteSnapshot Current => DebugBridgeRoute.Current;
+
+    /// <inheritdoc/>
+    public bool UseAdbServer()
+        => Mode == DebugBridgeRouteMode.DirectOnly ? false : Current.AdbServerAvailable;
+
+    /// <inheritdoc/>
+    public bool UseAdbServer(string host, int port)
+        => host == DebugBridgeEndpoints.ServerHost && port == DebugBridgeEndpoints.AdbServerPort
+            ? UseAdbServer()
+            : Mode == DebugBridgeRouteMode.DirectOnly ? false : DebugBridgeRoute.ProbeEndpoint(host, port);
+
+    /// <inheritdoc/>
+    public bool UseHdcServer(string host = DebugBridgeEndpoints.ServerHost, int? port = null)
+    {
+        var defaultPort = DebugBridgeEndpoints.HdcServerPort;
+        var effectivePort = port ?? defaultPort;
+        if (host != DebugBridgeEndpoints.ServerHost || effectivePort != defaultPort)
+        {
+            return Mode == DebugBridgeRouteMode.DirectOnly ? false : DebugBridgeRoute.ProbeEndpoint(host, effectivePort);
+        }
+
+        return Mode == DebugBridgeRouteMode.DirectOnly ? false : Current.HdcServerAvailable;
+    }
+
+    /// <inheritdoc/>
+    public bool SuppressDirectUsb(string protocol)
+    {
+        ArgumentNullException.ThrowIfNull(protocol);
+        var mode = Mode;
+        var serverAvailable = protocol switch
+        {
+            "adb" => Current.AdbServerAvailable,
+            "hdc" => Current.HdcServerAvailable,
+            _ => false,
+        };
+        return mode switch
+        {
+            DebugBridgeRouteMode.ServerOnly => protocol is "adb" or "hdc",
+            DebugBridgeRouteMode.DirectOnly => false,
+            _ => serverAvailable && protocol is "adb" or "hdc",
+        };
+    }
+
+    /// <inheritdoc/>
+    public void ValidateForOpen(RouteOpenRequest request)
+    {
+        var endpoint = request.Endpoint;
+        var stamped = new RouteEpoch(endpoint.RouteEpoch);
+        if (!stamped.IsZero && !stamped.Matches(new RouteEpoch(Current.Epoch)))
+        {
+            throw new IOException(
+                "The debug bridge route changed after discovery; refresh the device list and retry.");
+        }
+
+        if (string.Equals(endpoint.Route, "server", StringComparison.Ordinal) &&
+            Mode == DebugBridgeRouteMode.DirectOnly)
+        {
+            throw new InvalidOperationException(
+                "The DirectOnly route mode forbids debug-bridge server sessions.");
+        }
+
+        foreach (var hold in request.Holds)
+        {
+            var existing = hold.Endpoint;
+            if (existing.Id == endpoint.Id ||
+                string.Equals(existing.Route, endpoint.Route, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (RoutesConflict(existing, endpoint))
+            {
+                throw new InvalidOperationException(
+                    "The device is already held by another route; release that lease before opening this endpoint.");
+            }
+        }
+    }
+
+    private static bool RoutesConflict(DeviceEndpoint existing, DeviceEndpoint candidate)
+    {
+        if (DeviceController.CorrelatePhysicalObservation(existing.UsbInfo, candidate.UsbInfo) is { } correlated)
+        {
+            return correlated;
+        }
+
+        if (existing.Usb is { Path.Length: > 0 } first && candidate.Usb is { Path.Length: > 0 } second &&
+            string.Equals(first.Path, second.Path, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return !string.IsNullOrWhiteSpace(existing.Serial) &&
+            string.Equals(existing.Serial, candidate.Serial, StringComparison.Ordinal) &&
+            string.Equals(existing.Protocol, candidate.Protocol, StringComparison.Ordinal);
+    }
 }

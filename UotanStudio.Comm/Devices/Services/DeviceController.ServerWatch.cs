@@ -1,6 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Routing;
+using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Devices.Services;
 
@@ -16,6 +17,9 @@ namespace UotanStudio.Comm.Devices.Services;
 public sealed partial class DeviceController
 {
     private CancellationTokenSource? _serverWatch;
+    private readonly Lock _availabilityGate = new();
+    private DebugBridgeEventProbe? _eventProbe;
+    private Action<IReadOnlyList<UsbDeviceChange>>? _eventProbeSubscription;
 
     /// <summary>
     /// Raised when the adb/HDC server availability flips; arguments are (adbLive, hdcLive).
@@ -40,7 +44,11 @@ public sealed partial class DeviceController
             }
 
             _serverWatch = new CancellationTokenSource();
-            _ = Task.Run(() => RunServerWatchLoopAsync(interval ?? TimeSpan.FromMilliseconds(2500), _serverWatch.Token));
+            var watchToken = _serverWatch.Token;
+            _eventProbe = new DebugBridgeEventProbe(ProbeDebugBridgeEndpointAsync);
+            _eventProbeSubscription = OnUsbTopologyProbeServer;
+            UsbTopologyChanged += _eventProbeSubscription;
+            _ = Task.Run(() => RunServerWatchLoopAsync(interval ?? TimeSpan.FromMilliseconds(2500), watchToken));
         }
     }
 
@@ -81,10 +89,16 @@ public sealed partial class DeviceController
             {
                 var adbLive = await ResolveLastKnownStateAsync(probe, adbPort, reported.Adb, cancellationToken).ConfigureAwait(false);
                 var hdcLive = await ResolveLastKnownStateAsync(probe, hdcPort, reported.Hdc, cancellationToken).ConfigureAwait(false);
-                availabilitySink?.Invoke(adbLive, hdcLive);
-                if (adbLive != reported.Adb || hdcLive != reported.Hdc)
+                bool changed;
+                lock (_availabilityGate)
                 {
+                    availabilitySink?.Invoke(adbLive, hdcLive);
+                    changed = adbLive != reported.Adb || hdcLive != reported.Hdc;
                     reported = (adbLive, hdcLive);
+                }
+
+                if (changed)
+                {
                     DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, adbPort);
                     DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, hdcPort);
                     RaiseSafe(() => DebugBridgeAvailabilityChanged?.Invoke(adbLive, hdcLive),
@@ -110,6 +124,93 @@ public sealed partial class DeviceController
             {
                 break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Triggers one bounded adb/HDC probe as soon as the OS reports a USB topology change. The event only
+    /// schedules work; a burst of arrivals shares the single in-flight probe and never blocks the watcher.
+    /// <para>操作系统上报 USB 拓扑变化时立即触发一次有界的 adb/HDC 探测。事件只负责调度工作；
+    /// 一批到达共享同一次在途探测，不会阻塞监视线程。</para>
+    /// </summary>
+    /// <param name="changes">The topology batch that caused the trigger.
+    /// <para>触发本次探测的拓扑变化批次。</para></param>
+    private void OnUsbTopologyProbeServer(IReadOnlyList<UsbDeviceChange> changes)
+    {
+        var watch = _serverWatch;
+        var probe = _eventProbe;
+        if (watch is null || probe is null || watch.IsCancellationRequested ||
+            Volatile.Read(ref _lifecycle) != 0)
+        {
+            return;
+        }
+
+        _ = ApplyEventProbeAsync(probe, watch.Token);
+    }
+
+    /// <summary>
+    /// Applies one event-driven probe to the shared route snapshot. Inconclusive outcomes keep the latest
+    /// retained state; only a conclusive flip invalidates probes, publishes
+    /// <see cref="DebugBridgeAvailabilityChanged"/> and releases stale server leases.
+    /// <para>把一次事件驱动的探测应用到共享路由快照。无结论结果保持最新保留状态；
+    /// 只有确定性翻转才会使探测缓存失效、发布 <see cref="DebugBridgeAvailabilityChanged"/>
+    /// 并释放失效的 server 租约。</para>
+    /// </summary>
+    /// <param name="probe">The bounded event probe. <para>有界事件探测器。</para></param>
+    /// <param name="cancellationToken">Controller watch cancellation. <para>控制器监视的取消令牌。</para></param>
+    private async Task ApplyEventProbeAsync(DebugBridgeEventProbe probe, CancellationToken cancellationToken)
+    {
+        DebugBridgeEventProbeResult result;
+        try
+        {
+            result = await probe.ProbeAsync(DebugBridgeEndpoints.AdbServerPort,
+                DebugBridgeEndpoints.HdcServerPort, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            UsbTrace.Log($"Event-driven debug bridge probe failed: {ex.GetType().Name}: {ex.Message}");
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            bool adbLive;
+            bool hdcLive;
+            bool changed;
+            lock (_availabilityGate)
+            {
+                var current = DebugBridgeRoute.Current;
+                adbLive = DebugBridgeEventProbe.Resolve(result.Adb, current.AdbServerAvailable);
+                hdcLive = DebugBridgeEventProbe.Resolve(result.Hdc, current.HdcServerAvailable);
+                DebugBridgeRoute.ApplyServerWatch(adbLive, hdcLive);
+                changed = adbLive != current.AdbServerAvailable || hdcLive != current.HdcServerAvailable;
+            }
+
+            if (changed)
+            {
+                DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, DebugBridgeEndpoints.AdbServerPort);
+                DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, DebugBridgeEndpoints.HdcServerPort);
+                RaiseSafe(() => DebugBridgeAvailabilityChanged?.Invoke(adbLive, hdcLive),
+                    "Debug bridge availability subscriber failed");
+            }
+
+            await ReleaseStaleServerLeasesAsync(adbLive, hdcLive, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            UsbTrace.Log($"Event-driven debug bridge publish failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 

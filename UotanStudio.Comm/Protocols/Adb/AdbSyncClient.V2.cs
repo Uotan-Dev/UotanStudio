@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
@@ -269,17 +270,14 @@ internal sealed partial class AdbSyncClient
             await SendV2SetupAsync(stream, SyncIds.SendV2, pathBytes, V2SendSetupSize,
                 writer => WriteSendSetup(writer, mode, flags), cancellationToken).ConfigureAwait(false);
 
-            var packet = _packet ??= new byte[V1HeaderSize + _outChunk];
-            await foreach (var block in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            await foreach (var frame in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WritePacketHeader(packet, SyncIds.Data, block.Length);
-                block.CopyTo(packet.AsMemory(V1HeaderSize));
-                await stream.WriteAsync(packet.AsMemory(0, V1HeaderSize + block.Length), cancellationToken)
-                    .ConfigureAwait(false);
-                totalBytes += block.Length;
+                await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
+                var payloadLength = frame.Length - V1HeaderSize;
+                totalBytes += payloadLength;
                 chunks++;
-                CommTrace.Payload("adb-sync", "push v2 chunk", block.AsSpan());
+                CommTrace.Payload("adb-sync", "push v2 chunk", frame.AsSpan(V1HeaderSize, payloadLength));
             }
 
             await SendDoneAsync(stream, mtime, cancellationToken).ConfigureAwait(false);
@@ -379,7 +377,7 @@ internal sealed partial class AdbSyncClient
             return;
         }
 
-        var channel = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(CodecChannelCapacity)
+        var channel = Channel.CreateBounded<PooledBlock>(new BoundedChannelOptions(CodecChannelCapacity)
         {
             SingleReader = true,
             SingleWriter = true,
@@ -391,8 +389,15 @@ internal sealed partial class AdbSyncClient
             try
             {
                 var feed = new SyncBlockFeeder(channel);
-                await using var decoder = CreateSyncDecodeStream(feed, codec);
-                await decoder.CopyToAsync(destination, (int)InboundMaxChunkBytes, decodeCts.Token);
+                try
+                {
+                    await using var decoder = CreateSyncDecodeStream(feed, codec);
+                    await decoder.CopyToAsync(destination, (int)InboundMaxChunkBytes, decodeCts.Token);
+                }
+                finally
+                {
+                    feed.ReturnPendingBuffers();
+                }
             }
             catch (Exception ex)
             {
@@ -430,12 +435,27 @@ internal sealed partial class AdbSyncClient
                         $"Unexpected sync response id '{Encoding.ASCII.GetString(id)}' to RECV v2.");
                 }
 
-                var payload = await ReadExactAsync(stream, CheckedChunkLength(length, "RECV data"), cancellationToken)
-                    .ConfigureAwait(false);
-                if (payload.Length > 0)
+                var payloadLength = CheckedChunkLength(length, "RECV data");
+                if (payloadLength > 0)
                 {
-                    await channel.Writer.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
-                    totalBytes += payload.Length;
+                    var buffer = ArrayPool<byte>.Shared.Rent(payloadLength);
+                    var handedOff = false;
+                    try
+                    {
+                        await ReadExactIntoAsync(stream, buffer, payloadLength, cancellationToken).ConfigureAwait(false);
+                        await channel.Writer.WriteAsync(new PooledBlock(buffer, payloadLength), cancellationToken)
+                            .ConfigureAwait(false);
+                        handedOff = true;
+                    }
+                    finally
+                    {
+                        if (!handedOff)
+                        {
+                            ArrayPool<byte>.Shared.Return(buffer);
+                        }
+                    }
+
+                    totalBytes += payloadLength;
                     chunks++;
                 }
             }
@@ -571,13 +591,17 @@ internal sealed partial class AdbSyncClient
         _ => throw new ArgumentOutOfRangeException(nameof(codec), codec, "Unsupported sync v2 codec."),
     };
 
+    /// <summary>One pooled payload buffer handed from the wire loop to the decode stream. <para>线上循环交给解压流的池化负载缓冲。</para></summary>
+    private readonly record struct PooledBlock(byte[] Buffer, int Length);
+
     /// <summary>
-    /// Collects compressed output into DATA-block-sized buffers pushed to the wire channel.
-    /// <para>把压缩输出收集为 DATA 块大小的缓冲并推入线上通道。</para>
+    /// Collects compressed output into preframed DATA packets (8-byte id/length header plus payload) pushed to the
+    /// wire channel, so the wire loop writes each block without an extra copy.
+    /// <para>把压缩输出收集为带前置帧头的 DATA 包（8 字节 id/长度头加负载）并推入线上通道，线上循环因此无需再次拷贝即可写出每个块。</para>
     /// </summary>
     private sealed class SyncBlockCollector(Channel<byte[]> channel, int maxBlock, CancellationToken cancellationToken) : Stream
     {
-        private readonly byte[] _block = new byte[maxBlock];
+        private byte[] _block = new byte[V1HeaderSize + maxBlock];
         private int _filled;
         private bool _completed;
 
@@ -586,8 +610,9 @@ internal sealed partial class AdbSyncClient
         {
             if (_filled > 0)
             {
-                var remainder = new byte[_filled];
-                _block.AsSpan(0, _filled).CopyTo(remainder);
+                var remainder = new byte[V1HeaderSize + _filled];
+                WritePacketHeader(remainder, SyncIds.Data, _filled);
+                _block.AsSpan(V1HeaderSize, _filled).CopyTo(remainder.AsSpan(V1HeaderSize));
                 _filled = 0;
                 await PublishAsync(remainder, ct).ConfigureAwait(false);
             }
@@ -617,17 +642,14 @@ internal sealed partial class AdbSyncClient
         {
             while (count > 0)
             {
-                var take = Math.Min(count, _block.Length - _filled);
-                Buffer.BlockCopy(buffer, offset, _block, _filled, take);
+                var take = Math.Min(count, maxBlock - _filled);
+                Buffer.BlockCopy(buffer, offset, _block, V1HeaderSize + _filled, take);
                 _filled += take;
                 offset += take;
                 count -= take;
-                if (_filled == _block.Length)
+                if (_filled == maxBlock)
                 {
-                    var full = new byte[_block.Length];
-                    _block.CopyTo(full, 0);
-                    _filled = 0;
-                    Publish(full);
+                    Publish(SealBlock());
                 }
             }
         }
@@ -640,18 +662,29 @@ internal sealed partial class AdbSyncClient
             var effectiveCt = ct.CanBeCanceled ? ct : cancellationToken;
             while (!buffer.IsEmpty)
             {
-                var take = Math.Min(buffer.Length, _block.Length - _filled);
-                buffer[..take].Span.CopyTo(_block.AsSpan(_filled));
+                var take = Math.Min(buffer.Length, maxBlock - _filled);
+                buffer[..take].Span.CopyTo(_block.AsSpan(V1HeaderSize + _filled));
                 _filled += take;
                 buffer = buffer[take..];
-                if (_filled == _block.Length)
+                if (_filled == maxBlock)
                 {
-                    var full = new byte[_block.Length];
-                    _block.CopyTo(full, 0);
-                    _filled = 0;
-                    await PublishAsync(full, effectiveCt).ConfigureAwait(false);
+                    await PublishAsync(SealBlock(), effectiveCt).ConfigureAwait(false);
                 }
             }
+        }
+
+        /// <summary>
+        /// Writes the DATA header into the filled block, hands that exact array to the channel and starts a fresh one.
+        /// <para>把 DATA 帧头写入已填满的块，将该数组原样交给通道并启用新缓冲。</para>
+        /// </summary>
+        /// <returns>The sealed frame with its header and payload.<para>带帧头与负载的完整帧。</para></returns>
+        private byte[] SealBlock()
+        {
+            WritePacketHeader(_block, SyncIds.Data, maxBlock);
+            var frame = _block;
+            _block = new byte[V1HeaderSize + maxBlock];
+            _filled = 0;
+            return frame;
         }
 
         private void Publish(byte[] block)
@@ -691,13 +724,15 @@ internal sealed partial class AdbSyncClient
     }
 
     /// <summary>
-    /// Feeds received compressed blocks to a codec stream; reads block until the channel completes,
-    /// then report end-of-stream.
-    /// <para>把收到的压缩块供给编解码器流；读取会阻塞直至通道完成，然后报告流结束。</para>
+    /// Feeds pooled received blocks to a codec stream and returns each buffer to the shared pool as soon as the codec
+    /// consumes it; reads block until the channel completes, then reports end-of-stream.
+    /// <para>把池化接收块供给编解码器流，编解码器消费完即把缓冲归还共享池；读取会阻塞直至通道完成，然后报告流结束。</para>
     /// </summary>
-    private sealed class SyncBlockFeeder(Channel<byte[]> channel) : Stream
+    private sealed class SyncBlockFeeder(Channel<PooledBlock> channel) : Stream
     {
-        private byte[]? _current;
+        private static readonly PooledBlock Empty = new([], 0);
+
+        private PooledBlock _current = Empty;
         private int _offset;
 
         public override int Read(byte[] buffer, int offset, int count)
@@ -705,7 +740,7 @@ internal sealed partial class AdbSyncClient
             var total = 0;
             while (total < count)
             {
-                if (_current is null)
+                if (_current.Length == 0)
                 {
                     if (!channel.Reader.TryRead(out _current))
                     {
@@ -720,16 +755,43 @@ internal sealed partial class AdbSyncClient
                 }
 
                 var take = Math.Min(count - total, _current.Length - _offset);
-                Buffer.BlockCopy(_current, _offset, buffer, offset + total, take);
+                Buffer.BlockCopy(_current.Buffer, _offset, buffer, offset + total, take);
                 _offset += take;
                 total += take;
                 if (_offset >= _current.Length)
                 {
-                    _current = null;
+                    ReturnCurrent();
                 }
             }
 
             return total;
+        }
+
+        /// <summary>
+        /// Returns a partially read block and any blocks still queued when decoding stops early.
+        /// <para>解码提前结束时归还未读完的块与仍排在通道中的块。</para>
+        /// </summary>
+        internal void ReturnPendingBuffers()
+        {
+            ReturnCurrent();
+            while (channel.Reader.TryRead(out var block))
+            {
+                if (block.Length != 0)
+                {
+                    ArrayPool<byte>.Shared.Return(block.Buffer);
+                }
+            }
+        }
+
+        private void ReturnCurrent()
+        {
+            if (_current.Length != 0)
+            {
+                ArrayPool<byte>.Shared.Return(_current.Buffer);
+                _current = Empty;
+            }
+
+            _offset = 0;
         }
 
         public override void Flush()

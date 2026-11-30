@@ -198,8 +198,10 @@ internal static partial class MtkSerialPortFallback
         return TryReadSerialPortName(devInst) ?? ReadChildSerialPortName(devInst);
     }
 
+    /// <summary>Reads the COM port of one exact devnode, rejecting WinUSB-bound nodes and non-Ports classes.
+    /// <para>读取一个精确设备节点的 COM 口，拒绝 WinUSB 绑定节点与非 Ports 类节点。</para></summary>
     [SupportedOSPlatform("windows")]
-    private static string? TryReadSerialPortName(uint devInst)
+    internal static string? TryReadSerialPortName(uint devInst)
     {
         var instanceId = UsbPnpNative.GetDeviceId(devInst);
         if (string.IsNullOrEmpty(instanceId))

@@ -158,6 +158,53 @@ public sealed class AdbServerServices(string serial, string host = "127.0.0.1", 
         catch { stream.Dispose(); throw; }
     }
 
+    /// <summary>
+    /// Opens one reusable shell channel on the exact server-owned target of this instance: a single
+    /// <c>host:transport:</c> handshake, after which each command writes its own service request on the same
+    /// socket instead of opening a new <see cref="TcpClient"/>. No target is re-listed and no direct USB route
+    /// is considered here.
+    /// <para>在本实例精确指定的 server 目标上打开一条可复用 shell 通道：只做一次 <c>host:transport:</c> 握手，
+    /// 其后每条命令在同一套接字上写自己的 service 请求，而不再新建 <see cref="TcpClient"/>。此处不重新列举目标，
+    /// 也不考虑任何直连 USB 路由。</para>
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the connect and transport handshake; the connect is bounded to
+    /// three seconds. <para>取消连接与传输握手；连接有三秒上限。</para></param>
+    /// <returns>An owned channel; the caller must dispose it, preferably with <c>await using</c>.
+    /// <para>由调用方持有的通道；调用方必须释放，建议使用 <c>await using</c>。</para></returns>
+    /// <exception cref="ArgumentException">The instance <c>serial</c> is blank.
+    /// <para>实例的 <c>serial</c> 为空。</para></exception>
+    /// <exception cref="IOException">The server rejected the transport request or the connection failed.
+    /// <para>server 拒绝传输请求或连接失败。</para></exception>
+    /// <exception cref="TimeoutException">The connect or handshake exceeded three seconds.
+    /// <para>连接或握手超过三秒。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
+    /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
+    public async ValueTask<AdbServerShellChannel> OpenShellChannelAsync(CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serial);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            var stream = await OpenHostStreamAsync(host, _port, timeout.Token).ConfigureAwait(false);
+            try
+            {
+                await RequestAsync(stream, "host:transport:" + serial, timeout.Token).ConfigureAwait(false);
+            }
+            catch
+            {
+                stream.Dispose();
+                throw;
+            }
+
+            return new AdbServerShellChannel(stream);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("ADB server shell channel connect exceeded 3 seconds.");
+        }
+    }
+
     /// <summary>Runs a device shell command to completion and returns its interleaved stdout/stderr text.
     /// <para>运行设备 shell 命令直至结束，返回其 stdout/stderr 交织的文本。</para></summary>
     /// <param name="command">The shell command string sent as <c>shell:</c> plus this text.
@@ -546,7 +593,7 @@ public sealed class AdbServerServices(string serial, string host = "127.0.0.1", 
         catch { stream.Dispose(); throw; }
     }
 
-    private static async Task<Stream> OpenHostStreamAsync(string host, int port, CancellationToken cancellationToken)
+    internal static async Task<Stream> OpenHostStreamAsync(string host, int port, CancellationToken cancellationToken)
     {
         var client = new TcpClient { NoDelay = true };
         try
@@ -560,7 +607,7 @@ public sealed class AdbServerServices(string serial, string host = "127.0.0.1", 
         catch { client.Dispose(); throw; }
     }
 
-    private static async Task RequestAsync(Stream stream, string request, CancellationToken cancellationToken)
+    internal static async Task RequestAsync(Stream stream, string request, CancellationToken cancellationToken)
     {
         var (poolBuffer, frame) = BuildFrame(request);
         try

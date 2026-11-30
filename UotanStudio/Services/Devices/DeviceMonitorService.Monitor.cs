@@ -1,93 +1,36 @@
+using System.Collections.Concurrent;
 using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Protocols.Hdc;
-using UotanStudio.Comm.Routing;
+using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    private static readonly TimeSpan DebugBridgeMonitorShutdownTimeout = TimeSpan.FromSeconds(2);
-
     /// <summary>Coordinates the 3s classification-plus-handshake path for every device-arrival signal.</summary>
     private readonly DeviceArrivalPipeline _arrivalPipeline;
 
+    // Weak references to the leases the EDL probe parked, kept only so a read-only evidence adapter can observe
+    // the session that actually answered. A collected or replaced lease yields no facts, never a fabricated one.
+    // EDL 探测暂存租约的弱引用，仅供只读证据适配器观测真正应答的会话；已回收或被替换的租约不产生事实，绝不伪造。
+    private readonly ConcurrentDictionary<string, WeakReference<DeviceLease>> _edlHandshakeLeases =
+        new(StringComparer.Ordinal);
+
     private Action<IReadOnlyList<UsbDeviceChange>>? _usbTopologyHandler;
     private Timer? _debounce;
-    private CancellationTokenSource? _debugBridgeMonitorLifetime;
-    private Task? _debugBridgeMonitorTask;
+    private Action<bool, bool>? _debugBridgeAvailabilityHandler;
     private volatile bool _disposed;
     private long _scanVersion;
 
-    private async Task MonitorDebugBridgeTargetsAsync(CancellationToken ct)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
-        string? previous = null;
-        try
-        {
-            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
-            {
-                var adb = ReadAdbSnapshot(ct);
-                var hdc = await ReadHdcSnapshotAsync(ct).ConfigureAwait(false);
-                var snapshot = adb + "\nHDC\n" + hdc;
-                if (snapshot == previous)
-                {
-                    continue;
-                }
-                previous = snapshot;
-                lock (_sync)
-                {
-                    if (ct.IsCancellationRequested)
-                    {
-                        return;
-                    }
-                    ScheduleChange();
-                }
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (ObjectDisposedException) { }
-    }
+    /// <summary>
+    /// The version advanced by every change request. A refresh that already scanned at this value has covered the
+    /// pending debounced notification, so a second pass would only repeat the scan and the detail pull.
+    /// <para>每次变更请求推进的版本号。已在该版本上扫描过的刷新已经覆盖了待处理的去抖动通知，再来一轮只会重复
+    /// 扫描与详情拉取。</para>
+    /// </summary>
+    internal long CurrentScanVersion => Interlocked.Read(ref _scanVersion);
 
-    private static string ReadAdbSnapshot(CancellationToken ct)
-    {
-        try
-        {
-            if (!DebugBridgeRoute.UseAdbServer())
-            {
-                return "absent";
-            }
-            var targets = ListAdbServerTargets();
-            return "listening:" + string.Join("\n", targets.OrderBy(t => t.Serial, StringComparer.Ordinal)
-                .Select(t => $"{t.Serial}:{t.State}"));
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                $"Periodic adb server snapshot query failed: {ex.GetType().Name}: {ex.Message}");
-            return "unavailable";
-        }
-    }
-
-    private static async Task<string> ReadHdcSnapshotAsync(CancellationToken ct)
-    {
-        try
-        {
-            if (!DebugBridgeRoute.UseHdcServer())
-            {
-                return "absent";
-            }
-            using var server = new HdcServerClient();
-            var response = await server.ExecuteAsync(string.Empty, "list targets -v", 1500, ct).ConfigureAwait(false);
-            return "listening:" + System.Text.Encoding.UTF8.GetString(response);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                $"Periodic HDC server snapshot query failed: {ex.GetType().Name}: {ex.Message}");
-            return "unavailable";
-        }
-    }
     private volatile bool _started;
     private volatile IReadOnlyList<DetectedDevice>? _cachedScan;
     private readonly Lock _sync = new();
@@ -101,7 +44,8 @@ public sealed partial class DeviceMonitorService
     private DeviceMonitorService()
     {
         _controller = Comm.Devices.Services.DeviceControllerFactory.CreateDefault();
-        _arrivalPipeline = new DeviceArrivalPipeline(BuildArrivalWork, OnArrivalResult, OnArrivalFault);
+        _arrivalPipeline = new DeviceArrivalPipeline(BuildArrivalWork, OnArrivalResult, OnArrivalFault,
+            OnArrivalOperationReady);
         // Open by stable key instead of the snapshot-based path: a transient preloader must be handshaken before
         // the debounced inventory refresh can classify it, and OpenLeaseByKeyAsync opens the exact device directly.
         // 按稳定键开租约，而非走基于快照的路径：短暂 preloader 必须在去抖动清单刷新完成前完成握手，
@@ -124,9 +68,14 @@ public sealed partial class DeviceMonitorService
                     return null;
                 }
             });
-        _edlConnections = new EdlConnectionCache((device, token) => Task.Run(
-            () => LeaseEndpoint(device, sessionKind: Comm.Contracts.DeviceSessionKind.Edl,
-                cancellationToken: token), token), ScheduleChange);
+        _edlConnections = new EdlConnectionCache(async (device, token) =>
+        {
+            var lease = await Task.Run(
+                () => LeaseEndpoint(device, sessionKind: Comm.Contracts.DeviceSessionKind.Edl,
+                    cancellationToken: token), token).ConfigureAwait(false);
+            _edlHandshakeLeases[device.Key] = new WeakReference<DeviceLease>(lease);
+            return lease;
+        }, ScheduleChange);
         _edlConnections.ReconnectWaiter = async (offer, timeoutMs, cancellationToken) =>
         {
             var previous = offer.PreviousEndpoint;
@@ -150,6 +99,18 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
+    /// Reads read-only handshake facts from the lease the EDL probe parked for this endpoint.
+    /// <para>从 EDL 探测为该端点暂存的租约读取只读握手事实。</para>
+    /// </summary>
+    /// <param name="key">The endpoint cache key. <para>端点缓存键。</para></param>
+    /// <returns>The captured facts, or empty when no live lease was recorded.
+    /// <para>捕获到的事实；没有记录的在线租约时为空快照。</para></returns>
+    private HandshakeEvidenceFacts ReadEdlHandshakeEvidence(string key)
+        => _edlHandshakeLeases.TryGetValue(key, out var reference) && reference.TryGetTarget(out var lease)
+            ? HandshakeEvidenceAdapters.FromLease(lease)
+            : HandshakeEvidenceFacts.Empty;
+
+    /// <summary>
     /// Returns the stable properties cached for an endpoint, or null when this endpoint has none yet.
     /// <para>返回某端点缓存的稳定属性；该端点尚无缓存时返回 null。</para>
     /// </summary>
@@ -170,8 +131,8 @@ public sealed partial class DeviceMonitorService
 
     /// <summary>
     /// Starts the service: performs one full scan immediately and begins monitoring USB
-    /// hotplug and adb-server device changes. Idempotent.
-    /// <para>启动服务：立即执行一次全量扫描，并开始监听 USB 热插拔与 adb server 设备变更。
+    /// hotplug and Comm-published debug bridge availability changes. Idempotent.
+    /// <para>启动服务：立即执行一次全量扫描，并开始监听 USB 热插拔与 Comm 发布的调试桥可用性变化。
     /// 幂等，可安全多次调用。</para>
     /// </summary>
     /// <remarks>
@@ -191,8 +152,6 @@ public sealed partial class DeviceMonitorService
             }
 
             _started = true;
-            _debugBridgeMonitorLifetime = new CancellationTokenSource();
-            _debugBridgeMonitorTask = MonitorDebugBridgeTargetsAsync(_debugBridgeMonitorLifetime.Token);
         }
 
         LogService.Instance.Write(LogLevel.Info, "DeviceMonitor", "Device monitor starting (initial full USB scan).");
@@ -201,6 +160,11 @@ public sealed partial class DeviceMonitorService
 
         Action<IReadOnlyList<UsbDeviceChange>> handler = changes =>
         {
+            // Capture the event instant before any logging or scheduling; the pipeline measures its 500 ms
+            // budget from this value, not from the time a worker thread finally submits the arrival.
+            // 在任何日志或调度之前捕获事件时刻；流水线从这个值而不是工作线程最终提交到达的时刻计算 500 ms 预算。
+            var observedAtUtc = DateTimeOffset.UtcNow;
+            var observedTimestamp = DeviceArrival.CaptureTimestamp();
             LogDeviceChanges(changes);
             // A preloader/BROM port accepts the boot handshake only for a few seconds after enumeration. Handshake
             // arrivals here, from the event's fresh descriptors, instead of waiting for the debounced full scan.
@@ -210,7 +174,7 @@ public sealed partial class DeviceMonitorService
             {
                 if (change.Kind == UsbDeviceChangeKind.Added)
                 {
-                    ScheduleImmediateMtkHandshake(change.Device);
+                    ScheduleImmediateMtkHandshake(change.Device, observedAtUtc, observedTimestamp);
                 }
             }
 
@@ -219,6 +183,13 @@ public sealed partial class DeviceMonitorService
                 ScheduleChange();
             }
         };
+        // Comm owns the server watch and publishes one availability event per conclusive flip; the host
+        // no longer polls adb/HDC target snapshots. This handler only schedules the debounced list refresh:
+        // handshake arrivals use the immediate path above and never wait for the 300 ms debounce.
+        // Comm 负责 server 监视，仅在确定性翻转时发布可用性事件；宿主不再轮询 adb/HDC 目标快照。
+        // 该处理器只调度去抖动后的列表刷新；握手到达走上面的即时路径，不等待 300 ms 去抖动。
+        Action<bool, bool> availabilityHandler = OnDebugBridgeAvailabilityChanged;
+        _controller.DebugBridgeAvailabilityChanged += availabilityHandler;
         _controller.UsbTopologyChanged += handler;
         _controller.UsbArrivalPathObserved += OnUsbArrivalPath;
         _controller.DeviceRemoved += OnEndpointGone;
@@ -227,6 +198,7 @@ public sealed partial class DeviceMonitorService
         {
             if (_disposed)
             {
+                _controller.DebugBridgeAvailabilityChanged -= availabilityHandler;
                 _controller.UsbTopologyChanged -= handler;
                 _controller.UsbArrivalPathObserved -= OnUsbArrivalPath;
                 _controller.DeviceRemoved -= OnEndpointGone;
@@ -235,7 +207,25 @@ public sealed partial class DeviceMonitorService
             }
 
             _usbTopologyHandler = handler;
+            _debugBridgeAvailabilityHandler = availabilityHandler;
         }
+    }
+
+    /// <summary>
+    /// Handles one Comm-published debug bridge availability change by scheduling only the UI list refresh.
+    /// Handshake work is dispatched separately from the USB arrival signal and is never debounced.
+    /// <para>处理 Comm 发布的一次调试桥可用性变化，只调度界面列表刷新。握手工作由 USB 到达信号单独派发，
+    /// 不经过去抖动。</para>
+    /// </summary>
+    /// <param name="adbLive">Whether the adb server is conclusively listening.
+    /// <para>adb server 是否确定性监听。</para></param>
+    /// <param name="hdcLive">Whether the HDC server is conclusively listening.
+    /// <para>HDC server 是否确定性监听。</para></param>
+    private void OnDebugBridgeAvailabilityChanged(bool adbLive, bool hdcLive)
+    {
+        LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
+            $"Debug bridge availability changed: adb={adbLive}, hdc={hdcLive}.");
+        ScheduleChange();
     }
 
     /// <summary>
@@ -383,8 +373,6 @@ public sealed partial class DeviceMonitorService
     /// </summary>
     public void Dispose()
     {
-        Task? monitorTask;
-        CancellationTokenSource? monitorLifetime;
         lock (_sync)
         {
             if (_disposed)
@@ -399,45 +387,21 @@ public sealed partial class DeviceMonitorService
                 _usbTopologyHandler = null;
             }
 
+            if (_debugBridgeAvailabilityHandler is not null)
+            {
+                _controller.DebugBridgeAvailabilityChanged -= _debugBridgeAvailabilityHandler;
+                _debugBridgeAvailabilityHandler = null;
+            }
+
             _controller.UsbArrivalPathObserved -= OnUsbArrivalPath;
             _controller.DeviceRemoved -= OnEndpointGone;
             _controller.DeviceChanged -= OnEndpointGone;
 
             _debounce?.Dispose();
             _debounce = null;
-            monitorTask = _debugBridgeMonitorTask;
-            _debugBridgeMonitorTask = null;
-            monitorLifetime = _debugBridgeMonitorLifetime;
-            _debugBridgeMonitorLifetime = null;
             _started = false;
         }
 
-        monitorLifetime?.Cancel();
-        if (monitorTask is not null)
-        {
-            try
-            {
-                monitorTask.WaitAsync(DebugBridgeMonitorShutdownTimeout).GetAwaiter().GetResult();
-            }
-            catch (TimeoutException)
-            {
-                LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
-                    "The debug bridge monitor did not stop within the shutdown timeout.");
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-            catch (Exception ex)
-            {
-                LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
-                    $"The debug bridge monitor faulted during shutdown: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
-
-        monitorLifetime?.Dispose();
         _comPortProbe?.Dispose();
         _comPortProbe = null;
         _mtkConnections.Dispose();

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
@@ -109,4 +111,58 @@ public sealed partial class DeviceController
         UsbTopologyBackendKind.MacOSIoRegistry => OperatingSystem.IsMacOS() ? MacIoRegistryTopologyProvider.Instance : null,
         _ => null
     };
+
+    /// <summary>
+    /// Decides whether an endpoint belongs to the physical USB device that was removed (or whose
+    /// metadata changed). Correlation runs through <see cref="CorrelatePhysicalObservation"/> with
+    /// container id first and usable physical-port path second; the OS device path is consulted only
+    /// when that correlation is indeterminate, because bus/device paths are recycled by the OS.
+    /// <para>判定某端点是否对应被移除（或元数据变化）的那台物理 USB 设备。优先使用
+    /// <see cref="CorrelatePhysicalObservation"/>：容器 ID 优先、可用物理端口链次之；容器 ID 与
+    /// 端口链都缺失时才回退 OS 设备路径，因为总线/设备路径会被操作系统回收复用。</para>
+    /// </summary>
+    /// <param name="endpoint">The leased endpoint to test.<para>待判定的已租用端点。</para></param>
+    /// <param name="removedDevice">The device reported by the OS.<para>操作系统上报的设备。</para></param>
+    /// <returns><see langword="true"/> when the endpoint belongs to that hardware.
+    /// <para>端点属于该硬件时为 <see langword="true"/>。</para></returns>
+    internal static bool MatchesRemovedDevice(DeviceEndpoint endpoint, UsbDeviceInfo removedDevice)
+    {
+        if (CorrelatePhysicalObservation(endpoint.UsbInfo, removedDevice) is { } correlated)
+        {
+            return correlated;
+        }
+
+        var path = endpoint.Usb?.Path;
+        return !string.IsNullOrEmpty(path)
+            && string.Equals(path, removedDevice.DevicePath, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Correlates two USB observations using container-id evidence first and physical-port-path
+    /// evidence second. VID/PID, enumeration order and list position are never consulted; an
+    /// indeterminate verdict is left to the caller so identity is never guessed.
+    /// <para>先按容器 ID、再按物理端口链关联两份 USB 观测。绝不参考 VID/PID、枚举顺序或列表位置；
+    /// 无法判定时将结果留给调用方，绝不猜测身份。</para>
+    /// </summary>
+    /// <param name="observed">The observation recorded on an endpoint.<para>端点上记录的观测。</para></param>
+    /// <param name="candidate">The other observation.<para>另一份观测。</para></param>
+    /// <returns><see langword="true"/>/<see langword="false"/> for a decisive verdict, or
+    /// <see langword="null"/> when evidence is missing.
+    /// <para>证据充分时返回 <see langword="true"/> 或 <see langword="false"/>；证据缺失时为 <see langword="null"/>。</para></returns>
+    internal static bool? CorrelatePhysicalObservation(UsbDeviceInfo? observed, UsbDeviceInfo? candidate)
+    {
+        if (observed is null || candidate is null ||
+            PhysicalDeviceIdentity.From(observed) is not { } first ||
+            PhysicalDeviceIdentity.From(candidate) is not { } second)
+        {
+            return null;
+        }
+
+        return first.CorrelatesWith(second) switch
+        {
+            DeviceCorrelationResult.Same => true,
+            DeviceCorrelationResult.Different => false,
+            _ => null,
+        };
+    }
 }

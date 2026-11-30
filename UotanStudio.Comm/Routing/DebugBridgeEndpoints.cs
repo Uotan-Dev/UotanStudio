@@ -176,6 +176,6 @@ public static class DebugBridgeEndpoints
         }
     }
 
-    private static int ResolveHdcServerPort(string? rawValue)
+    internal static int ResolveHdcServerPort(string? rawValue)
         => TryParsePort(rawValue) ?? DefaultHdcServerPort;
 }

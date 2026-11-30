@@ -95,7 +95,7 @@ public sealed class HdcServerClient(string host = "127.0.0.1", int? port = null)
         ArgumentNullException.ThrowIfNull(connectKey);
         if (connectKey.Contains('\0') || Encoding.UTF8.GetByteCount(connectKey) >= 32)
             throw new ArgumentException("HDC connect key must fit the upstream 32-byte NUL-terminated field.", nameof(connectKey));
-        var client = new TcpClient();
+        var client = new TcpClient { NoDelay = true };
         try
         {
             await client.ConnectAsync(ServerHost, ServerPort, ct).ConfigureAwait(false);

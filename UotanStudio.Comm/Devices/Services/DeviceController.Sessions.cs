@@ -87,6 +87,11 @@ public sealed partial class DeviceController
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceKey);
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
+        if (TryTakeStartupLease(deviceKey, out var startupLease) && startupLease is not null)
+        {
+            return startupLease;
+        }
+
         if (_kit is null)
         {
             throw new NotSupportedException("This controller was composed without a communication kit and cannot open by key.");

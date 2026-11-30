@@ -26,10 +26,8 @@ public sealed class DeviceEndpointBusyException : InvalidOperationException
     /// <param name="releaseGeneration">Release generation observed when the open was rejected.
     /// <para>拒绝开启时观察到的释放代数。</para></param>
     public DeviceEndpointBusyException(DeviceEndpointId endpointId, long releaseGeneration = 0)
-        : base(DefaultMessage)
+        : this(endpointId, new ReleaseGeneration(releaseGeneration))
     {
-        EndpointId = endpointId;
-        ReleaseGeneration = releaseGeneration;
     }
 
     /// <summary>
@@ -43,12 +41,40 @@ public sealed class DeviceEndpointBusyException : InvalidOperationException
     /// <exception cref="ArgumentNullException"><paramref name="endpoint"/> is <see langword="null"/>.
     /// <para><paramref name="endpoint"/> 为 <see langword="null"/>。</para></exception>
     public DeviceEndpointBusyException(DeviceEndpoint endpoint, long releaseGeneration = 0)
+        : this(endpoint, new ReleaseGeneration(releaseGeneration))
+    {
+    }
+
+    /// <summary>
+    /// Internal constructor that keeps the release counter strongly typed until the public boundary.
+    /// <para>内部构造函数，使释放计数在到达公共边界前始终保持强类型。</para>
+    /// </summary>
+    /// <param name="endpointId">Identity of the endpoint that stayed reserved.
+    /// <para>保持占用的端点身份。</para></param>
+    /// <param name="generation">Strongly typed release generation.
+    /// <para>强类型释放代际。</para></param>
+    internal DeviceEndpointBusyException(DeviceEndpointId endpointId, ReleaseGeneration generation)
         : base(DefaultMessage)
+    {
+        EndpointId = endpointId;
+        ReleaseStamp = generation;
+    }
+
+    /// <summary>
+    /// Internal constructor that keeps the release counter strongly typed until the public boundary.
+    /// <para>内部构造函数，使释放计数在到达公共边界前始终保持强类型。</para>
+    /// </summary>
+    /// <param name="endpoint">The endpoint that stayed reserved; must not be <see langword="null"/>.
+    /// <para>保持占用的端点；不得为 <see langword="null"/>。</para></param>
+    /// <param name="generation">Strongly typed release generation.
+    /// <para>强类型释放代际。</para></param>
+    /// <exception cref="ArgumentNullException"><paramref name="endpoint"/> is <see langword="null"/>.
+    /// <para><paramref name="endpoint"/> 为 <see langword="null"/>。</para></exception>
+    internal DeviceEndpointBusyException(DeviceEndpoint endpoint, ReleaseGeneration generation)
+        : this(endpoint.Id, generation)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         Endpoint = endpoint;
-        EndpointId = endpoint.Id;
-        ReleaseGeneration = releaseGeneration;
     }
 
     /// <summary>
@@ -74,5 +100,13 @@ public sealed class DeviceEndpointBusyException : InvalidOperationException
     /// </summary>
     /// <value>The observed generation, or zero when the thrower did not supply one.
     /// <para>观察到的代数；抛出方未提供时为零。</para></value>
-    public long ReleaseGeneration { get; }
+    public long ReleaseGeneration => ReleaseStamp.Value;
+
+    /// <summary>
+    /// The release generation kept as its own type so it cannot be compared with a snapshot or route counter.
+    /// <para>以独立类型保留的释放代际，因此不会与清单或路由计数互相比较。</para>
+    /// </summary>
+    /// <value>The strongly typed generation captured at rejection.
+    /// <para>拒绝时捕获的强类型代际。</para></value>
+    internal ReleaseGeneration ReleaseStamp { get; }
 }

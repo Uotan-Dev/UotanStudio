@@ -63,6 +63,12 @@ public sealed partial class DeviceMonitorService
                 return cached;
             }
 
+            // The scan's observation instant, captured before enumeration; arrivals submitted from this pass
+            // must be measured from it so bus work is not charged against the 500 ms handshake budget.
+            // 本轮扫描的观测时刻，在枚举之前捕获；本轮提交的到达必须从该时刻计量，
+            // 不能把总线枚举耗时算进 500 ms 握手预算。
+            var observedAtUtc = DateTimeOffset.UtcNow;
+            var observedTimestamp = DeviceArrival.CaptureTimestamp();
             var version = Interlocked.Read(ref _scanVersion);
             var scanWatch = System.Diagnostics.Stopwatch.StartNew();
             var devices = ScanCore();
@@ -79,8 +85,8 @@ public sealed partial class DeviceMonitorService
                 _cachedScan = devices;
             }
 
-            ScheduleEdlStageProbes(devices);
-            ScheduleMtkHandshakes(devices);
+            ScheduleEdlStageProbes(devices, observedAtUtc, observedTimestamp);
+            ScheduleMtkHandshakes(devices, observedAtUtc, observedTimestamp);
             return devices;
         }
         finally
@@ -97,7 +103,8 @@ public sealed partial class DeviceMonitorService
     /// 之前一直停留在默认的未知值。正在运行的探测由连接缓存跳过，失败的探测保留上次观测到的阶段。</para>
     /// </summary>
     /// <param name="devices">The devices produced by this scan.<para>本次扫描得到的设备。</para></param>
-    private void ScheduleEdlStageProbes(IReadOnlyList<DetectedDevice> devices)
+    private void ScheduleEdlStageProbes(IReadOnlyList<DetectedDevice> devices,
+        DateTimeOffset observedAtUtc, long observedTimestamp)
     {
         foreach (var device in devices)
         {
@@ -116,7 +123,8 @@ public sealed partial class DeviceMonitorService
 
             _ = _arrivalPipeline.Submit(new DeviceArrival(
                 device.Key, DeviceProtocolKind.Edl, ArrivalQuality.Inventoried,
-                NeedsHandshake(DeviceProtocolKind.Edl), null));
+                NeedsHandshake(DeviceProtocolKind.Edl), null,
+                ObservedAtUtc: observedAtUtc, ObservedTimestamp: observedTimestamp));
         }
     }
 
@@ -195,6 +203,11 @@ public sealed partial class DeviceMonitorService
         var usbInfos = usbEndpoints.Select(endpoint => endpoint.UsbInfo!).ToArray();
         var adbDevices = endpoints.Where(endpoint => endpoint.Protocol == "adb" &&
             endpoint.Route == "server").ToArray();
+        // Detail enrichment runs immediately after this scan; publish its server target identities once so the
+        // property query neither lists targets itself nor asks the Comm ownership helper to list them again.
+        // 详情丰富紧随本次扫描执行；一次性发布其中的 server 目标身份，使属性查询既不自行列举目标，也不让 Comm
+        // 归属助手再次列举。
+        RecordAdbServerTargets(adbDevices);
         var hdcTargets = endpoints.Where(endpoint => endpoint.Protocol == "hdc" &&
             endpoint.Route == "server").ToArray();
         ReconcileManualNetworkTargets(adbDevices);
@@ -412,7 +425,6 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Unisoc => "unisoc",
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Diagnostic => "diag",
-        DeviceProtocolKind.Ios => "apple",
         _ => string.Empty
     };
 
@@ -433,7 +445,6 @@ public sealed partial class DeviceMonitorService
         "unisoc" => DeviceProtocolKind.Unisoc,
         "tegra" => DeviceProtocolKind.Tegra,
         "diag" => DeviceProtocolKind.Diagnostic,
-        "apple" => DeviceProtocolKind.Ios,
         _ => null
     };
 
@@ -639,7 +650,6 @@ public sealed partial class DeviceMonitorService
             "edl" => DeviceProtocolKind.Edl,
             "rkdl" => DeviceProtocolKind.Rkdl,
             "mtk" => DeviceProtocolKind.Mtk,
-            "apple" => DeviceProtocolKind.Ios,
             "diag" => DeviceProtocolKind.Diagnostic,
             "sunxi" => DeviceProtocolKind.Sunxi,
             "unisoc" => DeviceProtocolKind.Unisoc,

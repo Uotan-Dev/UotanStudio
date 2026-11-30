@@ -166,10 +166,7 @@ internal sealed class HdcServerTaskChannel : IHdcTaskChannel, IDisposable
         ArgumentNullException.ThrowIfNull(payload);
         if (payload.Length > HdcServerClient.MaximumFrameBytes - 2)
             throw new InvalidDataException("HDC task payload exceeds the frame limit.");
-        var frame = new byte[2 + payload.Length];
-        BinaryPrimitives.WriteUInt16LittleEndian(frame, (ushort)command);
-        payload.CopyTo(frame.AsSpan(2));
-        WriteFrame(frame);
+        WriteFrame(command, payload);
     }
 
     private static bool IsTaskCommand(HdcCommand command) => command is
@@ -187,13 +184,17 @@ internal sealed class HdcServerTaskChannel : IHdcTaskChannel, IDisposable
         try
         {
             Span<byte> header = stackalloc byte[4];
-            if (_stream.Read(header[..1]) == 0)
+            var headerBytes = _stream.Read(header);
+            if (headerBytes == 0)
             {
                 MarkClosed();
                 return null;
             }
 
-            _stream.ReadExactly(header[1..]);
+            if (headerBytes < header.Length)
+            {
+                _stream.ReadExactly(header[headerBytes..]);
+            }
             var length = BinaryPrimitives.ReadInt32BigEndian(header);
             if (length <= 0 || length > HdcServerClient.MaximumFrameBytes)
                 throw new InvalidDataException("Invalid HDC channel frame length.");
@@ -271,6 +272,30 @@ internal sealed class HdcServerTaskChannel : IHdcTaskChannel, IDisposable
             try
             {
                 _stream.Write(header);
+                _stream.Write(payload);
+                _stream.Flush();
+            }
+            catch (IOException)
+            {
+                _closed = true;
+                throw;
+            }
+        }
+    }
+
+    private void WriteFrame(HdcCommand command, ReadOnlySpan<byte> payload)
+    {
+        Span<byte> header = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(header, payload.Length + 2);
+        Span<byte> prefix = stackalloc byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(prefix, (ushort)command);
+        lock (_writeLock)
+        {
+            if (_closed) throw new IOException("HDC server task channel is closed.");
+            try
+            {
+                _stream.Write(header);
+                _stream.Write(prefix);
                 _stream.Write(payload);
                 _stream.Flush();
             }

@@ -56,34 +56,43 @@ internal static partial class MacIoRegistryNative
     }
 
     /// <summary>
-    /// Resolves the BSD character device the serial descendant of the described USB device publishes, preferring the
-    /// dial-in node so an already-open callout stays free.
-    /// <para>解析所描述 USB 设备的串口后代公布的 BSD 字符设备；优先 dial-in 节点，以免占用已被打开的 callout。</para>
+    /// Resolves every distinct BSD character device published by an <c>IOSerialBSDClient</c> descendant of the
+    /// exact USB registry service. More than one result means the port cannot be chosen without guessing.
+    /// <para>解析精确 USB 注册表服务的 <c>IOSerialBSDClient</c> 后代发布的全部去重 BSD 字符设备。结果多于一个时
+    /// 说明无法在不猜测的情况下选定端口。</para>
     /// </summary>
     /// <param name="devicePath">The enumerated device path carrying the registry entry id.
     /// <para>携带注册表条目 ID 的已枚举设备路径。</para></param>
-    /// <returns>A character device path such as <c>/dev/cu.usbmodem14101</c>, or <see langword="null"/>.
-    /// <para>形如 <c>/dev/cu.usbmodem14101</c> 的字符设备路径；或 <see langword="null"/>。</para></returns>
-    internal static string? TryFindSerialDeviceNode(string? devicePath)
+    /// <returns>The distinct device nodes, or an empty list.
+    /// <para>去重后的设备节点；不存在时为空列表。</para></returns>
+    internal static IReadOnlyList<string> TryFindSerialDeviceNodes(string? devicePath)
     {
         if (!IsAvailable || TryParseRegistryEntryId(devicePath) is not { } entryId)
         {
-            return null;
+            return [];
         }
 
         try
         {
-            return FindSerialDevice(entryId);
+            return FindSerialDevices(entryId);
         }
         catch (Exception error) when (IsIgnorableInteropFailure(error))
         {
-            UsbTrace.LogFormatted($"MTK macOS serial fallback: IOKit read failed: {error.GetType().Name}: {error.Message}");
-            return null;
+            UsbTrace.LogFormatted($"macOS serial probe: IOKit read failed: {error.GetType().Name}: {error.Message}");
+            return [];
         }
     }
 
-    private static string? FindSerialDevice(ulong entryId)
+    /// <summary>Resolves the first BSD character device, preserving the existing fallback contract.
+    /// <para>解析首个 BSD 字符设备，保持既有回退契约。</para></summary>
+    /// <param name="devicePath">The enumerated device path. <para>已枚举的设备路径。</para></param>
+    /// <returns>The device node, or <see langword="null"/>. <para>设备节点；没有时为 <see langword="null"/>。</para></returns>
+    internal static string? TryFindSerialDeviceNode(string? devicePath)
+        => TryFindSerialDeviceNodes(devicePath).FirstOrDefault();
+
+    private static IReadOnlyList<string> FindSerialDevices(ulong entryId)
     {
+        var devices = new List<string>();
         foreach (var className in SerialDeviceClassNames)
         {
             var matching = IOServiceMatching(className);
@@ -115,10 +124,7 @@ internal static partial class MacIoRegistryNative
                             continue;
                         }
 
-                        if (FindSerialDescendant(service, depth: 0) is { } device)
-                        {
-                            return device;
-                        }
+                        FindSerialDescendants(service, depth: 0, devices);
                     }
                     finally
                     {
@@ -140,16 +146,16 @@ internal static partial class MacIoRegistryNative
             }
         }
 
-        return null;
+        return [.. devices.Distinct(StringComparer.Ordinal)];
     }
 
-    private static string? FindSerialDescendant(IntPtr service, int depth)
+    private static void FindSerialDescendants(IntPtr service, int depth, List<string> devices)
     {
         if (depth > MaxClimbDepth ||
             IORegistryEntryCreateIterator(service, ServicePlane, 0, out var iterator) != Success ||
             iterator == IntPtr.Zero)
         {
-            return null;
+            return;
         }
 
         try
@@ -163,19 +169,15 @@ internal static partial class MacIoRegistryNative
                     {
                         if (ReadString(child, DialinKey) is { Length: > 0 } dialin)
                         {
-                            return dialin;
+                            devices.Add(dialin);
                         }
-
-                        if (ReadString(child, CalloutKey) is { Length: > 0 } callout)
+                        else if (ReadString(child, CalloutKey) is { Length: > 0 } callout)
                         {
-                            return callout;
+                            devices.Add(callout);
                         }
                     }
 
-                    if (FindSerialDescendant(child, depth + 1) is { } nested)
-                    {
-                        return nested;
-                    }
+                    FindSerialDescendants(child, depth + 1, devices);
                 }
                 finally
                 {
@@ -187,7 +189,5 @@ internal static partial class MacIoRegistryNative
         {
             IOObjectRelease(iterator);
         }
-
-        return null;
     }
 }

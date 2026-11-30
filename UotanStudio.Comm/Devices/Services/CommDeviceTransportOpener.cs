@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Hdc;
@@ -26,10 +27,13 @@ namespace UotanStudio.Comm.Devices.Services;
 /// <c>ANDROID_ADB_SERVER_PORT</c> 或 5037 解析出的端口。</para></param>
 /// <param name="hdcHost">Host of the HDC server endpoint to match. <para>待匹配的 HDC server 端点主机。</para></param>
 /// <param name="hdcPort">Port of the HDC server endpoint; null uses the default. <para>HDC server 端点端口；null 使用默认端口。</para></param>
+/// <param name="arbiter">Read-only download-driver arbiter; the default probe is used when none is injected.
+/// <para>只读下载驱动仲裁器；未注入时使用默认探针。</para></param>
 internal sealed class CommDeviceTransportOpener(
     ICommKit kit, string adbHost = "127.0.0.1", int? adbPort = null,
-    string hdcHost = "127.0.0.1", int? hdcPort = null) : IDeviceTransportOpener
+    string hdcHost = "127.0.0.1", int? hdcPort = null, IDownloadDriverArbiter? arbiter = null) : IDeviceTransportOpener
 {
+    private readonly IDownloadDriverArbiter _arbiter = arbiter ?? DownloadDriverArbiter.Instance;
     private readonly int _adbPort = adbPort ?? DebugBridgeEndpoints.AdbServerPort;
     private readonly int _hdcPort = hdcPort ?? HdcServerClient.DefaultServerPort;
 
@@ -109,94 +113,48 @@ internal sealed class CommDeviceTransportOpener(
         {
             DebugBridgeSessionOpener.RequireDirectUsb(usb.InterfaceClass, usb.InterfaceSubClass, usb.InterfaceProtocol, endpoint.Serial);
 
-            // MTK-style serial-first ordering for Unisoc: when the platform bound the download gadget to a
-            // serial driver, the BSL protocol runs on that CDC/VCOM pipe. Opening the native interface first
-            // makes a serial-bound gadget re-enumerate and take its COM port down with it, so resolve the PnP
-            // binding first and use the serial port when one exists. A WinUSB-bound node publishes no port and
-            // therefore still falls through to the native open below.
-            if (string.Equals(endpoint.Protocol, "unisoc", StringComparison.OrdinalIgnoreCase))
+            var arbitration = _arbiter.Arbitrate(endpoint.Protocol, usb, cancellationToken);
+            UsbTrace.LogFormatted($"Download arbitration: protocol='{arbitration.Protocol ?? "-"}' classification='{arbitration.ClassifiedProtocol ?? "-"}' vid/pid={arbitration.VendorId:X4}:{arbitration.ProductId:X4} decision={arbitration.Decision} evidence={arbitration.EvidenceLevel} binding='{arbitration.BindingService ?? "-"}'.");
+            if (arbitration.Decision == DownloadDriverRoute.FailClosed)
             {
-                var resolvedPort = UnisocSerialPortFallback.TryResolvePortName(usb.Path);
-                UsbTrace.LogFormatted(
-                    $"UNISOC opener: serial-first resolution for '{usb.Path}' -> '{resolvedPort ?? "(none)"}'.");
-                if (resolvedPort is null)
-                {
-                    // No serial binding at this instant: a serial-bound gadget can still be mid re-enumeration.
-                    // Wait briefly and resolve again before falling through to a native open that would disturb it.
-                    Thread.Sleep(150);
-                    resolvedPort = UnisocSerialPortFallback.TryResolvePortName(usb.Path);
-                    UsbTrace.LogFormatted(
-                        $"UNISOC opener: serial-first re-resolution -> '{resolvedPort ?? "(none)"}'.");
-                }
-
-                var serialBinding = UnisocSerialPortFallback.HasSerialBinding(usb.Path);
-                var serialFirst = resolvedPort is null
-                    ? null
-                    : UnisocSerialPortFallback.TryOpenConnected(usb.Path);
-                if (serialFirst is not null)
-                {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        serialFirst.Dispose();
-                        cancellationToken.ThrowIfCancellationRequested();
-                    }
-
-                    return new OwnedDeviceTransport<SerialTransport>(serialFirst);
-                }
-
-                if (serialBinding)
-                {
-                    // The official/serial driver owns this endpoint: no WinUSB interface exists. A native open
-                    // would fail repeatedly and reset a device whose download window is only a few seconds.
-                    // Fail closed with a precise error rather than disturbing the gadget.
-                    UsbTrace.LogFormatted(
-                        $"UNISOC opener: serial driver owns '{usb.Path}' but port '{resolvedPort ?? "(none)"}' could not be opened; refusing native open.");
-                    throw new IOException(
-                        $"The Unisoc download endpoint is bound to a serial driver but its COM port '{resolvedPort}' could not be opened.");
-                }
+                throw new IOException(arbitration.FailureReason ??
+                    "Driver occupancy could not be resolved; refusing to open the USB endpoint.");
             }
 
-            UsbTrace.LogFormatted(
-                $"UNISOC opener: falling through to native open for '{usb.Path}' after serial-first miss.");
+            if (arbitration.Decision == DownloadDriverRoute.Serial)
+            {
+                var portName = arbitration.PortName;
+                if (string.IsNullOrWhiteSpace(portName))
+                {
+                    throw new IOException(
+                        $"Driver arbitration selected a serial route for '{usb.Path}' but resolved no exact port name.");
+                }
+
+                var serial = DownloadSerialPortLease.TryOpen(portName, cancellationToken);
+                if (serial is null)
+                {
+                    // Fail closed: a serial driver owns this endpoint, so a native open would re-enumerate and
+                    // disturb a download window that is only a few seconds long.
+                    // Fail-closed：串口驱动占用该端点，原生打开会重枚举并惊扰只有数秒的下载窗口。
+                    throw new IOException(
+                        $"The download endpoint at '{usb.Path}' is bound to driver " +
+                        $"'{arbitration.BindingService ?? "unknown"}' and its exact port '{portName}' could not be " +
+                        "opened exclusively; refusing native USB open.");
+                }
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    serial.Dispose();
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                return new OwnedDeviceTransport<SerialTransport>(serial);
+            }
+
             var session = OpenNativeSessionWithRetry(endpoint, usb, cancellationToken);
             if (session is null)
             {
-                if (string.Equals(endpoint.Protocol, "edl", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(endpoint.Protocol, "unisoc", StringComparison.OrdinalIgnoreCase))
-                {
-                    // A serial-bound Unisoc download gadget exposes the BSL protocol over its CDC/VCOM pipe.
-                    // Use the Unisoc-specific fallback with MTK-style bounded open retries so the handle just
-                    // released by a previous attempt does not make a healthy device look unopenable.
-                    var serial = UnisocSerialPortFallback.TryOpenConnected(usb.Path);
-                    if (serial is not null)
-                    {
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            serial.Dispose();
-                            cancellationToken.ThrowIfCancellationRequested();
-                        }
-                        return new OwnedDeviceTransport<SerialTransport>(serial);
-                    }
-                }
-                else if (string.Equals(endpoint.Protocol, "mtk", StringComparison.OrdinalIgnoreCase))
-                {
-                    // A MediaTek preloader bound to its VCOM serial driver exposes a COM port instead of a
-                    // WinUSB interface; the boot protocol runs unchanged over that pipe, so the MTK lease
-                    // falls back to it exactly like the EDL and UNISOC paths do.
-                    // 绑定到联发科 VCOM 串口驱动的 preloader 暴露的是 COM 口而不是 WinUSB 接口；boot 协议在
-                    // 该管道上原样运行，因此 MTK 租约与 EDL、UNISOC 路径一样回退到它。
-                    var serial = MtkSerialPortFallback.TryOpenConnected(usb.Path);
-                    if (serial is not null)
-                    {
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            serial.Dispose();
-                            cancellationToken.ThrowIfCancellationRequested();
-                        }
-                        return new OwnedDeviceTransport<SerialTransport>(serial);
-                    }
-                }
-                else if (string.Equals(endpoint.Protocol, "sunxi", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(endpoint.Protocol, "sunxi", StringComparison.OrdinalIgnoreCase))
                 {
                     // A device bound to Allwinner's legacy AWUSB driver (USBDrv / usbUDisc) exposes no WinUSB
                     // interface; the vendor interface the binding publishes serves the same bulk pipes through
@@ -218,14 +176,11 @@ internal sealed class CommDeviceTransportOpener(
                             awSession.Dispose();
                             cancellationToken.ThrowIfCancellationRequested();
                         }
+
                         return new OwnedDeviceTransport<IUsbDeviceSession>(awSession);
                     }
                 }
-                else
-                {
-                    UsbTrace.LogFormatted(
-                        $"Serial fallback skipped for the '{endpoint.Protocol}' endpoint at '{usb.Path}'; only 'edl', 'unisoc' and 'mtk' endpoints may fall back to a serial port.");
-                }
+
                 throw new IOException(DescribeUnopenableEndpoint(endpoint, usb));
             }
             if (session.DeviceInfo.SourceApiKind != usb.Backend ||
