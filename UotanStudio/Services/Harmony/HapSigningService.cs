@@ -90,12 +90,11 @@ internal sealed class HapSigningService
             var session = await _sessions.GetValidSessionAsync(client, progress, cancellationToken).ConfigureAwait(false);
 
             progress?.Report("Resolving the developer team  解析开发者团队");
-            var apiToken = string.IsNullOrEmpty(session.JwtToken) ? session.AccessToken : session.JwtToken;
-            var teams = await AgcClient.GetTeamsAsync(client, new AgcCallContext(apiToken, session.UserId),
+            var teams = await AgcClient.GetTeamsAsync(client, new AgcCallContext(session.AccessToken, session.UserId),
                     cancellationToken).ConfigureAwait(false);
             var team = teams.Count > 0 ? teams[0] : throw new InvalidOperationException(
                 "The account has no developer team; create one on the AGC console first. 账号没有开发者团队；请先在 AGC 控制台创建。");
-            var context = new AgcCallContext(apiToken, session.UserId, team.TeamId);
+            var context = new AgcCallContext(session.AccessToken, session.UserId, team.TeamId);
 
             progress?.Report("Reading the device UDID  读取设备 UDID");
             var udid = await ReadUdidAsync(device, cancellationToken).ConfigureAwait(false);
@@ -219,7 +218,7 @@ internal sealed class HapSigningService
 
     private static async Task<string> ReadUdidAsync(DetectedDevice device, CancellationToken cancellationToken)
     {
-        var output = await HdcDeviceService.FromSettings().ShellAsync(device, "bm get --udid", cancellationToken)
+        var output = await App.DeviceMonitor.HdcShellAsync(device, "bm get --udid", cancellationToken)
             .ConfigureAwait(false);
         var matches = UdidPattern.Matches(output);
         if (matches.Count == 0)
@@ -234,11 +233,11 @@ internal sealed class HapSigningService
     {
         try
         {
-            var output = await HdcDeviceService.FromSettings()
-                .ShellAsync(device, "getprop hw_sc.build.os.deviceType", cancellationToken).ConfigureAwait(false);
+            var output = await App.DeviceMonitor.HdcShellAsync(device, "getprop hw_sc.build.os.deviceType", cancellationToken)
+                .ConfigureAwait(false);
             return output.Trim().Length > 0 ? output.Trim() : "4";
         }
-        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)
         {
             return "4";
         }
@@ -248,7 +247,7 @@ internal sealed class HapSigningService
         DetectedDevice device, string udid, string deviceType, CancellationToken cancellationToken)
     {
         var known = new List<AgcDevice>();
-        for (var start = 0; ; start += 100)
+        for (var start = 1; ; start += 100)
         {
             var page = await AgcClient.ListDevicesAsync(client, context, start, 100, cancellationToken)
                 .ConfigureAwait(false);
@@ -264,7 +263,7 @@ internal sealed class HapSigningService
             await AgcClient.AddDeviceAsync(client, context, $"UotanStudio-{device.Serial}", udid, deviceType,
                 cancellationToken).ConfigureAwait(false);
             // Re-list so the profile carries the complete cloud device id list.
-            known = [.. (await AgcClient.ListDevicesAsync(client, context, 0, 100, cancellationToken).ConfigureAwait(false))];
+            known = [.. (await AgcClient.ListDevicesAsync(client, context, 1, 100, cancellationToken).ConfigureAwait(false))];
         }
 
         return [.. known.Select(item => item.DeviceId)];
@@ -280,8 +279,29 @@ internal sealed class HapSigningService
             return existing.CertId;
         }
 
+        if (!File.Exists(certificatePath))
+        {
+            // Reuse an existing cloud-managed debug certificate instead of applying for a new one;
+            // AGC rejects a second certificate with the same name.
+            var reusable = certificates.FirstOrDefault(item =>
+                !string.IsNullOrEmpty(item.CertId)
+                && string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase));
+            if (reusable is not null)
+            {
+                var objectId = string.IsNullOrEmpty(reusable.CertObjectId) ? reusable.CertId : reusable.CertObjectId;
+                var existingUrl = await AgcClient.ReapplyUrlAsync(client, context,
+                    $"agc://cert/{objectId}", cancellationToken).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(existingUrl))
+                {
+                    var existingBytes = await DownloadMaterialAsync(client, context, existingUrl, cancellationToken).ConfigureAwait(false);
+                    WriteAtomic(certificatePath, existingBytes);
+                    return reusable.CertId;
+                }
+            }
+        }
+
         var response = await AgcClient.AddCertificateAsync(client, context,
-            File.ReadAllText(csrPath), certName, "debug", cancellationToken).ConfigureAwait(false);
+            File.ReadAllText(csrPath), certName, 1, cancellationToken).ConfigureAwait(false);
         var certId = AgcClient.FindStringValue(response.RawBody, "certId");
         if (certId is not null)
         {

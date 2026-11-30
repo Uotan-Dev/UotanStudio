@@ -28,7 +28,8 @@ public sealed record AgcDevice(string DeviceId, string Udid, string DeviceName, 
 /// <param name="CertName">Certificate name, e.g. <c>auto_debug_&lt;teamId&gt;.cer</c>.
 /// <para>证书名，例如 <c>auto_debug_&lt;teamId&gt;.cer</c>。</para></param>
 /// <param name="CertType">Certificate type (debug/release). <para>证书类型（debug/release）。</para></param>
-public sealed record AgcCertificate(string CertId, string CertName, string CertType);
+/// <param name="CertObjectId">Cloud object id for downloading the certificate. <para>用于下载证书的云端对象 ID。</para></param>
+public sealed record AgcCertificate(string CertId, string CertName, string CertType, string? CertObjectId = null);
 
 /// <summary>One provisioning profile registered under the account. <para>账号下注册的一个 Profile。</para></summary>
 /// <param name="ProvisionId">Profile identifier. <para>Profile 标识。</para></param>

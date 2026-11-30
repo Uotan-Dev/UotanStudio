@@ -74,8 +74,10 @@ public static class AgcClient
         var url = $"{AuthOrigin}/authrouter/auth/api/temptoken/check?tempToken={Uri.EscapeDataString(tempToken)}" +
             "&site=CN&version=1.0.0&appid=" + LoginAppId;
         var body = await ReadAsync(client, new Uri(url), cancellationToken).ConfigureAwait(false);
-        return ParseTokenResponse(body.AsMemory()) ?? throw new InvalidCredentialException(
+        var identity = ParseTokenResponse(body.AsMemory()) ?? throw new InvalidCredentialException(
             "The token exchange response carries no access token. 令牌交换响应不含访问令牌。");
+        var jwt = identity.JwtToken ?? Encoding.UTF8.GetString(body.AsSpan()).Trim();
+        return await CheckTokenAsync(client, jwt, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -83,21 +85,50 @@ public static class AgcClient
     /// <para>复核已存 JWT 并返回刷新后的会话身份。</para>
     /// </summary>
     /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>
-    /// <param name="accessToken">Stored JWT. <para>已存 JWT。</para></param>
+    /// <param name="jwt">Stored JWT token. <para>已存 JWT 令牌。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>The session identity. <para>会话身份。</para></returns>
+    /// <returns>The session identity carrying the refreshed AGC API access token.
+    /// <para>携带刷新后 AGC API 访问令牌的会话身份。</para></returns>
     /// <exception cref="InvalidCredentialException">The check did not yield an access token.
     /// <para>复核未得到访问令牌。</para></exception>
-    public static async Task<AgcSession> CheckTokenAsync(HttpClient client, string accessToken,
+    public static async Task<AgcSession> CheckTokenAsync(HttpClient client, string jwt,
         CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
-        var body = await ReadAsync(client,
-            new Uri($"{AuthOrigin}/authrouter/auth/api/jwToken/check"),
-            cancellationToken,
-            accessToken).ConfigureAwait(false);
-        return ParseTokenResponse(body.AsMemory()) ?? throw new InvalidCredentialException(
+        ArgumentException.ThrowIfNullOrWhiteSpace(jwt);
+        var body = await ReadJwtCheckAsync(client, jwt, cancellationToken).ConfigureAwait(false);
+        using var document = JsonDocument.Parse(body);
+        var root = document.RootElement;
+        if (root.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.True
+            && root.TryGetProperty("userInfo", out var info) && info.ValueKind == JsonValueKind.Object
+            && info.TryGetProperty("accessToken", out var tokenElement)
+            && tokenElement.ValueKind == JsonValueKind.String)
+        {
+            var apiToken = tokenElement.GetString();
+            if (!string.IsNullOrEmpty(apiToken))
+            {
+                var userId = info.TryGetProperty("userId", out var id) && id.ValueKind == JsonValueKind.String
+                    ? id.GetString() ?? string.Empty : string.Empty;
+                var userName = info.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String
+                    ? name.GetString() ?? string.Empty : string.Empty;
+                return new AgcSession(apiToken!, userId, userName, jwt);
+            }
+        }
+
+        throw new InvalidCredentialException(
             "The token check response carries no access token. 令牌复核响应不含访问令牌。");
+    }
+
+    private static async Task<byte[]> ReadJwtCheckAsync(HttpClient client, string jwt,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            new Uri($"{AuthOrigin}/authrouter/auth/api/jwToken/check"));
+        request.Headers.TryAddWithoutValidation("jwtToken", jwt);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await ReadBoundedAsync(stream, MaximumResponseBytes, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -180,12 +211,12 @@ public static class AgcClient
     /// <param name="csrPem">CSR content in PEM form. <para>PEM 形式的 CSR 内容。</para></param>
     /// <param name="certName">Deterministic certificate name, e.g. <c>auto_debug_&lt;teamId&gt;.cer</c>.
     /// <para>确定性证书名，例如 <c>auto_debug_&lt;teamId&gt;.cer</c>。</para></param>
-    /// <param name="certType">Certificate type, <c>debug</c> for debugging.
-    /// <para>证书类型，调试用 <c>debug</c>。</para></param>
+    /// <param name="certType">Certificate type code; <c>1</c> for debug.
+    /// <para>证书类型码，调试用 <c>1</c>。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>The raw response carrying any download URL. <para>含下载地址的原始响应。</para></returns>
     public static Task<AgcRawResponse> AddCertificateAsync(HttpClient client, AgcCallContext context,
-        string csrPem, string certName, string certType, CancellationToken cancellationToken)
+        string csrPem, string certName, int certType, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(csrPem);
         ArgumentException.ThrowIfNullOrWhiteSpace(certName);
@@ -222,6 +253,28 @@ public static class AgcClient
         var payload = JsonSerializer.Serialize(new AgcProvisionPayload(certificateIds, packageName, provisionName, deviceIds, []), AgcJsonContext.Default.AgcProvisionPayload);
         return SendAsync(client, HttpMethod.Post,
             new Uri($"{ApiOrigin}/api/cps/provision-manage/v1/ide/test/provision/add"),
+            context, payload, cancellationToken);
+    }
+
+    /// <summary>
+    /// Requests cloud-managed signing materials (profile and certificate URLs) for an application.
+    /// <para>请求应用的云托管签名材料（Profile 与证书下载地址）。</para></summary>
+    /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>
+    /// <param name="context">Authorization context. <para>授权上下文。</para></param>
+    /// <param name="appId">AGC application id. <para>AGC 应用 ID。</para></param>
+    /// <param name="bundleName">Application bundle name. <para>应用包名。</para></param>
+    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The raw response containing signInfo. <para>含 signInfo 的原始响应。</para></returns>
+    public static Task<AgcRawResponse> GetCloudManagedSignAsync(HttpClient client, AgcCallContext context,
+        string appId, string bundleName, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(appId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(bundleName);
+        var payload = JsonSerializer.Serialize(
+            new AgcCloudManagedSignPayload(appId, bundleName, "IDE"),
+            AgcJsonContext.Default.AgcCloudManagedSignPayload);
+        return SendAsync(client, HttpMethod.Post,
+            new Uri($"{ApiOrigin}/api/cgw-cps/provision-manage/v1/cloud-managed-sign"),
             context, payload, cancellationToken);
     }
 
@@ -345,11 +398,18 @@ public static class AgcClient
     {
         using var document = JsonDocument.Parse(body);
         var teams = new List<AgcTeam>();
-        CollectObjects(document.RootElement, static element => element.TryGetProperty("teamId", out _), element =>
+        CollectObjects(document.RootElement,
+            static element => element.TryGetProperty("teamId", out _) || element.TryGetProperty("id", out _),
+            element =>
         {
-            var teamId = element.TryGetProperty("teamId", out var id) && id.ValueKind is JsonValueKind.String
-                ? id.GetString() ?? string.Empty
-                : id.ValueKind is JsonValueKind.Number ? id.GetRawText() : string.Empty;
+            var idElement = element.TryGetProperty("teamId", out var id) ? id : default;
+            if (idElement.ValueKind is not (JsonValueKind.String or JsonValueKind.Number))
+            {
+                element.TryGetProperty("id", out idElement);
+            }
+            var teamId = idElement.ValueKind is JsonValueKind.String
+                ? idElement.GetString() ?? string.Empty
+                : idElement.ValueKind is JsonValueKind.Number ? idElement.GetRawText() : string.Empty;
             if (teamId.Length == 0)
             {
                 return;
@@ -417,9 +477,15 @@ public static class AgcClient
     {
         using var document = JsonDocument.Parse(body);
         var certificates = new List<AgcCertificate>();
-        CollectObjects(document.RootElement, static element => element.TryGetProperty("certId", out _), element =>
+        CollectObjects(document.RootElement,
+            static element => element.TryGetProperty("certId", out _) || element.TryGetProperty("id", out _),
+            element =>
         {
             var certId = GetString(element, "certId");
+            if (string.IsNullOrEmpty(certId))
+            {
+                certId = GetString(element, "id");
+            }
             if (certId.Length == 0)
             {
                 return;
@@ -428,7 +494,8 @@ public static class AgcClient
             certificates.Add(new AgcCertificate(
                 certId,
                 GetString(element, "certName"),
-                GetString(element, "certType")));
+                GetString(element, "certType"),
+                GetString(element, "certObjectId")));
         });
         return certificates;
     }

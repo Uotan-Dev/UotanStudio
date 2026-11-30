@@ -51,10 +51,19 @@ internal sealed class AgcSessionService
             progress?.Report("Re-validating the stored AGC session  复核已存的 AGC 会话");
             try
             {
-                var checkedSession = await AgcClient.CheckTokenAsync(client, stored.AccessToken, cancellationToken)
+                var jwt = string.IsNullOrEmpty(stored.JwtToken) ? stored.AccessToken : stored.JwtToken;
+                var checkedSession = await AgcClient.CheckTokenAsync(client, jwt, cancellationToken)
                     .ConfigureAwait(false);
                 LogService.Instance.Write(LogLevel.Info, "Harmony", "AGC stored session validated.");
-                return stored with { UserName = checkedSession.UserName, UserId = checkedSession.UserId, JwtToken = checkedSession.JwtToken ?? stored.JwtToken };
+                var refreshed = stored with
+                {
+                    AccessToken = checkedSession.AccessToken,
+                    UserName = checkedSession.UserName,
+                    UserId = checkedSession.UserId,
+                    JwtToken = checkedSession.JwtToken ?? stored.JwtToken
+                };
+                SaveSession(refreshed);
+                return refreshed;
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or InvalidDataException or InvalidCredentialException)
             {
