@@ -176,6 +176,39 @@ public class DeviceProtocolMappingTests
         => Assert.Equal(expected, DeviceViewModel.ShouldQueryMtkIdentity(state, hasMtkInfo));
 
     [Fact]
+    public void SelectedConnection_AdbToEdl_ClearsSystemDetails()
+    {
+        var adb = new DetectedDevice
+        {
+            Key = "adb:first",
+            Serial = "first",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb
+        };
+        var edl = new DetectedDevice
+        {
+            Key = "edl:second",
+            Serial = "second",
+            Protocol = DeviceProtocolKind.Edl,
+            Transport = DeviceTransportKind.Usb
+        };
+        var device = new DeviceInfo([adb, edl]);
+        device.Brand = "OnePlus";
+        device.Model = "OnePlus 13";
+        device.AndroidVersion = "15";
+        device.BatteryText = "3.9 V";
+        device.HasSu = true;
+
+        device.SelectedConnection = edl;
+
+        Assert.Equal(string.Empty, device.Model);
+        Assert.Equal(string.Empty, device.Brand);
+        Assert.Equal(string.Empty, device.AndroidVersion);
+        Assert.Equal("--", device.BatteryText);
+        Assert.False(device.HasSu);
+    }
+
+    [Fact]
     public void Target_MultipleEndpoints_ReportsSelectedEndpointIdentity()
     {
         var first = new DetectedDevice

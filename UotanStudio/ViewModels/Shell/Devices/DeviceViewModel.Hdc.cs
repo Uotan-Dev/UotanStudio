@@ -37,6 +37,7 @@ public partial class DeviceViewModel
     /// </remarks>
     private async Task EnrichHdcInfoAsync(DeviceInfo device)
     {
+        var endpoint = device.Device;
         var monitor = App.DeviceMonitor;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var token = timeout.Token;
@@ -197,6 +198,11 @@ public partial class DeviceViewModel
                 apply(text);
             }
 
+            if (!ReferenceEquals(device.Device, endpoint))
+            {
+                return;
+            }
+
             await Parameter("const.product.brand", "hdc:brand", value => device.Brand = value);
             await Parameter("const.product.model", "hdc:model", value => device.Model = value);
             await Parameter("const.product.name", "hdc:codename", value => device.CodeName = value);
@@ -299,7 +305,7 @@ public partial class DeviceViewModel
         }
         finally
         {
-            if (cacheEndpoint is not null && fresh.Count > 0)
+            if (ReferenceEquals(device.Device, endpoint) && cacheEndpoint is not null && fresh.Count > 0)
             {
                 monitor.CacheDeviceProperties(cacheEndpoint, fresh);
             }

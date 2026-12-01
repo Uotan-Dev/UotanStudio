@@ -72,6 +72,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             }
             if (connection is null || ReferenceEquals(Device, connection)) return;
             Device = connection;
+            ResetSystemDetails();
             MtkHardware = string.Empty;
             MtkFirmware = string.Empty;
             MtkSecurityBits = string.Empty;
@@ -117,6 +118,41 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 OnPropertyChanged(property);
             owner?.NotifyConnectionChanged(this);
         }
+    }
+
+    /// <summary>
+    /// Clears the system-information fields shared by ADB and HDC when the selected endpoint changes. Without
+    /// this reset, a device that moves from a debug bridge to a download mode keeps the previous protocol's model,
+    /// version and resource readings even though the detail panel no longer applies to that endpoint.
+    /// <para>切换所选端点时清空 ADB 与 HDC 共用的系统信息字段。缺少此重置时，设备从调试桥切换到下载模式后
+    /// 仍会显示上一协议读到的型号、版本与资源数据，而详情面板此时已不适用于该端点。</para></summary>
+    internal void ResetSystemDetails()
+    {
+        Model = string.Empty;
+        Brand = string.Empty;
+        AndroidVersion = string.Empty;
+        SdkVersion = string.Empty;
+        CodeName = string.Empty;
+        CpuAbi = string.Empty;
+        CpuCode = string.Empty;
+        Kernel = string.Empty;
+        Resolution = string.Empty;
+        Density = string.Empty;
+        BoardId = string.Empty;
+        BlStatus = string.Empty;
+        Slot = string.Empty;
+        CompileVersion = string.Empty;
+        VndkVersion = string.Empty;
+        PowerOnTime = string.Empty;
+        BatteryLevel = 0;
+        BatteryText = "--";
+        MemLevel = 0;
+        MemText = "--";
+        DiskLevel = 0;
+        DiskText = "--";
+        HasSu = false;
+        DiskType = string.Empty;
+        IsUserspace = string.Empty;
     }
 
     internal bool MatchesConnections(IReadOnlyList<DetectedDevice> endpoints)
