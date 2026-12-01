@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16Arc;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;
@@ -56,7 +58,7 @@ internal static class PacExtractor
             var file = SprdFile.Read(fs);
             if (file.StructSize != SprdFile.StructFixedSize)
             {
-                throw new InvalidDataException("unexpected struct size");
+                throw ErrorCodeTag.Tag(new InvalidDataException("unexpected struct size"), FirmwareErrorCodes.UnsupportedFormat);
             }
             result.Add((file.GetName(), file.Size, file.PacOffset, file.Type, file.AddrNum, file.Addr));
         }
@@ -106,7 +108,7 @@ internal static class PacExtractor
             var file = SprdFile.Read(fs);
             if (file.StructSize != SprdFile.StructFixedSize)
             {
-                throw new InvalidDataException("unexpected struct size");
+                throw ErrorCodeTag.Tag(new InvalidDataException("unexpected struct size"), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             entries.Add(file);
@@ -215,7 +217,7 @@ internal static class PacExtractor
         // 记录累计 CRC。
         if (head.PacSize < SprdHead.Size || head.PacSize > fs.Length)
         {
-            throw new InvalidDataException("PAC declared size is outside the physical file.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("PAC declared size is outside the physical file."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var candidates = new List<long>();
@@ -272,15 +274,15 @@ internal static class PacExtractor
     {
         if (head.PacMagic != ExpectedMagic)
         {
-            throw new InvalidDataException("Bad pac_magic!");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Bad pac_magic!"), FirmwareErrorCodes.UnsupportedFormat);
         }
         if (head.DirOffset != SprdHead.Size)
         {
-            throw new InvalidDataException("unexpected directory offset");
+            throw ErrorCodeTag.Tag(new InvalidDataException("unexpected directory offset"), FirmwareErrorCodes.UnsupportedFormat);
         }
         if ((head.FileCount >> 10) != 0)
         {
-            throw new InvalidDataException("too many files");
+            throw ErrorCodeTag.Tag(new InvalidDataException("too many files"), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 }

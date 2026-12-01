@@ -2,7 +2,9 @@ using System.Buffers.Binary;
 using System.Text;
 using DiscUtils.Fat;
 using DiscUtils.Streams;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Fat;
 
@@ -63,7 +65,7 @@ public sealed class FatParser : IDisposable
         ArgumentNullException.ThrowIfNull(stream);
         if (!stream.CanSeek)
         {
-            throw new InvalidDataException("FAT parsing requires a seekable stream.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("FAT parsing requires a seekable stream."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         _imageLength = stream.Length;

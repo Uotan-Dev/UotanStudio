@@ -91,7 +91,8 @@ public sealed class ZstdDecoder : IDisposable
                     if (consumed != source.Length)
                     {
                         throw new CompressionException(
-                            "ZSTD frame decompression failed: the frame carries trailing data. ZSTD 帧解压失败：帧携带了附加数据。");
+                            CompressErrorCodes.StructureInvalid,
+                            "ZSTD frame decompression failed: the frame carries trailing data.");
                     }
 
                     return written;
@@ -99,20 +100,23 @@ public sealed class ZstdDecoder : IDisposable
                     if (consumed == 0)
                     {
                         throw new CompressionException(
-                            "ZSTD frame decompression failed: the frame is truncated. ZSTD 帧解压失败：帧被截断。");
+                            CompressErrorCodes.Truncated,
+                            "ZSTD frame decompression failed: the frame is truncated.");
                     }
 
                     break;
                 case OperationStatus.DestinationTooSmall:
                     throw new CompressionException(
-                        $"ZSTD frame decompression failed: the destination holds {destination.Length} bytes and is too small. "
-                        + $"ZSTD 帧解压失败：目标区间仅有 {destination.Length} 字节，容量不足。");
+                        CompressErrorCodes.LimitExceeded,
+                        $"ZSTD frame decompression failed: the destination holds {destination.Length} bytes and is too small.");
                 case OperationStatus.InvalidData:
                     throw new CompressionException(
-                        "ZSTD frame decompression failed: the frame is malformed. ZSTD 帧解压失败：帧无效。");
+                        CompressErrorCodes.HeaderInvalid,
+                        "ZSTD frame decompression failed: the frame is malformed.");
                 default:
                     throw new CompressionException(
-                        $"Unexpected Zstd decoder status: {status}. Zstd 解码器返回了意外的状态 {status}。");
+                        CompressErrorCodes.BlockInvalid,
+                        $"Unexpected Zstd decoder status: {status}.");
             }
         }
     }
@@ -211,7 +215,8 @@ public sealed class ZstdDecoder : IDisposable
             if (_headerLength == HeaderBufferLength)
             {
                 throw new CompressionException(
-                    "ZSTD frame decompression failed: the frame header is malformed. ZSTD 帧解压失败：帧头无效。");
+                    CompressErrorCodes.HeaderInvalid,
+                    "ZSTD frame decompression failed: the frame header is malformed.");
             }
 
             consumed = staged;
@@ -221,15 +226,16 @@ public sealed class ZstdDecoder : IDisposable
         if (parse == ZstdFrameHeader.ParseResult.Invalid)
         {
             throw new CompressionException(
-                "ZSTD frame decompression failed: the frame header is malformed. ZSTD 帧解压失败：帧头无效。");
+                CompressErrorCodes.HeaderInvalid,
+                "ZSTD frame decompression failed: the frame header is malformed.");
         }
 
         var ceiling = _maximumWindowLog >= 64 ? long.MaxValue : 1L << _maximumWindowLog;
         if (declaredWindow > ceiling)
         {
             throw new CompressionException(
-                $"ZSTD frame declares a {declaredWindow} byte window above the {ceiling} byte ceiling. "
-                + $"ZSTD 帧声明的窗口为 {declaredWindow} 字节，超出 {ceiling} 字节的上限。");
+                CompressErrorCodes.LimitExceeded,
+                $"ZSTD frame declares a {declaredWindow} byte window above the {ceiling} byte ceiling.");
         }
 
         _frameChecked = true;
@@ -238,7 +244,8 @@ public sealed class ZstdDecoder : IDisposable
         if (stagedConsumed != _headerLength)
         {
             throw new CompressionException(
-                "ZSTD frame decompression failed: the frame header was rejected. ZSTD 帧解压失败：帧头被拒绝。");
+                CompressErrorCodes.HeaderInvalid,
+                "ZSTD frame decompression failed: the frame header was rejected.");
         }
 
         consumed = staged;
@@ -272,8 +279,8 @@ public sealed class ZstdDecoder : IDisposable
         if (declaredWindow > ceiling)
         {
             throw new CompressionException(
-                $"ZSTD frame declares a {declaredWindow} byte window above the {ceiling} byte ceiling. "
-                + $"ZSTD 帧声明的窗口为 {declaredWindow} 字节，超出 {ceiling} 字节的上限。");
+                CompressErrorCodes.LimitExceeded,
+                $"ZSTD frame declares a {declaredWindow} byte window above the {ceiling} byte ceiling.");
         }
     }
 
@@ -309,7 +316,7 @@ public sealed class ZstdDecoder : IDisposable
         {
             _dictionaryHandle?.Dispose();
             _dictionaryHandle = null;
-            throw new CompressionException("ZSTD frame decoder construction failed. ZSTD 帧解码器构建失败。", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "ZSTD frame decoder construction failed.", ex);
         }
     }
 }

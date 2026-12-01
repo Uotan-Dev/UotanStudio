@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -50,14 +52,14 @@ public static partial class Disassembler
         var count = Leb128.ReadUleb128(bytes, ref offset);
         if (count > parameterCount)
         {
-            throw new InvalidDataException("The debug parameter count exceeds the method signature.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The debug parameter count exceeds the method signature."), FirmwareErrorCodes.EntryInvalid);
         }
         for (var i = 0; i < count; i++)
         {
             var name = Leb128.ReadUleb128(bytes, ref offset);
             if (name > dex.Strings.Count)
             {
-                throw new InvalidDataException("A debug parameter name does not reference a string.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A debug parameter name does not reference a string."), FirmwareErrorCodes.EntryInvalid);
             }
             if (name != 0)
             {

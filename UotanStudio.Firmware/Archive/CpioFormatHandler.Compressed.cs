@@ -4,6 +4,7 @@ using UotanStudio.Compress;
 using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Compressors;
 using UotanStudio.Compress.Detection;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Internal;
 using UotanStudio.Firmware.Archive.Models;
@@ -11,6 +12,7 @@ using UotanStudio.Firmware.Archive.Writing;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Metadata;
 using UotanStudio.Firmware.FileSystem.Rebuilding;
 using UotanStudio.Hash.Digests;
@@ -115,7 +117,7 @@ public sealed partial class CpioFormatHandler
             _prefix.Write(buffer[..length]);
             if (IsComplete)
             {
-                throw new InvalidDataException("Archive prefix probe is complete.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Archive prefix probe is complete."), FirmwareErrorCodes.ArchiveCorrupted);
             }
         }
         public override void Flush() { }

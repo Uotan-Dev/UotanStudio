@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk;
@@ -29,11 +31,11 @@ internal static class JksKeyStoreReader
     public static IReadOnlyList<JksEntry> Read(byte[] data, string password)
     {
         var offset = 0;
-        if (ReadInt32(data, ref offset) != JksKeyStoreWriter.Magic) throw new InvalidDataException("Not a JKS keystore (magic mismatch).");
+        if (ReadInt32(data, ref offset) != JksKeyStoreWriter.Magic) throw ErrorCodeTag.Tag(new InvalidDataException("Not a JKS keystore (magic mismatch)."), FirmwareErrorCodes.EntryInvalid);
         var version = ReadInt32(data, ref offset);
         if (version is not (1 or 2)) throw new InvalidDataException($"Unsupported JKS version: {version}.");
         var count = ReadInt32(data, ref offset);
-        if (count < 0 || count > 1_000_000) throw new InvalidDataException("JKS entry count is out of range.");
+        if (count < 0 || count > 1_000_000) throw ErrorCodeTag.Tag(new InvalidDataException("JKS entry count is out of range."), FirmwareErrorCodes.EntryInvalid);
 
         var digest = IntegrityDigest(password);
         var bodyStart = offset;
@@ -48,7 +50,7 @@ internal static class JksKeyStoreReader
                 case 1:
                     var protectedKey = ReadBounded(data, ref offset);
                     var certCount = ReadInt32(data, ref offset);
-                    if (certCount is < 0 or > 16) throw new InvalidDataException("JKS certificate chain length is out of range.");
+                    if (certCount is < 0 or > 16) throw ErrorCodeTag.Tag(new InvalidDataException("JKS certificate chain length is out of range."), FirmwareErrorCodes.EntryInvalid);
                     var chain = new List<byte[]>(certCount);
                     for (var c = 0; c < certCount; c++)
                     {
@@ -69,10 +71,10 @@ internal static class JksKeyStoreReader
 
         digest.Append(data.AsSpan(bodyStart, offset - bodyStart));
         var computed = digest.GetHashAndReset();
-        if (offset + computed.Length != data.Length) throw new InvalidDataException("JKS trailer length mismatch; the keystore is corrupted.");
+        if (offset + computed.Length != data.Length) throw ErrorCodeTag.Tag(new InvalidDataException("JKS trailer length mismatch; the keystore is corrupted."), FirmwareErrorCodes.EntryInvalid);
         for (var i = 0; i < computed.Length; i++)
         {
-            if (computed[i] != data[offset + i]) throw new InvalidDataException("Wrong password or the keystore has been tampered with.");
+            if (computed[i] != data[offset + i]) throw ErrorCodeTag.Tag(new InvalidDataException("Wrong password or the keystore has been tampered with."), FirmwareErrorCodes.EntryInvalid);
         }
         return entries;
     }
@@ -94,7 +96,7 @@ internal static class JksKeyStoreReader
         const int digestLength = 20;
         ArgumentNullException.ThrowIfNull(protectedKey);
         if (protectedKey.Length < saltLength + digestLength + 1)
-            throw new InvalidDataException("Invalid JKS protected private key length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid JKS protected private key length."), FirmwareErrorCodes.EntryInvalid);
         var keyLength = protectedKey.Length - saltLength - digestLength;
         var passwordBytes = EncodePassword(password);
         try
@@ -119,7 +121,7 @@ internal static class JksKeyStoreReader
             if (!computed.AsSpan().SequenceEqual(protectedKey.AsSpan(saltLength + keyLength, digestLength)))
             {
                 CryptographicOperations.ZeroMemory(plainKey);
-                throw new InvalidDataException("Wrong password or the private key entry has been tampered with.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Wrong password or the private key entry has been tampered with."), FirmwareErrorCodes.EntryInvalid);
             }
             return plainKey;
         }
@@ -180,7 +182,7 @@ internal static class JksKeyStoreReader
     private static byte[] ReadBounded(byte[] data, ref int offset)
     {
         var length = ReadInt32(data, ref offset);
-        if (length < 0 || length > data.Length - offset) throw new InvalidDataException("JKS block length is out of bounds.");
+        if (length < 0 || length > data.Length - offset) throw ErrorCodeTag.Tag(new InvalidDataException("JKS block length is out of bounds."), FirmwareErrorCodes.EntryInvalid);
         var bytes = new byte[length];
         Array.Copy(data, offset, bytes, 0, length);
         offset += length;
@@ -191,7 +193,7 @@ internal static class JksKeyStoreReader
     private static string ReadModifiedUtf(byte[] data, ref int offset)
     {
         var length = ReadInt16(data, ref offset);
-        if (length > data.Length - offset) throw new InvalidDataException("JKS string length is out of bounds.");
+        if (length > data.Length - offset) throw ErrorCodeTag.Tag(new InvalidDataException("JKS string length is out of bounds."), FirmwareErrorCodes.EntryInvalid);
         var chars = new List<char>(length);
         for (var i = 0; i < length;)
         {
@@ -203,17 +205,17 @@ internal static class JksKeyStoreReader
             }
             else if ((a & 0xE0) == 0xC0)
             {
-                if (i + 1 >= length) throw new InvalidDataException("JKS string is truncated.");
+                if (i + 1 >= length) throw ErrorCodeTag.Tag(new InvalidDataException("JKS string is truncated."), FirmwareErrorCodes.EntryInvalid);
                 chars.Add((char)(((a & 0x1F) << 6) | (data[offset + i + 1] & 0x3F)));
                 i += 2;
             }
             else if ((a & 0xF0) == 0xE0)
             {
-                if (i + 2 >= length) throw new InvalidDataException("JKS string is truncated.");
+                if (i + 2 >= length) throw ErrorCodeTag.Tag(new InvalidDataException("JKS string is truncated."), FirmwareErrorCodes.EntryInvalid);
                 chars.Add((char)(((a & 0x0F) << 12) | ((data[offset + i + 1] & 0x3F) << 6) | (data[offset + i + 2] & 0x3F)));
                 i += 3;
             }
-            else throw new InvalidDataException("Invalid JKS string encoding.");
+            else throw ErrorCodeTag.Tag(new InvalidDataException("Invalid JKS string encoding."), FirmwareErrorCodes.EntryInvalid);
         }
         offset += length;
         return new string([.. chars]);

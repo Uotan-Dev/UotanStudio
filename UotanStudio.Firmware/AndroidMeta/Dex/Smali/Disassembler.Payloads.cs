@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -29,12 +31,12 @@ public static partial class Disassembler
             var target = instruction.Operands.OfType<BranchTargetOperand>().SingleOrDefault();
             if (target is null || !payloads.TryGetValue(target.Offset, out var payload))
             {
-                throw new InvalidDataException("A payload instruction does not reference a decoded payload.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A payload instruction does not reference a decoded payload."), FirmwareErrorCodes.EntryInvalid);
             }
             var kind = instruction.OpCode switch { 0x26 => "fill-array-data", 0x2b => "packed-switch", _ => "sparse-switch" };
             if (((PayloadOperand)payload.Operands[0]!).Kind != kind)
             {
-                throw new InvalidDataException("A payload instruction references the wrong payload kind.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A payload instruction references the wrong payload kind."), FirmwareErrorCodes.EntryInvalid);
             }
             if (kind != "fill-array-data")
             {
@@ -49,7 +51,7 @@ public static partial class Disassembler
                     var address = checked(instruction.Offset + relative * 2);
                     if (!executable.Contains(address))
                     {
-                        throw new InvalidDataException("A switch case does not target an executable instruction.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("A switch case does not target an executable instruction."), FirmwareErrorCodes.EntryInvalid);
                     }
                     labels.Add(address);
                 }
@@ -68,7 +70,7 @@ public static partial class Disassembler
         if (instruction.Operands.Count != 2 || instruction.Operands[1] is not PayloadOperand { Kind: "targets" } targets
             || targets.Values.Length != data.Values.Length)
         {
-            throw new InvalidDataException("A sparse-switch payload requires equally sized key and target arrays.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A sparse-switch payload requires equally sized key and target arrays."), FirmwareErrorCodes.EntryInvalid);
         }
         return targets.Values;
     }
@@ -113,7 +115,7 @@ public static partial class Disassembler
         if (data.FirstKey is not (1 or 2 or 4 or 8) || data.ElementCount is not { } count
             || ((long)count * data.FirstKey + 1) / 2 != data.Values.Length)
         {
-            throw new InvalidDataException("An array payload requires a valid width and an exact element count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("An array payload requires a valid width and an exact element count."), FirmwareErrorCodes.EntryInvalid);
         }
         var width = (int)data.FirstKey;
         sb.Append("    .array-data ").Append(width).AppendLine();

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
 
@@ -187,7 +189,7 @@ internal sealed class F2fsSuperblock
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[OffsetMagic..]) != Magic)
         {
-            throw new FormatException("Invalid F2FS superblock magic.");
+            throw ErrorCodeTag.Tag(new FormatException("Invalid F2FS superblock magic."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new F2fsSuperblock

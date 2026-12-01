@@ -1,8 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16CcittReversed;
 using UotanStudio.Hash.Digests;
 
@@ -164,12 +166,12 @@ public static class UpdateAppFaithfulRepacker
         if (config["version"]?.GetValue<int>() != 1 || config["entries"] is not JsonArray items
             || items.Count is < 1 or > MaximumEntries)
         {
-            throw new InvalidDataException("Invalid UPDATE.APP reconstruction metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid UPDATE.APP reconstruction metadata."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
-        var prefixLength = config["prefixLength"]?.GetValue<long>() ?? throw new InvalidDataException("Missing UPDATE.APP prefix length.");
-        var sourceLength = config["sourceLength"]?.GetValue<long>() ?? throw new InvalidDataException("Missing UPDATE.APP source length.");
-        var declaredLayout = config["layoutBytes"]?.GetValue<long>() ?? throw new InvalidDataException("Missing UPDATE.APP layout size.");
+        var prefixLength = config["prefixLength"]?.GetValue<long>() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP prefix length."), FirmwareErrorCodes.UnsupportedFormat);
+        var sourceLength = config["sourceLength"]?.GetValue<long>() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP source length."), FirmwareErrorCodes.UnsupportedFormat);
+        var declaredLayout = config["layoutBytes"]?.GetValue<long>() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP layout size."), FirmwareErrorCodes.UnsupportedFormat);
         ArgumentOutOfRangeException.ThrowIfNegative(prefixLength);
         ArgumentOutOfRangeException.ThrowIfNegative(sourceLength);
 
@@ -179,7 +181,7 @@ public static class UpdateAppFaithfulRepacker
         foreach (var node in items)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var item = node as JsonObject ?? throw new InvalidDataException("Missing UPDATE.APP entry metadata.");
+            var item = node as JsonObject ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP entry metadata."), FirmwareErrorCodes.UnsupportedFormat);
             var header = DecodeHeader(item["header"]);
             var fileSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(24));
             byte[]? inline = null;
@@ -188,24 +190,24 @@ public static class UpdateAppFaithfulRepacker
             {
                 var fileName = fileNode.GetValue<string>();
                 if (fileName.Length is < 1 or > 260 || fileName.AsSpan().ContainsAny(ForbiddenNameChars))
-                    throw new InvalidDataException("Unsafe UPDATE.APP payload file name.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Unsafe UPDATE.APP payload file name."), FirmwareErrorCodes.UnsupportedFormat);
                 payloadPath = FileExtraction.ResolvePath(inputPath, fileName);
             }
             else if (item["inline"] is JsonNode inlineNode)
             {
                 var encoded = inlineNode.GetValue<string>();
                 if (encoded.Length > (MaximumInlinePayloadBytes + 2) / 3 * 4 + 4)
-                    throw new InvalidDataException("Inlined UPDATE.APP payload exceeds the capture bound.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Inlined UPDATE.APP payload exceeds the capture bound."), FirmwareErrorCodes.UnsupportedFormat);
                 inline = Convert.FromBase64String(encoded);
                 if (inline.Length != fileSize)
-                    throw new InvalidDataException("Inlined UPDATE.APP payload does not match its header length.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Inlined UPDATE.APP payload does not match its header length."), FirmwareErrorCodes.UnsupportedFormat);
             }
             else if (fileSize != 0)
             {
-                throw new InvalidDataException("A non-empty UPDATE.APP entry carries no payload source.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A non-empty UPDATE.APP entry carries no payload source."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
-            var gap = item["gapAfter"]?.GetValue<long>() ?? throw new InvalidDataException("Missing UPDATE.APP gap length.");
+            var gap = item["gapAfter"]?.GetValue<long>() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP gap length."), FirmwareErrorCodes.UnsupportedFormat);
             ArgumentOutOfRangeException.ThrowIfNegative(gap);
             layoutBytes = checked(layoutBytes + gap);
             totalLength = checked(totalLength + header.LongLength + fileSize + gap);
@@ -214,30 +216,30 @@ public static class UpdateAppFaithfulRepacker
         }
 
         if (totalLength != sourceLength || layoutBytes != declaredLayout)
-            throw new InvalidDataException("UPDATE.APP reconstruction metadata does not account for the full source image.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP reconstruction metadata does not account for the full source image."), FirmwareErrorCodes.UnsupportedFormat);
         if (layoutBytes > MaximumLayoutBytes)
-            throw new InvalidDataException("UPDATE.APP non-payload layout exceeds the 64 MiB rebuild limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP non-payload layout exceeds the 64 MiB rebuild limit."), FirmwareErrorCodes.UnsupportedFormat);
 
         var metadataPath = RepackMetadata.ResolveActualMetadataPath(inputPath)
-            ?? throw new InvalidDataException("UPDATE.APP reconstruction metadata is missing.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP reconstruction metadata is missing."), FirmwareErrorCodes.UnsupportedFormat);
         if (string.Equals(Path.GetFullPath(outputPath), metadataPath, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("UPDATE.APP output cannot replace its metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP output cannot replace its metadata."), FirmwareErrorCodes.UnsupportedFormat);
         var metadataDirectory = Path.GetDirectoryName(Path.GetFullPath(metadataPath))!;
         var artifactName = config["layoutFile"]?.GetValue<string>()
-            ?? throw new InvalidDataException("Missing UPDATE.APP layout artifact name.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP layout artifact name."), FirmwareErrorCodes.UnsupportedFormat);
         if (artifactName.Length is < 1 or > 128 || artifactName.AsSpan().ContainsAny(ForbiddenNameChars))
-            throw new InvalidDataException("Unsafe UPDATE.APP layout artifact name.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsafe UPDATE.APP layout artifact name."), FirmwareErrorCodes.UnsupportedFormat);
         var artifactPath = FileExtraction.ResolvePath(metadataDirectory, artifactName);
         var expectedDigest = Convert.FromHexString(config["layoutSha256"]?.GetValue<string>()
             ?? throw new InvalidDataException("Missing UPDATE.APP layout digest."));
         if (expectedDigest.Length != 32)
-            throw new InvalidDataException("Invalid UPDATE.APP layout digest length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid UPDATE.APP layout digest length."), FirmwareErrorCodes.UnsupportedFormat);
         using (var artifactProbe = File.OpenRead(artifactPath))
         {
             if (artifactProbe.Length != layoutBytes)
-                throw new InvalidDataException("UPDATE.APP layout artifact size drifted from the capture.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP layout artifact size drifted from the capture."), FirmwareErrorCodes.UnsupportedFormat);
             if (!Sha256.ComputeHash(artifactProbe).AsSpan().SequenceEqual(expectedDigest))
-                throw new InvalidDataException("UPDATE.APP layout artifact failed its SHA-256 check.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP layout artifact failed its SHA-256 check."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         FileExtraction.WriteAtomic(outputPath, output =>
@@ -254,7 +256,7 @@ public static class UpdateAppFaithfulRepacker
                     using var payload = new FileStream(plan.PayloadPath, FileMode.Open, FileAccess.Read,
                         FileShare.Read, CopyBufferSize, FileOptions.SequentialScan);
                     if (payload.Length != plan.FileSize)
-                        throw new InvalidDataException("UPDATE.APP payload file changed size; run the canonical rebuild instead.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP payload file changed size; run the canonical rebuild instead."), FirmwareErrorCodes.UnsupportedFormat);
                     CopyPayload(payload, output, plan, cancellationToken);
                 }
                 else if (plan.Inline is not null)
@@ -267,7 +269,7 @@ public static class UpdateAppFaithfulRepacker
             }
 
             if (output.Position != sourceLength)
-                throw new InvalidDataException("UPDATE.APP reconstruction length drifted from the captured source.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP reconstruction length drifted from the captured source."), FirmwareErrorCodes.UnsupportedFormat);
         }, cancellationToken: cancellationToken);
         return plans.Count;
     }
@@ -376,16 +378,16 @@ public static class UpdateAppFaithfulRepacker
 
     private static byte[] DecodeHeader(JsonNode? node)
     {
-        var encoded = node?.GetValue<string>() ?? throw new InvalidDataException("Missing UPDATE.APP header metadata.");
+        var encoded = node?.GetValue<string>() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP header metadata."), FirmwareErrorCodes.UnsupportedFormat);
         if (encoded.Length > (MaximumHeaderBytes + 2) / 3 * 4 + 4)
-            throw new InvalidDataException("UPDATE.APP header metadata is oversized.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP header metadata is oversized."), FirmwareErrorCodes.UnsupportedFormat);
         var header = Convert.FromBase64String(encoded);
         if (header.Length is < 76 or > MaximumHeaderBytes)
-            throw new InvalidDataException("UPDATE.APP header length is out of bounds.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP header length is out of bounds."), FirmwareErrorCodes.UnsupportedFormat);
         if (!header.AsSpan(0, 4).SequenceEqual(UpdateAppProcessor.Magic))
-            throw new InvalidDataException("UPDATE.APP header lost its entry signature.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP header lost its entry signature."), FirmwareErrorCodes.UnsupportedFormat);
         if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) != (uint)header.Length)
-            throw new InvalidDataException("UPDATE.APP header size does not match its captured bytes.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP header size does not match its captured bytes."), FirmwareErrorCodes.UnsupportedFormat);
         return header;
     }
 
@@ -400,16 +402,16 @@ public static class UpdateAppFaithfulRepacker
         var fileSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(24));
         var tableBytes = checked(header.Length - CanonicalHeaderSize);
         if ((tableBytes & 1) != 0)
-            throw new InvalidDataException("UPDATE.APP checksum table has an odd byte length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP checksum table has an odd byte length."), FirmwareErrorCodes.UnsupportedFormat);
         var blockCount = fileSize == 0 ? 0 : checked((int)(((ulong)fileSize + blockSize - 1) / blockSize));
         if (tableBytes / 2 != blockCount)
-            throw new InvalidDataException("UPDATE.APP checksum table length does not match the payload.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP checksum table length does not match the payload."), FirmwareErrorCodes.UnsupportedFormat);
 
         var expectedHeaderCrc = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset));
         var scratch = (byte[])header.Clone();
         BinaryPrimitives.WriteUInt16LittleEndian(scratch.AsSpan(HeaderChecksumOffset), 0);
         if (Crc16CcittReversed.Compute(scratch) != expectedHeaderCrc)
-            throw new InvalidDataException("UPDATE.APP header CRC mismatch in captured metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP header CRC mismatch in captured metadata."), FirmwareErrorCodes.UnsupportedFormat);
 
         return (blockSize, blockCount);
     }
@@ -432,7 +434,7 @@ public static class UpdateAppFaithfulRepacker
             {
                 var step = payload.Read(buffer, read, count - read);
                 if (step == 0)
-                    throw new InvalidDataException("UPDATE.APP payload ended unexpectedly.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP payload ended unexpectedly."), FirmwareErrorCodes.UnsupportedFormat);
                 read += step;
             }
 

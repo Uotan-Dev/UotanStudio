@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;
 
@@ -55,12 +57,12 @@ public sealed class PacImage : IDisposable
         var (headOk, dataOk) = PacExtractor.Check(path, cancellationToken);
         if (!headOk)
         {
-            throw new InvalidDataException("The PAC header CRC does not match the stored value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The PAC header CRC does not match the stored value."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         if (!dataOk)
         {
-            throw new InvalidDataException("The PAC data CRC does not match the stored value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The PAC data CRC does not match the stored value."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 
@@ -91,14 +93,14 @@ public sealed class PacImage : IDisposable
                 var fileRecord = SprdFile.Read(file);
                 if (fileRecord.StructSize != SprdFile.StructFixedSize)
                 {
-                    throw new InvalidDataException("unexpected struct size");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("unexpected struct size"), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 var length = ((long)fileRecord.SizeHigh << 32) | fileRecord.Size;
                 var offset = ((long)fileRecord.OffsetHigh << 32) | fileRecord.PacOffset;
                 if (offset < 0 || length < 0 || offset > fileLength || length > fileLength - offset)
                 {
-                    throw new InvalidDataException("entry range falls outside the image");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("entry range falls outside the image"), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 entries.Add(new PacEntry(
@@ -167,19 +169,19 @@ public sealed class PacImage : IDisposable
     {
         if (head.PacMagic != PacExtractor.ExpectedMagic)
         {
-            throw new InvalidDataException("Bad pac_magic!");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Bad pac_magic!"), FirmwareErrorCodes.UnsupportedFormat);
         }
         if (head.DirOffset != SprdHead.Size)
         {
-            throw new InvalidDataException("unexpected directory offset");
+            throw ErrorCodeTag.Tag(new InvalidDataException("unexpected directory offset"), FirmwareErrorCodes.UnsupportedFormat);
         }
         if ((head.FileCount >> 10) != 0)
         {
-            throw new InvalidDataException("too many files");
+            throw ErrorCodeTag.Tag(new InvalidDataException("too many files"), FirmwareErrorCodes.UnsupportedFormat);
         }
         if (head.FileCount * SprdFile.StructFixedSize > (ulong)(fileLength - SprdHead.Size))
         {
-            throw new InvalidDataException("directory table exceeds the image");
+            throw ErrorCodeTag.Tag(new InvalidDataException("directory table exceeds the image"), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 }

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 
@@ -68,7 +70,7 @@ internal sealed class HapZipEntry
     {
         if (localOffset > int.MaxValue)
         {
-            throw new InvalidDataException("HAP local header offset exceeds ZIP32. HAP 局部头偏移超出 ZIP32。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP local header offset exceeds ZIP32."), FirmwareErrorCodes.EntryInvalid);
         }
 
         LocalOffset = localOffset;
@@ -78,21 +80,21 @@ internal sealed class HapZipEntry
         stream.ReadExactly(header);
         if (BinaryPrimitives.ReadUInt32LittleEndian(header) != LocalHeaderSignature)
         {
-            throw new InvalidDataException("HAP local header signature is invalid. HAP 局部头签名无效。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP local header signature is invalid."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(header[26..]);
         var extraLength = BinaryPrimitives.ReadUInt16LittleEndian(header[28..]);
         if (nameLength != Name.Length)
         {
-            throw new InvalidDataException("HAP local and central entry names disagree. HAP 局部与中央条目名不一致。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP local and central entry names disagree."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var localName = new byte[nameLength];
         stream.ReadExactly(localName);
         if (!localName.AsSpan().SequenceEqual(Name))
         {
-            throw new InvalidDataException("HAP local entry name bytes disagree with the central record. HAP 局部条目名字节与中央记录不一致。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP local entry name bytes disagree with the central record."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var localExtra = new byte[extraLength];
@@ -178,7 +180,7 @@ internal static class HapZipArchive
     {
         if (centralDirectoryOffset > int.MaxValue || centralDirectorySize > int.MaxValue)
         {
-            throw new InvalidDataException("HAP containers with ZIP64 offsets are not supported. 不支持含 ZIP64 偏移的 HAP 容器。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP containers with ZIP64 offsets are not supported."), FirmwareErrorCodes.EntryInvalid);
         }
 
         if (centralDirectorySize < 46 || centralDirectorySize > 512 << 20)
@@ -200,7 +202,7 @@ internal static class HapZipArchive
             {
                 if (BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(offset)) != 0x02014b50)
                 {
-                    throw new InvalidDataException("HAP central directory record signature is invalid. HAP 中央目录记录签名无效。");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("HAP central directory record signature is invalid."), FirmwareErrorCodes.EntryInvalid);
                 }
 
                 var entry = new HapZipEntry
@@ -225,7 +227,7 @@ internal static class HapZipArchive
                 var recordEnd = offset + 46 + nameLength + extraLength + commentLength;
                 if (recordEnd > directory.Length)
                 {
-                    throw new InvalidDataException("HAP central directory record is truncated. HAP 中央目录记录被截断。");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("HAP central directory record is truncated."), FirmwareErrorCodes.EntryInvalid);
                 }
 
                 entry.Name = directory[(offset + 46)..(offset + 46 + nameLength)];
@@ -238,7 +240,7 @@ internal static class HapZipArchive
 
             if (offset != directory.Length)
             {
-                throw new InvalidDataException("HAP central directory has trailing bytes. HAP 中央目录末尾存在多余字节。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("HAP central directory has trailing bytes."), FirmwareErrorCodes.EntryInvalid);
             }
 
             return entries;

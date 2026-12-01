@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
@@ -63,7 +65,7 @@ internal static class KdzBuilder
             var tableSize = checked(9L + KdzHeader.Size * sources.Length);
             if (dataStart < tableSize || dataStart > MaximumLayoutBytes)
             {
-                throw new InvalidDataException("KDZ data start cannot contain the table or exceeds the layout limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ data start cannot contain the table or exceeds the layout limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var offsets = Enumerable.Range(0, sources.Length)
@@ -78,7 +80,7 @@ internal static class KdzBuilder
     {
         if (sources.Length is < 1 or > MaximumEntries)
         {
-            throw new InvalidDataException("KDZ requires between 1 and 65536 members.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("KDZ requires between 1 and 65536 members."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -92,12 +94,12 @@ internal static class KdzBuilder
             var normalized = source.Name.Replace('\\', '/');
             if (!names.Add(normalized))
             {
-                throw new InvalidDataException("KDZ member names must be unique.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ member names must be unique."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             if (source.Name[0] is '\0' or '\x03')
             {
-                throw new InvalidDataException("KDZ member names must not start with the directory terminator byte.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ member names must not start with the directory terminator byte."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             ValidateNameField(source.Name);
@@ -105,7 +107,7 @@ internal static class KdzBuilder
 
             if (string.Equals(Path.GetFullPath(source.FilePath), output, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("The KDZ output must not overwrite an input member.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The KDZ output must not overwrite an input member."), FirmwareErrorCodes.UnsupportedFormat);
             }
         }
     }
@@ -139,7 +141,7 @@ internal static class KdzBuilder
         if (order.Length != count || order.Any(index => index < 0 || index >= count)
             || order.Distinct().Count() != count)
         {
-            throw new InvalidDataException("KDZ physical order must be a permutation of its directory indexes.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("KDZ physical order must be a permutation of its directory indexes."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 
@@ -158,7 +160,7 @@ internal static class KdzBuilder
         if (gaps.Length != sources.Length + 1 || gaps.Any(length => length < 0 || length > MaximumLayoutBytes)
             || gaps.Sum() > MaximumLayoutBytes || recordOffsets.Length != sources.Length)
         {
-            throw new InvalidDataException("Invalid KDZ preservation layout.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid KDZ preservation layout."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         using var layout = layoutPath is null ? null : File.OpenRead(layoutPath);
@@ -168,7 +170,7 @@ internal static class KdzBuilder
                 || !string.Equals(Convert.ToHexString(HashRange(layout, layout.Length, token)), layoutHash,
                     StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("KDZ preservation bytes do not match their recorded digest.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ preservation bytes do not match their recorded digest."), FirmwareErrorCodes.UnsupportedFormat);
             }
             layout.Position = 0;
             ValidatePreservedHeader(layout, sources, recordOffsets, gaps[0], headerMagic, token);
@@ -198,7 +200,7 @@ internal static class KdzBuilder
                 Copy(member, output, member.Length, buffer, token, hash);
                 if (member.ReadByte() != -1 || member.Length != lengths[index])
                 {
-                    throw new InvalidDataException("A KDZ source changed length during packing.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("A KDZ source changed length during packing."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 hashes[index] = hash.GetHashAndReset();
             }
@@ -226,7 +228,7 @@ internal static class KdzBuilder
                 token.ThrowIfCancellationRequested();
                 if (recordOffsets[index] < 8 || recordOffsets[index] > gaps[0] - KdzHeader.Size)
                 {
-                    throw new InvalidDataException("A KDZ record is outside the preserved header.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("A KDZ record is outside the preserved header."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 output.Position = recordOffsets[index] + NameFieldBytes;
                 BinaryPrimitives.WriteUInt64LittleEndian(numbers, (ulong)lengths[index]);
@@ -237,7 +239,7 @@ internal static class KdzBuilder
             var parsed = KdzExtractor.Parse(output, token);
             if (parsed.HeaderType != headerType || parsed.Partitions.Count != sources.Length)
             {
-                throw new InvalidDataException("KDZ output directory verification failed.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ output directory verification failed."), FirmwareErrorCodes.UnsupportedFormat);
             }
             for (var index = 0; index < sources.Length; index++)
             {
@@ -246,12 +248,12 @@ internal static class KdzBuilder
                 if (part.Name != sources[index].Name || part.Offset != (ulong)offsets[index]
                     || part.Length != (ulong)lengths[index])
                 {
-                    throw new InvalidDataException("KDZ output member layout verification failed.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("KDZ output member layout verification failed."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 output.Position = offsets[index];
                 if (!CryptographicOperations.FixedTimeEquals(HashRange(output, lengths[index], token), hashes[index]))
                 {
-                    throw new InvalidDataException("KDZ output member digest verification failed.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("KDZ output member digest verification failed."), FirmwareErrorCodes.UnsupportedFormat);
                 }
             }
             output.Flush(true);
@@ -272,7 +274,7 @@ internal static class KdzBuilder
         layout.ReadExactly(magic);
         if (!magic.SequenceEqual(headerMagic))
         {
-            throw new InvalidDataException("Preserved KDZ header is not version 2.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Preserved KDZ header is not version 2."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var record = new byte[KdzHeader.Size];
         var finalMarker = false;
@@ -283,7 +285,7 @@ internal static class KdzBuilder
             finalMarker = marker == 3;
             if (marker <= 0 || (finalMarker && index != sources.Length - 1))
             {
-                throw new InvalidDataException("Preserved KDZ directory terminator does not match its member count.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Preserved KDZ directory terminator does not match its member count."), FirmwareErrorCodes.UnsupportedFormat);
             }
             if (!finalMarker)
             {
@@ -291,17 +293,17 @@ internal static class KdzBuilder
             }
             if (recordOffsets[index] != layout.Position || prefixLength - layout.Position < record.Length)
             {
-                throw new InvalidDataException("Preserved KDZ record offsets are invalid.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Preserved KDZ record offsets are invalid."), FirmwareErrorCodes.UnsupportedFormat);
             }
             layout.ReadExactly(record);
             if (NameEncoding.GetStringTrimNul(record.AsSpan(0, NameFieldBytes)) != sources[index].Name)
             {
-                throw new InvalidDataException("Preserved KDZ member name does not match its metadata.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Preserved KDZ member name does not match its metadata."), FirmwareErrorCodes.UnsupportedFormat);
             }
         }
         if (!finalMarker && (layout.Position >= prefixLength || layout.ReadByte() != 0))
         {
-            throw new InvalidDataException("Preserved KDZ directory has no valid terminator.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Preserved KDZ directory has no valid terminator."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek;
 
@@ -51,7 +53,7 @@ internal static class MtkDaContainerReader
             cancellationToken.ThrowIfCancellationRequested();
             if (source.Length < 108)
             {
-                throw new InvalidDataException("The DA container header is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The DA container header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
             }
             source.Position = 0;
             Span<byte> header = stackalloc byte[108];
@@ -59,12 +61,12 @@ internal static class MtkDaContainerReader
             if (!header.StartsWith("MTK_DOWNLOAD_AGENT"u8)
                 || BinaryPrimitives.ReadUInt32LittleEndian(header[100..]) != 0x22668899)
             {
-                throw new InvalidDataException("The DA container header is not recognized.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The DA container header is not recognized."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var count = BinaryPrimitives.ReadUInt32LittleEndian(header[104..]);
             if (count is 0 or > 4096)
             {
-                throw new InvalidDataException("The DA entry count is empty or exceeds the metadata limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The DA entry count is empty or exceeds the metadata limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var v6 = header[..104].IndexOf("MTK_DA_v6"u8) >= 0;
             if (layout != MtkDaDirectoryLayout.Auto)
@@ -85,11 +87,11 @@ internal static class MtkDaContainerReader
                 }
                 if (candidate is not null)
                 {
-                    throw new InvalidDataException("The DA directory layout is ambiguous; specify its layout explicitly.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The DA directory layout is ambiguous; specify its layout explicitly."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 candidate = parsed;
             }
-            return candidate ?? throw new InvalidDataException("No supported DA directory layout passed structural validation.");
+            return candidate ?? throw ErrorCodeTag.Tag(new InvalidDataException("No supported DA directory layout passed structural validation."), FirmwareErrorCodes.UnsupportedFormat);
         }
         finally
         {
@@ -106,7 +108,7 @@ internal static class MtkDaContainerReader
         var directoryEnd = checked(108L + count * stride);
         if (directoryEnd > source.Length)
         {
-            throw new InvalidDataException("The DA directory exceeds the container.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The DA directory exceeds the container."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var entries = new MtkDaEntry[(int)count];
         var record = new byte[stride];
@@ -117,13 +119,13 @@ internal static class MtkDaContainerReader
             source.ReadExactly(record);
             if (U16(record, 0) != 0xDADA)
             {
-                throw new InvalidDataException("A DA directory entry has invalid magic.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A DA directory entry has invalid magic."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var entryRegion = U16(record, fixedLength - 4);
             var regionCount = U16(record, fixedLength - 2);
             if (regionCount is 0 or > 10 || entryRegion >= regionCount)
             {
-                throw new InvalidDataException("A DA entry has an invalid region count or entry-region index.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A DA entry has an invalid region count or entry-region index."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var regions = new MtkDaRegion[regionCount];
             for (var regionIndex = 0; regionIndex < regions.Length; regionIndex++)
@@ -137,7 +139,7 @@ internal static class MtkDaContainerReader
                 if ((long)offset + length > source.Length || signature > length
                     || (length != 0 && offset < directoryEnd))
                 {
-                    throw new InvalidDataException("A DA region overlaps metadata, exceeds its container or has an invalid signature length.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("A DA region overlaps metadata, exceeds its container or has an invalid signature length."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 regions[regionIndex] = new MtkDaRegion(offset, length, address, start, signature);
             }

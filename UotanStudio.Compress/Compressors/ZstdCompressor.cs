@@ -80,7 +80,7 @@ public static class ZstdCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZSTD 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "ZSTD compression failed.", ex);
         }
     }
 
@@ -148,7 +148,7 @@ public static class ZstdCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZSTD 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "ZSTD decompression failed.", ex);
         }
     }
 
@@ -191,7 +191,7 @@ public static class ZstdCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZSTD 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "ZSTD compression failed.", ex);
         }
     }
 
@@ -477,7 +477,7 @@ public static class ZstdCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZSTD 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "ZSTD decompression failed.", ex);
         }
     }
 

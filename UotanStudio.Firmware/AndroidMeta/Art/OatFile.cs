@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Numerics;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Executable.Elf;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;
@@ -75,7 +77,7 @@ internal static class OatFile
             var sections = elf.Sections.Where(s => s.Name == ".rodata" && s.Type == 1).ToArray();
             if (!elf.Header.IsLittleEndian || sections.Length != 1)
             {
-                throw new NotSupportedException("OAT requires one little-endian ELF .rodata section.");
+                throw ErrorCodeTag.Tag(new NotSupportedException("OAT requires one little-endian ELF .rodata section."), FirmwareErrorCodes.EntryInvalid);
             }
             var section = sections[0];
             data = new ArtData(oat, (long)section.Offset, (long)section.Size, cancellationToken);
@@ -83,33 +85,33 @@ internal static class OatFile
         }
         if (!magic[..4].SequenceEqual("oat\n"u8))
         {
-            throw new InvalidDataException("No OAT header at the declared data section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("No OAT header at the declared data section."), FirmwareErrorCodes.EntryInvalid);
         }
         var version = magic[4..].SequenceEqual("124\0"u8) ? 124 : magic[4..].SequenceEqual("131\0"u8) ? 131 : 0;
         if (version == 0)
         {
-            throw new NotSupportedException("Only OAT 124 and 131 records are supported.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Only OAT 124 and 131 records are supported."), FirmwareErrorCodes.EntryInvalid);
         }
         if ((version == 124 ? 6 : 10) != vdexVersion)
         {
-            throw new InvalidDataException("OAT version does not match its VDEX companion.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("OAT version does not match its VDEX companion."), FirmwareErrorCodes.EntryInvalid);
         }
         var headerSize = version == 124 ? 72 : 76;
         data.Check(0, headerSize);
         var isa = data.U32(12);
         if (isa is 0 or > 7 || data.U32(20) != entries.Count)
         {
-            throw new InvalidDataException("Invalid OAT instruction set or companion DEX count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OAT instruction set or companion DEX count."), FirmwareErrorCodes.EntryInvalid);
         }
         var expectedMachine = isa switch { 1 or 3 => 40, 2 => 183, 4 => 3, 5 => 62, _ => 8 };
         if (elfMachine is { } machine && machine != expectedMachine)
         {
-            throw new InvalidDataException("OAT instruction set disagrees with its ELF machine.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("OAT instruction set disagrees with its ELF machine."), FirmwareErrorCodes.EntryInvalid);
         }
         var keySize = data.U32(headerSize - 4);
         if (keySize > 1024 * 1024)
         {
-            throw new InvalidDataException("OAT key/value store exceeds the resource limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("OAT key/value store exceeds the resource limit."), FirmwareErrorCodes.EntryInvalid);
         }
         var metadataBytes = new byte[(int)keySize];
         data.Read(headerSize, metadataBytes);
@@ -117,7 +119,7 @@ internal static class OatFile
         var cursor = version == 124 ? headerSize + keySize : data.U32(24);
         if (cursor < headerSize + keySize)
         {
-            throw new InvalidDataException("OAT DEX records overlap the header or metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("OAT DEX records overlap the header or metadata."), FirmwareErrorCodes.EntryInvalid);
         }
         var records = new List<OatDexEntry>(entries.Count);
         var totalClasses = 0L;
@@ -127,14 +129,14 @@ internal static class OatFile
             cursor += 4;
             if (length is 0 or > 4096)
             {
-                throw new InvalidDataException("OAT DEX location exceeds the resource limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("OAT DEX location exceeds the resource limit."), FirmwareErrorCodes.EntryInvalid);
             }
             var locationBytes = new byte[(int)length];
             data.Read(cursor, locationBytes);
             cursor += length;
             if (locationBytes.Contains((byte)0))
             {
-                throw new InvalidDataException("OAT DEX location contains NUL.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("OAT DEX location contains NUL."), FirmwareErrorCodes.EntryInvalid);
             }
             var location = new UTF8Encoding(false, true).GetString(locationBytes);
             var checksum = data.U32(cursor);
@@ -150,13 +152,13 @@ internal static class OatFile
             }
             if (checksum != entry.LocationChecksum || dexOffset != entry.Offset)
             {
-                throw new InvalidDataException("OAT DEX record does not match its VDEX companion.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("OAT DEX record does not match its VDEX companion."), FirmwareErrorCodes.EntryInvalid);
             }
             var classCount = companion.U32(entry.Offset + 96);
             totalClasses += classCount;
             if ((classesOffset & 3) != 0 || totalClasses > 1_000_000)
             {
-                throw new InvalidDataException("Invalid OAT class offset table.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OAT class offset table."), FirmwareErrorCodes.EntryInvalid);
             }
             data.Check(classesOffset, classCount * 4L);
             var offsets = new uint[(int)classCount];
@@ -166,14 +168,14 @@ internal static class OatFile
                 data.Check(offsets[i], 4);
                 if (data.U16(offsets[i] + 2) > 2)
                 {
-                    throw new InvalidDataException("Invalid OAT class compilation type.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OAT class compilation type."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
             if (lookupOffset != 0)
             {
                 if (classCount is 0 or > 65535)
                 {
-                    throw new InvalidDataException("Invalid OAT type lookup table count.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OAT type lookup table count."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var capacity = 1;
                 while (capacity < classCount)
@@ -203,7 +205,7 @@ internal static class OatFile
             var size = data.U32(offset + 8L * i + 4);
             if (start > dexSize || size > dexSize - start)
             {
-                throw new InvalidDataException("OAT layout hint extends beyond its DEX.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("OAT layout hint extends beyond its DEX."), FirmwareErrorCodes.EntryInvalid);
             }
             result.Add(new OatLayoutHint(i / 5, i % 5, start, size));
         }
@@ -219,7 +221,7 @@ internal static class OatFile
         var count = data.U32(offset);
         if (count > methodCount || count > 65536)
         {
-            throw new InvalidDataException("Invalid OAT BSS mapping count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OAT BSS mapping count."), FirmwareErrorCodes.EntryInvalid);
         }
         data.Check(offset + 4L, count * 8L);
         var result = new List<OatMethodMapping>((int)count);
@@ -235,7 +237,7 @@ internal static class OatFile
                 (method < 16 && (mask & ((1 << (16 - method)) - 1)) != 0) ||
                 bss % pointerSize != 0 || bss < BitOperations.PopCount((uint)mask) * pointerSize)
             {
-                throw new InvalidDataException("Invalid OAT method BSS mapping.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OAT method BSS mapping."), FirmwareErrorCodes.EntryInvalid);
             }
             result.Add(new OatMethodMapping(method, mask, bss));
             previous = method;
@@ -254,12 +256,12 @@ internal static class OatFile
             var valueEnd = keyEnd < 0 ? -1 : Array.IndexOf(bytes, (byte)0, keyEnd + 1);
             if (keyEnd <= position || valueEnd < 0 || result.Count >= 4096)
             {
-                throw new InvalidDataException("Malformed OAT key/value store.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Malformed OAT key/value store."), FirmwareErrorCodes.EntryInvalid);
             }
             if (!result.TryAdd(utf8.GetString(bytes, position, keyEnd - position),
                 utf8.GetString(bytes, keyEnd + 1, valueEnd - keyEnd - 1)))
             {
-                throw new InvalidDataException("Duplicate OAT metadata key.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate OAT metadata key."), FirmwareErrorCodes.EntryInvalid);
             }
             position = valueEnd + 1;
         }

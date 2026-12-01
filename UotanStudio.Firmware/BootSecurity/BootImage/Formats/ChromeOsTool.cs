@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage.Formats;
 
@@ -43,7 +45,7 @@ internal static class ChromeOsTool
     {
         if (data.Length < KeyblockHeaderSize || !data[..8].SequenceEqual("CHROMEOS"u8))
         {
-            throw new InvalidDataException("ChromeOS keyblock header or magic is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS keyblock header or magic is invalid."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var headerVersionMajor = ReadUInt32(data, 8);
@@ -55,7 +57,7 @@ internal static class ChromeOsTool
         var keyblockSize = ReadUInt32(data, 16);
         if (keyblockSize < KeyblockHeaderSize || keyblockSize > containerLength)
         {
-            throw new InvalidDataException("ChromeOS keyblock size is outside the supplied data.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS keyblock size is outside the supplied data."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var keyblockSignature = ReadSignature(data, 24);
@@ -95,7 +97,7 @@ internal static class ChromeOsTool
         var preambleOffset = keyblock.KeyblockSize;
         if (data.Length - preambleOffset < 96)
         {
-            throw new InvalidDataException("ChromeOS kernel preamble header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS kernel preamble header is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return ParsePreamble(keyblock, data[(int)preambleOffset..], data.Length - preambleOffset);
@@ -120,7 +122,7 @@ internal static class ChromeOsTool
     {
         if (availablePreambleLength < 96 || preamble.Length < 96)
         {
-            throw new InvalidDataException("ChromeOS kernel preamble header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS kernel preamble header is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var preambleSize = ReadUInt32(preamble, 0);
@@ -129,7 +131,7 @@ internal static class ChromeOsTool
         var requiredPreambleSize = GetPreambleHeaderSize(preambleMajor, preambleMinor);
         if (preambleSize < requiredPreambleSize || preambleSize > availablePreambleLength)
         {
-            throw new InvalidDataException("ChromeOS kernel preamble size is outside the supplied data.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS kernel preamble size is outside the supplied data."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var preambleSignature = ReadSignature(preamble, 8);
@@ -161,7 +163,7 @@ internal static class ChromeOsTool
     {
         if (offset < 0 || data.Length - offset < SignatureDescriptorSize)
         {
-            throw new InvalidDataException("ChromeOS signature descriptor is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS signature descriptor is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return new ChromeOsSignatureMetadata
@@ -176,7 +178,7 @@ internal static class ChromeOsTool
     {
         if (offset < 0 || data.Length - offset < PackedKeyHeaderSize)
         {
-            throw new InvalidDataException("ChromeOS packed-key descriptor is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS packed-key descriptor is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return new ChromeOsPackedKeyMetadata
@@ -223,7 +225,7 @@ internal static class ChromeOsTool
     {
         if (offset < 0 || data.Length - offset < sizeof(uint))
         {
-            throw new InvalidDataException("ChromeOS structure field is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS structure field is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]);
@@ -233,7 +235,7 @@ internal static class ChromeOsTool
     {
         if (offset < 0 || data.Length - offset < sizeof(ulong))
         {
-            throw new InvalidDataException("ChromeOS structure field is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS structure field is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);
@@ -384,7 +386,7 @@ internal static class ChromeOsTool
 
             if (data.Length < keyblock.KeyblockSize)
             {
-                throw new InvalidDataException("ChromeOS kernel preamble header is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("ChromeOS kernel preamble header is truncated."), FirmwareErrorCodes.SignatureInvalid);
             }
 
             return CreateVblockResult(keyblock, data[(int)keyblock.KeyblockSize..], totalLength);

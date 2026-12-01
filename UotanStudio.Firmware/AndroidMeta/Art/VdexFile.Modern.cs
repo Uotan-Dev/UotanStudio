@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.Art;
 
 internal static partial class VdexFile
@@ -11,7 +14,7 @@ internal static partial class VdexFile
         var count = data.U32(12);
         if (count is 0 or > 4096)
         {
-            throw new InvalidDataException("VDEX DEX count exceeds the resource limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX DEX count exceeds the resource limit."), FirmwareErrorCodes.EntryInvalid);
         }
         Span<byte> sectionVersion = stackalloc byte[4];
         data.Read(8, sectionVersion);
@@ -24,13 +27,13 @@ internal static partial class VdexFile
                 : 0;
             if (verifierEnd > input.Length || verifierEnd + extraSize != input.Length)
             {
-                throw new InvalidDataException("VDEX verifier-only sections do not match the input length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("VDEX verifier-only sections do not match the input length."), FirmwareErrorCodes.EntryInvalid);
             }
             return ([], verifierEnd + extraSize, 0, version);
         }
         if (!sectionVersion.SequenceEqual("002\0"u8))
         {
-            throw new NotSupportedException("Unsupported VDEX DEX section version.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Unsupported VDEX DEX section version."), FirmwareErrorCodes.EntryInvalid);
         }
         var section = headerSize + count * 4L;
         data.Check(section, 12);
@@ -43,7 +46,7 @@ internal static partial class VdexFile
         var tailSize = version == 21 ? (long)data.U32(20) + data.U32(24) : 0;
         if (quickStart + quickSize + tailSize != input.Length)
         {
-            throw new InvalidDataException("VDEX 019/021 sections do not match the input length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX 019/021 sections do not match the input length."), FirmwareErrorCodes.EntryInvalid);
         }
         var result = new List<VdexEntry>((int)count);
         Span<byte> magic = stackalloc byte[8];
@@ -51,7 +54,7 @@ internal static partial class VdexFile
         {
             if ((start & 3) != 0 || start > dexEnd - 116)
             {
-                throw new InvalidDataException("Invalid VDEX DEX preheader or alignment.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid VDEX DEX preheader or alignment."), FirmwareErrorCodes.EntryInvalid);
             }
             var table = data.U32(start);
             start += 4;
@@ -60,7 +63,7 @@ internal static partial class VdexFile
             var size = data.U32(start + 32);
             if (size < (compact ? 136 : 112) || size > dexEnd - start)
             {
-                throw new InvalidDataException("DEX main section exceeds its VDEX section.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DEX main section exceeds its VDEX section."), FirmwareErrorCodes.EntryInvalid);
             }
             long sharedOffset = 0;
             uint sharedSize = 0;
@@ -73,7 +76,7 @@ internal static partial class VdexFile
                     data.U32(start + 128) > data.U32(start + 132) || data.U32(start + 132) > sharedSize ||
                     (data.U32(start + 112) & ~1u) != 0)
                 {
-                    throw new InvalidDataException("Invalid CompactDex header or shared data range.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid CompactDex header or shared data range."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
             else
@@ -95,7 +98,7 @@ internal static partial class VdexFile
         }
         if (start != dexEnd)
         {
-            throw new InvalidDataException("VDEX DEX size and count disagree.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX DEX size and count disagree."), FirmwareErrorCodes.EntryInvalid);
         }
         return (result, quickStart, quickSize, version);
     }

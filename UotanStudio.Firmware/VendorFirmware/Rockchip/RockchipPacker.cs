@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Hash.RockchipCrc32;
 
@@ -100,7 +102,7 @@ public static class RockchipPacker
             var imagePath = Path.Combine(sourceDirectory, "embedded-update.img");
             if (!File.Exists(loaderPath) || !File.Exists(imagePath))
             {
-                throw new InvalidDataException("RKFW requires BOOT or LDR and embedded-update.img.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("RKFW requires BOOT or LDR and embedded-update.img."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             await ValidateMagicAsync(loaderPath, ["BOOT"u8.ToArray(), "LDR "u8.ToArray()], "RKFW loader", cancellationToken)
@@ -122,12 +124,12 @@ public static class RockchipPacker
             var imageLength = new FileInfo(imagePath).Length;
             if (loaderLength > uint.MaxValue)
             {
-                throw new InvalidDataException("RKFW loader is too large.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("RKFW loader is too large."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var imageOffset = checked(RkFwHeader.StructSize + loaderLength);
             if (imageOffset > uint.MaxValue)
             {
-                throw new InvalidDataException("RKFW embedded image offset exceeds the 32-bit field.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("RKFW embedded image offset exceeds the 32-bit field."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(25), RkFwHeader.StructSize);
@@ -261,7 +263,7 @@ public static class RockchipPacker
         {
             if (new FileInfo(packagePath).Length > MaximumPackageFileBytes)
             {
-                throw new InvalidDataException("Rockchip package-file exceeds the size limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Rockchip package-file exceeds the size limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var entries = new List<RkafSourceEntry>();
@@ -274,7 +276,7 @@ public static class RockchipPacker
                 }
                 if (entries.Count == MaximumRkafEntries)
                 {
-                    throw new InvalidDataException("Rockchip package-file contains too many entries.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Rockchip package-file contains too many entries."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 var relative = ResolveTemplatePath(template, fields[0], fields[1]);
                 var fullPath = FileExtraction.ResolvePath(root, relative);
@@ -348,7 +350,7 @@ public static class RockchipPacker
             if (parts.Length != 3 || !byte.TryParse(parts[0], out var major) || !byte.TryParse(parts[1], out var minor) ||
                 !ushort.TryParse(parts[2], out var build))
             {
-                throw new InvalidDataException("RKFW version must use major.minor.build with byte, byte and ushort values.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("RKFW version must use major.minor.build with byte, byte and ushort values."), FirmwareErrorCodes.UnsupportedFormat);
             }
             header[6] = (byte)build;
             header[7] = (byte)(build >> 8);
@@ -430,7 +432,7 @@ public static class RockchipPacker
         await input.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
         if (BinaryPrimitives.ReadUInt32LittleEndian(data) != magic)
         {
-            throw new InvalidDataException("Rockchip header template has the wrong magic.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Rockchip header template has the wrong magic."), FirmwareErrorCodes.UnsupportedFormat);
         }
         return data;
     }
@@ -548,7 +550,7 @@ public static class RockchipPacker
     {
         if (count < 0)
         {
-            throw new InvalidDataException("Negative Rockchip padding.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Negative Rockchip padding."), FirmwareErrorCodes.UnsupportedFormat);
         }
         while (count > 0)
         {

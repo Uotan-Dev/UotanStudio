@@ -1,5 +1,7 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -28,7 +30,7 @@ public static partial class SmaliAssembler
                 return text.ToString();
             }
         }
-        throw new FormatException("Unterminated call-site instruction.");
+        throw ErrorCodeTag.Tag(new FormatException("Unterminated call-site instruction."), FirmwareErrorCodes.EntryInvalid);
     }
 
     private sealed class CallSiteState(string name, List<EncodedValue> values)
@@ -46,25 +48,25 @@ public static partial class SmaliAssembler
             var open = text.IndexOf('(');
             if (open < 1)
             {
-                throw new FormatException("A call site requires a name and argument list.");
+                throw ErrorCodeTag.Tag(new FormatException("A call site requires a name and argument list."), FirmwareErrorCodes.EntryInvalid);
             }
             var name = text[..open].Trim();
             foreach (var c in name)
             {
                 if (char.IsWhiteSpace(c) || "(){}[],;:@\"'".Contains(c))
                 {
-                    throw new FormatException("Invalid call-site name.");
+                    throw ErrorCodeTag.Tag(new FormatException("Invalid call-site name."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
             var close = SmaliSyntax.CloseParenthesis(text, open);
             if (close < 0)
             {
-                throw new FormatException("Unterminated call-site argument list.");
+                throw ErrorCodeTag.Tag(new FormatException("Unterminated call-site argument list."), FirmwareErrorCodes.EntryInvalid);
             }
             var suffix = text[(close + 1)..].Trim();
             if (!suffix.StartsWith('@'))
             {
-                throw new FormatException("A call site requires a bootstrap method after '@'.");
+                throw ErrorCodeTag.Tag(new FormatException("A call site requires a bootstrap method after '@'."), FirmwareErrorCodes.EntryInvalid);
             }
             var method = suffix[1..].Trim();
             if (!method.Contains("->", StringComparison.Ordinal))
@@ -74,7 +76,7 @@ public static partial class SmaliAssembler
             var args = SmaliSyntax.Operands(text[(open + 1)..close]);
             if (args.Length < 2)
             {
-                throw new FormatException("A call site requires a method name and prototype.");
+                throw ErrorCodeTag.Tag(new FormatException("A call site requires a method name and prototype."), FirmwareErrorCodes.EntryInvalid);
             }
             List<EncodedValue> values =
             [
@@ -98,7 +100,7 @@ public static partial class SmaliAssembler
             }
             if (CallSites.Count > ushort.MaxValue)
             {
-                throw new FormatException("A call-site reference exceeds the instruction's 16-bit index.");
+                throw ErrorCodeTag.Tag(new FormatException("A call-site reference exceeds the instruction's 16-bit index."), FirmwareErrorCodes.EntryInvalid);
             }
             CallSites.Add(new CallSiteState(name, values));
             return CallSites.Count - 1;

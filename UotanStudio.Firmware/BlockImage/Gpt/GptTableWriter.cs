@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
 
@@ -105,7 +107,7 @@ internal static class GptTableWriter
             ValidateEntryShape(partition, firstUsable, lastUsable);
             if (partition.TypeId == Guid.Empty)
             {
-                throw new InvalidDataException("A created GPT partition must carry a type GUID.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A created GPT partition must carry a type GUID."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             if (!ids.Add(partition.Id))
             {
@@ -156,7 +158,7 @@ internal static class GptTableWriter
         var capacity = ValidateTable(table);
         if (target.Length < capacity)
         {
-            throw new InvalidDataException("The GPT write target is shorter than the declared capacity.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT write target is shorter than the declared capacity."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var arrayBytes = checked((ulong)table.PartitionEntryCount * table.PartitionEntrySize);
         var arrayBlocks = (arrayBytes + (uint)table.BlockSize - 1) / (uint)table.BlockSize;
@@ -261,7 +263,7 @@ internal static class GptTableWriter
                 1024 * 1024, FileOptions.SequentialScan);
             if (input.Length != capacity)
             {
-                throw new InvalidDataException("The GPT table capacity does not match the base image length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The GPT table capacity does not match the base image length."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             Core.Streams.StreamCopy.CopyExactly(input, output, capacity, cancellationToken);
             WriteRegions(output, table, cancellationToken);
@@ -276,23 +278,23 @@ internal static class GptTableWriter
     {
         if (partition.Id == Guid.Empty)
         {
-            throw new InvalidDataException("A created GPT partition must carry a unique GUID.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A created GPT partition must carry a unique GUID."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (partition.FirstLba > partition.LastLba || partition.FirstLba < firstUsable || partition.LastLba > lastUsable)
         {
-            throw new InvalidDataException("A created GPT partition range is outside the usable area.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A created GPT partition range is outside the usable area."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if ((partition.Attributes & ~MaximumAttributes) != 0)
         {
-            throw new InvalidDataException("Only the three low GPT attribute bits may be set.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Only the three low GPT attribute bits may be set."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (partition.Name.Contains('\0'))
         {
-            throw new InvalidDataException("A GPT partition name may not contain an embedded NUL character.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A GPT partition name may not contain an embedded NUL character."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (Encoding.Unicode.GetByteCount(partition.Name) > 72)
         {
-            throw new InvalidDataException("A GPT partition name exceeds the 72-byte UTF-16 field.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A GPT partition name exceeds the 72-byte UTF-16 field."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 
@@ -303,7 +305,7 @@ internal static class GptTableWriter
         {
             if (ordered[index].FirstLba <= ordered[index - 1].LastLba)
             {
-                throw new InvalidDataException("Created GPT partitions overlap.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Created GPT partitions overlap."), FirmwareErrorCodes.FileSystemCorrupted);
             }
         }
     }
@@ -327,56 +329,56 @@ internal static class GptTableWriter
         var blockCount = table.BlockCount;
         if (blockSize is < 512 or > 65536 || (blockSize & (blockSize - 1)) != 0)
         {
-            throw new InvalidDataException("The GPT block size must be a power of two from 512 through 65536.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT block size must be a power of two from 512 through 65536."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (blockCount < 6 || blockCount > (ulong)long.MaxValue / (uint)blockSize)
         {
-            throw new InvalidDataException("The GPT block count is below the minimum geometry or exceeds addressable capacity.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT block count is below the minimum geometry or exceeds addressable capacity."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.DiskId == Guid.Empty)
         {
-            throw new InvalidDataException("The GPT disk identifier must not be empty.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT disk identifier must not be empty."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.HeaderSize is < MinimumHeaderSize or > 65536 || table.HeaderSize > blockSize)
         {
-            throw new InvalidDataException("The GPT header size is outside the block.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header size is outside the block."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.PartitionEntryCount is 0 or > MaximumEntries)
         {
-            throw new InvalidDataException("The GPT entry count must be between 1 and 65536.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT entry count must be between 1 and 65536."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.PartitionEntrySize is < 128 or > MaximumEntrySize
             || (table.PartitionEntrySize & (table.PartitionEntrySize - 1)) != 0)
         {
-            throw new InvalidDataException("The GPT entry size must be a power of two from 128 through 4096.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT entry size must be a power of two from 128 through 4096."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var arrayBytes = checked((ulong)table.PartitionEntryCount * table.PartitionEntrySize);
         if (arrayBytes > MaximumArrayBytes)
         {
-            throw new InvalidDataException("The GPT entry array exceeds the supported metadata limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT entry array exceeds the supported metadata limit."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var arrayBlocks = (arrayBytes + (uint)blockSize - 1) / (uint)blockSize;
         var reservedBlocks = (Math.Max(arrayBytes, MinimumReservedArrayBytes) + (uint)blockSize - 1) / (uint)blockSize;
         if (reservedBlocks >= blockCount - 1)
         {
-            throw new InvalidDataException("The GPT capacity cannot reserve both metadata areas.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT capacity cannot reserve both metadata areas."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.FirstUsableLba < 2 + reservedBlocks || table.LastUsableLba > blockCount - 2 - reservedBlocks
             || table.FirstUsableLba > table.LastUsableLba)
         {
-            throw new InvalidDataException("The GPT usable range does not reserve both metadata areas.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT usable range does not reserve both metadata areas."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.PrimaryEntryArrayLba < 2 || table.PrimaryEntryArrayLba >= blockCount
             || arrayBlocks > blockCount - table.PrimaryEntryArrayLba
             || table.PrimaryEntryArrayLba + arrayBlocks > table.FirstUsableLba)
         {
-            throw new InvalidDataException("The GPT primary entry array overlaps the usable storage.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT primary entry array overlaps the usable storage."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (table.BackupEntryArrayLba <= table.LastUsableLba || table.BackupEntryArrayLba >= blockCount
             || arrayBlocks > blockCount - table.BackupEntryArrayLba
             || table.BackupEntryArrayLba + arrayBlocks > blockCount - 1)
         {
-            throw new InvalidDataException("The GPT backup entry array overlaps the usable storage or the backup header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT backup entry array overlaps the usable storage or the backup header."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var ids = new HashSet<Guid>();
@@ -386,7 +388,7 @@ internal static class GptTableWriter
             ValidateEntryShape(partition, table.FirstUsableLba, table.LastUsableLba);
             if (partition.Index < 0 || partition.Index >= (int)table.PartitionEntryCount || !slots.Add(partition.Index))
             {
-                throw new InvalidDataException("A GPT partition carries an out-of-range or duplicated slot index.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A GPT partition carries an out-of-range or duplicated slot index."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             if (!ids.Add(partition.Id))
             {

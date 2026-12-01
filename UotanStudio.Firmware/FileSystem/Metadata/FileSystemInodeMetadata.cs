@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.FileSystem.Metadata;
 
 /// <summary>A filesystem timestamp independent of the host clock range and precision.
@@ -12,7 +15,7 @@ public sealed record FileSystemTimestamp(long Seconds, uint Nanoseconds)
     {
         if (Nanoseconds >= 1_000_000_000)
         {
-            throw new InvalidDataException("Filesystem timestamp nanoseconds exceed one second.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem timestamp nanoseconds exceed one second."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 }

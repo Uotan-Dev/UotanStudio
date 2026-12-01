@@ -1,7 +1,9 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
 
@@ -72,7 +74,7 @@ internal static class KdzExtractor
         var headerType = magic.SequenceEqual(DzConstants.KdzHeaderV0) ? 0
             : magic.SequenceEqual(DzConstants.KdzHeaderV1) ? 1
             : magic.SequenceEqual(DzConstants.KdzHeaderV2) ? 2
-            : throw new InvalidDataException("Unsupported KDZ file format.");
+            : throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported KDZ file format."), FirmwareErrorCodes.UnsupportedFormat);
 
         var partitions = new List<KdzPartition>();
         var tableLimit = fs.Length;
@@ -81,7 +83,7 @@ internal static class KdzExtractor
             cancellationToken.ThrowIfCancellationRequested();
             if (fs.Position >= tableLimit)
             {
-                throw new InvalidDataException("The KDZ partition table has no end marker.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The KDZ partition table has no end marker."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var next = br.ReadByte();
@@ -89,7 +91,7 @@ internal static class KdzExtractor
             {
                 if (partitions.Count == 0)
                 {
-                    throw new InvalidDataException("The KDZ partition table is empty.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The KDZ partition table is empty."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 break;
@@ -103,25 +105,25 @@ internal static class KdzExtractor
 
             if (partitions.Count >= 65536 || tableLimit - fs.Position < KdzHeader.Size)
             {
-                throw new InvalidDataException("The KDZ partition table is truncated or exceeds its entry limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The KDZ partition table is truncated or exceeds its entry limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var buf = br.ReadBytes(KdzHeader.Size);
             if (buf.Length < KdzHeader.Size)
             {
-                throw new InvalidDataException("The KDZ partition table is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The KDZ partition table is truncated."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var header = KdzHeader.FromBytes(buf);
             if (header.Offset > (ulong)fs.Length || header.Length > (ulong)fs.Length - header.Offset)
             {
-                throw new InvalidDataException("A KDZ partition exceeds the input bounds.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A KDZ partition exceeds the input bounds."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             tableLimit = Math.Min(tableLimit, (long)header.Offset);
             if (fs.Position > tableLimit)
             {
-                throw new InvalidDataException("The KDZ partition table overlaps partition data.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The KDZ partition table overlaps partition data."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             partitions.Add(new KdzPartition

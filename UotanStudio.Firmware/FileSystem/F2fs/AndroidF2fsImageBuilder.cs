@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Native;
 
 namespace UotanStudio.Firmware.FileSystem.F2fs;
@@ -79,7 +81,7 @@ internal static class AndroidF2fsImageBuilder
         }
         if (enableCompression && compressionAlgorithm != CompressionAlgorithm.Lz4)
         {
-            throw new NotSupportedException("The native Android F2FS profile currently supports only LZ4 compression.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("The native Android F2FS profile currently supports only LZ4 compression."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (!mountPoint.StartsWith('/') || mountPoint.Contains("..", StringComparison.Ordinal))
         {

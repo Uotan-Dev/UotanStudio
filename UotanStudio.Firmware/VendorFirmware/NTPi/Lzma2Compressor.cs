@@ -1,6 +1,8 @@
-﻿using System.Text;
+using System.Text;
 using UotanStudio.Compress.Codecs.Lzma;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.VendorFirmware.NTPi.Models;
 
 namespace UotanStudio.Firmware.VendorFirmware.NTPi;
@@ -84,7 +86,7 @@ public interface ILzma2Compressor
         var parsed = StructHelper.ReadNtDecompressHeader(header);
         if (!parsed.IsValid())
         {
-            throw new InvalidDataException("Invalid NTDECOMP header in legacy decompression fallback.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid NTDECOMP header in legacy decompression fallback."), FirmwareErrorCodes.UnsupportedFormat);
         }
         if (parsed.OriginalSize > (ulong)maximumOutputBytes)
         {
@@ -180,7 +182,7 @@ public interface ILzma2Compressor
         }
         if (input.ReadByte() != -1)
         {
-            throw new InvalidDataException("Input contains data beyond the declared original size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Input contains data beyond the declared original size."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var result = Compress(buffer.ToArray(), originalSize);

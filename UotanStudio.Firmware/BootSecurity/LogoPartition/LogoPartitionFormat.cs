@@ -2,7 +2,9 @@ using System.Buffers.Binary;
 using Sdcb.SimdCodecs;
 using Sdcb.SimdCodecs.Abstractions;
 using Sdcb.SimdCodecs.Bmp;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.LogoPartition;
 
@@ -277,7 +279,7 @@ public static class LogoPartitionFormat
         var length = input.Length;
         if (length > MaximumFileBytes)
         {
-            throw new InvalidDataException("Logo partition exceeds the supported file-size limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Logo partition exceeds the supported file-size limit."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var headerLength = (int)Math.Min(length, 64 * 1024);
@@ -287,7 +289,7 @@ public static class LogoPartitionFormat
         var kind = Detect(header);
         if (kind == LogoPartitionKind.Unknown)
         {
-            throw new InvalidDataException("No supported logo partition magic was found.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("No supported logo partition magic was found."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return kind switch
@@ -594,7 +596,7 @@ public static class LogoPartitionFormat
             if (width == 0 || height == 0 || width > int.MaxValue || height > int.MaxValue ||
                 (long)width * height > MaximumPixels || type > 1)
             {
-                throw new InvalidDataException("SPLASH!! frame declares unsupported dimensions or encoding.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("SPLASH!! frame declares unsupported dimensions or encoding."), FirmwareErrorCodes.SignatureInvalid);
             }
 
             var payloadOffset = cursor + SplashHeaderSize;
@@ -602,7 +604,7 @@ public static class LogoPartitionFormat
             FileExtraction.ValidateRange(payloadOffset, payloadSize, length, "SPLASH!! payload");
             if (payloadSize > MaximumEntryBytes)
             {
-                throw new InvalidDataException("SPLASH!! payload exceeds the decode budget.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("SPLASH!! payload exceeds the decode budget."), FirmwareErrorCodes.SignatureInvalid);
             }
 
             var index = entries.Count;
@@ -677,7 +679,7 @@ public static class LogoPartitionFormat
 
         if (frames.Count == 0)
         {
-            throw new InvalidDataException("Oplus splash table lists no frames.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Oplus splash table lists no frames."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var entries = new List<LogoPartitionEntry>();
@@ -793,13 +795,13 @@ public static class LogoPartitionFormat
     {
         if (length <= GuoKeJpegOffset)
         {
-            throw new InvalidDataException("GuoKe logo container has no JPEG payload.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("GuoKe logo container has no JPEG payload."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var jpegSize = length - GuoKeJpegOffset;
         if (jpegSize > MaximumEntryBytes)
         {
-            throw new InvalidDataException("GuoKe JPEG payload exceeds the decode budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("GuoKe JPEG payload exceeds the decode budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var metadata = new Dictionary<string, string>
@@ -820,7 +822,7 @@ public static class LogoPartitionFormat
     {
         if (entry.DataSize > MaximumEntryBytes || entry.DataSize > int.MaxValue)
         {
-            throw new InvalidDataException("Logo entry exceeds the decode budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Logo entry exceeds the decode budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var data = new byte[(int)entry.DataSize];
@@ -829,12 +831,12 @@ public static class LogoPartitionFormat
         cancellationToken.ThrowIfCancellationRequested();
         if (entry.Encoding == LogoEntryEncoding.BmpFile && !HasBmpMagic(data))
         {
-            throw new InvalidDataException("Logo block does not start with a BMP file header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Logo block does not start with a BMP file header."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         if (entry.Encoding == LogoEntryEncoding.Png && !HasPngMagic(data))
         {
-            throw new InvalidDataException("Logo block does not start with a PNG file header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Logo block does not start with a PNG file header."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return data;
@@ -848,7 +850,7 @@ public static class LogoPartitionFormat
         var expected = checked(pixels * 3);
         if (expected > MaximumEntryBytes || expected > int.MaxValue)
         {
-            throw new InvalidDataException("SPLASH!! frame exceeds the decode budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SPLASH!! frame exceeds the decode budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var bgr = new byte[(int)expected];
@@ -856,7 +858,7 @@ public static class LogoPartitionFormat
         {
             if (payload.Length < bgr.Length)
             {
-                throw new InvalidDataException("Raw SPLASH!! payload is shorter than its declared raster.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Raw SPLASH!! payload is shorter than its declared raster."), FirmwareErrorCodes.SignatureInvalid);
             }
 
             payload.AsSpan(0, bgr.Length).CopyTo(bgr);
@@ -888,7 +890,7 @@ public static class LogoPartitionFormat
         if (entry.Width <= 0 || entry.Height <= 0 || entry.Width > MaximumPixels || entry.Height > MaximumPixels ||
             (long)entry.Width * entry.Height > MaximumPixels)
         {
-            throw new InvalidDataException("Planar RLE8 frame declares unsupported dimensions.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Planar RLE8 frame declares unsupported dimensions."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var payload = ReadStoredImage(input, entry, cancellationToken);
@@ -896,7 +898,7 @@ public static class LogoPartitionFormat
         var components = checked(pixels * 3);
         if (components > MaximumEntryBytes || components > int.MaxValue)
         {
-            throw new InvalidDataException("Planar RLE8 frame exceeds the output budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Planar RLE8 frame exceeds the output budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         // The payload is one continuous run-length stream of RGB components: every pixel stores
@@ -919,7 +921,7 @@ public static class LogoPartitionFormat
                 {
                     if (source + 2 > payload.Length)
                     {
-                        throw new InvalidDataException("Planar RLE8 payload ended before all pixels were decoded.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Planar RLE8 payload ended before all pixels were decoded."), FirmwareErrorCodes.SignatureInvalid);
                     }
 
                     runValue = payload[source];
@@ -953,7 +955,7 @@ public static class LogoPartitionFormat
             {
                 if (source + 3 > payload.Length)
                 {
-                    throw new InvalidDataException("Truncated RLE24 repeat segment.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Truncated RLE24 repeat segment."), FirmwareErrorCodes.SignatureInvalid);
                 }
 
                 var repeat = count - 128;
@@ -970,7 +972,7 @@ public static class LogoPartitionFormat
                 var literal = checked(count * 3);
                 if (source + literal > payload.Length)
                 {
-                    throw new InvalidDataException("Truncated RLE24 literal segment.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Truncated RLE24 literal segment."), FirmwareErrorCodes.SignatureInvalid);
                 }
 
                 var copy = Math.Min(literal, destination.Length - target);
@@ -988,7 +990,7 @@ public static class LogoPartitionFormat
         var fileSize = checked(BmpHeaderSize + pixelBytes);
         if (fileSize > MaximumEntryBytes || fileSize > int.MaxValue)
         {
-            throw new InvalidDataException("Decoded BMP exceeds the output budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Decoded BMP exceeds the output budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         // DecodeBgrFrame and DecodePlanarRle8Frame produce top-row-first, tightly packed BGR rows.
@@ -1094,7 +1096,7 @@ public static class LogoPartitionFormat
             }
         }
 
-        throw new InvalidDataException("The detected logo magic is no longer present in the header.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("The detected logo magic is no longer present in the header."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset) =>

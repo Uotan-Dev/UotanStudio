@@ -2,10 +2,12 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Sparse;
 
@@ -81,7 +83,7 @@ public static class SparseChunkSplitter
             RegexOptions.CultureInvariant);
         if (!match.Success)
         {
-            throw new InvalidDataException("Expected a .sparsechunk.NNN member of a split image set.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Expected a .sparsechunk.NNN member of a split image set."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var prefix = name[..match.Index];
         var width = match.Groups[1].Value.Length;
@@ -118,7 +120,7 @@ public static class SparseChunkSplitter
 
             if (members.Count > MaximumParts)
             {
-                throw new InvalidDataException("Too many sparsechunk pieces.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Too many sparsechunk pieces."), FirmwareErrorCodes.FileSystemCorrupted);
             }
         }
 
@@ -160,7 +162,7 @@ public static class SparseChunkSplitter
             ValidateSparseGeometry(parts);
             return new SparseChunkSet(SparseChunkVariant.SelfContainedSparse, parts, total);
         }
-        throw new InvalidDataException("Sparsechunk pieces mix self-contained sparse images and raw slices.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("Sparsechunk pieces mix self-contained sparse images and raw slices."), FirmwareErrorCodes.FileSystemCorrupted);
     }
 
     /// <summary>Merges a validated set into one image, publishing through a temporary file.
@@ -252,7 +254,7 @@ public static class SparseChunkSplitter
         var length = new FileInfo(source).Length;
         if (length == 0)
         {
-            throw new InvalidDataException("A zero-length image has nothing to split.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A zero-length image has nothing to split."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (HasSparseMagic(source))
         {
@@ -262,7 +264,7 @@ public static class SparseChunkSplitter
         var pieceCount = (length - 1) / chunkSizeBytes + 1;
         if (pieceCount > MaximumParts)
         {
-            throw new InvalidDataException("The split would produce more than 4096 pieces.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The split would produce more than 4096 pieces."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return Task.Run(() => SplitPieces(source, root, chunkSizeBytes, length, cancellationToken), cancellationToken);
@@ -335,14 +337,14 @@ public static class SparseChunkSplitter
             }
             if (checked((ulong)header.TotalBlocks * header.BlockSize) > (ulong)MaximumBytes)
             {
-                throw new InvalidDataException("Sparsechunk logical image exceeds the supported merge limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sparsechunk logical image exceeds the supported merge limit."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             first ??= header;
             if (header.BlockSize != first.Value.BlockSize || header.TotalBlocks != first.Value.TotalBlocks
                 || header.ChunkHeaderSize != first.Value.ChunkHeaderSize
                 || header.FileHeaderSize != first.Value.FileHeaderSize)
             {
-                throw new InvalidDataException("Sparsechunk pieces do not declare a common sparse geometry.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sparsechunk pieces do not declare a common sparse geometry."), FirmwareErrorCodes.FileSystemCorrupted);
             }
         }
     }
@@ -369,7 +371,7 @@ public static class SparseChunkSplitter
                         var length = input.Length;
                         if (length <= 0 || length > MaximumBytes - processed)
                         {
-                            throw new InvalidDataException("The sparsechunk length changed after inspection.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("The sparsechunk length changed after inspection."), FirmwareErrorCodes.FileSystemCorrupted);
                         }
                         if (set.Parts.Count > 1 && !isLast)
                         {
@@ -501,11 +503,11 @@ public static class SparseChunkSplitter
     {
         if (startBlock < dataFrontier)
         {
-            throw new InvalidDataException("Sparsechunk pieces address overlapping logical blocks.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sparsechunk pieces address overlapping logical blocks."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (startBlock >= totalBlocks || blocks > totalBlocks - startBlock)
         {
-            throw new InvalidDataException("Sparsechunk pieces address blocks beyond the declared logical size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sparsechunk pieces address blocks beyond the declared logical size."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 }

@@ -1,10 +1,12 @@
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Editing;
 using UotanStudio.Firmware.BootSecurity.BootImage;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Workflow;
 
@@ -48,7 +50,7 @@ public sealed class RecoveryRamdiskMergeService
         recovery.ParseFile(recoveryPath);
         cancellationToken.ThrowIfCancellationRequested();
         if (source.Ramdisk.Length == 0 || recovery.Ramdisk.Length == 0)
-            throw new InvalidDataException("Both images must contain a ramdisk.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Both images must contain a ramdisk."), FirmwareErrorCodes.SignatureInvalid);
 
         var sourceRaw = Decompress(source.Ramdisk, source.Header.RamdiskCompression);
         var recoveryRaw = Decompress(recovery.Ramdisk, recovery.Header.RamdiskCompression);

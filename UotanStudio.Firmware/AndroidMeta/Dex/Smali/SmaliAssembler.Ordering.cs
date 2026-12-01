@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 using ZLinq;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
@@ -11,7 +13,7 @@ public static partial class SmaliAssembler
         {
             if (Types.Count > ushort.MaxValue || Protos.Count > ushort.MaxValue)
             {
-                throw new FormatException("DEX type and prototype tables cannot exceed 65535 entries.");
+                throw ErrorCodeTag.Tag(new FormatException("DEX type and prototype tables cannot exceed 65535 entries."), FirmwareErrorCodes.EntryInvalid);
             }
             var strings = Reorder(Strings, StringComparer.Ordinal.Compare);
             var types = Reorder(Types, StringComparer.Ordinal.Compare);
@@ -43,7 +45,7 @@ public static partial class SmaliAssembler
                 var member = handle.Kind <= 3 ? fields[handle.MemberIndex] : methods[handle.MemberIndex];
                 if (member > ushort.MaxValue)
                 {
-                    throw new FormatException("A relocated method-handle member index exceeds 16 bits.");
+                    throw ErrorCodeTag.Tag(new FormatException("A relocated method-handle member index exceeds 16 bits."), FirmwareErrorCodes.EntryInvalid);
                 }
                 handle.MemberIndex = (ushort)member;
             }
@@ -68,7 +70,7 @@ public static partial class SmaliAssembler
                     field.FieldIndex = fields[field.FieldIndex];
                     if (!fieldIndexes.Add(field.FieldIndex))
                     {
-                        throw new FormatException("A class declares the same field more than once.");
+                        throw ErrorCodeTag.Tag(new FormatException("A class declares the same field more than once."), FirmwareErrorCodes.EntryInvalid);
                     }
                 }
                 var staticOrder = cls.StaticFields.Select((field, index) => (field.FieldIndex, index))
@@ -90,7 +92,7 @@ public static partial class SmaliAssembler
                     method.MethodIndex = methods[method.MethodIndex];
                     if (!methodIndexes.Add(method.MethodIndex))
                     {
-                        throw new FormatException("A class declares the same method more than once.");
+                        throw ErrorCodeTag.Tag(new FormatException("A class declares the same method more than once."), FirmwareErrorCodes.EntryInvalid);
                     }
                 }
                 cls.DirectMethods.Sort((left, right) => left.MethodIndex.CompareTo(right.MethodIndex));
@@ -222,7 +224,7 @@ public static partial class SmaliAssembler
             {
                 if (!definitions.TryAdd(state.Definition.TypeIndex, state.Definition))
                 {
-                    throw new FormatException("Duplicate class definition.");
+                    throw ErrorCodeTag.Tag(new FormatException("Duplicate class definition."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
             var result = new List<ClassDefinition>();
@@ -248,7 +250,7 @@ public static partial class SmaliAssembler
                     }
                     if (!visiting.Add(cls.TypeIndex))
                     {
-                        throw new FormatException("Cyclic class or interface dependency.");
+                        throw ErrorCodeTag.Tag(new FormatException("Cyclic class or interface dependency."), FirmwareErrorCodes.EntryInvalid);
                     }
                     pending.Push((cls, true));
                     foreach (var dependency in cls.InterfaceTypeIndices.Prepend(cls.SuperclassIndex).Reverse())

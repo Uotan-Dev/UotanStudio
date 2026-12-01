@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex;
 
@@ -96,7 +98,7 @@ internal static class InstructionDecoder
     {
         if ((index & 1) != 0 || raw.Length - index < (ident == 0x0200 ? 2 : 4))
         {
-            throw new InvalidDataException("A DEX payload must be aligned to four bytes and contain its complete header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A DEX payload must be aligned to four bytes and contain its complete header."), FirmwareErrorCodes.EntryInvalid);
         }
         var required = ident switch
         {
@@ -106,7 +108,7 @@ internal static class InstructionDecoder
         };
         if (required > raw.Length - index || ident == 0x0300 && raw[index + 1] is not (1 or 2 or 4 or 8))
         {
-            throw new InvalidDataException("The DEX payload exceeds the instruction stream or has an invalid element width.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The DEX payload exceeds the instruction stream or has an invalid element width."), FirmwareErrorCodes.EntryInvalid);
         }
         switch (ident)
         {
@@ -116,7 +118,7 @@ internal static class InstructionDecoder
                     var firstKey = (int)((uint)(raw[index + 2] | (raw[index + 3] << 16)));
                     if (size > 0 && (long)firstKey + size - 1 > int.MaxValue)
                     {
-                        throw new InvalidDataException("The packed-switch key range exceeds a signed 32-bit integer.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The packed-switch key range exceeds a signed 32-bit integer."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var targets = new int[size];
                     for (var i = 0; i < size; i++)
@@ -143,7 +145,7 @@ internal static class InstructionDecoder
                         keys[i] = (int)((uint)(raw[index + 2 + i * 2] | (raw[index + 3 + i * 2] << 16)));
                         if (i > 0 && keys[i] <= keys[i - 1])
                         {
-                            throw new InvalidDataException("Sparse-switch keys must be strictly increasing.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("Sparse-switch keys must be strictly increasing."), FirmwareErrorCodes.EntryInvalid);
                         }
                         targets[i] = (int)((uint)(raw[index + 2 + size * 2 + i * 2] | (raw[index + 3 + size * 2 + i * 2] << 16)));
                     }
@@ -331,7 +333,7 @@ internal static class InstructionDecoder
     {
         if (count > 5)
         {
-            throw new InvalidDataException("A fixed DEX register list cannot contain more than five words.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A fixed DEX register list cannot contain more than five words."), FirmwareErrorCodes.EntryInvalid);
         }
         ReadOnlySpan<int> registers = [c, d, e, f, g];
         return registers[..count].ToArray();

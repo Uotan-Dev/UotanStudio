@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;
 
@@ -59,7 +61,7 @@ internal static partial class VdexFile
         var layout = Parse(input, cancellationToken);
         if (layout.Entries.Count == 0)
         {
-            throw new NotSupportedException("This VDEX contains no exportable DEX section.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("This VDEX contains no exportable DEX section."), FirmwareErrorCodes.EntryInvalid);
         }
         var temporary = TempFileHelper.CreateAdjacentPath(destination);
         Directory.CreateDirectory(temporary);
@@ -99,7 +101,7 @@ internal static partial class VdexFile
             }
             if (layout.Version == 6 && quickCursor != layout.QuickSize)
             {
-                throw new InvalidDataException("Unused VDEX quickening records.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Unused VDEX quickening records."), FirmwareErrorCodes.EntryInvalid);
             }
             cancellationToken.ThrowIfCancellationRequested();
             Directory.Move(temporary, destination);
@@ -130,15 +132,15 @@ internal static partial class VdexFile
         var layout = Parse(template, cancellationToken);
         if (layout.Entries.Count == 0)
         {
-            throw new NotSupportedException("This VDEX contains no exportable DEX section.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("This VDEX contains no exportable DEX section."), FirmwareErrorCodes.EntryInvalid);
         }
         if (layout.Version is 19 or 21)
         {
-            throw new NotSupportedException("VDEX 019/021 rebuilding is not supported; export standard DEX for recompilation.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("VDEX 019/021 rebuilding is not supported; export standard DEX for recompilation."), FirmwareErrorCodes.EntryInvalid);
         }
         if (dexPaths.Count != layout.Entries.Count)
         {
-            throw new InvalidDataException("Replacement count differs from the template.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Replacement count differs from the template."), FirmwareErrorCodes.EntryInvalid);
         }
         var destination = Path.GetFullPath(outputPath);
         var temporary = TempFileHelper.CreateAdjacentPath(destination);
@@ -155,7 +157,7 @@ internal static partial class VdexFile
                     using var source = File.OpenRead(dexPaths[i]);
                     if (source.Length > uint.MaxValue || total + source.Length > uint.MaxValue)
                     {
-                        throw new InvalidDataException("VDEX DEX section exceeds UInt32.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("VDEX DEX section exceeds UInt32."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var start = headerSize + total;
                     output.Position = start;
@@ -195,7 +197,7 @@ internal static partial class VdexFile
         data.Read(0, magic);
         if (!magic[..4].SequenceEqual("vdex"u8))
         {
-            throw new InvalidDataException("Not a VDEX container.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Not a VDEX container."), FirmwareErrorCodes.EntryInvalid);
         }
         if (magic[4..].SequenceEqual("019\0"u8) || magic[4..].SequenceEqual("021\0"u8))
         {
@@ -204,12 +206,12 @@ internal static partial class VdexFile
         var version = magic[4..].SequenceEqual("006\0"u8) ? 6 : magic[4..].SequenceEqual("010\0"u8) ? 10 : 0;
         if (version == 0)
         {
-            throw new NotSupportedException("Only VDEX 006 and 010 are supported; other versions require different layouts.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Only VDEX 006 and 010 are supported; other versions require different layouts."), FirmwareErrorCodes.EntryInvalid);
         }
         var count = data.U32(8);
         if (count is 0 or > 4096)
         {
-            throw new InvalidDataException("VDEX DEX count is outside the supported resource limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX DEX count is outside the supported resource limit."), FirmwareErrorCodes.EntryInvalid);
         }
         var start = 24 + 4L * count;
         var dexEnd = start + data.U32(12);
@@ -217,7 +219,7 @@ internal static partial class VdexFile
         var quickSize = data.U32(20);
         if (quickStart + quickSize != input.Length)
         {
-            throw new InvalidDataException("VDEX section lengths do not match its file length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX section lengths do not match its file length."), FirmwareErrorCodes.EntryInvalid);
         }
         var entries = new List<VdexEntry>((int)count);
         for (var i = 0; i < count; i++)
@@ -226,7 +228,7 @@ internal static partial class VdexFile
             var size = data.U32(start + 32);
             if (size < 112 || size > dexEnd - start)
             {
-                throw new InvalidDataException("DEX extends beyond its VDEX section.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DEX extends beyond its VDEX section."), FirmwareErrorCodes.EntryInvalid);
             }
             new ArtData(input, start, size, token).ValidateDex();
             entries.Add(new VdexEntry(start, size, data.U32(24 + 4L * i)));
@@ -234,7 +236,7 @@ internal static partial class VdexFile
         }
         if (start != dexEnd)
         {
-            throw new InvalidDataException("VDEX DEX count and section size disagree.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX DEX count and section size disagree."), FirmwareErrorCodes.EntryInvalid);
         }
         if (version == 10 && quickSize != 0)
         {
@@ -247,7 +249,7 @@ internal static partial class VdexFile
                 var next = i == count ? indexStart : quick.U32(indexStart + 4L * i);
                 if (next < previous || next > indexStart || (next - previous) % 8 != 0)
                 {
-                    throw new InvalidDataException("Invalid VDEX 010 quickening index tables.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid VDEX 010 quickening index tables."), FirmwareErrorCodes.EntryInvalid);
                 }
                 previous = (uint)next;
             }
@@ -268,7 +270,7 @@ internal static partial class VdexFile
         var end = index + 1 == count ? indexStart : quick.U32(indexStart + 4L * (index + 1));
         if ((end - start) / 8 > 1_000_000)
         {
-            throw new InvalidDataException("VDEX 010 method count exceeds the resource limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX 010 method count exceeds the resource limit."), FirmwareErrorCodes.EntryInvalid);
         }
         for (; start < end; start += 8)
         {
@@ -276,12 +278,12 @@ internal static partial class VdexFile
             long at = quick.U32(start + 4);
             if (at > dataEnd - 4L)
             {
-                throw new InvalidDataException("VDEX 010 quickening blob overlaps its tables.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("VDEX 010 quickening blob overlaps its tables."), FirmwareErrorCodes.EntryInvalid);
             }
             var size = quick.U32(at);
             if ((size & 1) != 0 || at + 4 + size > dataEnd || !result.TryAdd(code, (at + 4, at + 4 + size)))
             {
-                throw new InvalidDataException("Invalid or duplicate VDEX 010 quickening blob.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or duplicate VDEX 010 quickening blob."), FirmwareErrorCodes.EntryInvalid);
             }
         }
         return result;
@@ -295,7 +297,7 @@ internal static partial class VdexFile
             var count = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(size, buffer.Length)), token).ConfigureAwait(false);
             if (count == 0)
             {
-                throw new InvalidDataException("Truncated ART input.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Truncated ART input."), FirmwareErrorCodes.EntryInvalid);
             }
             await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
             size -= count;

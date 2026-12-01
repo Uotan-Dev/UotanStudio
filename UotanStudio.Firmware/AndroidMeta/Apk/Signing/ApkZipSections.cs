@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 
@@ -28,14 +30,14 @@ public readonly record struct ApkZipSections(
     {
         if (!stream.CanSeek)
         {
-            throw new InvalidDataException("APK stream must be seekable to locate the ZIP sections. APK 流必须可定位才能解析 ZIP 区段。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("APK stream must be seekable to locate the ZIP sections."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var maximumEocdSize = 22 + 0xFFFF;
         var scanLength = (long)Math.Min(maximumEocdSize, stream.Length);
         if (scanLength < 22)
         {
-            throw new InvalidDataException("File is too small to contain a ZIP EOCD record. 文件过小，无法包含 ZIP EOCD 记录。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("File is too small to contain a ZIP EOCD record."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var windowOffset = stream.Length - scanLength;
@@ -63,7 +65,7 @@ public readonly record struct ApkZipSections(
             var centralDirectorySize = BinaryPrimitives.ReadUInt32LittleEndian(window.AsSpan(candidate + 12, 4));
             if (centralDirectoryOffset == 0xFFFFFFFF || centralDirectorySize == 0xFFFFFFFF)
             {
-                throw new InvalidDataException("ZIP64 archives are not supported for APK signing. APK 签名不支持 ZIP64 容器。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("ZIP64 archives are not supported for APK signing."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var sections = new ApkZipSections(
@@ -75,7 +77,7 @@ public readonly record struct ApkZipSections(
             return sections;
         }
 
-        throw new InvalidDataException("ZIP EOCD record not found; the file is not a valid APK container. 未找到 ZIP EOCD 记录；文件不是有效的 APK 容器。");
+        throw ErrorCodeTag.Tag(new InvalidDataException("ZIP EOCD record not found; the file is not a valid APK container."), FirmwareErrorCodes.EntryInvalid);
     }
 
     /// <summary>

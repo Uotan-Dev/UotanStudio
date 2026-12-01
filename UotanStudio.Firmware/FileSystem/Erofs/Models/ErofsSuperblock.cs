@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
 
@@ -474,7 +476,7 @@ internal sealed class ErofsSuperblock
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[OffsetMagic..]) != Magic)
         {
-            throw new FormatException("Invalid EROFS superblock magic.");
+            throw ErrorCodeTag.Tag(new FormatException("Invalid EROFS superblock magic."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var has48Bit = (BinaryPrimitives.ReadUInt32LittleEndian(data[OffsetFeatureIncompat..]) & Incompat48Bit) != 0;

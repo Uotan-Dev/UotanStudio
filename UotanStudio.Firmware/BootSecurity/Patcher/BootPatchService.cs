@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Editing;
 using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage;
@@ -11,6 +12,7 @@ using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
 using UotanStudio.Firmware.BootSecurity.Workflow;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher;
@@ -111,10 +113,10 @@ public sealed class BootPatchService
                 ?? "The selected file is not a supported Magisk, KernelSU, APatch, KernelPatch or kernel image package.");
         var mode = ResolvePatchMode(detection, options.Mode);
         if (detection.Kind == BootPatchKind.APatch && !APatchSuperKey.IsValid(options.SuperPassword))
-            throw new InvalidDataException("APatch SuperKey must be 8-63 characters and contain both a letter and a digit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("APatch SuperKey must be 8-63 characters and contain both a letter and a digit."), FirmwareErrorCodes.SignatureInvalid);
         if ((detection.Kind == BootPatchKind.KernelPatch || mode == BootPatchMode.Kpm)
             && string.IsNullOrWhiteSpace(options.SuperPassword))
-            throw new InvalidDataException("The KernelPatch package requires a non-empty SuperKey.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The KernelPatch package requires a non-empty SuperKey."), FirmwareErrorCodes.SignatureInvalid);
         var arch = options.Architecture is { Length: > 0 } selected && detection.Architectures.Contains(selected, StringComparer.OrdinalIgnoreCase)
             ? selected : detection.Architectures[0];
         using var parser = new BootImageParser();
@@ -137,23 +139,23 @@ public sealed class BootPatchService
         if (mode == BootPatchMode.Lkm && detection.Kind == BootPatchKind.KernelSu)
         {
             if (parser.Kernel.Length == 0)
-                throw new InvalidDataException("The boot image does not contain a kernel.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The boot image does not contain a kernel."), FirmwareErrorCodes.SignatureInvalid);
             var kernelForVersion = parser.Header.KernelCompression == CompressionType.None
                 ? parser.Kernel
                 : BootCompressor.TryDecompress(parser.Kernel, parser.Header.KernelCompression)
-                    ?? throw new InvalidDataException("The boot kernel compression is unsupported or corrupt.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("The boot kernel compression is unsupported or corrupt."), FirmwareErrorCodes.SignatureInvalid);
             bootKmi = KernelVersionExtractor.ExtractKmi(kernelForVersion);
             if (string.IsNullOrWhiteSpace(bootKmi))
-                throw new InvalidDataException("Unable to determine the boot kernel KMI.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Unable to determine the boot kernel KMI."), FirmwareErrorCodes.SignatureInvalid);
             if (detection.Kmis is not { Count: > 0 })
-                throw new InvalidDataException("KernelSU package does not contain any KMI-specific modules.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KernelSU package does not contain any KMI-specific modules."), FirmwareErrorCodes.SignatureInvalid);
             kernelSuKmi = string.IsNullOrWhiteSpace(options.KernelSuKmi) ? bootKmi : options.KernelSuKmi.Trim();
             if (!detection.Kmis.Contains(kernelSuKmi, StringComparer.OrdinalIgnoreCase))
                 throw new InvalidDataException($"KernelSU package does not contain a module for KMI '{kernelSuKmi}'.");
         }
         if (parser.Ramdisk.Length == 0 && detection.Kind is not (BootPatchKind.APatch or BootPatchKind.KernelPatch)
             && mode is not (BootPatchMode.Gki or BootPatchMode.Kpm))
-            throw new InvalidDataException("The boot image has no ramdisk to patch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The boot image has no ramdisk to patch."), FirmwareErrorCodes.SignatureInvalid);
         var changes = new List<string>();
 
         var patchedKernel = parser.Kernel;
@@ -161,13 +163,13 @@ public sealed class BootPatchService
         if (mode == BootPatchMode.Gki)
         {
             if (parser.Kernel.Length == 0)
-                throw new InvalidDataException("The boot image does not contain a kernel to replace.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The boot image does not contain a kernel to replace."), FirmwareErrorCodes.SignatureInvalid);
             if (parser.Header.HeaderVersion == BootImageVersion.V1)
             {
                 var rawStock = parser.Header.KernelCompression == CompressionType.None
                     ? parser.Kernel
                     : BootCompressor.TryDecompress(parser.Kernel, parser.Header.KernelCompression)
-                        ?? throw new InvalidDataException("The boot kernel compression is unsupported or corrupt.");
+                        ?? throw ErrorCodeTag.Tag(new InvalidDataException("The boot kernel compression is unsupported or corrupt."), FirmwareErrorCodes.SignatureInvalid);
                 SplitEmbeddedKernelDtb(parser, rawStock, out _, out kernelDtb);
             }
 
@@ -193,11 +195,11 @@ public sealed class BootPatchService
             || mode == BootPatchMode.Kpm)
         {
             var kpimg = await ReadPackageEntryAsync(packagePath, detection, arch, "kpimg", cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidDataException("The selected KernelPatch package has no kpimg for the selected architecture.");
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("The selected KernelPatch package has no kpimg for the selected architecture."), FirmwareErrorCodes.SignatureInvalid);
             var rawKernel = parser.Header.KernelCompression == CompressionType.None
                 ? parser.Kernel
                 : BootCompressor.TryDecompress(parser.Kernel, parser.Header.KernelCompression)
-                    ?? throw new InvalidDataException("The boot kernel compression is unsupported or corrupt.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("The boot kernel compression is unsupported or corrupt."), FirmwareErrorCodes.SignatureInvalid);
             var targetKernelArchitecture = BootPatchAnalyzer.DetectKernelArchitecture(rawKernel);
             if (!string.Equals(targetKernelArchitecture, "arm64", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(
@@ -215,7 +217,7 @@ public sealed class BootPatchService
             var rawKernel = parser.Header.KernelCompression == CompressionType.None
                 ? parser.Kernel
                 : BootCompressor.TryDecompress(parser.Kernel, parser.Header.KernelCompression)
-                    ?? throw new InvalidDataException("The boot kernel compression is unsupported or corrupt.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("The boot kernel compression is unsupported or corrupt."), FirmwareErrorCodes.SignatureInvalid);
             SplitEmbeddedKernelDtb(parser, rawKernel, out var kernelBody, out kernelDtb);
             var beforeKernelChanges = changes.Count;
             var patched = MagiskKernelPatcher.ApplyDetectingRootfs(kernelBody.Span, options.ForceRootfs, changes);
@@ -249,12 +251,12 @@ public sealed class BootPatchService
             var rawRamdisk = parser.Header.RamdiskCompression == CompressionType.None
                 ? parser.Ramdisk
                 : BootCompressor.TryDecompress(parser.Ramdisk, parser.Header.RamdiskCompression)
-                    ?? throw new InvalidDataException("The boot ramdisk compression is unsupported or corrupt.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("The boot ramdisk compression is unsupported or corrupt."), FirmwareErrorCodes.SignatureInvalid);
             var editor = new CpioArchiveEditor();
             using (var ramdiskStream = new MemoryStream(rawRamdisk, writable: false)) editor.Load(ramdiskStream);
             if (detection.Kind is BootPatchKind.KernelSu or BootPatchKind.KernelSuLkm
                 && (editor.Exists(".backup/.magisk") || editor.Exists("overlay.d/sbin/magisk.xz")))
-                throw new InvalidDataException("Cannot work with a Magisk patched image; restore the stock image first.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Cannot work with a Magisk patched image; restore the stock image first."), FirmwareErrorCodes.SignatureInvalid);
             var stockInit = editor.Find("init")?.Data;
             PatchFstab(editor, options, changes);
             await ApplyPackageAsync(editor, packagePath, detection, arch, options, changes, cancellationToken, kernelSuKmi, stockBootSha1).ConfigureAwait(false);
@@ -423,7 +425,7 @@ public sealed class BootPatchService
                 throw new InvalidDataException(
                     $"The KernelSU package has no verified module for KMI '{bootKmi}'.");
             if (!initStaged)
-                throw new InvalidDataException("The KernelSU package has no ksuinit payload to install.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The KernelSU package has no ksuinit payload to install."), FirmwareErrorCodes.SignatureInvalid);
         }
         var script = zip.Entries.FirstOrDefault(e => e.Name.Equals("util_functions.sh", StringComparison.OrdinalIgnoreCase) || e.Name.Equals("boot-patch.sh", StringComparison.OrdinalIgnoreCase));
         if (script is not null)
@@ -490,7 +492,7 @@ public sealed class BootPatchService
         await using var input = entry.Open();
         using var data = new MemoryStream(entry.Length > 0 && entry.Length <= int.MaxValue ? (int)entry.Length : 0);
         await input.CopyToAsync(data, ct).ConfigureAwait(false);
-        if (data.Length > max) throw new InvalidDataException("Patch entry exceeds the bounded limit.");
+        if (data.Length > max) throw ErrorCodeTag.Tag(new InvalidDataException("Patch entry exceeds the bounded limit."), FirmwareErrorCodes.SignatureInvalid);
         return data.ToArray();
     }
 
@@ -657,7 +659,7 @@ public sealed class BootPatchService
         return type == CompressionType.None
             ? payload
             : BootCompressor.TryDecompress(payload, type)
-                ?? throw new InvalidDataException("The replacement GKI kernel compression is unsupported or corrupt.");
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("The replacement GKI kernel compression is unsupported or corrupt."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     private static async Task<byte[]> ReadZipKernelEntryAsync(Stream stream, CancellationToken ct)
@@ -670,7 +672,7 @@ public sealed class BootPatchService
             return await ReadEntryBoundedAsync(entry, ct).ConfigureAwait(false);
         }
 
-        throw new InvalidDataException("The kernel package contains no kernel image entry (Image/Image.gz/zImage).");
+        throw ErrorCodeTag.Tag(new InvalidDataException("The kernel package contains no kernel image entry (Image/Image.gz/zImage)."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     private static async Task<byte[]> ReadBoundedStreamAsync(Stream stream, CancellationToken ct)
@@ -686,7 +688,7 @@ public sealed class BootPatchService
         }
 
         if (output.Length >= max && stream.ReadByte() >= 0)
-            throw new InvalidDataException("The replacement GKI kernel exceeds the bounded limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The replacement GKI kernel exceeds the bounded limit."), FirmwareErrorCodes.SignatureInvalid);
         return output.ToArray();
     }
 }

@@ -1,10 +1,12 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
 
@@ -210,12 +212,12 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
                 cancellationToken.ThrowIfCancellationRequested();
                 var name = partition.NameString;
                 if (string.IsNullOrWhiteSpace(name) || name.AsSpan().ContainsAny(PartitionNameSeparators))
-                    throw new InvalidDataException("Invalid LP partition name.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LP partition name."), FirmwareErrorCodes.FileSystemCorrupted);
                 if (selected is not null && !selected.Contains(name)) continue;
                 var target = FileExtraction.ResolvePath(outputDirectory, name + ".img");
-                if (!targets.Add(target)) throw new InvalidDataException("Duplicate LP partition output path.");
+                if (!targets.Add(target)) throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate LP partition output path."), FirmwareErrorCodes.FileSystemCorrupted);
                 if (string.Equals(target, Path.GetFullPath(filePath), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                    throw new InvalidDataException("An LP partition output cannot replace the source image.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("An LP partition output cannot replace the source image."), FirmwareErrorCodes.FileSystemCorrupted);
                 if (!options.Overwrite && File.Exists(target)) throw new IOException($"Output already exists: '{target}'.");
                 var extents = metadata.Extents.GetRange(checked((int)partition.FirstExtentIndex), checked((int)partition.NumExtents)).ToArray();
                 long length = 0;
@@ -223,10 +225,10 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
                 {
                     var bytes = checked((long)extent.NumSectors * MetadataFormat.LP_SECTOR_SIZE);
                     length = checked(length + bytes);
-                    if (length > options.MaximumOutputBytes) throw new InvalidDataException("LP partition exceeds the output budget.");
+                    if (length > options.MaximumOutputBytes) throw ErrorCodeTag.Tag(new InvalidDataException("LP partition exceeds the output budget."), FirmwareErrorCodes.FileSystemCorrupted);
                     if (extent.TargetType == MetadataFormat.LP_TARGET_TYPE_ZERO) continue;
                     if (extent.TargetType != MetadataFormat.LP_TARGET_TYPE_LINEAR || extent.TargetSource != 0)
-                        throw new InvalidDataException("LP extraction requires a supplied primary-device linear extent or a zero extent.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("LP extraction requires a supplied primary-device linear extent or a zero extent."), FirmwareErrorCodes.FileSystemCorrupted);
                     var offset = checked((long)extent.TargetData * MetadataFormat.LP_SECTOR_SIZE);
                     FileExtraction.ValidateRange(offset, bytes, image.Length, "LP extent");
                 }
@@ -234,7 +236,7 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
             }
             if (selected is not null && selected.Except(plans.Select(plan => Path.GetFileNameWithoutExtension(plan.Path)),
                     StringComparer.OrdinalIgnoreCase).Any())
-                throw new InvalidDataException("Selected LP partition does not exist in the image.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Selected LP partition does not exist in the image."), FirmwareErrorCodes.FileSystemCorrupted);
 
             var written = 0;
             var readGate = new object();
@@ -264,7 +266,7 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
                         source.Position = checked((long)extent.TargetData * MetadataFormat.LP_SECTOR_SIZE);
                         await StreamCopy.CopyExactlyAsync(source, output, length, token, 256 * 1024).ConfigureAwait(false);
                     }
-                    if (output.Position != plan.Length) throw new InvalidDataException("LP partition length mismatch.");
+                    if (output.Position != plan.Length) throw ErrorCodeTag.Tag(new InvalidDataException("LP partition length mismatch."), FirmwareErrorCodes.FileSystemCorrupted);
                 }, options.Overwrite, token).ConfigureAwait(false);
                 lock (progressGate) written++;
             }).ConfigureAwait(false);
@@ -341,13 +343,13 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
                         81920, FileOptions.Asynchronous);
                     if (part.Length != source.Length) throw new IOException($"Partition image changed during packing: '{source.Path}'.");
                     if (source.Length == 0) return;
-                    if (partition.NumExtents != 1) throw new InvalidDataException("The LP builder returned an unexpected extent layout.");
+                    if (partition.NumExtents != 1) throw ErrorCodeTag.Tag(new InvalidDataException("The LP builder returned an unexpected extent layout."), FirmwareErrorCodes.FileSystemCorrupted);
                     var extent = metadata.Extents[checked((int)partition.FirstExtentIndex)];
                     var offset = checked((long)extent.TargetData * MetadataFormat.LP_SECTOR_SIZE);
                     var extentLength = checked((long)extent.NumSectors * MetadataFormat.LP_SECTOR_SIZE);
                     FileExtraction.ValidateRange(offset, extentLength, imageLength, "Packed LP extent");
                     if (extent.TargetType != MetadataFormat.LP_TARGET_TYPE_LINEAR || extent.TargetSource != 0 || source.Length > extentLength)
-                        throw new InvalidDataException("The LP builder returned an invalid linear extent.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The LP builder returned an invalid linear extent."), FirmwareErrorCodes.FileSystemCorrupted);
                     using var target = new PositionedWriteStream(handle, offset, source.Length);
                     await StreamCopy.CopyExactlyAsync(part, target, source.Length, token, 256 * 1024).ConfigureAwait(false);
                     if (part.Length != source.Length) throw new IOException($"Partition image changed during packing: '{source.Path}'.");

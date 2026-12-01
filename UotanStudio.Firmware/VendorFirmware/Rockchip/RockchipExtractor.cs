@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Hash.RockchipCrc32;
 
@@ -62,13 +64,13 @@ internal static class RockchipExtractor
         var header = RkFwHeader.Read(reader);
         if (header.Tag != RkFwHeader.MagicRkfw || header.HeaderSize < RkFwHeader.StructSize ||
             header.HeaderSize > stream.Length || stream.Length < RkFwHeader.StructSize + 32)
-            throw new InvalidDataException("Invalid RKFW header length or magic.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid RKFW header length or magic."), FirmwareErrorCodes.UnsupportedFormat);
         CheckRegion(header.BootOffset, header.BootSize, header.HeaderSize, stream.Length - 32);
         CheckRegion(header.ImageOffset, header.ImageSize, header.HeaderSize, stream.Length - 32);
         if (header.BootSize < 4 || header.ImageSize < 2052 ||
             (header.BootOffset < (long)header.ImageOffset + header.ImageSize &&
              header.ImageOffset < (long)header.BootOffset + header.BootSize))
-            throw new InvalidDataException("Invalid or overlapping RKFW payload regions.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or overlapping RKFW payload regions."), FirmwareErrorCodes.UnsupportedFormat);
         stream.Position = header.BootOffset;
         var loaderName = reader.ReadUInt32() switch
         {
@@ -121,7 +123,7 @@ internal static class RockchipExtractor
         var templateSize = magic == RkFwHeader.MagicRkfw ? RkFwHeader.StructSize : 2048;
         var templatePath = FileExtraction.ResolvePath(outputDirectory, templateName);
         if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
-            throw new InvalidDataException("Duplicate Rockchip output paths.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate Rockchip output paths."), FirmwareErrorCodes.UnsupportedFormat);
         if (!overwrite && (File.Exists(templatePath) || paths.Any(File.Exists)))
             throw new IOException("One or more Rockchip output files already exist and overwrite is disabled.");
         FileExtraction.WriteAtomic(templatePath, output =>
@@ -165,13 +167,13 @@ internal static class RockchipExtractor
         var stream = reader.BaseStream;
         var header = RkFwHeader.Read(reader);
         if (header.HeaderSize < RkFwHeader.StructSize || header.HeaderSize > stream.Length)
-            throw new InvalidDataException("Invalid RKFW header length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid RKFW header length."), FirmwareErrorCodes.UnsupportedFormat);
         CheckRegion(header.BootOffset, header.BootSize, header.HeaderSize, stream.Length);
         CheckRegion(header.ImageOffset, header.ImageSize, header.HeaderSize, stream.Length);
         if (header.BootSize < 4 || header.ImageSize < 140 ||
             (header.BootOffset < (long)header.ImageOffset + header.ImageSize &&
              header.ImageOffset < (long)header.BootOffset + header.BootSize))
-            throw new InvalidDataException("Invalid or overlapping RKFW payload regions.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or overlapping RKFW payload regions."), FirmwareErrorCodes.UnsupportedFormat);
         ValidateRkfwMd5(stream);
         stream.Position = header.BootOffset;
         var loaderTag = reader.ReadUInt32();
@@ -183,7 +185,7 @@ internal static class RockchipExtractor
         };
         stream.Position = header.ImageOffset;
         if (reader.ReadUInt32() != RkFwHeader.MagicRkaf)
-            throw new InvalidDataException("RKFW does not contain an RKAF image at its declared offset.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RKFW does not contain an RKAF image at its declared offset."), FirmwareErrorCodes.UnsupportedFormat);
         return [new(loaderName, header.BootOffset, header.BootSize, RkfwEntryType.Boot),
             new("embedded-update.img", header.ImageOffset, header.ImageSize, RkfwEntryType.Image)];
     }
@@ -194,7 +196,7 @@ internal static class RockchipExtractor
         var stream = reader.BaseStream;
         var length = imageLength ?? stream.Length;
         if (length < 2052)
-            throw new InvalidDataException("RKAF image is shorter than its fixed header and checksum.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RKAF image is shorter than its fixed header and checksum."), FirmwareErrorCodes.UnsupportedFormat);
         Span<byte> header = stackalloc byte[2048];
         stream.Position = baseOffset;
         stream.ReadExactly(header);
@@ -205,7 +207,7 @@ internal static class RockchipExtractor
             ValidateRkafChecksum(stream, declaredLength);
         var count = BinaryPrimitives.ReadUInt32LittleEndian(header[136..]);
         if (count == 0 || count > 16)
-            throw new InvalidDataException("RKAF entry count is outside the supported range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RKAF entry count is outside the supported range."), FirmwareErrorCodes.UnsupportedFormat);
         const long tableEnd = 2048;
         var entries = new List<RkfwEntry>();
         Span<byte> descriptor = stackalloc byte[112];
@@ -222,12 +224,12 @@ internal static class RockchipExtractor
             CheckRegion(offset, size, tableEnd, declaredLength - 4);
             if (name == "parameter")
             {
-                if (size < 12) throw new InvalidDataException("Truncated RKAF parameter wrapper.");
+                if (size < 12) throw ErrorCodeTag.Tag(new InvalidDataException("Truncated RKAF parameter wrapper."), FirmwareErrorCodes.UnsupportedFormat);
                 stream.Position = baseOffset + offset;
                 stream.ReadExactly(parameterHeader);
                 if (!parameterHeader[..4].SequenceEqual("PARM"u8) ||
                     BinaryPrimitives.ReadUInt32LittleEndian(parameterHeader[4..]) != size - 12)
-                    throw new InvalidDataException("Invalid RKAF parameter wrapper.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid RKAF parameter wrapper."), FirmwareErrorCodes.UnsupportedFormat);
                 offset += 8;
                 size -= 12;
             }
@@ -244,21 +246,21 @@ internal static class RockchipExtractor
 
     private static void CheckRegion(long offset, long size, long headerSize, long length)
     {
-        if (offset < headerSize) throw new InvalidDataException("Rockchip payload overlaps its header or table.");
+        if (offset < headerSize) throw ErrorCodeTag.Tag(new InvalidDataException("Rockchip payload overlaps its header or table."), FirmwareErrorCodes.UnsupportedFormat);
         FileExtraction.ValidateRange(offset, size, length, "Rockchip payload");
     }
 
     private static void ValidateRkfwMd5(Stream stream)
     {
         if (stream.Length < RkFwHeader.StructSize + 32)
-            throw new InvalidDataException("RKFW image is missing its MD5 trailer.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RKFW image is missing its MD5 trailer."), FirmwareErrorCodes.UnsupportedFormat);
         Span<byte> stored = stackalloc byte[32];
         stream.Position = stream.Length - stored.Length;
         stream.ReadExactly(stored);
         foreach (var value in stored)
         {
             if (value is not (>= (byte)'0' and <= (byte)'9') and not (>= (byte)'a' and <= (byte)'f'))
-                throw new InvalidDataException("RKFW MD5 trailer is not lowercase hexadecimal ASCII.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("RKFW MD5 trailer is not lowercase hexadecimal ASCII."), FirmwareErrorCodes.UnsupportedFormat);
         }
         using var hash = Md5.CreateAccumulator();
         stream.Position = 0;
@@ -273,7 +275,7 @@ internal static class RockchipExtractor
         }
         var actual = Encoding.ASCII.GetBytes(Convert.ToHexStringLower(hash.GetHashAndReset()));
         if (!CryptographicOperations.FixedTimeEquals(stored, actual))
-            throw new InvalidDataException("RKFW MD5 checksum mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RKFW MD5 checksum mismatch."), FirmwareErrorCodes.UnsupportedFormat);
     }
 
     private static void ValidateRkafChecksum(Stream stream, long length)
@@ -292,6 +294,6 @@ internal static class RockchipExtractor
         Span<byte> stored = stackalloc byte[4];
         stream.ReadExactly(stored);
         if (BinaryPrimitives.ReadUInt32LittleEndian(stored) != crc)
-            throw new InvalidDataException("RKAF CRC checksum mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RKAF CRC checksum mismatch."), FirmwareErrorCodes.UnsupportedFormat);
     }
 }

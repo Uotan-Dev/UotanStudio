@@ -2,9 +2,11 @@ using System.Buffers;
 using System.IO.Compression;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Firmware.OtaDelta.Payload.Models;
@@ -282,7 +284,7 @@ internal sealed class SamsungIncrementalMergeService
         }
 
         if (processed.Count == 0)
-            throw new InvalidDataException("The incremental OTA source contains no mergeable DAT triple.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The incremental OTA source contains no mergeable DAT triple."), FirmwareErrorCodes.UnsupportedFormat);
 
         progress?.Report(15, "Resolving base partition images");
         var bases = ResolveBaseImages(baseFile,
@@ -355,7 +357,7 @@ internal sealed class SamsungIncrementalMergeService
                 if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
                     continue;
                 if (++count > MaximumArchiveEntries)
-                    throw new InvalidDataException("The incremental OTA ZIP contains too many entries.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The incremental OTA ZIP contains too many entries."), FirmwareErrorCodes.UnsupportedFormat);
                 var entryLeaf = Path.GetFileName(entry.FullName.Replace('\\', '/'));
                 Register(groups, entryLeaf, entry.FullName.Replace('\\', '/'), false,
                     options.MaximumDatMemberBytes);
@@ -377,9 +379,9 @@ internal sealed class SamsungIncrementalMergeService
         }
 
         if (groups.Count == 0)
-            throw new InvalidDataException("No DAT triple was found in the OTA source.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("No DAT triple was found in the OTA source."), FirmwareErrorCodes.UnsupportedFormat);
         if (groups.Count > MaximumTriples)
-            throw new InvalidDataException("The OTA source contains too many DAT triples.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The OTA source contains too many DAT triples."), FirmwareErrorCodes.UnsupportedFormat);
         return [.. groups.Values.Select(group => group.ToTriple())];
     }
 
@@ -505,7 +507,7 @@ internal sealed class SamsungIncrementalMergeService
             cancellationToken.ThrowIfCancellationRequested();
             var name = partition.NameString;
             if (string.IsNullOrWhiteSpace(name) || name.AsSpan().ContainsAny('/', '\\'))
-                throw new InvalidDataException("Invalid LP partition name.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LP partition name."), FirmwareErrorCodes.UnsupportedFormat);
             if (!wanted.Contains(name))
                 continue;
             var target = FileExtraction.ResolvePath(outputDirectory, name + ".img");
@@ -520,7 +522,7 @@ internal sealed class SamsungIncrementalMergeService
                 if (extent.TargetType == MetadataFormat.LP_TARGET_TYPE_ZERO)
                     continue;
                 if (extent.TargetType != MetadataFormat.LP_TARGET_TYPE_LINEAR || extent.TargetSource != 0)
-                    throw new InvalidDataException("LP extraction requires a supplied primary-device linear extent or a zero extent.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("LP extraction requires a supplied primary-device linear extent or a zero extent."), FirmwareErrorCodes.UnsupportedFormat);
                 var offset = checked((long)extent.TargetData * MetadataFormat.LP_SECTOR_SIZE);
                 FileExtraction.ValidateRange(offset, bytes, image.Length, "LP extent");
             }
@@ -528,7 +530,7 @@ internal sealed class SamsungIncrementalMergeService
         }
 
         if (plans.Count != wanted.Count)
-            throw new InvalidDataException("A selected LP partition does not exist in the image.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A selected LP partition does not exist in the image."), FirmwareErrorCodes.UnsupportedFormat);
 
         foreach (var plan in plans)
         {
@@ -551,7 +553,7 @@ internal sealed class SamsungIncrementalMergeService
                 }
 
                 if (output.Position != plan.Length)
-                    throw new InvalidDataException("LP partition length mismatch.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("LP partition length mismatch."), FirmwareErrorCodes.UnsupportedFormat);
             }, overwrite: false, cancellationToken: cancellationToken);
         }
     }
@@ -629,7 +631,7 @@ internal sealed class SamsungIncrementalMergeService
         }
 
         if (selected.Count == 0)
-            throw new InvalidDataException("The payload contains no named partition to merge.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The payload contains no named partition to merge."), FirmwareErrorCodes.UnsupportedFormat);
 
         var staging = Path.Combine(output, ".samsung-merge-" + Guid.NewGuid().ToString("N"));
         try

@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
 
@@ -136,7 +138,7 @@ internal static class AllwinnerImageWtyFormat
             var length = input.Length;
             if (length < MinimumHeaderBytes)
             {
-                throw new InvalidDataException("The IMAGEWTY header is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The IMAGEWTY header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var headerLength = (int)Math.Min(length, HeaderRecordSize);
@@ -179,7 +181,7 @@ internal static class AllwinnerImageWtyFormat
             var tableEnd = (long)tableOffset + ((long)fileCount * FileHeaderSize);
             if (tableOffset < MinimumHeaderBytes || tableEnd > length)
             {
-                throw new InvalidDataException("The IMAGEWTY file table escapes the container.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The IMAGEWTY file table escapes the container."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var layout = version == ImageWtyVersion.V3 ? V3Records : V1Records;

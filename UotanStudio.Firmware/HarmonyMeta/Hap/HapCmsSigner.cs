@@ -45,7 +45,7 @@ internal static class HapCmsSigner
         else
         {
             var ecdsa = signer.GetECDsaPrivateKey()
-                ?? throw new InvalidOperationException("The signing certificate carries neither an RSA nor an ECDSA key. 签名证书既无 RSA 也无 ECDSA 密钥。");
+                ?? throw new InvalidOperationException("The signing certificate carries neither an RSA nor an ECDSA key.");
             cmsSigner = new CmsSigner(SubjectIdentifierType.IssuerAndSerialNumber, signer, ecdsa);
         }
 

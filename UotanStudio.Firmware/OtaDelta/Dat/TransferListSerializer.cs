@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;
 
@@ -123,7 +125,7 @@ internal static class TransferListSerializer
             }
             else if (command.TargetHash is not null && !string.Equals(command.SourceHash, command.TargetHash, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("Move commands mirror the source hash; distinct hashes cannot be emitted.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Move commands mirror the source hash; distinct hashes cannot be emitted."), FirmwareErrorCodes.PayloadCorrupted);
             }
         }
 
@@ -152,12 +154,12 @@ internal static class TransferListSerializer
     }
 
     private static string RequireStashId(TransferListCommand command) =>
-        command.StashId ?? throw new InvalidDataException("Stash/free commands require a stash identifier.");
+        command.StashId ?? throw ErrorCodeTag.Tag(new InvalidDataException("Stash/free commands require a stash identifier."), FirmwareErrorCodes.PayloadCorrupted);
 
     private static string Hash(string? value) =>
         value is { Length: 40 } && value.All(Uri.IsHexDigit)
         ? value.ToLowerInvariant()
-        : throw new InvalidDataException("Transfer command requires a 40-hex-digit SHA-1.");
+        : throw ErrorCodeTag.Tag(new InvalidDataException("Transfer command requires a 40-hex-digit SHA-1."), FirmwareErrorCodes.PayloadCorrupted);
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 
@@ -165,7 +167,7 @@ internal static class TransferListSerializer
     {
         if (ranges.Count == 0)
         {
-            throw new InvalidDataException("Transfer command requires at least one range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Transfer command requires at least one range."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var builder = new StringBuilder();
@@ -174,7 +176,7 @@ internal static class TransferListSerializer
         {
             if (range.End <= range.Start)
             {
-                throw new InvalidDataException("Transfer range must be non-empty and ordered.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Transfer range must be non-empty and ordered."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             builder.Append(',').Append(Number(range.Start)).Append(',').Append(Number(range.End));

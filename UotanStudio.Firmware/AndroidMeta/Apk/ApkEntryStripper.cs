@@ -1,8 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk;
@@ -63,7 +65,7 @@ public static class ApkEntryStripper
     {
         if (!File.Exists(inputApk))
         {
-            throw new FileNotFoundException($"APK file not found: {inputApk}. 未找到 APK 文件：{inputApk}", inputApk);
+            throw new FileNotFoundException($"APK file not found: {inputApk}.", inputApk);
         }
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(outputApk));
@@ -123,7 +125,7 @@ public static class ApkEntryStripper
         ArgumentNullException.ThrowIfNull(signingBlockFactory);
         if (!File.Exists(inputApk))
         {
-            throw new FileNotFoundException($"APK file not found: {inputApk}. 未找到 APK 文件：{inputApk}", inputApk);
+            throw new FileNotFoundException($"APK file not found: {inputApk}.", inputApk);
         }
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(outputApk));
@@ -159,7 +161,7 @@ public static class ApkEntryStripper
         var sections = ApkZipSections.Locate(input);
         if (sections.CentralDirectorySize > MaximumCentralDirectoryBytes)
         {
-            throw new InvalidDataException("APK central directory exceeds the supported size. APK 中央目录超出支持的大小。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("APK central directory exceeds the supported size."), FirmwareErrorCodes.EntryInvalid);
         }
 
         input.Seek(sections.CentralDirectoryOffset, SeekOrigin.Begin);
@@ -172,7 +174,7 @@ public static class ApkEntryStripper
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(centralDirectory.AsSpan(offset, 4)) != CentralHeaderSignature)
             {
-                throw new InvalidDataException("Corrupt APK central directory. APK 中央目录损坏。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Corrupt APK central directory."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var record = new CentralRecord
@@ -191,7 +193,7 @@ public static class ApkEntryStripper
             var recordLength = 46 + record.NameLength + record.ExtraLength + record.CommentLength;
             if (offset + recordLength > centralDirectory.Length)
             {
-                throw new InvalidDataException("Corrupt APK central directory. APK 中央目录损坏。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Corrupt APK central directory."), FirmwareErrorCodes.EntryInvalid);
             }
 
             record.Name = Encoding.UTF8.GetString(centralDirectory.AsSpan(offset + 46, record.NameLength));
@@ -251,7 +253,7 @@ public static class ApkEntryStripper
             var centralDirectorySize = SumCentralDirectoryBytes(records, request, appended);
             if (centralDirectoryStart > uint.MaxValue || centralDirectorySize > uint.MaxValue)
             {
-                throw new InvalidDataException("Rewritten APK exceeds the 32-bit ZIP size limit. 重写后的 APK 超出 32 位 ZIP 大小上限。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Rewritten APK exceeds the 32-bit ZIP size limit."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var entryCount = kept.Count + appended.Count;
@@ -363,7 +365,7 @@ public static class ApkEntryStripper
         input.ReadExactly(header);
         if (BinaryPrimitives.ReadUInt32LittleEndian(header) != LocalHeaderSignature)
         {
-            throw new InvalidDataException($"Missing local header signature for '{record.Name}'. 条目 '{record.Name}' 缺少本地文件头签名。");
+            throw new InvalidDataException($"Missing local header signature for '{record.Name}'.");
         }
 
         var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(header.Slice(26, 2));
@@ -399,7 +401,7 @@ public static class ApkEntryStripper
             var read = input.Read(scratch.AsSpan(0, (int)Math.Min(scratch.Length, remaining)));
             if (read == 0)
             {
-                throw new EndOfStreamException("Unexpected EOF while copying APK entries. 复制 APK 条目时流意外结束。");
+                throw new EndOfStreamException("Unexpected EOF while copying APK entries.");
             }
 
             WriteAndDigest(output, scratch.AsSpan(0, read), digest);

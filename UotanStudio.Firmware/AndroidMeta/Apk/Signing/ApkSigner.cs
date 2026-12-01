@@ -3,7 +3,9 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
@@ -52,12 +54,12 @@ public static class ApkSigner
     {
         if (!File.Exists(inputApk))
         {
-            throw new FileNotFoundException($"APK file not found: {inputApk}. 未找到 APK 文件：{inputApk}", inputApk);
+            throw new FileNotFoundException($"APK file not found: {inputApk}.", inputApk);
         }
 
         if (string.IsNullOrWhiteSpace(outputApk))
         {
-            throw new ArgumentException("Output path must be provided. 必须提供输出路径。", nameof(outputApk));
+            throw new ArgumentException("An output path must be provided.", nameof(outputApk));
         }
 
         var resolvedOptions = options ?? new ApkSigningOptions();
@@ -68,15 +70,15 @@ public static class ApkSigner
         }
 
         if (!resolvedOptions.EnableV1 && !resolvedOptions.EnableV2 && !resolvedOptions.EnableV3)
-            throw new ArgumentException("Enable at least one APK signature scheme. 至少启用一种 APK 签名方案。", nameof(options));
+            throw new ArgumentException("At least one APK signature scheme must be enabled.", nameof(options));
         if (resolvedOptions.EnableV1 && (resolvedOptions.SignerName.Length is < 1 or > 8
             || resolvedOptions.SignerName.Any(static c => !char.IsAsciiLetterOrDigit(c) && c is not '_' and not '-')))
-            throw new ArgumentException("JAR signer name must contain 1-8 ASCII letters, digits, '-' or '_'. JAR 签名名称无效。", nameof(options));
+            throw new ArgumentException("The JAR signer name must contain 1-8 ASCII letters, digits, '-' or '_'.", nameof(options));
         if (resolvedOptions.V3MinSdk < 28 || resolvedOptions.V3MaxSdk < resolvedOptions.V3MinSdk)
-            throw new ArgumentException("Invalid v3 SDK range. v3 SDK 范围无效。", nameof(options));
+            throw new ArgumentException("The v3 SDK range is invalid.", nameof(options));
         if (string.Equals(Path.GetFullPath(inputApk), Path.GetFullPath(outputApk),
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            throw new ArgumentException("Input and output APK paths must differ. 输入和输出 APK 路径必须不同。", nameof(outputApk));
+            throw new ArgumentException("The input and output APK paths must differ.", nameof(outputApk));
         cancellationToken.ThrowIfCancellationRequested();
         var tempPath = Path.Combine(directory!, Path.GetRandomFileName());
         try
@@ -206,7 +208,7 @@ public static class ApkSigner
                 }
 
                 if (entry.FullName.Contains('\r') || entry.FullName.Contains('\n') || entry.FullName.Contains('\0'))
-                    throw new InvalidDataException("Invalid JAR entry name. JAR 条目名称无效。");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The JAR entry name is invalid."), FirmwareErrorCodes.EntryInvalid);
                 if (options.StripExistingSignatures && ApkEntryStripper.IsV1SignatureEntry(entry.FullName))
                 {
                     archiveIndex++;
@@ -216,7 +218,7 @@ public static class ApkSigner
                 totalUncompressed = checked(totalUncompressed + entry.Length);
                 manifestBudget = checked(manifestBudget + System.Text.Encoding.UTF8.GetByteCount(entry.FullName) * 2L + 256);
                 if (totalUncompressed > 64L * 1024 * 1024 * 1024 || manifestBudget > 32 * 1024 * 1024)
-                    throw new InvalidDataException("APK signing input exceeds the decompression or manifest budget. APK 签名输入超过解压或清单预算。");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The APK signing input exceeds the decompression or manifest budget."), FirmwareErrorCodes.EntryInvalid);
                 descriptors.Add(new EntryDescriptor(archiveIndex, entry.FullName, entry.Length));
                 archiveIndex++;
             }
@@ -301,7 +303,7 @@ public static class ApkSigner
                 var entry = archive.Entries[descriptor.ArchiveIndex];
                 if (!string.Equals(entry.FullName, descriptor.Name, StringComparison.Ordinal))
                 {
-                    throw new InvalidDataException("APK entries changed while signing. 签名期间 APK 条目发生变化。");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The APK entries changed while signing."), FirmwareErrorCodes.EntryInvalid);
                 }
 
                 using var entryStream = entry.Open();
@@ -310,11 +312,11 @@ public static class ApkSigner
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var read = entryStream.Read(buffer.AsSpan(0, (int)Math.Min(buffer.Length, remaining)));
-                    if (read == 0) throw new EndOfStreamException("Truncated APK entry. APK 条目被截断。");
+                    if (read == 0) throw new EndOfStreamException("The APK entry is truncated.");
                     hash.Append(buffer.AsSpan(0, read));
                     remaining -= read;
                 }
-                if (entryStream.ReadByte() != -1) throw new InvalidDataException("APK entry exceeds its declared size. APK 条目超过声明长度。");
+                if (entryStream.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("The APK entry exceeds its declared size."), FirmwareErrorCodes.EntryInvalid);
 
                 var digest = new byte[hash.HashLengthInBytes];
                 hash.GetHashAndReset(digest);
@@ -406,7 +408,7 @@ public static class ApkSigner
             var read = input.Read(buffer.AsSpan(0, (int)Math.Min(buffer.Length, remaining)));
             if (read == 0)
             {
-                throw new EndOfStreamException("Unexpected EOF while copying APK sections. 复制 APK 区段时流意外结束。");
+                throw new EndOfStreamException("The stream ended unexpectedly while copying APK sections.");
             }
 
             output.Write(buffer.AsSpan(0, read));

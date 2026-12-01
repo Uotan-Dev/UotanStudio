@@ -1,4 +1,6 @@
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using DtTree = UotanStudio.Firmware.DeviceTree.Dt.DeviceTree;
 
 namespace UotanStudio.Firmware.DeviceTree.Dt;
@@ -214,7 +216,7 @@ public static class DtbFormat
 
         if (cursor + 4 > structBlock.Length)
         {
-            throw new InvalidDataException("Empty structure block in DTB.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Empty structure block in DTB."), FirmwareErrorCodes.Truncated);
         }
 
         var rootToken = FdtHeader.ReadU32BE(structBlock[cursor..]);
@@ -228,7 +230,7 @@ public static class DtbFormat
         var end = structBlock[cursor..].IndexOf((byte)0);
         if (end < 0)
         {
-            throw new InvalidDataException("Unterminated root node name in DTB structure block.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unterminated root node name in DTB structure block."), FirmwareErrorCodes.Truncated);
         }
 
         tree.Root.Name = Encoding.UTF8.GetString(structBlock.Slice(nameStart, end));
@@ -258,7 +260,7 @@ public static class DtbFormat
                         var end = structBlock[cursor..].IndexOf((byte)0);
                         if (end < 0)
                         {
-                            throw new InvalidDataException("Unterminated node name in DTB structure block.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("Unterminated node name in DTB structure block."), FirmwareErrorCodes.Truncated);
                         }
                         var name = Encoding.UTF8.GetString(structBlock.Slice(nameStart, end));
                         cursor = nameStart + end + 1;
@@ -277,7 +279,7 @@ public static class DtbFormat
                     {
                         if (cursor + 8 > structBlock.Length)
                         {
-                            throw new InvalidDataException("Truncated property header in DTB structure block.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("Truncated property header in DTB structure block."), FirmwareErrorCodes.Truncated);
                         }
                         var len = (int)FdtHeader.ReadU32BE(structBlock[cursor..]);
                         var nameOff = (int)FdtHeader.ReadU32BE(structBlock[(cursor + 4)..]);

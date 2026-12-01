@@ -45,7 +45,7 @@ public static class GzipCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("GZIP 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "GZIP compression failed.", ex);
         }
     }
 
@@ -86,7 +86,7 @@ public static class GzipCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("GZIP 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "GZIP decompression failed.", ex);
         }
     }
 
@@ -120,7 +120,7 @@ public static class GzipCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("GZIP 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "GZIP compression failed.", ex);
         }
     }
 
@@ -168,7 +168,7 @@ public static class GzipCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("GZIP 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "GZIP decompression failed.", ex);
         }
     }
 
@@ -229,7 +229,8 @@ public static class GzipCompressor
                     if (totalWritten + bytesRead > maxOutputBytes)
                     {
                         throw new CompressionException(
-                            $"GZIP 解压输出超过上限 ({maxOutputBytes} 字节) / Decompressed output exceeds limit ({maxOutputBytes} bytes)");
+                            CompressErrorCodes.LimitExceeded,
+                            $"Decompressed GZIP output exceeds the {maxOutputBytes} byte limit.");
                     }
 
                     destination.Write(buffer, 0, bytesRead);
@@ -247,7 +248,7 @@ public static class GzipCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("GZIP 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "GZIP decompression failed.", ex);
         }
     }
 

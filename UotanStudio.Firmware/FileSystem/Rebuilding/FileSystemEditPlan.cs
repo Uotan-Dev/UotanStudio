@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Metadata;
 
 namespace UotanStudio.Firmware.FileSystem.Rebuilding;
@@ -25,7 +27,7 @@ internal sealed class FileSystemEditPlan
         Root = Path.GetFullPath(root);
         var originals = manifest.ParsedEntries.ToDictionary(e => Normalize(e.Path), StringComparer.Ordinal);
         if (!originals.TryGetValue("", out var rootEntry))
-            throw new InvalidDataException("Root inode attributes are missing. Re-extract the source image before editing.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Root inode attributes are missing. Re-extract the source image before editing."), FirmwareErrorCodes.FileSystemCorrupted);
         SelinuxFileLabelInference? selinux = null;
         var preservedRoot = Copy(rootEntry, "", rootEntry.Mode);
         ValidateAttributes(preservedRoot);
@@ -111,7 +113,7 @@ internal sealed class FileSystemEditPlan
 
     internal IReadOnlyDictionary<string, FsConfigEntry> ApplyAttributes(IReadOnlyList<FileSystemAttributeEdit> edits, CancellationToken token)
     {
-        if (edits.Count > 256) { throw new InvalidDataException("Too many filesystem attribute edits."); }
+        if (edits.Count > 256) { throw ErrorCodeTag.Tag(new InvalidDataException("Too many filesystem attribute edits."), FirmwareErrorCodes.FileSystemCorrupted); }
         var original = entries.ToDictionary(pair => pair.Key,
             pair => (pair.Value.Uid, pair.Value.Gid, Permissions: (ushort)(pair.Value.Mode & 0xFFF)), StringComparer.Ordinal);
         var requested = new Dictionary<string, (uint Uid, uint Gid, ushort Permissions)>(StringComparer.Ordinal);
@@ -126,7 +128,7 @@ internal sealed class FileSystemEditPlan
                 || path.Length > 0 && path.Split('/').Any(part => part is "" or "." or "..")
                 || !targets.Add(path) || edit.Permissions > 0xFFF || edit.ExpectedPermissions is > 0xFFF)
             {
-                throw new InvalidDataException("Invalid or duplicate filesystem attribute target.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or duplicate filesystem attribute target."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             if (!entries.TryGetValue(path, out var entry)) { throw new FileNotFoundException("Attribute target is missing.", path); }
             var before = original[path];
@@ -134,7 +136,7 @@ internal sealed class FileSystemEditPlan
                 || edit.ExpectedGid is { } gid && gid != before.Gid
                 || edit.ExpectedPermissions is { } mode && mode != before.Permissions)
             {
-                throw new InvalidDataException("Filesystem attribute old-value guard failed.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem attribute old-value guard failed."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             var desired = (edit.Uid, edit.Gid, edit.Permissions);
             var aliases = entry.Inode != 0 && (entry.Mode & 0xF000) == 0x8000
@@ -145,7 +147,7 @@ internal sealed class FileSystemEditPlan
                 token.ThrowIfCancellationRequested();
                 if (requested.TryGetValue(alias.Path, out var previous) && previous != desired)
                 {
-                    throw new InvalidDataException("Conflicting attributes for hard-linked files.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Conflicting attributes for hard-linked files."), FirmwareErrorCodes.FileSystemCorrupted);
                 }
                 if ((alias.Mode & 0xFFF) != edit.Permissions && alias.Xattrs?.TryGetValue("system.posix_acl_access", out var acl) == true)
                 {
@@ -163,7 +165,7 @@ internal sealed class FileSystemEditPlan
 
     internal void ApplyUserXattrs(IReadOnlyList<FileSystemXattrEdit> edits, CancellationToken token)
     {
-        if (edits.Count > 256) { throw new InvalidDataException("Too many extended attribute edits."); }
+        if (edits.Count > 256) { throw ErrorCodeTag.Tag(new InvalidDataException("Too many extended attribute edits."), FirmwareErrorCodes.FileSystemCorrupted); }
         var requested = new Dictionary<(string Path, string Name), byte[]?>();
         var xattrOriginals = new Dictionary<(string Path, string Name), byte[]?>();
         var targets = new HashSet<(string Path, string Name)>();
@@ -180,14 +182,14 @@ internal sealed class FileSystemEditPlan
                 || edit.Name.Any(character => character is < '!' or > '~')
                 || edit.Value?.Length > 65536 || edit.ExpectedValue?.Length > 65536 || !targets.Add((path, edit.Name)))
             {
-                throw new InvalidDataException("Invalid or duplicate user extended attribute edit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or duplicate user extended attribute edit."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             if (!entries.TryGetValue(path, out var entry)) { throw new FileNotFoundException("Extended attribute target is missing.", path); }
             var current = entry.Xattrs?.GetValueOrDefault(edit.Name);
             var original = xattrOriginals.GetValueOrDefault((path, edit.Name), current);
             if (edit.CheckOldValue && !SameXattr(original, edit.ExpectedValue))
             {
-                throw new InvalidDataException("Extended attribute old-value guard failed.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Extended attribute old-value guard failed."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             var aliases = entry.Inode != 0 && (entry.Mode & 0xF000) == 0x8000
                 ? entries.Values.Where(item => item.Inode == entry.Inode && (item.Mode & 0xF000) == 0x8000)
@@ -198,7 +200,7 @@ internal sealed class FileSystemEditPlan
                 var key = (alias.Path, edit.Name);
                 if (requested.TryGetValue(key, out var previous) && !SameXattr(previous, edit.Value))
                 {
-                    throw new InvalidDataException("Conflicting extended attributes for hard-linked files.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Conflicting extended attributes for hard-linked files."), FirmwareErrorCodes.FileSystemCorrupted);
                 }
                 xattrOriginals.TryAdd(key, alias.Xattrs?.GetValueOrDefault(edit.Name));
                 requested[key] = edit.Value;

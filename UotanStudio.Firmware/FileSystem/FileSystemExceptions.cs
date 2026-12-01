@@ -1,18 +1,25 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.FileSystem;
 
 /// <summary>
 /// Base type for failures caused by damaged or unsupported source image or filesystem data thrown by this library.
-/// <para>本库抛出的、由源镜像或文件系统数据损坏或不受支持导致的失败的基类型。</para>
+/// Every subclass carries a stable <see cref="DiagnosticException.ErrorCode"/> so the host can localize the dialog while
+/// the English text keeps going to the log.
+/// <para>本库抛出的、由源镜像或文件系统数据损坏或不受支持导致的失败的基类型。每个子类都携带稳定的
+/// <see cref="DiagnosticException.ErrorCode"/>，使宿主可以本地化弹窗，同时英文文本继续写入日志。</para>
 /// </summary>
-public abstract class FileSystemException : Exception
+public abstract class FileSystemException : DiagnosticException
 {
     /// <summary>
     /// Initializes a new instance of the FileSystemException class with a specified error message.
     /// <para>使用指定的错误消息初始化 FileSystemException 类的新实例。</para>
     /// </summary>
+    /// <param name="errorCode">The stable failure code. <para>稳定的失败码。</para></param>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
-    protected FileSystemException(string message)
-        : base(message)
+    protected FileSystemException(ErrorCode errorCode, string message)
+        : base(errorCode, message)
     {
     }
 
@@ -20,10 +27,11 @@ public abstract class FileSystemException : Exception
     /// Initializes a new instance of the FileSystemException class with a specified error message and a reference to the inner exception that is the cause of this exception.
     /// <para>使用指定的错误消息和对作为此异常原因的内部异常的引用，初始化 FileSystemException 类的新实例。</para>
     /// </summary>
+    /// <param name="errorCode">The stable failure code. <para>稳定的失败码。</para></param>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
-    protected FileSystemException(string message, Exception? innerException)
-        : base(message, innerException)
+    protected FileSystemException(ErrorCode errorCode, string message, Exception? innerException)
+        : base(errorCode, message, innerException)
     {
     }
 }
@@ -40,7 +48,7 @@ public sealed class FileSystemCorruptedException : FileSystemException
     /// </summary>
     /// <param name="message">Error message describing the corruption. <para>描述该损坏的错误消息。</para></param>
     public FileSystemCorruptedException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.FileSystemCorrupted, message)
     {
     }
 
@@ -51,7 +59,7 @@ public sealed class FileSystemCorruptedException : FileSystemException
     /// <param name="message">Error message describing the corruption. <para>描述该损坏的错误消息。</para></param>
     /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
     public FileSystemCorruptedException(string message, Exception? innerException)
-        : base(message, innerException)
+        : base(FirmwareErrorCodes.FileSystemCorrupted, message, innerException)
     {
     }
 }
@@ -68,7 +76,7 @@ public sealed class FileSystemUnsupportedFeatureException : FileSystemException
     /// </summary>
     /// <param name="message">Error message describing the unsupported feature. <para>描述该不受支持特性的错误消息。</para></param>
     public FileSystemUnsupportedFeatureException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.FileSystemUnsupported, message)
     {
     }
 
@@ -79,7 +87,7 @@ public sealed class FileSystemUnsupportedFeatureException : FileSystemException
     /// <param name="message">Error message describing the unsupported feature. <para>描述该不受支持特性的错误消息。</para></param>
     /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
     public FileSystemUnsupportedFeatureException(string message, Exception? innerException)
-        : base(message, innerException)
+        : base(FirmwareErrorCodes.FileSystemUnsupported, message, innerException)
     {
     }
 }

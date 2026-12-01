@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Firmware.VendorFirmware.OnePlusOps;
@@ -47,7 +49,7 @@ internal class OpsDecryptor(Stream stream, IOnePlusLogger? logger = null)
         var header = OpsHeader.FromBytes(data);
         if (!header.IsValid)
         {
-            throw new InvalidDataException("Invalid OPS magic signature");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid OPS magic signature"), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         _logger.Debug($"Version: {header.Version}, Entries: {header.EntryCount}");

@@ -144,7 +144,7 @@ public static class CompressionService
             case CompressionFormat.Zopfli:
                 break;
             default:
-                throw new CompressionException($"Streaming compression is not supported for format: {format}");
+                throw new CompressionException(CompressErrorCodes.UnsupportedFormat, $"Streaming compression is not supported for format: {format}");
         }
     }
 
@@ -292,7 +292,7 @@ public static class CompressionService
             return;
         }
 
-        throw new CompressionException($"Streaming decompression is not supported for format: {format}");
+        throw new CompressionException(CompressErrorCodes.UnsupportedFormat, $"Streaming decompression is not supported for format: {format}");
     }
 
     /// <summary>Creates the incremental decoder for a compressed payload, putting no output cap of its own on the decoded bytes and leaving the read loop, its bound and its cancellation to the caller.
@@ -353,7 +353,7 @@ public static class CompressionService
         }
         catch (Exception ex)
         {
-            throw new CompressionException($"Failed to create the incremental decoder for format: {format}", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, $"Failed to create the incremental decoder for format: {format}", ex);
         }
     }
 
@@ -410,7 +410,7 @@ public static class CompressionService
         }
         catch (Exception ex)
         {
-            throw new CompressionException($"Failed to create the incremental encoder for format: {format}", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, $"Failed to create the incremental encoder for format: {format}", ex);
         }
     }
 

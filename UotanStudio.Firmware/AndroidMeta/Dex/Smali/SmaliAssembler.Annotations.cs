@@ -1,5 +1,7 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -20,7 +22,7 @@ public static partial class SmaliAssembler
                     return new AnnotationParser(this, Types[cls.Definition.TypeIndex], tokens).Parse();
                 }
             }
-            throw new FormatException("An annotation declaration is missing .end annotation.");
+            throw ErrorCodeTag.Tag(new FormatException("An annotation declaration is missing .end annotation."), FirmwareErrorCodes.EntryInvalid);
         }
 
         public void AddClassAnnotation(ClassState cls, AnnotationItem item)
@@ -67,7 +69,7 @@ public static partial class SmaliAssembler
             var operands = SmaliSyntax.Operands(Token(lines[index], ".param"));
             if (operands.Length is < 1 or > 2)
             {
-                throw new FormatException("A parameter directive requires a register and an optional quoted name.");
+                throw ErrorCodeTag.Tag(new FormatException("A parameter directive requires a register and an optional quoted name."), FirmwareErrorCodes.EntryInvalid);
             }
             var name = operands.Length == 2 ? SmaliSyntax.StringLiteral(operands[1]) : null;
             var annotations = FollowingAnnotations(lines, ref index, method.Class);
@@ -101,7 +103,7 @@ public static partial class SmaliAssembler
         {
             if (set.Annotations.Any(existing => existing.TypeIndex == item.TypeIndex))
             {
-                throw new FormatException("An annotation set cannot contain duplicate annotation types.");
+                throw ErrorCodeTag.Tag(new FormatException("An annotation set cannot contain duplicate annotation types."), FirmwareErrorCodes.EntryInvalid);
             }
             set.Annotations.Add(item);
         }
@@ -124,12 +126,12 @@ public static partial class SmaliAssembler
                 if (register.Length < 2 || register[0] is not ('p' or 'v')
                     || !int.TryParse(register.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var number))
                 {
-                    throw new FormatException("Invalid parameter register.");
+                    throw ErrorCodeTag.Tag(new FormatException("Invalid parameter register."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var slot = register[0] == 'p' ? number : number - (state.Code.RegistersSize - state.Code.InsSize);
                 if (!slots.TryGetValue(slot, out var index) || !seen.Add(index))
                 {
-                    throw new FormatException("A parameter must name the first word of a distinct declared parameter.");
+                    throw ErrorCodeTag.Tag(new FormatException("A parameter must name the first word of a distinct declared parameter."), FirmwareErrorCodes.EntryInvalid);
                 }
                 if (parameter.Name is not null && (state.Encoded.AccessFlags & (AccessFlags.Abstract | AccessFlags.Native)) == 0)
                 {
@@ -182,7 +184,7 @@ public static partial class SmaliAssembler
                 var value = ReadValue(0);
                 if (_position != tokens.Count)
                 {
-                    throw new FormatException("Unexpected tokens after an encoded value.");
+                    throw ErrorCodeTag.Tag(new FormatException("Unexpected tokens after an encoded value."), FirmwareErrorCodes.EntryInvalid);
                 }
                 return value;
             }
@@ -201,7 +203,7 @@ public static partial class SmaliAssembler
                 item.Visibility = visibility;
                 if (_position != tokens.Count)
                 {
-                    throw new FormatException("Unexpected tokens after an annotation.");
+                    throw ErrorCodeTag.Tag(new FormatException("Unexpected tokens after an annotation."), FirmwareErrorCodes.EntryInvalid);
                 }
                 return item;
             }
@@ -212,7 +214,7 @@ public static partial class SmaliAssembler
                 var descriptor = SmaliTypes.Single(Take(), allowVoid: false);
                 if (!descriptor.StartsWith('L'))
                 {
-                    throw new FormatException("An annotation type must be a class descriptor.");
+                    throw ErrorCodeTag.Tag(new FormatException("An annotation type must be a class descriptor."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var item = new AnnotationItem { TypeIndex = context.Type(descriptor) };
                 var names = new HashSet<int>();
@@ -221,12 +223,12 @@ public static partial class SmaliAssembler
                     var name = Take();
                     if (name is "{" or "}" or "=" or "," || name.StartsWith('.') || name.StartsWith('"') || name.StartsWith('\''))
                     {
-                        throw new FormatException("Invalid annotation element name.");
+                        throw ErrorCodeTag.Tag(new FormatException("Invalid annotation element name."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var nameIndex = context.String(name);
                     if (!names.Add(nameIndex))
                     {
-                        throw new FormatException("An annotation contains a duplicate element name.");
+                        throw ErrorCodeTag.Tag(new FormatException("An annotation contains a duplicate element name."), FirmwareErrorCodes.EntryInvalid);
                     }
                     Expect("=");
                     item.Elements.Add(new AnnotationElement { NameIndex = nameIndex, Value = ReadValue(depth + 1) });
@@ -311,7 +313,7 @@ public static partial class SmaliAssembler
             }
 
             private string Member(string value) => value.Contains("->", StringComparison.Ordinal) ? value : owner + "->" + value;
-            private string Peek() => _position < tokens.Count ? tokens[_position] : throw new FormatException("Incomplete annotation value.");
+            private string Peek() => _position < tokens.Count ? tokens[_position] : throw ErrorCodeTag.Tag(new FormatException("Incomplete annotation value."), FirmwareErrorCodes.EntryInvalid);
             private string Take() { var token = Peek(); _position++; return token; }
             private void Expect(string value)
             {
@@ -324,7 +326,7 @@ public static partial class SmaliAssembler
             {
                 if (depth > 64)
                 {
-                    throw new FormatException("Annotation nesting exceeds the supported depth of 64.");
+                    throw ErrorCodeTag.Tag(new FormatException("Annotation nesting exceeds the supported depth of 64."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
         }

@@ -1,5 +1,7 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -36,7 +38,7 @@ public static partial class SmaliAssembler
             {
                 if (method is null)
                 {
-                    throw new FormatException("An .end method directive has no matching declaration.");
+                    throw ErrorCodeTag.Tag(new FormatException("An .end method directive has no matching declaration."), FirmwareErrorCodes.EntryInvalid);
                 }
                 context.FinishMethod(method);
                 method = null;
@@ -70,7 +72,7 @@ public static partial class SmaliAssembler
             }
             if (cls is null)
             {
-                throw new FormatException("A class must be declared before its members.");
+                throw ErrorCodeTag.Tag(new FormatException("A class must be declared before its members."), FirmwareErrorCodes.EntryInvalid);
             }
             if (line.StartsWith(".super ", StringComparison.Ordinal))
             {
@@ -107,11 +109,11 @@ public static partial class SmaliAssembler
         }
         if (method is not null)
         {
-            throw new FormatException("A method declaration is missing .end method.");
+            throw ErrorCodeTag.Tag(new FormatException("A method declaration is missing .end method."), FirmwareErrorCodes.EntryInvalid);
         }
         if (context.Classes.Count == 0)
         {
-            throw new FormatException("No .class definition in smali text.");
+            throw ErrorCodeTag.Tag(new FormatException("No .class definition in smali text."), FirmwareErrorCodes.EntryInvalid);
         }
         return context.Build();
     }
@@ -148,11 +150,11 @@ public static partial class SmaliAssembler
     {
         if (count < method.Code.InsSize || count > ushort.MaxValue)
         {
-            throw new FormatException("Register count must include all incoming parameter words and fit in 16 bits.");
+            throw ErrorCodeTag.Tag(new FormatException("Register count must include all incoming parameter words and fit in 16 bits."), FirmwareErrorCodes.EntryInvalid);
         }
         if (method.RegisterCountSpecified && method.Code.RegistersSize != count)
         {
-            throw new FormatException("Conflicting .registers and .locals declarations.");
+            throw ErrorCodeTag.Tag(new FormatException("Conflicting .registers and .locals declarations."), FirmwareErrorCodes.EntryInvalid);
         }
         method.Code.RegistersSize = (ushort)count;
         method.RegisterCountSpecified = true;
@@ -285,7 +287,7 @@ public static partial class SmaliAssembler
             {
                 if (initializer is not null)
                 {
-                    throw new FormatException("An instance field cannot have an encoded static initializer.");
+                    throw ErrorCodeTag.Tag(new FormatException("An instance field cannot have an encoded static initializer."), FirmwareErrorCodes.EntryInvalid);
                 }
                 cls.Definition.InstanceFields.Add(field);
             }
@@ -311,7 +313,7 @@ public static partial class SmaliAssembler
             }
             if (incoming > ushort.MaxValue)
             {
-                throw new FormatException("Method parameters exceed the incoming register limit.");
+                throw ErrorCodeTag.Tag(new FormatException("Method parameters exceed the incoming register limit."), FirmwareErrorCodes.EntryInvalid);
             }
             var id = new MethodId { ClassIndex = cls.Definition.TypeIndex, NameIndex = String(declaration[^1]), ProtoIndex = protoIndex };
             return new MethodState(cls, new EncodedMethod
@@ -325,7 +327,7 @@ public static partial class SmaliAssembler
         {
             if (state.OpenPayload is not null)
             {
-                throw new FormatException("A payload declaration is missing its .end directive.");
+                throw ErrorCodeTag.Tag(new FormatException("A payload declaration is missing its .end directive."), FirmwareErrorCodes.EntryInvalid);
             }
             MethodStates.Add(state);
             ResolveParameters(state);
@@ -333,7 +335,7 @@ public static partial class SmaliAssembler
             {
                 if (state.Lines.Count != 0 || state.RegisterCountSpecified || state.Catches.Count != 0)
                 {
-                    throw new FormatException("Abstract and native methods cannot declare bytecode or registers.");
+                    throw ErrorCodeTag.Tag(new FormatException("Abstract and native methods cannot declare bytecode or registers."), FirmwareErrorCodes.EntryInvalid);
                 }
                 state.Encoded.Code = null;
             }
@@ -441,7 +443,7 @@ public static partial class SmaliAssembler
                 var reference = ResolveReference(a[index], kind, owner);
                 if (!jumbo && reference > ushort.MaxValue)
                 {
-                    throw new FormatException("A constant-pool reference exceeds the instruction's 16-bit index.");
+                    throw ErrorCodeTag.Tag(new FormatException("A constant-pool reference exceeds the instruction's 16-bit index."), FirmwareErrorCodes.EntryInvalid);
                 }
                 return reference;
             }
@@ -523,7 +525,7 @@ public static partial class SmaliAssembler
                     var value = N(1, op == 0x19 ? 64 : 32);
                     if ((value & ((1L << shift) - 1)) != 0)
                     {
-                        throw new FormatException("A high16 literal must have zero low bits.");
+                        throw ErrorCodeTag.Tag(new FormatException("A high16 literal must have zero low bits."), FirmwareErrorCodes.EntryInvalid);
                     }
                     First(R(0, 8));
                     Wide(value >> shift, 1);

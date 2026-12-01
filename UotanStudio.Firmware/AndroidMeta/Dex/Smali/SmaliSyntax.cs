@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -40,7 +42,7 @@ internal static class SmaliSyntax
                 }
                 if (!closed)
                 {
-                    throw new FormatException("An annotation literal is missing its closing quote.");
+                    throw ErrorCodeTag.Tag(new FormatException("An annotation literal is missing its closing quote."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
             else if (current is not ('{' or '}' or '=' or ','))
@@ -137,17 +139,17 @@ internal static class SmaliSyntax
             }
             if (braces < 0 || parentheses < 0)
             {
-                throw new FormatException("Unbalanced instruction operand.");
+                throw ErrorCodeTag.Tag(new FormatException("Unbalanced instruction operand."), FirmwareErrorCodes.EntryInvalid);
             }
         }
         if (quote != '\0' || braces != 0 || parentheses != 0)
         {
-            throw new FormatException("Unterminated instruction operand.");
+            throw ErrorCodeTag.Tag(new FormatException("Unterminated instruction operand."), FirmwareErrorCodes.EntryInvalid);
         }
         values.Add(text[start..].Trim());
         if (values.Any(string.IsNullOrEmpty))
         {
-            throw new FormatException("An instruction operand is empty.");
+            throw ErrorCodeTag.Tag(new FormatException("An instruction operand is empty."), FirmwareErrorCodes.EntryInvalid);
         }
         return [.. values];
     }
@@ -209,7 +211,7 @@ internal static class SmaliSyntax
         var value = QuotedLiteral(text, '\'');
         if (value.Length != 1)
         {
-            throw new FormatException("A character literal must contain exactly one UTF-16 code unit.");
+            throw ErrorCodeTag.Tag(new FormatException("A character literal must contain exactly one UTF-16 code unit."), FirmwareErrorCodes.EntryInvalid);
         }
         return value[0];
     }
@@ -218,7 +220,7 @@ internal static class SmaliSyntax
     {
         if (text.Length < 2 || text[0] != quote || text[^1] != quote)
         {
-            throw new FormatException("A string literal must be quoted.");
+            throw ErrorCodeTag.Tag(new FormatException("A string literal must be quoted."), FirmwareErrorCodes.EntryInvalid);
         }
         var result = new StringBuilder(text.Length - 2);
         for (var i = 1; i < text.Length - 1; i++)
@@ -226,7 +228,7 @@ internal static class SmaliSyntax
             var c = text[i];
             if (c == quote)
             {
-                throw new FormatException("An embedded quote must be escaped.");
+                throw ErrorCodeTag.Tag(new FormatException("An embedded quote must be escaped."), FirmwareErrorCodes.EntryInvalid);
             }
             if (c != '\\')
             {
@@ -235,7 +237,7 @@ internal static class SmaliSyntax
             }
             if (++i >= text.Length - 1)
             {
-                throw new FormatException("Unterminated string escape.");
+                throw ErrorCodeTag.Tag(new FormatException("Unterminated string escape."), FirmwareErrorCodes.EntryInvalid);
             }
             var escape = text[i];
             if (escape == 'u')
@@ -243,7 +245,7 @@ internal static class SmaliSyntax
                 if (i + 4 >= text.Length - 1
                     || !ushort.TryParse(text.AsSpan(i + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
                 {
-                    throw new FormatException("A Unicode escape must contain four hexadecimal digits.");
+                    throw ErrorCodeTag.Tag(new FormatException("A Unicode escape must contain four hexadecimal digits."), FirmwareErrorCodes.EntryInvalid);
                 }
                 result.Append((char)code);
                 i += 4;

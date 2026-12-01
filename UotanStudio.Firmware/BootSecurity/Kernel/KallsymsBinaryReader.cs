@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Kernel;
 
@@ -151,7 +153,7 @@ internal static class KallsymsBinaryReader
             }
             if (end >= kernel.Length || end - position == MaximumTokenLength)
             {
-                throw new InvalidDataException("kallsyms token table is truncated or contains an oversized token.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms token table is truncated or contains an oversized token."), FirmwareErrorCodes.SignatureInvalid);
             }
             tokens[index] = Encoding.Latin1.GetString(kernel[position..end]);
             position = end + 1;
@@ -176,7 +178,7 @@ internal static class KallsymsBinaryReader
         var bigOffset = search.IndexOf(big);
         if (littleOffset < 0 == (bigOffset < 0))
         {
-            throw new InvalidDataException("kallsyms token index is missing or has ambiguous endianness.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms token index is missing or has ambiguous endianness."), FirmwareErrorCodes.SignatureInvalid);
         }
         return littleOffset >= 0
             ? (tokenTableEnd + littleOffset, false)
@@ -216,7 +218,7 @@ internal static class KallsymsBinaryReader
                 }
             }
         }
-        throw new InvalidDataException("kallsyms markers were not found.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms markers were not found."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     private static (int Offset, int CountOffset, List<DecodedName> Symbols) FindAndDecodeNames(
@@ -243,7 +245,7 @@ internal static class KallsymsBinaryReader
                 return (offset, countSearchStart + relative, names);
             }
         }
-        throw new InvalidDataException("kallsyms names or symbol count were not found.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms names or symbol count were not found."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     private static bool TryDecodeNames(
@@ -293,7 +295,7 @@ internal static class KallsymsBinaryReader
             names.Add(new(text[0], text.ToString(1, text.Length - 1)));
             if (names.Count > MaximumSymbols)
             {
-                throw new InvalidDataException("kallsyms contains too many symbols.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms contains too many symbols."), FirmwareErrorCodes.SignatureInvalid);
             }
         }
         return names.Count >= minimumCount;
@@ -342,7 +344,7 @@ internal static class KallsymsBinaryReader
         }
         if (best is null || best.Score < 0.75)
         {
-            throw new InvalidDataException("kallsyms address table was not found with sufficient confidence.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms address table was not found with sufficient confidence."), FirmwareErrorCodes.SignatureInvalid);
         }
         return best;
     }
@@ -368,7 +370,7 @@ internal static class KallsymsBinaryReader
     {
         if (offset < 0 || offset > data.Length - size)
         {
-            throw new InvalidDataException("kallsyms numeric field exceeds the kernel image.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms numeric field exceeds the kernel image."), FirmwareErrorCodes.SignatureInvalid);
         }
         var value = data.Slice(offset, size);
         return (size, bigEndian) switch

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 
@@ -62,7 +64,7 @@ public static class ApkV2V3SignatureReader
         ArgumentNullException.ThrowIfNull(blockValue);
         if (blockValue.Length < 4)
         {
-            throw new InvalidDataException("The v2/v3 block value is shorter than its outer sequence length prefix. v2/v3 分块值短于外层序列长度前缀。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The v2/v3 block value is shorter than its outer sequence length prefix. v2/v3"), FirmwareErrorCodes.EntryInvalid);
         }
 
         var sequenceLength = BinaryPrimitives.ReadUInt32LittleEndian(blockValue.AsSpan(0, 4));
@@ -90,7 +92,7 @@ public static class ApkV2V3SignatureReader
         int? maxSdk = null;
         if (v3)
         {
-            if (signer.Length - offset < 8) throw new InvalidDataException("v3 signer truncated before the SDK fields.");
+            if (signer.Length - offset < 8) throw ErrorCodeTag.Tag(new InvalidDataException("v3 signer truncated before the SDK fields."), FirmwareErrorCodes.EntryInvalid);
             minSdk = unchecked((int)BinaryPrimitives.ReadUInt32LittleEndian(signer.AsSpan(offset)));
             maxSdk = unchecked((int)BinaryPrimitives.ReadUInt32LittleEndian(signer.AsSpan(offset + 4)));
             offset += 8;
@@ -104,7 +106,7 @@ public static class ApkV2V3SignatureReader
         byte[] attributesSequence;
         if (v3)
         {
-            if (signedData.Length - signedDataOffset < 8) throw new InvalidDataException("v3 signed data truncated before the SDK fields.");
+            if (signedData.Length - signedDataOffset < 8) throw ErrorCodeTag.Tag(new InvalidDataException("v3 signed data truncated before the SDK fields."), FirmwareErrorCodes.EntryInvalid);
             minSdk = unchecked((int)BinaryPrimitives.ReadUInt32LittleEndian(signedData.AsSpan(signedDataOffset)));
             maxSdk = unchecked((int)BinaryPrimitives.ReadUInt32LittleEndian(signedData.AsSpan(signedDataOffset + 4)));
             signedDataOffset += 8;
@@ -114,7 +116,7 @@ public static class ApkV2V3SignatureReader
         var digests = new List<(uint AlgorithmId, byte[] Digest)>();
         foreach (var entry in ReadSequence(digestsSequence, requireExact: false))
         {
-            if (entry.Length < 4) throw new InvalidDataException("Digest entry shorter than the algorithm id.");
+            if (entry.Length < 4) throw ErrorCodeTag.Tag(new InvalidDataException("Digest entry shorter than the algorithm id."), FirmwareErrorCodes.EntryInvalid);
             var algorithmId = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(0, 4));
             var digestOffset = 4;
             digests.Add((algorithmId, ReadBlock(entry, ref digestOffset, "digest bytes")));
@@ -123,7 +125,7 @@ public static class ApkV2V3SignatureReader
         var signatureEntries = new List<(uint AlgorithmId, byte[] Signature)>();
         foreach (var entry in ReadSequence(signatures, requireExact: false))
         {
-            if (entry.Length < 4) throw new InvalidDataException("Signature entry shorter than the algorithm id.");
+            if (entry.Length < 4) throw ErrorCodeTag.Tag(new InvalidDataException("Signature entry shorter than the algorithm id."), FirmwareErrorCodes.EntryInvalid);
             var algorithmId = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(0, 4));
             var signatureOffset = 4;
             signatureEntries.Add((algorithmId, ReadBlock(entry, ref signatureOffset, "signature bytes")));
@@ -185,7 +187,7 @@ public static class ApkV2V3SignatureReader
             var length = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
             if (length > data.Length - offset - 4)
             {
-                if (requireExact) throw new InvalidDataException("Sequence entry overruns its region.");
+                if (requireExact) throw ErrorCodeTag.Tag(new InvalidDataException("Sequence entry overruns its region."), FirmwareErrorCodes.EntryInvalid);
                 break;
             }
             entries.Add(data[(offset + 4)..(offset + 4 + (int)length)]);

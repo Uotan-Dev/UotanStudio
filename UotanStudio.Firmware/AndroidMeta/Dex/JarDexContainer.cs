@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex;
 
@@ -241,7 +243,7 @@ public static class JarDexContainer
         }
         if (dexEntries.Count == 0)
         {
-            throw new InvalidDataException("DEX 条目集合不能为空。/ The DEX entry set must not be empty.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DEX 条目集合不能为空。/ The DEX entry set must not be empty."), FirmwareErrorCodes.EntryInvalid);
         }
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, _) in dexEntries)

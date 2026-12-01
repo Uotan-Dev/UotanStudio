@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher;
 
@@ -38,11 +40,11 @@ public sealed class ElfFile
     {
         if (data.Length < 64 || data[0] != 0x7F || data[1] != (byte)'E' ||
             data[2] != (byte)'L' || data[3] != (byte)'F')
-            throw new InvalidDataException("Not a valid ELF file.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Not a valid ELF file."), FirmwareErrorCodes.SignatureInvalid);
         if (data[4] != 2)
-            throw new InvalidDataException("Only ELF64 is supported.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Only ELF64 is supported."), FirmwareErrorCodes.SignatureInvalid);
         if (data[5] != 1)
-            throw new InvalidDataException("Only little-endian ELF is supported.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Only little-endian ELF is supported."), FirmwareErrorCodes.SignatureInvalid);
         Data = data;
         Machine = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(18));
         var phoff = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(32));

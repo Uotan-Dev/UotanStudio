@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Ext4.Models;
 using UotanStudio.Hash.Crc32c;
 
@@ -97,7 +99,7 @@ public sealed partial class Ext4Builder
         var featureRoCompat = sb.FeatureRoCompat;
         if ((featureCompat & FeatureCompatSparseSuper) == 0)
         {
-            throw new NotSupportedException("Grow requires the sparse_super compatibility feature.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Grow requires the sparse_super compatibility feature."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var reservedGdtBlocks = (long)BinaryPrimitives.ReadUInt16LittleEndian(block0.AsSpan(1024 + SbReservedGdtBlocks, 2));
@@ -131,7 +133,7 @@ public sealed partial class Ext4Builder
         var metaHead = 1L + oldGdtBlocks + reservedGdtBlocks;
         if (2 + inodeTableBlocks + (hasResizeInode ? 4 : 0) > blocksPerGroup)
         {
-            throw new NotSupportedException("A block group cannot hold its bitmaps, inode table and resize-inode metadata.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("A block group cannot hold its bitmaps, inode table and resize-inode metadata."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var newBackupGroups = new HashSet<int>();

@@ -1,6 +1,8 @@
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
@@ -58,7 +60,7 @@ internal static class DzExtractor
         var (_, allChunks) = Parse(source, cancellationToken);
         var chunks = allChunks.Where(c => c.Header.Dev == layout.Device &&
             c.Header.GetSliceName() == layout.Name).OrderBy(c => c.Header.TargetAddr).ToList();
-        if (chunks.Count == 0) throw new InvalidDataException("DZ partition has no matching chunks.");
+        if (chunks.Count == 0) throw ErrorCodeTag.Tag(new InvalidDataException("DZ partition has no matching chunks."), FirmwareErrorCodes.UnsupportedFormat);
         var length = checked(layout.SectorCount * layout.LogicalBlockSize);
         long previousEnd = 0;
         foreach (var chunk in chunks)
@@ -66,7 +68,7 @@ internal static class DzExtractor
             var offset = checked(((long)chunk.Header.TargetAddr - layout.StartSector) * layout.LogicalBlockSize);
             var trimLength = checked((long)chunk.Header.TrimCount * layout.LogicalBlockSize);
             FileExtraction.ValidateRange(offset, Math.Max(trimLength, chunk.Header.TargetSize), length, "DZ partition chunk");
-            if (offset < previousEnd) throw new InvalidDataException("DZ partition chunks overlap.");
+            if (offset < previousEnd) throw ErrorCodeTag.Tag(new InvalidDataException("DZ partition chunks overlap."), FirmwareErrorCodes.UnsupportedFormat);
             previousEnd = checked(offset + Math.Max(trimLength, chunk.Header.TargetSize));
         }
         FileExtraction.WriteAtomic(outputPath, output =>
@@ -105,16 +107,16 @@ internal static class DzExtractor
         fs.Position = 0;
         if (fs.Length < DzFileHeader.Size)
         {
-            throw new InvalidDataException("The DZ file header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The DZ file header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var headerBuffer = new byte[DzFileHeader.Size];
         fs.ReadExactly(headerBuffer);
         var header = DzFileHeader.FromBytes(headerBuffer);
         if (!header.Header.AsSpan().SequenceEqual(DzConstants.DzFileHeader))
-            throw new InvalidDataException("Unsupported DZ file format.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported DZ file format."), FirmwareErrorCodes.UnsupportedFormat);
         if (header.ChunkCount > DzBuilder.MaximumChunks || header.ChunkCount > (fs.Length - DzFileHeader.Size) / DzChunkHeader.Size)
         {
-            throw new InvalidDataException("The DZ chunk table is truncated or exceeds the entry limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The DZ chunk table is truncated or exceeds the entry limit."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var chunks = new List<DzChunk>();
@@ -136,7 +138,7 @@ internal static class DzExtractor
 
         if (header.Md5.Any(value => value != 0) && !digest.GetHashAndReset().AsSpan().SequenceEqual(header.Md5))
         {
-            throw new InvalidDataException("DZ chunk header MD5 does not match.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DZ chunk header MD5 does not match."), FirmwareErrorCodes.UnsupportedFormat);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return (header, chunks);

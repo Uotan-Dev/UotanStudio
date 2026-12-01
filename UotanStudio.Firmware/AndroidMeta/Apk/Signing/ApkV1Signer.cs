@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
@@ -133,7 +135,7 @@ internal static class ApkV1Signer
         var unfolded = System.Text.Encoding.UTF8.GetString(section).Replace("\r\n ", "", StringComparison.Ordinal);
         var nameEnd = unfolded.IndexOf("\r\n", StringComparison.Ordinal);
         if (!unfolded.StartsWith("Name: ", StringComparison.Ordinal) || nameEnd < 6)
-            throw new InvalidDataException("Missing JAR section name. JAR 清单段缺少名称。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Missing JAR section name."), FirmwareErrorCodes.EntryInvalid);
         return unfolded[6..nameEnd];
     }
 
@@ -166,12 +168,12 @@ internal static class ApkV1Signer
         while (start < manifestBytes.Length)
         {
             var end = manifestBytes.AsSpan(start).IndexOf("\r\n\r\n"u8);
-            if (end < 0) throw new InvalidDataException("Invalid JAR manifest section. JAR 清单段无效。");
+            if (end < 0) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid JAR manifest section."), FirmwareErrorCodes.EntryInvalid);
             var section = manifestBytes.AsSpan(start, end + 4);
             var unfolded = System.Text.Encoding.UTF8.GetString(section).Replace("\r\n ", "", StringComparison.Ordinal);
             var nameEnd = unfolded.IndexOf("\r\n", StringComparison.Ordinal);
             if (!unfolded.StartsWith("Name: ", StringComparison.Ordinal) || nameEnd < 6)
-                throw new InvalidDataException("Missing JAR section name. JAR 清单段缺少名称。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Missing JAR section name."), FirmwareErrorCodes.EntryInvalid);
             WriteSection(buffer, null, [("Name", unfolded[6..nameEnd]),
                 ("SHA-256-Digest", Convert.ToBase64String(Hash.Digests.Sha256.ComputeHash(section)))]);
             start += end + 4;

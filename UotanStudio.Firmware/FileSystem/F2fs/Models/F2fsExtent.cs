@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
 
@@ -48,7 +50,7 @@ internal sealed record F2fsExtent
     {
         if (data.Length < Size)
         {
-            throw new FormatException("F2FS extent region too short.");
+            throw ErrorCodeTag.Tag(new FormatException("F2FS extent region too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new F2fsExtent

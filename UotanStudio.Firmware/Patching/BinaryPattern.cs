@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.Patching;
 
 /// <summary>
@@ -78,14 +81,14 @@ public static class BinaryPattern
         var originalMask = string.IsNullOrWhiteSpace(findMask) ? [.. Enumerable.Repeat((byte)255, pattern.Length)] : ParseHex(findMask);
         if (changed.Length != pattern.Length || mask.Length != pattern.Length)
         {
-            throw new InvalidDataException("Binary replacements and masks must preserve the pattern length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Binary replacements and masks must preserve the pattern length."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var matches = await FindAsync(source, find, findMask, offset, length, alignment, skip, expectedMatches, token).ConfigureAwait(false);
         for (var index = 1; index < matches.Count; index++)
         {
             if (matches[index] - matches[index - 1] < pattern.Length)
             {
-                throw new InvalidDataException("Overlapping binary replacement windows are ambiguous.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Overlapping binary replacement windows are ambiguous."), FirmwareErrorCodes.PatchingCorrupted);
             }
         }
         source.Position = 0;
@@ -110,7 +113,7 @@ public static class BinaryPattern
             await source.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
             if (!Matches(bytes, 0, pattern, originalMask))
             {
-                throw new InvalidDataException("Original bytes changed during binary replacement.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Original bytes changed during binary replacement."), FirmwareErrorCodes.PatchingCorrupted);
             }
             for (var index = 0; index < bytes.Length; index++)
             {
@@ -159,18 +162,18 @@ public static class BinaryPattern
         var bits = string.IsNullOrWhiteSpace(mask) ? [.. Enumerable.Repeat((byte)255, pattern.Length)] : ParseHex(mask);
         if (bits.Length != pattern.Length || bits.All(value => value == 0))
         {
-            throw new InvalidDataException("Find mask must match the pattern length and contain a significant bit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Find mask must match the pattern length and contain a significant bit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (offset < 0 || offset > source.Length || length < -1 || alignment is < 1 or > 1048576
             || skip is < 0 or > 100000 || expectedMatches is < 0 or > 100000)
         {
-            throw new InvalidDataException("Invalid binary search range or match limits.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid binary search range or match limits."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var available = source.Length - offset;
         length = length == -1 ? available : length;
         if (length > available)
         {
-            throw new InvalidDataException("Binary search range exceeds the stream.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Binary search range exceeds the stream."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var results = new List<long>();
         var buffer = new byte[131072 + pattern.Length - 1];
@@ -202,7 +205,7 @@ public static class BinaryPattern
                 }
                 if (results.Count == expectedMatches)
                 {
-                    throw new InvalidDataException("Binary pattern matched more times than expected.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Binary pattern matched more times than expected."), FirmwareErrorCodes.PatchingCorrupted);
                 }
                 results.Add(absolute);
             }
@@ -211,7 +214,7 @@ public static class BinaryPattern
         }
         if (skipped != skip || results.Count != expectedMatches)
         {
-            throw new InvalidDataException("Binary pattern match count differs from the expected count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Binary pattern match count differs from the expected count."), FirmwareErrorCodes.PatchingCorrupted);
         }
         return results;
     }
@@ -232,12 +235,12 @@ public static class BinaryPattern
     {
         if (text.Length > 16384)
         {
-            throw new InvalidDataException("Binary patterns are limited to 4096 bytes.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Binary patterns are limited to 4096 bytes."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var compact = string.Concat(text.Where(character => !char.IsWhiteSpace(character)));
         if (compact.Length is 0 or > 8192 || compact.Length % 2 != 0 || !compact.All(char.IsAsciiHexDigit))
         {
-            throw new InvalidDataException("Use hexadecimal byte pairs, optionally separated by whitespace.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Use hexadecimal byte pairs, optionally separated by whitespace."), FirmwareErrorCodes.PatchingCorrupted);
         }
         return Convert.FromHexString(compact);
     }

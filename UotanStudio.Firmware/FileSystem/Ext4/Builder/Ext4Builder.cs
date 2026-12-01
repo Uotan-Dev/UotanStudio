@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Ext4.Models;
 using UotanStudio.Firmware.FileSystem.Metadata;
 using UotanStudio.Firmware.FileSystem.Rebuilding;
@@ -405,7 +407,7 @@ public sealed partial class Ext4Builder
         if (options.CasefoldEncoding is not null and not 1
             || options.CasefoldEncoding is null && options.CasefoldEncodingFlags != 0)
         {
-            throw new NotSupportedException("EXT4 casefold requires a supported UTF-8 encoding ID.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("EXT4 casefold requires a supported UTF-8 encoding ID."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (FileSystemEditPlan.Current is { } plan
             && plan.Entries.Values.Any(entry => (entry.Flags & 0x40000000) != 0)

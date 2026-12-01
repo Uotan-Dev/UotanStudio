@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Diff;
 using UotanStudio.Firmware.OtaDelta.Payload.IO;
 using UotanStudio.Firmware.OtaDelta.Payload.Proto;
@@ -119,9 +121,9 @@ internal static class DatReader
                         {
                             using var ranges = ReadRanges(output, command.Ranges);
                             var id = command.StashId!;
-                            if (stashes.ContainsKey(id)) throw new InvalidDataException("Duplicate live stash identifier.");
+                            if (stashes.ContainsKey(id)) throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate live stash identifier."), FirmwareErrorCodes.PayloadCorrupted);
                             var nextStashBlocks = checked(stashBlocks + ranges.Length / BlockSize);
-                            if (nextStashBlocks > list.MaxStashedBlocks) throw new InvalidDataException("Stash block limit exceeded.");
+                            if (nextStashBlocks > list.MaxStashedBlocks) throw ErrorCodeTag.Tag(new InvalidDataException("Stash block limit exceeded."), FirmwareErrorCodes.PayloadCorrupted);
                             var saved = BinaryDeltaPatch.CreateTemporaryStream();
                             try
                             {
@@ -133,7 +135,7 @@ internal static class DatReader
                             break;
                         }
                     case TransferListCommandKind.Free:
-                        if (!stashes.Remove(command.StashId!, out var released)) throw new InvalidDataException("Unknown stash identifier.");
+                        if (!stashes.Remove(command.StashId!, out var released)) throw ErrorCodeTag.Tag(new InvalidDataException("Unknown stash identifier."), FirmwareErrorCodes.PayloadCorrupted);
                         stashBlocks -= released.Length / BlockSize; released.Dispose();
                         break;
                     case TransferListCommandKind.Move:
@@ -146,7 +148,7 @@ internal static class DatReader
                             var expected = checked(command.Ranges.Sum(range => range.BlockCount) * BlockSize);
                             if (command.Kind == TransferListCommandKind.Move)
                             {
-                                if (assembled.Length != expected) throw new InvalidDataException("MOVE source and target lengths differ.");
+                                if (assembled.Length != expected) throw ErrorCodeTag.Tag(new InvalidDataException("MOVE source and target lengths differ."), FirmwareErrorCodes.PayloadCorrupted);
                                 BinaryDeltaPatch.CopyExactly(assembled, result, expected);
                             }
                             else
@@ -155,7 +157,7 @@ internal static class DatReader
                                 if (command.Kind == TransferListCommandKind.Imgdiff)
                                     ImageDeltaPatch.Apply(assembled, patchRange, result, expected);
                                 else BinaryDeltaPatch.Apply(assembled, patchRange, result, expected);
-                                if (result.Length != expected) throw new InvalidDataException("Patch output does not match target ranges.");
+                                if (result.Length != expected) throw ErrorCodeTag.Tag(new InvalidDataException("Patch output does not match target ranges."), FirmwareErrorCodes.PayloadCorrupted);
                             }
                             VerifyHash(result, command.TargetHash);
                             result.Position = 0;
@@ -166,7 +168,7 @@ internal static class DatReader
                 }
                 progress?.Report((double)++index / list.Commands.Count);
             }
-            if (newData.ReadByte() != -1) throw new InvalidDataException("Unexpected trailing new.dat data.");
+            if (newData.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("Unexpected trailing new.dat data."), FirmwareErrorCodes.PayloadCorrupted);
         }
         finally { foreach (var stash in stashes.Values) stash.Dispose(); }
     }
@@ -202,7 +204,7 @@ internal static class DatReader
         stream.Position = 0;
         if (expected is not null && (expected.Length != 40 || !expected.All(Uri.IsHexDigit) ||
             !CryptographicOperations.FixedTimeEquals(Sha1.ComputeHash(stream), Convert.FromHexString(expected))))
-            throw new InvalidDataException("Transfer command SHA-1 mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Transfer command SHA-1 mismatch."), FirmwareErrorCodes.PayloadCorrupted);
         stream.Position = 0;
     }
     private static Stream OpenData(string path, bool forceBrotli, long maximumLength, CancellationToken cancellationToken)
@@ -216,7 +218,7 @@ internal static class DatReader
             if (!isSparse) return file;
             file.Dispose();
             var logical = new SparseReadStream(SparseReader.FromImageFile(path, validateCrc: true));
-            if (logical.Length > maximumLength) { logical.Dispose(); throw new InvalidDataException("Sparse DAT data exceeds the declared output length."); }
+            if (logical.Length > maximumLength) { logical.Dispose(); throw ErrorCodeTag.Tag(new InvalidDataException("Sparse DAT data exceeds the declared output length."), FirmwareErrorCodes.PayloadCorrupted); }
             return logical;
         }
         var temporary = BinaryDeltaPatch.CreateTemporaryStream();

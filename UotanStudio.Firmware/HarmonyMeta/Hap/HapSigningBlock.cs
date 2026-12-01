@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 
@@ -166,7 +168,7 @@ public static class HapSigningBlock
     {
         if (block.Length < HeaderSize + TailSize)
         {
-            throw new InvalidDataException("HAP signing block is too small. HAP 签名块过小。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP signing block is too small."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var total = (long)BinaryPrimitives.ReadUInt64LittleEndian(block[^28..^20]);
@@ -188,7 +190,7 @@ public static class HapSigningBlock
         var headerEnd = (long)count * HeaderSize;
         if (headerEnd > block.Length - TailSize)
         {
-            throw new InvalidDataException("HAP signing block headers exceed the value region. HAP 签名块头越过值区。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("HAP signing block headers exceed the value region."), FirmwareErrorCodes.EntryInvalid);
         }
 
         for (var index = 0; index < count; index++)

@@ -1,6 +1,8 @@
 using System.Buffers;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Diff;
 using UotanStudio.Firmware.OtaDelta.Diff.Zucchini;
 using UotanStudio.Firmware.OtaDelta.Payload.IO;
@@ -83,7 +85,7 @@ internal static class OperationProcessor
         {
             const int maximumOperationBytes = 256 * 1024 * 1024;
             if (oldData.Length > maximumOperationBytes || patch.Length > maximumOperationBytes || output.Length > maximumOperationBytes)
-                throw new InvalidDataException("This delta codec exceeds the supported 256 MiB operation limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("This delta codec exceeds the supported 256 MiB operation limit."), FirmwareErrorCodes.PayloadCorrupted);
             var patchBytes = ArrayPool<byte>.Shared.Rent(checked((int)patch.Length));
             try
             {

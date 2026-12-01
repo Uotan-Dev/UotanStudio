@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek.Lk;
@@ -113,7 +115,7 @@ public static class LkPatchService
         var selected = DefaultPatches.Where(patch => accepted.Contains(patch.Category)).ToArray();
         if (selected.Length == 0)
         {
-            throw new InvalidDataException("No known LK patch category was selected.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("No known LK patch category was selected."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         return selected;
@@ -133,7 +135,7 @@ public static class LkPatchService
             .ToArray();
         if (targets.Length == 0)
         {
-            throw new InvalidDataException("The LK image carries no patchable partition.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The LK image carries no patchable partition."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         foreach (var patch in patches)
@@ -278,7 +280,7 @@ public static class LkPatchService
             var rewritten = LkCertificateDigestRewriter.ReplaceDigests(der, headerHash, dataHash);
             if (rewritten.Length != der.Length)
             {
-                throw new InvalidDataException("The rewritten certificate changed length; refusing to write.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The rewritten certificate changed length; refusing to write."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None, 4096, useAsync: true))
@@ -317,7 +319,7 @@ public static class LkPatchService
             var read = stream.Read(buffer, 0, want);
             if (read <= 0)
             {
-                throw new InvalidDataException("An LK entry payload ended before its declared length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("An LK entry payload ended before its declared length."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             hash.Append(buffer.AsSpan(0, read));

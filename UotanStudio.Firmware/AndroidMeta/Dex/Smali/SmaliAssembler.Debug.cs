@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
 public static partial class SmaliAssembler
@@ -35,7 +38,7 @@ public static partial class SmaliAssembler
                 if (text.Length < 2 || text[0] is not ('v' or 'p')
                     || !int.TryParse(text.AsSpan(1), out var register) || register < 0)
                 {
-                    throw new FormatException("Invalid debug register.");
+                    throw ErrorCodeTag.Tag(new FormatException("Invalid debug register."), FirmwareErrorCodes.EntryInvalid);
                 }
                 if (text[0] == 'p')
                 {
@@ -43,7 +46,7 @@ public static partial class SmaliAssembler
                 }
                 if (register >= state.Code.RegistersSize)
                 {
-                    throw new FormatException("Debug register exceeds the method's register count.");
+                    throw ErrorCodeTag.Tag(new FormatException("Debug register exceeds the method's register count."), FirmwareErrorCodes.EntryInvalid);
                 }
                 return register;
             }
@@ -52,7 +55,7 @@ public static partial class SmaliAssembler
                 var value = ParseNumber(Token(directive, ".line"));
                 if (value < int.MinValue || value > uint.MaxValue)
                 {
-                    throw new FormatException("A debug line number must fit 32 bits.");
+                    throw ErrorCodeTag.Tag(new FormatException("A debug line number must fit 32 bits."), FirmwareErrorCodes.EntryInvalid);
                 }
                 return unchecked((int)value);
             }
@@ -103,7 +106,7 @@ public static partial class SmaliAssembler
                     var args = SmaliSyntax.Operands(Token(line, ".local"));
                     if (args.Length is < 1 or > 3)
                     {
-                        throw new FormatException("A debug local requires a register, name:type and optional signature.");
+                        throw ErrorCodeTag.Tag(new FormatException("A debug local requires a register, name:type and optional signature."), FirmwareErrorCodes.EntryInvalid);
                     }
                     if (args.Length == 1)
                     {
@@ -116,7 +119,7 @@ public static partial class SmaliAssembler
                     var colon = args[1].LastIndexOf(':');
                     if (colon < 0)
                     {
-                        throw new FormatException("A debug local must declare name:type.");
+                        throw ErrorCodeTag.Tag(new FormatException("A debug local must declare name:type."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var name = args[1][..colon].Trim();
                     var type = args[1][(colon + 1)..].Trim();

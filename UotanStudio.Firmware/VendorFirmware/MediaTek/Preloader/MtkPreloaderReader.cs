@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek.Preloader;
 
 /// <summary>
@@ -68,12 +71,12 @@ public static class MtkPreloaderReader
             var length = source.Length;
             if (length > MtkPreloaderConstants.MaximumRegionBytes)
             {
-                throw new InvalidDataException("The preloader region exceeds the supported size limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The preloader region exceeds the supported size limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             if (length < MtkPreloaderConstants.CodeOffsetLow4 + 1)
             {
-                throw new InvalidDataException("The preloader region is shorter than its offset header.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The preloader region is shorter than its offset header."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var header = new byte[MagicProbeLength];
@@ -133,7 +136,7 @@ public static class MtkPreloaderReader
     {
         if (length > int.MaxValue)
         {
-            throw new InvalidDataException("The preloader region is too large to scan.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The preloader region is too large to scan."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var buffer = new byte[(int)length];
@@ -148,7 +151,7 @@ public static class MtkPreloaderReader
 
         if (index + MtkPreloaderConstants.FlagBlockLength > length)
         {
-            throw new InvalidDataException("The preloader flag block is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The preloader flag block is truncated."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var state = buffer[index + MtkPreloaderConstants.LockStateOffsetInBlock];
@@ -159,27 +162,27 @@ public static class MtkPreloaderReader
     {
         if (image.Storage == MtkPreloaderStorage.Raw)
         {
-            throw new InvalidDataException("A raw MMM preloader carries no boot-region offset header and cannot be patched.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A raw MMM preloader carries no boot-region offset header and cannot be patched."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         if (image.Storage == MtkPreloaderStorage.Unknown)
         {
-            throw new InvalidDataException("The preloader boot-storage magic is unknown.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The preloader boot-storage magic is unknown."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         if (image.FlagBlock is null)
         {
-            throw new InvalidDataException("The AND_ROMINFO_v flag block was not found.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The AND_ROMINFO_v flag block was not found."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         if (image.CodeOffset >= MtkPreloaderConstants.CodeTarget)
         {
-            throw new InvalidDataException("The declared code offset already starts at or beyond 0x2000.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The declared code offset already starts at or beyond 0x2000."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         if (image.FileSize <= image.CodeOffset + MtkPreloaderConstants.TrailerReserve)
         {
-            throw new InvalidDataException("The preloader region is too small for the code move.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The preloader region is too small for the code move."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 }

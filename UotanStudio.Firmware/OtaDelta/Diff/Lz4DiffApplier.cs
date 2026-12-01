@@ -3,6 +3,8 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Google.Protobuf;
 using UotanStudio.Compress.Codecs.Lz4;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
@@ -23,9 +25,9 @@ internal static class Lz4DiffApplier
     internal static void Apply(ReadOnlySpan<byte> source, ReadOnlySpan<byte> patch, Span<byte> destination)
     {
         if (patch.Length < 16 || !patch[0..7].SequenceEqual("LZ4DIFF"u8) || BinaryPrimitives.ReadUInt32BigEndian(patch[7..11]) != 1)
-            throw new InvalidDataException("Invalid LZ4DIFF header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LZ4DIFF header."), FirmwareErrorCodes.PayloadCorrupted);
         var headerLength = BinaryPrimitives.ReadUInt32BigEndian(patch[11..15]);
-        if (headerLength > 16 * 1024 * 1024 || headerLength > patch.Length - 16) throw new InvalidDataException("Invalid LZ4DIFF protobuf length.");
+        if (headerLength > 16 * 1024 * 1024 || headerLength > patch.Length - 16) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LZ4DIFF protobuf length."), FirmwareErrorCodes.PayloadCorrupted);
         using var proto = new CodedInputStream(patch.Slice(16, (int)headerLength).ToArray());
         Info? sourceInfo = null, targetInfo = null; var innerType = 0; uint tag;
         while ((tag = proto.ReadTag()) != 0)
@@ -34,7 +36,7 @@ internal static class Lz4DiffApplier
             else if (tag == 18) targetInfo = ReadInfo(proto.ReadBytes().ToByteArray());
             else if (tag == 24) innerType = proto.ReadInt32(); else proto.SkipLastField();
         }
-        if (sourceInfo is null || targetInfo is null) throw new InvalidDataException("Missing LZ4DIFF compression info.");
+        if (sourceInfo is null || targetInfo is null) throw ErrorCodeTag.Tag(new InvalidDataException("Missing LZ4DIFF compression info."), FirmwareErrorCodes.PayloadCorrupted);
         var sourceSize = ValidateBlocks(sourceInfo); var targetSize = ValidateBlocks(targetInfo);
         var expectedLength = destination.Length;
         var plainSource = ArrayPool<byte>.Shared.Rent(Math.Max(sourceSize, 1));
@@ -44,32 +46,32 @@ internal static class Lz4DiffApplier
             var sourcePosition = 0;
             foreach (var block in sourceInfo.Blocks)
             {
-                if (sourcePosition > source.Length || block.StoredLength > source.Length - sourcePosition) throw new InvalidDataException("LZ4DIFF source block exceeds input.");
+                if (sourcePosition > source.Length || block.StoredLength > source.Length - sourcePosition) throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF source block exceeds input."), FirmwareErrorCodes.PayloadCorrupted);
                 var stored = source.Slice(sourcePosition, block.StoredLength); var plain = plainSource.AsSpan(block.Offset, block.Length);
                 if (block.StoredLength >= block.Length) stored[..block.Length].CopyTo(plain);
                 else
                 {
                     var padding = 0;
                     if (sourceInfo.ZeroPadding) while (padding < Math.Min(4096, stored.Length) && stored[padding] == 0) padding++;
-                    if (Lz4BlockCodec.PartialDecode(stored[padding..], plain) != plain.Length) throw new InvalidDataException("LZ4DIFF source decompression length mismatch.");
+                    if (Lz4BlockCodec.PartialDecode(stored[padding..], plain) != plain.Length) throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF source decompression length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
                 }
                 sourcePosition += block.StoredLength;
             }
-            if (sourcePosition != source.Length) throw new InvalidDataException("Unexpected LZ4DIFF source tail.");
+            if (sourcePosition != source.Length) throw ErrorCodeTag.Tag(new InvalidDataException("Unexpected LZ4DIFF source tail."), FirmwareErrorCodes.PayloadCorrupted);
             var innerPatch = patch[checked(16 + (int)headerLength)..];
             if (innerType == 0)
             {
                 using var result = new MemoryStream(plainTarget, 0, targetSize, writable: true);
                 BinaryDeltaPatch.Apply(new MemoryStream(plainSource, 0, sourceSize, writable: false), new MemoryStream(innerPatch.ToArray(), writable: false), result, targetSize);
-                if (result.Length != targetSize) throw new InvalidDataException("LZ4DIFF inner target length mismatch.");
+                if (result.Length != targetSize) throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF inner target length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
             else if (innerType == 1)
             {
                 PuffDiffApplier.Apply(innerPatch, plainSource.AsSpan(0, sourceSize), plainTarget, targetSize);
             }
-            else throw new InvalidDataException("Unknown LZ4DIFF inner patch type.");
+            else throw ErrorCodeTag.Tag(new InvalidDataException("Unknown LZ4DIFF inner patch type."), FirmwareErrorCodes.PayloadCorrupted);
             var storedTotal = targetInfo.Blocks.Aggregate(0L, (length, block) => checked(length + block.StoredLength));
-            if (storedTotal != expectedLength) throw new InvalidDataException("LZ4DIFF stored output does not match destination extents.");
+            if (storedTotal != expectedLength) throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF stored output does not match destination extents."), FirmwareErrorCodes.PayloadCorrupted);
             destination.Clear();
             var output = destination; var position = 0;
             foreach (var block in targetInfo.Blocks)
@@ -84,12 +86,12 @@ internal static class Lz4DiffApplier
                     else stored[encoded..].Clear();
                 }
                 if (block.Hash.Length > 0 && (block.Hash.Length != 32 || !CryptographicOperations.FixedTimeEquals(Sha256.ComputeHash(stored), block.Hash)))
-                    throw new InvalidDataException("LZ4DIFF recompression SHA-256 mismatch; the compressor version differs from the patch generator.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF recompression SHA-256 mismatch; the compressor version differs from the patch generator."), FirmwareErrorCodes.PayloadCorrupted);
                 if (block.Patch.Length > 0)
                 {
                     using var result = new MemoryStream();
                     BinaryDeltaPatch.Apply(new MemoryStream(stored.ToArray(), writable: false), new MemoryStream(block.Patch, writable: false), result, stored.Length);
-                    if (result.Length != stored.Length) throw new InvalidDataException("LZ4DIFF postfix length mismatch.");
+                    if (result.Length != stored.Length) throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF postfix length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
                     result.GetBuffer().AsSpan(0, stored.Length).CopyTo(stored);
                 }
                 position += block.StoredLength;
@@ -107,10 +109,10 @@ internal static class Lz4DiffApplier
         long end = 0;
         foreach (var block in info.Blocks)
         {
-            if (block.Offset != end || block.Length <= 0 || block.StoredLength <= 0) throw new InvalidDataException("Invalid LZ4DIFF block layout.");
-            end = checked(end + block.Length); if (end > MaximumBytes || block.StoredLength > MaximumBytes) throw new InvalidDataException("LZ4DIFF operation limit exceeded.");
+            if (block.Offset != end || block.Length <= 0 || block.StoredLength <= 0) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LZ4DIFF block layout."), FirmwareErrorCodes.PayloadCorrupted);
+            end = checked(end + block.Length); if (end > MaximumBytes || block.StoredLength > MaximumBytes) throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF operation limit exceeded."), FirmwareErrorCodes.PayloadCorrupted);
         }
-        if (info.Blocks.Count == 0) throw new InvalidDataException("Missing LZ4DIFF block metadata.");
+        if (info.Blocks.Count == 0) throw ErrorCodeTag.Tag(new InvalidDataException("Missing LZ4DIFF block metadata."), FirmwareErrorCodes.PayloadCorrupted);
         return (int)end;
     }
     private static Info ReadInfo(byte[] bytes)

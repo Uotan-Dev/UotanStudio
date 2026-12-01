@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16CcittReversed;
 
 namespace UotanStudio.Firmware.VendorFirmware.UpdateApp;
@@ -59,7 +61,7 @@ public static class UpdateAppBuilder
 
         options ??= new UpdateAppPackOptions();
         if (options.BlockSize == 0)
-            throw new InvalidDataException("UPDATE.APP block size must be non-zero.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP block size must be non-zero."), FirmwareErrorCodes.UnsupportedFormat);
 
         var destination = Path.GetFullPath(outputPath);
         var files = Directory.EnumerateFiles(inputDirectory, "*", SearchOption.TopDirectoryOnly)

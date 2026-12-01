@@ -45,7 +45,7 @@ internal abstract class XzBlockFilter
         0x07 => CreateArm(properties),
         0x08 => CreateArmThumb(properties),
         0x09 => CreateSparc(properties),
-        _ => throw new CompressionException($"Unsupported XZ block filter: {id}.")
+        _ => throw new CompressionException(CompressErrorCodes.UnsupportedFeature, $"Unsupported XZ block filter: {id}.")
     };
 
     private static XzBlockFilter CreateDelta(ReadOnlySpan<byte> properties)

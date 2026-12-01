@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Kernel;
 
@@ -92,11 +94,11 @@ internal static class KernelElfWriter
     {
         if (kernel.IsEmpty)
         {
-            throw new InvalidDataException("A symbolized ELF requires non-empty kernel bytes.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A symbolized ELF requires non-empty kernel bytes."), FirmwareErrorCodes.SignatureInvalid);
         }
         if (symbols.Count == 0)
         {
-            throw new InvalidDataException("A symbolized ELF requires at least one kernel symbol.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A symbolized ELF requires at least one kernel symbol."), FirmwareErrorCodes.SignatureInvalid);
         }
         var machine = options.Machine ?? DetectMachine(kernel.Span);
         var loadAddress = options.LoadAddress ?? InferLoadAddress(symbols);
@@ -119,7 +121,7 @@ internal static class KernelElfWriter
             if (ordered[index].Name.Length == 0 || ordered[index].Name.IndexOf('\0') >= 0
                 || Encoding.UTF8.GetByteCount(ordered[index].Name) > 4096)
             {
-                throw new InvalidDataException("kallsyms contains an invalid ELF symbol name.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms contains an invalid ELF symbol name."), FirmwareErrorCodes.SignatureInvalid);
             }
             nameLengths[index] = Encoding.UTF8.GetByteCount(ordered[index].Name);
             stringOffsets[index] = checked((uint)stringTableSize);
@@ -189,7 +191,7 @@ internal static class KernelElfWriter
                 .ConfigureAwait(false);
             if (stream.Length != outputLength)
             {
-                throw new InvalidDataException("Symbolized ELF length does not match its section layout.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Symbolized ELF length does not match its section layout."), FirmwareErrorCodes.SignatureInvalid);
             }
         }, overwrite: true, cancellationToken).ConfigureAwait(false);
 
@@ -325,7 +327,7 @@ internal static class KernelElfWriter
     {
         if (output.Position > target)
         {
-            throw new InvalidDataException("ELF section layout overlaps.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ELF section layout overlaps."), FirmwareErrorCodes.SignatureInvalid);
         }
         var buffer = new byte[4096];
         while (output.Position < target)
@@ -353,7 +355,7 @@ internal static class KernelElfWriter
         {
             return KernelElfMachine.X86_64;
         }
-        throw new InvalidDataException("Kernel architecture is not recognizable; specify KernelElfOptions.Machine.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("Kernel architecture is not recognizable; specify KernelElfOptions.Machine."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     private static ulong InferLoadAddress(IReadOnlyList<KernelSymbol> symbols)

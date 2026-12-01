@@ -1,7 +1,9 @@
 using System.Text;
 using System.Xml;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek;
 
@@ -299,7 +301,7 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
         var information = new FileInfo(filePath);
         if (information.Length > MaximumManifestBytes)
         {
-            throw new InvalidDataException("The XML scatter manifest exceeds the supported size limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The XML scatter manifest exceeds the supported size limit."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var chip = "";

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Htc.Ruu;
 
@@ -137,7 +139,7 @@ internal static class RuuFormat
     {
         if (chunks > 20)
         {
-            throw new InvalidDataException("The RUU chunk exponent is out of range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The RUU chunk exponent is out of range."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         return 1 << (chunks + 20);
@@ -149,13 +151,13 @@ internal static class RuuFormat
     {
         if (keydataIndex < 0 || (keydataIndex + 1) * KeydataEntryLength > RuuKeydata.Length)
         {
-            throw new InvalidDataException("The RUU device key index is out of range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The RUU device key index is out of range."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var keymapOffset = (keymapIndex - 1) * KeymapEntryLength;
         if (keymapOffset < 0 || keymapOffset + KeymapEntryLength > RuuKeymap.Length)
         {
-            throw new InvalidDataException("The RUU keymap index is out of range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The RUU keymap index is out of range."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var keydata = RuuKeydata.Bytes.Slice(keydataIndex * KeydataEntryLength, KeydataEntryLength);
@@ -242,7 +244,7 @@ internal static class RuuFormat
             var read = input.Read(buffer, 0, wanted);
             if (read == 0)
             {
-                throw new InvalidDataException("The RUU encrypted payload ended unexpectedly.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The RUU encrypted payload ended unexpectedly."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var aligned = read - (read % KeyLength);

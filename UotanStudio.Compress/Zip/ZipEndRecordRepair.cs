@@ -82,9 +82,8 @@ internal static class ZipEndRecordRepair
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(record[16..]);
         var commentLength = BinaryPrimitives.ReadUInt16LittleEndian(record[20..]);
         var endOffset = length - tailLength + end;
-        if (disk != 0 || startDisk != 0 || commentLength != tailLength - end - EndRecordLength
-            || entries == 0 || size < 46 || size > MaximumDirectoryBytes
-            || size > endOffset)
+        if (disk != 0 || startDisk != 0 || entries == 0
+            || size < 46 || size > MaximumDirectoryBytes || size > endOffset)
         {
             return stream;
         }
@@ -104,7 +103,8 @@ internal static class ZipEndRecordRepair
             return stream;
         }
 
-        if (offset == actualOffset && entries == actualEntries)
+        if (offset == actualOffset && entries == actualEntries
+            && commentLength == tailLength - end - EndRecordLength)
         {
             return stream;
         }
@@ -115,16 +115,23 @@ internal static class ZipEndRecordRepair
         var endIndex = checked((int)endOffset);
         BinaryPrimitives.WriteUInt16LittleEndian(new Span<byte>(archive, endIndex + 8, 2), (ushort)actualEntries);
         BinaryPrimitives.WriteUInt16LittleEndian(new Span<byte>(archive, endIndex + 10, 2), (ushort)actualEntries);
+        BinaryPrimitives.WriteUInt16LittleEndian(new Span<byte>(archive, endIndex + 20, 2),
+            (ushort)(tailLength - end - EndRecordLength));
         BinaryPrimitives.WriteUInt32LittleEndian(new Span<byte>(archive, endIndex + 16, 4), (uint)actualOffset);
         return new MemoryStream(archive, writable: false);
     }
 
     private static int FindEndRecord(byte[] tail)
     {
-        for (var index = tail.Length - EndRecordLength; index >= 0; index--)
+        for (var trailing = 0; trailing <= ushort.MaxValue; trailing++)
         {
-            if (BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(index)) == EndRecordSignature
-                && index + EndRecordLength + BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 18)) == tail.Length)
+            var index = tail.Length - EndRecordLength - trailing;
+            if (index < 0)
+            {
+                return -1;
+            }
+
+            if (BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(index)) == EndRecordSignature)
             {
                 return index;
             }

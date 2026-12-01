@@ -193,7 +193,7 @@ internal sealed class XzDecoderStream : Stream
 
         if (!IsSupportedCheck(header[7]))
         {
-            throw new CompressionException($"Unsupported XZ check type: {header[7]}.");
+            throw new CompressionException(CompressErrorCodes.UnsupportedFeature, $"Unsupported XZ check type: {header[7]}.");
         }
 
         var expectedCrc = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
@@ -264,7 +264,7 @@ internal sealed class XzDecoderStream : Stream
                 {
                     if (filterId != FilterIdLzma2)
                     {
-                        throw new CompressionException($"Unsupported XZ terminal filter: {filterId}.");
+                        throw new CompressionException(CompressErrorCodes.UnsupportedFeature, $"Unsupported XZ terminal filter: {filterId}.");
                     }
 
                     if (properties.Length != 1 || properties[0] > 40)
@@ -278,7 +278,7 @@ internal sealed class XzDecoderStream : Stream
                 {
                     if (filter is not null || filterIndex != 0)
                     {
-                        throw new CompressionException("XZ filter chains with more than one non-LZMA2 filter are unsupported.");
+                        throw new CompressionException(CompressErrorCodes.UnsupportedFeature, "XZ filter chains with more than one non-LZMA2 filter are unsupported.");
                     }
 
                     filter = XzBlockFilter.Create(filterId, properties);
@@ -301,7 +301,7 @@ internal sealed class XzDecoderStream : Stream
             var dictionarySize = DictionarySizeFromProperties(lzma2Properties);
             if (dictionarySize > MaximumDictionaryBytes)
             {
-                throw new CompressionException($"XZ dictionary size {dictionarySize} exceeds the supported {MaximumDictionaryBytes} byte ceiling.");
+                throw new CompressionException(CompressErrorCodes.LimitExceeded, $"XZ dictionary size {dictionarySize} exceeds the supported {MaximumDictionaryBytes} byte ceiling.");
             }
 
             return new XzBlock(
@@ -759,7 +759,7 @@ internal sealed class XzDecoderStream : Stream
             0x01 => new Crc32Check(),
             0x04 => new Crc64Check(),
             0x0A => new Sha256Check(),
-            _ => throw new CompressionException($"Unsupported XZ check type: {checkType}.")
+            _ => throw new CompressionException(CompressErrorCodes.UnsupportedFeature, $"Unsupported XZ check type: {checkType}.")
         };
 
         internal static int GetLength(byte checkType) => checkType switch
@@ -768,7 +768,7 @@ internal sealed class XzDecoderStream : Stream
             0x01 => 4,
             0x04 => 8,
             0x0A => 32,
-            _ => throw new CompressionException($"Unsupported XZ check type: {checkType}.")
+            _ => throw new CompressionException(CompressErrorCodes.UnsupportedFeature, $"Unsupported XZ check type: {checkType}.")
         };
     }
 

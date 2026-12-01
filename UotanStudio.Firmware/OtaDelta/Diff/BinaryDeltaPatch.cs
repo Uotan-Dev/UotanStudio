@@ -1,6 +1,8 @@
 using SharpCompress.Compressors;
 using SharpCompress.Compressors.BZip2;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 
@@ -14,7 +16,7 @@ internal static class BinaryDeltaPatch
         patch.Position = position;
         ValidateMagic(header);
         var length = ReadNumber(header[24..]);
-        if (length < 0) throw new InvalidDataException("Negative binary patch output length.");
+        if (length < 0) throw ErrorCodeTag.Tag(new InvalidDataException("Negative binary patch output length."), FirmwareErrorCodes.PayloadCorrupted);
         return length;
     }
 
@@ -28,10 +30,10 @@ internal static class BinaryDeltaPatch
         var diffLength = ReadNumber(header[16..24]);
         var outputLength = ReadNumber(header[24..32]);
         if (controlLength < 0 || diffLength < 0 || outputLength < 0 || outputLength > maximumOutputBytes)
-            throw new InvalidDataException("Invalid binary patch lengths or output limit exceeded.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid binary patch lengths or output limit exceeded."), FirmwareErrorCodes.PayloadCorrupted);
         var available = patch.Length - patch.Position;
         if (controlLength > available || diffLength > available - controlLength)
-            throw new InvalidDataException("Binary patch streams exceed the patch length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Binary patch streams exceed the patch length."), FirmwareErrorCodes.PayloadCorrupted);
         using var controlRange = new BoundedReadStream(patch, start + 32, controlLength, leaveOpen: true);
         using var diffRange = new BoundedReadStream(patch, start + 32 + controlLength, diffLength, leaveOpen: true);
         using var extraRange = new BoundedReadStream(patch, start + 32 + controlLength + diffLength, available - controlLength - diffLength, leaveOpen: true);
@@ -51,14 +53,14 @@ internal static class BinaryDeltaPatch
             while (newPosition < outputLength)
             {
                 ct.ThrowIfCancellationRequested();
-                if (++controlEntries > Math.Max(outputLength, 1024 * 1024)) throw new InvalidDataException("Binary patch control-entry limit exceeded.");
+                if (++controlEntries > Math.Max(outputLength, 1024 * 1024)) throw ErrorCodeTag.Tag(new InvalidDataException("Binary patch control-entry limit exceeded."), FirmwareErrorCodes.PayloadCorrupted);
                 control.ReadExactly(tuple);
                 var addLength = ReadNumber(tuple[..8]);
                 var extraLength = ReadNumber(tuple[8..16]);
                 var adjustment = ReadNumber(tuple[16..24]);
                 if (addLength < 0 || extraLength < 0 || addLength > outputLength - newPosition ||
                     extraLength > outputLength - newPosition - addLength)
-                    throw new InvalidDataException("Invalid binary patch control tuple.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid binary patch control tuple."), FirmwareErrorCodes.PayloadCorrupted);
                 var remaining = addLength;
                 while (remaining > 0)
                 {
@@ -92,7 +94,7 @@ internal static class BinaryDeltaPatch
                 newPosition += addLength + extraLength;
             }
             if (control.ReadByte() != -1 || diff.ReadByte() != -1 || extra.ReadByte() != -1)
-                throw new InvalidDataException("Binary patch contains unused decompressed data.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Binary patch contains unused decompressed data."), FirmwareErrorCodes.PayloadCorrupted);
         }
         finally
         {
@@ -250,7 +252,7 @@ internal static class BinaryDeltaPatch
     private static void ValidateMagic(ReadOnlySpan<byte> header)
     {
         if (!header[..8].SequenceEqual("BSDIFF40"u8) && !header[..5].SequenceEqual("BSDF2"u8))
-            throw new InvalidDataException("Unsupported binary patch header; expected BSDIFF40 or BSDF2.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported binary patch header; expected BSDIFF40 or BSDF2."), FirmwareErrorCodes.PayloadCorrupted);
     }
 
     private static Stream Decoder(Stream stream, byte codec) => codec switch

@@ -299,7 +299,7 @@ internal static class AvbHashtreeBuilder
         ArgumentNullException.ThrowIfNull(stream);
         if (!stream.CanRead || !stream.CanSeek)
         {
-            throw new ArgumentException("The stream must be readable and seekable. 流必须可读且可定位。", nameof(stream));
+            throw new ArgumentException("The stream must be readable and seekable.", nameof(stream));
         }
 
         ValidateBlockSize(dataBlockSize, nameof(dataBlockSize));
@@ -577,7 +577,7 @@ internal static class AvbHashtreeBuilder
         hasher.Append(salt);
         hasher.Append(data);
         if (hasher.TryGetHashAndReset(destination, out _)) return;
-        throw new CryptographicException("Failed to write the SHA256 digest. 写入 SHA256 摘要失败。");
+        throw new CryptographicException("Failed to write the SHA256 digest.");
     }
 
     private static long RoundUp(long value, int multiple) => checked(((value + multiple - 1) / multiple) * multiple);

@@ -1,18 +1,44 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.OtaDelta.Payload;
 
 /// <summary>
 /// Base type for payload parsing, extraction and generation failures thrown by this library.
 /// <para>本库抛出的 payload 解析、提取与生成失败的基类型。</para>
 /// </summary>
-public class PayloadException : Exception
+public class PayloadException : DiagnosticException
 {
+    /// <summary>
+    /// Initializes a new instance of the PayloadException class with a stable failure code and a specified error message.
+    /// <para>使用稳定失败码与指定错误消息初始化 PayloadException 类的新实例。</para>
+    /// </summary>
+    /// <param name="errorCode">The stable failure code. <para>稳定的失败码。</para></param>
+    /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
+    public PayloadException(ErrorCode errorCode, string message)
+        : base(errorCode, message)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the PayloadException class with a stable failure code, a specified error message and a reference to the inner exception that is the cause of this exception.
+    /// <para>使用稳定失败码、指定错误消息与内部异常初始化 PayloadException 类的新实例。</para>
+    /// </summary>
+    /// <param name="errorCode">The stable failure code. <para>稳定的失败码。</para></param>
+    /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
+    /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
+    public PayloadException(ErrorCode errorCode, string message, Exception? innerException)
+        : base(errorCode, message, innerException)
+    {
+    }
+
     /// <summary>
     /// Initializes a new instance of the PayloadException class with a specified error message.
     /// <para>使用指定的错误消息初始化 PayloadException 类的新实例。</para>
     /// </summary>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     public PayloadException(string message)
-        : base(message)
+        : this(FirmwareErrorCodes.PayloadCorrupted, message)
     {
     }
 
@@ -23,7 +49,7 @@ public class PayloadException : Exception
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
     public PayloadException(string message, Exception innerException)
-        : base(message, innerException)
+        : this(FirmwareErrorCodes.PayloadCorrupted, message, innerException)
     {
     }
 }
@@ -40,7 +66,7 @@ public class InvalidPayloadMagicException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the mismatch. <para>描述该不匹配的错误消息。</para></param>
     public InvalidPayloadMagicException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.PayloadCorrupted, message)
     {
     }
 
@@ -101,7 +127,7 @@ public class UnsupportedPayloadVersionException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     public UnsupportedPayloadVersionException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.UnsupportedFormat, message)
     {
     }
 
@@ -129,7 +155,7 @@ public class InvalidManifestException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the manifest defect. <para>描述 manifest 缺陷的错误消息。</para></param>
     public InvalidManifestException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.PayloadCorrupted, message)
     {
     }
 
@@ -193,7 +219,7 @@ internal class PayloadUnsupportedOperationException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     public PayloadUnsupportedOperationException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.UnsupportedFormat, message)
     {
     }
 
@@ -244,7 +270,7 @@ public class DeltaPayloadNotSupportedException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     public DeltaPayloadNotSupportedException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.UnsupportedFormat, message)
     {
     }
 
@@ -308,7 +334,7 @@ internal class PartitionExtractionException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     public PartitionExtractionException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.PayloadCorrupted, message)
     {
     }
 
@@ -336,7 +362,7 @@ internal class PayloadGenerationException : PayloadException
     /// </summary>
     /// <param name="message">Error message describing the generation failure. <para>描述生成失败的错误消息。</para></param>
     public PayloadGenerationException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.PayloadCorrupted, message)
     {
     }
 

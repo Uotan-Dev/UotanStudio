@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
 
@@ -85,7 +87,7 @@ internal sealed record F2fsDirectoryEntry
     {
         if (data.Length < DirectoryEntrySize)
         {
-            throw new FormatException("F2FS directory entry region too short.");
+            throw ErrorCodeTag.Tag(new FormatException("F2FS directory entry region too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new F2fsDirectoryEntry
@@ -121,7 +123,7 @@ internal sealed record F2fsDirectoryEntry
     {
         if (area.Length < blockLength)
         {
-            throw new FormatException("F2FS directory area is truncated.");
+            throw ErrorCodeTag.Tag(new FormatException("F2FS directory area is truncated."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var bitmap = area[..bitmapSize];

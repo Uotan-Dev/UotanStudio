@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.HarmonyOS;
 
@@ -117,7 +119,7 @@ internal static class HarmonyUpdateBinReader
         var tableLength = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(ComponentTableLengthOffset));
         if (tableLength == 0)
         {
-            throw new InvalidDataException("The HarmonyOS update.bin component table is empty.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The HarmonyOS update.bin component table is empty."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var reserveOffset = HeaderLength + tableLength;
@@ -431,7 +433,7 @@ internal static class HarmonyUpdateBinReader
     {
         if (fileLength - position < 6)
         {
-            throw new InvalidDataException("The HarmonyOS update.bin metadata TLV header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The HarmonyOS update.bin metadata TLV header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         Span<byte> header = stackalloc byte[6];

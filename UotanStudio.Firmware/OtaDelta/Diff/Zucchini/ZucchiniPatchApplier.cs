@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff.Zucchini;
@@ -54,7 +56,7 @@ internal static class ZucchiniPatchApplier
                 || equivalence.DestinationOffset < destinationEnd
                 || equivalence.Length > newData.Length - equivalence.DestinationOffset)
             {
-                throw new InvalidDataException("Zucchini equivalences must be ordered, contiguous and in range.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Zucchini equivalences must be ordered, contiguous and in range."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             var sourceDelta = checked((long)equivalence.SourceOffset - sourceEnd);

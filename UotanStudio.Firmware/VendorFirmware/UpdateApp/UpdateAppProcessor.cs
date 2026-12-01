@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16CcittReversed;
 
 namespace UotanStudio.Firmware.VendorFirmware.UpdateApp;
@@ -148,10 +150,10 @@ internal static class UpdateAppProcessor
             FileExtraction.ValidateRange(headerStart, 76, fs.Length, "UPDATE.APP entry header");
             var headerSize = br.ReadUInt32();
             if (headerSize < 76)
-                throw new InvalidDataException("UPDATE.APP entry header is too short.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP entry header is too short."), FirmwareErrorCodes.UnsupportedFormat);
             FileExtraction.ValidateRange(headerStart, headerSize, fs.Length, "UPDATE.APP entry header");
             if (headerSize > int.MaxValue)
-                throw new InvalidDataException("UPDATE.APP entry header is too large.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP entry header is too large."), FirmwareErrorCodes.UnsupportedFormat);
 
             fs.Seek(headerStart, SeekOrigin.Begin);
             var header = br.ReadBytes(checked((int)headerSize));
@@ -173,12 +175,12 @@ internal static class UpdateAppProcessor
                 blockSize = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(BlockSizeOffset));
                 var tableBytes = checked((int)headerSize - CanonicalHeaderSize);
                 if ((tableBytes & 1) != 0)
-                    throw new InvalidDataException("UPDATE.APP checksum table has an odd byte length.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP checksum table has an odd byte length."), FirmwareErrorCodes.UnsupportedFormat);
                 var blockCount = blockSize == 0 || fileSize == 0
                     ? 0
                     : checked((int)(((ulong)fileSize + blockSize - 1) / blockSize));
                 if (blockCount > ChecksumTableLimit || tableBytes / 2 != blockCount)
-                    throw new InvalidDataException("UPDATE.APP checksum table length does not match the payload.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP checksum table length does not match the payload."), FirmwareErrorCodes.UnsupportedFormat);
                 checksumTable = new ushort[blockCount];
                 for (var index = 0; index < blockCount; index++)
                     checksumTable[index] = BinaryPrimitives.ReadUInt16LittleEndian(

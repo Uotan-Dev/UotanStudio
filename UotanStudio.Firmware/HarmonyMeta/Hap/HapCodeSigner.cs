@@ -6,7 +6,9 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
@@ -180,7 +182,7 @@ public static class HapCodeSigner
         var codeSignOffset = entriesEnd + 12L * resolved.FinalBlockCount + 12L;
         if (codeSignOffset > uint.MaxValue)
         {
-            throw new InvalidDataException("The code-sign offset exceeds the ZIP32 range. code-sign 偏移超出 ZIP32 范围。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The code-sign offset exceeds the ZIP32 range. code-sign"), FirmwareErrorCodes.EntryInvalid);
         }
 
         var moduleContent = ReadModuleContent(entries, cancellationToken);
@@ -869,7 +871,7 @@ public static class HapCodeSigner
             }
             if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String)
             {
-                throw new InvalidDataException("Profile content carries no type field. Profile 内容缺少 type 字段。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Profile content carries no type field. Profile"), FirmwareErrorCodes.EntryInvalid);
             }
 
             var profileType = type.GetString() ?? string.Empty;
@@ -1063,7 +1065,7 @@ public static class HapCodeSigner
         var content = ReadEntryContent(module, cancellationToken);
         if (content.Length == 0)
         {
-            throw new InvalidDataException("The module.json content is empty. module.json 内容为空。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The module.json content is empty. module.json"), FirmwareErrorCodes.EntryInvalid);
         }
 
         if (content.Length > MaximumModuleBytes)
@@ -1132,7 +1134,7 @@ public static class HapCodeSigner
         var start = Array.IndexOf(content, (byte)'{');
         if (start < 0)
         {
-            throw new InvalidDataException("Profile content carries no JSON object. Profile 内容不含 JSON 对象。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Profile content carries no JSON object. Profile"), FirmwareErrorCodes.EntryInvalid);
         }
 
         var depth = 0;
@@ -1152,7 +1154,7 @@ public static class HapCodeSigner
             }
         }
 
-        throw new InvalidDataException("Profile JSON object is unbalanced. Profile JSON 对象不配平。");
+        throw ErrorCodeTag.Tag(new InvalidDataException("Profile JSON object is unbalanced. Profile JSON"), FirmwareErrorCodes.EntryInvalid);
     }
 
     // ── code-sign CMS (detached, owner-id attribute) ───────────────────────
@@ -1381,7 +1383,7 @@ public static class HapCodeSigner
             ArgumentNullException.ThrowIfNull(setOf);
             if (setOf.Length < 2)
             {
-                throw new InvalidOperationException("The encoded SET OF is shorter than its header. 已编码 SET OF 短于头部。");
+                throw new InvalidOperationException("The encoded SET OF is shorter than its header.");
             }
 
             var lengthByte = setOf[1];

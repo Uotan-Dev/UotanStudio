@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Sparse.IO;
 
@@ -175,7 +177,7 @@ public sealed class SparseReadStream : Stream
     /// Throws NotSupportedException because the stream is read-only.
     /// <para>因为流是只读的而抛出 NotSupportedException。</para>
     /// </summary>
-    public override void Flush() => throw new NotSupportedException("SparseReadStream is read-only.");
+    public override void Flush() => throw ErrorCodeTag.Tag(new NotSupportedException("SparseReadStream is read-only."), FirmwareErrorCodes.FileSystemCorrupted);
 
     /// <summary>
     /// Throws NotSupportedException because the stream is read-only.
@@ -186,7 +188,7 @@ public sealed class SparseReadStream : Stream
     /// <param name="count">Ignored byte count. <para>被忽略的字节数量。</para></param>
     /// <exception cref="NotSupportedException">Always thrown: the stream exposes expanded image bytes and accepts no writes.
     /// <para>总是抛出：该流仅公开展开后的镜像字节，不接受写入。</para></exception>
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException("SparseReadStream is read-only.");
+    public override void Write(byte[] buffer, int offset, int count) => throw ErrorCodeTag.Tag(new NotSupportedException("SparseReadStream is read-only."), FirmwareErrorCodes.FileSystemCorrupted);
 
     /// <summary>
     /// Throws NotSupportedException because the stream is read-only.
@@ -196,7 +198,7 @@ public sealed class SparseReadStream : Stream
     /// <para>被忽略的长度；逻辑大小始终取自稀疏头部。</para></param>
     /// <exception cref="NotSupportedException">Always thrown because the logical size cannot be changed.
     /// <para>总是抛出，因为逻辑大小无法更改。</para></exception>
-    public override void SetLength(long value) => throw new NotSupportedException("SparseReadStream is read-only.");
+    public override void SetLength(long value) => throw ErrorCodeTag.Tag(new NotSupportedException("SparseReadStream is read-only."), FirmwareErrorCodes.FileSystemCorrupted);
 
     /// <summary>
     /// Releases the owned SparseFile.

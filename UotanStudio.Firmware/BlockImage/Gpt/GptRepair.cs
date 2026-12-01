@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.BlockImage.Gpt;
@@ -557,7 +559,7 @@ internal static class GptRepair
     private static byte[] ReadBlock(Stream source, ulong lba, int blockSize, CancellationToken cancellationToken)
     {
         var block = ReadBlockSafe(source, lba, blockSize, cancellationToken);
-        return block ?? throw new InvalidDataException("The GPT header block is not readable.");
+        return block ?? throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header block is not readable."), FirmwareErrorCodes.FileSystemCorrupted);
     }
 
     private static byte[]? ReadBlockSafe(Stream source, ulong lba, int blockSize, CancellationToken cancellationToken)

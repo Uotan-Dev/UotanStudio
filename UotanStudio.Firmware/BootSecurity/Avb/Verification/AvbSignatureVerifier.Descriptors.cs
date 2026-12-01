@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Verification;
 
@@ -21,7 +23,7 @@ public static partial class AvbSignatureVerifier
     {
         if (vbmetaData is not { Length: >= HeaderSize } || !vbmetaData.AsSpan(0, 4).SequenceEqual(MagicBytes))
         {
-            throw new InvalidDataException("Invalid VBMeta descriptor container.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid VBMeta descriptor container."), FirmwareErrorCodes.SignatureInvalid);
         }
         var data = vbmetaData.AsSpan();
         var authentication = BinaryPrimitives.ReadUInt64BigEndian(data.Slice(12, 8));
@@ -32,7 +34,7 @@ public static partial class AvbSignatureVerifier
         if (authentication > available || auxiliary > available - authentication
             || offset > auxiliary || size > auxiliary - offset || size > 16 * 1024 * 1024)
         {
-            throw new InvalidDataException("VBMeta descriptor region exceeds its container or the 16 MiB limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VBMeta descriptor region exceeds its container or the 16 MiB limit."), FirmwareErrorCodes.SignatureInvalid);
         }
         var start = HeaderSize + (int)authentication + (int)offset;
         var end = start + (int)size;
@@ -41,13 +43,13 @@ public static partial class AvbSignatureVerifier
         {
             if (end - cursor < 16 || result.Count == 4096)
             {
-                throw new InvalidDataException("The descriptor header is truncated or the count exceeds 4096.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor header is truncated or the count exceeds 4096."), FirmwareErrorCodes.SignatureInvalid);
             }
             var tag = BinaryPrimitives.ReadUInt64BigEndian(data.Slice(cursor, 8));
             var length = BinaryPrimitives.ReadUInt64BigEndian(data.Slice(cursor + 8, 8));
             if (length % 8 != 0 || length > (ulong)(end - cursor - 16))
             {
-                throw new InvalidDataException("The descriptor body is unaligned or exceeds its declared region.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor body is unaligned or exceeds its declared region."), FirmwareErrorCodes.SignatureInvalid);
             }
             var body = data.Slice(cursor + 16, (int)length);
             ValidateDescriptorBody(tag, body);
@@ -66,7 +68,7 @@ public static partial class AvbSignatureVerifier
         }
         if (body.Length < fixedSize)
         {
-            throw new InvalidDataException("The descriptor body is smaller than its fixed fields.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor body is smaller than its fixed fields."), FirmwareErrorCodes.SignatureInvalid);
         }
         ulong first;
         ulong second = 0;
@@ -100,16 +102,16 @@ public static partial class AvbSignatureVerifier
         if (first > available || second > available - first || third > available - first - second
             || terminators > available - first - second - third)
         {
-            throw new InvalidDataException("Variable descriptor fields exceed their own descriptor body.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Variable descriptor fields exceed their own descriptor body."), FirmwareErrorCodes.SignatureInvalid);
         }
         var used = fixedSize + (int)(first + second + third + terminators);
         if (((used + 7) & ~7) != body.Length)
         {
-            throw new InvalidDataException("The descriptor length does not match its fields and alignment padding.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor length does not match its fields and alignment padding."), FirmwareErrorCodes.SignatureInvalid);
         }
         if (tag == 0 && (body[fixedSize + (int)first] != 0 || body[fixedSize + (int)first + 1 + (int)second] != 0))
         {
-            throw new InvalidDataException("Property keys and values require NUL terminators.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Property keys and values require NUL terminators."), FirmwareErrorCodes.SignatureInvalid);
         }
         var name = body.Slice(fixedSize, (int)first);
         try
@@ -122,7 +124,7 @@ public static partial class AvbSignatureVerifier
         }
         if (name.Contains((byte)0))
         {
-            throw new InvalidDataException("The descriptor string contains an embedded NUL.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor string contains an embedded NUL."), FirmwareErrorCodes.SignatureInvalid);
         }
     }
 }

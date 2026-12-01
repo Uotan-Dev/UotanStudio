@@ -102,7 +102,7 @@ public static class Lzo1x
     {
         if (scratch.Length < output.Length)
         {
-            throw new ArgumentException("The scratch buffer must be at least as long as the output buffer. 暂存缓冲区不得短于输出缓冲区。", nameof(scratch));
+            throw new ArgumentException("The scratch buffer must be at least as long as the output buffer.", nameof(scratch));
         }
 
         bytesWritten = 0;

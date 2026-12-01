@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
 
@@ -115,7 +117,7 @@ public static class SunxiMbrTable
 
         if (!HasMagic(data))
         {
-            throw new InvalidDataException("The Sunxi MBR table does not carry the softw411 magic.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The Sunxi MBR table does not carry the softw411 magic."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var count = BinaryPrimitives.ReadUInt32LittleEndian(data[24..]);
@@ -127,7 +129,7 @@ public static class SunxiMbrTable
 
         if (data.Length < HeaderSize + (int)count * PartitionEntrySize)
         {
-            throw new InvalidDataException("The Sunxi MBR table ends before its declared partitions.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The Sunxi MBR table ends before its declared partitions."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var partitions = new List<SunxiMbrPartition>((int)count);

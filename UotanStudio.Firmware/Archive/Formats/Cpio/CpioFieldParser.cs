@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Archive.Formats.Cpio;
 
@@ -15,7 +17,7 @@ internal static class CpioFieldParser
         var span = TrimAsciiWhiteSpace(data);
         if (span.IsEmpty)
         {
-            throw new FormatException("The CPIO hexadecimal field is empty.");
+            throw ErrorCodeTag.Tag(new FormatException("The CPIO hexadecimal field is empty."), FirmwareErrorCodes.ArchiveCorrupted);
         }
 
         uint value = 0;
@@ -32,7 +34,7 @@ internal static class CpioFieldParser
         var span = TrimAsciiWhiteSpace(data);
         if (span.IsEmpty)
         {
-            throw new FormatException("The CPIO hexadecimal field is empty.");
+            throw ErrorCodeTag.Tag(new FormatException("The CPIO hexadecimal field is empty."), FirmwareErrorCodes.ArchiveCorrupted);
         }
 
         ulong value = 0;
@@ -58,7 +60,7 @@ internal static class CpioFieldParser
             var digit = data[i];
             if (digit is < (byte)'0' or > (byte)'7')
             {
-                throw new FormatException("The CPIO octal field contains a non-octal digit.");
+                throw ErrorCodeTag.Tag(new FormatException("The CPIO octal field contains a non-octal digit."), FirmwareErrorCodes.ArchiveCorrupted);
             }
 
             value = checked((value * 8) + (uint)(digit - '0'));
@@ -81,7 +83,7 @@ internal static class CpioFieldParser
             var digit = data[i];
             if (digit is < (byte)'0' or > (byte)'7')
             {
-                throw new FormatException("The CPIO octal field contains a non-octal digit.");
+                throw ErrorCodeTag.Tag(new FormatException("The CPIO octal field contains a non-octal digit."), FirmwareErrorCodes.ArchiveCorrupted);
             }
 
             value = checked((value * 8) + (digit - '0'));
@@ -126,7 +128,7 @@ internal static class CpioFieldParser
             return (uint)(value - 'A' + 10);
         }
 
-        throw new FormatException("The CPIO hexadecimal field contains a non-hexadecimal digit.");
+        throw ErrorCodeTag.Tag(new FormatException("The CPIO hexadecimal field contains a non-hexadecimal digit."), FirmwareErrorCodes.ArchiveCorrupted);
     }
 
     public static ushort ReadUInt16(ReadOnlySpan<byte> data, bool byteSwap)

@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Erofs.Parser;
 using UotanStudio.Firmware.FileSystem.Ext4;
 
@@ -38,12 +40,12 @@ public static class ImageConfigurationReader
         token.ThrowIfCancellationRequested();
         if (path.Length is < 1 or > 4096 || path.Contains('\0') || path.Contains('\\'))
         {
-            throw new InvalidDataException("Invalid image-relative file path.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid image-relative file path."), FirmwareErrorCodes.PatchingCorrupted);
         }
         path = path.TrimStart('/');
         if (path.Split('/').Any(part => part is "" or "." or ".."))
         {
-            throw new InvalidDataException("Image path must identify one literal file without traversal.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Image path must identify one literal file without traversal."), FirmwareErrorCodes.PatchingCorrupted);
         }
         using var source = new BoundedReadStream(image, 0, image.Length, leaveOpen: true);
         using var limited = new CappedWriteStream(output, 16 * 1024 * 1024, token);

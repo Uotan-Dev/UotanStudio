@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.BootSecurity.Avb.Verification;
 
 public static partial class AvbChainVerifier
@@ -8,7 +11,7 @@ public static partial class AvbChainVerifier
         {
             if (stream.Length < AvbFooter.Size)
             {
-                throw new InvalidDataException("The image cannot contain an AVB header or footer.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The image cannot contain an AVB header or footer."), FirmwareErrorCodes.SignatureInvalid);
             }
             var footerBytes = new byte[AvbFooter.Size];
             stream.Position = stream.Length - AvbFooter.Size;
@@ -16,7 +19,7 @@ public static partial class AvbChainVerifier
             var footer = AvbFooter.TryLoad(footerBytes);
             if (footer is null && footerBytes.AsSpan(0, 4).SequenceEqual("AVBf"u8))
             {
-                throw new InvalidDataException("The AVB footer version is unsupported.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The AVB footer version is unsupported."), FirmwareErrorCodes.SignatureInvalid);
             }
             var offset = 0L;
             var available = (ulong)stream.Length;
@@ -26,14 +29,14 @@ public static partial class AvbChainVerifier
                 var end = (ulong)stream.Length - AvbFooter.Size;
                 if (metadataFooter.OriginalImageSize > metadataFooter.VBMetaOffset || metadataFooter.VBMetaOffset > end || metadataFooter.VBMetaSize > end - metadataFooter.VBMetaOffset)
                 {
-                    throw new InvalidDataException("The AVB footer overlaps content or references bytes outside the image.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The AVB footer overlaps content or references bytes outside the image."), FirmwareErrorCodes.SignatureInvalid);
                 }
                 offset = (long)metadataFooter.VBMetaOffset;
                 available = metadataFooter.VBMetaSize;
             }
             if (available < AvbVBMetaImageHeader.Size)
             {
-                throw new InvalidDataException("The VBMeta header is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The VBMeta header is truncated."), FirmwareErrorCodes.SignatureInvalid);
             }
             stream.Position = offset;
             var headerBytes = new byte[AvbVBMetaImageHeader.Size];
@@ -41,7 +44,7 @@ public static partial class AvbChainVerifier
             var header = AvbVBMetaImageHeader.FromBytes(headerBytes);
             if (!header.IsValid() || header.RequiredLibavbVersionMajor != 1 || header.RequiredLibavbVersionMinor > 3)
             {
-                throw new InvalidDataException("The VBMeta magic or required libavb version is unsupported.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The VBMeta magic or required libavb version is unsupported."), FirmwareErrorCodes.SignatureInvalid);
             }
             const ulong maximumBlock = 16 * 1024 * 1024;
             var auth = header.AuthenticationDataBlockSize;
@@ -49,24 +52,24 @@ public static partial class AvbChainVerifier
             if (auth > maximumBlock || auxiliary > maximumBlock || auth % 64 != 0 || auxiliary % 64 != 0
                 || auth > available - AvbVBMetaImageHeader.Size || auxiliary > available - AvbVBMetaImageHeader.Size - auth)
             {
-                throw new InvalidDataException("VBMeta blocks exceed the image, 16 MiB per-block limit or required alignment.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("VBMeta blocks exceed the image, 16 MiB per-block limit or required alignment."), FirmwareErrorCodes.SignatureInvalid);
             }
             var length = checked(AvbVBMetaImageHeader.Size + (int)auth + (int)auxiliary);
             if (footerBased && (ulong)length != available)
             {
-                throw new InvalidDataException("The footer VBMeta size does not match its declared blocks.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The footer VBMeta size does not match its declared blocks."), FirmwareErrorCodes.SignatureInvalid);
             }
             if (!Within(header.HashOffset, header.HashSize, auth) || !Within(header.SignatureOffset, header.SignatureSize, auth)
                 || !Within(header.PublicKeyOffset, header.PublicKeySize, auxiliary)
                 || !Within(header.PublicKeyMetadataOffset, header.PublicKeyMetadataSize, auxiliary)
                 || !Within(header.DescriptorsOffset, header.DescriptorsSize, auxiliary))
             {
-                throw new InvalidDataException("A VBMeta field exceeds its containing block.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A VBMeta field exceeds its containing block."), FirmwareErrorCodes.SignatureInvalid);
             }
             _metadataBytes = checked(_metadataBytes + length);
             if (_metadataBytes > 64 * 1024 * 1024)
             {
-                throw new InvalidDataException("The AVB graph exceeds the 64 MiB cumulative metadata limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The AVB graph exceeds the 64 MiB cumulative metadata limit."), FirmwareErrorCodes.SignatureInvalid);
             }
             var bytes = new byte[length];
             headerBytes.CopyTo(bytes, 0);

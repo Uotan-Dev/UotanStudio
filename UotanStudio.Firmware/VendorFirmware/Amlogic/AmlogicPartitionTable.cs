@@ -139,12 +139,12 @@ public sealed class AmlogicPartitionTable
         ArgumentNullException.ThrowIfNull(entries);
         if (entries.Count == 0)
         {
-            throw new ArgumentException("Amlogic table requires at least one partition. 至少需要一个分区。", nameof(entries));
+            throw new ArgumentException("Amlogic table requires at least one partition.", nameof(entries));
         }
 
         if (entries.Count > MaxEbrDepth + MaxPrimaryPartitions)
         {
-            throw new ArgumentException($"Amlogic partition count {entries.Count} is too large. 分区数量过多。", nameof(entries));
+            throw new ArgumentException($"Amlogic partition count {entries.Count} is too large.", nameof(entries));
         }
 
         var bootable = bootableFlags ?? [];
@@ -165,7 +165,7 @@ public sealed class AmlogicPartitionTable
                 var entry = entries[primaryCount + i];
                 if (entry.StartSector == 0)
                 {
-                    throw new ArgumentException($"Logical partition '{entry.Name}' must start at LBA ≥ 1. 逻辑分区起始 LBA 必须 ≥ 1。", nameof(entries));
+                    throw new ArgumentException($"Logical partition '{entry.Name}' must start at LBA ≥ 1.", nameof(entries));
                 }
 
                 if (i + 1 < logicalCount)
@@ -254,12 +254,12 @@ public sealed class AmlogicPartitionTable
         ArgumentNullException.ThrowIfNull(image);
         if (image.Length < SectorSize || !HasMagic(image))
         {
-            throw new ArgumentException("Missing Amlogic magic (\"AMLPART!\"). 缺少 Amlogic 魔数。", nameof(image));
+            throw new ArgumentException("Missing Amlogic magic (\"AMLPART!\").", nameof(image));
         }
 
         if (image[510] != SignatureLo || image[511] != SignatureHi)
         {
-            throw new ArgumentException("Missing Amlogic MBR signature (0x55AA). 缺少 Amlogic MBR 签名。", nameof(image));
+            throw new ArgumentException("Missing Amlogic MBR signature (0x55AA).", nameof(image));
         }
 
         var diskSignature = BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(DiskSignatureOffset));

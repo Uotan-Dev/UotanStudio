@@ -210,7 +210,7 @@ public static class ApkV2V3SchemeSigner
             return chain[0].PublicKey.ExportSubjectPublicKeyInfo();
         }
 
-        throw new InvalidOperationException("No public key available. 无可用公钥。");
+        throw new InvalidOperationException("No public key available.");
     }
 
     private static byte[] LengthPrefix(byte[] value)
@@ -235,7 +235,7 @@ public static class ApkV2V3SchemeSigner
 
         if (total > int.MaxValue)
         {
-            throw new InvalidOperationException("Certificate sequence exceeds supported size. 证书序列超出支持的大小。");
+            throw new InvalidOperationException("Certificate sequence exceeds supported size.");
         }
 
         var result = new byte[4 + total];

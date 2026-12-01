@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 
@@ -74,17 +76,17 @@ public sealed class HapSignerMaterial : IDisposable
     {
         if (keystoreBytes.Length is 0 or > MaximumKeystoreBytes)
         {
-            throw new InvalidDataException($"Keystore size {keystoreBytes.Length} is out of range. keystore 大小 {keystoreBytes.Length} 越界。");
+            throw new InvalidDataException($"Keystore size {keystoreBytes.Length} is out of range. keystore");
         }
 
         if (certificateBytes.Length is 0 or > MaximumCertificateBytes)
         {
-            throw new InvalidDataException($"Certificate size {certificateBytes.Length} is out of range. 证书大小 {certificateBytes.Length} 越界。");
+            throw new InvalidDataException($"Certificate size {certificateBytes.Length} is out of range.");
         }
 
         if (profileBytes.Length is 0 or > MaximumProfileBytes)
         {
-            throw new InvalidDataException($"Profile size {profileBytes.Length} is out of range. Profile 大小 {profileBytes.Length} 越界。");
+            throw new InvalidDataException($"Profile size {profileBytes.Length} is out of range. Profile");
         }
 
         var (keystoreCertificate, key) = LoadKeystoreKey(keystoreBytes, keystorePassword, keyAlias);
@@ -92,7 +94,7 @@ public sealed class HapSignerMaterial : IDisposable
         var leaf = chain[0];
         if (!leaf.PublicKey.EncodedKeyValue.RawData.AsSpan().SequenceEqual(keystoreCertificate.PublicKey.EncodedKeyValue.RawData))
         {
-            throw new InvalidDataException("The certificate chain leaf does not match the keystore key. 证书链叶子与 keystore 密钥不匹配。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The certificate chain leaf does not match the keystore key."), FirmwareErrorCodes.EntryInvalid);
         }
 
         // The chain file carries public certificates only; bind the keystore key to the leaf so the signer
@@ -102,7 +104,7 @@ public sealed class HapSignerMaterial : IDisposable
             RSA rsa => leaf.CopyWithPrivateKey(rsa),
             ECDsa ecdsa => leaf.CopyWithPrivateKey(ecdsa),
             DSA dsa => leaf.CopyWithPrivateKey(dsa),
-            _ => throw new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore 密钥既非 RSA 也非 ECDSA。"),
+            _ => throw new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore"),
         };
         leaf.Dispose();
         return new HapSignerMaterial(keystoreCertificate, key, signingCertificate, chain.Skip(1).ToList(), profileBytes);
@@ -143,7 +145,7 @@ public sealed class HapSignerMaterial : IDisposable
             }
         }
 
-        throw new InvalidDataException("The keystore carries no private key entry. keystore 不含私钥条目。");
+        throw ErrorCodeTag.Tag(new InvalidDataException("The keystore carries no private key entry. keystore"), FirmwareErrorCodes.EntryInvalid);
     }
 
     private static AsymmetricAlgorithm ExtractKey(X509Certificate2 certificate)
@@ -160,7 +162,7 @@ public sealed class HapSignerMaterial : IDisposable
             return ecdsa;
         }
 
-        throw new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore 密钥既非 RSA 也非 ECDSA。");
+        throw ErrorCodeTag.Tag(new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore"), FirmwareErrorCodes.EntryInvalid);
     }
 
     /// <summary>
@@ -188,7 +190,7 @@ public sealed class HapSignerMaterial : IDisposable
             var end = text.IndexOf(endMarker, begin, StringComparison.Ordinal);
             if (end < 0)
             {
-                throw new InvalidDataException("The certificate chain PEM block is unterminated. 证书链 PEM 块未闭合。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The certificate chain PEM block is unterminated."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var body = text[(begin + beginMarker.Length)..end];

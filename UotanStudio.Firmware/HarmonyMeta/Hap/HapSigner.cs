@@ -89,7 +89,7 @@ public static class HapSigner
     {
         if (options?.RemoteSigner is not null)
         {
-            throw new InvalidOperationException("A remote signer requires SignAsync. 远端签名器必须使用 SignAsync。");
+            throw new InvalidOperationException("A remote signer requires SignAsync.");
         }
 
         return SignAsync(inputPath, outputPath, material, options, cancellationToken).GetAwaiter().GetResult();
@@ -110,7 +110,7 @@ public static class HapSigner
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         if (string.Equals(inputPath, outputPath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
-            throw new ArgumentException("Output path must differ from the input path. 输出路径不得与输入路径相同。", nameof(outputPath));
+            throw new ArgumentException("Output path must differ from the input path.", nameof(outputPath));
         }
 
         var resolvedOptions = options ?? new HapSigningOptions();

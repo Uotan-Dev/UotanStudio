@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Buffers.Binary;
 using Google.Protobuf;
 using UotanStudio.Compress.Codecs.Deflate;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Payload;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
@@ -95,7 +97,7 @@ internal static class PuffDiffApplier
             var header = ParseHeader(puffDiffPatch);
             if (destinationLength != HuffedLength(header.Target))
             {
-                throw new InvalidDataException("PUFFDIFF target length mismatch.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUFFDIFF target length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             ApplyCore(puffDiffPatch, oldData, header, destination, destinationLength);
@@ -110,7 +112,7 @@ internal static class PuffDiffApplier
     {
         if (oldData.Length > MaximumBufferBytes || puffDiffPatch.Length > MaximumBufferBytes)
         {
-            throw new InvalidDataException("PUFFDIFF buffer limit exceeded.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("PUFFDIFF buffer limit exceeded."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
 
@@ -133,7 +135,7 @@ internal static class PuffDiffApplier
             BinaryDeltaPatch.Apply(old, patch, result, header.Target.PuffLength);
             if (result.Length != header.Target.PuffLength)
             {
-                throw new InvalidDataException("PUFFDIFF puffed target size mismatch.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUFFDIFF puffed target size mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             Huff(result.WrittenSpan, header.Target, destination, destinationLength);
@@ -153,7 +155,7 @@ internal static class PuffDiffApplier
             : checked((info.Deflates[^1].Offset + info.Deflates[^1].Length) / 8 + info.PuffLength - (info.Puffs[^1].Offset + info.Puffs[^1].Length) / 8);
         if (rawSize < 0 || rawSize > MaximumBufferBytes)
         {
-            throw new InvalidDataException("PUF1 target exceeds the output limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 target exceeds the output limit."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         return (int)rawSize;
@@ -279,15 +281,15 @@ internal static class PuffDiffApplier
             }
             else if (tag == 24) length = checked((long)input.ReadUInt64()); else input.SkipLastField();
         }
-        if (length > MaximumBufferBytes || deflates.Count != puffs.Count) throw new InvalidDataException("Invalid PUF1 extent counts or length.");
+        if (length > MaximumBufferBytes || deflates.Count != puffs.Count) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid PUF1 extent counts or length."), FirmwareErrorCodes.PayloadCorrupted);
         long endDeflate = 0, endPuff = 0;
         for (var i = 0; i < deflates.Count; i++)
         {
             var d = deflates[i]; var p = puffs[i];
             if (d.Offset < endDeflate || d.Length <= 0 || p.Offset < endPuff || p.Length <= 0 || (p.Offset & 7) != 0 || (p.Length & 7) != 0)
-                throw new InvalidDataException("Invalid or overlapping PUF1 extents.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or overlapping PUF1 extents."), FirmwareErrorCodes.PayloadCorrupted);
             endDeflate = checked(d.Offset + d.Length); endPuff = checked(p.Offset + p.Length);
-            if (endPuff / 8 > length) throw new InvalidDataException("PUF1 extent exceeds puffed stream length.");
+            if (endPuff / 8 > length) throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 extent exceeds puffed stream length."), FirmwareErrorCodes.PayloadCorrupted);
         }
         return new(deflates, puffs, checked((int)length));
     }
@@ -300,7 +302,7 @@ internal static class PuffDiffApplier
             var nextBit = i == info.Deflates.Count ? (long)inputLength * 8 : info.Deflates[i].Offset;
             if (nextBit > (long)inputLength * 8 || nextBit < previousBit)
             {
-                throw new InvalidDataException("PUF1 source extent exceeds input.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 source extent exceeds input."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             CopyGapToPuffed(input, output, ref position, previousBit, nextBit);
@@ -313,12 +315,12 @@ internal static class PuffDiffApplier
             var deflate = info.Deflates[i];
             if (position != puff.Offset / 8)
             {
-                throw new InvalidDataException("PUF1 source gap mapping mismatch.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 source gap mapping mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             if (checked(deflate.Offset + deflate.Length) > (long)inputLength * 8)
             {
-                throw new InvalidDataException("PUF1 source extent exceeds input.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 source extent exceeds input."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             var tokens = PuffDeflateCodec.Puff(input, deflate.Offset, deflate.Length, checked((int)(puff.Length / 8)));
@@ -329,7 +331,7 @@ internal static class PuffDiffApplier
 
         if (position != output.Length)
         {
-            throw new InvalidDataException("PUF1 source size mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 source size mismatch."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
 
@@ -338,7 +340,7 @@ internal static class PuffDiffApplier
         var rawSize = HuffedLength(info);
         if (outputLength != rawSize || outputLength > output.Length)
         {
-            throw new InvalidDataException("PUFFDIFF target length mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("PUFFDIFF target length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var destination = output.AsSpan(0, rawSize);
@@ -350,7 +352,7 @@ internal static class PuffDiffApplier
             var nextBit = i == info.Deflates.Count ? (long)rawSize * 8 : info.Deflates[i].Offset;
             if (nextBit < previousBit || nextBit > (long)rawSize * 8)
             {
-                throw new InvalidDataException("Invalid PUF1 target extent.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid PUF1 target extent."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             CopyGapToHuffed(destination, input, ref position, previousBit, nextBit);
@@ -363,12 +365,12 @@ internal static class PuffDiffApplier
             var deflate = info.Deflates[i];
             if (position != puff.Offset / 8)
             {
-                throw new InvalidDataException("PUF1 target gap mapping mismatch.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 target gap mapping mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             if (checked(deflate.Offset + deflate.Length) > (long)rawSize * 8)
             {
-                throw new InvalidDataException("Invalid PUF1 target extent.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid PUF1 target extent."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             PuffDeflateCodec.Huff(input.Slice(position, checked((int)(puff.Length / 8))), output, deflate.Offset, deflate.Length);
@@ -378,7 +380,7 @@ internal static class PuffDiffApplier
 
         if (position != input.Length)
         {
-            throw new InvalidDataException("PUF1 target size mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 target size mismatch."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
 
@@ -393,7 +395,7 @@ internal static class PuffDiffApplier
         {
             if (position >= puffed.Length)
             {
-                throw new InvalidDataException("PUF1 gap exceeds puffed data.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 gap exceeds puffed data."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             var low = (int)Math.Max(0, begin - byteIndex * 8);
@@ -415,7 +417,7 @@ internal static class PuffDiffApplier
         {
             if (position >= puffed.Length)
             {
-                throw new InvalidDataException("PUF1 gap exceeds puffed data.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 gap exceeds puffed data."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             var low = (int)Math.Max(0, begin - byteIndex * 8);
@@ -423,7 +425,7 @@ internal static class PuffDiffApplier
             var mask = (1 << (high - low)) - 1;
             if ((puffed[position] & ~mask) != 0)
             {
-                throw new InvalidDataException("PUF1 gap contains out-of-range bits.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PUF1 gap contains out-of-range bits."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             raw[(int)byteIndex] |= (byte)(puffed[position] << low);

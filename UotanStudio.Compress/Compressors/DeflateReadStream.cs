@@ -44,7 +44,7 @@ public sealed class DeflateReadStream(Stream input) : Stream
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "DEFLATE decompression failed.", ex);
         }
     }
 
@@ -66,7 +66,7 @@ public sealed class DeflateReadStream(Stream input) : Stream
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "DEFLATE decompression failed.", ex);
         }
     }
 

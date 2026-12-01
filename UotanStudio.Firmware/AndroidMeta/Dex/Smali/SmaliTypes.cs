@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
 internal static class SmaliTypes
@@ -29,7 +32,7 @@ internal static class SmaliTypes
     {
         if (text.Length == 0)
         {
-            throw new FormatException("A type descriptor is required.");
+            throw ErrorCodeTag.Tag(new FormatException("A type descriptor is required."), FirmwareErrorCodes.EntryInvalid);
         }
         if (IsReadable(text))
         {
@@ -57,7 +60,7 @@ internal static class SmaliTypes
         ReadDescriptor(text, ref position, allowVoid);
         if (position != text.Length)
         {
-            throw new FormatException("A single type cannot contain multiple descriptors.");
+            throw ErrorCodeTag.Tag(new FormatException("A single type cannot contain multiple descriptors."), FirmwareErrorCodes.EntryInvalid);
         }
         return text;
     }
@@ -77,7 +80,7 @@ internal static class SmaliTypes
         }
         if (dimensions > 255 || position == text.Length)
         {
-            throw new FormatException("Invalid array type descriptor.");
+            throw ErrorCodeTag.Tag(new FormatException("Invalid array type descriptor."), FirmwareErrorCodes.EntryInvalid);
         }
         var kind = text[position++];
         if (kind == 'L')
@@ -85,18 +88,18 @@ internal static class SmaliTypes
             var end = text.IndexOf(';', position);
             if (end <= position)
             {
-                throw new FormatException("An object descriptor must contain a name and terminate with ';'.");
+                throw ErrorCodeTag.Tag(new FormatException("An object descriptor must contain a name and terminate with ';'."), FirmwareErrorCodes.EntryInvalid);
             }
             var name = text.AsSpan(position, end - position);
             if (name[0] == '/' || name[^1] == '/' || name.Contains("//", StringComparison.Ordinal))
             {
-                throw new FormatException("An object descriptor cannot contain an empty name component.");
+                throw ErrorCodeTag.Tag(new FormatException("An object descriptor cannot contain an empty name component."), FirmwareErrorCodes.EntryInvalid);
             }
             foreach (var c in name)
             {
                 if (char.IsWhiteSpace(c) || c is '.' or '[' or '(' or ')' or ',')
                 {
-                    throw new FormatException("Invalid character in an object descriptor.");
+                    throw ErrorCodeTag.Tag(new FormatException("Invalid character in an object descriptor."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
             position = end + 1;

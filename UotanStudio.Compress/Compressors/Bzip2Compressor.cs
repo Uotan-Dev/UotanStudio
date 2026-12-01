@@ -45,7 +45,7 @@ public static class Bzip2Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("BZIP2 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "BZIP2 compression failed.", ex);
         }
     }
 
@@ -86,7 +86,7 @@ public static class Bzip2Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("BZIP2 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "BZIP2 decompression failed.", ex);
         }
     }
 
@@ -119,7 +119,7 @@ public static class Bzip2Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("BZIP2 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "BZIP2 compression failed.", ex);
         }
     }
 
@@ -163,7 +163,7 @@ public static class Bzip2Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("BZIP2 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "BZIP2 decompression failed.", ex);
         }
     }
 

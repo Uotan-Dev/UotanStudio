@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
 
@@ -216,7 +218,7 @@ internal readonly struct ZErofsMapHeader
     {
         if (data.Length < Size)
         {
-            throw new FormatException("z_erofs_map_header region is too short.");
+            throw ErrorCodeTag.Tag(new FormatException("z_erofs_map_header region is too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new ZErofsMapHeader(
@@ -376,7 +378,7 @@ internal readonly struct ZErofsLclusterIndex
     {
         if (data.Length < Size)
         {
-            throw new FormatException("z_erofs_lcluster_index region is too short.");
+            throw ErrorCodeTag.Tag(new FormatException("z_erofs_lcluster_index region is too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new ZErofsLclusterIndex(

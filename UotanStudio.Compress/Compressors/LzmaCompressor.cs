@@ -117,7 +117,7 @@ public static class LzmaCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZMA 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "LZMA compression failed.", ex);
         }
         finally
         {
@@ -179,7 +179,7 @@ public static class LzmaCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZMA 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "LZMA compression failed.", ex);
         }
     }
 
@@ -211,7 +211,7 @@ public static class LzmaCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZMA 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "LZMA decompression failed.", ex);
         }
     }
 
@@ -245,7 +245,7 @@ public static class LzmaCompressor
                 var properties = new byte[5];
                 if (ReadExactly(input, properties, 5) != 5)
                 {
-                    throw new CompressionException("LZMA 数据格式无效：缺少属性字节");
+                    throw new CompressionException(CompressErrorCodes.HeaderInvalid, "LZMA data is invalid: the properties byte is missing.");
                 }
 
                 decoder.SetDecoderProperties(properties);
@@ -253,7 +253,7 @@ public static class LzmaCompressor
                 var fileSizeBytes = new byte[8];
                 if (ReadExactly(input, fileSizeBytes, 8) != 8)
                 {
-                    throw new CompressionException("LZMA 数据格式无效：缺少大小字段");
+                    throw new CompressionException(CompressErrorCodes.HeaderInvalid, "LZMA data is invalid: the size field is missing.");
                 }
 
                 long fileSize = 0;
@@ -275,7 +275,7 @@ public static class LzmaCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZMA 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "LZMA decompression failed.", ex);
         }
     }
 

@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using DtTree = UotanStudio.Firmware.DeviceTree.Dt.DeviceTree;
 
 namespace UotanStudio.Firmware.DeviceTree.Dt;
@@ -47,7 +49,7 @@ internal static class DtOverlayApplier
                     var path = property.GetString();
                     var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
                     if (parts.Length < 2 || parts[1] != "__overlay__" || !targets.TryGetValue(parts[0], out var targetPath))
-                        throw new InvalidDataException("Overlay symbol is outside a fragment overlay.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Overlay symbol is outside a fragment overlay."), FirmwareErrorCodes.Truncated);
                     var destination = targetPath.TrimEnd('/') + "/" + string.Join('/', parts.Skip(2));
                     destination = destination.Length > 1 ? destination.TrimEnd('/') : destination;
                     SetProperty(output, property.Name, Encoding.UTF8.GetBytes($"{destination}\0"));
@@ -90,14 +92,14 @@ internal static class DtOverlayApplier
     private static uint AddPhandle(uint value, uint delta)
     {
         if (value == 0 || value == uint.MaxValue || delta >= uint.MaxValue - value)
-            throw new InvalidDataException("Overlay phandle is invalid or overflows.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Overlay phandle is invalid or overflows."), FirmwareErrorCodes.Truncated);
         return value + delta;
     }
 
     private static uint ReadCell(DeviceTreeProperty property, int offset)
     {
         if (offset < 0 || (offset & 3) != 0 || offset > property.Length - 4)
-            throw new InvalidDataException("Overlay cell offset is outside its property.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Overlay cell offset is outside its property."), FirmwareErrorCodes.Truncated);
         return BinaryPrimitives.ReadUInt32BigEndian(property.Value[offset..]);
     }
 
@@ -113,8 +115,8 @@ internal static class DtOverlayApplier
     {
         foreach (var fixup in fixups.Properties)
         {
-            var property = node.FindProperty(fixup.Name) ?? throw new InvalidDataException("Local fixup property does not exist.");
-            if ((fixup.Length & 3) != 0) throw new InvalidDataException("Invalid local fixup offset array.");
+            var property = node.FindProperty(fixup.Name) ?? throw ErrorCodeTag.Tag(new InvalidDataException("Local fixup property does not exist."), FirmwareErrorCodes.Truncated);
+            if ((fixup.Length & 3) != 0) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid local fixup offset array."), FirmwareErrorCodes.Truncated);
             foreach (var offset in fixup.GetCells())
                 SetCell(property, checked((int)offset), update(ReadCell(property, checked((int)offset))));
         }
@@ -139,14 +141,14 @@ internal static class DtOverlayApplier
                 max = handle;
                 target.AddPropertyCells("phandle", handle);
             }
-            if (fixup.Length == 0 || fixup.Value[^1] != 0) throw new InvalidDataException("External fixups must be NUL terminated.");
+            if (fixup.Length == 0 || fixup.Value[^1] != 0) throw ErrorCodeTag.Tag(new InvalidDataException("External fixups must be NUL terminated."), FirmwareErrorCodes.Truncated);
             foreach (var location in Encoding.UTF8.GetString(fixup.Value).Split('\0', StringSplitOptions.RemoveEmptyEntries))
             {
                 var parts = location.Split(':');
                 if (parts.Length != 3 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var offset))
-                    throw new InvalidDataException("Invalid external fixup location.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid external fixup location."), FirmwareErrorCodes.Truncated);
                 var property = overlay.FindNode(parts[0])?.FindProperty(parts[1])
-                    ?? throw new InvalidDataException("External fixup target does not exist.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("External fixup target does not exist."), FirmwareErrorCodes.Truncated);
                 SetCell(property, offset, handle);
             }
         }
@@ -156,15 +158,15 @@ internal static class DtOverlayApplier
     {
         if (fragment.FindProperty("target") is { } target)
         {
-            if (target.Length != 4) throw new InvalidDataException("Invalid fragment target.");
+            if (target.Length != 4) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid fragment target."), FirmwareErrorCodes.Truncated);
             var phandle = ReadCell(target, 0);
-            if (phandle is 0 or uint.MaxValue) throw new InvalidDataException("Invalid fragment target phandle.");
+            if (phandle is 0 or uint.MaxValue) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid fragment target phandle."), FirmwareErrorCodes.Truncated);
             return Nodes(tree.Root).FirstOrDefault(node => GetPhandle(node) == phandle)
-                ?? throw new InvalidDataException("Fragment target phandle does not exist.");
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("Fragment target phandle does not exist."), FirmwareErrorCodes.Truncated);
         }
         var path = fragment.FindProperty("target-path")?.GetString();
         return path is not null && path.StartsWith('/') && tree.FindNode(path) is { } node ? node
-            : throw new InvalidDataException("Fragment target path does not exist.");
+            : throw ErrorCodeTag.Tag(new InvalidDataException("Fragment target path does not exist."), FirmwareErrorCodes.Truncated);
     }
 
     private static void PreserveHandles(DeviceTreeNode target, DeviceTreeNode contents, DtTree overlay)

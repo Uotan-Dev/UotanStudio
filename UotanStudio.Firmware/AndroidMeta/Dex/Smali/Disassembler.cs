@@ -1,5 +1,7 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -356,7 +358,7 @@ public static partial class Disassembler
         var names = ReadParameterNames(dex, code, proto.ParameterTypeIndices.Length);
         if (paramAnns is not null && paramAnns.Sets.Count > proto.ParameterTypeIndices.Length)
         {
-            throw new InvalidDataException("The parameter annotation list exceeds the method signature.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The parameter annotation list exceeds the method signature."), FirmwareErrorCodes.EntryInvalid);
         }
         var word = (flags & AccessFlags.Static) == 0 ? 1 : 0;
         for (var i = 0; i < proto.ParameterTypeIndices.Length; i++)
@@ -490,7 +492,7 @@ public static partial class Disassembler
                 var index = value.AsIndex();
                 if (index < 0 || index >= dex.MethodHandles.Count)
                 {
-                    throw new InvalidDataException("A method-handle reference is outside its table.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("A method-handle reference is outside its table."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var handle = dex.MethodHandles[index];
                 return SmaliMethodHandles.Name(handle.Kind) + "@" + FormatEncodedValue(dex,
@@ -638,7 +640,7 @@ public static partial class Disassembler
                 AppendCallSite(sb, dex, site.Index);
                 break;
             case PayloadOperand:
-                throw new InvalidDataException("A payload must be rendered as a complete directive block.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A payload must be rendered as a complete directive block."), FirmwareErrorCodes.EntryInvalid);
             case int reg:
                 sb.Append('v').Append(reg);
                 break;

@@ -1,7 +1,9 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.F2fs.Models;
 using UotanStudio.Firmware.FileSystem.Metadata;
 using UotanStudio.Firmware.FileSystem.Native;
@@ -259,7 +261,7 @@ public sealed partial class F2fsBuilder
     {
         if (options?.AndroidNativeProfile == true)
         {
-            throw new NotSupportedException("Android native F2FS builds require a file output path.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Android native F2FS builds require a file output path."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         FileSystemPreservation.RejectLossyDirectoryRebuild(sourceDirectory);
         ArgumentNullException.ThrowIfNull(output);
@@ -723,7 +725,7 @@ public sealed partial class F2fsBuilder
         {
             if (preservedCompression.LogClusterSize is < 2 or > 8 || (preservedCompression.Flags & 0xFE) != 0)
             {
-                throw new NotSupportedException("Unsupported preserved F2FS compression contract.");
+                throw ErrorCodeTag.Tag(new NotSupportedException("Unsupported preserved F2FS compression contract."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             node.ClusterPages = 1 << preservedCompression.LogClusterSize;
             node.CompressedAlgorithm = preservedCompression.Algorithm switch

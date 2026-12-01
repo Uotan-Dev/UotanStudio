@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;
@@ -147,7 +149,7 @@ public static partial class AvbSigner
                         cancellationToken).ConfigureAwait(false);
                     if (parity.Length != fecSize)
                     {
-                        throw new InvalidDataException("Generated FEC size differs from the signed descriptor.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Generated FEC size differs from the signed descriptor."), FirmwareErrorCodes.SignatureInvalid);
                     }
                     parity.Position = 0;
                     output.Position = fecOffset;
@@ -227,12 +229,12 @@ public static partial class AvbSigner
         {
             return source.Length;
         }
-        var footer = AvbFooter.TryLoad(bytes) ?? throw new InvalidDataException("Unsupported AVB footer version.");
+        var footer = AvbFooter.TryLoad(bytes) ?? throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported AVB footer version."), FirmwareErrorCodes.SignatureInvalid);
         var end = checked((ulong)(source.Length - AvbFooter.Size));
         if (footer.OriginalImageSize > footer.VBMetaOffset || footer.VBMetaOffset > end ||
             footer.VBMetaSize < HeaderSize || footer.VBMetaSize > end - footer.VBMetaOffset)
         {
-            throw new InvalidDataException("The original AVB footer has invalid image or metadata ranges.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The original AVB footer has invalid image or metadata ranges."), FirmwareErrorCodes.SignatureInvalid);
         }
         source.Position = checked((long)footer.VBMetaOffset);
         var headerBytes = new byte[HeaderSize];
@@ -243,7 +245,7 @@ public static partial class AvbSigner
             header.AuxiliaryDataBlockSize > 16UL * 1024 * 1024 ||
             HeaderSize + header.AuthenticationDataBlockSize + header.AuxiliaryDataBlockSize > footer.VBMetaSize)
         {
-            throw new InvalidDataException("The original AVB footer does not reference bounded VBMeta metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The original AVB footer does not reference bounded VBMeta metadata."), FirmwareErrorCodes.SignatureInvalid);
         }
         return checked((long)footer.OriginalImageSize);
     }

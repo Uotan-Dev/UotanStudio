@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Metadata;
 using UotanStudio.Firmware.FileSystem.Rebuilding;
 
@@ -437,7 +439,7 @@ public sealed class NativeFileSystemTools(string? wslDistribution = null)
         var fileContextsPath = sidecars?.FileContextsPath ?? options.FileContextsPath;
         if (!fsConfigIsBuiltin && (fsConfigPath.Length == 0 || !File.Exists(fsConfigPath)))
         {
-            throw new InvalidDataException("The e2fsdroid fs_config value is neither an existing file nor a built-in token.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The e2fsdroid fs_config value is neither an existing file nor a built-in token."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (!Directory.Exists(source))
         {
@@ -553,14 +555,14 @@ public sealed class NativeFileSystemTools(string? wslDistribution = null)
         await using var image = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, true);
         if (image.Length < 1082)
         {
-            throw new InvalidDataException("The produced image is too small to contain an EXT4 superblock.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The produced image is too small to contain an EXT4 superblock."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         image.Position = 1024 + 56;
         var magic = new byte[2];
         await image.ReadExactlyAsync(magic, cancellationToken).ConfigureAwait(false);
         if (magic[0] != 0x53 || magic[1] != 0xEF)
         {
-            throw new InvalidDataException("The produced image does not contain a raw EXT4 superblock.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The produced image does not contain a raw EXT4 superblock."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 

@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
@@ -161,12 +163,12 @@ public static class MetadataReader
 
         if (geometry.Magic != MetadataFormat.LP_METADATA_GEOMETRY_MAGIC)
         {
-            throw new InvalidDataException("Invalid LP geometry magic.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LP geometry magic."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         if (geometry.StructSize != MetadataFormat.Sizes.Geometry)
         {
-            throw new InvalidDataException("Invalid LP geometry structure size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LP geometry structure size."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         ValidateGeometry(geometry);
         var structSize = (int)geometry.StructSize;
@@ -175,7 +177,7 @@ public static class MetadataReader
         var hash = Sha256.ComputeHash(structData);
         if (!hash.AsSpan().SequenceEqual(geometry.Checksum))
         {
-            throw new InvalidDataException("LP geometry checksum mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP geometry checksum mismatch."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 
@@ -224,13 +226,13 @@ public static class MetadataReader
 
         if (header.Magic != MetadataFormat.LP_METADATA_HEADER_MAGIC)
         {
-            throw new InvalidDataException("Invalid LP metadata header magic.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LP metadata header magic."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var headerSize = header.MinorVersion >= 2 ? MetadataFormat.Sizes.Header : MetadataFormat.Sizes.LegacyHeader;
         if (header.MajorVersion != MetadataFormat.LP_METADATA_MAJOR_VERSION || header.MinorVersion > 2 || header.HeaderSize != headerSize)
         {
-            throw new InvalidDataException("Unsupported LP metadata header version or size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported LP metadata header version or size."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (headerSize > headerBuffer.Length)
         {
@@ -241,7 +243,7 @@ public static class MetadataReader
         if (header.HeaderSize > geometry.MetadataMaxSize || header.TablesSize > geometry.MetadataMaxSize - header.HeaderSize
             || (stream.CanSeek && header.TablesSize > stream.Length - stream.Position))
         {
-            throw new InvalidDataException("LP metadata tables exceed their slot or input bounds.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP metadata tables exceed their slot or input bounds."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var headerHashData = headerBuffer.AsSpan(0, (int)Math.Min(header.HeaderSize, headerBuffer.Length)).ToArray();
@@ -249,7 +251,7 @@ public static class MetadataReader
         var headerHash = Sha256.ComputeHash(headerHashData);
         if (!headerHash.AsSpan().SequenceEqual(header.HeaderChecksum))
         {
-            throw new InvalidDataException("LP metadata header checksum mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP metadata header checksum mismatch."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var tablesBuffer = new byte[header.TablesSize];
@@ -257,7 +259,7 @@ public static class MetadataReader
         var tablesHash = Sha256.ComputeHash(tablesBuffer);
         if (!tablesHash.AsSpan().SequenceEqual(header.TablesChecksum))
         {
-            throw new InvalidDataException("LP metadata tables checksum mismatch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP metadata tables checksum mismatch."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var metadata = new LpMetadata { Geometry = geometry, Header = header };
@@ -270,20 +272,20 @@ public static class MetadataReader
         {
             var validAttributes = header.MinorVersion >= 1 ? 0xfu : 0x3u;
             if ((partition.Attributes & ~validAttributes) != 0)
-                throw new InvalidDataException("LP partition attributes are invalid for the metadata version.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("LP partition attributes are invalid for the metadata version."), FirmwareErrorCodes.FileSystemCorrupted);
             if (partition.GroupIndex >= metadata.Groups.Count || partition.FirstExtentIndex > metadata.Extents.Count
                 || partition.NumExtents > metadata.Extents.Count - partition.FirstExtentIndex)
-                throw new InvalidDataException("LP partition references an invalid group or extent range.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("LP partition references an invalid group or extent range."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         foreach (var extent in metadata.Extents)
         {
             if (extent.TargetType == MetadataFormat.LP_TARGET_TYPE_ZERO) continue;
             if (extent.TargetType != MetadataFormat.LP_TARGET_TYPE_LINEAR || extent.TargetSource >= metadata.BlockDevices.Count)
-                throw new InvalidDataException("LP extent references an invalid target.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("LP extent references an invalid target."), FirmwareErrorCodes.FileSystemCorrupted);
             var device = metadata.BlockDevices[(int)extent.TargetSource];
             var sectors = device.Size / MetadataFormat.LP_SECTOR_SIZE;
             if (extent.TargetData < device.FirstLogicalSector || extent.TargetData > sectors || extent.NumSectors > sectors - extent.TargetData)
-                throw new InvalidDataException("LP extent exceeds the target device data area.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("LP extent exceeds the target device data area."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         return metadata;
     }
@@ -292,14 +294,14 @@ public static class MetadataReader
     {
         ValidateGeometry(metadata.Geometry);
         if (metadata.BlockDevices.Count == 0)
-            throw new InvalidDataException("LP metadata does not specify a super device.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP metadata does not specify a super device."), FirmwareErrorCodes.FileSystemCorrupted);
         var superDevice = metadata.BlockDevices[0];
         var metadataBytes = checked(MetadataFormat.LP_PARTITION_RESERVED_BYTES + 2UL * MetadataFormat.LP_METADATA_GEOMETRY_SIZE
             + 2UL * metadata.Geometry.MetadataMaxSize * metadata.Geometry.MetadataSlotCount);
         var firstUsableSector = metadataBytes / MetadataFormat.LP_SECTOR_SIZE;
         if (superDevice.FirstLogicalSector < firstUsableSector
             || superDevice.FirstLogicalSector > superDevice.Size / MetadataFormat.LP_SECTOR_SIZE)
-            throw new InvalidDataException("LP super device data area overlaps metadata or exceeds the device size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP super device data area overlaps metadata or exceeds the device size."), FirmwareErrorCodes.FileSystemCorrupted);
     }
 
     private static void ParseTable<T>(byte[] buffer, LpMetadataTableDescriptor desc, uint expectedSize, List<T> list, Func<ReadOnlySpan<byte>, T> fromBytes)
@@ -307,7 +309,7 @@ public static class MetadataReader
         if (desc.EntrySize != expectedSize || desc.Offset > buffer.Length
             || (ulong)desc.NumEntries * desc.EntrySize > (ulong)buffer.Length - desc.Offset)
         {
-            throw new InvalidDataException("Invalid LP table descriptor.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid LP table descriptor."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (desc.NumEntries == 0)
         {
@@ -319,7 +321,7 @@ public static class MetadataReader
             var offset = checked((int)((ulong)desc.Offset + ((ulong)i * desc.EntrySize)));
             if (offset + desc.EntrySize > buffer.Length)
             {
-                throw new InvalidDataException("LP table entry exceeds table buffer.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("LP table entry exceeds table buffer."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             list.Add(fromBytes(buffer.AsSpan(offset, (int)desc.EntrySize)));
         }
@@ -362,7 +364,7 @@ public static class MetadataReader
     {
         var offset = checked(GetPrimaryMetadataOffset(geometry, slotNumber) + (long)geometry.MetadataMaxSize * geometry.MetadataSlotCount);
         if ((ulong)offset > deviceSize || geometry.MetadataMaxSize > deviceSize - (ulong)offset)
-            throw new InvalidDataException("LP backup metadata exceeds the device bounds.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP backup metadata exceeds the device bounds."), FirmwareErrorCodes.FileSystemCorrupted);
         return offset;
     }
 
@@ -371,6 +373,6 @@ public static class MetadataReader
         if (geometry.MetadataMaxSize < MetadataFormat.Sizes.LegacyHeader || geometry.MetadataMaxSize > MaximumMetadataBytes
             || geometry.MetadataMaxSize % MetadataFormat.LP_SECTOR_SIZE != 0 || geometry.MetadataSlotCount is 0 or > 32
             || geometry.LogicalBlockSize < MetadataFormat.LP_SECTOR_SIZE || (geometry.LogicalBlockSize & (geometry.LogicalBlockSize - 1)) != 0)
-            throw new InvalidDataException("Invalid or excessive LP geometry dimensions.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or excessive LP geometry dimensions."), FirmwareErrorCodes.FileSystemCorrupted);
     }
 }

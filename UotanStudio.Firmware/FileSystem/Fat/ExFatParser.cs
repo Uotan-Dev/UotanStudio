@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using DiscUtils.ExFat;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Fat;
 
@@ -64,7 +66,7 @@ public sealed class ExFatParser : IDisposable
         ArgumentNullException.ThrowIfNull(stream);
         if (!stream.CanSeek)
         {
-            throw new InvalidDataException("exFAT parsing requires a seekable stream.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("exFAT parsing requires a seekable stream."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         _imageLength = stream.Length;

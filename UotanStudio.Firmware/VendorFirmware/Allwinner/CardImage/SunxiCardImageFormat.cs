@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
 
@@ -84,7 +86,7 @@ public static class SunxiCardImageFormat
             var blockCount = (ulong)(length / BlockSize);
             if (length < EgonOffset + EgonLength || blockCount < 64)
             {
-                throw new InvalidDataException("The card image is too short to carry a sunxi boot region and a GPT.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The card image is too short to carry a sunxi boot region and a GPT."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             Span<byte> marker = stackalloc byte[16];
@@ -92,7 +94,7 @@ public static class SunxiCardImageFormat
             stream.ReadExactly(marker);
             if (!marker.Slice(4, 8).SequenceEqual(SunxiEgonHeader.Magic))
             {
-                throw new InvalidDataException("The image carries no eGON.BT0 first-stage loader at LBA 16.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The image carries no eGON.BT0 first-stage loader at LBA 16."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var table = GptReader.Read(stream, BlockSize, blockCount, cancellationToken);

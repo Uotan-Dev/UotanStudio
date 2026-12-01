@@ -31,7 +31,7 @@ public static class HapInspector
         using var stream = File.OpenRead(path);
         if (stream.Length > MaximumContainerBytes)
         {
-            throw new InvalidDataException($"The container exceeds {MaximumContainerBytes} bytes. 容器超过 {MaximumContainerBytes} 字节。");
+            throw new InvalidDataException($"The container exceeds {MaximumContainerBytes} bytes.");
         }
 
         var sections = ApkZipSections.Locate(stream);
@@ -52,7 +52,7 @@ public static class HapInspector
         using var stream = File.OpenRead(path);
         if (stream.Length > MaximumContainerBytes)
         {
-            throw new InvalidDataException($"The container exceeds {MaximumContainerBytes} bytes. 容器超过 {MaximumContainerBytes} 字节。");
+            throw new InvalidDataException($"The container exceeds {MaximumContainerBytes} bytes.");
         }
 
         var sections = ApkZipSections.Locate(stream);

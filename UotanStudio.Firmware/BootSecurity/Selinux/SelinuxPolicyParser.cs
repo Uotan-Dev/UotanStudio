@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Selinux;
 
@@ -91,7 +93,7 @@ internal static class SelinuxPolicyParser
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (stream.Length > MaxInputBytes)
-            throw new InvalidDataException("SELinux policy exceeds the bounded input limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SELinux policy exceeds the bounded input limit."), FirmwareErrorCodes.SignatureInvalid);
         return await ReadMetadataAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
@@ -110,7 +112,7 @@ internal static class SelinuxPolicyParser
         if (!stream.CanRead || !stream.CanSeek)
             throw new ArgumentException("The policy stream must be readable and seekable.", nameof(stream));
         if (stream.Length > MaxInputBytes)
-            throw new InvalidDataException("SELinux policy exceeds the bounded input limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SELinux policy exceeds the bounded input limit."), FirmwareErrorCodes.SignatureInvalid);
 
         stream.Position = 0;
         var magic = await ReadUInt32Async(stream, cancellationToken).ConfigureAwait(false);
@@ -119,13 +121,13 @@ internal static class SelinuxPolicyParser
 
         var identifierLength = await ReadUInt32Async(stream, cancellationToken).ConfigureAwait(false);
         if (identifierLength is 0 or > MaxIdentifierLength)
-            throw new InvalidDataException("SELinux policy identifier length is outside the supported bound.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SELinux policy identifier length is outside the supported bound."), FirmwareErrorCodes.SignatureInvalid);
 
         var identifierBytes = await ReadExactAsync(stream, checked((int)identifierLength), cancellationToken)
             .ConfigureAwait(false);
         var identifier = Encoding.ASCII.GetString(identifierBytes);
         if (identifier.Length == 0 || identifier.AsSpan().IndexOfAnyExceptInRange((char)32, (char)126) >= 0)
-            throw new InvalidDataException("SELinux policy identifier is not printable ASCII.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SELinux policy identifier is not printable ASCII."), FirmwareErrorCodes.SignatureInvalid);
 
         var first = await ReadUInt32Async(stream, cancellationToken).ConfigureAwait(false);
         var policyType = magic == SelinuxMagic ? "kernel" : first switch
@@ -145,7 +147,7 @@ internal static class SelinuxPolicyParser
         var symbolTableCount = await ReadUInt32Async(stream, cancellationToken).ConfigureAwait(false);
         var objectContextCount = await ReadUInt32Async(stream, cancellationToken).ConfigureAwait(false);
         if (symbolTableCount > MaxTableCount || objectContextCount > MaxTableCount)
-            throw new InvalidDataException("SELinux policy section count exceeds the supported bound.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SELinux policy section count exceeds the supported bound."), FirmwareErrorCodes.SignatureInvalid);
 
         if (identifier != "SE Linux" && identifier != "XenFlask" && identifier != "SE Linux Module")
             throw new InvalidDataException($"Unsupported SELinux policy target '{identifier}'.");
@@ -165,7 +167,7 @@ internal static class SelinuxPolicyParser
         var bodyOffset = stream.Position;
         var bodyLength = checked(stream.Length - bodyOffset);
         if (bodyLength <= 0)
-            throw new InvalidDataException("SELinux policy has no serialized body.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SELinux policy has no serialized body."), FirmwareErrorCodes.SignatureInvalid);
 
         await using var body = new BoundedReadStream(stream, bodyOffset, bodyLength, leaveOpen: true);
         var (sections, bodyFullyConsumed) = await ReadPhaseSectionsAsync(

@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;
 
@@ -46,7 +48,7 @@ public static class AvbRsaPublicKeyCodec
     /// <exception cref="InvalidDataException">The blob fails any structural or Montgomery-field check performed by <see cref="TryImport"/>.
     /// <para>Blob 未通过 <see cref="TryImport"/> 执行的任一结构性或 Montgomery 域校验。</para></exception>
     public static RSA Import(ReadOnlySpan<byte> blob)
-        => TryImport(blob) ?? throw new InvalidDataException("The AVB RSA public-key blob is invalid.");
+        => TryImport(blob) ?? throw ErrorCodeTag.Tag(new InvalidDataException("The AVB RSA public-key blob is invalid."), FirmwareErrorCodes.SignatureInvalid);
 
     /// <summary>Attempts to import a libavb RSA public-key blob, including Montgomery-field validation.
     /// <para>尝试导入 libavb RSA 公钥 Blob，包含 Montgomery 域校验。</para></summary>

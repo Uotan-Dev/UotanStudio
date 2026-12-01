@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.CareMap;
 
@@ -70,7 +72,7 @@ public static class CareMapRanges
 
         if (declared % 2 != 0)
         {
-            throw new FormatException("Care-map range count must be even.");
+            throw ErrorCodeTag.Tag(new FormatException("Care-map range count must be even."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         if (declared / 2 > MaximumRangeCount)
@@ -90,7 +92,7 @@ public static class CareMapRanges
             var end = ParseBlock(tokens[index * 2 + 2]);
             if (end <= start)
             {
-                throw new FormatException("Care-map ranges must have an exclusive end beyond their start.");
+                throw ErrorCodeTag.Tag(new FormatException("Care-map ranges must have an exclusive end beyond their start."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             ranges[index] = new CareMapRange(start, end);

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
 
@@ -987,7 +989,7 @@ internal sealed class ErofsInode
     {
         if (data.Length < 2)
         {
-            throw new FormatException("Inode region too short.");
+            throw ErrorCodeTag.Tag(new FormatException("Inode region too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         uint rawAddressField;

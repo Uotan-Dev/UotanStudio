@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek;
 
@@ -44,14 +46,14 @@ public static class MtkEmiReader
             source.ReadExactly(header);
             if (!header[..8].SequenceEqual(MmmHeaderPrefix))
             {
-                throw new InvalidDataException("The selected offset does not contain a supported MMM preloader header.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The selected offset does not contain a supported MMM preloader header."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var imageLength = BinaryPrimitives.ReadUInt32LittleEndian(header[0x20..]);
             var signatureLength = BinaryPrimitives.ReadUInt32LittleEndian(header[0x2C..]);
             CheckRange(source, headerOffset, imageLength);
             if (signatureLength > imageLength || imageLength - signatureLength < 60)
             {
-                throw new InvalidDataException("The preloader's unsigned range is invalid.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The preloader's unsigned range is invalid."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var unsignedEnd = checked(headerOffset + imageLength - signatureLength);
             var padding = 0;
@@ -62,14 +64,14 @@ public static class MtkEmiReader
                 unsignedEnd -= padding;
                 if (unsignedEnd < headerOffset + 60)
                 {
-                    throw new InvalidDataException("The padded preloader trailer exceeds the unsigned range.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The padded preloader trailer exceeds the unsigned range."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 blockLength = ReadLength(source, unsignedEnd - 4, cancellationToken);
             }
             if (blockLength == 0 || blockLength > MaximumBlockLength
                 || blockLength > unsignedEnd - headerOffset - 60)
             {
-                throw new InvalidDataException("The preloader EMI length is empty, excessive or overlaps its header.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The preloader EMI length is empty, excessive or overlaps its header."), FirmwareErrorCodes.UnsupportedFormat);
             }
             return ReadBlockCore(source, unsignedEnd - 4 - blockLength, (int)blockLength, layout, padding, cancellationToken);
         }
@@ -120,7 +122,7 @@ public static class MtkEmiReader
         cancellationToken.ThrowIfCancellationRequested();
         if (length <= 0 || length > MaximumBlockLength)
         {
-            throw new InvalidDataException("The EMI block length exceeds supported bounds.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The EMI block length exceeds supported bounds."), FirmwareErrorCodes.UnsupportedFormat);
         }
         CheckRange(source, offset, length);
         source.Position = offset;
@@ -130,14 +132,14 @@ public static class MtkEmiReader
         var marker = "MTK_BLOADER_INFO_v"u8;
         if (bytes.Length < marker.Length + 2 || !bytes.AsSpan().StartsWith(marker))
         {
-            throw new InvalidDataException("The selected EMI block has no leading bootloader-info header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The selected EMI block has no leading bootloader-info header."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var first = bytes[marker.Length];
         var second = bytes[marker.Length + 1];
         if (first is < (byte)'0' or > (byte)'9'
             || (second != 0 && second is < (byte)'0' or > (byte)'9'))
         {
-            throw new InvalidDataException("The EMI version field is not numeric.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The EMI version field is not numeric."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var version = second == 0 ? first - '0' : (first - '0') * 10 + second - '0';
         if (layout == MtkEmiPayloadLayout.BootloaderInfo)
@@ -148,13 +150,13 @@ public static class MtkEmiReader
         var start = bytes.AsSpan(marker.Length + 2).IndexOf(binaryMarker);
         if (start < 0)
         {
-            throw new InvalidDataException("The EMI block has no MTK_BIN payload header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The EMI block has no MTK_BIN payload header."), FirmwareErrorCodes.UnsupportedFormat);
         }
         start += marker.Length + 2;
         if (start + 12 >= bytes.Length
             || bytes.AsSpan(start + binaryMarker.Length).IndexOf(binaryMarker) >= 0)
         {
-            throw new InvalidDataException("The MTK_BIN payload is empty, truncated or ambiguous.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The MTK_BIN payload is empty, truncated or ambiguous."), FirmwareErrorCodes.UnsupportedFormat);
         }
         return new MtkEmiParameters(version, checked(offset + start + 12), padding, layout, bytes[(start + 12)..]);
     }
@@ -172,7 +174,7 @@ public static class MtkEmiReader
     {
         if (offset < 0 || length < 0 || offset > source.Length || length > source.Length - offset)
         {
-            throw new InvalidDataException("The selected EMI/preloader range exceeds the source.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The selected EMI/preloader range exceeds the source."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 

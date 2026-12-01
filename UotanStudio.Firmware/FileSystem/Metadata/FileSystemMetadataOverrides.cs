@@ -1,5 +1,7 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Rebuilding;
 
 namespace UotanStudio.Firmware.FileSystem.Metadata;
@@ -152,7 +154,7 @@ internal static class FileSystemMetadataOverrides
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) yield break;
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) yield break;
         using var input = File.OpenRead(path);
-        if (input.Length > 64 * 1024 * 1024) throw new InvalidDataException("Metadata overrides file exceeds 64 MiB.");
+        if (input.Length > 64 * 1024 * 1024) throw ErrorCodeTag.Tag(new InvalidDataException("Metadata overrides file exceeds 64 MiB."), FirmwareErrorCodes.FileSystemCorrupted);
         using var reader = new StreamReader(input);
         while (reader.ReadLine() is { } line)
         {
@@ -195,7 +197,7 @@ internal static class FileSystemMetadataOverrides
         RebuildParameters? Rebuild) LoadTables(RepackMetadata metadata)
     {
         var document = TryLoadDocument(metadata)
-            ?? throw new InvalidDataException("Filesystem structured rebuild metadata is missing or invalid.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem structured rebuild metadata is missing or invalid."), FirmwareErrorCodes.FileSystemCorrupted);
         return (document.FsConfig, document.FileContexts, document.PartitionInfo, document.Rebuild);
     }
 }

@@ -4,7 +4,9 @@ using Sdcb.SimdCodecs.Abstractions;
 using Sdcb.SimdCodecs.Bmp;
 using Sdcb.SimdCodecs.Jpeg;
 using Sdcb.SimdCodecs.Png;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.LogoPartition;
 
@@ -57,7 +59,7 @@ public static class LogoPartitionWriter
         var image = LogoPartitionFormat.Read(sourcePath, cancellationToken);
         if (entryIndex < 0 || entryIndex >= image.Entries.Count)
         {
-            throw new InvalidDataException("The logo entry index is out of range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The logo entry index is out of range."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var raster = DecodeRaster(imagePath, cancellationToken);
@@ -94,12 +96,12 @@ public static class LogoPartitionWriter
         var image = LogoPartitionFormat.Read(sourcePath, cancellationToken);
         if (image.Kind == LogoPartitionKind.GuoKeLogo)
         {
-            throw new InvalidDataException("GuoKe logo containers hold a single image and cannot accept entries.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("GuoKe logo containers hold a single image and cannot accept entries."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         if (image.Entries.Count >= LogoPartitionFormat.MaximumEntries)
         {
-            throw new InvalidDataException("The logo container has reached its entry limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The logo container has reached its entry limit."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var raster = DecodeRaster(imagePath, cancellationToken);
@@ -137,21 +139,21 @@ public static class LogoPartitionWriter
         var file = new FileInfo(imagePath);
         if (!file.Exists || file.Length > MaximumReplacementBytes)
         {
-            throw new InvalidDataException("The replacement image is missing or exceeds the size limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The replacement image is missing or exceeds the size limit."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var bytes = File.ReadAllBytes(imagePath);
         if (!ImageCodecs.TryReadInfo(bytes, out var info) || info.Width <= 0 || info.Height <= 0 ||
             (long)info.Width * info.Height > MaximumReplacementPixels)
         {
-            throw new InvalidDataException("The replacement image is unsupported or exceeds the pixel limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The replacement image is unsupported or exceeds the pixel limit."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var bgr = new byte[checked(info.Width * info.Height * 3)];
         var stride = checked(info.Width * 3);
         if (!ImageCodecs.TryDecodeInto(bytes, bgr, stride, PixelFormat.Bgr24, DecodeOptions.Default, cancellationToken))
         {
-            throw new InvalidDataException("The replacement image could not be decoded to 24-bit BGR.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The replacement image could not be decoded to 24-bit BGR."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         return new Raster(info.Width, info.Height, bgr);
@@ -382,7 +384,7 @@ public static class LogoPartitionWriter
     {
         if (entries.Count == 0)
         {
-            throw new InvalidDataException("The Oplus splash container has no frames.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The Oplus splash container has no frames."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var first = entries[0];
@@ -438,7 +440,7 @@ public static class LogoPartitionWriter
         cancellationToken.ThrowIfCancellationRequested();
         if (entries.Count != 1 || entries[0].Encoding != LogoEntryEncoding.Jpeg)
         {
-            throw new InvalidDataException("GuoKe logo containers require exactly one JPEG entry.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("GuoKe logo containers require exactly one JPEG entry."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         using var output = new MemoryStream();

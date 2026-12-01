@@ -28,6 +28,7 @@
   <ItemGroup>
     <ProjectReference Include="..\UotanStudio.Assets\UotanStudio.Assets.csproj" />
     <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />
+    <ProjectReference Include="..\UotanStudio.Diagnostics\UotanStudio.Diagnostics.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
   </ItemGroup>
 

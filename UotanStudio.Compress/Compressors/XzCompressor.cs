@@ -47,7 +47,7 @@ public static class XzCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("XZ 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "XZ compression failed.", ex);
         }
     }
 
@@ -93,7 +93,7 @@ public static class XzCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("XZ 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "XZ compression failed.", ex);
         }
     }
 
@@ -249,7 +249,7 @@ public static class XzCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("XZ 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "XZ decompression failed.", ex);
         }
     }
 
@@ -282,7 +282,7 @@ public static class XzCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("XZ 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "XZ decompression failed.", ex);
         }
     }
 

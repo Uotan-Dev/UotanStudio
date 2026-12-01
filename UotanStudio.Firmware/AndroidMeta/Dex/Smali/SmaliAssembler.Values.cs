@@ -1,5 +1,7 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -33,7 +35,7 @@ public static partial class SmaliAssembler
                 }
                 if (depth is < 0 or > 64)
                 {
-                    throw new FormatException("Invalid field initializer nesting.");
+                    throw ErrorCodeTag.Tag(new FormatException("Invalid field initializer nesting."), FirmwareErrorCodes.EntryInvalid);
                 }
                 previous = token;
             }
@@ -43,7 +45,7 @@ public static partial class SmaliAssembler
             }
             if (++index >= lines.Length || lines[index] == ".end field")
             {
-                throw new FormatException("Unterminated field initializer.");
+                throw ErrorCodeTag.Tag(new FormatException("Unterminated field initializer."), FirmwareErrorCodes.EntryInvalid);
             }
             value = lines[index];
             declaration.Append(' ').Append(value);
@@ -71,7 +73,7 @@ public static partial class SmaliAssembler
             }
             if (initializer.Length == 0)
             {
-                throw new FormatException("A field initializer cannot be empty.");
+                throw ErrorCodeTag.Tag(new FormatException("A field initializer cannot be empty."), FirmwareErrorCodes.EntryInvalid);
             }
             return new AnnotationParser(this, owner, [.. SmaliSyntax.AnnotationTokens(initializer)]).ParseValue();
         }

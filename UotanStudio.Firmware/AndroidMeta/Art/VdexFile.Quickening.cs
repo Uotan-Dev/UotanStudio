@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;
 
@@ -28,7 +30,7 @@ internal static partial class VdexFile
             var total = (long)staticFields + instanceFields + directMethods + virtualMethods;
             if (total > budget)
             {
-                throw new InvalidDataException("ART class data exceeds the work limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("ART class data exceeds the work limit."), FirmwareErrorCodes.EntryInvalid);
             }
             budget -= (int)total;
             foreach (var fieldCount in new[] { staticFields, instanceFields })
@@ -40,7 +42,7 @@ internal static partial class VdexFile
                     _ = dex.Leb(ref at);
                     if (index >= dex.U32(80))
                     {
-                        throw new InvalidDataException("Invalid encoded field index.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Invalid encoded field index."), FirmwareErrorCodes.EntryInvalid);
                     }
                 }
             }
@@ -54,7 +56,7 @@ internal static partial class VdexFile
                     var code = dex.Leb(ref at);
                     if (index >= dex.U32(88))
                     {
-                        throw new InvalidDataException("Invalid encoded method index.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Invalid encoded method index."), FirmwareErrorCodes.EntryInvalid);
                     }
                     if (code == 0)
                     {
@@ -62,13 +64,13 @@ internal static partial class VdexFile
                     }
                     if ((code & 3) != 0 || code < dex.U32(108) || !visited.Add(code))
                     {
-                        throw new InvalidDataException("Unaligned, overlapping or shared ART code item is unsupported.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Unaligned, overlapping or shared ART code item is unsupported."), FirmwareErrorCodes.EntryInvalid);
                     }
                     dex.Check(code, 16);
                     instructionBudget -= dex.U32(code + 12);
                     if (instructionBudget < 0)
                     {
-                        throw new InvalidDataException("ART code items exceed the instruction work limit.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("ART code items exceed the instruction work limit."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var end = cursor;
                     if (modern)
@@ -93,14 +95,14 @@ internal static partial class VdexFile
                     RestoreCode(dex, code, quick, ref cursor, end, hasQuickening, token, records010 is not null || modern);
                     if (cursor != end)
                     {
-                        throw new InvalidDataException("Unused method quickening data.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Unused method quickening data."), FirmwareErrorCodes.EntryInvalid);
                     }
                 }
             }
         }
         if (records010 is { Count: > 0 })
         {
-            throw new InvalidDataException("VDEX 010 contains quickening records for absent code items.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VDEX 010 contains quickening records for absent code items."), FirmwareErrorCodes.EntryInvalid);
         }
     }
 
@@ -123,16 +125,16 @@ internal static partial class VdexFile
             {
                 if (fixedIndices && hadIndices && QuickIndex(quick, ref cursor, end, pc, true) != ushort.MaxValue)
                 {
-                    throw new InvalidDataException("DEX payload has non-sentinel quickening metadata.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("DEX payload has non-sentinel quickening metadata."), FirmwareErrorCodes.EntryInvalid);
                 }
                 if ((pc & 1) != 0 || units - pc < (word == 0x200 ? 2 : 4))
                 {
-                    throw new InvalidDataException("Truncated or unaligned DEX payload.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Truncated or unaligned DEX payload."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var n = dex.U16(at + 2);
                 if (word == 0x300 && n is not (1 or 2 or 4 or 8))
                 {
-                    throw new InvalidDataException("Invalid array payload element width.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid array payload element width."), FirmwareErrorCodes.EntryInvalid);
                 }
                 size = word switch
                 {
@@ -145,7 +147,7 @@ internal static partial class VdexFile
             {
                 if (!hasQuickening)
                 {
-                    throw new InvalidDataException("Quickened opcode has no quickening metadata.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Quickened opcode has no quickening metadata."), FirmwareErrorCodes.EntryInvalid);
                 }
                 size = opcode is 0xe9 or 0xea ? 3 : 2;
                 CheckInstruction(pc, size, units);
@@ -171,7 +173,7 @@ internal static partial class VdexFile
                 var index = QuickIndex(quick, ref cursor, end, pc, fixedIndices);
                 if (index >= dex.U32(opcode is 0xe9 or 0xea ? 88 : 80))
                 {
-                    throw new InvalidDataException("Restored quickening index exceeds the DEX table.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Restored quickening index exceeds the DEX table."), FirmwareErrorCodes.EntryInvalid);
                 }
                 dex.Write16(at, (ushort)((word & 0xff00) | original));
                 dex.Write16(at + 2, index);
@@ -189,7 +191,7 @@ internal static partial class VdexFile
                 var type = QuickIndex(quick, ref cursor, end, pc, fixedIndices);
                 if (register > 255 || register >= dex.U16(code) || type >= dex.U32(64) || dex.U16(at + 2) != 0)
                 {
-                    throw new InvalidDataException("Invalid eliminated check-cast metadata.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid eliminated check-cast metadata."), FirmwareErrorCodes.EntryInvalid);
                 }
                 dex.Write16(at, (ushort)(0x1f | (register << 8)));
                 dex.Write16(at + 2, type);
@@ -198,7 +200,7 @@ internal static partial class VdexFile
             {
                 if (!hasQuickening || word != 0x73)
                 {
-                    throw new InvalidDataException("Return-void-no-barrier has no valid quickening context.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Return-void-no-barrier has no valid quickening context."), FirmwareErrorCodes.EntryInvalid);
                 }
                 size = 1;
                 dex.Write16(at, 0x0e);
@@ -209,7 +211,7 @@ internal static partial class VdexFile
                     opcode is >= 0x3e and <= 0x43 or 0x79 or 0x7a ||
                     (opcode == 0 && word != 0) || OpCodes.Get(opcode) is null)
                 {
-                    throw new InvalidDataException("Unsupported ART instruction.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported ART instruction."), FirmwareErrorCodes.EntryInvalid);
                 }
                 size = OpCodes.GetSize(opcode);
             }
@@ -222,7 +224,7 @@ internal static partial class VdexFile
     {
         if (size <= 0 || size > units - pc)
         {
-            throw new InvalidDataException("Instruction exceeds its code item.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Instruction exceeds its code item."), FirmwareErrorCodes.EntryInvalid);
         }
     }
 
@@ -230,12 +232,12 @@ internal static partial class VdexFile
     {
         if (cursor >= end)
         {
-            throw new InvalidDataException("Missing quickening value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Missing quickening value."), FirmwareErrorCodes.EntryInvalid);
         }
         var value = quick.Leb(ref cursor);
         if (cursor > end)
         {
-            throw new InvalidDataException("Quickening value exceeds method boundary.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Quickening value exceeds method boundary."), FirmwareErrorCodes.EntryInvalid);
         }
         return value;
     }
@@ -248,7 +250,7 @@ internal static partial class VdexFile
         {
             if (cursor > end - 2)
             {
-                throw new InvalidDataException("Missing VDEX 010 quickening index.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Missing VDEX 010 quickening index."), FirmwareErrorCodes.EntryInvalid);
             }
             var value = quick.U16(cursor);
             cursor += 2;
@@ -256,12 +258,12 @@ internal static partial class VdexFile
         }
         if (QuickLeb(quick, ref cursor, end) != pc)
         {
-            throw new InvalidDataException("Quickening PC does not match the instruction.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Quickening PC does not match the instruction."), FirmwareErrorCodes.EntryInvalid);
         }
         var index = QuickLeb(quick, ref cursor, end);
         if (index > ushort.MaxValue)
         {
-            throw new InvalidDataException("Quickening index exceeds UInt16.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Quickening index exceeds UInt16."), FirmwareErrorCodes.EntryInvalid);
         }
         return (ushort)index;
     }

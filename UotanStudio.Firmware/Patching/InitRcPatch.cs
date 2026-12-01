@@ -1,4 +1,6 @@
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using ZLinq;
 
 namespace UotanStudio.Firmware.Patching;
@@ -95,12 +97,12 @@ public static partial class InitRcPatch
     {
         if (argumentIndex is < 0 or > 1022 || value.Length > 16384 || value.Contains('\0'))
         {
-            throw new InvalidDataException("Invalid init argument index or value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid init argument index or value."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var matches = Select(text, kind, selector, directive, expectedSections, expectedMatches, token);
         if (directive.Length == 0 && matches.Count != 1)
         {
-            throw new InvalidDataException("Header argument editing requires exactly one selected section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Header argument editing requires exactly one selected section."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var wordIndex = argumentIndex + 1;
         string encoded;
@@ -151,11 +153,11 @@ public static partial class InitRcPatch
             token.ThrowIfCancellationRequested();
             if (wordIndex >= line.Words.Length)
             {
-                throw new InvalidDataException("Selected init statement does not contain the requested argument.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Selected init statement does not contain the requested argument."), FirmwareErrorCodes.PatchingCorrupted);
             }
             if (checkOldValue && line.Words[wordIndex] != expectedOldValue)
             {
-                throw new InvalidDataException("Init argument does not match the expected decoded old value.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Init argument does not match the expected decoded old value."), FirmwareErrorCodes.PatchingCorrupted);
             }
             var range = line.Ranges[wordIndex];
             var replacement = line.Words[wordIndex] == value ? text[range.Start..range.End] : encoded;
@@ -166,14 +168,14 @@ public static partial class InitRcPatch
             }
             if ((long)output.Length + range.Start - position + replacement.Length > TextPatch.MaxCharacters)
             {
-                throw new InvalidDataException("Init output exceeds the configuration limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
             }
             output.Append(text, position, range.Start - position).Append(replacement);
             position = range.End;
         }
         if ((long)output.Length + text.Length - position > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Init output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         output.Append(text, position, text.Length - position);
         var result = output.ToString();
@@ -213,11 +215,11 @@ public static partial class InitRcPatch
         if (supplied.Count != 1 || supplied[0].Body.Count != 0 || supplied[0].Header.Start != 0
             || supplied[0].Header.End != replacement.Length || supplied[0].Header.Words[0] != selected.Words[0])
         {
-            throw new InvalidDataException("Supply exactly one header of the selected section kind, without body or comments.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Supply exactly one header of the selected section kind, without body or comments."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (checkOldValue && text[selected.Start..selected.End] != expectedOldValue)
         {
-            throw new InvalidDataException("Init header does not match the expected old source text.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Init header does not match the expected old source text."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var desired = supplied[0].Header.Words;
         if (Parse(text, token).AsValueEnumerable().Any(section => section.Header.Start != selected.Start
@@ -225,11 +227,11 @@ public static partial class InitRcPatch
             && (kind == InitRcSection.Action ? section.Header.Words.AsSpan(1).SequenceEqual(desired.AsSpan(1))
                 : section.Header.Words[1] == desired[1])))
         {
-            throw new InvalidDataException("The new init header identity conflicts with another section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The new init header identity conflicts with another section."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if ((long)text.Length - (selected.End - selected.Start) + replacement.Length > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Init output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var result = text[..selected.Start] + replacement + text[selected.End..];
         Parse(result, token);
@@ -262,7 +264,7 @@ public static partial class InitRcPatch
         var supplied = Parse(sectionText, token);
         if (supplied.Count != 1)
         {
-            throw new InvalidDataException("Supply exactly one service, action or import section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Supply exactly one service, action or import section."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var desired = supplied[0];
         var header = desired.Header.Words;
@@ -271,7 +273,7 @@ public static partial class InitRcPatch
                 : section.Header.Words[1] == header[1])).ToArray();
         if (existing.Length > 1)
         {
-            throw new InvalidDataException("Multiple init sections share the requested identity.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Multiple init sections share the requested identity."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (existing.Length == 1)
         {
@@ -280,7 +282,7 @@ public static partial class InitRcPatch
                 || current.Body.AsValueEnumerable()
                     .Where((line, index) => !line.Words.AsSpan().SequenceEqual(desired.Body[index].Words)).Any())
             {
-                throw new InvalidDataException("An existing init section has different header arguments or ordered body statements.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("An existing init section has different header arguments or ordered body statements."), FirmwareErrorCodes.PatchingCorrupted);
             }
             return new TextPatchResult(text, 1, false);
         }
@@ -289,7 +291,7 @@ public static partial class InitRcPatch
         var ending = sectionText.EndsWith('\n') ? "" : newline;
         if ((long)text.Length + separator.Length + sectionText.Length + ending.Length > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Init output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var result = text + separator + sectionText + ending;
         Parse(result, token);
@@ -330,13 +332,13 @@ public static partial class InitRcPatch
     {
         if (kind == InitRcSection.Import || expectedSections < 1)
         {
-            throw new InvalidDataException("Adding a body statement requires at least one service or action section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Adding a body statement requires at least one service or action section."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var supplied = Lex(statement, token);
         if (supplied.Count != 1 || supplied[0].Start != 0 || supplied[0].End != statement.Length
             || IsHeader(supplied[0].Words[0]) || identityArguments < 0 || identityArguments >= supplied[0].Words.Length)
         {
-            throw new InvalidDataException("Supply one complete body statement and a valid number of identity arguments.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Supply one complete body statement and a valid number of identity arguments."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var desired = supplied[0].Words;
         if (!Enum.IsDefined(placement)) { throw new PatchingUnsupportedFeatureException("Unsupported init insertion placement."); }
@@ -347,7 +349,7 @@ public static partial class InitRcPatch
             if (anchors.Count != 1 || IsHeader(anchors[0].Words[0])
                 || anchors[0].Start != 0 || anchors[0].End != anchor.Length)
             {
-                throw new InvalidDataException("Anchor must be one complete body statement without trailing comments.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Anchor must be one complete body statement without trailing comments."), FirmwareErrorCodes.PatchingCorrupted);
             }
             anchorWords = anchors[0].Words;
         }
@@ -367,7 +369,7 @@ public static partial class InitRcPatch
                 var anchors = section.Body.AsValueEnumerable().Where(line => line.Words.AsSpan().SequenceEqual(anchorWords)).ToArray();
                 if (anchors.Length != 1)
                 {
-                    throw new InvalidDataException("Each selected section must contain exactly one matching anchor statement.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Each selected section must contain exactly one matching anchor statement."), FirmwareErrorCodes.PatchingCorrupted);
                 }
                 anchorLine = anchors[0];
             }
@@ -375,7 +377,7 @@ public static partial class InitRcPatch
                 && line.Words.AsSpan(0, identityArguments + 1).SequenceEqual(desired.AsSpan(0, identityArguments + 1))).ToArray();
             if (matches.Length > 1 || matches.Length == 1 && !matches[0].Words.SequenceEqual(desired))
             {
-                throw new InvalidDataException("Existing init statement identity is duplicated or has different arguments.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Existing init statement identity is duplicated or has different arguments."), FirmwareErrorCodes.PatchingCorrupted);
             }
             if (matches.Length == 1)
             {
@@ -384,7 +386,7 @@ public static partial class InitRcPatch
                     var expectedIndex = section.Body.IndexOf(anchorLine) + (placement == InitRcInsertion.BeforeAnchor ? -1 : 1);
                     if (section.Body.IndexOf(matches[0]) != expectedIndex)
                     {
-                        throw new InvalidDataException("The existing init statement is not adjacent to the requested side of its anchor.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The existing init statement is not adjacent to the requested side of its anchor."), FirmwareErrorCodes.PatchingCorrupted);
                     }
                 }
                 existing++;
@@ -397,14 +399,14 @@ public static partial class InitRcPatch
             var addition = separator + "    " + statement + newline;
             if ((long)output.Length + insertion - position + addition.Length > TextPatch.MaxCharacters)
             {
-                throw new InvalidDataException("Init output exceeds the configuration limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
             }
             output.Append(text, position, insertion - position).Append(addition);
             position = insertion;
         }
         if ((long)output.Length + text.Length - position > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Init output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         output.Append(text, position, text.Length - position);
         var result = output.ToString();
@@ -482,7 +484,7 @@ public static partial class InitRcPatch
     {
         if (!Enum.IsDefined(operation) || string.IsNullOrWhiteSpace(directive) || kind == InitRcSection.Import)
         {
-            throw new InvalidDataException("Editing requires a service/action body directive and a supported operation.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Editing requires a service/action body directive and a supported operation."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (operation == InitRcOperation.Replace)
         {
@@ -490,7 +492,7 @@ public static partial class InitRcPatch
             if (lines.Count != 1 || lines[0].Start != 0 || lines[0].End != replacement.Length
                 || IsHeader(lines[0].Words[0]) || lines[0].Words[0] != directive)
             {
-                throw new InvalidDataException("Replacement must be exactly one statement with the selected directive name.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Replacement must be exactly one statement with the selected directive name."), FirmwareErrorCodes.PatchingCorrupted);
             }
         }
         var matches = Select(text, kind, selector, directive, expectedSections, expectedMatches, token);
@@ -501,21 +503,21 @@ public static partial class InitRcPatch
             token.ThrowIfCancellationRequested();
             if (checkOldValue && text[line.Start..line.End] != expectedOldValue)
             {
-                throw new InvalidDataException("Init statement does not match the expected old source text.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Init statement does not match the expected old source text."), FirmwareErrorCodes.PatchingCorrupted);
             }
             var start = operation == InitRcOperation.Delete ? line.LineStart : line.Start;
             var end = operation == InitRcOperation.Delete ? line.LineEnd : line.End;
             var value = operation == InitRcOperation.Delete ? "" : replacement;
             if ((long)output.Length + start - position + value.Length > TextPatch.MaxCharacters)
             {
-                throw new InvalidDataException("Init output exceeds the configuration limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
             }
             output.Append(text, position, start - position).Append(value);
             position = end;
         }
         if ((long)output.Length + text.Length - position > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Init output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Init output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         output.Append(text, position, text.Length - position);
         var result = output.ToString();
@@ -528,17 +530,17 @@ public static partial class InitRcPatch
     {
         if (!Enum.IsDefined(kind) || expectedSections is < 0 or > 100000 || expectedMatches is < 0 or > 100000)
         {
-            throw new InvalidDataException("Invalid init selector or expected count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid init selector or expected count."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var selection = Lex(selector, token);
         if (selection.Count != 1 || selection[0].Words.Length == 0
             || kind != InitRcSection.Action && selection[0].Words.Length != 1)
         {
-            throw new InvalidDataException("Selector must contain one service name, one import path, or one action trigger expression.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Selector must contain one service name, one import path, or one action trigger expression."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (directive.Length > 16384 || ContainsWhitespace(directive) || directive.Contains('\0'))
         {
-            throw new InvalidDataException("Directive must be a single literal name or empty for a header query.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Directive must be a single literal name or empty for a header query."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var keyword = kind switch { InitRcSection.Service => "service", InitRcSection.Action => "on", _ => "import" };
         var sections = Parse(text, token).AsValueEnumerable().Where(section => section.Header.Words[0] == keyword

@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using UotanStudio.Compress.Internal;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 
@@ -99,9 +101,9 @@ internal static class ImageDeltaPatch
     internal static void Apply(Stream source, Stream patch, Stream output, long expectedLength)
     {
         using var reader = new BinaryReader(patch, System.Text.Encoding.UTF8, leaveOpen: true);
-        if (!reader.ReadBytes(8).AsSpan().SequenceEqual("IMGDIFF2"u8)) throw new InvalidDataException("Invalid IMGDIFF2 magic.");
+        if (!reader.ReadBytes(8).AsSpan().SequenceEqual("IMGDIFF2"u8)) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid IMGDIFF2 magic."), FirmwareErrorCodes.PayloadCorrupted);
         var count = reader.ReadInt32();
-        if (count < 0 || count > 1024 * 1024 || count > (patch.Length - 12) / 8) throw new InvalidDataException("Invalid IMGDIFF2 chunk count.");
+        if (count < 0 || count > 1024 * 1024 || count > (patch.Length - 12) / 8) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid IMGDIFF2 chunk count."), FirmwareErrorCodes.PayloadCorrupted);
         var chunks = new List<Chunk>(count);
         for (var i = 0; i < count; i++)
         {
@@ -109,31 +111,31 @@ internal static class ImageDeltaPatch
             if (type == 3)
             {
                 var length = reader.ReadInt32(); var offset = patch.Position;
-                if (length < 0 || length > patch.Length - offset) throw new InvalidDataException("IMGDIFF2 RAW chunk exceeds patch.");
+                if (length < 0 || length > patch.Length - offset) throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 RAW chunk exceeds patch."), FirmwareErrorCodes.PayloadCorrupted);
                 chunks.Add(new(type, 0, 0, 0, 0, 0, 0, 0, offset, length)); patch.Position += length;
                 continue;
             }
-            if (type is not (0 or 2)) throw new InvalidDataException("Unknown IMGDIFF2 chunk type.");
+            if (type is not (0 or 2)) throw ErrorCodeTag.Tag(new InvalidDataException("Unknown IMGDIFF2 chunk type."), FirmwareErrorCodes.PayloadCorrupted);
             var sourceOffset = reader.ReadInt64(); var sourceLength = reader.ReadInt64(); var patchOffset = reader.ReadInt64();
             if (sourceOffset < 0 || sourceLength < 0 || sourceOffset > source.Length || sourceLength > source.Length - sourceOffset)
-                throw new InvalidDataException("IMGDIFF2 source range exceeds source image.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 source range exceeds source image."), FirmwareErrorCodes.PayloadCorrupted);
             long expanded = 0, targetLength = 0; int level = 0, strategy = 0;
             if (type == 2)
             {
                 expanded = reader.ReadInt64(); targetLength = reader.ReadInt64(); level = reader.ReadInt32();
                 var method = reader.ReadInt32(); var windowBits = reader.ReadInt32(); var memoryLevel = reader.ReadInt32(); strategy = reader.ReadInt32();
                 if (expanded < 0 || targetLength <= 0 || level is < -1 or > 9 || strategy is < 0 or > 2)
-                    throw new InvalidDataException("Invalid IMGDIFF2 DEFLATE parameters.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid IMGDIFF2 DEFLATE parameters."), FirmwareErrorCodes.PayloadCorrupted);
                 if (method != 8 || windowBits != -15 || memoryLevel != 8)
-                    throw new InvalidDataException("IMGDIFF2 requires Android raw DEFLATE settings (method 8, window -15, memory 8).");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 requires Android raw DEFLATE settings (method 8, window -15, memory 8)."), FirmwareErrorCodes.PayloadCorrupted);
             }
             chunks.Add(new(type, sourceOffset, sourceLength, patchOffset, expanded, targetLength, level, strategy, 0, 0));
         }
         var headerEnd = patch.Position;
         if (chunks.Any(chunk => chunk.Type != 3 && (chunk.PatchOffset < headerEnd || chunk.PatchOffset >= patch.Length)))
-            throw new InvalidDataException("IMGDIFF2 patch offset overlaps the header or exceeds patch.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 patch offset overlaps the header or exceeds patch."), FirmwareErrorCodes.PayloadCorrupted);
         var patchOffsets = chunks.Where(chunk => chunk.Type != 3).Select(chunk => chunk.PatchOffset).Distinct().Order().Append(patch.Length).ToArray();
-        if (patchOffsets.Any(offset => offset < headerEnd || offset > patch.Length)) throw new InvalidDataException("IMGDIFF2 patch offset overlaps the header or exceeds patch.");
+        if (patchOffsets.Any(offset => offset < headerEnd || offset > patch.Length)) throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 patch offset overlaps the header or exceeds patch."), FirmwareErrorCodes.PayloadCorrupted);
         using var bounded = new CountingWriteStream(output, expectedLength, leaveOpen: true);
         foreach (var chunk in chunks)
         {
@@ -154,14 +156,14 @@ internal static class ImageDeltaPatch
             {
                 using var decoder = new DeflateStream(sourceRange, CompressionMode.Decompress, leaveOpen: true);
                 BinaryDeltaPatch.CopyExactly(decoder, expanded, chunk.ExpandedLength);
-                if (decoder.ReadByte() != -1) throw new InvalidDataException("IMGDIFF2 source inflation length mismatch.");
+                if (decoder.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 source inflation length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
             expanded.Position = 0;
-            if (BinaryDeltaPatch.ReadOutputLength(patchRange) != chunk.TargetLength) throw new InvalidDataException("IMGDIFF2 target expansion length mismatch.");
+            if (BinaryDeltaPatch.ReadOutputLength(patchRange) != chunk.TargetLength) throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 target expansion length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             using (var encoder = CreateDeflateEncoder(bounded, chunk.Level, chunk.Strategy))
                 BinaryDeltaPatch.Apply(expanded, patchRange, encoder, chunk.TargetLength);
         }
-        if (bounded.BytesWritten != expectedLength) throw new InvalidDataException("IMGDIFF2 output does not match destination ranges.");
+        if (bounded.BytesWritten != expectedLength) throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 output does not match destination ranges."), FirmwareErrorCodes.PayloadCorrupted);
     }
 
     /// <summary>

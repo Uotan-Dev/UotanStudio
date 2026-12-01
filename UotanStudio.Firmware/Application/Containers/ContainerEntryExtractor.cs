@@ -1,7 +1,9 @@
 using System.Buffers;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Application.Containers;
 
@@ -85,12 +87,12 @@ public static class ContainerEntryExtractor
         var outputPaths = new List<string>();
 
         var selectedPartitions = metadata.Partitions.Where(partition => names.Contains(partition.NameString)).ToArray();
-        if (selectedPartitions.Length != names.Count) throw new InvalidDataException("A selected LP partition is missing.");
+        if (selectedPartitions.Length != names.Count) throw ErrorCodeTag.Tag(new InvalidDataException("A selected LP partition is missing."), FirmwareErrorCodes.UnsupportedFormat);
         long totalBytes = 0;
         foreach (var partition in selectedPartitions)
             foreach (var extent in metadata.Extents.GetRange(checked((int)partition.FirstExtentIndex), checked((int)partition.NumExtents)))
                 totalBytes = checked(totalBytes + checked((long)extent.NumSectors * sectorSize));
-        if (totalBytes > maximumOutputBytes) throw new InvalidDataException("Selected LP partitions exceed the extraction budget.");
+        if (totalBytes > maximumOutputBytes) throw ErrorCodeTag.Tag(new InvalidDataException("Selected LP partitions exceed the extraction budget."), FirmwareErrorCodes.UnsupportedFormat);
         long copiedBytes = 0;
         progress?.Report(0);
         byteProgress?.Report((0, totalBytes));
@@ -122,10 +124,10 @@ public static class ContainerEntryExtractor
                         else
                         {
                             if (extent.TargetType != MetadataFormat.LP_TARGET_TYPE_LINEAR || extent.TargetSource != 0)
-                                throw new InvalidDataException("Missing backing device or unsupported LP extent.");
+                                throw ErrorCodeTag.Tag(new InvalidDataException("Missing backing device or unsupported LP extent."), FirmwareErrorCodes.UnsupportedFormat);
                             var offset = checked((long)extent.TargetData * sectorSize);
                             if (offset > container.Length || extentBytes > container.Length - offset)
-                                throw new InvalidDataException("LP extent exceeds the source image.");
+                                throw ErrorCodeTag.Tag(new InvalidDataException("LP extent exceeds the source image."), FirmwareErrorCodes.UnsupportedFormat);
                             container.Seek(offset, SeekOrigin.Begin);
                             await CopyWithProgressAsync(container, output, extentBytes, copiedBytes, totalBytes, progress, cancellationToken, byteProgress).ConfigureAwait(false);
                         }
@@ -212,7 +214,7 @@ public static class ContainerEntryExtractor
                 .ToArray();
             if (selected.Length != names.Count)
             {
-                throw new InvalidDataException("A selected update.bin component is missing or duplicated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A selected update.bin component is missing or duplicated."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             totalBytes = selected.Sum(component => component.Size);
@@ -220,7 +222,7 @@ public static class ContainerEntryExtractor
 
         if (totalBytes > maximumOutputBytes)
         {
-            throw new InvalidDataException("Selected update.bin components exceed the extraction budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Selected update.bin components exceed the extraction budget."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var options = new UnpackOptions
@@ -391,9 +393,9 @@ public static class ContainerEntryExtractor
         }
 
         var selectedEntries = archive.Entries.Where(entry => names.Contains(entry.FullName) && !string.IsNullOrEmpty(entry.Name)).ToArray();
-        if (selectedEntries.Length != names.Count) throw new InvalidDataException("A selected ZIP entry is missing or duplicated.");
+        if (selectedEntries.Length != names.Count) throw ErrorCodeTag.Tag(new InvalidDataException("A selected ZIP entry is missing or duplicated."), FirmwareErrorCodes.UnsupportedFormat);
         var totalBytes = selectedEntries.Sum(entry => entry.Length);
-        if (totalBytes > maximumOutputBytes) throw new InvalidDataException("Selected ZIP entries exceed the extraction budget.");
+        if (totalBytes > maximumOutputBytes) throw ErrorCodeTag.Tag(new InvalidDataException("Selected ZIP entries exceed the extraction budget."), FirmwareErrorCodes.UnsupportedFormat);
         long copiedBytes = 0;
         progress?.Report(0);
         byteProgress?.Report((0, totalBytes));
@@ -441,7 +443,7 @@ public static class ContainerEntryExtractor
             string.Equals(item.Name, "update.bin", StringComparison.OrdinalIgnoreCase));
         if (entry is null)
         {
-            throw new InvalidDataException("The ZIP does not contain update.bin.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The ZIP does not contain update.bin."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var requested = new HashSet<string>(selectedNames.Select(name => name["update.bin/".Length..]),
@@ -452,13 +454,13 @@ public static class ContainerEntryExtractor
             requested.Contains(component.Name) || requested.Contains(component.OutputName)).ToArray();
         if (selected.Length != requested.Count)
         {
-            throw new InvalidDataException("A selected nested update.bin component is missing or duplicated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A selected nested update.bin component is missing or duplicated."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var totalBytes = selected.Sum(component => component.Size);
         if (totalBytes > maximumOutputBytes)
         {
-            throw new InvalidDataException("Selected nested update.bin components exceed the extraction budget.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Selected nested update.bin components exceed the extraction budget."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var outputNames = new List<string>(selected.Length);

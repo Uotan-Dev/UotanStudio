@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex;
 
@@ -27,17 +29,17 @@ internal static partial class DexWriter
     {
         const int MaximumIndexedEntries = 0x10000;
         if (dex.Types.Count > MaximumIndexedEntries)
-            throw new DexException($"Type count {dex.Types.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files. 类型数 {dex.Types.Count} 超过 DEX 上限 {MaximumIndexedEntries}，请使用 DEX 重新分配把类拆分到多个 dex 文件。");
+            throw new DexException($"Type count {dex.Types.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files.");
         if (dex.Protos.Count > MaximumIndexedEntries)
-            throw new DexException($"Prototype count {dex.Protos.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files. 原型数 {dex.Protos.Count} 超过 DEX 上限 {MaximumIndexedEntries}，请使用 DEX 重新分配把类拆分到多个 dex 文件。");
+            throw new DexException($"Prototype count {dex.Protos.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files.");
         if (dex.Fields.Count > MaximumIndexedEntries)
-            throw new DexException($"Field count {dex.Fields.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files. 字段数 {dex.Fields.Count} 超过 DEX 上限 {MaximumIndexedEntries}，请使用 DEX 重新分配把类拆分到多个 dex 文件。");
+            throw new DexException($"Field count {dex.Fields.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files.");
         if (dex.Methods.Count > MaximumIndexedEntries)
-            throw new DexException($"Method count {dex.Methods.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files. 方法数 {dex.Methods.Count} 超过 DEX 上限 {MaximumIndexedEntries}，请使用 DEX 重新分配把类拆分到多个 dex 文件。");
+            throw new DexException($"Method count {dex.Methods.Count} exceeds the DEX limit of {MaximumIndexedEntries}; use DEX repartition to split classes across multiple dex files.");
         if (dex.MethodHandles.Count > MaximumIndexedEntries)
-            throw new DexException($"Method handle count {dex.MethodHandles.Count} exceeds the DEX limit of {MaximumIndexedEntries}. 方法句柄数 {dex.MethodHandles.Count} 超过 DEX 上限 {MaximumIndexedEntries}。");
+            throw new DexException($"Method handle count {dex.MethodHandles.Count} exceeds the DEX limit of {MaximumIndexedEntries}.");
         if (dex.CallSites.Count > MaximumIndexedEntries)
-            throw new DexException($"Call-site count {dex.CallSites.Count} exceeds the DEX limit of {MaximumIndexedEntries}. 调用点数 {dex.CallSites.Count} 超过 DEX 上限 {MaximumIndexedEntries}。");
+            throw new DexException($"Call-site count {dex.CallSites.Count} exceeds the DEX limit of {MaximumIndexedEntries}.");
     }
 
     private static void WriteStringData(BinaryWriter w, string value)
@@ -166,7 +168,7 @@ internal static partial class DexWriter
     {
         if (depth > 64)
         {
-            throw new InvalidDataException("Encoded value nesting exceeds 64.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Encoded value nesting exceeds 64."), FirmwareErrorCodes.EntryInvalid);
         }
         switch (value.Type)
         {
@@ -280,7 +282,7 @@ internal static partial class DexWriter
     {
         if (depth > 64)
         {
-            throw new InvalidDataException("Encoded annotation nesting exceeds 64.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Encoded annotation nesting exceeds 64."), FirmwareErrorCodes.EntryInvalid);
         }
         WriteUleb128(w, (uint)item.TypeIndex);
         WriteUleb128(w, (uint)item.Elements.Count);

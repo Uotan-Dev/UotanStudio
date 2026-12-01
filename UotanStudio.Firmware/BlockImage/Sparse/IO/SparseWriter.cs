@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32c;
 using UotanStudio.Hash.Crc32Ieee;
 
@@ -260,9 +262,9 @@ internal static class SparseWriter
 
     private static void AddSplitRawChunks(List<SparseChunk> output, List<SparseChunk> temporaryChunks, SparseChunk chunk, uint blockSize, ushort headerSize, uint? maxBlocksOverride)
     {
-        if (blockSize == 0) throw new InvalidDataException("Sparse block size must be non-zero.");
+        if (blockSize == 0) throw ErrorCodeTag.Tag(new InvalidDataException("Sparse block size must be non-zero."), FirmwareErrorCodes.FileSystemCorrupted);
         var fitCeiling = (uint)((uint.MaxValue - (ulong)headerSize) / blockSize);
-        if (fitCeiling == 0) throw new InvalidDataException("Sparse block size is too large for a RAW chunk.");
+        if (fitCeiling == 0) throw ErrorCodeTag.Tag(new InvalidDataException("Sparse block size is too large for a RAW chunk."), FirmwareErrorCodes.FileSystemCorrupted);
         var maxBlocks = maxBlocksOverride is > 0 ? Math.Min(maxBlocksOverride.Value, fitCeiling) : fitCeiling;
 
         var remaining = (long)chunk.Header.ChunkSize;

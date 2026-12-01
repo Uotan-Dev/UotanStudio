@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek.Lk;
@@ -78,12 +80,12 @@ public static class LkImageReader
             var length = source.Length;
             if (length < LkImageConstants.HeaderSize)
             {
-                throw new InvalidDataException("The file is shorter than one LK header.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The file is shorter than one LK header."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             if (length > LkImageConstants.MaximumImageBytes)
             {
-                throw new InvalidDataException("The LK image exceeds the supported size limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The LK image exceeds the supported size limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var entries = new List<LkImageEntry>();
@@ -106,12 +108,12 @@ public static class LkImageReader
                 cancellationToken.ThrowIfCancellationRequested();
                 if (entries.Count >= LkImageConstants.MaximumEntries)
                 {
-                    throw new InvalidDataException("The LK entry chain exceeds the supported entry count.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The LK entry chain exceeds the supported entry count."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 if (offset < 0 || offset > length - LkImageConstants.HeaderSize)
                 {
-                    throw new InvalidDataException("An LK entry header starts outside the file.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("An LK entry header starts outside the file."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 source.Position = offset;
@@ -119,7 +121,7 @@ public static class LkImageReader
                 var magic = LkImageConstants.ReadUInt32(header, 0);
                 if (magic != LkImageConstants.Magic)
                 {
-                    throw new InvalidDataException("The LK entry header magic is invalid.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The LK entry header magic is invalid."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 var name = ReadName(header);
@@ -133,7 +135,7 @@ public static class LkImageReader
                 var dataOffset = offset + LkImageConstants.HeaderSize;
                 if (dataSize < 0 || dataOffset > length || dataSize > length - dataOffset)
                 {
-                    throw new InvalidDataException("An LK entry payload overruns the file.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("An LK entry payload overruns the file."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 var isLast = LkImageConstants.ReadUInt32(header, IsLastOffset) != 0;
@@ -229,14 +231,14 @@ public static class LkImageReader
         var name = raw[..end];
         if (name.IsEmpty)
         {
-            throw new InvalidDataException("An LK entry carries an empty partition name.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("An LK entry carries an empty partition name."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         foreach (var value in name)
         {
             if (value < 0x20 || value > 0x7E)
             {
-                throw new InvalidDataException("An LK entry partition name is not printable ASCII.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("An LK entry partition name is not printable ASCII."), FirmwareErrorCodes.UnsupportedFormat);
             }
         }
 
@@ -272,7 +274,7 @@ public static class LkImageReader
             var read = stream.Read(buffer, 0, want);
             if (read <= 0)
             {
-                throw new InvalidDataException("An LK entry payload ended before its declared length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("An LK entry payload ended before its declared length."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             hash.Append(buffer.AsSpan(0, read));

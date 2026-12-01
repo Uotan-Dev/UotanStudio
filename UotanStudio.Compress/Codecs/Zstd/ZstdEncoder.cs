@@ -62,7 +62,7 @@ public sealed class ZstdEncoder : IDisposable
         {
             _dictionary?.Dispose();
             _encoder?.Dispose();
-            throw new CompressionException("ZSTD frame encoder construction failed. ZSTD 帧编码器构建失败。", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "ZSTD frame encoder construction failed.", ex);
         }
     }
 

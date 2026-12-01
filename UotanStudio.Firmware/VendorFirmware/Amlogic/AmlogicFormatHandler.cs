@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Register;
 using UotanStudio.Hash.Digests;
 using ZLinq;
@@ -242,7 +244,7 @@ internal sealed class AmlogicFormatHandler : IFormatHandler
                 .ToArray();
             if (sources.Length == 0)
             {
-                throw new InvalidDataException("AMLogic pack input contains no items.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic pack input contains no items."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var unknownVerified = verified.AsValueEnumerable()
@@ -367,14 +369,14 @@ internal sealed class AmlogicFormatHandler : IFormatHandler
             64 * 1024, FileOptions.Asynchronous | FileOptions.RandomAccess);
         if (stream.Length < 12)
         {
-            throw new InvalidDataException("AMLogic header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var prefix = new byte[12];
         await stream.ReadExactlyAsync(prefix, cancellationToken).ConfigureAwait(false);
         if (BinaryPrimitives.ReadUInt32LittleEndian(prefix.AsSpan(8)) != Magic)
         {
-            throw new InvalidDataException("AMLogic magic is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic magic is invalid."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var versionValue = BinaryPrimitives.ReadUInt32LittleEndian(prefix.AsSpan(4));
@@ -397,7 +399,7 @@ internal sealed class AmlogicFormatHandler : IFormatHandler
         }
         if (count == 0 || count > MaximumItems)
         {
-            throw new InvalidDataException("AMLogic item count is outside the limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic item count is outside the limit."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var tableLength = checked((long)count * itemSize);
@@ -524,13 +526,13 @@ internal sealed class AmlogicFormatHandler : IFormatHandler
     {
         if (sources.Count == 0 || sources.Count > MaximumItems)
         {
-            throw new InvalidDataException("AMLogic input item count is outside the limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic input item count is outside the limit."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var itemCount = checked(sources.Count + sources.AsValueEnumerable().Count(source => source.Verify));
         if (itemCount > MaximumItems)
         {
-            throw new InvalidDataException("AMLogic input item count is outside the limit after VERIFY records are added.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic input item count is outside the limit after VERIFY records are added."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var headerSize = GetHeaderSize(options.Version);
@@ -615,7 +617,7 @@ internal sealed class AmlogicFormatHandler : IFormatHandler
 
             if (cursor != imageLength)
             {
-                throw new InvalidDataException("AMLogic image layout does not account for the full image length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("AMLogic image layout does not account for the full image length."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             await output.FlushAsync(cancellationToken).ConfigureAwait(false);

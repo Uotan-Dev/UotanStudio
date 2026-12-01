@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
 
@@ -29,7 +31,7 @@ internal sealed class ErofsDirectoryEntry
     {
         if (data.Length < DirentSize)
         {
-            throw new FormatException("Dirent region too short.");
+            throw ErrorCodeTag.Tag(new FormatException("Dirent region too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new ErofsDirectoryEntry

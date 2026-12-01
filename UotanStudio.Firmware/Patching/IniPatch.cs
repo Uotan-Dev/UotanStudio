@@ -1,4 +1,6 @@
 using System.Buffers;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 
@@ -75,7 +77,7 @@ public static class IniPatch
         }
         if (!delete && !string.Equals(value, value.Trim(), StringComparison.Ordinal))
         {
-            throw new InvalidDataException("INI values cannot have significant leading or trailing whitespace in this dialect.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("INI values cannot have significant leading or trailing whitespace in this dialect."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var entry = document.Entry;
         if (entry is not null && !delete && string.Equals(entry.Value, value, StringComparison.Ordinal))
@@ -84,7 +86,7 @@ public static class IniPatch
         }
         if (checkOldValue && (entry is null || !string.Equals(entry.Value, expectedOldValue, StringComparison.Ordinal)))
         {
-            throw new InvalidDataException("The INI value does not match the expected old value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The INI value does not match the expected old value."), FirmwareErrorCodes.PatchingCorrupted);
         }
         string output;
         if (entry is null)
@@ -95,7 +97,7 @@ public static class IniPatch
             }
             if (!allowCreate)
             {
-                throw new InvalidDataException("The INI key is missing; creation is disabled.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The INI key is missing; creation is disabled."), FirmwareErrorCodes.PatchingCorrupted);
             }
             var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
             var position = document.InsertAt;
@@ -154,7 +156,7 @@ public static class IniPatch
                     ValidateName(next, false);
                     if (!sections.Add(next))
                     {
-                        throw new InvalidDataException("Duplicate INI sections are ambiguous.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate INI sections are ambiguous."), FirmwareErrorCodes.PatchingCorrupted);
                     }
                     if (current == section)
                     {
@@ -175,7 +177,7 @@ public static class IniPatch
                     ValidateName(name, false);
                     if (!keys.Add(name))
                     {
-                        throw new InvalidDataException("Duplicate INI keys are ambiguous.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate INI keys are ambiguous."), FirmwareErrorCodes.PatchingCorrupted);
                     }
                     if (current == section && name == key)
                     {
@@ -198,7 +200,7 @@ public static class IniPatch
             || name.AsSpan().ContainsAny(ForbiddenNameChars)
             || name.Length > 0 && name[0] is '#' or ';')
         {
-            throw new InvalidDataException("Invalid INI section or key name.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid INI section or key name."), FirmwareErrorCodes.PatchingCorrupted);
         }
     }
 
@@ -207,7 +209,7 @@ public static class IniPatch
         TextPatch.ValidateSize(value);
         if (value.IndexOfAny(['\r', '\n', '\0']) >= 0)
         {
-            throw new InvalidDataException("INI values must occupy one line.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("INI values must occupy one line."), FirmwareErrorCodes.PatchingCorrupted);
         }
     }
 

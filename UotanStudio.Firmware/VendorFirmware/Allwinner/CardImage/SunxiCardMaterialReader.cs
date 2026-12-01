@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 using UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
 
 namespace UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
@@ -339,7 +342,7 @@ public static class SunxiCardMaterialReader
         var table = SunxiMbrTable.Parse(data);
         if (table.Partitions.Count == 0)
         {
-            throw new InvalidDataException("The Sunxi MBR table declares no partitions.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The Sunxi MBR table declares no partitions."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         return [.. table.Partitions];

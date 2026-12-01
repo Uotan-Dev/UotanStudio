@@ -145,7 +145,7 @@ public static class HapParser
     {
         if (entry.Length > maximumBytes)
         {
-            throw new InvalidDataException($"Container entry '{entry.FullName}' exceeds its read limit. 容器条目 '{entry.FullName}' 超出读取上限。");
+            throw new InvalidDataException($"Container entry '{entry.FullName}' exceeds its read limit.");
         }
         using var stream = entry.Open();
         return AndroidMetadataReader.Read(stream, maximumBytes, entry.Length);

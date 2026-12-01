@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using Microsoft.Win32.SafeHandles;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
@@ -197,7 +199,7 @@ public sealed partial class Ext4Builder
                 .Sum(static node => node.Runs.Sum(static run => run.Count));
             if (candidateBlocks > int.MaxValue)
             {
-                throw new NotSupportedException("EXT4 shared-block planning supports at most 2,147,483,647 data blocks.");
+                throw ErrorCodeTag.Tag(new NotSupportedException("EXT4 shared-block planning supports at most 2,147,483,647 data blocks."), FirmwareErrorCodes.FileSystemCorrupted);
             }
 
             var stagingPath = Path.Combine(options.BlockIndexDirectory ?? Path.GetTempPath(),

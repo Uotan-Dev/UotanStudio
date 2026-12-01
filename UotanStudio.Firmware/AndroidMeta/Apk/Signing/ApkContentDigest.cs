@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
@@ -49,10 +51,10 @@ internal static class ApkContentDigest
             || centralDirectoryReadOffset < zipContentLength || centralDirectoryReadOffset > apkStream.Length
             || zipContentLength > apkStream.Length || centralDirectoryLength > apkStream.Length - centralDirectoryReadOffset
             || eocd.Length > 22 + ushort.MaxValue)
-            throw new InvalidDataException("Invalid APK digest ranges. APK 摘要范围无效。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid APK digest ranges."), FirmwareErrorCodes.EntryInvalid);
         if (eocd.Length < 22)
         {
-            throw new InvalidDataException("EOCD record is too short. EOCD 记录过短。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("EOCD record is too short."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var patchedEocd = (byte[])eocd.Clone();
@@ -106,7 +108,7 @@ internal static class ApkContentDigest
                 var read = stream.Read(buffer.AsSpan(0, (int)Math.Min(buffer.Length, remaining)));
                 if (read == 0)
                 {
-                    throw new EndOfStreamException("Unexpected end of stream while hashing APK sections. 计算 APK 区段摘要时流意外结束。");
+                    throw new EndOfStreamException("Unexpected end of stream while hashing APK sections.");
                 }
 
                 builder.Append(buffer.AsSpan(0, read));

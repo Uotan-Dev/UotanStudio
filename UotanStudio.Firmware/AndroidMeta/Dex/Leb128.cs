@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.Dex;
 
 /// <summary>
@@ -32,7 +35,7 @@ internal static class Leb128
 
         if (offset >= data.Length)
         {
-            throw new FormatException("ULEB128 input is empty or offset is at end of data.");
+            throw ErrorCodeTag.Tag(new FormatException("ULEB128 input is empty or offset is at end of data."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var startOffset = offset;
@@ -42,7 +45,7 @@ internal static class Leb128
             if (offset >= data.Length)
             {
                 offset = startOffset;
-                throw new FormatException("ULEB128 input ended with a continuation byte set.");
+                throw ErrorCodeTag.Tag(new FormatException("ULEB128 input ended with a continuation byte set."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var b = data[offset++];
@@ -54,7 +57,7 @@ internal static class Leb128
         }
 
         offset = startOffset;
-        throw new FormatException("ULEB128 value exceeds 32 bits (more than 5 bytes of continuation).");
+        throw ErrorCodeTag.Tag(new FormatException("ULEB128 value exceeds 32 bits (more than 5 bytes of continuation)."), FirmwareErrorCodes.EntryInvalid);
     }
 
     /// <summary>Reads a signed LEB128 integer, bounded to at most 5 bytes. On malformed input a <see cref="FormatException"/> is thrown and <paramref name="offset"/> is left unchanged.
@@ -78,7 +81,7 @@ internal static class Leb128
 
         if (offset >= data.Length)
         {
-            throw new FormatException("SLEB128 input is empty or offset is at end of data.");
+            throw ErrorCodeTag.Tag(new FormatException("SLEB128 input is empty or offset is at end of data."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var startOffset = offset;
@@ -88,7 +91,7 @@ internal static class Leb128
             if (offset >= data.Length)
             {
                 offset = startOffset;
-                throw new FormatException("SLEB128 input ended with a continuation byte set.");
+                throw ErrorCodeTag.Tag(new FormatException("SLEB128 input ended with a continuation byte set."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var b = data[offset++];
@@ -104,7 +107,7 @@ internal static class Leb128
         }
 
         offset = startOffset;
-        throw new FormatException("SLEB128 value exceeds 32 bits (more than 5 bytes of continuation).");
+        throw ErrorCodeTag.Tag(new FormatException("SLEB128 value exceeds 32 bits (more than 5 bytes of continuation)."), FirmwareErrorCodes.EntryInvalid);
     }
 
     /// <summary>

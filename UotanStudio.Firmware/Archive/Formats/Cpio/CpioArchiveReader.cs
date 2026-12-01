@@ -1,8 +1,10 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Archive.Formats.Cpio;
 
@@ -182,7 +184,7 @@ internal sealed class CpioArchiveReader
     {
         if (!stream.CanSeek)
         {
-            throw new NotSupportedException("Format detection requires a seekable stream.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Format detection requires a seekable stream."), FirmwareErrorCodes.ArchiveCorrupted);
         }
 
         var origin = stream.Position;

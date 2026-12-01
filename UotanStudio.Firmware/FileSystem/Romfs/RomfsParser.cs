@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Romfs;
 
@@ -46,7 +48,7 @@ internal sealed class RomfsParser
         ArgumentNullException.ThrowIfNull(input);
         if (!input.CanSeek)
         {
-            throw new InvalidDataException("RomFS parsing requires a seekable stream.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RomFS parsing requires a seekable stream."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         _input = input;

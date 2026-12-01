@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
 
@@ -506,7 +508,7 @@ public readonly struct LpMetadataHeader
         var size = MinorVersion >= 2 ? MetadataFormat.Sizes.Header : MetadataFormat.Sizes.LegacyHeader;
         if (HeaderSize != size || MajorVersion != MetadataFormat.LP_METADATA_MAJOR_VERSION || MinorVersion > 2)
         {
-            throw new InvalidDataException("Unsupported LP metadata header version or size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported LP metadata header version or size."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var data = new byte[size];
         BinaryPrimitives.WriteUInt32LittleEndian(data, Magic);

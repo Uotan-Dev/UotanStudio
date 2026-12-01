@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.BlockImage.Gpt;
 
 /// <summary>A partition from a validated pair of GPT arrays. End LBA is inclusive.
@@ -203,7 +206,7 @@ public sealed class GptTable
             }
             if (match is not null)
             {
-                throw new InvalidDataException("The GPT partition name is ambiguous.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The GPT partition name is ambiguous."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             match = partition;
         }

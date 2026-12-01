@@ -1,6 +1,8 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Patching;
 
 namespace UotanStudio.Firmware.VendorFirmware.Workflow;
@@ -156,7 +158,7 @@ public sealed class MyPartitionMergeService
         if (rootRelative.Length is 0 or > 4096 || rootRelative.Any(character => char.IsWhiteSpace(character) || character == '\\' || character == '#')
             || rootRelative.Split('/').Any(part => part.Length == 0 || part is "." or ".."))
         {
-            throw new InvalidDataException("fs_config root must be a safe relative directory path.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("fs_config root must be a safe relative directory path."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var movedRoot = FileExtraction.ResolvePath(targetSystemDirectory, $"{rootRelative}/{partition}");

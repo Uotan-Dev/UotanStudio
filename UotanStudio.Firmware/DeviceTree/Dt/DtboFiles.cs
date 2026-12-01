@@ -3,10 +3,12 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Adler32;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
@@ -54,19 +56,19 @@ public static partial class DtboFormat
         if (!input.CanRead || !input.CanSeek)
             throw new ArgumentException("A readable, seekable stream is required.", nameof(input));
         if (input.Length < FdtConstants.DtboHeaderSize)
-            throw new InvalidDataException("Truncated DTBO header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Truncated DTBO header."), FirmwareErrorCodes.Truncated);
         input.Position = 0;
         Span<byte> bytes = stackalloc byte[32];
         input.ReadExactly(bytes);
         var header = DtboHeader.ReadFrom(bytes);
         ValidateHeader(header);
         if (header.TotalSize > input.Length || header.HeaderSize > header.TotalSize)
-            throw new InvalidDataException("DTBO total size is outside the input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DTBO total size is outside the input."), FirmwareErrorCodes.Truncated);
         if (header.EntryCount > MaximumEntries)
-            throw new InvalidDataException("DTBO entry count exceeds 65536.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DTBO entry count exceeds 65536."), FirmwareErrorCodes.Truncated);
         var tableEnd = checked((long)header.EntriesOffset + (long)header.EntryCount * header.EntrySize);
         if (tableEnd > header.TotalSize)
-            throw new InvalidDataException("DTBO entry table is outside total_size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DTBO entry table is outside total_size."), FirmwareErrorCodes.Truncated);
         input.Position = header.EntriesOffset;
         var entries = new List<DtboEntry>((int)header.EntryCount);
         for (var i = 0; i < header.EntryCount; i++)
@@ -253,12 +255,12 @@ public static partial class DtboFormat
         var metadata = RepackMetadata.Read(directory);
         if (metadata?.FormatName != new DtFormatHandler().FormatName
             || metadata.Configuration["entries"] is not System.Text.Json.Nodes.JsonArray)
-            throw new InvalidDataException("Missing DTBO repack metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Missing DTBO repack metadata."), FirmwareErrorCodes.Truncated);
         var manifest = metadata.Configuration.Deserialize(DtboJsonContext.Default.DtboManifest)
-            ?? throw new InvalidDataException("Missing DTBO manifest.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing DTBO manifest."), FirmwareErrorCodes.Truncated);
         if (manifest.FormatVersion != 1 || manifest.Header is null || manifest.Entries is null
             || manifest.Entries.Count > MaximumEntries || manifest.ImageSize < 0)
-            throw new InvalidDataException("Invalid or unsupported DTBO manifest.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or unsupported DTBO manifest."), FirmwareErrorCodes.Truncated);
         ValidateHeader(manifest.Header);
         var inputs = manifest.Entries.Select(entry => entry is not null && entry.Metadata is not null
             ? LocalFile(directory, entry.File) : throw new InvalidDataException("Invalid DTBO manifest entry.")).ToArray();
@@ -273,7 +275,7 @@ public static partial class DtboFormat
         if (original is not null)
             (originalHeader, originalEntries) = ReadTable(original);
         else if (manifest.Header.HeaderSize != 32 || manifest.Header.EntriesOffset != 32)
-            throw new InvalidDataException("Extended DTBO headers require the original image.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Extended DTBO headers require the original image."), FirmwareErrorCodes.Truncated);
 
         AtomicWrite(outputPath, output =>
         {
@@ -319,7 +321,7 @@ public static partial class DtboFormat
                 {
                     if (manifest.Header.HeaderSize != originalHeader!.HeaderSize
                         || manifest.Header.EntriesOffset != originalHeader.EntriesOffset)
-                        throw new InvalidDataException("Changing extended DTBO header layout is unsupported.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Changing extended DTBO header layout is unsupported."), FirmwareErrorCodes.Truncated);
                     EnsureZeroTail(original, originalHeader.TotalSize, cancellationToken);
                     original.Position = 0;
                     StreamCopy.CopyExactly(original, output, originalHeader.EntriesOffset, cancellationToken);
@@ -331,7 +333,7 @@ public static partial class DtboFormat
                 header.TotalSize = checked((uint)(offset + scratch.Length));
                 var imageSize = manifest.ImageSize == 0 ? header.TotalSize : manifest.ImageSize;
                 if (imageSize < header.TotalSize)
-                    throw new InvalidDataException("Rebuilt DTBO exceeds imageSize; increase the unsigned image capacity explicitly.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Rebuilt DTBO exceeds imageSize; increase the unsigned image capacity explicitly."), FirmwareErrorCodes.Truncated);
                 output.SetLength(imageSize);
                 output.Position = 0;
                 output.Write(header.ToBytes());
@@ -385,7 +387,7 @@ public static partial class DtboFormat
     {
         if (!header.IsValidMagic || header.Version > 1 || header.HeaderSize < 32
             || header.EntrySize != 32 || header.EntriesOffset < header.HeaderSize)
-            throw new InvalidDataException("Invalid or unsupported DTBO header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or unsupported DTBO header."), FirmwareErrorCodes.Truncated);
     }
 
     private static uint CompressionOf(uint version, DtboEntry entry)
@@ -466,7 +468,7 @@ public static partial class DtboFormat
         {
             var trailerSize = compression == CompressionGzip ? 8 : 4;
             if (entry.DtSize < (compression == CompressionGzip ? 18 : 6))
-                throw new InvalidDataException("Truncated DTBO compression wrapper.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Truncated DTBO compression wrapper."), FirmwareErrorCodes.Truncated);
             Span<byte> trailer = stackalloc byte[8];
             input.Position = (long)entry.DtOffset + entry.DtSize - trailerSize;
             input.ReadExactly(trailer[..trailerSize]);
@@ -474,7 +476,7 @@ public static partial class DtboFormat
                 ? BinaryPrimitives.ReadUInt32LittleEndian(trailer) != crc!.GetCurrentHash()
                     || BinaryPrimitives.ReadUInt32LittleEndian(trailer[4..]) != unchecked((uint)length)
                 : BinaryPrimitives.ReadUInt32BigEndian(trailer) != adler)
-                throw new InvalidDataException("DTBO compression trailer checksum or size mismatch.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DTBO compression trailer checksum or size mismatch."), FirmwareErrorCodes.Truncated);
         }
         return hash;
     }
@@ -491,14 +493,14 @@ public static partial class DtboFormat
             var read = input.Read(buffer);
             if (read == 0) break;
             if (read > limit - total)
-                throw new InvalidDataException("DTBO overlay exceeds the output limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DTBO overlay exceeds the output limit."), FirmwareErrorCodes.Truncated);
             total += read;
             output.Write(buffer, 0, read);
             hash.Append(buffer.AsSpan(0, read));
             observe?.Invoke(buffer, read);
         }
         if (exactLength is not null && total != exactLength)
-            throw new InvalidDataException("Truncated DTBO overlay.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Truncated DTBO overlay."), FirmwareErrorCodes.Truncated);
         return hash.GetHashAndReset();
     }
 
@@ -512,7 +514,7 @@ public static partial class DtboFormat
             var count = (int)Math.Min(buffer.Length, input.Length - input.Position);
             input.ReadExactly(buffer.AsSpan(0, count));
             if (buffer.AsSpan(0, count).ContainsAnyExcept((byte)0))
-                throw new InvalidDataException("Modified DTBO has AVB or other nonzero trailing data. Remove authentication using an AVB-aware workflow before unpacking and editing.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Modified DTBO has AVB or other nonzero trailing data. Remove authentication using an AVB-aware workflow before unpacking and editing."), FirmwareErrorCodes.Truncated);
         }
     }
 
@@ -526,7 +528,7 @@ public static partial class DtboFormat
             || header.SizeDtStruct > header.TotalSize - header.OffsetDtStruct
             || header.OffsetDtStrings > header.TotalSize || header.SizeDtStrings > header.TotalSize - header.OffsetDtStrings
             || header.OffsetMemRsvmap > header.TotalSize || 16 > header.TotalSize - header.OffsetMemRsvmap)
-            throw new InvalidDataException("Invalid DTB header or component bounds in manifest input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DTB header or component bounds in manifest input."), FirmwareErrorCodes.Truncated);
         input.Position = 0;
     }
 
@@ -555,10 +557,10 @@ public static partial class DtboFormat
     {
         if (string.IsNullOrWhiteSpace(name) || name.EndsWith('.') || name.EndsWith(' ') || name.IndexOfAny(['/', '\\', ':']) >= 0
             || name.AsSpan().ContainsAny(InvalidFileNameChars) || Path.IsPathRooted(name))
-            throw new InvalidDataException("DTBO manifest paths must be local filenames.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DTBO manifest paths must be local filenames."), FirmwareErrorCodes.Truncated);
         var path = Path.Combine(directory, name);
         if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("DTBO manifest files must not be symbolic links.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DTBO manifest files must not be symbolic links."), FirmwareErrorCodes.Truncated);
         return path;
     }
 

@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Firmware.VendorFirmware.Rockchip;
@@ -279,7 +281,7 @@ internal sealed class RockchipLoaderImage
 
         if (!header.AsSpan(0, 4).SequenceEqual(MagicBoot) && !header.AsSpan(0, 4).SequenceEqual(MagicLdr))
         {
-            throw new InvalidDataException("Rockchip loader image does not start with the BOOT or LDR tag.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Rockchip loader image does not start with the BOOT or LDR tag."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var declaredHeaderSize = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(4));
@@ -468,7 +470,7 @@ internal sealed class RockchipLoaderImage
                 var read = stream.ReadAtLeast(buffer.AsSpan(0, chunk), chunk, throwOnEndOfStream: false);
                 if (read <= 0)
                 {
-                    throw new InvalidDataException("Rockchip loader image ends before its declared length.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Rockchip loader image ends before its declared length."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 checksum = RockchipCrc32.Compute(buffer.AsSpan(0, read), checksum);

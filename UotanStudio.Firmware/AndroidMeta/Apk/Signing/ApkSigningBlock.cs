@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 
@@ -39,7 +41,7 @@ internal static class ApkSigningBlock
         var blockSize = BinaryPrimitives.ReadUInt64LittleEndian(footer.AsSpan(0, 8));
         if (blockSize < 8 || blockSize > (ulong)sections.CentralDirectoryOffset)
         {
-            throw new InvalidDataException("APK Signing Block size fields are inconsistent. APK 签名分块的长度字段不一致。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("APK Signing Block size fields are inconsistent."), FirmwareErrorCodes.EntryInvalid);
         }
 
         var totalSize = checked((long)blockSize + 8);
@@ -71,7 +73,7 @@ internal static class ApkSigningBlock
             var pairLength = BinaryPrimitives.ReadUInt64LittleEndian(blockContents.AsSpan(offset, 8));
             if (pairLength < 4 || offset + 8 + (long)pairLength > payloadLength)
             {
-                throw new InvalidDataException("APK Signing Block contains a corrupt ID-value pair. APK 签名分块包含损坏的 ID-值对。");
+                throw ErrorCodeTag.Tag(new InvalidDataException("APK Signing Block contains a corrupt ID-value pair."), FirmwareErrorCodes.EntryInvalid);
             }
 
             var id = BinaryPrimitives.ReadUInt32LittleEndian(blockContents.AsSpan(offset + 8, 4));

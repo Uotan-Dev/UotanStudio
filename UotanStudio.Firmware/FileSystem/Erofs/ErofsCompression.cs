@@ -6,6 +6,8 @@ using UotanStudio.Compress;
 using UotanStudio.Compress.Codecs.Lz4;
 using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Codecs.Zstd;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Erofs.Models;
 
 namespace UotanStudio.Firmware.FileSystem.Erofs;
@@ -1305,7 +1307,8 @@ internal readonly struct PclusterIndex
     {
         if (data.Length < Size)
         {
-            throw new FormatException("Pcluster index region too short.");
+            throw ErrorCodeTag.Tag(
+                new FormatException("Pcluster index region too short."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         return new PclusterIndex(

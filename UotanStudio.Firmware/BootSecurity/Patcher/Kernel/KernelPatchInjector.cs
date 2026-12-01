@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
@@ -40,27 +42,27 @@ internal static class KernelPatchInjector
     /// </remarks>
     public static byte[] Patch(ReadOnlySpan<byte> kernel, ReadOnlySpan<byte> kpimg, string superKey)
     {
-        if (kernel.Length < 0x40) throw new InvalidDataException("Kernel image is too small for APatch.");
+        if (kernel.Length < 0x40) throw ErrorCodeTag.Tag(new InvalidDataException("Kernel image is too small for APatch."), FirmwareErrorCodes.SignatureInvalid);
         if (!HasKallsyms(kernel))
-            throw new InvalidDataException("APatch requires CONFIG_KALLSYMS=y in the kernel.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("APatch requires CONFIG_KALLSYMS=y in the kernel."), FirmwareErrorCodes.SignatureInvalid);
         if (kernel.IndexOf("KP1158"u8) >= 0)
-            throw new InvalidDataException("The kernel already contains a KernelPatch image; start from the original kernel.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The kernel already contains a KernelPatch image; start from the original kernel."), FirmwareErrorCodes.SignatureInvalid);
         if (kpimg.Length < 0x1000 || !kpimg[..6].SequenceEqual("KP1158"u8))
-            throw new InvalidDataException("The selected APatch package does not contain a valid kpimg.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The selected APatch package does not contain a valid kpimg."), FirmwareErrorCodes.SignatureInvalid);
         var kpConfig = BinaryPrimitives.ReadUInt64LittleEndian(kpimg[0x10..]);
         if ((kpConfig & 0x4) != 0)
-            throw new NotSupportedException("The selected APatch kpimg targets x86_64, while this kernel is arm64.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("The selected APatch kpimg targets x86_64, while this kernel is arm64."), FirmwareErrorCodes.SignatureInvalid);
 
         var entryOffset = kernel[..2].SequenceEqual("MZ"u8) ? 4 : 0;
         if (!Arm64ImageHeader.TryParse(kernel, out var header) || !IsBranchInstruction(kernel, entryOffset))
-            throw new NotSupportedException("APatch currently supports Android arm64 Image kernels only.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("APatch currently supports Android arm64 Image kernels only."), FirmwareErrorCodes.SignatureInvalid);
         var imageSize = header.ImageSize;
         var pageShift = header.PageSizeShift;
 
         var originalLength = imageSize is > 0 and <= int.MaxValue && imageSize <= (ulong)kernel.Length
             ? (int)imageSize : kernel.Length;
         if (originalLength < 0x40)
-            throw new InvalidDataException("The arm64 kernel image is too small.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The arm64 kernel image is too small."), FirmwareErrorCodes.SignatureInvalid);
         var alignedKernelLength = Align(originalLength, PageAlignment);
         var alignedKpimgLength = Align(kpimg.Length, 0x10);
         var output = new byte[checked(alignedKernelLength + alignedKpimgLength + ExtraItemSentinelSize)];
@@ -80,7 +82,7 @@ internal static class KernelPatchInjector
         BinaryPrimitives.WriteInt64LittleEndian(preset[SetupExtraSize..], ExtraItemSentinelSize);
         kernel[..Math.Min(8, kernel.Length)].CopyTo(preset[SetupHeaderBackup..]);
         var keyBytes = Encoding.UTF8.GetBytes(superKey);
-        if (keyBytes.Length is 0 or >= 0x40) throw new InvalidDataException("APatch SuperKey is too long.");
+        if (keyBytes.Length is 0 or >= 0x40) throw ErrorCodeTag.Tag(new InvalidDataException("APatch SuperKey is too long."), FirmwareErrorCodes.SignatureInvalid);
         if (superKey.Equals("su", StringComparison.Ordinal))
         {
             keyBytes.CopyTo(preset[SetupSuperKey..]);
@@ -105,7 +107,7 @@ internal static class KernelPatchInjector
     {
         var delta = (long)to - from;
         if ((delta & 3) != 0 || delta < -(128L * 1024 * 1024) || delta >= 128L * 1024 * 1024)
-            throw new InvalidDataException("KernelPatch trampoline is outside the arm64 branch range.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("KernelPatch trampoline is outside the arm64 branch range."), FirmwareErrorCodes.SignatureInvalid);
         return 0x14000000u | ((uint)(delta >> 2) & 0x03ffffffu);
     }
 

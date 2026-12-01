@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16Arc;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;
@@ -95,7 +97,7 @@ public static class PacBuilder
             }
             if (dataOffset > uint.MaxValue || info.Length > uint.MaxValue - dataOffset)
             {
-                throw new InvalidDataException("PAC package exceeds the 32-bit size limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("PAC package exceeds the 32-bit size limit."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var entry = new SprdFile

@@ -1,4 +1,6 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Fat;
 
@@ -146,7 +148,7 @@ public sealed record FatBuildOptions
 
         if (HiddenSectors < 0)
         {
-            throw new InvalidDataException("FAT hidden sector count cannot be negative.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("FAT hidden sector count cannot be negative."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         if (TotalBytes is { } requested && (requested <= 0 || requested > FatBuilder.MaximumVolumeBytes))

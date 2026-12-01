@@ -1,5 +1,7 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
 
@@ -53,12 +55,12 @@ public static class MetadataWriter
     {
         MetadataReader.ValidateGeometry(metadata.Geometry);
         if (metadata.Header.MinorVersion > 2)
-            throw new InvalidDataException("Unsupported LP metadata minor version.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported LP metadata minor version."), FirmwareErrorCodes.FileSystemCorrupted);
         var minorVersion = metadata.Header.Flags != 0 ? (ushort)2 : metadata.Header.MinorVersion;
         foreach (var partition in metadata.Partitions)
         {
             if ((partition.Attributes & ~0xfu) != 0)
-                throw new InvalidDataException("Unknown LP partition attributes.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Unknown LP partition attributes."), FirmwareErrorCodes.FileSystemCorrupted);
             if ((partition.Attributes & 0xcu) != 0 && minorVersion < 1)
                 minorVersion = 1;
         }
@@ -69,7 +71,7 @@ public static class MetadataWriter
         var total = checked((ulong)partitionTableSize + extentTableSize + groupTableSize + blockDeviceTableSize);
         var headerSize = (uint)(minorVersion >= 2 ? MetadataFormat.Sizes.Header : MetadataFormat.Sizes.LegacyHeader);
         if (total + headerSize > metadata.Geometry.MetadataMaxSize)
-            throw new InvalidDataException("LP tables exceed the metadata slot size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("LP tables exceed the metadata slot size."), FirmwareErrorCodes.FileSystemCorrupted);
 
         var header = new LpMetadataHeader
         {

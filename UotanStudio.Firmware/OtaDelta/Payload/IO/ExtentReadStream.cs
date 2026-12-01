@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 using UotanStudio.Firmware.OtaDelta.Payload.Proto;
 
 namespace UotanStudio.Firmware.OtaDelta.Payload.IO;
@@ -18,7 +21,7 @@ internal sealed class ExtentReadStream : Stream
             var size = checked((long)extent.NumBlocks * blockSize);
             var offset = extent.StartBlock == ulong.MaxValue ? -1 : checked((long)extent.StartBlock * blockSize);
             if (offset >= 0 && (offset > source.Length || size > source.Length - offset))
-                throw new InvalidDataException("Source extent exceeds the base image length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Source extent exceeds the base image length."), FirmwareErrorCodes.PayloadCorrupted);
             var range = (offset, size, position);
             position = checked(position + size);
             return range;
@@ -60,7 +63,7 @@ internal sealed class ExtentReadStream : Stream
             _position += count;
             return count;
         }
-        throw new InvalidDataException("Invalid extent read position.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("Invalid extent read position."), FirmwareErrorCodes.PayloadCorrupted);
     }
     public override long Seek(long offset, SeekOrigin origin)
     {

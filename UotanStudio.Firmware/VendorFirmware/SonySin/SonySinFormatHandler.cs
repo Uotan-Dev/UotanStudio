@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.SonySin;
 
@@ -180,14 +182,14 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             64 * 1024, FileOptions.Asynchronous | FileOptions.RandomAccess);
         if (stream.Length < 32)
         {
-            throw new InvalidDataException("Sony SIN header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var header = new byte[32];
         await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
         var version = header[0];
         if (version is < 1 or > 3 || version == 3 && (header[1] != 'S' || header[2] != 'I' || header[3] != 'N'))
         {
-            throw new InvalidDataException("Sony SIN signature or version is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN signature or version is invalid."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var headerSize = version < 3
@@ -198,7 +200,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             : BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0x18));
         if (headerSize < (version < 3 ? 17 : 32) || dataSize <= 0)
         {
-            throw new InvalidDataException("Sony SIN header or data length is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN header or data length is invalid."), FirmwareErrorCodes.UnsupportedFormat);
         }
         FileExtraction.ValidateRange(headerSize, dataSize, stream.Length, "Sony SIN data");
 
@@ -207,24 +209,24 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
         await stream.ReadExactlyAsync(mmcf, cancellationToken).ConfigureAwait(false);
         if (!mmcf.AsSpan(0, 4).SequenceEqual("MMCF"u8))
         {
-            throw new InvalidDataException("Sony SIN does not contain a supported MMCF payload.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN does not contain a supported MMCF payload."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var gptpLength = BinaryPrimitives.ReadUInt32BigEndian(mmcf.AsSpan(4));
         if (gptpLength < 24 || gptpLength > dataSize - 8)
         {
-            throw new InvalidDataException("Sony SIN GPTP metadata length is outside the data region.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP metadata length is outside the data region."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var gptp = new byte[24];
         await stream.ReadExactlyAsync(gptp, cancellationToken).ConfigureAwait(false);
         if (!gptp.AsSpan(0, 4).SequenceEqual("GPTP"u8))
         {
-            throw new InvalidDataException("Sony SIN GPTP signature is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP signature is invalid."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var declaredGptpSize = BinaryPrimitives.ReadUInt32BigEndian(gptp.AsSpan(4));
         if (declaredGptpSize is not 0 && declaredGptpSize != gptpLength)
         {
-            throw new InvalidDataException("Sony SIN GPTP size fields disagree.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP size fields disagree."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var dataBase = checked(headerSize + 8 + gptpLength);
@@ -237,7 +239,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             cancellationToken.ThrowIfCancellationRequested();
             if (segments.Count == MaximumSegments || remaining < 8)
             {
-                throw new InvalidDataException("Sony SIN GPTP segment table is malformed or too large.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP segment table is malformed or too large."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var prefix = new byte[8];
             await stream.ReadExactlyAsync(prefix, cancellationToken).ConfigureAwait(false);
@@ -251,7 +253,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             var minimumSize = type == SonySinSegmentType.Lz4a ? 40u : 32u;
             if (recordSize < minimumSize || recordSize > remaining)
             {
-                throw new InvalidDataException("Sony SIN GPTP segment record size is invalid.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP segment record size is invalid."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var record = new byte[checked((int)recordSize - 8)];
@@ -274,7 +276,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             }
             if (packedSize == 0 || outputSize == 0 || packedSize > MaximumPackedSegmentBytes)
             {
-                throw new InvalidDataException("Sony SIN GPTP segment sizes are outside the supported range.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP segment sizes are outside the supported range."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var absolutePackedOffset = checked(dataBase + checked((long)packedRelative));
             var packedSizeLong = checked((long)packedSize);
@@ -290,7 +292,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
         }
         if (stream.Position != metadataEnd || segments.Count == 0)
         {
-            throw new InvalidDataException("Sony SIN GPTP table length is inconsistent.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN GPTP table length is inconsistent."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var ordered = segments.OrderBy(segment => segment.OutputOffset).ToArray();
@@ -299,7 +301,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
         {
             if (segment.OutputOffset < outputEnd)
             {
-                throw new InvalidDataException("Sony SIN output segments overlap.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN output segments overlap."), FirmwareErrorCodes.UnsupportedFormat);
             }
             outputEnd = checked(segment.OutputOffset + segment.OutputSize);
         }
@@ -310,7 +312,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
         {
             if (segment.PackedOffset < packedEnd)
             {
-                throw new InvalidDataException("Sony SIN packed segment ranges overlap.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN packed segment ranges overlap."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             packedEnd = checked(segment.PackedOffset + segment.PackedSize);
@@ -389,7 +391,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
                 var literalLength = ReadLength(reader, token >> 4, cancellationToken);
                 if (literalLength > expectedLength - writer.Written)
                 {
-                    throw new InvalidDataException("Sony SIN LZ4 literal length exceeds the declared output size.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN LZ4 literal length exceeds the declared output size."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 writer.CopyLiterals(reader, literalLength, cancellationToken);
                 if (reader.Remaining == 0)
@@ -402,12 +404,12 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
                 var offset = offsetLow | offsetHigh << 8;
                 if (offset == 0 || offset > writer.Written || offset > HistorySize - 1)
                 {
-                    throw new InvalidDataException("Sony SIN LZ4 match offset is invalid.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN LZ4 match offset is invalid."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 var matchLength = checked(ReadLength(reader, token & 0x0F, cancellationToken) + 4);
                 if (matchLength > expectedLength - writer.Written)
                 {
-                    throw new InvalidDataException("Sony SIN LZ4 match length exceeds the declared output size.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN LZ4 match length exceeds the declared output size."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 writer.CopyMatch(offset, matchLength, cancellationToken);
             }
@@ -457,7 +459,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             {
                 if (Remaining == 0)
                 {
-                    throw new InvalidDataException("Sony SIN LZ4 block is truncated.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN LZ4 block is truncated."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 if (_offset == _count)
                 {
@@ -471,7 +473,7 @@ internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
             {
                 if (Remaining == 0)
                 {
-                    throw new InvalidDataException("Sony SIN LZ4 block is truncated.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Sony SIN LZ4 block is truncated."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 _count = input.Read(_buffer, 0, (int)Math.Min(_buffer.Length, Remaining));
                 _offset = 0;

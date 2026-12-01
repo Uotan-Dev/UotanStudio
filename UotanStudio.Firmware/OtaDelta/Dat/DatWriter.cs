@@ -1,6 +1,8 @@
 using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Compressors;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;
 
@@ -186,7 +188,7 @@ public static partial class DatWriter
                 }
                 catch (EndOfStreamException)
                 {
-                    throw new InvalidDataException("Incremental DAT self-verification failed: rebuilt image is shorter than the target.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Incremental DAT self-verification failed: rebuilt image is shorter than the target."), FirmwareErrorCodes.PayloadCorrupted);
                 }
 
                 if (!expectedBuffer.AsSpan(0, left).SequenceEqual(buffer.AsSpan(0, left)))
@@ -207,7 +209,7 @@ public static partial class DatWriter
 
                 if (buffer.AsSpan(0, read).IndexOfAnyExcept((byte)0) >= 0)
                 {
-                    throw new InvalidDataException("Incremental DAT self-verification failed: non-zero data beyond the target length.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Incremental DAT self-verification failed: non-zero data beyond the target length."), FirmwareErrorCodes.PayloadCorrupted);
                 }
             }
         }

@@ -45,7 +45,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "LZ4 compression failed.", ex);
         }
     }
 
@@ -74,7 +74,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "LZ4 decompression failed.", ex);
         }
     }
 
@@ -108,7 +108,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "LZ4 compression failed.", ex);
         }
     }
 
@@ -153,7 +153,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "LZ4 decompression failed.", ex);
         }
     }
 
@@ -212,7 +212,8 @@ internal static class Lz4Compressor
                     if (totalWritten + bytesRead > maxOutputBytes)
                     {
                         throw new CompressionException(
-                            $"LZ4 解压输出超过上限 ({maxOutputBytes} 字节) / Decompressed output exceeds limit ({maxOutputBytes} bytes)");
+                            CompressErrorCodes.LimitExceeded,
+                            $"Decompressed LZ4 output exceeds the {maxOutputBytes} byte limit.");
                     }
 
                     destination.Write(buffer, 0, bytesRead);
@@ -230,7 +231,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "LZ4 decompression failed.", ex);
         }
     }
 
@@ -266,7 +267,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4_LEGACY 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "Legacy LZ4 block compression failed.", ex);
         }
     }
 
@@ -304,7 +305,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4_LEGACY 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "Legacy LZ4 block compression failed.", ex);
         }
     }
 
@@ -336,7 +337,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4_LEGACY 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "Legacy LZ4 block decompression failed.", ex);
         }
     }
 
@@ -369,12 +370,12 @@ internal static class Lz4Compressor
             var magicRead = ReadUpTo(input, magic);
             if (magicRead < 4)
             {
-                throw new CompressionException("LZ4_LEGACY 数据格式无效：魔数截断");
+                throw new CompressionException(CompressErrorCodes.MagicInvalid, "Legacy LZ4 block data is invalid: the magic is truncated.");
             }
 
             if (magic[0] != 0x02 || magic[1] != 0x21 || magic[2] != 0x4C || magic[3] != 0x18)
             {
-                throw new CompressionException("LZ4_LEGACY 数据格式无效：缺少魔数");
+                throw new CompressionException(CompressErrorCodes.MagicInvalid, "Legacy LZ4 block data is invalid: the magic is missing.");
             }
 
             var lengthBuf = new byte[4];
@@ -391,19 +392,19 @@ internal static class Lz4Compressor
                     }
                     if (lenRead < 4)
                     {
-                        throw new CompressionException("LZ4_LEGACY 数据格式无效：块长度头截断");
+                        throw new CompressionException(CompressErrorCodes.Truncated, "Legacy LZ4 block data is invalid: the block length header is truncated.");
                     }
 
                     var blockLength = lengthBuf[0] | (lengthBuf[1] << 8) | (lengthBuf[2] << 16) | (lengthBuf[3] << 24);
                     if (blockLength <= 0)
                     {
-                        throw new CompressionException("LZ4_LEGACY 数据格式无效：块长度非法");
+                        throw new CompressionException(CompressErrorCodes.BlockInvalid, "Legacy LZ4 block data is invalid: the block length is not allowed.");
                     }
                     const int maxDecompressed = 8 * 1024 * 1024;
                     var maximumBlockLength = Lz4BlockCodec.MaximumOutputSize(maxDecompressed);
                     if (blockLength > maximumBlockLength)
                     {
-                        throw new CompressionException($"LZ4_LEGACY 数据格式无效：块长度超过安全上限 {maximumBlockLength}");
+                        throw new CompressionException(CompressErrorCodes.LimitExceeded, $"Legacy LZ4 block data is invalid: the block length exceeds the {maximumBlockLength} byte safety ceiling.");
                     }
 
 
@@ -419,7 +420,7 @@ internal static class Lz4Compressor
                     var blockRead = ReadExactly(input, block, blockLength);
                     if (blockRead < blockLength)
                     {
-                        throw new CompressionException("LZ4_LEGACY 数据格式无效：块数据截断");
+                        throw new CompressionException(CompressErrorCodes.Truncated, "Legacy LZ4 block data is invalid: the block data is truncated.");
                     }
 
 
@@ -435,7 +436,7 @@ internal static class Lz4Compressor
                     var decoded = Lz4BlockCodec.Decode(block.AsSpan(0, blockLength), pooled.AsSpan(0, maxDecompressed));
                     if (decoded <= 0)
                     {
-                        throw new CompressionException("LZ4_LEGACY 数据格式无效：块解码失败");
+                        throw new CompressionException(CompressErrorCodes.BlockInvalid, "Legacy LZ4 block data is invalid: the block could not be decoded.");
                     }
 
                     output.Write(pooled, 0, decoded);
@@ -460,7 +461,7 @@ internal static class Lz4Compressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("LZ4_LEGACY 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "Legacy LZ4 block decompression failed.", ex);
         }
     }
 

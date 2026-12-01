@@ -1,11 +1,13 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
 using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Firmware.Diagnostics;
 using ZLinq;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher;
@@ -235,7 +237,7 @@ public static class BootPatchAnalyzer
         if (ext.Equals(".ko", StringComparison.OrdinalIgnoreCase))
             return new(BootPatchKind.KernelSuLkm, [DetectElfArchitecture(await ReadBoundedAsync(stream, cancellationToken))]);
 
-        if (!stream.CanSeek) throw new NotSupportedException("Patch package inspection requires a seekable stream.");
+        if (!stream.CanSeek) throw ErrorCodeTag.Tag(new NotSupportedException("Patch package inspection requires a seekable stream."), FirmwareErrorCodes.SignatureInvalid);
         var head = new byte[64];
         var headLength = await ReadHeadAsync(stream, head, cancellationToken).ConfigureAwait(false);
         stream.Position = 0;
@@ -445,7 +447,7 @@ public static class BootPatchAnalyzer
             if (read == 0) break;
             output.Write(buffer, 0, read);
         }
-        if (output.Length >= max && stream.ReadByte() >= 0) throw new InvalidDataException("Patch payload exceeds the bounded limit.");
+        if (output.Length >= max && stream.ReadByte() >= 0) throw ErrorCodeTag.Tag(new InvalidDataException("Patch payload exceeds the bounded limit."), FirmwareErrorCodes.SignatureInvalid);
         return output.ToArray();
     }
 

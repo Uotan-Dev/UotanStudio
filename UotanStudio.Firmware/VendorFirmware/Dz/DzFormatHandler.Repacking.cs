@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
 
@@ -63,7 +65,7 @@ internal sealed partial class DzFormatHandler
             var name = KdzBuilder.NameEncoding.GetStringTrimNul(record.AsSpan(0, 256));
             if (name != names[index])
             {
-                throw new InvalidDataException("KDZ member names cannot be preserved as valid UTF-8.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ member names cannot be preserved as valid UTF-8."), FirmwareErrorCodes.UnsupportedFormat);
             }
         }
 
@@ -145,7 +147,7 @@ internal sealed partial class DzFormatHandler
             {
                 if (metadata.Configuration["kdz"] is not null)
                 {
-                    throw new InvalidDataException("Conflicting DZ/KDZ repack metadata.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Conflicting DZ/KDZ repack metadata."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 return RepackDz(dz, inputPath, outputPath, token);
             }
@@ -159,31 +161,31 @@ internal sealed partial class DzFormatHandler
                 || config["order"] is not JsonArray orderArray || orderArray.Count != entries.Count
                 || config["gaps"] is not JsonArray gapArray || gapArray.Count != entries.Count + 1)
             {
-                throw new InvalidDataException("Invalid KDZ repack metadata arrays.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid KDZ repack metadata arrays."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var sources = new KdzSource[entries.Count];
             var records = new long[entries.Count];
             for (var index = 0; index < entries.Count; index++)
             {
                 var name = entries[index]?["name"]?.GetValue<string>()
-                    ?? throw new InvalidDataException("Missing KDZ member name.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing KDZ member name."), FirmwareErrorCodes.UnsupportedFormat);
                 sources[index] = new(name, FileExtraction.ResolvePath(inputPath, name));
                 records[index] = entries[index]?["recordOffset"]?.GetValue<long>()
-                    ?? throw new InvalidDataException("Missing KDZ record offset.");
+                    ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing KDZ record offset."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var order = orderArray.Select(node => node?.GetValue<int>()
                 ?? throw new InvalidDataException("Missing KDZ physical index.")).ToArray();
             var gaps = gapArray.Select(node => node?.GetValue<long>()
                 ?? throw new InvalidDataException("Missing KDZ preserved gap length.")).ToArray();
             var metadataPath = RepackMetadata.ResolveActualMetadataPath(inputPath)
-                ?? throw new InvalidDataException("KDZ metadata path could not be resolved.");
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("KDZ metadata path could not be resolved."), FirmwareErrorCodes.UnsupportedFormat);
             var artifact = config["layoutFile"]?.GetValue<string>()
-                ?? throw new InvalidDataException("Missing KDZ preservation file.");
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing KDZ preservation file."), FirmwareErrorCodes.UnsupportedFormat);
             var path = FileExtraction.ResolvePath(Path.GetDirectoryName(metadataPath)!, artifact);
             if (string.Equals(Path.GetFullPath(outputPath), path, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(Path.GetFullPath(outputPath), metadataPath, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("KDZ output cannot replace its preservation metadata.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("KDZ output cannot replace its preservation metadata."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var headerType = config["version"]!.GetValue<int>();
             KdzBuilder.Write(sources, outputPath, order, records, gaps, path,

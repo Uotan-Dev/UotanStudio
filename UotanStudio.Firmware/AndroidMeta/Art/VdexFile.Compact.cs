@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;
 
@@ -53,7 +55,7 @@ internal static partial class VdexFile
         {
             if (_main.U32(44) != 0 || _main.U32(48) != 0)
             {
-                throw new NotSupportedException("CompactDex link data is not supported.");
+                throw ErrorCodeTag.Tag(new NotSupportedException("CompactDex link data is not supported."), FirmwareErrorCodes.EntryInvalid);
             }
             foreach (var (offset, width) in new[] { (56, 4), (64, 4), (72, 12), (80, 8), (88, 8), (96, 32) })
             {
@@ -61,7 +63,7 @@ internal static partial class VdexFile
                 var start = _main.U32(offset + 4);
                 if (count > 1_000_000 || count != 0 && start < 136)
                 {
-                    throw new InvalidDataException("Invalid CompactDex identifier table.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid CompactDex identifier table."), FirmwareErrorCodes.EntryInvalid);
                 }
                 _main.Check(start, count * (long)width);
             }
@@ -69,7 +71,7 @@ internal static partial class VdexFile
             var mapCount = _shared.U32(map);
             if (mapCount > 64)
             {
-                throw new InvalidDataException("CompactDex map count exceeds the limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("CompactDex map count exceeds the limit."), FirmwareErrorCodes.EntryInvalid);
             }
             _shared.Check(map + 4L, mapCount * 12L);
             for (var i = 0; i < mapCount; i++)
@@ -80,7 +82,7 @@ internal static partial class VdexFile
                 var offset = _shared.U32(at + 8);
                 if (count > 1_000_000 || !_maps.TryAdd(type, (count, offset)))
                 {
-                    throw new InvalidDataException("Invalid or duplicate CompactDex map entry.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or duplicate CompactDex map entry."), FirmwareErrorCodes.EntryInvalid);
                 }
                 if (type is > 8 and < 0x1000 or > 0x1003 and < 0x2000 or > 0x2006)
                 {
@@ -92,7 +94,7 @@ internal static partial class VdexFile
             {
                 if (!_maps.ContainsKey(type))
                 {
-                    throw new InvalidDataException("Missing mandatory CompactDex map entry.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Missing mandatory CompactDex map entry."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
         }
@@ -166,7 +168,7 @@ internal static partial class VdexFile
                     }
                     if (count > _budget)
                     {
-                        throw new InvalidDataException("CompactDex annotation tables exceed the work limit.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("CompactDex annotation tables exceed the work limit."), FirmwareErrorCodes.EntryInvalid);
                     }
                     _budget -= (int)count;
                     var width = type == 0x2006 ? 8 : 4;
@@ -196,7 +198,7 @@ internal static partial class VdexFile
                 var count = (long)staticFields + instanceFields + direct + virtuals;
                 if (count > _budget)
                 {
-                    throw new InvalidDataException("CompactDex class data exceeds the work limit.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("CompactDex class data exceeds the work limit."), FirmwareErrorCodes.EntryInvalid);
                 }
                 _budget -= (int)count;
                 for (long f = 0; f < (long)staticFields + instanceFields; f++)
@@ -214,7 +216,7 @@ internal static partial class VdexFile
                         var code = _shared.Leb(ref at);
                         if (index >= _main.U32(88))
                         {
-                            throw new InvalidDataException("Invalid CompactDex method index.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid CompactDex method index."), FirmwareErrorCodes.EntryInvalid);
                         }
                         if (code != 0)
                         {
@@ -237,7 +239,7 @@ internal static partial class VdexFile
                 Align();
                 if (!_codes.TryAdd(method.Method, checked((uint)output.Position)))
                 {
-                    throw new InvalidDataException("Duplicate CompactDex method definition.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate CompactDex method definition."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var fields = _shared.U16(method.Code);
                 var flags = _shared.U16(method.Code + 2L);
@@ -260,7 +262,7 @@ internal static partial class VdexFile
                 _instructionBudget -= units;
                 if (_instructionBudget < 0 || values.IndexOfAnyExceptInRange(0, ushort.MaxValue) >= 0 || (method.Code & 1) != 0)
                 {
-                    throw new InvalidDataException("CompactDex code item exceeds its limits.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("CompactDex code item exceeds its limits."), FirmwareErrorCodes.EntryInvalid);
                 }
                 _shared.Check(method.Code + 4L, units * 2);
                 var header = new byte[16];
@@ -283,7 +285,7 @@ internal static partial class VdexFile
                     var count = _shared.Leb(ref end);
                     if (count > 65536)
                     {
-                        throw new InvalidDataException("Too many CompactDex catch handlers.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("Too many CompactDex catch handlers."), FirmwareErrorCodes.EntryInvalid);
                     }
                     for (var h = 0; h < count; h++)
                     {
@@ -291,19 +293,19 @@ internal static partial class VdexFile
                         var pairs = Math.Abs((long)size);
                         if (pairs > _budget)
                         {
-                            throw new InvalidDataException("CompactDex catch data exceeds the work limit.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("CompactDex catch data exceeds the work limit."), FirmwareErrorCodes.EntryInvalid);
                         }
                         _budget -= (int)pairs;
                         for (var p = 0; p < pairs; p++)
                         {
                             if (_shared.Leb(ref end) >= _main.U32(64) || _shared.Leb(ref end) >= units)
                             {
-                                throw new InvalidDataException("Invalid CompactDex catch handler.");
+                                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid CompactDex catch handler."), FirmwareErrorCodes.EntryInvalid);
                             }
                         }
                         if (size <= 0 && _shared.Leb(ref end) >= units)
                         {
-                            throw new InvalidDataException("Invalid CompactDex catch-all handler.");
+                            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid CompactDex catch-all handler."), FirmwareErrorCodes.EntryInvalid);
                         }
                     }
                     input.Position = entry.SharedOffset + tries;
@@ -398,7 +400,7 @@ internal static partial class VdexFile
             }
             if (output.Position > uint.MaxValue)
             {
-                throw new InvalidDataException("Converted DEX exceeds UInt32.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Converted DEX exceeds UInt32."), FirmwareErrorCodes.EntryInvalid);
             }
         }
     }

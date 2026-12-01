@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;
 
@@ -127,7 +129,7 @@ public static class SprdPacLoaders
         var groups = ext.Elements("PartitionType").ToArray();
         if (groups.Length == 0 || groups.Length > 16)
         {
-            throw new InvalidDataException("The PAC ExtTable must declare 1 to 16 partition-type tables.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The PAC ExtTable must declare 1 to 16 partition-type tables."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         const int headerSize = 12;
@@ -144,7 +146,7 @@ public static class SprdPacLoaders
             var parts = group.Elements("Partition").ToArray();
             if (parts.Length > 4096)
             {
-                throw new InvalidDataException("A PAC ExtTable type declares too many partitions.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A PAC ExtTable type declares too many partitions."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             BinaryPrimitives.WriteUInt32LittleEndian(headers.AsSpan(i * headerSize + 4), (uint)dataOffset);
@@ -676,7 +678,7 @@ public static class SprdPacLoaders
         var roles = file.Elements("ID").ToArray();
         if (roles.Length != 1 || roles[0].HasElements)
         {
-            throw new InvalidDataException("A scheme File element must carry exactly one ID element.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A scheme File element must carry exactly one ID element."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         return roles[0].Value.Trim();
@@ -687,13 +689,13 @@ public static class SprdPacLoaders
         var blocks = file.Elements("Block").ToArray();
         if (blocks.Length != 1)
         {
-            throw new InvalidDataException("A scheme File element must carry exactly one Block element.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A scheme File element must carry exactly one Block element."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var values = blocks[0].Elements("Base").ToArray();
         if (values.Length != 1 || values[0].HasElements)
         {
-            throw new InvalidDataException("A scheme Block element must carry exactly one Base element.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A scheme Block element must carry exactly one Base element."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var value = values[0].Value.Trim();

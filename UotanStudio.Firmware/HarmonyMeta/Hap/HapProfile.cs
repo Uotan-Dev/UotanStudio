@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Text.Json;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 
@@ -105,14 +107,14 @@ public sealed class HapProfile
     {
         if (bytes.Length is 0 or > MaximumProfileBytes)
         {
-            throw new InvalidDataException($"Profile size {bytes.Length} is out of range. Profile 大小 {bytes.Length} 越界。");
+            throw new InvalidDataException($"Profile size {bytes.Length} is out of range. Profile");
         }
 
         var content = ExtractContent(bytes.ToArray());
         var start = content.IndexOf((byte)'{');
         if (start < 0)
         {
-            throw new InvalidDataException("Profile content carries no JSON object. Profile 内容不含 JSON 对象。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Profile content carries no JSON object. Profile"), FirmwareErrorCodes.EntryInvalid);
         }
 
         var depth = 0;
@@ -142,7 +144,7 @@ public sealed class HapProfile
 
         if (end < 0)
         {
-            throw new InvalidDataException("Profile JSON object is unbalanced. Profile JSON 对象不配平。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Profile JSON object is unbalanced. Profile JSON"), FirmwareErrorCodes.EntryInvalid);
         }
 
         JsonElement json;
@@ -153,7 +155,7 @@ public sealed class HapProfile
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException($"Profile JSON is malformed: {exception.Message}. Profile JSON 非法：{exception.Message}。");
+            throw new InvalidDataException($"Profile JSON is malformed: {exception.Message}. Profile JSON");
         }
 
         return new HapProfile(content, json);

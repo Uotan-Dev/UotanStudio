@@ -1,6 +1,8 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Patching;
 
 namespace UotanStudio.Firmware.VendorFirmware.Workflow;
@@ -195,7 +197,7 @@ internal sealed class HarmonyUpdateAppPrimitives
             output.Write(Encoding.UTF8.GetBytes(contexts.Text)), cancellationToken: cancellationToken);
         var fsRoot = mountPrefix.Trim('/') + "/";
         if (fsRoot == "/")
-            throw new InvalidDataException("The mount prefix must name at least one directory.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The mount prefix must name at least one directory."), FirmwareErrorCodes.UnsupportedFormat);
         var fsConfig = FsConfigPatch.Rebase(ReadSidecar(fsConfigPath), fsRoot, partition, cancellationToken);
         FileExtraction.WriteAtomic(fsConfigPath, output =>
             output.Write(Encoding.UTF8.GetBytes(fsConfig.Text)), cancellationToken: cancellationToken);

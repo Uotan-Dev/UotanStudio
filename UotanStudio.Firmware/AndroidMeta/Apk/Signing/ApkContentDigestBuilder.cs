@@ -90,7 +90,7 @@ internal sealed class ApkContentDigestBuilder : IDisposable
     {
         if (_completed)
         {
-            throw new InvalidOperationException("APK content digest builder was already completed. APK 内容摘要构建器已完成。");
+            throw new InvalidOperationException("APK content digest builder was already completed.");
         }
 
         BeginSection();

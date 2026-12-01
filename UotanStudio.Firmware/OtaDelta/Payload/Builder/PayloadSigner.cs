@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using Google.Protobuf;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Payload.Models;
 using UotanStudio.Firmware.OtaDelta.Payload.Proto;
 using UotanStudio.Hash.Digests;
@@ -125,7 +127,7 @@ internal static class PayloadSigner
         var header = PayloadHeader.ReadFrom(input);
         if (header.ManifestLength > 64L * 1024 * 1024)
         {
-            throw new InvalidDataException("Payload manifest exceeds the 64 MiB re-sign ceiling.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Payload manifest exceeds the 64 MiB re-sign ceiling."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var manifestBytes = new byte[(int)header.ManifestLength];
@@ -137,7 +139,7 @@ internal static class PayloadSigner
         var blobLength = checked(input.Length - blobStart);
         if (blobLength < 0 || manifest.SignaturesSize > (ulong)blobLength)
         {
-            throw new InvalidDataException("Payload signature region exceeds the file.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Payload signature region exceeds the file."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var dataLength = checked(blobLength - (long)manifest.SignaturesSize);
@@ -146,7 +148,7 @@ internal static class PayloadSigner
         manifest.SignaturesSize = checked((ulong)signatureSize);
         if (manifest.CalculateSize() > 64 * 1024 * 1024)
         {
-            throw new InvalidDataException("Payload manifest exceeds 64 MiB.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Payload manifest exceeds 64 MiB."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var newManifestBytes = manifest.ToByteArray();

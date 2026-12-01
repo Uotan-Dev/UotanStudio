@@ -1,5 +1,7 @@
 using System.Xml;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Lenovo.Qsb;
 
@@ -82,7 +84,7 @@ internal static class QsbRawprogram
 
                 if (programs.Count == MaximumPrograms)
                 {
-                    throw new InvalidDataException("The QSB rawprogram declares too many program elements.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The QSB rawprogram declares too many program elements."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 var filename = reader["filename"] ?? "";
@@ -203,7 +205,7 @@ internal static class QsbRawprogram
                 written = checked(written + fillBytes);
                 if (written > maximumOutputBytes)
                 {
-                    throw new InvalidDataException("The merged QSB image exceeds the configured output limit.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The merged QSB image exceeds the configured output limit."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 if (fillBytes > 0)
@@ -216,7 +218,7 @@ internal static class QsbRawprogram
                     written = checked(written + chunk.Length);
                     if (written > maximumOutputBytes)
                     {
-                        throw new InvalidDataException("The merged QSB image exceeds the configured output limit.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The merged QSB image exceeds the configured output limit."), FirmwareErrorCodes.UnsupportedFormat);
                     }
 
                     await chunk.CopyToAsync(output, cancellationToken);
@@ -235,7 +237,7 @@ internal static class QsbRawprogram
                     written = checked(written + extraBytes);
                     if (written > maximumOutputBytes)
                     {
-                        throw new InvalidDataException("The merged QSB image exceeds the configured output limit.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The merged QSB image exceeds the configured output limit."), FirmwareErrorCodes.UnsupportedFormat);
                     }
 
                     ZeroFill.WriteZeros(output, extraBytes, cancellationToken);

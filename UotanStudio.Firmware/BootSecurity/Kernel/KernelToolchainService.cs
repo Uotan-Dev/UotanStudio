@@ -1,9 +1,11 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Kernel;
 
@@ -84,7 +86,7 @@ internal static partial class KernelToolchainService
         var decoded = type == CompressionType.None ? data : BootCompressor.TryDecompress(data, type)
             ?? throw new InvalidDataException($"Unable to decompress kernel as {type}.");
         if (decoded.LongLength > MaximumKernelBytes)
-            throw new InvalidDataException("Decompressed kernel exceeds the configured limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Decompressed kernel exceeds the configured limit."), FirmwareErrorCodes.SignatureInvalid);
         FileExtraction.WriteAtomic(outputPath, output => output.Write(decoded), overwrite: true);
     }
 
@@ -116,7 +118,7 @@ internal static partial class KernelToolchainService
                 System.Globalization.CultureInfo.InvariantCulture, out var address))
                 result.Add(new(address, match.Groups[2].Value[0], match.Groups[3].Value));
             if (result.Count > 4_000_000)
-                throw new InvalidDataException("kallsyms text contains too many symbols.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("kallsyms text contains too many symbols."), FirmwareErrorCodes.SignatureInvalid);
         }
         return result;
     }
@@ -144,7 +146,7 @@ internal static partial class KernelToolchainService
             ?? throw new InvalidDataException($"Unable to decompress kernel as {type}.");
         if (decoded.LongLength > MaximumKernelBytes)
         {
-            throw new InvalidDataException("Decompressed kernel exceeds the configured limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Decompressed kernel exceeds the configured limit."), FirmwareErrorCodes.SignatureInvalid);
         }
         cancellationToken.ThrowIfCancellationRequested();
         return KallsymsBinaryReader.Read(decoded);
@@ -213,7 +215,7 @@ internal static partial class KernelToolchainService
             ?? throw new InvalidDataException($"Unable to decompress kernel as {type}.");
         if (decoded.LongLength > MaximumKernelBytes)
         {
-            throw new InvalidDataException("Decompressed kernel exceeds the configured limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Decompressed kernel exceeds the configured limit."), FirmwareErrorCodes.SignatureInvalid);
         }
         var kallsyms = KallsymsBinaryReader.Read(decoded);
         cancellationToken.ThrowIfCancellationRequested();
@@ -229,7 +231,7 @@ internal static partial class KernelToolchainService
     {
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("Kernel image was not found.", path);
-        if (info.Length > MaximumKernelBytes) throw new InvalidDataException("Kernel image exceeds the configured limit.");
+        if (info.Length > MaximumKernelBytes) throw ErrorCodeTag.Tag(new InvalidDataException("Kernel image exceeds the configured limit."), FirmwareErrorCodes.SignatureInvalid);
         var data = new byte[checked((int)info.Length)];
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
             FileOptions.Asynchronous | FileOptions.SequentialScan);

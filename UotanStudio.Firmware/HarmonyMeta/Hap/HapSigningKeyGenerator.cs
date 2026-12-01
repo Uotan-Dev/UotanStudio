@@ -42,12 +42,12 @@ public static class HapSigningKeyGenerator
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         if (options.KeyPassword.Length is 0 or > 128)
         {
-            throw new ArgumentException("The keystore password must be 1-128 characters. keystore 口令须为 1-128 个字符。", nameof(options));
+            throw new ArgumentException("The keystore password must be 1-128 characters. keystore", nameof(options));
         }
 
         if (options.CommonName.Trim().Length is 0 or > 200 || options.CommonName.Contains('/'))
         {
-            throw new ArgumentException("The common name must be 1-200 characters without '/'. 通用名须为 1-200 个字符且不含 '/'。", nameof(options));
+            throw new ArgumentException("The common name must be 1-200 characters without '/'.", nameof(options));
         }
 
         Directory.CreateDirectory(outputDirectory);
@@ -58,7 +58,7 @@ public static class HapSigningKeyGenerator
         {
             RSA rsa => new CertificateRequest($"CN={options.CommonName.Trim()}", rsa, options.Hash, RSASignaturePadding.Pkcs1),
             ECDsa ecdsa => new CertificateRequest($"CN={options.CommonName.Trim()}", ecdsa, options.Hash),
-            _ => throw new InvalidOperationException("Unsupported key type. 不支持的密钥类型。"),
+            _ => throw new InvalidOperationException("Unsupported key type."),
         };
 
         var notBefore = DateTimeOffset.UtcNow.AddDays(-1);

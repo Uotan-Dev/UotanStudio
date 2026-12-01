@@ -1,9 +1,11 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
 
@@ -51,7 +53,7 @@ public static class DzBuilder
         cancellationToken.ThrowIfCancellationRequested();
         if (chunks.Count is < 1 or > MaximumChunks)
         {
-            throw new InvalidDataException("DZ chunk count exceeds the rebuild limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DZ chunk count exceeds the rebuild limit."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var preservedHeader = header.ToArray();
         var sources = chunks.Select(source => source with { Header = [.. source.Header] }).ToArray();
@@ -65,7 +67,7 @@ public static class DzBuilder
             || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) != 2
             || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)) != 1)
         {
-            throw new InvalidDataException("Only complete DZ 2.1 header templates are supported.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Only complete DZ 2.1 header templates are supported."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 
@@ -73,13 +75,13 @@ public static class DzBuilder
     {
         if (header.Length != DzChunkHeader.Size || !header.AsSpan(0, 4).SequenceEqual(DzConstants.DzChunkHeader))
         {
-            throw new InvalidDataException("Invalid DZ chunk header template.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DZ chunk header template."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var name = Names.GetStringTrimNul(header.AsSpan(36, 64));
         var slice = Names.GetStringTrimNul(header.AsSpan(4, 32));
         if (string.IsNullOrWhiteSpace(slice) || slice.Contains('\0'))
         {
-            throw new InvalidDataException("Invalid DZ slice name.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DZ slice name."), FirmwareErrorCodes.UnsupportedFormat);
         }
         _ = FileExtraction.ResolvePath(Path.GetTempPath(), name);
         return name;
@@ -103,18 +105,18 @@ public static class DzBuilder
             var name = ValidateChunkHeader(source.Header);
             if (!names.Add(name.Replace('\\', '/')) || source.Compression is not (CompressionFormat.Zlib or CompressionFormat.Zstd))
             {
-                throw new InvalidDataException("Duplicate DZ chunk name or unsupported compression.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate DZ chunk name or unsupported compression."), FirmwareErrorCodes.UnsupportedFormat);
             }
             if (string.Equals(Path.GetFullPath(source.FilePath), outputFullPath, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("DZ output cannot replace an input chunk.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DZ output cannot replace an input chunk."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var parsed = DzChunkHeader.FromBytes(source.Header);
             var capacity = blockSize is { } sectorSize ? (long)parsed.TrimCount * sectorSize : parsed.TargetSize;
             var length = new FileInfo(source.FilePath).Length;
             if (length > uint.MaxValue || length > capacity || parsed.TrimCount == 0)
             {
-                throw new InvalidDataException("DZ chunk content exceeds its preserved capacity.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DZ chunk content exceeds its preserved capacity."), FirmwareErrorCodes.UnsupportedFormat);
             }
             ranges.Add((parsed.Dev, parsed.TargetAddr, (ulong)parsed.TargetAddr + parsed.TrimCount));
         }
@@ -123,7 +125,7 @@ public static class DzBuilder
         {
             if (sorted[index].Device == sorted[index - 1].Device && sorted[index].Start < sorted[index - 1].End)
             {
-                throw new InvalidDataException("DZ chunk trim ranges overlap.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DZ chunk trim ranges overlap."), FirmwareErrorCodes.UnsupportedFormat);
             }
         }
 
@@ -140,7 +142,7 @@ public static class DzBuilder
                 var capacity = blockSize is { } sectorSize ? (long)original.TrimCount * sectorSize : original.TargetSize;
                 if (input.Length > capacity || input.Length > uint.MaxValue)
                 {
-                    throw new InvalidDataException("DZ input changed beyond its capacity.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("DZ input changed beyond its capacity."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 byte[] sha256;
                 byte[] md5;
@@ -155,7 +157,7 @@ public static class DzBuilder
                     CompressionService.Compress(counted, encoded, source.Compression);
                     if (counted.BytesRead != input.Length)
                     {
-                        throw new InvalidDataException("DZ input changed during compression.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("DZ input changed during compression."), FirmwareErrorCodes.UnsupportedFormat);
                     }
 
                     (sha256, md5, crc32) = digesting.GetHashesAndReset();
@@ -180,7 +182,7 @@ public static class DzBuilder
             var parsed = DzExtractor.Parse(output, token);
             if (parsed.Chunks.Count != chunks.Length)
             {
-                throw new InvalidDataException("DZ output chunk count mismatch.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DZ output chunk count mismatch."), FirmwareErrorCodes.UnsupportedFormat);
             }
             for (var index = 0; index < parsed.Chunks.Count; index++)
             {
@@ -190,7 +192,7 @@ public static class DzBuilder
                 CompressionService.Decompress(compressed, decoded, chunks[index].Compression, chunk.Header.TargetSize, token);
                 if (decoded.BytesWritten != chunk.Header.TargetSize || !decoded.GetHashAndReset().AsSpan().SequenceEqual(expected[index]))
                 {
-                    throw new InvalidDataException("DZ output content verification failed.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("DZ output content verification failed."), FirmwareErrorCodes.UnsupportedFormat);
                 }
             }
             token.ThrowIfCancellationRequested();

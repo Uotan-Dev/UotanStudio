@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Oppo;
 
@@ -101,7 +103,7 @@ internal static class OppoSplashFormat
             cancellationToken.ThrowIfCancellationRequested();
             if (input.Length < DataOffset)
             {
-                throw new InvalidDataException("The splash image is smaller than its fixed header area.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The splash image is smaller than its fixed header area."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             Span<byte> prefix = stackalloc byte[8];
@@ -115,7 +117,7 @@ internal static class OppoSplashFormat
             input.ReadExactly(header);
             if (!HasSplashMagic(header))
             {
-                throw new InvalidDataException("The SPLASH LOGO! magic is absent.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The SPLASH LOGO! magic is absent."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var metadata = new List<string>(4);
@@ -232,7 +234,7 @@ internal static class OppoSplashFormat
                 total = checked(total + read);
                 if (total > maximumOutputBytes || (entry.RealSize > 0 && total > entry.RealSize))
                 {
-                    throw new InvalidDataException("The splash payload exceeds its declared size or the configured budget.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The splash payload exceeds its declared size or the configured budget."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 output.Write(buffer, 0, read);

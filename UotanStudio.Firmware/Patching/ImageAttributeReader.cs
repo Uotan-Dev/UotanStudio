@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Erofs.Parser;
 using UotanStudio.Firmware.FileSystem.Ext4;
 
@@ -64,7 +66,7 @@ public static class ImageAttributeReader
         ArgumentNullException.ThrowIfNull(name);
         if (name.Length is 0 or > 255 || name.Any(character => character is < '!' or > '~') || !name.Contains('.'))
         {
-            throw new InvalidDataException("Invalid extended attribute name.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid extended attribute name."), FirmwareErrorCodes.PatchingCorrupted);
         }
         return ReadCore(image, format, path, name, token).Value;
     }
@@ -78,7 +80,7 @@ public static class ImageAttributeReader
         if (path.Length is 0 or > 4096 || selected.Contains('\\') || selected.Contains('\0')
             || selected.Length > 0 && selected.Split('/').Any(part => part is "" or "." or ".."))
         {
-            throw new InvalidDataException("Invalid literal image attribute path.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid literal image attribute path."), FirmwareErrorCodes.PatchingCorrupted);
         }
         using var source = new BoundedReadStream(image, 0, image.Length, leaveOpen: true);
         if (format == "EXT4")

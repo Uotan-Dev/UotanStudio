@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk;
 
@@ -68,12 +70,12 @@ public sealed class ApkSignerKeyMaterial : IDisposable
     {
         if (string.IsNullOrWhiteSpace(keyPath) || !File.Exists(keyPath))
         {
-            throw new FileNotFoundException($"Private key file not found: {keyPath}. 未找到私钥文件：{keyPath}", keyPath);
+            throw new FileNotFoundException($"Private key file not found: {keyPath}.", keyPath);
         }
 
         if (string.IsNullOrWhiteSpace(certPath) || !File.Exists(certPath))
         {
-            throw new FileNotFoundException($"Certificate file not found: {certPath}. 未找到证书文件：{certPath}", certPath);
+            throw new FileNotFoundException($"Certificate file not found: {certPath}.", certPath);
         }
 
         AsymmetricAlgorithm key = LoadRsaOrEcKey(keyPath, keyPassword, out var keyDisposable);
@@ -82,7 +84,7 @@ public sealed class ApkSignerKeyMaterial : IDisposable
         {
             certificate = LoadCertificate(certPath, certPassword);
             if (!key.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(certificate.PublicKey.ExportSubjectPublicKeyInfo()))
-                throw new CryptographicException("Private key does not match certificate. 私钥与证书不匹配。");
+                throw new CryptographicException("Private key does not match certificate.");
             return new ApkSignerKeyMaterial(key, keyDisposable, certificate, [certificate]);
         }
         catch
@@ -157,14 +159,14 @@ public sealed class ApkSignerKeyMaterial : IDisposable
         var start = text.IndexOf(begin, StringComparison.Ordinal);
         if (start < 0)
         {
-            throw new CryptographicException($"No PEM block or DER key found in '{path}'. '{path}' 中未找到 PEM 块或 DER 密钥。");
+            throw new CryptographicException($"No PEM block or DER key found in '{path}'. '{path}'");
         }
 
         var lineEnd = text.IndexOf('\n', start);
         var stop = text.IndexOf(end, start + 1, StringComparison.Ordinal);
         if (lineEnd < 0 || stop < 0)
         {
-            throw new CryptographicException($"Malformed PEM block in '{path}'. '{path}' 中的 PEM 块格式错误。");
+            throw new CryptographicException($"Malformed PEM block in '{path}'. '{path}'");
         }
 
         var base64 = string.Concat(text[(lineEnd + 1)..stop].Where(static c => !char.IsWhiteSpace(c)));
@@ -206,14 +208,14 @@ public sealed class ApkSignerKeyMaterial : IDisposable
         var start = pem.IndexOf(begin, StringComparison.Ordinal);
         if (start < 0)
         {
-            throw new CryptographicException($"No certificate found in '{path}'. '{path}' 中未找到证书。");
+            throw new CryptographicException($"No certificate found in '{path}'. '{path}'");
         }
 
         var lineEnd = pem.IndexOf('\n', start);
         var stop = pem.IndexOf(end, start, StringComparison.Ordinal);
         if (lineEnd < 0 || stop < 0)
         {
-            throw new CryptographicException($"Malformed certificate PEM in '{path}'. '{path}' 中的证书 PEM 格式错误。");
+            throw new CryptographicException($"Malformed certificate PEM in '{path}'. '{path}'");
         }
 
         var base64 = string.Concat(pem[(lineEnd + 1)..stop].Where(static c => !char.IsWhiteSpace(c)));
@@ -234,6 +236,6 @@ public sealed class ApkSignerKeyMaterial : IDisposable
     private static void ValidateMaterialSize(string path)
     {
         if (new FileInfo(path).Length > 4 * 1024 * 1024)
-            throw new InvalidDataException("Signing material exceeds 4 MiB. 签名材料超过 4 MiB。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Signing material exceeds 4 MiB."), FirmwareErrorCodes.EntryInvalid);
     }
 }

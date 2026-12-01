@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 using UotanStudio.Firmware.FileSystem.Erofs.Builder;
 using UotanStudio.Firmware.FileSystem.Erofs.Models;
 using UnifiedErofsInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
@@ -785,7 +788,7 @@ public sealed class ErofsOptions
         if (Algorithm == ErofsCompressionAlgorithm.Zstd && WindowBits != 0 && WindowBits is < 10 or > 20)
             throw new ArgumentOutOfRangeException(nameof(WindowBits));
         if (Compress && UseCompactedIndexes && BlockSize > 16384)
-            throw new NotSupportedException("Compacted EROFS indexes require logical clusters no larger than 16384 bytes.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Compacted EROFS indexes require logical clusters no larger than 16384 bytes."), FirmwareErrorCodes.FileSystemCorrupted);
 
         if (UseCompacted2BIndexes && (!Compress || !UseCompactedIndexes))
             throw new NotSupportedException(

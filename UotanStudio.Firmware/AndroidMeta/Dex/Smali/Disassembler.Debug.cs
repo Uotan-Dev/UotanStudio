@@ -1,5 +1,7 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -17,7 +19,7 @@ public static partial class Disassembler
         var parameterCount = Leb128.ReadUleb128(bytes, ref offset);
         if (parameterCount > bytes.Length - offset)
         {
-            throw new InvalidDataException("Debug parameter count exceeds the input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Debug parameter count exceeds the input."), FirmwareErrorCodes.EntryInvalid);
         }
         for (var i = 0; i < parameterCount; i++)
         {
@@ -31,7 +33,7 @@ public static partial class Disassembler
             var register = Leb128.ReadUleb128(bytes, ref offset);
             if (register >= code.RegistersSize)
             {
-                throw new InvalidDataException("A debug register exceeds the method register count.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A debug register exceeds the method register count."), FirmwareErrorCodes.EntryInvalid);
             }
             return "v" + register.ToString(CultureInfo.InvariantCulture);
         }
@@ -40,7 +42,7 @@ public static partial class Disassembler
             var index = Leb128.ReadUleb128(bytes, ref offset);
             if (index > (type ? dex.Types.Count : dex.Strings.Count))
             {
-                throw new InvalidDataException("A debug reference exceeds its identifier table.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A debug reference exceeds its identifier table."), FirmwareErrorCodes.EntryInvalid);
             }
             return index == 0 ? (type ? "V" : "null")
                 : type ? dex.Types[(int)index - 1] : "\"" + EscapeString(dex.Strings[(int)index - 1]) + "\"";
@@ -50,7 +52,7 @@ public static partial class Disassembler
             var byteAddress = checked(address * 2);
             if (!boundaries.Contains(byteAddress))
             {
-                throw new InvalidDataException("A debug event is not at an instruction boundary.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A debug event is not at an instruction boundary."), FirmwareErrorCodes.EntryInvalid);
             }
             if (!result.TryGetValue(byteAddress, out var entries))
             {
@@ -109,9 +111,9 @@ public static partial class Disassembler
             }
             if (address > code.RawInsns.Length)
             {
-                throw new InvalidDataException("The debug address exceeds the method body.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The debug address exceeds the method body."), FirmwareErrorCodes.EntryInvalid);
             }
         }
-        throw new InvalidDataException("The debug sequence has no END_SEQUENCE.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("The debug sequence has no END_SEQUENCE."), FirmwareErrorCodes.EntryInvalid);
     }
 }

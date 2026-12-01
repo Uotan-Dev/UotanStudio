@@ -96,8 +96,8 @@ public static class ZstdBlockCodec
             if (status != OperationStatus.Done || consumed != source.Length)
             {
                 throw new CompressionException(
-                    $"ZSTD block compression did not fit {destination.Length} bytes. "
-                    + $"ZSTD 块压缩无法装入 {destination.Length} 字节。");
+                    CompressErrorCodes.CompressFailed,
+                    $"ZSTD block compression did not fit {destination.Length} bytes.");
             }
 
             return written;
@@ -188,7 +188,8 @@ public static class ZstdBlockCodec
                         if (stepConsumed == 0)
                         {
                             throw new CompressionException(
-                                "ZSTD block carries unparsable data behind the frames. ZSTD 块在帧之后携带了无法解析的数据。");
+                                CompressErrorCodes.StructureInvalid,
+                                "ZSTD block carries unparsable data behind the frames.");
                         }
 
                         decoder.Reset();
@@ -197,20 +198,23 @@ public static class ZstdBlockCodec
                         if (consumed == 0)
                         {
                             throw new CompressionException(
-                                "ZSTD block decompression failed: the frame is truncated. ZSTD 块解压失败：帧被截断。");
+                                CompressErrorCodes.Truncated,
+                                "ZSTD block decompression failed: the frame is truncated.");
                         }
 
                         break;
                     case OperationStatus.DestinationTooSmall:
                         throw new CompressionException(
-                            $"ZSTD block needs more than the {destination.Length} decode bytes provided. "
-                            + $"ZSTD 块所需的解码空间超出了提供的 {destination.Length} 字节。");
+                            CompressErrorCodes.LimitExceeded,
+                            $"ZSTD block needs more than the {destination.Length} decode bytes provided.");
                     case OperationStatus.InvalidData:
                         throw new CompressionException(
-                            "ZSTD block decompression failed: the frame is malformed. ZSTD 块解压失败：帧无效。");
+                            CompressErrorCodes.HeaderInvalid,
+                            "ZSTD block decompression failed: the frame is malformed.");
                     default:
                         throw new CompressionException(
-                            $"Unexpected Zstd decoder status: {status}. Zstd 解码器返回了意外的状态 {status}。");
+                            CompressErrorCodes.BlockInvalid,
+                            $"Unexpected Zstd decoder status: {status}.");
                 }
             }
         }
@@ -248,8 +252,8 @@ public static class ZstdBlockCodec
         if (written != expectedSize)
         {
             throw new CompressionException(
-                $"ZSTD block decoded to {written} bytes while {expectedSize} were declared. "
-                + $"ZSTD 块解出 {written} 字节，与声明的 {expectedSize} 字节不符。");
+                CompressErrorCodes.ChecksumMismatch,
+                $"ZSTD block decoded to {written} bytes while {expectedSize} were declared.");
         }
 
         return decoded;
@@ -315,7 +319,8 @@ public static class ZstdBlockCodec
                         if (stepConsumed == 0)
                         {
                             throw new CompressionException(
-                                "ZSTD block carries unparsable data behind the frames. ZSTD 块在帧之后携带了无法解析的数据。");
+                                CompressErrorCodes.StructureInvalid,
+                                "ZSTD block carries unparsable data behind the frames.");
                         }
 
                         decoder.Reset();
@@ -327,13 +332,16 @@ public static class ZstdBlockCodec
                         break;
                     case OperationStatus.NeedMoreData:
                         throw new CompressionException(
-                            "ZSTD block decompression failed: the frame is truncated. ZSTD 块解压失败：帧被截断。");
+                            CompressErrorCodes.Truncated,
+                        "ZSTD block decompression failed: the frame is truncated.");
                     case OperationStatus.InvalidData:
                         throw new CompressionException(
-                            "ZSTD block decompression failed: the frame is malformed. ZSTD 块解压失败：帧无效。");
+                            CompressErrorCodes.HeaderInvalid,
+                            "ZSTD block decompression failed: the frame is malformed.");
                     default:
                         throw new CompressionException(
-                            $"Unexpected Zstd decoder status: {status}. Zstd 解码器返回了意外的状态 {status}。");
+                            CompressErrorCodes.BlockInvalid,
+                            $"Unexpected Zstd decoder status: {status}.");
                 }
             }
         }
@@ -371,8 +379,8 @@ public static class ZstdBlockCodec
         if (declaredWindow > ceiling)
         {
             throw new CompressionException(
-                $"ZSTD block declares a {declaredWindow} byte window above the {ceiling} byte ceiling. "
-                + $"ZSTD 块声明的窗口为 {declaredWindow} 字节，超出 {ceiling} 字节的上限。");
+                CompressErrorCodes.LimitExceeded,
+                $"ZSTD block declares a {declaredWindow} byte window above the {ceiling} byte ceiling.");
         }
     }
 

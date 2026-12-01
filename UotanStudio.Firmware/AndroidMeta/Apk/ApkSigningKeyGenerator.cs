@@ -143,7 +143,7 @@ public static class ApkSigningKeyGenerator
                         {
                             RSA rsa => certificate.CopyWithPrivateKey(rsa),
                             ECDsa ec => certificate.CopyWithPrivateKey(ec),
-                            _ => throw new InvalidOperationException("Unsupported generated key type. 不支持生成的密钥类型。"),
+                            _ => throw new InvalidOperationException("Unsupported generated key type."),
                         };
                         pfxBytes = withKey.Export(X509ContentType.Pkcs12, options.KeyPassword);
                     }
@@ -229,7 +229,7 @@ public static class ApkSigningKeyGenerator
         {
             RSA rsa => new CertificateRequest(BuildSubject(options), rsa, hash, RSASignaturePadding.Pkcs1),
             ECDsa ec => new CertificateRequest(BuildSubject(options), ec, hash),
-            _ => throw new InvalidOperationException("Unsupported generated key type. 不支持生成的密钥类型。"),
+            _ => throw new InvalidOperationException("Unsupported generated key type."),
         };
 
         var notBefore = DateTimeOffset.UtcNow.AddDays(-1);
@@ -252,22 +252,22 @@ public static class ApkSigningKeyGenerator
     private static void Validate(ApkSigningKeyOptions options, string? baseName)
     {
         if (string.IsNullOrWhiteSpace(options.CommonName) || options.CommonName.Trim().Length > 200 || options.CommonName.Any(char.IsControl))
-            throw new ArgumentException("Common name must be 1–200 characters without control characters. 通用名称须为 1–200 个字符且不含控制字符。");
+            throw new ArgumentException("Common name must be 1–200 characters without control characters.");
 
         if (options.CommonName.Trim().Length > 0 && options.CommonName.Contains('/'))
-            throw new ArgumentException("Common name must not contain '/'. 通用名称不能包含 '/'。");
+            throw new ArgumentException("Common name must not contain '/'.");
 
         if (options.ValidityYears is < 1 or > 100)
-            throw new ArgumentException("Validity must be between 1 and 100 years. 有效期须在 1–100 年之间。");
+            throw new ArgumentException("Validity must be between 1 and 100 years.");
 
         if (!string.IsNullOrWhiteSpace(options.Country) && options.Country!.Trim().Length != 2)
-            throw new ArgumentException("Country must be a two-letter code. 国家代码须为两个字母。");
+            throw new ArgumentException("Country must be a two-letter code.");
 
         if (!string.IsNullOrWhiteSpace(baseName))
         {
             var name = baseName.Trim();
             if (name.Length > 100 || name.AsSpan().ContainsAny(InvalidFileNameChars))
-                throw new ArgumentException("Base file name contains invalid characters. 基础文件名包含非法字符。");
+                throw new ArgumentException("Base file name contains invalid characters.");
         }
     }
 

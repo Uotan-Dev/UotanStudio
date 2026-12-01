@@ -1,7 +1,9 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage.Parser;
@@ -81,7 +83,7 @@ public class BootImageParser : IDisposable
         var prefix = new byte[44];
         input.ReadExactly(prefix);
         if (!prefix.AsSpan(0, 8).SequenceEqual("ANDROID!"u8))
-            throw new InvalidDataException("Invalid boot image magic.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid boot image magic."), FirmwareErrorCodes.SignatureInvalid);
         var version = prefix.ReadUInt32LE(40);
         var size = version switch
         {
@@ -114,7 +116,7 @@ public class BootImageParser : IDisposable
         var header = parser.Header;
         if (header.PageSize is < 2048 or > 65536 || (header.PageSize & (header.PageSize - 1)) != 0
             || header.HeaderSize < size || header.HeaderSize > header.PageSize)
-            throw new InvalidDataException("Invalid boot header or page size.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid boot header or page size."), FirmwareErrorCodes.SignatureInvalid);
         long Align(long value) => checked((value + header.PageSize - 1) / header.PageSize * header.PageSize);
         var kernelOffset = Align(header.HeaderSize);
         var ramdiskOffset = Align(kernelOffset + header.KernelSize);

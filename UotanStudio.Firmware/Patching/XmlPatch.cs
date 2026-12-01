@@ -2,6 +2,8 @@ using System.Collections;
 using System.Xml;
 using System.Xml.Linq;
 using System.Xml.XPath;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 
@@ -88,7 +90,7 @@ public static class XmlPatch
         if (operation != XmlPatchOperation.Delete
             && (long)text.Length + ((long)selected.Count * ((value.Length * 6L) + attributeName.Length + 8)) > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Projected XML expansion exceeds the patch size limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Projected XML expansion exceeds the patch size limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var changed = false;
         foreach (var target in selected)
@@ -102,7 +104,7 @@ public static class XmlPatch
             }
             if (checkOldValue && !string.Equals(current, expectedOldValue, StringComparison.Ordinal))
             {
-                throw new InvalidDataException("XML target does not match the expected old value.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("XML target does not match the expected old value."), FirmwareErrorCodes.PatchingCorrupted);
             }
             switch (operation)
             {
@@ -119,7 +121,7 @@ public static class XmlPatch
                     changed = true;
                     break;
                 case XmlPatchOperation.AppendElement when target is XElement element:
-                    var child = Parse(value).Root ?? throw new InvalidDataException("Missing XML fragment root.");
+                    var child = Parse(value).Root ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing XML fragment root."), FirmwareErrorCodes.PatchingCorrupted);
                     if (!element.Elements().Any(existing => XNode.DeepEquals(existing, child)))
                     {
                         element.Add(new XElement(child));
@@ -135,7 +137,7 @@ public static class XmlPatch
                     changed = true;
                     break;
                 default:
-                    throw new InvalidDataException("The XML operation is incompatible with the selected target.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The XML operation is incompatible with the selected target."), FirmwareErrorCodes.PatchingCorrupted);
             }
         }
         if (!changed)
@@ -175,7 +177,7 @@ public static class XmlPatch
     {
         if (expectedMatches is < 0 or > 100_000 || xpath.Length is 0 or > 4096 || namespaces.Length > 16_384)
         {
-            throw new InvalidDataException("Invalid XPath or match limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid XPath or match limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var resolver = new XmlNamespaceManager(new NameTable());
         foreach (var mapping in namespaces.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -183,20 +185,20 @@ public static class XmlPatch
             var equals = mapping.IndexOf('=');
             if (equals <= 0 || equals == mapping.Length - 1)
             {
-                throw new InvalidDataException("Namespace mappings must use prefix=URI.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Namespace mappings must use prefix=URI."), FirmwareErrorCodes.PatchingCorrupted);
             }
             resolver.AddNamespace(mapping[..equals].Trim(), mapping[(equals + 1)..].Trim());
         }
         if (document.XPathEvaluate(xpath, resolver) is not IEnumerable matches)
         {
-            throw new InvalidDataException("XPath must select elements or attributes.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("XPath must select elements or attributes."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var selected = new List<XObject>();
         foreach (var item in matches)
         {
             if (item is not XElement and not XAttribute)
             {
-                throw new InvalidDataException("XPath must select elements or attributes.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("XPath must select elements or attributes."), FirmwareErrorCodes.PatchingCorrupted);
             }
             selected.Add((XObject)item);
             if (selected.Count > expectedMatches)

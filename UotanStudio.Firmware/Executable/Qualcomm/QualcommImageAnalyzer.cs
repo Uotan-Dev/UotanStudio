@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Executable.Elf;
 using UotanStudio.Hash.Digests;
 
@@ -65,7 +67,7 @@ public static class QualcommImageAnalyzer
                 ? QualcommVersionScanner.Read(stream, elf.Segments, cancellationToken) : [];
             if (stream.Length != fileSize)
             {
-                throw new InvalidDataException("Source length changed during Qualcomm analysis.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Source length changed during Qualcomm analysis."), FirmwareErrorCodes.ExecutableCorrupted);
             }
 
             return result with

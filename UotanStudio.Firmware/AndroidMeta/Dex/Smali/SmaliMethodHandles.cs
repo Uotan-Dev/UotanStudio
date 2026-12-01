@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
 internal static class SmaliMethodHandles
@@ -15,5 +18,5 @@ internal static class SmaliMethodHandles
     }
 
     internal static string Name(ushort kind)
-        => kind < Names.Length ? Names[kind] : throw new InvalidDataException("Invalid method-handle kind.");
+        => kind < Names.Length ? Names[kind] : throw ErrorCodeTag.Tag(new InvalidDataException("Invalid method-handle kind."), FirmwareErrorCodes.EntryInvalid);
 }

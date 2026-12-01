@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
 
@@ -49,7 +51,7 @@ public static partial class GptReader
             cancellationToken.ThrowIfCancellationRequested();
             if (source.Length < (long)(blockCount * (uint)blockSize))
             {
-                throw new InvalidDataException("The GPT address space is shorter than the declared device.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The GPT address space is shorter than the declared device."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             var primary = ReadHeader(source, blockSize, blockCount, 1, cancellationToken);
             var backup = ReadHeader(source, blockSize, blockCount, blockCount - 1, cancellationToken);
@@ -104,7 +106,7 @@ public static partial class GptReader
         {
             if (!left.SequenceEqual(right))
             {
-                throw new InvalidDataException("The primary and backup GPT entry arrays differ.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The primary and backup GPT entry arrays differ."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             _crc.Append(left);
             _hash.Append(left);
@@ -119,11 +121,11 @@ public static partial class GptReader
             var attributes = BinaryPrimitives.ReadUInt64LittleEndian(left[48..]);
             if (id == Guid.Empty || !_ids.Add(id) || first < primary.First || last > primary.Last || first > last)
             {
-                throw new InvalidDataException("A GPT partition has an invalid identity or range.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A GPT partition has an invalid identity or range."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             if (left[128..].ContainsAnyExcept((byte)0) || (attributes & 0x0000FFFFFFFFFFF8UL) != 0)
             {
-                throw new InvalidDataException("A GPT partition contains nonzero reserved fields.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A GPT partition contains nonzero reserved fields."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             var nameBytes = left.Slice(56, 72);
             var nameLength = 0;
@@ -148,7 +150,7 @@ public static partial class GptReader
         {
             if (_crc.GetCurrentHash() != primary.ArrayCrc)
             {
-                throw new InvalidDataException("The GPT partition array CRC is invalid.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The GPT partition array CRC is invalid."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             var ordered = _entries.ToArray();
             Array.Sort(ordered, static (left, right) => left.FirstLba.CompareTo(right.FirstLba));
@@ -156,7 +158,7 @@ public static partial class GptReader
             {
                 if (ordered[index].FirstLba <= ordered[index - 1].LastLba)
                 {
-                    throw new InvalidDataException("GPT partitions overlap.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("GPT partitions overlap."), FirmwareErrorCodes.FileSystemCorrupted);
                 }
             }
             return new GptTable(primary.DiskId, blockSize, blockCount, _entries, Convert.ToHexString(_hash.GetHashAndReset()),
@@ -178,19 +180,19 @@ public static partial class GptReader
     {
         if (!span[..8].SequenceEqual("EFI PART"u8) || BinaryPrimitives.ReadUInt32LittleEndian(span[8..]) != 0x10000)
         {
-            throw new InvalidDataException("The GPT signature or revision is unsupported.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT signature or revision is unsupported."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var size = BinaryPrimitives.ReadUInt32LittleEndian(span[12..]);
         if (size < 92 || size > blockSize || span[20..24].ContainsAnyExcept((byte)0)
             || span[92..].ContainsAnyExcept((byte)0))
         {
-            throw new InvalidDataException("The GPT header size or reserved fields are invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header size or reserved fields are invalid."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var crc = BinaryPrimitives.ReadUInt32LittleEndian(span[16..]);
         span[16..20].Clear();
         if (Crc32Ieee.Compute(span[..(int)size]) != crc)
         {
-            throw new InvalidDataException("The GPT header CRC is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header CRC is invalid."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         BinaryPrimitives.WriteUInt32LittleEndian(span[16..], crc);
         var current = BinaryPrimitives.ReadUInt64LittleEndian(span[24..]);
@@ -210,7 +212,7 @@ public static partial class GptReader
                 && (headerEntrySize is < 128 or > MaximumEntrySize
                     || (headerEntrySize & (headerEntrySize - 1)) != 0)))
         {
-            throw new InvalidDataException("The GPT header identity, geometry or entry dimensions are invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header identity, geometry or entry dimensions are invalid."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var count = partitionEntryCount ?? headerCount;
         var entrySize = partitionEntrySize ?? headerEntrySize;
@@ -223,14 +225,14 @@ public static partial class GptReader
                     partitionEntryCount is not null ? nameof(partitionEntryCount) : nameof(partitionEntrySize),
                     "The requested partition-entry dimensions do not fit the supported entry array limit.");
             }
-            throw new InvalidDataException("The GPT entry array exceeds the supported metadata limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT entry array exceeds the supported metadata limit."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         var arrayBlocks = (arrayBytes + (uint)blockSize - 1) / (uint)blockSize;
         var reservedBlocks = (Math.Max(arrayBytes, 16384UL) + (uint)blockSize - 1) / (uint)blockSize;
         if (first < 2 + reservedBlocks || reservedBlocks >= blockCount - 1
             || last >= blockCount - 1 - reservedBlocks)
         {
-            throw new InvalidDataException("The GPT entry array overlaps usable storage or a header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT entry array overlaps usable storage or a header."), FirmwareErrorCodes.FileSystemCorrupted);
         }
         if (partitionEntryLba is null)
         {
@@ -238,7 +240,7 @@ public static partial class GptReader
                 || (lba == 1 ? arrayLba < 2 || arrayLba + arrayBlocks > first
                     : arrayLba <= last || arrayLba + arrayBlocks > lba))
             {
-                throw new InvalidDataException("The GPT entry array overlaps usable storage or a header.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The GPT entry array overlaps usable storage or a header."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             return new Header(first, last, diskId, arrayLba, count, entrySize, arrayCrc, size, Sha256.ComputeHash(span));
         }

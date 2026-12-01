@@ -48,7 +48,7 @@ public static class ZlibCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZLIB 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "ZLIB compression failed.", ex);
         }
     }
 
@@ -96,7 +96,7 @@ public static class ZlibCompressor
                 var consumed = zlib.TotalIn;
                 if (consumed <= 0)
                 {
-                    throw new CompressionException("ZLIB 数据格式无效：无法定位成员边界");
+                    throw new CompressionException(CompressErrorCodes.StructureInvalid, "ZLIB data is invalid: the member boundary could not be located.");
                 }
 
                 offset += (int)consumed;
@@ -110,7 +110,7 @@ public static class ZlibCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZLIB 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "ZLIB decompression failed.", ex);
         }
     }
 
@@ -144,7 +144,7 @@ public static class ZlibCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZLIB 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "ZLIB compression failed.", ex);
         }
     }
 
@@ -221,7 +221,7 @@ public static class ZlibCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("ZLIB 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "ZLIB decompression failed.", ex);
         }
     }
 

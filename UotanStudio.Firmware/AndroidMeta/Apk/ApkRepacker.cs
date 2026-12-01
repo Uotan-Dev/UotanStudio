@@ -3,7 +3,9 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk;
@@ -86,19 +88,19 @@ internal static class ApkRepacker
     {
         if (string.IsNullOrWhiteSpace(inputDirectory) || !Directory.Exists(inputDirectory))
         {
-            throw new DirectoryNotFoundException($"Input directory not found: {inputDirectory}. 未找到输入目录：{inputDirectory}");
+            throw new DirectoryNotFoundException($"Input directory not found: {inputDirectory}.");
         }
 
         if (string.IsNullOrWhiteSpace(outputPath))
         {
-            throw new ArgumentException("Output path must be provided. 必须提供输出路径。", nameof(outputPath));
+            throw new ArgumentException("Output path must be provided.", nameof(outputPath));
         }
 
         var resolvedOptions = options ?? new ApkRepackOptions();
         var entries = CollectEntries(inputDirectory, resolvedOptions, cancellationToken);
         if (entries.Count == 0)
         {
-            throw new InvalidDataException($"Input directory contains no files: {inputDirectory}. 输入目录中没有文件：{inputDirectory}");
+            throw new InvalidDataException($"Input directory contains no files: {inputDirectory}.");
         }
 
         var directory = Path.GetDirectoryName(Path.GetFullPath(outputPath));
@@ -161,7 +163,7 @@ internal static class ApkRepacker
         result.Sort(static (a, b) => string.CompareOrdinal(a.EntryName, b.EntryName));
         if (result.Count > 0xFFFF)
         {
-            throw new InvalidDataException($"Too many entries for a non-ZIP64 APK ({result.Count}). 条目过多，无法生成非 ZIP64 的 APK（{result.Count}）。");
+            throw new InvalidDataException($"Too many entries for a non-ZIP64 APK ({result.Count}).");
         }
 
         return result;
@@ -234,7 +236,7 @@ internal static class ApkRepacker
         var centralDirectorySize = output.Position - centralDirectoryOffset;
         if (centralDirectoryOffset > uint.MaxValue || centralDirectorySize > uint.MaxValue)
         {
-            throw new InvalidDataException("APK exceeds the 32-bit ZIP size limit. APK 超出 32 位 ZIP 大小上限。");
+            throw ErrorCodeTag.Tag(new InvalidDataException("APK exceeds the 32-bit ZIP size limit."), FirmwareErrorCodes.EntryInvalid);
         }
 
         Span<byte> eocd = stackalloc byte[22];
@@ -317,7 +319,7 @@ internal static class ApkRepacker
         using var input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
         if (input.Length > uint.MaxValue)
         {
-            throw new InvalidDataException($"Entry '{filePath}' exceeds the 32-bit ZIP entry size limit. 条目 '{filePath}' 超出 32 位 ZIP 条目大小上限。");
+            throw new InvalidDataException($"Entry '{filePath}' exceeds the 32-bit ZIP entry size limit.");
         }
 
         var crc = new Crc32IeeeAccumulator();
@@ -338,7 +340,7 @@ internal static class ApkRepacker
         using var input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
         if (input.Length > uint.MaxValue)
         {
-            throw new InvalidDataException($"Entry '{filePath}' exceeds the 32-bit ZIP entry size limit. 条目 '{filePath}' 超出 32 位 ZIP 条目大小上限。");
+            throw new InvalidDataException($"Entry '{filePath}' exceeds the 32-bit ZIP entry size limit.");
         }
 
         var crc = new Crc32IeeeAccumulator();
@@ -358,7 +360,7 @@ internal static class ApkRepacker
         var compressedSize = output.Position - start;
         if (compressedSize > uint.MaxValue)
         {
-            throw new InvalidDataException($"Entry '{filePath}' compressed size exceeds the 32-bit ZIP limit. 条目 '{filePath}' 压缩后大小超出 32 位 ZIP 上限。");
+            throw new InvalidDataException($"Entry '{filePath}' compressed size exceeds the 32-bit ZIP limit.");
         }
 
         return (crc.GetCurrentHash(), (uint)compressedSize, (uint)uncompressed);

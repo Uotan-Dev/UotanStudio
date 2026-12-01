@@ -1,6 +1,8 @@
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
 
 namespace UotanStudio.Firmware.Application.Containers;
@@ -164,7 +166,7 @@ public static class ContainerStructureAnalyzer
             {
                 if (updateBinEntry is not null)
                 {
-                    throw new InvalidDataException("The ZIP contains multiple update.bin entries.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The ZIP contains multiple update.bin entries."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 updateBinEntry = entry;
                 entries.Add(new ContainerEntry(entry.FullName, "update.bin", (long)entry.Length, FromPayload: false)

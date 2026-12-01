@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.IO;
 
 internal static class AndroidMetadataReader
@@ -15,7 +18,7 @@ internal static class AndroidMetadataReader
             var bytes = new byte[(int)known];
             stream.ReadExactly(bytes);
             if (expectedLength.HasValue && stream.ReadByte() != -1)
-                throw new InvalidDataException("Android metadata exceeds its declared size.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Android metadata exceeds its declared size."), FirmwareErrorCodes.EntryInvalid);
             return bytes;
         }
         using var output = new MemoryStream();
@@ -23,7 +26,7 @@ internal static class AndroidMetadataReader
         int read;
         while ((read = stream.Read(buffer)) != 0)
         {
-            if (read > maximumBytes - output.Length) throw new InvalidDataException("Android metadata exceeds its size limit.");
+            if (read > maximumBytes - output.Length) throw ErrorCodeTag.Tag(new InvalidDataException("Android metadata exceeds its size limit."), FirmwareErrorCodes.EntryInvalid);
             output.Write(buffer, 0, read);
         }
         return output.ToArray();

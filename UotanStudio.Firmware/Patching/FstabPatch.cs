@@ -1,4 +1,6 @@
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 
@@ -85,7 +87,7 @@ public static class FstabPatch
         string[] values = [blockDevice, mountPoint, fileSystem, mountOptions, fsMgrFlags];
         foreach (var value in values) { ValidateToken(value); }
         var rows = Select(text, mountPoint, fileSystem, null, token);
-        if (rows.Count > 1) { throw new InvalidDataException("Duplicate mount/filesystem entries are ambiguous."); }
+        if (rows.Count > 1) { throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate mount/filesystem entries are ambiguous."), FirmwareErrorCodes.PatchingCorrupted); }
         if (rows.Count == 1)
         {
             var fields = rows[0];
@@ -93,7 +95,7 @@ public static class FstabPatch
             {
                 if (!text.AsSpan(fields[index].Start, fields[index].Length).SequenceEqual(values[index]))
                 {
-                    throw new InvalidDataException("An existing mount/filesystem entry has different field values.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("An existing mount/filesystem entry has different field values."), FirmwareErrorCodes.PatchingCorrupted);
                 }
             }
             return new TextPatchResult(text, 1, false);
@@ -181,7 +183,7 @@ public static class FstabPatch
         if (!Enum.IsDefined(operation) || operation is FstabOperation.SetFlag or FstabOperation.DeleteFlag
             && field is not FstabField.MountOptions and not FstabField.FsMgrFlags)
         {
-            throw new InvalidDataException("Flag operations require the mount-options or fs_mgr field.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Flag operations require the mount-options or fs_mgr field."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (operation == FstabOperation.SetValue)
         {
@@ -197,7 +199,7 @@ public static class FstabPatch
             var old = text.Substring(range.Start, range.Length);
             if (checkOldValue && old != expectedOldValue)
             {
-                throw new InvalidDataException("Fstab field does not match the expected old value.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Fstab field does not match the expected old value."), FirmwareErrorCodes.PatchingCorrupted);
             }
             if (operation == FstabOperation.DeleteEntry)
             {
@@ -212,14 +214,14 @@ public static class FstabPatch
             ValidateToken(replacement);
             if ((long)output.Length + range.Start - position + replacement.Length > TextPatch.MaxCharacters)
             {
-                throw new InvalidDataException("Fstab output exceeds the configuration limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Fstab output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
             }
             output.Append(text, position, range.Start - position).Append(replacement);
             position = range.Start + range.Length;
         }
         if ((long)output.Length + text.Length - position > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("Fstab output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Fstab output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         output.Append(text, position, text.Length - position);
         var result = output.ToString();
@@ -231,7 +233,7 @@ public static class FstabPatch
         ValidateToken(flag);
         if (flag.Contains(',') || flag.Contains('=') || value.Contains(','))
         {
-            throw new InvalidDataException("A flag name cannot contain comma or equals, and its value cannot contain comma.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A flag name cannot contain comma or equals, and its value cannot contain comma."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var flags = old.Split(',').ToList();
         if (flags.Any(string.IsNullOrEmpty))
@@ -242,7 +244,7 @@ public static class FstabPatch
             .Where(pair => pair.item.Split('=')[0] == flag).Select(pair => pair.index).ToArray();
         if (matches.Length > 1)
         {
-            throw new InvalidDataException("Duplicate target fstab flags are ambiguous.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate target fstab flags are ambiguous."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (operation == FstabOperation.DeleteFlag)
         {
@@ -279,7 +281,7 @@ public static class FstabPatch
         }
         if (expected is < 0 or > 100000 || text.Contains('\0'))
         {
-            throw new InvalidDataException("Invalid fstab text or expected count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid fstab text or expected count."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var rows = new List<(int Start, int Length)[]>();
         var position = 0;
@@ -314,12 +316,12 @@ public static class FstabPatch
                     && (fileSystem.Length == 0 || text.AsSpan(fields[2].Start, fields[2].Length).SequenceEqual(fileSystem)))
                 {
                     rows.Add(fields);
-                    if (expected is { } limit && rows.Count > limit) { throw new InvalidDataException("Too many matching fstab entries."); }
+                    if (expected is { } limit && rows.Count > limit) { throw ErrorCodeTag.Tag(new InvalidDataException("Too many matching fstab entries."), FirmwareErrorCodes.PatchingCorrupted); }
                 }
             }
             position = end < text.Length ? end + 1 : end;
         }
-        if (expected is { } expectedCount && rows.Count != expectedCount) { throw new InvalidDataException("Unexpected fstab entry count."); }
+        if (expected is { } expectedCount && rows.Count != expectedCount) { throw ErrorCodeTag.Tag(new InvalidDataException("Unexpected fstab entry count."), FirmwareErrorCodes.PatchingCorrupted); }
         return rows;
     }
 
@@ -332,7 +334,7 @@ public static class FstabPatch
     {
         if (string.IsNullOrEmpty(value) || value.Length > 16384 || value.Any(character => char.IsWhiteSpace(character) || character == '\0') || value.StartsWith('#'))
         {
-            throw new InvalidDataException("A fstab field must be a nonempty token without whitespace or NUL.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A fstab field must be a nonempty token without whitespace or NUL."), FirmwareErrorCodes.PatchingCorrupted);
         }
     }
 }

@@ -1,9 +1,11 @@
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Extraction;
 using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Formats.Tar;
 using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.Archive.Writing;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Archive;
 
@@ -81,7 +83,7 @@ public sealed class CpioArchive(CpioExtractor? extractor = null)
         ArgumentNullException.ThrowIfNull(stream);
         if (formatHint is null && !stream.CanSeek)
         {
-            throw new NotSupportedException("Format hint is required when reading from a non-seekable stream.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Format hint is required when reading from a non-seekable stream."), FirmwareErrorCodes.ArchiveCorrupted);
         }
 
         var format = formatHint ?? DetectFormat(stream);
@@ -211,7 +213,7 @@ public sealed class CpioArchive(CpioExtractor? extractor = null)
         ArgumentNullException.ThrowIfNull(stream);
         if (!stream.CanSeek)
         {
-            throw new NotSupportedException("Format detection requires a seekable stream.");
+            throw ErrorCodeTag.Tag(new NotSupportedException("Format detection requires a seekable stream."), FirmwareErrorCodes.ArchiveCorrupted);
         }
 
         var origin = stream.Position;

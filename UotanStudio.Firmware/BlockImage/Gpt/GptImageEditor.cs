@@ -154,13 +154,13 @@ public static class GptImageEditor
 
         if (partitions.Count == 0)
         {
-            throw new ArgumentException("GPT requires at least one partition. GPT 至少需要一个分区。", nameof(partitions));
+            throw new ArgumentException("GPT requires at least one partition.", nameof(partitions));
         }
 
         var slotCount = Math.Max(copies.Max(copy => (int)copy.EntryCount), partitions.Count);
         if (slotCount > MaximumEntryCount)
         {
-            throw new ArgumentException($"GPT partition count {slotCount} exceeds {MaximumEntryCount}. 分区数量超限。", nameof(partitions));
+            throw new ArgumentException($"GPT partition count {slotCount} exceeds {MaximumEntryCount}.", nameof(partitions));
         }
 
         var arrayBytes = slotCount * GptLayout.EntrySize;

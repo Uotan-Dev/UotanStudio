@@ -134,7 +134,7 @@ public static class LzopCompressor
         {
             var magic = ReadBytes(input, MagicSize, "magic");
             if (!magic.AsSpan().SequenceEqual(Magic))
-                throw new CompressionException("Invalid LZOP data: wrong magic 无效的 LZOP 数据：魔数错误。");
+                throw new CompressionException(CompressErrorCodes.MagicInvalid, "Invalid LZOP data: the magic does not match.");
 
             using var header = new MemoryStream();
             ushort ReadHeaderUInt16()
@@ -152,14 +152,14 @@ public static class LzopCompressor
             byte ReadHeaderByte()
             {
                 var value = input.ReadByte();
-                if (value < 0) throw new CompressionException("Invalid LZOP header: truncated 无效的 LZOP 头：截断。");
+                if (value < 0) throw new CompressionException(CompressErrorCodes.Truncated, "Invalid LZOP header: the header is truncated.");
                 header.WriteByte((byte)value);
                 return (byte)value;
             }
 
             var version = ReadHeaderUInt16();
             if (version < 0x0900)
-                throw new CompressionException($"Invalid LZOP header: unsupported version {version:X4}.");
+                throw new CompressionException(CompressErrorCodes.UnsupportedFeature, $"Invalid LZOP header: version {version:X4} is not supported.");
             _ = ReadHeaderUInt16();
             if (version >= 0x0940) _ = ReadHeaderUInt16();
             _ = ReadHeaderByte();
@@ -168,7 +168,7 @@ public static class LzopCompressor
             if ((flags & FFilter) != 0)
             {
                 _ = ReadHeaderUInt32();
-                throw new CompressionException("LZOP filter (F_H_FILTER) is not supported. The input file uses an external filter preprocessor that cannot be decompressed with standard LZO1X.");
+                throw new CompressionException(CompressErrorCodes.UnsupportedFeature, "The LZOP filter (F_H_FILTER) is not supported: the input uses an external filter preprocessor that cannot be decompressed with standard LZO1X.");
             }
             _ = ReadHeaderUInt32();
             _ = ReadHeaderUInt32();
@@ -182,7 +182,7 @@ public static class LzopCompressor
                 ? Crc32Hash(headerBytes, 0, checked((int)header.Length))
                 : Adler32(headerBytes, 0, checked((int)header.Length));
             if (storedHeaderChecksum != computedHeaderChecksum)
-                throw new CompressionException("Invalid LZOP data: header checksum mismatch 无效的 LZOP 数据：头校验和不匹配。");
+                throw new CompressionException(CompressErrorCodes.ChecksumMismatch, "Invalid LZOP data: the header checksum does not match.");
 
             var hasUncompressedAdler32 = (flags & FAdler32U) != 0;
             var hasUncompressedCrc32 = (flags & FCrc32U) != 0;
@@ -215,10 +215,10 @@ public static class LzopCompressor
                     var compressedSize = ReadUInt32(input, "compressed block size");
 
                     if (compressedSize > uncompressedSize || compressedSize > MaximumBlockSize || uncompressedSize > MaximumBlockSize)
-                        throw new CompressionException($"Invalid LZOP block size (supported maximum {MaximumBlockSize} bytes) 无效的 LZOP 块大小。");
+                        throw new CompressionException(CompressErrorCodes.LimitExceeded, $"Invalid LZOP block size (supported maximum {MaximumBlockSize} bytes).");
                     var remainingOutputBytes = maximumOutputBytes - totalOutput;
                     if (compressedSize > remainingOutputBytes || uncompressedSize > remainingOutputBytes)
-                        throw new CompressionException($"LZOP block exceeds the output limit of {maximumOutputBytes} bytes.");
+                        throw new CompressionException(CompressErrorCodes.LimitExceeded, $"The LZOP block exceeds the output limit of {maximumOutputBytes} bytes.");
 
                     var uncompressedAdler32 = hasUncompressedAdler32 ? ReadUInt32(input, "uncompressed Adler-32") : 0;
                     var uncompressedCrc32 = hasUncompressedCrc32 ? ReadUInt32(input, "uncompressed CRC-32") : 0;
@@ -272,7 +272,7 @@ public static class LzopCompressor
         catch (CompressionException) { throw; }
         catch (Exception ex) when (ex is EndOfStreamException or IOException or OverflowException)
         {
-            throw new CompressionException($"LZOP decompression failed: {ex.Message} LZOP 解压失败。", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, $"LZOP decompression failed: {ex.Message}", ex);
         }
     }
 
@@ -357,7 +357,7 @@ public static class LzopCompressor
         catch (CompressionException) { throw; }
         catch (Exception ex) when (ex is IOException or OverflowException)
         {
-            throw new CompressionException($"LZOP compression failed: {ex.Message} LZOP 压缩失败。", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, $"LZOP compression failed: {ex.Message}", ex);
         }
     }
 
@@ -520,7 +520,7 @@ public static class LzopCompressor
     {
         var bytes = new byte[count];
         try { input.ReadExactly(bytes); }
-        catch (EndOfStreamException ex) { throw new CompressionException($"Invalid LZOP data: truncated {field}.", ex); }
+        catch (EndOfStreamException ex) { throw new CompressionException(CompressErrorCodes.Truncated, $"Invalid LZOP data: truncated {field}.", ex); }
         return bytes;
     }
 
@@ -528,7 +528,7 @@ public static class LzopCompressor
     {
         Span<byte> bytes = stackalloc byte[4];
         try { input.ReadExactly(bytes); }
-        catch (EndOfStreamException ex) { throw new CompressionException($"Invalid LZOP data: truncated {field}.", ex); }
+        catch (EndOfStreamException ex) { throw new CompressionException(CompressErrorCodes.Truncated, $"Invalid LZOP data: truncated {field}.", ex); }
         return BinaryPrimitives.ReadUInt32BigEndian(bytes);
     }
 
@@ -555,7 +555,7 @@ public static class LzopCompressor
         catch (EndOfStreamException ex)
         {
             ArrayPool<byte>.Shared.Return(buffer);
-            throw new CompressionException("Invalid LZOP data: truncated block data.", ex);
+            throw new CompressionException(CompressErrorCodes.Truncated, "Invalid LZOP data: the block data is truncated.", ex);
         }
         catch
         {
@@ -580,7 +580,7 @@ public static class LzopCompressor
 
         if (ip >= ipEnd)
         {
-            throw new CompressionException("LZO1X: empty input LZO1X：输入为空。");
+            throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input is empty.");
         }
 
         var first = input[ip];
@@ -605,7 +605,7 @@ public static class LzopCompressor
     MainLoop:
         if (ip >= ipEnd)
         {
-            throw new CompressionException("LZO1X: EOF marker not found LZO1X：未找到结束标记。");
+            throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the end-of-file marker was not found.");
         }
 
         t = input[ip++];
@@ -618,7 +618,7 @@ public static class LzopCompressor
         {
             if (ip >= ipEnd)
             {
-                throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+                throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
             }
 
             while (input[ip] == 0)
@@ -627,7 +627,7 @@ public static class LzopCompressor
                 ip++;
                 if (ip >= ipEnd)
                 {
-                    throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+                    throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
                 }
             }
 
@@ -636,7 +636,7 @@ public static class LzopCompressor
 
         if (op + t + 3 > opEnd || ip + t + 3 > ipEnd)
         {
-            throw new CompressionException("LZO1X: overrun copying literals LZO1X：复制字面量越界。");
+            throw new CompressionException(CompressErrorCodes.BlockInvalid, "LZO1X: copying literals overruns the output.");
         }
 
         Copy4(output, op, input, ip);
@@ -674,7 +674,7 @@ public static class LzopCompressor
     FirstLiteralRun:
         if (ip >= ipEnd)
         {
-            throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+            throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
         }
 
         t = input[ip++];
@@ -710,7 +710,7 @@ public static class LzopCompressor
                 {
                     if (ip >= ipEnd)
                     {
-                        throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+                        throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
                     }
 
                     while (input[ip] == 0)
@@ -719,7 +719,7 @@ public static class LzopCompressor
                         ip++;
                         if (ip >= ipEnd)
                         {
-                            throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+                            throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
                         }
                     }
 
@@ -737,7 +737,7 @@ public static class LzopCompressor
                 {
                     if (ip >= ipEnd)
                     {
-                        throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+                        throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
                     }
 
                     while (input[ip] == 0)
@@ -746,7 +746,7 @@ public static class LzopCompressor
                         ip++;
                         if (ip >= ipEnd)
                         {
-                            throw new CompressionException("LZO1X: input overrun LZO1X：输入越界。");
+                            throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input overruns its bounds.");
                         }
                     }
 
@@ -793,7 +793,7 @@ public static class LzopCompressor
     MatchNext:
         if (op + t > opEnd || ip + t > ipEnd)
         {
-            throw new CompressionException("LZO1X: literal overrun after match LZO1X：匹配后字面量越界。");
+            throw new CompressionException(CompressErrorCodes.BlockInvalid, "LZO1X: literals overrun the output after a match.");
         }
 
         if (t > 0)
@@ -813,7 +813,7 @@ public static class LzopCompressor
 
         if (ip >= ipEnd)
         {
-            throw new CompressionException("LZO1X: unexpected end before next instruction LZO1X：下一条指令前意外结束。");
+            throw new CompressionException(CompressErrorCodes.Truncated, "LZO1X: the input ended before the next instruction.");
         }
 
         t = input[ip++];
@@ -824,7 +824,7 @@ public static class LzopCompressor
     {
         if (op + count > opEnd || ip + count > ipEnd)
         {
-            throw new CompressionException("LZO1X: output/input overrun LZO1X：输出/输入越界。");
+            throw new CompressionException(CompressErrorCodes.BlockInvalid, "LZO1X: the output or input overruns its bounds.");
         }
     }
 
@@ -832,7 +832,7 @@ public static class LzopCompressor
     {
         if (matchOffset < 0 || op + length > opEnd)
         {
-            throw new CompressionException("LZO1X: lookbehind/output overrun LZO1X：回看/输出越界。");
+            throw new CompressionException(CompressErrorCodes.BlockInvalid, "LZO1X: the look-behind or output overruns its bounds.");
         }
     }
 
@@ -932,9 +932,9 @@ public static class LzopCompressor
             try
             {
                 if (checks.HasCompressedAdler32 && Adler32(block, 0, blockLength) != compressedAdler32)
-                    throw new CompressionException("Invalid LZOP data: compressed Adler-32 mismatch.");
+                    throw new CompressionException(CompressErrorCodes.ChecksumMismatch, "Invalid LZOP data: the compressed Adler-32 checksum does not match.");
                 if (checks.HasCompressedCrc32 && Crc32Hash(block, 0, blockLength) != compressedCrc32)
-                    throw new CompressionException("Invalid LZOP data: compressed CRC-32 mismatch.");
+                    throw new CompressionException(CompressErrorCodes.ChecksumMismatch, "Invalid LZOP data: the compressed CRC-32 checksum does not match.");
 
                 byte[] decoded;
                 int decodedLength;
@@ -960,7 +960,7 @@ public static class LzopCompressor
                     if (count != uncompressedSize)
                     {
                         ArrayPool<byte>.Shared.Return(rented);
-                        throw new CompressionException($"Invalid LZOP data: block decompressed to {count} bytes, expected {uncompressedSize}.");
+                        throw new CompressionException(CompressErrorCodes.ChecksumMismatch, $"Invalid LZOP data: the block decompressed to {count} bytes but {uncompressedSize} were expected.");
                     }
 
                     decoded = rented;
@@ -972,9 +972,9 @@ public static class LzopCompressor
                 DecodedLength = decodedLength;
 
                 if (checks.HasUncompressedAdler32 && Adler32(decoded, 0, decodedLength) != uncompressedAdler32)
-                    throw new CompressionException("Invalid LZOP data: uncompressed Adler-32 mismatch.");
+                    throw new CompressionException(CompressErrorCodes.ChecksumMismatch, "Invalid LZOP data: the uncompressed Adler-32 checksum does not match.");
                 if (checks.HasUncompressedCrc32 && Crc32Hash(decoded, 0, decodedLength) != uncompressedCrc32)
-                    throw new CompressionException("Invalid LZOP data: uncompressed CRC-32 mismatch.");
+                    throw new CompressionException(CompressErrorCodes.ChecksumMismatch, "Invalid LZOP data: the uncompressed CRC-32 checksum does not match.");
             }
             catch (CompressionException ex)
             {

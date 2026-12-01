@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -27,7 +29,7 @@ public static partial class SmaliAssembler
                 var close = text.IndexOf('}');
                 if (open < 0 || close <= open)
                 {
-                    throw new FormatException("A catch directive requires a braced label range.");
+                    throw ErrorCodeTag.Tag(new FormatException("A catch directive requires a braced label range."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var type = -1;
                 var descriptor = text[..open].Trim();
@@ -35,7 +37,7 @@ public static partial class SmaliAssembler
                 {
                     if (descriptor.Length != 0)
                     {
-                        throw new FormatException("A catch-all cannot specify a type.");
+                        throw ErrorCodeTag.Tag(new FormatException("A catch-all cannot specify a type."), FirmwareErrorCodes.EntryInvalid);
                     }
                 }
                 else
@@ -43,21 +45,21 @@ public static partial class SmaliAssembler
                     descriptor = SmaliTypes.Single(descriptor, allowVoid: false);
                     if (!descriptor.StartsWith('L'))
                     {
-                        throw new FormatException("A catch type must be a class descriptor.");
+                        throw ErrorCodeTag.Tag(new FormatException("A catch type must be a class descriptor."), FirmwareErrorCodes.EntryInvalid);
                     }
                     type = Type(descriptor);
                 }
                 var range = text[(open + 1)..close].Split("..", StringSplitOptions.TrimEntries);
                 if (range.Length != 2)
                 {
-                    throw new FormatException("A catch range requires start and end labels.");
+                    throw ErrorCodeTag.Tag(new FormatException("A catch range requires start and end labels."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var start = ResolveLabel(range[0]);
                 var end = ResolveLabel(range[1]);
                 var target = ResolveLabel(text[(close + 1)..].Trim());
                 if (start >= end || target >= code.InsnsSize || !instructions.Contains(target))
                 {
-                    throw new FormatException("A catch range must be nonempty and its handler must address an instruction.");
+                    throw ErrorCodeTag.Tag(new FormatException("A catch range must be nonempty and its handler must address an instruction."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var index = clauses.Count;
                 clauses.Add(new CatchClause(start, end, type, target));
@@ -80,7 +82,7 @@ public static partial class SmaliAssembler
                         {
                             if (clause.TypeIndex < 0 && existing != clause.Target)
                             {
-                                throw new FormatException("Overlapping catch-all clauses assign different handlers.");
+                                throw ErrorCodeTag.Tag(new FormatException("Overlapping catch-all clauses assign different handlers."), FirmwareErrorCodes.EntryInvalid);
                             }
                             continue;
                         }
@@ -151,7 +153,7 @@ public static partial class SmaliAssembler
                     var next = boundaries.GetViewBetween(start + 1, limit).Max;
                     if (next <= start || code.Tries.Count == ushort.MaxValue)
                     {
-                        throw new FormatException("The exception table exceeds the DEX try-item limits.");
+                        throw ErrorCodeTag.Tag(new FormatException("The exception table exceeds the DEX try-item limits."), FirmwareErrorCodes.EntryInvalid);
                     }
                     code.Tries.Add(new TryBlock { StartAddress = start, InsnCount = (ushort)(next - start), HandlerIndex = handler });
                     start = next;
@@ -171,7 +173,7 @@ public static partial class SmaliAssembler
             {
                 if (offset > ushort.MaxValue)
                 {
-                    throw new FormatException("A catch-handler offset exceeds the DEX 16-bit limit.");
+                    throw ErrorCodeTag.Tag(new FormatException("A catch-handler offset exceeds the DEX 16-bit limit."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var size = handler.HasCatchAll ? -handler.Entries.Count : handler.Entries.Count;
                 offset += Leb128.Sleb128Size(size);

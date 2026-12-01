@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.CpbCrc16;
 
 namespace UotanStudio.Firmware.VendorFirmware.Coolpad.Cpb;
@@ -135,7 +137,7 @@ internal static class CpbFormat
 
         if (!header.AsSpan(0, Magic.Length).SequenceEqual(Magic))
         {
-            throw new InvalidDataException("CPB magic mismatch: expected 'CP' with version 1.7.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("CPB magic mismatch: expected 'CP' with version 1.7."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var computedChecksum = CpbCrc16.Compute(header.AsSpan(0, ChecksumOffset), 0);

@@ -43,7 +43,7 @@ internal static class HapRemoteCmsSigner
         var signature = signAttributes(signedAttributes);
         if (signature.Length == 0)
         {
-            throw new InvalidOperationException("The remote signer returned an empty signature. 远端签名器返回空签名。");
+            throw new InvalidOperationException("The remote signer returned an empty signature.");
         }
 
         var signedAttributesImplicit = HapCodeSigner.Der.RetagSetToContextZero(signedAttributes);
@@ -91,7 +91,7 @@ internal static class HapRemoteCmsSigner
         ArgumentNullException.ThrowIfNull(signer);
         if (signature.Length == 0)
         {
-            throw new ArgumentException("Signature is empty. 签名值为空。", nameof(signature));
+            throw new ArgumentException("Signature is empty.", nameof(signature));
         }
 
         var (_, digestOid) = HapCodeSigner.DigestOf(algorithm);

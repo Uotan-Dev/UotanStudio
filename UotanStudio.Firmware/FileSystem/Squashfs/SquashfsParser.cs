@@ -1,8 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Extraction;
 
 namespace UotanStudio.Firmware.FileSystem.Squashfs;
@@ -61,7 +63,7 @@ internal sealed class SquashfsParser
         ArgumentNullException.ThrowIfNull(input);
         if (!input.CanSeek)
         {
-            throw new InvalidDataException("SquashFS parsing requires a seekable stream.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("SquashFS parsing requires a seekable stream."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         _input = input;

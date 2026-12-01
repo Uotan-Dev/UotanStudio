@@ -726,7 +726,7 @@ public static partial class AvbSigner
         var algorithmBytes = Encoding.ASCII.GetBytes(descriptor.HashAlgorithm);
         if (algorithmBytes.Length > 32)
         {
-            throw new ArgumentException("Hash algorithm name must be 32 bytes or fewer. 哈希算法名至多 32 字节。", nameof(descriptor));
+            throw new ArgumentException("Hash algorithm name must be 32 bytes or fewer.", nameof(descriptor));
         }
 
         algorithmBytes.CopyTo(buffer, body + 8);
@@ -749,7 +749,7 @@ public static partial class AvbSigner
         var algorithmBytes = Encoding.ASCII.GetBytes(descriptor.HashAlgorithm);
         if (algorithmBytes.Length > 32)
         {
-            throw new ArgumentException("Hash algorithm name must be 32 bytes or fewer. 哈希算法名至多 32 字节。", nameof(descriptor));
+            throw new ArgumentException("Hash algorithm name must be 32 bytes or fewer.", nameof(descriptor));
         }
 
         const int bodySize = 164;
@@ -874,19 +874,19 @@ public static partial class AvbSigner
     {
         if (string.IsNullOrEmpty(partitionName))
         {
-            throw new ArgumentException("AVB hash descriptor partition name must not be empty. AVB 哈希描述符分区名不能为空。");
+            throw new ArgumentException("AVB hash descriptor partition name must not be empty.");
         }
 
         if (partitionName.Length > byte.MaxValue)
         {
-            throw new ArgumentException("AVB hash descriptor partition name exceeds 255 bytes. AVB 哈希描述符分区名超过 255 字节。");
+            throw new ArgumentException("AVB hash descriptor partition name exceeds 255 bytes.");
         }
 
         foreach (var c in partitionName)
         {
             if (c > 0x7F)
             {
-                throw new ArgumentException("AVB hash descriptor partition name must be ASCII. AVB 哈希描述符分区名必须为 ASCII。");
+                throw new ArgumentException("AVB hash descriptor partition name must be ASCII.");
             }
         }
 
@@ -897,7 +897,7 @@ public static partial class AvbSigner
     {
         if (length > byte.MaxValue)
         {
-            throw new ArgumentException($"AVB hash descriptor {fieldName} exceeds 255 bytes. AVB 哈希描述符 {fieldName} 超过 255 字节。");
+            throw new ArgumentException($"AVB hash descriptor {fieldName} exceeds 255 bytes.");
         }
     }
 

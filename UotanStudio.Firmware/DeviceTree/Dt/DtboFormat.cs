@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.DeviceTree.Dt;
 
@@ -361,7 +363,7 @@ public static partial class DtboFormat
 
         var blobOffset = checked(headerSize + (uint)dtbs.Count * entrySize);
         if (dtbs.Sum(d => (long)d.Length) > DefaultMaximumDecompressedBytes)
-            throw new InvalidDataException("In-memory DTBO packing is limited to 256 MiB; use PackDirectory for large images.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("In-memory DTBO packing is limited to 256 MiB; use PackDirectory for large images."), FirmwareErrorCodes.Truncated);
 
         var header = new DtboHeader
         {

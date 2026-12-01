@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json.Nodes;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Erofs.Models;
 using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
 using UnifiedCompressedIdata = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsCompressedIdata;
@@ -325,7 +327,7 @@ public sealed partial class ErofsParser
                         + (header.ClusterBits & ZErofsMapHeader.LclusterBitsMask);
                     if (extentClusterBits > 23)
                     {
-                        throw new NotSupportedException("EROFS extent clusters exceed the supported size.");
+                        throw ErrorCodeTag.Tag(new NotSupportedException("EROFS extent clusters exceed the supported size."), FirmwareErrorCodes.FileSystemCorrupted);
                     }
                     if (inode.Idata is UnifiedCompressedIdata extentIdata)
                     {
@@ -357,7 +359,7 @@ public sealed partial class ErofsParser
                     }
                     if (inode.DataLayout == UnifiedDataLayout.CompactIndexes && logicalBits > 14)
                     {
-                        throw new NotSupportedException("EROFS compacted logical clusters exceed the supported 16384-byte limit.");
+                        throw ErrorCodeTag.Tag(new NotSupportedException("EROFS compacted logical clusters exceed the supported 16384-byte limit."), FirmwareErrorCodes.FileSystemCorrupted);
                     }
                     logicalClusterSize = 1 << logicalBits;
                 }
@@ -572,7 +574,7 @@ public sealed partial class ErofsParser
             return result;
         }
         var bitmap = _superblock.AvailableComprAlgs;
-        if ((bitmap & ~0xF) != 0) throw new NotSupportedException("Unknown EROFS compression configuration.");
+        if ((bitmap & ~0xF) != 0) throw ErrorCodeTag.Tag(new NotSupportedException("Unknown EROFS compression configuration."), FirmwareErrorCodes.FileSystemCorrupted);
         var offset = ErofsSuperblock.SuperblockOffset + ErofsSuperblock.SuperblockSize
             + _superblock.SbExtSlots * ErofsSuperblock.ExtSlotSize;
         for (var id = 0; id < 4; id++)
@@ -594,13 +596,13 @@ public sealed partial class ErofsParser
                 case ErofsCompressionAlgorithm.Lzma:
                     options.DictionarySize = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(bytes));
                     if (BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) != 0)
-                        throw new NotSupportedException("Unknown EROFS MicroLZMA format.");
+                        throw ErrorCodeTag.Tag(new NotSupportedException("Unknown EROFS MicroLZMA format."), FirmwareErrorCodes.FileSystemCorrupted);
                     break;
                 case ErofsCompressionAlgorithm.Deflate:
                     options.WindowBits = bytes[0];
                     break;
                 case ErofsCompressionAlgorithm.Zstd:
-                    if (bytes[0] != 0) throw new NotSupportedException("Unknown EROFS Zstandard format.");
+                    if (bytes[0] != 0) throw ErrorCodeTag.Tag(new NotSupportedException("Unknown EROFS Zstandard format."), FirmwareErrorCodes.FileSystemCorrupted);
                     options.WindowBits = bytes[1] + 10;
                     break;
             }

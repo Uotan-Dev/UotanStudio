@@ -1,12 +1,14 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.DataProviders;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Sparse;
 
@@ -439,7 +441,7 @@ public static class SparseImageConverter
         }
         if (sparse.Header.BlockSize != blockSize || sparse.Header.TotalBlocks != expectedBlocks || output.Position != end)
         {
-            throw new InvalidDataException("Converted sparse image does not match the raw image length or contains trailing data.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Converted sparse image does not match the raw image length or contains trailing data."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 

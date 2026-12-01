@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;
 
@@ -68,7 +70,7 @@ public sealed class AvbDescriptorTable
         ArgumentNullException.ThrowIfNull(vbmetaData);
         if (vbmetaData.Length < AvbVBMetaImageHeader.Size || !vbmetaData.AsSpan(0, 4).SequenceEqual("AVB0"u8))
         {
-            throw new InvalidDataException("Invalid VBMeta descriptor container.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid VBMeta descriptor container."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var data = vbmetaData.AsSpan();
@@ -81,7 +83,7 @@ public sealed class AvbDescriptorTable
             || descriptorOffset > auxiliary || descriptorSize > auxiliary - descriptorOffset
             || descriptorSize > MaximumTableBytes)
         {
-            throw new InvalidDataException("VBMeta descriptor region exceeds its container or the 16 MiB limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("VBMeta descriptor region exceeds its container or the 16 MiB limit."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         if (descriptorSize == 0)
@@ -116,19 +118,19 @@ public sealed class AvbDescriptorTable
         var stream = image.Stream;
         if (stream.Length < AvbFooter.Size)
         {
-            throw new InvalidDataException("The image is too small to carry an AVB footer.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The image is too small to carry an AVB footer."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var footerBytes = new byte[AvbFooter.Size];
         stream.Position = stream.Length - AvbFooter.Size;
         await stream.ReadExactlyAsync(footerBytes, cancellationToken).ConfigureAwait(false);
         var footer = AvbFooter.TryLoad(footerBytes)
-            ?? throw new InvalidDataException("The image does not carry a supported AVB footer.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("The image does not carry a supported AVB footer."), FirmwareErrorCodes.SignatureInvalid);
         var end = checked((ulong)(stream.Length - AvbFooter.Size));
         if (footer.VBMetaSize < AvbVBMetaImageHeader.Size || footer.VBMetaSize > MaximumTableBytes
             || footer.VBMetaOffset > end || footer.VBMetaSize > end - footer.VBMetaOffset)
         {
-            throw new InvalidDataException("The AVB footer references an invalid VBMeta region.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The AVB footer references an invalid VBMeta region."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var vbmeta = new byte[(int)footer.VBMetaSize];
@@ -209,14 +211,14 @@ public sealed class AvbDescriptorTable
         {
             if (table.Length - cursor < DescriptorHeaderSize || result.Count == MaximumEntries)
             {
-                throw new InvalidDataException("The descriptor header is truncated or the count exceeds 4096.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor header is truncated or the count exceeds 4096."), FirmwareErrorCodes.SignatureInvalid);
             }
 
             var tag = BinaryPrimitives.ReadUInt64BigEndian(table.Slice(cursor, 8));
             var length = BinaryPrimitives.ReadUInt64BigEndian(table.Slice(cursor + 8, 8));
             if (length % 8 != 0 || length > (ulong)(table.Length - cursor - DescriptorHeaderSize))
             {
-                throw new InvalidDataException("The descriptor body is unaligned or exceeds its declared region.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor body is unaligned or exceeds its declared region."), FirmwareErrorCodes.SignatureInvalid);
             }
 
             var body = table.Slice(cursor + DescriptorHeaderSize, (int)length);

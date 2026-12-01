@@ -114,7 +114,7 @@ internal sealed class PooledWriteStream : Stream
     {
         if (additional > int.MaxValue - _length)
         {
-            throw new InvalidDataException("The chunk output exceeds the supported size. 块输出超出受支持的大小。");
+            throw new InvalidDataException("The chunk output exceeds the supported size.");
         }
 
         var required = _length + additional;

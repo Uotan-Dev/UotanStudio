@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb;
@@ -26,11 +28,11 @@ internal static class AvbMetadataReader
             Span<byte> footerBytes = stackalloc byte[AvbFooter.Size];
             stream.Position = stream.Length - AvbFooter.Size;
             stream.ReadExactly(footerBytes);
-            var footer = AvbFooter.TryLoad(footerBytes) ?? throw new InvalidDataException("No AVB footer or VBMeta header found.");
+            var footer = AvbFooter.TryLoad(footerBytes) ?? throw ErrorCodeTag.Tag(new InvalidDataException("No AVB footer or VBMeta header found."), FirmwareErrorCodes.SignatureInvalid);
             Range(footer.VBMetaOffset, footer.VBMetaSize, (ulong)stream.Length - AvbFooter.Size);
             if (footer.OriginalImageSize > footer.VBMetaOffset)
             {
-                throw new InvalidDataException("AVB original image overlaps VBMeta.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("AVB original image overlaps VBMeta."), FirmwareErrorCodes.SignatureInvalid);
             }
             offset = footer.VBMetaOffset;
             available = footer.VBMetaSize;
@@ -44,14 +46,14 @@ internal static class AvbMetadataReader
         var header = AvbVBMetaImageHeader.FromBytes(headerBytes);
         if (!header.IsValid())
         {
-            throw new InvalidDataException("Invalid VBMeta header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid VBMeta header."), FirmwareErrorCodes.SignatureInvalid);
         }
         Range(256, header.AuthenticationDataBlockSize, available);
         var auxiliaryOffset = 256 + header.AuthenticationDataBlockSize;
         Range(auxiliaryOffset, header.AuxiliaryDataBlockSize, available);
         if (header.AuthenticationDataBlockSize > MaximumMetadataSize || header.AuxiliaryDataBlockSize > MaximumMetadataSize)
         {
-            throw new InvalidDataException("AVB metadata exceeds the 16 MiB inspection limit per block.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AVB metadata exceeds the 16 MiB inspection limit per block."), FirmwareErrorCodes.SignatureInvalid);
         }
         fields["VBMetaOffset"] = MetadataDisplay.Number(offset);
         fields["VBMetaSize"] = MetadataDisplay.Number(auxiliaryOffset + header.AuxiliaryDataBlockSize);
@@ -92,7 +94,7 @@ internal static class AvbMetadataReader
             cancellationToken.ThrowIfCancellationRequested();
             if (++index > MaximumDescriptors)
             {
-                throw new InvalidDataException("AVB descriptor count exceeds the 4096 inspection limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("AVB descriptor count exceeds the 4096 inspection limit."), FirmwareErrorCodes.SignatureInvalid);
             }
             Range(position, 16, header.DescriptorsSize);
             stream.Position = checked((long)(offset + auxiliaryOffset + header.DescriptorsOffset + position));
@@ -102,7 +104,7 @@ internal static class AvbMetadataReader
             Range(position + 16, length, header.DescriptorsSize);
             if (length % 8 != 0)
             {
-                throw new InvalidDataException("AVB descriptor is not aligned to 8 bytes.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("AVB descriptor is not aligned to 8 bytes."), FirmwareErrorCodes.SignatureInvalid);
             }
             var body = new byte[(int)length];
             stream.ReadExactly(body);
@@ -156,7 +158,7 @@ internal static class AvbMetadataReader
                 var value = Slice(body, 17 + keyLength, valueLength);
                 if (Slice(body, 16 + keyLength, 1)[0] != 0 || Slice(body, 17 + keyLength + valueLength, 1)[0] != 0)
                 {
-                    throw new InvalidDataException("AVB property terminator is missing.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("AVB property terminator is missing."), FirmwareErrorCodes.SignatureInvalid);
                 }
                 fields[prefix + ".Key"] = Encoding.UTF8.GetString(key);
                 fields[prefix + ".Value"] = Encoding.UTF8.GetString(value);
@@ -226,7 +228,7 @@ internal static class AvbMetadataReader
     {
         if (offset > available || length > available - offset)
         {
-            throw new InvalidDataException("AVB metadata range exceeds its containing block.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("AVB metadata range exceeds its containing block."), FirmwareErrorCodes.SignatureInvalid);
         }
     }
 }

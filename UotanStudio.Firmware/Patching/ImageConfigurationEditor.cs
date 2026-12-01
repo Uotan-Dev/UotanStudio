@@ -1,6 +1,8 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Erofs;
 using UotanStudio.Firmware.FileSystem.Erofs.Parser;
 using UotanStudio.Firmware.FileSystem.Ext4;
@@ -100,7 +102,7 @@ public static class ImageConfigurationEditor
         if (replacements.Count > 256 || attributeEdits?.Count > 256 || xattrEdits?.Count > 256
             || replacements.Count == 0 && attributeEdits is not { Count: > 0 } && xattrEdits is not { Count: > 0 })
         {
-            throw new InvalidDataException("An image edit batch requires at least one request and at most 256 requests of each kind.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("An image edit batch requires at least one request and at most 256 requests of each kind."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var edits = replacements.ToArray();
         var attributes = attributeEdits?.ToArray() ?? [];
@@ -109,7 +111,7 @@ public static class ImageConfigurationEditor
             ArgumentNullException.ThrowIfNull(edit);
             if (edit.Value?.Length > 65536 || edit.ExpectedValue?.Length > 65536)
             {
-                throw new InvalidDataException("Extended attribute value exceeds 64 KiB.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Extended attribute value exceeds 64 KiB."), FirmwareErrorCodes.PatchingCorrupted);
             }
             return edit with { Value = edit.Value?.ToArray(), ExpectedValue = edit.ExpectedValue?.ToArray() };
         }).ToArray() ?? [];
@@ -121,7 +123,7 @@ public static class ImageConfigurationEditor
             ArgumentNullException.ThrowIfNull(edit.Content);
             if (!edit.Content.CanRead || !identities.Add(edit.Path.TrimStart('/')))
             {
-                throw new InvalidDataException("Image replacement paths must be distinct and streams readable.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Image replacement paths must be distinct and streams readable."), FirmwareErrorCodes.PatchingCorrupted);
             }
         }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
@@ -173,7 +175,7 @@ public static class ImageConfigurationEditor
             if (!FileSystemPreservation.TryRestore(tree, rebuilt, format, token, maximumOutputBytes: capacity,
                 attributeEdits: attributes, xattrEdits: extended))
             {
-                throw new InvalidDataException("Image preservation metadata is missing.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Image preservation metadata is missing."), FirmwareErrorCodes.PatchingCorrupted);
             }
             var extracted = Path.Combine(temporary, "verified-content");
             foreach (var edit in edits)
@@ -189,7 +191,7 @@ public static class ImageConfigurationEditor
                 var actualHash = await Sha256.ComputeHashAsync(actual, token).ConfigureAwait(false);
                 if (expected.Length != actual.Length || !expectedHash.AsSpan().SequenceEqual(actualHash))
                 {
-                    throw new InvalidDataException("Rebuilt image configuration verification failed.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Rebuilt image configuration verification failed."), FirmwareErrorCodes.PatchingCorrupted);
                 }
             }
             for (var index = 0; index < attributes.Length; index++)
@@ -200,7 +202,7 @@ public static class ImageConfigurationEditor
                 if (actual.Uid != edit.Uid || actual.Gid != edit.Gid || (actual.Mode & 0xFFF) != edit.Permissions
                     || (actual.Mode & 0xF000) != (originalAttributes[index].Mode & 0xF000))
                 {
-                    throw new InvalidDataException("Rebuilt inode attribute verification failed.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Rebuilt inode attribute verification failed."), FirmwareErrorCodes.PatchingCorrupted);
                 }
             }
             foreach (var edit in extended)
@@ -209,7 +211,7 @@ public static class ImageConfigurationEditor
                 var actual = ImageAttributeReader.ReadXattr(image, format, edit.Path, edit.Name, token);
                 if (actual is null ? edit.Value is not null : edit.Value is null || !actual.AsSpan().SequenceEqual(edit.Value))
                 {
-                    throw new InvalidDataException("Rebuilt extended attribute verification failed.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Rebuilt extended attribute verification failed."), FirmwareErrorCodes.PatchingCorrupted);
                 }
             }
             FileExtraction.WriteAtomic(outputPath, output =>

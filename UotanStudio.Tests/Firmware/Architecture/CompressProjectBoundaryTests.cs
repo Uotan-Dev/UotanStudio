@@ -5,10 +5,13 @@ namespace UotanStudio.Tests.Firmware.Architecture;
 
 /// <summary>
 /// Guards the invariants that keep <c>UotanStudio.Compress</c> a leaf library: every source file declares the
-/// namespace spelled by its folder path, the project references nothing above the hash library, and the
-/// compression implementation never reaches back into the firmware assembly.
+/// namespace spelled by its folder path, the project references only the two leaf libraries below it, and the
+/// compression implementation never reaches back into the firmware assembly. <c>UotanStudio.Diagnostics</c> is a
+/// zero-dependency leaf that carries the stable error codes, so referencing it keeps the compression project a leaf
+/// in the sense that matters: it still depends on no business project.
 /// <para>守护使 <c>UotanStudio.Compress</c> 保持叶子库地位的不变量：每个源文件声明的 namespace 与其文件夹路径一致，
-/// 工程只引用哈希库，且压缩实现绝不反向引用固件程序集。</para>
+/// 工程只引用其下方的两个叶子库，且压缩实现绝不反向引用固件程序集。<c>UotanStudio.Diagnostics</c> 是承载稳定错误码
+/// 的零依赖叶子，引用它仍使压缩工程在实质意义上保持叶子：它依旧不依赖任何业务项目。</para>
 /// </summary>
 public class CompressProjectBoundaryTests
 {
@@ -113,7 +116,7 @@ public class CompressProjectBoundaryTests
     }
 
     [Fact]
-    public void ScanCurrentCompressProject_ReferencesOnlyTheHashLibrary()
+    public void ScanCurrentCompressProject_ReferencesOnlyLeafLibraries()
     {
         var compressDirectory = CompressSourceTree.LocateCompressDirectory();
         var projectPath = Path.Combine(compressDirectory, "UotanStudio.Compress.csproj");
@@ -126,7 +129,7 @@ public class CompressProjectBoundaryTests
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(["UotanStudio.Hash"], references);
+        Assert.Equal(["UotanStudio.Diagnostics", "UotanStudio.Hash"], references);
     }
 
     private static IReadOnlyList<string> FindFirmwareReferences(string path, string content)

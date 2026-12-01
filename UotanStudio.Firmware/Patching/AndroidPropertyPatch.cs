@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.Patching;
 
 /// <summary>
@@ -46,7 +49,7 @@ public static class AndroidPropertyPatch
         var entries = Find(text, key);
         if (value.IndexOfAny(['\r', '\n', '\0']) >= 0)
         {
-            throw new InvalidDataException("A property value must occupy one line.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A property value must occupy one line."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (entries.Count == 0)
         {
@@ -98,7 +101,7 @@ public static class AndroidPropertyPatch
             || path.IndexOfAny(['=', '#']) >= 0
             || path.Split('/').Any(part => part is "." or ".."))
         {
-            throw new InvalidDataException("Import path must be a safe absolute single-line path.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Import path must be a safe absolute single-line path."), FirmwareErrorCodes.PatchingCorrupted);
         }
 
         var directive = "import " + path;
@@ -129,7 +132,7 @@ public static class AndroidPropertyPatch
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         if (key.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '.' and not '_' and not '-'))
         {
-            throw new InvalidDataException("Invalid Android property key.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid Android property key."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var entries = new List<PropertyEntry>();
         var offset = 0;

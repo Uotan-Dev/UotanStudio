@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 
@@ -92,7 +94,7 @@ public static class TextPatch
             cancellationToken.ThrowIfCancellationRequested();
             if (match.Length == 0)
             {
-                throw new InvalidDataException("A patch anchor must not match an empty string.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A patch anchor must not match an empty string."), FirmwareErrorCodes.PatchingCorrupted);
             }
             if (++count > expectedMatches)
             {
@@ -136,7 +138,7 @@ public static class TextPatch
     {
         if (value.Length > MaxCharacters - builder.Length)
         {
-            throw new InvalidDataException("Patched text exceeds the patch size limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Patched text exceeds the patch size limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         builder.Append(value);
     }

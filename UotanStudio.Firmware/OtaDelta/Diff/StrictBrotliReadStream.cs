@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.IO.Compression;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 
@@ -39,14 +41,14 @@ public sealed class StrictBrotliReadStream(Stream input) : Stream
             if (_count == 0) { _offset = 0; _count = input.Read(_buffer); }
             var status = _decoder.Decompress(_buffer.AsSpan(_offset, _count), buffer, out var consumed, out var written);
             _offset += consumed; _count -= consumed;
-            if (status == OperationStatus.InvalidData) throw new InvalidDataException("Invalid Brotli patch stream.");
+            if (status == OperationStatus.InvalidData) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid Brotli patch stream."), FirmwareErrorCodes.PayloadCorrupted);
             if (status == OperationStatus.Done)
             {
-                if (_count != 0 || input.ReadByte() != -1) throw new InvalidDataException("Trailing bytes in Brotli patch stream.");
+                if (_count != 0 || input.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("Trailing bytes in Brotli patch stream."), FirmwareErrorCodes.PayloadCorrupted);
                 _finished = true; return written;
             }
             if (written > 0) return written;
-            if (consumed == 0) throw new InvalidDataException("Truncated Brotli patch stream.");
+            if (consumed == 0) throw ErrorCodeTag.Tag(new InvalidDataException("Truncated Brotli patch stream."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
     /// <summary>

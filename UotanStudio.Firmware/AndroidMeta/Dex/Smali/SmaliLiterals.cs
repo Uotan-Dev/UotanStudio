@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Numerics;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -11,7 +13,7 @@ internal static class SmaliLiterals
         text = text.Trim();
         if (text.Length == 0)
         {
-            throw new FormatException("A scalar literal cannot be empty.");
+            throw ErrorCodeTag.Tag(new FormatException("A scalar literal cannot be empty."), FirmwareErrorCodes.EntryInvalid);
         }
         if (text.StartsWith('\''))
         {
@@ -51,7 +53,7 @@ internal static class SmaliLiterals
             {
                 return EncodedValue.Double(d);
             }
-            throw new FormatException("Invalid floating-point literal.");
+            throw ErrorCodeTag.Tag(new FormatException("Invalid floating-point literal."), FirmwareErrorCodes.EntryInvalid);
         }
         var width = suffix switch { 't' => 8, 's' => 16, 'l' => 64, _ => 32 };
         var integral = suffix is 't' or 's' or 'l' ? text[..^1] : text;
@@ -70,7 +72,7 @@ internal static class SmaliLiterals
         var value = Scalar(text);
         if (value.Type is not (EncodedValueType.Byte or EncodedValueType.Short or EncodedValueType.Int or EncodedValueType.Long))
         {
-            throw new FormatException("An integral literal is required.");
+            throw ErrorCodeTag.Tag(new FormatException("An integral literal is required."), FirmwareErrorCodes.EntryInvalid);
         }
         return Bits(value);
     }
@@ -82,7 +84,7 @@ internal static class SmaliLiterals
             or EncodedValueType.Char or EncodedValueType.Int or EncodedValueType.Long)
             || width == 32 && value.Type == EncodedValueType.Double)
         {
-            throw new FormatException("The literal kind is not supported by this instruction.");
+            throw ErrorCodeTag.Tag(new FormatException("The literal kind is not supported by this instruction."), FirmwareErrorCodes.EntryInvalid);
         }
         var bits = Bits(value);
         if (width < 64 && (bits < -(1L << (width - 1)) || bits >= 1L << width))
@@ -125,7 +127,7 @@ internal static class SmaliLiterals
         }
         if (digits.Length == 0)
         {
-            throw new FormatException("An integral literal requires digits.");
+            throw ErrorCodeTag.Tag(new FormatException("An integral literal requires digits."), FirmwareErrorCodes.EntryInvalid);
         }
         var limit = negative ? 1ul << (width - 1) : width == 64 ? ulong.MaxValue : (1ul << width) - 1;
         var result = 0ul;
@@ -134,7 +136,7 @@ internal static class SmaliLiterals
             var digit = HexDigit(c);
             if (digit < 0 || digit >= radix || result > (limit - (uint)digit) / (uint)radix)
             {
-                throw new FormatException("An integral literal contains invalid digits or exceeds its declared width.");
+                throw ErrorCodeTag.Tag(new FormatException("An integral literal contains invalid digits or exceeds its declared width."), FirmwareErrorCodes.EntryInvalid);
             }
             result = result * (uint)radix + (uint)digit;
         }
@@ -162,7 +164,7 @@ internal static class SmaliLiterals
         var exponentAt = body.IndexOfAny('p', 'P');
         if (exponentAt < 3 || !body.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
         {
-            throw new FormatException("A hexadecimal floating-point literal requires a binary exponent.");
+            throw ErrorCodeTag.Tag(new FormatException("A hexadecimal floating-point literal requires a binary exponent."), FirmwareErrorCodes.EntryInvalid);
         }
         var exponent = Exponent(body[(exponentAt + 1)..]);
         var mantissa = 0ul;
@@ -182,7 +184,7 @@ internal static class SmaliLiterals
             var digit = HexDigit(c);
             if (digit < 0)
             {
-                throw new FormatException("Invalid hexadecimal floating-point mantissa.");
+                throw ErrorCodeTag.Tag(new FormatException("Invalid hexadecimal floating-point mantissa."), FirmwareErrorCodes.EntryInvalid);
             }
             digitCount++;
             if (point)
@@ -206,7 +208,7 @@ internal static class SmaliLiterals
         }
         if (digitCount == 0)
         {
-            throw new FormatException("A hexadecimal mantissa requires digits.");
+            throw ErrorCodeTag.Tag(new FormatException("A hexadecimal mantissa requires digits."), FirmwareErrorCodes.EntryInvalid);
         }
         var sign = negative ? 1ul << (single ? 31 : 63) : 0;
         if (mantissa == 0)
@@ -261,14 +263,14 @@ internal static class SmaliLiterals
         }
         if (text.Length == 0)
         {
-            throw new FormatException("A binary exponent requires digits.");
+            throw ErrorCodeTag.Tag(new FormatException("A binary exponent requires digits."), FirmwareErrorCodes.EntryInvalid);
         }
         var value = 0L;
         foreach (var c in text)
         {
             if (c is < '0' or > '9')
             {
-                throw new FormatException("Invalid binary exponent.");
+                throw ErrorCodeTag.Tag(new FormatException("Invalid binary exponent."), FirmwareErrorCodes.EntryInvalid);
             }
             value = Math.Min(1L << 40, value * 10 + c - '0');
         }

@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;
@@ -12,7 +14,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
         cancellationToken.ThrowIfCancellationRequested();
         if (offset < 0 || count < 0 || offset > length || count > length - offset)
         {
-            throw new InvalidDataException("ART data range is outside its owning section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("ART data range is outside its owning section."), FirmwareErrorCodes.EntryInvalid);
         }
     }
 
@@ -52,7 +54,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
             var value = Byte(offset++);
             if (i == 4 && value > 15)
             {
-                throw new InvalidDataException("ART ULEB128 overflows UInt32.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("ART ULEB128 overflows UInt32."), FirmwareErrorCodes.EntryInvalid);
             }
             result |= (uint)(value & 127) << (i * 7);
             if ((value & 128) == 0)
@@ -60,7 +62,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
                 return result;
             }
         }
-        throw new InvalidDataException("Unterminated ART ULEB128.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("Unterminated ART ULEB128."), FirmwareErrorCodes.EntryInvalid);
     }
 
     internal int SignedLeb(ref long offset)
@@ -71,7 +73,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
             var value = Byte(offset++);
             if (i == 4 && (value & 0x7f) is > 7 and < 120)
             {
-                throw new InvalidDataException("ART SLEB128 overflows Int32.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("ART SLEB128 overflows Int32."), FirmwareErrorCodes.EntryInvalid);
             }
             result |= (uint)(value & 127) << (i * 7);
             if ((value & 128) == 0)
@@ -84,7 +86,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
                 return unchecked((int)result);
             }
         }
-        throw new InvalidDataException("Unterminated ART SLEB128.");
+        throw ErrorCodeTag.Tag(new InvalidDataException("Unterminated ART SLEB128."), FirmwareErrorCodes.EntryInvalid);
     }
 
     internal void Write16(long offset, ushort value)
@@ -115,7 +117,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
               modern && header[..8].SequenceEqual("dex\n039\0"u8)) ||
             U32(32) != length || U32(36) != 112 || U32(40) != 0x12345678)
         {
-            throw new InvalidDataException("Expected a little-endian standard DEX 035, 037 or 038.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Expected a little-endian standard DEX 035, 037 or 038."), FirmwareErrorCodes.EntryInvalid);
         }
         foreach (var (offset, size) in new[] { (56, 4), (64, 4), (72, 12), (80, 8), (88, 8), (96, 32) })
         {
@@ -123,7 +125,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
             var start = U32(offset + 4);
             if (count > 1_000_000 || (count != 0 && start < 112))
             {
-                throw new InvalidDataException("Invalid DEX table.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DEX table."), FirmwareErrorCodes.EntryInvalid);
             }
             Check(start, (long)count * size);
         }
@@ -164,7 +166,7 @@ internal sealed class ArtData(Stream stream, long origin, long length, Cancellat
         Read(12, signature);
         if (U32(8) != adler || !signature.SequenceEqual(sha.GetHashAndReset()))
         {
-            throw new InvalidDataException("Restored DEX does not match its original SHA-1 and Adler32.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Restored DEX does not match its original SHA-1 and Adler32."), FirmwareErrorCodes.EntryInvalid);
         }
     }
 

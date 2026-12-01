@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek.Lk;
 
 /// <summary>
@@ -39,13 +42,13 @@ public static class LkCertificateDigestRewriter
         var outer = ReadElement(result, 0, result.Length);
         if (outer.Tag != 0x30)
         {
-            throw new InvalidDataException("The certificate does not start with a DER sequence.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The certificate does not start with a DER sequence."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var inner = ReadElement(result, outer.ContentStart, outer.ContentLength);
         if (inner.Tag != 0x30)
         {
-            throw new InvalidDataException("The certificate's first member is not a sequence.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The certificate's first member is not a sequence."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var position = inner.ContentStart;
@@ -60,13 +63,13 @@ public static class LkCertificateDigestRewriter
             {
                 if (element.Tag != BitStringTag)
                 {
-                    throw new InvalidDataException("The certificate digest slot is not a BIT STRING.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The certificate digest slot is not a BIT STRING."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 var span = result.AsSpan(element.ContentStart, element.ContentLength);
                 if (span.Length != DigestLength + 1 || span[0] != 0)
                 {
-                    throw new InvalidDataException("The certificate digest slot does not carry an aligned 32-byte digest.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The certificate digest slot does not carry an aligned 32-byte digest."), FirmwareErrorCodes.UnsupportedFormat);
                 }
 
                 var digest = index == HeaderHashIndex ? headerHash : imageHash;
@@ -87,7 +90,7 @@ public static class LkCertificateDigestRewriter
 
         if (!headerWritten || !imageWritten)
         {
-            throw new InvalidDataException("The certificate does not expose both expected digest slots.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The certificate does not expose both expected digest slots."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         return result;
@@ -97,7 +100,7 @@ public static class LkCertificateDigestRewriter
     {
         if (offset < 0 || offset + 2 > limit)
         {
-            throw new InvalidDataException("A DER element header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A DER element header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         var tag = source[offset];
@@ -113,12 +116,12 @@ public static class LkCertificateDigestRewriter
             var count = first & 0x7F;
             if (count is 0 or > 4)
             {
-                throw new InvalidDataException("A DER length uses an unsupported form.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A DER length uses an unsupported form."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             if (offset + 2 + count > limit)
             {
-                throw new InvalidDataException("A DER length is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("A DER length is truncated."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             length = 0;
@@ -132,7 +135,7 @@ public static class LkCertificateDigestRewriter
 
         if (length < 0 || contentStart > limit || length > limit - contentStart)
         {
-            throw new InvalidDataException("A DER element overruns its container.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A DER element overruns its container."), FirmwareErrorCodes.UnsupportedFormat);
         }
 
         return new DerElement(tag, contentStart, length);

@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.AndroidMeta.Art;
 
 /// <summary>Reads ART compact offset tables with modular UInt32 deltas.
@@ -20,13 +23,13 @@ internal sealed class CompactOffsetTable
         _table = checked(_start + relativeTable);
         if (count > 1_000_000)
         {
-            throw new InvalidDataException("Compact offset count exceeds the resource limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Compact offset count exceeds the resource limit."), FirmwareErrorCodes.EntryInvalid);
         }
         var indexBytes = checked(((count + 15L) / 16) * 4);
         data.Check(_table, indexBytes);
         if (_table < _start || _table > data.Length - indexBytes)
         {
-            throw new InvalidDataException("Compact offset index table is outside its owning section.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Compact offset index table is outside its owning section."), FirmwareErrorCodes.EntryInvalid);
         }
     }
 
@@ -34,13 +37,13 @@ internal sealed class CompactOffsetTable
     {
         if (index >= _count)
         {
-            throw new InvalidDataException("Compact offset index is outside its table.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Compact offset index is outside its table."), FirmwareErrorCodes.EntryInvalid);
         }
         var indexOffset = checked(_table + index / 16L * 4);
         var cursor = checked(_start + _data.U32(indexOffset));
         if (cursor < _start || cursor > _table - 2)
         {
-            throw new InvalidDataException("Compact offset block overlaps its index table.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Compact offset block overlaps its index table."), FirmwareErrorCodes.EntryInvalid);
         }
         var mask = (_data.Byte(cursor) << 8) | _data.Byte(cursor + 1);
         cursor += 2;
@@ -57,7 +60,7 @@ internal sealed class CompactOffsetTable
                 value = unchecked(value + _data.Leb(ref cursor));
                 if (cursor > _table)
                 {
-                    throw new InvalidDataException("Compact offset delta exceeds its block area.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Compact offset delta exceeds its block area."), FirmwareErrorCodes.EntryInvalid);
                 }
             }
         }

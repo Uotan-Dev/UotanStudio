@@ -1,4 +1,6 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Metadata;
 
 namespace UotanStudio.Firmware.Patching;
@@ -47,14 +49,14 @@ public static class FsConfigPatch
             throw new PatchingCorruptedException("Filesystem metadata source must not contain NUL.");
         ArgumentException.ThrowIfNullOrWhiteSpace(partition);
         if (partition.Length > 64 || partition.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '_' and not '-'))
-            throw new InvalidDataException("Rebase partition name must use letters, digits, '_' or '-'.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Rebase partition name must use letters, digits, '_' or '-'."), FirmwareErrorCodes.PatchingCorrupted);
         ArgumentException.ThrowIfNullOrWhiteSpace(rootPrefix);
         var normalizedRoot = rootPrefix.TrimEnd('/');
         if (normalizedRoot.StartsWith('/') || normalizedRoot.Length > 4096
             || normalizedRoot.Any(character => char.IsWhiteSpace(character) || character == '\\' || character == '#')
             || normalizedRoot.Split('/', StringSplitOptions.RemoveEmptyEntries).Any(part => part is "." or ".."))
         {
-            throw new InvalidDataException("Root prefix must be a safe relative directory path.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Root prefix must be a safe relative directory path."), FirmwareErrorCodes.PatchingCorrupted);
         }
 
         normalizedRoot += "/";
@@ -136,7 +138,7 @@ public static class FsConfigPatch
         var desired = new FsConfigEntry(ParseIdentity(uid), ParseIdentity(gid), ParseMode(mode));
         if (Select(text, path, token, true).Length != 0)
         {
-            if (Read(text, path, token) != desired) { throw new InvalidDataException("An existing metadata entry has different values."); }
+            if (Read(text, path, token) != desired) { throw ErrorCodeTag.Tag(new InvalidDataException("An existing metadata entry has different values."), FirmwareErrorCodes.PatchingCorrupted); }
             return new TextPatchResult(text, 1, false);
         }
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -173,13 +175,13 @@ public static class FsConfigPatch
         var fields = Select(text, path, token, true);
         if (fields.Length == 0)
         {
-            if (checkOldValue) { throw new InvalidDataException("Expected filesystem metadata entry is missing."); }
+            if (checkOldValue) { throw ErrorCodeTag.Tag(new InvalidDataException("Expected filesystem metadata entry is missing."), FirmwareErrorCodes.PatchingCorrupted); }
             return new TextPatchResult(text, 0, false);
         }
         var current = Read(text, path, token);
         if (checkOldValue && current != new FsConfigEntry(ParseIdentity(expectedUid), ParseIdentity(expectedGid), ParseMode(expectedMode)))
         {
-            throw new InvalidDataException("Filesystem metadata does not match the expected old values.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem metadata does not match the expected old values."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var start = fields[0].Start == 0 ? 0 : text.LastIndexOf('\n', fields[0].Start - 1) + 1;
         var end = text.IndexOf('\n', fields[3].Start + fields[3].Length);
@@ -230,7 +232,7 @@ public static class FsConfigPatch
         var current = Read(text, path, token);
         if (checkOldValue && current != new FsConfigEntry(ParseIdentity(expectedUid), ParseIdentity(expectedGid), ParseMode(expectedMode)))
         {
-            throw new InvalidDataException("Filesystem metadata does not match the expected old values.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem metadata does not match the expected old values."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (current == desired) { return new TextPatchResult(text, 1, false); }
         var fields = Select(text, path, token);
@@ -277,7 +279,7 @@ public static class FsConfigPatch
         if (path.Length is < 1 or > 4096 || path.Any(char.IsWhiteSpace) || path.Contains('\0') || path.Contains('\\')
             || path.Trim('/').StartsWith('#') || path.Split('/').Any(part => part is "." or "..") || text.Contains('\0') || text.Contains('\t'))
         {
-            throw new InvalidDataException("Use a literal image path and space-delimited UotanStudio fs_config text.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Use a literal image path and space-delimited UotanStudio fs_config text."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var target = path.Trim('/');
         (int Start, int Length)[]? selected = null;
@@ -305,7 +307,7 @@ public static class FsConfigPatch
                 }
                 if (text.Substring(fields[0].Start, fields[0].Length).Trim('/') == target)
                 {
-                    if (selected is not null) { throw new InvalidDataException("Duplicate filesystem metadata paths are ambiguous."); }
+                    if (selected is not null) { throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate filesystem metadata paths are ambiguous."), FirmwareErrorCodes.PatchingCorrupted); }
                     selected = fields;
                 }
             }

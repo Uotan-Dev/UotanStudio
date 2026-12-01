@@ -47,7 +47,7 @@ public static class DeflateCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "DEFLATE compression failed.", ex);
         }
     }
 
@@ -94,7 +94,7 @@ public static class DeflateCompressor
                 var consumed = deflate.TotalIn;
                 if (consumed <= 0)
                 {
-                    throw new CompressionException("DEFLATE 数据格式无效：无法定位成员边界");
+                    throw new CompressionException(CompressErrorCodes.StructureInvalid, "DEFLATE data is invalid: the member boundary could not be located.");
                 }
 
                 offset += (int)consumed;
@@ -108,7 +108,7 @@ public static class DeflateCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "DEFLATE decompression failed.", ex);
         }
     }
 
@@ -142,7 +142,7 @@ public static class DeflateCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 压缩失败", ex);
+            throw new CompressionException(CompressErrorCodes.CompressFailed, "DEFLATE compression failed.", ex);
         }
     }
 
@@ -220,7 +220,7 @@ public static class DeflateCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "DEFLATE decompression failed.", ex);
         }
     }
 
@@ -318,7 +318,7 @@ public static class DeflateCompressor
         }
         catch (Exception ex)
         {
-            throw new CompressionException("DEFLATE 解压失败", ex);
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "DEFLATE decompression failed.", ex);
         }
     }
 
@@ -334,7 +334,8 @@ public static class DeflateCompressor
             if (totalWritten + bytesRead > maxOutputBytes)
             {
                 throw new CompressionException(
-                    $"DEFLATE 解压输出超过上限 ({maxOutputBytes} 字节) / Decompressed output exceeds limit ({maxOutputBytes} bytes)");
+                    CompressErrorCodes.LimitExceeded,
+                    $"Decompressed DEFLATE output exceeds the {maxOutputBytes} byte limit.");
             }
 
             destination.Write(buffer, 0, bytesRead);

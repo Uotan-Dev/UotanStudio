@@ -1,8 +1,10 @@
 using System.Formats.Tar;
 using System.Globalization;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Diff;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;
@@ -66,7 +68,7 @@ public static class DatSplitImporter
         var isTwrp = TryTwrpName(name, out var prefix, out var numberText);
         if (!isTwrp && !TryDatName(name, out prefix, out numberText))
         {
-            throw new InvalidDataException("Expected a numbered .new.dat[.br], .patch.dat or .win backup volume.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Expected a numbered .new.dat[.br], .patch.dat or .win backup volume."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var directory = Path.GetDirectoryName(selected)!;
@@ -100,7 +102,7 @@ public static class DatSplitImporter
 
             if (members.Count > MaximumParts)
             {
-                throw new InvalidDataException("Too many split volumes.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Too many split volumes."), FirmwareErrorCodes.PayloadCorrupted);
             }
         }
 
@@ -112,7 +114,7 @@ public static class DatSplitImporter
         var firstThread = isTwrp ? members.Keys.First() / 100 : 0;
         if (isTwrp && firstThread > 1)
         {
-            throw new InvalidDataException("TWRP volume set does not start at thread 0 or 1.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("TWRP volume set does not start at thread 0 or 1."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var expected = isTwrp ? firstThread * 100 : 0;
@@ -122,7 +124,7 @@ public static class DatSplitImporter
             {
                 if (number / 100 != expected / 100 + 1 || expected % 100 == 0)
                 {
-                    throw new InvalidDataException("Missing TWRP thread or volume.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Missing TWRP thread or volume."), FirmwareErrorCodes.PayloadCorrupted);
                 }
 
                 expected = number / 100 * 100;
@@ -166,7 +168,7 @@ public static class DatSplitImporter
         {
             if (new FileInfo(companion).Length > 16L * 1024 * 1024)
             {
-                throw new InvalidDataException("DAT transfer list exceeds the import limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("DAT transfer list exceeds the import limit."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             TransferListParser.Parse(companion);
@@ -224,7 +226,7 @@ public static class DatSplitImporter
         if (set.Kind is (DatSplitKind.NewDat or DatSplitKind.NewDatBrotli or DatSplitKind.PatchDat
                 or DatSplitKind.PatchDatBrotli) && set.CompanionTransferList is null)
         {
-            throw new InvalidDataException("A numbered DAT set requires a same-stem transfer list.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A numbered DAT set requires a same-stem transfer list."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var destination = Path.GetFullPath(outputPath);
@@ -290,7 +292,7 @@ public static class DatSplitImporter
         if (set.Kind is not (DatSplitKind.NewDat or DatSplitKind.NewDatBrotli)
             || set.CompanionTransferList is null)
         {
-            throw new InvalidDataException("Full-image reconstruction needs new-data volumes and a same-stem transfer list.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Full-image reconstruction needs new-data volumes and a same-stem transfer list."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var destination = Path.GetFullPath(outputImagePath);
@@ -303,7 +305,7 @@ public static class DatSplitImporter
 
         if (new FileInfo(set.CompanionTransferList).Length > 16L * 1024 * 1024)
         {
-            throw new InvalidDataException("DAT transfer list exceeds the import limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DAT transfer list exceeds the import limit."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         var temporaryData = destination + ".data-" + Guid.NewGuid().ToString("N");
@@ -338,7 +340,7 @@ public static class DatSplitImporter
             var length = input.Length;
             if (length <= 0 || length > MaximumBytes - total)
             {
-                throw new InvalidDataException("The volume length changed after inspection.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The volume length changed after inspection."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             if (set.Kind is DatSplitKind.TwrpImage)
@@ -353,7 +355,7 @@ public static class DatSplitImporter
                     }
                     if (decodedTotal >= maximumDecodedBytes)
                     {
-                        throw new InvalidDataException("The decoded TWRP image budget is exhausted.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The decoded TWRP image budget is exhausted."), FirmwareErrorCodes.PayloadCorrupted);
                     }
 
                     var before = output.Position;
@@ -390,7 +392,7 @@ public static class DatSplitImporter
 
         if (total != set.TotalInputBytes)
         {
-            throw new InvalidDataException("The split set changed during import.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The split set changed during import."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
 
@@ -439,7 +441,7 @@ public static class DatSplitImporter
         {
             if (file.Length != expected)
             {
-                throw new InvalidDataException("Joined new.dat length does not match the transfer list.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Joined new.dat length does not match the transfer list."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             return;
@@ -459,7 +461,7 @@ public static class DatSplitImporter
 
             if (count > expected - decoded)
             {
-                throw new InvalidDataException("Joined Brotli DAT exceeds the transfer-list length.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Joined Brotli DAT exceeds the transfer-list length."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             decoded += count;
@@ -467,7 +469,7 @@ public static class DatSplitImporter
 
         if (decoded != expected)
         {
-            throw new InvalidDataException("Joined Brotli DAT is shorter than the transfer list.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Joined Brotli DAT is shorter than the transfer list."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
 
@@ -483,7 +485,7 @@ public static class DatSplitImporter
                 FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
             if (file.Length <= 0 || file.Length > MaximumBytes)
             {
-                throw new InvalidDataException("The TAR volume length changed after inspection.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The TAR volume length changed after inspection."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             inputBytes = checked(inputBytes + file.Length);
@@ -496,14 +498,14 @@ public static class DatSplitImporter
                 token.ThrowIfCancellationRequested();
                 if (entry.Length < 0 || entry.Length > MaximumBytes - payloadBytes)
                 {
-                    throw new InvalidDataException("TWRP TAR entry exceeds the import limit.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("TWRP TAR entry exceeds the import limit."), FirmwareErrorCodes.PayloadCorrupted);
                 }
 
                 payloadBytes += entry.Length;
                 writer.WriteEntry(entry);
                 if (++count > 1_000_000)
                 {
-                    throw new InvalidDataException("TWRP TAR contains too many entries.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("TWRP TAR contains too many entries."), FirmwareErrorCodes.PayloadCorrupted);
                 }
             }
 
@@ -515,7 +517,7 @@ public static class DatSplitImporter
 
         if (inputBytes != set.TotalInputBytes)
         {
-            throw new InvalidDataException("The TWRP volume set changed during import.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The TWRP volume set changed during import."), FirmwareErrorCodes.PayloadCorrupted);
         }
     }
 
@@ -537,7 +539,7 @@ public static class DatSplitImporter
             var codec = DetectCompressedVolume(raw);
             if (codec is not null && raw.Length < MinimumCodecHeaderBytes(codec.Value))
             {
-                throw new InvalidDataException("Compressed TWRP image volume has a truncated codec header.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Compressed TWRP image volume has a truncated codec header."), FirmwareErrorCodes.PayloadCorrupted);
             }
 
             return DatSplitKind.TwrpImage;
@@ -548,7 +550,7 @@ public static class DatSplitImporter
         using var reader = new TarReader(archive, leaveOpen: true);
         if (reader.GetNextEntry(copyData: false) is null)
         {
-            throw new InvalidDataException("Unsupported or empty TWRP volume; encrypted/raw unknown volumes cannot be merged as TAR.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported or empty TWRP volume; encrypted/raw unknown volumes cannot be merged as TAR."), FirmwareErrorCodes.PayloadCorrupted);
         }
 
         return DatSplitKind.TwrpTar;

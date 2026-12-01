@@ -1,7 +1,9 @@
 using System.Text.Json.Nodes;
 using UotanStudio.Compress;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
 
@@ -35,12 +37,12 @@ internal sealed partial class DzFormatHandler
             DzBuilder.ValidateChunkHeader(chunkHeader);
             if (chunk.Header.DataSize < 4)
             {
-                throw new InvalidDataException("Truncated DZ compressed chunk.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Truncated DZ compressed chunk."), FirmwareErrorCodes.UnsupportedFormat);
             }
             source.ReadExactly(magic);
             var compression = magic.AsSpan().SequenceEqual(ZstdMagic) ? "zstd"
                 : (magic[0] & 15) == 8 && ((magic[0] << 8) | magic[1]) % 31 == 0 ? "zlib"
-                : throw new InvalidDataException("Unsupported DZ compression.");
+                : throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported DZ compression."), FirmwareErrorCodes.UnsupportedFormat);
             chunks.Add((JsonNode)new JsonObject
             {
                 ["header"] = Convert.ToBase64String(chunkHeader),
@@ -60,14 +62,14 @@ internal sealed partial class DzFormatHandler
         if (config["version"]?.GetValue<int>() != 1 || config["chunks"] is not JsonArray entries
             || entries.Count is < 1 or > DzBuilder.MaximumChunks)
         {
-            throw new InvalidDataException("Invalid DZ reconstruction metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DZ reconstruction metadata."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var fileHeader = DecodeDzHeader(config["header"]);
         var chunks = new DzChunkSource[entries.Count];
         for (var index = 0; index < entries.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            var entry = entries[index] ?? throw new InvalidDataException("Missing DZ entry.");
+            var entry = entries[index] ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing DZ entry."), FirmwareErrorCodes.UnsupportedFormat);
             var header = DecodeDzHeader(entry["header"]);
             var name = DzBuilder.ValidateChunkHeader(header);
             var compression = entry["compression"]?.GetValue<string>() switch
@@ -81,7 +83,7 @@ internal sealed partial class DzFormatHandler
         var metadataPath = RepackMetadata.ResolveActualMetadataPath(inputPath);
         if (string.Equals(Path.GetFullPath(outputPath), metadataPath, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("DZ output cannot replace its metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DZ output cannot replace its metadata."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var blockSize = config["logicalBlockSize"]?.GetValue<int>();
         DzBuilder.Write(fileHeader, chunks, outputPath, blockSize, token);
@@ -94,12 +96,12 @@ internal sealed partial class DzFormatHandler
         var encoded = node?.GetValue<string>();
         if (encoded?.Length != 684)
         {
-            throw new InvalidDataException("Missing or oversized DZ header metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Missing or oversized DZ header metadata."), FirmwareErrorCodes.UnsupportedFormat);
         }
         var decoded = Convert.FromBase64String(encoded);
         if (decoded.Length != 512)
         {
-            throw new InvalidDataException("Invalid DZ header metadata length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DZ header metadata length."), FirmwareErrorCodes.UnsupportedFormat);
         }
         return decoded;
     }

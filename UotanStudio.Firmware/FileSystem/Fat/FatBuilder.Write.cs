@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.FileSystem.Fat;
 
@@ -240,7 +242,7 @@ public static partial class FatBuilder
                 var position = cluster + cluster / 2;
                 if (position + 1 >= fat.Length)
                 {
-                    throw new InvalidDataException("The FAT12 allocation table cannot address the planned cluster.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The FAT12 allocation table cannot address the planned cluster."), FirmwareErrorCodes.FileSystemCorrupted);
                 }
 
                 if ((cluster & 1) == 0)
@@ -258,7 +260,7 @@ public static partial class FatBuilder
             case FatVariant.Fat16:
                 if ((long)cluster * 2 + 2 > fat.Length)
                 {
-                    throw new InvalidDataException("The FAT16 allocation table cannot address the planned cluster.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The FAT16 allocation table cannot address the planned cluster."), FirmwareErrorCodes.FileSystemCorrupted);
                 }
 
                 BinaryPrimitives.WriteUInt16LittleEndian(fat.AsSpan(cluster * 2, 2), (ushort)value);
@@ -266,7 +268,7 @@ public static partial class FatBuilder
             default:
                 if ((long)cluster * 4 + 4 > fat.Length)
                 {
-                    throw new InvalidDataException("The FAT32 allocation table cannot address the planned cluster.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The FAT32 allocation table cannot address the planned cluster."), FirmwareErrorCodes.FileSystemCorrupted);
                 }
 
                 BinaryPrimitives.WriteUInt32LittleEndian(fat.AsSpan(cluster * 4, 4), (uint)value);

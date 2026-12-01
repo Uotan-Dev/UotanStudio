@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Gpt;
 
@@ -184,7 +186,7 @@ public sealed class GptFormatHandler : IFormatHandler, IFormatProbeHints
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         var path = Path.GetFullPath(filePath);
         var blockSize = DetectBlockSize(path)
-            ?? throw new InvalidDataException("No EFI PART header was found at a supported block alignment.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("No EFI PART header was found at a supported block alignment."), FirmwareErrorCodes.FileSystemCorrupted);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var blockCount = (ulong)(stream.Length / blockSize);
         return GptReader.Read(stream, blockSize, blockCount, cancellationToken);

@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Meizu.Mpk;
 
@@ -98,7 +100,7 @@ internal static class MpkFormat
             cancellationToken.ThrowIfCancellationRequested();
             if (input.Length < HeaderSize)
             {
-                throw new InvalidDataException("The MPK header is truncated.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The MPK header is truncated."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var header = new byte[HeaderSize];
@@ -106,7 +108,7 @@ internal static class MpkFormat
             input.ReadExactly(header, 0, HeaderSize);
             if (!header.AsSpan(0, 4).SequenceEqual(ArchiveMagic))
             {
-                throw new InvalidDataException("The MPK archive magic does not match \"!MPK\".");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The MPK archive magic does not match \"!MPK\"."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var version = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4));
@@ -124,7 +126,7 @@ internal static class MpkFormat
             var tableEnd = checked((long)HeaderSize + (long)count * EntryRecordSize);
             if (tableEnd > input.Length)
             {
-                throw new InvalidDataException("The MPK entry table exceeds the file.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The MPK entry table exceeds the file."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var entries = new List<MpkEntry>(count);

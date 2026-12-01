@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.Patching;
 
 /// <summary>
@@ -140,12 +143,12 @@ public static class FileContextPatch
         ArgumentException.ThrowIfNullOrWhiteSpace(mountPrefix);
         ArgumentException.ThrowIfNullOrWhiteSpace(partition);
         if (partition.Length > 64 || partition.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '_' and not '-'))
-            throw new InvalidDataException("Rebase partition name must use letters, digits, '_' or '-'.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Rebase partition name must use letters, digits, '_' or '-'."), FirmwareErrorCodes.PatchingCorrupted);
         var trimmed = mountPrefix.TrimEnd('/');
         if (!trimmed.StartsWith('/') || trimmed.Length > 4096
             || trimmed.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '_' and not '-' and not '.' and not '/'))
         {
-            throw new InvalidDataException("Mount prefix must be a literal absolute path without regex metacharacters.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Mount prefix must be a literal absolute path without regex metacharacters."), FirmwareErrorCodes.PatchingCorrupted);
         }
 
         return (trimmed.Length == 1 ? "" : trimmed) + "/" + partition;
@@ -174,7 +177,7 @@ public static class FileContextPatch
         {
             if (text.Substring(range.Start, range.Length) != context)
             {
-                throw new InvalidDataException("The existing file context rule has a different label.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The existing file context rule has a different label."), FirmwareErrorCodes.PatchingCorrupted);
             }
             return new TextPatchResult(text, 1, false);
         }
@@ -183,7 +186,7 @@ public static class FileContextPatch
         var rule = expression + " " + (fileKind.Length == 0 ? "" : fileKind + " ") + context;
         if ((long)text.Length + separator.Length + rule.Length + newline.Length > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("File contexts output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("File contexts output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var result = text + separator + rule + newline;
         Read(result, expression, fileKind, token);
@@ -213,12 +216,12 @@ public static class FileContextPatch
         var range = Select(text, expression, fileKind, token, true);
         if (range.Length == 0)
         {
-            if (checkOldValue) { throw new InvalidDataException("Expected file context rule is missing."); }
+            if (checkOldValue) { throw ErrorCodeTag.Tag(new InvalidDataException("Expected file context rule is missing."), FirmwareErrorCodes.PatchingCorrupted); }
             return new TextPatchResult(text, 0, false);
         }
         if (checkOldValue && text.Substring(range.Start, range.Length) != expectedOldValue)
         {
-            throw new InvalidDataException("File context does not match the expected old value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("File context does not match the expected old value."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var start = text.LastIndexOf('\n', range.Start) + 1;
         var end = text.IndexOf('\n', range.Start + range.Length);
@@ -267,11 +270,11 @@ public static class FileContextPatch
         ValidateContext(context);
         var range = Select(text, expression, fileKind, token);
         var old = text.Substring(range.Start, range.Length);
-        if (checkOldValue && old != expectedOldValue) { throw new InvalidDataException("File context does not match the expected old value."); }
+        if (checkOldValue && old != expectedOldValue) { throw ErrorCodeTag.Tag(new InvalidDataException("File context does not match the expected old value."), FirmwareErrorCodes.PatchingCorrupted); }
         if (old == context) { return new TextPatchResult(text, 1, false); }
         if ((long)text.Length - range.Length + context.Length > TextPatch.MaxCharacters)
         {
-            throw new InvalidDataException("File contexts output exceeds the configuration limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("File contexts output exceeds the configuration limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var result = text[..range.Start] + context + text[(range.Start + range.Length)..];
         Read(result, expression, fileKind, token);
@@ -285,7 +288,7 @@ public static class FileContextPatch
         if (expression.Length is < 1 or > 16384 || expression.Any(char.IsWhiteSpace) || expression.Contains('\0')
             || !expression.StartsWith('/') || text.Contains('\0'))
         {
-            throw new InvalidDataException("Use a literal absolute-path expression without whitespace or NUL.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Use a literal absolute-path expression without whitespace or NUL."), FirmwareErrorCodes.PatchingCorrupted);
         }
         ValidateKind(fileKind);
         (int Start, int Length)? selected = null;
@@ -320,7 +323,7 @@ public static class FileContextPatch
                 if (!Field(0).StartsWith('/')) { throw new PatchingCorruptedException("File context expression must begin with a slash."); }
                 if (Field(0) == expression && kind == fileKind)
                 {
-                    if (selected is not null) { throw new InvalidDataException("Duplicate file context rule identities are ambiguous."); }
+                    if (selected is not null) { throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate file context rule identities are ambiguous."), FirmwareErrorCodes.PatchingCorrupted); }
                     selected = fields[^1];
                 }
             }

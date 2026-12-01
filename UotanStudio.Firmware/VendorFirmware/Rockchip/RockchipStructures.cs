@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Rockchip;
 
@@ -103,7 +105,7 @@ public sealed class RkFwHeader
     public byte[] ToBytes()
     {
         if (Tag != MagicRkfw || HeaderSize < StructSize || ReleaseTime.Length != 7 || Reserved.Length != 61)
-            throw new InvalidDataException("Invalid RKFW header fields.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid RKFW header fields."), FirmwareErrorCodes.UnsupportedFormat);
         var data = new byte[HeaderSize];
         BinaryPrimitives.WriteUInt32LittleEndian(data, Tag);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), HeaderSize);

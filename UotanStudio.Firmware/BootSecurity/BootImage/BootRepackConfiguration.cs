@@ -1,12 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.Avb;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage;
 
@@ -42,7 +44,7 @@ internal sealed class BootRepackConfiguration
             parser.ParseFile(path);
             configuration = new() { Magic = "VNDRBOOT", VendorHeader = parser.Header, RamdiskTable = [.. parser.RamdiskTable] };
         }
-        else throw new InvalidDataException("Unsupported boot image magic.");
+        else throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported boot image magic."), FirmwareErrorCodes.SignatureInvalid);
         if (AvbFooter.TryReadFile(path) is { } footer)
             configuration.Footer = new AvbFooterState
             {
@@ -89,9 +91,9 @@ internal sealed class BootRepackConfiguration
     {
         var metadata = RepackMetadata.Read(directory, context);
         if (metadata?.FormatName != new BootImageFormatHandler().FormatName)
-            throw new InvalidDataException("Missing Boot repack metadata.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Missing Boot repack metadata."), FirmwareErrorCodes.SignatureInvalid);
         var configuration = metadata.Configuration.Deserialize(BootRepackJsonContext.Default.BootRepackConfiguration)
-            ?? throw new InvalidDataException("Missing Boot configuration.");
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing Boot configuration."), FirmwareErrorCodes.SignatureInvalid);
         var allowUnsignedAvb = RepackMetadata.PackingOverrides is { } overrides
             && overrides.TryGetValue(AllowUnsignedAvbRepackKey, out var value)
             && string.Equals(value, "1", StringComparison.Ordinal);
@@ -109,7 +111,7 @@ internal sealed class BootRepackConfiguration
         {
             if (metadata.Configuration["header"]?["headerVersion"] is null
                 || header.HeaderVersion is < BootImageVersion.V0 or > BootImageVersion.V4)
-                throw new InvalidDataException("Unsupported boot header version.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported boot header version."), FirmwareErrorCodes.SignatureInvalid);
             if (header.HeaderVersion >= BootImageVersion.V3)
                 ValidateV3V4HeaderGeometry(header);
             var role = BootImageRoleResolver.Detect(header.HeaderVersion, header.KernelSize, header.RamdiskSize,
@@ -134,7 +136,7 @@ internal sealed class BootRepackConfiguration
                 || (vendor.PageSize & (vendor.PageSize - 1)) != 0 || vendor.VendorHeaderSize > 65536
                 || configuration.RamdiskTable is null || configuration.RamdiskTable.Count > 65536
                 || configuration.RamdiskTable.Any(e => e is null || e.RamdiskBoardId is not { Length: 16 }))
-                throw new InvalidDataException("Invalid vendor boot configuration.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid vendor boot configuration."), FirmwareErrorCodes.SignatureInvalid);
             files.Add("VendorRamdisk", "vendor_ramdisk", vendor.VendorRamdiskSize);
             files.Add("Dtb", "dtb", vendor.DtbSize);
             files.Add("Bootconfig", "bootconfig", vendor.VendorBootconfigSize);
@@ -146,7 +148,7 @@ internal sealed class BootRepackConfiguration
             packer.RamdiskTable.AddRange(configuration.RamdiskTable);
             pack = packer.PackToStream;
         }
-        else throw new InvalidDataException("Invalid boot configuration magic or header.");
+        else throw ErrorCodeTag.Tag(new InvalidDataException("Invalid boot configuration magic or header."), FirmwareErrorCodes.SignatureInvalid);
         FileExtraction.WriteAtomic(outputPath, output =>
         {
             cancellationToken.ThrowIfCancellationRequested();

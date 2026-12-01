@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage.Components;
@@ -25,7 +27,7 @@ internal sealed class BootComponentFiles(string directory, string outputPath, Ca
         }
         var input = File.OpenRead(path);
         _inputs.Add(key, input);
-        if (input.Length > uint.MaxValue) throw new InvalidDataException("Boot component exceeds its 32-bit size field.");
+        if (input.Length > uint.MaxValue) throw ErrorCodeTag.Tag(new InvalidDataException("Boot component exceeds its 32-bit size field."), FirmwareErrorCodes.SignatureInvalid);
     }
 
     internal long Length(string key) => _inputs[key]?.Length ?? 0;

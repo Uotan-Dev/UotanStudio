@@ -1,4 +1,6 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;
 
@@ -170,9 +172,9 @@ internal static class TransferListParser
     public static TransferList Parse(TextReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
-        string RequiredLine() => reader.ReadLine()?.Trim() ?? throw new InvalidDataException("Truncated transfer-list header.");
+        string RequiredLine() => reader.ReadLine()?.Trim() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Truncated transfer-list header."), FirmwareErrorCodes.PayloadCorrupted);
         var version = checked((int)Number(RequiredLine()));
-        if (version is < 1 or > 4) throw new InvalidDataException("Unsupported transfer-list version.");
+        if (version is < 1 or > 4) throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported transfer-list version."), FirmwareErrorCodes.PayloadCorrupted);
         var blocks = Number(RequiredLine());
         var stashEntries = version >= 2 ? checked((int)Number(RequiredLine())) : 0;
         var stashBlocks = version >= 2 ? Number(RequiredLine()) : 0;
@@ -234,14 +236,14 @@ internal static class TransferListParser
         {
             var reference = Next().Split(':', 2);
             if (reference.Length != 2 || !stashes.TryAdd(reference[0], Ranges(reference[1])))
-                throw new InvalidDataException("Invalid or duplicate stash reference.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or duplicate stash reference."), FirmwareErrorCodes.PayloadCorrupted);
         }
-        if (Count(locations) != Count(source)) throw new InvalidDataException("Source locations do not match source blocks.");
+        if (Count(locations) != Count(source)) throw ErrorCodeTag.Tag(new InvalidDataException("Source locations do not match source blocks."), FirmwareErrorCodes.PayloadCorrupted);
         var coverage = locations.Concat(stashes.Values.SelectMany(value => value)).OrderBy(range => range.Start).ToArray();
         long covered = 0;
         foreach (var range in coverage)
-        { if (range.Start != covered) throw new InvalidDataException("Source buffer has overlapping or missing ranges."); covered = range.End; }
-        if (covered != sourceCount) throw new InvalidDataException("Source buffer does not match its declared block count.");
+        { if (range.Start != covered) throw ErrorCodeTag.Tag(new InvalidDataException("Source buffer has overlapping or missing ranges."), FirmwareErrorCodes.PayloadCorrupted); covered = range.End; }
+        if (covered != sourceCount) throw ErrorCodeTag.Tag(new InvalidDataException("Source buffer does not match its declared block count."), FirmwareErrorCodes.PayloadCorrupted);
         return new(kind, target, sourceRanges: source)
         {
             SourceBlockCount = sourceCount,
@@ -256,7 +258,7 @@ internal static class TransferListParser
 
     private static string Hash(string value)
     {
-        if (value.Length != 40 || !value.All(Uri.IsHexDigit)) throw new InvalidDataException("Invalid transfer-list SHA-1.");
+        if (value.Length != 40 || !value.All(Uri.IsHexDigit)) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid transfer-list SHA-1."), FirmwareErrorCodes.PayloadCorrupted);
         return value;
     }
     private static long Number(string token) => long.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
@@ -267,13 +269,13 @@ internal static class TransferListParser
         var fields = token.Split(',');
         var endpoints = Number(fields[0]);
         if (endpoints == 0 || (endpoints & 1) != 0 || endpoints != fields.Length - 1)
-            throw new InvalidDataException("Range set must declare its even endpoint count.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Range set must declare its even endpoint count."), FirmwareErrorCodes.PayloadCorrupted);
         var ranges = new List<BlockRange>(fields.Length / 2);
         long previousEnd = -1;
         for (var i = 1; i < fields.Length; i += 2)
         {
             var start = Number(fields[i]); var end = Number(fields[i + 1]);
-            if (end <= start || start < previousEnd) throw new InvalidDataException("Invalid or overlapping transfer range.");
+            if (end <= start || start < previousEnd) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or overlapping transfer range."), FirmwareErrorCodes.PayloadCorrupted);
             ranges.Add(new(start, end)); previousEnd = end;
         }
         return ranges;

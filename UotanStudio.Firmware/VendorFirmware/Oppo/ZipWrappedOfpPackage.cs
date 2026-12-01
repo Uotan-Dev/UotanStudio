@@ -1,5 +1,7 @@
 using UotanStudio.Compress.Zip;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
@@ -212,7 +214,7 @@ internal sealed class ZipWrappedOfpPackage
                     using var entryStream = entry.Open();
                     StreamCopy.CopyExactly(entryStream, output, entry.Length, cancellationToken);
                     if (entryStream.ReadByte() != -1)
-                        throw new InvalidDataException("ZIP entry exceeds its declared length.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("ZIP entry exceeds its declared length."), FirmwareErrorCodes.UnsupportedFormat);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
             }

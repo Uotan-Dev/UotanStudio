@@ -1,4 +1,6 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek.Preloader;
 
@@ -66,7 +68,7 @@ public static class MtkPreloaderPatchService
             var moveLength = size - MtkPreloaderConstants.TrailerReserve - codeOffset;
             if (moveLength <= 0)
             {
-                throw new InvalidDataException("The preloader code range is empty.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The preloader code range is empty."), FirmwareErrorCodes.UnsupportedFormat);
             }
 
             var flagBytes = new byte[MtkPreloaderConstants.FlagBlockLength];

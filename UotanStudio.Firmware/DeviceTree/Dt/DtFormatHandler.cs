@@ -1,5 +1,7 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Firmware.Diagnostics;
 using DtTree = UotanStudio.Firmware.DeviceTree.Dt.DeviceTree;
 
 namespace UotanStudio.Firmware.DeviceTree.Dt;
@@ -226,7 +228,7 @@ public sealed class DtFormatHandler : IFormatHandler, IRepackMetadataProvider
     private static byte[] ReadDtb(Stream input)
     {
         if (input.Length > DtboFormat.DefaultMaximumDecompressedBytes)
-            throw new InvalidDataException("DTB exceeds the 256 MiB metadata limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("DTB exceeds the 256 MiB metadata limit."), FirmwareErrorCodes.Truncated);
         input.Position = 0;
         var bytes = new byte[checked((int)input.Length)];
         input.ReadExactly(bytes);

@@ -224,19 +224,19 @@ public sealed class MbrTable
         ArgumentNullException.ThrowIfNull(entries);
         if (entries.Count == 0)
         {
-            throw new ArgumentException("MBR requires at least one partition. MBR 至少需要一个分区。", nameof(entries));
+            throw new ArgumentException("MBR requires at least one partition.", nameof(entries));
         }
 
         if (entries.Count > MaxEbrDepth + MaxPrimaryPartitions)
         {
-            throw new ArgumentException($"MBR partition count {entries.Count} is too large. MBR 分区数量过多。", nameof(entries));
+            throw new ArgumentException($"MBR partition count {entries.Count} is too large.", nameof(entries));
         }
 
         foreach (var entry in entries)
         {
             if (entry.SizeSectors == 0)
             {
-                throw new ArgumentException($"MBR partition '{entry.Name}' has zero size. MBR 分区大小不能为零。", nameof(entries));
+                throw new ArgumentException($"MBR partition '{entry.Name}' has zero size.", nameof(entries));
             }
 
             if (entry.StartSector > uint.MaxValue || entry.SizeSectors > uint.MaxValue)
@@ -271,7 +271,7 @@ public sealed class MbrTable
                 var entry = entries[primaryCount + i];
                 if (entry.StartSector == 0)
                 {
-                    throw new ArgumentException($"Logical partition '{entry.Name}' must start at LBA ≥ 1. 逻辑分区起始 LBA 必须 ≥ 1。", nameof(entries));
+                    throw new ArgumentException($"Logical partition '{entry.Name}' must start at LBA ≥ 1.", nameof(entries));
                 }
 
                 if (i + 1 < logicalCount)
@@ -343,7 +343,7 @@ public sealed class MbrTable
         ArgumentNullException.ThrowIfNull(image);
         if (image.Length < SectorSize || !HasSignature(image))
         {
-            throw new ArgumentException("Missing MBR signature (0x55AA). 缺少 MBR 签名。", nameof(image));
+            throw new ArgumentException("Missing MBR signature (0x55AA).", nameof(image));
         }
 
         var diskSignature = BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(DiskSignatureOffset));

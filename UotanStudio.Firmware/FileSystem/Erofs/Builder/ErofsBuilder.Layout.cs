@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.FileSystem.Erofs.Models;
 using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
 using UotanStudio.Hash.Digests;
@@ -3116,7 +3118,7 @@ public sealed partial class ErofsBuilder
             if (ExtraDevices > 0)
             {
                 var descriptors = Options.ExtraDeviceImages
-                    ?? throw new NotSupportedException("EROFS multi-device output requires ExtraDeviceImages descriptors.");
+                    ?? throw ErrorCodeTag.Tag(new NotSupportedException("EROFS multi-device output requires ExtraDeviceImages descriptors."), FirmwareErrorCodes.FileSystemCorrupted);
                 var slotBuffer = new byte[ErofsDeviceSlot.Size];
                 var uniAddresses = ResolveDeviceUniAddresses(totalBlocks, descriptors);
                 for (var i = 0; i < ExtraDevices; i++)

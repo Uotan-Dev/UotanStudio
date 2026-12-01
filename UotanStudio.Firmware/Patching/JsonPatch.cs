@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 
@@ -106,7 +108,7 @@ public static class JsonPatch
         }
         if (checkOldValue && (!exists || !JsonNode.DeepEquals(current, expected)))
         {
-            throw new InvalidDataException("The JSON value does not match the expected old value.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The JSON value does not match the expected old value."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (delete && segments.Length == 0)
         {
@@ -118,7 +120,7 @@ public static class JsonPatch
         }
         if (!exists && !allowCreate)
         {
-            throw new InvalidDataException("The JSON value is missing; creation is disabled.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The JSON value is missing; creation is disabled."), FirmwareErrorCodes.PatchingCorrupted);
         }
         if (segments.Length == 0)
         {
@@ -129,7 +131,7 @@ public static class JsonPatch
             var (parentExists, parent) = Resolve(root, segments[..^1]);
             if (!parentExists || parent is not JsonObject && parent is not JsonArray)
             {
-                throw new InvalidDataException("The JSON pointer parent must be an existing object or array.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("The JSON pointer parent must be an existing object or array."), FirmwareErrorCodes.PatchingCorrupted);
             }
             var key = segments[^1];
             if (parent is JsonObject obj)
@@ -147,12 +149,12 @@ public static class JsonPatch
             {
                 if (delete && !checkOldValue)
                 {
-                    throw new InvalidDataException("Deleting a JSON array element requires an expected old value.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Deleting a JSON array element requires an expected old value."), FirmwareErrorCodes.PatchingCorrupted);
                 }
                 var index = ArrayIndex(key);
                 if (index >= array.Count)
                 {
-                    throw new InvalidDataException("JSON array edits require an existing index.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("JSON array edits require an existing index."), FirmwareErrorCodes.PatchingCorrupted);
                 }
                 if (delete)
                 {
@@ -193,7 +195,7 @@ public static class JsonPatch
             {
                 if (!keys.Add(property.Name))
                 {
-                    throw new InvalidDataException("Duplicate JSON object keys are ambiguous.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate JSON object keys are ambiguous."), FirmwareErrorCodes.PatchingCorrupted);
                 }
                 Validate(property.Value, ref count, token);
             }
@@ -216,12 +218,12 @@ public static class JsonPatch
         }
         if (pointer.Length > 16_384 || pointer[0] != '/')
         {
-            throw new InvalidDataException("A JSON pointer must be empty or begin with '/', within the length limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("A JSON pointer must be empty or begin with '/', within the length limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         var segments = pointer[1..].Split('/');
         if (segments.Length > MaxDepth)
         {
-            throw new InvalidDataException("JSON pointer exceeds the depth limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("JSON pointer exceeds the depth limit."), FirmwareErrorCodes.PatchingCorrupted);
         }
         for (var index = 0; index < segments.Length; index++)
         {
@@ -230,7 +232,7 @@ public static class JsonPatch
             {
                 if (segment[offset] == '~' && (++offset == segment.Length || segment[offset] is not '0' and not '1'))
                 {
-                    throw new InvalidDataException("Invalid JSON pointer escape; use ~0 or ~1.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Invalid JSON pointer escape; use ~0 or ~1."), FirmwareErrorCodes.PatchingCorrupted);
                 }
             }
             segments[index] = segment.Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
@@ -272,7 +274,7 @@ public static class JsonPatch
             || !segment.All(char.IsAsciiDigit)
             || !int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
         {
-            throw new InvalidDataException("JSON array indices must be nonnegative decimal integers without leading zeros.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("JSON array indices must be nonnegative decimal integers without leading zeros."), FirmwareErrorCodes.PatchingCorrupted);
         }
         return index;
     }
@@ -316,7 +318,7 @@ public static class JsonPatch
             token.ThrowIfCancellationRequested();
             if (Length + buffer.Length > TextPatch.MaxCharacters * 4L)
             {
-                throw new InvalidDataException("Serialized JSON exceeds the byte limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Serialized JSON exceeds the byte limit."), FirmwareErrorCodes.PatchingCorrupted);
             }
             _buffer.Write(buffer);
         }

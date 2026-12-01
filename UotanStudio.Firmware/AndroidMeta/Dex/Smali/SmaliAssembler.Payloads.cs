@@ -1,4 +1,6 @@
 using System.Globalization;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -60,7 +62,7 @@ public static partial class SmaliAssembler
                     {
                         if (payload.Cases[i - 1].Key == payload.Cases[i].Key)
                         {
-                            throw new FormatException("A sparse-switch payload contains a duplicate key.");
+                            throw ErrorCodeTag.Tag(new FormatException("A sparse-switch payload contains a duplicate key."), FirmwareErrorCodes.EntryInvalid);
                         }
                     }
                 }
@@ -74,14 +76,14 @@ public static partial class SmaliAssembler
             }
             if (payload.Cases.Count == ushort.MaxValue)
             {
-                throw new FormatException("A switch payload cannot exceed 65535 cases.");
+                throw ErrorCodeTag.Tag(new FormatException("A switch payload cannot exceed 65535 cases."), FirmwareErrorCodes.EntryInvalid);
             }
             if (payload.Kind == "packed-switch")
             {
                 var key = (long)payload.Argument + payload.Cases.Count;
                 if (key > int.MaxValue)
                 {
-                    throw new FormatException("The packed-switch key range overflows a signed 32-bit integer.");
+                    throw ErrorCodeTag.Tag(new FormatException("The packed-switch key range overflows a signed 32-bit integer."), FirmwareErrorCodes.EntryInvalid);
                 }
                 payload.Cases.Add(ParseSwitchCase(payload, (int)key, line));
                 return true;
@@ -89,7 +91,7 @@ public static partial class SmaliAssembler
             var arrow = line.IndexOf("->", StringComparison.Ordinal);
             if (arrow < 0)
             {
-                throw new FormatException("A sparse-switch entry requires a key and a target label.");
+                throw ErrorCodeTag.Tag(new FormatException("A sparse-switch entry requires a key and a target label."), FirmwareErrorCodes.EntryInvalid);
             }
             payload.Cases.Add(ParseSwitchCase(payload, PayloadKey(line[..arrow].Trim()), line[(arrow + 2)..].Trim()));
             return true;
@@ -104,12 +106,12 @@ public static partial class SmaliAssembler
         var kind = rawOffsets ? parts[0][1..^4] : parts[0][1..];
         if (parts.Length != (kind == "sparse-switch" ? 1 : 2))
         {
-            throw new FormatException("Invalid payload declaration.");
+            throw ErrorCodeTag.Tag(new FormatException("Invalid payload declaration."), FirmwareErrorCodes.EntryInvalid);
         }
         var argument = kind == "sparse-switch" ? 0 : PayloadKey(parts[1]);
         if (kind == "array-data" && argument is not (1 or 2 or 4 or 8))
         {
-            throw new FormatException("An array-data element width must be 1, 2, 4 or 8 bytes.");
+            throw ErrorCodeTag.Tag(new FormatException("An array-data element width must be 1, 2, 4 or 8 bytes."), FirmwareErrorCodes.EntryInvalid);
         }
         state.OpenPayload = new PayloadBlock(kind, argument, rawOffsets);
         state.Payloads.Add(state.Lines.Count, state.OpenPayload);
@@ -125,7 +127,7 @@ public static partial class SmaliAssembler
         }
         if (!int.TryParse(target, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var offset))
         {
-            throw new FormatException("A raw switch target requires a signed 32-bit decimal code-unit offset.");
+            throw ErrorCodeTag.Tag(new FormatException("A raw switch target requires a signed 32-bit decimal code-unit offset."), FirmwareErrorCodes.EntryInvalid);
         }
         return new SwitchCase(key, null, offset);
     }
@@ -183,7 +185,7 @@ public static partial class SmaliAssembler
                 {
                     if (entry.Args.Length != 2)
                     {
-                        throw new FormatException("const-string requires a register and a string literal.");
+                        throw ErrorCodeTag.Tag(new FormatException("const-string requires a register and a string literal."), FirmwareErrorCodes.EntryInvalid);
                     }
                     if (stringIndex(entry.Args[1]) > ushort.MaxValue)
                     {
@@ -297,12 +299,12 @@ public static partial class SmaliAssembler
             }
             if (entry.Args.Length != count)
             {
-                throw new FormatException("Invalid branch operand count.");
+                throw ErrorCodeTag.Tag(new FormatException("Invalid branch operand count."), FirmwareErrorCodes.EntryInvalid);
             }
             var target = ResolveAddress(entry.Args[^1], entry.Address, layout);
             if (!layout.Instructions.Contains(target) || target == entry.Address && format != InstructionFormat.Format30t)
             {
-                throw new FormatException("A branch must target an executable instruction and use a permitted nonzero offset.");
+                throw ErrorCodeTag.Tag(new FormatException("A branch must target an executable instruction and use a permitted nonzero offset."), FirmwareErrorCodes.EntryInvalid);
             }
         }
     }
@@ -319,13 +321,13 @@ public static partial class SmaliAssembler
             }
             if (entry.Args.Length != 2)
             {
-                throw new FormatException("A payload instruction requires a register and a target.");
+                throw ErrorCodeTag.Tag(new FormatException("A payload instruction requires a register and a target."), FirmwareErrorCodes.EntryInvalid);
             }
             var target = ResolveAddress(entry.Args[1], entry.Address, layout);
             var kind = entry.Opcode switch { 0x26 => "array-data", 0x2b => "packed-switch", _ => "sparse-switch" };
             if (!payloads.TryGetValue(target, out var payload) || payload.Kind != kind)
             {
-                throw new FormatException("The instruction does not reference a payload of the required kind.");
+                throw ErrorCodeTag.Tag(new FormatException("The instruction does not reference a payload of the required kind."), FirmwareErrorCodes.EntryInvalid);
             }
             if (kind != "array-data" && !result.Owners.TryAdd(target, entry.Address))
             {
@@ -348,7 +350,7 @@ public static partial class SmaliAssembler
         {
             if (payload.Kind != "array-data" && !payload.RawOffsets && !result.Owners.ContainsKey(address))
             {
-                throw new FormatException("A switch payload requires a referring switch instruction.");
+                throw ErrorCodeTag.Tag(new FormatException("A switch payload requires a referring switch instruction."), FirmwareErrorCodes.EntryInvalid);
             }
         }
         return result;
@@ -367,7 +369,7 @@ public static partial class SmaliAssembler
         var relative = ParseNumber(operand);
         if (relative < int.MinValue || relative > int.MaxValue || (long)origin + relative is < 0 or > int.MaxValue)
         {
-            throw new FormatException("A branch offset exceeds the method address range.");
+            throw ErrorCodeTag.Tag(new FormatException("A branch offset exceeds the method address range."), FirmwareErrorCodes.EntryInvalid);
         }
         return origin + (int)relative;
     }
@@ -424,7 +426,7 @@ public static partial class SmaliAssembler
             {
                 if (!payload.RawOffsets)
                 {
-                    throw new FormatException("A label-based switch payload requires a referring instruction.");
+                    throw ErrorCodeTag.Tag(new FormatException("A label-based switch payload requires a referring instruction."), FirmwareErrorCodes.EntryInvalid);
                 }
                 Int32(item.Offset);
                 continue;
@@ -432,7 +434,7 @@ public static partial class SmaliAssembler
             var target = payload.RawOffsets ? (long)origin + item.Offset : ResolveAddress(item.Target!, origin, layout);
             if (target is < 0 or > int.MaxValue || !layout.Instructions.Contains((int)target))
             {
-                throw new FormatException("A switch case must target an executable instruction.");
+                throw ErrorCodeTag.Tag(new FormatException("A switch case must target an executable instruction."), FirmwareErrorCodes.EntryInvalid);
             }
             Int32(checked((int)(target - origin)));
         }

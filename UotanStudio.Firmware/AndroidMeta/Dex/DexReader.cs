@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex;
 
@@ -450,7 +452,7 @@ internal static class DexReader
                 var size = Leb128.ReadUleb128(data, ref p);
                 if (size > (uint)(data.Length - p))
                 {
-                    throw new InvalidDataException("The static value count exceeds the remaining input.");
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The static value count exceeds the remaining input."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var values = new List<EncodedValue>(PreallocatedCapacity(size));
                 for (var j = 0; j < size; j++)
@@ -483,7 +485,7 @@ internal static class DexReader
         if (staticFieldsSize > fieldBudget || instanceFieldsSize > fieldBudget
             || directMethodsSize > methodBudget || virtualMethodsSize > methodBudget)
         {
-            throw new InvalidDataException("The class_data member count exceeds the remaining input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The class_data member count exceeds the remaining input."), FirmwareErrorCodes.EntryInvalid);
         }
 
         cls.StaticFields.EnsureCapacity(PreallocatedCapacity(staticFieldsSize));
@@ -600,7 +602,7 @@ internal static class DexReader
         var handlerCount = Leb128.ReadUleb128(data, ref p);
         if (handlerCount > (uint)((data.Length - p) / 2))
         {
-            throw new InvalidDataException("The catch handler count exceeds the remaining input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The catch handler count exceeds the remaining input."), FirmwareErrorCodes.EntryInvalid);
         }
         var handlerByOffset = new Dictionary<int, int>(PreallocatedCapacity(handlerCount));
         for (var i = 0; i < handlerCount; i++)
@@ -805,13 +807,13 @@ internal static class DexReader
     {
         if (depth > 64)
         {
-            throw new InvalidDataException("Encoded annotation nesting exceeds 64.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Encoded annotation nesting exceeds 64."), FirmwareErrorCodes.EntryInvalid);
         }
         var typeIdx = checked((int)Leb128.ReadUleb128(data, ref offset));
         var size = Leb128.ReadUleb128(data, ref offset);
         if (size > (data.Length - offset) / 2)
         {
-            throw new InvalidDataException("The annotation element count exceeds the remaining input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The annotation element count exceeds the remaining input."), FirmwareErrorCodes.EntryInvalid);
         }
         var item = new AnnotationItem { TypeIndex = typeIdx };
         for (var i = 0; i < size; i++)
@@ -831,7 +833,7 @@ internal static class DexReader
     {
         if (depth > 64 || (uint)offset >= (uint)data.Length)
         {
-            throw new InvalidDataException("Encoded value nesting or offset exceeds the input bounds.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Encoded value nesting or offset exceeds the input bounds."), FirmwareErrorCodes.EntryInvalid);
         }
         var header = data[offset++];
 
@@ -846,7 +848,7 @@ internal static class DexReader
         };
         if (arg > maxArg)
         {
-            throw new InvalidDataException("The encoded value_arg exceeds its type's width.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The encoded value_arg exceeds its type's width."), FirmwareErrorCodes.EntryInvalid);
         }
 
         switch (type)
@@ -890,7 +892,7 @@ internal static class DexReader
                     var size = Leb128.ReadUleb128(data, ref offset);
                     if (size > data.Length - offset)
                     {
-                        throw new InvalidDataException("The encoded array count exceeds the remaining input.");
+                        throw ErrorCodeTag.Tag(new InvalidDataException("The encoded array count exceeds the remaining input."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var items = new EncodedValue[size];
                     for (var i = 0; i < size; i++)
@@ -918,7 +920,7 @@ internal static class DexReader
     {
         if (offset < 0 || byteCount < 1 || byteCount > 8 || offset > data.Length - byteCount)
         {
-            throw new InvalidDataException("An encoded scalar value exceeds the remaining input.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("An encoded scalar value exceeds the remaining input."), FirmwareErrorCodes.EntryInvalid);
         }
         ulong value = 0;
         for (var i = 0; i < byteCount; i++)

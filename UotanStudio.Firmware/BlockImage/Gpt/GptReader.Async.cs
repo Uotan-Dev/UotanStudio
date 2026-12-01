@@ -1,3 +1,6 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.BlockImage.Gpt;
 
 /// <summary>Fills an entire block-aligned buffer from the given absolute byte offset, or throws.
@@ -175,7 +178,7 @@ public static partial class GptReader
         if (primary.DiskId != backup.DiskId || primary.First != backup.First || primary.Last != backup.Last
             || primary.Count != backup.Count || primary.Size != backup.Size || primary.ArrayCrc != backup.ArrayCrc)
         {
-            throw new InvalidDataException("The primary and backup GPT headers disagree.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("The primary and backup GPT headers disagree."), FirmwareErrorCodes.FileSystemCorrupted);
         }
     }
 }

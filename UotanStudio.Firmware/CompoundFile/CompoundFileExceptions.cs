@@ -1,18 +1,44 @@
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
+
 namespace UotanStudio.Firmware.CompoundFile;
 
 /// <summary>
 /// Base type for compound file (OLE2/CFB) parsing and reading failures thrown by this library.
 /// <para>本库抛出的复合文档（OLE2/CFB）解析与读取失败的基类型。</para>
 /// </summary>
-public class CompoundFileException : Exception
+public class CompoundFileException : DiagnosticException
 {
+    /// <summary>
+    /// Initializes a new instance of the CompoundFileException class with a stable failure code and a specified error message.
+    /// <para>使用稳定失败码与指定错误消息初始化 CompoundFileException 类的新实例。</para>
+    /// </summary>
+    /// <param name="errorCode">The stable failure code. <para>稳定的失败码。</para></param>
+    /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
+    public CompoundFileException(ErrorCode errorCode, string message)
+        : base(errorCode, message)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the CompoundFileException class with a stable failure code, a specified error message and a reference to the inner exception that is the cause of this exception.
+    /// <para>使用稳定失败码、指定错误消息与内部异常初始化 CompoundFileException 类的新实例。</para>
+    /// </summary>
+    /// <param name="errorCode">The stable failure code. <para>稳定的失败码。</para></param>
+    /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
+    /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
+    public CompoundFileException(ErrorCode errorCode, string message, Exception? innerException)
+        : base(errorCode, message, innerException)
+    {
+    }
+
     /// <summary>
     /// Initializes a new instance of the CompoundFileException class with a specified error message.
     /// <para>使用指定的错误消息初始化 CompoundFileException 类的新实例。</para>
     /// </summary>
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     public CompoundFileException(string message)
-        : base(message)
+        : this(FirmwareErrorCodes.CompoundFileCorrupted, message)
     {
     }
 
@@ -23,7 +49,7 @@ public class CompoundFileException : Exception
     /// <param name="message">Error message describing the failure. <para>描述该失败的错误消息。</para></param>
     /// <param name="innerException">The exception that caused this failure. <para>导致此异常的内部异常。</para></param>
     public CompoundFileException(string message, Exception innerException)
-        : base(message, innerException)
+        : this(FirmwareErrorCodes.CompoundFileCorrupted, message, innerException)
     {
     }
 }
@@ -41,7 +67,7 @@ public class InvalidCompoundFileMagicException : CompoundFileException
     /// </summary>
     /// <param name="message">Error message describing the mismatch. <para>描述该不匹配的错误消息。</para></param>
     public InvalidCompoundFileMagicException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.CompoundFileCorrupted, message)
     {
     }
 }
@@ -87,7 +113,7 @@ public class CompoundFileCorruptedException : CompoundFileException
     /// </summary>
     /// <param name="message">Error message describing the structural defect. <para>描述该结构缺陷的错误消息。</para></param>
     public CompoundFileCorruptedException(string message)
-        : base(message)
+        : base(FirmwareErrorCodes.CompoundFileCorrupted, message)
     {
     }
 }

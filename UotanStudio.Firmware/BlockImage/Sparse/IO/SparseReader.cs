@@ -1,8 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.DataProviders;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
 using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32c;
 using UotanStudio.Hash.Crc32Ieee;
 
@@ -111,13 +113,13 @@ public static class SparseReader
 
         if (!sparseFile.Header.IsValid())
         {
-            throw new InvalidDataException("Invalid sparse header");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid sparse header"), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         if (sparseFile.Header.TotalChunks > maximumChunks
             || (ulong)sparseFile.Header.TotalBlocks * sparseFile.Header.BlockSize > (ulong)maximumExpandedLength)
         {
-            throw new InvalidDataException("Sparse image exceeds the supported chunk count or logical length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sparse image exceeds the supported chunk count or logical length."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         if (sparseFile.Header.FileHeaderSize > SparseFormat.SparseHeaderSize)
@@ -127,7 +129,7 @@ public static class SparseReader
 
         if (stream.CanSeek && sparseFile.Header.TotalChunks > (stream.Length - stream.Position) / sparseFile.Header.ChunkHeaderSize)
         {
-            throw new InvalidDataException("Sparse chunk headers exceed the remaining image length.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sparse chunk headers exceed the remaining image length."), FirmwareErrorCodes.FileSystemCorrupted);
         }
 
         var crc = 0u;
@@ -258,12 +260,12 @@ public static class SparseReader
             }
             if (currentBlock != sparseFile.Header.TotalBlocks)
             {
-                throw new InvalidDataException("Sparse chunks do not cover the declared total block count.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sparse chunks do not cover the declared total block count."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             if (validateCrc && sparseFile.Header.ImageChecksum != 0 &&
                 crc != sparseFile.Header.ImageChecksum)
             {
-                throw new InvalidDataException("Sparse header image checksum does not match the expanded data.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Sparse header image checksum does not match the expanded data."), FirmwareErrorCodes.FileSystemCorrupted);
             }
         }
         catch (Exception ex) when (ex is not InvalidDataException and not NotSupportedException and not OperationCanceledException)

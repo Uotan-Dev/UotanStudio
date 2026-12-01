@@ -1,4 +1,6 @@
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
@@ -27,7 +29,7 @@ public static partial class SmaliAssembler
                     var arrow = text.IndexOf("->", StringComparison.Ordinal);
                     if (arrow < 1)
                     {
-                        throw new FormatException("A member reference must contain its declaring type and '->'.");
+                        throw ErrorCodeTag.Tag(new FormatException("A member reference must contain its declaring type and '->'."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var owner = SmaliTypes.Single(text[..arrow], allowVoid: false);
                     // Dalvik permits member references on array types: every array is an Object, so invocations such
@@ -35,7 +37,7 @@ public static partial class SmaliAssembler
                     // primitive or void owner is genuinely invalid.
                     if (owner[0] != 'L' && owner[0] != '[')
                     {
-                        throw new FormatException("A member's declaring type must be a class or an array type.");
+                        throw ErrorCodeTag.Tag(new FormatException("A member's declaring type must be a class or an array type."), FirmwareErrorCodes.EntryInvalid);
                     }
                     var member = text[(arrow + 2)..];
                     if (kind == RefKind.Field)
@@ -43,7 +45,7 @@ public static partial class SmaliAssembler
                         var colon = member.IndexOf(':');
                         if (colon < 1)
                         {
-                            throw new FormatException("A field reference must contain its name and type.");
+                            throw ErrorCodeTag.Tag(new FormatException("A field reference must contain its name and type."), FirmwareErrorCodes.EntryInvalid);
                         }
                         return Field(new FieldId
                         {
@@ -55,7 +57,7 @@ public static partial class SmaliAssembler
                     var open = member.IndexOf('(');
                     if (open < 1)
                     {
-                        throw new FormatException("A method reference must contain its name and signature.");
+                        throw ErrorCodeTag.Tag(new FormatException("A method reference must contain its name and signature."), FirmwareErrorCodes.EntryInvalid);
                     }
                     return Method(new MethodId
                     {
@@ -73,13 +75,13 @@ public static partial class SmaliAssembler
             var separator = text.IndexOf('@');
             if (separator <= 0)
             {
-                throw new FormatException("A method handle requires its kind and member separated by '@'.");
+                throw ErrorCodeTag.Tag(new FormatException("A method handle requires its kind and member separated by '@'."), FirmwareErrorCodes.EntryInvalid);
             }
             var kind = SmaliMethodHandles.Kind(text[..separator]);
             var member = ResolveReference(text[(separator + 1)..], kind <= 3 ? RefKind.Field : RefKind.Method);
             if (member > ushort.MaxValue)
             {
-                throw new FormatException("A method-handle member index exceeds 16 bits.");
+                throw ErrorCodeTag.Tag(new FormatException("A method-handle member index exceeds 16 bits."), FirmwareErrorCodes.EntryInvalid);
             }
             if (MinimumVersion == "035")
             {
@@ -99,7 +101,7 @@ public static partial class SmaliAssembler
             var close = signature.IndexOf(')');
             if (!signature.StartsWith('(') || close < 1 || close == signature.Length - 1)
             {
-                throw new FormatException("Invalid method prototype.");
+                throw ErrorCodeTag.Tag(new FormatException("Invalid method prototype."), FirmwareErrorCodes.EntryInvalid);
             }
             var args = SmaliTypes.Parameters(signature[1..close]).Select(Type).ToArray();
             var returnDescriptor = SmaliTypes.Single(signature[(close + 1)..], allowVoid: true);
@@ -118,7 +120,7 @@ public static partial class SmaliAssembler
         {
             if (!text.StartsWith('{') || !text.EndsWith('}'))
             {
-                throw new FormatException("An invocation register list must be enclosed in braces.");
+                throw ErrorCodeTag.Tag(new FormatException("An invocation register list must be enclosed in braces."), FirmwareErrorCodes.EntryInvalid);
             }
             var body = text[1..^1].Trim();
             if (body.Length == 0)
@@ -130,21 +132,21 @@ public static partial class SmaliAssembler
                 var limits = body.Split("..", StringSplitOptions.TrimEntries);
                 if (limits.Length != 2)
                 {
-                    throw new FormatException("A range register list must specify first .. last.");
+                    throw ErrorCodeTag.Tag(new FormatException("A range register list must specify first .. last."), FirmwareErrorCodes.EntryInvalid);
                 }
                 var first = parse(limits[0], 16);
                 var last = parse(limits[1], 16);
                 var count = last - first + 1;
                 if (count < 1 || count > byte.MaxValue)
                 {
-                    throw new FormatException("A range invocation must contain between one and 255 register words.");
+                    throw ErrorCodeTag.Tag(new FormatException("A range invocation must contain between one and 255 register words."), FirmwareErrorCodes.EntryInvalid);
                 }
                 return [.. Enumerable.Range(first, count)];
             }
             var values = body.Split(',', StringSplitOptions.TrimEntries);
             if (values.Length > 5)
             {
-                throw new FormatException("A fixed invocation register list cannot exceed five register words.");
+                throw ErrorCodeTag.Tag(new FormatException("A fixed invocation register list cannot exceed five register words."), FirmwareErrorCodes.EntryInvalid);
             }
             return [.. values.Select(value => parse(value, 4))];
         }

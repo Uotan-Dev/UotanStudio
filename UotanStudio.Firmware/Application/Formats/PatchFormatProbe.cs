@@ -2,9 +2,11 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
 using UotanStudio.Firmware.BootSecurity.Avb;
+using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Executable;
 using UotanStudio.Firmware.Executable.Elf;
 using UotanStudio.Firmware.Patching;
@@ -190,7 +192,7 @@ public static class PatchFormatProbe
 
     private static string ReadText(Stream stream, ReadOnlySpan<byte> header, CancellationToken token)
     {
-        if (stream.Length > TextPatch.MaxCharacters * 4L) { throw new InvalidDataException("Configuration exceeds the byte limit."); }
+        if (stream.Length > TextPatch.MaxCharacters * 4L) { throw ErrorCodeTag.Tag(new InvalidDataException("Configuration exceeds the byte limit."), FirmwareErrorCodes.UnsupportedFormat); }
         var (encoding, skip) = EncodingFor(header);
         stream.Position = skip;
         using var reader = new StreamReader(stream, encoding, false, 4096, true);
@@ -200,7 +202,7 @@ public static class PatchFormatProbe
         while ((count = reader.Read(buffer)) > 0)
         {
             token.ThrowIfCancellationRequested();
-            if (builder.Length + count > TextPatch.MaxCharacters) { throw new InvalidDataException("Configuration exceeds the character limit."); }
+            if (builder.Length + count > TextPatch.MaxCharacters) { throw ErrorCodeTag.Tag(new InvalidDataException("Configuration exceeds the character limit."), FirmwareErrorCodes.UnsupportedFormat); }
             builder.Append(buffer, 0, count);
         }
         token.ThrowIfCancellationRequested();
@@ -220,7 +222,7 @@ public static class PatchFormatProbe
         while (reader.Read())
         {
             token.ThrowIfCancellationRequested();
-            if (++entries > MaxEntries || reader.Depth > 64) { throw new InvalidDataException("XML exceeds the structure limit."); }
+            if (++entries > MaxEntries || reader.Depth > 64) { throw ErrorCodeTag.Tag(new InvalidDataException("XML exceeds the structure limit."), FirmwareErrorCodes.UnsupportedFormat); }
         }
     }
 
@@ -231,7 +233,7 @@ public static class PatchFormatProbe
         var header = SparseHeader.FromBytes(buffer);
         if (!header.IsValid() || header.TotalChunks > MaxEntries || header.FileHeaderSize > stream.Length)
         {
-            throw new InvalidDataException("Invalid or excessive sparse header.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or excessive sparse header."), FirmwareErrorCodes.UnsupportedFormat);
         }
         _ = checked((long)header.TotalBlocks * header.BlockSize);
         stream.Position = header.FileHeaderSize;
@@ -247,15 +249,15 @@ public static class PatchFormatProbe
             if (!chunk.IsValid(header.ChunkHeaderSize, header.BlockSize) || chunk.TotalSize > stream.Length - start
                 || chunk.ChunkType == (ushort)ChunkType.Crc32 && chunk.ChunkSize != 0)
             {
-                throw new InvalidDataException("Invalid sparse chunk range.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("Invalid sparse chunk range."), FirmwareErrorCodes.UnsupportedFormat);
             }
             blocks += chunk.ChunkSize;
-            if (blocks > header.TotalBlocks) { throw new InvalidDataException("Sparse chunks exceed the declared block count."); }
+            if (blocks > header.TotalBlocks) { throw ErrorCodeTag.Tag(new InvalidDataException("Sparse chunks exceed the declared block count."), FirmwareErrorCodes.UnsupportedFormat); }
             stream.Position = start + chunk.TotalSize;
         }
         if (blocks != header.TotalBlocks || stream.Position != stream.Length)
         {
-            throw new InvalidDataException("Sparse image has inconsistent block totals or trailing data.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("Sparse image has inconsistent block totals or trailing data."), FirmwareErrorCodes.UnsupportedFormat);
         }
     }
 }

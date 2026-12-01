@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage.Formats;
 
@@ -124,19 +126,19 @@ public static class RockchipResourceImage
     {
         if (data.Length < RockchipHeaderSize || !data[..4].SequenceEqual("RSCE"u8))
         {
-            throw new InvalidDataException("RSCE header or magic is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE header or magic is invalid."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var fileCount = BinaryPrimitives.ReadUInt32LittleEndian(data[12..16]);
         if (fileCount > MaximumRockchipEntries)
         {
-            throw new InvalidDataException("RSCE file count exceeds the supported limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE file count exceeds the supported limit."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var directoryEnd = checked((long)RockchipHeaderSize + checked((long)fileCount * RockchipEntrySize));
         if (directoryEnd > data.Length)
         {
-            throw new InvalidDataException("RSCE directory is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE directory is truncated."), FirmwareErrorCodes.SignatureInvalid);
         }
 
         var entries = new List<RockchipResourceEntry>(checked((int)fileCount));
@@ -270,7 +272,7 @@ public static class RockchipResourceImage
             .OrderBy(file => file.Name, StringComparer.Ordinal)
             .ToArray();
         if (files.Length > MaximumRockchipEntries)
-            throw new InvalidDataException("RSCE file count exceeds the supported limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE file count exceeds the supported limit."), FirmwareErrorCodes.SignatureInvalid);
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var payloadOffsets = new long[files.Length];
@@ -290,7 +292,7 @@ public static class RockchipResourceImage
             if (length > uint.MaxValue)
                 throw new InvalidDataException($"RSCE entry is larger than 4 GiB: {files[index].Name}.");
             if (payloadOffset / RockchipBlockSize > uint.MaxValue)
-                throw new InvalidDataException("RSCE payload offset exceeds the 32-bit block limit.");
+                throw ErrorCodeTag.Tag(new InvalidDataException("RSCE payload offset exceeds the 32-bit block limit."), FirmwareErrorCodes.SignatureInvalid);
             payloadOffsets[index] = payloadOffset;
             payloadOffset = checked(payloadOffset + AlignToBlock(length));
         }
@@ -345,21 +347,21 @@ public static class RockchipResourceImage
     private static RockchipResourceMetadata ReadRockchipResourceMetadata(Stream input)
     {
         if (input.Length < RockchipHeaderSize)
-            throw new InvalidDataException("RSCE header is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE header is truncated."), FirmwareErrorCodes.SignatureInvalid);
 
         var header = new byte[RockchipHeaderSize];
         input.Position = 0;
         input.ReadExactly(header);
         if (!header.AsSpan(0, 4).SequenceEqual("RSCE"u8))
-            throw new InvalidDataException("RSCE header or magic is invalid.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE header or magic is invalid."), FirmwareErrorCodes.SignatureInvalid);
         var fileCount = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(12, 4));
         if (fileCount > MaximumRockchipEntries)
-            throw new InvalidDataException("RSCE file count exceeds the supported limit.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE file count exceeds the supported limit."), FirmwareErrorCodes.SignatureInvalid);
 
         var directoryEnd = checked((long)RockchipHeaderSize +
             checked((long)fileCount * RockchipEntrySize));
         if (directoryEnd > input.Length)
-            throw new InvalidDataException("RSCE directory is truncated.");
+            throw ErrorCodeTag.Tag(new InvalidDataException("RSCE directory is truncated."), FirmwareErrorCodes.SignatureInvalid);
 
         var entries = new List<RockchipResourceEntry>(checked((int)fileCount));
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
