@@ -77,10 +77,12 @@ public sealed class MtkLegacyFlashPlan : IDisposable
     private MtkFlashPlanState _state;
     private bool _disposed;
 
-    private MtkLegacyFlashPlan(MtkLegacyStorageInfo storage, MtkLegacyGptSnapshot? snapshot)
+    private MtkLegacyFlashPlan(MtkLegacyStorageInfo storage, MtkLegacyGptSnapshot? gptSnapshot,
+        MtkLegacyPartitionTableSnapshot? partitionTableSnapshot)
     {
         Storage = storage;
-        GptSnapshot = snapshot;
+        GptSnapshot = gptSnapshot;
+        PartitionTableSnapshot = partitionTableSnapshot;
     }
 
     /// <summary>Gets the exact discovered Legacy inventory used to validate this plan.
@@ -94,6 +96,12 @@ public sealed class MtkLegacyFlashPlan : IDisposable
     /// <value>The snapshot, or <see langword="null"/> for explicitly ranged steps.
     /// <para>快照；显式范围步骤为 <see langword="null"/>。</para></value>
     public MtkLegacyGptSnapshot? GptSnapshot { get; }
+
+    /// <summary>Gets the partition-table observation the plan was derived from, when region-relative steps were prepared against an MBR or GPT table.
+    /// <para>获取计划所依据的分区表观测结果（按区域 MBR 或 GPT 表准备步骤时）。</para></summary>
+    /// <value>The validated snapshot, or <see langword="null"/> when the plan was prepared from raw storage or a GPT-only snapshot.
+    /// <para>已校验的快照；从原始存储或仅含 GPT 的快照准备时为 <see langword="null"/>。</para></value>
+    public MtkLegacyPartitionTableSnapshot? PartitionTableSnapshot { get; }
 
     /// <summary>Gets the read-only executable extents after complete preparation.
     /// <para>获取完整准备之后的只读可执行范围。</para></summary>
@@ -150,7 +158,7 @@ public sealed class MtkLegacyFlashPlan : IDisposable
         ArgumentNullException.ThrowIfNull(steps);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(steps.Count);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(steps.Count, 256);
-        var plan = new MtkLegacyFlashPlan(storage, null);
+        var plan = new MtkLegacyFlashPlan(storage, null, null);
         try
         {
             for (var index = 0; index < steps.Count; index++)
@@ -200,7 +208,7 @@ public sealed class MtkLegacyFlashPlan : IDisposable
         ArgumentNullException.ThrowIfNull(steps);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(steps.Count);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(steps.Count, 256);
-        var plan = new MtkLegacyFlashPlan(snapshot.Storage, snapshot);
+        var plan = new MtkLegacyFlashPlan(snapshot.Storage, snapshot, null);
         try
         {
             for (var index = 0; index < steps.Count; index++)
@@ -217,6 +225,74 @@ public sealed class MtkLegacyFlashPlan : IDisposable
 
                 plan.Add(index, snapshot.PartitionId, step.Kind,
                     checked(partition.ByteOffset + step.Offset), step.Length, step.SourcePath, step.SourceOffset,
+                    step.Verify, step.PadSourceTail);
+            }
+
+            plan.Finish();
+            return plan;
+        }
+        catch
+        {
+            plan.Dispose();
+            throw;
+        }
+    }
+
+
+    /// <summary>Reconciles name-addressed steps with a validated partition-table observation before opening any source.
+    /// <para>在打开任何源之前，将按名称寻址的步骤与已校验的分区表观测结果核对。</para></summary>
+    /// <remarks>
+    /// The extent names and byte ranges come from <paramref name="snapshot"/>, which binds them to the storage
+    /// inventory, region, resolved table offset and table kind actually observed. The plan retains that observation
+    /// so execution re-reads the same table under the session lease and refuses to start if the metadata changed.
+    /// <para>区间名称与字节范围来自 <paramref name="snapshot"/>，它把这些范围绑定到实际观测到的存储清单、区域、
+    /// 已解析的表偏移与表类型。计划会持有该观测结果，以便执行时在会话租约下重新读取同一张表，元数据变化时拒绝开始。</para>
+    /// </remarks>
+    /// <param name="snapshot">A validated Legacy partition-table observation from the intended session.
+    /// <para>来自目标会话的、已校验的 Legacy 分区表观测结果。</para></param>
+    /// <param name="steps">At most 256 explicitly ordered steps addressed by the table's extent name.
+    /// <para>最多 256 个按表内区间名寻址的显式排序步骤。</para></param>
+    /// <param name="cancellationToken">The preflight cancellation token.<para>预检取消令牌。</para></param>
+    /// <returns>A plan that revalidates the same partition table when it executes.
+    /// <para>执行时会重新校验同一张分区表的计划。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> or <paramref name="steps"/> is null.
+    /// <para><paramref name="snapshot"/> 或 <paramref name="steps"/> 为 null。</para></exception>
+    /// <exception cref="ArgumentException">A step is null, its partition name is blank, or an erase step carries a source or verification.
+    /// <para>某个步骤为 null、分区名为空白，或擦除步骤携带源或校验要求。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException">The step count is invalid or an extent leaves its partition.
+    /// <para>步骤数量无效，或某个范围越出其分区。</para></exception>
+    /// <exception cref="KeyNotFoundException">A selected extent name is absent from the partition table.
+    /// <para>分区表中不存在某个选定的区间名。</para></exception>
+    /// <exception cref="InvalidDataException">A selected extent name is ambiguous or a raw source is shorter than its selected range.
+    /// <para>选定的区间名有歧义，或原始源短于所选范围。</para></exception>
+    /// <exception cref="NotSupportedException">The inventory describes NOR or NAND page geometry.
+    /// <para>该清单描述的是 NOR 或 NAND 页几何信息。</para></exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested during preflight.
+    /// <para>预检过程中请求了取消。</para></exception>
+    public static MtkLegacyFlashPlan Prepare(MtkLegacyPartitionTableSnapshot snapshot,
+        IReadOnlyList<MtkLegacyPartitionFlashStep> steps, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(steps);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(steps.Count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(steps.Count, 256);
+        var plan = new MtkLegacyFlashPlan(snapshot.Storage, null, snapshot);
+        try
+        {
+            for (var index = 0; index < steps.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var step = steps[index] ?? throw new ArgumentException("A Legacy flash step is null.", nameof(steps));
+                ArgumentException.ThrowIfNullOrWhiteSpace(step.PartitionName);
+                var extent = snapshot.FindExtent(step.PartitionName);
+                if (step.Offset < 0 || step.Length <= 0 || step.Offset + step.Length > extent.ByteLength)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(steps),
+                        "The selected extent leaves the bounds of the named partition-table extent.");
+                }
+
+                plan.Add(index, snapshot.PartitionId, step.Kind,
+                    checked(extent.ByteOffset + step.Offset), step.Length, step.SourcePath, step.SourceOffset,
                     step.Verify, step.PadSourceTail);
             }
 

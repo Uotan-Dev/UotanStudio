@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using UotanStudio.Comm.Protocols.Common.Evidence;
 using UotanStudio.Comm.Protocols.Mtk.Storage;
 using UotanStudio.Hash.Sums;
 
@@ -137,8 +138,8 @@ public sealed partial class MtkSession
         }
     }
 
-    /// <summary>Writes exactly an aligned byte range from a caller-owned stream. No padding, retry, rollback, vendor optional-download action or readback verification is implied.
-    /// <para>从调用方拥有的流精确写入一段对齐的字节范围。不包含填充、重试、回滚、 厂商可选下载动作或回读校验等任何隐含行为。</para></summary>
+    /// <summary>Writes exactly an aligned byte range from a caller-owned stream. No padding, retry, rollback or readback verification is implied; the standard post-write optional-download action is issued after completion.
+    /// <para>从调用方拥有的流精确写入一段对齐的字节范围。不包含填充、重试、回滚或回读校验等任何隐含行为；完成后会下发标准的写后 optional-download 动作。</para></summary>
     /// <remarks><see cref="XFlashStorageTransferTimeoutMs"/> includes reading the source and waiting for final confirmation.
     /// <para><see cref="XFlashStorageTransferTimeoutMs"/> 包含读取源流与等待最终确认的时间。</para></remarks>
     /// <param name="partitionId">The discovered XFlash physical partition identifier, excluding RPMB.
@@ -230,6 +231,7 @@ public sealed partial class MtkSession
                 progress?.Report(transferred);
             }
             await ReadXFlashStatusAsync(channel, "storage write completion", cancellationToken).ConfigureAwait(false);
+            await NotifyXFlashOptionalDownloadActAsync(channel, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             ThrowIfDisposed();
         }
@@ -238,6 +240,21 @@ public sealed partial class MtkSession
             FaultXFlashStorage();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Sends the optional-download action after a fully acknowledged write. The reference agent issues this
+    /// device-control command only once the write-completion status is zero; a refusal here fails the transfer
+    /// instead of silently leaving the agent in an uncommitted state.
+    /// <para>在一次写入被完整确认之后发送 optional-download 动作。参考实现只在写入完成状态为零时下发该器件控制
+    /// 命令；此处若被拒绝即让传输失败，而不是静默把代理留在未提交状态。</para>
+    /// </summary>
+    private async Task NotifyXFlashOptionalDownloadActAsync(MtkXFlashChannel channel, CancellationToken cancellationToken)
+    {
+        var reply = await QueryXFlashControlAsync(channel, XFlashOptionalDownloadAct, cancellationToken,
+            XFlashDeviceControlWordBytes).ConfigureAwait(false);
+        RecordSecurityEvidence("xflash-optional-download-act", CommandOutcomeKind.Completed,
+            "The agent acknowledged the post-write optional download action.", Convert.ToHexString(reply));
     }
 
     private async Task BeginXFlashTransferAsync(MtkXFlashChannel channel, bool write, byte[] parameters,

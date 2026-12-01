@@ -50,7 +50,8 @@ public sealed partial class MtkSession
     public Task InitializeXmlHardwareAsync(int timeoutMs = 120000, CancellationToken cancellationToken = default)
     {
         ValidateXmlSetupTimeout(timeoutMs);
-        return ExecuteXmlControlCommandsAsync(XmlHardwareCommands(), MtkSessionState.XmlRuntimeConfigured,
+        var (capabilities, initialize) = XmlHardwareCommands();
+        return ExecuteXmlHardwareSetupAsync(capabilities, initialize, MtkSessionState.XmlRuntimeConfigured,
             MtkSessionState.XmlHardwareInitialized, cancellationToken, timeoutMs);
     }
 
@@ -67,18 +68,17 @@ public sealed partial class MtkSession
     public Task InitializeXmlStageTwoHardwareAsync(int timeoutMs = 120000, CancellationToken cancellationToken = default)
     {
         ValidateXmlSetupTimeout(timeoutMs);
-        return ExecuteXmlControlCommandsAsync(XmlHardwareCommands(), MtkSessionState.XmlStageTwoStarted,
+        var (capabilities, initialize) = XmlHardwareCommands();
+        return ExecuteXmlHardwareSetupAsync(capabilities, initialize, MtkSessionState.XmlStageTwoStarted,
             MtkSessionState.XmlStageTwoHardwareInitialized, cancellationToken, timeoutMs);
     }
 
-    private XElement[] XmlHardwareCommands() =>
-    [
-        XmlHostCapabilities(
+    private (XElement Capabilities, XElement Initialize) XmlHardwareCommands() =>
+        (XmlHostCapabilities(
             download: HostFileStore is not null,
             upload: HostFileStore is not null,
             fileSize: HostFileStore is not null),
-        new("da", new XElement("version", "1.0"), new XElement("command", "CMD:NOTIFY-INIT-HW"))
-    ];
+        new("da", new XElement("version", "1.0"), new XElement("command", "CMD:NOTIFY-INIT-HW")));
 
     private static XElement XmlHostCapabilities(bool download, bool upload = false, bool fileSize = false) => new("da", new XElement("version", "1.0"),
         new XElement("command", "CMD:HOST-SUPPORTED-COMMANDS"),

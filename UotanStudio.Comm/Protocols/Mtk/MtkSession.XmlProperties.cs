@@ -5,6 +5,8 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 
 public sealed partial class MtkSession
 {
+    internal const uint XmlPropertyUnsupportedStatus = 0xFFFFFFFF;
+
     /// <summary>Queries one XML system property using a bounded, source-bound document transfer.
     /// <para>使用有界、绑定来源的文档传输查询单个 XML 系统属性。</para></summary>
     /// <remarks>The generic envelope name is preserved, not guessed or treated as a trusted vendor
@@ -94,6 +96,10 @@ public sealed partial class MtkSession
                 ThrowIfDisposed();
                 return property;
             }
+            catch (MtkProtocolException error) when (error.Status == XmlPropertyUnsupportedStatus)
+            {
+                throw;
+            }
             catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
                 FaultXml();
@@ -119,8 +125,12 @@ public sealed partial class MtkSession
             new XElement("command", "CMD:GET-SYS-PROPERTY"), new XElement("arg",
                 new XElement("key", key), new XElement("target_file", destination)));
         await SendXmlControlCommandOwnedAsync(channel, XmlHostCapabilities(download: false, upload: true), token).ConfigureAwait(false);
-        await channel.SendCommandAsync(command, token).ConfigureAwait(false);
-        await RequireXmlOkAsync(channel, token).ConfigureAwait(false);
+        if (!await SendXmlInitialReplyOwnedAsync(channel, command, token).ConfigureAwait(false))
+        {
+            await DrainUnsupportedXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+            throw new MtkProtocolException($"The XML DA does not support property '{key}'.",
+                status: XmlPropertyUnsupportedStatus);
+        }
         var text = await ReceiveXmlDocumentOwnedAsync(channel, destination,
             MtkXmlSystemProperty.MaximumDocumentLength, token).ConfigureAwait(false);
         var property = MtkXmlSystemProperty.Parse(text, key, expectedEnvelope);

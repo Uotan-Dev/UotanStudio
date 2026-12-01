@@ -34,6 +34,7 @@ public sealed partial class MtkSession
     private const uint XFlashSwitchUsbSpeed = 0x01000B;
     private const uint XFlashUsbSpeedVendorMagic = 0x0E8D2001;
     private const uint XFlashGetUsbSpeed = 0x04000B;
+    private const uint XFlashOptionalDownloadAct = 0x080005;
 
     /// <summary>The download-agent status that reports an unsupported device-control code.
     /// <para>下载代理上报"设备控制码不受支持"的状态。</para></summary>

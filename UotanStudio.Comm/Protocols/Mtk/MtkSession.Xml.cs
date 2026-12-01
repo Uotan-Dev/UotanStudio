@@ -209,15 +209,74 @@ public sealed partial class MtkSession
         }
     }
 
+    private async Task ExecuteXmlHardwareSetupAsync(XElement capabilities, XElement initialize, MtkSessionState requiredState,
+        MtkSessionState nextState, CancellationToken cancellationToken, int timeoutMs)
+    {
+        await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            RequireState(requiredState);
+            cancellationToken.ThrowIfCancellationRequested();
+            var channel = _xml ?? throw new InvalidOperationException("The XML DA channel was not attached.");
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(timeoutMs);
+            var token = deadline.Token;
+            try
+            {
+                await SendXmlOptionalControlCommandOwnedAsync(channel, capabilities, token).ConfigureAwait(false);
+                await SendXmlControlCommandOwnedAsync(channel, initialize, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                ThrowIfDisposed();
+                _state = nextState;
+            }
+            catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                FaultXml();
+                throw new TimeoutException("The XML DA control exchange deadline expired.", error);
+            }
+            catch
+            {
+                FaultXml();
+                throw;
+            }
+        }
+        finally
+        {
+            _operation.Release();
+        }
+    }
+
     private async Task SendXmlControlCommandOwnedAsync(MtkXmlChannel channel, XElement command, CancellationToken token)
+    {
+        if (!await SendXmlInitialReplyOwnedAsync(channel, command, token).ConfigureAwait(false))
+        {
+            await DrainUnsupportedXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+            throw new MtkProtocolException("The XML DA control command is unsupported.");
+        }
+        await CompleteXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+    }
+
+    private async Task<bool> SendXmlOptionalControlCommandOwnedAsync(MtkXmlChannel channel, XElement command, CancellationToken token)
+    {
+        if (await SendXmlInitialReplyOwnedAsync(channel, command, token).ConfigureAwait(false))
+        {
+            await CompleteXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+            return true;
+        }
+
+        await DrainUnsupportedXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+        return false;
+    }
+
+    private async Task<bool> SendXmlInitialReplyOwnedAsync(MtkXmlChannel channel, XElement command, CancellationToken token)
     {
         await channel.SendCommandAsync(command, token).ConfigureAwait(false);
         for (var serviced = 0; ; serviced++)
         {
             var reply = await channel.ReceiveTextAsync(token).ConfigureAwait(false);
-            if (reply == "OK")
+            if (IsPositiveXmlAcknowledgement(reply))
             {
-                break;
+                return true;
             }
 
             if (serviced < 16 && reply.Contains("<command", StringComparison.Ordinal) &&
@@ -226,11 +285,76 @@ public sealed partial class MtkSession
                 continue;
             }
 
-            throw new MtkProtocolException(
-                $"The XML DA did not accept the control command (result: {reply}).");
-        }
+            if (reply == "ERR!UNSUPPORTED")
+            {
+                return false;
+            }
 
-        await CompleteXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+            if (IsXmlErrorReply(reply))
+            {
+                await DrainRejectedXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+            }
+            throw new MtkProtocolException($"The XML DA did not accept the control command (result: {reply}).");
+        }
+    }
+
+    private static bool IsPositiveXmlAcknowledgement(string reply) =>
+        reply == "OK" || (reply.StartsWith("OK@", StringComparison.Ordinal) && reply.Length > 3);
+
+    private static bool IsXmlErrorReply(string reply) =>
+        reply == "ERR" || reply.StartsWith("ERR!", StringComparison.Ordinal);
+
+    private async Task DrainUnsupportedXmlCommandOwnedAsync(MtkXmlChannel channel, CancellationToken token)
+    {
+        var end = await ReceiveXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+        if (end.Command != "CMD:END")
+        {
+            throw new MtkProtocolException($"Expected XML DA CMD:END, received {end.Command}.");
+        }
+        var supported = end.Result is null or "OK" or "ERR!UNSUPPORTED";
+        if (end.Result == "ERR" && end.Arguments.Count == 1 &&
+            end.Arguments.TryGetValue("message", out var message) && message == "ERR!UNSUPPORTED")
+        {
+            supported = true;
+        }
+        await channel.AcknowledgeAsync(token).ConfigureAwait(false);
+        await AcknowledgeXmlStartOwnedAsync(channel, token).ConfigureAwait(false);
+        if (!supported)
+        {
+            throw new MtkProtocolException($"The XML DA control command failed (result: {end.Result}).");
+        }
+        RecordXmlOptionalUnsupported();
+    }
+
+    private async Task DrainRejectedXmlCommandOwnedAsync(MtkXmlChannel channel, CancellationToken token)
+    {
+        for (var messages = 0; messages < 16; messages++)
+        {
+            var message = await ReceiveXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
+            if (message.Command == "CMD:PROGRESS-REPORT")
+            {
+                continue;
+            }
+            if (message.Command == "CMD:END")
+            {
+                await channel.AcknowledgeAsync(token).ConfigureAwait(false);
+                await AcknowledgeXmlStartOwnedAsync(channel, token).ConfigureAwait(false);
+                return;
+            }
+            throw new MtkProtocolException($"Expected XML DA CMD:END while draining a rejected command, received {message.Command}.");
+        }
+        throw new MtkProtocolException("The XML DA rejected-command drain exceeded its message limit.");
+    }
+
+    private void RecordXmlOptionalUnsupported()
+    {
+        _evidence.Add(new ProtocolEvidence
+        {
+            Protocol = "mtk",
+            Phase = "xml-optional",
+            Outcome = CommandOutcomeKind.Completed,
+            Detail = "optional XML DA command reported ERR!UNSUPPORTED; END and START were acknowledged and the session remains usable."
+        });
     }
 
     private async Task CompleteXmlCommandOwnedAsync(MtkXmlChannel channel, CancellationToken token)
@@ -243,12 +367,12 @@ public sealed partial class MtkSession
     private async Task AcknowledgeXmlEndOwnedAsync(MtkXmlChannel channel, MtkXmlMessage end, CancellationToken token)
     {
         RequireXmlCommand(end, "CMD:END");
-        if (end.Result != "OK")
+        await channel.AcknowledgeAsync(token).ConfigureAwait(false);
+        if (end.Result is not (null or "OK"))
         {
             throw new MtkProtocolException(
                 $"The XML DA control command failed (result: {end.Result}); command {end.Command}.");
         }
-        await channel.AcknowledgeAsync(token).ConfigureAwait(false);
     }
 
     private async Task AcknowledgeXmlStartOwnedAsync(MtkXmlChannel channel, CancellationToken token)

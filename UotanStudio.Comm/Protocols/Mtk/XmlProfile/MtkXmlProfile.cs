@@ -152,7 +152,7 @@ public sealed record MtkXmlProfile
             "CMD:SECURITY-GET-DEV-FW-INFO", "CMD:SECURITY-SET-FLASH-POLICY",
             "CMD:SECURITY-SET-ALLINONE-SIGNATURE", "CMD:SET-BOOT-MODE", "CMD:BOOT-TO", "CMD:REBOOT"
         ],
-        ResultTokens = [with(StringComparer.Ordinal), "OK", "ERR!"],
+        ResultTokens = [with(StringComparer.Ordinal), "OK", "ERR!", "ERR!UNSUPPORTED", "ERR"],
         StorageRegionPrefixes = [with(StringComparer.Ordinal), "EMMC-", "UFS-LUA"],
         RebootModes = [with(StringComparer.Ordinal), "FASTBOOT", "META", "ANDROID-TEST-MODE"],
         FileRequests = new MtkXmlFileRequestRules
