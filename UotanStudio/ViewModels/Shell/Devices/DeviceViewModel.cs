@@ -503,6 +503,68 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Reconciles the visible rows against one scan by stable group key, never by list position. A device whose
+    /// alias or physical identity changes keeps its own row object (or is replaced in place) instead of shifting
+    /// every following row into a wrong slot; rows whose key disappeared are removed in full, so a stale endpoint
+    /// cannot survive as an extra entry.
+    /// <para>按稳定分组键而非列表位置对账可见行。别名或物理身份发生变化时，该设备只保留或原位替换自己的行，
+    /// 不会把后续行挤进错误槽位；键已消失的行整体移除，过期端点不会作为多余条目残留。</para></summary>
+    /// <param name="scanned">The grouped endpoints from the latest scan.
+    /// <para>最近一次扫描得到的分组端点。</para></param>
+    internal void ReconcileDevices(IReadOnlyList<IReadOnlyList<DetectedDevice>> scanned)
+    {
+        var byKey = new Dictionary<string, DeviceInfo>(StringComparer.Ordinal);
+        foreach (var device in Devices)
+        {
+            byKey[device.Key] = device;
+        }
+
+        var reconciled = new List<DeviceInfo>(scanned.Count);
+        foreach (var group in scanned)
+        {
+            var key = group[0].GroupId;
+            var match = byKey.GetValueOrDefault(key);
+            if (match is not null && match.MatchesConnections(group))
+            {
+                reconciled.Add(match);
+                continue;
+            }
+
+            var replacement = new DeviceInfo(group, this);
+            if (match is not null)
+            {
+                var selectedEndpoint = group.FirstOrDefault(endpoint => endpoint.Key == match.Device.Key);
+                if (selectedEndpoint is not null)
+                {
+                    replacement.SelectedConnection = selectedEndpoint;
+                }
+            }
+            reconciled.Add(replacement);
+        }
+
+        for (var i = 0; i < reconciled.Count; i++)
+        {
+            if (i < Devices.Count && ReferenceEquals(Devices[i], reconciled[i]))
+            {
+                continue;
+            }
+
+            if (i < Devices.Count)
+            {
+                Devices[i] = reconciled[i];
+            }
+            else
+            {
+                Devices.Insert(i, reconciled[i]);
+            }
+        }
+        for (var i = Devices.Count - 1; i >= reconciled.Count; i--)
+        {
+            Devices.RemoveAt(i);
+        }
+    }
+
     private async Task RefreshDevicesCoreAsync()
     {
         if (!_monitorDevices)
@@ -520,45 +582,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             var scanned = await Task.Run(() =>
                 DeviceMonitorService.GroupPhysicalDevices(App.DeviceMonitor.Scan())).ConfigureAwait(true);
 
-            var changed = Devices.Count != scanned.Count;
-            if (!changed)
-            {
-                for (var i = 0; i < scanned.Count; i++)
-                {
-                    if (Devices[i].Key != scanned[i][0].GroupId ||
-                        !Devices[i].MatchesConnections(scanned[i]))
-                    {
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-            if (changed)
-            {
-                for (var i = 0; i < scanned.Count; i++)
-                {
-                    var match = i < Devices.Count &&
-                        Devices[i].Key == scanned[i][0].GroupId
-                        ? Devices[i] : null;
-                    if (match is not null)
-                    {
-                        if (!match.MatchesConnections(scanned[i]))
-                        {
-                            var replacement = new DeviceInfo(scanned[i], this);
-                            var selectedEndpoint = scanned[i].FirstOrDefault(endpoint => endpoint.Key == match.Device.Key);
-                            if (selectedEndpoint is not null)
-                                replacement.SelectedConnection = selectedEndpoint;
-                            Devices[i] = replacement;
-                        }
-                        continue;
-                    }
-                    Devices.Insert(i, new DeviceInfo(scanned[i], this));
-                }
-                for (var i = Devices.Count - 1; i >= scanned.Count; i--)
-                {
-                    Devices.RemoveAt(i);
-                }
-            }
+            ReconcileDevices(scanned);
 
             ApplySelectionAfterScan(selectedKey);
 
