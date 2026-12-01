@@ -82,6 +82,20 @@ internal sealed class EdlConnectionCache(
     /// </summary>
     internal Func<EdlRelinkOffer, int, CancellationToken, Task<DeviceLease?>>? ReconnectWaiter { get; set; }
 
+    /// <summary>
+    /// Drops every cached EDL detail snapshot so the next discovery re-collects them.
+    /// <para>丢弃所有已缓存的 EDL 详情快照，使下一次发现重新采集。</para></summary>
+    internal void InvalidateDetails()
+    {
+        lock (_gate)
+        {
+            foreach (var entry in _entries.Values)
+            {
+                entry.Details = null;
+            }
+        }
+    }
+
     private static void Park(Entry entry, DeviceLease lease)
     {
         entry.Parked = lease;

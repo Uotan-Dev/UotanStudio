@@ -698,6 +698,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task ForceRefreshAsync()
     {
+        _enrichedDevices.Clear();
         await App.DeviceMonitor.ForceFullRefreshAsync().ConfigureAwait(true);
         await RefreshDevicesAsync().ConfigureAwait(true);
     }
