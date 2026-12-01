@@ -10,12 +10,14 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 /// <para>通过 IOKit 服务通知在 macOS 上实现事件驱动 USB 热插拔监视。</para>
 /// </summary>
 /// <remarks>
-/// The monitor registers matched and terminated notifications for both the modern
-/// <c>IOUSBHostDevice</c> and classic <c>IOUSBDevice</c> classes. Each callback drains its iterator into
-/// per-device hints so the shared incremental snapshot updates only the touched device instead of
-/// re-enumerating on every event.
-/// <para>监视器为现代 <c>IOUSBHostDevice</c> 与经典 <c>IOUSBDevice</c> 类同时注册匹配与终止通知。
-/// 每个回调把迭代器排空为单设备提示，使共享增量快照只更新被触及的设备，而不必对每个事件重新枚举。</para>
+/// The monitor registers matched and terminated notifications for the modern <c>IOUSBHostDevice</c>,
+/// classic <c>IOUSBDevice</c> and <c>AppleUSBHostPort</c> port classes. Device-class callbacks drain their
+/// iterator into per-device hints; port-class callbacks enqueue one non-specific hint because a port object
+/// cannot name a device. The shared incremental enumerator answers non-specific hints with a full port-walk
+/// pass, which makes devices without a matched kernel personality observable.
+/// <para>监视器为现代 <c>IOUSBHostDevice</c>、经典 <c>IOUSBDevice</c> 与 <c>AppleUSBHostPort</c> 端口类同时注册匹配与终止通知。
+/// 设备类回调把迭代器排空为单设备提示；端口类回调只入队一个非具体提示，因为端口对象无法点名具体设备。
+/// 共享增量枚举器用完整端口遍历响应非具体提示，从而使没有匹配内核 personality 的设备也可被观察。</para>
 /// </remarks>
 internal sealed class IOKitUsbHotplugMonitor : IDisposable
 {
@@ -25,6 +27,7 @@ internal sealed class IOKitUsbHotplugMonitor : IDisposable
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(2);
     private static readonly IOServiceMatchingCallback MatchedCallback = OnMatched;
     private static readonly IOServiceMatchingCallback TerminatedCallback = OnTerminated;
+    private static readonly IOServiceMatchingCallback PortChangedCallback = OnPortChanged;
 
     /// <summary>Creates a run-loop mode string equal to <c>kCFRunLoopDefaultMode</c> by content.
     /// <para>按内容创建与 <c>kCFRunLoopDefaultMode</c> 相等的运行循环模式字符串。</para></summary>
@@ -111,10 +114,30 @@ internal sealed class IOKitUsbHotplugMonitor : IDisposable
         }
 
         var refCon = GCHandle.ToIntPtr(_selfHandle);
-        foreach (var className in new[] { "IOUSBHostDevice", "IOUSBDevice" })
+        var registered = 0;
+        foreach (var className in new[] { "IOUSBHostDevice", "IOUSBDevice", IOKitUsbAPI.AppleUsbHostPortClassName })
         {
-            RegisterOne(className, MatchedNotification, MatchedCallback, refCon);
-            RegisterOne(className, TerminatedNotification, TerminatedCallback, refCon);
+            var isPortClass = className == IOKitUsbAPI.AppleUsbHostPortClassName;
+            foreach (var notification in new[] { MatchedNotification, TerminatedNotification })
+            {
+                try
+                {
+                    RegisterOne(className, notification,
+                        isPortClass ? PortChangedCallback
+                            : notification == MatchedNotification ? MatchedCallback : TerminatedCallback,
+                        refCon);
+                    registered++;
+                }
+                catch (Exception ex)
+                {
+                    UsbTrace.Log($"IOKitUsbHotplugMonitor: skipping {notification}/{className}: {ex.Message}");
+                }
+            }
+        }
+
+        if (registered == 0)
+        {
+            throw new IOException("No IOKit USB hotplug notification could be registered.");
         }
 
         _runLoopSource = IOKitUsbAPI.IONotificationPortGetRunLoopSource(_notificationPort);
@@ -185,6 +208,16 @@ internal sealed class IOKitUsbHotplugMonitor : IDisposable
         if (GCHandle.FromIntPtr(refCon).Target is IOKitUsbHotplugMonitor monitor)
         {
             monitor.EnqueueServices(iterator, UsbDeviceChangeKind.Removed);
+        }
+    }
+
+    private static void OnPortChanged(IntPtr refCon, IntPtr iterator)
+    {
+        if (GCHandle.FromIntPtr(refCon).Target is IOKitUsbHotplugMonitor monitor)
+        {
+            DrainAndRelease(iterator, static (_, _) => { });
+            monitor._hints.Enqueue(new UsbDeviceProbeHint { Kind = UsbDeviceChangeKind.Changed });
+            monitor.TriggerPoll();
         }
     }
 

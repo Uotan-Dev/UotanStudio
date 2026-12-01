@@ -51,8 +51,18 @@ internal sealed class UsbIncrementalEnumerator
         }
 
         var before = UsbDeviceMonitor.BuildMap(_cached);
-        var devices = _snapshot.Apply(hints, ProbeOne, () => _cached);
-        _cached = devices;
+        IReadOnlyList<UsbDeviceInfo> devices;
+        if (OperatingSystem.IsMacOS())
+        {
+            _cached = _snapshot.Reset(FullEnumerate());
+            devices = _cached;
+        }
+        else
+        {
+            devices = _snapshot.Apply(hints, ProbeOne, () => _cached);
+            _cached = devices;
+        }
+
         var after = UsbDeviceMonitor.BuildMap(devices);
         return UsbDeviceMonitor.ComputeChanges(after, before) ?? [];
     }

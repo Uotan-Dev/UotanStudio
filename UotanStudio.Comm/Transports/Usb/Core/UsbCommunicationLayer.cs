@@ -239,15 +239,20 @@ internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null)
 
         if (apiKind == UsbApiKind.Native && RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
         {
+            IDisposable? eventMonitor = null;
             try
             {
-                return new IOKitUsbHotplugMonitor(IncrementalPass, initialDevices, onChanged, onError, fireInitialSnapshot);
+                eventMonitor = new IOKitUsbHotplugMonitor(IncrementalPass, initialDevices, onChanged, onError, fireInitialSnapshot);
             }
             catch (Exception ex)
             {
                 onError?.Invoke(ex);
-                UsbTrace.Log($"IOKitUsbHotplugMonitor creation failed: {ex.GetType().Name}: {ex.Message} - falling back to polling monitor.");
+                UsbTrace.Log($"IOKitUsbHotplugMonitor creation failed: {ex.GetType().Name}: {ex.Message} - continuing with the polling monitor.");
             }
+
+            var polling = new UsbDeviceMonitor(Enumerator, onChanged, onError, interval,
+                fireInitialSnapshot: false, cancellationToken);
+            return eventMonitor is null ? polling : new CompositeUsbDeviceMonitor(eventMonitor, polling);
         }
 
         return new UsbDeviceMonitor(Enumerator, onChanged, onError, interval, fireInitialSnapshot, cancellationToken);

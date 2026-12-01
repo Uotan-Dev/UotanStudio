@@ -330,7 +330,15 @@ internal static partial class IOKitUsbFinder
         if (interfaceTable.TryGetValue((vid, pid), out var pairedInterfaces) && pairedInterfaces.Count > 0)
         {
             interfaces = pairedInterfaces;
-            var first = pairedInterfaces[0];
+        }
+        else
+        {
+            interfaces = ReadOwnInterfaceChildren(service);
+        }
+
+        if (interfaces.Count > 0)
+        {
+            var first = interfaces[0];
             ifcClass = first.Class;
             ifcSubClass = first.SubClass;
             ifcProtocol = first.Protocol;
@@ -567,6 +575,64 @@ internal static partial class IOKitUsbFinder
         => TryReadCFNumberRawU32(service, propertyName, out var raw)
             ? unchecked((byte)raw)
             : null;
+
+    /// <summary>
+    /// Reads the class/subclass/protocol triple from this device service's own interface children.
+    /// <para>从该设备服务自身的接口子项读取 class/subclass/protocol 三元组。</para></summary>
+    /// <param name="deviceService">The device service to inspect. <para>待检查的设备服务。</para></param>
+    /// <returns>The interface metadata; empty when the children cannot be read.
+    /// <para>接口元数据；无法读取子项时为空。</para></returns>
+    private static List<UsbInterfaceInfo> ReadOwnInterfaceChildren(IntPtr deviceService)
+    {
+        List<uint> children;
+        try
+        {
+            children = UsbHostAPI.GetInterfaceServices(unchecked((uint)deviceService.ToInt64()));
+        }
+        catch (Exception ex)
+        {
+            UsbTrace.Log($"IOKitUsbFinder: own interface children unavailable: {ex.GetType().Name}: {ex.Message}");
+            return [];
+        }
+
+        var result = new List<UsbInterfaceInfo>(children.Count);
+        UsbInterfaceInfo? fallback = null;
+        try
+        {
+            foreach (var child in children)
+            {
+                var childService = new IntPtr(unchecked((long)child));
+                var cls = ReadCFNumberByte(childService, "bInterfaceClass");
+                if (cls is null)
+                {
+                    continue;
+                }
+
+                var info = new UsbInterfaceInfo
+                {
+                    Class = cls.Value,
+                    SubClass = ReadCFNumberByte(childService, "bInterfaceSubClass") ?? 0,
+                    Protocol = ReadCFNumberByte(childService, "bInterfaceProtocol") ?? 0,
+                };
+                if (cls.Value == 0xFF)
+                {
+                    return [info];
+                }
+
+                fallback ??= info;
+                result.Add(info);
+            }
+        }
+        finally
+        {
+            foreach (var child in children)
+            {
+                IOKitUsbAPI.IOObjectRelease(new IntPtr(unchecked((long)child)));
+            }
+        }
+
+        return fallback is null ? [] : result;
+    }
 
     private static string? TryGetServicePath(IntPtr service)
     {
