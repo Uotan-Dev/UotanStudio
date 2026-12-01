@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Pure managed ECMAScript interpreter; no native runtime and no CLR access by default. -->
     <PackageReference Include="Jint" />
   </ItemGroup>
 
