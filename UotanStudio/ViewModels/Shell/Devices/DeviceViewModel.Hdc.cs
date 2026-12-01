@@ -206,7 +206,7 @@ public partial class DeviceViewModel
             await Parameter("const.product.brand", "hdc:brand", value => device.Brand = value);
             await Parameter("const.product.model", "hdc:model", value => device.Model = value);
             await Parameter("const.product.name", "hdc:codename", value => device.CodeName = value);
-            await Parameter("const.ohos.fullname", "hdc:android", value => device.AndroidVersion = value);
+            await Parameter("const.ohos.fullname", "hdc:systemversion", value => device.AndroidVersion = value);
             await Parameter("const.ohos.apiversion", "hdc:sdk", value => device.SdkVersion = value);
             await Parameter("const.product.cpu.abilist", "hdc:cpuabi", value => device.CpuAbi = value);
             await Parameter("const.product.software.version", "hdc:compile", value => device.CompileVersion = value);

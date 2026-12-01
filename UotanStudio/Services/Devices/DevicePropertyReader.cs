@@ -213,7 +213,7 @@ internal static class DevicePropertyReader
     /// </summary>
     internal static readonly string[] StaticKeys =
     [
-        "brand", "model", "android", "sdk", "codename", "cpuabi", "cpucode", "kernel",
+        "brand", "model", "systemversion", "sdk", "codename", "cpuabi", "cpucode", "kernel",
         "boardid", "slot", "compile", "vndk", "bl",
     ];
 
@@ -221,6 +221,12 @@ internal static class DevicePropertyReader
     /// <para>每台设备都应答的键；它们仍为错误占位符说明本次拉取不值得缓存。</para>
     /// </summary>
     private static readonly string[] RequiredStaticKeys = ["brand", "model", "codename", "kernel", "bl"];
+
+    /// <summary>Prefix that namespaces cached ADB properties, matching the <c>hdc:</c> namespace used by HDC.
+    /// <para>缓存 ADB 属性的命名空间前缀，与 HDC 使用的 <c>hdc:</c> 命名空间一致。</para></summary>
+    private const string AdbCachePrefix = "adb:";
+
+    private static string CachedKey(string key) => AdbCachePrefix + key;
 
     /// <summary>Picks the stable subset out of a parsed property map so it can be cached.
     /// <para>从解析后的属性映射中挑出稳定子集，以便写入缓存。</para>
@@ -246,7 +252,7 @@ internal static class DevicePropertyReader
         {
             if (properties.TryGetValue(key, out var value))
             {
-                result[key] = value;
+                result[CachedKey(key)] = value;
             }
         }
 
@@ -257,7 +263,7 @@ internal static class DevicePropertyReader
     {
         foreach (var key in StaticKeys)
         {
-            if (!cached.ContainsKey(key))
+            if (!cached.ContainsKey(CachedKey(key)))
             {
                 return false;
             }
@@ -347,14 +353,14 @@ internal static class DevicePropertyReader
         {
             foreach (var key in StaticKeys)
             {
-                map[key] = staticCache[key];
+                map[key] = staticCache[CachedKey(key)];
             }
         }
         else
         {
             map["brand"] = GetProperty("ro.product.brand");
             map["model"] = GetProperty("ro.product.model");
-            map["android"] = GetProperty("ro.build.version.release");
+            map["systemversion"] = GetProperty("ro.build.version.release");
             map["sdk"] = GetProperty("ro.build.version.sdk");
             map["codename"] = GetProperty("ro.product.device");
             map["cpuabi"] = GetProperty("ro.product.cpu.abi");

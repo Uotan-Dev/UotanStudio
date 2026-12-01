@@ -144,21 +144,32 @@ public sealed class DevicePropertyReaderTests
         Assert.True(commands.Count(command => !command.Contains("@K", StringComparison.Ordinal)) >= 8);
     }
 
+    private static Dictionary<string, string> CompleteParsedProperties()
+    {
+        var cache = CompleteStaticCache();
+        var parsed = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in cache)
+        {
+            parsed[pair.Key.StartsWith("adb:", StringComparison.Ordinal) ? pair.Key[4..] : pair.Key] = pair.Value;
+        }
+        return parsed;
+    }
+
     private static Dictionary<string, string> CompleteStaticCache() => new(StringComparer.Ordinal)
     {
-        ["brand"] = "CachedBrand",
-        ["model"] = "CachedPhone",
-        ["android"] = "15",
-        ["sdk"] = "35",
-        ["codename"] = "cacheddevice",
-        ["cpuabi"] = "arm64-v8a",
-        ["cpucode"] = "cachedsoc",
-        ["kernel"] = "cached-kernel",
-        ["boardid"] = "cached-board",
-        ["slot"] = "_a",
-        ["compile"] = "cached-build",
-        ["vndk"] = "35",
-        ["bl"] = "unlocked",
+        ["adb:brand"] = "CachedBrand",
+        ["adb:model"] = "CachedPhone",
+        ["adb:systemversion"] = "15",
+        ["adb:sdk"] = "35",
+        ["adb:codename"] = "cacheddevice",
+        ["adb:cpuabi"] = "arm64-v8a",
+        ["adb:cpucode"] = "cachedsoc",
+        ["adb:kernel"] = "cached-kernel",
+        ["adb:boardid"] = "cached-board",
+        ["adb:slot"] = "_a",
+        ["adb:compile"] = "cached-build",
+        ["adb:vndk"] = "35",
+        ["adb:bl"] = "unlocked",
     };
 
     private const string DynamicBundleReply =
@@ -200,7 +211,7 @@ public sealed class DevicePropertyReaderTests
     {
         var commands = new List<string>();
         var cached = CompleteStaticCache();
-        cached.Remove("bl");
+        cached.Remove("adb:bl");
         var properties = DevicePropertyReader.ReadAdbProperties(command =>
         {
             commands.Add(command);
@@ -225,18 +236,50 @@ public sealed class DevicePropertyReaderTests
     [Fact]
     public void SelectStaticProperties_RejectsAPassWhoseCorePropertyIsAPlaceholder()
     {
-        var complete = CompleteStaticCache();
+        var complete = CompleteParsedProperties();
         Assert.NotNull(DevicePropertyReader.SelectStaticProperties(complete));
 
-        var incomplete = CompleteStaticCache();
+        var incomplete = CompleteParsedProperties();
         incomplete["model"] = "--";
         Assert.Null(DevicePropertyReader.SelectStaticProperties(incomplete));
     }
 
     [Fact]
+    public void SelectStaticProperties_UsesAdbPrefixedKeys()
+    {
+        var properties = CompleteParsedProperties();
+        properties["model"] = "ShouldNotBeCached";
+
+        var statics = DevicePropertyReader.SelectStaticProperties(properties);
+
+        Assert.NotNull(statics);
+        Assert.Equal("ShouldNotBeCached", statics["adb:model"]);
+        Assert.DoesNotContain("model", statics.Keys);
+    }
+
+    [Fact]
+    public void AdbProperties_HdcNamespacedCache_DoesNotSkipGetprop()
+    {
+        var commands = new List<string>();
+        var hdcCache = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["hdc:brand"] = "HdcBrand",
+            ["hdc:model"] = "HdcModel",
+        };
+
+        _ = DevicePropertyReader.ReadAdbProperties(command =>
+        {
+            commands.Add(command);
+            return command == "getprop" ? "[ro.product.model]: [AdbModel]\n" : "";
+        }, LocalizeCompact, hdcCache);
+
+        Assert.Contains("getprop", commands);
+    }
+
+    [Fact]
     public void SelectStaticProperties_KeepsOnlyStableKeys()
     {
-        var properties = CompleteStaticCache();
+        var properties = CompleteParsedProperties();
         properties["uptime"] = "1d";
         properties["batteryLevel"] = "75";
 
@@ -415,7 +458,7 @@ public sealed class DevicePropertyReaderTests
 
         Assert.Equal("qti", properties["brand"]);
         Assert.Equal("sm6150 for arm64", properties["model"]);
-        Assert.Equal("9", properties["android"]);
+        Assert.Equal("9", properties["systemversion"]);
         Assert.Equal("28", properties["sdk"]);
         Assert.Equal("sm6150", properties["codename"]);
         Assert.Equal("arm64-v8a", properties["cpuabi"]);
@@ -496,7 +539,7 @@ public sealed class DevicePropertyReaderTests
 
         Assert.Equal("HUAWEI", properties["brand"]);
         Assert.Equal("ABR-AL80", properties["model"]);
-        Assert.Equal("15", properties["android"]);
+        Assert.Equal("15", properties["systemversion"]);
         Assert.Equal("35", properties["sdk"]);
         Assert.Equal("Amber", properties["codename"]);
         Assert.Equal("x86_64", properties["cpuabi"]);
