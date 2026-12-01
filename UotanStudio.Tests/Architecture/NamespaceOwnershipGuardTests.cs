@@ -6,6 +6,7 @@ public class NamespaceOwnershipGuardTests
 {
     private static readonly IReadOnlyDictionary<string, string> AssemblyRoots = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["UotanStudio.Diagnostics"] = "UotanStudio.Diagnostics",
         ["UotanStudio.Hash"] = "UotanStudio.Hash",
         ["UotanStudio.Net"] = "UotanStudio.Net",
         ["UotanStudio.Compress"] = "UotanStudio.Compress",
@@ -26,6 +27,7 @@ public class NamespaceOwnershipGuardTests
 
     private static readonly string[] HostForbiddenRoots =
     [
+        "UotanStudio.Diagnostics",
         "UotanStudio.Hash",
         "UotanStudio.Net",
         "UotanStudio.Compress",

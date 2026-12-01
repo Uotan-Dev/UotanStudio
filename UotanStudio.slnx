@@ -7,6 +7,7 @@
   <Project Path="UotanStudio.Pipeline/UotanStudio.Pipeline.csproj" />
   <Project Path="UotanStudio.Comm/UotanStudio.Comm.csproj" />
   <Project Path="UotanStudio.Desktop/UotanStudio.Desktop.csproj" />
+  <Project Path="UotanStudio.Diagnostics/UotanStudio.Diagnostics.csproj" />
   <Project Path="UotanStudio.Hash/UotanStudio.Hash.csproj" />
   <Project Path="UotanStudio.Net/UotanStudio.Net.csproj" />
   <Project Path="UotanStudio.Assets/UotanStudio.Assets.csproj" />
