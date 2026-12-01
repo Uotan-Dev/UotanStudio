@@ -566,7 +566,7 @@
                                         <StackPanel Spacing="4">
                                             <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="8">
                                                 <TextBlock Classes="CardLabel" Text="{DynamicResource Device_Battery}" />
-                                                <TextBlock Grid.Column="1" Classes="CardValue" FontWeight="SemiBold"
+                                                <TextBlock Grid.Column="1" Classes="CardValue"
                                                            Text="{Binding BatteryPercentText}" HorizontalAlignment="Right" />
                                                 <TextBlock Grid.Column="2" Classes="CardValue"
                                                            Text="{Binding BatteryText}" HorizontalAlignment="Right" />
