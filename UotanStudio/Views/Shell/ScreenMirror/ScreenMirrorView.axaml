@@ -129,6 +129,7 @@
         </Button>
         <Button Padding="6,4" HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                IsEnabled="{Binding IsClipboardEnabled}"
                 Click="OnPushClipboardClick"
                 ToolTip.Tip="{DynamicResource ScreenMirror_PushClipboard}"
                 AutomationProperties.Name="{DynamicResource ScreenMirror_PushClipboard}">
@@ -141,6 +142,7 @@
         </Button>
         <Button Padding="6,4" HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                IsEnabled="{Binding IsClipboardEnabled}"
                 Click="OnPullClipboardClick"
                 ToolTip.Tip="{DynamicResource ScreenMirror_PullClipboard}"
                 AutomationProperties.Name="{DynamicResource ScreenMirror_PullClipboard}">
