@@ -48,6 +48,14 @@ public sealed class HapSignerMaterial : IDisposable
     public byte[] Profile { get; }
 
     /// <summary>
+    /// Creates material for remote signing, where the private key and certificate chain are held by the service.
+    /// <para>为远端签名创建材料，私钥与证书链由服务持有。</para></summary>
+    /// <param name="profileBytes">Signed profile bytes. <para>已签 Profile 字节。</para></param>
+    /// <returns>Remote-signing material. <para>远端签名材料。</para></returns>
+    public static HapSignerMaterial ForRemote(byte[] profileBytes)
+        => new(null!, null!, null!, [], profileBytes);
+
+    /// <summary>
     /// Loads the material from a PKCS#12/JKS keystore, an application certificate chain and a profile.
     /// <para>从 PKCS#12/JKS keystore、应用证书链与 Profile 加载材料。</para>
     /// </summary>
@@ -155,6 +163,13 @@ public sealed class HapSignerMaterial : IDisposable
         throw new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore 密钥既非 RSA 也非 ECDSA。");
     }
 
+    /// <summary>
+    /// Parses a certificate chain without requiring a private key, for remote signing material.
+    /// <para>解析无需私钥的证书链，用于远端签名材料。</para></summary>
+    /// <param name="bytes">PEM or DER chain bytes, leaf first. <para>PEM 或 DER 链字节，叶子在前。</para></param>
+    /// <returns>The parsed chain, leaf first. <para>解析后的证书链，叶子在前。</para></returns>
+    internal static List<X509Certificate2> ParseCertificateChain(byte[] bytes) => LoadCertificateChain(bytes);
+
     private static List<X509Certificate2> LoadCertificateChain(byte[] bytes)
     {
         var certificates = new List<X509Certificate2>();
@@ -195,6 +210,36 @@ public sealed class HapSignerMaterial : IDisposable
             }
         }
 
+        // AGC exports chains root-first while the signer expects leaf-first; other inputs may already be
+        // leaf-first. Reorder by issuance: the root is self-issued, and each subsequent certificate is
+        // issued by the previous one. This is order-independent and never reverses an already correct chain.
+        if (certificates.Count > 1)
+        {
+            var rootIndex = certificates.FindIndex(static certificate =>
+                certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData.AsSpan()));
+            if (rootIndex >= 0)
+            {
+                var ordered = new List<X509Certificate2>(certificates.Count) { certificates[rootIndex] };
+                var remaining = new List<X509Certificate2>(certificates);
+                remaining.RemoveAt(rootIndex);
+                while (remaining.Count > 0)
+                {
+                    var issuer = ordered[^1].SubjectName.RawData;
+                    var nextIndex = remaining.FindIndex(certificate => certificate.IssuerName.RawData.AsSpan().SequenceEqual(issuer.AsSpan()));
+                    if (nextIndex < 0)
+                    {
+                        return certificates;
+                    }
+
+                    ordered.Add(remaining[nextIndex]);
+                    remaining.RemoveAt(nextIndex);
+                }
+
+                ordered.Reverse();
+                return ordered;
+            }
+        }
+
         return certificates;
     }
 
@@ -211,7 +256,7 @@ public sealed class HapSignerMaterial : IDisposable
             certificate.Dispose();
         }
 
-        SigningCertificate.Dispose();
-        KeystoreCertificate.Dispose();
+        SigningCertificate?.Dispose();
+        KeystoreCertificate?.Dispose();
     }
 }

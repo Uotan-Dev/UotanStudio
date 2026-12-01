@@ -582,6 +582,7 @@ public sealed class FirmwareService
                     Algorithm = material.Key is RSA
                         ? HapDigestAlgorithm.RsaPssSha256
                         : HapDigestAlgorithm.EcdsaSha256,
+                    IncludeCodeSign = true,
                 }, cancellationToken);
                 return new FirmwareOperationResult
                 {
@@ -598,6 +599,50 @@ public sealed class FirmwareService
         catch (Exception ex)
         {
             return FirmwareOperationResult.Fail($"HAP sign failed: {ex.Message}  HAP 签名失败：{ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Signs a HAP/HSP container with a remote signing service, where the private key stays at the service.
+    /// <para>用远端签名服务签署 HAP/HSP 容器，私钥保留在服务端。</para></summary>
+    /// <param name="inputPath">Unsigned container path. <para>未签容器路径。</para></param>
+    /// <param name="outputPath">Destination path. <para>目标路径。</para></param>
+    /// <param name="profilePath">Signed provisioning profile path. <para>已签 Profile 路径。</para></param>
+    /// <param name="remoteSigner">Remote signature callback. <para>远端签名回调。</para></param>
+    /// <param name="compatibleSdkVersion">Minimum compatible SDK version. <para>最小兼容 SDK 版本。</para></param>
+    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>Operation result. <para>操作结果。</para></returns>
+    public async Task<FirmwareOperationResult> SignHapRemoteAsync(
+        string inputPath,
+        string outputPath,
+        string profilePath,
+        Func<byte[], CancellationToken, Task<HapRemoteSignatureMaterial>> remoteSigner,
+        uint compatibleSdkVersion = 9,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var material = HapSignerMaterial.ForRemote(File.ReadAllBytes(profilePath));
+            var result = await HapSigner.SignAsync(inputPath, outputPath, material, new HapSigningOptions
+            {
+                CompatibleSdkVersion = compatibleSdkVersion,
+                Algorithm = HapDigestAlgorithm.EcdsaSha256,
+                RemoteSigner = remoteSigner,
+            }, cancellationToken).ConfigureAwait(false);
+            return new FirmwareOperationResult
+            {
+                Success = true,
+                Summary = $"HAP signed remotely (scheme {result.SchemeVersion})  HAP 已远端签名（方案 {result.SchemeVersion}）",
+                Entries = [outputPath],
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return FirmwareOperationResult.Fail($"Remote HAP sign failed: {ex.Message}  HAP 远端签名失败：{ex.Message}");
         }
     }
 

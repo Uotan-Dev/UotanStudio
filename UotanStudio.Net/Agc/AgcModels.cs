@@ -54,3 +54,10 @@ public sealed record AgcSession(string AccessToken, string UserId, string UserNa
 /// <param name="Ret">Parsed envelope. <para>解析后的信封。</para></param>
 /// <param name="RawBody">Response body bytes. <para>响应体字节。</para></param>
 public sealed record AgcRawResponse(AgcRet Ret, byte[] RawBody);
+
+/// <summary>Remote signature material returned by AGC cloud-managed signing.
+/// <para>AGC 云托管签名返回的远端签名材料。</para></summary>
+/// <param name="Signature">Base64URL-encoded signature value. <para>Base64URL 编码的签名值。</para></param>
+/// <param name="CertificateChain">PEM/DER encoded certificate chain, leaf first.
+/// <para>证书链字节，叶子在前。</para></param>
+public sealed record AgcRemoteSignature(string Signature, byte[] CertificateChain);

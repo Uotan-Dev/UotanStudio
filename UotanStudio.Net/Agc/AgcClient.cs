@@ -257,6 +257,87 @@ public static class AgcClient
     }
 
     /// <summary>
+    /// Exchanges DER-encoded CMS signed attributes for a remote signature and certificate chain.
+    /// <para>用 DER 编码的 CMS 已签属性换取远端签名值与证书链。</para></summary>
+    /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>
+    /// <param name="context">Authorization context. <para>授权上下文。</para></param>
+    /// <param name="appId">AGC application id. <para>AGC 应用 ID。</para></param>
+    /// <param name="signedAttributes">DER-encoded CMS signedAttributes to sign. <para>待签名的 DER 编码 CMS 已签属性。</para></param>
+    /// <param name="provisionSha256">Base64URL-encoded SHA-256 of the profile. <para>Profile 的 SHA-256 Base64URL 编码。</para></param>
+    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The remote signature and certificate chain. <para>远端签名值与证书链。</para></returns>
+    public static async Task<AgcRemoteSignature> GetSignatureAsync(HttpClient client, AgcCallContext context,
+        string appId, byte[] signedAttributes, byte[] provisionSha256, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(appId);
+        ArgumentNullException.ThrowIfNull(signedAttributes);
+        ArgumentNullException.ThrowIfNull(provisionSha256);
+        var payload = Convert.ToBase64String(signedAttributes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var provisionHash = Convert.ToBase64String(provisionSha256).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var requestBody = JsonSerializer.Serialize(
+            new AgcRemoteSignPayload(appId, payload, provisionHash, "IDE"),
+            AgcJsonContext.Default.AgcRemoteSignPayload);
+        var response = await SendAsync(client, HttpMethod.Post,
+            new Uri($"{ApiOrigin}/api/cgw-cps/provision-manage/v1/cloud-managed-sign"),
+            context, requestBody, cancellationToken).ConfigureAwait(false);
+        using var document = JsonDocument.Parse(response.RawBody);
+        if (!document.RootElement.TryGetProperty("signInfo", out var signInfo)
+            || signInfo.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException("The remote signature response carries no signInfo. 远端签名响应不含 signInfo。");
+        }
+
+        var signature = signInfo.TryGetProperty("signature", out var sig) && sig.ValueKind == JsonValueKind.String
+            ? sig.GetString() ?? string.Empty : string.Empty;
+        var certChain = signInfo.TryGetProperty("certChain", out var chain) && chain.ValueKind == JsonValueKind.String
+            ? chain.GetString() ?? string.Empty : string.Empty;
+        if (signature.Length == 0 || certChain.Length == 0)
+        {
+            throw new InvalidDataException("The remote signature response is incomplete. 远端签名响应不完整。");
+        }
+
+        return new AgcRemoteSignature(signature, Encoding.UTF8.GetBytes(certChain));
+    }
+
+    /// <summary>
+    /// Exchanges a cloud object id for a fresh signed download URL.
+    /// <para>用云端对象 ID 换取新的签名下载地址。</para></summary>
+    /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>
+    /// <param name="context">Authorization context. <para>授权上下文。</para></param>
+    /// <param name="objectId">Cloud object id. <para>云端对象 ID。</para></param>
+    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The signed URL, or <see langword="null"/> when unavailable.
+    /// <para>签名地址；不可用时为 <see langword="null"/>。</para></returns>
+    public static async Task<string?> GetDownloadUrlAsync(HttpClient client, AgcCallContext context,
+        string objectId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(objectId);
+        var url = $"{ApiOrigin}/api/cgw-cfs/file_service/v1/download/object/url?objectId={Uri.EscapeDataString(objectId)}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        request.Headers.TryAddWithoutValidation("oauth2Token", context.AccessToken);
+        request.Headers.TryAddWithoutValidation("uid", context.UserId);
+        if (!string.IsNullOrEmpty(context.TeamId))
+        {
+            request.Headers.TryAddWithoutValidation("teamId", context.TeamId);
+        }
+
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var body = await ReadBoundedAsync(stream, MaximumResponseBytes, cancellationToken).ConfigureAwait(false);
+        using var document = JsonDocument.Parse(body);
+        if (document.RootElement.TryGetProperty("urlInfo", out var info)
+            && info.TryGetProperty("url", out var value)
+            && value.ValueKind == JsonValueKind.String)
+        {
+            return value.GetString();
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Looks up the AGC application id for a package name.
     /// <para>按包名查询 AGC 应用 ID。</para></summary>
     /// <param name="client">HTTP client. <para>HTTP 客户端。</para></param>
@@ -494,11 +575,19 @@ public static class AgcClient
                 return;
             }
 
+            var deviceId = GetString(element, "deviceId");
+            if (deviceId.Length == 0)
+            {
+                deviceId = GetString(element, "id");
+            }
+
             devices.Add(new AgcDevice(
-                GetString(element, "deviceId"),
+                deviceId,
                 udid,
                 GetString(element, "deviceName"),
-                GetString(element, "deviceType")));
+                GetString(element, "deviceType").Length > 0
+                    ? GetString(element, "deviceType") : element.TryGetProperty("deviceType", out var typeElement)
+                        && typeElement.ValueKind == JsonValueKind.Number ? typeElement.GetRawText() : string.Empty));
         });
         return devices;
     }

@@ -39,6 +39,11 @@ public sealed record HapSigningOptions
     /// <see cref="IncludeCodeSign"/> 启用时读取。</para></summary>
     public bool IncludePermissionBlock { get; init; } = true;
 
+    /// <summary>
+    /// Gets an optional remote signer that produces the signature from DER-encoded CMS signed attributes.
+    /// <para>可选的远端签名器，从 DER 编码的 CMS 已签属性产生签名。</para></summary>
+    public Func<byte[], CancellationToken, Task<HapRemoteSignatureMaterial>>? RemoteSigner { get; init; }
+
     /// <summary>Gets a value indicating whether an existing signing block is replaced; the default replaces it.
     /// <para>是否替换既有签名块；默认替换。</para></summary>
     public bool ReplaceExistingBlock { get; init; } = true;
@@ -82,6 +87,25 @@ public static class HapSigner
     public static HapSigningResult Sign(string inputPath, string outputPath, HapSignerMaterial material,
         HapSigningOptions? options = null, CancellationToken cancellationToken = default)
     {
+        if (options?.RemoteSigner is not null)
+        {
+            throw new InvalidOperationException("A remote signer requires SignAsync. 远端签名器必须使用 SignAsync。");
+        }
+
+        return SignAsync(inputPath, outputPath, material, options, cancellationToken).GetAwaiter().GetResult();
+    }
+
+    /// <summary>Signs a HAP/HSP container asynchronously with optional remote signing.
+    /// <para>异步签署 HAP/HSP 容器，支持可选远端签名。</para></summary>
+    /// <param name="inputPath">Unsigned container path. <para>未签容器路径。</para></param>
+    /// <param name="outputPath">Destination path. <para>目标路径。</para></param>
+    /// <param name="material">Signing material. <para>签名材料。</para></param>
+    /// <param name="options">Signing options. <para>签名选项。</para></param>
+    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The signing result. <para>签名结果。</para></returns>
+    public static async Task<HapSigningResult> SignAsync(string inputPath, string outputPath, HapSignerMaterial material,
+        HapSigningOptions? options = null, CancellationToken cancellationToken = default)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         if (string.Equals(inputPath, outputPath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
@@ -93,7 +117,7 @@ public static class HapSigner
         var staged = TempFileHelper.CreateAdjacentPath(outputPath);
         try
         {
-            var schemeVersion = SignCore(inputPath, staged, material, resolvedOptions, cancellationToken);
+            var schemeVersion = await SignCore(inputPath, staged, material, resolvedOptions, cancellationToken).ConfigureAwait(false);
             AtomicPublish.Publish(staged, outputPath);
             staged = null!;
             var blockIds = new List<uint>();
@@ -115,7 +139,7 @@ public static class HapSigner
         }
     }
 
-    private static uint SignCore(string inputPath, string stagedPath, HapSignerMaterial material,
+    private static async Task<uint> SignCore(string inputPath, string stagedPath, HapSignerMaterial material,
         HapSigningOptions options, CancellationToken cancellationToken)
     {
         using var input = new FileStream(inputPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
@@ -189,7 +213,20 @@ public static class HapSigner
 
         var contentDigest = digest.Finalize();
         var digestMessage = HapContentDigestComputer.BuildDigestMessage(options.Algorithm, contentDigest);
-        var signature = HapCmsSigner.Sign(digestMessage, material.SigningCertificate, material.Chain);
+        byte[] signature;
+        if (options.RemoteSigner is { } remoteSigner)
+        {
+            var remoteMaterial = await remoteSigner(digestMessage, cancellationToken).ConfigureAwait(false);
+            var chain = HapSignerMaterial.ParseCertificateChain(remoteMaterial.CertificateChain);
+            using var leaf = chain[0];
+            signature = HapRemoteCmsSigner.BuildWithSigner(digestMessage, leaf,
+                chain.Skip(1).ToList(), options.Algorithm,
+                signedAttributes => remoteSigner(signedAttributes, cancellationToken).GetAwaiter().GetResult().Signature);
+        }
+        else
+        {
+            signature = HapCmsSigner.Sign(digestMessage, material.SigningCertificate, material.Chain);
+        }
 
         var blocks = new List<HapBlockEntry>(3);
         if (propertyValue is { Length: > 0 })

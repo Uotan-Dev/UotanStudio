@@ -43,6 +43,17 @@ public sealed record AgcCloudManagedSignPayload(
     [property: JsonPropertyName("bundleName")] string BundleName,
     [property: JsonPropertyName("reqSource")] string ReqSource);
 
+/// <summary>Request payload for the remote digest signature exchange. <para>远端摘要签名交换的请求负载。</para></summary>
+/// <param name="AppId">AGC application id. <para>AGC 应用 ID。</para></param>
+/// <param name="Payload">Base64URL-encoded content to sign. <para>待签名内容的 Base64URL 编码。</para></param>
+/// <param name="LocalProvisionSha256">Base64URL-encoded SHA-256 of the profile. <para>Profile 的 SHA-256 Base64URL 编码。</para></param>
+/// <param name="ReqSource">Request source, normally <c>IDE</c>. <para>请求来源，通常为 <c>IDE</c>。</para></param>
+public sealed record AgcRemoteSignPayload(
+    [property: JsonPropertyName("appId")] string AppId,
+    [property: JsonPropertyName("payload")] string Payload,
+    [property: JsonPropertyName("localProvisionSha256")] string LocalProvisionSha256,
+    [property: JsonPropertyName("reqSource")] string ReqSource = "IDE");
+
 /// <summary>Request payload for the signed download URL exchange. <para>签名下载地址交换的请求负载。</para></summary>
 /// <param name="Url">Object URL returned by the apply calls. <para>申请类调用返回的对象地址。</para></param>
 public sealed record AgcReapplyPayload([property: JsonPropertyName("url")] string Url);
@@ -54,4 +65,5 @@ public sealed record AgcReapplyPayload([property: JsonPropertyName("url")] strin
 [JsonSerializable(typeof(AgcProvisionPayload))]
 [JsonSerializable(typeof(AgcReapplyPayload))]
 [JsonSerializable(typeof(AgcCloudManagedSignPayload))]
+[JsonSerializable(typeof(AgcRemoteSignPayload))]
 internal sealed partial class AgcJsonContext : JsonSerializerContext;

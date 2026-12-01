@@ -63,6 +63,21 @@ internal static class HapCmsSigner
     }
 
     /// <summary>
+    /// Computes the CMS messageDigest attribute value for a digest message.
+    /// <para>计算摘要消息对应的 CMS messageDigest 属性值。</para></summary>
+    /// <param name="digestMessage">Encoded digest message. <para>编码后的摘要消息。</para></param>
+    /// <param name="algorithm">Digest algorithm. <para>摘要算法。</para></param>
+    /// <returns>The digest bytes. <para>摘要字节。</para></returns>
+    internal static byte[] ComputeContentDigest(byte[] digestMessage, HapDigestAlgorithm algorithm)
+        => algorithm switch
+        {
+            HapDigestAlgorithm.EcdsaSha256 or HapDigestAlgorithm.RsaPssSha256 => SHA256.HashData(digestMessage),
+            HapDigestAlgorithm.EcdsaSha384 or HapDigestAlgorithm.RsaPssSha384 => SHA384.HashData(digestMessage),
+            HapDigestAlgorithm.EcdsaSha512 or HapDigestAlgorithm.RsaPssSha512 => SHA512.HashData(digestMessage),
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
+        };
+
+    /// <summary>
     /// Verifies a CMS message against the certificates embedded in it, without trusting the host store.
     /// <para>使用 CMS 内嵌证书验签，不依赖宿主信任存储。</para>
     /// </summary>
