@@ -13,18 +13,6 @@ namespace UotanStudio.Mirroring;
 /// </summary>
 internal static class OhscrcpyFailure
 {
-    /// <summary>Group text for a target that is not ready yet; the caller may retry the whole start.
-    /// <para>目标尚未就绪的分组文案；调用方可以重试整个启动过程。</para></summary>
-    internal const string NotReadyPrefix = "HDC mirror target is not ready yet (retryable / 可重试): ";
-
-    /// <summary>Group text for a device that lacks the required UI Test version or capture-library ABI; retrying
-    /// cannot help. <para>设备缺少所需 UI Test 版本或采集库 ABI 的分组文案；重试无济于事。</para></summary>
-    internal const string CapabilityPrefix = "HDC mirror is unsupported on this target (not retryable / 不可重试): ";
-
-    /// <summary>Group text for a session that started but whose video stream failed; retrying mirroring is the
-    /// actionable next step. <para>会话已启动但视频流失败的分组文案；可行动的一步是重新开始投屏。</para></summary>
-    internal const string VideoPrefix = "HDC mirror started but the video stream failed (retry mirroring / 可重试): ";
-
     /// <summary>Markers in a capture-extension log that prove the device could not load the pushed library.
     /// <para>采集扩展日志中能够证明设备无法加载推送库的标记。</para></summary>
     private static readonly string[] AbiMarkers =
@@ -157,23 +145,55 @@ internal static class OhscrcpyFailure
         if (LooksLikeAbiIncompatibility(deviceLog))
         {
             return new NotSupportedException(
-                CapabilityPrefix
-                + "the pushed capture library could not be loaded by this device's UI Test runtime: "
-                + $"{error.Message}. Replace the ohos/device capture library with a build that matches this system "
-                + "version, or mirror from a supported device. Capture log: " + log
-                + CapabilityPrefix
-                + $"推送到设备的采集库无法被该设备的 UI Test 运行时加载：{error.Message}。请把 ohos/device 下的采集库换成"
+                $"推送到设备的采集库无法被该设备的 UI Test 运行时加载：{error.Message}。请把 ohos/device 下的采集库换成"
                 + "与该系统版本匹配的版本，或改用受支持的设备投屏。采集日志：" + log,
                 error);
         }
 
         return new IOException(
-            VideoPrefix
-            + $"the gRPC video endpoint is not answering: {error.Message}. The extension may have just started; "
-            + "start mirroring again. Capture log: " + log
-            + VideoPrefix
-            + $"视频 gRPC 端点没有响应：{error.Message}。采集扩展可能刚刚启动，请再次开始投屏。采集日志：" + log,
+            $"视频 gRPC 端点没有响应：{error.Message}。采集扩展可能刚刚启动，请再次开始投屏。采集日志：" + log,
             error);
+    }
+
+    /// <summary>
+    /// Classifies a start in which no pushed capture library stayed running, choosing between a retryable startup
+    /// race and a capability gap. A device that keeps the UI Test control daemon but never lists an extension
+    /// process, and never writes a capture-extension log, did not refuse the start for a lock or standby reason:
+    /// the pushed runtime could not run at all under the device's UI Test version, so retrying the whole start
+    /// cannot help. <para>对「没有任何推送采集库保持运行」的启动结果分类：区分可重试的启动竞态与能力缺口。设备保持
+    /// UI Test 控制守护进程、却始终不出现扩展进程且不写采集日志时，拒绝的原因不是锁屏或待机，而是推送的运行时在该
+    /// 设备的 UI Test 版本下根本无法运行；此时重试整个启动无济于事。</para>
+    /// </summary>
+    /// <param name="device">Probed device capabilities. <para>已探测的设备能力。</para></param>
+    /// <param name="candidateCount">Number of bundled libraries that were pushed and started.
+    /// <para>已推送并尝试启动的随包采集库数量。</para></param>
+    /// <param name="newestLibrary">File name of the newest candidate, or <see langword="null"/> when unknown.
+    /// <para>最新候选的文件名；未知时为 <see langword="null"/>。</para></param>
+    /// <param name="deviceLog">Last capture-extension log text; empty when the device never produced one.
+    /// <para>最后的采集扩展日志文本；设备从未产生日志时为空串。</para></param>
+    /// <param name="inner">Last transport error, when one exists. <para>最后的传输错误（如果有）。</para></param>
+    /// <returns>An unsupported-target exception when every candidate was rejected without any device log,
+    /// otherwise an IO exception that asks for a retry.</returns>
+    /// <para>所有候选都在没有任何设备日志的情况下被拒绝时返回不支持目标的异常，否则返回要求重试的 IO 异常。</para>
+    internal static Exception WrapRejectedCandidates(UiTestDeviceInfo device, int candidateCount,
+        string? newestLibrary, string? deviceLog, Exception? inner)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var log = Snippet(deviceLog);
+        if (!string.IsNullOrWhiteSpace(deviceLog))
+        {
+            return new IOException(
+                $"没有任何推送的采集库在设备上保持运行（UI Test {device.UiTestVersion}，已尝试 {candidateCount} 个候选）。"
+                + $"请解锁设备后重新开始投屏。最后的设备日志：{log}。",
+                inner);
+        }
+
+        return new NotSupportedException(
+            $"没有任何推送的采集库能在 UI Test {device.UiTestVersion}（{device.Architecture}）下启动，且设备对已尝试的 "
+            + $"{candidateCount} 个候选都没有产生采集日志；随包的最新库为 {newestLibrary ?? "(未知)"}。随包的 ohos/device "
+            + "运行时只面向较早的 UI Test 版本，重试启动无法修复。请更新 DevEco Studio 随带的设备运行时"
+            + "（tools/deveco-mirroring/extract.ps1），或改用随包运行时支持的 UI Test 版本的设备投屏。",
+            inner);
     }
 
     /// <summary>

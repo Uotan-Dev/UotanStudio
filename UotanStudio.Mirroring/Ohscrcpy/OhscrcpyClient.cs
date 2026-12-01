@@ -202,7 +202,7 @@ internal sealed class OhscrcpyClient : IDisposable
     public ScrcpyVideoFrame? ReadFrame(int timeoutMs)
     {
         var config = VideoConfig
-            ?? throw new InvalidOperationException("The ohscrcpy client is not connected. ohscrcpy 客户端尚未连接。");
+            ?? throw new InvalidOperationException("The ohscrcpy client is not connected. ohscrcpy");
         if (_emitSyntheticConfig)
         {
             _emitSyntheticConfig = false;
@@ -414,7 +414,7 @@ internal sealed class OhscrcpyClient : IDisposable
     {
         if (!IsConnected)
         {
-            throw new InvalidOperationException("The ohscrcpy client is not connected. ohscrcpy 客户端尚未连接。");
+            throw new InvalidOperationException("The ohscrcpy client is not connected. ohscrcpy");
         }
 
         _video.RequestKeyFrame(_lifetime.Token);
@@ -528,10 +528,7 @@ internal sealed class OhscrcpyClient : IDisposable
                 {
                     TryReopenVideoStream();
                     return _pendingPayload ?? throw new IOException(
-                        OhscrcpyFailure.VideoPrefix
-                        + $"the device closed the video stream while idling and it did not reopen within {budgetMs} ms. "
-                        + OhscrcpyFailure.VideoPrefix
-                        + $"设备待机期间关闭了视频流，未能在 {budgetMs} ms 内重新打开。");
+                        $"设备待机期间关闭了视频流，未能在 {budgetMs} ms 内重新打开。");
                 }
 
                 ThrowStreamEnded();
@@ -738,7 +735,7 @@ internal sealed class OhscrcpyClient : IDisposable
             throw failure;
         }
 
-        throw new IOException("The device closed the gRPC video stream. 设备关闭了 gRPC 视频流。");
+        throw new IOException("The device closed the gRPC video stream.");
     }
 
     private void ResetAfterFailedConnect()

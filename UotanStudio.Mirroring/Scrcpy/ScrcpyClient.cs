@@ -602,7 +602,7 @@ internal sealed class ScrcpyClient : IDisposable
             if (dummy != 0)
             {
                 stream.Dispose();
-                throw new InvalidDataException("Expected 0x00 dummy byte on the video socket. 视频 socket 上应收到 0x00 哑字节。");
+                throw new InvalidDataException("Expected 0x00 dummy byte on the video socket.");
             }
 
             return stream;
@@ -625,7 +625,7 @@ internal sealed class ScrcpyClient : IDisposable
         var stream = _videoStream;
         if (stream is null)
         {
-            throw new InvalidOperationException("Client is not connected. 客户端尚未连接。");
+            throw new InvalidOperationException("Client is not connected.");
         }
 
         while (true)
@@ -818,7 +818,7 @@ internal sealed class ScrcpyClient : IDisposable
                 }
 
             default:
-                throw new InvalidDataException($"Unknown device message type {type[0]}. 未知的设备消息类型 {type[0]}。");
+                throw new InvalidDataException($"Unknown device message type {type[0]}.");
         }
     }
 

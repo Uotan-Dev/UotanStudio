@@ -4,10 +4,6 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>Wording shared with the mirror layer for a target that is not ready yet.
-    /// <para>与投屏层一致、用于"目标尚未就绪"的文案。</para></summary>
-    private const string HdcStartNotReadyPrefix = "HDC mirror target is not ready yet (retryable / 可重试): ";
-
     /// <summary>Time another HDC mirror start for the same target may run before this one is rejected.
     /// <para>同一目标的另一次 HDC 投屏启动可以占用多久，超过后本次启动被拒绝。</para></summary>
     private const int HdcStartGateWaitMilliseconds = 2_000;
@@ -61,18 +57,14 @@ public sealed partial class DeviceMonitorService
         ArgumentNullException.ThrowIfNull(device);
         if (device.Protocol != DeviceProtocolKind.Hdc)
         {
-            throw new ArgumentException("An HDC target is required. 需要 HDC 目标。", nameof(device));
+            throw new ArgumentException("需要 HDC 目标。", nameof(device));
         }
 
         var gateKey = HdcStartKey(device);
         if (!TryEnterHdcStartGate(gateKey, HdcStartGateWaitMilliseconds))
         {
             throw new IOException(
-                HdcStartNotReadyPrefix
-                + "another mirror start for this device is still running; wait for it to finish, then start "
-                + "mirroring again. "
-                + HdcStartNotReadyPrefix
-                + "该设备的另一次投屏启动仍在进行；请等待其结束后重新开始投屏。");
+                "该设备的另一次投屏启动仍在进行；请等待其结束后重新开始投屏。");
         }
 
         try
@@ -82,7 +74,7 @@ public sealed partial class DeviceMonitorService
                 () => ReleaseMirrorEndpointHolders(target));
             if (opened is null)
             {
-                throw new ArgumentException("An HDC target is required. 需要 HDC 目标。", nameof(device));
+                throw new ArgumentException("需要 HDC 目标。", nameof(device));
             }
 
             var (lease, session) = opened.Value;
@@ -187,12 +179,7 @@ public sealed partial class DeviceMonitorService
         }
 
         throw new IOException(
-            HdcStartNotReadyPrefix
-            + $"the HDC target {device.Serial} ({device.Key}) is no longer listed after "
-            + $"{HdcTargetReadyBudgetMilliseconds} ms; reconnect the USB cable, wait for the device list to show it "
-            + "again, then start mirroring. "
-            + HdcStartNotReadyPrefix
-            + $"HDC 目标 {device.Serial}（{device.Key}）在 {HdcTargetReadyBudgetMilliseconds} ms 后仍不在设备列表中；"
+            $"HDC 目标 {device.Serial}（{device.Key}）在 {HdcTargetReadyBudgetMilliseconds} ms 后仍不在设备列表中；"
             + "请重新插拔 USB、等待设备列表重新显示它，然后再开始投屏。");
     }
 

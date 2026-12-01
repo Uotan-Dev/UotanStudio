@@ -250,12 +250,7 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         }
 
         throw new IOException(
-            OhscrcpyFailure.NotReadyPrefix
-            + $"the UI Test control socket {_device.ControlEndpoint} for {_connectKey} did not accept a connection "
-            + $"within {OhscrcpyConstants.ControlConnectTimeoutMs} ms: {last?.Message}. If DevEco Studio screen "
-            + "mirroring or another mirror tab is open on this device, close it and start mirroring again. "
-            + OhscrcpyFailure.NotReadyPrefix
-            + $"设备 {_connectKey} 的 UI Test 控制 socket {_device.ControlEndpoint} 在 "
+            $"设备 {_connectKey} 的 UI Test 控制 socket {_device.ControlEndpoint} 在 "
             + $"{OhscrcpyConstants.ControlConnectTimeoutMs} ms 内没有接受连接：{last?.Message}。如果该设备上还开着 DevEco "
             + "Studio 投屏或其它投屏标签，请先关闭，再重新开始投屏。",
             last);
@@ -759,7 +754,7 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         ArgumentOutOfRangeException.ThrowIfNegative(y);
         if (!GestureApis.Contains(api))
         {
-            throw new ArgumentException($"Unknown gesture API '{api}'. 未知手势 API“{api}”。", nameof(api));
+            throw new ArgumentException($"Unknown gesture API '{api}'.", nameof(api));
         }
     }
 

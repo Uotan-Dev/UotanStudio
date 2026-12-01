@@ -59,7 +59,7 @@ public sealed class OhscrcpyFailureTests
             "dlopen failed: cannot locate symbol \"_ZN4grpc6StatusD2Ev\"");
 
         var error = Assert.IsType<NotSupportedException>(wrapped);
-        Assert.Contains(OhscrcpyFailure.CapabilityPrefix, error.Message, StringComparison.Ordinal);
+        Assert.Contains("采集库无法被该设备的 UI Test 运行时加载", error.Message, StringComparison.Ordinal);
         Assert.Contains("dlopen", error.Message, StringComparison.Ordinal);
     }
 
@@ -70,8 +70,41 @@ public sealed class OhscrcpyFailureTests
         var wrapped = OhscrcpyFailure.WrapVideoFailure(cause, "capture extension started");
 
         var error = Assert.IsType<IOException>(wrapped);
-        Assert.Contains(OhscrcpyFailure.VideoPrefix, error.Message, StringComparison.Ordinal);
+        Assert.Contains("视频 gRPC 端点没有响应", error.Message, StringComparison.Ordinal);
         Assert.Same(cause, error.InnerException);
+    }
+
+    [Fact]
+    public void WrapRejectedCandidates_NoDeviceLog_ReportsUnsupportedTargetWithoutRetrying()
+    {
+        var device = new UiTestDeviceInfo(new Version(7, 0, 0, 1), "aarch64", "SGT-AL10");
+
+        var wrapped = OhscrcpyFailure.WrapRejectedCandidates(
+            device, 5, "libscrcpy_server_unix_6.9-20260801.z.so", "", null);
+
+        var error = Assert.IsType<NotSupportedException>(wrapped);
+        Assert.Contains("没有任何推送的采集库能在 UI Test", error.Message, StringComparison.Ordinal);
+        Assert.Contains("7.0.0.1", error.Message, StringComparison.Ordinal);
+        Assert.Contains("libscrcpy_server_unix_6.9-20260801.z.so", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("没有任何推送的采集库在设备上保持运行", error.Message, StringComparison.Ordinal);
+        Assert.False(OhscrcpyFailure.IsConnectionFailure(error));
+    }
+
+    [Fact]
+    public void WrapRejectedCandidates_DeviceLog_ReportsRetryableTargetNotReady()
+    {
+        var device = new UiTestDeviceInfo(new Version(6, 3, 1, 2), "aarch64", "device");
+
+        var cause = new SocketException((int)SocketError.ConnectionRefused);
+        var wrapped = OhscrcpyFailure.WrapRejectedCandidates(
+            device, 2, "libscrcpy_server_unix_6.3.1-20260113.z.so", "device is locked", cause);
+
+        var error = Assert.IsType<IOException>(wrapped);
+        Assert.Contains("没有任何推送的采集库在设备上保持运行", error.Message, StringComparison.Ordinal);
+        Assert.Contains("device is locked", error.Message, StringComparison.Ordinal);
+        Assert.Same(cause, error.InnerException);
+        Assert.True(OhscrcpyFailure.IsConnectionFailure(error));
+        Assert.False(OhscrcpyFailure.IsCapabilityFailure(error));
     }
 
     [Theory]

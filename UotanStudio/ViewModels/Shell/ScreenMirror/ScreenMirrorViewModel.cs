@@ -268,10 +268,8 @@ public partial class ScreenMirrorViewModel : Document, ITool
             }
             catch (Exception ex)
             {
-                ErrorMessage = GetLocalizedString("ScreenMirror_Failed") + " " + Services.UserError.Describe(ex);
+                ErrorMessage = Services.UserError.DescribeAndLog(ex, "ScreenMirror");
                 StatusText = GetLocalizedString("ScreenMirror_Stopped");
-                Services.LogService.Instance.Write(
-                    Services.LogLevel.Error, "ScreenMirror", $"Start failed: {ex.Message}");
                 _client?.Dispose(); _client = null;
             }
             finally { Interlocked.Exchange(ref _starting, 0); }
@@ -1080,13 +1078,12 @@ public partial class ScreenMirrorViewModel : Document, ITool
         catch (Exception exception) when (!token.IsCancellationRequested)
         {
             Views.Shell.ScreenMirror.MirrorTrace.Write($"decode loop failed: {exception.GetType().Name}: {exception.Message}");
-            Services.LogService.Instance.Write(
-                Services.LogLevel.Error, "ScreenMirror", $"Decode failed: {exception}");
+            var failureText = Services.UserError.DescribeAndLog(exception, "ScreenMirror");
             Dispatcher.UIThread.Post(() =>
             {
                 if (!_disposed)
                 {
-                    ErrorMessage = GetLocalizedString("ScreenMirror_Failed") + " " + Services.UserError.Describe(exception);
+                    ErrorMessage = failureText;
                     StatusText = GetLocalizedString("ScreenMirror_Stopped");
                 }
             });

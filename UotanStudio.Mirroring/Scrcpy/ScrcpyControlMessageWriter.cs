@@ -197,7 +197,7 @@ public static class ScrcpyControlMessageWriter
             or ScrcpyConstants.ControlTypeExpandSettingsPanel
             or ScrcpyConstants.ControlTypeCollapsePanels
             ? [type]
-            : throw new ArgumentException("Type is not a single-byte control message. 该类型不是单字节控制消息。", nameof(type));
+            : throw new ArgumentException("Type is not a single-byte control message.", nameof(type));
 
     /// <summary>
     /// Builds TYPE_RESET_VIDEO: a request for the server to reconfigure the encoder and emit a new

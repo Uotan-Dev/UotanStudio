@@ -50,7 +50,7 @@ internal static class ScrcpyServerManager
 
         if (string.IsNullOrEmpty(localJarPath))
         {
-            throw new ArgumentException("Server jar path is required. 服务端 jar 路径不能为空。", nameof(localJarPath));
+            throw new ArgumentException("Server jar path is required.", nameof(localJarPath));
         }
 
         await using var sync = session.CreateSyncClient();

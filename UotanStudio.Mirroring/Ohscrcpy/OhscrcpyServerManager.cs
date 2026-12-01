@@ -67,22 +67,14 @@ internal static partial class OhscrcpyServerManager
         if (version is null)
         {
             throw new NotSupportedException(
-                OhscrcpyFailure.CapabilityPrefix
-                + $"the device did not report a usable UI Test version from "
-                + $"{OhscrcpyConstants.UiTestExecutable} --version; the output was: {Snippet(versionOutput)}. "
-                + OhscrcpyFailure.CapabilityPrefix
-                + $"设备未从 {OhscrcpyConstants.UiTestExecutable} --version 报告可用的 UI Test 版本；输出为："
+                $"设备未从 {OhscrcpyConstants.UiTestExecutable} --version 报告可用的 UI Test 版本；输出为："
                 + $"{Snippet(versionOutput)}。");
         }
 
         if (version < OhscrcpyConstants.MinimumUiTestVersion)
         {
             throw new NotSupportedException(
-                OhscrcpyFailure.CapabilityPrefix
-                + $"UI Test {version} is too old for the pushed capture library; "
-                + $"{OhscrcpyConstants.MinimumUiTestVersion} or newer is required. "
-                + OhscrcpyFailure.CapabilityPrefix
-                + $"UI Test {version} 版本过低，推送的采集库至少需要 {OhscrcpyConstants.MinimumUiTestVersion}。");
+                $"UI Test {version} 版本过低，推送的采集库至少需要 {OhscrcpyConstants.MinimumUiTestVersion}。");
         }
 
         var architecture = RunProbeCommand(session, "uname -m", cancellationToken).Trim();
@@ -167,11 +159,7 @@ internal static partial class OhscrcpyServerManager
         {
             RestoreControlAgent(session, backupPath, logSink);
             throw new IOException(
-                OhscrcpyFailure.NotReadyPrefix
-                + $"the UI Test control agent {agentFileName} did not reach {RemoteControlAgentPath}: "
-                + $"{error.Message}. "
-                + OhscrcpyFailure.NotReadyPrefix
-                + $"UI Test 控制代理 {agentFileName} 没有传到 {RemoteControlAgentPath}：{error.Message}。",
+                $"UI Test 控制代理 {agentFileName} 没有传到 {RemoteControlAgentPath}：{error.Message}。",
                 error);
         }
 
@@ -179,11 +167,7 @@ internal static partial class OhscrcpyServerManager
         {
             RestoreControlAgent(session, backupPath, logSink);
             throw new IOException(
-                OhscrcpyFailure.NotReadyPrefix
-                + $"the UI Test control agent reached {RemoteControlAgentPath} but the device never listed it "
-                + $"within {RemoteFileVisibleBudgetMs} ms; the upload was not committed. Retry mirroring. "
-                + OhscrcpyFailure.NotReadyPrefix
-                + $"UI Test 控制代理已传到 {RemoteControlAgentPath}，但设备在 {RemoteFileVisibleBudgetMs} ms 内始终看不到"
+                $"UI Test 控制代理已传到 {RemoteControlAgentPath}，但设备在 {RemoteFileVisibleBudgetMs} ms 内始终看不到"
                 + "该文件，上传未落盘。请重新开始投屏。");
         }
 
@@ -217,14 +201,7 @@ internal static partial class OhscrcpyServerManager
             }
 
             throw new IOException(
-                OhscrcpyFailure.NotReadyPrefix
-                + "the device did not keep the UI Test control daemon running within "
-                + $"{ControlDaemonReadyBudgetMs} ms "
-                + $"({OhscrcpyConstants.UiTestExecutable} {OhscrcpyConstants.UiTestDaemonCommand}). "
-                + "Unlock the device, close other UI Test sessions (DevEco Studio screen mirroring counts as one), "
-                + "then start mirroring again. "
-                + OhscrcpyFailure.NotReadyPrefix
-                + $"设备未在 {ControlDaemonReadyBudgetMs} ms 内保持 UI Test 控制守护进程运行"
+                $"设备未在 {ControlDaemonReadyBudgetMs} ms 内保持 UI Test 控制守护进程运行"
                 + $"（{OhscrcpyConstants.UiTestExecutable} {OhscrcpyConstants.UiTestDaemonCommand}）。"
                 + "请解锁设备、关闭其它 UI Test 会话（DevEco Studio 的投屏也算一个）后重新开始投屏。");
         }
@@ -356,11 +333,7 @@ internal static partial class OhscrcpyServerManager
                 if (!WaitForRemoteFile(session, remotePath, cancellationToken))
                 {
                     throw new IOException(
-                        OhscrcpyFailure.NotReadyPrefix
-                        + $"{libraryName} reached {remotePath} but the device never listed it within "
-                        + $"{RemoteFileVisibleBudgetMs} ms; the upload was not committed. Retry mirroring. "
-                        + OhscrcpyFailure.NotReadyPrefix
-                        + $"{libraryName} 已传到 {remotePath}，但设备在 {RemoteFileVisibleBudgetMs} ms 内始终看不到该文件，"
+                        $"{libraryName} 已传到 {remotePath}，但设备在 {RemoteFileVisibleBudgetMs} ms 内始终看不到该文件，"
                         + "上传未落盘。请重新开始投屏。");
                 }
 
@@ -395,11 +368,7 @@ internal static partial class OhscrcpyServerManager
             catch (Exception error) when (IsTransportLost(error))
             {
                 throw new IOException(
-                    OhscrcpyFailure.NotReadyPrefix
-                    + $"the HDC session was lost while deploying {libraryName}; reconnect the target and start "
-                    + "mirroring again. "
-                    + OhscrcpyFailure.NotReadyPrefix
-                    + $"部署 {libraryName} 时 HDC 会话丢失；请重新连接目标后再开始投屏。",
+                    $"部署 {libraryName} 时 HDC 会话丢失；请重新连接目标后再开始投屏。",
                     error);
             }
             catch (Exception error)
@@ -419,16 +388,8 @@ internal static partial class OhscrcpyServerManager
             throw capabilityFailure;
         }
 
-        throw new IOException(
-            OhscrcpyFailure.NotReadyPrefix
-            + "no pushed capture library stayed running on the device "
-            + $"(UI Test {device.UiTestVersion}, {candidates.Count} candidate(s) tried). Unlock the device and start "
-            + "mirroring again; a library that keeps exiting with a loader error is a capability gap, which the log "
-            + $"above shows. Last device log: {Snippet(lastLog)}. "
-            + OhscrcpyFailure.NotReadyPrefix
-            + $"没有任何推送的采集库在设备上保持运行（UI Test {device.UiTestVersion}，已尝试 {candidates.Count} 个候选）。"
-            + "请解锁设备后重新开始投屏；如果某个库持续以加载错误退出，则属于能力缺口，上面的日志会给出证据。"
-            + $"最后的设备日志：{Snippet(lastLog)}。", lastError);
+        throw OhscrcpyFailure.WrapRejectedCandidates(
+            device, candidates.Count, Path.GetFileName(candidates[0]), lastLog, lastError);
     }
 
     /// <summary>
@@ -810,12 +771,7 @@ internal static partial class OhscrcpyServerManager
     private static NotSupportedException BuildCapabilityFailure(
         string libraryName, UiTestDeviceInfo device, string deviceLog, Exception? inner)
         => new(
-            OhscrcpyFailure.CapabilityPrefix
-            + $"{libraryName} could not run under UI Test {device.UiTestVersion} on {device.Architecture}; its "
-            + "dynamic dependencies do not match this system build. Replace the ohos/device capture library with a "
-            + $"build for this system version, or mirror from a supported device. Capture log: {Snippet(deviceLog)} "
-            + OhscrcpyFailure.CapabilityPrefix
-            + $"{libraryName} 无法在 UI Test {device.UiTestVersion}（{device.Architecture}）下运行，其动态依赖与该系统"
+            $"{libraryName} 无法在 UI Test {device.UiTestVersion}（{device.Architecture}）下运行，其动态依赖与该系统"
             + "版本不匹配。请把 ohos/device 下的采集库替换为该系统版本的构建，或改用受支持的设备投屏。采集日志："
             + Snippet(deviceLog),
             inner);
@@ -856,11 +812,7 @@ internal static partial class OhscrcpyServerManager
         }
 
         throw new IOException(
-            OhscrcpyFailure.NotReadyPrefix
-            + $"the device did not answer `{command}`: {last?.Message}. Unlock the device, confirm the UI Test "
-            + "service is running, then start mirroring again. "
-            + OhscrcpyFailure.NotReadyPrefix
-            + $"设备没有响应 `{command}`：{last?.Message}。请解锁设备、确认 UI Test 服务正在运行后重新开始投屏。",
+            $"设备没有响应 `{command}`：{last?.Message}。请解锁设备、确认 UI Test 服务正在运行后重新开始投屏。",
             last);
     }
 

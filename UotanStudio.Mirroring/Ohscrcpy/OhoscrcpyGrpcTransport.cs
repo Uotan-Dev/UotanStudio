@@ -147,11 +147,7 @@ internal sealed class OhoscrcpyGrpcTransport : IOhoscrcpyVideoTransport
         }
 
         throw new IOException(
-            OhscrcpyFailure.VideoPrefix
-            + $"the video gRPC endpoint did not answer within {budget} ms: {last?.Message}. Start mirroring again; "
-            + "if it keeps failing, check the capture-extension log on the device. "
-            + OhscrcpyFailure.VideoPrefix
-            + $"视频 gRPC 端点未在 {budget} ms 内响应：{last?.Message}。请重新开始投屏；若持续失败，请检查设备上的采集扩展日志。",
+            $"视频 gRPC 端点未在 {budget} ms 内响应：{last?.Message}。请重新开始投屏；若持续失败，请检查设备上的采集扩展日志。",
             last);
     }
 
@@ -174,10 +170,7 @@ internal sealed class OhoscrcpyGrpcTransport : IOhoscrcpyVideoTransport
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new IOException(
-                OhscrcpyFailure.VideoPrefix
-                + $"the key-frame request did not answer within {KeyFrameAttemptTimeoutMs} ms."
-                + OhscrcpyFailure.VideoPrefix
-                + $"关键帧请求未在 {KeyFrameAttemptTimeoutMs} ms 内响应。");
+                $"关键帧请求未在 {KeyFrameAttemptTimeoutMs} ms 内响应。");
         }
     }
 
@@ -200,19 +193,12 @@ internal sealed class OhoscrcpyGrpcTransport : IOhoscrcpyVideoTransport
             if (OhscrcpyFailure.IsUnimplementedStatus(status))
             {
                 throw new NotSupportedException(
-                    OhscrcpyFailure.CapabilityPrefix
-                    + $"the running capture library does not implement {path} (HTTP {status}); it does not match this "
-                    + "UI Test version. Replace the ohos/device capture library or use a supported device. "
-                    + OhscrcpyFailure.CapabilityPrefix
-                    + $"正在运行的采集库没有实现 {path}（HTTP {status}），与当前 UI Test 版本不匹配。请替换 ohos/device "
+                    $"正在运行的采集库没有实现 {path}（HTTP {status}），与当前 UI Test 版本不匹配。请替换 ohos/device "
                     + "下的采集库，或改用受支持的设备。");
             }
 
             throw new IOException(
-                OhscrcpyFailure.VideoPrefix
-                + $"the device gRPC call {path} failed with HTTP {status}. "
-                + OhscrcpyFailure.VideoPrefix
-                + $"设备 gRPC 调用 {path} 以 HTTP {status} 失败。");
+                $"设备 gRPC 调用 {path} 以 HTTP {status} 失败。");
         }
 
         return response;

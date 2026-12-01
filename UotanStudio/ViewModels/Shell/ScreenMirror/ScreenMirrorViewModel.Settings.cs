@@ -124,8 +124,7 @@ public partial class ScreenMirrorViewModel
         }
         catch (Exception error)
         {
-            StatusText = GetLocalizedString("ScreenMirror_Failed") + " " + UserError.Describe(error);
-            LogService.Instance.Write(LogLevel.Error, "ScreenMirror", error.Message);
+            StatusText = UserError.DescribeAndLog(error, "ScreenMirror");
         }
         finally { IsApplyingMirrorSettings = false; }
     }
