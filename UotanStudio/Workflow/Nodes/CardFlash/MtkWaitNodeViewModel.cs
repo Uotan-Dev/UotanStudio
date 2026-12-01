@@ -109,7 +109,7 @@ public sealed class MtkWaitNodeViewModel : FlowNodeViewModel
         {
             DeviceProtocolNodeSupport.WriteFailure(this, "failed");
             context.Log.Write(LogLevel.Error, Title, $"Wait for MTK device failed: {ex.Message}  等待联发科设备失败。");
-            throw new InvalidOperationException($"Wait for MTK device failed: {ex.Message}  等待联发科设备失败。", ex);
+            throw new InvalidOperationException($"Wait for MTK device failed: {ex.Message}", ex);
         }
     }
 

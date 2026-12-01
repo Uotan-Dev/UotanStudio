@@ -142,9 +142,14 @@ public sealed class ProjectOperationsService
         var panels = WorkspacePanelService.Instance.CaptureVisibility();
         state[PanelStateKey] = JsonSerializer.SerializeToElement(panels, AppSettingsJsonContext.Default.DictionaryStringBoolean);
         if (ProjectExplorer is { } explorer && explorer.CaptureExpandedPaths() is { } expanded)
+        {
             state[ExplorerStateKey] = JsonSerializer.SerializeToElement(expanded, AppSettingsJsonContext.Default.ListString);
-        else if (_session.SolutionState is { } previousState && previousState.TryGetValue(ExplorerStateKey, out var keptExplorer))
+        }
+        else if (_session.SolutionState is { } previousState
+            && previousState.TryGetValue(ExplorerStateKey, out var keptExplorer))
+        {
             state[ExplorerStateKey] = keptExplorer;
+        }
         return state;
     }
 
@@ -167,11 +172,44 @@ public sealed class ProjectOperationsService
                 WorkspacePanelService.Instance.RestoreVisibility(visibility);
         }
         WeakReferenceMessenger.Default.Send(new ProjectContextChangedMessage());
-        if (stateChanged && _session.SolutionState is { } restored
-            && restored.TryGetValue(ExplorerStateKey, out var explorer)
-            && explorer.Deserialize(AppSettingsJsonContext.Default.ListString) is { Count: > 0 } expanded
-            && ProjectExplorer is { } model)
-            _ = model.RestoreExpandedPathsAsync(expanded);
+        if (stateChanged)
+        {
+            RestoreExplorerExpansion();
+        }
+    }
+
+    /// <summary>
+    /// Re-expands the explorer directories stored with the solution after the project-context-changed message
+    /// rebuilt the tree, so a save that follows the restore observes the restored shape instead of a collapsed
+    /// tree. Failures are logged by the view model and never break the session notification.
+    /// <para>在工程上下文变更消息重建树之后，重新展开随解决方案保存的资源管理器目录，使还原之后的保存能观察到
+    /// 还原后的形态而不是全折叠的树。失败由视图模型记录日志，绝不打断会话通知。</para>
+    /// </summary>
+    private void RestoreExplorerExpansion()
+    {
+        if (_session.SolutionState is not { } restored
+            || !restored.TryGetValue(ExplorerStateKey, out var explorer)
+            || explorer.Deserialize(AppSettingsJsonContext.Default.ListString) is not { } expanded
+            || ProjectExplorer is not { } model)
+        {
+            return;
+        }
+
+        _ = RestoreExplorerExpansionAsync(model, expanded);
+    }
+
+    private async Task RestoreExplorerExpansionAsync(
+        ProjectExplorerViewModel model, IReadOnlyList<string> expanded)
+    {
+        try
+        {
+            await model.RestoreExpandedPathsAsync(expanded);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogService.Instance.Write(LogLevel.Warn, "Explorer",
+                $"Restoring the explorer expansion failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private ProjectWorkspaceCoordinator DesktopWorkspace => _workspace as ProjectWorkspaceCoordinator

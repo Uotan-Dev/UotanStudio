@@ -69,7 +69,7 @@ internal static class ChecksumService
 
         if (new FileInfo(filePath).Length != file.Length)
         {
-            throw new IOException("File changed while hashing. 校验期间文件发生变化。");
+            throw new IOException("File changed while hashing.");
         }
 
         return new ChecksumResult(

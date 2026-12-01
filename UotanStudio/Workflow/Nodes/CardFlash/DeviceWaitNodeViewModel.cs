@@ -106,7 +106,7 @@ public sealed class DeviceWaitNodeViewModel : FlowNodeViewModel
         {
             DeviceProtocolNodeSupport.WriteFailure(this, "failed");
             context.Log.Write(LogLevel.Error, Title, $"Wait for device failed: {ex.Message}  等待设备失败。");
-            throw new InvalidOperationException($"Wait for device failed: {ex.Message}  等待设备失败。", ex);
+            throw new InvalidOperationException($"Wait for device failed: {ex.Message}", ex);
         }
     }
 

@@ -71,8 +71,13 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 connection = Connections.FirstOrDefault(endpoint => endpoint.Key == value.Key);
             }
             if (connection is null || ReferenceEquals(Device, connection)) return;
+            RememberSystemDetails(Device);
             Device = connection;
             ResetSystemDetails();
+            if (_systemDetailsByEndpoint.TryGetValue(connection.Key, out var remembered))
+            {
+                RestoreSystemDetails(remembered);
+            }
             MtkHardware = string.Empty;
             MtkFirmware = string.Empty;
             MtkSecurityBits = string.Empty;
@@ -119,6 +124,188 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             owner?.NotifyConnectionChanged(this);
         }
     }
+
+    /// <summary>
+    /// System-information readings kept per endpoint, so switching connections shows the endpoint that was actually
+    /// read instead of an empty panel and instead of the previous protocol's model and version readings.
+    /// <para>按端点保留的系统信息读数，使切换连接时显示真正读过的那一端的读数，既不显示空面板，也不显示上一协议
+    /// 读到的型号与版本。</para>
+    /// </summary>
+    private readonly Dictionary<string, SystemDetails> _systemDetailsByEndpoint = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// One endpoint's system-information readings.
+    /// <para>单个端点的系统信息读数。</para>
+    /// </summary>
+    /// <param name="Model">Device model. <para>设备型号。</para></param>
+    /// <param name="Brand">Vendor brand. <para>厂商品牌。</para></param>
+    /// <param name="SystemVersion">System or Android release version. <para>系统或 Android 发行版本。</para></param>
+    /// <param name="SdkVersion">SDK level. <para>SDK 级别。</para></param>
+    /// <param name="CodeName">Build code name. <para>编译代号。</para></param>
+    /// <param name="CpuAbi">CPU ABI. <para>CPU ABI。</para></param>
+    /// <param name="CpuCode">CPU part name. <para>CPU 型号。</para></param>
+    /// <param name="Kernel">Kernel version. <para>内核版本。</para></param>
+    /// <param name="Resolution">Screen resolution. <para>屏幕分辨率。</para></param>
+    /// <param name="Density">Screen density. <para>屏幕密度。</para></param>
+    /// <param name="BoardId">Board identifier. <para>单板标识。</para></param>
+    /// <param name="BlStatus">Bootloader lock status. <para>引导锁状态。</para></param>
+    /// <param name="Slot">Active slot. <para>当前槽位。</para></param>
+    /// <param name="CompileVersion">Build fingerprint or compile version. <para>编译版本或指纹。</para></param>
+    /// <param name="VndkVersion">VNDK version. <para>VNDK 版本。</para></param>
+    /// <param name="PowerOnTime">Uptime reading. <para>开机时长读数。</para></param>
+    /// <param name="BatteryLevel">Battery percentage. <para>电池百分比。</para></param>
+    /// <param name="BatteryText">Battery detail text. <para>电池详情文本。</para></param>
+    /// <param name="MemLevel">Memory percentage. <para>内存百分比。</para></param>
+    /// <param name="MemText">Memory detail text. <para>内存详情文本。</para></param>
+    /// <param name="DiskLevel">Storage percentage. <para>存储百分比。</para></param>
+    /// <param name="DiskText">Storage detail text. <para>存储详情文本。</para></param>
+    /// <param name="HasSu">Whether root was resolved. <para>是否已解析出 root。</para></param>
+    /// <param name="DiskType">Storage type reported by fastboot. <para>fastboot 上报的存储类型。</para></param>
+    /// <param name="IsUserspace">Userspace stage reported by fastboot. <para>fastboot 上报的用户态阶段。</para></param>
+    private sealed record SystemDetails(
+        string Model,
+        string Brand,
+        string SystemVersion,
+        string SdkVersion,
+        string CodeName,
+        string CpuAbi,
+        string CpuCode,
+        string Kernel,
+        string Resolution,
+        string Density,
+        string BoardId,
+        string BlStatus,
+        string Slot,
+        string CompileVersion,
+        string VndkVersion,
+        string PowerOnTime,
+        int BatteryLevel,
+        string BatteryText,
+        int MemLevel,
+        string MemText,
+        int DiskLevel,
+        string DiskText,
+        bool HasSu,
+        string DiskType,
+        string IsUserspace);
+
+    /// <summary>
+    /// Stores the given endpoint's current readings, keeping a snapshot already captured for it when the panel
+    /// currently holds nothing to remember — an empty panel must never overwrite readings a real pass produced.
+    /// <para>保存给定端点当前的读数；当前面板没有任何可记住的内容时保留该端点已有的快照——空面板绝不能覆盖
+    /// 一次真实补全得到的读数。</para>
+    /// </summary>
+    /// <param name="endpoint">The endpoint whose readings are captured. <para>要捕获读数的端点。</para></param>
+    private void RememberSystemDetails(DetectedDevice endpoint)
+    {
+        var captured = CaptureSystemDetails();
+        if (!IsBlankSystemDetails(captured) || !_systemDetailsByEndpoint.ContainsKey(endpoint.Key))
+        {
+            _systemDetailsByEndpoint[endpoint.Key] = captured;
+        }
+    }
+
+    /// <summary>
+    /// Reports whether a snapshot carries no reading at all, which is what an endpoint that was never queried shows.
+    /// <para>判断快照是否完全没有读数，这正是从未查询过的端点所显示的内容。</para>
+    /// </summary>
+    /// <param name="details">The snapshot to inspect. <para>要检查的快照。</para></param>
+    /// <returns><see langword="true"/> when every field still holds its reset value.
+    /// <para>全部字段仍为复位值时为 true。</para></returns>
+    private static bool IsBlankSystemDetails(SystemDetails details)
+        => details.Model.Length == 0
+            && details.Brand.Length == 0
+            && details.SystemVersion.Length == 0
+            && details.SdkVersion.Length == 0
+            && details.CodeName.Length == 0
+            && details.CpuAbi.Length == 0
+            && details.CpuCode.Length == 0
+            && details.Kernel.Length == 0
+            && details.Resolution.Length == 0
+            && details.Density.Length == 0
+            && details.BoardId.Length == 0
+            && details.BlStatus.Length == 0
+            && details.Slot.Length == 0
+            && details.CompileVersion.Length == 0
+            && details.VndkVersion.Length == 0
+            && details.PowerOnTime.Length == 0
+            && details.BatteryLevel == 0
+            && details.MemLevel == 0
+            && details.DiskLevel == 0
+            && !details.HasSu
+            && details.DiskType.Length == 0
+            && details.IsUserspace.Length == 0;
+
+    /// <summary>
+    /// Captures the current endpoint's system-information readings before the selection moves away from it.
+    /// <para>在所选端点离开之前捕获它当前系统信息读数。</para>
+    /// </summary>
+    /// <returns>The captured readings. <para>捕获到的读数。</para></returns>
+    private SystemDetails CaptureSystemDetails() => new(
+        Model, Brand, SystemVersion, SdkVersion, CodeName, CpuAbi, CpuCode, Kernel, Resolution, Density,
+        BoardId, BlStatus, Slot, CompileVersion, VndkVersion, PowerOnTime, BatteryLevel, BatteryText,
+        MemLevel, MemText, DiskLevel, DiskText, HasSu, DiskType, IsUserspace);
+
+    /// <summary>
+    /// Restores an endpoint's previously captured readings after the selection moved to it.
+    /// <para>在所选端点切换到它之后恢复先前捕获的读数。</para>
+    /// </summary>
+    /// <param name="details">The readings captured for this endpoint. <para>为该端点捕获的读数。</para></param>
+    private void RestoreSystemDetails(SystemDetails details)
+    {
+        Model = details.Model;
+        Brand = details.Brand;
+        SystemVersion = details.SystemVersion;
+        SdkVersion = details.SdkVersion;
+        CodeName = details.CodeName;
+        CpuAbi = details.CpuAbi;
+        CpuCode = details.CpuCode;
+        Kernel = details.Kernel;
+        Resolution = details.Resolution;
+        Density = details.Density;
+        BoardId = details.BoardId;
+        BlStatus = details.BlStatus;
+        Slot = details.Slot;
+        CompileVersion = details.CompileVersion;
+        VndkVersion = details.VndkVersion;
+        PowerOnTime = details.PowerOnTime;
+        BatteryLevel = details.BatteryLevel;
+        BatteryText = details.BatteryText;
+        MemLevel = details.MemLevel;
+        MemText = details.MemText;
+        DiskLevel = details.DiskLevel;
+        DiskText = details.DiskText;
+        HasSu = details.HasSu;
+        DiskType = details.DiskType;
+        IsUserspace = details.IsUserspace;
+    }
+
+    /// <summary>
+    /// Adopts the per-endpoint readings a scan-replaced row had already collected, so rebuilding a row for a new
+    /// endpoint signature does not throw away readings no new pass will produce.
+    /// <para>接收被扫描替换的行已经收集到的按端点读数，使为新端点签名重建的行不会丢掉后续补全不会再次产生的读数。</para>
+    /// </summary>
+    /// <param name="previous">The row this one replaces. <para>被本行替换掉的行。</para></param>
+    internal void AdoptCollectedDetails(DeviceInfo previous)
+    {
+        foreach (var (key, details) in previous._systemDetailsByEndpoint)
+        {
+            _systemDetailsByEndpoint.TryAdd(key, details);
+        }
+
+        previous.RememberSystemDetails(previous.Device);
+        if (string.Equals(Device.Key, previous.Device.Key, StringComparison.Ordinal))
+        {
+            RestoreSystemDetails(previous.CaptureSystemDetails());
+        }
+    }
+
+    /// <summary>
+    /// Records that a detail pass just wrote readings for the selected endpoint, so the panel keeps showing them
+    /// after a later switch away and back.
+    /// <para>记录详情补全刚刚为所选端点写入了读数，使之后切走再切回时面板仍能显示它们。</para>
+    /// </summary>
+    internal void RememberSelectedEndpointDetails() => RememberSystemDetails(Device);
 
     /// <summary>
     /// Clears the system-information fields shared by ADB and HDC when the selected endpoint changes. Without

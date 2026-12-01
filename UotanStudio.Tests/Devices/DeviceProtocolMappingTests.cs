@@ -209,6 +209,137 @@ public class DeviceProtocolMappingTests
     }
 
     [Fact]
+    public void SelectedConnection_ReadEndpointThenSwitchAwayAndBack_RestoresThatEndpointsReadings()
+    {
+        var adb = new DetectedDevice
+        {
+            Key = "adb:first",
+            Serial = "first",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb
+        };
+        var edl = new DetectedDevice
+        {
+            Key = "edl:second",
+            Serial = "second",
+            Protocol = DeviceProtocolKind.Edl,
+            Transport = DeviceTransportKind.Usb
+        };
+        var device = new DeviceInfo([adb, edl]);
+        device.Brand = "OnePlus";
+        device.Model = "OnePlus 13";
+        device.SystemVersion = "15";
+        device.BatteryLevel = 64;
+        device.BatteryText = "3.9 V";
+        device.HasSu = true;
+
+        device.SelectedConnection = edl;
+
+        Assert.Equal(string.Empty, device.Model);
+        Assert.Equal("--", device.BatteryText);
+
+        device.SelectedConnection = adb;
+
+        Assert.Equal("OnePlus", device.Brand);
+        Assert.Equal("OnePlus 13", device.Model);
+        Assert.Equal("15", device.SystemVersion);
+        Assert.Equal(64, device.BatteryLevel);
+        Assert.Equal("3.9 V", device.BatteryText);
+        Assert.True(device.HasSu);
+    }
+
+    [Fact]
+    public void SelectedConnection_UnreadEndpoint_DoesNotBorrowThePreviousEndpointsReadings()
+    {
+        var adb = new DetectedDevice
+        {
+            Key = "adb:first",
+            Serial = "first",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb
+        };
+        var edl = new DetectedDevice
+        {
+            Key = "edl:second",
+            Serial = "second",
+            Protocol = DeviceProtocolKind.Edl,
+            Transport = DeviceTransportKind.Usb
+        };
+        var device = new DeviceInfo([adb, edl]);
+        device.Model = "OnePlus 13";
+        device.SystemVersion = "15";
+
+        device.SelectedConnection = edl;
+
+        Assert.Equal(string.Empty, device.Model);
+        Assert.Equal(string.Empty, device.SystemVersion);
+        Assert.Equal("--", device.BatteryText);
+    }
+
+    [Fact]
+    public void AdoptCollectedDetails_ReplacementRowForSameEndpoint_KeepsTheReadingsAlreadyCollected()
+    {
+        var adb = new DetectedDevice
+        {
+            Key = "adb:first",
+            Serial = "first",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb
+        };
+        var edl = new DetectedDevice
+        {
+            Key = "edl:second",
+            Serial = "second",
+            Protocol = DeviceProtocolKind.Edl,
+            Transport = DeviceTransportKind.Usb
+        };
+        var previous = new DeviceInfo([adb, edl]);
+        previous.Model = "OnePlus 13";
+        previous.SystemVersion = "15";
+        previous.BatteryText = "3.9 V";
+
+        var replacement = new DeviceInfo([adb, edl]);
+        replacement.AdoptCollectedDetails(previous);
+
+        Assert.Equal("OnePlus 13", replacement.Model);
+        Assert.Equal("15", replacement.SystemVersion);
+        Assert.Equal("3.9 V", replacement.BatteryText);
+
+        replacement.SelectedConnection = edl;
+        Assert.Equal(string.Empty, replacement.Model);
+        replacement.SelectedConnection = adb;
+        Assert.Equal("OnePlus 13", replacement.Model);
+    }
+
+    [Fact]
+    public void SelectedConnection_EmptyPanelThenSwitchAwayAndBack_KeepsTheEarlierSnapshot()
+    {
+        var adb = new DetectedDevice
+        {
+            Key = "adb:first",
+            Serial = "first",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb
+        };
+        var edl = new DetectedDevice
+        {
+            Key = "edl:second",
+            Serial = "second",
+            Protocol = DeviceProtocolKind.Edl,
+            Transport = DeviceTransportKind.Usb
+        };
+        var device = new DeviceInfo([adb, edl]);
+        device.Model = "OnePlus 13";
+        device.RememberSelectedEndpointDetails();
+
+        device.Model = string.Empty;
+        device.SelectedConnection = edl;
+        device.SelectedConnection = adb;
+
+        Assert.Equal("OnePlus 13", device.Model);
+    }
+
+    [Fact]
     public void Target_MultipleEndpoints_ReportsSelectedEndpointIdentity()
     {
         var first = new DetectedDevice

@@ -154,6 +154,24 @@ public sealed class ZipContainerTests
     }
 
     [Fact]
+    public void OpenRead_SignedContainerWithStaleCountAndBogusComment_ReadsEveryEntry()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateArchive(temp.Path, "signed-comment.app",
+            ("pack.info", Bytes(1)), ("entry.hap", Bytes(2, 3)), ("lib.hsp", Bytes(4, 5, 6)));
+        var original = File.ReadAllBytes(path);
+        var end = FindEndRecord(original);
+        BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(end + 8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(end + 10), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(end + 18), 5);
+        File.WriteAllBytes(path, original);
+
+        using var archive = ZipContainer.OpenRead(path);
+
+        Assert.Equal(["pack.info", "entry.hap", "lib.hsp"], archive.Entries.Select(entry => entry.FullName).ToArray());
+    }
+
+    [Fact]
     public void OpenRead_SignedContainerWithSigningBlockOffset_ReadsEveryEntry()
     {
         using var temp = new TempDirectory();

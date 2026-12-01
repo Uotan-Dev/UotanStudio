@@ -331,7 +331,7 @@ public sealed class DeviceEdlNodeViewModel : FlowNodeViewModel
         {
             DeviceProtocolNodeSupport.WriteFailure(this, "failed");
             context.Log.Write(LogLevel.Error, Title, $"EDL node failed: {ex.Message}  EDL 节点执行失败。");
-            throw new InvalidOperationException($"EDL node failed: {ex.Message}  EDL 节点执行失败。", ex);
+            throw new InvalidOperationException($"EDL node failed: {ex.Message}  EDL", ex);
         }
     }
 

@@ -127,7 +127,7 @@ public sealed class EdlInfoFormatterTests
             ActiveSlot = "b",
         });
 
-        Assert.Equal("Single (A-only)", SingleRow(single, EdlInfoFormatter.SlotLayoutKey).Value);
+        Assert.Equal("Single (A-Only)", SingleRow(single, EdlInfoFormatter.SlotLayoutKey).Value);
         Assert.DoesNotContain(single, row => row.Key == EdlInfoFormatter.ActiveSlotKey);
         Assert.Equal("Dual (A/B)", SingleRow(dual, EdlInfoFormatter.SlotLayoutKey).Value);
         Assert.Equal("b", SingleRow(dual, EdlInfoFormatter.ActiveSlotKey).Value);

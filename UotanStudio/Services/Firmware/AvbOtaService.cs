@@ -1045,7 +1045,7 @@ public sealed class AvbOtaService
     {
         if (!File.Exists(inputPath))
         {
-            throw new FileNotFoundException($"The OTA input '{inputPath}' does not exist. OTA 输入文件 '{inputPath}' 不存在。", inputPath);
+            throw new FileNotFoundException($"The OTA input '{inputPath}' does not exist. OTA", inputPath);
         }
 
         if (PayloadTool.IsPayload(inputPath))

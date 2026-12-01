@@ -4,6 +4,7 @@ using Xunit;
 
 namespace UotanStudio.Tests.Devices;
 
+[Collection("USB serial cache")]
 public sealed class DeviceInformationCacheRefreshTests
 {
     [Fact]

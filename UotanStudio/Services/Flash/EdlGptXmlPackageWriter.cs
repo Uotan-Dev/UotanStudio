@@ -153,7 +153,7 @@ internal static class EdlGptXmlPackageWriter
         ArgumentNullException.ThrowIfNull(snapshots);
         if (snapshots.Count == 0)
         {
-            throw new ArgumentException("At least one table snapshot is required. 至少需要一份表快照。", nameof(snapshots));
+            throw new ArgumentException("At least one table snapshot is required.", nameof(snapshots));
         }
 
         ArgumentException.ThrowIfNullOrWhiteSpace(directoryPath);

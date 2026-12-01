@@ -85,12 +85,12 @@ public class SuperNodeViewModel : FlowNodeViewModel
 
         if (string.IsNullOrWhiteSpace(outputPath))
         {
-            throw new InvalidOperationException("Output Path is empty.  输出路径为空。");
+            throw new InvalidOperationException("Output Path is empty.");
         }
 
         if (deviceSizeValue <= 0)
         {
-            throw new InvalidOperationException("Device Size must be a positive number (bytes).  Device Size 必须为正数（字节）。");
+            throw new InvalidOperationException("Device Size must be a positive number (bytes).  Device Size");
         }
 
         List<SuperPartitionInput> partitions = [];
@@ -120,7 +120,7 @@ public class SuperNodeViewModel : FlowNodeViewModel
 
         if (partitions.Count == 0)
         {
-            throw new InvalidOperationException("No valid partitions supplied.  未提供有效分区。");
+            throw new InvalidOperationException("No valid partitions supplied.");
         }
 
         var result = await FirmwareService.Instance
@@ -133,7 +133,7 @@ public class SuperNodeViewModel : FlowNodeViewModel
             .ConfigureAwait(false);
         if (!result.Success)
         {
-            throw new InvalidOperationException($"Super pack failed: {result.Summary}  合成 Super 失败。");
+            throw new InvalidOperationException($"Super pack failed: {result.Summary}");
         }
 
         WriteOutput("Result", result.Summary);

@@ -81,13 +81,13 @@ public sealed class DirectoryListNodeViewModel : FlowNodeViewModel
         var directory = Convert.ToString(ReadInput("Directory"), CultureInfo.InvariantCulture);
         if (string.IsNullOrWhiteSpace(directory))
         {
-            throw new InvalidDataException("The Directory input is required.  目录输入不能为空。");
+            throw new InvalidDataException("The Directory input is required.");
         }
 
         var fullPath = Path.GetFullPath(directory);
         if (!Directory.Exists(fullPath))
         {
-            throw new DirectoryNotFoundException($"The directory does not exist: {fullPath}  目录不存在：{fullPath}。");
+            throw new DirectoryNotFoundException($"The directory does not exist: {fullPath}");
         }
 
         var pattern = Convert.ToString(ReadInput("Pattern"), CultureInfo.InvariantCulture);

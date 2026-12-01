@@ -251,7 +251,7 @@ internal static class EdlGptPartitionService
             }
 
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             var (snapshot, partitionEntry) = await ResolvePartitionSnapshotAsync(firehose, partition, lun, ct)
                 .ConfigureAwait(false);
             progress?.Report(new FlashProgress(partition, 30,
@@ -291,7 +291,7 @@ internal static class EdlGptPartitionService
         {
             await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization, ct).ConfigureAwait(false);
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             var (snapshot, entry) = await ResolvePartitionSnapshotAsync(firehose, partition, lun, ct)
                 .ConfigureAwait(false);
             var start = checked((long)entry.FirstLba);
@@ -342,7 +342,7 @@ internal static class EdlGptPartitionService
         {
             await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization, ct).ConfigureAwait(false);
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             var erased = new List<string>();
             var skipped = new List<string>();
             foreach (var partition in new[] { "userdata", "metadata" })
@@ -441,7 +441,7 @@ internal static class EdlGptPartitionService
             }
 
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             var (snapshot, entry) = await ResolvePartitionSnapshotAsync(firehose, partition, lun, ct)
                 .ConfigureAwait(false);
             progress?.Report(new BackupProgress(partition, 10,
@@ -487,7 +487,7 @@ internal static class EdlGptPartitionService
 
             await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization, ct).ConfigureAwait(false);
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             return await RepairGptCoreAsync(firehose, progress, physicalPartition, ct).ConfigureAwait(false);
         }, ct);
 

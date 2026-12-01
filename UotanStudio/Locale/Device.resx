@@ -349,7 +349,7 @@
     <value>Current Slot</value>
   </data>
   <data name="Device_SlotAOnly" xml:space="preserve">
-    <value>A-only</value>
+    <value>A-Only</value>
   </data>
   <data name="Device_CompileVersion" xml:space="preserve">
     <value>Build Version</value>

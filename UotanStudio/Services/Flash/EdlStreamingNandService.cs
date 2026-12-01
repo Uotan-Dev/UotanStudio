@@ -709,7 +709,7 @@ internal static class EdlStreamingNandService
         ArgumentException.ThrowIfNullOrWhiteSpace(tablePath);
         if (!File.Exists(tablePath))
         {
-            throw new FileNotFoundException($"Partition table file not found: {tablePath} 分区表文件不存在。",
+            throw new FileNotFoundException($"Partition table file not found: {tablePath}",
                 tablePath);
         }
 

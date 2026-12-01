@@ -139,7 +139,7 @@ internal sealed class HapSigningService
             var provisionResponse = await AgcClient.AddDebugProvisionAsync(client, context,
                 [certId], bundleName, provisionName, deviceIds, cancellationToken).ConfigureAwait(false);
             var profileUrl = FindFileUrl(provisionResponse.RawBody)
-                ?? throw new InvalidOperationException("The profile response carries no file URL. Profile 响应不含文件地址。");
+                ?? throw new InvalidOperationException("The profile response carries no file URL.");
             var profileBytes = await DownloadMaterialAsync(client, context, profileUrl, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(materialDirectory);
             WriteAtomic(profilePath, profileBytes);
@@ -241,7 +241,7 @@ internal sealed class HapSigningService
                         || entry.Name.Contains("/", StringComparison.Ordinal)
                         || entry.Name.Contains("\\", StringComparison.Ordinal))
                     {
-                        throw new InvalidDataException("Unsafe HAP entry name in APP bundle. APP 包中 HAP 条目名不安全。");
+                        throw new InvalidDataException("Unsafe HAP entry name in APP bundle.");
                     }
 
                     var module = Path.Combine(staging, entry.Name);
@@ -260,7 +260,7 @@ internal sealed class HapSigningService
 
             if (signedModules.Count == 0)
             {
-                throw new InvalidDataException("The APP bundle contains no HAP module. APP 包中不含 HAP 模块。");
+                throw new InvalidDataException("The APP bundle contains no HAP module.");
             }
 
             var outputPath = Path.Combine(
@@ -387,7 +387,7 @@ internal sealed class HapSigningService
         var matches = UdidPattern.Matches(output);
         if (matches.Count == 0)
         {
-            throw new InvalidOperationException($"The device did not report a UDID: {output.Trim()}. 设备未上报 UDID：{output.Trim()}。");
+            throw new InvalidOperationException($"The device did not report a UDID: {output.Trim()}.");
         }
 
         return matches.Select(match => match.Value).MaxBy(value => value.Length)!;
@@ -483,11 +483,11 @@ internal sealed class HapSigningService
         // The certificate exists but the response carried no URL: find it in the list and fetch via reapply.
         certificates = await AgcClient.ListCertificatesAsync(client, context, cancellationToken).ConfigureAwait(false);
         var certificate = certificates.FirstOrDefault(item => string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("The issued certificate is not listed on AGC. 已签发证书未出现在 AGC 列表中。");
+            ?? throw new InvalidOperationException("The issued certificate is not listed on AGC.");
         var objectUrl = FindFileUrl(response.RawBody)
             ?? $"agc://cert/{certificate.CertId}";
         var downloadUrl = await AgcClient.ReapplyUrlAsync(client, context, objectUrl, cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("AGC returned no signed download URL for the certificate. AGC 未返回证书的签名下载地址。");
+            ?? throw new InvalidOperationException("AGC returned no signed download URL for the certificate.");
         var material = await DownloadMaterialAsync(client, context, downloadUrl, cancellationToken).ConfigureAwait(false);
         WriteAtomic(certificatePath, material);
         return certificate.CertId;
@@ -507,7 +507,7 @@ internal sealed class HapSigningService
             var objectId = url["agc://".Length..];
             var signed = await AgcClient.GetDownloadUrlAsync(client, context, objectId, cancellationToken).ConfigureAwait(false)
                 ?? await AgcClient.ReapplyUrlAsync(client, context, url, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException("AGC returned no signed download URL for the material. AGC 未返回材料的签名下载地址。");
+                ?? throw new InvalidOperationException("AGC returned no signed download URL for the material.");
             return await AgcClient.DownloadAsync(client, signed, 16 << 20, cancellationToken).ConfigureAwait(false);
         }
 

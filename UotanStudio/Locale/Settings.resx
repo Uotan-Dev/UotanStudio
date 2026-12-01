@@ -642,8 +642,14 @@
   <data name="Settings_DriverInstallFailed" xml:space="preserve">
     <value>{0} could not be installed.</value>
   </data>
-  <data name="Toolbox_NotMaterialized" xml:space="preserve">
-    <value>not materialized</value>
+  <data name="Toolbox_StateLoading" xml:space="preserve">
+    <value>load</value>
+  </data>
+  <data name="Toolbox_StateDecompressed" xml:space="preserve">
+    <value>decompressed</value>
+  </data>
+  <data name="Toolbox_StateLoaded" xml:space="preserve">
+    <value>loaded</value>
   </data>
   <data name="Toolbox_CacheEmpty" xml:space="preserve">
     <value>empty</value>
@@ -742,7 +748,7 @@
     <value>Platform-tools and Zstd archives used by delivery builds.</value>
   </data>
   <data name="Toolbox_CacheAsset" xml:space="preserve">
-    <value>Materialized asset cache</value>
+    <value>Asset loading cache</value>
   </data>
   <data name="Toolbox_CacheAssetHint" xml:space="preserve">
     <value>Temporary copies of embedded bundles, rebuilt on demand.</value>

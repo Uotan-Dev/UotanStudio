@@ -126,7 +126,7 @@ public sealed class DeviceShellNodeViewModel : FlowNodeViewModel
                 break;
 
             default:
-                throw new InvalidOperationException($"Unsupported device operation '{operation}'.  不支持的设备操作。");
+                throw new InvalidOperationException($"Unsupported device operation '{operation}'.");
         }
 
         WriteOutput("Result", true);

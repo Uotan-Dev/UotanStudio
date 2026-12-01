@@ -105,7 +105,7 @@ internal static class EdlInfoFormatter
 
     /// <summary>The row value stating the partitioning carries no A/B slots.
     /// <para>表示分区方案没有 A/B 槽位的行值。</para></summary>
-    private const string SingleSlotLayoutText = "Single (A-only)";
+    private const string SingleSlotLayoutText = "Single (A-Only)";
 
     /// <summary>The row value stating the partitioning carries A/B slots.
     /// <para>表示分区方案包含 A/B 槽位的行值。</para></summary>

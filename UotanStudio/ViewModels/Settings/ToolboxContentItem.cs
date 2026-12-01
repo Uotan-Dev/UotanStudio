@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using UotanStudio.Fonts;
 using UotanStudio.Services;
 using UotanStudio.Services.Toolbox;
 
@@ -94,12 +95,37 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// </summary>
     public string DeclaredSizeText => FormatBytes(_row.DeclaredBytes);
 
-    /// <summary>Gets the size currently on disk, or an explicit label when nothing is materialized or cached.
-    /// <para>获取当前磁盘上的体积；没有物化或缓存时给出明确的文本。</para>
+    /// <summary>
+    /// Gets the size currently on disk, or the readiness label that replaces it while nothing is decompressed: the
+    /// <c>fonts</c> bundle reads as decompressed once startup decoded its faces, the OpenHarmony bundle as loaded once
+    /// its cache exists, and every other embedded bundle as loading.
+    /// <para>获取当前磁盘上的体积；尚未解压时用就绪文案代替：<c>fonts</c> 资源包在启动解码字形后读作已解压，
+    /// 鸿蒙资源包在缓存存在后读作已加载，其余内嵌资源包读作加载。</para>
     /// </summary>
-    public string PresentSizeText => HasCachedContent
-        ? FormatBytes(_row.PresentBytes)
-        : LanguageService.Instance.GetString(IsEmbedded ? "Toolbox_NotMaterialized" : "Toolbox_CacheEmpty");
+    public string PresentSizeText => this switch
+    {
+        _ when IsFontsDecompressed => LanguageService.Instance.GetString("Toolbox_StateDecompressed"),
+        _ when IsOhosDeviceLoaded => LanguageService.Instance.GetString("Toolbox_StateLoaded"),
+        _ when HasCachedContent => FormatBytes(_row.PresentBytes),
+        _ when IsEmbedded => LanguageService.Instance.GetString("Toolbox_StateLoading"),
+        _ => LanguageService.Instance.GetString("Toolbox_CacheEmpty"),
+    };
+
+    /// <summary>Gets whether the font faces of the <c>fonts</c> bundle were decoded into memory at startup. They never
+    /// reach the disk cache, so the bundle reports its ready state from the decoder rather than from
+    /// <see cref="HasCachedContent"/>.
+    /// <para>获取 <c>fonts</c> 资源包的字形是否已在启动时解码进内存。字形从不到达磁盘缓存，因此该资源包从解码器而
+    /// 不是 <see cref="HasCachedContent"/> 取得就绪状态。</para>
+    /// </summary>
+    public bool IsFontsDecompressed => _row.BundleRole == ToolboxBundleRole.Fonts && _row.IsShipped &&
+        ZstdEmbeddedFontCollection.FacesDecoded;
+
+    /// <summary>Gets whether the OpenHarmony device runtime has been materialized for screen mirroring, which turns its
+    /// readiness label into the loaded state.
+    /// <para>获取鸿蒙设备运行时是否已为投屏物化，从而把就绪文案变为已加载状态。</para>
+    /// </summary>
+    public bool IsOhosDeviceLoaded => _row.BundleRole == ToolboxBundleRole.OhosDevice && _row.IsShipped &&
+        HasCachedContent;
 
     /// <summary>Gets the file-count summary, for example <c>12 files</c>.
     /// <para>获取文件数摘要，例如 <c>12 个文件</c>。</para>
@@ -107,9 +133,11 @@ public sealed partial class ToolboxContentItem : ObservableObject
     public string FileCountText => string.Format(
         LanguageService.Instance.GetString("Toolbox_FileCount"), _row.FileCount);
 
-    /// <summary>Gets the localized state of the row: shipped or not for bundles, installed, installable or
-    /// unavailable for driver packages, and cached or empty for download caches and patch folders.
-    /// <para>获取该行的本地化状态：资源包为随包与否，驱动包为已安装、可安装或不可用，下载缓存与补丁目录为已缓存或为空。</para>
+    /// <summary>Gets the localized state of the row: decompressed or loading for the fonts and OpenHarmony bundles,
+    /// shipped or not shipped for ordinary bundles, installed, installable or unavailable for driver packages, and
+    /// cached or empty for download caches and patch folders.
+    /// <para>获取该行的本地化状态：字体与鸿蒙资源包为已解压、已加载或加载，普通资源包为随包与否，驱动包为已安装、
+    /// 可安装或不可用，下载缓存与补丁目录为已缓存或为空。</para>
     /// </summary>
     public string StateText
     {

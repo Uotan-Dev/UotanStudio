@@ -192,7 +192,7 @@ internal partial class AdbLogViewModel : Tool, IDisposable, ILogViewModel
             }
             catch (ArgumentException ex)
             {
-                SearchError = string.Format(LanguageService.Instance.GetString("Log_RegexInvalid"), UserError.Describe(ex));
+                SearchError = UserError.DescribeInner(ex);
             }
         }
         ReapplyFilter();

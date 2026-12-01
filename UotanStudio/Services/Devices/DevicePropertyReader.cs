@@ -533,14 +533,14 @@ internal static class DevicePropertyReader
     }
 
     /// <summary>
-    /// Decides whether an ADB device is A-only from the properties Android sets on a single-slot build. Only an
+    /// Decides whether an ADB device is A-Only from the properties Android sets on a single-slot build. Only an
     /// explicit <c>ro.build.ab_update=false</c> counts, because an absent A/B marker is also what an old build
-    /// without the property looks like, and guessing A-only from a missing slot suffix would mislabel a device
-    /// that simply did not report one. A build that reports A/B support is never treated as A-only even when no
+    /// without the property looks like, and guessing A-Only from a missing slot suffix would mislabel a device
+    /// that simply did not report one. A build that reports A/B support is never treated as A-Only even when no
     /// slot suffix is set, because the suffix only names the running slot.
-    /// <para>依据 Android 在单槽构建上设置的属性判定设备是否为 A-only。只有显式的
+    /// <para>依据 Android 在单槽构建上设置的属性判定设备是否为 A-Only。只有显式的
     /// <c>ro.build.ab_update=false</c> 才算数，因为缺少 A/B 标记同样是没有该属性的旧构建的样子，按「缺少槽位
-    /// 后缀」猜测会把只是没上报后缀的设备判错。上报支持 A/B 的构建即使没有槽位后缀也不算 A-only，因为后缀只
+    /// 后缀」猜测会把只是没上报后缀的设备判错。上报支持 A/B 的构建即使没有槽位后缀也不算 A-Only，因为后缀只
     /// 命名正在运行的槽位。</para>
     /// </summary>
     /// <param name="getProperty">Resolves one property name and returns the cleaned value; a missing key resolves to "--".<para>解析单个属性名并返回清理后的值；缺失的键解析为 "--"。</para></param>
@@ -627,12 +627,12 @@ internal static class DevicePropertyReader
     }
 
     /// <summary>
-    /// Parses an A/B slot id into a human-readable value. The A-only marker resolves to the A-only label so a
+    /// Parses an A/B slot id into a human-readable value. The A-Only marker resolves to the A-Only label so a
     /// single-slot device never reads as a switchable A or B slot.
-    /// <para>把 A/B 槽位号解析为可读字符串。A-only 标记解析为 A-only 标签，使单槽设备不会被读成可切换的 A 或 B 槽位。</para>
+    /// <para>把 A/B 槽位号解析为可读字符串。A-Only 标记解析为 A-Only 标签，使单槽设备不会被读成可切换的 A 或 B 槽位。</para>
     /// </summary>
     /// <param name="slot">Raw slot suffix value.<para>原始槽位后缀值。</para></param>
-    /// <returns>Slot A, Slot B, the A-only label for a single-slot device, or "--" when the slot cannot be recognised.<para>识别出的 A 或 B 槽位；单槽设备返回 A-only 标签；无法识别时返回 "--"。</para></returns>
+    /// <returns>Slot A, Slot B, the A-Only label for a single-slot device, or "--" when the slot cannot be recognised.<para>识别出的 A 或 B 槽位；单槽设备返回 A-Only 标签；无法识别时返回 "--"。</para></returns>
     internal static string ParseSlot(string slot)
     {
         if (string.IsNullOrEmpty(slot))
@@ -643,7 +643,7 @@ internal static class DevicePropertyReader
         var normalized = slot.Trim().ToLowerInvariant();
         if (normalized is "aonly" or "a-only" or "a_only")
         {
-            return "A-only";
+            return "A-Only";
         }
 
         return normalized.EndsWith("_a") || normalized.Equals("a") || normalized.Contains("current-slot: a")
@@ -890,7 +890,7 @@ internal static class DevicePropertyReader
     /// <param name="SocPlatform">SoC platform name.<para>SoC 平台名称。</para></param>
     /// <param name="BoardId">Board identifier.<para>主板标识。</para></param>
     /// <param name="LockState">Localized bootloader lock state.<para>本地化的 Bootloader 锁定状态。</para></param>
-    /// <param name="Slot">Current slot label; a single-slot device reports the A-only label instead of A or B.<para>当前槽位标签；单槽设备报告 A-only 标签而不是 A 或 B。</para></param>
+    /// <param name="Slot">Current slot label; a single-slot device reports the A-Only label instead of A or B.<para>当前槽位标签；单槽设备报告 A-Only 标签而不是 A 或 B。</para></param>
     internal readonly record struct HarmonyBootDetails(string SocPlatform, string BoardId, string LockState,
         string Slot);
 
@@ -928,15 +928,15 @@ internal static class DevicePropertyReader
     }
 
     /// <summary>
-    /// Replaces the resolved slot label with the A-only label unless the device reports more than one boot slot.
+    /// Replaces the resolved slot label with the A-Only label unless the device reports more than one boot slot.
     /// A single-slot device has no counterpart partition, so reporting a bare A or B would wrongly suggest a
-    /// switchable slot; the A-only label states that the device has only the one slot it runs from. A dump that
+    /// switchable slot; the A-Only label states that the device has only the one slot it runs from. A dump that
     /// does not report <c>ohos.boot.bootslots</c> at all is treated the same way, because a device that cannot
     /// name its slot count is not one this tool may offer a switch on. Only a count of two or more keeps the
     /// parsed Slot A or Slot B. The update partition type is not used here because it describes the payload
     /// format rather than how many slots the device actually has.
-    /// <para>除非设备报告多于一个启动槽位，否则把已解析的槽位标签换成 A-only 标签。单槽设备没有对应分区，
-    /// 只报 A 或 B 会误示槽位可切换；A-only 标签说明设备只有一个运行槽位。完全没有报告
+    /// <para>除非设备报告多于一个启动槽位，否则把已解析的槽位标签换成 A-Only 标签。单槽设备没有对应分区，
+    /// 只报 A 或 B 会误示槽位可切换；A-Only 标签说明设备只有一个运行槽位。完全没有报告
     /// <c>ohos.boot.bootslots</c> 的转储按同样方式处理，因为无法说明槽位数量的设备不是本工具可以为其提供切换的
     /// 对象。只有数量为两个及以上时才保留已解析的 Slot A 或 Slot B。此处不使用升级分区类型，因为该类型描述的
     /// 是 payload 形态而不是设备实际有多少个槽位。</para>
@@ -944,7 +944,7 @@ internal static class DevicePropertyReader
     /// <param name="slotLabel">Resolved slot label from the same dump.<para>同一次转储解析出的槽位标签。</para></param>
     /// <param name="bootSlots">Raw <c>ohos.boot.bootslots</c> value, or "--" when absent.<para>原始 <c>ohos.boot.bootslots</c> 值；缺失时为 "--"。</para></param>
     /// <param name="getString">Resolves a localized resource key into display text.<para>将本地化资源键解析为显示文本。</para></param>
-    /// <returns>The resolved slot label only for two or more boot slots, otherwise the A-only label.<para>仅在两个及以上启动槽位时返回已解析的槽位标签，否则返回 A-only 标签。</para></returns>
+    /// <returns>The resolved slot label only for two or more boot slots, otherwise the A-Only label.<para>仅在两个及以上启动槽位时返回已解析的槽位标签，否则返回 A-Only 标签。</para></returns>
     internal static string ResolveSlotLabel(string slotLabel, string bootSlots, Func<string, string> getString)
         => int.TryParse(bootSlots.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var slots)
             && slots > 1

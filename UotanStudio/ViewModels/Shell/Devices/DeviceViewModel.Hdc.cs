@@ -11,12 +11,6 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 
 public partial class DeviceViewModel
 {
-    private static bool TryHdc(DeviceInfo device)
-    {
-        return App.DeviceMonitor.HdcShellAsync(device.Device, "echo __UOTAN_HDC_READY__")
-            .GetAwaiter().GetResult().Trim() == "__UOTAN_HDC_READY__";
-    }
-
     /// <remarks>
     /// The whole detail pass shares one direct session. Each additional direct session costs a USB interface
     /// open, a stale-block drain and a fresh daemon handshake, and measured on a real target that came to
@@ -42,15 +36,25 @@ public partial class DeviceViewModel
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var token = timeout.Token;
 
+        // The route decision, the direct session open and every shell command reach the device or the local
+        // server over sockets and USB, and opening a direct session also re-enumerates the USB tree. None of
+        // that may run on the UI thread: the device list refresh is dispatched from the UI dispatcher, so
+        // doing it here made the whole window freeze for seconds whenever the route probe or the interface
+        // open had to wait — which is exactly what an Android target on the bus makes more likely.
+        // 路由判定、直连会话打开与每条 shell 命令都会经套接字或 USB 触及设备或本机 server，打开直连会话还会
+        // 重新枚举 USB 树。这些都不能在 UI 线程上执行：设备列表刷新由 UI 调度器派发，放在这里会让整个窗口
+        // 冻结数秒——而总线上插着 Android 设备时，路由探测与接口打开恰恰更容易等待。
         HdcSessionHandle? lease = null;
         HdcSession? session = null;
         HdcServerClient? serverClient = null;
-        if (!DeviceMonitorService.UseHdcServerFor(device.Device))
+        var useServer = await Task.Run(() => DeviceMonitorService.UseHdcServerFor(device.Device), token)
+            .ConfigureAwait(true);
+        if (!useServer)
         {
             var openedLease = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                var opened = monitor.OpenHdcLease(device.Device);
+                var opened = await Task.Run(() => monitor.OpenHdcLease(device.Device), token).ConfigureAwait(true);
                 if (opened is { } value)
                 {
                     lease = value.Lease;
@@ -79,7 +83,7 @@ public partial class DeviceViewModel
                 $"HDC direct session for {device.Serial} opened in {openedLease.ElapsedMilliseconds} ms.");
         }
 
-        if (session is null && DeviceMonitorService.UseHdcServerFor(device.Device))
+        if (session is null && useServer)
         {
             serverClient = new HdcServerClient(
                 UotanStudio.Comm.DeviceCommunicationConfiguration.ServerHost, HdcServerClient.DefaultServerPort);
@@ -310,12 +314,27 @@ public partial class DeviceViewModel
                 monitor.CacheDeviceProperties(cacheEndpoint, fresh);
             }
 
+            if (ReferenceEquals(device.Device, endpoint))
+            {
+                MarkSelectedEndpointEnriched(device);
+            }
+
             detailWatch.Stop();
             _log.Write(LogLevel.Info, "DeviceManager",
                 $"HDC detail for {device.Serial}: {queryCount} query(ies) in {detailWatch.ElapsedMilliseconds} ms "
                 + $"over {(session is null ? "the server route" : "one shared direct session")}.");
-            lease?.Dispose();
-            serverClient?.Dispose();
+            // Returning a direct-route lease tears the USB session down; that teardown must not run on the
+            // UI thread either, or the freeze simply moves to the end of the pass.
+            // 归还直连路由的租约会拆掉 USB 会话；这段清理同样不能跑在 UI 线程，否则冻结只是挪到了本轮末尾。
+            var releasedLease = lease;
+            var releasedServer = serverClient;
+            lease = null;
+            serverClient = null;
+            await Task.Run(() =>
+            {
+                releasedLease?.Dispose();
+                releasedServer?.Dispose();
+            }).ConfigureAwait(true);
         }
     }
 
@@ -404,9 +423,9 @@ public partial class DeviceViewModel
         catch (OperationCanceledException) { StatusText = language.GetString("Device_HdcCancelled"); }
         catch (Exception ex)
         {
-            StatusText = $"{title}: {(UserError.Describe(ex))}";
+            StatusText = $"{title}: {UserError.DescribeInner(ex)}";
             _log.Write(LogLevel.Error, "DeviceManager", StatusText);
-            await DialogService.ShowAsync(owner, title, UserError.Describe(ex), Ursa.Controls.MessageBoxIcon.Error);
+            await DialogService.ShowAsync(owner, title, UserError.DescribeInner(ex), Ursa.Controls.MessageBoxIcon.Error);
         }
     }
 }

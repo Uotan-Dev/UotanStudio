@@ -84,7 +84,7 @@ internal partial class ImageViewModel
     {
         if (IsOperating)
         {
-            throw new InvalidOperationException("Another image operation is in progress. 正在进行其他镜像操作。");
+            throw new InvalidOperationException("Another image operation is in progress.");
         }
 
         var (full, project) = ValidateConversionSource(sourcePath);
@@ -128,11 +128,11 @@ internal partial class ImageViewModel
     private static (string Full, SubProjectContext Project) ValidateConversionSource(string sourcePath)
     {
         var context = ProjectContextService.Instance;
-        var project = context.ActiveSubProject ?? throw new IOException("Select a sub-project before converting. 请先选择要转换镜像所属的子项目。");
+        var project = context.ActiveSubProject ?? throw new IOException("Select a sub-project before converting.");
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(project.RootPath));
         var full = Path.GetFullPath(sourcePath);
         if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Select the sub-project containing this image before converting. 请先选择此镜像所属的子项目。");
+            throw new IOException("Select the sub-project containing this image before converting.");
         if (!File.Exists(full))
             throw new FileNotFoundException("Image file not found.", full);
         return (full, project);

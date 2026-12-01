@@ -441,7 +441,7 @@ public partial class SettingsViewModel
         }
         catch (Exception ex)
         {
-            SetToolboxStatus(language.GetString("Settings_UdevInstallFailed") + " " + UserError.Describe(ex),
+            SetToolboxStatus(UserError.DescribeInner(ex),
                 isError: true);
         }
 
@@ -486,7 +486,7 @@ public partial class SettingsViewModel
         }
         catch (Exception ex)
         {
-            SetToolboxStatus(language.GetString("Settings_UdevUninstallFailed") + " " + UserError.Describe(ex),
+            SetToolboxStatus(UserError.DescribeInner(ex),
                 isError: true);
         }
 

@@ -224,7 +224,7 @@ public class DataNodeViewModel : FlowNodeViewModel
                 "utf8" => Encoding.UTF8.GetBytes(text),
                 "utf16le" => Encoding.Unicode.GetBytes(text),
                 "ascii" => Encoding.ASCII.GetBytes(text),
-                _ => throw new InvalidDataException($"Unsupported text encoding '{encoding}'.  不支持的文本编码。")
+                _ => throw new InvalidDataException($"Unsupported text encoding '{encoding}'.")
             };
         }
 
@@ -233,7 +233,7 @@ public class DataNodeViewModel : FlowNodeViewModel
         if (hash == null)
         {
 
-            throw new InvalidDataException($"Unsupported hash algorithm '{algorithm}'.  不支持的哈希算法。");
+            throw new InvalidDataException($"Unsupported hash algorithm '{algorithm}'.");
         }
 
         WriteOutput("Hash", hash);

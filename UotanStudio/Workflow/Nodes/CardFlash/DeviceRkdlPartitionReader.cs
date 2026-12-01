@@ -37,7 +37,7 @@ internal static class RkdlPartitionReader
 
         var length = checked(partition.SizeSectors * RockchipParameterParser.SectorSize);
         var directory = Path.GetDirectoryName(destinationPath)
-            ?? throw new InvalidOperationException("The output path has no parent directory. 输出路径没有父目录。");
+            ?? throw new InvalidOperationException("The output path has no parent directory.");
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp");
         try

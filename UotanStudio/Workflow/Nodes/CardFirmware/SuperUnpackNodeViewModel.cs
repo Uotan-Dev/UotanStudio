@@ -70,7 +70,7 @@ public sealed class SuperUnpackNodeViewModel : FlowNodeViewModel
         var outputDir = Text(ReadInput("Output Dir"));
         if (string.IsNullOrWhiteSpace(superPath) || !File.Exists(superPath))
         {
-            throw new InvalidOperationException($"The Super input was not found: {superPath}.  Super 镜像不存在。");
+            throw new InvalidOperationException($"The Super input was not found: {superPath}.  Super");
         }
         if (string.IsNullOrWhiteSpace(requested))
         {
@@ -103,7 +103,7 @@ public sealed class SuperUnpackNodeViewModel : FlowNodeViewModel
             outputDirectory: outputDir).ConfigureAwait(false);
         if (result.OutputPaths.Count == 0)
         {
-            throw new InvalidDataException("No logical partition was extracted from the Super image.  未从 Super 提取到任何分区。");
+            throw new InvalidDataException("No logical partition was extracted from the Super image.");
         }
 
         WriteOutput("Available", available);

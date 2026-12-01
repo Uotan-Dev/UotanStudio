@@ -112,7 +112,7 @@ internal static class EdlStorageControlService
                     .ConfigureAwait(false);
             }
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             return await SetBootableStorageDriveCoreAsync(firehose, value, ct).ConfigureAwait(false);
         }, ct);
 
@@ -151,7 +151,7 @@ internal static class EdlStorageControlService
                     .ConfigureAwait(false);
             }
             var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance. EDL 会话缺少 Firehose 实例。");
+                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
             return await GetPartitionSha256CoreAsync(firehose, partition, lun, ct).ConfigureAwait(false);
         }, ct);
 

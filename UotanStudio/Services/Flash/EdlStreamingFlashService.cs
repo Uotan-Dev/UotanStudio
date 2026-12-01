@@ -60,7 +60,7 @@ internal static class EdlStreamingFlashService
         ArgumentNullException.ThrowIfNull(partition);
         if (!File.Exists(imagePath))
         {
-            throw new FileNotFoundException($"Image file not found: {imagePath} 镜像文件不存在。", imagePath);
+            throw new FileNotFoundException($"Image file not found: {imagePath}", imagePath);
         }
 
         var length = new FileInfo(imagePath).Length;
@@ -618,7 +618,7 @@ internal static class EdlStreamingFlashService
     {
         if (!File.Exists(tablePath))
         {
-            throw new FileNotFoundException($"Partition table file not found: {tablePath} 分区表文件不存在。", tablePath);
+            throw new FileNotFoundException($"Partition table file not found: {tablePath}", tablePath);
         }
 
         var declaredLength = new FileInfo(tablePath).Length;

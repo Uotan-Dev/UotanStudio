@@ -3,6 +3,7 @@ using Xunit;
 
 namespace UotanStudio.Tests.Devices;
 
+[Collection("USB serial cache")]
 public sealed class UsbSerialCacheTests : IDisposable
 {
     private const string Path = @"\\?\usb#vid_18d1&pid_4ee7&mi_01#7&2c1f0b3a&0&0001#{guid}";

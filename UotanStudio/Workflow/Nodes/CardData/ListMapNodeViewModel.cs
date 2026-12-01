@@ -85,7 +85,7 @@ public sealed class ListMapNodeViewModel : FlowNodeViewModel
         }
         if (MapGraph is not { Nodes.Count: > 0 } graph)
         {
-            throw new InvalidOperationException("The Map node has no embedded sub-graph.  映射节点缺少内嵌子图。");
+            throw new InvalidOperationException("The Map node has no embedded sub-graph.");
         }
 
         if (items.Count == 0)

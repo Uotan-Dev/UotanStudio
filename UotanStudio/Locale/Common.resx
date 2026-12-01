@@ -75,9 +75,6 @@
   <data name="Delivery_OutputDirectory" xml:space="preserve">
     <value>Output directory</value>
   </data>
-  <data name="Delivery_LoadFailed" xml:space="preserve">
-    <value>Unable to load image lists:</value>
-  </data>
   <data name="Delivery_PackSettingsTitle" xml:space="preserve">
     <value>Packaging settings</value>
   </data>
@@ -431,9 +428,6 @@ Author: 暮间雾
   </data>
   <data name="ScreenMirror_Stopped" xml:space="preserve">
     <value>Mirroring stopped</value>
-  </data>
-  <data name="ScreenMirror_Failed" xml:space="preserve">
-    <value>Mirroring failed: </value>
   </data>
   <data name="ScreenMirror_InputInjectionBlocked" xml:space="preserve">
     <value>Touch and key control are blocked by the device: enable “USB debugging (Security settings)” in Developer options, then tap the picture again.</value>
@@ -3158,7 +3152,7 @@ Continue?</value>
     <value>Partition table</value>
   </data>
   <data name="UserError_OperationFailed" xml:space="preserve">
-    <value>The operation could not be completed. See the error details.</value>
+    <value>The operation could not be completed. The diagnostic details were written to the log.</value>
   </data>
   <data name="UserError_Details" xml:space="preserve">
     <value>Error details (original message):</value>

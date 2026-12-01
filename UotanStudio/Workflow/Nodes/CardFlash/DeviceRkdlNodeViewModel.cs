@@ -181,7 +181,7 @@ public sealed class DeviceRkdlNodeViewModel : FlowNodeViewModel
         {
             DeviceProtocolNodeSupport.WriteFailure(this, "failed");
             context.Log.Write(LogLevel.Error, Title, $"RKDL node failed: {ex.Message}  RKDL 节点执行失败。");
-            throw new InvalidOperationException($"RKDL node failed: {ex.Message}  RKDL 节点执行失败。", ex);
+            throw new InvalidOperationException($"RKDL node failed: {ex.Message}  RKDL", ex);
         }
     }
 

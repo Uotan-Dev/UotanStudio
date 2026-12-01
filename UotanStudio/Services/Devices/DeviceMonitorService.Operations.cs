@@ -312,6 +312,25 @@ public sealed partial class DeviceMonitorService
     public void OpenInteractiveShell(DetectedDevice device)
         => DeviceShellService.OpenInteractiveShell(this, device);
 
+    /// <summary>
+    /// Verifies that the target can host an interactive shell without touching the UI thread: the ADB branch runs a
+    /// command on the device and the HDC branch probes the server. Pair it with
+    /// <see cref="RegisterInteractiveShell"/> so the panel is created on the UI thread afterwards.
+    /// <para>在不触碰 UI 线程的前提下校验目标可承载交互式 shell：ADB 分支在设备上执行命令，HDC 分支探测 server。
+    /// 之后配合 <see cref="RegisterInteractiveShell"/> 在 UI 线程创建面板。</para>
+    /// </summary>
+    /// <param name="device">The target to verify.<para>待校验的目标。</para></param>
+    /// <exception cref="IOException">The target is not ready for an interactive shell.
+    /// <para>目标尚未就绪，无法承载交互式 shell。</para></exception>
+    public void RequireInteractiveShellTarget(DetectedDevice device)
+        => DeviceShellService.RequireInteractiveShellTarget(this, device);
+
+    /// <summary>Registers the interactive shell panel for an already verified target on the calling UI thread.
+    /// <para>在调用方的 UI 线程上为已校验的目标登记交互式 shell 面板。</para></summary>
+    /// <param name="device">The verified target.<para>已校验的目标。</para></param>
+    public void RegisterInteractiveShell(DetectedDevice device)
+        => DeviceShellService.RegisterInteractiveShell(device);
+
     /// <summary>Relays an interactive ADB or HDC shell between the supplied streams.<para>在提供的输入流与输出流之间转发交互式 ADB 或 HDC shell。</para></summary>
     /// <param name="device">The ADB or HDC target to open the shell on.<para>要打开 shell 的 ADB 或 HDC 目标。</para></param>
     /// <param name="input">The stream supplying input to the shell.<para>向 shell 提供输入的流。</para></param>

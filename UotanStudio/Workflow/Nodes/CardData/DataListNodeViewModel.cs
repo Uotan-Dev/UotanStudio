@@ -148,7 +148,7 @@ public sealed class DataListNodeViewModel : FlowNodeViewModel
         var list = NodeDataUtil.ToList(ReadInput("List"));
         if (list.Count == 0)
         {
-            throw new InvalidDataException("The List input is empty.  列表输入为空。");
+            throw new InvalidDataException("The List input is empty.");
         }
 
         var index = NodeDataUtil.ToInt(ReadInput("Index"), 0);

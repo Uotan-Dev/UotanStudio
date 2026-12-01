@@ -323,6 +323,7 @@ public partial class DeviceViewModel
         }
 
         device.HasSu = hasSu;
+        MarkSelectedEndpointEnriched(device);
         if (SelectedDevice == device)
         {
             OnPropertyChanged(nameof(DeviceDetail));
@@ -454,6 +455,7 @@ public partial class DeviceViewModel
         }
 
         ApplyFastbootProperties(device, info);
+        MarkSelectedEndpointEnriched(device);
         if (SelectedDevice == device)
         {
             OnPropertyChanged(nameof(DeviceDetail));

@@ -34,6 +34,27 @@ internal enum ToolboxContentKind
 }
 
 /// <summary>
+/// The special handling an embedded bundle needs when the settings page reports whether it is ready: the font faces
+/// never reach the disk cache, and the OpenHarmony runtime is reported as loaded once its cache exists.
+/// <para>内嵌资源包在设置页报告就绪状态时需要的特殊处理：字形从不出现在磁盘缓存中，鸿蒙设备运行时则在缓存存在
+/// 后报告为已加载。</para>
+/// </summary>
+internal enum ToolboxBundleRole
+{
+    /// <summary>An ordinary bundle that only reports the bytes it occupies in the cache.
+    /// <para>普通资源包，只报告其在缓存中占用的字节。</para></summary>
+    None,
+
+    /// <summary>The <c>fonts</c> bundle, decoded into memory at startup rather than written to the cache.
+    /// <para><c>fonts</c> 资源包，在启动时解码进内存而不写入缓存。</para></summary>
+    Fonts,
+
+    /// <summary>The <c>ohos/device</c> bundle materialized for HarmonyOS screen mirroring.
+    /// <para>为鸿蒙投屏物化的 <c>ohos/device</c> 资源包。</para></summary>
+    OhosDevice,
+}
+
+/// <summary>
 /// One toolbox row describing a single unit of embedded, downloaded or installable content.
 /// <para>描述单份内嵌、已下载或可安装内容的工具箱行。</para>
 /// </summary>
@@ -69,6 +90,9 @@ internal enum ToolboxContentKind
 /// <see langword="null"/> for rows that describe one indivisible payload.
 /// <para>缓存行或补丁行背后逐个下载下来的产物，每个都带自己的路径；描述单一不可分负载的行则为
 /// <see langword="null"/>。</para></param>
+/// <param name="BundleRole">The special readiness handling of an embedded bundle, or
+/// <see cref="ToolboxBundleRole.None"/> for every other row.
+/// <para>内嵌资源包特殊的就绪状态处理；其它行一律为 <see cref="ToolboxBundleRole.None"/>。</para></param>
 internal sealed record ToolboxContentRow(
     ToolboxContentKind Kind,
     string Id,
@@ -84,7 +108,8 @@ internal sealed record ToolboxContentRow(
     bool CanInstall,
     bool IsInstalled,
     string? Detail,
-    IReadOnlyList<ToolboxContentEntry>? Entries = null);
+    IReadOnlyList<ToolboxContentEntry>? Entries = null,
+    ToolboxBundleRole BundleRole = ToolboxBundleRole.None);
 
 /// <summary>
 /// One downloaded artifact inside a cache or patch row, expanded on demand by the settings page.
@@ -369,8 +394,30 @@ internal static class ToolboxContentService
                 CanPurge: false,
                 CanInstall: false,
                 IsInstalled: false,
-                Detail: null);
+                Detail: null,
+                Entries: null,
+                BundleRole: RoleFor(bundle.Key));
         }
+    }
+
+    /// <summary>
+    /// Resolves the special readiness handling for one bundle key.
+    /// <para>解析单个资源包键对应的特殊就绪状态处理。</para>
+    /// </summary>
+    /// <param name="bundleKey">The bundle key from <see cref="AssetCatalog"/>.
+    /// <para><see cref="AssetCatalog"/> 中的资源包键。</para></param>
+    /// <returns>The bundle role; <see cref="ToolboxBundleRole.None"/> for every ordinary bundle.
+    /// <para>资源包角色；普通资源包为 <see cref="ToolboxBundleRole.None"/>。</para></returns>
+    private static ToolboxBundleRole RoleFor(string bundleKey)
+    {
+        if (string.Equals(bundleKey, AssetNames.Bundles.Fonts, StringComparison.Ordinal))
+        {
+            return ToolboxBundleRole.Fonts;
+        }
+
+        return string.Equals(bundleKey, AssetNames.Bundles.OhosDevice, StringComparison.Ordinal)
+            ? ToolboxBundleRole.OhosDevice
+            : ToolboxBundleRole.None;
     }
 
     private static IEnumerable<ToolboxContentRow> EnumerateDrivers()

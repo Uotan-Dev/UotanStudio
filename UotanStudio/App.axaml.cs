@@ -204,6 +204,7 @@ public partial class App : Application
             var faces = ZstdEmbeddedFontCollection.DecompressFaces();
             FontManager.Current.AddFontCollection(new ZstdEmbeddedFontCollection(faces));
             FontManager.Current.AddFontCollection(ZstdEmbeddedFontCollection.CreateMonospaceCollection());
+            ZstdEmbeddedFontCollection.MarkFacesDecoded();
         }
         catch (Exception ex)
         {

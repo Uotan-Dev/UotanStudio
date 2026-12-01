@@ -56,7 +56,7 @@ internal partial class ImageViewModel
             if (root is null || !Path.GetFullPath(path).StartsWith(
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Select the sub-project containing this entry before operating on it. 请先选择此条目所属的子项目。");
+                throw new IOException("Select the sub-project containing this entry before operating on it.");
             var relative = ProjectContextService.Instance.RelativePath(path);
             if (relative is null) throw new IOException("The selected path is outside the project.");
             var completed = await RunImagesAsync(pack ? "img" : "extract", new ImageEntryViewModel

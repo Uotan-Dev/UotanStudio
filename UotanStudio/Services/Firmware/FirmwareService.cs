@@ -927,7 +927,7 @@ public sealed class FirmwareService
         var read = await fs.ReadAsync(buffer, cancellationToken);
         if (read < 8)
         {
-            throw new InvalidDataException($"File too small to be a boot image: {read} bytes  文件过小，不是有效的 boot 镜像。");
+            throw new InvalidDataException($"File too small to be a boot image: {read} bytes");
         }
 
         return Encoding.ASCII.GetString(buffer, 0, read);

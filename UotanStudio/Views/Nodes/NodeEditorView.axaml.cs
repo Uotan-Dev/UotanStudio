@@ -896,7 +896,7 @@ public partial class NodeEditorView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or InvalidOperationException)
         {
-            vm.ExecutionStatus = string.Format(Services.LanguageService.Instance.GetString("Node_OperationFailed"), Services.UserError.Describe(ex));
+            vm.ExecutionStatus = Services.UserError.DescribeInner(ex);
         }
     }
 
@@ -937,7 +937,7 @@ public partial class NodeEditorView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            vm.ExecutionStatus = string.Format(Services.LanguageService.Instance.GetString("Node_OperationFailed"), Services.UserError.Describe(ex));
+            vm.ExecutionStatus = Services.UserError.DescribeInner(ex);
         }
     }
 

@@ -227,7 +227,7 @@ public static class RockchipParameterParser
         }
 
         return cmdline is null
-            ? throw new InvalidDataException("No 'CMDLINE:' line or mtdparts= marker found in the parameter text. parameter 文本中未找到 CMDLINE 行或 mtdparts= 标记。")
+            ? throw new InvalidDataException("No 'CMDLINE:' line or mtdparts= marker found in the parameter text.")
             : ParseCommandLine(cmdline, guids);
     }
 
@@ -258,7 +258,7 @@ public static class RockchipParameterParser
         var mtdIdx = cmdline.IndexOf("mtdparts=", StringComparison.OrdinalIgnoreCase);
         if (mtdIdx < 0)
         {
-            throw new InvalidDataException("No 'mtdparts=' found in CMDLINE; not a Rockchip parameter partition table. CMDLINE 中未找到 mtdparts=。");
+            throw new InvalidDataException("No 'mtdparts=' found in CMDLINE; not a Rockchip parameter partition table.");
         }
 
         var mtd = cmdline[(mtdIdx + "mtdparts=".Length)..];
@@ -305,19 +305,19 @@ public static class RockchipParameterParser
         var eqIdx = record.IndexOf('=');
         if (eqIdx <= 0)
         {
-            throw new InvalidDataException($"Invalid Rockchip uuid record: '{record.Trim()}'. uuid 记录格式无效。");
+            throw new InvalidDataException($"Invalid Rockchip uuid record: '{record.Trim()}'.");
         }
 
         var name = record[..eqIdx].Trim();
         if (name.Length == 0)
         {
-            throw new InvalidDataException($"Invalid Rockchip uuid record: '{record.Trim()}' names no partition. uuid 记录未指明分区名。");
+            throw new InvalidDataException($"Invalid Rockchip uuid record: '{record.Trim()}' names no partition.");
         }
 
         var value = record[(eqIdx + 1)..].Trim();
         if (!Guid.TryParseExact(value, "D", out var guid))
         {
-            throw new InvalidDataException($"Invalid Rockchip partition UUID: '{value}'. 分区 UUID 格式无效。");
+            throw new InvalidDataException($"Invalid Rockchip partition UUID: '{value}'.");
         }
 
         return (name, guid);
@@ -334,7 +334,7 @@ public static class RockchipParameterParser
         var atIdx = entry.IndexOf('@');
         if (atIdx <= 0)
         {
-            throw new InvalidDataException($"Invalid Rockchip partition entry '{entry}': expected size@offset(name). 分区条目格式无效。");
+            throw new InvalidDataException($"Invalid Rockchip partition entry '{entry}': expected size@offset(name).");
         }
 
         var sizeText = entry[..atIdx].Trim();
@@ -342,14 +342,14 @@ public static class RockchipParameterParser
         var openIdx = rest.IndexOf('(');
         if (openIdx < 0)
         {
-            throw new InvalidDataException($"Invalid Rockchip partition entry '{entry}': missing '('. 分区条目缺少 '('。");
+            throw new InvalidDataException($"Invalid Rockchip partition entry '{entry}': missing '('.");
         }
 
         var offsetText = rest[..openIdx].Trim();
         var closeIdx = rest.IndexOf(')', openIdx);
         var name = (closeIdx < 0 ? rest[(openIdx + 1)..] : rest[(openIdx + 1)..closeIdx]).Trim();
         return name.Length == 0
-            ? throw new InvalidDataException($"Invalid Rockchip partition entry '{entry}': empty partition name. 分区条目名称为空。")
+            ? throw new InvalidDataException($"Invalid Rockchip partition entry '{entry}': empty partition name.")
             : new RockchipPartition(name, ParseSectorValue(sizeText), ParseSectorValue(offsetText));
     }
 
@@ -367,7 +367,7 @@ public static class RockchipParameterParser
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new InvalidDataException("Empty Rockchip partition size/offset value. 分区大小/偏移值为空。");
+            throw new InvalidDataException("Empty Rockchip partition size/offset value.");
         }
 
         var value = text.Trim();
@@ -395,17 +395,17 @@ public static class RockchipParameterParser
         {
             if (!long.TryParse(value[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out parsed))
             {
-                throw new InvalidDataException($"Invalid hex partition value: '{value}'. 十六进制分区值无效。");
+                throw new InvalidDataException($"Invalid hex partition value: '{value}'.");
             }
         }
         else if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed))
         {
-            throw new InvalidDataException($"Invalid partition value: '{value}'. 分区值无效。");
+            throw new InvalidDataException($"Invalid partition value: '{value}'.");
         }
 
         if (parsed < 0)
         {
-            throw new InvalidDataException($"Negative partition value: '{text.Trim()}'. 分区值为负。");
+            throw new InvalidDataException($"Negative partition value: '{text.Trim()}'.");
         }
 
         if (multiplier == 1)
@@ -420,7 +420,7 @@ public static class RockchipParameterParser
         }
         catch (OverflowException ex)
         {
-            throw new InvalidDataException($"Partition value too large: '{text.Trim()}'. 分区值过大。", ex);
+            throw new InvalidDataException($"Partition value too large: '{text.Trim()}'.", ex);
         }
     }
 }

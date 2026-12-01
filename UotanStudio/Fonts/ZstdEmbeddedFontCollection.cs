@@ -85,6 +85,21 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     }
 
     /// <summary>
+    /// Gets whether the bundled faces were decoded and registered during startup. The settings page reports the
+    /// <c>fonts</c> bundle as decompressed only when this is <see langword="true"/>, because the faces never reach
+    /// the on-disk materialization cache.
+    /// <para>获取随包字形是否已在启动时解码并注册。字形从不出现在磁盘物化缓存中，因此设置页只在它为
+    /// <see langword="true"/> 时把 <c>fonts</c> 资源包报告为已解压。</para>
+    /// </summary>
+    internal static bool FacesDecoded { get; private set; }
+
+    /// <summary>
+    /// Records that startup decoded and registered the bundled faces.
+    /// <para>记录启动阶段已解码并注册随包字形。</para>
+    /// </summary>
+    internal static void MarkFacesDecoded() => FacesDecoded = true;
+
+    /// <summary>
     /// The key that <c>fonts:</c> family URIs use to reach this collection.
     /// <para><c>fonts:</c> 字体系列 URI 用来访问本集合的键。</para>
     /// </summary>

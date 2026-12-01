@@ -87,7 +87,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Flash_Failed")} {partitionName}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"Quick flash {partitionName} to {device.Serial} failed: {ex.Message}");
         }
     }
@@ -169,7 +169,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Backup_Failed")} {partitionName}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"Backup {partitionName} from {device.Serial} failed: {ex.Message}");
         }
     }
@@ -250,7 +250,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Backup_RestoreFailed")} {partitionName}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"Restore {partitionName} to {device.Serial} failed: {ex.Message}");
         }
     }
@@ -331,7 +331,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Backup_Failed")} {partitionName}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"EDL backup {partitionName} from {device.Serial} failed: {ex.Message}");
         }
     }
@@ -400,7 +400,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Backup_RestoreFailed")} {partitionName}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"EDL restore {partitionName} to {device.Serial} failed: {ex.Message}");
         }
     }

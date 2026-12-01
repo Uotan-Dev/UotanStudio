@@ -538,9 +538,6 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="Plugin_EditorUnavailable" xml:space="preserve">
     <value>The node editor is not available.</value>
   </data>
-  <data name="Plugin_OperationFailed" xml:space="preserve">
-    <value>Automation flow operation failed: {0}</value>
-  </data>
   <data name="Keys_Search" xml:space="preserve">
     <value>Search name, purpose or fingerprint</value>
   </data>

@@ -178,7 +178,7 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
         var b = NodeDataUtil.ToBytes(ReadInput("Data B"));
         if (a == null || b == null)
         {
-            throw new InvalidOperationException("Missing Data A or Data B input.  缺少待拼接输入。");
+            throw new InvalidOperationException("Missing Data A or Data B input.");
         }
         var combined = new byte[a.Length + b.Length];
         Buffer.BlockCopy(a, 0, combined, 0, a.Length);

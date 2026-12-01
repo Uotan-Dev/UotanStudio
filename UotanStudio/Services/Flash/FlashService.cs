@@ -1756,7 +1756,17 @@ public sealed class FlashService : IFlashService
                     continue;
                 }
 
-                var partitions = RockchipParameterParser.ParseBytes(raw);
+                IReadOnlyList<RockchipPartition> partitions;
+                try
+                {
+                    partitions = RockchipParameterParser.ParseBytes(raw);
+                }
+                catch (Exception parseFailure) when (parseFailure is not OperationCanceledException)
+                {
+                    UserError.DescribeAt(parseFailure, raw, 0, "UserError_ParseFailed", "Rockchip parameter");
+                    throw;
+                }
+
                 if (partitions.Count > 0)
                 {
                     return new RkdlDeviceTable(source, partitions);

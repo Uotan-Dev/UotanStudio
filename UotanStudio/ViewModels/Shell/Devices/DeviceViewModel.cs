@@ -53,6 +53,13 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private const long EnrichmentRefreshMilliseconds = 30_000;
 
     /// <summary>
+    /// Endpoints whose detail pass already ran to completion for the currently selected connection, so switching
+    /// back to an endpoint that was read once neither clears the panel nor asks the device again.
+    /// <para>当前所选连接上已完成详情补全的端点，使切回已读过的端点时既不清空面板，也不再次向设备查询。</para>
+    /// </summary>
+    private readonly HashSet<string> _enrichedEndpoints = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Window in milliseconds during which a selected endpoint a scan no longer reports keeps the selection instead of
     /// handing it to another device; it covers the gap a mode switch opens between the node that leaves and the node
     /// that replaces it.
@@ -143,13 +150,37 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
 
     internal void NotifyConnectionChanged(DeviceInfo device)
     {
-        if (ReferenceEquals(SelectedDevice, device))
+        if (!ReferenceEquals(SelectedDevice, device))
         {
-            NotifySelectedDeviceProperties();
-            if (_monitorDevices)
-            {
-                _ = EnrichDeviceInfoAsync(device);
-            }
+            return;
+        }
+
+        NotifySelectedDeviceProperties();
+        if (!_monitorDevices)
+        {
+            return;
+        }
+
+        // Choosing an endpoint on a row a scan rebuilt is not a request for a fresh device query: the physical
+        // device was already enriched and its identity did not change. Re-running the full ADB/HDC detail pass
+        // here made unplugging one device re-query every other device — the second freeze, on the row that had
+        // never left the bus. Enrichment stays under the same signature-plus-window rule as the scan itself.
+        // 在扫描重建的条目上选择端点，不是请求重新查询设备：该物理设备已经补全过，身份也没有变化。在这里重跑
+        // 整轮 ADB/HDC 详情，会使拔掉一台设备时把其余每台设备都重新查询一遍——这正是第二次冻结，发生在从未
+        // 离开总线的那个条目上。补全必须与扫描本身遵循同一份“签名加时间窗”规则。
+        // The chosen endpoint itself is different, though: a connection that was never read has no readings to show,
+        // and the device-wide debounce keyed on the row would swallow exactly that one pass. So a switch always
+        // claims its own endpoint, while a scan-driven revisit of an endpoint already read stays debounced.
+        // 但被选中的端点本身是新的：从未读过的连接没有任何读数可显示，而按行记账的设备级去抖恰好会吞掉这一次
+        // 补全。因此每次切换都认领它自己的端点，而扫描对已读端点的重复访问仍然受去抖约束。
+        if (IsEndpointEnriched(device))
+        {
+            return;
+        }
+
+        if (ShouldEnrich(device))
+        {
+            _ = EnrichDeviceInfoAsync(device);
         }
     }
 
@@ -455,6 +486,45 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private bool ShouldEnrich(DeviceInfo device)
     {
         var signature = EnrichmentSignature(device);
+        if (IsEndpointEnriched(device))
+        {
+            return false;
+        }
+
+        return MarkEnriched(device, signature);
+    }
+
+    /// <summary>
+    /// Whether the row's currently selected endpoint already has a completed detail pass.
+    /// <para>该行当前所选端点是否已完成一次详情补全。</para>
+    /// </summary>
+    /// <param name="device">The row whose selected endpoint is checked. <para>要检查其已选端点的设备行。</para></param>
+    /// <returns><see langword="true"/> when the endpoint needs no further pass.
+    /// <para>该端点无需再次补全时为 true。</para></returns>
+    private bool IsEndpointEnriched(DeviceInfo device) => _enrichedEndpoints.Contains(device.Device.Key);
+
+    /// <summary>
+    /// Records that the detail pass for the row's selected endpoint completed, so switching back to that endpoint
+    /// neither re-opens the device nor leaves an empty panel behind.
+    /// <para>记录该行已选端点的详情补全已完成，使切回该端点时既不再打开设备，也不会留下空面板。</para>
+    /// </summary>
+    /// <param name="device">The row whose selected endpoint was enriched. <para>已补全的行。</para></param>
+    internal void MarkSelectedEndpointEnriched(DeviceInfo device)
+    {
+        _enrichedEndpoints.Add(device.Device.Key);
+        device.RememberSelectedEndpointDetails();
+    }
+
+    /// <summary>
+    /// Claims the detail pass for one row under the device-wide debounce window.
+    /// <para>在设备级去抖窗口下认领某行的详情补全。</para>
+    /// </summary>
+    /// <param name="device">The row claiming the pass. <para>认领补全的行。</para></param>
+    /// <param name="signature">The signature this pass is claimed for. <para>本次认领的签名。</para></param>
+    /// <returns><see langword="false"/> when the previous pass is still inside the window.
+    /// <para>上一轮补全仍在窗口内时为 false。</para></returns>
+    private bool MarkEnriched(DeviceInfo device, string signature)
+    {
         var now = Environment.TickCount64;
         if (_enrichedDevices.TryGetValue(device.Key, out var previous)
             && previous.Signature == signature
@@ -534,6 +604,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             var replacement = new DeviceInfo(group, this);
             if (match is not null)
             {
+                replacement.AdoptCollectedDetails(match);
                 var selectedEndpoint = group.FirstOrDefault(endpoint => endpoint.Key == match.Device.Key);
                 if (selectedEndpoint is not null)
                 {
@@ -612,7 +683,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             StatusText = _localizer.GetString("Device_RefreshFailed");
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"Device refresh failed: {ex.Message}");
         }
         finally

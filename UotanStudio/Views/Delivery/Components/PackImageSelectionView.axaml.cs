@@ -144,7 +144,7 @@ public partial class PackImageSelectionView : UserControl
         {
             if (_attached && !token.IsCancellationRequested)
             {
-                LoadError.Text = LanguageService.Instance.GetString("Delivery_LoadFailed") + " " + UserError.Describe(ex);
+                LoadError.Text = UserError.DescribeInner(ex);
                 LoadError.IsVisible = true;
             }
         }

@@ -538,9 +538,6 @@
   <data name="Plugin_EditorUnavailable" xml:space="preserve">
     <value>节点编辑器当前不可用。</value>
   </data>
-  <data name="Plugin_OperationFailed" xml:space="preserve">
-    <value>自动化流操作失败：{0}</value>
-  </data>
   <data name="Keys_Search" xml:space="preserve">
     <value>搜索名称、用途或指纹</value>
   </data>

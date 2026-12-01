@@ -250,7 +250,7 @@ public static class RockchipConfigFile
 
         if (!bytes[..Magic.Length].SequenceEqual(Magic))
         {
-            throw new InvalidDataException("The Rockchip configuration has no CFG magic. 该瑞芯微配置缺少 CFG 魔数。");
+            throw new InvalidDataException("The Rockchip configuration has no CFG magic.");
         }
 
         var headerLength = BinaryPrimitives.ReadUInt16LittleEndian(bytes[4..]);
@@ -381,7 +381,7 @@ public static class RockchipConfigFile
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var image = Serialize(header, entries);
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))
-            ?? throw new InvalidOperationException("The configuration path has no parent directory. 配置路径没有父目录。");
+            ?? throw new InvalidOperationException("The configuration path has no parent directory.");
         var temporary = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try
         {

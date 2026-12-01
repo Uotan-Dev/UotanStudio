@@ -175,7 +175,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             _log.Write(LogLevel.Error, "DeviceManager", $"Open QR pairing failed: {ex.Message}");
-            await _showDeviceError(UserError.Describe(ex));
+            await _showDeviceError(UserError.DescribeInner(ex));
         }
         finally
         {
@@ -297,8 +297,8 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             await _showDeviceError(pairing
-                ? string.Format(_localizer.GetString("Device_RemotePairingFailed"), address, UserError.Describe(ex))
-                : string.Format(_localizer.GetString("Device_RemoteFailed"), address) + "\n" + UserError.Describe(ex));
+                ? string.Format(_localizer.GetString("Device_RemotePairingFailed"), address, UserError.DescribeInner(ex))
+                : string.Format(_localizer.GetString("Device_RemoteFailed"), address) + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"{operation} {protocol} {address}: {ex.Message}");
         }
         finally
@@ -411,7 +411,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Device_Reboot")} {device.Serial} -> {mode} {_localizer.GetString("UserError_Failed")}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager",
                 $"Reboot {device.Serial} -> {mode} failed: {ex.Message}");
         }

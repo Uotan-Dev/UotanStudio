@@ -70,6 +70,32 @@ public sealed class ExplorerExpansionStateTests : IDisposable
         Assert.False(restoredBoot.IsExpanded);
     }
 
+    [Fact]
+    public async Task RestoreAsync_EmptyStoredList_LeavesEveryFolderCollapsed()
+    {
+        var (images, boot) = BuildTree();
+        images.IsExpanded = true;
+        boot.IsExpanded = true;
+
+        await ExplorerExpansionState.RestoreAsync([images], _root, []);
+
+        Assert.True(images.IsExpanded);
+        Assert.True(boot.IsExpanded);
+    }
+
+    [Fact]
+    public void Capture_AllFoldersCollapsed_ReturnsEmptyListNotNull()
+    {
+        var (images, boot) = BuildTree();
+        images.IsExpanded = false;
+        boot.IsExpanded = false;
+
+        var captured = ExplorerExpansionState.Capture([images], _root);
+
+        Assert.NotNull(captured);
+        Assert.Empty(captured);
+    }
+
     private (ExplorerNode Images, ExplorerNode Boot) BuildTree()
     {
         var images = BuildDirectory("images");

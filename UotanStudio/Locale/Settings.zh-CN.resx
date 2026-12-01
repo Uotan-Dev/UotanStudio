@@ -642,8 +642,14 @@
   <data name="Settings_DriverInstallFailed" xml:space="preserve">
     <value>无法安装 {0}。</value>
   </data>
-  <data name="Toolbox_NotMaterialized" xml:space="preserve">
-    <value>未物化</value>
+  <data name="Toolbox_StateLoading" xml:space="preserve">
+    <value>加载</value>
+  </data>
+  <data name="Toolbox_StateDecompressed" xml:space="preserve">
+    <value>已解压</value>
+  </data>
+  <data name="Toolbox_StateLoaded" xml:space="preserve">
+    <value>已加载</value>
   </data>
   <data name="Toolbox_CacheEmpty" xml:space="preserve">
     <value>空</value>
@@ -742,7 +748,7 @@
     <value>交付构建使用的 platform-tools 与 Zstd 归档。</value>
   </data>
   <data name="Toolbox_CacheAsset" xml:space="preserve">
-    <value>资源物化缓存</value>
+    <value>资源加载缓存</value>
   </data>
   <data name="Toolbox_CacheAssetHint" xml:space="preserve">
     <value>内嵌资源包的临时副本，按需重建。</value>

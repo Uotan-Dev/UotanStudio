@@ -101,14 +101,20 @@ public partial class DeviceViewModel
 
         try
         {
-            App.DeviceMonitor.OpenInteractiveShell(device.Device);
+            // Proving the target is ready runs a command on it, so that half goes to the thread pool; registering
+            // the terminal dockable is UI-thread work and stays here. Doing both inline froze the window for the
+            // length of an ADB round trip, which is the same defect the device-detail refresh had.
+            // 确认目标就绪要在设备上执行一条命令，这一段交给线程池；登记终端停靠项属于 UI 线程工作，留在这里。
+            // 两段都内联执行会按一次 ADB 往返的时长冻结窗口，与设备详情刷新的缺陷同源。
+            await Task.Run(() => App.DeviceMonitor.RequireInteractiveShellTarget(device.Device)).ConfigureAwait(true);
+            App.DeviceMonitor.RegisterInteractiveShell(device.Device);
             StatusText = $"{_localizer.GetString("Device_OpenAdbShell")} {device.Serial} OK";
             _log.Write(LogLevel.Info, "DeviceManager", $"Open {device.Mode} shell for {device.Serial}.");
         }
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Device_OpenAdbShell")} {device.Serial} {_localizer.GetString("UserError_Failed")}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"Open {device.Mode} shell for {device.Serial} failed: {ex.Message}");
         }
     }
@@ -156,7 +162,7 @@ public partial class DeviceViewModel
         catch (Exception ex)
         {
             StatusText = $"{_localizer.GetString("Device_FastbootReadInfo")} {device.Serial} {_localizer.GetString("UserError_Failed")}";
-            await _showDeviceError(StatusText + "\n" + UserError.Describe(ex));
+            await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager", $"Fastboot read info {device.Serial} failed: {ex.Message}");
         }
     }

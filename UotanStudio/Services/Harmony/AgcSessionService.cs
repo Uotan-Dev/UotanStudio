@@ -151,7 +151,7 @@ internal sealed class AgcSessionService
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new TimeoutException("The AGC login callback did not arrive in time. AGC 登录回调未在时限内到达。");
+                throw new TimeoutException("The AGC login callback did not arrive in time.");
             }
 
             using (client)
@@ -165,7 +165,7 @@ internal sealed class AgcSessionService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        throw new TimeoutException("The AGC login callback did not arrive in time. AGC 登录回调未在时限内到达。");
+        throw new TimeoutException("The AGC login callback did not arrive in time.");
     }
 
     private static async Task<string?> HandleCallbackAsync(TcpClient client, string expectedCode,

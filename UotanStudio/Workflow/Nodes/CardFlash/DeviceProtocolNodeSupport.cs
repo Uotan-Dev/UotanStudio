@@ -66,7 +66,7 @@ internal static class DeviceProtocolNodeSupport
         if (!File.Exists(path))
         {
             node.WriteOutput("Status", statusCode);
-            throw new InvalidOperationException($"The file does not exist: {path}  文件不存在：{path}。");
+            throw new InvalidOperationException($"The file does not exist: {path}");
         }
         return Path.GetFullPath(path);
     }
@@ -85,7 +85,7 @@ internal static class DeviceProtocolNodeSupport
         if (!File.Exists(path))
         {
             node.WriteOutput("Status", statusCode);
-            throw new InvalidOperationException($"The file does not exist: {path}  文件不存在：{path}。");
+            throw new InvalidOperationException($"The file does not exist: {path}");
         }
         return Path.GetFullPath(path);
     }
@@ -114,7 +114,7 @@ internal static class DeviceProtocolNodeSupport
         if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lun) || lun < 0)
         {
             node.WriteOutput("Status", "invalid-lun");
-            throw new InvalidOperationException($"The LUN must be a non-negative integer: {text}  LUN 必须是非负整数。");
+            throw new InvalidOperationException($"The LUN must be a non-negative integer: {text}  LUN");
         }
         return lun;
     }
@@ -152,12 +152,12 @@ internal static class DeviceProtocolNodeSupport
         if (!double.IsFinite(timeoutSeconds) || timeoutSeconds <= 0)
         {
             node.WriteOutput("Status", "invalid-timeout");
-            throw new InvalidOperationException("The timeout must be a positive number of seconds. 超时时间必须为正数秒。");
+            throw new InvalidOperationException("The timeout must be a positive number of seconds.");
         }
         if (!double.IsFinite(intervalSeconds) || intervalSeconds < 0.05)
         {
             node.WriteOutput("Status", "invalid-interval");
-            throw new InvalidOperationException("The polling interval must be at least 0.05 seconds. 轮询间隔至少为 0.05 秒。");
+            throw new InvalidOperationException("The polling interval must be at least 0.05 seconds.");
         }
 
         var timeout = TimeSpan.FromSeconds(Math.Min(timeoutSeconds, 86_400));
