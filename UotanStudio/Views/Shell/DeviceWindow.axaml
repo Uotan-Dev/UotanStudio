@@ -483,7 +483,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- ADB 系统信息 -->
+                            <!-- 系统信息（ADB/HDC 共用） -->
                             <Border Classes="InfoCard" IsVisible="{Binding HasSystemInfo}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_SystemOverview}" />
@@ -496,9 +496,9 @@
                                                    Text="{Binding CodeName}" />
 
                                         <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_AndroidVersion}" />
+                                                   Text="{DynamicResource Device_SystemVersion}" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding AndroidVersion}" />
+                                                   Text="{Binding SystemVersion}" />
 
                                         <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_SdkVersion}" />

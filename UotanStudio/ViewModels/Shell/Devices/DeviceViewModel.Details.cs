@@ -551,7 +551,7 @@ public partial class DeviceViewModel
 
         if (info["systemversion"] != "--")
         {
-            device.AndroidVersion = info["systemversion"];
+            device.SystemVersion = info["systemversion"];
         }
     }
 

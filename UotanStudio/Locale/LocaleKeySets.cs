@@ -3785,7 +3785,7 @@ internal static class LocaleKeySets
         "Device_MtkInfoUnknown",
         "Device_Serial",
         "Device_Model",
-        "Device_AndroidVersion",
+        "Device_SystemVersion",
         "Device_State",
         "Device_Transport",
         "Device_LinkPort",

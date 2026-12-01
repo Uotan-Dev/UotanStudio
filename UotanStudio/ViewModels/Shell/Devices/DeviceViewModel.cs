@@ -258,7 +258,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     /// </summary>
     public string DeviceDetail => SelectedDevice is null
         ? string.Empty
-        : $"Serial: {SelectedDevice.SerialDisplay}\nMode: {SelectedDevice.Mode}\nState: {SelectedDevice.State}\nTransport: {SelectedDevice.Transport}\nModel: {SelectedDevice.Model}\nAndroid: {SelectedDevice.AndroidVersion}";
+        : $"Serial: {SelectedDevice.SerialDisplay}\nMode: {SelectedDevice.Mode}\nState: {SelectedDevice.State}\nTransport: {SelectedDevice.Transport}\nModel: {SelectedDevice.Model}\nSystem: {SelectedDevice.SystemVersion}";
 
     /// <summary>
     /// Last backup/restore progress percent forwarded to the unified log per partition,

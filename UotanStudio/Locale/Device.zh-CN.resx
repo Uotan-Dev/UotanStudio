@@ -291,7 +291,7 @@
   <data name="Device_Model" xml:space="preserve">
     <value>型号</value>
   </data>
-  <data name="Device_AndroidVersion" xml:space="preserve">
+  <data name="Device_SystemVersion" xml:space="preserve">
     <value>系统版本</value>
   </data>
   <data name="Device_State" xml:space="preserve">

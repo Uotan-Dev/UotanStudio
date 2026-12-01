@@ -130,7 +130,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         Model = string.Empty;
         Brand = string.Empty;
-        AndroidVersion = string.Empty;
+        SystemVersion = string.Empty;
         SdkVersion = string.Empty;
         CodeName = string.Empty;
         CpuAbi = string.Empty;
@@ -297,10 +297,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     } = string.Empty;
 
     /// <summary>
-    /// Android version.
-    /// <para>Android 版本（ro.build.version.release）。</para>
+    /// System version (Android release or HarmonyOS full name).
+    /// <para>系统版本（Android 为 ro.build.version.release，HarmonyOS 为 const.ohos.fullname）。</para>
     /// </summary>
-    public string AndroidVersion
+    public string SystemVersion
     {
         get;
         set => SetProperty(ref field, value);

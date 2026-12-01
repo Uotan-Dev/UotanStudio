@@ -195,7 +195,7 @@ public class DeviceProtocolMappingTests
         var device = new DeviceInfo([adb, edl]);
         device.Brand = "OnePlus";
         device.Model = "OnePlus 13";
-        device.AndroidVersion = "15";
+        device.SystemVersion = "15";
         device.BatteryText = "3.9 V";
         device.HasSu = true;
 
@@ -203,7 +203,7 @@ public class DeviceProtocolMappingTests
 
         Assert.Equal(string.Empty, device.Model);
         Assert.Equal(string.Empty, device.Brand);
-        Assert.Equal(string.Empty, device.AndroidVersion);
+        Assert.Equal(string.Empty, device.SystemVersion);
         Assert.Equal("--", device.BatteryText);
         Assert.False(device.HasSu);
     }
