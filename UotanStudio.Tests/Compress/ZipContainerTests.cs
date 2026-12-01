@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Tests.TestInfrastructure;
@@ -132,6 +133,104 @@ public sealed class ZipContainerTests
     }
 
     [Fact]
+    public async Task OpenRead_SignedContainerWithStaleEntryCount_ReadsEveryEntry()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateArchive(temp.Path, "signed-count.app",
+            ("pack.info", Bytes(1)), ("entry.hap", Bytes(2, 3)), ("lib.hsp", Bytes(4, 5, 6)));
+        var original = File.ReadAllBytes(path);
+        var end = FindEndRecord(original);
+        BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(end + 8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(end + 10), 1);
+        File.WriteAllBytes(path, original);
+
+        using var archive = ZipContainer.OpenRead(path);
+
+        Assert.Equal(["pack.info", "entry.hap", "lib.hsp"], archive.Entries.Select(entry => entry.FullName).ToArray());
+        using var entry = archive.GetEntry("lib.hsp")!.Open();
+        using var content = new MemoryStream();
+        await entry.CopyToAsync(content, TestContext.Current.CancellationToken);
+        Assert.Equal(Bytes(4, 5, 6), content.ToArray());
+    }
+
+    [Fact]
+    public void OpenRead_SignedContainerWithSigningBlockOffset_ReadsEveryEntry()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateArchive(temp.Path, "signed-offset.app",
+            ("pack.info", Bytes(1)), ("entry.hap", Bytes(2, 3)));
+        var original = File.ReadAllBytes(path);
+        var end = FindEndRecord(original);
+        var directoryOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(end + 16));
+        var signingBlock = Enumerable.Range(0, 64).Select(index => (byte)index).ToArray();
+        var signed = new byte[original.Length + signingBlock.Length];
+        original.AsSpan(0, directoryOffset).CopyTo(new Span<byte>(signed, 0, directoryOffset));
+        new Span<byte>(signingBlock).CopyTo(new Span<byte>(signed, directoryOffset, signingBlock.Length));
+        original.AsSpan(directoryOffset).CopyTo(new Span<byte>(signed, directoryOffset + signingBlock.Length,
+            original.Length - directoryOffset));
+        File.WriteAllBytes(path, signed);
+
+        using var archive = ZipContainer.OpenRead(path);
+
+        Assert.Equal(["pack.info", "entry.hap"], archive.Entries.Select(entry => entry.FullName).ToArray());
+    }
+
+    [Fact]
+    public void OpenRead_ValidArchive_KeepsOriginalBytesAndStream()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateArchive(temp.Path, "valid.zip", ("boot.img", Bytes(1, 2, 3)));
+        var before = File.ReadAllBytes(path);
+
+        using (var archive = ZipContainer.OpenRead(path))
+        {
+            Assert.Single(archive.Entries);
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void OpenRead_MalformedCentralDirectory_ThrowsInvalidDataException()
+    {
+        using var temp = new TempDirectory();
+        var path = CreateArchive(temp.Path, "malformed.zip", ("boot.img", Bytes(1, 2, 3)));
+        var original = File.ReadAllBytes(path);
+        var end = FindEndRecord(original);
+        var directoryOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(original.AsSpan(end + 16));
+        original[directoryOffset] = 0;
+        BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(end + 10), 2);
+        File.WriteAllBytes(path, original);
+
+        Assert.Throws<InvalidDataException>(() => ZipContainer.OpenRead(path));
+    }
+
+    [Fact]
+    public void OpenRead_StaleEntryCountOnStream_RepairsAndHonoursLeaveOpen()
+    {
+        using var buffer = new MemoryStream();
+        using (var created = ZipContainer.Create(buffer, leaveOpen: true))
+        {
+            created.CreateEntry("pack.info").Open().Dispose();
+            created.CreateEntry("entry.hap").Open().Dispose();
+            created.CreateEntry("lib.hsp").Open().Dispose();
+        }
+
+        var bytes = buffer.ToArray();
+        var end = FindEndRecord(bytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(end + 8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(end + 10), 1);
+        using var source = new MemoryStream(bytes);
+
+        using (var archive = ZipContainer.OpenRead(source, leaveOpen: true))
+        {
+            Assert.Equal(3, archive.Entries.Count);
+        }
+
+        Assert.True(source.CanRead);
+    }
+
+    [Fact]
     public void Create_ExistingFile_ThrowsIOExceptionAndKeepsContent()
     {
         using var temp = new TempDirectory();
@@ -232,6 +331,19 @@ public sealed class ZipContainerTests
     }
 
     private static byte[] Bytes(params byte[] values) => values;
+
+    private static int FindEndRecord(byte[] archive)
+    {
+        for (var index = archive.Length - 22; index >= 0; index--)
+        {
+            if (BinaryPrimitives.ReadUInt32LittleEndian(archive.AsSpan(index)) == 0x06054b50)
+            {
+                return index;
+            }
+        }
+
+        throw new InvalidDataException("Test archive has no end record.");
+    }
 
     private static string CreateArchive(string directory, string fileName, params (string Name, byte[] Content)[] entries)
     {

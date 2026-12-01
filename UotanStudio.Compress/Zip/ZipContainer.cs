@@ -33,7 +33,8 @@ public static class ZipContainer
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ValidateOptions(options);
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Stream stream = ZipEndRecordRepair.Prepare(file);
         ZipArchive? archive = null;
         try
         {
@@ -76,7 +77,13 @@ public static class ZipContainer
     {
         ArgumentNullException.ThrowIfNull(stream);
         ValidateOptions(options);
-        var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen);
+        var prepared = ZipEndRecordRepair.Prepare(stream);
+        if (!ReferenceEquals(prepared, stream) && !leaveOpen)
+        {
+            stream.Dispose();
+        }
+
+        var archive = new ZipArchive(prepared, ZipArchiveMode.Read, leaveOpen);
         try
         {
             EnforceReadBounds(archive, options);
