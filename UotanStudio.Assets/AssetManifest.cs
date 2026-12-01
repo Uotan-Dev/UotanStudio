@@ -28,7 +28,7 @@ internal static class AssetManifest
         }
         catch (DecoderFallbackException error)
         {
-            throw new InvalidDataException("The asset manifest is not valid UTF-8. 资源清单不是有效的 UTF-8。", error);
+            throw new InvalidDataException("The asset manifest is not valid UTF-8.", error);
         }
 
         if (text.Length > 0 && text[0] == '\uFEFF')

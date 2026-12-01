@@ -129,12 +129,12 @@ internal sealed class SuperFlashHelper(FastbootSession session, string mainParti
     {
         if (string.IsNullOrWhiteSpace(superImagePath))
         {
-            throw new ArgumentException("Super image path is required. super 镜像路径必填。", nameof(superImagePath));
+            throw new ArgumentException("Super image path is required. super", nameof(superImagePath));
         }
 
         if (!File.Exists(superImagePath))
         {
-            throw new FileNotFoundException($"Super image file not found: {superImagePath} super 镜像文件不存在。", superImagePath);
+            throw new FileNotFoundException($"Super image file not found: {superImagePath} super", superImagePath);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -306,7 +306,7 @@ internal sealed class SuperFlashHelper(FastbootSession session, string mainParti
             var read = source.Read(buffer, 0, toRead);
             if (read <= 0)
             {
-                throw new InvalidDataException($"Super image ended early while extracting partition data at offset {offset}. 提取分区数据时 super 镜像在偏移 {offset} 处提前结束。");
+                throw new InvalidDataException($"Super image ended early while extracting partition data at offset {offset}.");
             }
 
             output.Write(buffer, 0, read);

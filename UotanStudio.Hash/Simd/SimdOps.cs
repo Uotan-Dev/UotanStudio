@@ -336,7 +336,7 @@ public static class SimdOps
     {
         if (destination.Length != source.Length)
         {
-            throw new ArgumentException("The source and destination must have equal lengths. 源与目标长度必须一致。", nameof(source));
+            throw new ArgumentException("The source and destination must have equal lengths.", nameof(source));
         }
 
         XorKernel(destination, source, CurrentKernel());

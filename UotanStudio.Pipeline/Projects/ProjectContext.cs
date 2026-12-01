@@ -333,7 +333,7 @@ public sealed class ProjectContext
         if (snapshot is not null) ProjectValidation.ValidateSolution(snapshot);
         if (string.IsNullOrWhiteSpace(solutionPath))
         {
-            throw new ArgumentException("Solution path must not be empty.  解决方案路径不能为空。", nameof(solutionPath));
+            throw new ArgumentException("Solution path must not be empty.", nameof(solutionPath));
         }
 
         CurrentSolutionPath = Path.GetFullPath(solutionPath);
@@ -446,7 +446,7 @@ public sealed class ProjectContext
     {
         if (ActiveSubProject is null)
         {
-            throw new InvalidOperationException("No solution is open or no sub-project is active.  尚未打开解决方案或无活动子项目。");
+            throw new InvalidOperationException("No solution is open or no sub-project is active.");
         }
 
         Directory.CreateDirectory(ActiveSubProject.ImagesDir);
@@ -465,7 +465,7 @@ public sealed class ProjectContext
     {
         if (ActiveSubProject is null)
         {
-            throw new InvalidOperationException("No solution is open or no sub-project is active.  尚未打开解决方案或无活动子项目。");
+            throw new InvalidOperationException("No solution is open or no sub-project is active.");
         }
 
         Directory.CreateDirectory(ActiveSubProject.OutputDir);

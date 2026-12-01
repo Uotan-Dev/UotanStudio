@@ -247,7 +247,7 @@ public static class AgcClient
         ArgumentException.ThrowIfNullOrWhiteSpace(provisionName);
         if (certificateIds.Count == 0)
         {
-            throw new ArgumentException("At least one certificate id is required. 至少需要一个证书 ID。", nameof(certificateIds));
+            throw new ArgumentException("At least one certificate id is required.", nameof(certificateIds));
         }
 
         var payload = JsonSerializer.Serialize(new AgcProvisionPayload(certificateIds, packageName, provisionName, deviceIds, []), AgcJsonContext.Default.AgcProvisionPayload);
@@ -284,7 +284,7 @@ public static class AgcClient
         if (!document.RootElement.TryGetProperty("signInfo", out var signInfo)
             || signInfo.ValueKind != JsonValueKind.Object)
         {
-            throw new InvalidDataException("The remote signature response carries no signInfo. 远端签名响应不含 signInfo。");
+            throw new InvalidDataException("The remote signature response carries no signInfo.");
         }
 
         var signature = signInfo.TryGetProperty("signature", out var sig) && sig.ValueKind == JsonValueKind.String
@@ -293,7 +293,7 @@ public static class AgcClient
             ? chain.GetString() ?? string.Empty : string.Empty;
         if (signature.Length == 0 || certChain.Length == 0)
         {
-            throw new InvalidDataException("The remote signature response is incomplete. 远端签名响应不完整。");
+            throw new InvalidDataException("The remote signature response is incomplete.");
         }
 
         return new AgcRemoteSignature(signature, Encoding.UTF8.GetBytes(certChain));
@@ -483,7 +483,7 @@ public static class AgcClient
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("ret", out var ret))
         {
-            throw new InvalidDataException("The AGC response carries no ret envelope. AGC 响应不含 ret 信封。");
+            throw new InvalidDataException("The AGC response carries no ret envelope.");
         }
 
         var code = ret.TryGetProperty("code", out var codeElement) && codeElement.TryGetInt32(out var parsed)
@@ -799,12 +799,12 @@ public static class AgcClient
     {
         if (!string.Equals(url.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("Material downloads require HTTPS. 材料下载必须使用 HTTPS。");
+            throw new InvalidOperationException("Material downloads require HTTPS.");
         }
 
         if (IsInternalHost(url.Host))
         {
-            throw new InvalidOperationException($"The material URL host {url.Host} is not an external host. 材料地址主机 {url.Host} 不是外部主机。");
+            throw new InvalidOperationException($"The material URL host {url.Host} is not an external host.");
         }
     }
 
@@ -895,7 +895,7 @@ public static class AgcClient
             total += read;
             if (total > maximumBytes)
             {
-                throw new InvalidOperationException($"The response exceeds {maximumBytes} bytes. 响应超过 {maximumBytes} 字节。");
+                throw new InvalidOperationException($"The response exceeds {maximumBytes} bytes.");
             }
 
             buffer.Write(chunk, 0, read);
