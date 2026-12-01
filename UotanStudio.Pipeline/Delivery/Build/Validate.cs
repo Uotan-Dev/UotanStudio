@@ -73,16 +73,16 @@ public static class DeliveryValidation
         if (!plan.OrganizeDirectory && !plan.PackSuper && !plan.PackPayload) throw new InvalidDataException("请选择交付方式 / Select an output mode.");
         if ((plan.PackSuper || plan.PackPayload) && plan.OrganizeDirectory && !plan.ContainerConfirmed)
             throw new InvalidDataException("请先确认容器配置 / Confirm the container first.");
-        if ((plan.PackSuper || plan.PackPayload) && !plan.IsSuperEmptyOnly && plan.Container.Count == 0) throw new InvalidDataException("Super 分区列表为空 / No Super partitions.");
+        if ((plan.PackSuper || plan.PackPayload) && !plan.IsSuperEmptyOnly && plan.Container.Count == 0) throw new InvalidDataException("No Super partitions.");
         if (plan.OrganizeDirectory && plan.Files.Count == 0) throw new InvalidDataException("没有交付文件 / No delivery files.");
         if (plan.Files.Count > MaximumEntries || plan.Container.Count > MaximumEntries)
-            throw new InvalidDataException("Too many delivery entries / 交付条目过多。");
+            throw new InvalidDataException("Too many delivery entries.");
         if (plan.Scripts.Count > MaximumEntries || plan.Scripts.Any(p => !IsScriptName(p.Key)
-            || p.Value.Length > 1024 * 1024)) throw new InvalidDataException("Invalid delivery scripts / 交付脚本无效。");
+            || p.Value.Length > 1024 * 1024)) throw new InvalidDataException("Invalid delivery scripts.");
         if (plan.Slot is not ("" or "a" or "b" or "all"))
-            throw new InvalidDataException("Invalid slot policy / 槽位策略无效。");
+            throw new InvalidDataException("Invalid slot policy.");
         if (plan.Super.DeviceType is not ("" or "VAB" or "AB" or "AOnly"))
-            throw new InvalidDataException("Invalid device type / 设备类型无效。");
+            throw new InvalidDataException("Invalid device type.");
         if (plan.DeviceCodename.Length > 0 && !IsName(plan.DeviceCodename, 64)) throw new InvalidDataException("机型代号无效 / Invalid device codename.");
         if (plan.OrganizeDirectory && plan.ArchiveName.Length > 0 && !IsName(plan.ArchiveName, 200))
             throw new InvalidDataException("压缩包名称无效 / Invalid archive name.");
@@ -90,16 +90,16 @@ public static class DeliveryValidation
             || plan.Information.ReplaceLineEndings("\n").Split('\n').Any(line => line.Length > 1024))
             throw new InvalidDataException("作者信息过长或含无效控制字符 / Author information is too long or contains control characters.");
         if (plan.PackPayload && plan.PackSuper)
-            throw new InvalidDataException("Choose one container format / 只能选择一种容器格式。");
+            throw new InvalidDataException("Choose one container format.");
         foreach (var file in plan.Files.Concat(plan.Container))
             if (file.FileName.EndsWith(".dat", StringComparison.OrdinalIgnoreCase)
                 || file.FileName.EndsWith(".br", StringComparison.OrdinalIgnoreCase)
                 || file.FileName.EndsWith(".transfer.list", StringComparison.OrdinalIgnoreCase))
             {
                 if (!DeliveryPackageBuilder.IsDatArtifact(file.FileName))
-                    throw new NotSupportedException("DAT/BR 刷写须使用同组的 <分区>.transfer.list 与 <分区>.new.dat[.br] 文件。");
+                    throw new NotSupportedException("DAT/BR flashing needs the grouped <partition>.transfer.list and <partition>.new.dat[.br] files.");
                 if (!plan.Recovery || plan.PackSuper || plan.PackPayload)
-                    throw new NotSupportedException("Android DAT 文件须选择 Recovery 卡刷；转换为 IMG 后方可用于 fastboot、Super 或 Payload。");
+                    throw new NotSupportedException("Android DAT files require a Recovery card flash; convert them to IMG to use fastboot, Super or Payload.");
             }
         if (plan.PackPayload) DeliveryPayloadBuilder.Validate(plan);
         DeliveryPackageBuilder.Validate(plan);
@@ -110,7 +110,7 @@ public static class DeliveryValidation
         if (plan.PackSuper && plan.Super.Sparse && plan.OrganizeDirectory && plan.Recovery)
             throw new InvalidDataException("卡刷包内的 Sparse Super 无法由 dd 安装器写入，请改用 RAW / A Sparse Super cannot be written by the Recovery dd installer; rebuild the delivery as RAW.");
         if (plan.Super.ZstdLevel is < 0 or > 22)
-            throw new InvalidDataException("Super Zstd 压缩等级无效 / Invalid Super Zstd level.");
+            throw new InvalidDataException("Invalid Super Zstd level.");
         var generated = plan.Files.Where(f => f.Generated).ToArray();
         if (generated.Any(f => !IsExpectedGeneratedEntry(f, plan))
             || plan.OrganizeDirectory && (plan.PackSuper || plan.PackPayload) && generated.Length != 1)
@@ -138,7 +138,7 @@ public static class DeliveryValidation
                 CheckSource(file, plan.Super.AutoZero && file.Partition.EndsWith("_b", StringComparison.Ordinal));
         }
         if (plan.PackSuper && (!IsPartition(plan.Super.DeviceName) || !IsPartition(plan.Super.Group)))
-            throw new InvalidDataException("Super 设备名或分组名无效 / Invalid Super device or group.");
+            throw new InvalidDataException("Invalid Super device or group.");
         if (sources && plan.OrganizeDirectory && plan.Files.Any(f => f.FileName.EndsWith(".zst", StringComparison.OrdinalIgnoreCase)))
             foreach (var platform in new[] { ("Windows", plan.Windows), ("Linux", plan.Linux), ("macOS", plan.MacOS) }.Where(p => p.Item2))
             {

@@ -186,7 +186,7 @@ public sealed class KeyLibraryService
                         {
                             RSA rsa => certificate.CopyWithPrivateKey(rsa),
                             ECDsa ec => certificate.CopyWithPrivateKey(ec),
-                            _ => throw new InvalidOperationException("APK 证书仅支持 RSA 或 EC 密钥。"),
+                            _ => throw new InvalidOperationException("An APK certificate supports RSA or EC keys only."),
                         };
                         var pfx = withKey.Export(X509ContentType.Pkcs12, string.IsNullOrEmpty(storePassword) ? keyPassword : storePassword);
                         var path = baseName + ".p12";

@@ -53,14 +53,14 @@ public static partial class DeliveryPackageBuilder
         if (options.Ota && !plan.PackPayload)
             throw new InvalidDataException("OTA ZIP requires Payload mode.");
         foreach (var value in new[] { options.BuildFingerprint, options.Incremental })
-            if (value.Length > 1024 || value.Any(char.IsControl)) throw new InvalidDataException("OTA 元数据包含无效字符。");
+            if (value.Length > 1024 || value.Any(char.IsControl)) throw new InvalidDataException("The OTA metadata contains invalid characters.");
         if (plan.Recovery && !plan.PackPayload && !plan.PackSuper && (!plan.OrganizeDirectory || plan.PackPayload || plan.AskWipe || plan.Reboot
             || plan.Slot == "all" || plan.Files.Any(f => f.Generated || f.IncludeInSuper || f.Fastbootd || f.Partition is "super" or "super_empty"
                 || !IsRecoveryArtifact(f.FileName))))
-            throw new NotSupportedException("Recovery ZIP 仅支持物理 IMG 分区或成组的 Android DAT 文件；不支持动态分区、容器、双槽同时刷写、自动清除或重启。");
+            throw new NotSupportedException("A Recovery ZIP supports physical IMG partitions or grouped Android DAT files only; dynamic partitions, containers, dual-slot flashing, auto wipe and reboot are not supported.");
         if (plan.Recovery && !plan.PackPayload && !plan.PackSuper)
             ValidateDatArtifacts(Selected(plan));
-        if (plan.Recovery && !plan.PackPayload && !plan.PackSuper && Selected(plan).Length == 0) throw new InvalidDataException("Recovery 包没有默认选中的镜像。");
+        if (plan.Recovery && !plan.PackPayload && !plan.PackSuper && Selected(plan).Length == 0) throw new InvalidDataException("The Recovery package has no image selected by default.");
     }
 
     /// <summary>

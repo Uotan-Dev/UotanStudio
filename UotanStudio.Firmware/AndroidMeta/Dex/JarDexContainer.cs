@@ -243,7 +243,7 @@ public static class JarDexContainer
         }
         if (dexEntries.Count == 0)
         {
-            throw ErrorCodeTag.Tag(new InvalidDataException("DEX 条目集合不能为空。/ The DEX entry set must not be empty."), FirmwareErrorCodes.EntryInvalid);
+            throw ErrorCodeTag.Tag(new InvalidDataException("The DEX entry set must not be empty."), FirmwareErrorCodes.EntryInvalid);
         }
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, _) in dexEntries)

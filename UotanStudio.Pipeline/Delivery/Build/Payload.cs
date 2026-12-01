@@ -27,13 +27,13 @@ public static class DeliveryPayloadBuilder
         if (plan.Payload.BlockSize is < 512 or > 1048576 || (plan.Payload.BlockSize & (plan.Payload.BlockSize - 1)) != 0
             || plan.Payload.MaxTimestamp < 0 || plan.Payload.Compression is not ("None" or "BZip2" or "Xz")
             || plan.Payload.SecurityPatchLevel.Length > 0 && !DateOnly.TryParseExact(plan.Payload.SecurityPatchLevel, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-            throw new InvalidDataException("Payload 块大小、时间戳、安全补丁日期或压缩方式无效。");
+            throw new InvalidDataException("The Payload block size, timestamp, security patch date or compression is invalid.");
         _ = DeliveryPostinstall.Read(plan.Payload.PostinstallFile, plan.Container.Select(f => f.Partition));
         if (plan.Payload.SigningKeyPath.Length == 0 && plan.Payload.SigningKeyFingerprint.Length > 0)
             throw new InvalidDataException("签名密钥路径缺失 / Signing key path is missing.");
         if (plan.Container.Count == 0 || plan.Container.Any(f => !DeliveryValidation.IsPartition(f.Partition, payload: true) || f.SourcePath.Length == 0)
             || plan.Container.Select(f => f.Partition).Distinct(StringComparer.Ordinal).Count() != plan.Container.Count)
-            throw new InvalidDataException("Payload 需要名称唯一的实际分区镜像 / Payload requires unique source partitions.");
+            throw new InvalidDataException("Payload requires unique source partitions.");
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public static class DeliveryPayloadBuilder
             var text = new StringBuilder("super_partition_groups=" + string.Join(' ', groups.Where(g => g.Partitions.Any(names.Contains)).Select(g => g.Name)) + "\n");
             foreach (var group in groups.Where(g => g.Partitions.Any(names.Contains)))
             {
-                if (group.Size == 0) throw new InvalidDataException("Payload 动态组需要明确容量：" + group.Name);
+                if (group.Size == 0) throw new InvalidDataException("The Payload dynamic group needs an explicit size: " + group.Name);
                 text.AppendLine($"super_{group.Name}_group_size={group.Size}");
                 text.AppendLine($"super_{group.Name}_partition_list={string.Join(' ', group.Partitions.Where(names.Contains))}");
             }
@@ -189,7 +189,7 @@ public static class DeliveryPayloadBuilder
         var key = DeliverySigning.Load(signingKeys, options.SigningKeyPath);
         try
         {
-            if (key.KeySize is not (2048 or 4096)) throw new InvalidDataException("Payload 签名需要 RSA 2048 或 4096 / Payload requires RSA 2048 or 4096.");
+            if (key.KeySize is not (2048 or 4096)) throw new InvalidDataException("Payload requires RSA 2048 or 4096.");
             var fingerprint = "SHA256:" + Convert.ToHexString(Sha256.ComputeHash(key.ExportSubjectPublicKeyInfo()));
             if (options.SigningKeyFingerprint.Length > 0 && fingerprint != options.SigningKeyFingerprint)
                 throw new InvalidDataException("所选密钥已被替换，请重新选择 / The selected key has changed; select it again.");

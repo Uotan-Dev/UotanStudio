@@ -31,7 +31,7 @@ internal static class DeliveryRecoveryUpdater
         {
             1 => Validate(candidates[0]),
             > 1 => Embedded(),
-            _ => throw new InvalidDataException("DAT 卡刷需要原包的原生 update-binary。请保留 DAT 目录（或其上一级）的 META-INF/com/google/android/update-binary，或明确指定 RecoveryUpdaterPath。"),
+            _ => throw new InvalidDataException("A DAT card-flash package needs the original native update-binary. Keep META-INF/com/google/android/update-binary in the DAT directory or one level above it, or set RecoveryUpdaterPath explicitly."),
         };
     }
 

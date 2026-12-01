@@ -15,7 +15,7 @@ internal static class DeliveryPostinstall
         var result = new Dictionary<string, PartitionUpdate>(StringComparer.Ordinal);
         if (path.Length == 0) return result;
         var info = new FileInfo(path);
-        if (!info.Exists || info.Length > 1024 * 1024) throw new InvalidDataException("Postinstall 配置不存在或超过 1 MiB。");
+        if (!info.Exists || info.Length > 1024 * 1024) throw new InvalidDataException("The Postinstall configuration is missing or exceeds 1 MiB.");
         var names = partitions.ToHashSet(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         string[] prefixes = ["RUN_POSTINSTALL_", "POSTINSTALL_PATH_", "FILESYSTEM_TYPE_", "POSTINSTALL_OPTIONAL_"];
@@ -24,7 +24,7 @@ internal static class DeliveryPostinstall
             var text = line.Trim();
             if (text.Length == 0 || text.StartsWith('#')) continue;
             var separator = text.IndexOf('=');
-            if (separator < 1) throw new InvalidDataException("Postinstall 配置需要 key=value。");
+            if (separator < 1) throw new InvalidDataException("The Postinstall configuration needs key=value entries.");
             var key = text[..separator].Trim();
             var value = text[(separator + 1)..].Trim();
             var prefix = prefixes.FirstOrDefault(p => key.StartsWith(p, StringComparison.Ordinal));
@@ -39,10 +39,10 @@ internal static class DeliveryPostinstall
                 case "POSTINSTALL_PATH_":
                     if (value.Length is 0 or > 4096 || value.StartsWith('/') || value.Contains('\\')
                         || value.Any(char.IsControl) || value.Split('/').Any(p => p is "" or "." or ".."))
-                        throw new InvalidDataException("Postinstall 路径必须相对于分区根目录，不能包含父目录跳转。");
+                        throw new InvalidDataException("A Postinstall path must be relative to the partition root and must not escape to a parent directory.");
                     config.PostinstallPath = value; break;
                 case "FILESYSTEM_TYPE_":
-                    if (value is not ("ext4" or "erofs" or "f2fs")) throw new InvalidDataException("Postinstall 文件系统需要 ext4、erofs 或 f2fs。");
+                    if (value is not ("ext4" or "erofs" or "f2fs")) throw new InvalidDataException("A Postinstall filesystem must be ext4, erofs or f2fs.");
                     config.FilesystemType = value; break;
             }
         }
@@ -55,6 +55,6 @@ internal static class DeliveryPostinstall
     {
         "true" => true,
         "false" => false,
-        _ => throw new InvalidDataException("Postinstall 布尔值需要 true 或 false。")
+        _ => throw new InvalidDataException("A Postinstall boolean must be true or false.")
     };
 }

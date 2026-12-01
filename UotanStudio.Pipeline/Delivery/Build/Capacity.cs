@@ -64,7 +64,7 @@ public static class DeliverySuperCapacity
     internal static void ValidateDeviceSize(DeliverySuperOptions options)
     {
         if (options.DeviceSize == 0)
-            throw new InvalidDataException("Super 大小必须按设备读数显式填写 / Super size must be entered explicitly; read the device with fastboot getvar super-partition-size.");
+            throw new InvalidDataException("Super size must be entered explicitly; read the device with fastboot getvar super-partition-size.");
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public static class DeliverySuperCapacity
     {
         ValidateDeviceSize(options);
         if (options.BlockSize == 0)
-            throw new InvalidDataException("Super 逻辑块大小必须大于 0 / Super logical block size must be positive.");
+            throw new InvalidDataException("Super logical block size must be positive.");
         var required = RequiredBytes(lengths, options.BlockSize);
         if (required <= AvailableBytes(options)) return;
         var minimum = MinimumDeviceSize(lengths, options);
