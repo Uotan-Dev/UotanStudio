@@ -35,6 +35,35 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
     private const string DriverInstance = "Driver#0";
     private const string DisplaySizeApi = "Driver.getDisplaySize";
 
+    /// <summary>Candidate Hypium <c>callHypiumApi</c> names for writing the pasteboard. The UI Test agent exposes
+    /// the generic bridge but no clipboard-specific symbol, so availability is probed at runtime and the first
+    /// accepted name is cached for the session.
+    /// <para>Hypium <c>callHypiumApi</c> 写入剪贴板的候选名称。UI Test 代理只暴露通用桥而没有剪贴板专用符号，
+    /// 因此在运行时逐个探测并在会话内缓存首个被接受的名称。</para></summary>
+    private static readonly string[] ClipboardWriteApis =
+    [
+        "pasteboard.setPasteData",
+        "Pasteboard.setPasteData",
+        "setPasteData",
+        "Driver.setPasteData",
+        "pasteboard.setClipboard",
+        "Driver.setClipboard",
+        "setClipboard",
+    ];
+
+    /// <summary>Candidate Hypium <c>callHypiumApi</c> names for reading the pasteboard.
+    /// <para>Hypium <c>callHypiumApi</c> 读取剪贴板的候选名称。</para></summary>
+    private static readonly string[] ClipboardReadApis =
+    [
+        "pasteboard.getPasteData",
+        "Pasteboard.getPasteData",
+        "getPasteData",
+        "Driver.getPasteData",
+        "pasteboard.getClipboard",
+        "Driver.getClipboard",
+        "getClipboard",
+    ];
+
     private const string TouchUpApi = "touchUp";
     private const string ButtonLeftUpApi = "ButtonLeftUp";
     private const string ButtonRightUpApi = "ButtonRightUp";
@@ -90,6 +119,10 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
     private volatile bool _connected;
     private int _displayWidth;
     private int _displayHeight;
+    private string? _clipboardWriteApi;
+    private string? _clipboardReadApi;
+    private bool _clipboardWriteProbed;
+    private bool _clipboardReadProbed;
     private int _disposed;
 
     /// <summary>Creates a control channel over an already forwarded UI Test socket.
@@ -342,6 +375,139 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         }
 
         EnqueueShell("uinput -K -t " + OhscrcpyShell.Quote(text));
+    }
+
+    /// <inheritdoc/>
+    public OhscrcpyClipboardMethod SetClipboard(string text, bool paste)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (Encoding.UTF8.GetByteCount(text) > OhscrcpyConstants.MaximumSetClipboardLength)
+        {
+            throw new ArgumentException(
+                $"Clipboard text exceeds the {OhscrcpyConstants.MaximumSetClipboardLength}-byte limit. "
+                + $"剪贴板文本超过 {OhscrcpyConstants.MaximumSetClipboardLength} 字节上限。",
+                nameof(text));
+        }
+
+        if (Volatile.Read(ref _disposed) != 0 || !_connected || _rpc is null)
+        {
+            return OhscrcpyClipboardMethod.None;
+        }
+
+        var written = TrySetClipboardViaHypium(text);
+        if (!written)
+        {
+            EnqueueShell("uinput -K -t " + OhscrcpyShell.Quote(text));
+        }
+
+        if (written && paste)
+        {
+            EnqueueShell(BuildKeyChordCommand(OhscrcpyConstants.KeyCodeMetaLeft, OhscrcpyConstants.KeyCodeV));
+        }
+
+        return written ? OhscrcpyClipboardMethod.Hypium : OhscrcpyClipboardMethod.Shell;
+    }
+
+    /// <inheritdoc/>
+    public OhscrcpyClipboardReadResult? TryReadClipboard()
+    {
+        if (Volatile.Read(ref _disposed) != 0 || !_connected || _rpc is null)
+        {
+            return null;
+        }
+
+        var rpc = _rpc;
+        if (!_clipboardReadProbed)
+        {
+            _clipboardReadProbed = true;
+            foreach (var api in ClipboardReadApis)
+            {
+                try
+                {
+                    using var response = rpc.Call(BuildClipboardReadRequest(api), _lifetime.Token);
+                    if (!TryReadClipboardText(response.RootElement, out var probe))
+                    {
+                        continue;
+                    }
+
+                    _clipboardReadApi = api;
+                    return new OhscrcpyClipboardReadResult(probe, OhscrcpyClipboardMethod.Hypium);
+                }
+                catch (OhscrcpyControlApiException)
+                {
+                    continue;
+                }
+                catch (Exception ex) when (ex is IOException or OperationCanceledException or InvalidOperationException)
+                {
+                    Log($"The Hypium clipboard read API {api} is unavailable. "
+                        + $"Hypium 剪贴板读取 API {api} 不可用：{ex.Message}");
+                    return null;
+                }
+            }
+
+            return null;
+        }
+
+        var cached = _clipboardReadApi;
+        if (cached is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var response = rpc.Call(BuildClipboardReadRequest(cached), _lifetime.Token);
+            return TryReadClipboardText(response.RootElement, out var text)
+                ? new OhscrcpyClipboardReadResult(text, OhscrcpyClipboardMethod.Hypium)
+                : null;
+        }
+        catch (Exception ex) when (ex is OhscrcpyControlApiException or IOException
+            or OperationCanceledException or InvalidOperationException)
+        {
+            Log($"The Hypium clipboard read failed. Hypium 剪贴板读取失败：{ex.Message}");
+            return null;
+        }
+    }
+
+    private bool TrySetClipboardViaHypium(string text)
+    {
+        if (!_clipboardWriteProbed)
+        {
+            _clipboardWriteProbed = true;
+            foreach (var api in ClipboardWriteApis)
+            {
+                if (TryWriteClipboardWithApi(_rpc!, api, text))
+                {
+                    _clipboardWriteApi = api;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        var cached = _clipboardWriteApi;
+        return cached is not null && TryWriteClipboardWithApi(_rpc!, cached, text);
+    }
+
+    private bool TryWriteClipboardWithApi(Utf8JsonRpcPipe rpc, string api, string text)
+    {
+        try
+        {
+            using var response = rpc.Call(BuildClipboardWriteRequest(api, text), _lifetime.Token);
+            return response.RootElement.ValueKind != JsonValueKind.Null;
+        }
+        catch (OhscrcpyControlApiException ex)
+        {
+            Log($"The Hypium clipboard write API {api} is unavailable. "
+                + $"Hypium 剪贴板写入 API {api} 不可用：{ex.Message}");
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or InvalidOperationException)
+        {
+            Log($"The Hypium clipboard write via {api} failed. Hypium 剪贴板写入 {api} 失败：{ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>Releases the held gesture, stops both pumps and disposes the socket and the forward.
@@ -700,6 +866,97 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         }
 
         return buffer.WrittenSpan.ToArray();
+    }
+
+    internal static byte[] BuildClipboardWriteRequest(string api, string text)
+    {
+        var buffer = new ArrayBufferWriter<byte>(256 + Encoding.UTF8.GetByteCount(text));
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("module", HypiumModule);
+            writer.WriteString("method", HypiumApiMethod);
+            writer.WriteStartObject("params");
+            writer.WriteString("api", api);
+            writer.WriteStartArray("args");
+            writer.WriteStringValue(text);
+            writer.WriteEndArray();
+            writer.WriteString("this", DriverInstance);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        return buffer.WrittenSpan.ToArray();
+    }
+
+    internal static byte[] BuildClipboardReadRequest(string api)
+    {
+        var buffer = new ArrayBufferWriter<byte>(160);
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("module", HypiumModule);
+            writer.WriteString("method", HypiumApiMethod);
+            writer.WriteStartObject("params");
+            writer.WriteString("api", api);
+            writer.WriteStartArray("args");
+            writer.WriteEndArray();
+            writer.WriteString("this", DriverInstance);
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        return buffer.WrittenSpan.ToArray();
+    }
+
+    internal static bool TryReadClipboardText(JsonElement root, out string text)
+    {
+        text = string.Empty;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        if (root.TryGetProperty("result", out var result) && TryReadClipboardString(result, out text))
+        {
+            return true;
+        }
+
+        return root.TryGetProperty("data", out var data) && TryReadClipboardString(data, out text);
+    }
+
+    private static bool TryReadClipboardString(JsonElement element, out string text)
+    {
+        text = string.Empty;
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            var value = element.GetString() ?? string.Empty;
+            if (Encoding.UTF8.GetByteCount(value) > OhscrcpyConstants.MaximumClipboardReadLength)
+            {
+                return false;
+            }
+
+            text = value;
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.Value.ValueKind == JsonValueKind.String
+                && Encoding.UTF8.GetByteCount(property.Value.GetString() ?? string.Empty)
+                    <= OhscrcpyConstants.MaximumClipboardReadLength)
+            {
+                text = property.Value.GetString() ?? string.Empty;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>One queued gesture call. <para>一条已排队的手势调用。</para></summary>

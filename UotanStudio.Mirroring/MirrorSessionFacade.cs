@@ -17,11 +17,12 @@ namespace UotanStudio.Mirroring;
 /// Both paths deliver <see cref="ScrcpyVideoFrame"/> access units with the same flag bits, so the decode
 /// and GPU presentation loops are shared. Control messages stay in the scrcpy encoding at this boundary:
 /// the ohscrcpy path translates them with <see cref="ScrcpyToOhscrcpyControlAdapter"/>, and messages without
-/// a UI Test equivalent (clipboard, UHID) are ignored, which is why clipboard features stay disabled for
-/// HDC targets.
+/// a UI Test equivalent (UHID) are ignored. Clipboard messages have an ohscrcpy implementation: writes try Hypium
+/// RPC and fall back to shell text injection, while reads use Hypium RPC when the device exposes it.
 /// <para>两条路径都以相同标志位交付 <see cref="ScrcpyVideoFrame"/> 访问单元，因此解码与 GPU 呈现循环共用。控制消息在
 /// 本边界保持 scrcpy 编码：ohscrcpy 路径用 <see cref="ScrcpyToOhscrcpyControlAdapter"/> 翻译，没有 UI Test
-/// 对应物的消息（剪贴板、UHID）会被忽略，因此 HDC 目标的剪贴板功能保持关闭。</para>
+/// 对应物的消息（UHID）会被忽略。剪贴板在 ohscrcpy 路径上已有实现：写入先试 Hypium RPC，再回退到 shell 文本注入；
+/// 读取在设备暴露相应 API 时经 Hypium RPC 完成。</para>
 /// </remarks>
 public sealed class MirrorSessionFacade : IDisposable
 {
@@ -453,9 +454,13 @@ public sealed class MirrorSessionFacade : IDisposable
 
     /// <summary>Reads one device → client message. <para>读取一条设备到客户端消息。</para></summary>
     /// <param name="timeoutMs">Per-read timeout in milliseconds. <para>单次读取超时（毫秒）。</para></param>
-    /// <returns>The scrcpy device message, or <see langword="null"/> when none arrived or the path is ohscrcpy.
-    /// <para>scrcpy 设备消息；无消息或路径为 ohscrcpy 时为 <see langword="null"/>。</para></returns>
-    public ScrcpyDeviceMessage? ReadDeviceMessage(int timeoutMs = 0) => _scrcpy?.ReadDeviceMessage(timeoutMs);
+    /// <returns>The scrcpy device message, or <see langword="null"/> when none arrived.
+    /// <para>scrcpy 设备消息；无消息时为 <see langword="null"/>。</para></returns>
+    public ScrcpyDeviceMessage? ReadDeviceMessage(int timeoutMs = 0)
+    {
+        if (_scrcpy is not null) return _scrcpy.ReadDeviceMessage(timeoutMs);
+        return _ohscrcpy?.ReadDeviceMessage(timeoutMs);
+    }
 
     /// <summary>
     /// Sends one scrcpy control message. The ohscrcpy path translates it and silently drops messages without
@@ -490,22 +495,42 @@ public sealed class MirrorSessionFacade : IDisposable
     }
 
     /// <summary>
-    /// Clipboard writes are unavailable on the ohscrcpy path and are ignored there.
-    /// <para>ohscrcpy 路径不支持剪贴板写入，在该路径上会被忽略。</para>
+    /// Writes text to the device clipboard. The ohscrcpy path tries Hypium RPC, then shell text injection when no
+    /// Hypium clipboard API is available.
+    /// <para>把文本写入设备剪贴板。ohscrcpy 路径先尝试 Hypium RPC，没有可用的 Hypium 剪贴板 API 时回退到 shell
+    /// 文本注入。</para>
     /// </summary>
     /// <param name="text">Clipboard text. <para>剪贴板文本。</para></param>
     /// <param name="paste">Whether the device also pastes. <para>设备是否同时粘贴。</para></param>
     /// <param name="sequence">Request sequence. <para>请求序号。</para></param>
     public void SendClipboard(string text, bool paste, ulong sequence = 0)
-        => _scrcpy?.SendClipboard(text, paste, sequence);
+    {
+        if (_scrcpy is not null)
+        {
+            _scrcpy.SendClipboard(text, paste, sequence);
+            return;
+        }
+
+        _ohscrcpy?.SendClipboard(text, paste, sequence);
+    }
 
     /// <summary>
-    /// Clipboard reads are unavailable on the ohscrcpy path and are ignored there.
-    /// <para>ohscrcpy 路径不支持剪贴板读取，在该路径上会被忽略。</para>
+    /// Requests the device clipboard. The ohscrcpy path answers through Hypium RPC when the device exposes a
+    /// clipboard read API; without one it reports no result rather than inventing text.
+    /// <para>请求设备剪贴板。设备暴露剪贴板读取 API 时 ohscrcpy 路径经 Hypium RPC 回答；没有该 API 时不返回结果，
+    /// 不编造文本。</para>
     /// </summary>
     /// <param name="copyKey">Copy or cut key. <para>复制或剪切键。</para></param>
     public void RequestClipboard(byte copyKey = ScrcpyConstants.CopyKeyCopy)
-        => _scrcpy?.RequestClipboard(copyKey);
+    {
+        if (_scrcpy is not null)
+        {
+            _scrcpy.RequestClipboard(copyKey);
+            return;
+        }
+
+        _ohscrcpy?.RequestClipboard(copyKey);
+    }
 
     /// <summary>Releases the active session. <para>释放活动会话。</para></summary>
     public void Dispose()

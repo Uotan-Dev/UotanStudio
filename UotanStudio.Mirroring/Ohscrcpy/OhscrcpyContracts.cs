@@ -104,7 +104,50 @@ internal interface IOhscrcpyControlChannel : IDisposable
     /// <summary>Queues one UTF-8 text injection through <c>uinput</c>.
     /// <para>经 <c>uinput</c> 排队一次 UTF-8 文本注入。</para></summary>
     void SendText(string text);
+
+    /// <summary>Writes text to the device clipboard, trying Hypium RPC first and falling back to shell text
+    /// injection when no Hypium clipboard API is available.
+    /// <para>把文本写入设备剪贴板：优先尝试 Hypium RPC，没有可用的 Hypium 剪贴板 API 时回退到 shell 文本注入。</para></summary>
+    /// <param name="text">Clipboard text; its UTF-8 encoding must fit
+    /// <see cref="OhscrcpyConstants.MaximumSetClipboardLength"/> bytes.
+    /// <para>剪贴板文本；其 UTF-8 编码必须不超过 <see cref="OhscrcpyConstants.MaximumSetClipboardLength"/> 字节。</para></param>
+    /// <param name="paste">Whether the device should also paste the text into the focused field.
+    /// <para>设备是否同时把文本粘贴到焦点输入框。</para></param>
+    /// <returns>The path that handled the request, or <see cref="OhscrcpyClipboardMethod.None"/> when the channel is
+    /// unavailable or every path failed.
+    /// <para>处理该请求的路径；通道不可用或全部路径失败时为 <see cref="OhscrcpyClipboardMethod.None"/>。</para></returns>
+    OhscrcpyClipboardMethod SetClipboard(string text, bool paste);
+
+    /// <summary>Reads the device clipboard through Hypium RPC. There is no shell equivalent for reading, so an
+    /// unavailable Hypium API is reported as unsupported rather than answered with invented text.
+    /// <para>经 Hypium RPC 读取设备剪贴板。读取没有 shell 对应物，因此 Hypium API 不可用时如实上报不支持，
+    /// 不会用编造的文本作答。</para></summary>
+    /// <returns>The clipboard text and the path that produced it, or <see langword="null"/> when no Hypium
+    /// clipboard read API is available or the read failed.
+    /// <para>剪贴板文本及产生它的路径；没有可用的 Hypium 剪贴板读取 API 或读取失败时为 <see langword="null"/>。</para></returns>
+    OhscrcpyClipboardReadResult? TryReadClipboard();
 }
+
+/// <summary>Path that handled one ohscrcpy clipboard operation.
+/// <para>处理一次 ohscrcpy 剪贴板操作的路径。</para></summary>
+internal enum OhscrcpyClipboardMethod
+{
+    /// <summary>No path handled the operation. <para>没有任何路径处理该操作。</para></summary>
+    None,
+    /// <summary>A Hypium <c>callHypiumApi</c> clipboard API accepted the operation.
+    /// <para>某个 Hypium <c>callHypiumApi</c> 剪贴板 API 接受了该操作。</para></summary>
+    Hypium,
+    /// <summary>Shell text injection handled a write; the system clipboard itself was not modified.
+    /// <para>shell 文本注入处理了写入；系统剪贴板本身没有被修改。</para></summary>
+    Shell,
+}
+
+/// <summary>Clipboard text read from the device and the path that produced it.
+/// <para>从设备读出的剪贴板文本及产生它的路径。</para></summary>
+/// <param name="Text">Clipboard text. <para>剪贴板文本。</para></param>
+/// <param name="Method">Always <see cref="OhscrcpyClipboardMethod.Hypium"/> for a successful read.
+/// <para>读取成功时始终为 <see cref="OhscrcpyClipboardMethod.Hypium"/>。</para></param>
+internal sealed record OhscrcpyClipboardReadResult(string Text, OhscrcpyClipboardMethod Method);
 
 /// <summary>Capture parameters passed to the pushed device library.
 /// <para>传给推送设备库的采集参数。</para>

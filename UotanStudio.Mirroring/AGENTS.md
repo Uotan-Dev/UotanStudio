@@ -34,7 +34,8 @@
 - 设备准备顺序固定：探测 UI Test 版本（低于 `MinimumUiTestVersion` 失败，高于 `UnixSocketMinimumVersion` 才用 Unix 虚拟 socket）→ 复用或启动不带扩展的 `uitest start-daemon singleness` 控制守护进程；需要新建控制守护进程时推送控制代理，替换前备份并在清理时恢复 → 从 `ohos/device` 选择与设备架构/版本匹配的采集库，以唯一文件名推送到 `/data/local/tmp` → 启动扩展：`uitest start-daemon singleness --extension-name <唯一名> -scale 1 -frameRate ... -bitRate ... -p 5000 -iFrameInterval ... -repeatInterval ...`。
 - `MirrorSessionFacade.StartOhscrcpyOverHdcSession` 负责探测、推送与进程启动，设备 socket 只经 Comm `HdcForwardTunnel` 转发到回环端口；直连会话使用会话转发管理器，server 会话使用 `fport`。UI Test 版本不低于 `UnixSocketMinimumVersion` 时转发 `localabstract:scrcpy_grpc_socket` 与 `localabstract:uitest_socket`，低于该版本时转发 `tcp:5000` 与 `tcp:8012`。
 - 视频是标准 gRPC HTTP/2：`/ScrcpyService/onStart` 服务端流返回 `ReplyMessage`，`payload["data"]` 是 Annex-B H.264 访问单元；`/ScrcpyService/onRequestIDRFrame` 请求关键帧。没有独立编码配置消息，SPS/PPS 与尺寸从首个访问单元解析（`OhscrcpyProtocol`）。`OhoscrcpyGrpcTransport` 使用明文 HTTP/2 先验知识连接，消息前缀是 1 字节压缩标志 + 4 字节大端长度，拒绝压缩消息；帧包装成 `ScrcpyVideoFrame`（config / key-frame 标志与 scrcpy 一致），GPU 解码管线无需第二套实现。
-- 控制分两套通道：触摸、鼠标与轴手势走 UI Test JSON socket，按键与文本走 shell `uinput`；单次 JSON 请求预算 3 秒，连接与首帧预算见 `OhscrcpyConstants`。剪贴板与 UHID 没有对应物，不得假装支持。
+- 控制分两套通道：触摸、鼠标与轴手势走 UI Test JSON socket，按键与文本走 shell `uinput`；单次 JSON 请求预算 3 秒，连接与首帧预算见 `OhscrcpyConstants`。UHID 没有对应物，不得假装支持。
+- 剪贴板写入经 `IOhscrcpyControlChannel.SetClipboard`：先用 `callHypiumApi` 逐个探测候选 pasteboard API（首个不报 application-level `exception` 的生效并在会话内缓存），全部失败时回退 shell `uinput -t` 文本注入；`paste=true` 额外注入 META_LEFT+V。写入上限 300 UTF-8 字节，读回上限 1 MiB。读取只走 Hypium RPC：没有可用的读取 API 时 `TryReadClipboard` 返回 `null`（设备无剪贴板读取 shell CLI，不得编造文本）。`OhscrcpyClient` 把 SET/GET_CLIPBOARD 映射到这两个方法，Hypium 写入才回 ACK；`ReadDeviceMessage` 只返回由显式 GET_CLIPBOARD 同步产生的剪贴板消息或 ACK。
 - 清理只处理本会话拥有的对象：只停止 `ControlDaemonHandle` / `VideoDaemonHandle` 记录的 pid，删除本会话推送的扩展与控制代理，恢复被替换的代理备份，然后按 转发 → 会话 → 租约 的顺序释放。不得按进程名 `pkill`，也不得删除非本会话创建的文件。
 
 ## 验证
