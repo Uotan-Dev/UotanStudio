@@ -144,7 +144,7 @@ public static class RockchipParameterParser
 
         if (!File.Exists(filePath))
         {
-            throw new FileNotFoundException($"Rockchip parameter file not found: {filePath} parameter 文件不存在。", filePath);
+            throw new FileNotFoundException($"Rockchip parameter file not found: {filePath}", filePath);
         }
 
         using var stream = File.OpenRead(filePath);

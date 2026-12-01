@@ -624,7 +624,7 @@ public static partial class DeliveryPackageBuilder
             var patches = names.Count(DatFileSet.IsPatchData);
             if (group.Select(f => f.Partition).Distinct(StringComparer.Ordinal).Count() != 1
                 || transfers != 1 || newData != 1 || patches > 1)
-                throw new InvalidDataException($"DAT 文件组须包含唯一的 transfer.list 与 new.dat，最多一个 patch.dat，且分区名一致：{group.Key}");
+                throw new InvalidDataException($"A DAT file group must contain exactly one transfer.list and one new.dat, at most one patch.dat, and agree on the partition name: {group.Key}");
         }
     }
 

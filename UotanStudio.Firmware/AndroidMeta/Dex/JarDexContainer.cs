@@ -254,7 +254,7 @@ public static class JarDexContainer
             }
             if (!seen.Add(name))
             {
-                throw new InvalidDataException($"DEX 条目名 {name} 重复。/ DEX entry name {name} is duplicated.");
+                throw new InvalidDataException($"DEX entry name {name} is duplicated.");
             }
         }
         if (dexEntries.Count + 1 > MaxEntryCount)

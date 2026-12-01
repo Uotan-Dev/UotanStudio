@@ -232,7 +232,7 @@ internal static class EdlGptPartitionService
     {
         if (!File.Exists(imagePath))
         {
-            throw new FileNotFoundException($"Image file not found: {imagePath} 镜像文件不存在。", imagePath);
+            throw new FileNotFoundException($"Image file not found: {imagePath}", imagePath);
         }
 
         progress?.Report(new FlashProgress(partition, 0, "Reading the device partition table... 正在读取设备分区表..."));
