@@ -106,14 +106,42 @@ public sealed class OhscrcpyClientTests
     }
 
     [Fact]
-    public void SendScrcpyControl_Clipboard_ReturnsFalse()
+    public void SendScrcpyControl_SetClipboard_DispatchesToControlChannel()
     {
         using var client = CreateConnectedClient(out var control, out _);
 
-        Assert.False(client.SendScrcpyControl(ScrcpyControlMessageWriter.SetClipboard("text", paste: false)));
-        Assert.Empty(control.Gestures);
-        Assert.Empty(control.Keys);
-        Assert.Empty(control.Texts);
+        Assert.True(client.SendScrcpyControl(ScrcpyControlMessageWriter.SetClipboard("hello", paste: false, sequence: 7)));
+
+        Assert.Equal("hello", Assert.Single(control.ClipboardWrites).Text);
+        Assert.False(control.ClipboardWrites[0].Paste);
+        var ack = client.ReadDeviceMessage(0);
+        Assert.NotNull(ack);
+        Assert.Equal(ScrcpyConstants.DeviceTypeAckClipboard, ack!.Type);
+        Assert.Equal((ulong)7, ack.AckSequence);
+    }
+
+    [Fact]
+    public void SendScrcpyControl_GetClipboard_QueuesHypiumReadResult()
+    {
+        using var client = CreateConnectedClient(out var control, out _);
+        control.ClipboardReadResult = new OhscrcpyClipboardReadResult("from device", OhscrcpyClipboardMethod.Hypium);
+
+        Assert.True(client.SendScrcpyControl(ScrcpyControlMessageWriter.GetClipboard()));
+
+        var message = client.ReadDeviceMessage(0);
+        Assert.NotNull(message);
+        Assert.Equal(ScrcpyConstants.DeviceTypeClipboard, message!.Type);
+        Assert.Equal("from device", message.Clipboard);
+    }
+
+    [Fact]
+    public void SendScrcpyControl_GetClipboardWithoutHypium_ReportsNoResult()
+    {
+        using var client = CreateConnectedClient(out var control, out _);
+
+        Assert.True(client.SendScrcpyControl(ScrcpyControlMessageWriter.GetClipboard()));
+
+        Assert.Null(client.ReadDeviceMessage(0));
     }
 
     [Fact]
@@ -206,6 +234,12 @@ public sealed class OhscrcpyClientTests
 
         internal List<string> Texts { get; } = [];
 
+        internal List<(string Text, bool Paste)> ClipboardWrites { get; } = [];
+
+        internal OhscrcpyClipboardReadResult? ClipboardReadResult { get; set; }
+
+        internal OhscrcpyClipboardMethod ClipboardWriteMethod { get; set; } = OhscrcpyClipboardMethod.Hypium;
+
         internal bool Disposed { get; private set; }
 
         public bool IsConnected { get; private set; }
@@ -233,6 +267,14 @@ public sealed class OhscrcpyClientTests
         public void SendKeyChord(int modifierKeyCode, int keyCode) => Chords.Add((modifierKeyCode, keyCode));
 
         public void SendText(string text) => Texts.Add(text);
+
+        public OhscrcpyClipboardMethod SetClipboard(string text, bool paste)
+        {
+            ClipboardWrites.Add((text, paste));
+            return ClipboardWriteMethod;
+        }
+
+        public OhscrcpyClipboardReadResult? TryReadClipboard() => ClipboardReadResult;
 
         public void Dispose()
         {

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
+using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 
@@ -61,6 +62,21 @@ internal static class HapCmsSigner
         signed.ComputeSignature(cmsSigner, silent: true);
         return signed.Encode();
     }
+
+    /// <summary>
+    /// Computes the CMS messageDigest attribute value for a digest message.
+    /// <para>计算摘要消息对应的 CMS messageDigest 属性值。</para></summary>
+    /// <param name="digestMessage">Encoded digest message. <para>编码后的摘要消息。</para></param>
+    /// <param name="algorithm">Digest algorithm. <para>摘要算法。</para></param>
+    /// <returns>The digest bytes. <para>摘要字节。</para></returns>
+    internal static byte[] ComputeContentDigest(byte[] digestMessage, HapDigestAlgorithm algorithm)
+        => algorithm switch
+        {
+            HapDigestAlgorithm.EcdsaSha256 or HapDigestAlgorithm.RsaPssSha256 => Sha256.ComputeHash(digestMessage),
+            HapDigestAlgorithm.EcdsaSha384 or HapDigestAlgorithm.RsaPssSha384 => Sha384.ComputeHash(digestMessage),
+            HapDigestAlgorithm.EcdsaSha512 or HapDigestAlgorithm.RsaPssSha512 => Sha512.ComputeHash(digestMessage),
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
+        };
 
     /// <summary>
     /// Verifies a CMS message against the certificates embedded in it, without trusting the host store.

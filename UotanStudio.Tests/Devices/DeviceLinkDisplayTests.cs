@@ -439,6 +439,38 @@ public class DeviceLinkDisplayTests
         Usb = new UsbEndpointDetails(UsbApiKind.Native, path, 0x18D1, 0x4EE7, null, null, null)
     };
 
+    [Fact]
+    public void EnrichmentSignature_AdbHdcConnectionsRebuilt_ChangesSoDetailsAreReadAgain()
+    {
+        var hdc = new DetectedDevice
+        {
+            Key = "hdc:CONNECT-KEY",
+            Serial = "CONNECT-KEY",
+            Protocol = DeviceProtocolKind.Hdc,
+            Transport = DeviceTransportKind.Usb,
+            State = "device",
+            PhysicalId = "usb:12D1:5000:SHARED",
+        };
+        var adb = new DetectedDevice
+        {
+            Key = "adb:SERIAL",
+            Serial = "SERIAL",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb,
+            State = "device",
+            PhysicalId = "usb:12D1:5000:SHARED",
+        };
+        var hdcOnly = new DeviceInfo([hdc]);
+        var hdcWithAdb = new DeviceInfo([hdc, adb]);
+
+        Assert.Equal(hdcOnly.Key, hdcWithAdb.Key);
+        Assert.Equal(hdcOnly.Protocol, hdcWithAdb.Protocol);
+        Assert.Equal(hdcOnly.State, hdcWithAdb.State);
+        Assert.NotEqual(
+            DeviceViewModel.EnrichmentSignature(hdcOnly),
+            DeviceViewModel.EnrichmentSignature(hdcWithAdb));
+    }
+
     private static DeviceInfo Create(DeviceProtocolKind protocol, DeviceTransportKind transport, string state,
         string? serial = null)
         => new(new DetectedDevice

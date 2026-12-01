@@ -589,6 +589,18 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
+    /// Drops cached detail information (EDL snapshots and stable property bundles) so the next pass re-reads it.
+    /// Serial numbers and other identity markers stay cached: forcing a refresh must not change which device a
+    /// row represents.
+    /// <para>丢弃已缓存的详情信息（EDL 快照与稳定属性包），使下一轮重新读取；序列号等身份标识保持缓存，
+    /// 强制刷新不得改变某一行所代表的设备。</para></summary>
+    internal void InvalidateDeviceInformationCaches()
+    {
+        InvalidateEdlDetails();
+        _controller.ClearCachedProperties();
+    }
+
+    /// <summary>
     /// Requests the refresh the user asked for by pressing refresh: the Windows enumeration inventory is
     /// dropped, so the next pass re-reads every interface's registry evidence and does not reuse the results
     /// the previous pass already knew. Every automatic pass stays incremental.
@@ -600,7 +612,8 @@ public sealed partial class DeviceMonitorService
     public Task ForceFullRefreshAsync()
     {
         LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-            "Manual device refresh requested with a full USB inventory re-read.");
+            "Manual device refresh requested with a full USB inventory and device information re-read.");
+        InvalidateDeviceInformationCaches();
         _controller.ResetUsbEnumerationCache();
         InvalidateUsbInventoryCache();
         ScheduleChange();

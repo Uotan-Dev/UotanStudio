@@ -129,6 +129,28 @@ public sealed class ManagedOhscrcpySession : IDisposable
     /// <para>通过发送电源键切换设备屏幕。</para></summary>
     public void ToggleDisplayPower() => _client.ToggleDisplayPower();
 
+    /// <summary>Writes text to the device clipboard through the ohscrcpy control channel.
+    /// <para>经 ohscrcpy 控制通道把文本写入设备剪贴板。</para></summary>
+    /// <param name="text">Clipboard text. <para>剪贴板文本。</para></param>
+    /// <param name="paste">Whether the device also pastes. <para>设备是否同时粘贴。</para></param>
+    /// <param name="sequence">Request sequence echoed by an acknowledgement when Hypium handled the write.
+    /// <para>Hypium 处理写入时由确认消息回显的请求序号。</para></param>
+    public void SendClipboard(string text, bool paste, ulong sequence = 0)
+        => _client.SendScrcpyControl(ScrcpyControlMessageWriter.SetClipboard(text, paste, sequence));
+
+    /// <summary>Requests the device clipboard through the ohscrcpy control channel; the answer arrives on
+    /// <see cref="ReadDeviceMessage"/>.
+    /// <para>经 ohscrcpy 控制通道请求设备剪贴板；结果出现在 <see cref="ReadDeviceMessage"/> 上。</para></summary>
+    /// <param name="copyKey">Copy or cut key; ignored by the ohscrcpy path. <para>复制或剪切键；ohscrcpy 路径忽略。</para></param>
+    public void RequestClipboard(byte copyKey = ScrcpyConstants.CopyKeyCopy)
+        => _client.SendScrcpyControl(ScrcpyControlMessageWriter.GetClipboard(copyKey));
+
+    /// <summary>Polls one device-to-client clipboard message. <para>轮询一条设备到客户端剪贴板消息。</para></summary>
+    /// <param name="timeoutMs">Per-read timeout. <para>单次读取超时。</para></param>
+    /// <returns>The message, or <see langword="null"/> when none is pending.
+    /// <para>消息；没有待读消息时为 <see langword="null"/>。</para></returns>
+    public ScrcpyDeviceMessage? ReadDeviceMessage(int timeoutMs = 0) => _client.ReadDeviceMessage(timeoutMs);
+
     /// <summary>Asks the device extension for a new IDR frame.
     /// <para>请求设备扩展产生新的 IDR 帧。</para></summary>
     public void RequestKeyFrame() => _client.RequestKeyFrame();

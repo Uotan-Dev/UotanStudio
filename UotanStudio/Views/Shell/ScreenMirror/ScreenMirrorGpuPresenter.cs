@@ -36,7 +36,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
     private Visual? _hostControl;
     private object? _hostTopLevel;
     private Visual? _attachHost;
-    private volatile bool _hostDetached;
     private int _compositionProbeCompleted;
     private readonly TaskCompletionSource _compositionProbeSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _compositionWidth, _compositionHeight;
@@ -171,41 +170,36 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
 
     private bool EvaluateCompositionCoverage()
     {
-        bool installed, presented, detached, visualVisible, failed;
+        bool installed, presented, failed;
         Visual? host;
         lock (_gate)
         {
             installed = _surface is not null;
             presented = _compositionHasFrame;
-            detached = _hostDetached;
-            visualVisible = _visual?.Visible == true;
             host = _hostControl;
             failed = _closed || _failed || _recovery.Failed;
         }
         var attached = !_closed && host is not null
-            && Avalonia.Controls.TopLevel.GetTopLevel(host) is not null
-            && host.IsEffectivelyVisible;
+            && Avalonia.Controls.TopLevel.GetTopLevel(host) is not null;
         var covering = CoversVideo(new CompositionCoverage(
-            installed, presented, detached, visualVisible, attached, _closed, failed));
+            installed, presented, attached, _closed, failed));
         var previous = Volatile.Read(ref _compositionCovering);
         Volatile.Write(ref _compositionCovering, covering ? 1 : 0);
         if (previous != (covering ? 1 : 0))
-            MirrorTrace.Write($"coverage {previous}->{(covering ? 1 : 0)} installed={installed} presented={presented} detached={detached} visualVisible={visualVisible} attached={attached} hostVisible={host?.IsEffectivelyVisible}");
+            MirrorTrace.Write($"coverage {previous}->{(covering ? 1 : 0)} installed={installed} presented={presented} attached={attached}");
         return covering;
     }
 
     internal readonly record struct CompositionCoverage(
         bool SurfaceInstalled,
         bool FramePresented,
-        bool HostDetached,
-        bool VisualVisible,
         bool HostAttached,
         bool Closed,
         bool Failed);
 
     internal static bool CoversVideo(in CompositionCoverage coverage)
-        => coverage.SurfaceInstalled && coverage.FramePresented && !coverage.HostDetached
-            && coverage.VisualVisible && coverage.HostAttached && !coverage.Closed && !coverage.Failed;
+        => coverage.SurfaceInstalled && coverage.FramePresented
+            && coverage.HostAttached && !coverage.Closed && !coverage.Failed;
 
     private void RevokeCompositionCoverage()
     {
@@ -240,17 +234,15 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
     internal async Task AttachCompositionVisualAsync(Visual host)
     {
         Dispatcher.UIThread.VerifyAccess();
-        var wasDetached = _hostDetached;
-        CancelScheduledDetach();
         var hostTopLevel = Avalonia.Controls.TopLevel.GetTopLevel(host);
         bool reuse;
         bool closed;
         lock (_gate)
         {
             closed = _closed || _failed;
-            // A recreated document view yields a new host control on the same window; re-childing the existing
-            // surface visual keeps the surface, its imports and its last presented frame alive, so the picture
-            // never blanks behind a full surface rebuild. A different TopLevel still needs a full rebuild.
+            // A composition surface belongs to the compositor of its TopLevel. Re-child it only when the new
+            // host lives on the same TopLevel; a floating window needs a fresh probe before the old surface is
+            // released, so exported frames keep a consumer throughout the transition.
             reuse = _surface is not null && !_recovery.Failed
                 && ReferenceEquals(_hostTopLevel, hostTopLevel);
         }
@@ -270,9 +262,12 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
                 _hostTopLevel = hostTopLevel;
             }
             if (_visual is not null)
+            {
                 ElementComposition.SetElementChildVisual(host, _visual);
+                RaiseCompositionRestored();
+            }
+
             UpdateCompositionLayout();
-            if (wasDetached) RaiseCompositionRestored();
             MirrorTrace.Write("attach reuse done");
             return;
         }
@@ -281,7 +276,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
             MirrorTrace.Write("attach skipped (already attaching)");
             return;
         }
-        DetachCompositionCore();
         var generation = _recovery.BeginAttach();
         MirrorTrace.Write($"attach probing gen={generation}");
         if (generation == 0)
@@ -322,6 +316,9 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
             visual.Surface = surface;
             visual.Visible = false;
             ElementComposition.SetElementChildVisual(host, visual);
+            CompositionDrawingSurface? previousSurface;
+            CompositionSurfaceVisual? previousVisual;
+            Visual? previousHost;
             lock (_gate)
             {
                 if (_closed)
@@ -330,6 +327,9 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
                     surface.Dispose();
                     return;
                 }
+                previousSurface = _surface;
+                previousVisual = _visual;
+                previousHost = _hostControl;
                 _interop = interop;
                 _surface = surface;
                 _visual = visual;
@@ -337,6 +337,11 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
                 _hostTopLevel = hostTopLevel;
                 Composition = new CompositionInterop(keyedMutex, iosurface, interop.DeviceLuid);
             }
+            if (previousHost is not null && !ReferenceEquals(previousHost, host))
+                ElementComposition.SetElementChildVisual(previousHost, null);
+            previousVisual?.Visible = false;
+            previousSurface?.Dispose();
+            ReleaseImports();
             _recovery.RecordAttached();
             var restored = _hadSurface;
             _hadSurface = true;
@@ -365,15 +370,13 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
     }
 
     /// <summary>
-    /// Pauses presentation for a visual that left the tree (a dock float, a tab switch or a rebuilt view) and keeps
-    /// the hosted surface, its imports and the surface visual owned by this presenter; UI thread only. The surface
-    /// is released by <see cref="DetachCompositionVisual"/> or <see cref="Dispose"/> when the session really ends,
-    /// because tearing it down here strands the decoder's export ring: every later frame finds no consumer and the
-    /// stream silently stops producing pictures.
-    /// <para>为离开可视树的视觉对象（停靠浮动、标签切换或视图重建）暂停呈现，并继续由本呈现器持有托管表面、其导入
-    /// 与表面视觉对象；仅限 UI 线程。会话真正结束时由 <see cref="DetachCompositionVisual"/> 或
-    /// <see cref="Dispose"/> 释放表面——在此处拆除会让解码器的导出环失去消费者，后续每一帧都找不到呈现方，
-    /// 视频流随之静默停止出画。</para>
+    /// Records a host leaving the visual tree during a dock float, tab switch or view rebuild, without releasing
+    /// the composition surface or interrupting frame submission; UI thread only. The surface continues to receive
+    /// exported frames and is only released by <see cref="DetachCompositionVisual"/> or <see cref="Dispose"/>
+    /// when the session really ends.
+    /// <para>记录停靠浮动、标签切换或视图重建时离开可视树的宿主，但不释放合成表面、不中断帧提交；仅限 UI 线程。
+    /// 表面继续接收导出的帧，仅当会话真正结束时由 <see cref="DetachCompositionVisual"/> 或
+    /// <see cref="Dispose"/> 释放。</para>
     /// </summary>
     /// <param name="host">
     /// The visual that is leaving the tree; ignored when another visual already owns the surface.
@@ -386,19 +389,8 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         {
             if (!ReferenceEquals(_hostControl, host) && !ReferenceEquals(_attachHost, host)) return;
         }
-        Volatile.Write(ref _detachedSinceTicks, Environment.TickCount64);
-        CancelScheduledDetach();
-        _hostDetached = true;
-        EvaluateCompositionCoverage();
-    }
 
-    /// <summary>
-    /// Cancels a deferred detach so the next attach can reuse the installed surface; UI thread only.
-    /// <para>取消延迟分离，使下一次挂载可以复用已安装的表面；仅限 UI 线程。</para>
-    /// </summary>
-    internal void CancelScheduledDetach()
-    {
-        _hostDetached = false;
+        Volatile.Write(ref _detachedSinceTicks, Environment.TickCount64);
     }
 
     /// <summary>
@@ -414,7 +406,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         {
             if (!ReferenceEquals(_hostControl, host) && !ReferenceEquals(_attachHost, host)) return;
         }
-        CancelScheduledDetach();
         Volatile.Write(ref _detachedSinceTicks, Environment.TickCount64);
         DetachCompositionCore();
     }
@@ -566,29 +557,16 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
     private int _publishSharedLogged;
 
     /// <summary>
-    /// Decides whether to keep GPU export enabled while the composition surface is temporarily
-    /// missing. A dock move detaches and reattaches the visual; dropping frames during that window
-    /// keeps the decoder on GPU export. Once attaching has finished and no surface appears within
-    /// the grace period, the caller returns false so the decode path falls back to NV12/bitmap
-    /// instead of staying black forever.
-    /// <para>判定合成表面暂时缺失时是否保持 GPU 导出。停靠移动会先分离再重新挂载可视对象，
-    /// 该窗口内丢弃帧可让解码器保持 GPU 导出；若挂载结束后的宽限期内仍没有表面，则返回 false，
-    /// 让解码路径回退到 NV12/位图，而不是永远黑屏。</para>
+    /// Keeps GPU export enabled while the composition surface is temporarily missing, for example during a dock
+    /// float, tab switch or view rebuild. The decoder never switches backends mid-stream: only a closed or failed
+    /// presenter disables export. Dropping frames during a transient host change keeps the decoder's GPU export
+    /// ring alive so the picture resumes as soon as the surface is reinstalled.
+    /// <para>合成表面暂时缺失时（例如停靠浮动、标签切换或视图重建）仍保持 GPU 导出。解码器在码流处理中途
+    /// 从不切换后端：只有呈现器关闭或失败时才禁用导出。宿主瞬时切换期间丢弃帧可保住解码器的 GPU 导出环，
+    /// 表面重新挂上后画面立即恢复。</para>
     /// </summary>
     private bool RetainGpuExportWhileSurfaceMissing()
-    {
-        if (_closed || _failed || _recovery.Failed)
-        {
-            return false;
-        }
-
-        if (Volatile.Read(ref _attaching) != 0)
-        {
-            return true;
-        }
-
-        return Environment.TickCount64 - Volatile.Read(ref _detachedSinceTicks) < 2000;
-    }
+        => !_closed && !_failed && !_recovery.Failed;
 
     /// <summary>
     /// Presents a macOS IOSurface frame through the composition surface; the pixel buffer is always
@@ -624,12 +602,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
             {
                 if (_presentSkipLogged++ % 20 == 0)
                     MirrorTrace.Write($"present skip closed={_closed} interop={interop is not null} surface={surface is not null} current={_recovery.IsCurrent(generation)} gen={generation}/{_recovery.Generation}");
-                return;
-            }
-            if (_hostDetached || _hostControl is null || Avalonia.Controls.TopLevel.GetTopLevel(_hostControl) is null)
-            {
-                MirrorTrace.Write($"present host gone detached={_hostDetached} host={_hostControl is not null} topLevel={(_hostControl is null ? false : Avalonia.Controls.TopLevel.GetTopLevel(_hostControl) is not null)}");
-                if (!_hostDetached) FailComposition("composition host left the visual tree", terminal: false);
                 return;
             }
 
@@ -672,11 +644,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
             var surface = _surface;
             if (_closed || interop is null || surface is null || !_recovery.IsCurrent(generation))
                 return;
-            if (_hostDetached || _hostControl is null || Avalonia.Controls.TopLevel.GetTopLevel(_hostControl) is null)
-            {
-                if (!_hostDetached) FailComposition("composition host left the visual tree", terminal: false);
-                return;
-            }
 
             var image = interop.ImportImage(new PlatformHandle(frame.Iosurface, KnownPlatformGraphicsExternalImageHandleTypes.IOSurfaceRef),
                 new PlatformGraphicsExternalImageProperties
@@ -864,7 +831,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
             Dispatcher.UIThread.Post(DisposeComposition, DispatcherPriority.Render);
             return;
         }
-        CancelScheduledDetach();
         DetachCompositionCore();
     }
 

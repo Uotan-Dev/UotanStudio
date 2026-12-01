@@ -111,6 +111,14 @@ public static class OhscrcpyConstants
     /// <para>单条 <c>uinput</c> 命令允许的 UTF-8 文本上限。</para></summary>
     public const int MaximumTextLength = 4096;
 
+    /// <summary>Upper bound for UTF-8 text placed on the device clipboard through one Hypium call.
+    /// <para>单次 Hypium 调用写入设备剪贴板的 UTF-8 文本上限。</para></summary>
+    public const int MaximumSetClipboardLength = 300;
+
+    /// <summary>Upper bound for UTF-8 text returned by a Hypium clipboard read.
+    /// <para>Hypium 剪贴板读取返回的 UTF-8 文本上限。</para></summary>
+    public const int MaximumClipboardReadLength = 1024 * 1024;
+
     /// <summary>Budget for one UI Test JSON request, in milliseconds.
     /// <para>单次 UI Test JSON 请求的预算（毫秒）。</para></summary>
     public const int ControlRequestTimeoutMs = 3_000;
@@ -137,6 +145,10 @@ public static class OhscrcpyConstants
 
     /// <summary>OpenHarmony <c>KEYCODE_POWER</c>. <para>OpenHarmony <c>KEYCODE_POWER</c>。</para></summary>
     public const int KeyCodePower = 18;
+
+    /// <summary>OpenHarmony <c>KEYCODE_V</c>, the paste short-cut modifier partner used by the shell fallback.
+    /// <para>OpenHarmony <c>KEYCODE_V</c>，shell 回退时粘贴快捷键的配对键。</para></summary>
+    public const int KeyCodeV = 2057;
 
     /// <summary>
     /// OpenHarmony <c>KEYCODE_TAB</c>, the key of the task-switcher chord this path injects for the mirror's

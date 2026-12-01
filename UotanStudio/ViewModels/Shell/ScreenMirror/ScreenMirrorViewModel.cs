@@ -191,6 +191,15 @@ public partial class ScreenMirrorViewModel : Document, ITool
     private bool _inputInjectionBlocked;
 
     /// <summary>
+    /// Whether the clipboard push and pull buttons apply to the active device. HDC/ohscrcpy sessions do not expose
+    /// a reliable system clipboard path, so both buttons stay disabled while such a session is active.
+    /// <para>当前设备是否适用剪贴板发送与拉取按钮。HDC/ohscrcpy 会话没有可靠的系统剪贴板通路，因此此类会话期间
+    /// 两个按钮保持禁用。</para>
+    /// </summary>
+    [ObservableProperty]
+    private bool _isClipboardEnabled;
+
+    /// <summary>
     /// Resolves the device by serial and starts mirroring (deploy/connect runs on a background thread).
     /// <para>按序列号解析设备并启动投屏（部署/连接在后台线程执行）。</para>
     /// </summary>
@@ -201,6 +210,7 @@ public partial class ScreenMirrorViewModel : Document, ITool
 
         _serial = serial;
         InputInjectionBlocked = false;
+        IsClipboardEnabled = false;
         ErrorMessage = string.Empty;
         ApplyMirrorSettingsCommand.NotifyCanExecuteChanged();
         StatusText = GetLocalizedString("ScreenMirror_Preparing");
@@ -218,6 +228,7 @@ public partial class ScreenMirrorViewModel : Document, ITool
 
                 _mirrorDevice = device;
                 UsesScrcpyServer = device.Protocol != Services.Devices.DeviceProtocolKind.Hdc;
+                IsClipboardEnabled = UsesScrcpyServer;
                 MirrorSessionFacade facade;
                 if (device.Protocol == Services.Devices.DeviceProtocolKind.Hdc)
                 {

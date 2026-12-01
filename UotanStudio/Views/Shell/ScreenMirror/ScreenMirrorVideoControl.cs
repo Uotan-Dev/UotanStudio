@@ -47,9 +47,10 @@ public sealed class ScreenMirrorVideoControl : Control
     }
 
     /// <summary>
-    /// Defers the hosted composition surface release when this control leaves the visual tree; a real close still
-    /// releases it after the presenter's short debounce.
-    /// <para>当该控件离开可视树时延迟释放托管的合成表面；真正关闭时呈现器仍会在短暂去抖后释放它。</para>
+    /// Keeps the hosted composition surface and the decode loop alive when this control leaves the visual tree during a
+    /// dock float, tab switch or view rebuild; the surface is released only when the document is closed.
+    /// <para>停靠浮动、标签切换或视图重建导致该控件离开可视树时，保留托管合成表面与解码循环；仅当文档关闭时
+    /// 才释放表面。</para>
     /// </summary>
     /// <param name="e">
     /// The visual-tree detachment event data.
@@ -59,7 +60,6 @@ public sealed class ScreenMirrorVideoControl : Control
     {
         MirrorTrace.Write($"control detach bound={Describe(_boundModel)} presenter={Describe(_boundPresenter)}");
         UnhookTopLevel();
-        _boundPresenter?.ScheduleDetachCompositionVisual(this);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -147,24 +147,7 @@ public sealed class ScreenMirrorVideoControl : Control
         MirrorTrace.Write($"bind next={Describe(next)} presenter={Describe(nextPresenter)} bound={Describe(_boundModel)} boundPresenter={Describe(_boundPresenter)} root={VisualRoot is not null}");
         if (!ReferenceEquals(next, _boundModel))
         {
-            var previous = _boundModel;
             _boundModel = next;
-            if (next is null)
-            {
-                // The document view is being torn down (a dock/page transition rebuilds it). Pause the old
-                // presenter's surface instead of tearing it down: the recreated view reattaches to the same
-                // view-model on the same window and must reuse the installed surface with its last frame,
-                // or the picture blanks until the device delivers the next decodable frame.
-                previous?.GpuPresenter.ScheduleDetachCompositionVisual(this);
-            }
-            else
-            {
-                previous?.GpuPresenter.DetachCompositionVisual(this);
-            }
-        }
-        else if (!ReferenceEquals(nextPresenter, _boundPresenter))
-        {
-            _boundPresenter?.DetachCompositionVisual(this);
         }
 
         _boundPresenter = nextPresenter;

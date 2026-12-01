@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Comm.Routing;
+using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.HarmonyMeta.Hap;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Agc;
@@ -57,6 +57,12 @@ internal sealed class HapSigningService
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+            // DevEco re-signs the whole .app; sign every HAP module inside and repackage the .app.
+            if (string.Equals(Path.GetExtension(packagePath), ".app", StringComparison.OrdinalIgnoreCase))
+            {
+                return await EnsureAppSignedAsync(packagePath, device, progress, cancellationToken).ConfigureAwait(false);
+            }
+
             if (HapInspector.IsSigned(packagePath))
             {
                 return new HapSigningOutcome(packagePath, SignedNow: false, BundleName: string.Empty);
@@ -121,32 +127,22 @@ internal sealed class HapSigningService
                 }
             }
 
-            progress?.Report("Resolving the AGC application  解析 AGC 应用");
-            var appId = await AgcClient.GetAppIdByPackageNameAsync(client, context, bundleName, cancellationToken)
-                .ConfigureAwait(false)
-                ?? throw new InvalidOperationException(
-                    $"The bundle '{bundleName}' is not registered on AGC. 包名 '{bundleName}' 未在 AGC 注册。");
+            var csrPath = Path.Combine(materialDirectory, "debug.csr");
+            var certName = $"auto_debug_{team.TeamId}";
 
-            progress?.Report("Requesting cloud-managed signing materials  请求云托管签名材料");
-            var signResponse = await AgcClient.GetCloudManagedSignAsync(client, context, appId, bundleName, cancellationToken)
+            progress?.Report("Applying for the debug certificate  申请调试证书");
+            var certId = await EnsureCertificateAsync(client, context, csrPath, certName, certificatePath, cancellationToken)
                 .ConfigureAwait(false);
-            using (var signDocument = JsonDocument.Parse(signResponse.RawBody))
-            {
-                var signInfo = signDocument.RootElement.GetProperty("signInfo");
-                var certFileUrl = signInfo.GetProperty("certFileUrl").GetString();
-                var profileFileUrl = signInfo.GetProperty("provisionFileUrl").GetString();
-                if (string.IsNullOrEmpty(certFileUrl) || string.IsNullOrEmpty(profileFileUrl))
-                {
-                    throw new InvalidOperationException(
-                        "The cloud signing response carries no certificate or profile URL. 云签名响应不含证书或 Profile 地址。");
-                }
 
-                var certBytes = await DownloadMaterialAsync(client, context, certFileUrl, cancellationToken).ConfigureAwait(false);
-                var profileBytes = await DownloadMaterialAsync(client, context, profileFileUrl, cancellationToken).ConfigureAwait(false);
-                Directory.CreateDirectory(materialDirectory);
-                WriteAtomic(certificatePath, certBytes);
-                WriteAtomic(profilePath, profileBytes);
-            }
+            progress?.Report("Applying for the debug profile  申请调试 Profile");
+            var provisionName = BuildProvisionName(bundleName);
+            var provisionResponse = await AgcClient.AddDebugProvisionAsync(client, context,
+                [certId], bundleName, provisionName, deviceIds, cancellationToken).ConfigureAwait(false);
+            var profileUrl = FindFileUrl(provisionResponse.RawBody)
+                ?? throw new InvalidOperationException("The profile response carries no file URL. Profile 响应不含文件地址。");
+            var profileBytes = await DownloadMaterialAsync(client, context, profileUrl, cancellationToken).ConfigureAwait(false);
+            Directory.CreateDirectory(materialDirectory);
+            WriteAtomic(profilePath, profileBytes);
 
             return await SignAsync(packagePath, materialDirectory, bundleName, progress, cancellationToken)
                 .ConfigureAwait(false);
@@ -184,6 +180,158 @@ internal sealed class HapSigningService
         }
     }
 
+    private async Task<HapSigningOutcome> SignRemoteAsync(string packagePath, string appId,
+        AgcCallContext context, byte[] profileBytes, string bundleName,
+        IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        progress?.Report("Signing the package remotely  云端签名");
+        var output = Path.Combine(
+            Path.GetDirectoryName(packagePath) ?? string.Empty,
+            Path.GetFileNameWithoutExtension(packagePath) + "-signed.hap");
+        var provisionSha256 = Sha256.ComputeHash(profileBytes);
+
+        async Task<HapRemoteSignatureMaterial> RemoteSigner(byte[] signedAttributes, CancellationToken ct)
+        {
+            var remote = await AgcClient.GetSignatureAsync(SharedHttpClient.Shared, context,
+                appId, signedAttributes, provisionSha256, ct).ConfigureAwait(false);
+            return new HapRemoteSignatureMaterial(
+                DecodeBase64Url(remote.Signature), remote.CertificateChain);
+        }
+
+        var profilePath = Path.Combine(
+            AppPaths.Root, "harmony", "hap-signing", bundleName, "debug.p7b");
+        var result = await FirmwareService.Instance.SignHapRemoteAsync(
+            packagePath, output, profilePath, RemoteSigner,
+            compatibleSdkVersion: 9, cancellationToken).ConfigureAwait(false);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException(result.Summary);
+        }
+
+        return new HapSigningOutcome(output, SignedNow: true, bundleName);
+    }
+
+    private static byte[] DecodeBase64Url(string value)
+    {
+        var padded = value.Replace('-', '+').Replace('_', '/');
+        padded = padded.PadRight(padded.Length + ((4 - padded.Length % 4) % 4), '=');
+        return Convert.FromBase64String(padded);
+    }
+
+    private async Task<HapSigningOutcome> EnsureAppSignedAsync(string appPath, DetectedDevice device,
+        IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        var staging = Path.Combine(Path.GetTempPath(), "uotan-app-sign-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        try
+        {
+            var signedModules = new Dictionary<string, string>(StringComparer.Ordinal);
+            string? bundleName = null;
+            using (var archive = ZipContainer.OpenRead(appPath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!string.Equals(Path.GetExtension(entry.Name), ".hap", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (entry.Name.Contains("..", StringComparison.Ordinal)
+                        || entry.Name.Contains("/", StringComparison.Ordinal)
+                        || entry.Name.Contains("\\", StringComparison.Ordinal))
+                    {
+                        throw new InvalidDataException("Unsafe HAP entry name in APP bundle. APP 包中 HAP 条目名不安全。");
+                    }
+
+                    var module = Path.Combine(staging, entry.Name);
+                    using (var input = entry.Open())
+                    using (var output = File.Create(module))
+                    {
+                        await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    progress?.Report($"Signing HAP module {entry.Name}  签名 HAP 模块 {entry.Name}");
+                    var outcome = await EnsureSignedAsync(module, device, progress, cancellationToken).ConfigureAwait(false);
+                    signedModules[entry.Name] = outcome.PackagePath;
+                    bundleName ??= outcome.BundleName;
+                }
+            }
+
+            if (signedModules.Count == 0)
+            {
+                throw new InvalidDataException("The APP bundle contains no HAP module. APP 包中不含 HAP 模块。");
+            }
+
+            var outputPath = Path.Combine(
+                Path.GetDirectoryName(appPath) ?? string.Empty,
+                Path.GetFileNameWithoutExtension(appPath) + "-signed.app");
+            var stagedApp = outputPath + ".staged";
+            RepackageApp(appPath, stagedApp, signedModules, cancellationToken);
+            try
+            {
+                progress?.Report("Signing the APP container  签名 APP 容器");
+                var materialDirectory = ResolveMaterialDirectory(bundleName ?? string.Empty);
+                var result = await FirmwareService.Instance.SignHapAsync(
+                    stagedApp, outputPath,
+                    Path.Combine(materialDirectory, "debug.p12"),
+                    ReadPassword(materialDirectory),
+                    "debugKey",
+                    Path.Combine(materialDirectory, "debug.cer"),
+                    Path.Combine(materialDirectory, "debug.p7b"),
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!result.Success)
+                {
+                    throw new InvalidOperationException(result.Summary);
+                }
+            }
+            finally
+            {
+                if (File.Exists(stagedApp))
+                {
+                    File.Delete(stagedApp);
+                }
+            }
+
+            return new HapSigningOutcome(outputPath, SignedNow: true, bundleName ?? string.Empty);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(staging, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    private static void RepackageApp(string appPath, string outputPath, IReadOnlyDictionary<string, string> signedModules,
+        CancellationToken cancellationToken)
+    {
+        using var source = ZipContainer.OpenRead(appPath);
+        File.Delete(outputPath);
+        using var target = ZipContainer.Create(outputPath);
+        foreach (var entry in source.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var replacement = signedModules.TryGetValue(entry.Name, out var signed) ? signed : null;
+            var newEntry = target.CreateEntry(entry.Name, System.IO.Compression.CompressionLevel.Optimal);
+            using var output = newEntry.Open();
+            if (replacement is not null)
+            {
+                using var input = File.OpenRead(replacement);
+                input.CopyTo(output);
+            }
+            else
+            {
+                using var input = entry.Open();
+                input.CopyTo(output);
+            }
+        }
+    }
+
     private async Task<HapSigningOutcome> SignAsync(string packagePath, string materialDirectory,
         string bundleName, IProgress<string>? progress, CancellationToken cancellationToken)
     {
@@ -208,6 +356,9 @@ internal sealed class HapSigningService
 
         return new HapSigningOutcome(output, SignedNow: true, bundleName);
     }
+
+    private static string ResolveMaterialDirectory(string bundleName)
+        => Path.Combine(AppPaths.Root, "harmony", "hap-signing", bundleName);
 
     private static string ReadPassword(string materialDirectory)
     {
@@ -300,8 +451,7 @@ internal sealed class HapSigningService
             if (reusable is not null)
             {
                 var objectId = string.IsNullOrEmpty(reusable.CertObjectId) ? reusable.CertId : reusable.CertObjectId;
-                var existingUrl = await AgcClient.ReapplyUrlAsync(client, context,
-                    $"agc://cert/{objectId}", cancellationToken).ConfigureAwait(false);
+                var existingUrl = await AgcClient.GetDownloadUrlAsync(client, context, objectId, cancellationToken).ConfigureAwait(false);
                 if (!string.IsNullOrEmpty(existingUrl))
                 {
                     var existingBytes = await DownloadMaterialAsync(client, context, existingUrl, cancellationToken).ConfigureAwait(false);
@@ -313,11 +463,15 @@ internal sealed class HapSigningService
 
         var response = await AgcClient.AddCertificateAsync(client, context,
             File.ReadAllText(csrPath), certName, 1, cancellationToken).ConfigureAwait(false);
-        var certId = AgcClient.FindStringValue(response.RawBody, "certId");
+        var certId = AgcClient.FindStringValue(response.RawBody, "certId")
+            ?? AgcClient.FindStringValue(response.RawBody, "id")
+            ?? certificates.FirstOrDefault(item => string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase))?.CertId;
+        var certObjectId = AgcClient.FindStringValue(response.RawBody, "certObjectId")
+            ?? certificates.FirstOrDefault(item => string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase))?.CertObjectId;
         if (certId is not null)
         {
-            // A freshly issued certificate may already carry its download URL in the apply response.
-            var url = FindFileUrl(response.RawBody);
+            var url = FindFileUrl(response.RawBody)
+                ?? (string.IsNullOrEmpty(certObjectId) ? null : $"agc://cert/{certObjectId}");
             if (url is not null)
             {
                 var bytes = await DownloadMaterialAsync(client, context, url, cancellationToken).ConfigureAwait(false);
@@ -350,7 +504,9 @@ internal sealed class HapSigningService
     {
         if (url.StartsWith("agc://", StringComparison.Ordinal))
         {
-            var signed = await AgcClient.ReapplyUrlAsync(client, context, url, cancellationToken).ConfigureAwait(false)
+            var objectId = url["agc://".Length..];
+            var signed = await AgcClient.GetDownloadUrlAsync(client, context, objectId, cancellationToken).ConfigureAwait(false)
+                ?? await AgcClient.ReapplyUrlAsync(client, context, url, cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("AGC returned no signed download URL for the material. AGC 未返回材料的签名下载地址。");
             return await AgcClient.DownloadAsync(client, signed, 16 << 20, cancellationToken).ConfigureAwait(false);
         }

@@ -454,7 +454,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
 
     private bool ShouldEnrich(DeviceInfo device)
     {
-        var signature = $"{device.Protocol}:{device.State}";
+        var signature = EnrichmentSignature(device);
         var now = Environment.TickCount64;
         if (_enrichedDevices.TryGetValue(device.Key, out var previous)
             && previous.Signature == signature
@@ -465,6 +465,13 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
 
         _enrichedDevices[device.Key] = (signature, now);
         return true;
+    }
+
+    internal static string EnrichmentSignature(DeviceInfo device)
+    {
+        var connections = string.Join("|", device.Connections.Select(endpoint =>
+            $"{endpoint.Protocol}:{endpoint.Transport}:{endpoint.Key}:{endpoint.State}"));
+        return $"{device.Protocol}:{device.State}|{connections}";
     }
 
     private void PruneEnrichmentCache()
@@ -698,6 +705,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task ForceRefreshAsync()
     {
+        _enrichedDevices.Clear();
         await App.DeviceMonitor.ForceFullRefreshAsync().ConfigureAwait(true);
         await RefreshDevicesAsync().ConfigureAwait(true);
     }

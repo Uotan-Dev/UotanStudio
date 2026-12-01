@@ -244,6 +244,12 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
+    /// Drops every cached device property so a subsequent detail pass re-reads the endpoint.
+    /// <para>丢弃全部已缓存的设备属性，使下一次详情拉取重新读取端点。</para>
+    /// </summary>
+    public void ClearCachedProperties() => Properties.Clear();
+
+    /// <summary>
     /// Captures the release-generation counter for <paramref name="id"/>. A caller rejected with
     /// <see cref="DeviceEndpointBusyException"/> captures this value and waits with
     /// <see cref="WaitForRelease(DeviceEndpointId, long, TimeSpan)"/>; a release between the rejection and the wait

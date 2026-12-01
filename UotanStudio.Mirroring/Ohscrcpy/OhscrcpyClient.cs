@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Threading.Channels;
 
 namespace UotanStudio.Mirroring;
@@ -61,6 +62,7 @@ internal sealed class OhscrcpyClient : IDisposable
             SingleWriter = true,
             FullMode = BoundedChannelFullMode.Wait,
         });
+    private readonly Queue<ScrcpyDeviceMessage> _clipboardMessages = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly long _timestampOriginMs = Environment.TickCount64;
 
@@ -242,6 +244,17 @@ internal sealed class OhscrcpyClient : IDisposable
     /// <see langword="false"/>。</para></returns>
     public bool SendScrcpyControl(ReadOnlySpan<byte> message)
     {
+        if (message.Length > 0 && message[0] == ScrcpyConstants.ControlTypeSetClipboard)
+        {
+            return SendSetClipboard(message);
+        }
+
+        if (message.Length > 0 && message[0] == ScrcpyConstants.ControlTypeGetClipboard)
+        {
+            SendGetClipboard(message);
+            return true;
+        }
+
         if (!ScrcpyToOhscrcpyControlAdapter.TryTranslate(message, out var action))
         {
             return false;
@@ -286,6 +299,83 @@ internal sealed class OhscrcpyClient : IDisposable
                 return true;
             default:
                 return false;
+        }
+    }
+
+    /// <summary>
+    /// Decodes one scrcpy SET_CLIPBOARD message and writes the text to the device clipboard, falling back to shell
+    /// injection when no Hypium clipboard API is available.
+    /// <para>解码一条 scrcpy SET_CLIPBOARD 消息并把文本写入设备剪贴板；没有可用的 Hypium 剪贴板 API 时回退到
+    /// shell 注入。</para></summary>
+    /// <param name="message">Complete SET_CLIPBOARD message. <para>完整的 SET_CLIPBOARD 消息。</para></param>
+    /// <returns><see langword="true"/> when the control channel accepted the operation.
+    /// <para>控制通道接受该操作时为 <see langword="true"/>。</para></returns>
+    private bool SendSetClipboard(ReadOnlySpan<byte> message)
+    {
+        if (message.Length < 15 || !IsControlConnected)
+        {
+            return false;
+        }
+
+        var sequence = BinaryPrimitives.ReadUInt64BigEndian(message[1..]);
+        var paste = message[9] != 0;
+        var length = BinaryPrimitives.ReadInt32BigEndian(message[10..]);
+        if (length is < 1 or > OhscrcpyConstants.MaximumSetClipboardLength || message.Length < 14 + length)
+        {
+            return false;
+        }
+
+        var text = Encoding.UTF8.GetString(message.Slice(14, length));
+        var method = _control!.SetClipboard(text, paste);
+        if (method == OhscrcpyClipboardMethod.Hypium)
+        {
+            EnqueueClipboardAck(sequence);
+        }
+
+        return method != OhscrcpyClipboardMethod.None;
+    }
+
+    /// <summary>Decodes one scrcpy GET_CLIPBOARD message and queues a device clipboard read.
+    /// <para>解码一条 scrcpy GET_CLIPBOARD 消息并排队一次设备剪贴板读取。</para></summary>
+    /// <param name="message">Complete GET_CLIPBOARD message. <para>完整的 GET_CLIPBOARD 消息。</para></param>
+    private void SendGetClipboard(ReadOnlySpan<byte> message)
+    {
+        if (message.Length < 2 || !IsControlConnected)
+        {
+            return;
+        }
+
+        var result = _control!.TryReadClipboard();
+        if (result is { Method: OhscrcpyClipboardMethod.Hypium } read)
+        {
+            lock (_clipboardMessages)
+            {
+                _clipboardMessages.Enqueue(new ScrcpyDeviceMessage(
+                    ScrcpyConstants.DeviceTypeClipboard, read.Text));
+            }
+        }
+    }
+
+    private void EnqueueClipboardAck(ulong sequence)
+    {
+        lock (_clipboardMessages)
+        {
+            _clipboardMessages.Enqueue(new ScrcpyDeviceMessage(
+                ScrcpyConstants.DeviceTypeAckClipboard, null, sequence));
+        }
+    }
+
+    /// <summary>Polls one device-to-client clipboard message produced by an explicit GET_CLIPBOARD request.
+    /// <para>轮询一次显式 GET_CLIPBOARD 请求产生的设备到客户端剪贴板消息。</para></summary>
+    /// <param name="timeoutMs">Ignored; ohscrcpy clipboard messages are produced synchronously by the request.
+    /// <para>忽略；ohscrcpy 剪贴板消息由请求同步产生。</para></param>
+    /// <returns>The clipboard message or acknowledgement, or <see langword="null"/> when none is pending.
+    /// <para>剪贴板消息或确认；没有待读消息时为 <see langword="null"/>。</para></returns>
+    public ScrcpyDeviceMessage? ReadDeviceMessage(int timeoutMs = 0)
+    {
+        lock (_clipboardMessages)
+        {
+            return _clipboardMessages.Count > 0 ? _clipboardMessages.Dequeue() : null;
         }
     }
 

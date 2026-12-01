@@ -33,6 +33,11 @@ public sealed partial class DeviceMonitorService
     public EdlDetailsSnapshot? GetEdlDetails(DetectedDevice device) => _edlConnections.GetDetails(device.Key);
 
     /// <summary>
+    /// Drops cached EDL detail snapshots so a refresh re-collects them from the endpoints.
+    /// <para>丢弃已缓存的 EDL 详情快照，使刷新时从端点重新采集。</para></summary>
+    internal void InvalidateEdlDetails() => _edlConnections.InvalidateDetails();
+
+    /// <summary>
     /// Installs the lease-generation liveness probe on first use, so a stored lease is reused only
     /// while its transport generation still matches the current one.
     /// <para>首次使用时安装租约代际判活探针，使已存放的租约仅在其传输代际与当前代际一致时复用。</para>

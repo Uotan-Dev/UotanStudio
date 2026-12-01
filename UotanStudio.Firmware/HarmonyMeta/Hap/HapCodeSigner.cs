@@ -1222,7 +1222,7 @@ public static class HapCodeSigner
         return Der.Sequence(Der.Oid("1.2.840.113549.1.7.2"), Der.ContextExplicit(0, signedData));
     }
 
-    private static List<X509Certificate2> OrderCertificates(X509Certificate2 signingCertificate,
+    internal static List<X509Certificate2> OrderCertificates(X509Certificate2 signingCertificate,
         IReadOnlyList<X509Certificate2> chainCertificates)
     {
         // The official signer embeds the certificate set root-first: the chain walks inwards from the topmost
@@ -1249,7 +1249,7 @@ public static class HapCodeSigner
         return certificates;
     }
 
-    private static byte[] BuildSignatureAlgorithmIdentifier(HapDigestAlgorithm algorithm) => algorithm switch
+    internal static byte[] BuildSignatureAlgorithmIdentifier(HapDigestAlgorithm algorithm) => algorithm switch
     {
         HapDigestAlgorithm.EcdsaSha256 => Der.Sequence(Der.Oid("1.2.840.10045.4.3.2")),
         HapDigestAlgorithm.EcdsaSha384 => Der.Sequence(Der.Oid("1.2.840.10045.4.3.3")),
@@ -1261,7 +1261,7 @@ public static class HapCodeSigner
             $"Unsupported HAP digest algorithm {algorithm}. 不支持的 HAP 摘要算法 {algorithm}。"),
     };
 
-    private static (HashAlgorithmName Name, string DigestOid) DigestOf(HapDigestAlgorithm algorithm) => algorithm switch
+    internal static (HashAlgorithmName Name, string DigestOid) DigestOf(HapDigestAlgorithm algorithm) => algorithm switch
     {
         HapDigestAlgorithm.EcdsaSha256 or HapDigestAlgorithm.RsaPssSha256 => (HashAlgorithmName.SHA256, "2.16.840.1.101.3.4.2.1"),
         HapDigestAlgorithm.EcdsaSha384 or HapDigestAlgorithm.RsaPssSha384 => (HashAlgorithmName.SHA384, "2.16.840.1.101.3.4.2.2"),
@@ -1304,7 +1304,7 @@ public static class HapCodeSigner
     /// <summary>Minimal DER primitives used by the code-sign CMS builder; SET OF values are DER-sorted while the
     /// certificate set preserves the official insertion order. <para>code-sign CMS 构建器使用的最小 DER 原语集；
     /// SET OF 按 DER 排序，而证书集合保持官方的插入顺序。</para></summary>
-    private static class Der
+    internal static class Der
     {
         internal static byte[] Combine(params byte[][] parts)
         {
