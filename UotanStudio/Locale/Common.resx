@@ -3196,6 +3196,105 @@ Continue?</value>
   <data name="UserError_Io" xml:space="preserve">
     <value>The read or write operation failed. Check the path, available storage, and device connection.</value>
   </data>
+  <data name="ErrorCode_comp_general_compress_failed" xml:space="preserve">
+    <value>The compression step failed.</value>
+  </data>
+  <data name="ErrorCode_comp_general_decompress_failed" xml:space="preserve">
+    <value>The decompression step failed.</value>
+  </data>
+  <data name="ErrorCode_comp_general_truncated" xml:space="preserve">
+    <value>The compressed stream ended before a required field.</value>
+  </data>
+  <data name="ErrorCode_comp_general_magic_invalid" xml:space="preserve">
+    <value>The format magic does not match the decoder.</value>
+  </data>
+  <data name="ErrorCode_comp_general_header_invalid" xml:space="preserve">
+    <value>A header field is malformed.</value>
+  </data>
+  <data name="ErrorCode_comp_general_checksum_mismatch" xml:space="preserve">
+    <value>A stored checksum does not match the decoded content.</value>
+  </data>
+  <data name="ErrorCode_comp_general_unsupported_feature" xml:space="preserve">
+    <value>The stream uses a feature this build does not implement.</value>
+  </data>
+  <data name="ErrorCode_comp_general_unsupported_format" xml:space="preserve">
+    <value>This format does not support the requested operation.</value>
+  </data>
+  <data name="ErrorCode_comp_general_limit_exceeded" xml:space="preserve">
+    <value>The data exceeds a size or expansion limit.</value>
+  </data>
+  <data name="ErrorCode_comp_general_block_invalid" xml:space="preserve">
+    <value>A compressed block could not be decoded.</value>
+  </data>
+  <data name="ErrorCode_comp_general_structure_invalid" xml:space="preserve">
+    <value>The input does not carry the required structure.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_not_found" xml:space="preserve">
+    <value>The requested file or directory was not found.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_invalid_argument" xml:space="preserve">
+    <value>A required argument is missing or inconsistent.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_invalid_options" xml:space="preserve">
+    <value>The signature options are not a valid combination.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_entry_invalid" xml:space="preserve">
+    <value>An archive entry name is unsafe or malformed.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_limit_exceeded" xml:space="preserve">
+    <value>The input exceeds an allowed size limit.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_archive_changed" xml:space="preserve">
+    <value>The archive changed while it was being processed.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_truncated" xml:space="preserve">
+    <value>The stream ended before the structure was complete.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_size_mismatch" xml:space="preserve">
+    <value>A declared length does not match the actual bytes.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_signature_invalid" xml:space="preserve">
+    <value>A digest or signature did not verify.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_key_invalid" xml:space="preserve">
+    <value>The key material cannot serve the requested purpose.</value>
+  </data>
+  <data name="ErrorCode_fw_filesystem_corrupted" xml:space="preserve">
+    <value>The filesystem image is corrupt or inconsistent.</value>
+  </data>
+  <data name="ErrorCode_fw_filesystem_unsupported_feature" xml:space="preserve">
+    <value>The filesystem uses a feature this build does not support.</value>
+  </data>
+  <data name="ErrorCode_fw_archive_corrupted" xml:space="preserve">
+    <value>The archive is corrupt or inconsistent.</value>
+  </data>
+  <data name="ErrorCode_fw_archive_unsupported_feature" xml:space="preserve">
+    <value>The archive uses a container or compression feature this build does not support.</value>
+  </data>
+  <data name="ErrorCode_fw_executable_corrupted" xml:space="preserve">
+    <value>The executable image is corrupt or inconsistent.</value>
+  </data>
+  <data name="ErrorCode_fw_executable_unsupported_feature" xml:space="preserve">
+    <value>The executable uses an encoding this build does not support.</value>
+  </data>
+  <data name="ErrorCode_fw_patching_corrupted" xml:space="preserve">
+    <value>The patch or configuration data is corrupt.</value>
+  </data>
+  <data name="ErrorCode_fw_patching_unsupported_feature" xml:space="preserve">
+    <value>The patch uses an operation this build does not support.</value>
+  </data>
+  <data name="ErrorCode_fw_payload_corrupted" xml:space="preserve">
+    <value>The OTA payload or its manifest is corrupt.</value>
+  </data>
+  <data name="ErrorCode_fw_compound_corrupted" xml:space="preserve">
+    <value>The compound document is corrupt.</value>
+  </data>
+  <data name="ErrorCode_fw_qcn_invalid" xml:space="preserve">
+    <value>The Qualcomm QCN record is malformed or does not match.</value>
+  </data>
+  <data name="ErrorCode_fw_apk_unsupported_format" xml:space="preserve">
+    <value>The container uses a format this build does not implement.</value>
+  </data>
   <data name="UserError_ParseFailed" xml:space="preserve">
     <value>Failed to parse {0}.</value>
   </data>

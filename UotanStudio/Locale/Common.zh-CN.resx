@@ -3196,6 +3196,105 @@
   <data name="UserError_Io" xml:space="preserve">
     <value>读写操作失败。请检查路径、存储空间及设备连接。</value>
   </data>
+  <data name="ErrorCode_comp_general_compress_failed" xml:space="preserve">
+    <value>压缩步骤失败。</value>
+  </data>
+  <data name="ErrorCode_comp_general_decompress_failed" xml:space="preserve">
+    <value>解压步骤失败。</value>
+  </data>
+  <data name="ErrorCode_comp_general_truncated" xml:space="preserve">
+    <value>压缩流在必需字段之前结束。</value>
+  </data>
+  <data name="ErrorCode_comp_general_magic_invalid" xml:space="preserve">
+    <value>格式魔数与解码器不匹配。</value>
+  </data>
+  <data name="ErrorCode_comp_general_header_invalid" xml:space="preserve">
+    <value>头部字段格式错误。</value>
+  </data>
+  <data name="ErrorCode_comp_general_checksum_mismatch" xml:space="preserve">
+    <value>存储的校验和与解码内容不匹配。</value>
+  </data>
+  <data name="ErrorCode_comp_general_unsupported_feature" xml:space="preserve">
+    <value>流使用了本次构建未实现的特性。</value>
+  </data>
+  <data name="ErrorCode_comp_general_unsupported_format" xml:space="preserve">
+    <value>该格式不支持请求的操作。</value>
+  </data>
+  <data name="ErrorCode_comp_general_limit_exceeded" xml:space="preserve">
+    <value>数据超过大小或展开上限。</value>
+  </data>
+  <data name="ErrorCode_comp_general_block_invalid" xml:space="preserve">
+    <value>某个压缩块无法解码。</value>
+  </data>
+  <data name="ErrorCode_comp_general_structure_invalid" xml:space="preserve">
+    <value>输入不具备该格式要求的结构。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_not_found" xml:space="preserve">
+    <value>找不到所需的文件或目录。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_invalid_argument" xml:space="preserve">
+    <value>必需参数缺失或互相矛盾。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_invalid_options" xml:space="preserve">
+    <value>签名选项组合无效。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_entry_invalid" xml:space="preserve">
+    <value>归档条目名不安全或格式错误。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_limit_exceeded" xml:space="preserve">
+    <value>输入超过允许的大小上限。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_archive_changed" xml:space="preserve">
+    <value>归档在处理过程中发生变化。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_truncated" xml:space="preserve">
+    <value>流在结构完成前结束。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_size_mismatch" xml:space="preserve">
+    <value>声明长度与实际字节不一致。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_signature_invalid" xml:space="preserve">
+    <value>摘要或签名校验失败。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_key_invalid" xml:space="preserve">
+    <value>密钥材料无法用于请求的用途。</value>
+  </data>
+  <data name="ErrorCode_fw_filesystem_corrupted" xml:space="preserve">
+    <value>文件系统镜像损坏或不一致。</value>
+  </data>
+  <data name="ErrorCode_fw_filesystem_unsupported_feature" xml:space="preserve">
+    <value>文件系统使用了本次构建不支持的特性。</value>
+  </data>
+  <data name="ErrorCode_fw_archive_corrupted" xml:space="preserve">
+    <value>归档损坏或不一致。</value>
+  </data>
+  <data name="ErrorCode_fw_archive_unsupported_feature" xml:space="preserve">
+    <value>归档使用了本次构建不支持的容器或压缩特性。</value>
+  </data>
+  <data name="ErrorCode_fw_executable_corrupted" xml:space="preserve">
+    <value>可执行镜像损坏或不一致。</value>
+  </data>
+  <data name="ErrorCode_fw_executable_unsupported_feature" xml:space="preserve">
+    <value>可执行文件使用了本次构建不支持的编码。</value>
+  </data>
+  <data name="ErrorCode_fw_patching_corrupted" xml:space="preserve">
+    <value>补丁或配置数据损坏。</value>
+  </data>
+  <data name="ErrorCode_fw_patching_unsupported_feature" xml:space="preserve">
+    <value>补丁使用了本次构建不支持的操作。</value>
+  </data>
+  <data name="ErrorCode_fw_payload_corrupted" xml:space="preserve">
+    <value>OTA 负载或其清单损坏。</value>
+  </data>
+  <data name="ErrorCode_fw_compound_corrupted" xml:space="preserve">
+    <value>复合文档损坏。</value>
+  </data>
+  <data name="ErrorCode_fw_qcn_invalid" xml:space="preserve">
+    <value>高通 QCN 记录格式错误或不匹配。</value>
+  </data>
+  <data name="ErrorCode_fw_apk_unsupported_format" xml:space="preserve">
+    <value>容器使用了本次构建未实现的格式。</value>
+  </data>
   <data name="UserError_ParseFailed" xml:space="preserve">
     <value>解析 {0} 失败。</value>
   </data>
