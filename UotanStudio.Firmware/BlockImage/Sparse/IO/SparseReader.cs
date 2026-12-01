@@ -271,7 +271,7 @@ public static class SparseReader
         catch (Exception ex) when (ex is not InvalidDataException and not NotSupportedException and not OperationCanceledException)
         {
             sparseFile.Dispose();
-            throw new InvalidDataException("Failed to parse sparse image", ex);
+            throw ErrorCodeTag.Tag(new InvalidDataException("Failed to parse sparse image", ex), FirmwareErrorCodes.FileSystemCorrupted);
         }
         catch
         {

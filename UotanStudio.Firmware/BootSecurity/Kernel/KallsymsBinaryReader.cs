@@ -381,7 +381,7 @@ internal static class KallsymsBinaryReader
             (4, true) => BinaryPrimitives.ReadUInt32BigEndian(value),
             (8, false) => BinaryPrimitives.ReadUInt64LittleEndian(value),
             (8, true) => BinaryPrimitives.ReadUInt64BigEndian(value),
-            _ => throw new InvalidDataException("Unsupported kallsyms integer width.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported kallsyms integer width."), FirmwareErrorCodes.SignatureInvalid)
         };
     }
 

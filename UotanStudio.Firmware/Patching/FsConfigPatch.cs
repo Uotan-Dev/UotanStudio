@@ -313,6 +313,6 @@ public static class FsConfigPatch
             }
             position = end < text.Length ? end + 1 : end;
         }
-        return selected ?? (allowMissing ? [] : throw new InvalidDataException("Filesystem metadata path was not found."));
+        return selected ?? (allowMissing ? [] : throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem metadata path was not found."), FirmwareErrorCodes.PatchingCorrupted));
     }
 }

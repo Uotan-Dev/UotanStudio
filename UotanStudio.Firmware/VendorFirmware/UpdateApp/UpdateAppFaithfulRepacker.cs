@@ -231,7 +231,7 @@ public static class UpdateAppFaithfulRepacker
             throw ErrorCodeTag.Tag(new InvalidDataException("Unsafe UPDATE.APP layout artifact name."), FirmwareErrorCodes.UnsupportedFormat);
         var artifactPath = FileExtraction.ResolvePath(metadataDirectory, artifactName);
         var expectedDigest = Convert.FromHexString(config["layoutSha256"]?.GetValue<string>()
-            ?? throw new InvalidDataException("Missing UPDATE.APP layout digest."));
+            ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing UPDATE.APP layout digest."), FirmwareErrorCodes.UnsupportedFormat));
         if (expectedDigest.Length != 32)
             throw ErrorCodeTag.Tag(new InvalidDataException("Invalid UPDATE.APP layout digest length."), FirmwareErrorCodes.UnsupportedFormat);
         using (var artifactProbe = File.OpenRead(artifactPath))

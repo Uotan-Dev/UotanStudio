@@ -329,7 +329,7 @@ public static class FileContextPatch
             }
             position = end < text.Length ? end + 1 : end;
         }
-        return selected ?? (allowMissing ? (0, 0) : throw new InvalidDataException("File context rule was not found."));
+        return selected ?? (allowMissing ? (0, 0) : throw ErrorCodeTag.Tag(new InvalidDataException("File context rule was not found."), FirmwareErrorCodes.PatchingCorrupted));
     }
 
     private static void ValidateKind(string value)

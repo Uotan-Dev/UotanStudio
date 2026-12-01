@@ -174,9 +174,9 @@ internal sealed partial class DzFormatHandler
                     ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing KDZ record offset."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var order = orderArray.Select(node => node?.GetValue<int>()
-                ?? throw new InvalidDataException("Missing KDZ physical index.")).ToArray();
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing KDZ physical index."), FirmwareErrorCodes.UnsupportedFormat)).ToArray();
             var gaps = gapArray.Select(node => node?.GetValue<long>()
-                ?? throw new InvalidDataException("Missing KDZ preserved gap length.")).ToArray();
+                ?? throw ErrorCodeTag.Tag(new InvalidDataException("Missing KDZ preserved gap length."), FirmwareErrorCodes.UnsupportedFormat)).ToArray();
             var metadataPath = RepackMetadata.ResolveActualMetadataPath(inputPath)
                 ?? throw ErrorCodeTag.Tag(new InvalidDataException("KDZ metadata path could not be resolved."), FirmwareErrorCodes.UnsupportedFormat);
             var artifact = config["layoutFile"]?.GetValue<string>()

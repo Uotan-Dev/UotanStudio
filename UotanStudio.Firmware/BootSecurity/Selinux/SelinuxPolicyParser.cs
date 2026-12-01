@@ -134,7 +134,7 @@ internal static class SelinuxPolicyParser
         {
             1 => "base-module",
             2 => "module",
-            _ => throw new InvalidDataException("Unsupported SELinux module policy type.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported SELinux module policy type."), FirmwareErrorCodes.SignatureInvalid)
         };
         var version = magic == SelinuxMagic
             ? first

@@ -197,7 +197,7 @@ public static partial class SmaliAssembler
                     "build" => AnnotationVisibility.Build,
                     "runtime" => AnnotationVisibility.Runtime,
                     "system" => AnnotationVisibility.System,
-                    _ => throw new FormatException("Unknown annotation visibility.")
+                    _ => throw ErrorCodeTag.Tag(new FormatException("Unknown annotation visibility."), FirmwareErrorCodes.EntryInvalid)
                 };
                 var item = ReadItem("annotation", 0);
                 item.Visibility = visibility;

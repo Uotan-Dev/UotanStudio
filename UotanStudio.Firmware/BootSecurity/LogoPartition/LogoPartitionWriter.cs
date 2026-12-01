@@ -110,7 +110,7 @@ public static class LogoPartitionWriter
             LogoPartitionKind.LogoBlockTable => LogoEntryEncoding.BmpFile,
             LogoPartitionKind.QualcommSplash => LogoEntryEncoding.RawBgr,
             LogoPartitionKind.OplusSplash => LogoEntryEncoding.PlanarRle8,
-            _ => throw new InvalidDataException("Unsupported logo container family.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported logo container family."), FirmwareErrorCodes.SignatureInvalid)
         };
 
         var encoded = new List<EncodedEntry>();
@@ -180,7 +180,7 @@ public static class LogoPartitionWriter
             LogoEntryEncoding.Rle24Bgr => new EncodedEntry(LogoEntryEncoding.Rle24Bgr, raster.Width, raster.Height, 24, EncodeRle24(raster, cancellationToken)),
             LogoEntryEncoding.PlanarRle8 => new EncodedEntry(LogoEntryEncoding.PlanarRle8, raster.Width, raster.Height, 24, EncodePlanarRle8(raster, cancellationToken)),
             LogoEntryEncoding.Jpeg => EncodeJpeg(raster),
-            _ => throw new InvalidDataException("Unsupported logo entry encoding.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported logo entry encoding."), FirmwareErrorCodes.SignatureInvalid)
         };
     }
 
@@ -301,7 +301,7 @@ public static class LogoPartitionWriter
             LogoPartitionKind.QualcommSplash => RebuildQualcommSplash(header, image, entries, cancellationToken),
             LogoPartitionKind.OplusSplash => RebuildOplusSplash(header, image, entries, cancellationToken),
             LogoPartitionKind.GuoKeLogo => RebuildGuoKe(header, entries, cancellationToken),
-            _ => throw new InvalidDataException("Unsupported logo container family.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported logo container family."), FirmwareErrorCodes.SignatureInvalid)
         };
 
         FileExtraction.WriteAtomic(sourcePath, output => output.Write(rebuilt), overwrite: true, cancellationToken);

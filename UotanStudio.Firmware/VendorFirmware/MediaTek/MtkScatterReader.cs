@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Diagnostics;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
@@ -50,7 +52,7 @@ public static class MtkScatterReader
         }
         catch (YamlException exception)
         {
-            throw new InvalidDataException("Invalid scatter YAML.", exception);
+            throw ErrorCodeTag.Tag(new InvalidDataException("Invalid scatter YAML.", exception), FirmwareErrorCodes.UnsupportedFormat);
         }
         if (yaml.Documents.Count != 1 || yaml.Documents[0].RootNode is not YamlSequenceNode root
             || root.Children.Count < 2)

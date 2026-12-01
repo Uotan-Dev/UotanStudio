@@ -120,7 +120,7 @@ public static partial class AvbSignatureVerifier
         }
         catch (DecoderFallbackException ex)
         {
-            throw new InvalidDataException("The descriptor string is not valid UTF-8.", ex);
+            throw ErrorCodeTag.Tag(new InvalidDataException("The descriptor string is not valid UTF-8.", ex), FirmwareErrorCodes.SignatureInvalid);
         }
         if (name.Contains((byte)0))
         {

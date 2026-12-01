@@ -733,7 +733,7 @@ public sealed partial class F2fsBuilder
                 0 => CompressionAlgorithm.Lzo,
                 1 => CompressionAlgorithm.Lz4,
                 2 => CompressionAlgorithm.Zstd,
-                _ => throw new NotSupportedException("Unsupported preserved F2FS compression algorithm.")
+                _ => throw ErrorCodeTag.Tag(new NotSupportedException("Unsupported preserved F2FS compression algorithm."), FirmwareErrorCodes.FileSystemUnsupported)
             };
             node.CompressionLevel = preservedCompression.Flags >> 8;
             node.CompressFlags = preservedCompression.Flags;

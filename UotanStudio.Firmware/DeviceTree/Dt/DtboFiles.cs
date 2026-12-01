@@ -263,7 +263,7 @@ public static partial class DtboFormat
             throw ErrorCodeTag.Tag(new InvalidDataException("Invalid or unsupported DTBO manifest."), FirmwareErrorCodes.Truncated);
         ValidateHeader(manifest.Header);
         var inputs = manifest.Entries.Select(entry => entry is not null && entry.Metadata is not null
-            ? LocalFile(directory, entry.File) : throw new InvalidDataException("Invalid DTBO manifest entry.")).ToArray();
+            ? LocalFile(directory, entry.File) : throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DTBO manifest entry."), FirmwareErrorCodes.Truncated)).ToArray();
         if (inputs.Any(path => SamePath(path, outputPath))
             || SamePath(outputPath, LocalFile(directory, ManifestFileName))
             || SamePath(outputPath, LocalFile(directory, OriginalFileName)))

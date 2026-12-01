@@ -23,7 +23,7 @@ public static partial class SmaliAssembler
                 case RefKind.MethodHandle:
                     return MethodHandle(text);
                 case RefKind.CallSite:
-                    return CallSite(text, declaringClass ?? throw new FormatException("A call site requires its declaring class context."));
+                    return CallSite(text, declaringClass ?? throw ErrorCodeTag.Tag(new FormatException("A call site requires its declaring class context."), FirmwareErrorCodes.EntryInvalid));
                 case RefKind.Field:
                 case RefKind.Method:
                     var arrow = text.IndexOf("->", StringComparison.Ordinal);

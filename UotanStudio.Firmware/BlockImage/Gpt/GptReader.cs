@@ -140,7 +140,7 @@ public static partial class GptReader
             }
             catch (DecoderFallbackException ex)
             {
-                throw new InvalidDataException("A GPT partition name contains invalid UTF-16.", ex);
+                throw ErrorCodeTag.Tag(new InvalidDataException("A GPT partition name contains invalid UTF-16.", ex), FirmwareErrorCodes.FileSystemCorrupted);
             }
             _entries.Add(new GptPartition(index, type, id, first, last, attributes, name,
                 checked((long)(first * (uint)blockSize)), checked((long)((last - first + 1) * (uint)blockSize))));

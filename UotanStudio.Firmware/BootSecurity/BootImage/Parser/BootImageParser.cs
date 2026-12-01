@@ -92,7 +92,7 @@ public class BootImageParser : IDisposable
             2 => 1660,
             3 => 1580,
             4 => 1584,
-            _ => throw new InvalidDataException("Unsupported boot image version.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported boot image version."), FirmwareErrorCodes.SignatureInvalid)
         };
         var bytes = new byte[size];
         input.Position = 0;

@@ -298,7 +298,7 @@ public static class LogoPartitionFormat
             LogoPartitionKind.QualcommSplash => ReadQualcommSplash(input, header, length, cancellationToken),
             LogoPartitionKind.OplusSplash => ReadOplusSplash(input, header, length, cancellationToken),
             LogoPartitionKind.GuoKeLogo => ReadGuoKeLogo(input, length),
-            _ => throw new InvalidDataException("Unsupported logo partition family.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported logo partition family."), FirmwareErrorCodes.SignatureInvalid)
         };
     }
 
@@ -332,7 +332,7 @@ public static class LogoPartitionFormat
                 LogoEntryEncoding.BmpFile or LogoEntryEncoding.Jpeg or LogoEntryEncoding.Png => ReadStoredImage(input, entry, cancellationToken),
                 LogoEntryEncoding.Rle24Bgr or LogoEntryEncoding.RawBgr => DecodeBgrFrame(input, entry, cancellationToken),
                 LogoEntryEncoding.PlanarRle8 => DecodePlanarRle8Frame(input, entry, cancellationToken),
-                _ => throw new InvalidDataException("Unsupported logo entry encoding.")
+                _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported logo entry encoding."), FirmwareErrorCodes.SignatureInvalid)
             };
         }
         finally
@@ -1010,7 +1010,7 @@ public static class LogoPartitionFormat
         }
         catch (ArgumentException exception)
         {
-            throw new InvalidDataException("Decoded BMP exceeds the output budget.", exception);
+            throw ErrorCodeTag.Tag(new InvalidDataException("Decoded BMP exceeds the output budget.", exception), FirmwareErrorCodes.SignatureInvalid);
         }
     }
 

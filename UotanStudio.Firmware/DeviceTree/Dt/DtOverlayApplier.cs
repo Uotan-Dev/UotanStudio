@@ -121,7 +121,7 @@ internal static class DtOverlayApplier
                 SetCell(property, checked((int)offset), update(ReadCell(property, checked((int)offset))));
         }
         foreach (var child in fixups.Children)
-            FixLocal(node.FindChild(child.Name) ?? throw new InvalidDataException("Local fixup node does not exist."), child, update);
+            FixLocal(node.FindChild(child.Name) ?? throw ErrorCodeTag.Tag(new InvalidDataException("Local fixup node does not exist."), FirmwareErrorCodes.Truncated), child, update);
     }
 
     private static void ResolveExternal(DtTree tree, DtTree overlay)

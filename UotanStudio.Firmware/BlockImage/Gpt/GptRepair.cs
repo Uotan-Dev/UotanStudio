@@ -225,7 +225,7 @@ internal static class GptRepair
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
             {
-                throw new InvalidDataException("The repaired GPT failed read-back validation and was not published.", ex);
+                throw ErrorCodeTag.Tag(new InvalidDataException("The repaired GPT failed read-back validation and was not published.", ex), FirmwareErrorCodes.FileSystemCorrupted);
             }
         }, cancellationToken: cancellationToken);
         return analysis.Report with { Action = GptRepairAction.RebuiltFromBackup };

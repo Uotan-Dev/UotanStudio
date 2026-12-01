@@ -76,7 +76,7 @@ internal sealed partial class DzFormatHandler
             {
                 "zlib" => CompressionFormat.Zlib,
                 "zstd" => CompressionFormat.Zstd,
-                _ => throw new InvalidDataException("Unsupported DZ compression metadata.")
+                _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported DZ compression metadata."), FirmwareErrorCodes.UnsupportedFormat)
             };
             chunks[index] = new(header, FileExtraction.ResolvePath(inputPath, name), compression);
         }

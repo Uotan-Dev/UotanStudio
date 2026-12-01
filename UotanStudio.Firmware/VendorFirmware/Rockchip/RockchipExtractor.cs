@@ -76,7 +76,7 @@ internal static class RockchipExtractor
         {
             0x544F4F42 => "BOOT",
             0x2052444C => "LDR",
-            _ => throw new InvalidDataException("Invalid RKFW loader magic.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Invalid RKFW loader magic."), FirmwareErrorCodes.UnsupportedFormat)
         };
         List<RkfwEntry> entries = [
             new(loaderName, header.BootOffset, header.BootSize, RkfwEntryType.Boot),
@@ -158,7 +158,7 @@ internal static class RockchipExtractor
         {
             RkFwHeader.MagicRkfw => ReadRkfw(reader),
             RkFwHeader.MagicRkaf => ReadRkaf(reader),
-            _ => throw new InvalidDataException("Invalid Rockchip container magic.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Invalid Rockchip container magic."), FirmwareErrorCodes.UnsupportedFormat)
         };
     }
 
@@ -181,7 +181,7 @@ internal static class RockchipExtractor
         {
             0x544F4F42 => "BOOT",
             0x2052444C => "LDR",
-            _ => throw new InvalidDataException("Invalid RKFW loader magic.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Invalid RKFW loader magic."), FirmwareErrorCodes.UnsupportedFormat)
         };
         stream.Position = header.ImageOffset;
         if (reader.ReadUInt32() != RkFwHeader.MagicRkaf)

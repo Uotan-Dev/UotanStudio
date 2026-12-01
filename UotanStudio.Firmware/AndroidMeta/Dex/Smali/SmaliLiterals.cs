@@ -104,7 +104,7 @@ internal static class SmaliLiterals
         EncodedValueType.Float => BitConverter.SingleToInt32Bits((float)value.Value!),
         EncodedValueType.Double => BitConverter.DoubleToInt64Bits((double)value.Value!),
         EncodedValueType.Boolean => (bool)value.Value! ? 1 : 0,
-        _ => throw new FormatException("A numeric scalar literal is required.")
+        _ => throw ErrorCodeTag.Tag(new FormatException("A numeric scalar literal is required."), FirmwareErrorCodes.EntryInvalid)
     };
 
     private static long Integer(string text, int width)

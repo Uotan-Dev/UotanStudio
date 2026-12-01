@@ -104,7 +104,7 @@ public sealed class HapSignerMaterial : IDisposable
             RSA rsa => leaf.CopyWithPrivateKey(rsa),
             ECDsa ecdsa => leaf.CopyWithPrivateKey(ecdsa),
             DSA dsa => leaf.CopyWithPrivateKey(dsa),
-            _ => throw new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore"),
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("The keystore key is neither RSA nor ECDSA. keystore"), FirmwareErrorCodes.KeyInvalid),
         };
         leaf.Dispose();
         return new HapSignerMaterial(keystoreCertificate, key, signingCertificate, chain.Skip(1).ToList(), profileBytes);

@@ -138,8 +138,8 @@ internal sealed class CpioArchiveReader
                 ArchiveFormat.Binary or ArchiveFormat.HpBinary => ReadBinaryLike(stream, detected),
 
 
-                ArchiveFormat.Unknown => throw new NotSupportedException("Unknown CPIO archive format."),
-                ArchiveFormat.Tar or ArchiveFormat.Ustar => throw new NotSupportedException("TAR/Ustar is not a CPIO format; use TarArchiveReader instead."),
+                ArchiveFormat.Unknown => throw ErrorCodeTag.Tag(new NotSupportedException("Unknown CPIO archive format."), FirmwareErrorCodes.ArchiveCorrupted),
+                ArchiveFormat.Tar or ArchiveFormat.Ustar => throw ErrorCodeTag.Tag(new NotSupportedException("TAR/Ustar is not a CPIO format; use TarArchiveReader instead."), FirmwareErrorCodes.ArchiveCorrupted),
                 _ => throw new NotSupportedException($"Unsupported CPIO format: {detected}"),
             };
 

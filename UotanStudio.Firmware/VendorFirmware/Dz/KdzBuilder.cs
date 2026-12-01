@@ -153,7 +153,7 @@ internal static class KdzBuilder
             0 => DzConstants.KdzHeaderV0,
             1 => DzConstants.KdzHeaderV1,
             2 => DzConstants.KdzHeaderV2,
-            _ => throw new InvalidDataException("Unsupported KDZ header type.")
+            _ => throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported KDZ header type."), FirmwareErrorCodes.UnsupportedFormat)
         };
         ValidateSources(sources, outputPath, token);
         ValidateOrder(order, sources.Length);
