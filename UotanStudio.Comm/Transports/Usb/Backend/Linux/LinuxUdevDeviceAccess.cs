@@ -164,7 +164,7 @@ public static class LinuxUdevDeviceAccess
     private static string LoadRuleContent()
     {
         using var stream = typeof(LinuxUdevDeviceAccess).Assembly.GetManifestResourceStream(RuleResourceName)
-            ?? throw new InvalidDataException($"Embedded udev rule '{RuleResourceName}' is missing. 内嵌 udev 规则缺失。");
+            ?? throw new InvalidDataException($"Embedded udev rule '{RuleResourceName}' is missing.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
