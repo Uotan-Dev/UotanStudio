@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Comm.Routing;
+using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.HarmonyMeta.Hap;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Agc;
@@ -187,7 +188,7 @@ internal sealed class HapSigningService
         var output = Path.Combine(
             Path.GetDirectoryName(packagePath) ?? string.Empty,
             Path.GetFileNameWithoutExtension(packagePath) + "-signed.hap");
-        var provisionSha256 = SHA256.HashData(profileBytes);
+        var provisionSha256 = Sha256.ComputeHash(profileBytes);
 
         async Task<HapRemoteSignatureMaterial> RemoteSigner(byte[] signedAttributes, CancellationToken ct)
         {
@@ -226,7 +227,7 @@ internal sealed class HapSigningService
         {
             var signedModules = new Dictionary<string, string>(StringComparer.Ordinal);
             string? bundleName = null;
-            using (var archive = System.IO.Compression.ZipFile.OpenRead(appPath))
+            using (var archive = ZipContainer.OpenRead(appPath))
             {
                 foreach (var entry in archive.Entries)
                 {
@@ -309,8 +310,9 @@ internal sealed class HapSigningService
     private static void RepackageApp(string appPath, string outputPath, IReadOnlyDictionary<string, string> signedModules,
         CancellationToken cancellationToken)
     {
-        using var source = System.IO.Compression.ZipFile.OpenRead(appPath);
-        using var target = System.IO.Compression.ZipFile.Open(outputPath, System.IO.Compression.ZipArchiveMode.Create);
+        using var source = ZipContainer.OpenRead(appPath);
+        File.Delete(outputPath);
+        using var target = ZipContainer.Create(outputPath);
         foreach (var entry in source.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -328,35 +330,6 @@ internal sealed class HapSigningService
                 input.CopyTo(output);
             }
         }
-    }
-
-    private static string ExtractAppModule(string appPath, CancellationToken cancellationToken)
-    {
-        var staging = Path.Combine(Path.GetTempPath(), "uotan-app-sign-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(staging);
-        using var archive = System.IO.Compression.ZipFile.OpenRead(appPath);
-        foreach (var entry in archive.Entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(entry.FullName);
-            if (!string.Equals(Path.GetExtension(name), ".hap", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (name.Contains("..", StringComparison.Ordinal) || name.Contains("/", StringComparison.Ordinal) || name.Contains("\\", StringComparison.Ordinal))
-            {
-                throw new InvalidDataException("Unsafe HAP entry name in APP bundle. APP 包中 HAP 条目名不安全。");
-            }
-
-            var target = Path.Combine(staging, name);
-            using var input = entry.Open();
-            using var output = File.Create(target);
-            input.CopyTo(output);
-            return target;
-        }
-
-        throw new InvalidDataException("The APP bundle contains no HAP module. APP 包中不含 HAP 模块。");
     }
 
     private async Task<HapSigningOutcome> SignAsync(string packagePath, string materialDirectory,

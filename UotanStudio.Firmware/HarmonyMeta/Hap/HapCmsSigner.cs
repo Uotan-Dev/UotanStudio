@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
+using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 
@@ -71,9 +72,9 @@ internal static class HapCmsSigner
     internal static byte[] ComputeContentDigest(byte[] digestMessage, HapDigestAlgorithm algorithm)
         => algorithm switch
         {
-            HapDigestAlgorithm.EcdsaSha256 or HapDigestAlgorithm.RsaPssSha256 => SHA256.HashData(digestMessage),
-            HapDigestAlgorithm.EcdsaSha384 or HapDigestAlgorithm.RsaPssSha384 => SHA384.HashData(digestMessage),
-            HapDigestAlgorithm.EcdsaSha512 or HapDigestAlgorithm.RsaPssSha512 => SHA512.HashData(digestMessage),
+            HapDigestAlgorithm.EcdsaSha256 or HapDigestAlgorithm.RsaPssSha256 => Sha256.ComputeHash(digestMessage),
+            HapDigestAlgorithm.EcdsaSha384 or HapDigestAlgorithm.RsaPssSha384 => Sha384.ComputeHash(digestMessage),
+            HapDigestAlgorithm.EcdsaSha512 or HapDigestAlgorithm.RsaPssSha512 => Sha512.ComputeHash(digestMessage),
             _ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
         };
 
