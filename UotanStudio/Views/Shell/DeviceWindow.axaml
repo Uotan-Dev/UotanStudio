@@ -564,11 +564,11 @@
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_ResourceOverview}" />
                                     <StackPanel Spacing="14">
                                         <StackPanel Spacing="4">
-                                            <Grid ColumnDefinitions="150,Auto,*,Auto" ColumnSpacing="8">
+                                            <Grid ColumnDefinitions="150,*,Auto" ColumnSpacing="8">
                                                 <TextBlock Classes="CardLabel" Text="{DynamicResource Device_Battery}" />
                                                 <TextBlock Grid.Column="1" Classes="CardValue" FontWeight="SemiBold"
                                                            Text="{Binding BatteryPercentText}" HorizontalAlignment="Right" />
-                                                <TextBlock Grid.Column="3" Classes="CardValue"
+                                                <TextBlock Grid.Column="2" Classes="CardValue"
                                                            Text="{Binding BatteryText}" HorizontalAlignment="Right" />
                                             </Grid>
                                             <ProgressBar Classes="ResourceBar" Value="{Binding BatteryLevel}" />
