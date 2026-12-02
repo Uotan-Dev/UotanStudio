@@ -29,9 +29,9 @@ public sealed class DeliveryTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PayloadExportsLogicalImagesAndVerifiableProperties(bool sparse)
+    [InlineData(false, 0U)]
+    [InlineData(true, 9U)]
+    public async Task PayloadExportsLogicalImagesAndVerifiableProperties(bool sparse, uint minorVersion)
     {
         var file = Input("system");
         var expected = File.ReadAllBytes(file.SourcePath);
@@ -49,7 +49,7 @@ public sealed class DeliveryTests : IDisposable
             ContainerConfirmed = true,
             Container = [file with { IncludeInSuper = true }],
             Super = new() { DeviceSize = 8 * 1024 * 1024 },
-            Payload = new() { DynamicPartitionsFile = config },
+            Payload = new() { MinorVersion = minorVersion, DynamicPartitionsFile = config },
             OutputDirectory = Path.Combine(Root, "payload-out"),
             Files = [new() { Generated = true, Partition = "payload", FileName = "ota.zip" }],
             Txt = false
@@ -67,6 +67,7 @@ public sealed class DeliveryTests : IDisposable
         var metadataSize = int.Parse(properties["METADATA_SIZE"]);
         Assert.Equal(Convert.ToBase64String(SHA256.HashData(bytes.AsSpan(0, metadataSize))), properties["METADATA_HASH"]);
         var manifest = UotanStudio.Firmware.OtaDelta.Payload.Proto.DeltaArchiveManifest.Parser.ParseFrom(bytes.AsSpan(24, metadataSize - 24).ToArray());
+        Assert.Equal(minorVersion, manifest.MinorVersion);
         Assert.NotNull(manifest.DynamicPartitionMetadata);
         Assert.Equal("system", Assert.Single(Assert.Single(manifest.DynamicPartitionMetadata.Groups).PartitionNames));
         var extracted = Path.Combine(Root, "extracted"); Directory.CreateDirectory(extracted);
@@ -113,6 +114,36 @@ public sealed class DeliveryTests : IDisposable
     {
         var file = Input() with { Partition = name };
         Assert.Throws<InvalidDataException>(() => DeliveryPayloadBuilder.Validate(new() { PackPayload = true, Container = [file] }));
+    }
+
+    [Theory]
+    [InlineData(0U)]
+    [InlineData(9U)]
+    [InlineData(10U)]
+    public void PayloadValidationAcceptsBuilderSupportedMinorVersions(uint minorVersion)
+    {
+        var plan = new DeliveryPlan
+        {
+            PackPayload = true,
+            Container = [Input("system")],
+            Payload = new() { MinorVersion = minorVersion }
+        };
+        DeliveryPayloadBuilder.Validate(plan);
+    }
+
+    [Theory]
+    [InlineData(1U)]
+    [InlineData(11U)]
+    public void PayloadValidationRejectsUnsupportedMinorVersions(uint minorVersion)
+    {
+        var plan = new DeliveryPlan
+        {
+            PackPayload = true,
+            Container = [Input("system")],
+            Payload = new() { MinorVersion = minorVersion }
+        };
+        var error = Assert.Throws<NotSupportedException>(() => DeliveryPayloadBuilder.Validate(plan));
+        Assert.Contains($".{minorVersion}.", error.Message);
     }
 
     [Fact]
