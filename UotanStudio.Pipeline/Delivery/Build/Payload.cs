@@ -20,8 +20,8 @@ public static class DeliveryPayloadBuilder
     /// </summary>
     public static void Validate(DeliveryPlan plan)
     {
-        if (plan.Payload.Version != 2 || plan.Payload.MinorVersion != 0)
-            throw new NotSupportedException("完整 Payload 目前支持主版本 2、次版本 0 / Full Payload requires version 2, minor 0.");
+        if (plan.Payload.Version != 2 || !PayloadBuilder.IsSupportedMinorVersion(plan.Payload.MinorVersion))
+            throw new NotSupportedException($"Full Payload requires major version 2 and a supported minor version (0 or 2 through 10); got {plan.Payload.Version}.{plan.Payload.MinorVersion}.");
         if (plan.Payload.SignatureFile.Length > 0)
             throw new NotSupportedException("旧版预制签名文件不受支持；请使用签名密钥选项。");
         if (plan.Payload.BlockSize is < 512 or > 1048576 || (plan.Payload.BlockSize & (plan.Payload.BlockSize - 1)) != 0
@@ -144,8 +144,8 @@ public static class DeliveryPayloadBuilder
             try
             {
                 using var builder = new PayloadBuilder();
-                builder.WithBlockSize(plan.Payload.BlockSize).WithMaxTimestamp(plan.Payload.MaxTimestamp)
-                    .WithSecurityPatchLevel(plan.Payload.SecurityPatchLevel);
+                builder.WithBlockSize(plan.Payload.BlockSize).WithMinorVersion(plan.Payload.MinorVersion)
+                    .WithMaxTimestamp(plan.Payload.MaxTimestamp).WithSecurityPatchLevel(plan.Payload.SecurityPatchLevel);
                 foreach (var config in DeliveryPostinstall.Read(plan.Payload.PostinstallFile, plan.Container.Select(f => f.Partition)).Values)
                     builder.WithPostinstall(config);
                 using var signingKey = LoadSigningKey(plan.Payload, signingKeys);
