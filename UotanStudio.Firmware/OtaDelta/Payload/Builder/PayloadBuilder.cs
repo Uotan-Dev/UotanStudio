@@ -140,9 +140,9 @@ public sealed partial class PayloadBuilder : IDisposable
     /// <summary>Payload minor version selecting the operation vocabulary.
     /// <para>决定操作词汇表的 payload 次版本号。</para></summary>
     /// <value>
-    /// <c>0</c> unless set, and then one of <c>0</c> or <c>2</c> through <c>9</c>. Version <c>4</c> and above emit
+    /// <c>0</c> unless set, and then one of <c>0</c> or <c>2</c> through <c>10</c>. Version <c>4</c> and above emit
     /// zero-filled regions as ZERO operations; adding an incremental partition raises a lower version to <c>2</c>.
-    /// <para>未设置时为 <c>0</c>，设置后取 <c>0</c> 或 <c>2</c> 至 <c>9</c>。版本 <c>4</c> 及以上把零填充区域输出为
+    /// <para>未设置时为 <c>0</c>，设置后取 <c>0</c> 或 <c>2</c> 至 <c>10</c>。版本 <c>4</c> 及以上把零填充区域输出为
     /// ZERO 操作；添加增量分区会把较低版本提升到 <c>2</c>。</para>
     /// </value>
     public uint MinorVersion { get; private set; }
@@ -173,14 +173,14 @@ public sealed partial class PayloadBuilder : IDisposable
     }
 
     /// <summary>Sets the minor version for delta payloads.<para>设置增量 payload 的次版本号。</para></summary>
-    /// <param name="minorVersion">One of <c>0</c> or <c>2</c> through <c>9</c>; version <c>1</c> is not accepted. Version <c>4</c> and above switch zero-filled partitions from compressed REPLACE to ZERO operations.
-    /// <para>取 <c>0</c> 或 <c>2</c> 至 <c>9</c> 之一；不接受版本 <c>1</c>。版本 <c>4</c> 及以上把零填充分区由压缩 REPLACE 切换为 ZERO 操作。</para></param>
+    /// <param name="minorVersion">One of <c>0</c> or <c>2</c> through <c>10</c>; version <c>1</c> is not accepted. Version <c>4</c> and above switch zero-filled partitions from compressed REPLACE to ZERO operations.
+    /// <para>取 <c>0</c> 或 <c>2</c> 至 <c>10</c> 之一；不接受版本 <c>1</c>。版本 <c>4</c> 及以上把零填充分区由压缩 REPLACE 切换为 ZERO 操作。</para></param>
     /// <returns>This builder, so calls can be chained.<para>本构建器，便于链式调用。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="minorVersion"/> is outside the supported set.
     /// <para><paramref name="minorVersion"/> 超出支持集合。</para></exception>
     public PayloadBuilder WithMinorVersion(uint minorVersion)
     {
-        if (!PayloadHeader.SupportedMinorVersions.Contains(minorVersion))
+        if (!IsSupportedMinorVersion(minorVersion))
         {
             throw new ArgumentOutOfRangeException(nameof(minorVersion),
                 $"Minor version {minorVersion} is not supported. Supported values are: {string.Join(", ", PayloadHeader.SupportedMinorVersions.OrderBy(static v => v))}.");
@@ -189,6 +189,14 @@ public sealed partial class PayloadBuilder : IDisposable
         MinorVersion = minorVersion;
         return this;
     }
+
+    /// <summary>Determines whether the firmware payload builder accepts a manifest minor version.
+    /// <para>判断固件 payload 构建器是否接受某个清单次版本号。</para></summary>
+    /// <param name="minorVersion">The manifest minor version to check. <para>要检查的清单次版本号。</para></param>
+    /// <returns><see langword="true"/> when <see cref="WithMinorVersion"/> accepts the version;
+    /// <para>当 <see cref="WithMinorVersion"/> 接受该版本时为 <see langword="true"/>。</para></returns>
+    public static bool IsSupportedMinorVersion(uint minorVersion)
+        => PayloadHeader.SupportedMinorVersions.Contains(minorVersion);
 
     /// <summary>
     /// Sets the maximum timestamp for the payload to prevent downgrading.
