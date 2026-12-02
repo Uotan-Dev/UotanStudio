@@ -282,7 +282,7 @@
             <controls:RoundedPaneDivider Name="RightImagesDivider" Grid.Column="1" Grid.RowSpan="3"
                                           Classes="pane-edge vertical" ShadowLeft="True" IsVisible="False" />
             <GridSplitter Name="RightImagesSplitter" Grid.Column="1" Grid.RowSpan="3"
-                          Classes="pane-splitter vertical" IsVisible="False" />
+                          Classes="pane-splitter vertical" ShowsPreview="True" IsVisible="False" />
         </Grid>
     </Grid>
 </UserControl>

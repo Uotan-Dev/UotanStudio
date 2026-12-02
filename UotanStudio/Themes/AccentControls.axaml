@@ -77,9 +77,9 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentHoverForeground}" />
     </Style>
 
-    <!-- 未保存修改提示框：只让「保存」保持主色实心，「放弃修改」与「取消」同为中性按钮。 -->
-    <!-- Unsaved-changes prompt: only "Save" keeps the accent solid fill; "Discard" matches the neutral "Cancel". -->
-    <Style Selector="u|MessageBoxWindow.unsaved-changes-dialog /template/ Button#PART_NoButton">
+    <!-- 全局 MessageBoxWindow：仅保留主确认按钮为实心强调色，其余按钮（包括“否”）统一为常规中性按钮。 -->
+    <!-- Global MessageBoxWindow: keep only the primary confirm button solid-accented; style "No" as a neutral button. -->
+    <Style Selector="u|MessageBoxWindow /template/ Button#PART_NoButton">
         <Setter Property="Theme" Value="{DynamicResource {x:Type Button}}" />
         <Setter Property="iri:ClassHelper.Classes" Value="Tertiary" />
     </Style>

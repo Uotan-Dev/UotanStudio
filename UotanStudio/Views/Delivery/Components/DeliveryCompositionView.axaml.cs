@@ -68,6 +68,7 @@ public partial class DeliveryCompositionView : UserControl
     public DeliveryCompositionView()
     {
         InitializeComponent();
+        Model.AutoZero = !_isAOnly && AutoZeroPartitionsBox.IsChecked == true;
         ScriptPane.SetModel(Model);
         Model.PropertyChanged += (_, _) =>
         {
@@ -123,6 +124,11 @@ public partial class DeliveryCompositionView : UserControl
         _packImages = packImages;
         IsPayload = packPayload;
         var changed = Model.SetMode(outputToDirectory, packSuper, packPayload);
+        if (packSuper && !_isAOnly && AutoZeroPartitionsBox.IsChecked == true && !Model.AutoZero)
+        {
+            Model.AutoZeroPartitionsRestoreGuard = true;
+            Model.AutoZero = true;
+        }
 
         UpdateMode();
         UpdateInteractionState();
@@ -192,6 +198,8 @@ public partial class DeliveryCompositionView : UserControl
         CancelImageDrag();
         Model.Reset();
         AutoZeroPartitionsBox.IsChecked = true;
+        Model.AutoZeroPartitionsRestoreGuard = true;
+        Model.AutoZero = !_isAOnly;
         ZeroPartitionNameBox.Text = string.Empty;
         ScriptPane.Reset();
         CompositionOutputProgress.Value = 0;
@@ -249,21 +257,25 @@ public partial class DeliveryCompositionView : UserControl
     private void UpdateCompositionLayout()
     {
         if (Bounds.Width <= 0) return;
-        var stacked = Bounds.Width < (_editorExternal ? 385 : 460);
+        var stacked = Bounds.Width < (_editorExternal ? 385 : 620);
         var imageMinimum = ZeroPartitionForm.IsVisible ? 372 : 252;
         var contentWidth = Math.Max(0, Bounds.Width - CompositionLayout.Margin.Right);
-        var imageWidth = stacked ? contentWidth : Math.Max(180, (contentWidth - 25) / (_editorExternal ? 2 : 4));
-        var outputWidth = stacked ? contentWidth : contentWidth - 25 - imageWidth;
+        var imageWidth = stacked ? contentWidth : Math.Max(200, (contentWidth - 13) * (_editorExternal ? 1.1 / 2.1 : 1.2 / 4.0));
+        var outputWidth = stacked ? contentWidth : contentWidth - 13 - imageWidth;
         var outputMinimum = ScriptPane.MinimumHeight(outputWidth, imageWidth);
-        CompositionLayout.Height = Math.Max(Bounds.Height,
+        var targetHeight = Math.Max(Bounds.Height,
             stacked ? imageMinimum + 25 + outputMinimum : Math.Max(imageMinimum, outputMinimum));
+        if (double.IsNaN(CompositionLayout.Height) || Math.Abs(CompositionLayout.Height - targetHeight) > 0.5)
+            CompositionLayout.Height = targetHeight;
         if (_stacked != stacked)
         {
             _stacked = stacked;
+            CompositionSplitter.IsVisible = !stacked;
             CompositionLayout.ColumnDefinitions = stacked ? new ColumnDefinitions("*") :
-                [new ColumnDefinition(GridLength.Star) { MinWidth = 180 }, new ColumnDefinition(new GridLength(25)),
-                    new ColumnDefinition(new GridLength(_editorExternal ? 1 : 3, GridUnitType.Star))
-                    { MinWidth = _editorExternal ? 180 : 220 }];
+                [new ColumnDefinition(new GridLength(_editorExternal ? 1.1 : 1.2, GridUnitType.Star)) { MinWidth = _editorExternal ? 180 : 200 },
+                    new ColumnDefinition(new GridLength(13)),
+                    new ColumnDefinition(new GridLength(_editorExternal ? 1 : 2.8, GridUnitType.Star))
+                    { MinWidth = _editorExternal ? 180 : 373 }];
             CompositionLayout.RowDefinitions = new RowDefinitions(stacked ? "*,25,*" : "*");
             Grid.SetColumn(CompositionDivider, stacked ? 0 : 1);
             Grid.SetRow(CompositionDivider, stacked ? 1 : 0);

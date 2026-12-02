@@ -28,7 +28,7 @@
         </Style>
     </UserControl.Styles>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
-        <Grid Name="CompositionLayout" ColumnDefinitions="*,25,3*" Margin="0,0,12,0">
+        <Grid Name="CompositionLayout" ColumnDefinitions="1.2*,13,2.8*" Margin="0,0,12,0">
             <Grid Name="ImagePane" RowDefinitions="*,Auto" RowSpacing="8">
                 <Grid Name="ImageCompositionContent" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
                     <TextBlock Name="ImageListTitle" Classes="list-title" FontWeight="SemiBold"
@@ -51,7 +51,7 @@
                               MinWidth="{Binding #OrderedImagesScroll.Viewport.Width}">
                             <Grid ColumnSpacing="4" Margin="4,0" MinHeight="28">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="14" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="PartitionName" />
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="ImageName" />
@@ -73,13 +73,13 @@
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          AutomationProperties.Name="{Binding #ImageListTitle.Text}">
                                     <ListBox.ItemsPanel>
-                                        <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                                        <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="delivery:DeliveryImage">
                                             <Grid ColumnSpacing="4" ToolTip.Tip="{Binding Description}">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="14" />
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="PartitionName" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="ImageName" />
@@ -87,8 +87,8 @@
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="ImageSize" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <icons:DragMove Width="12" Height="18" VerticalAlignment="Center"
-                                                                   Opacity="0.5" Cursor="SizeAll" />
+                                                <icons:DragDrop Width="14" Height="16" VerticalAlignment="Center"
+                                                                Opacity="0.5" Cursor="SizeNorthSouth" />
                                                 <Border Grid.Column="1" Width="30" IsVisible="{Binding ShowSuperChoice}">
                                                     <CheckBox IsChecked="{Binding IncludeInSuper, Mode=TwoWay}" MinHeight="0" MinWidth="0" Padding="0"
                                                               IsEnabled="{Binding !IsAutoZero}"
@@ -112,7 +112,7 @@
                                                     </Button>
                                                 </Grid>
                                                 <TextBlock Grid.Column="4" Text="{Binding SourceDisplay}" IsVisible="{Binding !IsZeroSize}"
-                                                           VerticalAlignment="Center" ToolTip.Tip="{Binding GroupName}" />
+                                                           VerticalAlignment="Center" ToolTip.Tip="{Binding SourceToolTip}" />
                                                 <TextBlock Grid.Column="5" Text="{Binding DisplaySize}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                            ToolTip.Tip="{Binding DisplaySize}" />
                                             </Grid>
@@ -161,7 +161,10 @@
             </Grid>
             <Border Name="CompositionDivider" Grid.Column="1" Width="1" HorizontalAlignment="Center" Margin="0,8"
                     Background="{DynamicResource EditorPaneSplitterBackgroundBrush}" IsHitTestVisible="False" />
-            <local:DeliveryOutputView Name="ScriptPane" Grid.Column="2" SettingsWidth="{Binding #ImagePane.Bounds.Width}" />
+            <GridSplitter Name="CompositionSplitter" Grid.Column="1" Width="13" Background="Transparent"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                          ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" Cursor="SizeWestEast" />
+            <local:DeliveryOutputView Name="ScriptPane" Grid.Column="2" />
         </Grid>
     </ScrollViewer>
 </UserControl>

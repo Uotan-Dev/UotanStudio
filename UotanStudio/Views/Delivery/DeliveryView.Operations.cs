@@ -256,6 +256,13 @@ public partial class DeliveryView
         {
             _deliveryChangePending = false;
             if (_restoringDelivery || Composition.Model.IsRunning) return;
+            var deliveryDir = OutputDirectoryBox.Text?.Trim();
+            var dirComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (!string.Equals(ImageSelection.DeliveryDirectory, deliveryDir, dirComparison))
+            {
+                ImageSelection.DeliveryDirectory = deliveryDir;
+                _ = ImageSelection.RefreshAsync();
+            }
             GenerateDynamicPartitionsButton.IsEnabled = PackPayloadBox.IsChecked == true && Composition.Model.Container.Any(i => i.IncludeInSuper);
             ImageSelection.SetAssignedPaths(Composition.Model.Container.Concat(Composition.Model.Output)
                 .Where(i => i.FilePath is not null).Select(i => i.FilePath!), GetReadOnlyDeliverySources());
@@ -342,6 +349,7 @@ public partial class DeliveryView
                 _deliveryLoaded = true;
                 _loadedSolutionGeneration = generation;
             }
+            ImageSelection.DeliveryDirectory = OutputDirectoryBox.Text?.Trim();
             await ImageSelection.RefreshAsync();
             ImageSelection.RestoreAssignedSources(Composition.Model.Container.Concat(Composition.Model.Output)
                 .Where(i => i.FilePath is not null).Select(i => i.FilePath!), GetReadOnlyDeliverySources());

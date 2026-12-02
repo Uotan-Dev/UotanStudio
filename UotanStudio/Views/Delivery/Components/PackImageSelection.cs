@@ -27,12 +27,14 @@ internal sealed partial class PackImageEntry(string filePath, bool isOriginal = 
 
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _isSelectionReadOnly;
+    [ObservableProperty] private string _format = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DisplaySize))] private long? _sizeBytes;
     public string DisplaySize => SizeBytes is { } bytes ? PackImageFileInfo.FormatSize(bytes) : "—";
 
     internal void UpdateFileInfo(PackImageFileInfo info)
     {
         SizeBytes = info.SizeBytes;
+        Format = info.Format;
     }
 }
 
@@ -47,6 +49,8 @@ internal sealed partial class PackImageGroup : ObservableObject, IDisposable
     public bool IsDeliveryOutputs { get; init; }
     /// <summary>Whether this group holds node-workflow published artifacts. <para>是否为节点工作流产物分组。</para></summary>
     public bool IsNodeOutputs { get; init; }
+    /// <summary>Whether this group holds original images for a project. <para>是否为项目的原包镜像分组。</para></summary>
+    public bool IsOriginalGroup { get; init; }
     internal IReadOnlySet<string>? DynamicPartitions { get; init; }
     public ObservableCollection<PackImageEntry> Images { get; } = [];
     public bool HasImages => Images.Count > 0;
@@ -75,19 +79,11 @@ internal sealed partial class PackImageGroup : ObservableObject, IDisposable
         Name = name;
         IsExternal = isExternal;
         _entries = [.. entries];
-        foreach (var entry in _entries) entry.PropertyChanged += OnSelectionChanged;
-        ShowOriginalImages(false);
-    }
-
-    public void ShowOriginalImages(bool showOriginal)
-    {
-        Images.Clear();
         foreach (var entry in _entries)
-            if (showOriginal || !entry.IsOriginal) Images.Add(entry);
-        OnPropertyChanged(nameof(HasImages));
-        OnPropertyChanged(nameof(HasSelectableImages));
-        OnPropertyChanged(nameof(AllSelected));
-        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        {
+            entry.PropertyChanged += OnSelectionChanged;
+            Images.Add(entry);
+        }
     }
 
     private void OnSelectionChanged(object? sender, PropertyChangedEventArgs e)

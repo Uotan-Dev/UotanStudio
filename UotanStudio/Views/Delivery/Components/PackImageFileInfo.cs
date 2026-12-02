@@ -1,6 +1,8 @@
+using UotanStudio.ViewModels.Delivery;
+
 namespace UotanStudio.Views.Delivery.Components;
 
-internal sealed record PackImageFileInfo(string FilePath, long? SizeBytes)
+internal sealed record PackImageFileInfo(string FilePath, long? SizeBytes, string Format)
 {
     internal static PackImageFileInfo Read(string path)
     {
@@ -11,7 +13,8 @@ internal sealed record PackImageFileInfo(string FilePath, long? SizeBytes)
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        return new PackImageFileInfo(path, size);
+        var format = DeliveryImage.DetectSourceFormat(path);
+        return new PackImageFileInfo(path, size, format);
     }
 
     internal static string FormatSize(decimal bytes)

@@ -29,12 +29,14 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" SharedSizeGroup="ImageSelection" />
                                         <ColumnDefinition Width="Auto" SharedSizeGroup="ImageName" />
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="ImageFormat" />
                                         <ColumnDefinition Width="Auto" SharedSizeGroup="ImageSize" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{DynamicResource PackDialog_Select}" VerticalAlignment="Center" HorizontalAlignment="Center" />
                                     <TextBlock Grid.Column="1" Text="{DynamicResource NewProject_ImageName}" VerticalAlignment="Center" Margin="6,0" />
-                                    <TextBlock Grid.Column="2" Text="{DynamicResource Dock_Properties_Size}" VerticalAlignment="Center"
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource PackDialog_FileFormat}" VerticalAlignment="Center" Margin="6,0" />
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource Dock_Properties_Size}" VerticalAlignment="Center"
                                                HorizontalAlignment="Right" Margin="4,0" />
                                 </Grid>
                             </Border>
@@ -43,7 +45,7 @@
                                          BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto">
                                     <ListBox.ItemsPanel>
-                                        <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                                        <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="local:PackImageEntry">
@@ -51,19 +53,17 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="ImageSelection" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="ImageName" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ImageFormat" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="ImageSize" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Classes="image-choice"
                                                           AutomationProperties.Name="{Binding Name}" />
-                                                <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="6,0" ColumnSpacing="4"
-                                                      ToolTip.Tip="{Binding FilePath}">
-                                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1" Text="{DynamicResource PackDialog_Original}"
-                                                               IsVisible="{Binding IsOriginal}" VerticalAlignment="Center" FontSize="11"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                </Grid>
-                                                <TextBlock Grid.Column="2" Text="{Binding DisplaySize}" VerticalAlignment="Center" Margin="4,0"
+                                                <TextBlock Grid.Column="1" Text="{Binding DisplayName}" VerticalAlignment="Center" Margin="6,0"
+                                                           ToolTip.Tip="{Binding FilePath}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Format}" VerticalAlignment="Center" Margin="6,0"
+                                                           ToolTip.Tip="{Binding Format}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding DisplaySize}" VerticalAlignment="Center" Margin="4,0"
                                                            HorizontalAlignment="Right" ToolTip.Tip="{Binding DisplaySize}" />
                                             </Grid>
                                         </DataTemplate>

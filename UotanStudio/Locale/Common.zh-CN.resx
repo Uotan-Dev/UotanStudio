@@ -153,6 +153,9 @@
   <data name="Delivery_BSlotReadOnly" xml:space="preserve">
     <value>{0} (B 槽 · 只读)</value>
   </data>
+  <data name="Delivery_AutoAdded" xml:space="preserve">
+    <value>自动添加</value>
+  </data>
   <data name="Delivery_AddPartitionsFirst" xml:space="preserve">
     <value>请先添加分区镜像。</value>
   </data>
@@ -197,6 +200,12 @@
   </data>
   <data name="Delivery_PayloadImageList" xml:space="preserve">
     <value>Payload 镜像列表</value>
+  </data>
+  <data name="Delivery_StripSlotPrompt" xml:space="preserve">
+    <value>添加的镜像包含 _a/_b 槽位标识，是否自动去除槽位标识？</value>
+  </data>
+  <data name="Delivery_DuplicatePartitionWarning" xml:space="preserve">
+    <value>当前有重名分区：{0}，请进行检查！</value>
   </data>
   <data name="Delivery_AutoZeroPartitions" xml:space="preserve">
     <value>自动添加零大小分区</value>
@@ -1609,6 +1618,12 @@
   </data>
   <data name="PackDialog_DeliveryOutputsSource" xml:space="preserve">
     <value>交付</value>
+  </data>
+  <data name="PackDialog_FileFormat" xml:space="preserve">
+    <value>文件格式</value>
+  </data>
+  <data name="PackDialog_OriginalGroup" xml:space="preserve">
+    <value>{0}-原包</value>
   </data>
   <data name="PackDialog_NodeOutputs" xml:space="preserve">
     <value>节点工作流产物</value>

@@ -38,6 +38,7 @@ public partial class DeliveryView : UserControl
     private double _rightImagesHeightRatio = 0.6;
     private string _deviceTypeMemory = "VAB";
     private bool _sparseBeforeZip;
+    private bool _promptingSlotSuffix;
 
     /// <summary>Initializes delivery options and shared SUPER settings. <para>初始化交付配置与共用 SUPER 设置。</para></summary>
     public DeliveryView() : this(new Services.Keys.KeyLibraryService()) { }
@@ -195,11 +196,50 @@ public partial class DeliveryView : UserControl
         if (_restoringDelivery) return;
         var previous = Composition.Model.Container.ToHashSet();
         Composition.SetImages(ImageSelection.GetSelectedImages());
-        if (UseProjectSuperSettingsBox.IsChecked == true && PackPayloadBox.IsChecked == true)
+        var addedRows = Composition.Model.Container.Where(row => !previous.Contains(row)).ToArray();
+        ApplyPayloadSuperMembership(addedRows);
+        if (PackPayloadBox.IsChecked == true
+            && addedRows.Any(row => ViewModels.Delivery.DeliveryViewModel.HasSlotSuffix(row.PartitionName)))
+            _ = HandlePayloadSlotSuffixesAsync(addedRows);
+    }
+
+    private void ApplyPayloadSuperMembership(IEnumerable<ViewModels.Delivery.DeliveryImage> rows)
+    {
+        if (UseProjectSuperSettingsBox.IsChecked != true || PackPayloadBox.IsChecked != true) return;
+        var members = _deliveryGroups.SelectMany(g => g.Partitions).ToHashSet(StringComparer.Ordinal);
+        foreach (var row in rows)
+            row.IncludeInSuper = members.Contains(row.PartitionName);
+    }
+
+    private async Task HandlePayloadSlotSuffixesAsync(ViewModels.Delivery.DeliveryImage[] addedRows)
+    {
+        if (_promptingSlotSuffix || !_attached || TopLevel.GetTopLevel(this) is not Window owner) return;
+        _promptingSlotSuffix = true;
+        try
         {
-            var members = _deliveryGroups.SelectMany(g => g.Partitions).ToHashSet(StringComparer.Ordinal);
-            foreach (var row in Composition.Model.Container.Where(row => !previous.Contains(row))) row.IncludeInSuper = members.Contains(row.PartitionName);
+            var language = LanguageService.Instance;
+            var title = language.GetString("Delivery_PayloadImageList");
+            if (!await DialogService.ConfirmYesNoAsync(owner, title,
+                    language.GetString("Delivery_StripSlotPrompt"),
+                    language.GetString("Explorer_Yes"), language.GetString("Explorer_No")))
+                return;
+            if (!_attached || _restoringDelivery || PackPayloadBox.IsChecked != true) return;
+
+            var duplicates = Composition.Model.StripPayloadSlotSuffixes(addedRows);
+            ApplyPayloadSuperMembership(addedRows.Where(Composition.Model.Container.Contains));
+            QueueDeliveryChange();
+            if (duplicates.Count > 0 && _attached && TopLevel.GetTopLevel(this) is Window currentOwner)
+            {
+                await DialogService.ShowAsync(currentOwner, title,
+                    string.Format(language.GetString("Delivery_DuplicatePartitionWarning"), string.Join(", ", duplicates)),
+                    Ursa.Controls.MessageBoxIcon.Warning);
+            }
         }
+        catch (Exception ex)
+        {
+            LogService.Instance.Write(LogLevel.Error, "Delivery", $"Payload slot suffix handling failed: {ex.Message}");
+        }
+        finally { _promptingSlotSuffix = false; }
     }
 
     private void UpdateImagesLayout()

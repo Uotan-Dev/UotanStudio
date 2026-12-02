@@ -371,33 +371,45 @@ public partial class DeliveryOutputView : UserControl
         _stacked = null;
         if (host is not null)
         {
+            OutputDivider.IsVisible = false;
+            OutputSplitter.IsVisible = false;
             Grid.SetColumn(DocumentPane, 0);
             Grid.SetRow(DocumentPane, 0);
             host.Child = DocumentPane;
             OutputLayout.ColumnDefinitions = new ColumnDefinitions("*");
             OutputLayout.RowDefinitions = new RowDefinitions("*");
         }
-        else OutputLayout.Children.Add(DocumentPane);
+        else
+        {
+            OutputDivider.IsVisible = true;
+            OutputLayout.Children.Add(DocumentPane);
+        }
         UpdateOutputLayout();
     }
 
     internal double MinimumHeight(double width, double settingsWidth) =>
-        _editorHost is null && width < settingsWidth + 12 + 220 ? MinimumSettingsHeight + 12 + 220 : MinimumSettingsHeight;
+        _editorHost is null && width < 180 + 13 + 180 ? MinimumSettingsHeight + 13 + 220 : MinimumSettingsHeight;
 
     private void UpdateOutputLayout()
     {
         if (Bounds.Width <= 0 || _editorHost is not null) return;
-        var settingsWidth = Math.Max(180, SettingsWidth);
-        var stacked = Bounds.Width < settingsWidth + 12 + 220;
-        if (!stacked && _stacked == false)
-            OutputLayout.ColumnDefinitions[0].Width = new GridLength(settingsWidth);
+        var stacked = Bounds.Width < 180 + 13 + 180;
         if (_stacked == stacked) return;
         _stacked = stacked;
+        OutputSplitter.IsVisible = !stacked;
+        OutputDivider.Width = stacked ? double.NaN : 1;
+        OutputDivider.Height = stacked ? 1 : double.NaN;
+        OutputDivider.HorizontalAlignment = stacked ? Avalonia.Layout.HorizontalAlignment.Stretch : Avalonia.Layout.HorizontalAlignment.Center;
+        OutputDivider.VerticalAlignment = stacked ? Avalonia.Layout.VerticalAlignment.Center : Avalonia.Layout.VerticalAlignment.Stretch;
+        OutputDivider.Margin = stacked ? new Thickness(8, 0) : new Thickness(0, 8);
+        Grid.SetColumn(OutputDivider, stacked ? 0 : 1);
+        Grid.SetRow(OutputDivider, stacked ? 1 : 0);
         OutputLayout.ColumnDefinitions = stacked ? new ColumnDefinitions("*") :
-            [new ColumnDefinition(new GridLength(settingsWidth)), new ColumnDefinition(new GridLength(12)),
-                new ColumnDefinition(GridLength.Star) { MinWidth = 220 }];
+            [new ColumnDefinition(new GridLength(1, GridUnitType.Star)) { MinWidth = 180 },
+                new ColumnDefinition(new GridLength(13)),
+                new ColumnDefinition(new GridLength(1.8, GridUnitType.Star)) { MinWidth = 180 }];
         OutputLayout.RowDefinitions = stacked ?
-            [new RowDefinition(GridLength.Star) { MinHeight = MinimumSettingsHeight }, new RowDefinition(new GridLength(12)),
+            [new RowDefinition(GridLength.Star) { MinHeight = MinimumSettingsHeight }, new RowDefinition(new GridLength(13)),
                 new RowDefinition(GridLength.Star) { MinHeight = 220 }] : new RowDefinitions("*");
         Grid.SetColumn(DocumentPane, stacked ? 0 : 2);
         Grid.SetRow(DocumentPane, stacked ? 2 : 0);

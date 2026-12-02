@@ -153,6 +153,9 @@
   <data name="Delivery_BSlotReadOnly" xml:space="preserve">
     <value>{0} (B slot · read-only)</value>
   </data>
+  <data name="Delivery_AutoAdded" xml:space="preserve">
+    <value>Auto-added</value>
+  </data>
   <data name="Delivery_AddPartitionsFirst" xml:space="preserve">
     <value>Add partition images first.</value>
   </data>
@@ -197,6 +200,12 @@
   </data>
   <data name="Delivery_PayloadImageList" xml:space="preserve">
     <value>Payload image list</value>
+  </data>
+  <data name="Delivery_StripSlotPrompt" xml:space="preserve">
+    <value>The added images contain _a/_b slot suffixes. Remove slot suffixes automatically?</value>
+  </data>
+  <data name="Delivery_DuplicatePartitionWarning" xml:space="preserve">
+    <value>Duplicate partition names found: {0}. Please check.</value>
   </data>
   <data name="Delivery_AutoZeroPartitions" xml:space="preserve">
     <value>Automatically add zero-size partitions</value>
@@ -1609,6 +1618,12 @@ Retry the save, or close without saving and lose the unsaved changes?</value>
   </data>
   <data name="PackDialog_DeliveryOutputsSource" xml:space="preserve">
     <value>delivery</value>
+  </data>
+  <data name="PackDialog_FileFormat" xml:space="preserve">
+    <value>File Format</value>
+  </data>
+  <data name="PackDialog_OriginalGroup" xml:space="preserve">
+    <value>{0}-Original</value>
   </data>
   <data name="PackDialog_NodeOutputs" xml:space="preserve">
     <value>Node workflow artifacts</value>
