@@ -113,8 +113,14 @@
                                  AutomationProperties.Name="{DynamicResource Delivery_ZipArchiveName}" />
                     </StackPanel>
                     <StackPanel Name="ProjectSettingsSelector" Spacing="6" IsVisible="False">
-                        <CheckBox Name="UseProjectSuperSettingsBox"
-                                  IsChecked="False" VerticalAlignment="Center" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <CheckBox Name="UseProjectSuperSettingsBox"
+                                      IsChecked="False" VerticalAlignment="Center" />
+                            <Button Name="ImportProjectConfigButton" Grid.Column="1" Classes="file-action"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Content="{DynamicResource Delivery_ImportConfig}"
+                                    Click="OnImportProjectConfigClick" />
+                        </Grid>
                         <ComboBox Name="SuperSettingsProjectBox" HorizontalAlignment="Stretch" IsEnabled="False"
                                   PlaceholderText="{DynamicResource Delivery_SelectProject}"
                                   AutomationProperties.Name="{Binding #UseProjectSuperSettingsBox.Content}">

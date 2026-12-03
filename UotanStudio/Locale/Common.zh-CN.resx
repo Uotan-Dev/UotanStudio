@@ -79,10 +79,13 @@
     <value>打包设置</value>
   </data>
   <data name="Delivery_UseProjectSuperSettings" xml:space="preserve">
-    <value>使用项目 Super 设置</value>
+    <value>使用项目 Super 配置</value>
   </data>
   <data name="Delivery_UseProjectPayloadSettings" xml:space="preserve">
-    <value>使用项目 Payload 设置</value>
+    <value>使用项目 Payload 配置</value>
+  </data>
+  <data name="Delivery_ImportConfig" xml:space="preserve">
+    <value>导入配置</value>
   </data>
   <data name="Delivery_SelectProject" xml:space="preserve">
     <value>选择项目</value>
@@ -1880,6 +1883,12 @@
   </data>
   <data name="Explorer_OpenInTerminal" xml:space="preserve">
     <value>在终端打开</value>
+  </data>
+  <data name="Explorer_ExportSuperConfig" xml:space="preserve">
+    <value>导出 Super 配置</value>
+  </data>
+  <data name="Explorer_ExportPayloadConfig" xml:space="preserve">
+    <value>导出 Payload 配置</value>
   </data>
   <data name="Explorer_NodeProject" xml:space="preserve">
     <value>节点项目</value>

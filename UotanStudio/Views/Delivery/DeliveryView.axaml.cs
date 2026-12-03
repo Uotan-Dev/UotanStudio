@@ -540,6 +540,10 @@ public partial class DeliveryView : UserControl
         Grid.SetRow(button, stacked ? 2 : 0);
     }
 
+    private void OnImportProjectConfigClick(object? sender, RoutedEventArgs e)
+    {
+    }
+
     private async void OnBrowsePayloadFileClick(object? sender, RoutedEventArgs e)
     {
         if (_pickingPayloadFile || TopLevel.GetTopLevel(this) is not { StorageProvider.CanOpen: true } owner) return;

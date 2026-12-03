@@ -79,10 +79,13 @@
     <value>Packaging settings</value>
   </data>
   <data name="Delivery_UseProjectSuperSettings" xml:space="preserve">
-    <value>Use project Super settings</value>
+    <value>Use project Super config</value>
   </data>
   <data name="Delivery_UseProjectPayloadSettings" xml:space="preserve">
-    <value>Use project Payload settings</value>
+    <value>Use project Payload config</value>
+  </data>
+  <data name="Delivery_ImportConfig" xml:space="preserve">
+    <value>Import Config</value>
   </data>
   <data name="Delivery_SelectProject" xml:space="preserve">
     <value>Select project</value>
@@ -1880,6 +1883,12 @@ Retry the save, or close without saving and lose the unsaved changes?</value>
   </data>
   <data name="Explorer_OpenInTerminal" xml:space="preserve">
     <value>Open in Terminal</value>
+  </data>
+  <data name="Explorer_ExportSuperConfig" xml:space="preserve">
+    <value>Export Super Config</value>
+  </data>
+  <data name="Explorer_ExportPayloadConfig" xml:space="preserve">
+    <value>Export Payload Config</value>
   </data>
   <data name="Explorer_NodeProject" xml:space="preserve">
     <value>Node Project</value>

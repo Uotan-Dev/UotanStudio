@@ -410,6 +410,22 @@ public partial class ProjectExplorerView : UserControl
         }
     }
 
+    private void OnExportSuperConfig(object? sender, RoutedEventArgs e)
+    {
+        if (ProjectTree.SelectedItem is not ExplorerNode node || !node.IsDirectory || node.IsPlaceholder)
+        {
+            return;
+        }
+    }
+
+    private void OnExportPayloadConfig(object? sender, RoutedEventArgs e)
+    {
+        if (ProjectTree.SelectedItem is not ExplorerNode node || !node.IsDirectory || node.IsPlaceholder)
+        {
+            return;
+        }
+    }
+
     private async void OnRename(object? sender, RoutedEventArgs e)
     {
         if (ProjectTree.SelectedItem is not ExplorerNode node || node.IsPlaceholder) return;
