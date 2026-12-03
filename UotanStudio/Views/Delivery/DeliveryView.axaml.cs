@@ -33,6 +33,7 @@ public partial class DeliveryView : UserControl
     private bool? _outputDirectoryStacked;
     private bool _pickingOutput;
     private bool _pickingPayloadFile;
+    private bool _pickingProjectConfig;
     private ColumnDefinitions? _rightImagesColumns;
     private double _bottomImagesHeightRatio = 0.6;
     private double _rightImagesHeightRatio = 0.6;
@@ -540,8 +541,58 @@ public partial class DeliveryView : UserControl
         Grid.SetRow(button, stacked ? 2 : 0);
     }
 
-    private void OnImportProjectConfigClick(object? sender, RoutedEventArgs e)
+    private async void OnImportProjectConfigClick(object? sender, RoutedEventArgs e)
     {
+        var context = ProjectContextService.Instance;
+        if (_pickingProjectConfig || !context.IsProjectOpen || context.ActiveSubProject?.RootPath is not { } root
+            || TopLevel.GetTopLevel(this) is not Window owner || !owner.StorageProvider.CanOpen)
+        {
+            return;
+        }
+
+        var expectedKind = PackPayloadBox.IsChecked == true ? "payload" : "super";
+        var language = LanguageService.Instance;
+        _pickingProjectConfig = true;
+        ImportProjectConfigButton.IsEnabled = false;
+        try
+        {
+            var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = language.GetString("Delivery_ImportConfig"),
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }, FilePickerFileTypes.All]
+            });
+            var configPath = files.FirstOrDefault()?.TryGetLocalPath();
+            if (configPath is null) return;
+
+            var settings = SourceContainerMetadataService.ReadConfigFile(configPath);
+            if (settings is null || settings.Kind != expectedKind)
+            {
+                await DialogService.ShowAsync(owner, language.GetString("Delivery_ImportConfig"),
+                    string.Format(language.GetString("Delivery_ConfigKindMismatch"),
+                        settings?.Kind ?? "unknown", expectedKind), Ursa.Controls.MessageBoxIcon.Warning);
+                return;
+            }
+
+            await SourceContainerMetadataService.ImportAsync(configPath, root, expectedKind);
+            _appliedSourceSettings = null;
+            UpdateSuperProjectChoices(context, resetSelection: true);
+            UseProjectSuperSettingsBox.IsChecked = true;
+            await DialogService.ShowAsync(owner, language.GetString("Delivery_ImportConfig"),
+                string.Format(language.GetString("Delivery_ConfigImported"), expectedKind),
+                Ursa.Controls.MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            LogService.Instance.Write(LogLevel.Error, "Delivery", $"Import config failed: {ex.Message}");
+            await DialogService.ShowAsync(owner, language.GetString("Delivery_ImportConfig"),
+                UserError.Describe(ex), Ursa.Controls.MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _pickingProjectConfig = false;
+            ImportProjectConfigButton.IsEnabled = true;
+        }
     }
 
     private async void OnBrowsePayloadFileClick(object? sender, RoutedEventArgs e)

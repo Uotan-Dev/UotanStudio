@@ -52,6 +52,7 @@ public partial class HostLayeringGuardTests
             ["UotanStudio/Views/Shell/VisualPluginManagerWindow.axaml.cs"] = Set("UotanStudio.Services.Keys", "UotanStudio.Services.VisualPlugins"),
             ["UotanStudio/Views/Workspace/ImageView.axaml.cs"] = Set("UotanStudio.Services.Projects"),
             ["UotanStudio/Views/Workspace/ProjectExplorerView.SplitVolumes.cs"] = Set("UotanStudio.Services.Firmware"),
+            ["UotanStudio/Views/Workspace/ProjectExplorerView.ContainerConfig.cs"] = Set("UotanStudio.Services.Firmware"),
             ["UotanStudio/Views/Workspace/ProjectExplorerView.axaml.cs"] = Set("UotanStudio.Services.Projects"),
             ["UotanStudio/Views/Workspace/WorkspaceDockFactory.cs"] = Set("UotanStudio.Services.Workspace"),
             ["UotanStudio/Views/Workspace/WorkspaceView.SearchOperations.cs"] = Set("UotanStudio.Services.Projects", "UotanStudio.Services.Workspace"),

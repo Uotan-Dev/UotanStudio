@@ -417,6 +417,53 @@ public sealed partial class ExplorerNode : ObservableObject
         Services.Firmware.LogoPartitionCatalog.IsLogoFileName(Path);
 
     /// <summary>
+    /// Gets whether the right-clicked node may export a Super source configuration.
+    /// <para>获取右键节点是否允许导出 Super 源配置。</para>
+    /// </summary>
+    [ObservableProperty] private bool _canExportSuperConfig;
+
+    /// <summary>
+    /// Gets whether the right-clicked node may export a Payload source configuration.
+    /// <para>获取右键节点是否允许导出 Payload 源配置。</para>
+    /// </summary>
+    [ObservableProperty] private bool _canExportPayloadConfig;
+
+    /// <summary>
+    /// Recomputes the source-configuration export gates for this node. Directories qualify only when they
+    /// are sub-projects carrying the matching container metadata; files qualify only when their format probe
+    /// identifies a Super or Payload container. Called on right-click so bindings never probe the file system
+    /// while the tree is being populated.
+    /// <para>重新计算该节点的源配置导出门控：目录只有携带对应容器元数据的子项目才符合；
+    /// 文件只有格式探测识别为 Super 或 Payload 容器才符合。在右键时调用，避免填充树时访问文件系统。</para>
+    /// </summary>
+    internal void RefreshContainerConfigGates()
+    {
+        if (IsPlaceholder)
+        {
+            CanExportSuperConfig = false;
+            CanExportPayloadConfig = false;
+            return;
+        }
+
+        CanExportSuperConfig = CanExportContainerConfig("super");
+        CanExportPayloadConfig = CanExportContainerConfig("payload");
+    }
+
+    private bool CanExportContainerConfig(string kind)
+    {
+        if (IsDirectory) return SourceContainerMetadataService.HasConfig(Path, kind);
+        try
+        {
+            var format = ImageInputService.ProbeFormat(Path);
+            return kind == "super" ? format == ImageFormatKind.Super : format == ImageFormatKind.Payload;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Gets the collection of child nodes, populated on the directory's first expansion.
     /// <para>获取子节点集合，在目录首次展开时填充。</para>
     /// </summary>

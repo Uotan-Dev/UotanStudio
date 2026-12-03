@@ -1,7 +1,10 @@
+using CommunityToolkit.Mvvm.Messaging;
+using UotanStudio.Messages;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Projects;
+using UotanStudio.Services.Ui;
 
 namespace UotanStudio.ViewModels.Workspace;
 
@@ -44,6 +47,20 @@ internal partial class ImageViewModel
             var imagesDir = context.EnsureImagesDirectory();
 
             var existingPaths = paths.Where(File.Exists).ToList();
+            if (IsDerivedContainerProject(context)
+                && await FindContainerImportsAsync(existingPaths, cancellationToken) is { Count: > 0 } containers
+                && DialogService.GetOwnerWindow() is { } owner)
+            {
+                var language = LanguageService.Instance;
+                var confirmed = await DialogService.ConfirmYesNoAsync(owner,
+                    language.GetString("Image_ContainerImportTitle"),
+                    string.Format(language.GetString("Image_ContainerImportMessage"),
+                        string.Join(Environment.NewLine, containers.Select(Path.GetFileName))),
+                    language.GetString("Image_ContainerImportCreate"));
+                if (confirmed) WeakReferenceMessenger.Default.Send(new AddSubProjectRequestMessage(containers));
+                return;
+            }
+
             var totalBytes = existingPaths.Sum(p => new FileInfo(p).Length);
             var completedBytes = 0L;
             ReportByteStatistics(0, totalBytes);
@@ -173,6 +190,50 @@ internal partial class ImageViewModel
             }
             IsOperating = false;
         }
+    }
+
+    /// <summary>
+    /// Reports whether the active sub-project was unpacked from a Super or Payload container.
+    /// <para>报告活动子项目是否由 Super 或 Payload 容器解包而来。</para>
+    /// </summary>
+    /// <param name="context">The host project context. <para>宿主工程上下文。</para></param>
+    /// <returns>True when source-container metadata is present. <para>存在源容器元数据时为 true。</para></returns>
+    internal static bool IsDerivedContainerProject(ProjectContextService context)
+    {
+        if (!context.IsProjectOpen || context.ActiveSubProject?.RootPath is not { } root) return false;
+        try
+        {
+            return SourceContainerMetadataService.HasConfig(root, "super")
+                || SourceContainerMetadataService.HasConfig(root, "payload");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogService.Instance.Write(LogLevel.Warn, "Images", $"Container source probe failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Probes the selected files and returns those identified as Super or Payload containers.
+    /// <para>探测所选文件，返回被识别为 Super 或 Payload 容器的文件。</para>
+    /// </summary>
+    /// <param name="paths">Candidate file paths. <para>候选文件路径。</para></param>
+    /// <param name="cancellationToken">Cancels the probe. <para>取消探测。</para></param>
+    /// <returns>The container paths, in selection order. <para>按选择顺序排列的容器路径。</para></returns>
+    internal static async Task<List<string>> FindContainerImportsAsync(IEnumerable<string> paths,
+        CancellationToken cancellationToken)
+    {
+        var result = new List<string>();
+        var comparison = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        foreach (var path in paths.Distinct(comparison))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!File.Exists(path)) continue;
+            var format = await Task.Run(() => ImageInputService.ProbeFormat(path), cancellationToken).ConfigureAwait(true);
+            if (format is ImageFormatKind.Super or ImageFormatKind.Payload) result.Add(path);
+        }
+
+        return result;
     }
 
     /// <summary>

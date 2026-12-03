@@ -24,6 +24,9 @@ internal static class SourceContainerMetadataService
     internal static string GetPath(string projectRoot, string kind) =>
         Path.Combine(projectRoot, ".uotan", "source-" + kind + ".json");
 
+    internal static bool HasConfig(string projectRoot, string kind) =>
+        File.Exists(GetPath(projectRoot, kind));
+
     internal static DeliverySourceContainerSettings? Read(string projectRoot, string kind)
     {
         var path = GetPath(projectRoot, kind);
@@ -32,6 +35,68 @@ internal static class SourceContainerMetadataService
         if (input.Length > MaximumBytes) throw new InvalidDataException("Source configuration exceeds its size limit.");
         var settings = JsonSerializer.Deserialize(input, SourceContainerJsonContext.Default.DeliverySourceContainerSettings);
         return settings is null ? null : Normalize(settings);
+    }
+
+    internal static DeliverySourceContainerSettings? ReadConfigFile(string configPath)
+    {
+        if (!File.Exists(configPath)) return null;
+        using var input = File.OpenRead(configPath);
+        if (input.Length > MaximumBytes) throw new InvalidDataException("Source configuration exceeds its size limit.");
+        var settings = JsonSerializer.Deserialize(input, SourceContainerJsonContext.Default.DeliverySourceContainerSettings);
+        return settings is null ? null : Normalize(settings);
+    }
+
+    internal static DeliverySourceContainerSettings ReadForExport(string path, bool isDirectory, string kind)
+    {
+        if (kind is not ("super" or "payload")) throw new ArgumentException("Unsupported source kind.", nameof(kind));
+        if (isDirectory)
+        {
+            return Read(path, kind) ?? throw new InvalidDataException("The sub-project has no source configuration of this kind.");
+        }
+
+        if (!File.Exists(path)) throw new FileNotFoundException("The source container was not found.", path);
+        var settings = Capture(path, kind == "super" ? ContainerKind.Super : ContainerKind.Payload);
+        return settings.Kind == kind ? settings
+            : throw new InvalidDataException("The source container produced a different configuration kind.");
+    }
+
+    internal static async Task ExportAsync(string path, bool isDirectory, string kind, string destination,
+        CancellationToken cancellationToken = default)
+    {
+        var bytes = Serialize(ReadForExport(path, isDirectory, kind));
+        await WriteAtomicAsync(destination, bytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task ImportAsync(string configPath, string targetRoot, string expectedKind,
+        CancellationToken cancellationToken = default)
+    {
+        var settings = ReadConfigFile(configPath) ?? throw new InvalidDataException("The configuration file is empty.");
+        if (settings.Kind != expectedKind)
+        {
+            throw new InvalidDataException($"Expected a {expectedKind} configuration but found {settings.Kind}.");
+        }
+
+        await WriteAtomicAsync(GetPath(targetRoot, settings.Kind), Serialize(settings), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static byte[] Serialize(DeliverySourceContainerSettings settings)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, SourceContainerJsonContext.Default.DeliverySourceContainerSettings);
+        return bytes.Length > MaximumBytes
+            ? throw new InvalidDataException("Source configuration exceeds its size limit.")
+            : bytes;
+    }
+
+    private static async Task WriteAtomicAsync(string path, byte[] bytes, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = TempFileHelper.CreateAdjacentPath(path);
+        try
+        {
+            await File.WriteAllBytesAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { TempFileHelper.SafeDelete(temporary); }
     }
 
     /// <summary>

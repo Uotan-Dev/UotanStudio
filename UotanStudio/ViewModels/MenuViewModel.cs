@@ -792,8 +792,10 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     /// 名称默认跳过现有子项目的 NewProjectN）；点击创建后写入 <c>.uotanfw</c> 与解决方案文件，
     /// 随后按勾选导入镜像或从容器定向提取（与新建解决方案共用同一流程）。</para>
     /// </summary>
+    /// <param name="initialImagePaths">Container paths to prefill into the form, or null for an empty form.
+    /// <para>要预填进表单的容器路径；为 null 时表单为空。</para></param>
     [RelayCommand]
-    private async Task AddSubProjectAsync()
+    private async Task AddSubProjectAsync(IReadOnlyList<string>? initialImagePaths = null)
     {
         var context = ProjectContextService.Instance;
         if (!context.IsProjectOpen || context.RootDirectory is null)
@@ -807,6 +809,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             NewProjectWindowMode.SubProject,
             context.RootDirectory,
             context.SubProjects.Select(sp => sp.Name));
+        if (initialImagePaths is { Count: > 0 }) window.SetInitialImages(initialImagePaths);
         window.CreateWithCancellationAsync = async (form, cancellationToken) =>
         {
 

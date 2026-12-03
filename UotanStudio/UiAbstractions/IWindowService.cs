@@ -91,6 +91,13 @@ public interface INewProjectDialog
     /// </summary>
     /// <returns>A task that completes when the modal form closes. <para>模态表单关闭后完成的任务。</para></returns>
     Task ShowDialogAsync();
+
+    /// <summary>
+    /// Prefills the image path box with the given files and analyzes a single container once the form opens.
+    /// <para>用给定文件预填镜像路径输入框，并在窗口打开后分析单个容器结构。</para>
+    /// </summary>
+    /// <param name="paths">Paths to prefill. <para>要预填的路径。</para></param>
+    void SetInitialImages(IReadOnlyList<string> paths);
 }
 
 /// <summary>

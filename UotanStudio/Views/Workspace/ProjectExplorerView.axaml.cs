@@ -194,6 +194,7 @@ public partial class ProjectExplorerView : UserControl
         }
 
         ProjectTree.SelectedItem = node;
+        node.RefreshContainerConfigGates();
         if (FindOwningContextMenu(source) is not { } menu)
         {
             return;
@@ -407,22 +408,6 @@ public partial class ProjectExplorerView : UserControl
         {
             try { Process.Start(new ProcessStartInfo { FileName = "cmd.exe", Arguments = $"/k cd /d \"{node.Path}\"", UseShellExecute = true }); }
             catch (Exception ex) { LogService.Instance.Write(LogLevel.Error, "Explorer", $"Open terminal failed: {ex.Message}"); }
-        }
-    }
-
-    private void OnExportSuperConfig(object? sender, RoutedEventArgs e)
-    {
-        if (ProjectTree.SelectedItem is not ExplorerNode node || !node.IsDirectory || node.IsPlaceholder)
-        {
-            return;
-        }
-    }
-
-    private void OnExportPayloadConfig(object? sender, RoutedEventArgs e)
-    {
-        if (ProjectTree.SelectedItem is not ExplorerNode node || !node.IsDirectory || node.IsPlaceholder)
-        {
-            return;
         }
     }
 

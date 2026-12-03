@@ -41,6 +41,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     private CancellationTokenSource? _creationCancellation;
     private IReadOnlyList<ContainerEntry> _containerEntries = [];
     private string? _remoteUrl;
+    private NewProjectImageEntry[]? _initialImages;
 
     /// <summary>Queries available bytes; replaceable by window validation without filling a real disk.</summary>
     internal Func<string, long> AvailableSpace { get; set; } = DiskSpaceEstimator.GetFreeBytes;
@@ -57,6 +58,32 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     /// </summary>
     /// <returns>A task that completes when the modal form closes. <para>模态表单关闭后完成的任务。</para></returns>
     public Task ShowDialogAsync() => DialogService.GetOwnerWindow() is { } owner ? ShowDialog(owner) : Task.CompletedTask;
+
+    /// <inheritdoc />
+    public void SetInitialImages(IReadOnlyList<string> paths)
+    {
+        var entries = paths.Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .Select(path => new NewProjectImageEntry(path)).ToArray();
+        if (entries.Length == 0) return;
+
+        _initialImages = entries;
+        if (IsVisible) ApplyInitialImages();
+        else Opened += OnApplyInitialImages;
+    }
+
+    private void OnApplyInitialImages(object? sender, EventArgs e)
+    {
+        Opened -= OnApplyInitialImages;
+        Dispatcher.UIThread.Post(ApplyInitialImages, DispatcherPriority.Loaded);
+    }
+
+    private void ApplyInitialImages()
+    {
+        if (_initialImages is not { Length: > 0 } entries) return;
+        _initialImages = null;
+        SetImages(entries);
+    }
 
     /// <summary><para>滑动窗口计量器：统计速度与剩余时间。</para>
     /// Sliding-window meter for the speed and remaining-time statistics.</summary>

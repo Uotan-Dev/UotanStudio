@@ -87,6 +87,12 @@
   <data name="Delivery_ImportConfig" xml:space="preserve">
     <value>Import Config</value>
   </data>
+  <data name="Delivery_ConfigImported" xml:space="preserve">
+    <value>Imported {0} config into the active sub-project.</value>
+  </data>
+  <data name="Delivery_ConfigKindMismatch" xml:space="preserve">
+    <value>The selected file is a {0} config, but the current mode expects {1}.</value>
+  </data>
   <data name="Delivery_SelectProject" xml:space="preserve">
     <value>Select project</value>
   </data>
@@ -1890,6 +1896,12 @@ Retry the save, or close without saving and lose the unsaved changes?</value>
   <data name="Explorer_ExportPayloadConfig" xml:space="preserve">
     <value>Export Payload Config</value>
   </data>
+  <data name="Explorer_ExportConfigTitle" xml:space="preserve">
+    <value>Export Config</value>
+  </data>
+  <data name="Explorer_ConfigExported" xml:space="preserve">
+    <value>Configuration exported to {0}.</value>
+  </data>
   <data name="Explorer_NodeProject" xml:space="preserve">
     <value>Node Project</value>
   </data>
@@ -2481,6 +2493,18 @@ Expected output files:
 {1}
 
 Continue?</value>
+  </data>
+  <data name="Image_ContainerImportTitle" xml:space="preserve">
+    <value>Container image cannot be imported here</value>
+  </data>
+  <data name="Image_ContainerImportMessage" xml:space="preserve">
+    <value>Selected container file(s):
+{0}
+
+They cannot be imported into a sub-project unpacked from a container. Create a new sub-project for them instead?</value>
+  </data>
+  <data name="Image_ContainerImportCreate" xml:space="preserve">
+    <value>Create sub-project</value>
   </data>
   <data name="Image_ConvertSparseToRaw" xml:space="preserve">
     <value>Convert sparse image to raw</value>

@@ -87,6 +87,12 @@
   <data name="Delivery_ImportConfig" xml:space="preserve">
     <value>导入配置</value>
   </data>
+  <data name="Delivery_ConfigImported" xml:space="preserve">
+    <value>已将 {0} 配置导入当前子项目。</value>
+  </data>
+  <data name="Delivery_ConfigKindMismatch" xml:space="preserve">
+    <value>所选文件是 {0} 配置，但当前模式需要 {1}。</value>
+  </data>
   <data name="Delivery_SelectProject" xml:space="preserve">
     <value>选择项目</value>
   </data>
@@ -1890,6 +1896,12 @@
   <data name="Explorer_ExportPayloadConfig" xml:space="preserve">
     <value>导出 Payload 配置</value>
   </data>
+  <data name="Explorer_ExportConfigTitle" xml:space="preserve">
+    <value>导出配置</value>
+  </data>
+  <data name="Explorer_ConfigExported" xml:space="preserve">
+    <value>配置已导出到 {0}。</value>
+  </data>
   <data name="Explorer_NodeProject" xml:space="preserve">
     <value>节点项目</value>
   </data>
@@ -2481,6 +2493,18 @@
 {1}
 
 是否确定继续？</value>
+  </data>
+  <data name="Image_ContainerImportTitle" xml:space="preserve">
+    <value>无法在此导入容器镜像</value>
+  </data>
+  <data name="Image_ContainerImportMessage" xml:space="preserve">
+    <value>选中的容器文件：
+{0}
+
+这些文件不能导入从容器解包出来的子项目。是否为它们创建新的子项目？</value>
+  </data>
+  <data name="Image_ContainerImportCreate" xml:space="preserve">
+    <value>创建子项目</value>
   </data>
   <data name="Image_ConvertSparseToRaw" xml:space="preserve">
     <value>将稀疏镜像（sparse）转换为原始镜像（raw）</value>

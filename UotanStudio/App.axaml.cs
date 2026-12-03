@@ -545,9 +545,10 @@ public partial class App : Application
     /// <para>响应添加子项目请求，以子项目模式启动新建项目流程。</para>
     /// </summary>
     /// <param name="recipient">The registered handler instance targeted by the message.<para>该消息指向的已注册处理实例。</para></param>
-    /// <param name="message">The request, which carries no additional payload.<para>该请求不携带附加数据。</para></param>
+    /// <param name="message">The request, optionally carrying container paths to prefill.<para>该请求，可选携带要预填的容器路径。</para></param>
     private async void OnAddSubProject(object recipient, AddSubProjectRequestMessage message)
-        => await RunMainRequestAsync("Open add sub-project failed", main => main.MenuVM.AddSubProjectCommand.ExecuteAsync(null));
+        => await RunMainRequestAsync("Open add sub-project failed",
+            main => main.MenuVM.AddSubProjectCommand.ExecuteAsync(message.InitialImagePaths));
 
     /// <summary>
     /// Responds to a file-compare request by loading both files into a workspace compare document.
