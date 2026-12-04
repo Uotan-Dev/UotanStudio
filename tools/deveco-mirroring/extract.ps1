@@ -23,14 +23,15 @@ if (-not (Test-Path -LiteralPath $destinationPath -PathType Container)) {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [System.IO.Compression.ZipFile]::OpenRead($jar)
 try {
+    # 设备端条目按路径正则收集，数量随插件版本变化，不写死。
     $entries = @($archive.Entries | Where-Object {
         $_.FullName -match '^libscrcpy/[^/]+\.so$' -or $_.FullName -match '^uitest_agent[^/]*\.so$'
     })
-    if ($entries.Count -ne 15) {
-        throw "Expected 15 device runtime entries in '$jar', found $($entries.Count)."
+    if ($entries.Count -eq 0) {
+        throw "No device runtime entries (libscrcpy/*.so, uitest_agent*.so) were found in '$jar'."
     }
 
-    foreach ($entry in $entries) {
+    foreach ($entry in $entries | Sort-Object FullName) {
         $name = [System.IO.Path]::GetFileName($entry.FullName)
         $target = Join-Path $destinationPath $name
         [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
@@ -41,6 +42,8 @@ try {
 
     $jarHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $jar).Hash.ToLowerInvariant()
     Write-Output "JAR SHA-256: $jarHash"
+    Write-Output "JAR entries: $($archive.Entries.Count)"
+    Write-Output "Device runtime entries: $($entries.Count)"
     Write-Output "Extracted $($entries.Count) files to $destinationPath"
 }
 finally {

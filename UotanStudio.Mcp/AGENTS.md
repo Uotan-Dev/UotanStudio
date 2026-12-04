@@ -6,6 +6,7 @@
 
 - 本项目只引用 `UotanStudio.Firmware`、`UotanStudio.Comm`、`UotanStudio.Pipeline`、`UotanStudio.Net` 与 `ModelContextProtocol`；不得引用 Avalonia 宿主 `UotanStudio` 或 `UotanStudio.Desktop`。依赖方向是宿主/Desktop 指向本项目。HTTP 下载一律经 `UotanStudio.Net` 的公共 API，不在本项目内自建下载管线。
 - 设备能力只经 `IDeviceManagerGateway`；无桌面宿主时 `HeadlessDeviceManagerGateway` 使用 Comm 的 `DeviceController`。不得在本项目自行打开 socket、串口或 USB 句柄。
+- 一次性 shell/属性读取不持有租约：先经 `DeviceController.SettledDevices`/`SettleByKeyAsync`（server 目标经 `SettleLease`）让 Comm 持有设备，再只经 `DeviceController.Commands.ExecuteAsync` 提交指令并取回结果。`RunAdbService` 的 `shell:` 服务因此由捕获结果物化，其它服务与多步事务仍走既有租约路径，等 Comm 操作服务接管。
 - 启动分发在 `UotanStudio.Desktop/Program.cs`：`--mcp-headless` 走 stdio 并在启动时注册固件格式处理器，`--mcp` 走桌面伴随模式；`McpServerConfig.Parse` 读取 `--mcp-root`（缺省为进程当前目录）与 `--allow-flash`。
 
 ## 工具契约

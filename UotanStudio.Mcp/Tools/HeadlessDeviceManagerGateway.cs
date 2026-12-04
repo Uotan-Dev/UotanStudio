@@ -1,6 +1,9 @@
+using System.Text;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Commands;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Devices.Settling;
 using UotanStudio.Comm.Protocols.Adb.Pairing;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Fastboot;
@@ -15,11 +18,21 @@ namespace UotanStudio.Mcp.Tools;
 /// The gateway is built from the communication layer's default controller, so discovery, leasing and
 /// protocol sessions all stay inside <c>UotanStudio.Comm</c> and need no UI state.
 /// <para>网关由通信层的默认控制器构建，因此发现、租用与协议会话全部留在 <c>UotanStudio.Comm</c> 内，无需任何界面状态。</para>
+/// One-shot shell and property reads never hold a session: Comm owns the device, the gateway submits one
+/// <see cref="DeviceCommandRequest"/> and receives the captured result. Only the multi-step transactions the
+/// communication layer's operation service has not taken over yet still lease a session for their own duration.
+/// <para>一次性 shell 与属性读取绝不持有会话：设备由 Comm 持有，网关只提交一条 <see cref="DeviceCommandRequest"/>
+/// 并接收捕获结果。只有通信层操作服务尚未接管的多次事务，才仍在自己执行期间租用会话。</para>
 /// </summary>
 internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBootProtocolGateway
 {
     private readonly DeviceController _controller;
     private readonly Func<bool> _hdcServerAvailable;
+
+    /// <summary>Serializes the one-time handover that makes Comm own a device before a command is submitted.
+    /// <para>串行化"让 Comm 拥有设备"的一次性交接，之后才提交指令。</para>
+    /// </summary>
+    private readonly SemaphoreSlim _settleGate = new(1, 1);
 
     public HeadlessDeviceManagerGateway()
     {
@@ -61,7 +74,13 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
 
                 try
                 {
-                    return (identity, RunAdb(identity, _ => "device"));
+                    return (identity, IsSettled(endpoint.Id)
+                        ? "device"
+                        : RunAdb(identity, _ => "device", releaseSettled: false));
+                }
+                catch (DeviceEndpointBusyException) when (IsSettled(endpoint.Id))
+                {
+                    return (identity, "device");
                 }
                 catch (Exception)
                 {
@@ -70,10 +89,25 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
             })];
     }
 
+    /// <summary>
+    /// Serves one ADB service for the callback. A service that carries exactly one shell command line is submitted as a
+    /// discrete command and the callback receives the captured output; every other service borrows a session for the
+    /// duration of the callback.
+    /// <para>为回调提供一次 ADB 服务。只承载一条 shell 命令行的服务作为离散指令提交，回调接收捕获到的输出；其它服务在
+    /// 回调期间借用会话。</para>
+    /// </summary>
     public TResult RunAdbService<TResult>(string serial, string service, Func<Stream, TResult> operation,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(operation);
+        if (TryParseCommandService(service, out var kind, out var argument))
+        {
+            var result = RunAdbCommand(serial, kind, argument, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var captured = Materialize(result);
+            return operation(captured);
+        }
+
         return RunAdb(serial, session =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -116,6 +150,7 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         ArgumentNullException.ThrowIfNull(operation);
         var snapshot = Refresh(cancellationToken);
         var endpoint = SelectAdb(snapshot, serial);
+        ReleaseIfSettled(endpoint.Id, cancellationToken);
         await using var lease = await _controller.OpenAsync(snapshot, endpoint.Id, DeviceSessionKind.Adb,
             cancellationToken).ConfigureAwait(false);
         if (!lease.TryGetSession<IAdbDeviceSession>(out var session))
@@ -132,13 +167,29 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         return await operation(session).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Runs one synchronous ADB transaction on a lease the gateway owns for its duration.
+    /// <para>在网关自行持有的租约上执行一次同步 ADB 事务。</para>
+    /// </summary>
+    /// <param name="serial">Exact target identity. <para>确切目标标识。</para></param>
+    /// <param name="operation">Callback using the connected session. <para>使用已连接会话的回调。</para></param>
+    /// <param name="cancellationToken">Token checked before the endpoint is leased. <para>在租用端点前检查的令牌。</para></param>
+    /// <param name="releaseSettled">Whether a device Comm already holds is released first: an exclusive transaction
+    /// needs the endpoint, while a plain reachability probe must leave the settled device with Comm.
+    /// <para>是否先释放 Comm 已持有的设备：独占事务需要该端点，而纯连通性探测必须把已稳定设备留给 Comm。</para></param>
     private TResult RunAdb<TResult>(string serial,
         Func<IAdbDeviceSession, TResult> operation,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool releaseSettled = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(serial);
         var snapshot = Refresh(cancellationToken);
         var endpoint = SelectAdb(snapshot, serial);
+        if (releaseSettled)
+        {
+            ReleaseIfSettled(endpoint.Id, cancellationToken);
+        }
+
         var lease = Complete(_controller.OpenAsync(snapshot, endpoint.Id, DeviceSessionKind.Adb, cancellationToken));
         try
         {
@@ -159,6 +210,177 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         {
             Close(lease);
         }
+    }
+
+    /// <summary>
+    /// Reports whether Comm already holds the endpoint, so no caller may open it again.
+    /// <para>报告 Comm 是否已持有该端点；持有时任何调用方都不得再次打开它。</para>
+    /// </summary>
+    private bool IsSettled(DeviceEndpointId device) =>
+        _controller.SettledDevices.Any(settled => settled.Id == device);
+
+    /// <summary>
+    /// Hands the endpoint to Comm when nothing holds it yet and reports the identity commands address. A USB target
+    /// settles by its own stable key, so the gateway never opens it; a server-mediated target carries no USB key that
+    /// could be settled by, so Comm takes over the lease opened for it before any command runs.
+    /// <para>尚无持有者时把端点交给 Comm，并给出指令要寻址的身份。USB 目标按其自身的稳定键稳定，网关因此从不打开它；
+    /// 经 server 中转的目标没有可据以稳定的 USB 键，因此由 Comm 接管为它打开的租约，之后才执行任何指令。</para>
+    /// </summary>
+    private DeviceEndpointId EnsureSettled(DeviceSnapshot snapshot, DeviceEndpoint endpoint,
+        CancellationToken cancellationToken)
+    {
+        if (IsSettled(endpoint.Id))
+        {
+            return endpoint.Id;
+        }
+
+        _settleGate.Wait(cancellationToken);
+        try
+        {
+            if (IsSettled(endpoint.Id))
+            {
+                return endpoint.Id;
+            }
+
+            ISettledDevice settled;
+            if (endpoint.Route == "server")
+            {
+                settled = SettleServerTarget(snapshot, endpoint, cancellationToken);
+            }
+            else
+            {
+                settled = Complete(_controller.SettleByKeyAsync(endpoint.Address, DeviceSessionKind.Adb,
+                    cancellationToken));
+            }
+
+            return settled.Id;
+        }
+        finally
+        {
+            _settleGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Makes Comm own a server-mediated ADB target, which has no USB key to settle by, and returns the settled device.
+    /// <para>让 Comm 拥有一个经 server 中转、没有可按以稳定的 USB 键的 ADB 目标，并返回已稳定设备。</para>
+    /// </summary>
+    private ISettledDevice SettleServerTarget(DeviceSnapshot snapshot, DeviceEndpoint endpoint,
+        CancellationToken cancellationToken)
+    {
+        var lease = Complete(_controller.OpenAsync(snapshot, endpoint.Id, DeviceSessionKind.Adb, cancellationToken));
+        try
+        {
+            return _controller.SettleLease(lease, DeviceSessionKind.Adb);
+        }
+        catch
+        {
+            Close(lease);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Gives up a settled device before a transaction that needs the endpoint exclusively, so a command submitted
+    /// earlier never blocks a multi-step path the communication layer's operation service has not taken over yet.
+    /// <para>在需要独占端点的多次事务之前放弃已稳定设备，使此前提交的指令绝不阻塞通信层操作服务尚未接管的多次路径。</para>
+    /// </summary>
+    private void ReleaseIfSettled(DeviceEndpointId device, CancellationToken cancellationToken)
+    {
+        if (IsSettled(device))
+        {
+            _controller.ReleaseSettledDeviceAsync(device, cancellationToken)
+                .AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>Per-read wait submitted with every discrete command.
+    /// <para>每条离散指令提交时的单次读取等待。</para>
+    /// </summary>
+    private const int CommandTimeoutMs = 30000;
+
+    /// <summary>
+    /// Runs one shell command line or property read against the identified target and returns what the device
+    /// printed; the session stays with Comm for the whole call.
+    /// <para>对指定目标执行一条 shell 命令行或属性读取，并返回设备打印的内容；整个调用期间会话留在 Comm。</para>
+    /// </summary>
+    private DeviceCommandResult RunAdbCommand(string serial, DeviceCommandKind kind, string argument,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serial);
+        ArgumentException.ThrowIfNullOrWhiteSpace(argument);
+        var snapshot = Refresh(cancellationToken);
+        var endpoint = SelectAdb(snapshot, serial);
+        var device = EnsureSettled(snapshot, endpoint, cancellationToken);
+        var result = Complete(_controller.Commands.ExecuteAsync(
+            new DeviceCommandRequest
+            {
+                Device = device,
+                Kind = kind,
+                Argument = argument,
+                TimeoutMs = CommandTimeoutMs
+            },
+            cancellationToken));
+        if (!result.Succeeded)
+        {
+            throw new IOException(result.Failure ?? $"The device did not run '{argument}'.");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Recognizes the ADB services that carry exactly one shell command line, so they are submitted as a discrete
+    /// command instead of lending the session; every other service keeps its raw stream.
+    /// <para>识别只承载一条 shell 命令行的 ADB 服务，使其作为离散指令提交而不必借用会话；其它服务保留原始流。</para>
+    /// </summary>
+    private static bool TryParseCommandService(string service, out DeviceCommandKind kind, out string argument)
+    {
+        const string ShellPrefix = "shell:";
+        const string GetPropertyPrefix = "getprop ";
+        kind = DeviceCommandKind.Shell;
+        argument = string.Empty;
+        if (service is null || !service.StartsWith(ShellPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var command = service[ShellPrefix.Length..].Trim();
+        if (command.Length == 0)
+        {
+            return false;
+        }
+
+        if (command.StartsWith(GetPropertyPrefix, StringComparison.Ordinal))
+        {
+            var name = command[GetPropertyPrefix.Length..].Trim();
+            if (name.Length > 0)
+            {
+                kind = DeviceCommandKind.GetProperty;
+                argument = name;
+                return true;
+            }
+        }
+
+        argument = command;
+        return true;
+    }
+
+    /// <summary>
+    /// Materializes a captured command result as the byte stream a service callback expects: standard output first,
+    /// then whatever the device wrote to standard error, so no diagnostic text is lost.
+    /// <para>把捕获的指令结果物化为服务回调期望的字节流：先是标准输出，随后是设备写入标准错误的内容，从而不丢失任何
+    /// 诊断文本。</para>
+    /// </summary>
+    private static MemoryStream Materialize(DeviceCommandResult result)
+    {
+        var stdout = Encoding.UTF8.GetBytes(result.StandardOutput);
+        var stderr = Encoding.UTF8.GetBytes(result.StandardError);
+        var captured = new MemoryStream(stdout.Length + stderr.Length);
+        captured.Write(stdout, 0, stdout.Length);
+        captured.Write(stderr, 0, stderr.Length);
+        captured.Position = 0;
+        return captured;
     }
 
     public TResult RunFastboot<TResult>(string? target, Func<FastbootSession, TResult> operation,

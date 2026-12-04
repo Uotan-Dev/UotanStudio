@@ -11,7 +11,7 @@ namespace UotanStudio.Tests.Mirroring;
 /// </summary>
 public class OhscrcpyDeviceAssetsTests
 {
-    private const int DeviceLibraryCount = 15;
+    private const int DeviceLibraryCount = 20;
 
     [Fact]
     public void RuntimeDirectory_ShippedBundle_MaterializesEveryDeviceLibrary()
@@ -32,6 +32,7 @@ public class OhscrcpyDeviceAssetsTests
 
         Assert.True(File.Exists(Path.Combine(directory, "libscrcpy_server1.z.so")));
         Assert.True(File.Exists(Path.Combine(directory, "uitest_agent_1.1.12.so")));
+        Assert.True(File.Exists(Path.Combine(directory, "uitest_agent_1.2.6.so")));
         Assert.True(File.Exists(Path.Combine(directory, "uitest_agent_x86_1.1.12.so")));
     }
 

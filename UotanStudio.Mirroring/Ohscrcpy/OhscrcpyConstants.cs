@@ -58,6 +58,19 @@ public static class OhscrcpyConstants
     /// <para>开始暴露 Unix 虚拟 socket（而非固定 TCP 端口）的首个 UI Test 版本。</para></summary>
     public static readonly Version UnixSocketMinimumVersion = new(6, 0, 2, 1);
 
+    /// <summary>First control agent that serves the UI Test JSON control RPC on the Unix abstract socket.
+    /// <para>在 Unix 抽象 socket 上提供 UI Test JSON 控制 RPC 的首个控制代理版本。</para></summary>
+    /// <remarks>
+    /// The device plugin gates the two sockets independently: the capture extension publishes the video socket
+    /// according to the UI Test version, while the control socket follows the agent that was actually pushed. An
+    /// <c>x86_64</c> device therefore keeps <c>tcp:8012</c> for control even on a UI Test version that already uses
+    /// <c>localabstract:scrcpy_grpc_socket</c> for video, because its only agent is 1.1.12.
+    /// <para>设备端插件对两个 socket 分别设闸门：采集扩展按 UI Test 版本发布视频 socket，控制 socket 则跟随实际推送的
+    /// 代理版本。因此 <c>x86_64</c> 设备即使 UI Test 已用 <c>localabstract:scrcpy_grpc_socket</c> 传视频，控制仍走
+    /// <c>tcp:8012</c>——它只有 1.1.12 代理。</para>
+    /// </remarks>
+    public static readonly Version UnixControlAgentMinimumVersion = new(1, 2, 0);
+
     /// <summary>Oldest UI Test version whose extension ABI this project supports.
     /// <para>本项目支持的扩展 ABI 所需的最低 UI Test 版本。</para></summary>
     public static readonly Version MinimumUiTestVersion = new(4, 1, 4, 6);

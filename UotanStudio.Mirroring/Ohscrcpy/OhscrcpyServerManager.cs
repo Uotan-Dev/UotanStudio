@@ -33,6 +33,9 @@ internal static partial class OhscrcpyServerManager
     [GeneratedRegex(@"(?<!\d)\d+\.\d+\.\d+\.\d+(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex UiTestVersionPattern();
 
+    [GeneratedRegex(@"(?<!\d)(\d+(?:\.\d+)+)(?!\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex ControlAgentVersionPattern();
+
     [GeneratedRegex(@"(?:unix_|server_)(\d+(?:\.\d+)+)", RegexOptions.CultureInvariant)]
     private static partial Regex CaptureLibraryVersionPattern();
 
@@ -123,7 +126,7 @@ internal static partial class OhscrcpyServerManager
             return new ControlDaemonHandle([], false, RemoteControlAgentPath, "");
         }
 
-        var agentFileName = SelectControlAgent(device.UiTestVersion, device.Architecture);
+        var agentFileName = device.ControlAgentFileName;
         var localAgentPath = Path.Combine(RuntimeDirectory, agentFileName);
         if (!File.Exists(localAgentPath))
         {
@@ -309,9 +312,9 @@ internal static partial class OhscrcpyServerManager
         {
             throw new FileNotFoundException(
                 $"No capture library for UI Test {device.UiTestVersion} was found in {RuntimeDirectory}; a "
-                + $"{(device.UsesUnixSockets ? "Unix-socket" : "legacy TCP")} libscrcpy_server*.z.so file is required. "
+                + $"{(device.UsesUnixVideoSocket ? "Unix-socket" : "legacy TCP")} libscrcpy_server*.z.so file is required. "
                 + $"运行时目录 {RuntimeDirectory} 中没有匹配 UI Test {device.UiTestVersion} 的采集库；需要 "
-                + $"{(device.UsesUnixSockets ? "Unix 套接字" : "旧版 TCP")} 的 libscrcpy_server*.z.so 文件。");
+                + $"{(device.UsesUnixVideoSocket ? "Unix 套接字" : "旧版 TCP")} 的 libscrcpy_server*.z.so 文件。");
         }
 
         var extensionName = OhscrcpyConstants.ExtensionNamePrefix + Guid.NewGuid().ToString("N") + ".z.so";
@@ -495,12 +498,35 @@ internal static partial class OhscrcpyServerManager
         ArgumentNullException.ThrowIfNull(version);
         var agent = version <= LegacyControlAgentMaximum ? "uitest_agent_1.1.3.so"
             : version == UnalignedControlAgentVersion ? "uitest_agent_1.1.5.so"
-            : version > OhscrcpyConstants.UnixSocketMinimumVersion ? "uitest_agent_1.2.3.so"
+            : version > OhscrcpyConstants.UnixSocketMinimumVersion ? "uitest_agent_1.2.6.so"
             : "uitest_agent_1.1.12.so";
         return !string.IsNullOrEmpty(architecture) &&
             architecture.Contains("x86_64", StringComparison.Ordinal)
                 ? "uitest_agent_x86_1.1.12.so"
                 : agent;
+    }
+
+    /// <summary>
+    /// Parses the version out of a shipped control-agent file name, such as <c>uitest_agent_1.2.6.so</c> or
+    /// <c>uitest_agent_x86_1.1.12.so</c>.
+    /// <para>从随包控制代理文件名解析版本，例如 <c>uitest_agent_1.2.6.so</c> 或
+    /// <c>uitest_agent_x86_1.1.12.so</c>。</para>
+    /// </summary>
+    /// <param name="agentFileName">File name, optionally with a directory.
+    /// <para>文件名，可带目录。</para></param>
+    /// <returns>The parsed version, or <c>0.0</c> when the name carries no version.
+    /// <para>解析出的版本；文件名不含版本时为 <c>0.0</c>。</para></returns>
+    internal static Version ParseControlAgentVersion(string agentFileName)
+    {
+        if (string.IsNullOrWhiteSpace(agentFileName))
+        {
+            return new Version(0, 0);
+        }
+
+        var match = ControlAgentVersionPattern().Match(Path.GetFileName(agentFileName));
+        return match.Success && Version.TryParse(match.Groups[1].Value, out var version)
+            ? version
+            : new Version(0, 0);
     }
 
     /// <summary>
@@ -528,7 +554,7 @@ internal static partial class OhscrcpyServerManager
         return Directory.EnumerateFiles(directory, "*.so")
             .Select(path => (Path: path, Name: Path.GetFileName(path)))
             .Where(file => !file.Name.Contains("uitest_agent", StringComparison.Ordinal))
-            .Where(file => file.Name.Contains("_unix_", StringComparison.Ordinal) == device.UsesUnixSockets)
+            .Where(file => file.Name.Contains("_unix_", StringComparison.Ordinal) == device.UsesUnixVideoSocket)
             .OrderByDescending(file => ParseCaptureLibraryVersion(file.Name))
             .ThenByDescending(file => file.Name, StringComparer.Ordinal)
             .Select(file => file.Path)

@@ -9,7 +9,9 @@ public sealed class OhscrcpyServerManagerTests
     [InlineData("5.1.1.2", "aarch64", "uitest_agent_1.1.3.so")]
     [InlineData("5.1.1.3", "aarch64", "uitest_agent_1.1.5.so")]
     [InlineData("6.0.2.1", "aarch64", "uitest_agent_1.1.12.so")]
-    [InlineData("6.0.2.2", "aarch64", "uitest_agent_1.2.3.so")]
+    [InlineData("6.0.2.2", "aarch64", "uitest_agent_1.2.6.so")]
+    [InlineData("7.0.0.1", "aarch64", "uitest_agent_1.2.6.so")]
+    [InlineData("5.1.1.2", "x86_64", "uitest_agent_x86_1.1.12.so")]
     [InlineData("7.0.0.1", "x86_64", "uitest_agent_x86_1.1.12.so")]
     public void SelectControlAgent_VersionAndArchitecture_ReturnsExpectedAgent(
         string version, string architecture, string expected)
@@ -17,6 +19,57 @@ public sealed class OhscrcpyServerManagerTests
         var actual = OhscrcpyServerManager.SelectControlAgent(Version.Parse(version), architecture);
 
         Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData("uitest_agent_1.1.3.so", "1.1.3")]
+    [InlineData("uitest_agent_1.1.5.so", "1.1.5")]
+    [InlineData("uitest_agent_1.1.12.so", "1.1.12")]
+    [InlineData("uitest_agent_1.2.6.so", "1.2.6")]
+    [InlineData("uitest_agent_x86_1.1.12.so", "1.1.12")]
+    [InlineData("/data/local/tmp/uitest_agent_1.2.6.so", "1.2.6")]
+    public void ParseControlAgentVersion_ShippedAgentNames_ReturnTheAgentVersion(
+        string fileName, string expected)
+    {
+        Assert.Equal(Version.Parse(expected), OhscrcpyServerManager.ParseControlAgentVersion(fileName));
+    }
+
+    [Fact]
+    public void ParseControlAgentVersion_NameWithoutVersion_ReturnsZero()
+    {
+        Assert.Equal(new Version(0, 0), OhscrcpyServerManager.ParseControlAgentVersion("agent.so"));
+        Assert.Equal(new Version(0, 0), OhscrcpyServerManager.ParseControlAgentVersion(""));
+    }
+
+    [Theory]
+    [InlineData("7.0.0.1", "aarch64", "uitest_agent_1.2.6.so")]
+    [InlineData("6.0.2.1", "aarch64", "uitest_agent_1.1.12.so")]
+    [InlineData("5.1.1.3", "aarch64", "uitest_agent_1.1.5.so")]
+    [InlineData("7.0.0.1", "x86_64", "uitest_agent_x86_1.1.12.so")]
+    public void UiTestDeviceInfo_ControlAgentFileName_MatchesTheAgentThatWouldBePushed(
+        string version, string architecture, string expected)
+    {
+        var device = new UiTestDeviceInfo(Version.Parse(version), architecture, "test");
+
+        Assert.Equal(expected, device.ControlAgentFileName);
+        Assert.Equal(expected,
+            OhscrcpyServerManager.SelectControlAgent(device.UiTestVersion, device.Architecture));
+    }
+
+    [Theory]
+    [InlineData("7.0.0.1", "aarch64", "localabstract:scrcpy_grpc_socket", "localabstract:uitest_socket")]
+    [InlineData("6.0.2.2", "aarch64", "localabstract:scrcpy_grpc_socket", "localabstract:uitest_socket")]
+    [InlineData("7.0.0.1", "x86_64", "localabstract:scrcpy_grpc_socket", "tcp:8012")]
+    [InlineData("6.0.2.1", "aarch64", "tcp:5000", "tcp:8012")]
+    [InlineData("6.0.2.1", "x86_64", "tcp:5000", "tcp:8012")]
+    [InlineData("5.1.1.3", "aarch64", "tcp:5000", "tcp:8012")]
+    public void UiTestDeviceInfo_EndpointGates_TakeVideoFromUiTestAndControlFromTheAgent(
+        string version, string architecture, string expectedVideo, string expectedControl)
+    {
+        var device = new UiTestDeviceInfo(Version.Parse(version), architecture, "test");
+
+        Assert.Equal(expectedVideo, device.VideoEndpoint);
+        Assert.Equal(expectedControl, device.ControlEndpoint);
     }
 
     [Fact]

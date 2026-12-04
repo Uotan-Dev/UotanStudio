@@ -188,13 +188,45 @@ public sealed record OhscrcpyLaunchOptions(
 /// <param name="Model">Device product model. <para>设备产品型号。</para></param>
 internal sealed record UiTestDeviceInfo(Version UiTestVersion, string Architecture, string Model)
 {
-    internal bool UsesUnixSockets => UiTestVersion > OhscrcpyConstants.UnixSocketMinimumVersion;
+    /// <summary>
+    /// Whether the UI Test version exposes the Unix video socket. This gate covers the video endpoint only; the
+    /// control endpoint follows <see cref="ControlAgentVersion"/>.
+    /// <para>UI Test 版本是否暴露 Unix 视频 socket。该闸门只决定视频端点；控制端点跟随
+    /// <see cref="ControlAgentVersion"/>。</para>
+    /// </summary>
+    internal bool UsesUnixVideoSocket => UiTestVersion > OhscrcpyConstants.UnixSocketMinimumVersion;
 
-    internal string VideoEndpoint => UsesUnixSockets
+    /// <summary>
+    /// Control-agent file name this device is served, resolved from the UI Test version and the architecture; it is
+    /// also the file <see cref="OhscrcpyServerManager.EnsureControlDaemon"/> pushes, so the endpoint below can never
+    /// disagree with the agent actually installed.
+    /// <para>该设备使用的控制代理文件名，由 UI Test 版本与架构解析；它也是
+    /// <see cref="OhscrcpyServerManager.EnsureControlDaemon"/> 推送的文件，因此下面的端点不会与实际安装的代理不一致。</para>
+    /// </summary>
+    internal string ControlAgentFileName => OhscrcpyServerManager.SelectControlAgent(UiTestVersion, Architecture);
+
+    /// <summary>Version parsed from <see cref="ControlAgentFileName"/>.
+    /// <para>由 <see cref="ControlAgentFileName"/> 解析出的版本。</para>
+    /// </summary>
+    internal Version ControlAgentVersion => OhscrcpyServerManager.ParseControlAgentVersion(ControlAgentFileName);
+
+    /// <summary>Whether the selected control agent serves the JSON control RPC on the Unix abstract socket.
+    /// <para>所选控制代理是否在 Unix 抽象 socket 上提供 JSON 控制 RPC。</para>
+    /// </summary>
+    internal bool UsesUnixControlSocket =>
+        ControlAgentVersion >= OhscrcpyConstants.UnixControlAgentMinimumVersion;
+
+    /// <summary>Video forward endpoint, gated by the UI Test version.
+    /// <para>视频转发端点，按 UI Test 版本设闸门。</para>
+    /// </summary>
+    internal string VideoEndpoint => UsesUnixVideoSocket
         ? OhscrcpyConstants.UnixVideoEndpoint
         : OhscrcpyConstants.LegacyVideoEndpoint;
 
-    internal string ControlEndpoint => UsesUnixSockets
+    /// <summary>Control forward endpoint, gated by the selected control agent version.
+    /// <para>控制转发端点，按所选控制代理版本设闸门。</para>
+    /// </summary>
+    internal string ControlEndpoint => UsesUnixControlSocket
         ? OhscrcpyConstants.UnixControlEndpoint
         : OhscrcpyConstants.LegacyControlEndpoint;
 }

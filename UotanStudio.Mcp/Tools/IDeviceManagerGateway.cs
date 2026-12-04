@@ -41,6 +41,9 @@ public interface IDeviceManagerGateway
     /// The session is opened for this call only: the stream stays valid for the duration of
     /// <paramref name="operation"/> and must not be retained or returned.
     /// <para>会话仅服务于本次调用：流在 <paramref name="operation"/> 执行期间有效，不得保留或返回。</para>
+    /// A service that carries exactly one shell command line may be served from a captured result instead of a live
+    /// session; the callback then observes the same bytes through a materialized stream.
+    /// <para>只承载一条 shell 命令行的服务可以由捕获结果代替实时会话提供；此时回调通过物化流观察到同样的字节。</para>
     /// </summary>
     /// <typeparam name="TResult">Type of the value produced from the service stream.
     /// <para>由服务流产出的值类型。</para></typeparam>
