@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Protocols.BootPort;
 using UotanStudio.Comm.Protocols.Common;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
@@ -50,48 +51,40 @@ internal sealed class MtkFactory : IProtocolFactory
     internal bool Matches(UsbDeviceInfo info) => IsMtkBootromPort(info.VendorId, info.ProductId);
 
     /// <summary>
-    /// Reports whether the pair is a MediaTek boot download port this protocol can open a session on. The
-    /// client's own table lists <c>0x0E8D</c>
-    /// product ids <c>0x0003</c> (bootrom), <c>0x2000</c>, <c>0x2001</c>, <c>0x201D</c>, <c>0x20FF</c>,
-    /// <c>0x3000</c> and <c>0x6000</c> (preloader stages) plus <c>0x1004:0x6000</c>,
-    /// <c>0x22D9:0x0006</c> and the Sony ids documented by <see cref="IsOemDownloadPort"/>. Discovery and this factory share this single predicate so a port
-    /// reported as MediaTek is always openable as a MediaTek session.
-    /// <para>报告该组合是否为本协议可以建立会话的联发科启动下载端口。本客户端自身的端口表列出 <c>0x0E8D</c> 下的 <c>0x0003</c>（bootrom）、
-    /// <c>0x2000</c>、<c>0x2001</c>、<c>0x201D</c>、<c>0x20FF</c>、<c>0x3000</c> 与 <c>0x6000</c>（preloader 阶段），再加上
-    /// <c>0x1004:0x6000</c>、<c>0x22D9:0x0006</c> 以及 <see cref="IsOemDownloadPort"/> 记载的索尼端口。
-    /// 发现层与本工厂共用这一个判定函数，因此被报为联发科的端口总能建立联发科会话。</para>
+    /// Reports whether the pair is a MediaTek boot download port this protocol can open a session on. The port list
+    /// is not restated here: it is the MediaTek rows of <see cref="BootPortTable"/>, which discovery, the shared
+    /// classifier and the mode classifier read as well, so a port reported as MediaTek is always openable as a
+    /// MediaTek session.
+    /// <para>报告该组合是否为本协议可以建立会话的联发科启动下载端口。端口清单不在此重述：它是
+    /// <see cref="BootPortTable"/> 中的联发科行，发现层、共享分类器与模式分类器也读取它，因此被报为联发科的端口总能建立
+    /// 联发科会话。</para>
     /// </summary>
     /// <param name="vendorId">USB vendor id. <para>USB 厂商 ID。</para></param>
     /// <param name="productId">USB product id. <para>USB 产品 ID。</para></param>
     /// <returns><see langword="true"/> for a documented MediaTek download port.
     /// <para>对已记载的联发科下载端口返回 <see langword="true"/>。</para></returns>
-    internal static bool IsMtkBootromPort(ushort vendorId, ushort productId) =>
-        (vendorId == 0x0E8D && productId is 0x0003 or 0x2000 or 0x2001 or 0x201D or 0x20FF or 0x3000 or 0x6000)
-        || IsOemDownloadPort(vendorId, productId);
+    internal static bool IsMtkBootromPort(ushort vendorId, ushort productId)
+        => BootPortTable.IsPortOf(vendorId, productId, "mtk");
 
     /// <summary>
-    /// Reports whether the pair is an OEM rebranding of a MediaTek boot download port. This implementation
-    /// client filters enumeration to vendor ids 0x0E8D, 0x1004, 0x22D9 and 0x0FCE
-    /// and the port table
-    /// records LG 0x1004:0x6000 as a preloader port,
-    /// OPPO 0x22D9:0x0006 as a preloader port, and Sony 0x0FCE:0xF200, 0xD1E9, 0xD1E2, 0xD1EC and
-    /// 0xD1DD as bootrom ports; no other product id under those vendors is a download port.
-    /// <para>报告该组合是否为联发科启动下载端口的 OEM 换牌版本。本客户端把枚举过滤限定在厂商
-    /// 0x0E8D、0x1004、0x22D9 与 0x0FCE，
-    /// 而端口表把 LG 0x1004:0x6000 记为 preloader
-    /// 端口、OPPO 0x22D9:0x0006 记为 preloader 端口，把 Sony 0x0FCE:0xF200、0xD1E9、0xD1E2、0xD1EC
-    /// 与 0xD1DD 记为 bootrom 端口；这些厂商下的其它产品 ID 都不是下载端口。</para>
+    /// Reports whether the pair is an OEM rebranding of a MediaTek boot download port, and resolves the boot stage
+    /// that rebranding publishes. LG <c>0x1004:0x6000</c> and OPPO <c>0x22D9:0x0006</c> are preloader ports, while
+    /// Sony <c>0x0FCE:0xF200</c>, <c>0xD1E9</c>, <c>0xD1E2</c>, <c>0xD1EC</c> and <c>0xD1DD</c> are boot ROM ports;
+    /// no other product id under those vendor ids is a download port.
+    /// <para>报告该组合是否为联发科启动下载端口的 OEM 换牌版本，并解析该换牌公布的启动阶段。LG
+    /// <c>0x1004:0x6000</c> 与 OPPO <c>0x22D9:0x0006</c> 是 preloader 端口，索尼 <c>0x0FCE:0xF200</c>、<c>0xD1E9</c>、
+    /// <c>0xD1E2</c>、<c>0xD1EC</c> 与 <c>0xD1DD</c> 是 boot ROM 端口；这些厂商 ID 下的其它产品 ID 都不是下载端口。</para>
     /// </summary>
     /// <param name="vendorId">USB vendor id. <para>USB 厂商 ID。</para></param>
     /// <param name="productId">USB product id. <para>USB 产品 ID。</para></param>
+    /// <param name="stage">Receives the stage the rebranding publishes, or <see langword="null"/> when the pair is
+    /// not a rebranding row. <para>接收该换牌公布的阶段；组合不是换牌行时为 <see langword="null"/>。</para></param>
     /// <returns><see langword="true"/> for a documented OEM download port.
     /// <para>对已记载的 OEM 下载端口返回 <see langword="true"/>。</para></returns>
-    internal static bool IsOemDownloadPort(ushort vendorId, ushort productId) =>
-        (vendorId, productId) switch
-        {
-            (0x1004, 0x6000) => true,
-            (0x22D9, 0x0006) => true,
-            (0x0FCE, 0xF200 or 0xD1E9 or 0xD1E2 or 0xD1EC or 0xD1DD) => true,
-            _ => false
-        };
+    internal static bool IsOemDownloadPort(ushort vendorId, ushort productId, out BootPortStage? stage)
+    {
+        var found = BootPortTable.TryFindOemRebrand(vendorId, productId, out var entry);
+        stage = found ? entry.Stage : null;
+        return found;
+    }
 }

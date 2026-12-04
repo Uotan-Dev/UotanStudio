@@ -62,7 +62,7 @@ public sealed class AdbServerDiscoverySource(string host = "127.0.0.1", int? por
         IReadOnlyList<AdbTargetInfo> targets;
         try
         {
-            targets = await Task.Run(() => new AdbServerServices(string.Empty, host, _port).ListTargets(),
+            targets = await Task.Run(() => AdbTargetSnapshotCache.Load(host, _port),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
