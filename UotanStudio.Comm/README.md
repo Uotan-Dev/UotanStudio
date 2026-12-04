@@ -46,12 +46,15 @@ fixed polling interval; the delay remains a bounded fallback only.
 
 ### Command pool status
 
-`DeviceCommandDispatcher` is FIFO and strictly serial **per lease**, but the current
-host submits discrete commands directly to protocol sessions, not through
-`EnqueueAsync`. Cross-operation serialisation comes from exclusive endpoint leases;
-serialisation inside one connection comes from the protocol session's own locks. Do not
-assume a single global command queue exists. `EnqueueAsync` is an optional facility for
-callers that need sequential submission on one lease.
+`DeviceCommandDispatcher` is FIFO and strictly serial **per lease**, and it sits on the
+real command path: `DeviceController.Commands` submits every discrete command through
+`lease.Commands.EnqueueAsync`, so two concurrent submissions to one settled device run in
+submission order rather than against the protocol session at once. Cancellation affects
+only the submitting command, and a command that throws never wedges the ones queued behind
+it. Cross-operation serialisation still comes from exclusive endpoint leases, and
+serialisation inside one connection still comes from the protocol session's own locks;
+there is no single global command queue. Streaming work (logcat, shell streaming,
+mirroring) bypasses the pool.
 
 ## Layers
 

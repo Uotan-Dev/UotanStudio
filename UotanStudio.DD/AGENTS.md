@@ -6,7 +6,7 @@
 
 - 只依赖压缩与摘要支持库，不依赖设备通信、资源存储、固件处理或界面层。
 - 压缩解码只经 `CompressionService`，ZIP 只经 `ZipContainer`，摘要只经 `Sha256.CreateAccumulator()`。
-- 本库负责操作系统块设备（Windows `\\.\PhysicalDriveN`、Linux `/dev/*`、macOS `/dev/rdisk*`）；USB、串口、adb 与 HDC 设备协议不在本库内。光盘/光驱刻录支持已移除，不要重新引入。
+- 本库负责操作系统块设备（Windows `\\.\PhysicalDriveN`、Linux `/dev/*`、macOS `/dev/rdisk*`）；USB、串口、adb 与 HDC 设备协议不在本库内。本库不包含光盘/光驱刻录功能。
 - 不提供 UI；调用方通过 `FlashProgress` 展示阶段、百分比、速度与剩余时间。
 
 ## 目录
