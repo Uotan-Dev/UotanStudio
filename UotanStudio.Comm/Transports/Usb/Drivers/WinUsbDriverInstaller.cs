@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security;
 using System.Security.Principal;
+using System.Text;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using UotanStudio.Comm.Transports.Usb.Core;
 
@@ -116,13 +117,12 @@ public sealed record WinUsbDriverOperationResult(WinUsbDriverOperationStatus Sta
 
 /// <summary>
 /// Takes over a device by staging a generated self-signed WinUSB package and asking PnP to bind it, and
-/// releases that binding again. Every other vendor driver package, including the Rockchip DriverAssistant
-/// package, is installed and removed through <see cref="DriverPackageInstaller"/>. Both mutating operations
-/// require an administrator token, never throw, and report failures through
-/// <see cref="WinUsbDriverOperationResult"/>.
-/// <para>通过暂存生成的自签名 WinUSB 包并请求 PnP 绑定来接管设备，并在之后释放该绑定。其余厂商驱动包（含
-/// 瑞芯微 DriverAssistant 包）的安装与卸载由 <see cref="DriverPackageInstaller"/> 负责。两个变更操作都需要
-/// 管理员令牌，绝不抛出，失败经 <see cref="WinUsbDriverOperationResult"/> 返回。</para>
+/// releases that binding again. The product no longer installs vendor driver packages, so this is the only
+/// Windows driver mutation it performs. Both mutating operations require an administrator token, never
+/// throw, and report failures through <see cref="WinUsbDriverOperationResult"/>.
+/// <para>通过暂存生成的自签名 WinUSB 包并请求 PnP 绑定来接管设备，并在之后释放该绑定。产品不再安装厂商驱动包，
+/// 因此这是它唯一执行的 Windows 驱动变更。两个变更操作都需要管理员令牌，绝不抛出，失败经
+/// <see cref="WinUsbDriverOperationResult"/> 返回。</para>
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WinUsbDriverInstaller
@@ -130,6 +130,18 @@ public sealed class WinUsbDriverInstaller
     /// <summary>The kernel service name of the in-box WinUSB driver the takeover package binds.
     /// <para>接管包所绑定的系统内置 WinUSB 驱动内核服务名。</para></summary>
     private const string WinUsbService = "WinUSB";
+
+    /// <summary>The upper bound on the bytes read from one staged INF while checking its provider.
+    /// <para>检查暂存 INF 提供者时读取的字节上限。</para></summary>
+    private const int MaximumInfBytes = 512 * 1024;
+
+    /// <summary>The upper bound on the lines parsed from one staged INF.
+    /// <para>单个暂存 INF 解析的行数上限。</para></summary>
+    private const int MaximumInfLines = 64 * 1024;
+
+    /// <summary>The upper bound on the keys kept per INF section.
+    /// <para>每个 INF 段保留的键数上限。</para></summary>
+    private const int MaximumInfKeys = 4096;
 
     /// <summary>The upper bound the takeover install waits for the observed binding to switch.
     /// <para>接管安装等待观测绑定切换的上界。</para></summary>
@@ -531,10 +543,8 @@ public sealed class WinUsbDriverInstaller
         }
 
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "inf", infName!);
-        if (!File.Exists(path) || !DriverPackageInfReader.TryReadFile(path, out var metadata) ||
-            metadata is null ||
-            !string.Equals(metadata.Provider, WinUsbSelfSignedDriverPackage.ProviderName,
-                StringComparison.OrdinalIgnoreCase))
+        if (!File.Exists(path) || !TryReadInfProvider(path, out var provider) ||
+            !string.Equals(provider, WinUsbSelfSignedDriverPackage.ProviderName, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -684,8 +694,8 @@ public sealed class WinUsbDriverInstaller
                 break;
             }
 
-            if (!DriverPackageInfReader.TryReadFile(path, out var metadata) || metadata is null ||
-                !string.Equals(metadata.Provider, WinUsbSelfSignedDriverPackage.ProviderName,
+            if (!TryReadInfProvider(path, out var provider) ||
+                !string.Equals(provider, WinUsbSelfSignedDriverPackage.ProviderName,
                     StringComparison.OrdinalIgnoreCase))
             {
                 continue;
@@ -702,6 +712,131 @@ public sealed class WinUsbDriverInstaller
 
         return removed;
     }
+
+    /// <summary>
+    /// Reads the <c>Provider</c> a staged INF declares, so an OEM INF slot can be attributed to this
+    /// application's takeover package instead of whatever provider now owns a reused <c>oemN.inf</c> name. The
+    /// text is decoded from its byte order mark (UTF-16LE, UTF-8, or ANSI), the read is bounded, and
+    /// <c>%Provider%</c> tokens resolve through the INF's own <c>[Strings]</c> section.
+    /// <para>读取暂存 INF 声明的 <c>Provider</c>，使一个 OEM INF 槽位能归因到本应用的接管包，而不是复用
+    /// <c>oemN.inf</c> 名字的其它提供者。文本按字节序标记（UTF-16LE、UTF-8 或 ANSI）解码，读取有上限，
+    /// <c>%Provider%</c> 记号经该 INF 自带的 <c>[Strings]</c> 段解析。</para>
+    /// </summary>
+    /// <param name="infPath">Absolute INF path. <para>INF 绝对路径。</para></param>
+    /// <param name="provider">The resolved provider, or <see langword="null"/> on failure.
+    /// <para>解析出的提供者；失败时为 <see langword="null"/>。</para></param>
+    /// <returns><see langword="true"/> when a non-empty provider was resolved.
+    /// <para>解析出非空提供者时为 <see langword="true"/>。</para></returns>
+    private static bool TryReadInfProvider(string infPath, out string? provider)
+    {
+        provider = null;
+        try
+        {
+            using var stream = new FileStream(infPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (stream.Length is <= 0 or > MaximumInfBytes)
+            {
+                return false;
+            }
+
+            var buffer = new byte[stream.Length];
+            stream.ReadExactly(buffer);
+            return TryReadInfProvider(buffer, out provider);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryReadInfProvider(ReadOnlySpan<byte> inf, out string? provider)
+    {
+        provider = null;
+        var version = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string? section = null;
+        var lines = 0;
+        foreach (var rawLine in DecodeInfText(inf).Split('\n'))
+        {
+            if (++lines > MaximumInfLines)
+            {
+                break;
+            }
+
+            var line = rawLine.TrimEnd('\r').Trim();
+            if (line.Length == 0 || line.StartsWith(';'))
+            {
+                continue;
+            }
+
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                section = line[1..^1].Trim();
+                continue;
+            }
+
+            if (section is null ||
+                !(section.Equals("Version", StringComparison.OrdinalIgnoreCase) ||
+                  section.Equals("Strings", StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            var separator = line.IndexOf('=', StringComparison.Ordinal);
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            var target = section.Equals("Version", StringComparison.OrdinalIgnoreCase) ? version : strings;
+            if (target.Count >= MaximumInfKeys)
+            {
+                continue;
+            }
+
+            target.TryAdd(line[..separator].Trim(), UnquoteInfValue(line[(separator + 1)..].Trim()));
+        }
+
+        if (!version.TryGetValue("Provider", out var declared))
+        {
+            return false;
+        }
+
+        provider = ResolveInfString(declared, strings);
+        return !string.IsNullOrWhiteSpace(provider);
+    }
+
+    private static string DecodeInfText(ReadOnlySpan<byte> inf)
+    {
+        if (inf.Length >= 2 && inf[0] == 0xFF && inf[1] == 0xFE)
+        {
+            return Encoding.Unicode.GetString(inf[2..]);
+        }
+
+        if (inf.Length >= 3 && inf[0] == 0xEF && inf[1] == 0xBB && inf[2] == 0xBF)
+        {
+            return Encoding.UTF8.GetString(inf[3..]);
+        }
+
+        return Encoding.Latin1.GetString(inf);
+    }
+
+    private static string ResolveInfString(string value, Dictionary<string, string> strings)
+    {
+        var trimmed = value.Trim();
+        if (trimmed.Length < 3 || !trimmed.StartsWith('%') || !trimmed.EndsWith('%'))
+        {
+            return trimmed;
+        }
+
+        var key = trimmed[1..^1].Trim();
+        return strings.TryGetValue(key, out var resolved) ? resolved.Trim() : string.Empty;
+    }
+
+    private static string UnquoteInfValue(string value)
+        => value.Length >= 2 && value.StartsWith('"') && value.EndsWith('"')
+            ? value[1..^1].Trim()
+            : value;
 
     /// <summary>
     /// Formats a caught exception for a result message, keeping the exception type so a native boundary

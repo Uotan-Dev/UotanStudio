@@ -4,97 +4,72 @@
     <RootNamespace>UotanStudio.Assets</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- 版本库内保存字体帧与 firmware/magic 生成帧；鸿蒙设备库、delivery 更新器与可选 scrcpy 由远程资源仓库
+         uotan-dev/uotanstudio.assets 提供，构建前必须先展开到本缓存目录，再由下面的 EmbeddedResource 嵌入。
+         属性可整体覆盖（-p:EmbeddedAssetsRoot=...），以便用非 main 引用或别的检出做一次构建。
+         The font frames and the firmware/magic rule frame stay in the repository. The HarmonyOS device libraries,
+         the delivery updater and the optional scrcpy server come from the remote asset repository, so they must be
+         materialized into this cache before the build embeds them. The property is overridable with -p. -->
+    <EmbeddedAssetsRoot Condition="'$(EmbeddedAssetsRoot)' == ''">$(MSBuildProjectDirectory)\obj\embedded-assets\main</EmbeddedAssetsRoot>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
+    <ProjectReference Include="..\UotanStudio.Net\UotanStudio.Net.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 每个 bundle 一组内嵌项。压缩帧路径恒为 Assets/<bundle>/<path>.zst，逻辑资源名恒为
-         assets/<bundle>/<path>.zst，所以名字必须写成 %(Filename)%(Extension)：%(Filename) 只保留到最后一个点之前，
-         单用它会把 .zst 后缀丢掉。WithCulture=false 防止文件名被 AssignCulture 当成区域资源而生成
-         satellite assembly。 -->
+    <!-- 每个 bundle 一组内嵌项。仓库内保存字体帧与 firmware/magic 生成帧，其余 bundle 的帧都在 prepare 缓存里，
+         因此这里的 Include 要么指向仓库内的 Assets\<bundle>\*.zst，要么指向 $(EmbeddedAssetsRoot)\frames\<bundle>\*.zst。
+         逻辑资源名恒为 assets/<bundle>/<path>.zst，所以名字必须写成 %(Filename)%(Extension)：%(Filename) 只保留到
+         最后一个点之前，单用它会把 .zst 后缀丢掉。WithCulture=false 防止文件名被 AssignCulture 当成区域资源而生成
+         satellite assembly。The repository stores the font frames and the generated firmware/magic rule frame; every
+         other bundle is embedded from the prepare cache below $(EmbeddedAssetsRoot)\frames\<bundle>. -->
     <EmbeddedResource Include="Assets\fonts\*.zst">
       <LogicalName>assets/fonts/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\ohos\device\*.zst">
-      <LogicalName>assets/ohos/device/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <!-- 厂商驱动包只在 Windows 目标里嵌入：没有 RID（本地 dotnet build 与测试宿主）时保留，显式指定非 Windows
-       RID（linux-*、osx-*、linux-musl-*）时整块排除，发布包不再背上用不到的 INF/CAT/SYS。清单里的驱动行在
-       缺少帧时按“未随包”处理，因此 AssetBundle.IsPresent 为 false，驱动目录条目也报不可用。
-       Vendor driver packages are embedded only for Windows targets: a build without a RID (local
-       dotnet build and the test host) keeps them, while an explicit non-Windows RID excludes the whole
-       block so the publish output does not carry INF/CAT/SYS payloads it can never stage. -->
-  <ItemGroup Condition="'$(RuntimeIdentifier)' == '' or $(RuntimeIdentifier.StartsWith('win'))">
-    <EmbeddedResource Include="Assets\drivers\rockusb\*.zst">
-      <LogicalName>assets/drivers/rockusb/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\mediatek-vcom\*.zst">
-      <LogicalName>assets/drivers/mediatek-vcom/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\mediatek-full\*.zst">
-      <LogicalName>assets/drivers/mediatek-full/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\google-usb\*.zst">
-      <LogicalName>assets/drivers/google-usb/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\rockchip-adb\*.zst">
-      <LogicalName>assets/drivers/rockchip-adb/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\qualcomm-qud\*.zst">
-      <LogicalName>assets/drivers/qualcomm-qud/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\unisoc-spreadtrum\*.zst">
-      <LogicalName>assets/drivers/unisoc-spreadtrum/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Assets\drivers\winusb-coinstaller\*.zst">
-      <LogicalName>assets/drivers/winusb-coinstaller/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Assets\delivery\*.zst">
-      <LogicalName>assets/delivery/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
     <EmbeddedResource Include="Assets\firmware\magic\*.zst">
       <LogicalName>assets/firmware/magic/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
-    <EmbeddedResource Include="Assets\scrcpy\*.zst">
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\ohos\device\*.zst">
+      <LogicalName>assets/ohos/device/%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\delivery\*.zst">
+      <LogicalName>assets/delivery/%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\scrcpy\*.zst">
       <LogicalName>assets/scrcpy/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
-    <EmbeddedResource Include="Assets\manifest.tsv">
+    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\manifest.tsv">
       <LogicalName>assets/manifest.tsv</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
   </ItemGroup>
 
-  <!-- 粗粒度门禁：清单或全部压缩帧缺失时构建失败。清单与帧的逐行双射由 tools/compress-embedded-assets.cs
-       的 check 模式与新项目的清单测试守护，因为 UotanStudio.Firmware.MagicGen 依赖本工程可构建才能重新生成
-       firmware/magic 的帧。 -->
+  <!-- 粗粒度门禁：缓存清单或全部缓存帧缺失时构建失败，并给出重新展开缓存的命令。版本库不再保存远程负载，
+       因此没有 prepare 缓存的干净检出会先停在这里，而不是悄悄产出一个缺资源的程序集。清单与帧的逐行双射由
+       tools/prepare-embedded-assets.cs 的 check 模式与清单测试守护。
+       Coarse gate: fail the build when the cached manifest or every cached frame is missing, and print the command
+       that repopulates the cache. The repository no longer stores the remote payloads, so a clean checkout without a
+       prepared cache stops here instead of silently producing an assembly with missing assets. -->
   <Target Name="ValidateBundledAssets" BeforeTargets="PrepareForBuild">
     <ItemGroup>
-      <_AssetFrame Include="Assets\**\*.zst" />
+      <_EmbeddedAssetFrame Include="$(EmbeddedAssetsRoot)\frames\**\*.zst" />
     </ItemGroup>
-    <Error Condition="!Exists('$(MSBuildProjectDirectory)/Assets/manifest.tsv') or '@(_AssetFrame)' == ''"
-           Text="Missing Assets/manifest.tsv or every zstd frame under UotanStudio.Assets/Assets. Run 'dotnet run tools/compress-embedded-assets.cs' to regenerate them." />
+    <Error Condition="!Exists('$(EmbeddedAssetsRoot)/manifest.tsv') or '@(_EmbeddedAssetFrame)' == ''"
+           Text="Missing '$(EmbeddedAssetsRoot)/manifest.tsv' or every zstd frame under '$(EmbeddedAssetsRoot)/frames'. The ohos/device, delivery and optional scrcpy payloads are served by the remote asset repository instead of this checkout: materialize them with 'dotnet run tools/prepare-embedded-assets.cs -- --source &lt;asset-repository-checkout&gt;' (drop --source to synchronize online), or point -p:EmbeddedAssetsRoot at an existing cache." />
   </Target>
 
 </Project>

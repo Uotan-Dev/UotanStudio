@@ -7,9 +7,9 @@ using UotanStudio.Services.Toolbox;
 namespace UotanStudio.ViewModels.Settings;
 
 /// <summary>
-/// One row of the toolbox card: an embedded asset bundle, a vendor driver package, a rebuildable download cache, or a
-/// root patch package that was downloaded from a root project's releases.
-/// <para>工具箱卡片的一行：内嵌资源包、厂商驱动包、可重建下载缓存，或从 root 项目 Release 下载的补丁包。</para>
+/// One row of the toolbox card: an embedded asset bundle, the Linux udev rule, a rebuildable download cache, or a root
+/// patch package that was downloaded from a root project's releases.
+/// <para>工具箱卡片的一行：内嵌资源包、Linux udev 规则、可重建下载缓存，或从 root 项目 Release 下载的补丁包。</para>
 /// </summary>
 public sealed partial class ToolboxContentItem : ObservableObject
 {
@@ -24,7 +24,7 @@ public sealed partial class ToolboxContentItem : ObservableObject
 
         ExportCommand = new RelayCommand(
             () => export(this),
-            () => row.Kind is ToolboxContentKind.EmbeddedBundle or ToolboxContentKind.DriverPackage);
+            () => row.Kind is ToolboxContentKind.EmbeddedBundle);
         InstallCommand = new RelayCommand(() => install?.Invoke(this), () => install is not null && row.CanInstall);
 
         Entries = row.Entries is { Count: > 0 } entries
@@ -34,14 +34,13 @@ public sealed partial class ToolboxContentItem : ObservableObject
                 .ToArray()
             : [];
 
-        IsDriverRow = row.Kind == ToolboxContentKind.DriverPackage;
         IsUdevRuleRow = row.Kind == ToolboxContentKind.UdevRule;
     }
 
     internal ToolboxContentRow Row => _row;
 
-    /// <summary>Gets the bundle key, cache role, driver package id or root project key backing this row.
-    /// <para>获取该行背后的资源包键、缓存角色、驱动包标识或 root 项目键。</para>
+    /// <summary>Gets the bundle key, cache role or root project key backing this row.
+    /// <para>获取该行背后的资源包键、缓存角色或 root 项目键。</para>
     /// </summary>
     internal string Id => _row.Id;
 
@@ -55,8 +54,8 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <summary>Gets the localized description.<para>获取本地化的说明。</para></summary>
     public string Description => LanguageService.Instance.GetString(_row.DescriptionKey);
 
-    /// <summary>Gets whether the row is an embedded bundle rather than a cache, driver package or patch package.
-    /// <para>获取该行是否为内嵌资源包，而不是缓存、驱动包或补丁包。</para>
+    /// <summary>Gets whether the row is an embedded bundle rather than a cache or patch package.
+    /// <para>获取该行是否为内嵌资源包，而不是缓存或补丁包。</para>
     /// </summary>
     public bool IsEmbedded => _row.Kind == ToolboxContentKind.EmbeddedBundle;
 
@@ -64,11 +63,6 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <para>获取该行是否为可以清除的下载缓存。</para>
     /// </summary>
     public bool IsCache => _row.Kind == ToolboxContentKind.DownloadCache;
-
-    /// <summary>Gets whether the row describes a vendor driver package.
-    /// <para>获取该行是否描述厂商驱动包。</para>
-    /// </summary>
-    public bool IsDriver => _row.Kind == ToolboxContentKind.DriverPackage;
 
     /// <summary>Gets whether the row describes a downloaded root patch package.
     /// <para>获取该行是否描述已下载的 root 补丁包。</para>
@@ -79,9 +73,8 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <para>获取该行是否描述 Linux udev 规则文件。</para></summary>
     public bool IsUdevRule => _row.Kind == ToolboxContentKind.UdevRule;
 
-    /// <summary>Gets whether the payload is shipped with this build, which for a driver package means the embedded
-    /// INFs are present and Windows can stage them.
-    /// <para>获取该负载是否随本次构建分发；对驱动包而言即内嵌 INF 齐备且 Windows 能够暂存它。</para>
+    /// <summary>Gets whether the payload is shipped with this build.
+    /// <para>获取该负载是否随本次构建分发。</para>
     /// </summary>
     public bool IsShipped => _row.IsShipped;
 
@@ -134,33 +127,15 @@ public sealed partial class ToolboxContentItem : ObservableObject
         LanguageService.Instance.GetString("Toolbox_FileCount"), _row.FileCount);
 
     /// <summary>Gets the localized state of the row: decompressed or loading for the fonts and OpenHarmony bundles,
-    /// shipped or not shipped for ordinary bundles, installed, installable or unavailable for driver packages, and
-    /// cached or empty for download caches and patch folders.
-    /// <para>获取该行的本地化状态：字体与鸿蒙资源包为已解压、已加载或加载，普通资源包为随包与否，驱动包为已安装、
-    /// 可安装或不可用，下载缓存与补丁目录为已缓存或为空。</para>
+    /// shipped or not shipped for ordinary bundles, installed or installable for the udev rule, and cached or empty for
+    /// download caches and patch folders.
+    /// <para>获取该行的本地化状态：字体与鸿蒙资源包为已解压、已加载或加载，普通资源包为随包与否，udev 规则为已安装或
+    /// 可安装，下载缓存与补丁目录为已缓存或为空。</para>
     /// </summary>
     public string StateText
     {
         get
         {
-            if (IsDriver)
-            {
-                if (!_row.IsShipped)
-                {
-                    return _row.Detail is { Length: > 0 } reason
-                        ? FormatUnavailable(reason)
-                        : LanguageService.Instance.GetString("Toolbox_StateUnavailable");
-                }
-
-                if (_row.IsInstalled)
-                {
-                    return LanguageService.Instance.GetString("Toolbox_StateInstalled");
-                }
-
-                return LanguageService.Instance.GetString(
-                    _row.Detail is { Length: > 0 } ? "Toolbox_StateUnavailable" : "Toolbox_StateInstallable");
-            }
-
             if (IsUdevRule)
             {
                 return LanguageService.Instance.GetString(
@@ -186,26 +161,24 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// <summary>Gets whether the export action is offered for this row.
     /// <para>获取该行是否提供导出动作。</para>
     /// </summary>
-    public bool CanExport => _row.IsShipped && (IsEmbedded || IsDriver);
+    public bool CanExport => _row.IsShipped && IsEmbedded;
 
-    /// <summary>Gets whether the driver action is offered for this row.
-    /// <para>获取该行是否提供驱动动作。</para>
+    /// <summary>Gets whether the install/remove action is offered for this row.
+    /// <para>获取该行是否提供安装/移除动作。</para>
     /// </summary>
     public bool CanInstall => _row.CanInstall;
 
-    /// <summary>Gets whether the driver package is already staged, which turns the action into a removal.
-    /// <para>获取该驱动包是否已暂存，此时动作变为移除。</para>
+    /// <summary>Gets whether the udev rule is already installed, which turns the action into a removal.
+    /// <para>获取 udev 规则是否已安装，此时动作变为移除。</para>
     /// </summary>
     public bool IsInstalled => _row.IsInstalled;
 
-    /// <summary>Gets the localized label of the driver action, which reads as removal once the package is staged.
-    /// Both labels come from the same key family so the pair stays aligned in every language.
-    /// <para>获取驱动动作的本地化标签；包已暂存时读作移除。两个标签取自同一组键，使这对文案在任何语言下都保持对齐。</para>
+    /// <summary>Gets the localized label of the install/remove action, which reads as removal once the udev rule is
+    /// installed.
+    /// <para>获取安装/移除动作的本地化标签；udev 规则已安装时读作移除。</para>
     /// </summary>
     public string InstallActionText => LanguageService.Instance.GetString(
-        IsUdevRule
-            ? (_row.IsInstalled ? "Toolbox_UdevRemove" : "Toolbox_UdevInstall")
-            : (_row.IsInstalled ? "Toolbox_DriverUninstall" : "Toolbox_DriverInstall"));
+        _row.IsInstalled ? "Toolbox_UdevRemove" : "Toolbox_UdevInstall");
 
     /// <summary>Gets the command that deletes this row's derived cache.
     /// <para>获取删除该行派生缓存的命令。</para>
@@ -217,16 +190,10 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// </summary>
     public IRelayCommand ExportCommand { get; }
 
-    /// <summary>Gets the command that stages or removes this driver package in the Windows driver store.
-    /// <para>获取在 Windows 驱动仓库中暂存或移除该驱动包的命令。</para>
+    /// <summary>Gets the command that installs or removes the Linux udev rule.
+    /// <para>获取安装或移除 Linux udev 规则的命令。</para>
     /// </summary>
     public IRelayCommand InstallCommand { get; }
-
-    /// <summary>Gets whether this row may render the driver action at all. Only driver rows do; every other kind hides
-    /// the button instead of disabling it.
-    /// <para>获取该行是否可以渲染驱动动作。只有驱动行可以；其它类别隐藏按钮而不是禁用它。</para>
-    /// </summary>
-    public bool IsDriverRow { get; }
 
     /// <summary>Gets whether this row describes the Linux udev rule and renders the install/remove rule button.
     /// <para>获取该行是否描述 Linux udev 规则并渲染安装/移除规则按钮。</para></summary>
@@ -234,7 +201,7 @@ public sealed partial class ToolboxContentItem : ObservableObject
 
     /// <summary>Gets whether this row renders the shared install/remove action button.
     /// <para>获取该行是否渲染共用的安装/移除动作按钮。</para></summary>
-    public bool IsActionRow => IsDriverRow || IsUdevRuleRow;
+    public bool IsActionRow => IsUdevRuleRow;
 
     /// <summary>Gets whether the row offers the expander that reveals each downloaded version and its path.
     /// <para>获取该行是否提供展开箭头，用以显示每个已下载版本及其路径。</para>
@@ -281,15 +248,6 @@ public sealed partial class ToolboxContentItem : ObservableObject
         OnPropertyChanged(nameof(StateText));
         OnPropertyChanged(nameof(InstallActionText));
         OnPropertyChanged(nameof(EntryCountText));
-    }
-
-    private static string FormatUnavailable(string reasonKey)
-    {
-        var key = "Toolbox_Unavailable" + reasonKey;
-        var text = LanguageService.Instance.GetString(key);
-        return string.Equals(text, key, StringComparison.Ordinal)
-            ? LanguageService.Instance.GetString("Toolbox_StateUnavailable")
-            : text;
     }
 
     private static string FormatBytes(long bytes) => SettingsViewModel.FormatByteSize(bytes);

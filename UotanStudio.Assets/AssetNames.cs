@@ -18,25 +18,6 @@ public static class AssetNames
         /// <para>OpenHarmony UI Test 采集库与控制代理。</para></summary>
         public const string OhosDevice = "ohos/device";
 
-        /// <summary>Vendor Rockusb driver package. <para>厂商 Rockusb 驱动包。</para></summary>
-        public const string RockusbDriver = "drivers/rockusb";
-        /// <summary>MediaTek USB VCOM driver package. <para>联发科 USB VCOM 驱动包。</para></summary>
-        public const string MediaTekVcomDriver = "drivers/mediatek-vcom";
-        /// <summary>MediaTek USB full driver package. <para>联发科 USB 全量驱动包。</para></summary>
-        public const string MediaTekFullDriver = "drivers/mediatek-full";
-        /// <summary>Google USB driver package. <para>Google USB 驱动包。</para></summary>
-        public const string GoogleUsbDriver = "drivers/google-usb";
-        /// <summary>Rockchip ADB driver package. <para>瑞芯微 ADB 驱动包。</para></summary>
-        public const string RockchipAdbDriver = "drivers/rockchip-adb";
-        /// <summary>Qualcomm QUD driver package. <para>高通 QUD 驱动包。</para></summary>
-        public const string QualcommQudDriver = "drivers/qualcomm-qud";
-        /// <summary>UNISOC (Spreadtrum) USB serial, ADB and modem driver package.
-        /// <para>紫光展锐 USB 串口、ADB 与调制解调器驱动包。</para></summary>
-        public const string UnisocSpreadtrumDriver = "drivers/unisoc-spreadtrum";
-        /// <summary>amd64 coinstallers shared by every INF that binds WinUSB.
-        /// <para>每个绑定 WinUSB 的 INF 共用的 amd64 coinstaller。</para></summary>
-        public const string WinUsbCoinstaller = "drivers/winusb-coinstaller";
-
         /// <summary>Native arm64 Edify updater. <para>原生 arm64 Edify 更新器。</para></summary>
         public const string DeliveryUpdater = "delivery";
 

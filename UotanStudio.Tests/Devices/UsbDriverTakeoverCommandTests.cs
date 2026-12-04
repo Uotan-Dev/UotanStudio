@@ -20,12 +20,12 @@ public sealed class UsbDriverTakeoverCommandTests
     }
 
     [Fact]
-    public void IsRequested_PackageSwitches_AreTrue()
+    public void IsRequested_RemovedPackageSwitches_AreFalse()
     {
-        Assert.True(UsbDriverElevatedCommand.IsRequested(
-            [UsbDriverElevatedCommand.PackageInstallSwitch, "mediatek-vcom"]));
-        Assert.True(UsbDriverElevatedCommand.IsRequested(
-            [UsbDriverElevatedCommand.PackageUninstallSwitch, "mediatek-vcom"]));
+        Assert.False(UsbDriverElevatedCommand.IsRequested(
+            ["--usb-driver-package-install", "mediatek-vcom"]));
+        Assert.False(UsbDriverElevatedCommand.IsRequested(
+            ["--usb-driver-package-uninstall", "mediatek-vcom"]));
     }
 
     [Fact]

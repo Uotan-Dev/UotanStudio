@@ -1,47 +1,36 @@
-using UotanStudio.Assets;
 using UotanStudio.Services.Toolbox;
 using Xunit;
 
 namespace UotanStudio.Tests.Services;
 
 /// <summary>
-/// Verifies that the settings toolbox shows only the platform's driver-management content: Windows keeps the
-/// staged-driver rows and the WinUSB coinstaller bundle, while Linux and macOS hide both and Linux alone adds the
-/// single udev rule row.
-/// <para>验证设置页工具箱只呈现本平台的驱动管理内容：Windows 保留驱动暂存行与 WinUSB coinstaller 包；Linux
-/// 与 macOS 隐藏二者，且仅 Linux 增加唯一的 udev 规则行。</para>
+/// Verifies that the settings toolbox no longer offers vendor driver packages on any platform: only the Linux build
+/// adds the single udev rule row, and no platform surfaces a driver bundle row.
+/// <para>验证设置页工具箱在任何平台都不再提供厂商驱动包：只有 Linux 构建增加唯一的 udev 规则行，任何平台都不再出现
+/// 驱动资源包行。</para>
 /// </summary>
 public sealed class ToolboxPlatformVisibilityTests
 {
     [Fact]
-    public void Enumerate_FiltersDriverContentByPlatform()
+    public void Enumerate_DriverBundlesAreGoneOnEveryPlatform()
     {
         var rows = ToolboxContentService.Enumerate();
-        var driverRows = rows.Where(row => row.Kind == ToolboxContentKind.DriverPackage).ToList();
         var udevRows = rows.Where(row => row.Kind == ToolboxContentKind.UdevRule).ToList();
-        var coinstallerRow = rows.Any(row =>
-            string.Equals(row.Id, AssetNames.Bundles.WinUsbCoinstaller, StringComparison.Ordinal));
+        var driverBundleRows = rows
+            .Where(row => row.Id.StartsWith("drivers/", StringComparison.Ordinal))
+            .ToList();
 
-        if (OperatingSystem.IsWindows())
+        Assert.Empty(driverBundleRows);
+
+        if (OperatingSystem.IsLinux())
         {
-            Assert.NotEmpty(driverRows);
-            Assert.Empty(udevRows);
-            Assert.True(coinstallerRow);
+            Assert.Single(udevRows);
+            Assert.True(udevRows[0].IsShipped);
+            Assert.True(udevRows[0].CanInstall);
         }
         else
         {
-            Assert.Empty(driverRows);
-            Assert.False(coinstallerRow);
-            if (OperatingSystem.IsLinux())
-            {
-                Assert.Single(udevRows);
-                Assert.True(udevRows[0].IsShipped);
-                Assert.True(udevRows[0].CanInstall);
-            }
-            else
-            {
-                Assert.Empty(udevRows);
-            }
+            Assert.Empty(udevRows);
         }
     }
 }

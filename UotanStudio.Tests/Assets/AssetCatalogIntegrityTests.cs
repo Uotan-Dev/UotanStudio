@@ -14,6 +14,8 @@ namespace UotanStudio.Tests.Assets;
 /// </summary>
 public class AssetCatalogIntegrityTests
 {
+    private const int ShippedEntryCount = 25;
+
     [Fact]
     public void Bundles_PresentEntries_DecodeToDeclaredLengthAndDigest()
     {
@@ -39,58 +41,34 @@ public class AssetCatalogIntegrityTests
     }
 
     [Fact]
-    public void OhosDevice_ShippedBundle_DeclaresFifteenDeviceLibraries()
+    public void Bundles_ShippedCatalog_DeclaresTheFontBundleAndTheRemoteBundles()
+    {
+        var present = AssetCatalog.Bundles.Where(static bundle => bundle.IsPresent).ToArray();
+
+        string[] keys =
+        [
+            AssetNames.Bundles.Fonts,
+            AssetNames.Bundles.OhosDevice,
+            AssetNames.Bundles.DeliveryUpdater,
+            AssetNames.Bundles.MagicRules,
+        ];
+
+        Assert.Equal(
+            keys.Order(StringComparer.Ordinal).ToArray(),
+            present.Select(static bundle => bundle.Key).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(ShippedEntryCount, present.Sum(static bundle => bundle.Entries.Count));
+        Assert.False(AssetCatalog.ScrcpyServer.IsPresent);
+    }
+    [Fact]
+    public void OhosDevice_ShippedBundle_DeclaresTwentyDeviceLibraries()
     {
         var bundle = AssetCatalog.OhosDevice;
 
         Assert.True(bundle.IsPresent);
         Assert.Equal(AssetNames.Bundles.OhosDevice, bundle.Key);
-        Assert.Equal(15, bundle.Entries.Count);
+        Assert.Equal(20, bundle.Entries.Count);
         var entry = bundle["libscrcpy_server0.z.so"];
         Assert.Equal(entry.Sha256, Sha256.ComputeHexLower(AssetStore.Read(entry)));
-    }
-
-    [Fact]
-    public void RockusbDriver_ShippedBundle_DeclaresCatInfAndSysFiles()
-    {
-        var bundle = AssetCatalog.RockusbDriver;
-        string[] names = ["rockusb.cat", "rockusb.inf", "rockusb.sys"];
-
-        Assert.True(bundle.IsPresent);
-        foreach (var name in names)
-        {
-            var entry = bundle[name];
-            var payload = AssetStore.Read(entry);
-            Assert.Equal(entry.Length, payload.LongLength);
-            Assert.Equal(entry.Sha256, Sha256.ComputeHexLower(payload));
-        }
-    }
-
-    [Fact]
-    public void WinUsbCoinstaller_ShippedBundle_DeclaresTheTwoAmd64Coinstallers()
-    {
-        var bundle = AssetCatalog.WinUsbCoinstaller;
-        string[] names = ["amd64__WdfCoInstaller01009.dll", "amd64__winusbcoinstaller2.dll"];
-
-        Assert.True(bundle.IsPresent);
-        Assert.Equal(2, bundle.Entries.Count);
-        foreach (var name in names)
-        {
-            var entry = bundle[name];
-            var payload = AssetStore.Read(entry);
-            Assert.Equal(entry.Length, payload.LongLength);
-            Assert.Equal(entry.Sha256, Sha256.ComputeHexLower(payload));
-        }
-    }
-
-    [Fact]
-    public void AdbDriverBundles_DoNotDuplicateTheSharedCoinstallerPayloads()
-    {
-        foreach (var bundle in new[] { AssetCatalog.GoogleUsbDriver, AssetCatalog.RockchipAdbDriver })
-        {
-            Assert.DoesNotContain(bundle.Entries,
-                static entry => entry.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
-        }
     }
 
     [Fact]

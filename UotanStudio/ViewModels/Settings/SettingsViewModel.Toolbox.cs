@@ -3,7 +3,6 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
-using UotanStudio.Comm.Transports.Usb.Drivers;
 using UotanStudio.Hash.Simd;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -14,8 +13,8 @@ using UotanStudio.Services.Ui;
 namespace UotanStudio.ViewModels.Settings;
 
 /// <summary>
-/// Toolbox, hardware acceleration and driver installation sections of the settings page.
-/// <para>设置页的工具箱、硬件加速与驱动安装区域。</para>
+/// Toolbox and hardware acceleration sections of the settings page.
+/// <para>设置页的工具箱与硬件加速区域。</para>
 /// </summary>
 /// <remarks>
 /// The toolbox rows are rebuilt on demand rather than observed, because every size is a directory walk: the card
@@ -27,15 +26,15 @@ namespace UotanStudio.ViewModels.Settings;
 public partial class SettingsViewModel
 {
     /// <summary>
-    /// Gets the toolbox rows: embedded bundles with their driver packages, rebuildable download caches, and the
-    /// root patch packages already on disk.
-    /// <para>获取工具箱行：内嵌资源包及其驱动包、可重建下载缓存，以及磁盘上已有的 root 补丁包。</para>
+    /// Gets the toolbox rows: embedded bundles, the Linux udev rule, rebuildable download caches, and the root patch
+    /// packages already on disk.
+    /// <para>获取工具箱行：内嵌资源包、Linux udev 规则、可重建下载缓存，以及磁盘上已有的 root 补丁包。</para>
     /// </summary>
     public ObservableCollection<ToolboxContentItem> ToolboxItems { get; } = [];
 
     /// <summary>
-    /// Gets the embedded toolbox rows (embedded asset bundles and vendor driver packages).
-    /// <para>获取内嵌工具箱行（内嵌资源包与厂商驱动包）。</para>
+    /// Gets the non-cache toolbox rows (embedded asset bundles and the Linux udev rule).
+    /// <para>获取非缓存工具箱行（内嵌资源包与 Linux udev 规则）。</para>
     /// </summary>
     public ObservableCollection<ToolboxContentItem> EmbeddedToolboxItems { get; } = [];
 
@@ -100,8 +99,8 @@ public partial class SettingsViewModel
     }
 
     /// <summary>
-    /// Rebuilds the toolbox and driver rows from their sources.
-    /// <para>从各自的来源重建工具箱行与驱动行。</para>
+    /// Rebuilds the toolbox rows from their sources.
+    /// <para>从各自的来源重建工具箱行。</para>
     /// </summary>
     [RelayCommand]
     private async Task RefreshToolboxAsync()
@@ -143,9 +142,6 @@ public partial class SettingsViewModel
         {
             var item = row.Kind switch
             {
-                ToolboxContentKind.DriverPackage => new ToolboxContentItem(row, IgnoreToolboxAction,
-                    target => RunToolboxAction(ExportToolboxBundle, target),
-                    target => RunToolboxAction(ToggleDriverPackage, target)),
                 ToolboxContentKind.UdevRule => new ToolboxContentItem(row, IgnoreToolboxAction,
                     IgnoreToolboxAction,
                     target => RunToolboxAction(ToggleUdevRule, target)),
@@ -293,109 +289,6 @@ public partial class SettingsViewModel
     }
 
     /// <summary>
-    /// Installs or removes one vendor driver package, following the state the row currently reports.
-    /// <para>按该行当前报告的状态安装或移除一个厂商驱动包。</para>
-    /// </summary>
-    /// <param name="item">The driver package row to toggle.<para>要切换的驱动包行。</para></param>
-    private Task ToggleDriverPackage(ToolboxContentItem item)
-        => item.IsInstalled ? UninstallDriverPackage(item) : InstallDriverPackage(item);
-
-    /// <summary>
-    /// Stages one vendor driver package into the Windows driver store, elevating through the shared driver service.
-    /// <para>通过共用的驱动服务（必要时提权）把一个厂商驱动包暂存到 Windows 驱动仓库。</para>
-    /// </summary>
-    /// <param name="item">The driver package row to install.<para>要安装的驱动包行。</para></param>
-    private async Task InstallDriverPackage(ToolboxContentItem item)
-    {
-        if (!item.IsDriver || !item.IsShipped)
-        {
-            return;
-        }
-
-        var language = LanguageService.Instance;
-        var owner = DialogService.GetOwnerWindow();
-        if (owner is null || !await DialogService.ConfirmAsync(
-                owner,
-                language.GetString("Settings_DriverInstallTitle"),
-                string.Format(language.GetString("Settings_DriverInstallMessage"), item.DisplayName),
-                language.GetString("Settings_DriverInstallConfirm")))
-        {
-            return;
-        }
-
-        try
-        {
-            var result = await Task.Run(() => StageDriverPackage(item.Id));
-            var (key, isError) = result.Status switch
-            {
-                WinUsbDriverOperationStatus.Succeeded => ("Settings_DriverInstallSucceeded", false),
-                WinUsbDriverOperationStatus.ElevationRequired => ("Settings_DriverInstallElevation", true),
-                _ => ("Settings_DriverInstallFailed", true),
-            };
-            var detail = result.Status == WinUsbDriverOperationStatus.Succeeded
-                ? string.Empty
-                : " " + (result.Message ?? string.Empty);
-            SetToolboxStatus(string.Format(language.GetString(key), item.DisplayName) + detail, isError);
-        }
-        catch (Exception ex)
-        {
-            SetToolboxStatus(string.Format(
-                    language.GetString("Settings_DriverInstallFailed"), item.DisplayName) + " " + UserError.Describe(ex),
-                isError: true);
-        }
-    }
-
-    /// <summary>
-    /// Removes one vendor driver package from the Windows driver store, elevating through the shared driver service.
-    /// The embedded payload stays in the build, so the row turns back into an install action afterwards.
-    /// <para>通过共用的驱动服务（必要时提权）从 Windows 驱动仓库中移除一个厂商驱动包。内嵌负载仍留在构建中，
-    /// 因此该行随后会变回安装动作。</para>
-    /// </summary>
-    /// <param name="item">The driver package row to remove.<para>要移除的驱动包行。</para></param>
-    private async Task UninstallDriverPackage(ToolboxContentItem item)
-    {
-        if (!item.IsDriver || !item.IsInstalled)
-        {
-            return;
-        }
-
-        var language = LanguageService.Instance;
-        var owner = DialogService.GetOwnerWindow();
-        if (owner is null || !await DialogService.ConfirmAsync(
-                owner,
-                language.GetString("Settings_DriverUninstallTitle"),
-                string.Format(language.GetString("Settings_DriverUninstallMessage"), item.DisplayName),
-                language.GetString("Settings_DriverUninstallConfirm")))
-        {
-            return;
-        }
-
-        try
-        {
-            var result = await Task.Run(() => RemoveDriverPackage(item.Id));
-            var (key, isError) = result.Status switch
-            {
-                WinUsbDriverOperationStatus.Succeeded => ("Settings_DriverUninstallSucceeded", false),
-                WinUsbDriverOperationStatus.ElevationRequired => ("Settings_DriverInstallElevation", true),
-                _ => ("Settings_DriverUninstallFailed", true),
-            };
-            var detail = result.Status == WinUsbDriverOperationStatus.Succeeded
-                ? string.Empty
-                : " " + (result.Message ?? string.Empty);
-            SetToolboxStatus(string.Format(language.GetString(key), item.DisplayName) + detail, isError);
-        }
-        catch (Exception ex)
-        {
-            SetToolboxStatus(string.Format(
-                    language.GetString("Settings_DriverUninstallFailed"), item.DisplayName) + " " +
-                UserError.Describe(ex),
-                isError: true);
-        }
-
-        await RebuildToolboxRowsAsync();
-    }
-
-    /// <summary>
     /// Installs or removes the Linux udev rule, following the state the row currently reports.
     /// <para>按该行当前报告的状态安装或移除 Linux udev 规则。</para>
     /// </summary>
@@ -528,43 +421,6 @@ public partial class SettingsViewModel
         }
     }
 
-    /// <summary>Stages one vendor driver package through the shared driver service.
-    /// <para>通过共用的驱动服务暂存一个厂商驱动包。</para>
-    /// </summary>
-    /// <param name="packageId">Driver package id from the catalog.<para>目录中的驱动包标识。</para></param>
-    /// <returns>The outcome category and the optional service message.
-    /// <para>结果类别与可选的服务消息。</para></returns>
-    /// <remarks>Returns <see cref="WinUsbDriverOperationStatus.ElevationRequired"/> off Windows, where no driver store exists.
-    /// <para>非 Windows 平台没有驱动仓库，直接返回 <see cref="WinUsbDriverOperationStatus.ElevationRequired"/>。</para></remarks>
-    private static (WinUsbDriverOperationStatus Status, string? Message) StageDriverPackage(string packageId)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return (WinUsbDriverOperationStatus.ElevationRequired, null);
-        }
-
-        var result = UsbDriverConfigService.Default.InstallPackage(packageId);
-        return (result.Status, result.Message);
-    }
-
-    /// <summary>Removes one vendor driver package through the shared driver service.
-    /// <para>通过共用的驱动服务移除一个厂商驱动包。</para>
-    /// </summary>
-    /// <param name="packageId">Driver package id from the catalog.<para>目录中的驱动包标识。</para></param>
-    /// <returns>The outcome category and the optional service message.
-    /// <para>结果类别与可选的服务消息。</para></returns>
-    /// <remarks>Returns <see cref="WinUsbDriverOperationStatus.ElevationRequired"/> off Windows, where no driver store exists.
-    /// <para>非 Windows 平台没有驱动仓库，直接返回 <see cref="WinUsbDriverOperationStatus.ElevationRequired"/>。</para></remarks>
-    private static (WinUsbDriverOperationStatus Status, string? Message) RemoveDriverPackage(string packageId)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return (WinUsbDriverOperationStatus.ElevationRequired, null);
-        }
-
-        var result = UsbDriverConfigService.Default.UninstallPackage(packageId);
-        return (result.Status, result.Message);
-    }
     private void SetToolboxStatus(string text, bool isError)
     {
         ToolboxStatus = text;
