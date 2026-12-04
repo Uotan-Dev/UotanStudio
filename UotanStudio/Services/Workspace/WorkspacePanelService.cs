@@ -321,9 +321,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
             return;
         }
 
-        // A panel the dock is holding after a hide sits in the root's HiddenDockables and restoring it
-        // returns it to the pane it came from. A panel that was never hidden (or was closed from a
-        // floating window) has no such entry, so it goes back to its mounted host or registered tool dock.
         var mainRoot = FindRoot(factory, entry.RegisteredHost);
         if (factory.IsDockablePinned(entry.Dockable))
         {
@@ -831,8 +828,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
                 rightCol.CollapsedProportion = 0.15;
                 rightCol.IsEmpty = false;
 
-                // If Dock collapsed WorkspaceRightColumn earlier and promoted one of the right panes
-                // directly into mainLayout, replace that promoted slot in place with rightCol.
                 var promotedIdx = -1;
                 for (var i = mainDockables.Count - 1; i >= 0; i--)
                 {
@@ -893,7 +888,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
                         && rightDockables[1] is IProportionalDockSplitter
                         && ReferenceEquals(rightDockables[2], rightPane))
                     {
-                        // Already in canonical [top, splitter, bottom] layout.
                     }
                     else if (rightDockables.Count == 1 && ReferenceEquals(rightDockables[0], rightPaneTop))
                     {

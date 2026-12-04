@@ -218,10 +218,6 @@ public class SpacemiTCardImageWriterTests
             reread = GptReader.Read(read, 512, (ulong)((4L * 1024 * 1024 + 96L * 1024 + 34L * 512 + 4095) / 4096 * 4096 / 512), TestContext.Current.CancellationToken);
         }
 
-        // The type GUIDs mirror the vendor layout's own table: vendor-chosen types for the firmware slots, the
-        // standard EFI type for the system-boot partition, and the Linux data type as the fallback.
-        // 类型 GUID 仿照厂商布局自身的表：固件槽位用厂商选定类型，system-boot 分区用标准 EFI 类型，回退为
-        // Linux 数据类型。
         Assert.Equal(3, reread.Partitions.Count);
         Assert.Equal(new("64C85018-D1B1-48BF-8D09-76A005AB67CC"), reread.FindPartition("env").TypeId);
         Assert.Equal(EfiSystemGuid, reread.FindPartition("ESP").TypeId);

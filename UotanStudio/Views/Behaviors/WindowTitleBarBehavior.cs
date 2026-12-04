@@ -58,8 +58,6 @@ public static class WindowTitleBarBehavior
         private readonly Window _window;
         private readonly Control _titleBar;
 
-        // 按下但尚未转为拖动的状态，用于判断是否越过拖动阈值。
-        // Press state that has not yet become a drag, used to test the drag threshold.
         private PointerPressedEventArgs? _pendingPress;
         private Point _pressOrigin;
 
@@ -68,10 +66,6 @@ public static class WindowTitleBarBehavior
             _window = window;
             _titleBar = titleBar;
 
-            // 使用冒泡阶段（Bubble）且不监听已处理事件：标题栏内的菜单、按钮等交互子控件优先消费
-            // 点击与拖动，只有落在空白区域且未被子控件处理的事件才会触发拖动与双击最大化。
-            // Use Bubble routing without handledEventsToo so interactive children (menus, buttons)
-            // consume their own clicks and drags; only unhandled events on empty title bar space reach here.
             _titleBar.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Bubble);
             _titleBar.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble);
             _titleBar.AddHandler(InputElement.PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble);
@@ -86,8 +80,6 @@ public static class WindowTitleBarBehavior
                 return;
             }
 
-            // 全屏时标题栏本就隐藏，拖动与最大化都无意义。
-            // The title bar is hidden in fullscreen, where neither dragging nor maximising applies.
             if (_window.WindowState == WindowState.FullScreen)
             {
                 return;
@@ -95,9 +87,6 @@ public static class WindowTitleBarBehavior
 
             if (e.ClickCount >= 2)
             {
-                // 双击：仅在窗口允许缩放与最大化时切换，并丢弃待处理的按下，避免随后又触发一次拖动。
-                // Double-click: toggle between normal and maximised only when permitted, dropping any
-                // pending press so the gesture does not also start a drag.
                 _pendingPress = null;
                 if (_window.CanResize && _window.CanMaximize)
                 {
@@ -110,8 +99,6 @@ public static class WindowTitleBarBehavior
                 return;
             }
 
-            // 单击：先记住，等指针移动后再决定是不是拖动。
-            // Single click: remember it and decide whether it becomes a drag once the pointer moves.
             _pendingPress = e;
             _pressOrigin = e.GetPosition(_window);
         }
@@ -123,8 +110,6 @@ public static class WindowTitleBarBehavior
                 return;
             }
 
-            // 若指针已在窗口外或菜单弹层中被释放，立即丢弃状态，避免后续悬停误触发拖动。
-            // Drop stale state if the button is no longer pressed (e.g. released outside or by a popup).
             if (!e.GetCurrentPoint(_titleBar).Properties.IsLeftButtonPressed)
             {
                 _pendingPress = null;
@@ -138,8 +123,6 @@ public static class WindowTitleBarBehavior
                 return;
             }
 
-            // 越过阈值：把手势交给窗口管理器，由它接管后续移动。
-            // Crossed the threshold: hand the gesture to the window manager, which takes over the move.
             _pendingPress = null;
             _window.BeginMoveDrag(pressed);
         }

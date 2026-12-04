@@ -501,9 +501,6 @@ public sealed class TegraRcmMessage
         args.CopyTo(frame.AsSpan(layout.ArgsOffset, args.Length));
         payload.CopyTo(frame.AsSpan(layout.HeaderLength, payload.Length));
 
-        // The reference leaves the modulus, ECID and object signature of an unsigned message untouched; writing
-        // zeros instead keeps every frame deterministic and reproducible.
-        // 参考实现对未签名消息的模数、ECID 与对象签名不做初始化；改写为零可让每一帧确定且可复现。
         WritePadding(frame.AsSpan(layout.PaddingOffset, TegraConstants.HeaderPaddingLength));
         WritePadding(frame.AsSpan(layout.HeaderLength + payload.Length));
 
@@ -544,10 +541,6 @@ public sealed class TegraRcmMessage
                 $"RCM len_insecure {lengthInsecure} exceeds the {frame.Length} bytes supplied.");
         }
 
-        // The layout cannot be chosen from rcm_version alone, because that field's offset differs per layout. The
-        // probe therefore matches from the outside in and only looks at offsets the supplied bytes actually reach.
-        // 布局不能只按 rcm_version 选定，因为该字段的偏移随布局变化。因此自外向内探测，且只读取已提供字节
-        // 覆盖到的偏移。
         var layout = ResolveLayout(frame, lengthInsecure);
         var payloadLength = BinaryPrimitives.ReadUInt32LittleEndian(
             frame.Slice(layout.PayloadLengthOffset, 4));

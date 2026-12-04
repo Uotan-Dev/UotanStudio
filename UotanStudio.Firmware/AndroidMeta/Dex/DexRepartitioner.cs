@@ -26,9 +26,6 @@ public static class DexRepartitioner
     /// <para>每个输出分区强制执行的 DEX 16 位标识符表上限。</para></summary>
     public const int MaximumIndexedEntries = 0x10000;
 
-    // Declared-count budgets used by the greedy pre-pack. Referenced identifiers from code
-    // (invokes, field accesses, type uses) add on top of declared members, so the budgets keep a
-    // margin below the hard limit; the assembly validation is the authoritative check.
     private const int DeclaredMethodBudget = 60_000;
     private const int DeclaredFieldBudget = 60_000;
 
@@ -125,7 +122,6 @@ public static class DexRepartitioner
         return blocks;
     }
 
-    // Greedy-packs class blocks in order, then validates each part by re-assembly and bisects failures.
     private static IReadOnlyList<byte[]> PackBlocks(List<ClassBlock> blocks, string version, CancellationToken cancellationToken)
     {
         var ranges = new List<(int Start, int End)>();

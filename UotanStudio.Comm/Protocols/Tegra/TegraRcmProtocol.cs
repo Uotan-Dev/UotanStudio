@@ -238,9 +238,6 @@ public static class TegraRcmProtocol
         var buffer = new byte[16];
         var total = 0;
 
-        // The device answers with a short packet, so one read normally completes the reply; looping keeps short
-        // transfers from being mistaken for a protocol error without ever exceeding the 16-byte reply record.
-        // 设备以短包应答，通常一次读取即可完成；循环可避免把短传输误判为协议错误，同时不超过 16 字节应答记录。
         while (total < buffer.Length)
         {
             var readCount = await read(buffer, total, buffer.Length - total, timeoutMs, cancellationToken)
@@ -272,10 +269,6 @@ public static class TegraRcmProtocol
 
         var reply = TegraRcmReply.Parse(buffer.AsSpan(0, total >= 16 ? 16 : total));
 
-        // A 16-byte reply announces how much error text follows. Reading it here keeps every caller from
-        // re-deriving the bound, and the length is clamped so a hostile device cannot extend the read.
-        // 16 字节应答会声明后续错误文本的长度。在此读取可避免每个调用方各自推导上界，并对长度做钳制，使恶意设备
-        // 无法延长读取。
         if (reply.MessageLength is > 0 and var messageLength)
         {
             var textLength = Math.Min((int)messageLength, MaximumErrorMessageLength);

@@ -369,9 +369,6 @@ internal static class SunxiChipTable
         [0x00181600] = "V536",
         [0x00181700] = "V831",
         [0x00188600] = "V851/V853",
-        // The four ids below come from the OpenixSuit chip-name map only; the xfel router table has no
-        // entries for them yet.
-        // 下面四个 id 目前只出自 OpenixSuit 的芯片名映射；xfel 路由表尚未收录。
         [0x00188200] = "V821",
         [0x00190300] = "A733/T736",
         [0x00191800] = "V881/V861/V838",

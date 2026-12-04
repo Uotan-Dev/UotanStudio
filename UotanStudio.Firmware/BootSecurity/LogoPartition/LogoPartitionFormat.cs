@@ -189,7 +189,6 @@ public static class LogoPartitionFormat
     /// <returns>True when the header declares the Oplus table layout. <para>头部声明 Oplus 表布局时为 true。</para></returns>
     private static bool IsOplusSplashHeader(ReadOnlySpan<byte> header, int magicOffset)
     {
-        // A Qualcomm frame header stores width at +8; the Oplus variant leaves +8..+0x1F zero.
         for (var offset = magicOffset + 8; offset + sizeof(uint) <= magicOffset + OplusFrameFieldOffset;
              offset += sizeof(uint))
         {
@@ -407,7 +406,6 @@ public static class LogoPartitionFormat
             }
 
             var dataOffset = checked((long)blockIndex * blockSize);
-            // An out-of-range block is malformed, not merely an unknown image: reject it.
             FileExtraction.ValidateRange(dataOffset, 0, length, "LOGO!!!! block");
             var available = Math.Min(length - dataOffset, MaximumEntryBytes);
             if (available > int.MaxValue)
@@ -650,8 +648,6 @@ public static class LogoPartitionFormat
             var frameOffset = ReadUInt32(header, cursor);
             cursor += sizeof(uint);
             tableIndex++;
-            // Only the first table entry may address the container header itself, which doubles
-            // as frame zero in the on-disk layout; later zero entries are empty padding slots.
             if (frameOffset == 0 && tableIndex > 1)
             {
                 continue;
@@ -901,9 +897,6 @@ public static class LogoPartitionFormat
             throw ErrorCodeTag.Tag(new InvalidDataException("Planar RLE8 frame exceeds the output budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
-        // The payload is one continuous run-length stream of RGB components: every pixel stores
-        // three consecutive bytes (red, green, blue) and runs cross pixel boundaries. Expand the
-        // stream linearly and swap each RGB triplet into the BGR order BuildBmp expects.
         var bgr = new byte[(int)components];
         var source = 0;
         var runValue = (byte)0;
@@ -929,7 +922,6 @@ public static class LogoPartitionFormat
                     source += 2;
                 }
 
-                // On-disk order is R, G, B; BMP needs B, G, R.
                 bgr[i + (2 - component)] = runValue;
                 runRemaining--;
             }
@@ -993,10 +985,6 @@ public static class LogoPartitionFormat
             throw ErrorCodeTag.Tag(new InvalidDataException("Decoded BMP exceeds the output budget."), FirmwareErrorCodes.SignatureInvalid);
         }
 
-        // DecodeBgrFrame and DecodePlanarRle8Frame produce top-row-first, tightly packed BGR rows.
-        // Sdcb's BMP encoder expects that same top-row-first layout and writes the standard 54-byte,
-        // 24-bit, bottom-up DIB itself; pass the tightly packed stride and zero DPI so its bytes
-        // match the original layout exactly (verified on real Oplus SPLASH frames).
         var options = new BmpEncodeOptions
         {
             Format = BmpEncodeFormat.Rgb24,

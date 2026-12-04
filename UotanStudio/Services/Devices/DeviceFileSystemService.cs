@@ -183,7 +183,6 @@ public sealed class DeviceFileSystemService
             }
             catch (Exception)
             {
-                // Fall back to shell `ls -la` when sync LIST is rejected or unavailable.
             }
         }
 

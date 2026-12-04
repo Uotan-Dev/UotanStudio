@@ -158,9 +158,6 @@ public sealed class UnisocFlashPlan : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 if (step.Entry is not { } entry)
                 {
-                    // Only erase operations become plan entries without a payload; other payload-free steps are
-                    // inspections the official tool runs around the write sequence and never as a partition job.
-                    // 只有擦除操作成为不含负载的计划条目；其它无负载步骤是官方工具在写入顺序之外的检查动作。
                     if (step.IsErase && step.Partition.Length > 0)
                     {
                         images.Add(new UnisocFlashImage(step.Identifier, step.Partition, 0, null,

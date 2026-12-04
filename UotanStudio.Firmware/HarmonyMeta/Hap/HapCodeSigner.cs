@@ -210,7 +210,6 @@ public static class HapCodeSigner
         return value.ToArray();
     }
 
-    // ── code-sign block ────────────────────────────────────────────────────
 
     private static byte[] BuildCodeSignBlock(IReadOnlyList<HapZipEntry> entries, long codeSignOffset,
         ModuleFacts moduleFacts, byte[]? shareFileContent, HapCodeSignerOptions options, string? pluginId,
@@ -303,7 +302,6 @@ public static class HapCodeSigner
             }
             else if (!(entry.IsRunnable && entry.Method == 0))
             {
-                // The first entry always sits at file offset zero, so a prefix rooted there is empty.
                 if (currentOffset == 0)
                 {
                     return 0;
@@ -375,7 +373,6 @@ public static class HapCodeSigner
         return header;
     }
 
-    // ── fs-verity ──────────────────────────────────────────────────────────
 
     private readonly record struct FsVerityTree(byte[] Tree, byte[] RootHash);
 
@@ -546,7 +543,6 @@ public static class HapCodeSigner
         }
     }
 
-    // ── sign info, extensions and segments ─────────────────────────────────
 
     private static List<byte> BuildSignInfo(int flags, long dataSize, byte[] signature, int extensionCount)
     {
@@ -561,8 +557,6 @@ public static class HapCodeSigner
         AppendUInt32(output, (uint)flags);
         AppendUInt64(output, (ulong)dataSize);
         AppendZeros(output, 32);
-        // The official layout records how many extensions follow the fixed part; the tool writes 1 for a HAP sign
-        // info carrying only the Merkle-tree extension and 0 for native entries that carry none.
         AppendUInt32(output, checked((uint)extensionCount));
         AppendUInt32(output, (uint)extensionOffset);
         output.AddRange(signature);
@@ -596,8 +590,6 @@ public static class HapCodeSigner
 
     private static byte[] BuildFsVerityInfoSegment()
     {
-        // Official layout: magic, then the fs-verity superblock fields start at offset 4 — version, hash algorithm
-        // and log2 block size — followed by zeroed reserved space up to the 64-byte segment size.
         var output = new byte[64];
         BinaryPrimitives.WriteUInt32LittleEndian(output, SegmentFsVerityInfoMagic);
         output[4] = 1;
@@ -771,7 +763,6 @@ public static class HapCodeSigner
         return output.ToArray();
     }
 
-    // ── permission block (0x30000002) ──────────────────────────────────────
 
     private static byte[] BuildPermissionBlock(ProfileFacts profile, byte[] moduleContent, byte[]? shareFileContent,
         byte[] codeSignBlock, HapCodeSignerOptions options, AsymmetricAlgorithm signingKey,
@@ -828,8 +819,6 @@ public static class HapCodeSigner
         var (hash, _) = DigestOf(algorithm);
         return signingKey switch
         {
-            // The official tool emits the RFC 3279 DER SEQUENCE form of an ECDSA signature, never the raw
-            // IEEE P1363 r||s pair; a raw pair makes the CMS 10 bytes short and the signature unreadable to verifiers.
             ECDsa ecdsa => ecdsa.SignData(data, hash, DSASignatureFormat.Rfc3279DerSequence),
             RSA rsa => rsa.SignData(data, hash, RSASignaturePadding.Pss),
             _ => throw new InvalidOperationException(
@@ -837,7 +826,6 @@ public static class HapCodeSigner
         };
     }
 
-    // ── profile and module facts ───────────────────────────────────────────
 
     private sealed class ProfileFacts
     {
@@ -1157,7 +1145,6 @@ public static class HapCodeSigner
         throw ErrorCodeTag.Tag(new InvalidDataException("Profile JSON object is unbalanced. Profile JSON"), FirmwareErrorCodes.EntryInvalid);
     }
 
-    // ── code-sign CMS (detached, owner-id attribute) ───────────────────────
 
     private static byte[] BuildCodeSignCms(byte[] content, HapDigestAlgorithm algorithm,
         X509Certificate2 signingCertificate, IReadOnlyList<X509Certificate2> chainCertificates,
@@ -1227,14 +1214,10 @@ public static class HapCodeSigner
     internal static List<X509Certificate2> OrderCertificates(X509Certificate2 signingCertificate,
         IReadOnlyList<X509Certificate2> chainCertificates)
     {
-        // The official signer embeds the certificate set root-first: the chain walks inwards from the topmost
-        // issuer down to the signing certificate, which comes last. Verified byte-for-byte against hap-sign-tool
-        // output, where a root/sub/leaf chain appears in exactly that order.
         var certificates = new List<X509Certificate2>(chainCertificates.Count + 1) { signingCertificate };
         var remaining = new List<X509Certificate2>(chainCertificates);
         while (remaining.Count > 0)
         {
-            // The next certificate below the current head is the one whose subject issued it.
             var issuerIndex = remaining.FindIndex(candidate =>
                 certificates[^1].IssuerName.RawData.AsSpan().SequenceEqual(candidate.SubjectName.RawData));
             if (issuerIndex < 0)
@@ -1246,7 +1229,6 @@ public static class HapCodeSigner
             remaining.RemoveAt(issuerIndex);
         }
 
-        // Anything not linked into the chain is still carried, in the caller's order, at the front.
         certificates.InsertRange(0, remaining);
         return certificates;
     }
@@ -1272,7 +1254,6 @@ public static class HapCodeSigner
             $"Unsupported HAP digest algorithm {algorithm}. 不支持的 HAP 摘要算法 {algorithm}。"),
     };
 
-    // ── byte writers ───────────────────────────────────────────────────────
 
     private static void AppendUInt32(List<byte> output, uint value)
     {

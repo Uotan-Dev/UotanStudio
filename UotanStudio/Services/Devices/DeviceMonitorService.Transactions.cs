@@ -347,7 +347,6 @@ public sealed partial class DeviceMonitorService
         ArgumentNullException.ThrowIfNull(operation);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Offload synchronous lease / shared-session acquisition so callers on the UI thread never freeze.
         return Task.Run(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -602,11 +601,6 @@ public sealed partial class DeviceMonitorService
         cancellationToken.ThrowIfCancellationRequested();
         if (device.Protocol != DeviceProtocolKind.Mtk)
             throw new ArgumentException("An MTK target is required.", nameof(device));
-        // A preloader/BROM port keeps its handshake window open for only a few seconds after enumeration, so a
-        // lease the automatic probe parked with a completed handshake is consumed first; a miss opens fresh and
-        // the session runs its own handshake inside the operation delegate.
-        // preloader/BROM 端口在枚举后仅数秒内保持握手窗口，因此优先消费自动探测暂存的已完成握手的租约；
-        // 未命中时现开租约，由操作委托中的会话自行握手。
         EnsureMtkLivenessProbe();
         return await _mtkConnections.RunAsync(device, async session =>
         {

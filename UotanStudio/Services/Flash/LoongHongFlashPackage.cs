@@ -457,9 +457,6 @@ public sealed class LoongHongFlashPackage
             return;
         }
 
-        // The vendor script formats a partition that has no image; building an empty volume of the declared
-        // extent keeps the partition mountable instead of leaving it as unreadable zero bytes.
-        // 厂商脚本会格式化没有镜像的分区；这里按声明长度构建空卷，使该分区可挂载，而不是无法识别的零字节。
         var emptyRoot = Path.Combine(temporaryRoot, "empty");
         Directory.CreateDirectory(emptyRoot);
         var volumePath = Path.Combine(temporaryRoot, "empty-volume.img");
@@ -511,11 +508,6 @@ public sealed class LoongHongFlashPackage
         }
 
         var efiVolumePath = Path.Combine(temporaryRoot, "efi-volume.img");
-        // The vendor formats this partition with mkfs.vfat -F32; FAT32 needs at least 65525 clusters, so the
-        // cluster size is pinned to one sector. Letting the builder pick a larger cluster would push the volume
-        // past the partition extent and silently degrade it to FAT16.
-        // 厂商用 mkfs.vfat -F32 格式化该分区；FAT32 至少需要 65525 簇，因此把簇大小固定为一个扇区。若让构建器
-        // 自选更大的簇，卷会涨出分区长度并静默降级为 FAT16。
         var efiOptions = new FatBuildOptions
         {
             VolumeLabel = string.IsNullOrWhiteSpace(partition.Declared.Label) ? "EFI" : partition.Declared.Label,
@@ -526,10 +518,6 @@ public sealed class LoongHongFlashPackage
         FatBuilder.Build(root, efiVolumePath, efiOptions, progress: null, cancellationToken);
         if (new FileInfo(efiVolumePath).Length > partition.Extent)
         {
-            // FAT32 has a floor of 65525 clusters, so a small ESP would grow past its own partition. The vendor's
-            // 511 MiB ESP is above that floor and keeps FAT32 exactly as its own mkfs.vfat -F32 produced it.
-            // FAT32 有 65525 簇的下限，较小的 ESP 会因此涨出其分区长度；厂商 511 MiB 的 ESP 高于该下限，因此保持
-            // 与其 mkfs.vfat -F32 相同的 FAT32。
             TryDelete(efiVolumePath);
             FatBuilder.Build(root, efiVolumePath, efiOptions with { Variant = FatVariant.Auto },
                 progress: null, cancellationToken);

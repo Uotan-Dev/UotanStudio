@@ -190,7 +190,6 @@ internal partial class ImageViewModel
                     }
                 }
             }
-            // 结果汇总不再显示在面板上（进度区只保留进度条），因此写入统一日志作为唯一可见记录；有失败时弹窗提醒。
             StatusText = string.Format(LanguageService.Instance.GetString("Image_OperationSummary"), succeeded, failed, skipped);
             LogService.Instance.Write(failed > 0 ? LogLevel.Warn : LogLevel.Info, "Images", StatusText);
         }
@@ -435,7 +434,6 @@ internal partial class ImageViewModel
                     if (_fileSystemStage is null) ProgressPercent = (double)done / total * 100;
                 }
             }
-            // 结果汇总只写入统一日志；面板进度区不再显示文字结果。
             StatusText = string.Format(LanguageService.Instance.GetString("Image_OperationSummary"), succeeded, failed, 0);
             LogService.Instance.Write(failed > 0 ? LogLevel.Warn : LogLevel.Info, "Images", StatusText);
         }

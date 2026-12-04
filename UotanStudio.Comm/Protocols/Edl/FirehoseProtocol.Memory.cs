@@ -335,14 +335,6 @@ public sealed partial class FirehoseProtocol
         var chunkBytes = GetRawReadChunkSize();
         var rawBuffer = new byte[chunkBytes];
         var silentReads = 0;
-        // Nothing on the clock bounds this phase. A target that keeps delivering its declared payload is read to the
-        // end however slow the link is, because the bytes it still owes are the only way back to command mode; an
-        // absolute budget bounded the transfer instead of the stall, so a healthy multi-gigabyte read on a slow link
-        // died partway through and left the target in raw mode. Only silence ends the read, measured from the last
-        // byte that actually arrived.
-        // 本阶段没有任何时钟上界。只要目标还在发送声明的负载就一路读完，无论链路多慢，因为它欠的字节是回到命令模式
-        // 的唯一途径；按绝对时长设界界住的是整次传输而不是停摆，于是一次健康的多 GB 读取会在慢链路上半途死掉并把目标
-        // 留在原始模式。只有静默能结束读取，且静默从真正收到最后一个字节的时刻起算。
         var lastDeliveryAt = Environment.TickCount64;
 
         try
@@ -371,12 +363,6 @@ public sealed partial class FirehoseProtocol
                     }
                     catch (TimeoutException)
                     {
-                        // One read that returns nothing is a slow block, not a dead link: block boundaries and
-                        // back-pressure both look like this. It only becomes a stall once the link has delivered
-                        // nothing for the whole silence window below, so the timeout is counted there instead of
-                        // ending a transfer that is still making progress.
-                        // 一次读不到东西是慢块而不是死链路：块边界与反压都是这个样子。只有当链路在整个静默窗口内都没有
-                        // 供数时才算停摆，因此这次超时在下面的窗口里计数，而不是直接结束仍在推进的传输。
                         n = 0;
                     }
 
@@ -389,12 +375,6 @@ public sealed partial class FirehoseProtocol
 
                     if (n == 0)
                     {
-                        // A zero-length completion is not an expired deadline: the programmer ends each negotiated
-                        // payload block with one, so the transport answers the next request with "nothing yet" at
-                        // every block boundary. Silence still has to end, so it is bounded both in count and in
-                        // elapsed time; either bound ends the read instead of spinning it.
-                        // 零长度完成不是截止时间已过：programmer 在每个协商负载块边界发出一次，因此每个块边界上传输都会
-                        // 回答“暂时没有”。静默仍必须结束，所以它同时有次数与时长两个上限；任一触发都结束读取，而不是空转。
                         if (++silentReads > MaximumSilentRawReads)
                         {
                             throw FailStalledRawRead(
@@ -418,9 +398,6 @@ public sealed partial class FirehoseProtocol
                     chunkLength = n;
                 }
 
-                // One iteration is accounted for as a whole: writing the destination must not be interrupted by the
-                // already-cancelled token after the bytes left the endpoint, or the quiesce would over-read.
-                // 一次迭代整体记账：字节离开端点后，写目标流不得再被已取消的令牌打断，否则收尾会多读。
                 await destination.WriteAsync(chunkBuffer.AsMemory(0, chunkLength), CancellationToken.None);
                 bytesRead += chunkLength;
 

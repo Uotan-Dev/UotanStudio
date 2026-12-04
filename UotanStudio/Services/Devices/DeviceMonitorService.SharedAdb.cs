@@ -343,11 +343,6 @@ public sealed partial class DeviceMonitorService
     {
         if (!shared.TryBeginTeardown())
         {
-            // Another caller owns the teardown. A USB interface stays exclusive until its handle is really
-            // closed, so opening a replacement here would fail with "another owner holds it". Wait for the
-            // owner to finish instead of racing it to CreateFileW.
-            // 另一个调用方正在拆除。USB 接口在句柄真正关闭前始终被独占，此时打开替代会话只会以
-            // “another owner holds it” 告败；必须等待拆除方完成，而不是与它竞争 CreateFileW。
             shared.Teardown.GetAwaiter().GetResult();
             return;
         }
@@ -365,9 +360,6 @@ public sealed partial class DeviceMonitorService
 
             try
             {
-                // Returning the borrow is what frees the endpoint: the session is dead, so custody must drain now
-                // instead of keeping a reservation that makes every later open fail as busy.
-                // 归还借用才能真正腾出端点：会话已失效，保管必须立刻排空，而不是继续占用使之后每次打开都以占用告败。
                 shared.Loan.Dispose();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

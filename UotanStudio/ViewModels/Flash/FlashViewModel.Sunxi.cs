@@ -436,9 +436,6 @@ public sealed partial class FlashViewModel
                 }
             });
 
-            // Vendor .fex directories cannot be flashed directly, so they are assembled into one SD-card image
-            // first. A container or an existing card image is written as it is.
-            // 厂商 .fex 目录无法直接烧录，因此先组装成一张 SD 卡镜像。容器或既有的卡镜像按原样写入。
             var imagePath = PackagePath;
             if (Directory.Exists(imagePath))
             {

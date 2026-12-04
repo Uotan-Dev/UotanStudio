@@ -74,7 +74,6 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         var documentDock = new DocumentDock
         {
             Id = "DocumentsPane",
-            // See CreateLayout: an empty document pane keeps its space, it does not retire itself.
             IsCollapsable = false,
             EnableGlobalDocking = false,
             Proportion = double.NaN,
@@ -248,11 +247,6 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         var documentDock = new DocumentDock
         {
             Id = "DocumentsPane",
-            // An empty document pane is the workspace's resting state, not a pane to retire: with
-            // IsCollapsable left at its default the proportional layout collapses the zero-height
-            // dock and hands the whole centre column to the neighbouring bottom tool dock, so the
-            // blank placeholder never shows. The pane only becomes collapsable once splitting
-            // produces a second document dock.
             IsCollapsable = false,
             EnableGlobalDocking = false,
             Proportion = double.NaN,
@@ -715,7 +709,6 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
                         return currentIndex < documentIndex ? Alignment.Left : Alignment.Right;
                     }
 
-                    // Prefer left/right over top: tools placed above the document area pin to the left edge.
                     verticalFallback ??= currentIndex > documentIndex ? Alignment.Bottom : Alignment.Left;
                 }
             }
@@ -870,8 +863,6 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         {
             if (ReferenceEquals(sourceDock, registeredToolHost))
             {
-                // The registered tool pane itself was floated into its own window: detach it from the
-                // floating root and remount it into its default initial slot in the main layout.
                 ReleaseDockablePresentations(sourceDock);
                 base.RemoveDockable(sourceDock, collapse: true);
                 sourceDock.Owner = null;
@@ -1037,9 +1028,6 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
     /// <inheritdoc/>
     public override IDockWindow? CreateWindowFrom(IDockable dockable)
     {
-        // Document editors implement both IDocument and ITool so DockAsTool works, but Dock.Model's
-        // default CreateWindowFrom checks ITool before IDocument and would wrap a floated document in
-        // a ToolDock. Keep document tabs in a DocumentDock unless they were floated from a ToolDock.
         if (dockable is IDocument && !_floatingFromToolDock && dockable.Owner is not IToolDock)
         {
             var documentDock = CreateDocumentDock();

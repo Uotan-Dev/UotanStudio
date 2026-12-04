@@ -395,16 +395,14 @@ public sealed class LogoPartitionFormatTests
 
         var bgr = new byte[width * height * 3];
         firstRowValues(bgr);
-        // The on-disk stream stores each pixel as interleaved R, G, B components, each emitted
-        // as a (value, count=1) run.
         var payload = new List<byte>();
         for (var pixel = 0; pixel < width * height; pixel++)
         {
-            payload.Add(bgr[pixel * 3 + 2]); // R
+            payload.Add(bgr[pixel * 3 + 2]);
             payload.Add(1);
-            payload.Add(bgr[pixel * 3 + 1]); // G
+            payload.Add(bgr[pixel * 3 + 1]);
             payload.Add(1);
-            payload.Add(bgr[pixel * 3]);     // B
+            payload.Add(bgr[pixel * 3]);
             payload.Add(1);
         }
 

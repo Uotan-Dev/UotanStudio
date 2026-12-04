@@ -27,8 +27,6 @@ internal static class UnisocSerialPortFallback
     {
         if (OperatingSystem.IsLinux())
         {
-            // The EDL fallback already maps a usbfs path to its owning tty through sysfs; the resolution is
-            // VID-agnostic and identical for a Unisoc download gadget.
             return null;
         }
 
@@ -119,10 +117,6 @@ internal static class UnisocSerialPortFallback
             try
             {
                 transport.Connect();
-                // The official tool clears the channel before CHECK_BAUD (BootModeOpr.cpp: m_pChannel->Clear()).
-                // A freshly opened VCOM can still hold bytes from an earlier probe or from the boot ROM's arrival
-                // banner; leaving them buffered makes the stage parser read a stale ACK instead of the version
-                // reply. Discard both buffers before any protocol byte is written.
                 transport.Reset();
                 UsbTrace.LogFormatted(
                     $"UNISOC serial fallback: '{devicePath}' opened as '{portName}' at {baudRate} baud (attempt {attempt}), buffers cleared.");

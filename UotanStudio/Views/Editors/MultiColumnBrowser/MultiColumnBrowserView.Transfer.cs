@@ -1517,21 +1517,17 @@ public partial class MultiColumnBrowserView
             : ResolveColumnAt(pointerInColumns);
         var droppedDirectoryRow = ResolveDroppedDirectoryRow(e.Source, targetCol);
 
-        // 1. Target is an ADB / HDC device column or a remote file column (SFTP/SCP/FTP/WebDAV).
-        //    Local sources push/upload directly; non-local sources (ADB/HDC/Remote) relay via %TEMP% and clean up afterwards.
         if (targetCol is { IsDeviceColumn: true } or { IsRemoteColumn: true })
         {
             await TransferToNonLocalColumnAsync(vm, inViewDrag ? dragSourceColumn : null, targetCol, paths, droppedDirectoryRow);
             return;
         }
 
-        // 3. Resolve local target directory (dropped directory row, or the column under the pointer, or in-view fallback).
         var localColumn = targetCol is { IsDeviceColumn: false, IsRemoteColumn: false } ? targetCol : null;
         var dropTarget = droppedDirectoryRow
             ?? ResolveLocalColumnDirectory(localColumn, vm)
             ?? (inViewDrag ? ResolveInViewDropFolder(pointerInColumns, dragSourceColumn, out localColumn) : null);
 
-        // 4. Dragging from an ADB / HDC device column to a local folder column: pull from device.
         if (inViewDrag && dragSourceColumn is { IsDeviceColumn: true, DeviceTarget: { } srcDev }
             && dropTarget is not null && Directory.Exists(dropTarget))
         {
@@ -1567,7 +1563,6 @@ public partial class MultiColumnBrowserView
             return;
         }
 
-        // 4b. Dragging from a remote server column to a local folder column: download from remote server.
         if (inViewDrag && dragSourceColumn is { IsRemoteColumn: true } remoteSource
             && dropTarget is not null && Directory.Exists(dropTarget))
         {
@@ -1603,7 +1598,6 @@ public partial class MultiColumnBrowserView
             return;
         }
 
-        // 5. Copy local files/folders (both in-view drags and external OS Explorer/Desktop drops) into the target column.
         if (dropTarget is not null && Directory.Exists(dropTarget))
         {
             var copied = false;
@@ -1638,7 +1632,6 @@ public partial class MultiColumnBrowserView
             return;
         }
 
-        // 6. Dropped onto an empty or non-directory column from outside: load paths into columns as before.
         if (!inViewDrag && paths.Count > 0)
         {
             await vm.TryAddPathsAsync(paths);
@@ -1700,7 +1693,6 @@ public partial class MultiColumnBrowserView
         }
         else
         {
-            // Two steps per item: 1 unit for staging pull/download + 1 unit for target push/upload.
             await RunTrackedTransferAsync(vm, paths.Count * 2L, async (reportUnits, ct) =>
             {
                 foreach (var path in paths)

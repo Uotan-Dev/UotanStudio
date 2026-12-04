@@ -116,8 +116,6 @@ public static class SprdPacLoaders
 
     private static byte[]? BuildExtTable(XDocument document, string productName)
     {
-        // The official tool serializes the ExtTable as: 32-bit table count, one 12-byte header per table
-        // (4-byte tag, 32-bit data offset, 32-bit data size), then each table's data records.
         var product = document.Root?.Elements("ProductList").Elements("Product")
             .FirstOrDefault(p => string.Equals((string?)p.Attribute("name"), productName, StringComparison.OrdinalIgnoreCase));
         var ext = product?.Element("ExtTable");
@@ -133,7 +131,7 @@ public static class SprdPacLoaders
         }
 
         const int headerSize = 12;
-        const int recordSize = 152; // 2 * 36 UTF-16 code units + DWORD size + DWORD type = 152 bytes
+        const int recordSize = 152;
         var headers = new byte[groups.Length * headerSize];
         var records = new List<byte>();
         var dataOffset = 4 + headers.Length;
@@ -273,11 +271,6 @@ public static class SprdPacLoaders
 
             if (parsed is not null)
             {
-                // More than one scheme can qualify when the package name matches no product entry; the official reader
-                // resolves one scheme deterministically, so the first scheme carrying both loader roles wins instead of
-                // the whole package failing as ambiguous.
-                // 当包名匹配不到产品条目时可能有多个 scheme 合格；官方读取器确定性地选出一个 scheme，因此以第一个
-                // 同时带有两个加载器角色的 scheme 为准，而不是判定整包歧义并失败。
                 break;
             }
         }
@@ -365,11 +358,6 @@ public static class SprdPacLoaders
         if (values is null || !int.TryParse(values.Value.Trim(), NumberStyles.AllowLeadingSign,
                 CultureInfo.InvariantCulture, out var unit))
         {
-            // Real vendor PACs omit the attribute and declare "size unit is MBytes" in the XML comment, so a
-            // missing or unparseable unit is read as 1 MiB. This table is display-only; the flash pass addresses
-            // partitions by name, so this choice never changes what is written to the device.
-            // 真实厂商 PAC 省略该属性并在 XML 注释里声明「size unit is MBytes」，因此缺失或无法解析时按 1 MiB 读取。
-            // 该表仅用于显示；刷写按分区名寻址，所以这一选择不会改变写入设备的内容。
             return 1024 * 1024;
         }
 
@@ -407,11 +395,6 @@ public static class SprdPacLoaders
 
         var declared = productLists[0].Elements("Product").ToArray();
 
-        // The product named by the package header is the one the official tool reads, but a package whose name matches
-        // no product entry still declares exactly one medium through its single product element, so that value is used
-        // instead of reporting an unknown medium.
-        // 官方工具读取由包头命名的产品；但包名匹配不到产品条目时，其唯一的产品元素仍然声明了一个介质，因此用该值而
-        // 不是上报未知介质。
         var products = declared
             .Where(product => string.Equals(
                 (string?)product.Attribute("name"), productName, StringComparison.OrdinalIgnoreCase))
@@ -576,9 +559,6 @@ public static class SprdPacLoaders
         var flags = file.Elements("CheckFlag").ToArray();
         if (flags.Length == 0)
         {
-            // The official reader takes the flag as it finds it, so a scheme that omits CheckFlag simply yields the
-            // zero default instead of failing the whole package.
-            // 官方读取器按实际内容取值，因此省略 CheckFlag 的 scheme 只得到零默认值，不会让整包解析失败。
             return true;
         }
 

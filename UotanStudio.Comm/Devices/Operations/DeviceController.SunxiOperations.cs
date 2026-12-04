@@ -44,8 +44,6 @@ public sealed partial class DeviceController
 
             try
             {
-                // NAND answers zero while the controller is open, so the vendor order closes it first.
-                // NAND 在控制器打开时应答 0，因此按厂商顺序先关闭控制器。
                 sectors = await fes.ProbeFlashSizeWithControllerOffAsync(storage, token).ConfigureAwait(false);
             }
             catch (SunxiEfexException)

@@ -8,13 +8,13 @@
 - 对 `UotanStudio.Net` 的引用只服务于显式同步服务（`AssetSyncService`/`HttpAssetSourceTransport`）：`AssetCatalog`/`AssetStore` 运行期默认离线，未显式调用同步服务时不得产生任何网络请求。负载默认随程序集分发；只有宿主显式装载运行期覆盖层后，覆盖层条目才优先于内嵌帧（见下一条）。
 - 远程目录与帧只经 `AssetSourceCatalog` 与 `IAssetSourceTransport` 消费：目录按 `index.json` 的 `bundles[].files[]` 结构校验后展平为 `AssetSourceEntry`，帧先验 `frameSha256` 再经 `CompressionService` 解压并验长度与 `sha256`，写入始终是目标同目录临时文件加原子替换。
 - 运行期覆盖层只由宿主显式装载（`AssetStore.SetOverlay`）：未装载时读内嵌帧；装载后覆盖层条目优先、未覆盖的 `(bundle, path)` 回落内嵌，覆盖文件缺失或长度/摘要不符抛 `InvalidDataException`，不得静默回落。`AssetUpdateService` 只经 `AssetSyncService` 同步，成功后才提交 `state.json` 与 `index.json` 快照，失败保留旧状态与旧负载。
-- 全部厂商驱动包与 WinUSB coinstaller 已从资源仓库、资源键与构建嵌入中移除：`AssetNames.Bundles`/`AssetCatalog` 不再暴露驱动键，csproj 不再嵌入 `drivers/**`，prepare/publish 只处理 `ohos/device`、`delivery` 与可选 `scrcpy`。
-- 负载只作为 `EmbeddedResource` 进程序集，不声明 RID 相关的 `Content`/`None` 复制项；所有 bundle 在所有 RID 下一致嵌入，csproj 不再有驱动帧的 `RuntimeIdentifier` 分叉。prepare 缓存与合并清单与 RID 无关，因此 prepare/publish 的 `--check` 与清单测试在任何 RID 下都成立。
+- 资源仓库、资源键与构建嵌入都不涉及驱动包或 WinUSB coinstaller：`AssetNames.Bundles`/`AssetCatalog` 不暴露驱动键，csproj 不嵌入 `drivers/**`，prepare/publish 只处理 `ohos/device`、`delivery` 与可选 `scrcpy`。
+- 负载只作为 `EmbeddedResource` 进程序集，不声明 RID 相关的 `Content`/`None` 复制项；所有 bundle 在所有 RID 下一致嵌入，csproj 不按 `RuntimeIdentifier` 分叉。prepare 缓存与合并清单与 RID 无关，因此 prepare/publish 的 `--check` 与清单测试在任何 RID 下都成立。
 - 构建前必须先产出 `obj/embedded-assets/<ref>/{frames,manifest.tsv}`：`dotnet run tools/prepare-embedded-assets.cs -- --source <本地资源仓库工作副本>`（不联网）或在线同步模式；`--check --source` 校验缓存帧与清单与源仓库一致。缓存清单 = 远程 `index.json` 中 `ohos/device`、`delivery` 与可选 `scrcpy` 的条目 + `Assets/manifest.tsv` 里的本地行（fonts 与 firmware/magic）。缓存缺失时 csproj 的 `ValidateBundledAssets` 直接失败并打印修复命令；缓存根可用 `-p:EmbeddedAssetsRoot=<dir>` 覆盖。
 
 ## 资源布局与命名
 
-- 压缩帧路径：远程 bundle 在 prepare 缓存里是 `obj/embedded-assets/<ref>/frames/<bundle>/<path>.zst`；字体帧在版本库的 `Assets/fonts/<path>.zst`，`firmware/magic` 的生成帧在 `Assets/firmware/magic/<path>.zst`。版本库不再保存 `ohos/device`、`delivery` 与可选 `scrcpy` 的负载；厂商驱动包已整体移除。
+- 压缩帧路径：远程 bundle 在 prepare 缓存里是 `obj/embedded-assets/<ref>/frames/<bundle>/<path>.zst`；字体帧在版本库的 `Assets/fonts/<path>.zst`，`firmware/magic` 的生成帧在 `Assets/firmware/magic/<path>.zst`。版本库不保存 `ohos/device`、`delivery` 与可选 `scrcpy` 的负载，也不含厂商驱动包。
 - 逻辑资源名恒为 `assets/<bundle>/<path>.zst`，由 csproj 的 `EmbeddedResource` 逐 bundle 指定，运行时按同一规则拼名。`LogicalName` 必须写成 `%(Filename)%(Extension)`，因为 `%(Filename)` 会丢掉 `.zst` 后缀。
 - bundle 是资源根下的相对目录（`fonts`、`ohos/device`、`delivery`、`firmware/magic`，另有可选 `scrcpy`），path 是纯文件名、不含任何分隔符；bundle 键总长上限 128 字符，每个目录段与文件名也各不超过 128 字符。其中 `fonts` 与 `firmware/magic` 随版本库（本地 bundle），其余 bundle 的帧都由 prepare 缓存提供；`scrcpy` 只在资源仓库发布该 bundle 时才随包。
 - 稳定键在 `AssetNames.Bundles` 与 `AssetNames.Fonts`/`AssetNames.Delivery`/`AssetNames.Magic`/`AssetNames.Scrcpy`；`AssetCatalog` 用同一组键暴露 `AssetBundle`。改键或加文件要同步清单、csproj 与消费方，否则消费方查不到条目。

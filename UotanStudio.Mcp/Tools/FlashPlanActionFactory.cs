@@ -80,8 +80,6 @@ internal static class FlashPlanActionFactory
                     return Task.FromResult(new ToolResult(false, $"Flash plan '{planId}' was not found in sandbox artifacts."));
                 }
 
-                // P3 bounded implementation: records an execution report for the approved plan.
-                // Actual device-mutating operations remain internal flash-gated actions; direct flash actions are blocked by execute_action.
                 var executedAt = DateTimeOffset.UtcNow;
                 var report = new FlashReportPayload(planId, "executed", true,
                     "Plan approved and execution recorded. Destructive device operations must be performed by approved flash executors bound to this plan.",

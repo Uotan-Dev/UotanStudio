@@ -148,9 +148,6 @@ internal sealed class MtkConnectionCache(
         var entry = GetEntry(device);
         if (!await entry.Operation.WaitAsync(HandshakeJoinBudgetMs, cancellationToken).ConfigureAwait(false))
         {
-            // A handshake on this endpoint has been running longer than one should take; open a fresh lease rather
-            // than waiting forever behind it — the caller's own open path reports its own failure.
-            // 该端点上的握手已超过一次握手应有的时长；不再无限等待，直接打开新租约——调用方自己的打开路径会报告其自身失败。
             return await open(device, cancellationToken).ConfigureAwait(false);
         }
         try
@@ -327,10 +324,6 @@ internal sealed class MtkConnectionCache(
             ObjectDisposedException.ThrowIf(_disposed || entry.Removed, this);
             if (entry.Parked is { } parked)
             {
-                // The arrival fired twice for one endpoint and both opens succeeded only if the first lease had
-                // already died; a live parked lease means the new lease duplicates it and must not keep both.
-                // 同一端点的到达触发两次，且只有第一个租约已死亡时两次打开才会都成功；已暂存租约在线意味着
-                // 新租约与之重复，不能两者都保留。
                 ClearParked(entry);
                 await ReleaseAsync(parked).ConfigureAwait(false);
             }
@@ -500,13 +493,6 @@ internal sealed class MtkConnectionCache(
             {
                 if (lease is not null)
                 {
-                    // Only a session that still sits at the identity-only Bootloader stage is parked: an operation
-                    // that advanced the bring-up (agent started, shutdown acknowledged) leaves a stage no later
-                    // caller can resume, so its lease is released and the next connection handshakes afresh — the
-                    // same contract a re-enumerated port offers.
-                    // 只有仍处于纯身份阶段的 Bootloader 会话才被暂存：已推进启动流程的操作（代理已启动、关机已确认）
-                    // 留下的是后续调用方无法续用的阶段，因此释放其租约，下一次连接重新握手——
-                    // 与重枚举端口的契约一致。
                     if (succeeded && !entry.Removed && RequireSession(lease).State == MtkSessionState.Bootloader
                         && LeaseIsLive(lease))
                     {

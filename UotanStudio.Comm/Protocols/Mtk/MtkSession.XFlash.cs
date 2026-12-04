@@ -219,11 +219,6 @@ public sealed partial class MtkSession
                 var speed = DecodeXFlashUsbSpeed(reply);
                 if (speed.Kind != MtkXFlashUsbSpeedKind.FullSpeed)
                 {
-                    // The agent has already re-enumerated at the new rate, so the open handle still talks at
-                    // the old one. The host has to reopen the device and restart the agent channel; when no
-                    // reopener is available the speed simply stays as reported instead of being claimed.
-                    // 代理已按新速率重新枚举，而当前句柄仍以旧速率通信。主机必须重新打开设备并重建代理通道；
-                    // 没有重开器时保持已报告的速度，而不是宣称切换成功。
                     if (!await TryReopenXFlashChannelAsync(speed, cancellationToken).ConfigureAwait(false))
                     {
                         return speed;

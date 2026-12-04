@@ -57,7 +57,6 @@ internal sealed class HapSigningService
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
-            // DevEco re-signs the whole .app; sign every HAP module inside and repackage the .app.
             if (string.Equals(Path.GetExtension(packagePath), ".app", StringComparison.OrdinalIgnoreCase))
             {
                 return await EnsureAppSignedAsync(packagePath, device, progress, cancellationToken).ConfigureAwait(false);
@@ -362,8 +361,6 @@ internal sealed class HapSigningService
 
     private static string ReadPassword(string materialDirectory)
     {
-        // The keystore and its password file are always created together; a missing file means the material set is
-        // incomplete and signing would produce an unopenable keystore error anyway.
         var passwordPath = Path.Combine(materialDirectory, "debug.pwd");
         if (!File.Exists(passwordPath))
         {
@@ -426,7 +423,6 @@ internal sealed class HapSigningService
         {
             await AgcClient.AddDeviceAsync(client, context, $"UotanStudio-{device.Serial}", udid, deviceType,
                 cancellationToken).ConfigureAwait(false);
-            // Re-list so the profile carries the complete cloud device id list.
             known = [.. (await AgcClient.ListDevicesAsync(client, context, 1, 100, cancellationToken).ConfigureAwait(false))];
         }
 
@@ -480,7 +476,6 @@ internal sealed class HapSigningService
             }
         }
 
-        // The certificate exists but the response carried no URL: find it in the list and fetch via reapply.
         certificates = await AgcClient.ListCertificatesAsync(client, context, cancellationToken).ConfigureAwait(false);
         var certificate = certificates.FirstOrDefault(item => string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("The issued certificate is not listed on AGC.");

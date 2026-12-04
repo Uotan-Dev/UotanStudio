@@ -339,10 +339,6 @@ public sealed partial class MtkSession : IProtocolSession
         ThrowIfDisposed();
         if (_state == MtkSessionState.Bootloader && DeviceInfo is { } completed)
         {
-            // A parked connection was already handshaken during the automatic preloader/BROM probe; re-running
-            // the exchange would desynchronize a command-stage target, so the recorded identity is returned as-is.
-            // 暂存连接已在自动 preloader/BROM 探测时完成握手；对处于命令阶段的目标重跑交换会使其失步，
-            // 因此原样返回已记录的身份。
             return completed;
         }
 
@@ -507,11 +503,6 @@ public sealed partial class MtkSession : IProtocolSession
         }
 
         await WriteAsync([BootHandshakeCommand[0]], _handshakeTimeoutMs, cancellationToken).ConfigureAwait(false);
-        // The bare wake-up byte is answered with one unaltered 0xA0 that must be consumed here. Leaving it
-        // buffered would be read as this attempt's own opening echo, and the attempt's real echo would then shift
-        // every later command reply by one byte (the hardware-code query reads a stale 0xA0 instead of 0xFD).
-        // 裸唤醒字节会收到一个未取反的 0xA0，必须在此消费。若留在缓冲区，它会被当作本次尝试自己的开头回显，
-        // 而本次尝试真正的回显则会让之后每条命令的应答整体错位一个字节（硬件码查询会读到陈旧的 0xA0 而不是 0xFD）。
         await TryConsumeWakeUpEchoOwnedAsync(cancellationToken).ConfigureAwait(false);
         for (var attempt = 0; attempt < BootHandshakeAttempts; attempt++)
         {
@@ -595,13 +586,6 @@ public sealed partial class MtkSession : IProtocolSession
                     return false;
                 }
 
-                // A target that answers the opening 0xA0 with an unaltered 0xA0 has already completed its
-                // handshake and is waiting for command bytes; resending the remaining three bytes would push
-                // 0x0A/0x50/0x05 into its command decoder. This is echo-based evidence of a live command stage,
-                // not proof of identity, so the caller still has to query the hardware code afterwards.
-                // 若目标对开头的 0xA0 回以未经取反的 0xA0，说明它已完成握手、正在等待命令字节；继续发送其余三个字节
-                // 会把 0x0A/0x50/0x05 推进它的命令解码器。这是“命令阶段仍然存活”的回显证据，而非身份证明，因此调用方
-                // 之后仍必须查询硬件码。
                 if (index == 0 && observed == value)
                 {
                     return true;
@@ -649,12 +633,6 @@ public sealed partial class MtkSession : IProtocolSession
                     return false;
                 }
 
-                // The preloader banner is followed by an extra echoed 0xA0 before the complemented sequence, so an
-                // unaltered opening byte means the port is already synchronized and awaiting command bytes. Any
-                // other non-complemented byte stays a mismatch: accepting it would report a live stage for a port
-                // that is merely noisy.
-                // preloader 横幅之后、反码序列之前还会多回一个 0xA0；未取反的开头字节意味着端口已同步、正在等待命令
-                // 字节。其余任何非反码字节仍然算不匹配：接受它会为仅仅“话多”的端口错误地报告阶段存活。
                 if (index == 0 && observed == value)
                 {
                     return true;
@@ -818,11 +796,6 @@ public sealed partial class MtkSession : IProtocolSession
 
                 if (DeviceInfo is not { HardwareCode: 0x2531 })
                 {
-                    // The agent answers the completion word only after it sees the transfer end, which is
-                    // signalled by a zero-length packet. Writing zero bytes locally emits nothing, so the
-                    // explicit capability is used and its absence is reported rather than assumed benign.
-                    // 代理只有在看到传输结束（由零长度包表示）之后才回完成字。在本地写零字节不会发出任何内容，
-                    // 因此这里使用显式能力，并在能力缺失时如实上报，而不是假定无害。
                     if (Transport is not ICommTransportZeroLengthWrite zeroLengthWrite)
                     {
                         throw new NotSupportedException(
@@ -847,11 +820,6 @@ public sealed partial class MtkSession : IProtocolSession
                 }
                 else if (reportedChecksum != checksum)
                 {
-                    // The vendor tool defines a dedicated failure status for this disagreement, so a mismatch
-                    // means the image in target memory is not the image that was streamed. Jumping to it
-                    // would execute a truncated or shifted agent, so the session stops before that jump.
-                    // 厂商工具为该不一致定义了专用失败状态，因此校验和不符意味着目标内存中的镜像并非被流式写入的
-                    // 镜像。跳转过去会执行被截断或错位的代理，所以会话在跳转之前停止。
                     RecordSecurityEvidence("da-upload-checksum", CommandOutcomeKind.Rejected,
                         $"the device reported agent checksum 0x{reportedChecksum:X4} instead of the computed " +
                         $"0x{checksum:X4}; the upload is not trusted and the agent is not started.");

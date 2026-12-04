@@ -62,10 +62,6 @@ public sealed partial class DeviceMonitorService
             return captured;
         }
 
-        // A startup handshake is keyed by the bare COM port while the device row uses its USB key. Bridge them
-        // through the PnP-reported VID/PID of that port, matching the same evidence the startup scan used.
-        // 启动握手以裸 COM 口为键，而设备行使用 USB 键。通过 PnP 上报的该端口 VID/PID 桥接，
-        // 与启动扫描采用相同的证据。
         if (OperatingSystem.IsWindows() && device.VendorId != 0)
         {
             try
@@ -107,10 +103,6 @@ public sealed partial class DeviceMonitorService
     {
         var observedAtUtc = DateTimeOffset.UtcNow;
         var observedTimestamp = DeviceArrival.CaptureTimestamp();
-        // The canonical Comm classifier is the only vendor/protocol authority. A path that names no known
-        // boot protocol stays untouched for its own discovery path instead of being forced into MTK.
-        // 通用 Comm 分类器是厂商与协议的唯一判定入口；不指向已知启动协议的路径保持原样，
-        // 交给自己的发现路径，而不会被强推成 MTK。
         var token = UsbProtocolClassifier.ClassifyPath(devicePath);
         var protocol = ProtocolKindFromToken(token);
         if (protocol is null)

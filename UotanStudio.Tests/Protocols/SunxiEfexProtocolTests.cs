@@ -781,8 +781,6 @@ public sealed class SunxiEfexProtocolTests
     {
         var image = new byte[512];
 
-        // Vendor u-boot payloads spell the tag "uboot" without a hyphen; the parser reads that at offset four.
-        // 厂商 u-boot 负载把标记拼作不带中划线的 "uboot"；解析器在偏移 4 处读取它。
         "uboot\0\0"u8.CopyTo(image.AsSpan(4));
         BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(20), length);
         Encoding.ASCII.GetBytes(platform).CopyTo(image.AsSpan(36));

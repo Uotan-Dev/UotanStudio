@@ -176,10 +176,6 @@ public partial class DtbEditorViewModel : Document, ITool, IEditable, ICommandSa
         var bytes = await File.ReadAllBytesAsync(path).ConfigureAwait(true);
         RawBytes = bytes;
 
-        // Parse, DTS generation, node-tree construction and statistics are CPU-bound and can reach
-        // megabytes of text on DTBO images; run them off the UI thread and apply the results in one pass.
-        // 解析、DTS 生成、节点树构建与统计都是 CPU 密集操作，DTBO 镜像上可达数 MB 文本；
-        // 放到 UI 线程之外执行，结果一次性应用。
         var load = await Task.Run(() =>
         {
             bool isDtbo;

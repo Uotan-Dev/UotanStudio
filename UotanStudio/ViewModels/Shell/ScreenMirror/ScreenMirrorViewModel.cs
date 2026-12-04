@@ -999,9 +999,6 @@ public partial class ScreenMirrorViewModel : Document, ITool
                             }
                             else if (nowTicks - lastDecodedAdvanceTicks >= DecodeStallMilliseconds && !stallResetDone)
                             {
-                                // The stream broke across a dock/page transition: packets keep arriving but the
-                                // hardware decoder emits nothing (it silently drops the undecodable deltas). Flush
-                                // the transform and keep asking the device for a fresh IDR so the picture resumes.
                                 stallResetDone = true;
                                 Views.Shell.ScreenMirror.MirrorTrace.Write($"decode stall detected: no decoded frame for {nowTicks - lastDecodedAdvanceTicks} ms while packets keep arriving; resetting the decoder and requesting a key frame");
                                 Services.LogService.Instance.Write(Services.LogLevel.Warn, "ScreenMirror",
@@ -1018,8 +1015,6 @@ public partial class ScreenMirrorViewModel : Document, ITool
                             if (decodedNow == lastDecodedCount
                                 && nowTicks - lastIdrRepeatTicks >= KeyFrameRequestRepeatMilliseconds)
                             {
-                                // Re-request the IDR on the existing repeat cadence until decoding resumes; the
-                                // key-frame reservation keeps the channel from flooding.
                                 lastIdrRepeatTicks = nowTicks;
                                 RequestKeyFrame();
                             }

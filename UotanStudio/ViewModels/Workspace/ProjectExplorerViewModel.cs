@@ -520,10 +520,6 @@ public sealed partial class ExplorerNode : ObservableObject
 
         await RefreshChildrenAsync(marshalToUi: Avalonia.Application.Current is not null).ConfigureAwait(true);
 
-        // A newer scan for the same directory may have cancelled this one; retry once so a caller that awaits
-        // this method always observes applied children instead of a placeholder-only row.
-        // 同一目录的新扫描可能取消了本次扫描；此处重试一次，使等待本方法的调用方总能观察到已应用的子节点，
-        // 而不是只剩占位子节点的行。
         if (!_childrenLoaded && !IsPlaceholder && IsDirectory)
         {
             await RefreshChildrenAsync(marshalToUi: Avalonia.Application.Current is not null).ConfigureAwait(true);

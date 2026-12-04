@@ -24,7 +24,6 @@ public sealed class HapCodeSignerTests : IDisposable
 
     public void Dispose() => _directory.Dispose();
 
-    // ── offline structural tests ───────────────────────────────────────────
 
     [Fact]
     public void PropertyBlock_MatchesCalibratedLayout()
@@ -53,9 +52,6 @@ public sealed class HapCodeSignerTests : IDisposable
         Assert.Equal(3u, header.SegmentCount);
         Assert.Equal(1, header.Flags);
 
-        // The Merkle tree is page aligned in the signed file: the block starts at codeSignOffset, the tree follows
-        // the 68-byte header/segment table plus zero padding, so the tree start must be a page boundary and the pad
-        // bytes must all be zero.
         var treeStart = codeSignOffset + 68;
         var pageAlignedTree = (treeStart + 4095) / 4096 * 4096;
         Assert.Equal(0, pageAlignedTree % 4096);
@@ -78,8 +74,6 @@ public sealed class HapCodeSignerTests : IDisposable
         Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(signInfo.AsSpan(52)));
         var cms = signInfo.Slice(60, (int)cmsLength).ToArray();
 
-        // The fs-verity covers zero bytes (module.json is the first entry), so the descriptor carries a zero root
-        // hash and the page-aligned tree offset; the CMS must sign exactly that digest.
         var descriptor = new byte[256];
         descriptor[0] = 1;
         descriptor[1] = 1;
@@ -152,7 +146,6 @@ public sealed class HapCodeSignerTests : IDisposable
         Assert.Equal("hnp/aarch64/test.hnp!/libinner.so"u8.ToArray(),
             nativeSegment.Slice((int)secondNameOffset, (int)secondNameLength).ToArray());
 
-        // The native sign infos carry their own detached CMS signatures over the uncompressed fs-verity digests.
         var secondSignInfoOffset = BinaryPrimitives.ReadUInt32LittleEndian(nativeSegment.AsSpan(36));
         var secondSignInfoLength = BinaryPrimitives.ReadUInt32LittleEndian(nativeSegment.AsSpan(40));
         var signInfo = nativeSegment.Slice((int)secondSignInfoOffset, (int)secondSignInfoLength);
@@ -227,7 +220,6 @@ public sealed class HapCodeSignerTests : IDisposable
 
     private static bool IsOid(byte[] encoded, string dotted)
     {
-        // Compare the primitive OID body against an independent re-encoding of the dotted text.
         var parts = dotted.Split('.');
         var body = new List<byte> { (byte)(int.Parse(parts[0]) * 40 + int.Parse(parts[1])) };
         Span<byte> scratch = stackalloc byte[10];
@@ -254,14 +246,11 @@ public sealed class HapCodeSignerTests : IDisposable
     private static void VerifyCodeSignCms(byte[] cms, byte[] expectedDigest, string expectedOwnerId,
         HapSignerMaterial material)
     {
-        // CMS layout: SEQUENCE { OID contentType, [0] { SignedData SEQUENCE } }. The explicit [0] wraps a SEQUENCE,
-        // so the SignedData fields live two levels below the context tag.
         var root = DerReader.Parse(cms, 0, out _);
         var contextZero = DerReader.Child(cms, root, 1);
         var signedData = DerReader.Parse(cms, contextZero.ContentStart, out _);
         var children = DerReader.Children(cms, signedData);
         Assert.Equal(5, children.Count);
-        // children[4] is the signerInfos SET OF; the single signerInfo SEQUENCE sits one level below it.
         var signerSet = DerReader.Children(cms, children[4]);
         Assert.Single(signerSet);
         var signer = DerReader.Children(cms, signerSet[0]);
@@ -287,7 +276,6 @@ public sealed class HapCodeSignerTests : IDisposable
         var unsigned = blob[..(18 + (int)digestLength)].ToArray();
         var start = 22 + (int)digestLength;
         var signature = blob[start..(start + (int)signatureLength)].ToArray();
-        // The permission signature is DER (RFC 3279) encoded like every other ECDSA signature this signer emits.
         Assert.True(certificate.GetECDsaPublicKey()!
                 .VerifyData(unsigned, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence),
             "The permission block signature does not verify with the leaf certificate.");
@@ -332,7 +320,6 @@ public sealed class HapCodeSignerTests : IDisposable
         throw new InvalidOperationException($"The CMS carries no attribute {oid}; found [{string.Join(", ", found)}] at tag 0x{attributes.Tag:X2} len {attributes.ContentLength}.");
     }
 
-    // ── parsing helpers ────────────────────────────────────────────────────
 
     private static byte[] ExtractProfileJson(byte[] profileBytes)
     {
@@ -380,8 +367,6 @@ public sealed class HapCodeSignerTests : IDisposable
 
     private static int ContainerEntriesEnd(byte[] moduleJson)
     {
-        // The first entry's data starts on the page boundary and spans the rest of the entries region, so the
-        // region ends one deflated payload past 4096 for any single-entry container.
         return 4096 + DeflatedLength(moduleJson);
     }
 
@@ -443,8 +428,6 @@ public sealed class HapCodeSignerTests : IDisposable
 
     private static byte[] FsVerityDigestOf(byte[] content)
     {
-        // Single-page contents digest straight from the calibrated composition: sha256 over the 256-byte descriptor
-        // with a zero-padded single leaf root hash and the zero tree offset (native entries never store the tree).
         var descriptor = new byte[256];
         descriptor[0] = 1;
         descriptor[1] = 1;
@@ -467,7 +450,6 @@ public sealed class HapCodeSignerTests : IDisposable
 
     private static byte[] MinimalElf()
     {
-        // Minimal ELF header shape: magic plus a plausible e_ident tail; only the first four bytes matter here.
         var elf = new byte[128];
         elf[0] = 0x7F;
         elf[1] = (byte)'E';
@@ -480,7 +462,6 @@ public sealed class HapCodeSignerTests : IDisposable
         return elf;
     }
 
-    // ── material and container helpers (mirrors HapSigningTests) ───────────
 
     private static HapSignerMaterial CreateMaterial(byte[] profile)
     {

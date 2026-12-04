@@ -158,11 +158,6 @@ public partial class DeviceViewModel
             return;
         }
 
-        // The arrival pipeline already handshook this target and captured its identity. Reuse that result before
-        // any state-gated re-query: a vendor-VCOM preloader has no brom/preloader descriptor state, so the
-        // descriptor gate alone would silently skip a device whose identity is already in hand.
-        // 到达流水线已完成握手并捕获身份，优先复用该结果，不再做受状态门控的二次查询：
-        // 厂商 VCOM preloader 没有 brom/preloader 描述符状态，仅靠状态门控会漏掉身份已在手的设备。
         if (App.DeviceMonitor.GetMtkHandshakeInfo(endpoint) is { } handshaken)
         {
             device.SetMtkInfo(handshaken);

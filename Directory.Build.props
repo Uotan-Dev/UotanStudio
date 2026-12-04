@@ -1,6 +1,5 @@
 <Project>
 
-  <!-- Version.props is the single source of truth for the application version and channel. -->
   <Import Project="$(MSBuildThisFileDirectory)Version.props" />
 
   <PropertyGroup>
@@ -15,21 +14,15 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <!-- Derive the semantic version from Version.props unless CI supplied a complete Version. -->
   <PropertyGroup>
     <VersionChannel Condition="'$(VersionChannel)' == ''">beta</VersionChannel>
     <VersionChannel>$([System.String]::Copy('$(VersionChannel)').Trim().ToLowerInvariant())</VersionChannel>
-    <!-- CI passes VersionChannel as a global property, which the normalization above cannot rewrite. -->
     <_UotanVersionChannelNormalized>$([System.String]::Copy('$(VersionChannel)').Trim().ToLowerInvariant())</_UotanVersionChannelNormalized>
     <_UotanVersionSuffix Condition="'$(_UotanVersionChannelNormalized)' == 'beta'">-beta</_UotanVersionSuffix>
     <VersionSuffix Condition="'$(VersionSuffix)' == ''">$(_UotanVersionSuffix)</VersionSuffix>
     <Version Condition="'$(Version)' == ''">$(VersionPrefix)$(VersionSuffix)</Version>
   </PropertyGroup>
 
-  <!--
-    Product identity shown by the shell's file properties. The SDK derives AssemblyVersion, FileVersion and
-    InformationalVersion from $(Version), so those three stay in step with Version.props on their own.
-  -->
   <PropertyGroup>
     <AssemblyTitle>UotanStudio</AssemblyTitle>
     <Product>UotanStudio</Product>
@@ -37,7 +30,6 @@
     <Copyright>Copyright © 2020-2026 Uotan</Copyright>
   </PropertyGroup>
 
-  <!-- The About page reads the channel back from the assembly instead of a second generated constant. -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(_UotanVersionChannelNormalized)' != ''">
       <_Parameter1>UotanVersionChannel</_Parameter1>
@@ -55,7 +47,6 @@
     <EnableTrimAnalyzerOnBuild Condition="'$(EnableTrimAnalyzerOnBuild)' == ''">true</EnableTrimAnalyzerOnBuild>
   </PropertyGroup>
 
-  <!-- Fail fast on a channel no build path understands instead of silently stamping a beta badge. -->
   <Target Name="ValidateUotanVersionChannel" BeforeTargets="BeforeBuild">
     <Error Condition="'$(_UotanVersionChannelNormalized)' != 'release' and '$(_UotanVersionChannelNormalized)' != 'beta'"
            Text="VersionChannel must be release or beta (got '$(VersionChannel)')." />

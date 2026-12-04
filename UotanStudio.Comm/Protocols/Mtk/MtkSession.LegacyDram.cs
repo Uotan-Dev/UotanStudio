@@ -25,8 +25,6 @@ public sealed partial class MtkSession
         var indication = await ReadLegacyWordAsync(token).ConfigureAwait(false);
         if (indication != 0xBC4)
         {
-            // A repeated 0xBC3 means the agent re-asked for DRAM parameters, which happens when the
-            // version word it received was rejected; naming it keeps that apart from a truncated frame.
             throw indication == 0xBC3
                 ? new MtkProtocolException(
                     "The Legacy agent repeated its DRAM request instead of publishing NAND information; "
@@ -38,10 +36,6 @@ public sealed partial class MtkSession
         {
             throw new InvalidOperationException("The Legacy agent requires an explicitly selected DRAM resource.");
         }
-        // ENABLE_DRAM and its version word travel as two separate writes: the reference issues
-        // usbwrite(0xE8) and usbwrite(vend) individually, each followed by a flush, so the device
-        // latches the command before the payload arrives. A single five-byte write lets the version
-        // bytes land inside the command decoder.
         await WriteAsync([0xE8], _timeoutMs, token).ConfigureAwait(false);
         var versionWord = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(versionWord, emi.Version == 0 ? uint.MaxValue : (uint)emi.Version);
@@ -84,8 +78,6 @@ public sealed partial class MtkSession
         }
         await WriteAsync(payload, _timeoutMs, token).ConfigureAwait(false);
         LegacyDramReportedChecksum = BinaryPrimitives.ReadUInt16BigEndian(await ReadAsync(2, _timeoutMs, token).ConfigureAwait(false));
-        // ACK and the 0x80000001 "send DRAM config" word are distinct transactions in the
-        // reference exchange, so they must not share one write.
         await WriteAsync([0x5A], _timeoutMs, token).ConfigureAwait(false);
         await WriteAsync([0x80, 0x00, 0x00, 0x01], _timeoutMs, token).ConfigureAwait(false);
         var result = await ReadLegacyWordAsync(token).ConfigureAwait(false);

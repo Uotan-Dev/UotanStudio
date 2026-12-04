@@ -300,14 +300,6 @@ internal abstract partial class UsbDevice
                 var chunk = await ReadChunkAsync(ptr, lenToRead, effectiveTimeoutMs, cancellationToken).ConfigureAwait(false);
                 retryCount += chunk.RetryCount;
 
-                // A successful completion that carried no bytes is not the end of the transfer: several kernels and
-                // host controllers complete one URB of a multi-packet message empty before the payload arrives (usbfs
-                // on xhci, and libusb on the same stack, both do it), and the caller asked for a whole read. Reporting
-                // that as a zero-byte answer makes a protocol loop give up one packet into a healthy exchange, so
-                // re-issue the read while the caller's deadline still has room instead.
-                // The pause matters: an empty completion can arrive in well under a millisecond, so spinning on it
-                // would burn the whole budget of consecutive retries before the target ever had a chance to answer.
-                // 停顿是关键：空完成可能远在一毫秒内到达，空转会在目标有机会应答之前就耗光连续重试的预算。
                 if (chunk.Status == UsbChunkStatus.Success && chunk.Transferred == 0 && count == 0)
                 {
                     var remainingBudget = readDeadline - Environment.TickCount64;

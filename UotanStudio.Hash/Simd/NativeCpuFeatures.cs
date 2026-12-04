@@ -152,8 +152,6 @@ internal static class NativeCpuFeatures
             }
 
             var isa = line[(separator + 1)..].Trim();
-            // Base ISA letters sit between the "rv64" prefix and the first "_" extension separator; the vector
-            // extension is present when the letter "v" appears among them.
             var underscore = isa.IndexOf('_');
             var baseLetters = isa.AsSpan(4, (underscore < 0 ? isa.Length : underscore) - 4);
             vector = baseLetters.IndexOf('v') >= 0;

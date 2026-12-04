@@ -274,9 +274,6 @@ public static class SpacemiTCardImageWriter
                 var entryBlocks = (extent + GptLayout.SectorSize - 1) / GptLayout.SectorSize;
                 var firstLba = (ulong)(offset / GptLayout.SectorSize);
                 var lastLba = checked(firstLba + (ulong)entryBlocks - 1UL);
-                // The type GUID follows the vendor card layout's own name-to-type table, so a synthesized card
-                // reads back with the same partition types the official image carries.
-                // 类型 GUID 遵循厂商卡布局自身的名称→类型表，使合成卡回读出的分区类型与官方镜像一致。
                 gptPartitions.Add(new GptImagePartition(entry.Name, SelectTypeId(entry.Name),
                     DeriveUniqueId(entry.Name), firstLba, lastLba));
                 inGpt = true;

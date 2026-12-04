@@ -432,15 +432,6 @@ internal static partial class WinUSBFinder
             var candidate = separator >= 0 ? instanceId[(separator + 1)..] : null;
             var serial = ResolveEnumeratedSerial(path, instanceId, candidate, identity);
 
-            // One PnP interface registers under several device-interface classes: a Qualcomm adb port binds the
-            // google ADB class and the generic WinUSB class, so the per-GUID walks return the same interface path
-            // twice. Both copies used to survive as separate devices because the dedup key carried the GUID, and
-            // only one of them can ever be opened — the other reported the port under its VID:PID label and failed
-            // every open with access denied. The key therefore names the physical interface, not the enumeration.
-            // 同一个 PnP 接口会注册在多个设备接口类下：高通的 adb 端口同时绑定 Google ADB 类与通用 WinUSB 类，
-            // 因此按 GUID 的遍历会把同一条接口路径返回两次。过去两份都作为独立设备保留，因为去重键里带着 GUID；
-            // 而其中只有一份能打开，另一份只能用 VID:PID 标签显示并在每次打开时以拒绝访问失败。因此去重键要
-            // 指向物理接口本身，而不是这一次枚举。
             if (!uniqueKeys.Add(BuildInterfaceDedupeKey(path, instanceId, candidate)))
             {
                 UsbTrace.LogFormatted($"WinUSBFinder: interface [{path}] was already enumerated by another device-interface class; skipping.");

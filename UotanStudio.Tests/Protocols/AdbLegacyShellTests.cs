@@ -12,7 +12,6 @@ namespace UotanStudio.Tests.Protocols;
 /// </summary>
 public sealed class AdbLegacyShellTests
 {
-    // Banner captured from the log for the Xiaomi Mi 3 "pisces" (Android 4.4.4): no features= field.
     private const string LegacyBanner = "device::ro.product.name=pisces;ro.product.model=MI 3;ro.product.device=pisces;";
 
     private const string ModernBanner = "device::ro.product.name=pisces;features=shell_v2,cmd";

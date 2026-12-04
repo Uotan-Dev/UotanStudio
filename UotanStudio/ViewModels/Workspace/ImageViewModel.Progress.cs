@@ -202,7 +202,6 @@ internal partial class ImageViewModel
         var next = total > 0 ? Math.Clamp(processed * 100.0 / total, 0, 100) : -1;
         var changed = !ProgressPercent.Equals(next);
         ProgressPercent = next;
-        // OnProgressPercentChanged 仅在百分比变化时触发刷新，未变化时由这里补刷速度与 ETA。
         if (!changed) RefreshBusyGroups();
     }
 

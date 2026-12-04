@@ -91,8 +91,6 @@ internal sealed class FtpRemoteFileSystem : IRemoteFileSystem
         var self = remotePath.TrimEnd('/');
         foreach (var child in await EnumerateDirectoryAsync(remotePath, cancellationToken).ConfigureAwait(false))
         {
-            // Guard against a server echoing the parent as its own child: recursing into it would loop forever.
-            // <para>防御服务器把父目录当作自己的子项返回：递归进入它会无限循环。</para>
             if (string.Equals(child.FullPath.TrimEnd('/'), self, StringComparison.Ordinal))
             {
                 continue;

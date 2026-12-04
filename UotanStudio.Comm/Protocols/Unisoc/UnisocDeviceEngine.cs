@@ -102,9 +102,6 @@ internal sealed class UnisocDeviceEngine : UnisocSession
 
     private async Task<UnisocDeviceIdentity> IdentifyAsync(CancellationToken cancellationToken)
     {
-        // The official tool repeats CHECK_BAUD on a silent/failed exchange instead of concluding after one probe.
-        // Re-send the bare header each attempt and re-parse with both algorithms, because a device that has just
-        // re-enumerated may only answer on the second or third line.
         UnisocFrame? crcReply = null;
         var crcMalformed = false;
         for (var attempt = 0; attempt < Options.CheckBaudRetries && crcReply is null && !crcMalformed; attempt++)
@@ -190,8 +187,6 @@ internal sealed class UnisocDeviceEngine : UnisocSession
 
     private async Task<UnisocDeviceIdentity?> TrySilentHandshakeAsync(CancellationToken cancellationToken)
     {
-        // Same write/reply budget split as the CHECK_BAUD probe: give the port the full command timeout to
-        // accept the CONNECT bytes while keeping the short reply window for the silent-link handshake.
         await SendCommandAsync(UnisocCommand.Connect, ReadOnlyMemory<byte>.Empty, Options.CommandTimeoutMs, cancellationToken)
             .ConfigureAwait(false);
         (UnisocFrame? ackFrame, bool _) = await CollectReplyAsync(UnisocChecksumKind.Sum, Options.EntryProbeTimeoutMs,

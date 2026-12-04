@@ -22,7 +22,6 @@ public sealed class AgcClientTests
         Assert.Equal(10019, exception.Code);
         Assert.Contains("profile verify failed", exception.EnvelopeMessage, StringComparison.Ordinal);
 
-        // msg may arrive as a JSON-encoded object rather than a plain string.
         var objectMessage = Encoding.UTF8.GetBytes("{\"ret\":{\"code\":1,\"msg\":{\"detail\":\"bad\"}}}");
         var objectException = Assert.Throws<AgcServiceException>(() => AgcClient.ParseEnvelope(objectMessage));
         Assert.Contains("\"bad\"", objectException.EnvelopeMessage, StringComparison.Ordinal);

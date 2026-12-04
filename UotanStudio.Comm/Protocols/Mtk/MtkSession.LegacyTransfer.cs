@@ -282,8 +282,6 @@ public sealed partial class MtkSession
         await WriteAsync([MtkLegacyBaudRate.SpeedCommand], _timeoutMs, cancellationToken).ConfigureAwait(false);
         await WriteAsync([speedCode], _timeoutMs, cancellationToken).ConfigureAwait(false);
         await RequireLegacyByteAsync(0x5A, "speed change", cancellationToken).ConfigureAwait(false);
-        // The agent applied the new rate to its own UART as soon as it acknowledged, so the host has
-        // to follow before the next byte or the 0xC0 resynchronisation arrives at the wrong rate.
         if (Transport is ICommTransportBaudRateControl control)
         {
             control.SetBaudRate(baudrate);

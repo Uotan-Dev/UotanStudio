@@ -161,18 +161,6 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // Choosing an endpoint on a row a scan rebuilt is not a request for a fresh device query: the physical
-        // device was already enriched and its identity did not change. Re-running the full ADB/HDC detail pass
-        // here made unplugging one device re-query every other device — the second freeze, on the row that had
-        // never left the bus. Enrichment stays under the same signature-plus-window rule as the scan itself.
-        // 在扫描重建的条目上选择端点，不是请求重新查询设备：该物理设备已经补全过，身份也没有变化。在这里重跑
-        // 整轮 ADB/HDC 详情，会使拔掉一台设备时把其余每台设备都重新查询一遍——这正是第二次冻结，发生在从未
-        // 离开总线的那个条目上。补全必须与扫描本身遵循同一份“签名加时间窗”规则。
-        // The chosen endpoint itself is different, though: a connection that was never read has no readings to show,
-        // and the device-wide debounce keyed on the row would swallow exactly that one pass. So a switch always
-        // claims its own endpoint, while a scan-driven revisit of an endpoint already read stays debounced.
-        // 但被选中的端点本身是新的：从未读过的连接没有任何读数可显示，而按行记账的设备级去抖恰好会吞掉这一次
-        // 补全。因此每次切换都认领它自己的端点，而扫描对已读端点的重复访问仍然受去抖约束。
         if (IsEndpointEnriched(device))
         {
             return;

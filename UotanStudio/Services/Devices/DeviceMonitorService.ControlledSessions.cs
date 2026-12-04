@@ -352,11 +352,6 @@ public sealed partial class DeviceMonitorService
         DeviceEndpoint? selected = FindEndpoint(snapshot, device, useAdbServer);
         if (selected is null)
         {
-            // A device that just arrived may not be in the cached snapshot yet — the topology event fires before
-            // the inventory generation is committed. Refresh once on a miss so an immediate handshake can open
-            // the lease instead of reporting a phantom disappearance.
-            // 刚到达的设备可能还不在缓存快照中——拓扑事件先于清单 generation 提交。未命中时刷新一次，
-            // 使立即握手能够开租约，而非误报设备已消失。
             snapshot = _controller.RefreshAsync(cancellationToken).GetAwaiter().GetResult();
             selected = FindEndpoint(snapshot, device, useAdbServer);
         }

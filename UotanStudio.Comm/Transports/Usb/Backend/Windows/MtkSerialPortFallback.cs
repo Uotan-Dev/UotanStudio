@@ -91,11 +91,6 @@ internal static partial class MtkSerialPortFallback
             return null;
         }
 
-        // The port is acquired exclusively. A session that was just released can still hold the handle for a
-        // moment while its teardown completes, so a single open attempt reports a healthy device as unopenable.
-        // Each retry starts from a fresh transport because a failed SerialPort open leaves the instance unusable.
-        // 该端口是独占获取的。刚释放的会话在拆除完成前仍可能持有句柄，使单次打开尝试把一个健康的设备报成不可打开。
-        // 每次重试都从全新的传输开始，因为失败的 SerialPort 打开会让该实例无法复用。
         for (var attempt = 1; ; attempt++)
         {
             var transport = new SerialTransport(portName, baudRate, Parity.None, 8, StopBits.One, Handshake.None);
@@ -190,11 +185,6 @@ internal static partial class MtkSerialPortFallback
             return null;
         }
 
-        // The node itself may be the Ports device, or a USB-class function whose serial port lives on a child
-        // node (a vendor VCOM driver that keeps the function under the USB class). Both shapes are valid MTK
-        // preloader attachments, so the child walk runs whenever the node itself answers nothing.
-        // 节点本身可能就是 Ports 设备，也可能是 USB 类功能而串口位于子节点（把功能挂在 USB 类下的厂商 VCOM 驱动）。
-        // 两种形态都是合法的 MTK preloader 挂接，因此节点本身无答案时总是继续查找子节点。
         return TryReadSerialPortName(devInst) ?? ReadChildSerialPortName(devInst);
     }
 

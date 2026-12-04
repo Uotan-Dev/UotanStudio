@@ -152,9 +152,6 @@ public sealed class SaharaBootstrapTests
             _silentUntilWoken = silentUntilWoken;
             if (duplicateHello)
             {
-                // A bootrom that re-announces while the host is away leaves a second copy of the same packet in the
-                // endpoint, so the next read is answered with both of them in one transfer.
-                // 主机离开时重新宣告的 bootrom 会在端点里留下同一数据包的第二份，因此下一次读取会在一次传输中收到两份。
                 var burst = new byte[HelloPacketBytes * 2];
                 Hello().CopyTo(burst, 0);
                 Hello().CopyTo(burst, HelloPacketBytes);

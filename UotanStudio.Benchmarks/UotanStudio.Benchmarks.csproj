@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- BenchmarkDotNet 控制台基准应用：自带 runner，独立于解决方案测试发现集 -->
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <RootNamespace>UotanStudio.Benchmarks</RootNamespace>

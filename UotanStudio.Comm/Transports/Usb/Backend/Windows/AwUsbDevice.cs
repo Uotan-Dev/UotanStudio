@@ -68,10 +68,6 @@ internal sealed class AwUsbDevice : UsbDevice
     private AwUsbDevice(SafeFileHandle handle, UsbEndpointDetails usb, string interfacePath, string deviceId)
     {
         _handle = handle;
-        // The identity fields mirror what discovery recorded, anchored on the discovery device path, so the
-        // wrapper's built device key matches the discovered endpoint and the opener's opened-key check passes.
-        // 身份字段镜像发现阶段的记录，并锚定发现的设备路径，使包装层构建的设备键与发现的端点匹配，
-        // 开启器的已打开键校验因此通过。
         DevicePath = usb.Path;
         SerialNumber = ExtractSerial(usb.Path);
         VendorId = usb.VendorId;
@@ -132,10 +128,6 @@ internal sealed class AwUsbDevice : UsbDevice
 
     private static string? TryDeriveDeviceInstanceId(string devicePath)
     {
-        // The discovery path names the USB-device interface of the same devnode:
-        // \\?\usb#vid_1f3a&pid_efe8#serial#{device-interface-guid} -> USB\VID_1F3A&PID_EFE8\serial.
-        // 发现路径指向同一设备节点的 USB 设备接口：
-        // \\?\usb#vid_1f3a&pid_efe8#serial#{device-interface-guid} -> USB\VID_1F3A&PID_EFE8\serial。
         if (devicePath.Length < 4 || !devicePath.StartsWith(@"\\?\", StringComparison.Ordinal))
         {
             return null;

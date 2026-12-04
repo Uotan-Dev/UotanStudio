@@ -90,11 +90,6 @@ public sealed class FirehoseCancelledRawTransferTests
     [Fact]
     public async Task ReadPartitionToStreamAsync_LargeRemainder_IsDrainedToCompletionWithoutATimeCeiling()
     {
-        // A cancelled read can never be stopped at an arbitrary byte, so the unwind is bounded by the payload the
-        // target declared and not by a clock: this remainder is fifty times the cancel point and still has to be taken
-        // back in full, because the target only returns to command mode after it.
-        // 取消的读取无法停在任意字节，因此收尾由上界决定的是目标声明的负载而不是时钟：这里剩余量是取消点的五十倍，
-        // 仍必须完整收回，因为目标只有发完才回到命令模式。
         using var cancellation = new CancellationTokenSource();
         var transport = new CancellableTransfer(cancellation, cancelAfterChunks: 8, totalChunks: 512);
         using var protocol = NewProtocol(transport);

@@ -97,8 +97,6 @@ public sealed class HapSignerMaterial : IDisposable
             throw ErrorCodeTag.Tag(new InvalidDataException("The certificate chain leaf does not match the keystore key."), FirmwareErrorCodes.EntryInvalid);
         }
 
-        // The chain file carries public certificates only; bind the keystore key to the leaf so the signer
-        // receives one certificate that can actually sign.
         X509Certificate2 signingCertificate = key switch
         {
             RSA rsa => leaf.CopyWithPrivateKey(rsa),
@@ -212,9 +210,6 @@ public sealed class HapSignerMaterial : IDisposable
             }
         }
 
-        // AGC exports chains root-first while the signer expects leaf-first; other inputs may already be
-        // leaf-first. Reorder by issuance: the root is self-issued, and each subsequent certificate is
-        // issued by the previous one. This is order-independent and never reverses an already correct chain.
         if (certificates.Count > 1)
         {
             var rootIndex = certificates.FindIndex(static certificate =>

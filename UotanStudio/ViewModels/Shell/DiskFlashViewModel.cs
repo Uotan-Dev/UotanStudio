@@ -640,10 +640,6 @@ public sealed partial class DiskFlashViewModel : ObservableObject
                 LoongHongSynthesisResult synthesis;
                 try
                 {
-                    // The vendor script only extends userdata to the rest of the disk when -u is given; the same
-                    // switch caps the image at the target capacity instead of the vendor content sizes.
-                    // 厂商脚本只在带 -u 时把 userdata 扩展到整盘剩余空间；同一开关让镜像按目标容量而不是厂商内容
-                    // 大小成型。
                     var synthesisOptions = new LoongHongSynthesisOptions
                     {
                         IncludeUserData = IncludeUserData,

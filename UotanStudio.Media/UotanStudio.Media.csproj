@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Zero NuGet dependencies. Linux VA/GStreamer use separately installed native runtimes. -->
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -9,8 +8,6 @@
     <RootNamespace>UotanStudio.Media</RootNamespace>
   </PropertyGroup>
 
-  <!-- Build the native bridge first (Native/Linux/README.md), then set this path.
-       Copying Content transitively also covers Desktop and test/publish outputs. -->
   <ItemGroup Condition="'$(UotanVaNativeLibrary)' != ''">
     <Content Include="$(UotanVaNativeLibrary)" Link="libuotan_media_va.so"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

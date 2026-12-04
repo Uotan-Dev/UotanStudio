@@ -1,6 +1,6 @@
 # UotanStudio.Assets/Assets
 
-随包二进制资源的来源索引与本地帧存放点。版本库内保留两类负载：字体帧 `fonts/*.zst` 与 `firmware/magic` 的生成帧；鸿蒙设备库与 `delivery` 更新器由远程资源仓库 `uotan-dev/uotanstudio.assets` 提供，仓库内不再保存。全部厂商驱动包已移除，不再有 `drivers/**` 资源。
+随包二进制资源的来源索引与本地帧存放点。版本库内只保留两类负载：字体帧 `fonts/*.zst` 与 `firmware/magic` 的生成帧；鸿蒙设备库与 `delivery` 更新器由远程资源仓库 `uotan-dev/uotanstudio.assets` 提供，本仓库不保存。本仓库也没有 `drivers/**` 资源。
 
 构建前先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`：它把远程帧展开到 `UotanStudio.Assets/obj/embedded-assets/<ref>/frames/<bundle>/<path>.zst`，并把远程条目与 `Assets/manifest.tsv` 里的本地行（fonts 与 firmware/magic）合并成 `obj/embedded-assets/<ref>/manifest.tsv`。csproj 从该缓存的 `frames/` 与仓库内的 `Assets/fonts/`、`Assets/firmware/magic/` 嵌入，逻辑资源名分别是 `assets/<bundle>/<path>.zst` 与 `assets/manifest.tsv`；缓存缺失时构建直接失败。
 
@@ -21,7 +21,7 @@
 - 字体：帧 `Assets/fonts/<face>.ttf.zst` 随版本库提交，原始 `.ttf` 留在 `reference/resource/fonts-source/`；JetBrains Mono 的两份可变字形上游源文件不在当前工作副本里，换字体前要先补齐源文件再重压缩。
 - `firmware/magic`：帧 `Assets/firmware/magic/CompiledMagicData.zst` 由 `UotanStudio.Firmware.MagicGen` 直接产出并随版本库提交，重生成后跑 `dotnet run tools/compress-embedded-assets.cs` 更新本地清单行。
 - 其余远程 bundle（`ohos/device`、`delivery` 与可选 `scrcpy`）：原始负载只留在 `reference/` 或资源仓库工作副本里，仓库既不提交原始负载也不提交帧；`prepare` 把帧拉到缓存，`publish` 把缓存里的帧发布回资源仓库并更新它的 `index.json`。
-- 厂商驱动包支持已整体移除：资源仓库不再发布 `drivers/**`，csproj 不再嵌入驱动帧，也没有任何 `RuntimeIdentifier` 分块。原始驱动包仍留在 `reference/driver/driver-pkg/` 仅作历史核对，不再进入资源仓库或构建；USB 转 UART 桥接芯片（Silicon Labs CP210x、FTDI CDM）与 WCH 一样不随包，标准 CDC ACM 设备由 Windows 内置 `usbser` 覆盖。
+- 本仓库与资源仓库都不发布 `drivers/**`，csproj 不嵌入驱动帧，也没有任何 `RuntimeIdentifier` 分块；原始驱动包只留在 `reference/driver/driver-pkg/` 作核对，不进入资源仓库或构建。USB 转 UART 桥接芯片（Silicon Labs CP210x、FTDI CDM）与 WCH 一样不随包，标准 CDC ACM 设备由 Windows 内置 `usbser` 覆盖。
 - 字体帧按 zstd level 19 压缩，脚本每次按原始负载重写；原始负载被删除时，非 `--check` 运行会删掉对应的孤立帧。`generated` 来源的 `firmware/magic` 帧由 MagicGen 产出，脚本只读取并索引、不重新压缩。
 - 不要把 `%TEMP%` 下的物化副本、调试输出或脚本临时产物放回本目录。
 

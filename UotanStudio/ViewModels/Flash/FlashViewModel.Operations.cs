@@ -850,20 +850,12 @@ public sealed partial class FlashViewModel
             var reference = partition.ImageReference;
             var hasImage = reference.Length > 0 && !IsRegexImageReference(reference);
             var isRegex = IsRegexImageReference(reference);
-            // The size is the declared partition size when the table gives one, whether or not the entry carries a
-            // package image; an image-only length fills in when the table leaves the size open.
-            // 大小在分区表给出时是声明的分区容量，与条目是否带包内镜像无关；表未给容量时才回退到镜像文件长度。
             var size = partition.SizeBytes > 0
                 ? FormatByteSize(partition.SizeBytes)
                 : hasImage && partition.FileLength > 0 ? FormatByteSize(partition.FileLength) : string.Empty;
             rows.Add(new FlashPartitionEntry
             {
                 Name = partition.Partition,
-                // Every layout row runs as flash: entries the package gives an image for flash that file, and entries
-                // without one flash the file the user picks in their own cell — only a regex marker stays
-                // command-less, because its file is resolved by the vendor rule and cannot be picked.
-                // 每个布局行都以 flash 执行：包内给镜像的条目刷该文件；未给镜像的条目刷用户在其文件列选择的文件——
-                // 只有正则标记保持无命令，因为其文件由厂商规则解析、不可选择。
                 Command = isRegex ? string.Empty : "flash",
                 FilePath = partition.FilePath ?? string.Empty,
                 FileName = hasImage ? Path.GetFileName(reference) : string.Empty,
@@ -1646,9 +1638,6 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        // Script-step rows are display-only: a staged file's name is not a partition, and asking the device to read
-        // one would hit its whole-disk fallback for unknown names.
-        // 脚本步骤行仅用于展示：暂存文件名不是分区，向设备请求读取它会命中设备对未知分区名的整盘回退。
         var selected = Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep).ToArray();
         if (selected.Length == 0)
         {
@@ -2035,10 +2024,6 @@ public sealed partial class FlashViewModel
     /// </remarks>
     internal async void OnChoosePartitionImageClick(object? sender, RoutedEventArgs e)
     {
-        // Package-intrinsic rows (a SpacemiT boot-chain step stages its own file) name a file the run resolves
-        // itself, so their cell is display-only; loader and parameter rows pick their file through this handler.
-        // 包固有行（SpacemiT 引导链步骤自带文件）的文件列仅用于展示，运行自行解析；loader 与 parameter 行
-        // 仍经此处理器选择文件。
         if (_busy || _confirming || sender is not Control { DataContext: FlashPartitionEntry entry } ||
             !(entry.AcceptsFile || entry.Command is LoaderCommand or ParameterCommand) ||
             TopLevel.GetTopLevel(Surface) is not { } topLevel)
@@ -2046,9 +2031,6 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        // A PAC row keeps streaming from the package until the user points it somewhere else, so that choice is
-        // recorded here and the run only substitutes the image for rows in that set.
-        // PAC 行默认仍从包内流式读取，直到用户把它指向别处；因此该选择在此登记，运行时只替换集合内那些行的镜像。
         var unisocRow = _unisocPackage && Partitions.Contains(entry);
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -2093,9 +2075,6 @@ public sealed partial class FlashViewModel
 
         if (unisocRow)
         {
-            // A PAC row writes its own replacement image at flash time, so it must not be folded into a generated
-            // package or checked as a loader/parameter row.
-            // PAC 行在烧录时写入自己的替换镜像，因此不得被并入生成包，也不按 loader/parameter 行做检查。
             UpdateSpecialFileRowStatus(entry);
             return;
         }
@@ -2726,27 +2705,11 @@ public sealed partial class FlashViewModel
 
         SetControlEnabled("EdlSetBootableButton", !_busy && edlFirehose);
         SetControlEnabled("EdlPartitionDigestButton", !_busy && edlFirehose);
-        // The shared table read works on fastboot at any stage it offers, and on EDL only once the device answers
-        // Firehose commands, because the table lives in the storage the bootrom cannot address.
-        // 通用分区表读取在 fastboot 上按其门控提供的任何阶段可用；EDL 上只在设备能应答 Firehose 命令后才可用，
-        // 因为分区表位于 bootrom 无法寻址的存储里。
         SetControlEnabled("ReadPartitionTableButton", !_busy && (!isEdl || edlFirehose));
         var mtkStage = MtkStage;
 
-        // The seven option check boxes carry no device condition: each flash path reads the options it can act on and
-        // the flash action reports the mismatch when a chosen option has no path there, so their own gates close them
-        // only while the page runs an operation.
-        // 七个选项复选框不携带设备条件：由各自的烧录路径决定是否读取，没有路径时由烧录动作报告不匹配，因此它们自身的门控
-        // 只在页面操作运行期间关闭它们。
         UpdateRootControlsState();
-        // The load-boot action sends the programmer the Qualcomm section names, so on an EDL endpoint it waits for that
-        // selection instead of opening a picker of its own: without it there is nothing to send and nothing to switch.
-        // 加载引导动作发送高通分类指定的 programmer，因此在 EDL 端点上它等待该选择而不是自行弹出选择框：没有选择就没有
-        // 可发送的内容，也没有可切换的目标。
         SetControlEnabled("LoadBootButton", !_busy && CanSendBootLoader);
-        // The flash action runs on the rows the user picked: the EDL bundle needs a writable entry ticked (an empty
-        // selection otherwise means "the whole package") and every other dispatch path flashes selected rows only.
-        // 烧录动作作用于用户勾选的行：EDL 整包需要勾选可写条目（否则空选意味着"整个包"），其余派发路径都只烧写勾选行。
         SetControlEnabled("FlashSelectedButton", !_busy && (
             protocol == DeviceProtocolKind.Edl
                 ? HasSelectedEdlEntries()
@@ -3008,9 +2971,6 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            // The information read never touches the partition grid: the table is a separate action, so reading what a
-            // device is must not discard the rows a loaded package put there.
-            // 信息读取绝不触碰分区列表：分区表由独立动作负责，因此读取设备本身不会丢弃已加载包放入的条目。
             var info = await FastbootDeviceInfoService.ReadFactsAsync(device, cancellation.Token);
             AppendLog($"{_localizer.GetString("Flash_ReadInfo")}: {device.DisplayName}");
             PublishFastbootDeviceStatus(info, device.Key, statusEpoch);
@@ -3175,8 +3135,6 @@ public sealed partial class FlashViewModel
                     gptEntrySize, cancellation.Token, selectedLun).ConfigureAwait(true);
                 if (scan is null)
                 {
-                    // A stopped enumeration left the link unusable, and no later command can describe the target.
-                    // 停止的枚举意味着链路已不可用，后续命令也无法描述目标。
                     throw new InvalidOperationException(
                         "The LUN enumeration stopped before it finished; the target no longer answers. " +
                         "LUN 枚举在完成前停止，目标已不再应答。");
@@ -3354,9 +3312,6 @@ public sealed partial class FlashViewModel
         var fileName = EdlGptXmlPackageWriter.PackageRelativeFileName(folder, filePath);
         if (Path.IsPathRooted(fileName))
         {
-            // The manifest may only reference members of its own folder, so a file chosen elsewhere is copied in and the
-            // row keeps naming the file the user picked.
-            // 清单只能引用自己目录内的成员，因此选择在别处的文件会被复制进来，而页面行仍显示用户所选的文件。
             var extension = Path.GetExtension(filePath);
             fileName = EdlGptXmlPackageWriter.SafeFileStem(entry.Name, "image") + extension;
             var destination = Path.Combine(folder, fileName);
@@ -4256,9 +4211,6 @@ public sealed partial class FlashViewModel
                 description += " <- " + Path.GetFileName(chosenPackage);
             }
         }
-        // Flashing the selected partitions is what the button says it does, so it runs straight away. Erasing keeps
-        // its confirmation because it destroys data that is not the loaded package.
-        // 刷入所选分区正是该按钮声明的工作，因此直接执行。擦除保留确认，因为它销毁的不是已加载包的数据。
         if (erase)
         {
             _confirming = true;
@@ -4317,10 +4269,6 @@ public sealed partial class FlashViewModel
                     UpdateOverall();
                 }
 
-                // Every phase and every numbered chunk reaches the log once, in run order: gating on the percent
-                // alone printed the first chunk again per wire chunk and skipped everything after it.
-                // 每个阶段与每个编号分块各按运行顺序写入日志一次：只按百分比门控会把第一个分块在每个线上分块上重复
-                // 打印，并跳过其后的全部内容。
                 if (!statusLog.TryAccept(update.Partition, update.Status))
                 {
                     return;
@@ -5233,10 +5181,6 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        // The status table is where device information belongs, so the read ends there instead of growing a second
-        // list inside the protocol section; the summary line in the log still reports how many fields arrived.
-        // 设备信息本就该在状态表里，因此这次读取直接落到那里，而不是在协议分类里再长出一个列表；日志里仍以摘要行报告收到了
-        // 多少个字段。
         ReplaceDeviceStatus(deviceKey, BuildEdlStatusRows(rows, language));
     }
 
@@ -5610,31 +5554,16 @@ public sealed partial class FlashViewModel
                 readbackRow.Percent = Math.Clamp(update.Percent, 0, 100);
                 UpdateOverall();
             });
-            // Cancelling a Firehose read cannot stop it at an arbitrary byte: the target keeps sending the payload it
-            // already declared and the host has to take it back before the link returns to command mode. Those bytes
-            // are discarded, so they are reported on their own channel instead of the saved-bytes progress above.
-            // 取消 Firehose 读取无法停在任意字节：目标会继续发送已声明的负载，主机必须先收回它，链路才回到命令模式。
-            // 这些字节是被丢弃的，因此单独上报，不混入上面的“已保存字节”进度。
             var stoppingProgress = new Progress<EdlQuiesceProgress>(update =>
                 ReportSafeStopping(update.DrainedBytes, update.TotalBytes));
             await App.DeviceMonitor.RunEdlAsync(device, async edl =>
             {
                 var firehose = await ConfigureEdlAsync(edl, initialization, cancellation.Token).ConfigureAwait(true);
-                // The LUN box names the region the operator expects a row on and the table the entry-array overrides
-                // describe, so that region is searched first; the run then enumerates every readable LUN rather than the
-                // box alone, because one target keeps partitions on several regions. Each table is read once per run
-                // and handed to the following rows. A device that refuses the enumeration still gets the selected
-                // region tried, so a target that reports the box's table alone keeps working.
-                // LUN 框给出操作者预期的区域，也是条目数组覆盖所描述的表，因此先查这个区域；随后本次运行枚举每个可读
-                // LUN 而不止下拉框这一个，因为同一目标会把分区分散在多个区域。每张表在一次运行中只读一次，供后续行
-                // 复用。拒绝枚举的设备仍会试所选区域，使只上报下拉框那张表的目标继续可用。
                 var selectedLun = SelectedEdlLun;
                 var scan = await EdlGptPartitionService.ScanLunSnapshotsAsync(firehose, gptEntryLba,
                     gptEntryCount, gptEntrySize, cancellation.Token, selectedLun).ConfigureAwait(true);
                 if (scan is null)
                 {
-                    // A stopped enumeration left the link unusable, so the rows could not be read either.
-                    // 停止的枚举意味着链路已不可用，条目同样读不出来。
                     throw new InvalidOperationException(
                         "The LUN enumeration stopped before it finished; the target no longer answers. " +
                         "LUN 枚举在完成前停止，目标已不再应答。");
@@ -5642,8 +5571,6 @@ public sealed partial class FlashViewModel
 
                 if (scan.IsEmpty)
                 {
-                    // Without one readable table no row can be resolved, so the run reports that instead of a row error.
-                    // 没有一张可读表时任何条目都无法解析，因此运行报告这一点而不是某一行出错。
                     throw new InvalidOperationException(
                         $"No LUN 0..{EdlGptPartitionService.MaxScannedLun} reported a readable GPT. " +
                         $"LUN 0..{EdlGptPartitionService.MaxScannedLun} 均未能读出 GPT。");
@@ -5658,9 +5585,6 @@ public sealed partial class FlashViewModel
                     snapshots[snapshot.Geometry.PhysicalPartitionNumber] = snapshot;
                 }
 
-                // A region the enumeration already proved unreadable is not asked again: the same target answers the same
-                // way, and re-reading it would spend the run's time on a table it never reported.
-                // 枚举已证明读不出的区域不再重问：同一目标会给出同样的应答，重读只会把本次运行的时间花在它从未上报的表上。
                 var unreadable = scan.Skipped.Select(skipped => skipped.Lun).ToHashSet();
 
                 async ValueTask<FirehoseGptSnapshot> SnapshotHoldingAsync(string partitionName)
@@ -5701,11 +5625,6 @@ public sealed partial class FlashViewModel
                         }
                     }
 
-                    // Nothing readable carries the name, so the run reports it against the region the operator pointed at,
-                    // and against the first readable region when that one was unreadable; the row then fails with that
-                    // table's own missing-partition error instead of the whole read-back aborting on an unreadable box.
-                    // 可读区域都没有这个名称时，运行按操作者所指的区域报错；该区域读不出时退回首个可读区域。于是这一行
-                    // 会以那张表自身的缺分区错误失败，而不是整次回读因下拉框指向的区域读不出而中止。
                     return primary ?? scan.Snapshots[0];
                 }
 
@@ -5745,8 +5664,6 @@ public sealed partial class FlashViewModel
                         row.StorageMedium = $"LUN {entry.PhysicalPartitionNumber}";
                         if (entry.PhysicalPartitionNumber != selectedLun)
                         {
-                            // Data line, matching the storage-medium column: the row was found on another region.
-                            // 数据行，与存储介质列一致：该行是在另一个区域找到的。
                             AppendLog($"{row.Name} · LUN {entry.PhysicalPartitionNumber}");
                         }
                     }
@@ -5779,9 +5696,6 @@ public sealed partial class FlashViewModel
             if (generateXml && manifest.Count > 0)
             {
                 var manifestPath = Path.Combine(destination, "rawprogram_readback.xml");
-                // Each entry carries the sector count of its own LUN, so generalization never falls back to one run-wide
-                // disk size that would be wrong for the rows living on another region.
-                // 每条条目各自携带其 LUN 的扇区数，因此通用化不会退回到一个对其它区域的行并不成立的整次运行盘尺寸。
                 await EdlReadbackManifestWriter.WriteAsync(
                     manifestPath, manifest, sectorSize, numDiskSectors: 0, generalized,
                     cancellation.Token).ConfigureAwait(true);

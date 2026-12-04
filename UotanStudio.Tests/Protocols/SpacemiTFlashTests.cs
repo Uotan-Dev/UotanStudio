@@ -166,8 +166,6 @@ public sealed class SpacemiTFlashTests : IDisposable
     [Fact]
     public void FlashScript_BootChainEnd_EndsPastLastContinue()
     {
-        // The vendor K3 shape: two staging phases separated by continues, with follow-up actions after the last one.
-        // 厂商 K3 形态：两个由 continue 分隔的暂存阶段，最后一个 continue 之后还有后续动作。
         var script = SpacemiTFlashScript.Parse(new MemoryStream(Encoding.UTF8.GetBytes("""
         actions:
           - getvar:
@@ -470,8 +468,6 @@ public sealed class SpacemiTFlashTests : IDisposable
               retry: 3
               relate_partition: ['partition_{size0}.json', 'partition_{size1}.json']
         """);
-        // The table places misc but names no image — the shape of a reserved slot such as the vendor's misc.
-        // 分区表只给出 misc 的位置而不给镜像——正是厂商 misc 这类保留槽位的形态。
         File.WriteAllText(Path.Combine(_root, "partition_universal.json"), """
         {
           "version": "1.0",
@@ -485,8 +481,6 @@ public sealed class SpacemiTFlashTests : IDisposable
         var overridePath = Path.Combine(_root, "misc.img");
         File.WriteAllBytes(overridePath, misc);
 
-        // Without an override the image-less entry is skipped: the table write alone created the partition.
-        // 无覆盖时跳过无镜像条目：仅写表时该分区只是被创建。
         var plainTransport = new ScriptedTransport(new Dictionary<string, string>
         {
             ["getvar:mtd-size"] = "OKAYNULL",
@@ -499,8 +493,6 @@ public sealed class SpacemiTFlashTests : IDisposable
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain("flash:misc", plainTransport.Commands);
 
-        // With the host-picked override the run writes that file to the partition.
-        // 携带宿主选择的覆盖时，运行把该文件写入分区。
         var overrideOptions = ConfirmedOptions();
         overrideOptions.PartitionImageOverrides = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -2301,11 +2293,6 @@ public sealed class SpacemiTFlashTests : IDisposable
             }
             else if (command.StartsWith("getvar:partition-size:", StringComparison.Ordinal))
             {
-                // The reader probes the partition through getvar partition-size before its first
-                // oem read round; unless the test scripts its own answer, the fake reports a present
-                // 1 MiB partition in the device's "0x%016zx" answer shape.
-                // 回读器在首个 oem read 轮之前经 getvar partition-size 探测分区；测试未脚本化应答时，
-                // 该 fake 按设备端 "0x%016zx" 的应答形状报告一个存在的 1 MiB 分区。
                 _replies.Enqueue("OKAY0x0000000000100000"u8.ToArray());
             }
             else if (command.StartsWith("oem read:", StringComparison.Ordinal))

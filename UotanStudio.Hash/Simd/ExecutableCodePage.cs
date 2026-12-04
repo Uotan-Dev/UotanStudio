@@ -110,8 +110,6 @@ internal static unsafe class ExecutableCodePage
 
             try
             {
-                // Round the mapping up to one full page so speculative fetches past the blob tail stay inside the
-                // mapping instead of walking off a size-limited file mapping.
                 var length = (nuint)(((nuint)machineCode.Length + 0xFFF) & ~(nuint)0xFFF);
                 if (ftruncate(fileDescriptor, (long)length) != 0)
                 {

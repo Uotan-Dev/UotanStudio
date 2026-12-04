@@ -106,8 +106,6 @@ public partial class CodeEditor : TextEditor
     {
         base.OnAttachedToVisualTree(e);
 
-        // Dock panels detach and re-attach editors; the colorizer is disposable, so a re-attached
-        // editor needs a fresh one or it would render without highlighting.
         if (_colorizer is null)
         {
             AttachColorizer();

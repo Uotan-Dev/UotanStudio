@@ -216,7 +216,6 @@ public sealed class DeviceArrivalPipeline : IDisposable
         DeviceProtocolKind? protocol = arrival.Protocol;
         if (protocol is null && arrival.Classify is { } classify)
         {
-            // Pure descriptor work on the caller's thread: no device I/O, no wait.
             try
             {
                 protocol = classify();
@@ -494,7 +493,6 @@ public sealed class DeviceArrivalPipeline : IDisposable
         }
         finally
         {
-            // A higher-quality arrival may have replaced this operation while its result was being delivered.
             ((ICollection<KeyValuePair<string, Operation>>)_operations)
                 .Remove(new KeyValuePair<string, Operation>(operation.Key, operation));
         }

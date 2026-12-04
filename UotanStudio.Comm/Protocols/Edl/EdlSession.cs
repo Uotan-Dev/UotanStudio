@@ -613,11 +613,6 @@ public sealed partial class EdlSession : IProtocolSession
         }
         if (_protocolState == EdlProtocolState.Unknown)
         {
-            // Classify the endpoint without consuming a Sahara HELLO: the handshake below answers that HELLO itself,
-            // and a full probe here would spend it on a read that answers nothing. Only Firehose evidence is acted on
-            // immediately, because that decides whether a Sahara exchange happens at all.
-            // 在不消费 Sahara HELLO 的前提下分类端点：下面的握手要亲自应答那个 HELLO，而此处做完整探测会把它消耗在
-            // 一次不应答的读取上。只有 Firehose 证据会立即生效，因为它决定是否还要进行 Sahara 交换。
             await ObserveWithoutConsumingHelloAsync(cancellationToken).ConfigureAwait(false);
         }
         try
@@ -638,11 +633,6 @@ public sealed partial class EdlSession : IProtocolSession
                     previousSahara.LogMessage -= ForwardProtocolLogMessage;
                 }
 
-                // Keep the evidence the observation captured: a bootrom holds the announced HELLO slot open until a
-                // handshake replies, so serving the buffered HELLO to the handshake is the fastest correct exchange,
-                // and the probe transport ages evidence out after its freshness window when the gap really was long.
-                // 保留观测捕获的证据：bootrom 会保持已宣告的 HELLO 位置直到握手应答，因此把缓冲的 HELLO 直接交给
-                // 握手是最快且正确的交换形态；间隔确实很长时，探测传输会在新鲜度窗口过期后自行丢弃证据。
                 Sahara = new SaharaProtocol(Transport)
                 {
                     QudHelloRecoveryEnabled = options?.QudHelloRecoveryEnabled ?? UsesSerialFallback,
@@ -692,8 +682,6 @@ public sealed partial class EdlSession : IProtocolSession
         }
         catch (EdlException ex) when (ex.ErrorCode == EdlErrorCode.VendorAuthenticationRequired)
         {
-            // The target answered every command, so the link, the protocol state and the parked lease stay
-            // usable; only the missing or rejected signature has to change before a retry.
             Streaming?.Dispose();
             Streaming = null;
             Backend = EdlDownloadBackend.None;

@@ -346,8 +346,6 @@ public sealed partial class DeviceMonitorService
             uint? sectors = null;
             try
             {
-                // NAND answers zero while the controller is open, so the vendor order closes it first.
-                // NAND 在控制器打开时应答 0，因此按厂商顺序先关闭控制器。
                 sectors = await fesSession.ProbeFlashSizeWithControllerOffAsync(storage, cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -364,10 +362,6 @@ public sealed partial class DeviceMonitorService
             {
             }
 
-            // The switch produced a different session than the FEL one that started the run, so the status must
-            // report the identity of the session that actually answered; the FEL identity would still say Fel.
-            // 切换产生的会话与启动本次运行的 FEL 会话不同，因此状态必须报告真正应答的那个会话的身份；沿用 FEL
-            // 身份会继续显示 Fel。
             return new SunxiDeviceStatus(fesIdentity ?? session.Identity, storage, sectors, secure);
         }
         finally
@@ -444,10 +438,6 @@ public sealed partial class DeviceMonitorService
                         {
                             if (session.IsFes)
                             {
-                                // The caller owns the projected session and closes the lease it comes with, so the
-                                // attempt must hand the open lease over instead of releasing it here.
-                                // 调用方拥有投影出的会话并负责关闭随附的租约，因此本次尝试必须把已打开的租约交出，
-                                // 而不是在此处释放它。
                                 keepLease = true;
                                 return (lease, session.Fes, session.Identity);
                             }

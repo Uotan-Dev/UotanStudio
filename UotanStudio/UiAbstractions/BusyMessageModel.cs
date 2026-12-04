@@ -53,7 +53,6 @@ public sealed class BusyMessageModel
     public void Update(string? status, ProgressMeter? meter, int index = 0, int total = 0,
         string? emptyPlaceholder = null)
     {
-        // 条目计数模式的速度以「项/秒」为单位，与吞吐无关，因此只显示字节速度。
         var speedText = meter is { IsItemMode: false, CurrentSpeed: { } speed }
             ? ProgressMeter.FormatSpeed(speed)
             : null;

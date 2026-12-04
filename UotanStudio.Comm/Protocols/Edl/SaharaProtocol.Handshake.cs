@@ -171,10 +171,6 @@ public sealed partial class SaharaProtocol
         {
             RequireIdentityNotRequested();
             FirehoseAlreadyRunning = true;
-            // The prefix only proved the link speaks Firehose: push it back so the Firehose layer still reads
-            // the whole queued document, whose head these bytes are.
-            // 前缀只证明了链路使用 Firehose：回推它们，使 Firehose 层仍能读到完整的排队文档——这些字节正是
-            // 文档的头部。
             if (_transport is ICommTransportPushBack pushBack)
             {
                 pushBack.PushBack(firstHeader);
@@ -790,15 +786,6 @@ public sealed partial class SaharaProtocol
     /// <para>宣告镜像传输的 HELLO；或 <see langword="null"/>。</para></returns>
     private async Task<SaharaHelloPacket?> TryResetTargetAndAwaitHelloAsync(CancellationToken cancellationToken)
     {
-        // A bootrom that answered END_OF_IMAGE with a failure status has left image-transfer mode and will not act on
-        // RESET_STATE_MACHINE alone in every case: some builds ignore it while a transfer is still considered open and
-        // only come back after the full Sahara RESET (0x07) that closes the exchange. Escalate through both resets,
-        // then answer the HELLO slot this host itself would hold, so a target that is waiting for a response rather
-        // than a reset is reached as well.
-        // 以失败状态回应 END_OF_IMAGE 的 bootrom 已经离开镜像传输模式，并非所有构建都会只靠
-        // RESET_STATE_MACHINE 恢复：部分构建在仍视为存在未完成传输时直接忽略它，只有以完整的 Sahara RESET（0x07）
-        // 关闭这次交换后才会回来。因此依次尝试两种复位，再应答本主机自己本会占据的 HELLO 位置，
-        // 使等待应答而不是等待复位的目标也能被覆盖。
         for (var attempt = 0; attempt < RecoveryEscalationSteps; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1029,11 +1016,6 @@ public sealed partial class SaharaProtocol
                     break;
                 }
 
-                // A binary Sahara packet is proof the target is a bootrom, not a loader running Firehose: stop here
-                // instead of reading out the whole probe budget for a document that cannot arrive, so the caller can
-                // move on to the wake that actually brings the announcement back.
-                // 二进制 Sahara 数据包即证明目标是 bootrom 而不是运行 Firehose 的 loader：就此停止，不必为一份不可能
-                // 到达的文档耗尽整个探测预算，让调用方转去执行真正能唤回宣告的复位。
                 if (length == 0 && EdlProbeTransport.Classify(chunk) is not EdlProtocolState.Unknown)
                 {
                     Log("The Firehose probe was answered with a Sahara packet; the target is not running Firehose, " +

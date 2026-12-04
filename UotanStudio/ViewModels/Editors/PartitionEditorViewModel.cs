@@ -1152,8 +1152,6 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
             || item.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || (item.Group?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false);
 
-        // 原地同步而不是清空重建：保留条目对象与选中状态，TreeView 不会在每次键入时丢失选择。
-        // Sync in place instead of clearing: entry identity and the selection survive each keystroke.
         for (var index = VisiblePartitions.Count - 1; index >= 0; index--)
         {
             if (!Matches(VisiblePartitions[index]))
@@ -1235,8 +1233,6 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
         Partitions.Add(added);
         PartitionCount = Partitions.Count;
 
-        // 新分区必须可见：先清掉搜索过滤，否则它会被过滤条件挡住而看不到选中效果。
-        // The new partition must be visible, so the filter is cleared before it is selected.
         SearchText = string.Empty;
         SelectedPartition = added;
         MarkDirtyAndRefresh();
@@ -1517,8 +1513,6 @@ public partial class PartitionItemViewModel : ObservableObject
         OriginalIndex = index;
         Group = group;
 
-        // 构造期间关闭联动：四个字段都要按原值写一遍，联动只会互相覆盖并额外触发变更回调。
-        // Linkage stays off while the four fields are seeded, so the pairs cannot overwrite each other.
         _linking = true;
         try
         {

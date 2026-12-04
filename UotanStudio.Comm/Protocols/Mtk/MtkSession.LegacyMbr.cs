@@ -141,8 +141,6 @@ public sealed partial class MtkSession
 
                     if (entry.IsExtended)
                     {
-                        // The first slot of an EBR links to the next EBR, and its LBA is relative to the container.
-                        // EBR 的第一个槽位链接下一个 EBR，其 LBA 相对于扩展容器起始位置。
                         if (index != 0)
                         {
                             continue;

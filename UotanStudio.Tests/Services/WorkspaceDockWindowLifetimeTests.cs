@@ -514,7 +514,6 @@ public sealed class WorkspaceDockWindowLifetimeTests : IDisposable
         Assert.Equal(2, root.Windows!.Count);
 
         factory.DockToMainWindow(images);
-        // Simulate ProportionalStackPanel assigning CollapsedProportion=1.0 while alone in rightCol.
         var rightTop = Assert.IsAssignableFrom<IToolDock>(images.Owner);
         rightTop.Proportion = 1.0;
         rightTop.CollapsedProportion = 1.0;

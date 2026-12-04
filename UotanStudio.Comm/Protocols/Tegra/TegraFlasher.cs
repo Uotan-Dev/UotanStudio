@@ -83,9 +83,6 @@ public sealed class TegraFlasher
     {
         ArgumentNullException.ThrowIfNull(rcmTransport);
 
-        // Both gates run before the first byte: the options carry the confirmation phrases and the plan re-checks the
-        // files the run will read.
-        // 两道校验都在首个字节之前完成：选项携带确认短语，计划重新核对本次运行将读取的文件。
         _options.Validate();
         _plan.Validate();
 
@@ -168,9 +165,6 @@ public sealed class TegraFlasher
                 + "pre-production, developer and ODM modes do.");
         }
 
-        // A device that re-enumerated under a different silicon revision means the run targets the wrong bundle, and
-        // its BCT would describe the wrong memory straps.
-        // 设备以不同芯片版本重新枚举意味着本次运行指向了错误的组合，其 BCT 会描述错误的内存跳线。
         if (info.Generation != chip)
         {
             throw new InvalidOperationException(
@@ -216,9 +210,6 @@ public sealed class TegraFlasher
             return;
         }
 
-        // The nv3p command set this layer speaks has no read-back of the BCT contents, so the strongest check
-        // available is the length the device reports for the table it now holds.
-        // 本层所讲的 nv3p 命令集没有回读 BCT 内容的能力，因此可用的最强检查是设备为当前持有的表上报的长度。
         var stored = await session.GetBctAsync(cancellationToken).ConfigureAwait(false);
         Report(progress, "verify", "bct", stored.Length, bct.Length,
             stored.Length == bct.Length

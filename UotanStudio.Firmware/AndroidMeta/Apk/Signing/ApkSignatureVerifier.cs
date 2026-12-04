@@ -400,8 +400,6 @@ public static class ApkSignatureVerifier
                 if (ApkEntryStripper.IsV1SignatureEntry(zipEntry.FullName)) continue;
                 if (!entryDigests.TryGetValue(zipEntry.FullName, out var expectedBase64)) continue;
                 var expected = Convert.FromBase64String(expectedBase64);
-                // Entry digests go through the repository hash facade; the stream overload hashes incrementally so a
-                // large uncompressed APK entry never lands in memory whole.
                 byte[] computed;
                 try
                 {

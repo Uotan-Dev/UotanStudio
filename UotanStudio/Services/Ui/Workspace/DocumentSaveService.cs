@@ -70,8 +70,6 @@ internal static class DocumentSaveService
         owner ??= DialogService.GetOwnerWindow();
         if (owner is null)
         {
-            // 没有窗口就没人能回答提示：这不是「用户不关闭」，必须留下可诊断的记录。
-            // With no window nobody can answer the prompt: this is not a user decline and must leave a trace.
             LogService.Instance.Write(LogLevel.Error, "Editor",
                 $"Cannot confirm closing '{document.Title ?? string.Empty}': no owner window is available.");
             return CloseConfirmOutcome.Unavailable;

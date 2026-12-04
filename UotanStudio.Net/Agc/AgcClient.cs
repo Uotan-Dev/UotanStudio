@@ -447,7 +447,6 @@ public static class AgcClient
             .ConfigureAwait(false);
     }
 
-    // ── envelope and payload parsing (pure, offline-testable) ──────────────
 
     /// <summary>
     /// Parses the AGC envelope; throws when <c>ret.code</c> is absent or non-zero.
@@ -816,7 +815,6 @@ public static class AgcClient
             return true;
         }
 
-        // Only IP literals are inspected; host names resolve server side and pass the guard.
         if (!IPAddress.TryParse(host, out var address))
         {
             return false;

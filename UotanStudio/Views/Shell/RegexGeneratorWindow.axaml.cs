@@ -58,8 +58,6 @@ public partial class RegexGeneratorWindow : Window
 
     private async void OnGenerateClick(object? sender, RoutedEventArgs e)
     {
-        // 查找内容未出现在原始数据中时已回退为转义字面量，这里用弹窗告知用户。
-        // When the find content never occurs in the source data the escaped literal fallback is used; report it here.
         if (!ViewModel.Generate())
         {
             return;

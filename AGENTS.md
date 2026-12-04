@@ -79,7 +79,7 @@ Debug 构建必须显式写 `-c Debug`，还原也要带 `-p:Configuration=Debug
 
 文件系统内核验收只使用 `tools/gki-fs-lab` 的 x86_64 GKI 客户机。KVM 加速可选，未启用时使用 TCG 并在报告中标注 `acceleration=tcg`。
 
-内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。版本库内保留字体帧、`firmware/magic` 生成帧、平台图标与本地清单片段；全部厂商驱动包已按用户决定移除，鸿蒙设备库与 `delivery` 更新器由远程资源仓库 `uotan-dev/uotanstudio.assets` 提供，构建前必须先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`（去掉 `--source` 走在线同步）把它们展开到 `UotanStudio.Assets/obj/embedded-assets/main`，csproj 只从该缓存与 `Assets/fonts`、`Assets/firmware/magic` 嵌入，缓存缺失时 `ValidateBundledAssets` 直接失败并给出修复命令。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成到 `Assets/firmware/magic`，随后跑 `dotnet run tools/compress-embedded-assets.cs` 刷新本地清单片段即可，不再经过资源仓库。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新、清单生成与校验规则见 `UotanStudio.Assets/AGENTS.md`。
+内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。版本库内保留字体帧、`firmware/magic` 生成帧、平台图标与本地清单片段；版本库不含厂商驱动包，鸿蒙设备库与 `delivery` 更新器由远程资源仓库 `uotan-dev/uotanstudio.assets` 提供，构建前必须先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`（去掉 `--source` 走在线同步）把它们展开到 `UotanStudio.Assets/obj/embedded-assets/main`，csproj 只从该缓存与 `Assets/fonts`、`Assets/firmware/magic` 嵌入，缓存缺失时 `ValidateBundledAssets` 直接失败并给出修复命令。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成到 `Assets/firmware/magic`，随后跑 `dotnet run tools/compress-embedded-assets.cs` 刷新本地清单片段即可，不再经过资源仓库。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新、清单生成与校验规则见 `UotanStudio.Assets/AGENTS.md`。
 
 ## Git 与工作区
 

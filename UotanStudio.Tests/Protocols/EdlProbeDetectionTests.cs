@@ -235,8 +235,6 @@ public class EdlProbeDetectionTests
     [Fact]
     public void IsProtocolCompatiblePrefix_RawPayloadFromACancelledRead_IsRejected()
     {
-        // The first bytes the target streamed for `super` in the reported log.
-        // 上报日志中目标为 super 发送的前几个字节。
         byte[] payload = [0xA7, 0x44, 0xBE, 0xD5, 0x22, 0xD5, 0x13, 0xD2, 0x56, 0x49, 0x77, 0x4B, 0x08, 0xFC, 0x19, 0x6E];
 
         Assert.False(EdlProbeTransport.IsProtocolCompatiblePrefix(payload));

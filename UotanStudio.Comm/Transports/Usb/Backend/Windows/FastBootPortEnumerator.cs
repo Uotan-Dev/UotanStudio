@@ -38,14 +38,6 @@ public static class FastBootPortEnumerator
     [SupportedOSPlatform("windows")]
     public static IReadOnlyList<FastBootPort> Enumerate()
     {
-        // Non-Windows hosts have no PnP tree here, but their USB backend already reports VID/PID on every
-        // enumerated device. Derive the same boot-port set from that inventory: the canonical classifier stays
-        // the only protocol authority, and the platform's own serial-node resolver names the port when the boot
-        // gadget is bound to a serial driver. A device with no serial node still appears with an empty port name so
-        // the caller can open it by its exact device path over the native backend.
-        // 非 Windows 主机没有这里的 PnP 树，但其 USB 后端在枚举设备上已给出 VID/PID。由该清单派生同样的启动端口集合：
-        // 通用分类器仍是协议唯一判定者；启动设备绑定串口驱动时由平台自身的串口节点解析器给出端口名。
-        // 没有串口节点的设备仍以空端口名出现，使调用方可按其精确设备路径经原生后端打开。
         if (!OperatingSystem.IsWindows())
         {
             return EnumerateFromUsbInventory();
@@ -80,8 +72,6 @@ public static class FastBootPortEnumerator
                         continue;
                     }
 
-                    // The classifier is the single source of truth. An unknown pair stays unknown, so a random
-                    // COM port is never mislabelled as a boot device.
                     if (UsbProtocolClassifier.Classify(vendorId, productId, null, null, null) is { } protocol)
                     {
                         result.Add(new FastBootPort(portName, vendorId, productId, protocol));
@@ -147,8 +137,6 @@ public static class FastBootPortEnumerator
             return MacIoRegistryNative.TryFindSerialDeviceNode(device.DevicePath);
         }
 
-        // Linux: the kernel registers a tty under the USB device directory when a usb-serial driver claimed it.
-        // Reading only the sysfs topology keeps this fallback passive; opening is left to the arrival work.
         if (OperatingSystem.IsLinux())
         {
             return FindLinuxTtyNode(device.DevicePath);
@@ -159,8 +147,6 @@ public static class FastBootPortEnumerator
 
     private static string? FindLinuxTtyNode(string devicePath)
     {
-        // The EDL fallback already owns the authoritative sysfs tty mapping. Reuse it by path shape: a usbfs
-        // path identifies one bus/device pair, whose tty node is owned by that same USB device.
         if (!devicePath.StartsWith("/dev/bus/usb/", StringComparison.Ordinal))
         {
             return null;

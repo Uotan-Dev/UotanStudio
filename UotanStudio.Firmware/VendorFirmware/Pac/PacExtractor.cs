@@ -208,13 +208,6 @@ internal static class PacExtractor
         var calculatedHeadCrc = Crc16Arc.Compute(headForCrc, 0);
         var headOk = head.HeadCrc == calculatedHeadCrc;
 
-        // PacSize is the low 32 bits of the declared size. Real multi-gigabyte vendor PACs wrap this field, and
-        // a synthetic above-4-GiB layout may store extra bytes after the wrapped region. Enumerate the candidate
-        // sizes that fit the physical file and let the stored DataCrc decide which one is the true package end;
-        // the running CRC is captured at each candidate boundary in one streaming pass.
-        // PacSize 是声明大小的低 32 位。真实多 GB 厂商 PAC 会回绕该字段，合成的 4GiB 以上布局还可能在回绕区之后
-        // 追加字节。枚举能放进物理文件的候选大小，用存储的数据 CRC 判定真正的包尾；一次流式扫描在每个候选边界
-        // 记录累计 CRC。
         if (head.PacSize < SprdHead.Size || head.PacSize > fs.Length)
         {
             throw ErrorCodeTag.Tag(new InvalidDataException("PAC declared size is outside the physical file."), FirmwareErrorCodes.UnsupportedFormat);

@@ -536,9 +536,6 @@ public sealed class SpacemiTFlasher
             else if (RunsForTarget(entry.Name) &&
                 _options.PartitionImageOverrides.TryGetValue(entry.Name, out var overrideImage))
             {
-                // A partition the package leaves without an image (a reserved slot such as misc) is written from the
-                // host-picked file instead; the table write alone created it empty.
-                // 包内未给镜像的分区（如 misc 这样的保留槽位）改写宿主选择的文件；仅写表时它只是空分区。
                 if (!File.Exists(overrideImage))
                 {
                     throw new FastbootException(FastbootResponseState.Fail,
@@ -661,11 +658,6 @@ public sealed class SpacemiTFlasher
             return true;
         });
 
-        // A hidden block-device partition has no device GPT entry, so its read-back probe answers "no such
-        // partition" (and boot-area content is rebuilt by the device itself); an MTD partition is always readable,
-        // which is how the vendor NOR flow verifies bootinfo. The env skip is the vendor script's own.
-        // 块设备上的 hidden 分区在设备 GPT 中没有条目，回读探测会应答 "no such partition"（且 boot 区内容由设备端
-        // 自行重建）；MTD 分区始终可读，厂商 NOR 流程正是如此校验 bootinfo。env 跳过来自厂商脚本本身。
         if (_options.VerifyAfterFlash && !wroteSparse && !VerifySkippedTargets.Contains(targetName) &&
             !(tableFormat == SpacemiTConstants.PartitionFormatGpt && target.Entry.Hidden))
         {

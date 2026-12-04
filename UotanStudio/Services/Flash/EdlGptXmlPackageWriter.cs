@@ -541,8 +541,6 @@ internal static class EdlGptXmlPackageWriter
         {
             if (partition.TypeId == Guid.Empty)
             {
-                // A zero type GUID marks the grow placeholder, which ptool adds itself; it has no partition entry.
-                // 零类型 GUID 标记 grow 占位，由 ptool 自行添加，不属于分区条目。
                 continue;
             }
 

@@ -43,10 +43,6 @@ public sealed partial class DeviceMonitorService
         _controller = Comm.Devices.Services.DeviceControllerFactory.CreateDefault();
         _arrivalPipeline = new DeviceArrivalPipeline(BuildArrivalWork, OnArrivalResult, OnArrivalFault,
             OnArrivalOperationReady);
-        // Open by stable key instead of the snapshot-based path: a transient preloader must be handshaken before
-        // the debounced inventory refresh can classify it, and OpenLeaseByKeyAsync opens the exact device directly.
-        // 按稳定键开租约，而非走基于快照的路径：短暂 preloader 必须在去抖动清单刷新完成前完成握手，
-        // OpenLeaseByKeyAsync 直接打开精确设备。
         _mtkConnections = new MtkConnectionCache(
             async (device, token) =>
             {
@@ -206,10 +202,6 @@ public sealed partial class DeviceMonitorService
             var observedAtUtc = DateTimeOffset.UtcNow;
             var observedTimestamp = DeviceArrival.CaptureTimestamp();
             LogDeviceChanges(changes);
-            // A preloader/BROM port accepts the boot handshake only for a few seconds after enumeration. Handshake
-            // arrivals here, from the event's fresh descriptors, instead of waiting for the debounced full scan.
-            // preloader/BROM 端口仅在枚举后数秒内接受 boot 握手；在此直接用事件携带的最新描述符握手，
-            // 不等去抖动后的全量扫描。
             foreach (var change in changes)
             {
                 if (change.Kind == UsbDeviceChangeKind.Added)

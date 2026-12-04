@@ -90,8 +90,6 @@ internal static class DialogService
             MessageBoxIcon.Warning, MessageBoxButton.YesNoCancel);
         dialog.Resources["STRING_MENU_DIALOG_YES"] = language.GetString("Menu_Save");
         dialog.Resources["STRING_MENU_DIALOG_NO"] = language.GetString("Dialog_DiscardChanges");
-        // 本提示只让「保存」保持主色实心，「放弃修改」按中性按钮显示，见 Themes/AccentControls.axaml。
-        // Only "Save" keeps the accent solid fill here; "Discard" renders as a neutral button (Themes/AccentControls.axaml).
         dialog.Classes.Add(UnsavedChangesDialogClass);
         return dialog.ShowDialog<MessageBoxResult>(owner);
     }
@@ -113,8 +111,6 @@ internal static class DialogService
             MessageBoxIcon.Error, MessageBoxButton.YesNoCancel);
         dialog.Resources["STRING_MENU_DIALOG_YES"] = language.GetString("Dialog_CloseSaveRetry");
         dialog.Resources["STRING_MENU_DIALOG_NO"] = language.GetString("Dialog_CloseSaveAnyway");
-        // 与未保存修改提示一致：「放弃保存并关闭」按中性按钮显示，只有「重试」保留主色实心。
-        // Same as the unsaved-changes prompt: "close without saving" renders neutral, only "Retry" keeps the accent fill.
         dialog.Classes.Add(UnsavedChangesDialogClass);
         var result = await dialog.ShowDialog<MessageBoxResult>(owner);
         return result switch

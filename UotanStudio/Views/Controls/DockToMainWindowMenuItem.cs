@@ -132,16 +132,10 @@ public sealed class DockToMainWindowMenuItem : MenuItem
             return;
         }
 
-        // Defer returning (and potentially closing the floating HostWindow) until after the hosting
-        // MenuFlyout / ContextMenu popup has completely closed. On Wayland, destroying a parent
-        // xdg_toplevel while its child xdg_popup is still alive triggers a fatal protocol error
-        // (xdg_wm_base error 2: destroyed popup not top most popup).
         void ScheduleDockReturn()
         {
             if (OperatingSystem.IsLinux())
             {
-                // Give Avalonia's WaylandWorker thread a brief turn to flush xdg_popup.destroy
-                // before CloseWindow destroys the parent HostWindow's xdg_toplevel.
                 DispatcherTimer.RunOnce(() =>
                 {
                     if (factory.CanDockToMainWindow(dockable))

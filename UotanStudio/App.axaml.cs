@@ -139,12 +139,8 @@ public partial class App : Application
                 _macApplicationMenu = new MacOSApplicationMenu(this,
                     () => GetDesktopMainViewModel()?.MenuVM.AboutCommand.Execute(null));
             desktop.Exit += OnDesktopExit;
-            // The cached remote asset overlay must be installed before the bundled fonts decode, so an updated
-            // resource set applies to the splash and every later read; the remote refresh stays in the background.
             AssetOverlayCoordinator.Shared.Start();
             LogStartupMark("Asset overlay installed");
-            // The global text style resolves the bundled MiSans collection, so every platform must register
-            // it before the first window; a missing family fails the splash layout outright.
             RegisterBundledFonts();
             var splash = new MainSplashWindow
             {
@@ -239,9 +235,6 @@ public partial class App : Application
         await ReportAsync(SplashPhase.Settings);
         var settings = await Task.Run(() => SettingsPersistenceService.Instance.LoadSettings()).ConfigureAwait(true);
 
-        // Deferred one-time initialization: these steps used to run before the splash was created, which
-        // delayed the first window. The settings load above already yielded to the dispatcher, so they only
-        // affect the following phases. The bundled fonts stay ahead of the first window.
         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
         _ = PluginHost.Current.Capability;
 
@@ -256,9 +249,6 @@ public partial class App : Application
         ServiceHub.GetRequired<McpExposureService>().Apply(settings.McpExposeEnabled, settings.McpExposePort);
         ServiceHub.GetRequired<McpClientConnectionService>().Apply();
 
-        // Device enumeration (the USB bus inventory plus the adb/HDC availability probes) is deliberately not
-        // awaited here. The device panel starts it in the background once the shell exists, so the splash and
-        // the main window never wait for the bus. ShellComposition reports Services/Nodes/Workspace next.
         MainViewModel? preparedModel = null;
         try
         {
@@ -297,8 +287,6 @@ public partial class App : Application
 
         DrainPendingLaunches();
 
-        // The device panel starts the monitor on first access. Create it after the shell is ready so the first
-        // enumeration runs after startup even when no binding evaluated it during window construction.
         _ = ViewModels.Shell.Devices.DeviceViewModel.EnsureInstance();
     }
 

@@ -318,12 +318,6 @@ public static partial class BottomBarDisplayBehavior
             _tabControl = tabControl;
             if (_tabControl is not null)
             {
-                // Center visible tabs through the layout panel itself rather than shifting them after layout
-                // with a deferred RenderTransform. A deferred transform lets one frame render with the new
-                // layout Bounds still paired with the previous transform, producing a visible left/right jump
-                // whenever entries are toggled rapidly in Settings.
-                // <para>直接通过布局面板本身让可见页签居中，而不是在布局完成后用延迟 RenderTransform 平移。
-                // 延迟变换会让一帧在新布局 Bounds 下仍沿用旧变换，在设置页快速开关入口时造成左右闪现抽搐。</para>
                 if (!ReferenceEquals(_tabControl.ItemsPanel, CenteredStripPanelTemplate))
                 {
                     _tabControl.ItemsPanel = CenteredStripPanelTemplate;
@@ -368,11 +362,6 @@ public static partial class BottomBarDisplayBehavior
             UpdateTabStripVisibility();
         }
 
-        // Idempotent by construction: ContainerPrepared and ApplyContainerVisibility both land here, and on
-        // Linux a prepared container can be re-prepared after a reveal. Assigning an unchanged value still
-        // invalidates the layout, so compare first to keep the strip from re-measuring on every pass.
-        // <para>天然幂等：ContainerPrepared 与 ApplyContainerVisibility 都会走到这里，而 Linux 上容器可能在
-        // 揭示后被重新准备。写入相同值同样会让布局失效，因此先比较，避免页签条每趟都重新测量。</para>
         private static void ConfigureTabItem(TabItem tabItem, bool visible)
         {
             var width = visible ? TabWidth : 0;

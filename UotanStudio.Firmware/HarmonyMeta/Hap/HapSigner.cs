@@ -168,8 +168,6 @@ public static class HapSigner
             }
         }
 
-        // The code-sign payload digests the aligned container and must be built before the content digest is
-        // sealed, because its value is folded into that digest as the leading optional block value.
         byte[]? propertyValue = options.PropertyBlock;
         if (options.IncludeCodeSign)
         {
@@ -198,8 +196,6 @@ public static class HapSigner
         digest.EndSection();
         digest.BeginSection();
         digest.EndSection();
-        // The digest feeds the central directory and EOCD bytes without writing them: they are emitted after the
-        // signing block, which is assembled only once the digest is signed.
         digest.UpdateSection(directoryBytes);
         digest.UpdateSection(digestEocd);
 

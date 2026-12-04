@@ -1,15 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- 发布时用 Satori GC 替换默认 GC：仅自包含发布（含 NativeAOT）生效；版本跟随上游开发更新，需定期核对 NuGet。
-       Swaps the default GC for Satori GC at publish time: takes effect only on self-contained publishes
-       (NativeAOT included); the version tracks upstream development and needs periodic NuGet checks. -->
   <Sdk Name="PublishWithSatoriGC" Version="11.0.0-satori.42242472725.2" />
-  <!-- riscv64 与 loongarch64 没有 Satori 运行时包：这些 RID 回落到默认 GC。
-       restore 的外层求值只有 RuntimeIdentifiers（复数），RuntimeIdentifier 为空，所以两种形式都要判断，
-       否则 Satori SDK 会为不存在的 AotSdk/AotTools.linux-riscv64 添加包引用并导致 NU1101。
-       riscv64 and loongarch64 have no Satori runtime packs: these RIDs fall back to the default GC.
-       The outer restore evaluation only populates RuntimeIdentifiers, so both spellings must be
-       checked; otherwise the Satori SDK adds package references for the non-existent
-       AotSdk/AotTools.linux-riscv64 packs and restore fails with NU1101. -->
   <PropertyGroup Condition="($(RuntimeIdentifier.Contains('riscv64')) or $(RuntimeIdentifier.Contains('loongarch64')) or $(RuntimeIdentifiers.Contains('riscv64')) or $(RuntimeIdentifiers.Contains('loongarch64')))">
     <UseSatoriGC>false</UseSatoriGC>
   </PropertyGroup>
@@ -28,17 +18,10 @@
 
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Windows 可执行文件图标（资源管理器、任务栏、Alt-Tab）。此前未设置，exe 一直是 .NET 的默认图标。
-         该 .ico 含 16/24/32/48/64/128/256 七种尺寸，同时被 FileAssociationService 用作 .uotan 的 DefaultIcon。
-         The Windows executable icon (Explorer, taskbar, Alt-Tab). Previously unset, so the exe kept the
-         default .NET icon. This .ico carries seven sizes and doubles as the .uotan DefaultIcon. -->
     <ApplicationIcon Condition="$(RuntimeIdentifier.StartsWith('win')) or '$(RuntimeIdentifier)' == ''">Assets\uotan.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 把构建所用 .NET SDK 版本写入程序集元数据，供设置页展示；SDK 解析器未提供该属性时不写入。
-         Bakes the .NET SDK version used to build into assembly metadata for the settings page; omitted
-         when the SDK resolver does not provide the property. -->
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(NETCoreSdkVersion)' != ''">
       <_Parameter1>DotNetSdkVersion</_Parameter1>
       <_Parameter2>$(NETCoreSdkVersion)</_Parameter2>
@@ -51,8 +34,6 @@
   </ItemGroup>
 
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
-    <!-- Preserve the Win32 composition surface getter the settings page reads to report the live host; the
-         descriptor is scoped to Windows RIDs so Linux and macOS publishes keep trimming the Win32 platform. -->
     <TrimmerRootDescriptor Include="WindowsCompositionRoots.xml" />
   </ItemGroup>
 
@@ -62,23 +43,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 文件关联图标：随输出目录复制，供注册表 DefaultIcon 引用。 -->
     <Content Include="Assets\*.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <!-- Linux hicolor icons and macOS document-type icons installed by FileAssociationService. -->
     <Content Include="Assets\Icons\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Assets\*.icns">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <!-- scrcpy 服务端 jar 不随仓库分发；UotanStudio/Services/Scrcpy/ScrcpyServerService.cs 在使用前按源站公布的
-         长度与摘要校验后取入本地存储。若将来随包，放在 UotanStudio.Assets/Assets/scrcpy/scrcpy-server.jar，
-         并运行 dotnet run tools/compress-embedded-assets.cs 生成帧与清单条目。
-         The scrcpy server jar is not distributed with this repository; ScrcpyServerService checks the length
-         and digest the origin publishes before taking it into the local store. A jar that ships later belongs
-         at UotanStudio.Assets/Assets/scrcpy/scrcpy-server.jar and needs
-         dotnet run tools/compress-embedded-assets.cs to generate its zstd frame and manifest row. -->
   </ItemGroup>
 </Project>

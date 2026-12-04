@@ -150,7 +150,6 @@ public static class TegraChips
             major = major[2..];
         }
 
-        // The kernel prints the packed chip id in hexadecimal, so "35" stands for 0x35 and not for 53.
         return int.TryParse(major, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) ? value : -1;
     }
 }

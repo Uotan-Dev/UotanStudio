@@ -423,11 +423,6 @@ public sealed partial class FlashViewModel
     /// <returns>The size text, or an empty string when no extent is known. <para>大小文本；范围未知时为空字符串。</returns>
     private static string DescribeUnisocEntrySize(UnisocFlashImage image)
     {
-        // The official list fills this cell from Block/Size and blanks a declared 0x0, which most images declare. That
-        // value is the extent the scheme addresses, so it wins when present; otherwise the payload length is the only
-        // real extent and is shown instead, and an operation with neither stays blank.
-        // 官方列表用 Block/Size 填该单元格并把声明的 0x0 置空，而多数镜像声明的正是 0x0。该值是 scheme 寻址的范围，
-        // 有值时优先；否则负载长度是唯一真实范围并据此显示，两者都没有的操作保持空白。
         if (image.DeclaredSize > 0)
         {
             return FormatUnisocBase(image.DeclaredSize);
@@ -466,9 +461,6 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        // Freeze the exact target before either dialog: the dialogs and the flash must name and act on the same
-        // device even if the selection changes while a confirmation is open.
-        // 在任一对话框之前冻结精确目标：即使确认期间选择发生变化，对话框与刷写也必须指向同一台设备。
         var frozenDeviceKey = device.Key;
         var frozenIdentity = $"{device.DisplayName} · [{frozenDeviceKey}]";
 
@@ -551,11 +543,6 @@ public sealed partial class FlashViewModel
             .Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep)
             .Select(row => row.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-        // A row the user pointed at an external file writes that file instead of the packaged payload; every other row
-        // keeps streaming straight out of the package. The dictionary is keyed by plan entry name, which is also the
-        // row name the flasher matches on.
-        // 用户指向外部文件的行写入该文件，而不是包内负载；其余行仍直接从包流式读取。字典以计划条目名为键，也正是
-        // 烧写器匹配所用的行名。
         Dictionary<string, string> external = new(StringComparer.OrdinalIgnoreCase);
         foreach (var row in Partitions)
         {

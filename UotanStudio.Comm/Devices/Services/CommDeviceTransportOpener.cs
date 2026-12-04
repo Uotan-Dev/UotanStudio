@@ -152,11 +152,6 @@ internal sealed class CommDeviceTransportOpener(
             {
                 if (string.Equals(endpoint.Protocol, "sunxi", StringComparison.OrdinalIgnoreCase))
                 {
-                    // A device bound to Allwinner's legacy AWUSB driver (USBDrv / usbUDisc) exposes no WinUSB
-                    // interface; the vendor interface the binding publishes serves the same bulk pipes through
-                    // device-control codes, so the Sunxi lease runs over it unchanged.
-                    // 绑定到全志旧式 AWUSB 驱动（USBDrv / usbUDisc）的设备不暴露 WinUSB 接口；绑定公布的厂商
-                    // 接口经设备控制码提供同一对批量管道，因此全志租约原样跑在其上。
                     var awUsb = AwUsbDevice.TryOpen(usb);
                     if (awUsb is not null)
                     {

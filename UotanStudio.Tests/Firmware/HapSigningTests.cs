@@ -23,7 +23,6 @@ public sealed class HapSigningTests : IDisposable
 
     public void Dispose() => _directory.Dispose();
 
-    // ── signing block assembly ─────────────────────────────────────────────
 
     [Fact]
     public void BuildAndParse_Roundtrip_PreservesEntriesInOrder()
@@ -51,7 +50,6 @@ public sealed class HapSigningTests : IDisposable
         Assert.Equal(HapSignatureConstants.BlockIdSignature, parsed[2].TypeId);
         Assert.Equal([0x30, 0x82], parsed[2].Value);
 
-        // Value offsets are measured from the block start, matching the official signer.
         Assert.Equal(HapSigningBlock.HeaderSize * 3u, BinaryPrimitives.ReadUInt32LittleEndian(block[8..12]));
     }
 
@@ -98,7 +96,6 @@ public sealed class HapSigningTests : IDisposable
         Assert.Equal([9, 9], parsed[0].Value);
     }
 
-    // ── digest message ─────────────────────────────────────────────────────
 
     [Fact]
     public void BuildDigestMessage_MatchesCalibratedLayout()
@@ -118,8 +115,6 @@ public sealed class HapSigningTests : IDisposable
     [Fact]
     public void DigestComputer_MatchesReferenceComposition()
     {
-        // The calibrated composition: sha256(0x5a | u32_LE(count) | chunk digests | optional values) where each
-        // chunk digest is sha256(0xa5 | u32_LE(len) | chunk) and each section finalizes its trailing chunk.
         var first = new byte[3000];
         var second = new byte[500];
         Random.Shared.NextBytes(first);
@@ -156,7 +151,6 @@ public sealed class HapSigningTests : IDisposable
         return SHA256.HashData(input);
     }
 
-    // ── end-to-end signing ─────────────────────────────────────────────────
 
     [Fact]
     public void Sign_MinimalHap_RepacksAlignsAndSigns()
@@ -183,7 +177,6 @@ public sealed class HapSigningTests : IDisposable
         var (blockStart, blockLength, directoryOffset) = ParseSignedLayout(signed);
         Assert.Equal(HapSignatureConstants.BlockIdProfile, BinaryPrimitives.ReadUInt32LittleEndian(signed.AsSpan(blockStart)));
 
-        // The first entry's data is page aligned and its header is aligned with it, matching the official policy.
         using (var stream = new MemoryStream(signed))
         {
             var sections = ApkZipSections.Locate(stream);
@@ -193,11 +186,8 @@ public sealed class HapSigningTests : IDisposable
             Assert.Equal(0, (int)(dataStart % HapSignatureConstants.AlignmentPage));
         }
 
-        // Recomputing the calibrated digest over the signed layout and comparing it with the CMS attached content
-        // proves the end-to-end round trip.
         VerifyDigestAgainstCms(signed, blockStart, blockLength, directoryOffset);
 
-        // Re-signing replaces the block and reproduces the same digest message.
         var reSigned = Path.Combine(_directory.Path, "resigned.hap");
         HapSigner.Sign(output, reSigned, material, new HapSigningOptions
         {
@@ -238,7 +228,6 @@ public sealed class HapSigningTests : IDisposable
             keystore, "store-pw", "debugKey", mismatchedChain, profile));
     }
 
-    // ── helpers ────────────────────────────────────────────────────────────
 
     private static byte[] ReadBlock(Stream stream, (long Start, int Length) block)
     {
@@ -292,8 +281,6 @@ public sealed class HapSigningTests : IDisposable
         computer.UpdateOptionalBlock(profileValue);
         var digest = computer.Finalize();
 
-        // Independent composition straight from the calibrated formula, to separate a digest-computer defect from
-        // a signing-feed defect.
         var manual = ManualDigest(signed, blockStart, blockLength, directoryOffset, eocd, propertyValue, profileValue);
         Assert.True(manual.AsSpan().SequenceEqual(digest),
             $"digest computer {Convert.ToHexStringLower(digest)} != manual {Convert.ToHexStringLower(manual)}");
@@ -421,7 +408,6 @@ public sealed class HapSigningTests : IDisposable
 
     private static uint CrcOf(byte[] data)
     {
-        // Mirror the ZIP CRC-32 the entries declare; the signing path never recomputes it.
         var table = Crc32Table.Value;
         uint crc = 0xFFFFFFFF;
         foreach (var byteValue in data)
@@ -473,8 +459,6 @@ public sealed class HapSigningTests : IDisposable
 
     private static byte[] CreateChainBytes(byte[] leafDer)
     {
-        // The chain repeats the leaf certificate plus a root so the material loader sees the usual two-certificate
-        // chain; the leaf must stay first because it is the signing certificate.
         var leaf = X509CertificateLoader.LoadCertificate(leafDer);
         var root = CreateSelfSigned("CN=Hap Test Root", out _);
         return Encoding.ASCII.GetBytes(ExportPem(leaf) + ExportPem(root));

@@ -76,8 +76,6 @@ internal partial class TerminalViewModel : Tool, IDisposable
     partial void OnSelectedProfileChanged(TerminalProfile? value)
     {
         if (!_initialized || _disposed || value is null) return;
-        // A device shell terminal keeps its in-process connection; only the local shell honours the
-        // selection. 设备 shell 终端保持其进程内连接，只有本地 shell 遵循该选择。
         if (_deviceShell is not null)
         {
             var current = Session;

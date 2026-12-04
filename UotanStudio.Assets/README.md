@@ -4,7 +4,7 @@
 
 ## 职责
 
-- 保存随包的二进制负载：MiSans 字形、OpenHarmony 采集库与控制代理、卡刷更新器、magic(5) 规则表，另有可选的 scrcpy 服务端 jar。厂商驱动包支持已移除，本库不再提供任何驱动键。
+- 保存随包的二进制负载：MiSans 字形、OpenHarmony 采集库与控制代理、卡刷更新器、magic(5) 规则表，另有可选的 scrcpy 服务端 jar。本库不提供任何驱动包键。
 - 解析内嵌清单，把六列行模型化成 `AssetBundle`/`AssetEntry`，并给每个 bundle 一个只覆盖自身行的摘要。
 - 解码 zstd 帧并按清单校验解出长度与 SHA-256 后再交出字节。
 - 把 bundle 物化到 `%TEMP%` 缓存目录，或抽取到调用方指定的目录。

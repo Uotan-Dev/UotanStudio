@@ -444,11 +444,6 @@ public sealed partial class FlashViewModel : ObservableObject
         _updatingSelectAll = true;
         try
         {
-            // Script-step rows carry no individually runnable action, so select-all leaves their disabled boxes alone.
-            // Erase rows destroy stored data, so select-all never opts the user into them: they keep their own state and
-            // are only ever ticked one by one behind a confirmation.
-            // 脚本步骤行没有可单独执行的动作，因此全选不触碰其禁用的复选框。擦除行会销毁已存数据，全选绝不替用户勾选它们：
-            // 这类行保持各自状态，只能在确认后逐个勾选。
             foreach (var entry in VisiblePartitions)
             {
                 if (FlashPartitionEntry.TakesSelectAll(entry))
@@ -741,9 +736,6 @@ public sealed partial class FlashViewModel : ObservableObject
     {
         SelectedCount = Partitions.Count(entry => entry.IsSelected);
         HasSelectedPartitions = SelectedCount > 0;
-        // Select-all reflects the rows a user can actually check; the disabled script-step rows and the erase rows that
-        // select-all deliberately skips never count toward it.
-        // 全选反映用户真正能勾选的行；禁用的脚本步骤行与全选有意跳过的擦除行都不参与判断。
         var selectable = VisiblePartitions.Where(FlashPartitionEntry.TakesSelectAll).ToArray();
         var allVisibleSelected = selectable.Length > 0 && selectable.All(entry => entry.IsSelected);
         _updatingSelectAll = true;

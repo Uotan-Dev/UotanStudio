@@ -448,11 +448,6 @@ internal sealed class UnisocSerialTransport(SerialTransport serial) : IUnisocTra
         }
         catch (TimeoutException)
         {
-            // IUnisocTransport reports a silent link as zero bytes; throwing here would fault the session and
-            // defeat the official CHECK_BAUD silent-retry line. A genuine disconnect (IOException) or
-            // cancellation still propagates so the session faults as designed.
-            // IUnisocTransport 以零字节表示静默链路；此处抛异常会使会话失效，破坏官方 CHECK_BAUD 静默重试线。
-            // 真正的断连（IOException）或取消仍向上抛出，使会话按设计失效。
             return 0;
         }
     }

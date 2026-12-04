@@ -28,10 +28,6 @@ public class FirmwareArchitectureGuardTests
         "VendorFirmware -> OtaDelta",
         "VendorFirmware -> Patching",
 
-        // UotanStudio.Firmware.Diagnostics is not a bounded context: it holds only the stable error-code table that
-        // every context raises through its shared exception family, so these edges carry no context-to-context logic.
-        // UotanStudio.Firmware.Diagnostics 不是限界上下文：它只承载每个上下文经共享异常家族抛出的稳定错误码表，
-        // 因此这些边不携带上下文间业务逻辑。
         "Archive -> Diagnostics",
         "CompoundFile -> Diagnostics",
         "Executable -> Diagnostics",

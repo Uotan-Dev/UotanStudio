@@ -361,11 +361,6 @@ internal class UsbHostDevice : UsbDevice
             var children = UsbHostAPI.GetInterfaceServices((uint)service.ToInt32());
             if (children.Count == 0)
             {
-                // A device that exposes no interface children has not selected a configuration, which
-                // IOUSBHost cannot do: the device client refuses SET_CONFIGURATION while it holds the
-                // device, and creating a classic client alongside it faults the process. Report the
-                // condition so the provider can hand this device to the classic IOKit backend, which
-                // implements exactly that selection.
                 OpenFailureDetail = "the device exposes no interface children (no configuration is selected)";
                 UsbTrace.Log($"UsbHostDevice.CreateHandle: {OpenFailureDetail}; leaving it to the classic IOKit backend.");
                 DestroyDeviceClient();
@@ -375,8 +370,6 @@ internal class UsbHostDevice : UsbDevice
             UsbTrace.Log($"UsbHostDevice.CreateHandle: interface children={children.Count}");
             try
             {
-                // A composite device exposes several interfaces; when discovery published a triple the session must
-                // bind that one (the adb port's 0xFF interface and an MTP interface both carry bulk pipes).
                 var claimed = InterfaceClass is not null
                     ? TryOpenFirstInterface(children, InterfaceClass, InterfaceSubClass, InterfaceProtocol)
                         || TryOpenFirstInterface(children, null, null, null)

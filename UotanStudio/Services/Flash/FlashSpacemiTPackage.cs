@@ -254,11 +254,6 @@ public static class FlashSpacemiTPackage
                         resolved is { } path ? new FileInfo(path).Length : 0, "MEMORY"));
                     break;
                 case SpacemiTOemAction oem when index >= script.BootChainEnd:
-                    // The OEM body is part of the command itself and has no column of its own, so the command text
-                    // keeps it; the medium names the hardware the body targets, which the vendor flow only defines
-                    // for the EC write.
-                    // OEM 命令体是命令本身的一部分，没有属于自己的列，因此命令文本保留它；介质命名命令体指向的硬件，
-                    // 厂商流程中只有 EC 写入有明确目标。
                     var medium = oem.Args.StartsWith("ec:", StringComparison.OrdinalIgnoreCase) ? "EC" : string.Empty;
                     steps.Add(new SpacemiTPackageScriptStep($"oem {oem.Args}", string.Empty, null, 0, medium));
                     break;

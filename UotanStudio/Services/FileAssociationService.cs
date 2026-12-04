@@ -80,14 +80,11 @@ public static partial class FileAssociationService
     /// </summary>
     public static IReadOnlyList<string> RecognizedExtensions { get; } =
     [
-        // Firmware, partition, filesystem, device-tree & firmware compression
         ".img", ".bin", ".dat", ".lz4", ".br", ".dtb", ".dtbo", ".dts", ".dtsi",
         ".ext4", ".erofs", ".f2fs", ".qcn",
         ".pac", ".ops", ".ofp", ".ozip", ".nb0", ".dz", ".kdz", ".app", ".sin",
         ".mpk", ".cpb", ".ntpi", ".ruu", ".ftf",
-        // Android / HarmonyOS app & system metadata/config
         ".apk", ".apk.1", ".hap", ".dex", ".arsc", ".prop", ".rc",
-        // Device logs
         ".logcat"
     ];
 
@@ -549,14 +546,6 @@ public static partial class FileAssociationService
             return false;
         }
 
-        // LaunchServices only honours document types declared by a real application bundle, so the
-        // declarations are written into the bundle the process is running from, never into a stray
-        // plist under Application Support. lsregister then refreshes the database from that bundle.
-        // duti is optional: when present it sets the per-extension default handler explicitly, and the
-        // association still works without it because the bundle itself declares the types.
-        // <para>LaunchServices 只认真实应用包声明的文档类型，因此声明写进进程自身所在的包，
-        // 而不是 Application Support 下的孤立 plist；随后由 lsregister 从该包刷新数据库。
-        // duti 为可选增强：存在时显式设置每个扩展名的默认处理程序，不存在时依赖包内声明亦可生效。</para>
         var bundlePath = ResolveCurrentAppBundle();
         if (bundlePath is not null)
         {
@@ -751,9 +740,6 @@ public static partial class FileAssociationService
             return false;
         }
 
-        // Removing the previous flat plist keeps upgrades from an earlier layout clean, and dropping the
-        // bundle declarations returns the extensions to whatever handler the system chose before.
-        // <para>删除旧版扁平 plist 以保证从早期布局升级时的清理，并移除包内声明，把扩展名交还给系统原有处理程序。</para>
         TryDelete(Path.Combine(AppPaths.Root, "FileAssociations", "DocumentTypes.plist"));
 
         var bundlePath = ResolveCurrentAppBundle();
@@ -824,11 +810,6 @@ public static partial class FileAssociationService
             return false;
         }
 
-        // File associations are OS integration points, not application data: the freedesktop spec only
-        // scans the XDG data home, so these files must live there rather than under AppPaths.Root.
-        // This is the same ecosystem-path exception the repository keeps for ~/.android and ~/.hdc.
-        // <para>文件关联是系统集成分支点而非应用数据：freedesktop 规范只扫描 XDG 数据目录，
-        // 因此这些文件必须放在那里而不是 AppPaths.Root 下，与 ~/.android、~/.hdc 的生态路径例外同类。</para>
         var dataHome = ResolveXdgDataHome();
         var mimeDirectory = Path.Combine(dataHome, "mime", "packages");
         var applicationsDirectory = Path.Combine(dataHome, "applications");
@@ -842,11 +823,6 @@ public static partial class FileAssociationService
         WriteAtomically(desktopPath, BuildDesktopEntry(specs, executable));
         RefreshLinuxDatabases(dataHome);
 
-        // Declaring the MIME type and shipping a desktop entry only adds the format to the database; the
-        // default handler lives in mimeapps.list and is written solely by xdg-mime default. Without this
-        // call a double-click still opens the old application, so the association is not actually applied.
-        // <para>声明 MIME 类型并提供 desktop 项只是把格式加入数据库；默认处理程序记录在 mimeapps.list，
-        // 只有 xdg-mime default 会写入它。缺少这一步时双击仍由旧程序打开，关联并未真正生效。</para>
         SetLinuxDefaultApplications(specs);
 
         LogService.Instance.Write(LogLevel.Info, "FileAssociation",

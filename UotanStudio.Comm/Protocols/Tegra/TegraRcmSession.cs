@@ -201,9 +201,6 @@ public sealed class TegraRcmSession : IDisposable
 
     private static void ThrowIfStatusError(TegraRcmReply reply, string context)
     {
-        // A device answers a successful command with a zero status word; anything else is the device naming the
-        // condition it refused on, so the raw value is preserved instead of folded into a known code.
-        // 设备以零状态字应答成功的命令；其它取值是设备在说明拒绝原因，因此原样保留原始值而不是并入已知码。
         if (reply.Value == 0)
         {
             return;

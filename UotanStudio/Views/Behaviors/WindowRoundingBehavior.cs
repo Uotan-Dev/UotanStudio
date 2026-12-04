@@ -77,9 +77,6 @@ public static class WindowRoundingBehavior
 
         private void Update()
         {
-            // 最大化、全屏或未取得透明表面（如无合成器 X11）时回退直角，避免切掉内容或露出黑角。
-            // Fall back to square corners when maximised, fullscreen, or without a transparent surface
-            // (e.g. uncomposited X11), avoiding clipped content or opaque black corners.
             if (_window.WindowState != WindowState.Normal
                 || _window.ActualTransparencyLevel != WindowTransparencyLevel.Transparent)
             {

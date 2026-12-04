@@ -113,8 +113,6 @@ public sealed class UnisocFlasher
         var confirmation = options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
 
-        // A repartition destroys the whole table; require its own exact phrase before any device I/O.
-        // 重建分区表会销毁整张表；在任何设备 I/O 之前要求独立的精确确认短语。
         var applyRepartition = options.ApplyRepartition && plan.ExtTable is not null;
         if (applyRepartition &&
             !string.Equals(options.RepartitionConfirmation, UnisocFlashOptions.RepartitionConfirmationPhrase,
@@ -132,9 +130,6 @@ public sealed class UnisocFlasher
             return;
         }
 
-        // Preflight every selected row's replacement file before any device action: an erase followed by a
-        // missing-file Skip would otherwise destroy the partition without writing anything in return.
-        // 在任何设备动作之前预检所有选中行的替换文件：否则先擦除再因文件缺失 Skip 会破坏分区却不写入。
         var preflight = new Dictionary<string, FileStream>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -215,10 +210,6 @@ public sealed class UnisocFlasher
                 continue;
             }
 
-            // An erase step names a scheme operation such as EraseMisc while the device reports the partition as
-            // "misc", so the erase is resolved by its partition instead of by the row name the payload steps use.
-            // 擦除步骤给出的是 EraseMisc 这类 scheme 操作名，而设备把该分区报告为 "misc"，因此擦除按分区解析，
-            // 而不是按负载步骤使用的行名。
             var partition = image.EraseOnly ? image.Partition : image.Name;
             if (!targetsByName.TryGetValue(partition, out var target))
             {
@@ -231,10 +222,6 @@ public sealed class UnisocFlasher
             {
                 if (target.Name.Contains("nv", StringComparison.OrdinalIgnoreCase))
                 {
-                    // The storage session refuses NV partitions, and a real scheme does declare an erase of
-                    // l_runtimenv1. Skipping keeps that protection without aborting the rest of the plan.
-                    // 存储会话会拒绝 NV 分区，而真实 scheme 确实声明了 l_runtimenv1 的擦除。跳过可在不中断计划其余
-                    // 步骤的前提下保留该保护。
                     Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, image.Name, 0, 0,
                         "NV partitions are never erased."));
                     continue;

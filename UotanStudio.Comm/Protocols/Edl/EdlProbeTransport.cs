@@ -552,18 +552,12 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
             cancellationToken.ThrowIfCancellationRequested();
             if (Classify(_buffer.AsSpan(0, _length)) == EdlProtocolState.Firehose)
             {
-                // Keep every buffered byte: the classification only inspected them, and the Firehose layer must
-                // still read the full document, whose head would be lost if the evidence were wiped here.
-                // 保留全部缓冲字节：分类只是检查了它们，而 Firehose 层仍要读到完整文档——若在此清空证据，
-                // 文档的头部就会丢失。
                 return EdlProtocolState.Firehose;
             }
 
             var elapsed = Environment.TickCount64 - started;
             if (elapsed >= MaximumPeekMilliseconds || _length == MaximumProbeBytes)
             {
-                // Nothing conclusive arrived. Buffered bytes stay queued for the handshake, which reads them first.
-                // 没有决定性的证据到达。已缓冲的字节继续排队等待握手先读取它们。
                 return EdlProtocolState.Unknown;
             }
 
@@ -712,8 +706,6 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
     {
         if (bytes.Length < sizeof(uint))
         {
-            // Fewer than four bytes cannot name a command; the next read completes the header.
-            // 不足四个字节无法构成命令，下一次读取会补全头部。
             return true;
         }
 

@@ -214,9 +214,6 @@ internal static class MtkNodeSupport
         }
         catch
         {
-            // The handshake attempt cannot proceed without the loader; releasing a session it already opened
-            // keeps the serial handle from lingering after the parse failure.
-            // 握手尝试缺少加载器无法继续；释放已打开的会话，避免串口句柄在解析失败后滞留。
             try
             {
                 (await handshakeTask.ConfigureAwait(false)).Dispose();

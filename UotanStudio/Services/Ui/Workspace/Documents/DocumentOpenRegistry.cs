@@ -481,13 +481,9 @@ internal static class DocumentOpenRegistry
 
     private static readonly AutoRule[] _autoRules =
     [
-        // Application containers must outrank format detection: their ZIP magic is otherwise
-        // claimed by a firmware handler and would open the firmware metadata view.
         new(EditorOpenMode.APP, static (path, _, _, _) =>
             DocumentFormatPolicy.IsApplicationPackage(path)),
 
-        // A JAR is a ZIP container holding classes*.dex, but the generic ZIP handler reports it as an
-        // APK; without an extension-first rule the catch-all detection rule opens the firmware view.
         new(EditorOpenMode.Dex, static (path, _, _, _) =>
         {
             var ext = Path.GetExtension(path);
@@ -594,9 +590,6 @@ internal static class DocumentOpenRegistry
             header is not null && header.Length > 0 && string.IsNullOrEmpty(Path.GetExtension(path))
             && (detection ?? DetectDetailedWithRegistry(path)) is not null),
 
-        // Magic rules also describe textual formats (for example "Python script text executable" from a
-        // source file containing an import statement), so a text/script description on non-binary content
-        // belongs in the text editor instead of the hex view.
         new(EditorOpenMode.Text, static (_, header, _, _) =>
             header is not null
             && !DocumentFormatPolicy.IsBinaryContent(header)

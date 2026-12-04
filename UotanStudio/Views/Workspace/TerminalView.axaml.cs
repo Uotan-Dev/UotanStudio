@@ -133,12 +133,6 @@ public partial class TerminalView : UserControl
         menu.Items.Add(copy);
         menu.Items.Add(paste);
         terminal.ContextMenu = menu;
-        // The control's own right-click gesture copies the selection and then clears it, so the menu
-        // that opens a moment later has nothing highlighted and Copy acts on an empty selection. The
-        // gesture is claimed here first: the selection is copied through the same public path so the
-        // clipboard matches what is highlighted, the highlight survives, and the menu is opened by us.
-        // 控件内置的右键手势会先复制选区再清空它，菜单随后打开时已无高亮、复制也无内容可复制。这里先接管该手势：
-        // 用同一公开路径复制以保持剪贴板与高亮一致，保留高亮，并由我们打开菜单。
         terminal.AddHandler(InputElement.PointerPressedEvent, (_, e) => OnTerminalPointerPressed(terminal, menu, e),
             RoutingStrategies.Tunnel);
         terminal.Loaded += StartOnLoaded;
@@ -159,8 +153,6 @@ public partial class TerminalView : UserControl
     private static void OnTerminalPointerPressed(DockTerminal terminal, ContextMenu menu, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(terminal).Properties.IsRightButtonPressed) return;
-        // Without a selection the built-in gesture only pastes, which is left untouched.
-        // 没有选区时内置手势只做粘贴，保持原样。
         if (!terminal.Terminal.Selection.HasSelection) return;
         e.Handled = true;
         _ = OpenTerminalMenuAsync(terminal, menu);

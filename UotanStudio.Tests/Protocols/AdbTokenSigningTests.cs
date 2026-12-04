@@ -16,7 +16,6 @@ namespace UotanStudio.Tests.Protocols;
 /// </summary>
 public sealed class AdbTokenSigningTests
 {
-    // PKCS#1 v1.5 DigestInfo prefix for a SHA-1 digest: 30 21 | 30 09 06 05 2b 0e 03 02 1a 05 00 | 04 14.
     private static readonly byte[] Sha1DigestInfoPrefix =
         [0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14];
 
@@ -70,11 +69,9 @@ public sealed class AdbTokenSigningTests
         Assert.Equal(0x01, plaintext[1]);
         Assert.Equal(0x00, plaintext[220]);
 
-        // Tail layout: DigestInfo(15-byte prefix + 20-byte digest slot).
         var info = plaintext[221..];
         Assert.Equal(Sha1DigestInfoPrefix, info[..Sha1DigestInfoPrefix.Length].ToArray());
 
-        // The 20-byte digest slot carries the challenge verbatim, never SHA1(token).
         var digestSlot = info[Sha1DigestInfoPrefix.Length..];
         Assert.Equal(token, digestSlot);
         Assert.NotEqual(SHA1.HashData(token), digestSlot);

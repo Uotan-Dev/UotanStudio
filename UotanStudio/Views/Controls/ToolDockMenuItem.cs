@@ -361,8 +361,6 @@ public sealed class ToolDockMenuItem : MenuItem
         {
             if (OperatingSystem.IsLinux())
             {
-                // Give Avalonia's WaylandWorker thread a brief turn to flush xdg_popup.destroy
-                // before any window close destroys the parent HostWindow's xdg_toplevel.
                 DispatcherTimer.RunOnce(action, TimeSpan.FromMilliseconds(50), DispatcherPriority.Background);
                 return;
             }

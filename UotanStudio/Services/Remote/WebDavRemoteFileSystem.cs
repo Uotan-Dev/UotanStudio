@@ -51,8 +51,6 @@ internal sealed class WebDavRemoteFileSystem : IRemoteFileSystem
 
         _client = new HttpClient(handler)
         {
-            // Large firmware pulls must not hit a client-side deadline; every call carries its own token.
-            // <para>大文件下载不能被客户端超时打断；每次调用都携带自己的取消令牌。</para>
             Timeout = Timeout.InfiniteTimeSpan,
         };
     }
@@ -73,9 +71,6 @@ internal sealed class WebDavRemoteFileSystem : IRemoteFileSystem
         var entries = new List<RemoteFileEntry>();
         foreach (var entry in await PropFindAsync(directoryPath, depthOne: true, cancellationToken).ConfigureAwait(false))
         {
-            // Skip the collection's own entry and any response with no usable name: an empty name would make a
-            // recursive download re-enter the same directory and never terminate.
-            // <para>跳过集合自身的条目，以及任何没有可用名称的响应：空名会让递归下载重新进入同一目录而无法终止。</para>
             if (string.IsNullOrEmpty(entry.Name)
                 || string.Equals(entry.FullPath.TrimEnd('/'), self, StringComparison.OrdinalIgnoreCase))
             {
@@ -121,8 +116,6 @@ internal sealed class WebDavRemoteFileSystem : IRemoteFileSystem
         var self = NormalizePath(remotePath);
         foreach (var child in await EnumerateDirectoryAsync(remotePath, cancellationToken).ConfigureAwait(false))
         {
-            // Guard against a server echoing the parent as its own child: recursing into it would loop forever.
-            // <para>防御服务器把父目录当作自己的子项返回：递归进入它会无限循环。</para>
             if (string.Equals(NormalizePath(child.FullPath), self, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
@@ -195,8 +188,6 @@ internal sealed class WebDavRemoteFileSystem : IRemoteFileSystem
         var destination = RemoteFileSystemService.CombinePath(RemoteFileSystemService.GetParentPath(remotePath), newName);
         using var request = new HttpRequestMessage(new HttpMethod("MOVE"), BuildUri(remotePath));
         request.Headers.Add("Destination", BuildUri(destination).AbsoluteUri);
-        // Refuse to replace an existing entry: the file manager never silently overwrites.
-        // <para>拒绝覆盖已存在条目：文件管理器从不静默覆盖。</para>
         request.Headers.Add("Overwrite", "F");
         using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.PreconditionFailed)

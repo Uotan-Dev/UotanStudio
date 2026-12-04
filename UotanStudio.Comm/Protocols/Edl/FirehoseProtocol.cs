@@ -1172,9 +1172,6 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
         }
         if (written == 0)
         {
-            // Nothing reached the wire, so the send is replayable: report it as the timeout it was instead of an
-            // invalid parameter, which would also escape every caller's retry-on-timeout handling.
-            // 没有任何字节上线，发送可以重放：如实报为超时，而不是无效参数——后者会逃逸所有调用方的超时重试处理。
             throw new EdlException(EdlErrorCode.WritePortTimeout,
                 $"The transport accepted 0 of {data.Length} bytes; the write timed out before any packet was acknowledged.");
         }

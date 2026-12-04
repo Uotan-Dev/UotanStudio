@@ -69,8 +69,6 @@ public static class HapInspector
 
     internal static string ExtractBundleName(ReadOnlySpan<byte> json)
     {
-        // A tolerant scan: find "bundleName" and take the following quoted string, skipping comments and
-        // whitespace. JSON5 module files are common in the wild.
         var text = Encoding.UTF8.GetString(json.ToArray());
         var keyIndex = text.IndexOf("\"bundleName\"", StringComparison.Ordinal);
         while (keyIndex >= 0)

@@ -150,8 +150,6 @@ public sealed partial class SaharaProtocol
                 }
                 if (n == 0)
                 {
-                    // A zero-length read is "nothing arrived yet", not an expired deadline; spend the remaining
-                    // budget so a cleared STALL is not reported as a timeout.
                     zeroLengthReads++;
                     Log($"Read returned 0 byte(s) with {remainingMs} ms of budget left " +
                         $"(occurrence {zeroLengthReads}); retrying instead of reporting a timeout.");
@@ -162,10 +160,6 @@ public sealed partial class SaharaProtocol
                 var prefixRoom = bound - total;
                 if (n > prefixRoom)
                 {
-                    // Everything past the requested prefix is real stream data: push it back so the next read
-                    // replays it, because dropping it would desynchronize every later response framing.
-                    // 请求前缀之外的全部字节都是真实流数据：回推它们让下一次读取先回放，丢弃会使后续所有响应
-                    // 组帧失步。
                     var surplus = buf.AsSpan(total + prefixRoom, n - prefixRoom);
                     if (_transport is ICommTransportPushBack pushBack)
                     {
@@ -216,7 +210,6 @@ public sealed partial class SaharaProtocol
         var result = new byte[length];
         var total = 0;
 
-        // Serve what an earlier wide read already carried over before asking the transport for more.
         if (_carryOverBytes > 0)
         {
             var fromCarry = Math.Min(_carryOverBytes, length);
@@ -247,11 +240,6 @@ public sealed partial class SaharaProtocol
                         (zeroLengthReads == 0 ? "." : $" and {zeroLengthReads} zero-length read(s)."));
                 }
 
-                // Ask for a whole burst, never just the bytes still missing: a target answers a declared packet
-                // length with one USB packet, and a request narrower than that packet makes the host controller
-                // abort the transfer as a babble (libusb reports LIBUSB_ERROR_OVERFLOW, usbfs turns it into a bad
-                // TRB length and the kernel drops the data). Everything past <paramref name="length"/> is the next
-                // packet and is carried over rather than dropped.
                 var want = PacketBurstBufferBytes;
                 int n;
                 try
@@ -269,12 +257,6 @@ public sealed partial class SaharaProtocol
                         throw new SaharaException("The Sahara packet was truncated.");
                     }
 
-                    // A zero-length read is "nothing arrived yet", not an expired deadline: usbfs reports a
-                    // cleared STALL and a stale endpoint as zero-length completions, so failing here would report
-                    // a stall as a timeout. Spend the remaining budget instead and let the deadline decide.
-                    // A zero-length read also means the transport waited its full slice without a packet, so the
-                    // loop's own deadline check is what ends the wait; delaying again would only shorten the
-                    // budget a Linux bulk read already spent inside the kernel.
                     zeroLengthReads++;
                     Log($"Read returned 0 byte(s) with {remainingMs} ms of budget left " +
                         $"(occurrence {zeroLengthReads}); retrying instead of reporting a timeout.");
@@ -385,10 +367,6 @@ public sealed partial class SaharaProtocol
         var remaining = (int)declaredLength - headerBytes.Length;
         if (remaining <= 0)
         {
-            // The prefix can be wider than the packet it starts: a bootrom that queued a duplicate announcement
-            // arrives in one read, and everything past the declared length belongs to that duplicate.
-            // 前缀可能比它起始的数据包更宽：排下重复宣告的 bootrom 会在一次读取中一起到达，超出声明长度的字节属于那份
-            // 重复宣告。
             return headerBytes.Length == declaredLength ? headerBytes : headerBytes[..(int)declaredLength];
         }
 

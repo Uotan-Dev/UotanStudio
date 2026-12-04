@@ -51,8 +51,6 @@ internal static class HapCmsSigner
 
         cmsSigner.IncludeOption = X509IncludeOption.None;
         cmsSigner.SignedAttributes.Add(new Pkcs9SigningTime(DateTime.UtcNow));
-        // The signer certificate must be embedded as well: the device verifier resolves the SignerIdentifier
-        // (issuer + serial) from the certificates carried by the message itself.
         cmsSigner.Certificates.Add(signer);
         foreach (var certificate in chainCertificates)
         {

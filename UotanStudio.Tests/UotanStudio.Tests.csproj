@@ -5,47 +5,32 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- MTP 模式下 xUnit v3 测试工程必须是可执行程序（测试宿主） -->
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>UotanStudio.Tests</RootNamespace>
-    <!-- 启用 Microsoft.Testing.Platform 通道，使 dotnet test 可直接发现并运行 xunit.v3 测试 -->
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\UotanStudio.Pipeline\UotanStudio.Pipeline.csproj" />
-    <!-- Firmware library under test (AVB, boot image, CPIO, Sparse, compression, Payload) -->
     <ProjectReference Include="..\UotanStudio.Firmware\UotanStudio.Firmware.csproj" />
-    <!-- Hash / checksum algorithms referenced directly by tests (internal types exposed through InternalsVisibleTo). -->
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
-    <!-- Compression library under test (internal codecs exposed through InternalsVisibleTo). -->
     <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />
-    <!-- Cross-platform disk-image flashing library (image probing, drive policy, write/verify pipeline). -->
     <ProjectReference Include="..\UotanStudio.DD\UotanStudio.DD.csproj" />
-    <!-- Unified embedded asset store under test (internal store seams exposed through InternalsVisibleTo). -->
     <ProjectReference Include="..\UotanStudio.Assets\UotanStudio.Assets.csproj" />
-    <!-- Download, mirror and release metadata leaf library under test. -->
     <ProjectReference Include="..\UotanStudio.Net\UotanStudio.Net.csproj" />
-    <!-- Comm library under test (AVB verification wiring / protocol tests) -->
     <ProjectReference Include="..\UotanStudio.Comm\UotanStudio.Comm.csproj" />
-    <!-- Mirroring library under test (scrcpy session orchestration) -->
     <ProjectReference Include="..\UotanStudio.Mirroring\UotanStudio.Mirroring.csproj" />
-    <!-- Regex inference library under test (deterministic example-driven regex synthesis) -->
     <ProjectReference Include="..\UotanStudio.RegexInfer\UotanStudio.RegexInfer.csproj" />
-    <!-- Scripting library under test (sandboxed Jint execution and whitelist APIs). -->
     <ProjectReference Include="..\UotanStudio.Scripting\UotanStudio.Scripting.csproj" />
     <ProjectReference Include="..\UotanStudio.Mcp\UotanStudio.Mcp.csproj" />
-    <!-- Media library under test (platform video decoder abstraction / NV12 conversion) -->
     <ProjectReference Include="..\UotanStudio.Media\UotanStudio.Media.csproj" />
-    <!-- Application backend services: flashing, persistence, comparison, and workflow execution. -->
     <ProjectReference Include="..\UotanStudio\UotanStudio.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
-    <!-- Independent bsdiff oracle for the incremental-patch tests; production uses its own BinaryDeltaPatch. -->
     <PackageReference Include="BsDiff" />
   </ItemGroup>
 

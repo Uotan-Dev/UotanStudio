@@ -278,10 +278,6 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
 
         if (device is not null)
         {
-            // The loader parse and the lease/handshake run concurrently: a preloader port keeps its handshake
-            // window open only briefly after enumeration, so the session handshakes while the DA file is parsed.
-            // 加载器解析与租约+握手并发执行：preloader 端口在枚举后仅短窗口内接受握手，
-            // 因此会话在 DA 文件解析期间完成握手。
             var startupTask = MtkNodeSupport.BuildStartupAsync(protocol, storage, loaderPath, emiPath,
                 context.CancellationToken);
             await App.DeviceMonitor.RunMtkAsync(device, async session =>

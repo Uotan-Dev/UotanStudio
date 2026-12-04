@@ -143,7 +143,6 @@ public class UnisocProtocolTests
     [Fact]
     public async Task Open_CapturedBootRomWireFrame_IdentifiesOpenBootRom()
     {
-        // Exact reply captured from the iPlay40 (T1020S) BootROM: a CRC16-framed SPRD3 version reply.
         var transport = new FakeTransport();
         transport.EnqueueRaw(Convert.FromHexString("7E00810006535052443300570A7E"));
         transport.Enqueue(broker => broker.Reply(0x80, [], UnisocChecksumKind.Crc16));

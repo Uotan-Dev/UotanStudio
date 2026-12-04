@@ -28,7 +28,7 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     private static readonly AssetEntry _monospaceFace = AssetCatalog.Fonts[AssetNames.Fonts.Monospace];
     private static readonly AssetEntry _monospaceItalicFace = AssetCatalog.Fonts[AssetNames.Fonts.MonospaceItalic];
 
-    private const uint WghtAxisTag = 0x77676874; // 'wght'
+    private const uint WghtAxisTag = 0x77676874;
 
     private readonly Uri _key;
     private readonly int _minimumWeight;

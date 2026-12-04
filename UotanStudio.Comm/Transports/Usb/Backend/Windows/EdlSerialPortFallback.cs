@@ -170,7 +170,6 @@ internal static partial class EdlSerialPortFallback
             return null;
         }
 
-        // /dev/bus/usb/BBB/DDD carries the bus and device numbers the kernel assigned.
         var segments = devicePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length < 2
             || !int.TryParse(segments[^2], out var bus)

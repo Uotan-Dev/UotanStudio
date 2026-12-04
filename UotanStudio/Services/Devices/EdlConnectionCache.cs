@@ -206,9 +206,6 @@ internal sealed class EdlConnectionCache(
         var entry = GetEntry(device);
         if (!await entry.Operation.WaitAsync(ProbeJoinBudgetMs, cancellationToken).ConfigureAwait(false))
         {
-            // A probe on this endpoint has been running longer than one should take; report what it leaves behind
-            // instead of opening a second probe on the same handle.
-            // 该端点上的探测已超过一次探测应有的时长；回报它留下的状态，而不是在同一个句柄上再开一次探测。
             return entry.State;
         }
         try

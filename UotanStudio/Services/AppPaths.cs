@@ -161,7 +161,6 @@ public static class AppPaths
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Cross-volume or locked source: fall back to copying so the data still lands under the root.
         }
 
         if (source is DirectoryInfo copySource)
@@ -200,7 +199,6 @@ public static class AppPaths
                 "Library", "Application Support", "UotanStudio");
         }
 
-        // Windows resolves to %APPDATA% (Roaming); Linux resolves to the XDG data home (~/.local/share).
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UotanStudio");
     }
 

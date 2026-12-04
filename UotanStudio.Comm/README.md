@@ -86,11 +86,10 @@ trimming and NativeAOT never depend on discovery through reflection. A protocol 
 serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
 `ISerialArrivalPolicy` instead of teaching the controller about those bytes.
 
-The vendor settings that used to live in `DeviceController` now live where they belong: the UNISOC CHECK_BAUD
-header and its arrival budgets are in `UnisocBringUpPolicy`, the MTK boot handshake completion is in
-MtkBringUpPolicy`, and the arrival paths call `BringUpAsync` instead of a vendor-named method. No public
-`HandshakeMtk*` / `HandshakeUnisoc*` / `OpenVcomLeaseAsync` / `ResolveMtkSerialPort` entry point remains, which
-`DiscoveryLifecycleSurfaceTests` enforces.
+Vendor specifics live in each protocol's policy: the UNISOC CHECK_BAUD header and its arrival budgets are in
+`UnisocBringUpPolicy`, and the MTK boot handshake completion is in `MtkBringUpPolicy`. Every arrival path calls
+`BringUpAsync`; the public surface carries no vendor-named entry point, which `DiscoveryLifecycleSurfaceTests`
+enforces.
 
 ### Custody: settled devices, commands and streams
 
@@ -102,7 +101,7 @@ reservation, so it is never re-opened behind the caller's back. `DeviceLease.Dis
 `DisposeOwnedAsync`. The idle sweep releases a device that sits unclaimed past ten minutes, and a removal or mode
 change releases it immediately.
 
-Protocol orchestration that used to live in the host now lives here: `DeviceController` exposes
+Protocol orchestration lives here rather than in the host: `DeviceController` exposes
 `FlashUnisocAsync`/`EraseUnisocPartitionsAsync`/`ReadUnisocPartitionsAsync` and the whole Allwinner set
 (`QuerySunxiStatusAsync`, `ReadSunxiMbrAsync`, `ReadSunxiPartitionsAsync`, `ReadSunxiMemoryAsync`,
 `WriteSunxiMemoryAsync`, `ExecuteSunxiAsync`, `RebootSunxiServiceAsync`, `FlashSunxiAsync`), so a host states what

@@ -125,10 +125,6 @@ public sealed class TegraFlashPlan
             new(TegraFlashStage.BctDownload, "bct", options.BctPath, Length(options.BctPath), true),
         };
 
-        // The bootloader download is the point of the chain, but a caller may run only the boot configuration part,
-        // so the step stays optional instead of making every run carry a bootloader it does not want.
-        // bootloader 下载是整条链的目的，但调用方也可能只做引导配置部分，因此该步骤保持可选，而不是强迫每次运行都携带
-        // 它并不想要的 bootloader。
         var bootloaderBytes = Length(options.BootloaderBinaryPath);
         if (bootloaderBytes is not null)
         {

@@ -89,13 +89,6 @@ internal static class UsbDeviceIdentity
             }
             else if (IsInterfaceSegment(i) && before[i].Length == 0)
             {
-                // Discovery could not read the interface triple (the macOS IOUSBHost finder only reads
-                // device-level properties), while opening the same path necessarily publishes the claimed
-                // interface. An absent discovered segment is "unknown", not a different device; the path,
-                // VID/PID and serial segments above still anchor the identity.
-                // 发现阶段未读到接口三元组（macOS IOUSBHost 查找器只读设备级属性），而打开同一路径必然公布
-                // 被占用的接口。发现侧缺失表示“未知”而不是另一台设备；上面的路径、VID/PID 与序列号段仍然
-                // 锚定身份。
                 continue;
             }
             else if (!string.Equals(before[i], after[i], StringComparison.Ordinal))

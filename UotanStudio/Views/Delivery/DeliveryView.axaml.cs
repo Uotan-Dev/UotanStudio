@@ -80,11 +80,6 @@ public partial class DeliveryView : UserControl
         var running = Composition.Model.IsRunning;
         SidebarForm.IsEnabled = !running;
         ImageSelection.IsEnabled = !running;
-        // While a container is confirmed, only the fields that drive the container stay locked;
-        // output directory, archive name and ZIP signing remain editable because the next output
-        // run re-captures them without touching the confirmed container.
-        // 容器确认后仅锁定决定容器的字段；输出目录、压缩包名与 ZIP 签名仍可编辑，
-        // 下一次输出会重新捕获它们而不影响已确认的容器。
         var confirmed = Composition.IsCompositionConfirmed;
         OutputOptions.IsEnabled = !confirmed;
         ProjectSettingsSelector.IsEnabled = !confirmed;
@@ -143,9 +138,6 @@ public partial class DeliveryView : UserControl
     {
         SuperAbBox.IsVisible = PackSuperBox.IsChecked != true;
         SuperAOnlyBox.IsVisible = PackPayloadBox.IsChecked != true;
-        // Restore the author's last explicit device-type choice when its radio becomes visible again
-        // instead of silently flipping a hidden selection to VAB.
-        // 该设备类型再次可见时恢复作者上一次的显式选择，而不是把被隐藏的勾选静默翻回 VAB。
         if (SuperVabBox.IsChecked != true && SuperAbBox.IsChecked != true && SuperAOnlyBox.IsChecked != true)
         {
             if (_deviceTypeMemory == "AB" && SuperAbBox.IsVisible) SuperAbBox.IsChecked = true;
@@ -165,9 +157,6 @@ public partial class DeliveryView : UserControl
         var zipOutput = DirectOutputBox.IsChecked == true;
         if (zipOutput)
         {
-            // Remember the author's SPARSE choice; organized ZIP output always carries a RAW super
-            // because the Recovery dd installer reads no sparse header.
-            // 记住作者的 SPARSE 选择；组织式 ZIP 输出的 Super 固定为 RAW，因为 dd 安装器不识别 sparse 头。
             if (SuperSparseBox.IsChecked == true) _sparseBeforeZip = true;
             SuperRawBox.IsChecked = true;
             SuperSparseBox.IsChecked = false;
@@ -413,9 +402,6 @@ public partial class DeliveryView : UserControl
         try { return SourceContainerMetadataService.Read(root, PackPayloadBox.IsChecked == true ? "payload" : "super"); }
         catch (Exception ex)
         {
-            // Probe failures are the expected way to learn a sub-project has no delivery metadata;
-            // only report them when the author actually engages the project-settings option.
-            // 探测失败是「子项目没有交付元数据」的正常路径，仅在作者真正启用工程设置时记录。
             if (UseProjectSuperSettingsBox.IsChecked == true)
                 LogService.Instance.Write(LogLevel.Warn, "Delivery", ex.Message);
             return null;

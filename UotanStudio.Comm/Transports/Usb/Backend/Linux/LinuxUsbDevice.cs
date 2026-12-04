@@ -836,14 +836,6 @@ internal class LinuxUsbDevice : UsbDevice
     {
         if (outcome.Status == 0)
         {
-            // A zero-length completion is an empty transfer, not a failed wait: the kernel completed this URB
-            // with no payload, which is exactly what a protocol loop needs to see as "nothing this time" so it
-            // can re-issue the read. Reporting it as a timeout aborts a multi-chunk read at the first empty
-            // completion - the Linux shape of the Firehose/Sahara block boundary - instead of letting the
-            // caller's own deadline decide.
-            // 零长度完成是一次空传输而不是失败的等待：内核以无负载完成了这个 URB，协议循环正需要看到
-            // “本次没有数据”才能重新发起读取。把它报成超时会在第一次空完成时就中止跨块读取——也就是
-            // Firehose/Sahara 块边界在 Linux 上的形态——而不是交给调用方自己的截止时间判定。
             return UsbChunkResult.Success(outcome.ActualLength);
         }
 
@@ -1005,11 +997,6 @@ internal class LinuxUsbDevice : UsbDevice
                 {
                     DiscardPendingUrb(urbPointer);
                     kernelReferencesUrb = false;
-                    // Report the expired wait as the timeout it was: the default outcome would masquerade as a
-                    // successful zero-byte transfer and let a write claim "accepted 0 of N bytes" without any
-                    // device round trip ever having failed visibly.
-                    // 把到期的等待如实报为超时：默认结果会伪装成一次成功的零字节传输，让写入在设备往返从未明确失败
-                    // 的情况下报出“接受了 0/N 字节”。
                     return new UrbOutcome(-ETIMEDOUT, 0);
                 }
 

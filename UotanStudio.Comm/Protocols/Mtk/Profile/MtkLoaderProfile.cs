@@ -142,12 +142,6 @@ public sealed class MtkLoaderProfile
                 continue;
             }
 
-            // A container entry that declares subcode 0x0000 does not constrain the subcode: real vendor DA
-            // containers ship a single entry per chip family and leave the subcode open, while the device still
-            // reports its concrete subcode. Only that explicit zero is a wildcard — a nonzero declared subcode
-            // must still match exactly, so a genuinely different variant is never silently accepted.
-            // 声明子码 0x0000 的容器条目不约束子码：厂商 DA 容器通常为每个芯片家族只提供一条条目并把子码留空，而设备
-            // 仍会上报具体子码。只有这个显式零才是通配——非零的声明子码仍必须严格相等，因此确实不同的变体绝不会被静默接受。
             var subCodeMatches = entry.HardwareSubCode == 0 || entry.HardwareSubCode == device.HardwareSubCode;
             if (entry.HardwareCode != device.HardwareCode || !subCodeMatches)
             {

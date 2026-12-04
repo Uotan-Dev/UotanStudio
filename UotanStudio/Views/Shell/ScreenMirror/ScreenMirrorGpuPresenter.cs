@@ -240,9 +240,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         lock (_gate)
         {
             closed = _closed || _failed;
-            // A composition surface belongs to the compositor of its TopLevel. Re-child it only when the new
-            // host lives on the same TopLevel; a floating window needs a fresh probe before the old surface is
-            // released, so exported frames keep a consumer throughout the transition.
             reuse = _surface is not null && !_recovery.Failed
                 && ReferenceEquals(_hostTopLevel, hostTopLevel);
         }

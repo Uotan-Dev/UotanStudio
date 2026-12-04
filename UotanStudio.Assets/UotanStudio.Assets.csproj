@@ -4,12 +4,6 @@
     <RootNamespace>UotanStudio.Assets</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- 版本库内保存字体帧与 firmware/magic 生成帧；鸿蒙设备库、delivery 更新器与可选 scrcpy 由远程资源仓库
-         uotan-dev/uotanstudio.assets 提供，构建前必须先展开到本缓存目录，再由下面的 EmbeddedResource 嵌入。
-         属性可整体覆盖（-p:EmbeddedAssetsRoot=...），以便用非 main 引用或别的检出做一次构建。
-         The font frames and the firmware/magic rule frame stay in the repository. The HarmonyOS device libraries,
-         the delivery updater and the optional scrcpy server come from the remote asset repository, so they must be
-         materialized into this cache before the build embeds them. The property is overridable with -p. -->
     <EmbeddedAssetsRoot Condition="'$(EmbeddedAssetsRoot)' == ''">$(MSBuildProjectDirectory)\obj\embedded-assets\main</EmbeddedAssetsRoot>
   </PropertyGroup>
 
@@ -20,12 +14,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 每个 bundle 一组内嵌项。仓库内保存字体帧与 firmware/magic 生成帧，其余 bundle 的帧都在 prepare 缓存里，
-         因此这里的 Include 要么指向仓库内的 Assets\<bundle>\*.zst，要么指向 $(EmbeddedAssetsRoot)\frames\<bundle>\*.zst。
-         逻辑资源名恒为 assets/<bundle>/<path>.zst，所以名字必须写成 %(Filename)%(Extension)：%(Filename) 只保留到
-         最后一个点之前，单用它会把 .zst 后缀丢掉。WithCulture=false 防止文件名被 AssignCulture 当成区域资源而生成
-         satellite assembly。The repository stores the font frames and the generated firmware/magic rule frame; every
-         other bundle is embedded from the prepare cache below $(EmbeddedAssetsRoot)\frames\<bundle>. -->
     <EmbeddedResource Include="Assets\fonts\*.zst">
       <LogicalName>assets/fonts/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
@@ -58,12 +46,6 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <!-- 粗粒度门禁：缓存清单或全部缓存帧缺失时构建失败，并给出重新展开缓存的命令。版本库不再保存远程负载，
-       因此没有 prepare 缓存的干净检出会先停在这里，而不是悄悄产出一个缺资源的程序集。清单与帧的逐行双射由
-       tools/prepare-embedded-assets.cs 的 check 模式与清单测试守护。
-       Coarse gate: fail the build when the cached manifest or every cached frame is missing, and print the command
-       that repopulates the cache. The repository no longer stores the remote payloads, so a clean checkout without a
-       prepared cache stops here instead of silently producing an assembly with missing assets. -->
   <Target Name="ValidateBundledAssets" BeforeTargets="PrepareForBuild">
     <ItemGroup>
       <_EmbeddedAssetFrame Include="$(EmbeddedAssetsRoot)\frames\**\*.zst" />

@@ -59,9 +59,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
 
         var selected = FileAssociationItems.Where(item => item.IsSelected).Select(item => item.Extension).ToArray();
 
-        // Registration touches the registry and may spawn platform helpers that block for seconds per
-        // extension, so it never runs on the UI thread.
-        // <para>注册会写注册表，并可能为每个扩展名启动阻塞数秒的平台辅助工具，因此绝不在 UI 线程执行。</para>
         var result = await Task.Run(() => FileAssociationService.RegisterDetailed(selected));
         if (result.Status == FileAssociationStatus.ElevationRequired)
         {
@@ -585,8 +582,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             StopHdcServerCommand.NotifyCanExecuteChanged();
         }
 
-        // Keep the outcome readable for a moment, then clear it so the row returns to its idle look.
-        // <para>让结果短暂可读，随后清除，使该行恢复空闲外观。</para>
         ScheduleServerActionStatusClear(target);
     }
 
@@ -636,8 +631,6 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        // Property notifications must reach the UI thread even if the stop command ran off it.
-        // <para>即使停止命令在 UI 线程之外执行，属性通知也必须回到 UI 线程。</para>
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
             SetServerActionStatus(target, "Settings_ServerActionNone", null);

@@ -112,9 +112,6 @@ public sealed class FirehoseProgramZlpTransportTests
 
         public long Write(byte[] data, int offset, int length, int timeoutMs)
         {
-            // Only the <program> command write is answered; the payload blocks that follow it are pure data. The
-            // command is acknowledged in raw mode, and the completion read is served on the next transfer read
-            // because that is exactly the order a Firehose programmer produces.
             var isPayload = length > 1024;
             if (!isPayload)
             {

@@ -369,8 +369,6 @@ internal static unsafe class NativeVectorKernels
             }
         }
 
-        // The native sum kernels require naturally aligned pointers; mirror
-        // the production wrappers by peeling to the active block width first.
         Span<byte> sumData = stackalloc byte[1024 + 32];
         Fill(sumData, 13);
         ulong expectedSum = 0;

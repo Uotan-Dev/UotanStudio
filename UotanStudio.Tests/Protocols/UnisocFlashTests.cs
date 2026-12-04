@@ -243,9 +243,6 @@ public class UnisocFlashTests : IDisposable
     [Fact]
     public void Load_HighOffsetEntry_ReadsPayloadFromPastFourGiB()
     {
-        // A package above 4 GiB relocates selected payloads past the 32-bit wrap boundary and records that in
-        // the entry's offset high word. The reader must follow each entry's own flag instead of assuming a
-        // fixed relocation.
         var scheme = SchemeXml("0x00005500", "0x9EFFFE00", "boot", "system");
         var path = WritePackageWithHighOffset([
             new PackageEntry("FDL", "fdl1.bin", PackagePayload(4), HighOffset: false),
@@ -263,7 +260,6 @@ public class UnisocFlashTests : IDisposable
         Assert.Equal(0x9EFFFE00u, plan.Loaders.SecondStageAddress);
         Assert.Equal(2, plan.Images.Count);
 
-        // boot declares the high word, system does not; both must read their real payload.
         Assert.Equal("boot", plan.Images[0].Name);
         using (var stream = plan.OpenImage(plan.Images[0]))
         {

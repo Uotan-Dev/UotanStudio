@@ -54,10 +54,6 @@ public sealed partial class DeviceMonitorService
 
         async Task HandshakeAsync(CancellationToken token)
         {
-            // A bare arrival path or COM port carries no USB descriptors: handshake it on that exact path first,
-            // because a serial-bound preloader publishes no openable USB interface at all.
-            // 裸到达路径或 COM 口没有 USB 描述符：先在该精确路径上握手，因为串口绑定的 preloader
-            // 完全没有可打开的 USB 接口。
             if (arrival.FallbackKey is { } fallback)
             {
                 var lease = await _controller.BringUpAsync(new DeviceBringUpSignal
@@ -80,11 +76,6 @@ public sealed partial class DeviceMonitorService
                     return;
                 }
 
-                // A bare path is not a USB device key. Falling through to HandshakeAsync would hand this raw
-                // path to OpenLeaseByKeyAsync and fail with a malformed-key ArgumentException. The descriptor
-                // arrival carries the real key and will handshake it; this coarse signal simply yields.
-                // 裸路径不是 USB 设备键。继续走 HandshakeAsync 会把该原始路径交给 OpenLeaseByKeyAsync，
-                // 以键格式错误告败。携带真实键的描述符到达会完成握手，这一粗粒度信号直接让位。
                 return;
             }
 
@@ -96,8 +87,6 @@ public sealed partial class DeviceMonitorService
                 Transport = DeviceTransportKind.Usb,
             };
 
-            // A USB descriptor arrival can still be VCOM-bound: try its serial port before the exact USB key.
-            // 带 USB 描述符的到达也可能是串口绑定：先试串口，再回退到精确 USB 键。
             var info = FindUsbInfoByKey(arrival.StableKey);
             if (info is not null)
             {
@@ -134,20 +123,8 @@ public sealed partial class DeviceMonitorService
 
         async Task HandshakeAsync(CancellationToken token)
         {
-            // A raw arrival path names the transient download port before the inventory walk. Handshake it on
-            // that exact path first, mirroring the MTK arrival path, so a serial-bound gadget is caught inside
-            // its short window instead of waiting for a full scan.
-            // 裸到达路径在清单遍历之前就给出了短暂下载端口：先在该精确路径上握手（镜像 MTK 到达路径），
-            // 使串口绑定设备在其短窗口内被捕获，而不必等待整棵清单扫描。
             if (arrival.FallbackKey is { } fallbackKey)
             {
-                // A COM-port arrival carries a bare port name, not a USB device path: treating it as a device path
-                // would parse VID/PID 0:0 out of "COM12" and then build a malformed USB key. The UNISOC bring-up
-                // policy owns the CHECK_BAUD header this path writes, so the port must be opened as a serial shape
-                // to spend the Boot ROM's two-second window inside PrepareSerialArrival.
-                // COM 口到达携带的是裸端口名而非 USB 设备路径：把它当设备路径会从 "COM12" 解析出 0:0 的
-                // VID/PID，随后构造出畸形的 USB 键。紫光拉起策略拥有本路径写出的 CHECK_BAUD 头字节，因此必须
-                // 以串口形态打开该端口，才能在 PrepareSerialArrival 内用掉 Boot ROM 的两秒窗口。
                 var lease = await _controller.BringUpAsync(new DeviceBringUpSignal
                 {
                     ProtocolToken = "unisoc",
@@ -159,8 +136,6 @@ public sealed partial class DeviceMonitorService
                 }, token).ConfigureAwait(false);
                 if (lease is null)
                 {
-                    // No transport shape answered; reporting success here would make the arrival pipeline claim a
-                    // handshake it never performed and skip the slower inventory-driven probe that can still win.
                     throw new IOException(
                         $"Unisoc arrival path '{fallbackKey}' answered neither the serial nor the USB shape.");
                 }
@@ -177,13 +152,8 @@ public sealed partial class DeviceMonitorService
                 Protocol = DeviceProtocolKind.Unisoc,
                 Transport = DeviceTransportKind.Usb,
             };
-            // Opening a UNISOC session runs the stage handshake, which is the act that keeps a download port from
-            // rolling back into the application. The identity it captures is written back by the detail pass.
-            // 打开紫光会话会执行阶段握手，正是该动作阻止下载端口退回应用态；其捕获的身份由详情阶段写回。
             var status = await QueryUnisocStatusAsync(device, token).ConfigureAwait(false);
             facts = facts.Union(HandshakeEvidenceAdapters.FromUnisocStage(status.Stage, true));
-            // The detail snapshot is published through the scan; an arrival has no inventoried endpoint yet to
-            // attach these properties to, so they stay on the session identity rather than a stale endpoint.
             _ = status;
         }
 
@@ -204,11 +174,6 @@ public sealed partial class DeviceMonitorService
                 Protocol = DeviceProtocolKind.Edl,
                 Transport = DeviceTransportKind.Usb,
             };
-            // ProbeAsync parks the lease, classifies Sahara/Firehose and collects its detail snapshot in one pass.
-            // A slow bootrom that does not answer inside the budget is reported Unknown and resumed asynchronously
-            // by the existing scan-driven probe, never blocking the device list.
-            // ProbeAsync 一次完成租约暂存、Sahara/Firehose 分类与详情采集；预算内不应答的慢速 bootrom
-            // 上报 Unknown，由现有扫描探测异步继续，绝不阻塞设备列表。
             await ProbeEdlProtocolAsync(device, token).ConfigureAwait(false);
             facts = facts.Union(ReadEdlHandshakeEvidence(arrival.StableKey));
         }

@@ -6,32 +6,18 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsRidAgnostic>false</IsRidAgnostic>
   </PropertyGroup>
-
-
   <ItemGroup>
-    <!-- The canonical Linux udev rule is embedded as text so the elevated installer and the installed-state
-         check both read the exact same bytes; the rule text stays a real .rules file in source control. -->
     <EmbeddedResource Include="Transports\Usb\Backend\Linux\51-uotan.rules"
                       LogicalName="UotanStudio.Comm.Transports.Usb.Backend.Linux.51-uotan.rules"
                       WithCulture="false" />
   </ItemGroup>
-
-
-
   <ItemGroup>
-    <!-- The serverless pairing protocol and the adb smart-socket client are implemented in
-         Protocols/Adb; no third-party adb client is referenced. -->
     <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="Makaretu.Dns.Multicast" />
     <PackageReference Include="System.IO.Ports" />
-    <!-- UTF-8 interpolation handler: protocol frames are encoded to bytes without an intermediate string. -->
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared AVB signature verification lives in UotanStudio.Firmware (no circular dependency:
-         Firmware does not reference Comm). -->
-    <!-- Vendor driver packages ship as drivers/<packageId> bundles in UotanStudio.Assets and are staged
-         through AssetStore; the only assembly resource here is the small Linux udev rule declared above. -->
     <ProjectReference Include="..\UotanStudio.Assets\UotanStudio.Assets.csproj" />
     <ProjectReference Include="..\UotanStudio.Firmware\UotanStudio.Firmware.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />

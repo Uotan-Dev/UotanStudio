@@ -283,8 +283,6 @@ internal static class EdlGptFolderXmlInference
             var name = Encoding.Unicode.GetString(entry[56..128]).TrimEnd('\0').Trim();
             if (firstLba == 0 || name.Length == 0 || (typeId == Guid.Empty && lastLba >= firstLba))
             {
-                // Unused slots stay empty; the Qualcomm grow placeholder carries a zero type GUID and a zero range.
-                // 未使用的槽位保持为空；高通 grow 占位携带零类型 GUID 与零长度范围。
                 continue;
             }
 

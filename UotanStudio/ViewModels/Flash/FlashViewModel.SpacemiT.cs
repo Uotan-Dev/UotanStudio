@@ -177,9 +177,6 @@ public sealed partial class FlashViewModel
         };
         if (scope == SpacemiTFlashScope.Storage)
         {
-            // Script-step rows never enter the storage selection: they have no individually runnable write, and a
-            // staged file's name is not a partition the device would honour.
-            // 脚本步骤行绝不进入存储选择：它们没有可单独执行的写入，且暂存文件名也不是设备认可的分区。
             var partitionCount = Partitions.Count(entry => entry.Name.Length > 0 && !entry.IsScriptStep);
             var chosen = Partitions.Where(entry => entry.IsSelected && entry.Name.Length > 0 && !entry.IsScriptStep)
                 .Select(entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -188,12 +185,6 @@ public sealed partial class FlashViewModel
                 options.OnlyPartitions = chosen;
             }
 
-            // A row the package gives no image for flashes the file picked in its own cell; its file path is the
-            // override the flasher writes for exactly that partition. The flasher applies overrides only to
-            // partitions the tables leave without an image, so a package-image row's path here is inert. Rows with
-            // neither a package image nor a picked file are skipped and said so.
-            // 包内未给镜像的行刷其文件列选择的文件；该文件路径就是烧录器为此分区写入的覆盖。烧录器只对布局表未给
-            // 镜像的分区应用覆盖，因此包内镜像行在此处的路径不会生效。既无包内镜像也未选文件的行被跳过并记录。
             var overrides = new Dictionary<string, string>(StringComparer.Ordinal);
             var skipped = new List<string>();
             foreach (var row in Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep))
@@ -222,9 +213,6 @@ public sealed partial class FlashViewModel
 
         var targetRows = scope == SpacemiTFlashScope.Storage
             ? Partitions.Where(row => row.Name.Length > 0 && !row.IsScriptStep &&
-                    // A selected row without a package image and without a picked file is logged as skipped above and
-                    // never queues: marking it successful would describe a write the run did not perform.
-                    // 有勾选但既无包内镜像也未选文件的行已在上方日志记为跳过，绝不排队：标成成功等于描述一次未发生的写入。
                     !(row.AcceptsFile && row.FileName.Length == 0 && row.FilePath.Length == 0) &&
                     (options.OnlyPartitions is not { Count: > 0 } chosenNames ||
                         chosenNames.Contains(row.Name, StringComparer.OrdinalIgnoreCase)))

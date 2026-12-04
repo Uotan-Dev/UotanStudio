@@ -37,10 +37,6 @@ internal static class ZipEndRecordRepair
             return stream;
         }
 
-        // Fast path for an ordinary ZIP32 whose end record already describes the central directory exactly:
-        // read only the 22-byte record and the directory itself, verify the entry count, and hand the original
-        // stream back without scanning the search window. Signed containers and stale end records still take
-        // the repair path below.
         var record22 = new byte[EndRecordLength];
         stream.Position = length - EndRecordLength;
         stream.ReadExactly(record22);

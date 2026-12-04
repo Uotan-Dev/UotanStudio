@@ -298,9 +298,6 @@ public partial class FileManagerEditorViewModel : Document, ITool
                 {
                     var tree = FileManagerTreeBuilder.Build(session.Entries);
                     ct.ThrowIfCancellationRequested();
-                    // Parent-link fill and entry counting walk the whole tree (tens of thousands of
-                    // entries on partition images); keep them off the UI thread with the parse.
-                    // 父链回填与条目计数要遍历整棵树（分区镜像上可达数万条目）；与解析一起留在 UI 线程之外。
                     var (files, directories) = CountEntries(tree);
                     SetParentLinks(tree);
                     return (Session: session, Tree: tree, Files: files, Directories: directories);

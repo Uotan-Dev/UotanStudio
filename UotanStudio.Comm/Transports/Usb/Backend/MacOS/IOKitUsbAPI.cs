@@ -106,11 +106,6 @@ internal static partial class IOKitUsbAPI
     /// <para>CoreFoundation UUID 引用；创建失败时为 <see cref="IntPtr.Zero"/>。</para></returns>
     public static IntPtr CreateCoreFoundationUuid(Guid uuid)
     {
-        // Build the 16 raw bytes directly. A round trip through the textual form is not equivalent:
-        // CFUUIDCreateFromString normalizes the string, and the resulting CFUUIDBytes do not compare
-        // equal to the constants the IOKit headers declare, which makes the kernel refuse the plug-in
-        // with kIOReturnUnsupported. Marshalling the same 16 bytes by value is equally wrong — the
-        // function takes a CFUUIDRef pointer, not a struct.
         var bytes = new byte[16];
         if (!uuid.TryWriteBytes(bytes, bigEndian: true, out _))
         {
@@ -424,10 +419,6 @@ internal static partial class IOKitUsbAPI
     public const int Offset_IUnknown_QueryInterface = 1;
     public const int Offset_IUnknown_Release = 3;
 
-    // Offsets verified on macOS 27 (arm64e) by locating, for each method, the vtable slot whose
-    // pointer-auth-stripped value equals the address the public header yields for that method. The
-    // header's own macros are the only authoritative mapping: a slot index guessed from the header's
-    // declaration order is wrong, and calling the wrong slot faults the process rather than failing.
     public const int Offset_DeviceRequest = 17;
     public const int Offset_USBDeviceOpen = 8;
     public const int Offset_USBDeviceClose = 9;

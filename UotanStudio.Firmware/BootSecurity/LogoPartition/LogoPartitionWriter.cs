@@ -193,7 +193,6 @@ public static class LogoPartitionWriter
 
     private static EncodedEntry EncodePng(Raster raster)
     {
-        // The raster is BGR; PngWriter expects RGB, so swap each triplet.
         var rgb = new byte[raster.Bgr.Length];
         for (var i = 0; i < raster.Bgr.Length; i += 3)
         {
@@ -272,7 +271,6 @@ public static class LogoPartitionWriter
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
-            // On-disk order is R, G, B (the inverse of the BGR raster).
             output.Add(raster.Bgr[i + 2]);
             output.Add(1);
             output.Add(raster.Bgr[i + 1]);
@@ -314,8 +312,6 @@ public static class LogoPartitionWriter
         var tableOffset = image.HeaderOffset;
         var blockSize = int.Parse(image.Metadata["BlockSize"]);
         using var output = new MemoryStream();
-        // The original header already carries the LOGO!!!! magic at tableOffset; keep it and
-        // overwrite only the table records and payloads that follow it.
         output.Write(header.AsSpan(0, tableOffset + 8));
         var records = new List<(int Offset, int Count)>();
         var payloads = new List<byte[]>();
@@ -339,7 +335,6 @@ public static class LogoPartitionWriter
             output.Write(recordBytes);
         }
 
-        // Align the physical payload position with the block indices recorded in the table.
         while (output.Position < (long)records[0].Offset * blockSize)
         {
             output.WriteByte(0);
@@ -390,7 +385,6 @@ public static class LogoPartitionWriter
         var first = entries[0];
         var mainHeader = new byte[0x2000];
         header.AsSpan(0, Math.Min(mainHeader.Length, header.Length)).CopyTo(mainHeader);
-        // Clear the old frame table so stale offsets cannot survive a shrink or reorder.
         mainHeader.AsSpan(OplusFrameTableOffset, OplusNameOffset - OplusFrameTableOffset).Clear();
         "SPLASH!!"u8.CopyTo(mainHeader);
         WriteOplusFields(mainHeader, first);

@@ -461,8 +461,6 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
                     await _projects.PersistToAsync(path);
                 if (!await SaveSessionAsync())
                 {
-                    // 会话快照写不进去不该阻止关闭，但必须在退出前留下可见记录，否则下次启动只会「什么都没恢复」。
-                    // A failed session write must not block closing, but it has to leave a visible record before exit.
                     LogService.Instance.Write(LogLevel.Error, "AutoSave",
                         "Close save: the workspace session could not be written; the next launch may not restore the workspace.");
                     LogService.Instance.FlushFileLog();
@@ -475,8 +473,6 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
         }
         catch (Exception ex)
         {
-            // 关闭路径上的异常此前只写 ex.Message 且留在缓冲里，窗口不关也没有任何可见记录。
-            // This path used to log ex.Message into a buffered sink, so a failed close left no visible trace.
             LogService.Instance.Write(LogLevel.Error, "AutoSave", $"Close save failed: {ex}");
             LogService.Instance.FlushFileLog();
             return CloseSaveResult.Failed(ex.Message);

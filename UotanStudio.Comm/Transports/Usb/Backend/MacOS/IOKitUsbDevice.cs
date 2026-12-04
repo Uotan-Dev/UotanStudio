@@ -198,9 +198,6 @@ internal class IOKitUsbDevice : UsbDevice
                 var kr = writePipe(_interfaceInterface, _bulkOut, ptr, (uint)lenToSend, (uint)effectiveTimeoutMs, (uint)effectiveTimeoutMs);
                 if (kr == IOKitUsbAPI.KIOUSBPipeStalled)
                 {
-                    // The device consumed the payload and answered the handshake with a stall — exactly
-                    // what a Qualcomm programmer does after each Firehose command. The bytes are on the
-                    // wire, so clear the condition and report the chunk as written instead of failing.
                     var clear = IOKitUsbAPI.GetDelegate<IOKitUsbAPI.ClearPipeStallBothEndsDelegate>(
                         _interfaceInterface, IOKitUsbAPI.Offset_ClearPipeStallBothEnds);
                     var cleared = clear(_interfaceInterface, _bulkOut);
@@ -333,9 +330,6 @@ internal class IOKitUsbDevice : UsbDevice
             IntPtr plugin;
             try
             {
-                // A device whose previous owner is still tearing down answers kIOReturnExclusiveAccess
-                // for a short window; the bootrom clears it once the old user client is gone, so a
-                // bounded retry is what makes consecutive EDL sessions work without a physical replug.
                 kr = IOKitUsbAPI.IOCreatePlugInInterfaceForServiceWithUuid(
                     service, deviceClientType, pluginInterfaceType, out plugin, out _);
                 for (var attempt = 1;

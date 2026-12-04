@@ -179,9 +179,6 @@ public sealed class TegraNv3pSession : IDisposable
         var buffer = new byte[PlatformInfoLength];
         await ReceiveDataAsync(buffer, cancellationToken).ConfigureAwait(false);
 
-        // The reference reads the status packet after the platform info before it uses any of the values, so a
-        // device that refuses the query never reaches the caller as a half-filled structure.
-        // 参考实现在使用任何取值之前先读平台信息之后的状态包，因此拒绝该查询的设备不会以半填充结构到达调用方。
         await WaitForSuccessStatusAsync("get platform info", cancellationToken).ConfigureAwait(false);
 
         return ParsePlatformInfo(buffer);
@@ -302,9 +299,6 @@ public sealed class TegraNv3pSession : IDisposable
         await SendCommandAsync(TegraNv3pCommand.DownloadBootloader, arguments, cancellationToken)
             .ConfigureAwait(false);
 
-        // The reference waits for the status right after the command and before the payload, so a device that
-        // refuses the length or the addresses rejects the download before any data is transferred.
-        // 参考实现在命令之后、负载之前等待状态，因此拒绝长度或地址的设备会在传输任何数据之前拒绝本次下载。
         await WaitForSuccessStatusAsync("download bootloader", cancellationToken).ConfigureAwait(false);
         await SendPayloadAsync(bootloader, "bootloader", progress, cancellationToken).ConfigureAwait(false);
     }
@@ -407,8 +401,6 @@ public sealed class TegraNv3pSession : IDisposable
 
     private static void VerifyChecksum(uint receivedSum, uint checksum, string what)
     {
-        // The referenced checksum is the two's complement of the byte sum, so adding the two must wrap to zero.
-        // 参考校验和是字节求和的反码加一，因此两者相加必须回绕为零。
         if (unchecked(receivedSum + checksum) != 0)
         {
             throw new TegraProtocolException(
@@ -428,9 +420,6 @@ public sealed class TegraNv3pSession : IDisposable
             text = text.Slice(0, terminator);
         }
 
-        // The text is device-controlled bytes; ASCII maps every non-ASCII byte to a replacement instead of letting
-        // it decide the encoding of the whole buffer.
-        // 该文本是设备控制的字节；ASCII 解码会把每个非 ASCII 字节替换掉，而不是让它决定整个缓冲区的编码。
         return Encoding.ASCII.GetString(text).Trim();
     }
 
@@ -524,9 +513,6 @@ public sealed class TegraNv3pSession : IDisposable
             header.AsSpan(TegraNv3pConstants.BasicPacketSize),
             (uint)data.Length);
 
-        // The footer is the negation of the summed header and payload; computing it from the parts avoids copying the
-        // payload into the frame just to checksum it a second time.
-        // 尾部是头部与负载求和的反码；由分段计算可直接得出，无需为再算一次校验和而把负载复制进帧。
         var sum = unchecked(
             TegraNv3pConstants.ComputeChecksum(header) + TegraNv3pConstants.ComputeChecksum(data.Span));
         var footer = new byte[TegraNv3pConstants.FooterPacketSize];
@@ -618,9 +604,6 @@ public sealed class TegraNv3pSession : IDisposable
         uint? nackCode = null;
         if (header.PacketType == TegraNv3pPacketType.Nack)
         {
-            // The negative acknowledgement carries a four-byte code between the header and the checksum, and that
-            // code is part of the covered bytes.
-            // 否定应答在包头与校验和之间多带一个四字节代码，该代码也属于被校验的字节。
             var codeBuffer = new byte[TegraNv3pConstants.NackPacketSize];
             await ReadExactlyAsync(codeBuffer, 0, codeBuffer.Length, "nack code", cancellationToken)
                 .ConfigureAwait(false);

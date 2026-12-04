@@ -182,11 +182,6 @@ public partial class ArscEditorViewModel : Document, ITool, ISearchableDocument,
             TypeCount = table.Packages.Sum(p => p.Types.Count);
             EntryCount = table.Packages.Sum(p => p.Types.Sum(t => t.Entries.Count(e => e is not null)));
 
-            // The per-entry node tree and the search text are proportional to the entry count (tens of
-            // thousands of rows on real resources.arsc files); build them off the UI thread and apply
-            // the results to the bound collections in one pass.
-            // 每条目的节点树与搜索文本规模与条目数成正比（真实 resources.arsc 可达数万行）；
-            // 放到 UI 线程之外构建，结果一次性应用到绑定集合。
             var roots = await Task.Run(() =>
             {
                 List<ArscTreeNodeViewModel> nodes = [];

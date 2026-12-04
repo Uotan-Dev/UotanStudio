@@ -36,14 +36,6 @@ public partial class DeviceViewModel
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var token = timeout.Token;
 
-        // The route decision, the direct session open and every shell command reach the device or the local
-        // server over sockets and USB, and opening a direct session also re-enumerates the USB tree. None of
-        // that may run on the UI thread: the device list refresh is dispatched from the UI dispatcher, so
-        // doing it here made the whole window freeze for seconds whenever the route probe or the interface
-        // open had to wait — which is exactly what an Android target on the bus makes more likely.
-        // 路由判定、直连会话打开与每条 shell 命令都会经套接字或 USB 触及设备或本机 server，打开直连会话还会
-        // 重新枚举 USB 树。这些都不能在 UI 线程上执行：设备列表刷新由 UI 调度器派发，放在这里会让整个窗口
-        // 冻结数秒——而总线上插着 Android 设备时，路由探测与接口打开恰恰更容易等待。
         HdcSessionHandle? lease = null;
         HdcSession? session = null;
         HdcServerClient? serverClient = null;
@@ -323,9 +315,6 @@ public partial class DeviceViewModel
             _log.Write(LogLevel.Info, "DeviceManager",
                 $"HDC detail for {device.Serial}: {queryCount} query(ies) in {detailWatch.ElapsedMilliseconds} ms "
                 + $"over {(session is null ? "the server route" : "one shared direct session")}.");
-            // Returning a direct-route lease tears the USB session down; that teardown must not run on the
-            // UI thread either, or the freeze simply moves to the end of the pass.
-            // 归还直连路由的租约会拆掉 USB 会话；这段清理同样不能跑在 UI 线程，否则冻结只是挪到了本轮末尾。
             var releasedLease = lease;
             var releasedServer = serverClient;
             lease = null;
