@@ -1,0 +1,216 @@
+using System.Collections.Concurrent;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Operations;
+using UotanStudio.Comm.Devices.Settling;
+
+namespace UotanStudio.Comm.Devices.Services;
+
+/// <summary>
+/// The operation port: Comm owns every device it brought up, and a caller receives a scoped loan for the duration of
+/// one unit of work instead of a lease it could keep.
+/// <para>操作端口：Comm 拥有它拉起的每一台设备，调用方拿到的是某一次工作期间的作用域借用，而不是可以长期持有的租约。</para>
+/// </summary>
+public sealed partial class DeviceController
+{
+    private readonly ConcurrentDictionary<DeviceLease, IDeviceLoan> _activeLoans = new();
+    private IDeviceOperationPort? _operations;
+
+    /// <summary>Submits multi-step work to Comm under a scoped loan of a Comm-owned device.
+    /// <para>在 Comm 持有设备的作用域借用下，把多步工作提交给 Comm。</para></summary>
+    /// <value>The controller's operation port. <para>控制器的操作端口。</para></value>
+    public IDeviceOperationPort Operations => _operations ??= new DeviceOperationPort(this);
+
+    /// <summary>Settles a device opened by stable key, so the caller no longer owns its lifetime.
+    /// <para>稳定持有按稳定键打开的设备，使调用方不再拥有其生命周期。</para>
+    /// </summary>
+    /// <param name="deviceKey">Stable device key. <para>稳定设备键。</para></param>
+    /// <param name="kind">Session kind to keep alive. <para>要保持存活的会话类型。</para></param>
+    /// <param name="cancellationToken">Cancels the open. <para>取消打开。</para></param>
+    /// <returns>The settled device. <para>已稳定的设备。</para></returns>
+    /// <exception cref="IOException">The key no longer opens. <para>该键已无法打开。</para></exception>
+    public async Task<ISettledDevice> SettleByKeyAsync(string deviceKey, DeviceSessionKind kind,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceKey);
+        var lease = await OpenLeaseByKeyAsync(deviceKey, kind, null, cancellationToken).ConfigureAwait(false)
+            ?? throw new IOException("The device '" + deviceKey + "' is no longer present.");
+        return Settled.Settle(lease, kind);
+    }
+
+    /// <summary>
+    /// Settles a device by key unless Comm already holds it, so a caller can ask for custody idempotently before
+    /// submitting a command. <para>按稳定键稳定持有设备，除非 Comm 已持有它——使调用方能在提交指令前幂等地请求保管。</para>
+    /// </summary>
+    /// <param name="deviceKey">Stable device key. <para>稳定设备键。</para></param>
+    /// <param name="kind">Session kind to keep alive when the device still has to be opened.
+    /// <para>设备仍需打开时要保持存活的会话类型。</para></param>
+    /// <param name="cancellationToken">Cancels the open when one is required.
+    /// <para>需要打开时取消该打开。</para></param>
+    /// <returns>The settled device. <para>已稳定的设备。</para></returns>
+    /// <exception cref="IOException">The key does not open and no settled device matches it.
+    /// <para>该键无法打开，且没有已稳定设备与之匹配。</para></exception>
+    public async Task<ISettledDevice> EnsureSettledAsync(string deviceKey, DeviceSessionKind kind,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceKey);
+        foreach (var candidate in SettledDevices)
+        {
+            if (string.Equals(candidate.Endpoint.Address, deviceKey, StringComparison.Ordinal) ||
+                string.Equals(candidate.Endpoint.UsbInfo?.DeviceKey, deviceKey, StringComparison.Ordinal))
+            {
+                return candidate;
+            }
+        }
+
+        return await SettleByKeyAsync(deviceKey, kind, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Settles a lease the controller already holds, such as an adopted server session.
+    /// <para>稳定持有控制器已持有的租约，例如接管的 server 会话。</para>
+    /// </summary>
+    /// <param name="lease">The handshaken lease. <para>已完成握手的租约。</para></param>
+    /// <param name="kind">Session kind to keep alive. <para>要保持存活的会话类型。</para></param>
+    /// <returns>The settled device. <para>已稳定的设备。</para></returns>
+    public ISettledDevice SettleLease(DeviceLease lease, DeviceSessionKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        return Settled.Settle(lease, kind);
+    }
+
+    /// <summary>Returns one loan. The host's lease primitives call this instead of disposing the transport, because the
+    /// device belongs to Comm. A lease the registry does not own keeps its old disposal semantics, so the migration can
+    /// proceed path by path. <para>归还一次借用。宿主的租约原语调用它而不是拆除传输，因为设备属于 Comm。注册表不拥有
+    /// 的租约保持原有释放语义，使迁移可以逐条路径推进。</para>
+    /// </summary>
+    /// <param name="lease">The lease handed out by an earlier loan. <para>此前借用交出的租约。</para></param>
+    public void ReturnLoan(DeviceLease lease)
+    {
+        if (lease is null)
+        {
+            return;
+        }
+
+        if (_activeLoans.TryRemove(lease, out var loan))
+        {
+            loan.Dispose();
+            return;
+        }
+
+        lease.Dispose();
+    }
+
+    /// <summary>Borrows an already settled device for the same endpoint identity.
+    /// <para>为同一端点身份借用已稳定的设备。</para>
+    /// </summary>
+    /// <param name="id">Endpoint identity to borrow. <para>要借用的端点身份。</para></param>
+    /// <param name="wait">How long to wait for a draining release. <para>等待排空中释放的时长。</para></param>
+    /// <param name="loan">The loan when the device is settled. <para>设备已稳定时的借用句柄。</para></param>
+    /// <returns><see langword="true"/> when a settled device answered. <para>已稳定设备应答时为 <see langword="true"/>。</para></returns>
+    public bool TryBorrowSettled(DeviceEndpointId id, TimeSpan wait, out IDeviceLoan? loan)
+    {
+        loan = null;
+        if (_settled is null || !_settled.TryGet(id, out var settled) || settled is null)
+        {
+            return false;
+        }
+
+        var borrow = settled.Borrow(wait);
+        borrow.Lease.AttachOwner(() =>
+        {
+            borrow.Dispose();
+            return ValueTask.CompletedTask;
+        });
+        loan = new DeviceLoan(borrow);
+        _activeLoans[borrow.Lease] = loan;
+        return true;
+    }
+
+    /// <summary>Takes ownership of a lease the controller just opened and immediately lends it back, so the caller keeps
+    /// working with one lease while Comm becomes the owner. <para>接管控制器刚打开的租约并立即借出，使调用方继续用同一个
+    /// 租约工作，而 Comm 成为拥有者。</para>
+    /// </summary>
+    /// <param name="lease">The freshly opened lease. <para>刚打开的租约。</para></param>
+    /// <param name="kind">Session kind Comm keeps alive. <para>Comm 保持存活的会话类型。</para></param>
+    public void SettleAndBorrow(DeviceLease lease, DeviceSessionKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        if (_activeLoans.ContainsKey(lease))
+        {
+            return;
+        }
+
+        var settled = Settled.Settle(lease, kind);
+        var borrow = settled.Borrow(TimeSpan.FromSeconds(30));
+        lease.AttachOwner(() =>
+        {
+            borrow.Dispose();
+            return ValueTask.CompletedTask;
+        });
+        _activeLoans[lease] = new DeviceLoan(borrow);
+    }
+
+    private IDeviceLoan AcquireLoan(DeviceOperationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.DeviceKey);
+        var wait = request.Wait ?? TimeSpan.FromSeconds(30);
+
+        ISettledDevice? settled = null;
+        if (request.Device is { } id && _settled is not null)
+        {
+            _settled.TryGet(id, out settled);
+        }
+
+        if (settled is null)
+        {
+            var lease = OpenLeaseByKeyAsync(request.DeviceKey, request.Kind, null, cancellationToken)
+                .ConfigureAwait(false).GetAwaiter().GetResult()
+                ?? throw new IOException("The device '" + request.DeviceKey + "' is no longer present.");
+            settled = Settled.Settle(lease, request.Kind);
+        }
+
+        var borrow = settled.Borrow(wait, cancellationToken);
+        borrow.Lease.AttachOwner(() =>
+        {
+            borrow.Dispose();
+            return ValueTask.CompletedTask;
+        });
+        var loan = new DeviceLoan(borrow);
+        _activeLoans[loan.Lease] = loan;
+        return loan;
+    }
+
+    private sealed class DeviceLoan(IDeviceBorrow borrow) : IDeviceLoan
+    {
+        private int _disposed;
+
+        public DeviceLease Lease => borrow.Lease;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                borrow.Dispose();
+            }
+        }
+    }
+
+    private sealed class DeviceOperationPort(DeviceController owner) : IDeviceOperationPort
+    {
+        public Task<IDeviceLoan> LoanAsync(DeviceOperationRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(owner.AcquireLoan(request, cancellationToken));
+        }
+
+        public async Task<TResult> RunAsync<TResult>(DeviceOperationRequest request,
+            Func<DeviceLease, CancellationToken, Task<TResult>> operation,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(operation);
+            using var loan = await LoanAsync(request, cancellationToken).ConfigureAwait(false);
+            return await operation(loan.Lease, cancellationToken).ConfigureAwait(false);
+        }
+    }
+}

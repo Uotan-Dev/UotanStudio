@@ -22,20 +22,24 @@ internal static class DownloadSerialPortLease
     /// <para>以有界重试打开精确端口，随后交出独占租约。</para></summary>
     /// <param name="portName">The exact port name from arbitration. <para>仲裁得出的精确端口名。</para></param>
     /// <param name="cancellationToken">Cancels the remaining retries. <para>取消剩余重试。</para></param>
+    /// <param name="baudRate">Line speed to open with; <see cref="DefaultBaudRate"/> when omitted so a caller that
+    /// negotiated a faster download rate keeps it. <para>打开使用的线路速度；省略时取
+    /// <see cref="DefaultBaudRate"/>，使已协商更快速率的调用方保持该速率。</para></param>
     /// <returns>A connected transport, or <see langword="null"/> when the port stayed unopenable.
     /// <para>已连接的传输；端口始终无法打开时为 <see langword="null"/>。</para></returns>
-    internal static SerialTransport? TryOpen(string portName, CancellationToken cancellationToken)
+    internal static SerialTransport? TryOpen(string portName, CancellationToken cancellationToken,
+        int baudRate = DefaultBaudRate)
     {
         for (var attempt = 1; ; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var transport = new SerialTransport(portName, DefaultBaudRate, Parity.None, 8, StopBits.One,
+            var transport = new SerialTransport(portName, baudRate, Parity.None, 8, StopBits.One,
                 Handshake.None);
             try
             {
                 transport.Connect();
                 UsbTrace.LogFormatted(
-                    $"Download arbitration: leased '{portName}' exclusively at {DefaultBaudRate} baud (attempt {attempt}).");
+                    $"Download arbitration: leased '{portName}' exclusively at {baudRate} baud (attempt {attempt}).");
                 return transport;
             }
             catch (Exception error)

@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
@@ -15,16 +16,23 @@ namespace UotanStudio.Comm.Devices.Services.DriverArbitration;
 /// </summary>
 internal sealed class DownloadDriverArbiter : IDownloadDriverArbiter
 {
-    /// <summary>Shared stateless instance used by the transport opener.
-    /// <para>传输开启器使用的共享无状态实例。</para></summary>
-    internal static DownloadDriverArbiter Instance { get; } = new();
+    /// <summary>Shared instance used by the transport opener, backed by the protocols' own policies.
+    /// <para>传输开启器使用的共享实例，其后端是各协议自身的策略。</para></summary>
+    internal static DownloadDriverArbiter Instance { get; } = new(DeviceBringUpPolicyRegistry.Default);
 
-    /// <summary>Protocols whose boot protocol is known to run unchanged over a vendor serial pipe.
-    /// <para>已知启动协议可在厂商串口管道上原样运行的协议。</para></summary>
-    private static readonly HashSet<string> SerialCapableProtocols = new(StringComparer.Ordinal)
+    private readonly IDeviceBringUpPolicyRegistry _policies;
+
+    /// <summary>Builds an arbiter over an explicit policy registry, so no protocol list lives here.
+    /// <para>在显式策略注册表之上构建仲裁器，因此这里不保存任何协议清单。</para></summary>
+    /// <param name="policies">Registry answering whether a protocol accepts a serial transport.
+    /// <para>回答某协议是否接受串口传输的注册表。</para></param>
+    /// <exception cref="ArgumentNullException"><paramref name="policies"/> is <see langword="null"/>.
+    /// <para><paramref name="policies"/> 为 <see langword="null"/>。</para></exception>
+    internal DownloadDriverArbiter(IDeviceBringUpPolicyRegistry policies)
     {
-        "edl", "mtk", "unisoc"
-    };
+        ArgumentNullException.ThrowIfNull(policies);
+        _policies = policies;
+    }
 
     /// <inheritdoc/>
     public DownloadDriverEvidence Arbitrate(string? protocol, UsbEndpointDetails usb,
@@ -44,7 +52,7 @@ internal sealed class DownloadDriverArbiter : IDownloadDriverArbiter
             ProductId = usb.ProductId
         };
 
-        if (!SerialCapableProtocols.Contains(tag ?? classified ?? string.Empty))
+        if (!_policies.SupportsSerialTransport(tag ?? classified))
         {
             return evidence with
             {

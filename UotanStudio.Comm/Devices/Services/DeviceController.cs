@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.Sessions;
+using UotanStudio.Comm.Devices.Settling;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
@@ -1034,6 +1035,25 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     private LeaseRegistry.ReservationOutcome TryReserveForOpenLocked(DeviceEndpointId id, out Task? teardown)
         => _leases.TryReserve(id, out teardown);
 
+    /// <summary>
+    /// Reserves an endpoint for a direct open through the lease registry, so a completed placeholder teardown is
+    /// reclaimed instead of being reported as busy. The caller holds the controller gate and must release its
+    /// transport when this throws.
+    /// <para>为直连开启经租约注册表占用端点，使已完成的占位清理被回收而不是被报成占用中。调用方持有控制器锁，
+    /// 并在本方法抛出时释放自己的传输。</para>
+    /// </summary>
+    /// <param name="endpoint">The endpoint to reserve. <para>要占用的端点。</para></param>
+    /// <exception cref="DeviceEndpointBusyException">A live lease holds the endpoint, or its placeholder teardown
+    /// has not completed. <para>活动租约持有该端点，或其占位清理尚未完成。</para></exception>
+    private void ReserveEndpointLockedOrThrow(DeviceEndpoint endpoint)
+    {
+        if (TryReserveForOpenLocked(endpoint.Id, out _) != LeaseRegistry.ReservationOutcome.Acquired)
+        {
+            throw new DeviceEndpointBusyException(endpoint,
+                new ReleaseGeneration(AvailabilityForLocked(endpoint.Id).CurrentGeneration));
+        }
+    }
+
     private static async Task<bool> WaitForPlaceholderTeardownAsync(Task teardown)
     {
         if (teardown.IsCompleted)
@@ -1149,6 +1169,8 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             }
         }
 
+        ReleaseSettledForRemoval(removedDevice.DevicePath, removedDevice.DeviceKey,
+            metadataChanged ? DeviceReleaseReason.ModeChanged : DeviceReleaseReason.Removed);
         foreach (var endpoint in endpoints)
         {
             if (metadataChanged)
@@ -1275,6 +1297,7 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             }
 
             _startupLeases.Clear();
+            _settled?.DisposeAll();
             return (leases, _serverWatch, _removalWatch);
         }
     }

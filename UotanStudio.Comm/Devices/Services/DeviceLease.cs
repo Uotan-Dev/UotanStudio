@@ -16,6 +16,8 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     private readonly Lock _lifecycleGate = new();
     private readonly List<IAsyncDisposable> _streams = [];
     private Task? _teardown;
+    private Func<ValueTask>? _returnToOwner;
+    private int _returnedToOwner;
 
     internal DeviceLease(DeviceEndpoint endpoint, IAsyncDisposable transport, object? session, Action release,
         TransportGeneration? generation = null)
@@ -162,7 +164,46 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     /// <para>仅执行一次清理：关闭流、排空指令池、发送协议自身的告别、释放会话与传输，再归还端点占用；并发与后续
     /// 调用等待同一次清理。</para>
     /// </summary>
-    public ValueTask DisposeAsync() => new(GetOrStartTeardown());
+    public ValueTask DisposeAsync() => ReturnToOwnerOrTearDown();
+
+    /// <summary>Tears the lease down regardless of any owner, for Comm's own release path.
+    /// <para>无视任何拥有者地拆除本租约，供 Comm 自身的释放路径使用。</para>
+    /// </summary>
+    /// <returns>The shared teardown task. <para>共享的清理任务。</para></returns>
+    internal ValueTask DisposeOwnedAsync() => new(GetOrStartTeardown());
+
+    /// <summary>
+    /// Makes disposal mean "return to the owner" instead of "tear down". A settled device belongs to Comm, so the
+    /// code that used to dispose a lease keeps working unchanged while ownership stays in Comm.
+    /// <para>使"释放"表示归还给拥有者而不是拆除。已稳定设备属于 Comm，因此此前直接释放租约的代码无需改动即可继续工作，
+    /// 而所有权仍留在 Comm。</para>
+    /// </summary>
+    /// <param name="returnToOwner">Returns the claim to whoever handed it out. <para>把认领归还给发放方。</para></param>
+    internal void AttachOwner(Func<ValueTask> returnToOwner)
+    {
+        lock (_lifecycleGate)
+        {
+            _returnToOwner ??= returnToOwner;
+        }
+    }
+
+    private ValueTask ReturnToOwnerOrTearDown()
+    {
+        Func<ValueTask>? owner;
+        lock (_lifecycleGate)
+        {
+            owner = _returnToOwner;
+        }
+
+        if (owner is null)
+        {
+            return new ValueTask(GetOrStartTeardown());
+        }
+
+        return Interlocked.Exchange(ref _returnedToOwner, 1) != 0
+            ? ValueTask.CompletedTask
+            : owner();
+    }
 
     /// <summary>
     /// The single teardown task shared by every disposer. The controller registers it as the evidence

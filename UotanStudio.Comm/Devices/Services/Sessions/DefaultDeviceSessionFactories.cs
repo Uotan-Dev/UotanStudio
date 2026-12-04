@@ -252,6 +252,11 @@ internal sealed class UnisocDeviceSessionFactory : IDeviceSessionFactory
         CancellationToken cancellationToken)
         => CreateWithOptionsAsync(endpoint, transport, null, cancellationToken);
 
+    /// <inheritdoc/>
+    public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, object? options,
+        CancellationToken cancellationToken)
+        => CreateWithOptionsAsync(endpoint, transport, options as UnisocSessionOptions, cancellationToken);
+
     /// <summary>Opens with explicit session options, used by the fast arrival path to fit a short download window.
     /// <para>用显式会话选项打开，供快速到达路径在短暂下载窗口内完成握手。</para></summary>
     internal async Task<object> CreateWithOptionsAsync(DeviceEndpoint endpoint, IAsyncDisposable transport,
