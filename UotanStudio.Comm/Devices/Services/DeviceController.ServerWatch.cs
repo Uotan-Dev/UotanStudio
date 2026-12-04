@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
@@ -101,6 +102,7 @@ public sealed partial class DeviceController
                 {
                     DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, adbPort);
                     DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, hdcPort);
+                    AdbTargetSnapshotCache.Invalidate(DebugBridgeEndpoints.ServerHost, adbPort);
                     RaiseSafe(() => DebugBridgeAvailabilityChanged?.Invoke(adbLive, hdcLive),
                         "Debug bridge availability subscriber failed");
                 }
@@ -199,6 +201,7 @@ public sealed partial class DeviceController
             {
                 DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, DebugBridgeEndpoints.AdbServerPort);
                 DebugBridgeRoute.InvalidateProbe(DebugBridgeEndpoints.ServerHost, DebugBridgeEndpoints.HdcServerPort);
+                AdbTargetSnapshotCache.Invalidate(DebugBridgeEndpoints.ServerHost, DebugBridgeEndpoints.AdbServerPort);
                 RaiseSafe(() => DebugBridgeAvailabilityChanged?.Invoke(adbLive, hdcLive),
                     "Debug bridge availability subscriber failed");
             }

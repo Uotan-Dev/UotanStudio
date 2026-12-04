@@ -12,7 +12,15 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public sealed partial class DeviceController
 {
-    private readonly ConcurrentDictionary<DeviceLease, IDeviceLoan> _activeLoans = new();
+    /// <summary>
+    /// Outstanding loans keyed by the lease they borrow, one entry per loan rather than one per lease: a settled device
+    /// hands out the same <see cref="DeviceLease"/> instance to every borrower, so a lease-keyed single value would let a
+    /// later borrow overwrite an earlier one and leave that claim unreturned.
+    /// <para>按所借租约登记的未归还借用；每条借用各占一条记录，而不是每份租约一条：已稳定设备把同一个
+    /// <see cref="DeviceLease"/> 实例交给每个借用方，因此“每租约一个值”会让后一次借用覆盖前一次，留下永不归还的认领。</para>
+    /// </summary>
+    private readonly ConcurrentDictionary<DeviceLease, LoanLedger> _activeLoans = new();
+
     private IDeviceOperationPort? _operations;
 
     /// <summary>Submits multi-step work to Comm under a scoped loan of a Comm-owned device.
@@ -90,13 +98,17 @@ public sealed partial class DeviceController
             return;
         }
 
-        if (_activeLoans.TryRemove(lease, out var loan))
+        if (!_activeLoans.TryGetValue(lease, out var ledger) || ledger.Take() is not { } loan)
         {
-            loan.Dispose();
+            lease.Dispose();
             return;
         }
 
-        lease.Dispose();
+        loan.Dispose();
+        if (ledger.IsEmpty)
+        {
+            _activeLoans.TryRemove(new KeyValuePair<DeviceLease, LoanLedger>(lease, ledger));
+        }
     }
 
     /// <summary>Borrows an already settled device for the same endpoint identity.
@@ -114,14 +126,7 @@ public sealed partial class DeviceController
             return false;
         }
 
-        var borrow = settled.Borrow(wait);
-        borrow.Lease.AttachOwner(() =>
-        {
-            borrow.Dispose();
-            return ValueTask.CompletedTask;
-        });
-        loan = new DeviceLoan(borrow);
-        _activeLoans[borrow.Lease] = loan;
+        loan = Track(settled.Borrow(wait));
         return true;
     }
 
@@ -140,13 +145,53 @@ public sealed partial class DeviceController
         }
 
         var settled = Settled.Settle(lease, kind);
-        var borrow = settled.Borrow(TimeSpan.FromSeconds(30));
+        _ = Track(settled.Borrow(TimeSpan.FromSeconds(30)));
+    }
+
+    /// <summary>
+    /// Registers one borrow as its own loan and hands the caller a handle that returns exactly that borrow, so N borrows
+    /// of one settled device produce N independently releasable loans that each cost one claim.
+    /// <para>把一次借用登记为独立的一条记录，并交给调用方一个恰好归还该次借用的句柄，使同一已稳定设备的 N 次借用
+    /// 产生 N 条可各自归还的借用，每条各占一次认领。</para>
+    /// </summary>
+    /// <param name="borrow">The claim the settled device just handed out. <para>已稳定设备刚交出的认领。</para></param>
+    /// <returns>The loan wrapping that claim. <para>包裹该认领的借用句柄。</para></returns>
+    private IDeviceLoan Track(IDeviceBorrow borrow)
+    {
+        var loan = new DeviceLoan(borrow);
+        var lease = borrow.Lease;
+        _activeLoans.AddOrUpdate(
+            lease,
+            static (_, state) => new LoanLedger(state),
+            static (_, ledger, state) => ledger.Add(state),
+            loan);
         lease.AttachOwner(() =>
         {
-            borrow.Dispose();
+            Untrack(lease, loan);
+            loan.Dispose();
             return ValueTask.CompletedTask;
         });
-        _activeLoans[lease] = new DeviceLoan(borrow);
+        return loan;
+    }
+
+    /// <summary>Drops one settled loan from its ledger without returning it, for the path where the caller disposes the
+    /// lease and the attached owner already returned every claim. <para>从台账中摘除一条已稳定的借用而不归还它，供调用方
+    /// 直接释放租约、由挂接的拥有者已归还全部认领的路径使用。</para>
+    /// </summary>
+    /// <param name="lease">The lease the loan borrowed. <para>该借用所借的租约。</para></param>
+    /// <param name="loan">The loan to drop. <para>要摘除的借用。</para></param>
+    private void Untrack(DeviceLease lease, IDeviceLoan loan)
+    {
+        if (!_activeLoans.TryGetValue(lease, out var ledger))
+        {
+            return;
+        }
+
+        ledger.Remove(loan);
+        if (ledger.IsEmpty)
+        {
+            _activeLoans.TryRemove(new KeyValuePair<DeviceLease, LoanLedger>(lease, ledger));
+        }
     }
 
     private IDeviceLoan AcquireLoan(DeviceOperationRequest request, CancellationToken cancellationToken)
@@ -169,15 +214,69 @@ public sealed partial class DeviceController
             settled = Settled.Settle(lease, request.Kind);
         }
 
-        var borrow = settled.Borrow(wait, cancellationToken);
-        borrow.Lease.AttachOwner(() =>
+        return Track(settled.Borrow(wait, cancellationToken));
+    }
+
+    /// <summary>
+    /// The loans one lease handed out, in the order they were issued. A ledger is only reachable while it holds at least
+    /// one loan, and its own lock serializes issue against return so two concurrent borrows of one device each keep a
+    /// distinct record.
+    /// <para>一份租约发出的全部借用，按发出顺序排列。只有仍持有至少一条借用时台账才可达；它自身的锁把发出与归还串行化，
+    /// 因此同一设备的两次并发借用各保留独立记录。</para>
+    /// </summary>
+    private sealed class LoanLedger
+    {
+        private readonly Lock _gate = new();
+        private readonly List<IDeviceLoan> _loans = [];
+
+        internal LoanLedger(IDeviceLoan first)
         {
-            borrow.Dispose();
-            return ValueTask.CompletedTask;
-        });
-        var loan = new DeviceLoan(borrow);
-        _activeLoans[loan.Lease] = loan;
-        return loan;
+            _loans.Add(first);
+        }
+
+        internal bool IsEmpty
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _loans.Count == 0;
+                }
+            }
+        }
+
+        internal LoanLedger Add(IDeviceLoan loan)
+        {
+            lock (_gate)
+            {
+                _loans.Add(loan);
+            }
+
+            return this;
+        }
+
+        internal IDeviceLoan? Take()
+        {
+            lock (_gate)
+            {
+                if (_loans.Count == 0)
+                {
+                    return null;
+                }
+
+                var loan = _loans[0];
+                _loans.RemoveAt(0);
+                return loan;
+            }
+        }
+
+        internal void Remove(IDeviceLoan loan)
+        {
+            lock (_gate)
+            {
+                _ = _loans.Remove(loan);
+            }
+        }
     }
 
     private sealed class DeviceLoan(IDeviceBorrow borrow) : IDeviceLoan

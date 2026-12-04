@@ -16,7 +16,7 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     private readonly Lock _lifecycleGate = new();
     private readonly List<IAsyncDisposable> _streams = [];
     private Task? _teardown;
-    private Func<ValueTask>? _returnToOwner;
+    private List<Func<ValueTask>>? _returnToOwner;
     private int _returnedToOwner;
 
     internal DeviceLease(DeviceEndpoint endpoint, IAsyncDisposable transport, object? session, Action release,
@@ -174,35 +174,47 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Makes disposal mean "return to the owner" instead of "tear down". A settled device belongs to Comm, so the
-    /// code that used to dispose a lease keeps working unchanged while ownership stays in Comm.
+    /// code that used to dispose a lease keeps working unchanged while ownership stays in Comm. Every attached owner is
+    /// kept and run exactly once, in the order it was attached: a settled device hands the same lease to every borrower,
+    /// so keeping only the first owner would silently drop the claims of every later borrow.
     /// <para>使"释放"表示归还给拥有者而不是拆除。已稳定设备属于 Comm，因此此前直接释放租约的代码无需改动即可继续工作，
-    /// 而所有权仍留在 Comm。</para>
+    /// 而所有权仍留在 Comm。每个挂接的拥有者都会被保留并按挂接顺序恰好执行一次：已稳定设备把同一份租约交给每个借用方，
+    /// 只保留第一个拥有者会静默丢弃之后每次借用的认领。</para>
     /// </summary>
     /// <param name="returnToOwner">Returns the claim to whoever handed it out. <para>把认领归还给发放方。</para></param>
     internal void AttachOwner(Func<ValueTask> returnToOwner)
     {
+        ArgumentNullException.ThrowIfNull(returnToOwner);
         lock (_lifecycleGate)
         {
-            _returnToOwner ??= returnToOwner;
+            (_returnToOwner ??= []).Add(returnToOwner);
         }
     }
 
     private ValueTask ReturnToOwnerOrTearDown()
     {
-        Func<ValueTask>? owner;
+        Func<ValueTask>[] owners;
         lock (_lifecycleGate)
         {
-            owner = _returnToOwner;
+            if (_returnToOwner is not { Count: > 0 } attached)
+            {
+                return new ValueTask(GetOrStartTeardown());
+            }
+
+            owners = [.. attached];
         }
 
-        if (owner is null)
+        return Interlocked.Exchange(ref _returnedToOwner, 1) == 0
+            ? ReturnToOwnersAsync(owners)
+            : ValueTask.CompletedTask;
+    }
+
+    private static async ValueTask ReturnToOwnersAsync(Func<ValueTask>[] owners)
+    {
+        foreach (var owner in owners)
         {
-            return new ValueTask(GetOrStartTeardown());
+            await owner().ConfigureAwait(false);
         }
-
-        return Interlocked.Exchange(ref _returnedToOwner, 1) != 0
-            ? ValueTask.CompletedTask
-            : owner();
     }
 
     /// <summary>

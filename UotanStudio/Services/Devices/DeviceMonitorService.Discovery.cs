@@ -25,8 +25,21 @@ public sealed partial class DeviceMonitorService
     /// <summary>Line speed used by the automatic Unisoc arrival-path handshake; the vendor download default.
     /// <para>紫光自动到达路径握手使用的线路速度；厂商下载默认值。</para></summary>
     private const int AutomaticUnisocBaudRate = 115200;
-    private static readonly TimeSpan ScanLockWait = TimeSpan.FromMilliseconds(250);
+    /// <summary>
+    /// How long a caller waits for the single scan slot before answering from the last published result. The window is
+    /// longer than any healthy scan, so a caller waits instead of reporting a device list that was never observed, while
+    /// a caller behind one genuinely slow scan still gets an answer instead of blocking indefinitely.
+    /// <para>调用方在按上次已发布结果作答之前等待唯一扫描槽位的时长。该窗口长于任何健康扫描，因此调用方会等待，
+    /// 而不是报告一份从未观测到的设备列表；同时，排在真正缓慢的扫描之后的调用方仍能得到答复，而不是无限阻塞。</para>
+    /// </summary>
+    private static readonly TimeSpan ScanLockWait = TimeSpan.FromSeconds(3);
+
+    private static readonly TimeSpan ScanLockRetryInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly Lock _scanLock = new();
+    private long _scanStartedTicks;
+    private long _scanLockWaits;
+    private long _scanLockTimeouts;
     private readonly Lock _scheduledEdlProbesGate = new();
     private readonly HashSet<string> _scheduledEdlProbes = new(StringComparer.Ordinal);
     private readonly Lock _scheduledMtkHandshakesGate = new();
@@ -37,6 +50,15 @@ public sealed partial class DeviceMonitorService
     /// next device change.
     /// <para>全量扫描直连 USB 端点并并入 adb 与 HDC server 目标，结果缓存至下一次设备变更。</para>
     /// </summary>
+    /// <remarks>
+    /// Scans are single-flight. A caller that cannot take the slot waits up to <see cref="ScanLockWait"/> in short
+    /// intervals, so a device list that another thread is already producing is returned to it rather than a list from
+    /// before that scan started. A waiting caller that never gets the slot answers from the last published result and
+    /// reports the skip, because an empty list would claim "no devices" about a bus nobody has finished observing.
+    /// <para>扫描是单飞式的。拿不到槽位的调用方按短间隔等待至多 <see cref="ScanLockWait"/>，从而拿到另一个线程正在
+    /// 产出的设备列表，而不是该次扫描开始之前的列表。始终拿不到槽位的调用方按上次已发布结果作答并记录跳过，
+    /// 因为返回空列表等于对一条尚未观测完的总线声称“没有设备”。</para>
+    /// </remarks>
     /// <returns>The detected devices from this scan or from the cache. <para>本次扫描或缓存中的设备列表。</para></returns>
     public IReadOnlyList<DetectedDevice> Scan()
     {
@@ -46,12 +68,13 @@ public sealed partial class DeviceMonitorService
             return cached;
         }
 
-        if (!_scanLock.TryEnter(ScanLockWait))
+        if (!EnterScanSlot())
         {
             var previous = _lastScan;
             LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                $"Scan skipped after waiting {ScanLockWait.TotalMilliseconds:F0} ms: another scan is still running; " +
-                $"returning the previous {previous?.Count ?? 0} device(s) instead of blocking the caller.");
+                $"Scan skipped after waiting {ScanLockWait.TotalMilliseconds:F0} ms for a running scan " +
+                $"(started {Environment.TickCount64 - Interlocked.Read(ref _scanStartedTicks)} ms ago): returning the " +
+                $"previous {previous?.Count ?? 0} device(s) rather than an empty list that would read as 'no devices'.");
             return previous ?? [];
         }
 
@@ -67,7 +90,17 @@ public sealed partial class DeviceMonitorService
             var observedTimestamp = DeviceArrival.CaptureTimestamp();
             var version = Interlocked.Read(ref _scanVersion);
             var scanWatch = System.Diagnostics.Stopwatch.StartNew();
-            var devices = ScanCore();
+            Interlocked.Exchange(ref _scanStartedTicks, Environment.TickCount64);
+            IReadOnlyList<DetectedDevice> devices;
+            try
+            {
+                devices = ScanCore();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _scanStartedTicks, 0);
+            }
+
             scanWatch.Stop();
             _lastScan = devices;
             if (scanWatch.ElapsedMilliseconds >= SlowScanMilliseconds)
@@ -89,6 +122,37 @@ public sealed partial class DeviceMonitorService
         {
             _scanLock.Exit();
         }
+    }
+
+    /// <summary>
+    /// Takes the single scan slot, waiting in short intervals instead of one long blocking attempt, so a caller keeps
+    /// observing the cache another thread may be publishing while it waits.
+    /// <para>取得唯一的扫描槽位，按短间隔等待而不是一次长阻塞，使调用方在等待期间能持续观察到另一个线程可能已发布的缓存。</para>
+    /// </summary>
+    /// <returns><see langword="true"/> when the slot was taken and must be released by the caller.
+    /// <para>取得槽位且必须由调用方释放时为 <see langword="true"/>。</para></returns>
+    private bool EnterScanSlot()
+    {
+        var started = Environment.TickCount64;
+        Interlocked.Increment(ref _scanLockWaits);
+        do
+        {
+            if (_scanLock.TryEnter())
+            {
+                return true;
+            }
+
+            if (_cachedScan is not null)
+            {
+                return false;
+            }
+
+            Thread.Sleep(ScanLockRetryInterval);
+        }
+        while (Environment.TickCount64 - started < ScanLockWait.TotalMilliseconds);
+
+        Interlocked.Increment(ref _scanLockTimeouts);
+        return false;
     }
 
     /// <summary>

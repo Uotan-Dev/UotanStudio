@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Transports.Abstractions;
@@ -381,6 +384,159 @@ public sealed partial class DeviceController
             }
 
             watch.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Runs every discovery source concurrently and commits the combined inventory as a new generation. Sources declare
+    /// their own name and are composed without duplicates, so each <see cref="Task"/> belongs to exactly one source and
+    /// carries its identity with the result. The merged endpoint order follows
+    /// the registration order of the sources, not the order in which they answered, so a slow source cannot reorder the
+    /// inventory and two passes over the same devices produce the same list.
+    /// <para>并发执行所有发现源，并把合并后的设备清单提交为新的一代。各源自己声明名字且组合时不留重复，因此每个
+    /// <see cref="Task"/> 只属于一个源，并随结果携带该身份。合并后的端点顺序沿用源的注册顺序，而不是它们应答的顺序，
+    /// 使慢源不会重排清单，同一批设备的两轮遍历产生同一份列表。</para>
+    /// A source that fails keeps its endpoints from the previous snapshot; a source that fails while it owns none
+    /// propagates its exception, exactly as a serial pass did, because the inventory cannot claim to be complete, and
+    /// the siblings it already started are cancelled rather than left running for an answer nobody will read.
+    /// <para>失败的源保留上一份快照中属于它的端点；一个尚不拥有任何端点却失败的源，其异常照旧向上传播——串行遍历
+    /// 也是如此——因为此时清单无法声称完整；已经启动的同批源会被取消，而不是留下无人读取结果的运行。</para>
+    /// Refreshes are single-flight: a caller queued behind an in-flight refresh returns the snapshot committed while it
+    /// waited, and every source observes the same refresh generation.
+    /// <para>刷新是单飞式的：排在在途刷新之后的调用方返回其等待期间已提交的那份快照，且所有源观察到同一次刷新代数。</para>
+    /// </summary>
+    /// <param name="cancellationToken">Linked into one token shared by every concurrent source, so a cancelled refresh
+    /// stops all of them instead of unwinding only the one it happened to observe.
+    /// <para>链接进所有并发源共享的取消令牌，使一次取消的刷新中止全部源，而不是只解开恰好被观察到的那一个。</para></param>
+    /// <returns>The currently committed snapshot.<para>当前已提交的快照。</para></returns>
+    /// <exception cref="InvalidOperationException">A source returned a null, foreign-sourced, malformed or duplicate endpoint.
+    /// <para>某发现源返回了 null、来源不符、格式非法或重复的端点。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled while the sources ran.
+    /// <para>源运行期间 <paramref name="cancellationToken"/> 被触发。</para></exception>
+    /// <exception cref="ObjectDisposedException">The controller has been disposed, including while the call queued behind an in-flight refresh.
+    /// <para>控制器已被释放，包括在已启动刷新之后排队期间被释放。</para></exception>
+    public async Task<DeviceSnapshot> RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        cancellationToken.ThrowIfCancellationRequested();
+        var observedGeneration = DeviceGenerations.Snapshot(Snapshot.Generation);
+        await _refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        DeviceSnapshot result;
+        ModeTransition[] transitions = [];
+        try
+        {
+            ThrowIfDisposed();
+            lock (_gate)
+            {
+                result = _snapshot;
+            }
+
+            if (DeviceGenerations.Snapshot(result.Generation).IsAfter(observedGeneration))
+            {
+                return result;
+            }
+
+            var generation = Interlocked.Increment(ref _requestedGeneration);
+            var previous = result;
+            using var pass = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var answers = await Task.WhenAll(
+                    _sources.Select(source => DiscoverSourceAsync(source, previous, pass, cancellationToken)))
+                .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var endpoints = ImmutableArray.CreateBuilder<DeviceEndpoint>();
+            var seen = new HashSet<DeviceEndpointId>();
+            foreach (var (source, discovered) in answers)
+            {
+                foreach (var endpoint in discovered)
+                {
+                    if (endpoint is null || endpoint.Source != source ||
+                        string.IsNullOrWhiteSpace(endpoint.Transport) || string.IsNullOrWhiteSpace(endpoint.Address) ||
+                        !seen.Add(endpoint.Id))
+                    {
+                        throw new InvalidOperationException("Discovery returned an invalid or duplicate endpoint.");
+                    }
+
+                    endpoints.Add(endpoint);
+                }
+            }
+
+            lock (_gate)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (generation == _requestedGeneration)
+                {
+                    var committed = new DeviceSnapshot(generation, endpoints.ToImmutable());
+                    transitions = ObserveModeTransitionsLocked(_snapshot, committed);
+                    _snapshot = committed;
+                }
+
+                result = _snapshot;
+            }
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
+
+        foreach (var transition in transitions)
+        {
+            ModeTransitionsObserved?.Invoke(transition);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Runs one discovery source and carries its name with the answer, so the concurrent results keep the identity the
+    /// merge pass validates against. A failure keeps the endpoints this source contributed to the previous snapshot; when
+    /// it contributed none, the failure propagates and the whole refresh is reported as failed.
+    /// <para>执行一个发现源，并让应答携带它的名字，使并发结果保留合并阶段据以校验的身份。失败时保留该源在上一份快照中
+    /// 贡献的端点；若它一个也没有贡献，则向上传播该失败，整次刷新按失败上报。</para>
+    /// </summary>
+    /// <param name="source">The source to run.<para>要执行的源。</para></param>
+    /// <param name="previous">The snapshot the merge started from; supplies the retained endpoints of a failed source.
+    /// <para>合并所依据的旧快照；提供失败源所保留的端点。</para></param>
+    /// <param name="pass">The refresh-wide cancellation source, cancelled when one source fails unrecoverably.
+    /// <para>整次刷新共用的取消源；某源失败到无法恢复时取消。</para></param>
+    /// <param name="cancellationToken">The caller's token, used to tell a caller cancellation from the pass being
+    /// aborted because a sibling source failed without any retained endpoint.
+    /// <para>调用方的取消令牌，用于区分“调用方取消”与“因某个同批源既无保留端点又失败而中止整轮”。</para></param>
+    /// <returns>The source name paired with its endpoints.<para>源名字与其端点配对。</para></returns>
+    private static async Task<(string Source, IReadOnlyList<DeviceEndpoint> Endpoints)> DiscoverSourceAsync(
+        IDeviceDiscoverySource source, DeviceSnapshot previous, CancellationTokenSource pass,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var discovered = await source.DiscoverAsync(pass.Token).ConfigureAwait(false);
+            return (source.Name, discovered);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (pass.IsCancellationRequested)
+        {
+            return (source.Name, []);
+        }
+        catch (Exception ex)
+        {
+            var retained = previous.Endpoints
+                .Where(endpoint => endpoint.Source == source.Name)
+                .ToArray();
+            if (retained.Length == 0)
+            {
+                await pass.CancelAsync().ConfigureAwait(false);
+                CommTrace.Error("discovery",
+                    $"Discovery source {source.Name} failed and owns no endpoint in the previous snapshot, so the " +
+                    $"refresh is reported as failed and every other source is cancelled: {ExceptionSummary.Describe(ex)}");
+                throw;
+            }
+
+            CommTrace.Error("discovery",
+                $"Discovery source {source.Name} failed; keeping the {retained.Length} endpoint(s) from " +
+                $"the previous snapshot: {ExceptionSummary.Describe(ex)}");
+            return (source.Name, retained);
         }
     }
 }

@@ -15,6 +15,10 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public sealed partial class DeviceController
 {
+    /// <summary>Bound on how long a command submission waits for a device whose release is draining.
+    /// <para>指令提交等待正在排空的设备释放的上限。</para></summary>
+    private static readonly TimeSpan CommandBorrowWait = TimeSpan.FromSeconds(5);
+
     private readonly Lock _settledGate = new();
     private SettledDeviceRegistry? _settled;
     private IDeviceCommandPort? _commandPort;
@@ -127,7 +131,7 @@ public sealed partial class DeviceController
             IDeviceBorrow borrow;
             try
             {
-                borrow = settled.Borrow(TimeSpan.FromSeconds(5), cancellationToken);
+                borrow = settled.Borrow(CommandBorrowWait, cancellationToken);
             }
             catch (Exception error) when (error is ObjectDisposedException or TimeoutException)
             {
@@ -137,46 +141,124 @@ public sealed partial class DeviceController
             try
             {
                 var lease = borrow.Lease;
-                if (lease.TryGetSession<IAdbDeviceSession>(out var adb))
+                Task<DeviceCommandResult> pending;
+                try
                 {
-                    if (!adb.IsConnected)
-                    {
-                        await adb.ConnectAsync(cancellationToken).ConfigureAwait(false);
-                    }
-
-                    var command = request.Kind is DeviceCommandKind.GetProperty
-                        ? "getprop " + request.Argument
-                        : request.Argument;
-                    var adbResult = await Task.Run(() => adb.ExecuteCommand(command, request.TimeoutMs),
-                        cancellationToken).ConfigureAwait(false);
-                    return new DeviceCommandResult(true, adbResult.ExitCode,
-                        Encoding.UTF8.GetString(adbResult.Stdout), Encoding.UTF8.GetString(adbResult.Stderr));
+                    pending = lease.Commands.EnqueueAsync(
+                        DescribeCommand(request),
+                        token => ExecuteOnLeaseAsync(lease, request, token),
+                        cancellationToken);
+                }
+                catch (ObjectDisposedException error)
+                {
+                    return DeviceCommandResult.Failed(error.Message);
                 }
 
-                if (lease.TryGetSession<IHdcDeviceSession>(out var hdc))
+                try
                 {
-                    if (!hdc.IsConnected)
-                    {
-                        await hdc.ConnectAsync(cancellationToken).ConfigureAwait(false);
-                    }
-
-                    var command = request.Kind is DeviceCommandKind.GetProperty
-                        ? "param get " + request.Argument
-                        : request.Argument;
-                    var hdcResult = await Task.Run(() => hdc.ExecuteCommand(command, request.TimeoutMs),
-                        cancellationToken).ConfigureAwait(false);
-                    return new DeviceCommandResult(true, hdcResult.ExitCode,
-                        Encoding.UTF8.GetString(hdcResult.Stdout), Encoding.UTF8.GetString(hdcResult.Stderr));
+                    return await pending.ConfigureAwait(false);
                 }
-
-                return DeviceCommandResult.Failed(
-                    "The settled device '" + request.Device.Address + "' exposes no command session.");
+                catch (OperationCanceledException error) when (error.CancellationToken != cancellationToken)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    throw;
+                }
             }
             finally
             {
                 borrow.Dispose();
             }
         }
+
+        /// <summary>Runs one command body inside the device's FIFO slot, so a command never starts before the one
+        /// submitted ahead of it is finished. <para>在设备的 FIFO 槽位内执行一条指令主体，使某条指令绝不早于其前面
+        /// 提交的指令结束前开始。</para>
+        /// </summary>
+        /// <param name="lease">The leased device the command is bound to. <para>指令绑定的已租用设备。</para></param>
+        /// <param name="request">The submitted command. <para>已提交的指令。</para></param>
+        /// <param name="cancellationToken">Tied to this submission and the queue lifetime.
+        /// <para>同时绑定本次提交与队列生命周期。</para></param>
+        /// <returns>The captured outcome; a device without a command session yields a failed result.
+        /// <para>捕获的结果；没有指令会话的设备返回失败结果。</para></returns>
+        private static async Task<DeviceCommandResult> ExecuteOnLeaseAsync(DeviceLease lease,
+            DeviceCommandRequest request, CancellationToken cancellationToken)
+        {
+            if (lease.TryGetSession<IAdbDeviceSession>(out var adb))
+            {
+                if (!adb.IsConnected)
+                {
+                    await adb.ConnectAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                var command = request.Kind is DeviceCommandKind.GetProperty
+                    ? "getprop " + request.Argument
+                    : request.Argument;
+                var adbResult = await adb.CreateShellClient(command).ExecuteAsync(request.TimeoutMs,
+                    cancellationToken).ConfigureAwait(false);
+                return new DeviceCommandResult(true, adbResult.ExitCode,
+                    Encoding.UTF8.GetString(adbResult.Stdout), Encoding.UTF8.GetString(adbResult.Stderr));
+            }
+
+            if (lease.TryGetSession<IHdcDeviceSession>(out var hdc))
+            {
+                if (!hdc.IsConnected)
+                {
+                    await hdc.ConnectAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                var command = request.Kind is DeviceCommandKind.GetProperty
+                    ? "param get " + request.Argument
+                    : request.Argument;
+                cancellationToken.ThrowIfCancellationRequested();
+                var hdcResult = await RunUncancellableAsync(
+                    () => hdc.ExecuteCommand(command, request.TimeoutMs), cancellationToken).ConfigureAwait(false);
+                return new DeviceCommandResult(true, hdcResult.ExitCode,
+                    Encoding.UTF8.GetString(hdcResult.Stdout), Encoding.UTF8.GetString(hdcResult.Stderr));
+            }
+
+            return DeviceCommandResult.Failed(
+                "The settled device '" + request.Device.Address + "' exposes no command session.");
+        }
+
+        /// <summary>Runs one synchronous protocol call without holding the queue slot hostage to a cancelled
+        /// submitter, while still keeping that slot until the call has really returned.
+        /// <para>执行一次同步协议调用：既不因提交方取消而提前释放队列槽位，又让取消立即回传给提交方。</para>
+        /// </summary>
+        /// <typeparam name="T">The protocol result type. <para>协议结果类型。</para></typeparam>
+        /// <param name="call">The synchronous protocol call. <para>同步协议调用。</para></param>
+        /// <param name="cancellationToken">Cancels the submitter's wait, not the device exchange.
+        /// <para>取消提交方的等待，而不是设备交互。</para></param>
+        /// <returns>The call's result. <para>调用的结果。</para></returns>
+        /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
+        /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
+        private static async Task<T> RunUncancellableAsync<T>(Func<T> call, CancellationToken cancellationToken)
+        {
+            var running = Task.Run(call, CancellationToken.None);
+            try
+            {
+                return await running.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await running.ConfigureAwait(false);
+                }
+                catch
+                {
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>Renders the queue label for one submission without echoing its argument.
+        /// <para>为一次提交渲染队列标签，且不回显其参数。</para>
+        /// </summary>
+        /// <param name="request">The submitted command. <para>已提交的指令。</para></param>
+        /// <returns>A short label naming the kind and the exact endpoint. <para>给出指令类型与精确端点的简短标签。</para></returns>
+        private static string DescribeCommand(DeviceCommandRequest request)
+            => request.Kind + " '" + request.Device.Address + "'";
     }
 
     private sealed class DeviceStreamPort(DeviceController owner) : IDeviceStreamPort
