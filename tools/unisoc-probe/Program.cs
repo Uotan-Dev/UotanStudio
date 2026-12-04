@@ -398,8 +398,13 @@ internal static class Program
         // Handshake uses only the caller's token: FDL uploads and a full backup legitimately run for minutes.
         // Open the exact named COM port directly: no discovery walk, no PnP-path resolution.
         // This is the only path fast enough for the ~2-second U2S window.
-        var lease = await controller.HandshakeUnisocSerialPortAsync(com, cancellationToken: cancellationToken,
-            storageBlockSize: 0xF800).ConfigureAwait(false);
+        var lease = await controller.BringUpAsync(new UotanStudio.Comm.Devices.BringUp.DeviceBringUpSignal
+        {
+            ProtocolToken = "unisoc",
+            Kind = UotanStudio.Comm.Devices.BringUp.DeviceArrivalKind.SerialPort,
+            Address = com,
+            Options = new UotanStudio.Comm.Protocols.Unisoc.UnisocSessionOptions(StorageBlockSize: 0xF800),
+        }, cancellationToken).ConfigureAwait(false);
         if (lease is null)
         {
             throw new IOException($"Could not open {com} after {sw.ElapsedMilliseconds} ms; the 2-second window may already have closed.");
@@ -442,7 +447,13 @@ internal static class Program
         var explicitNv = GetOption(args, "--include-nv-names", string.Empty);
 
         using var controller = DeviceControllerFactory.CreateForDirectSerial();
-        var lease = await controller.AttachUnisocFdl2Async(com).ConfigureAwait(false);
+        var lease = await controller.BringUpAsync(new UotanStudio.Comm.Devices.BringUp.DeviceBringUpSignal
+        {
+            ProtocolToken = "unisoc",
+            Kind = UotanStudio.Comm.Devices.BringUp.DeviceArrivalKind.SerialPort,
+            Address = com,
+            Intent = UotanStudio.Comm.Devices.BringUp.DeviceBringUpIntent.AttachExistingStage,
+        }, CancellationToken.None).ConfigureAwait(false);
         if (lease is null)
         {
             throw new IOException($"Could not open {com} to attach to FDL2.");
@@ -828,8 +839,13 @@ internal static class Program
         // No background USB monitor: an incremental WinUSB probe on the same node disturbs the download
         // gadget. Open the named port directly instead, which also avoids a slow inventory walk.
         var controller = DeviceControllerFactory.CreateForDirectSerial();
-        var lease = await controller.HandshakeUnisocSerialPortAsync(com, cancellationToken: cancellationToken,
-            storageBlockSize: 0xF800).ConfigureAwait(false);
+        var lease = await controller.BringUpAsync(new UotanStudio.Comm.Devices.BringUp.DeviceBringUpSignal
+        {
+            ProtocolToken = "unisoc",
+            Kind = UotanStudio.Comm.Devices.BringUp.DeviceArrivalKind.SerialPort,
+            Address = com,
+            Options = new UotanStudio.Comm.Protocols.Unisoc.UnisocSessionOptions(StorageBlockSize: 0xF800),
+        }, cancellationToken).ConfigureAwait(false);
         if (lease is null)
         {
             throw new IOException($"Could not open {com}. Is the device still in download mode?");

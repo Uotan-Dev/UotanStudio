@@ -17,7 +17,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 | `UotanStudio.Net` | HTTP 下载、GitHub 镜像、Release/版本查询与 AGC 签名材料客户端，叶子库 | [AGENTS.md](UotanStudio.Net/AGENTS.md) |
 | `UotanStudio.Compress` | 通用压缩、解压与容器编解码 | [AGENTS.md](UotanStudio.Compress/AGENTS.md) |
 | `UotanStudio.DD` | 跨平台磁盘镜像探测、驱动策略与烧录/校验 | [AGENTS.md](UotanStudio.DD/AGENTS.md) |
-| `UotanStudio.Assets` | 内嵌二进制资源的统一存储、清单与准备/抽取门面，叶子下层 | [AGENTS.md](UotanStudio.Assets/AGENTS.md) |
+| `UotanStudio.Assets` | 内嵌二进制资源的统一存储、清单、准备/抽取门面与显式远程同步服务，叶子下层 | [AGENTS.md](UotanStudio.Assets/AGENTS.md) |
 | `UotanStudio.Firmware` | 固件格式、文件系统、Payload、启动镜像与签名 | [AGENTS.md](UotanStudio.Firmware/AGENTS.md) |
 | `UotanStudio.Firmware.MagicGen` | 构建期 magic(5) 规则表生成器 | [AGENTS.md](UotanStudio.Firmware.MagicGen/AGENTS.md) |
 | `UotanStudio.Comm` | ADB/HDC/Fastboot/EDL/MTK/RKDL/Sunxi 与 USB/TCP/UDP/串口 | [AGENTS.md](UotanStudio.Comm/AGENTS.md) |
@@ -37,8 +37,8 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 
 ## 全局不变量
 
-- 依赖只向下：`Hash`、`Diagnostics` 与 `Net` 是最底层叶子（`Net` 不引用任何项目；`Diagnostics` 只放稳定错误码与异常契约，不引用任何业务项目，也不做本地化或日志写入）；`Compress` 引用 `Diagnostics` 与 `Hash`；`DD` 只引用 `Compress` 与 `Hash`；`Assets` 只引用 `Compress` 与 `Hash`；`Firmware` 引用 `Assets`、`Compress` 与 `Hash`；`Comm` 引用 `Assets`、`Firmware` 与 `Hash`；`Mirroring` 引用 `Assets` 与 `Comm`；`Media` 不引用 `Comm`；`Pipeline` 引用 `Assets`、`Compress`、`Firmware`、`Hash` 与 `Net`，不引用宿主 UI 或 `KeyLibraryService`。新增 `ProjectReference` 前先确认方向，项目文件是最终事实。
-- `Assets` 不引用 `Net`，也不做网络 I/O；`Firmware`、`Comm`、`Mirroring`、`Pipeline` 与宿主可引用 `Assets`。
+- 依赖只向下：`Hash`、`Diagnostics` 与 `Net` 是最底层叶子（`Net` 不引用任何项目；`Diagnostics` 只放稳定错误码与异常契约，不引用任何业务项目，也不做本地化或日志写入）；`Compress` 引用 `Diagnostics` 与 `Hash`；`DD` 只引用 `Compress` 与 `Hash`；`Assets` 引用 `Compress`、`Hash` 与 `Net`；`Firmware` 引用 `Assets`、`Compress` 与 `Hash`；`Comm` 引用 `Assets`、`Firmware` 与 `Hash`；`Mirroring` 引用 `Assets` 与 `Comm`；`Media` 不引用 `Comm`；`Pipeline` 引用 `Assets`、`Compress`、`Firmware`、`Hash` 与 `Net`，不引用宿主 UI 或 `KeyLibraryService`。新增 `ProjectReference` 前先确认方向，项目文件是最终事实。
+- `Assets` 对 `Net` 的引用只服务于资源同步与运行期更新服务：`AssetCatalog`/`AssetStore` 默认只读内嵌帧，未显式调用 `AssetSyncService`/`AssetUpdateService` 不产生网络请求；宿主在启动期装载运行期覆盖层（`<Root>/assets/runtime/main`，不锁定资源版本）并在后台检测远程资源更新，失败只记日志并回退内嵌资源；`Firmware`、`Comm`、`Mirroring`、`Pipeline` 与宿主可引用 `Assets`。
 - `Scripting` 是只依赖 Jint 与 BCL 的叶子库，不引用任何业务项目；设备、镜像与 UI 的真实实现由宿主通过 `IFastbootScriptApi`/`IImageScriptApi`/`IUiScriptApi` 注入，脚本侧只消费白名单与 JSON 桥，不暴露 CLR、文件系统、网络或反射。
 - 异常消息一律中英分离：叶子库抛携带稳定错误码的异常（`模块.格式.原因`），英文诊断留在 `Exception.Message`；宿主在捕获处经 `UserError.DescribeAndLog` 把英文写入 `LogService`，弹窗只显示 `ErrorCode_*` 资源键对应的本地化文案。错误偏移附近的十六进制片段只进日志，且限长。
 - 校验和与摘要统一经 `UotanStudio.Hash` 计算，通用压缩统一经 `UotanStudio.Compress` 门面（`CompressionService`/`CompressionFile`），ZIP 容器统一经 `Zip/ZipContainer`：底层库之外不得构造 BCL 压缩流、不得使用 `System.IO.Hashing` 或 MD5/SHA 摘要入口、不得自带 CRC 多项式表。保留例外集中登记在 `HashBoundaryGuardTests` 与 `CompressionImplementationBoundaryTests` 的允许列表和 `UotanStudio.Compress/README.md` 的例外一节；格式域压缩（文件系统簇、boot 组件、OTA delta、厂商容器）留在所属固件上下文，不收进门面。
@@ -79,7 +79,7 @@ Debug 构建必须显式写 `-c Debug`，还原也要带 `-p:Configuration=Debug
 
 文件系统内核验收只使用 `tools/gki-fs-lab` 的 x86_64 GKI 客户机。KVM 加速可选，未启用时使用 TCG 并在报告中标注 `acceleration=tcg`。
 
-内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。负载更新、清单生成与校验规则见 `UotanStudio.Assets/AGENTS.md`。
+内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。版本库内保留字体帧、`firmware/magic` 生成帧、平台图标与本地清单片段；全部厂商驱动包已按用户决定移除，鸿蒙设备库与 `delivery` 更新器由远程资源仓库 `uotan-dev/uotanstudio.assets` 提供，构建前必须先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`（去掉 `--source` 走在线同步）把它们展开到 `UotanStudio.Assets/obj/embedded-assets/main`，csproj 只从该缓存与 `Assets/fonts`、`Assets/firmware/magic` 嵌入，缓存缺失时 `ValidateBundledAssets` 直接失败并给出修复命令。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成到 `Assets/firmware/magic`，随后跑 `dotnet run tools/compress-embedded-assets.cs` 刷新本地清单片段即可，不再经过资源仓库。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新、清单生成与校验规则见 `UotanStudio.Assets/AGENTS.md`。
 
 ## Git 与工作区
 

@@ -624,24 +624,6 @@
   <data name="Settings_HardwareAccelerationPathRiscVVectorHint" xml:space="preserve">
     <value>自适应核心寄存器宽度的 RVV 1.0 运算。</value>
   </data>
-  <data name="Settings_DriverInstallTitle" xml:space="preserve">
-    <value>安装驱动包</value>
-  </data>
-  <data name="Settings_DriverInstallMessage" xml:space="preserve">
-    <value>要将 {0} 安装到 Windows 驱动仓库并绑定到在位设备吗？</value>
-  </data>
-  <data name="Settings_DriverInstallConfirm" xml:space="preserve">
-    <value>安装</value>
-  </data>
-  <data name="Settings_DriverInstallSucceeded" xml:space="preserve">
-    <value>已暂存 {0}。</value>
-  </data>
-  <data name="Settings_DriverInstallElevation" xml:space="preserve">
-    <value>{0} 需要管理员权限。</value>
-  </data>
-  <data name="Settings_DriverInstallFailed" xml:space="preserve">
-    <value>无法安装 {0}。</value>
-  </data>
   <data name="Toolbox_StateLoading" xml:space="preserve">
     <value>加载</value>
   </data>
@@ -668,12 +650,6 @@
   </data>
   <data name="Toolbox_StateInstallable" xml:space="preserve">
     <value>可安装</value>
-  </data>
-  <data name="Toolbox_StateUnavailable" xml:space="preserve">
-    <value>不可用</value>
-  </data>
-  <data name="Toolbox_UnavailableAssetsMissing" xml:space="preserve">
-    <value>本次构建缺少该负载</value>
   </data>
   <data name="Toolbox_SizeBytes" xml:space="preserve">
     <value>{0} B</value>
@@ -723,12 +699,6 @@
   <data name="Toolbox_BundleOhosDeviceHint" xml:space="preserve">
     <value>UI Test 采集库与控制代理。</value>
   </data>
-  <data name="Toolbox_BundleWinUsbCoinstaller" xml:space="preserve">
-    <value>WinUSB 共装器</value>
-  </data>
-  <data name="Toolbox_BundleWinUsbCoinstallerHint" xml:space="preserve">
-    <value>每个绑定 WinUSB 的随包 INF 共用的 AMD64 共装器。</value>
-  </data>
   <data name="Toolbox_BundleDeliveryUpdater" xml:space="preserve">
     <value>卡刷更新器</value>
   </data>
@@ -753,77 +723,14 @@
   <data name="Toolbox_CacheAssetHint" xml:space="preserve">
     <value>内嵌资源包的临时副本，按需重建。</value>
   </data>
-  <data name="Toolbox_DriverRockusb" xml:space="preserve">
-    <value>RockUSB 驱动包</value>
-  </data>
-  <data name="Toolbox_DriverRockusbHint" xml:space="preserve">
-    <value>瑞芯微 Maskrom 下载驱动。</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekVcom" xml:space="preserve">
-    <value>联发科 VCOM 驱动包</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekVcomHint" xml:space="preserve">
-    <value>联发科虚拟串口驱动。</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekFull" xml:space="preserve">
-    <value>联发科全量驱动包</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekFullHint" xml:space="preserve">
-    <value>完整的联发科 USB 驱动包。</value>
-  </data>
-  <data name="Toolbox_DriverGoogleUsb" xml:space="preserve">
-    <value>Google USB 驱动包</value>
-  </data>
-  <data name="Toolbox_DriverGoogleUsbHint" xml:space="preserve">
-    <value>由 Google 发布的 Android USB 驱动。</value>
-  </data>
-  <data name="Toolbox_DriverRockchipAdb" xml:space="preserve">
-    <value>瑞芯微 ADB 驱动包</value>
-  </data>
-  <data name="Toolbox_DriverRockchipAdbHint" xml:space="preserve">
-    <value>面向瑞芯微设备的 ADB 驱动。</value>
-  </data>
-  <data name="Toolbox_DriverQualcommQud" xml:space="preserve">
-    <value>高通 QUD 驱动包</value>
-  </data>
-  <data name="Toolbox_DriverQualcommQudHint" xml:space="preserve">
-    <value>高通 USB、调制解调器与诊断驱动。</value>
-  </data>
-  <data name="Toolbox_DriverUnisocSpreadtrum" xml:space="preserve">
-    <value>紫光展锐驱动包</value>
-  </data>
-  <data name="Toolbox_DriverUnisocSpreadtrumHint" xml:space="preserve">
-    <value>紫光展锐串口、ADB 与调制解调器驱动。</value>
-  </data>
   <data name="Toolbox_Summary" xml:space="preserve">
     <value>{0} 组 · 已缓存 {1}</value>
   </data>
   <data name="Toolbox_StateInstalled" xml:space="preserve">
     <value>已安装</value>
   </data>
-  <data name="Toolbox_DriverUninstall" xml:space="preserve">
-    <value>移除驱动</value>
-  </data>
-  <data name="Toolbox_DriverInstall" xml:space="preserve">
-    <value>安装驱动</value>
-  </data>
   <data name="Toolbox_RootPatchHint" xml:space="preserve">
     <value>从该项目 Release 下载的 Root 补丁包。</value>
-  </data>
-  <data name="Settings_DriverUninstallTitle" xml:space="preserve">
-    <value>移除驱动包</value>
-  </data>
-  <data name="Settings_DriverUninstallMessage" xml:space="preserve">
-    <value>要将 {0} 从 Windows 驱动存储中移除吗？</value>
-  </data>
-  <data name="Settings_DriverUninstallConfirm" xml:space="preserve">
-    <value>移除</value>
-  </data>
-  <data name="Settings_DriverUninstallSucceeded" xml:space="preserve">
-    <value>已移除 {0}。</value>
-  </data>
-  <data name="Settings_DriverUninstallFailed" xml:space="preserve">
-    <value>无法移除 {0}。</value>
   </data>
   <data name="Toolbox_EntryCount" xml:space="preserve">
     <value>磁盘上 {0} 个版本</value>

@@ -624,24 +624,6 @@
   <data name="Settings_HardwareAccelerationPathRiscVVectorHint" xml:space="preserve">
     <value>RVV 1.0 operations adapting to the hart's register width.</value>
   </data>
-  <data name="Settings_DriverInstallTitle" xml:space="preserve">
-    <value>Install driver package</value>
-  </data>
-  <data name="Settings_DriverInstallMessage" xml:space="preserve">
-    <value>Install {0} into the Windows driver store and bind it to present devices?</value>
-  </data>
-  <data name="Settings_DriverInstallConfirm" xml:space="preserve">
-    <value>Install</value>
-  </data>
-  <data name="Settings_DriverInstallSucceeded" xml:space="preserve">
-    <value>{0} was staged.</value>
-  </data>
-  <data name="Settings_DriverInstallElevation" xml:space="preserve">
-    <value>{0} needs administrator rights.</value>
-  </data>
-  <data name="Settings_DriverInstallFailed" xml:space="preserve">
-    <value>{0} could not be installed.</value>
-  </data>
   <data name="Toolbox_StateLoading" xml:space="preserve">
     <value>load</value>
   </data>
@@ -668,12 +650,6 @@
   </data>
   <data name="Toolbox_StateInstallable" xml:space="preserve">
     <value>installable</value>
-  </data>
-  <data name="Toolbox_StateUnavailable" xml:space="preserve">
-    <value>unavailable</value>
-  </data>
-  <data name="Toolbox_UnavailableAssetsMissing" xml:space="preserve">
-    <value>the payload is missing from this build</value>
   </data>
   <data name="Toolbox_SizeBytes" xml:space="preserve">
     <value>{0} B</value>
@@ -723,12 +699,6 @@
   <data name="Toolbox_BundleOhosDeviceHint" xml:space="preserve">
     <value>UI Test capture libraries and control agents.</value>
   </data>
-  <data name="Toolbox_BundleWinUsbCoinstaller" xml:space="preserve">
-    <value>WinUSB coinstallers</value>
-  </data>
-  <data name="Toolbox_BundleWinUsbCoinstallerHint" xml:space="preserve">
-    <value>AMD64 coinstallers shared by every bundled INF that binds WinUSB.</value>
-  </data>
   <data name="Toolbox_BundleDeliveryUpdater" xml:space="preserve">
     <value>Recovery updater</value>
   </data>
@@ -753,77 +723,14 @@
   <data name="Toolbox_CacheAssetHint" xml:space="preserve">
     <value>Temporary copies of embedded bundles, rebuilt on demand.</value>
   </data>
-  <data name="Toolbox_DriverRockusb" xml:space="preserve">
-    <value>RockUSB driver package</value>
-  </data>
-  <data name="Toolbox_DriverRockusbHint" xml:space="preserve">
-    <value>Stages the Rockchip Maskrom download driver.</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekVcom" xml:space="preserve">
-    <value>MediaTek VCOM driver package</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekVcomHint" xml:space="preserve">
-    <value>Stages the MediaTek virtual COM port driver.</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekFull" xml:space="preserve">
-    <value>MediaTek full driver package</value>
-  </data>
-  <data name="Toolbox_DriverMediaTekFullHint" xml:space="preserve">
-    <value>Stages the complete MediaTek USB driver package.</value>
-  </data>
-  <data name="Toolbox_DriverGoogleUsb" xml:space="preserve">
-    <value>Google USB driver package</value>
-  </data>
-  <data name="Toolbox_DriverGoogleUsbHint" xml:space="preserve">
-    <value>Stages the Android USB driver published by Google.</value>
-  </data>
-  <data name="Toolbox_DriverRockchipAdb" xml:space="preserve">
-    <value>Rockchip ADB driver package</value>
-  </data>
-  <data name="Toolbox_DriverRockchipAdbHint" xml:space="preserve">
-    <value>Stages the ADB driver for Rockchip devices.</value>
-  </data>
-  <data name="Toolbox_DriverQualcommQud" xml:space="preserve">
-    <value>Qualcomm QUD driver package</value>
-  </data>
-  <data name="Toolbox_DriverQualcommQudHint" xml:space="preserve">
-    <value>Stages the Qualcomm USB, modem and diagnostic drivers.</value>
-  </data>
-  <data name="Toolbox_DriverUnisocSpreadtrum" xml:space="preserve">
-    <value>UNISOC Spreadtrum driver package</value>
-  </data>
-  <data name="Toolbox_DriverUnisocSpreadtrumHint" xml:space="preserve">
-    <value>Stages the UNISOC serial, ADB and modem drivers.</value>
-  </data>
   <data name="Toolbox_Summary" xml:space="preserve">
     <value>{0} groups · {1} cached</value>
   </data>
   <data name="Toolbox_StateInstalled" xml:space="preserve">
     <value>installed</value>
   </data>
-  <data name="Toolbox_DriverUninstall" xml:space="preserve">
-    <value>Remove driver</value>
-  </data>
-  <data name="Toolbox_DriverInstall" xml:space="preserve">
-    <value>Install driver</value>
-  </data>
   <data name="Toolbox_RootPatchHint" xml:space="preserve">
     <value>Root patch packages downloaded from this project's releases.</value>
-  </data>
-  <data name="Settings_DriverUninstallTitle" xml:space="preserve">
-    <value>Remove driver package</value>
-  </data>
-  <data name="Settings_DriverUninstallMessage" xml:space="preserve">
-    <value>Remove {0} from the Windows driver store?</value>
-  </data>
-  <data name="Settings_DriverUninstallConfirm" xml:space="preserve">
-    <value>Remove</value>
-  </data>
-  <data name="Settings_DriverUninstallSucceeded" xml:space="preserve">
-    <value>{0} was removed.</value>
-  </data>
-  <data name="Settings_DriverUninstallFailed" xml:space="preserve">
-    <value>{0} could not be removed.</value>
   </data>
   <data name="Toolbox_EntryCount" xml:space="preserve">
     <value>{0} version(s) on disk</value>

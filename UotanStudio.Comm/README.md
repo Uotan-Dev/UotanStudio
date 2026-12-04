@@ -68,7 +68,53 @@ leaves that every upper layer may reference.
 | Inventory | `Devices/Discovery` | Separate USB and server discovery sources; exact endpoint identity and reported state. |
 | Controller | `Devices/Services` | Snapshot generation, exact route opening, key-based leases (`OpenLeaseByKeyAsync`), adopted server-session leases (`AdoptSession`), and exclusive endpoint leases. |
 
-## USB API providers
+## Device discovery lifecycle
+
+Discovery is one lifecycle with five stages, and none of them holds a vendor table.
+
+| Stage | Contract | Who owns the protocol knowledge |
+| --- | --- | --- |
+| Inventory | `IDeviceDiscoverySource` projects `DeviceEndpoint` values; read-only, no bytes on the wire. | Nobody: every source is protocol-agnostic. |
+| Arrival | An OS hotplug path or a classified boot port becomes a `DeviceBringUpSignal` naming the protocol token, the address shape and the intent. | Nobody: the signal carries observed facts only. |
+| Route | `DownloadDriverArbiter` probes driver occupancy read-only and answers `Serial(port)`, `Usb` or `FailClosed`. | Nobody: occupancy is platform evidence, and `SerialCapableProtocols` no longer exists. |
+| Bring-up | `DeviceController.BringUpAsync` opens the resolved transport, runs the protocol handshake and registers one lease. | The registered `IDeviceBringUpPolicy` for the token: session kind, whether a serial transport is legal, and the wire preparation that must precede the handshake. |
+| Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
+
+A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
+(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `UnisocBringUpPolicy`); the registry composes them as an explicit array, so
+trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
+serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
+`ISerialArrivalPolicy` instead of teaching the controller about those bytes.
+
+The vendor settings that used to live in `DeviceController` now live where they belong: the UNISOC CHECK_BAUD
+header and its arrival budgets are in `UnisocBringUpPolicy`, the MTK boot handshake completion is in
+MtkBringUpPolicy`, and the arrival paths call `BringUpAsync` instead of a vendor-named method. No public
+`HandshakeMtk*` / `HandshakeUnisoc*` / `OpenVcomLeaseAsync` / `ResolveMtkSerialPort` entry point remains, which
+`DiscoveryLifecycleSurfaceTests` enforces.
+
+### Custody: settled devices, commands and streams
+
+Bring-up does not hand the lease back. `DeviceController.SettleAsync` (or `SettleByKeyAsync` for an already known key)
+puts the handshaken session under Comm's custody: `SettledDevices` lists what Comm holds, `SettleLease` adopts a lease
+Comm already created, and `ReleaseSettledDeviceAsync` is the only explicit way out. A settled device keeps its endpoint
+reservation, so it is never re-opened behind the caller's back. `DeviceLease.DisposeAsync` on a settled lease means
+"return my claim", not "tear the device down"; only the registry's own release path calls the internal
+`DisposeOwnedAsync`. The idle sweep releases a device that sits unclaimed past ten minutes, and a removal or mode
+change releases it immediately.
+
+Protocol orchestration that used to live in the host now lives here: `DeviceController` exposes
+`FlashUnisocAsync`/`EraseUnisocPartitionsAsync`/`ReadUnisocPartitionsAsync` and the whole Allwinner set
+(`QuerySunxiStatusAsync`, `ReadSunxiMbrAsync`, `ReadSunxiPartitionsAsync`, `ReadSunxiMemoryAsync`,
+`WriteSunxiMemoryAsync`, `ExecuteSunxiAsync`, `RebootSunxiServiceAsync`, `FlashSunxiAsync`), so a host states what
+it wants done and never sees a session or a lease.
+
+The host never needs the lease. `DeviceController.Commands` submits one `DeviceCommandRequest` and returns a
+`DeviceCommandResult`; `DeviceController.Operations` lends the device for one multi-step operation and takes it back
+through `IDeviceLoan`; `DeviceController.Streams` is the only long-lived exception, handing out an
+`IDeviceStreamSession` for shell, logcat, file transfer or a mirroring handoff and arbitrating concurrent channels per
+`DeviceStreamCapability` so two streams never race on one session. ADB declares four stream kinds with eight concurrent
+channels; HDC currently declares none, so HarmonyOS log capture keeps its existing path.
+
 
 USB discovery, session opening and hot-plug registration go through registered providers
 (`Transports/Usb/Providers/`); hosts pick a backend with `UsbApiKind` (`UsbCommunicationLayer.RegisterProvider`
