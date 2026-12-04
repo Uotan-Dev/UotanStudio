@@ -52,6 +52,7 @@ public static class HttpDownload
         new() { Name = "ghfast", BaseUrl = "https://ghfast.top/https://github.com", IsEnabled = true },
         new() { Name = "wget.la", BaseUrl = "https://wget.la/https://github.com", IsEnabled = true },
         new() { Name = "blfrp", BaseUrl = "https://g.blfrp.cn/https://github.com", IsEnabled = true },
+        new() { Name = "atomgit", BaseUrl = "https://atomgit.com", IsEnabled = true },
     ];
 
     private const int SpeedProbeBytes = 256 * 1024;
@@ -83,17 +84,29 @@ public static class HttpDownload
     /// <param name="url">The requested URL. <para>请求的目标地址。</para></param>
     /// <returns>
     /// The origin followed by mirror URLs built from enabled sites with a non-empty <see cref="GitHubMirrorSite.BaseUrl"/>;
-    /// non-GitHub URLs yield only the origin. Evaluation is lazy, so the sequence reflects the mirror list as it stands when iterated.
-    /// <para>先返回源站，再按启用且 <see cref="GitHubMirrorSite.BaseUrl"/> 非空的镜像生成镜像地址；非 GitHub 地址只返回源站。枚举为惰性求值。</para>
+    /// mirrors whose mapping leaves <paramref name="url"/> unchanged are skipped, and non-GitHub URLs yield only the
+    /// origin. Evaluation is lazy, so the sequence reflects the mirror list as it stands when iterated.
+    /// <para>先返回源站，再按启用且 <see cref="GitHubMirrorSite.BaseUrl"/> 非空的镜像生成镜像地址；映射后地址不变的镜像会被跳过；
+    /// 非 GitHub 地址只返回源站。枚举为惰性求值。</para>
     /// </returns>
-    public static IEnumerable<Uri> EnumerateSources(Uri url)
+    public static IEnumerable<Uri> EnumerateSources(Uri url) => EnumerateSources(url, MirrorSites);
+
+    /// <summary>Enumerates the sources of a URL against an explicit mirror list, skipping disabled sites and sites
+    /// whose mapping leaves the URL unchanged.
+    /// <para>按显式镜像列表枚举地址的可用源，跳过禁用站点以及映射后地址不变的站点。</para></summary>
+    /// <param name="url">The requested URL. <para>请求的目标地址。</para></param>
+    /// <param name="sites">Candidate mirrors in preference order. <para>按优先顺序排列的候选镜像。</para></param>
+    /// <returns>The origin followed by the rewritten mirror URLs. <para>先返回源站，再返回改写后的镜像地址。</para></returns>
+    internal static IEnumerable<Uri> EnumerateSources(Uri url, IReadOnlyList<GitHubMirrorSite> sites)
     {
         yield return url;
         if (!IsGitHubUrl(url)) yield break;
-        foreach (var site in MirrorSites)
+        foreach (var site in sites)
         {
             if (!site.IsEnabled || site.BaseUrl.Length == 0) continue;
-            yield return MirrorUrl(site, url);
+            var mirror = MirrorUrl(site, url);
+            if (mirror == url) continue;
+            yield return mirror;
         }
     }
 
@@ -120,6 +133,7 @@ public static class HttpDownload
     {
         if (!IsGitHubUrl(url)) return url;
         var prefix = site.BaseUrl.TrimEnd('/');
+        if (prefix.Length == 0) return url;
         if (string.Equals(url.Host, "github.com", StringComparison.OrdinalIgnoreCase))
         {
             return new Uri(prefix + url.PathAndQuery);
