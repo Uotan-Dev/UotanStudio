@@ -76,7 +76,7 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | --- | --- | --- |
 | Inventory | `IDeviceDiscoverySource` projects `DeviceEndpoint` values; read-only, no bytes on the wire. | Nobody: every source is protocol-agnostic. |
 | Arrival | An OS hotplug path or a classified boot port becomes a `DeviceBringUpSignal` naming the protocol token, the address shape and the intent. | Nobody: the signal carries observed facts only. |
-| Route | `DownloadDriverArbiter` probes driver occupancy read-only and answers `Serial(port)`, `Usb` or `FailClosed`. | Nobody: occupancy is platform evidence, and `SerialCapableProtocols` no longer exists. |
+| Route | `DownloadDriverArbiter` probes driver occupancy read-only and answers `Serial(port)`, `Usb` or `FailClosed`. | Nobody: occupancy is platform evidence, and each protocol's policy declares its own serial capability. |
 | Bring-up | `DeviceController.BringUpAsync` opens the resolved transport, runs the protocol handshake and registers one lease. | The registered `IDeviceBringUpPolicy` for the token: session kind, whether a serial transport is legal, and the wire preparation that must precede the handshake. |
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 

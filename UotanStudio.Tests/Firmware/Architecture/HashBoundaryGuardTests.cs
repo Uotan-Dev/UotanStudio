@@ -154,7 +154,7 @@ public partial class HashBoundaryGuardTests
             Path.Combine(LocateRepositoryRoot(), "Sample.cs"),
             """
             /// <summary>Replaces <c>SHA256.HashData</c> for stored digests.</summary>
-            /// A local CRC table over 0xEDB88320 no longer lives here.
+            /// This file defines no CRC table of its own.
             """);
 
         Assert.Empty(offenders);
