@@ -70,6 +70,12 @@ public sealed partial class DeviceController
     /// <para>解析已发现 USB 端点绑定的串口而不打开它。解析只遍历平台自身拓扑、绝不触碰设备，使调用方在决定拉起
     /// 任何东西之前就能用端点实际拥有的端口作为暂存连接的键。</para>
     /// </summary>
+    /// <remarks>
+    /// The resolution is vendor-neutral: it matches the endpoint's own platform topology and never inspects a vendor
+    /// or product id, so it answers for any download endpoint rather than only for one vendor's preloader.
+    /// <para>该解析与厂商无关：它匹配端点自身的平台拓扑，从不检查厂商或产品 ID，因此对任意下载端点都成立，而不只针对
+    /// 某一家厂商的 preloader。</para>
+    /// </remarks>
     /// <param name="info">The USB descriptors of the endpoint. <para>端点的 USB 描述符。</para></param>
     /// <returns>The resolved port name, or <see langword="null"/> when the endpoint publishes no serial port.
     /// <para>解析出的端口名；端点不公布串口时为 <see langword="null"/>。</para></returns>

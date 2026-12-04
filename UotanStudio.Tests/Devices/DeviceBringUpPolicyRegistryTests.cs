@@ -17,12 +17,27 @@ public sealed class DeviceBringUpPolicyRegistryTests
         @"\\?\acpi#pnp0c0f#2#00000002#{22222222-3333-4444-5555-666666666666}";
 
     [Fact]
-    public void Default_RegistersExactlyTheProtocolsThatAcceptSerialTransport()
+    public void Default_RegistersExactlyTheProtocolsThatOwnABringUpPolicy()
     {
         var registry = DeviceBringUpPolicyRegistry.Default;
 
-        Assert.Equal(["edl", "mtk", "unisoc"], registry.All.Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
-        Assert.All(registry.All, policy => Assert.True(policy.SupportsSerialTransport));
+        Assert.Equal(["edl", "mtk", "sunxi", "unisoc"],
+            registry.All.Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Default_SunxiIsRegisteredForItsVendorFallbackAndNotForSerialTransport()
+    {
+        var registry = DeviceBringUpPolicyRegistry.Default;
+        var sunxi = registry.Find("sunxi");
+
+        Assert.NotNull(sunxi);
+        Assert.False(sunxi.SupportsSerialTransport);
+        Assert.False(registry.SupportsSerialTransport("sunxi"));
+        Assert.Equal(
+            ["edl", "mtk", "unisoc"],
+            registry.All.Where(policy => policy.SupportsSerialTransport)
+                .Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
     }
 
     [Theory]

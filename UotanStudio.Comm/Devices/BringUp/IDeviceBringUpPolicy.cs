@@ -41,4 +41,36 @@ public interface IDeviceBringUpPolicy
     /// </summary>
     /// <value>The session kind this protocol owns. <para>该协议拥有的会话类型。</para></value>
     DeviceSessionKind SessionKind { get; }
+
+    /// <summary>
+    /// Opens the protocol's own fallback transport for an endpoint the shared native USB open could not serve, so
+    /// the generic opener never carries a vendor branch of its own.
+    /// <para>为共享原生 USB 打开无法服务的端点，打开协议自身的回退传输，使通用开启器不再携带自己的厂商分支。</para>
+    /// </summary>
+    /// <param name="request">The exact endpoint the native open already failed on.
+    /// <para>原生打开已经失败的精确端点。</para></param>
+    /// <param name="cancellationToken">Cancels the fallback open.
+    /// <para>取消回退打开。</para></param>
+    /// <returns>The owned transport, or <see langword="null"/> when this protocol offers no fallback or the fallback
+    /// could not be opened. <para>受管传输；本协议没有回退或回退无法打开时为 <see langword="null"/>。</para></returns>
+    /// <remarks>
+    /// The default implementation answers <see langword="null"/>, so a protocol that needs no fallback keeps
+    /// shipping a policy without a line of transport code. Only a protocol whose own driver dialect cannot be
+    /// served by a native backend overrides it.
+    /// <para>默认实现返回 <see langword="null"/>，因此不需要回退的协议无需写一行传输代码即可提供策略。只有自身驱动方言无法由
+    /// 原生后端服务的协议才覆写它。</para>
+    /// </remarks>
+    IAsyncDisposable? TryOpenFallbackTransport(BootPortFallbackRequest request,
+        CancellationToken cancellationToken) => null;
 }
+
+/// <summary>
+/// The exact endpoint and its observed USB identity, handed to a bring-up policy when it is asked to open a
+/// fallback transport.
+/// <para>已观测的精确端点及其 USB 身份，在请求拉起策略打开回退传输时交给它。</para>
+/// </summary>
+/// <param name="Endpoint">The discovered endpoint, carrying the exact device key a fallback must match.
+/// <para>已发现的端点，携带回退必须匹配的精确设备键。</para></param>
+/// <param name="Usb">The USB details recorded at discovery.
+/// <para>发现阶段记录的 USB 详细信息。</para></param>
+public readonly record struct BootPortFallbackRequest(DeviceEndpoint Endpoint, UsbEndpointDetails Usb);

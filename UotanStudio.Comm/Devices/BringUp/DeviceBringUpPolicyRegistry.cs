@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Mtk.Discovery;
+using UotanStudio.Comm.Protocols.Sunxi;
 using UotanStudio.Comm.Protocols.Unisoc;
 
 namespace UotanStudio.Comm.Devices.BringUp;
@@ -18,6 +19,7 @@ internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
     [
         new EdlBringUpPolicy(),
         new MtkBringUpPolicy(),
+        new SunxiBringUpPolicy(),
         new UnisocBringUpPolicy(),
     ]);
 
