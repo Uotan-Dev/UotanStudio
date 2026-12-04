@@ -126,12 +126,14 @@ public sealed class AssetUpdateService
         if (previousState is not null
             && string.Equals(previousState.IndexSha256, indexSha256, StringComparison.Ordinal))
         {
-            return new AssetUpdateResult(AssetUpdateOutcome.UpToDate, previousState, previousState, null);
+            return new AssetUpdateResult(AssetUpdateOutcome.UpToDate, previousState, previousState, null,
+                catalog.SourceVersion, catalog.SourceRevision);
         }
 
         if (previousState is not null && !_options.ForceDowngrade && IsOlder(catalog, previousState))
         {
-            return new AssetUpdateResult(AssetUpdateOutcome.UpToDate, previousState, previousState, null);
+            return new AssetUpdateResult(AssetUpdateOutcome.UpToDate, previousState, previousState, null,
+                catalog.SourceVersion, catalog.SourceRevision);
         }
 
         var report = await _synchronization.SynchronizeAsync(payloadDirectory, null, cancellationToken)
@@ -147,7 +149,8 @@ public sealed class AssetUpdateService
 
         AssetAtomicFile.Write(snapshotPath, catalogBytes);
         AssetUpdateState.Save(statePath, currentState);
-        return new AssetUpdateResult(AssetUpdateOutcome.Updated, previousState, currentState, report);
+        return new AssetUpdateResult(AssetUpdateOutcome.Updated, previousState, currentState, report,
+            catalog.SourceVersion, catalog.SourceRevision);
     }
 
     private static AssetSourceCatalog ParseCatalog(byte[] catalogBytes)

@@ -25,12 +25,15 @@ public enum AssetUpdateOutcome
 public sealed class AssetUpdateResult
 {
     internal AssetUpdateResult(AssetUpdateOutcome outcome, AssetUpdateState? previousState,
-        AssetUpdateState? currentState, AssetSyncReport? synchronization)
+        AssetUpdateState? currentState, AssetSyncReport? synchronization, string remoteSourceVersion,
+        int remoteSourceRevision)
     {
         Outcome = outcome;
         PreviousState = previousState;
         CurrentState = currentState;
         Synchronization = synchronization;
+        RemoteSourceVersion = remoteSourceVersion;
+        RemoteSourceRevision = remoteSourceRevision;
         Downloaded = synchronization is { Added: > 0 } or { Updated: > 0 };
     }
 
@@ -58,4 +61,13 @@ public sealed class AssetUpdateResult
     /// <see langword="false"/>。</para>
     /// </summary>
     public bool Downloaded { get; }
+
+    /// <summary>Date version read from the fetched remote catalog, for example <c>2026.12.03</c>; it is the version the
+    /// remote repository published, not the version already installed locally.
+    /// <para>从取回的远程目录读到的日期版本，例如 <c>2026.12.03</c>；它是远程仓库发布的版本，而不是本地已安装的版本。</para></summary>
+    public string RemoteSourceVersion { get; }
+
+    /// <summary>Revision read from the fetched remote catalog; it starts at <c>1</c> per date version.
+    /// <para>从取回的远程目录读到的修订号；每个日期版本从 <c>1</c> 开始。</para></summary>
+    public int RemoteSourceRevision { get; }
 }

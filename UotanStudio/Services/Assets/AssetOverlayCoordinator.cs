@@ -171,10 +171,7 @@ internal sealed class AssetOverlayCoordinator
             }
 
             AssetStore.SetOverlay(overlay);
-            var message = result.Outcome == AssetUpdateOutcome.Updated
-                ? $"Applied the runtime asset version {result.CurrentState?.SourceVersion} revision {result.CurrentState?.SourceRevision}."
-                : $"The runtime asset catalog is unchanged at version {result.CurrentState?.SourceVersion} revision {result.CurrentState?.SourceRevision}.";
-            LogService.Instance.Write(LogLevel.Info, LogSource, message);
+            LogService.Instance.Write(LogLevel.Info, LogSource, DescribeUpdate(result));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -189,6 +186,26 @@ internal sealed class AssetOverlayCoordinator
             LogService.Instance.Write(LogLevel.Error, LogSource,
                 $"The runtime asset update failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Builds the global log line that reports the remote catalog version the check read and the version now installed;
+    /// the remote version is always included, including when the catalog only confirmed the installed payload.
+    /// <para>构建记录本次检查读到的远程目录版本与当前已安装版本的全局日志行；即使目录只是确认了已安装负载，
+    /// 也始终包含远程版本。</para>
+    /// </summary>
+    /// <param name="result">The update result returned by <see cref="AssetUpdateService"/>.
+    /// <para><see cref="AssetUpdateService"/> 返回的更新结果。</para></param>
+    /// <returns>The log message. <para>日志文案。</para></returns>
+    internal static string DescribeUpdate(AssetUpdateResult result)
+    {
+        var remote = FormattableString.Invariant(
+            $"remote catalog version {result.RemoteSourceVersion} revision {result.RemoteSourceRevision}");
+        var installed = FormattableString.Invariant(
+            $"version {result.CurrentState?.SourceVersion} revision {result.CurrentState?.SourceRevision}");
+        return result.Outcome == AssetUpdateOutcome.Updated
+            ? $"Applied the runtime asset overlay from {remote}; installed {installed}."
+            : $"The runtime asset overlay is unchanged; {remote} matches the installed {installed}.";
     }
 
     /// <summary>

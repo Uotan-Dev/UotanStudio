@@ -12,13 +12,13 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 - 提取方式：`tools/deveco-mirroring/extract.ps1`（默认读取 `C:\Program Files\Huawei\DevEco Studio`；按正则收集全部 `libscrcpy/*.so` 与 `uitest_agent*.so`，插件 17 条）
 - 旧版 UI Test 代理：另 3 条来自 DevEco CLI 资源目录 `%LOCALAPPDATA%\Huawei\DevEcoStudio26.0\@deveco\vendor\deveco-cli\node_modules\@deveco\deveco-cli-common\src\resources\uitest`（原名 `uitest_agent_v1.1.9.so`、`uitest_agent_v1.1.9.x86_64.so`、`uitest_agent_v1.2.2.so`），合计 20 条
 
-其中 15 个文件与 `reference/protocol/harmonyos/HdcMirror/tools/runtime/device/` 中的同名文件逐字节一致；`uitest_agent_1.1.9.so`、`uitest_agent_x86_1.1.9.so`、`uitest_agent_1.2.2.so`、`uitest_agent_1.2.5.so`、`uitest_agent_1.2.6.so` 尚未同步到该目录。以 DevEco 安装包为权威来源。
+权威来源是 DevEco Studio 安装包本身；主仓库 `reference/protocol/harmonyos/HdcMirror/tools/runtime/device/` 是另一份独立副本。
 `libscrcpy_server0.z.so` 作为最后的旧版回退候选一并保留，其余 `libscrcpy_server*.z.so` 按文件名中的版本
 从新到旧尝试。`uitest_agent_x86_1.1.9.so`、`uitest_agent_x86_1.1.12.so` 供 `x86_64` 设备使用。
 
 ## 打包与运行时布局
 
-本目录不再保存这些二进制：原始负载与压缩帧都在远程资源仓库 `uotan-dev/uotanstudio.assets` 的 `ohos/device` bundle 里。
+原始负载与压缩帧都在远程资源仓库 `uotan-dev/uotanstudio.assets` 的 `ohos/device` bundle 里。
 构建前先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`，帧会展开到
 `UotanStudio.Assets/obj/embedded-assets/<ref>/frames/ohos/device/<文件名>.zst`，再由 csproj 内嵌进
 `UotanStudio.Assets` 程序集，逻辑资源名是 `assets/ohos/device/<文件名>.zst`。重新提取后先经
@@ -31,7 +31,7 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 
 `ohos/device` 在合并清单（`obj/embedded-assets/<ref>/manifest.tsv`）里的行是六列 `bundle`/`path`/长度/SHA-256/编码/来源，`path` 列就是上表里的纯文件名。
 
-2026-12-03 用 DevEco 26.0.1.450 重新提取：新增 `uitest_agent_1.2.5.so`、`uitest_agent_1.2.6.so` 两条 UI Test 代理（sourceRevision 3）；随后从 DevEco CLI 资源目录补入旧版 `uitest_agent_1.1.9.so`、`uitest_agent_x86_1.1.9.so`、`uitest_agent_1.2.2.so`（sourceRevision 4）。其余 15 条原始文件逐字节未变；新增条目的帧均由对应原始文件压缩产生。
+当前随包的 20 条来自 DevEco 26.0.1.450：插件 JAR 17 条，CLI 资源目录 3 条；每条的帧都由对应原始文件压缩产生，摘要记录在 `index.json` 与合并清单里。
 
 ## 文件与摘要
 
