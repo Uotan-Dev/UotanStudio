@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Unisoc;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -176,11 +177,12 @@ public partial class DeviceViewModel
         try
         {
             using var timeout = new CancellationTokenSource(MtkIdentityTimeoutMs);
-            var info = await Task.Run(() => App.DeviceMonitor.RunMtkAsync(endpoint,
-                session => session.InitializeAsync(timeout.Token), timeout.Token), timeout.Token).ConfigureAwait(true);
+            var identity = await Task.Run(() => App.DeviceMonitor.RunMtkAsync(endpoint,
+                session => MtkMaintenanceOperations.ReadIdentityAsync(session, timeout.Token), timeout.Token),
+                timeout.Token).ConfigureAwait(true);
             if (ReferenceEquals(device.Device, endpoint))
             {
-                device.SetMtkInfo(info);
+                device.SetMtkInfo(identity.Info);
             }
         }
         catch (Exception ex)
@@ -483,7 +485,7 @@ public partial class DeviceViewModel
         {
             using var timeout = new CancellationTokenSource(RkdlIdentityTimeoutMs);
             var chipName = await Task.Run(() => App.DeviceMonitor.RunRkdlAsync(endpoint,
-                session => Task.FromResult(session.ReadChipInfo().ChipName), timeout.Token)
+                session => RockchipOperations.ReadChipNameAsync(session, timeout.Token), timeout.Token)
                 .GetAwaiter().GetResult(), timeout.Token).ConfigureAwait(true);
             if (!ReferenceEquals(device.Device, endpoint) || chipName.Length == 0)
             {

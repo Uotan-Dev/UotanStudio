@@ -372,10 +372,34 @@ public sealed partial class DeviceMonitorService
             throw new IOException("The selected endpoint no longer exposes the requested protocol.");
         }
 
-        return sessionKind is { } kind
+        if (_controller.TryBorrowSettled(selected.Id, SettledBorrowWait, out var settled) && settled is not null)
+        {
+            return settled.Lease;
+        }
+
+        var lease = sessionKind is { } kind
             ? _controller.OpenAsync(snapshot, selected.Id, kind, cancellationToken).GetAwaiter().GetResult()
             : _controller.OpenAsync(snapshot, selected.Id, cancellationToken).GetAwaiter().GetResult();
+        _controller.SettleAndBorrow(lease, sessionKind ?? SessionKindOf(device.Protocol));
+        return lease;
     }
+
+    private static readonly TimeSpan SettledBorrowWait = TimeSpan.FromSeconds(30);
+
+    private static DeviceSessionKind SessionKindOf(DeviceProtocolKind protocol) => protocol switch
+    {
+        DeviceProtocolKind.Adb => DeviceSessionKind.Adb,
+        DeviceProtocolKind.Hdc => DeviceSessionKind.Hdc,
+        DeviceProtocolKind.Fastboot => DeviceSessionKind.Fastboot,
+        DeviceProtocolKind.Edl => DeviceSessionKind.Edl,
+        DeviceProtocolKind.Rkdl => DeviceSessionKind.Bootrom,
+        DeviceProtocolKind.Mtk => DeviceSessionKind.Mtk,
+        DeviceProtocolKind.Diagnostic => DeviceSessionKind.Diagnostic,
+        DeviceProtocolKind.Sunxi => DeviceSessionKind.Sunxi,
+        DeviceProtocolKind.Unisoc => DeviceSessionKind.Unisoc,
+        DeviceProtocolKind.Tegra => DeviceSessionKind.Tegra,
+        _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unknown device protocol.")
+    };
 
     private static DeviceEndpoint? FindEndpoint(DeviceSnapshot snapshot, DetectedDevice device, bool useAdbServer)
     {
@@ -456,8 +480,7 @@ public sealed partial class DeviceMonitorService
         return (lease, session);
     }
 
-    private static void CloseLease(DeviceLease lease)
-        => lease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    private void CloseLease(DeviceLease lease) => _controller.ReturnLoan(lease);
 
     /// <summary>
     /// Runs one exclusive acquisition for a mirror start, retrying only while another lease still holds the

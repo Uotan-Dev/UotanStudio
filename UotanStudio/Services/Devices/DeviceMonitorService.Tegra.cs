@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Tegra;
 
 namespace UotanStudio.Services.Devices;
@@ -35,6 +36,7 @@ public sealed partial class DeviceMonitorService
     internal async Task<string> RebootTegraTargetAsync(DetectedDevice device, string target,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(device);
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
         if (!IsTegraRebootTarget(target))
         {
@@ -49,10 +51,21 @@ public sealed partial class DeviceMonitorService
                 $"A Tegra reboot target needs a live Android shell, but the selected endpoint speaks {device.Protocol}.");
         }
 
-        using var scope = AcquireSharedAdbSession(device, cancellationToken);
-        var shell = scope.Session.CreateShellClient($"reboot {target}");
-        var result = await shell.ExecuteAsync(TegraRebootTimeoutMs, cancellationToken).ConfigureAwait(false);
-        return System.Text.Encoding.UTF8.GetString(result.Stdout).TrimEnd('\n');
+        var settled = await _controller.EnsureSettledAsync(device.Key, DeviceSessionKind.Adb, cancellationToken)
+            .ConfigureAwait(false);
+        var result = await _controller.Commands.ExecuteAsync(new Comm.Devices.Commands.DeviceCommandRequest
+        {
+            Device = settled.Id,
+            Kind = Comm.Devices.Commands.DeviceCommandKind.Shell,
+            Argument = "reboot " + target,
+            TimeoutMs = TegraRebootTimeoutMs,
+        }, cancellationToken).ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            throw new IOException(result.Failure ?? "The Tegra reboot command did not run.");
+        }
+
+        return result.StandardOutput.TrimEnd('\n');
     }
 
     /// <summary>

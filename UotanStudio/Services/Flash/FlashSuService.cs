@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
-using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Protocols.Adb;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
@@ -110,8 +109,8 @@ public static class FlashSuService
             }
 
             var target = "/dev/block/bootdevice/by-name/" + partition;
-            var geometry = await RunRootAsync(adb, mode,
-                $"test -b {target} && blockdev --getsize64 {target}",
+            var geometry = await AdbFileOperations.RunShellAsync(adb,
+                AdbRootCommand.Build(mode, $"test -b {target} && blockdev --getsize64 {target}"),
                 AdbRootCommand.ProbeReadTimeoutMs, ct).ConfigureAwait(false);
             if (geometry.ExitCode != 0)
             {
@@ -129,14 +128,11 @@ public static class FlashSuService
             try
             {
                 ct.ThrowIfCancellationRequested();
-                await using (var sync = adb.CreateSyncClient())
-                {
-                    await sync.PushAsync(path, remote, cancellationToken: ct).ConfigureAwait(false);
-                }
+                await AdbFileOperations.PushFileAsync(adb, path, remote, ct).ConfigureAwait(false);
 
                 ct.ThrowIfCancellationRequested();
-                var result = await RunRootAsync(adb, mode,
-                    $"dd if={remote} of={target} bs=1048576 conv=fsync",
+                var result = await AdbFileOperations.RunShellAsync(adb,
+                    AdbRootCommand.Build(mode, $"dd if={remote} of={target} bs=1048576 conv=fsync"),
                     AdbRootCommand.WriteReadTimeoutMs, ct).ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
@@ -147,13 +143,15 @@ public static class FlashSuService
             }
             finally
             {
-                try { await adb.ExecuteCommandAsync($"rm -f {remote}", CancellationToken.None).ConfigureAwait(false); }
-                catch (Exception) { }
+                try
+                {
+                    await AdbFileOperations.DeleteAsync(adb, remote, recursive: false, force: true,
+                        CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                }
             }
         }, ct).ConfigureAwait(false);
     }
-
-    private static ValueTask<ShellResult> RunRootAsync(IAdbDeviceSession adb, AdbRootMode mode,
-        string command, int timeoutMs, CancellationToken ct)
-        => adb.CreateShellClient(AdbRootCommand.Build(mode, command)).ExecuteAsync(timeoutMs, ct);
 }

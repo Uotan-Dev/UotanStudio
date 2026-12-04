@@ -1,4 +1,5 @@
 using UotanStudio.Comm;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
@@ -344,7 +345,7 @@ public sealed partial class DeviceMonitorService
         {
             await RunAdbAsync(device, async session =>
             {
-                using var shell = session.OpenServiceStream("shell:");
+                using var shell = AdbFileOperations.OpenShellChannel(session, string.Empty);
                 shell.ReadTimeout = 1000;
                 await RelayShellAsync(shell, input, output, cancellationToken).ConfigureAwait(false);
                 return true;
@@ -557,11 +558,9 @@ public sealed partial class DeviceMonitorService
                 return false;
             }
 
-            await RunRkdlAsync(device, session =>
-            {
-                session.ResetDevice();
-                return Task.FromResult(0);
-            }, cancellationToken).ConfigureAwait(false);
+            await RunRkdlAsync(device,
+                session => RockchipOperations.ResetDeviceAsync(session, cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
             RefreshAfterModeSwitch();
             return true;
         }
@@ -666,35 +665,9 @@ public sealed partial class DeviceMonitorService
             return false;
         }
 
-        return await RunEdlAsync(device, async session =>
-        {
-            var state = await session.ProbeProtocolAsync(cancellationToken).ConfigureAwait(false);
-            if (state == EdlProtocolState.Firehose && session.Firehose is { } firehose)
-            {
-                if (!session.IsConfigured)
-                {
-                    try
-                    {
-                        await session.InitializeAsync(null, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (Exception) when (session.VendorAuthenticationRequired)
-                    {
-                        return false;
-                    }
-                }
-
-                var response = await firehose.PowerAsync(option, cancellationToken).ConfigureAwait(false);
-                return response.IsAck;
-            }
-
-            if (state == EdlProtocolState.Streaming || option != RebootOption.Reset)
-            {
-                return false;
-            }
-
-            await session.ResetSaharaTargetAsync(cancellationToken).ConfigureAwait(false);
-            return true;
-        }, cancellationToken).ConfigureAwait(false);
+        return await RunEdlAsync(device,
+            session => EdlMaintenanceOperations.RebootTargetAsync(session, option, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

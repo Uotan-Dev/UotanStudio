@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Messaging;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
@@ -1777,11 +1778,7 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            await App.DeviceMonitor.RunRkdlAsync(device, session =>
-            {
-                session.ResetDevice();
-                return Task.FromResult(0);
-            }, cancellation.Token).ConfigureAwait(true);
+            await App.DeviceMonitor.RebootAsync(device, "system", cancellation.Token).ConfigureAwait(true);
             AppendLog(string.Format(language.GetString("Flash_OkResult"), "reboot"));
         }
         catch (OperationCanceledException) { AppendLog(language.GetString("Flash_Canceled")); }
@@ -1886,7 +1883,8 @@ public sealed partial class FlashViewModel
 
             await App.DeviceMonitor.RunEdlAsync(device, async session =>
             {
-                await ConfigureEdlAsync(session, initialization, cancellation.Token).ConfigureAwait(true);
+                await EdlMaintenanceOperations.InitializeSessionAsync(session, EffectiveEdlProgrammer,
+                    initialization, EffectiveEdlProgrammerImages, cancellation.Token).ConfigureAwait(true);
                 return true;
             }, cancellation.Token).ConfigureAwait(true);
 
@@ -2312,12 +2310,12 @@ public sealed partial class FlashViewModel
         var imageSet = EffectiveEdlProgrammerImages;
         if (imageSet is not null)
         {
-            await EdlProgrammerSession.EnsureInitializedAsync(session, imageSet, initialization,
+            await EdlMaintenanceOperations.InitializeSessionAsync(session, null, initialization, imageSet,
                 cancellationToken).ConfigureAwait(true);
         }
         else
         {
-            await EdlProgrammerSession.EnsureInitializedAsync(session, EffectiveEdlProgrammer, initialization,
+            await EdlMaintenanceOperations.InitializeSessionAsync(session, EffectiveEdlProgrammer, initialization, null,
                 cancellationToken).ConfigureAwait(true);
         }
         return session.Firehose ?? throw new InvalidOperationException(
@@ -2548,10 +2546,10 @@ public sealed partial class FlashViewModel
         try
         {
             AppendLog(_localizer.GetString("Flash_RkEnterMaskrom"));
-            await App.DeviceMonitor.RunRkdlAsync(device, session =>
+            await App.DeviceMonitor.RunRkdlAsync(device, async session =>
             {
-                session.RebootMaskRom();
-                return Task.FromResult(true);
+                await RockchipOperations.RebootMaskRomAsync(session, cancellation.Token).ConfigureAwait(true);
+                return true;
             }, cancellation.Token).ConfigureAwait(true);
             AppendLog(_localizer.GetString("Flash_OperationSucceeded"));
         }
@@ -4094,7 +4092,8 @@ public sealed partial class FlashViewModel
             };
             await RunEdlPowerRequestAsync("Flash_SwitchSlot", "Flash_EdlSetActiveSlotConfirm",
                 "Flash_EdlSetActiveSlotDone",
-                (firehose, cancellationToken) => firehose.SetActivePartitionAsync(targetSlot, cancellationToken));
+                (session, cancellationToken) => EdlMaintenanceOperations.SetActiveSlotAsync(session, targetSlot,
+                    cancellationToken));
         }
         else
         {
@@ -4982,7 +4981,7 @@ public sealed partial class FlashViewModel
         {
             await App.DeviceMonitor.RunEdlAsync(device, async edl =>
             {
-                var firehose = await ConfigureEdlAsync(edl, initialization, cancellation.Token).ConfigureAwait(true);
+                await ConfigureEdlAsync(edl, initialization, cancellation.Token).ConfigureAwait(true);
                 FirehoseGptSnapshot? deviceGpt = null;
                 foreach (var row in selected)
                 {
@@ -4990,9 +4989,9 @@ public sealed partial class FlashViewModel
                     var entry = _edlEntries.TryGetValue(row, out var manifestEntry)
                         ? manifestEntry
                         : EdlGptPartitionService.ResolveEntry(
-                            deviceGpt ??= await firehose.ReadGptWithPartitionEntryOverridesAsync(SelectedEdlLun,
-                                gptEntryLba, gptEntryCount, gptEntrySize,
-                                cancellationToken: cancellation.Token).ConfigureAwait(true),
+                            deviceGpt ??= await EdlMaintenanceOperations.ReadGptWithEntryOverridesAsync(edl,
+                                SelectedEdlLun, gptEntryLba, gptEntryCount, gptEntrySize, cancellation.Token)
+                                .ConfigureAwait(true),
                             row.Name);
                     var displayName = entry.Label.Length > 0 ? entry.Label : entry.Filename;
                     if (entry.NumPartitionSectors <= 0)
@@ -5002,13 +5001,13 @@ public sealed partial class FlashViewModel
                     }
 
                     SetRowRunning(row, "Flash_Status_Erasing");
-                    var response = await firehose.EraseAsync(entry.StartSector, entry.NumPartitionSectors,
-                        entry.PhysicalPartitionNumber, cancellation.Token).ConfigureAwait(true);
-                    if (!response.IsAck)
+                    var outcome = await EdlMaintenanceOperations.EraseRangesAsync(edl,
+                        [new EdlEraseRange(displayName, entry.StartSector, entry.NumPartitionSectors,
+                            entry.PhysicalPartitionNumber)], progress: null, cancellation.Token).ConfigureAwait(true);
+                    if (!outcome.Success)
                     {
                         throw new InvalidOperationException(string.Format(
-                            language.GetString("Flash_EdlEraseFailed"), displayName,
-                            EdlFailureText.Describe(response)));
+                            language.GetString("Flash_EdlEraseFailed"), displayName, outcome.Summary));
                     }
 
                     AppendLog(displayName);
@@ -5044,7 +5043,8 @@ public sealed partial class FlashViewModel
     /// </summary>
     internal async void OnEdlResetClick(object? sender, RoutedEventArgs e)
         => await RunEdlPowerRequestAsync("Flash_EdlReset", "Flash_EdlResetConfirm", "Flash_EdlResetDone",
-            (firehose, cancellationToken) => firehose.ResetAsync(cancellationToken));
+            (session, cancellationToken) => EdlMaintenanceOperations.PowerAsync(session, RebootOption.Reset,
+                cancellationToken));
 
     /// <summary>
     /// Normalises the slot text to a lowercase identifier that may be sent: the two slot lineages emit
@@ -5065,15 +5065,15 @@ public sealed partial class FlashViewModel
     /// <summary>
     /// Routes every region-level read or erase through one session template: build the initialization,
     /// mark the page busy, create a cancellation source, then run the body on the already-configured
-    /// Firehose instance. These entries consume the session the discovery layer provides and never start
+    /// EDL session. These entries consume the session the discovery layer provides and never start
     /// an extra handshake of their own.
     /// <para>把区域级读写与擦除动作接到同一套会话样板上：解析初始化、置忙、建取消源，并在已配置好的
-    /// Firehose 实例上执行调用体。这些入口只消费发现层已有的会话，不自行发起额外握手。</para>
+    /// EDL 会话上执行调用体。这些入口只消费发现层已有的会话，不自行发起额外握手。</para>
     /// </summary>
     /// <param name="body">The operation to run, returning the summary line to log.
     /// <para>要执行的操作，返回写入日志的摘要行。</para></param>
     private async Task RunEdlRegionOperationAsync(
-        Func<FirehoseProtocol, IProgress<FlashProgress>, CancellationToken, Task<string>> body)
+        Func<EdlSession, IProgress<FlashProgress>, CancellationToken, Task<string>> body)
     {
         if (_busy || _confirming || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } device ||
             !TryBuildEdlInitialization(out var initialization))
@@ -5090,8 +5090,9 @@ public sealed partial class FlashViewModel
             var progress = new Progress<FlashProgress>(update => AppendLog(update.Status));
             var summary = await App.DeviceMonitor.RunEdlAsync(device, async edl =>
             {
-                var firehose = await ConfigureEdlAsync(edl, initialization, cancellation.Token).ConfigureAwait(true);
-                return await body(firehose, progress, cancellation.Token).ConfigureAwait(true);
+                await EdlMaintenanceOperations.InitializeSessionAsync(edl, EffectiveEdlProgrammer, initialization,
+                    EffectiveEdlProgrammerImages, cancellation.Token).ConfigureAwait(true);
+                return await body(edl, progress, cancellation.Token).ConfigureAwait(true);
             }, cancellation.Token).ConfigureAwait(true);
             AppendLog(summary);
         }
@@ -5291,10 +5292,10 @@ public sealed partial class FlashViewModel
         if (!await ConfirmEdlRegionWriteAsync("Flash_EdlReadLun")) return;
         var lun = SelectedEdlLun;
         var destination = Path.Combine(directory, $"lun-{lun}.bin");
-        await RunEdlRegionOperationAsync(async (firehose, _, token) =>
+        await RunEdlRegionOperationAsync(async (session, _, token) =>
         {
-            var result = await EdlGptRegionService.ReadLunRegionToFileAsync(firehose, lun, destination, token)
-                .ConfigureAwait(true);
+            var result = await EdlMaintenanceOperations.ReadLunRegionToFileAsync(session, lun, destination,
+                progress: null, token).ConfigureAwait(true);
             return string.Format(System.Globalization.CultureInfo.CurrentCulture,
                 language.GetString("Flash_EdlReadLunResult"),
                 Path.GetFileName(destination),
@@ -5398,7 +5399,7 @@ public sealed partial class FlashViewModel
 
         await RunEdlPowerRequestAsync("Flash_EdlRebootTarget", "Flash_EdlRebootTargetConfirm",
             "Flash_EdlRebootTargetDone",
-            (firehose, cancellationToken) => firehose.PowerAsync(
+            (session, cancellationToken) => EdlMaintenanceOperations.PowerAsync(session,
                 EdlModeSwitchPlanner.ToRebootOption(option.Target), cancellationToken));
     }
 
@@ -5452,18 +5453,16 @@ public sealed partial class FlashViewModel
         {
             await App.DeviceMonitor.RunEdlAsync(device, async session =>
             {
-                var firehose = await ConfigureEdlAsync(session, initialization, cancellation.Token)
-                    .ConfigureAwait(true);
-                var written = await EdlBootloaderControlWriter.WriteMiscAsync(firehose, image, SelectedEdlLun,
-                    allowWrite: true, cancellation.Token).ConfigureAwait(true);
+                await EdlMaintenanceOperations.InitializeSessionAsync(session, EffectiveEdlProgrammer, initialization,
+                    EffectiveEdlProgrammerImages, cancellation.Token).ConfigureAwait(true);
+                var written = await EdlMaintenanceOperations.WriteBootloaderControlAndResetAsync(session, image,
+                    SelectedEdlLun, cancellation.Token).ConfigureAwait(true);
                 AppendLog(string.Format(language.GetString("Flash_EdlBootImageWritten"),
                     written.Lun, written.StartSector, written.SectorCount));
-                var response = await firehose.PowerAsync(RebootOption.Reset, cancellation.Token)
-                    .ConfigureAwait(true);
-                if (!response.IsAck)
+                if (!written.ResetAcknowledged)
                 {
                     throw new InvalidOperationException(string.Format(
-                        language.GetString("Flash_EdlPowerNotAcknowledged"), EdlFailureText.Describe(response)));
+                        language.GetString("Flash_EdlPowerNotAcknowledged"), written.PowerStatus));
                 }
 
                 return true;
@@ -5508,14 +5507,14 @@ public sealed partial class FlashViewModel
 
 
     /// <summary>
-    /// Runs one power or slot request on the configured firehose session after confirmation; a response the
-    /// target did not acknowledge is thrown as a failure with its classification text, and session
+    /// Runs one power or slot request on the configured EDL session after confirmation; a request the
+    /// target did not acknowledge is thrown as a failure with the outcome text, and session
     /// retirement stays the protocol layer's concern.
-    /// <para>在确认之后于已配置的 firehose 会话上执行一次电源或槽位请求；未被 ACK 的响应带分类文本作为失败抛出，
+    /// <para>在确认之后于已配置的 EDL 会话上执行一次电源或槽位请求；未被 ACK 的请求以结果文本作为失败抛出，
     /// 会话 retirement 由协议层负责。</para>
     /// </summary>
     private async Task RunEdlPowerRequestAsync(string titleKey, string confirmKey, string doneKey,
-        Func<FirehoseProtocol, CancellationToken, Task<FirehoseResponse>> request)
+        Func<EdlSession, CancellationToken, Task<EdlMaintenanceOutcome>> request)
     {
         if (_busy || _confirming || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } ||
             TopLevel.GetTopLevel(Surface) is not Window owner) return;
@@ -5538,13 +5537,13 @@ public sealed partial class FlashViewModel
         {
             await App.DeviceMonitor.RunEdlAsync(current, async edl =>
             {
-                var firehose = await ConfigureEdlAsync(edl, initialization, cancellation.Token)
-                    .ConfigureAwait(true);
-                var response = await request(firehose, cancellation.Token).ConfigureAwait(true);
-                if (!response.IsAck)
+                await EdlMaintenanceOperations.InitializeSessionAsync(edl, EffectiveEdlProgrammer, initialization,
+                    EffectiveEdlProgrammerImages, cancellation.Token).ConfigureAwait(true);
+                var outcome = await request(edl, cancellation.Token).ConfigureAwait(true);
+                if (!outcome.Success)
                 {
                     throw new InvalidOperationException(string.Format(
-                        language.GetString("Flash_EdlPowerNotAcknowledged"), EdlFailureText.Describe(response)));
+                        language.GetString("Flash_EdlPowerNotAcknowledged"), outcome.Summary));
                 }
 
                 return true;
@@ -6891,42 +6890,13 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            async Task FinishAsync(MtkSession session, CancellationToken token)
-            {
-                switch (SelectedMtkProtocol)
-                {
-                    case MtkDaProtocol.Legacy:
-                        await session.ShutdownLegacyAsync(mode switch
-                        {
-                            MtkXFlashShutdownMode.PowerOff => MtkLegacyShutdownMode.PowerOff,
-                            MtkXFlashShutdownMode.Fastboot => MtkLegacyShutdownMode.Fastboot,
-                            _ => MtkLegacyShutdownMode.NormalBoot
-                        }, token);
-                        return;
-                    case MtkDaProtocol.Xml
-                        when mode is not (MtkXFlashShutdownMode.NormalBoot or MtkXFlashShutdownMode.Fastboot):
-                        throw new InvalidOperationException(
-                            "The XML download agent defines boot-mode reboot only; the pane refuses a power-off request for this family before any device contact.");
-                    case MtkDaProtocol.Xml:
-                        await session.RebootXmlAsync(new MtkXmlRebootOptions
-                        {
-                            Mode = mode == MtkXFlashShutdownMode.Fastboot
-                                ? MtkXmlBootMode.Fastboot
-                                : MtkXmlBootMode.Normal
-                        }, cancellationToken: token);
-                        return;
-                    default:
-                        await session.ShutdownXFlashAsync(mode, token);
-                        return;
-                }
-            }
-
             var matched = await BuildMtkAutoStartupAsync(kind, cancellation.Token);
             await App.DeviceMonitor.RunMtkAsync(usbDevice!, async session =>
             {
                 var ready = await MtkBootstrap.MatchAsync(session, SelectedMtkProtocol, matched,
                     cancellation.Token);
-                await FinishAsync(ready, cancellation.Token);
+                await MtkMaintenanceOperations.ShutdownAsync(ready, SelectedMtkProtocol, mode,
+                    cancellation.Token).ConfigureAwait(true);
                 return true;
             }, cancellation.Token);
 

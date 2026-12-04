@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
@@ -232,11 +233,10 @@ public sealed class FlashService : IFlashService
             Report(progress, "sideload", 0, FlashLogText.Get("Flash_Progress_AdbOpening"));
             return await App.DeviceMonitor.RunAdbAsync(device.Endpoint, async adb =>
             {
-                Report(progress, "sideload", 5, FlashLogText.Get("Flash_Progress_SideloadReboot"));
-                RebootToSideload(adb);
-                await WaitForSideloadReconnectAsync(adb, ct).ConfigureAwait(false);
-                await PushSideloadFileAsync(adb, otaPackagePath, progress, ct).ConfigureAwait(false);
-                Report(progress, "sideload", 100, FlashLogText.Get("Flash_Progress_SideloadDone"));
+                await RunMappedAsync(
+                    () => FlashServiceOperations.SideloadAsync(adb, otaPackagePath,
+                        ProgressRelay(progress, Path.GetFileName(otaPackagePath)), ct),
+                    "sideload", null).ConfigureAwait(false);
                 return new FlashResult
                 {
                     Success = true,
@@ -560,8 +560,13 @@ public sealed class FlashService : IFlashService
             };
         }
 
-        return await App.DeviceMonitor.RunEdlAsync(device.Endpoint,
-            edl => Default.FlashEdlPartitionAsync(edl, target, imageDir, progress, ct), ct).ConfigureAwait(false);
+        return await App.DeviceMonitor.RunEdlAsync(device.Endpoint, async edl =>
+        {
+            var outcome = await RunMappedResultAsync(
+                () => FlashServiceOperations.FlashPartitionAsync(edl, target, imageDir, ProgressRelay(progress), ct),
+                DisplayNameOf(target), null).ConfigureAwait(false);
+            return ComposeEdlResult(target, outcome);
+        }, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -621,7 +626,7 @@ public sealed class FlashService : IFlashService
         {
             throw new FileNotFoundException("Firehose programmer is missing.", programmerPath);
         }
-        await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization, ct).ConfigureAwait(false);
+        await EdlMaintenanceOperations.InitializeSessionAsync(session, programmerPath, initialization, null, ct).ConfigureAwait(false);
         var firehose = session.Firehose
             ?? throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_NoFirehose"));
         return await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify).ConfigureAwait(false);
@@ -650,7 +655,7 @@ public sealed class FlashService : IFlashService
         EdlInitializationOptions? initialization = null)
     {
         ArgumentNullException.ThrowIfNull(session);
-        await EdlProgrammerSession.EnsureInitializedAsync(session, programmerImages, initialization, ct)
+        await EdlMaintenanceOperations.InitializeSessionAsync(session, null, initialization, programmerImages, ct)
             .ConfigureAwait(false);
         var firehose = session.Firehose
             ?? throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_NoFirehose"));
@@ -691,173 +696,11 @@ public sealed class FlashService : IFlashService
     {
         ArgumentNullException.ThrowIfNull(firehose);
         ArgumentNullException.ThrowIfNull(entry);
-
-        var displayName = string.IsNullOrEmpty(entry.Label) ? entry.Filename : entry.Label;
-        Report(progress, displayName, 10, FlashLogText.Format("Flash_Progress_EdlSinglePartition", displayName));
-
-        if (string.IsNullOrEmpty(entry.Filename))
-        {
-            throw new InvalidOperationException(
-                FlashLogText.Format("Flash_Exception_EdlEntryNoImage", displayName));
-        }
-
-        var sourceFile = ResolveEntrySource(entry, imageDir);
-        if (!File.Exists(sourceFile))
-        {
-            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_EdlImageMissing", displayName, sourceFile),
-                sourceFile);
-        }
-
-        var sectorSize = firehose.Configuration.SectorSize;
-        if (sectorSize <= 0 || sectorSize > 65536)
-        {
-            throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_SectorSizeRequired"));
-        }
-
-        ArgumentOutOfRangeException.ThrowIfNegative(entry.SectorSizeInBytes);
-        ArgumentOutOfRangeException.ThrowIfNegative(entry.NumPartitionSectors);
-        if (entry.SectorSizeInBytes > 0 && entry.SectorSizeInBytes != sectorSize)
-        {
-            throw new InvalidDataException(FlashLogText.Get("Flash_Exception_SectorSizeMismatch"));
-        }
-
-        var startSector = entry.StartSector;
-
-        long? verifyNumSectors = null;
-        long verifyStartSector = 0;
-        string? verifySkipReason = null;
-        var truncated = false;
-
-        Report(progress, displayName, 30, FlashLogText.Format("Flash_Progress_EdlSendingProgram", displayName));
-        using var stream = File.OpenRead(sourceFile);
-        if (entry.IsSparse || IsAndroidSparseImage(stream))
-        {
-            verifySkipReason = "the image was programmed through the Android sparse path";
-            if (entry.FileSectorOffset != 0)
-            {
-                throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_SparseOffset"));
-            }
-
-            stream.Position = 0;
-            var geometry = await firehose.GetStorageGeometryAsync(entry.PhysicalPartitionNumber, ct).ConfigureAwait(false);
-            if (geometry.SectorSize != sectorSize)
-            {
-                throw new InvalidDataException(FlashLogText.Get("Flash_Exception_DeviceSectorSize"));
-            }
-
-            var resolvedStart = geometry.ResolveRange(startSector, 1);
-            var maximumSectors = geometry.SectorCount - resolvedStart;
-            if (entry.NumPartitionSectors > 0)
-            {
-                geometry.ResolveRange(startSector, entry.NumPartitionSectors);
-                maximumSectors = entry.NumPartitionSectors;
-            }
-
-            var response = await firehose.ProgramSparseAsync(
-                stream, startSector, entry.Filename, entry.PhysicalPartitionNumber,
-                maximumSectors, ct).ConfigureAwait(false);
-            if (!response.IsAck)
-            {
-                throw new InvalidOperationException(FlashLogText.Format("Flash_Exception_EdlSparseFailed", displayName,
-                EdlFailureText.Describe(response)));
-            }
-        }
-        else
-        {
-            var sourceOffset = checked(entry.FileSectorOffset * sectorSize);
-            if (sourceOffset < 0 || sourceOffset >= stream.Length)
-            {
-                throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_SourceOffset"));
-            }
-
-            stream.Position = sourceOffset;
-            var lengthFromOffset = stream.Length - stream.Position;
-            var numSectors = FlashProgramLength.ResolveSectors(lengthFromOffset, entry.NumPartitionSectors, sectorSize);
-            if (numSectors <= 0)
-            {
-                throw new InvalidOperationException(FlashLogText.Format("Flash_Exception_EmptyImage", displayName));
-            }
-
-            truncated = FlashProgramLength.IsTruncatedByDeclaration(lengthFromOffset, entry.NumPartitionSectors, sectorSize);
-
-            var geometry = await firehose.GetStorageGeometryAsync(entry.PhysicalPartitionNumber, ct).ConfigureAwait(false);
-            if (geometry.SectorSize != sectorSize)
-            {
-                throw new InvalidDataException(FlashLogText.Get("Flash_Exception_DeviceSectorSize"));
-            }
-
-            var resolvedStart = geometry.ResolveRange(startSector, numSectors);
-            var response = await firehose.ProgramAsync(
-                stream, startSector, numSectors, entry.Filename, entry.PhysicalPartitionNumber, ct).ConfigureAwait(false);
-            if (!response.IsAck)
-            {
-                throw new InvalidOperationException(FlashLogText.Format("Flash_Exception_EdlProgramFailed", displayName,
-                    EdlFailureText.Describe(response)));
-            }
-
-            if (sourceOffset != 0)
-            {
-                verifySkipReason = "the entry programs from a non-zero file_sector_offset, so the device range does not start at the source file's first byte";
-            }
-            else if (checked(numSectors * sectorSize) > stream.Length)
-            {
-                verifySkipReason = "the final sector is zero-filled past the last image byte";
-            }
-            else if (checked(numSectors * sectorSize) < stream.Length)
-            {
-                verifySkipReason = "the image is longer than the programmed range";
-            }
-            else
-            {
-                verifyNumSectors = numSectors;
-                verifyStartSector = resolvedStart;
-            }
-        }
-
-        var summary = $"EDL partition '{displayName}' flashed via Firehose program.";
-        if (truncated)
-        {
-            summary += FlashLogText.Format("Flash_Progress_TruncatedNote", entry.NumPartitionSectors);
-        }
-
-        if (verify)
-        {
-            if (verifyNumSectors is null)
-            {
-                summary += FlashLogText.Format("Flash_Progress_VerifySkipped", verifySkipReason);
-            }
-            else
-            {
-                Report(progress, displayName, 90, FlashLogText.Format("Flash_Progress_VerifyingReadBack", displayName));
-                try
-                {
-                    using var verificationStream = File.OpenRead(sourceFile);
-                    await firehose.VerifyProgramAsync(
-                        verificationStream, verifyStartSector, verifyNumSectors.Value,
-                        entry.Filename, entry.PhysicalPartitionNumber, ct).ConfigureAwait(false);
-                    summary += FlashLogText.Get("Flash_Progress_VerifyPassed");
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    LogService.Instance.Write(LogLevel.Warn, "FlashService",
-                        $"EDL read-back verification failed for '{displayName}': {ex.Message}");
-                    Report(progress, displayName, 100, FlashLogText.Format("Flash_Progress_EdlReadBackMismatch", displayName));
-                    return new FlashResult
-                    {
-                        Success = false,
-                        Summary = FlashLogText.Format("Flash_Result_EdlReadBackFailed", displayName,
-                            FlashLogText.Detail(ex.Message))
-                    };
-                }
-            }
-        }
-
-        Report(progress, displayName, 100, FlashLogText.Format("Flash_Progress_EdlPartitionDone", displayName));
-        return new FlashResult
-        {
-            Success = true,
-            Summary = summary
-        };
+        var outcome = await RunMappedResultAsync(
+            () => FlashServiceOperations.FlashPartitionAsync(firehose, entry, imageDir, ProgressRelay(progress), ct,
+                verify),
+            DisplayNameOf(entry), null).ConfigureAwait(false);
+        return ComposeEdlResult(entry, outcome);
     }
 
     /// <summary>
@@ -942,13 +785,7 @@ public sealed class FlashService : IFlashService
         var imageDir = Path.GetDirectoryName(Path.GetFullPath(imagePath)) ?? string.Empty;
         return await App.DeviceMonitor.RunRkdlAsync<FlashResult>(device.Endpoint, async rkdl =>
         {
-            var token = ct;
-            if (rkdl.IsMaskromMode)
-            {
-                throw new InvalidOperationException(
-                    FlashLogText.Get("Flash_Exception_RkMaskRom"));
-            }
-
+            RequireRkdlLoaderStage(rkdl);
             var tablePath = parameterPath is { Length: > 0 } provided && File.Exists(provided)
                 ? provided
                 : FindParameterFile(imageDir);
@@ -965,8 +802,7 @@ public sealed class FlashService : IFlashService
             {
                 Report(progress, partition, 15,
                     FlashLogText.Format("Flash_Progress_RkdlParmWriting", RockchipParmContainer.FirmwareParameterStartLba));
-                return await Task.Run(
-                    () => FlashRkdlParameter(rkdl, imagePath, progress, token), token).ConfigureAwait(false);
+                return await FlashRkdlParameterAsync(rkdl, imagePath, progress, ct).ConfigureAwait(false);
             }
 
             var target = partitions.FirstOrDefault(p =>
@@ -982,7 +818,7 @@ public sealed class FlashService : IFlashService
 
             Report(progress, partition, 15, FlashLogText.Format("Flash_Progress_RkdlWritingTo",
                 Path.GetFileName(imagePath), target.Name, target.OffsetSectors));
-            var result = await Task.Run(() => FlashRkdlPartition(rkdl, target, imagePath, progress, token), token).ConfigureAwait(false);
+            var result = await FlashRkdlPartitionAsync(rkdl, target, imagePath, progress, ct).ConfigureAwait(false);
             if (!verify || !result.Success)
             {
                 return result;
@@ -997,15 +833,11 @@ public sealed class FlashService : IFlashService
 
             Report(progress, target.Name, 100,
                 FlashLogText.Format("Flash_Progress_VerifyingReadBackAtLba", target.Name, target.OffsetSectors));
-            try
+            var readBack = await FlashServiceOperations.VerifyPartitionAsync(rkdl, target.OffsetSectors, imagePath,
+                imageLength, ct).ConfigureAwait(false);
+            switch (readBack.Status)
             {
-                var matches = await Task.Run(async () =>
-                {
-                    using var readback = new RkdlReadbackStream(rkdl, target.OffsetSectors, imageLength);
-                    return await CompareReadbackAsync(imagePath, readback, imageLength, token).ConfigureAwait(false);
-                }, token).ConfigureAwait(false);
-                if (!matches)
-                {
+                case FlashReadBackStatus.Mismatched:
                     LogService.Instance.Write(LogLevel.Warn, "FlashService",
                         $"RKDL read-back verification mismatch for '{target.Name}' at LBA 0x{target.OffsetSectors:X}.");
                     return new FlashResult
@@ -1013,20 +845,18 @@ public sealed class FlashService : IFlashService
                         Success = false,
                         Summary = FlashLogText.Format("Flash_Result_RkdlReadBackMismatch", imageLength, target.Name)
                     };
-                }
-
-                result.Summary += FlashLogText.Get("Flash_Progress_VerifyPassed");
-                return result;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogService.Instance.Write(LogLevel.Warn, "FlashService",
-                    $"RKDL read-back verification could not complete for '{target.Name}': {ex.Message}");
-                return new FlashResult
-                {
-                    Success = false,
-                    Summary = FlashLogText.Format("Flash_Result_RkdlReadBackFailed", target.Name, FlashLogText.Detail(ex.Message))
-                };
+                case FlashReadBackStatus.Failed:
+                    LogService.Instance.Write(LogLevel.Warn, "FlashService",
+                        $"RKDL read-back verification could not complete for '{target.Name}': {readBack.Diagnostic}");
+                    return new FlashResult
+                    {
+                        Success = false,
+                        Summary = FlashLogText.Format("Flash_Result_RkdlReadBackFailed", target.Name,
+                            FlashLogText.Detail(readBack.Diagnostic))
+                    };
+                default:
+                    result.Summary += FlashLogText.Get("Flash_Progress_VerifyPassed");
+                    return result;
             }
         }, ct).ConfigureAwait(false);
     }
@@ -1094,82 +924,19 @@ public sealed class FlashService : IFlashService
         var medium = mediumIndex >= 0 ? RkdlStorage.Names[mediumIndex] : "current";
         Report(progress, partition, 0, FlashLogText.Format("Flash_Progress_RkdlLbaWriting",
             Path.GetFileName(imagePath), address, medium));
-        return await App.DeviceMonitor.RunRkdlAsync(device.Endpoint, async rkdl =>
+        var written = await RunMappedResultAsync(
+            () => App.DeviceMonitor.RunRkdlAsync(device.Endpoint, rkdl =>
+                FlashServiceOperations.WriteAtLbaAsync(rkdl, partition, address, imagePath, storageId,
+                    ProgressRelay(progress, Path.GetFileName(imagePath), address, medium), ct), ct),
+            partition, medium).ConfigureAwait(false);
+        Report(progress, partition, 100,
+            FlashLogText.Format("Flash_Progress_RkdlWroteAtLba", written, address, medium));
+        return new FlashResult
         {
-            if (rkdl.IsMaskromMode)
-            {
-                throw new InvalidOperationException(
-                    FlashLogText.Get("Flash_Exception_RkMaskRom"));
-            }
-
-            if (storageId is { } target)
-            {
-                Report(progress, partition, 0, FlashLogText.Format("Flash_Progress_RkdlSwitchingMedium", medium));
-                rkdl.ChangeStorage((byte)target);
-                var mask = rkdl.ReadStorageMask();
-                if (RkdlStorage.IndexOfMask(mask) != mediumIndex)
-                {
-                    throw new InvalidOperationException(
-                        FlashLogText.Format("Flash_Exception_RkStorageSwitch", RkdlStorage.DescribeMask(mask), medium));
-                }
-            }
-
-            await using var stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                128 * 1024, FileOptions.SequentialScan);
-            var sectors = (length + RkdlConstants.SectorSize - 1) / RkdlConstants.SectorSize;
-            if (NeedsEraseBeforeWrite(storageId))
-            {
-                var blockSectors = Math.Max((int)rkdl.ReadFlashInfo().BlockSizeSectors, 1);
-                var firstBlock = (uint)(address / blockSectors);
-                var blockCount = (uint)(((address % blockSectors) + sectors + blockSectors - 1) / blockSectors);
-                Report(progress, partition, 0,
-                    FlashLogText.Format("Flash_Progress_RkdlErasingBlocks", blockCount, firstBlock, medium));
-                var badBlocks = rkdl.EraseBlocks(firstBlock, blockCount, force: true);
-                if (badBlocks > 0)
-                {
-                    Report(progress, partition, 0,
-                        FlashLogText.Format("Flash_Progress_RkdlBadBlocks", badBlocks, medium));
-                }
-            }
-
-            var written = await Task.Run(
-                () => rkdl.WriteLBA(address, stream, length,
-                    new Progress<long>(done => Report(progress, partition,
-                        (int)Math.Clamp(done * 100 / length, 0, 100),
-                        FlashLogText.Format("Flash_Progress_RkdlLbaWriting",
-                            Path.GetFileName(imagePath), address, medium))),
-                    ct),
-                ct).ConfigureAwait(false);
-            Report(progress, partition, 100, FlashLogText.Format("Flash_Progress_RkdlWroteAtLba", written, address, medium));
-            return new FlashResult
-            {
-                Success = true,
-                Summary = FlashLogText.Format("Flash_Result_RkdlWroteLba",
-                    written, Path.GetFileName(imagePath), address, medium)
-            };
-        }, ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Whether a medium only accepts data after its blocks were erased: SPI NOR, SPI NAND and the generic flash
-    /// selection are block-erased before a forced-address write, while eMMC, SD and the RAM-like media overwrite in
-    /// place.
-    /// <para>某介质是否必须先擦除块才能写入：SPI NOR、SPI NAND 与通用 flash 选择在按地址写入前先按块擦除，eMMC、
-    /// SD 与内存类介质则原地覆盖。</para>
-    /// </summary>
-    /// <param name="storageId">Protocol storage identifier, or <see langword="null"/> when the caller kept the
-    /// current medium.<para>协议存储标识；调用方沿用当前介质时为 <see langword="null"/>。</para></param>
-    /// <returns><see langword="true"/> when the write needs the target blocks erased first.
-    /// <para>写入前需要先擦除目标块时为 <see langword="true"/>。</para></returns>
-    private static bool NeedsEraseBeforeWrite(int? storageId)
-    {
-        if (storageId is not { } id)
-        {
-            return false;
-        }
-
-        var index = Array.IndexOf(RkdlStorage.WireBits, (byte)id);
-        return index >= 0 && RkdlStorage.Names[index] is "FLASH" or "SPINAND" or "SPINOR";
+            Success = true,
+            Summary = FlashLogText.Format("Flash_Result_RkdlWroteLba",
+                written, Path.GetFileName(imagePath), address, medium)
+        };
     }
 
     /// <summary>
@@ -1204,87 +971,32 @@ public sealed class FlashService : IFlashService
                 FlashLogText.Format("Flash_Exception_RkPartitionMissing", partition,
                     string.Join(", ", partitions.Select(p => p.Name))));
         }
-        return await App.DeviceMonitor.RunRkdlAsync(device.Endpoint, rkdl =>
+        return await App.DeviceMonitor.RunRkdlAsync(device.Endpoint, async rkdl =>
         {
-            if (rkdl.IsMaskromMode)
-            {
-                throw new InvalidOperationException(
-                    FlashLogText.Get("Flash_Exception_RkMaskRom"));
-            }
-
             if (target is null)
             {
-                rkdl.EraseLbaRange(RockchipParmContainer.FirmwareParameterStartLba,
-                    RockchipParmContainer.MaxParameterSectors, null, ct);
-                return Task.FromResult(new FlashResult
+                await RunMappedAsync(
+                    () => FlashServiceOperations.EraseLbaRangeAsync(rkdl,
+                        RockchipParmContainer.FirmwareParameterStartLba, RockchipParmContainer.MaxParameterSectors, ct),
+                    partition, null).ConfigureAwait(false);
+                return new FlashResult
                 {
                     Success = true,
                     Summary = FlashLogText.Format("Flash_Result_RkdlErasedParameterWindow",
                         RockchipParmContainer.FirmwareParameterStartLba, RockchipParmContainer.MaxParameterSectors)
-                });
+                };
             }
 
-            rkdl.EraseLbaRange(target.OffsetSectors, target.SizeSectors, null, ct);
-            return Task.FromResult(new FlashResult
+            await RunMappedAsync(
+                () => FlashServiceOperations.EraseLbaRangeAsync(rkdl, target.OffsetSectors, target.SizeSectors, ct),
+                partition, null).ConfigureAwait(false);
+            return new FlashResult
             {
                 Success = true,
                 Summary = FlashLogText.Format("Flash_Result_RkdlErasedPartition",
                     target.Name, target.OffsetSectors, target.SizeSectors)
-            });
+            };
         }, ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// RKDL single-partition write core: writes the image to the partition LBA with
-    /// <see cref="RkdlSession.WriteLBA"/>.
-    /// <para>RKDL 单分区写入核心：用 <see cref="RkdlSession.WriteLBA"/> 把镜像写入分区 LBA。</para>
-    /// </summary>
-    /// <param name="session">An open RKDL session. <para>已打开的 RKDL 会话。</para></param>
-    /// <param name="partitionInfo">The target partition entry from the Rockchip parameter table. <para>Rockchip parameter 分区表中的目标分区条目。</para></param>
-    /// <param name="imagePath">Full path of the image file. <para>镜像文件完整路径。</para></param>
-    /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>The flash result. <para>刷写结果。</para></returns>
-    /// <exception cref="InvalidOperationException">The image needs more 512-byte sectors than
-    /// <see cref="RockchipPartition.SizeSectors"/> declares, so nothing is written.
-    /// <para>镜像所需的 512 字节扇区数超过 <see cref="RockchipPartition.SizeSectors"/> 声明的容量，
-    /// 因此不写入任何数据。</para></exception>
-    public static FlashResult FlashRkdlPartition(
-        RkdlSession session, RockchipPartition partitionInfo, string imagePath,
-        IProgress<FlashProgress>? progress, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(partitionInfo);
-        if (!File.Exists(imagePath))
-        {
-            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_ImageFileMissing", imagePath), imagePath);
-        }
-
-        using var stream = File.OpenRead(imagePath);
-        var totalBytes = stream.Length;
-        var requiredSectors = totalBytes <= 0 ? 0 : ((totalBytes - 1) / RkdlConstants.SectorSize) + 1;
-        if (requiredSectors > partitionInfo.SizeSectors)
-        {
-            throw new InvalidOperationException(
-                FlashLogText.Format("Flash_Exception_RkImageTooLarge", Path.GetFileName(imagePath), requiredSectors,
-                totalBytes, partitionInfo.SizeSectors, partitionInfo.Name));
-        }
-
-        Report(progress, partitionInfo.Name, 40,
-            FlashLogText.Format("Flash_Progress_RkdlWriteLbaAt", partitionInfo.OffsetSectors));
-        var byteProgress = new Progress<long>(written =>
-            Report(progress, partitionInfo.Name,
-                totalBytes > 0 ? 40 + (int)Math.Min(60, written * 60L / totalBytes) : 40,
-                FlashLogText.Get("Flash_Progress_RkdlWriteLba")));
-        var written = session.WriteLBA(partitionInfo.OffsetSectors, stream, totalBytes, byteProgress, ct);
-        Report(progress, partitionInfo.Name, 100,
-            FlashLogText.Format("Flash_Progress_RkdlPartitionDone", partitionInfo.Name));
-        return new FlashResult
-        {
-            Success = true,
-            Summary = FlashLogText.Format("Flash_Result_RkdlWrotePartition",
-                written, partitionInfo.Name, partitionInfo.OffsetSectors)
-        };
     }
 
     /// <summary>
@@ -1308,14 +1020,17 @@ public sealed class FlashService : IFlashService
         {
             if (IsSideloadTarget(partition, imagePath))
             {
-                Report(progress, partition, 5, FlashLogText.Get("Flash_Progress_SideloadReboot"));
-                RebootToSideload(adb);
-                await WaitForSideloadReconnectAsync(adb, ct).ConfigureAwait(false);
-                await PushSideloadFileAsync(adb, imagePath, progress, ct).ConfigureAwait(false);
+                await RunMappedAsync(
+                    () => FlashServiceOperations.SideloadAsync(adb, imagePath,
+                        ProgressRelay(progress, Path.GetFileName(imagePath)), ct),
+                    partition, null).ConfigureAwait(false);
             }
             else
             {
-                await InstallOnlineAsync(adb, imagePath, progress, ct).ConfigureAwait(false);
+                await RunMappedAsync(
+                    () => FlashServiceOperations.InstallOnlineAsync(adb, imagePath,
+                        ProgressRelay(progress, Path.GetFileName(imagePath)), ct),
+                    partition, null).ConfigureAwait(false);
             }
 
             Report(progress, partition, 100, FlashLogText.Get("Flash_Progress_AdbDone"));
@@ -1340,110 +1055,345 @@ public sealed class FlashService : IFlashService
            || string.Equals(Path.GetExtension(imagePath), ".zip", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Reboots the device into sideload mode via the ADB device services
-    /// (<c>reboot:sideload</c>).
-    /// <para>通过 ADB 设备服务重启设备进入 sideload 模式（<c>reboot:sideload</c>）。</para>
+    /// Wraps the host flash progress reporter so the stage entries a Comm operation reports become the localized status
+    /// text the page shows, or returns <see langword="null"/> when no reporter was supplied.
+    /// <para>包装宿主刷写进度报告器，把 Comm 操作上报的阶段条目转成页面展示的本地化状态文本；未提供报告器时返回
+    /// <see langword="null"/>。</para>
     /// </summary>
-    /// <param name="session">A connected ADB session. <para>已连接的 ADB 会话。</para></param>
-    public static void RebootToSideload(IAdbDeviceSession session)
+    /// <param name="progress">The host reporter, which may be null. <para>宿主报告器，可为 null。</para></param>
+    /// <param name="fileName">File name the ADB push and RKDL write entries render.
+    /// <para>ADB 推送与 RKDL 写入条目渲染的文件名。</para></param>
+    /// <param name="address">Address the RKDL forced-address and parameter entries render.
+    /// <para>RKDL 按地址写入与 parameter 条目渲染的地址。</para></param>
+    /// <param name="medium">Storage medium name the RKDL entries render.
+    /// <para>RKDL 条目渲染的存储介质名。</para></param>
+    /// <returns>The relay, or null when no reporter was supplied.
+    /// <para>中继；未提供报告器时为 null。</para></returns>
+    private static IProgress<FlashServiceProgress>? ProgressRelay(IProgress<FlashProgress>? progress,
+        string fileName = "", long address = 0, string medium = "")
     {
-        ArgumentNullException.ThrowIfNull(session);
-        session.CreateDeviceServices().Reboot("sideload");
-    }
-
-    /// <summary>
-    /// Streams the OTA to the sideload device node (<c>/sideload/package.zip</c>).
-    /// <para>流式推送 OTA 到 sideload 设备节点（<c>/sideload/package.zip</c>）。</para>
-    /// </summary>
-    /// <param name="session">An ADB session connected to sideload mode. <para>已连接到 sideload 模式的 ADB 会话。</para></param>
-    /// <param name="imagePath">The OTA image path. <para>OTA 镜像路径。</para></param>
-    /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    public static async Task PushSideloadFileAsync(IAdbDeviceSession session, string imagePath, IProgress<FlashProgress>? progress, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        if (!File.Exists(imagePath))
-        {
-            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_OtaMissing", imagePath), imagePath);
-        }
-
-        await using var sync = session.CreateSyncClient();
-        await using var fs = File.OpenRead(imagePath);
-        var totalBytes = fs.Length;
-        await using var reporting = new ProgressReportingStream(fs, totalBytes, written =>
-            Report(progress, "sideload", totalBytes > 0 ? (int)Math.Min(100, written * 100L / totalBytes) : 0,
-                FlashLogText.Get("Flash_Progress_SideloadPushing")));
-        await sync.PushStreamAsync(reporting, SideloadRemotePath, cancellationToken: ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Online install: pushes the image to <c>/data/local/tmp</c> and runs <c>pm install -r</c> for
-    /// an APK, or the recovery <c>apply update</c> command otherwise.
-    /// <para>在线安装：把镜像推送到 <c>/data/local/tmp</c>，APK 执行 <c>pm install -r</c>，其余走 recovery 的 <c>apply update</c>。</para>
-    /// </summary>
-    /// <param name="session">A connected ADB session. <para>已连接的 ADB 会话。</para></param>
-    /// <param name="imagePath">The image path to install. <para>待安装镜像路径。</para></param>
-    /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    public static async Task InstallOnlineAsync(IAdbDeviceSession session, string imagePath, IProgress<FlashProgress>? progress, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ct.ThrowIfCancellationRequested();
-        if (!File.Exists(imagePath))
-        {
-            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_ImageMissing", imagePath), imagePath);
-        }
-
-        var fileName = Path.GetFileName(imagePath);
-        var remotePath = "/data/local/tmp/" + fileName;
-        Report(progress, "adb", 30, FlashLogText.Format("Flash_Progress_PushingToTemp", fileName));
-        await using (var sync = session.CreateSyncClient())
-        {
-            await sync.PushAsync(imagePath, remotePath, cancellationToken: ct).ConfigureAwait(false);
-        }
-
-        var isApk = string.Equals(Path.GetExtension(fileName), ".apk", StringComparison.OrdinalIgnoreCase);
-        var command = isApk
-            ? $"pm install -r \"{remotePath}\""
-            : $"apply update \"{remotePath}\"";
-        Report(progress, "adb", 70, FlashLogText.Format("Flash_Progress_RunningCommand", command));
-        var result = await session.ExecuteCommandAsync(command, ct).ConfigureAwait(false);
-        if (result.ExitCode != 0)
-        {
-            var stderr = Encoding.UTF8.GetString(result.Stderr).Trim();
-            throw new InvalidOperationException(
-                FlashLogText.Format("Flash_Exception_AdbInstallFailed", result.ExitCode, stderr));
-        }
-    }
-
-    /// <summary>
-    /// Waits for the device to reappear in sideload mode and reconnect (up to ~30 s).
-    /// <para>等待设备在 sideload 模式下重新出现并重新连接（最多约 30 秒）。</para>
-    /// </summary>
-    /// <param name="session">The ADB session to reconnect. <para>待重连的 ADB 会话。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    private static async Task WaitForSideloadReconnectAsync(IAdbDeviceSession session, CancellationToken ct)
-    {
-        for (var attempt = 0; attempt < 30; attempt++)
-        {
-            ct.ThrowIfCancellationRequested();
-            try
+        return progress is null
+            ? null
+            : new FlashServiceProgressRelay(value =>
             {
-                await session.ConnectAsync(ct).ConfigureAwait(false);
-                if (session.IsConnected && (session.UsesServer || session.PeerVersion > 0))
+                var status = DescribeCommProgress(value, fileName, address, medium);
+                if (status is not null)
                 {
-                    return;
+                    Report(progress, value.Partition, value.Percent, status);
                 }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-            }
+            });
+    }
 
-            await Task.Delay(1000, ct).ConfigureAwait(false);
+    /// <summary>
+    /// Renders the localized status text for one Comm stage entry, or null for a stage this call site does not show.
+    /// <para>为一条 Comm 阶段条目渲染本地化状态文本；该调用点不展示的阶段返回 null。</para>
+    /// </summary>
+    /// <param name="value">The stage entry Comm reported. <para>Comm 上报的阶段条目。</para></param>
+    /// <param name="fileName">File name the entry renders. <para>条目渲染的文件名。</para></param>
+    /// <param name="address">Address the entry renders. <para>条目渲染的地址。</para></param>
+    /// <param name="medium">Storage medium name the entry renders. <para>条目渲染的存储介质名。</para></param>
+    /// <returns>The localized status text, or null. <para>本地化状态文本；或为 null。</para></returns>
+    private static string? DescribeCommProgress(FlashServiceProgress value, string fileName, long address,
+        string medium) => value.Stage switch
+        {
+            FlashServiceStage.SideloadReboot => FlashLogText.Get("Flash_Progress_SideloadReboot"),
+            FlashServiceStage.SideloadProgress => FlashLogText.Get("Flash_Progress_SideloadPushing"),
+            FlashServiceStage.SideloadDone => FlashLogText.Get("Flash_Progress_SideloadDone"),
+            FlashServiceStage.AdbPush => FlashLogText.Format("Flash_Progress_PushingToTemp", fileName),
+            FlashServiceStage.AdbCommand => FlashLogText.Format("Flash_Progress_RunningCommand", value.Detail),
+            FlashServiceStage.EdlPartitionStart => FlashLogText.Format("Flash_Progress_EdlSinglePartition", value.Partition),
+            FlashServiceStage.EdlProgramStart => FlashLogText.Format("Flash_Progress_EdlSendingProgram", value.Partition),
+            FlashServiceStage.EdlVerify => FlashLogText.Format("Flash_Progress_VerifyingReadBack", value.Partition),
+            FlashServiceStage.EdlVerifyMismatch => FlashLogText.Format("Flash_Progress_EdlReadBackMismatch", value.Partition),
+            FlashServiceStage.EdlPartitionDone => FlashLogText.Format("Flash_Progress_EdlPartitionDone", value.Partition),
+            FlashServiceStage.RkdlParameterWrite => FlashLogText.Get("Flash_Progress_ParmWriting"),
+            FlashServiceStage.RkdlParameterWritten => FlashLogText.Format("Flash_Progress_ParmWritten", address),
+            FlashServiceStage.RkdlPartitionProgress => FlashLogText.Get("Flash_Progress_RkdlWriteLba"),
+            FlashServiceStage.RkdlStorageSwitch => FlashLogText.Format("Flash_Progress_RkdlSwitchingMedium", medium),
+            FlashServiceStage.RkdlErase => FlashLogText.Format("Flash_Progress_RkdlErasingBlocks", value.Completed,
+                value.Total, medium),
+            FlashServiceStage.RkdlBadBlocks => FlashLogText.Format("Flash_Progress_RkdlBadBlocks", value.Completed,
+                medium),
+            FlashServiceStage.RkdlLbaProgress => FlashLogText.Format("Flash_Progress_RkdlLbaWriting", fileName, address,
+                medium),
+            _ => null,
+        };
+
+    /// <summary>
+    /// Turns a refusal Comm reported into the localized exception the page has always shown for that failure.
+    /// <para>把 Comm 上报的拒绝转成页面此前一直展示的本地化异常。</para>
+    /// </summary>
+    /// <param name="failure">The refusal Comm reported. <para>Comm 上报的拒绝。</para></param>
+    /// <param name="displayName">Partition or entry name the message renders, when the failure names one.
+    /// <para>消息渲染的分区或条目名，失败涉及该名称时才使用。</para></param>
+    /// <param name="medium">Storage medium name the message renders, when the failure names one.
+    /// <para>消息渲染的存储介质名，失败涉及该名称时才使用。</para></param>
+    /// <returns>The localized exception to throw. <para>要抛出的本地化异常。</para></returns>
+    private static Exception MapFailure(FlashServiceOperationException failure, string? displayName, string? medium)
+        => failure.Failure switch
+        {
+            FlashServiceFailure.EntryNamesNoImage => new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_EdlEntryNoImage", displayName), failure),
+            FlashServiceFailure.ImageMissing => new FileNotFoundException(
+                FlashLogText.Format("Flash_Exception_EdlImageMissing", displayName, failure.Diagnostic),
+                failure.Diagnostic),
+            FlashServiceFailure.SectorSizeRequired => new InvalidOperationException(
+                FlashLogText.Get("Flash_Exception_SectorSizeRequired"), failure),
+            FlashServiceFailure.SectorSizeMismatch => new InvalidDataException(
+                FlashLogText.Get("Flash_Exception_SectorSizeMismatch"), failure),
+            FlashServiceFailure.SparseOffset => new InvalidOperationException(
+                FlashLogText.Get("Flash_Exception_SparseOffset"), failure),
+            FlashServiceFailure.SourceOffset => new InvalidOperationException(
+                FlashLogText.Get("Flash_Exception_SourceOffset"), failure),
+            FlashServiceFailure.EmptyImage => new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_EmptyImage", displayName), failure),
+            FlashServiceFailure.DeviceSectorSize => new InvalidDataException(
+                FlashLogText.Get("Flash_Exception_DeviceSectorSize"), failure),
+            FlashServiceFailure.SparseProgramRejected => new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_EdlSparseFailed", displayName, failure.Diagnostic), failure),
+            FlashServiceFailure.ProgramRejected => new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_EdlProgramFailed", displayName, failure.Diagnostic), failure),
+            FlashServiceFailure.NoFirehose => new InvalidOperationException(
+                FlashLogText.Get("Flash_Exception_NoFirehose"), failure),
+            FlashServiceFailure.SideloadReconnect => new InvalidOperationException(
+                FlashLogText.Get("Flash_Exception_SideloadMissing"), failure),
+            FlashServiceFailure.DeviceCommandRejected => new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_AdbInstallFailed", failure.Code, failure.Diagnostic), failure),
+            FlashServiceFailure.Maskrom => new InvalidOperationException(
+                FlashLogText.Get("Flash_Exception_RkMaskRom"), failure),
+            FlashServiceFailure.StorageSwitch => new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_RkStorageSwitch", failure.Diagnostic, medium), failure),
+            _ => failure,
+        };
+
+    /// <summary>
+    /// Runs one Comm operation, translating a refusal into the localized exception the page shows.
+    /// <para>运行一次 Comm 操作，并把拒绝转成页面展示的本地化异常。</para>
+    /// </summary>
+    /// <param name="operation">The Comm operation to run. <para>要运行的 Comm 操作。</para></param>
+    /// <param name="displayName">Partition or entry name a failure message renders.
+    /// <para>失败消息渲染的分区或条目名。</para></param>
+    /// <param name="medium">Storage medium name a failure message renders.
+    /// <para>失败消息渲染的存储介质名。</para></param>
+    /// <returns>A task completing with the operation. <para>随该操作完成的任务。</para></returns>
+    private static async Task RunMappedAsync(Func<Task> operation, string? displayName, string? medium)
+    {
+        try
+        {
+            await operation().ConfigureAwait(false);
+        }
+        catch (FlashServiceOperationException failure)
+        {
+            throw MapFailure(failure, displayName, medium);
+        }
+    }
+
+    /// <summary>
+    /// Runs one Comm operation and returns its value, translating a refusal into the localized exception the page shows.
+    /// <para>运行一次 Comm 操作并返回其取值，同时把拒绝转成页面展示的本地化异常。</para>
+    /// </summary>
+    /// <typeparam name="T">The value the operation returns. <para>操作返回的取值类型。</para></typeparam>
+    /// <param name="operation">The Comm operation to run. <para>要运行的 Comm 操作。</para></param>
+    /// <param name="displayName">Partition or entry name a failure message renders.
+    /// <para>失败消息渲染的分区或条目名。</para></param>
+    /// <param name="medium">Storage medium name a failure message renders.
+    /// <para>失败消息渲染的存储介质名。</para></param>
+    /// <returns>The operation result. <para>操作结果。</para></returns>
+    private static async Task<T> RunMappedResultAsync<T>(Func<Task<T>> operation, string? displayName,
+        string? medium)
+    {
+        try
+        {
+            return await operation().ConfigureAwait(false);
+        }
+        catch (FlashServiceOperationException failure)
+        {
+            throw MapFailure(failure, displayName, medium);
+        }
+    }
+
+    /// <summary>
+    /// Refuses the RKDL work before any lookup runs when the descriptor proves the device still sits in mask ROM.
+    /// <para>描述符证实设备仍处于 mask ROM 时，在任何查找之前拒绝 RKDL 工作。</para>
+    /// </summary>
+    /// <param name="session">The session the work would run on. <para>工作将执行的会话。</para></param>
+    /// <exception cref="InvalidOperationException">The device is proven to be in mask ROM.
+    /// <para>设备被证实处于 mask ROM。</para></exception>
+    private static void RequireRkdlLoaderStage(RkdlSession session)
+    {
+        try
+        {
+            FlashServiceOperations.EnsureLoaderStage(session);
+        }
+        catch (FlashServiceOperationException failure)
+        {
+            throw MapFailure(failure, null, null);
+        }
+    }
+
+    /// <summary>
+    /// Gets the name an EDL rawprogram entry is shown under.
+    /// <para>获取 EDL rawprogram 条目展示用的名称。</para>
+    /// </summary>
+    /// <param name="entry">The manifest entry. <para>清单条目。</para></param>
+    /// <returns>The label when one is declared, otherwise the file name.
+    /// <para>已声明标签时为标签，否则为文件名。</para></returns>
+    private static string DisplayNameOf(RawProgramEntry entry)
+        => string.IsNullOrEmpty(entry.Label) ? entry.Filename : entry.Label;
+
+    /// <summary>
+    /// Builds the host result for one EDL manifest-entry program from the outcome Comm reported.
+    /// <para>按 Comm 上报的结果为一次 EDL 清单条目编程构建宿主结果。</para>
+    /// </summary>
+    /// <param name="entry">The manifest entry that was programmed. <para>已编程的清单条目。</para></param>
+    /// <param name="outcome">What the program and its read-back left behind.
+    /// <para>编程及其回读留下的结果。</para></param>
+    /// <returns>The flash result, a failure when the read-back disagreed.
+    /// <para>刷写结果；回读不一致时为失败。</para></returns>
+    private static FlashResult ComposeEdlResult(RawProgramEntry entry, EdlPartitionProgramOutcome outcome)
+    {
+        var displayName = DisplayNameOf(entry);
+        var summary = $"EDL partition '{displayName}' flashed via Firehose program.";
+        if (outcome.TruncatedByDeclaration)
+        {
+            summary += FlashLogText.Format("Flash_Progress_TruncatedNote", entry.NumPartitionSectors);
         }
 
-        throw new InvalidOperationException(
-            FlashLogText.Get("Flash_Exception_SideloadMissing"));
+        switch (outcome.ReadBack)
+        {
+            case FlashReadBackStatus.Skipped:
+                summary += FlashLogText.Format("Flash_Progress_VerifySkipped", outcome.SkipReason);
+                break;
+            case FlashReadBackStatus.Passed:
+                summary += FlashLogText.Get("Flash_Progress_VerifyPassed");
+                break;
+            case FlashReadBackStatus.Failed:
+                LogService.Instance.Write(LogLevel.Warn, "FlashService",
+                    $"EDL read-back verification failed for '{displayName}': {outcome.Diagnostic}");
+                return new FlashResult
+                {
+                    Success = false,
+                    Summary = FlashLogText.Format("Flash_Result_EdlReadBackFailed", displayName,
+                        FlashLogText.Detail(outcome.Diagnostic))
+                };
+        }
+
+        return new FlashResult { Success = true, Summary = summary };
+    }
+
+    /// <summary>
+    /// Writes one image at a Rockchip partition address, keeping the size guard and the summary on the host side while
+    /// Comm owns the transfer. <para>把一幅镜像写入 Rockchip 分区地址：容量校验与摘要留在宿主，传输由 Comm 持有。</para>
+    /// </summary>
+    /// <param name="session">The open RKDL session. <para>已打开的 RKDL 会话。</para></param>
+    /// <param name="partitionInfo">The target entry from the parameter table. <para>parameter 表中的目标条目。</para></param>
+    /// <param name="imagePath">Full path of the image file. <para>镜像文件完整路径。</para></param>
+    /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
+    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The flash result. <para>刷写结果。</para></returns>
+    /// <exception cref="InvalidOperationException">The image needs more 512-byte sectors than the partition declares.
+    /// <para>镜像所需的 512 字节扇区数超过分区声明的容量。</para></exception>
+    private static async Task<FlashResult> FlashRkdlPartitionAsync(
+        RkdlSession session, RockchipPartition partitionInfo, string imagePath,
+        IProgress<FlashProgress>? progress, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(partitionInfo);
+        if (!File.Exists(imagePath))
+        {
+            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_ImageFileMissing", imagePath), imagePath);
+        }
+
+        var totalBytes = new FileInfo(imagePath).Length;
+        var requiredSectors = totalBytes <= 0 ? 0 : ((totalBytes - 1) / RkdlConstants.SectorSize) + 1;
+        if (requiredSectors > partitionInfo.SizeSectors)
+        {
+            throw new InvalidOperationException(
+                FlashLogText.Format("Flash_Exception_RkImageTooLarge", Path.GetFileName(imagePath), requiredSectors,
+                    totalBytes, partitionInfo.SizeSectors, partitionInfo.Name));
+        }
+
+        Report(progress, partitionInfo.Name, 40,
+            FlashLogText.Format("Flash_Progress_RkdlWriteLbaAt", partitionInfo.OffsetSectors));
+        var written = await RunMappedResultAsync(
+            () => FlashServiceOperations.WritePartitionAsync(session, partitionInfo.Name,
+                partitionInfo.OffsetSectors, imagePath, ProgressRelay(progress), ct),
+            partitionInfo.Name, null).ConfigureAwait(false);
+        Report(progress, partitionInfo.Name, 100,
+            FlashLogText.Format("Flash_Progress_RkdlPartitionDone", partitionInfo.Name));
+        return new FlashResult
+        {
+            Success = true,
+            Summary = FlashLogText.Format("Flash_Result_RkdlWrotePartition", written, partitionInfo.Name,
+                partitionInfo.OffsetSectors)
+        };
+    }
+
+    /// <summary>
+    /// Writes the parameter table wrapped in the vendor container, keeping the container on the host side while Comm
+    /// owns the transfer. <para>把以厂商容器封装的 parameter 表写入设备：容器留在宿主，传输由 Comm 持有。</para>
+    /// </summary>
+    /// <param name="session">The open RKDL session. <para>已打开的 RKDL 会话。</para></param>
+    /// <param name="imagePath">Full path of the parameter text file. <para>parameter 文本文件完整路径。</para></param>
+    /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
+    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The flash result. <para>刷写结果。</para></returns>
+    /// <exception cref="FileNotFoundException">The parameter file is missing. <para>parameter 文件不存在。</para></exception>
+    private static async Task<FlashResult> FlashRkdlParameterAsync(
+        RkdlSession session, string imagePath, IProgress<FlashProgress>? progress, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!File.Exists(imagePath))
+        {
+            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_ParameterMissing", imagePath), imagePath);
+        }
+
+        using var stream = File.OpenRead(imagePath);
+        var payloadLength = (int)Math.Min(stream.Length,
+            RockchipParmContainer.MaxParameterSectors * RkdlConstants.SectorSize);
+        var payload = new byte[payloadLength];
+        Span<byte> payloadSpan = payload;
+        var read = 0;
+        while (read < payloadLength)
+        {
+            var chunk = stream.Read(payload, read, payloadLength - read);
+            if (chunk == 0)
+            {
+                break;
+            }
+
+            read += chunk;
+        }
+
+        var wrapped = RockchipParmContainer.Wrap(payloadSpan[..read]);
+        await RunMappedAsync(
+            () => FlashServiceOperations.WriteParameterAsync(session, "parameter",
+                RockchipParmContainer.FirmwareParameterStartLba, wrapped,
+                ProgressRelay(progress, string.Empty, RockchipParmContainer.FirmwareParameterStartLba), ct),
+            "parameter", null).ConfigureAwait(false);
+        return new FlashResult
+        {
+            Success = true,
+            Summary = FlashLogText.Format("Flash_Result_ParmWritten", wrapped.Length,
+                RockchipParmContainer.FirmwareParameterStartLba)
+        };
+    }
+
+    /// <summary>
+    /// Forwards every Comm progress entry to a callback on the reporting thread, so the localized text is produced
+    /// without the asynchronous dispatch <see cref="Progress{T}"/> performs.
+    /// <para>在触发上报的线程上把每条 Comm 进度转发给回调，使本地化文本无需经过 <see cref="Progress{T}"/> 的异步派发。</para>
+    /// </summary>
+    /// <param name="report">Callback invoked synchronously for every reported entry.
+    /// <para>每条进度都会同步调用的回调。</para></param>
+    private sealed class FlashServiceProgressRelay(Action<FlashServiceProgress> report)
+        : IProgress<FlashServiceProgress>
+    {
+        /// <summary>Forwards one entry to the callback on the calling thread.
+        /// <para>在调用线程上把一条进度转发给回调。</para>
+        /// </summary>
+        /// <param name="value">The entry to forward. <para>要转发的条目。</para></param>
+        public void Report(FlashServiceProgress value) => report(value);
     }
 
     /// <summary>
@@ -1466,22 +1416,6 @@ public sealed class FlashService : IFlashService
         if (!ProgressThrottle.ShouldReport(partition, percent, status, Environment.TickCount64)) return;
         progress?.Report(new FlashProgress(partition, percent, status));
         WeakReferenceMessenger.Default.Send(new FlashProgressMessage(partition, percent, status));
-    }
-
-    /// <summary>
-    /// Resolves the source image path of a rawprogram entry.
-    /// <para>解析 rawprogram 条目的源文件路径。</para>
-    /// </summary>
-    /// <param name="entry">The rawprogram entry. <para>rawprogram 条目。</para></param>
-    /// <param name="imageDir">The image file directory. <para>镜像文件所在目录。</para></param>
-    /// <returns>The resolved source path, or an empty string. <para>解析出的源文件路径，未找到时为空字符串。</para></returns>
-    private static string ResolveEntrySource(RawProgramEntry entry, string imageDir)
-    {
-        return !string.IsNullOrEmpty(entry.SourceFile) && File.Exists(entry.SourceFile)
-            ? entry.SourceFile
-            : string.IsNullOrEmpty(entry.Filename)
-            ? string.Empty
-            : Path.Combine(imageDir, entry.Filename);
     }
 
     /// <summary>
@@ -1547,28 +1481,6 @@ public sealed class FlashService : IFlashService
     }
 
     /// <summary>
-    /// Detects the Android sparse image magic (0xED26FF3A).
-    /// <para>检测 Android sparse 镜像魔数（0xED26FF3A）。</para>
-    /// </summary>
-    /// <param name="stream">The stream to probe at its current position. <para>在当前位置进行探测的流。</para></param>
-    /// <returns>True when the sparse magic is present. <para>命中稀疏镜像魔数时返回 true。</para></returns>
-    private static bool IsAndroidSparseImage(Stream stream)
-    {
-        var position = stream.Position;
-        try
-        {
-            Span<byte> magic = stackalloc byte[4];
-            return stream.Read(magic) == 4 &&
-                   System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(magic)
-                   == UotanStudio.Firmware.BlockImage.Sparse.SparseFormat.SparseHeaderMagic;
-        }
-        finally
-        {
-            stream.Position = position;
-        }
-    }
-
-    /// <summary>
     /// Locates a Rockchip loader file in the image directory. A declared path that no longer exists fails
     /// instead of silently substituting another loader file.
     /// <para>在镜像目录中查找 Rockchip loader 文件。已声明但缺失的路径直接失败，不会静默替换为其它 loader 文件。</para>
@@ -1630,60 +1542,6 @@ public sealed class FlashService : IFlashService
             || string.Equals(imageName, "parameter", StringComparison.OrdinalIgnoreCase)
             || string.Equals(imageNameWithoutExt, "parameter", StringComparison.OrdinalIgnoreCase)
             || string.Equals(imageName, "parameter.txt", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Writes the partition table image to the fixed parameter flash address wrapped in the vendor
-    /// <c>PARM</c> container, the way the vendor <c>PRM</c> command persists it.
-    /// <para>把分区表镜像以厂商 <c>PARM</c> 容器封装后写入固定 parameter 闪存地址，与厂商 <c>PRM</c>
-    /// 命令的持久化方式一致。</para>
-    /// </summary>
-    /// <param name="session">An open RKDL session. <para>已打开的 RKDL 会话。</para></param>
-    /// <param name="imagePath">Full path of the parameter text file. <para>parameter 文本文件完整路径。</para></param>
-    /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>The flash result. <para>刷写结果。</para></returns>
-    /// <exception cref="InvalidOperationException">The wrapped table exceeds the vendor
-    /// <see cref="RockchipParmContainer.MaxParameterSectors"/> sector cap, so nothing is written.
-    /// <para>封装后的分区表超过厂商 <see cref="RockchipParmContainer.MaxParameterSectors"/> 扇区上限，
-    /// 因此不写入任何数据。</para></exception>
-    public static FlashResult FlashRkdlParameter(
-        RkdlSession session, string imagePath, IProgress<FlashProgress>? progress, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        if (!File.Exists(imagePath))
-        {
-            throw new FileNotFoundException(FlashLogText.Format("Flash_Exception_ParameterMissing", imagePath), imagePath);
-        }
-
-        using var stream = File.OpenRead(imagePath);
-        var payloadLength = (int)Math.Min(stream.Length, RockchipParmContainer.MaxParameterSectors * RkdlConstants.SectorSize);
-        var payload = new byte[payloadLength];
-        Span<byte> payloadSpan = payload;
-        var read = 0;
-        while (read < payloadLength)
-        {
-            var chunk = stream.Read(payload, read, payloadLength - read);
-            if (chunk == 0)
-            {
-                break;
-            }
-
-            read += chunk;
-        }
-
-        var wrapped = RockchipParmContainer.Wrap(payloadSpan[..read]);
-        Report(progress, "parameter", 40, FlashLogText.Get("Flash_Progress_ParmWriting"));
-        using var wrappedStream = new MemoryStream(wrapped, writable: false);
-        session.WriteLBA(RockchipParmContainer.FirmwareParameterStartLba, wrappedStream, wrapped.Length, null, ct);
-        Report(progress, "parameter", 100, FlashLogText.Format("Flash_Progress_ParmWritten",
-            RockchipParmContainer.FirmwareParameterStartLba));
-        return new FlashResult
-        {
-            Success = true,
-            Summary = FlashLogText.Format("Flash_Result_ParmWritten", wrapped.Length,
-                RockchipParmContainer.FirmwareParameterStartLba)
-        };
-    }
 
     /// <summary>
     /// Reads the partition table the device currently answers from, probing the layouts the vendor tools
@@ -2021,61 +1879,6 @@ public sealed class FlashService : IFlashService
             .FirstOrDefault(f => !Path.GetExtension(f).Equals(".xml", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Compares a device read-back stream against the source file byte for byte using a bounded
-    /// 64 KiB buffer, returning false early when the source is shorter or any block differs.
-    /// <para>用 64 KiB 有界缓冲把设备回读流与源文件逐字节比对，源文件较短或任一块不一致时提前返回 false。</para>
-    /// </summary>
-    /// <param name="sourceFile">Path of the source image file. <para>源镜像文件路径。</para></param>
-    /// <param name="deviceStream">The stream yielding device bytes. <para>提供设备回读字节的流。</para></param>
-    /// <param name="length">The number of bytes to compare. <para>要比对的字节数。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>True when every compared byte matched. <para>所有比对字节都一致时为 true。</para></returns>
-    private static async Task<bool> CompareReadbackAsync(string sourceFile, Stream deviceStream, long length, CancellationToken ct)
-    {
-        if (length <= 0)
-        {
-            return true;
-        }
-
-        const int ChunkSize = 65536;
-        using var source = File.OpenRead(sourceFile);
-        if (source.Length < length)
-        {
-            return false;
-        }
-
-        var sourceBuffer = new byte[ChunkSize];
-        var deviceBuffer = new byte[ChunkSize];
-        var remaining = length;
-        while (remaining > 0)
-        {
-            ct.ThrowIfCancellationRequested();
-            var count = (int)Math.Min(ChunkSize, remaining);
-            await source.ReadExactlyAsync(sourceBuffer.AsMemory(0, count), ct).ConfigureAwait(false);
-            var filled = 0;
-            while (filled < count)
-            {
-                var read = await deviceStream.ReadAsync(deviceBuffer.AsMemory(filled, count - filled), ct).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    return false;
-                }
-
-                filled += read;
-            }
-
-            if (!sourceBuffer.AsSpan(0, count).SequenceEqual(deviceBuffer.AsSpan(0, count)))
-            {
-                return false;
-            }
-
-            remaining -= count;
-        }
-
-        return true;
-    }
-
     /// <summary>Little-endian <c>RKFP</c> magic the vendor private GPT variant starts with.
     /// <para>厂商私有 GPT 变体以小端 <c>RKFP</c> 魔数开始。</para></summary>
     private const uint RkfpMagic = 0x50464B52;
@@ -2111,131 +1914,6 @@ public sealed class FlashService : IFlashService
     /// </summary>
     private static readonly byte[] RkdlBasicDataPartitionTypeBytes =
         new Guid("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7").ToByteArray();
-
-    /// <summary>
-    /// Remote push target in sideload mode.
-    /// <para>sideload 模式下的远端推送目标。</para>
-    /// </summary>
-    private const string SideloadRemotePath = "/sideload/package.zip";
-
-    /// <summary>
-    /// Wraps a source stream, reporting progress by bytes read.
-    /// <para>包装源流，按读取字节数上报进度。</para>
-    /// </summary>
-    private sealed class ProgressReportingStream : Stream
-    {
-        private readonly Stream _inner;
-        private readonly long _total;
-        private readonly Action<long> _onRead;
-        private long _position;
-
-        public ProgressReportingStream(Stream inner, long total, Action<long> onRead)
-        {
-            _inner = inner;
-            _total = total;
-            _onRead = onRead;
-        }
-
-        public override bool CanRead => _inner.CanRead;
-        public override bool CanSeek => _inner.CanSeek;
-        public override bool CanWrite => false;
-        public override long Length => _inner.Length;
-        public override long Position { get => _inner.Position; set => _inner.Position = value; }
-
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            var n = _inner.Read(buffer, offset, count);
-            if (n > 0)
-            {
-                _position += n;
-                _onRead(_position);
-            }
-
-            return n;
-        }
-
-        public override int Read(Span<byte> buffer)
-        {
-            var n = _inner.Read(buffer);
-            if (n > 0)
-            {
-                _position += n;
-                _onRead(_position);
-            }
-
-            return n;
-        }
-
-        public override void Flush() => _inner.Flush();
-        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                _inner.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-    }
-
-    /// <summary>
-    /// Wraps a range of <see cref="RkdlSession.ReadLBA"/> as a pull-based read-only stream, fetching
-    /// device data in bounded 64 KiB whole-sector blocks so a full read-back never lands in memory.
-    /// <para>把 <see cref="RkdlSession.ReadLBA"/> 的区间读取包装为拉取式只读流：每次以有界的
-    /// 64 KiB 整扇区块向设备取数，避免整段回读进入内存。</para>
-    /// </summary>
-    /// <param name="session">The open RKDL session the range is read from. <para>读取该范围的已打开 RKDL 会话。</para></param>
-    /// <param name="startLba">The first sector of the device range. <para>设备范围的首个扇区。</para></param>
-    /// <param name="length">The total bytes the stream yields. <para>该流输出的总字节数。</para></param>
-    private sealed class RkdlReadbackStream(RkdlSession session, long startLba, long length) : Stream
-    {
-        private const int BlockBytes = 65536;
-
-        private readonly byte[] _block = new byte[BlockBytes];
-        private int _blockLength;
-        private int _blockPosition;
-        private long _fetched;
-
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => length;
-        public override long Position { get => _fetched; set => throw new NotSupportedException(); }
-
-        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
-
-        public override int Read(Span<byte> buffer)
-        {
-            if (_blockPosition >= _blockLength)
-            {
-                var remaining = length - _fetched;
-                if (remaining <= 0)
-                {
-                    return 0;
-                }
-
-                var toFetch = (int)Math.Min(BlockBytes, remaining);
-                using var blockStream = new MemoryStream(_block, 0, toFetch, writable: true);
-                session.ReadLBA(startLba + _fetched / RkdlConstants.SectorSize, blockStream, toFetch);
-                _blockLength = toFetch;
-                _blockPosition = 0;
-                _fetched += toFetch;
-            }
-
-            var copy = Math.Min(buffer.Length, _blockLength - _blockPosition);
-            _block.AsSpan(_blockPosition, copy).CopyTo(buffer);
-            _blockPosition += copy;
-            return copy;
-        }
-
-        public override void Flush() { }
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    }
 }
 
 /// <summary>

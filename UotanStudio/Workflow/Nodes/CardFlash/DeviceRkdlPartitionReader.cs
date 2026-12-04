@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
 
@@ -35,33 +36,24 @@ internal static class RkdlPartitionReader
                 $"Partition '{partition.Name}' declares no sectors. 分区 '{partition.Name}' 未声明扇区数。");
         }
 
-        var length = checked(partition.SizeSectors * RockchipParameterParser.SectorSize);
         var directory = Path.GetDirectoryName(destinationPath)
             ?? throw new InvalidOperationException("The output path has no parent directory.");
         Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            var written = await App.DeviceMonitor.RunRkdlAsync(device, async session =>
-            {
-                using var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    128 * 1024, FileOptions.SequentialScan);
-                var bytes = await Task.Run(
-                    () => session.ReadLBA(partition.OffsetSectors, file, length, progress, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
-                file.Flush(flushToDisk: true);
-                return bytes;
-            }, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destinationPath, overwrite: true);
-            return written;
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
-        }
+        var relay = progress is null ? null : new ByteProgressRelay(progress);
+        return await App.DeviceMonitor.RunRkdlAsync(device,
+            session => RockchipOperations.ReadLbaRangeToFileAsync(session, partition.OffsetSectors,
+                partition.SizeSectors, destinationPath, relay, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Bridges the byte-oriented reporter this reader has always exposed onto the Rockchip operation progress
+    /// entries, on the reporting thread. <para>把本读取器一直对外暴露的字节进度报告器接到 Rockchip 操作进度条目上，
+    /// 在触发上报的线程上转发。</para>
+    /// </summary>
+    private sealed class ByteProgressRelay(IProgress<long> sink) : IProgress<RockchipProgress>
+    {
+        /// <inheritdoc/>
+        public void Report(RockchipProgress value) => sink.Report(value.Completed);
     }
 }

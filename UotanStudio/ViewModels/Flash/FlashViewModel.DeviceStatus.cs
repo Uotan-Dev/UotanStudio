@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -178,23 +179,25 @@ public sealed partial class FlashViewModel
             try
             {
                 using var timeout = new System.Threading.CancellationTokenSource(RkdlStatusTimeoutMs);
-                (rows, storages, currentStorage) = await Task.Run(() => App.DeviceMonitor.RunRkdlAsync(device,
-                    session => Task.FromResult(BuildRkdlStatusRows(session, language)), timeout.Token)
+                var info = await Task.Run(() => App.DeviceMonitor.RunRkdlAsync(device,
+                        session => RockchipOperations.ReadDeviceInfoAsync(session), timeout.Token)
                     .GetAwaiter().GetResult(), timeout.Token).ConfigureAwait(true);
+                if (info.Storages is { } probe)
+                {
+                    (rows, storages, currentStorage) = BuildRkdlStatusRows(info, probe, language);
+                }
+                else
+                {
+                    _log.Write(LogLevel.Debug, "Flash",
+                        $"RKDL device status for {device.Key} is unavailable: {info.StorageError}");
+                    rows = RkdlStatusFailureRows(language);
+                }
             }
             catch (Exception exception)
             {
                 _log.Write(LogLevel.Debug, "Flash",
                     $"RKDL device status for {device.Key} is unavailable: {exception.Message}");
-                rows =
-                [
-                    new()
-                    {
-                        Key = FlashDeviceStatusRowKeys.Stage,
-                        Name = language.GetString("Flash_RkStatus"),
-                        Value = language.GetString("Flash_RkStatusQueryFailed"),
-                    },
-                ];
+                rows = RkdlStatusFailureRows(language);
             }
         }
 
@@ -214,6 +217,24 @@ public sealed partial class FlashViewModel
             }
         }
     }
+
+    /// <summary>
+    /// The single row a status read that could not finish leaves behind, so the table reports the failed query instead
+    /// of keeping the previous device's rows.
+    /// <para>一次无法完成的读取留下的唯一一行，使表格报告查询失败而不是继续显示上一台设备的行。</para>
+    /// </summary>
+    /// <param name="language">Localized string lookup for the row labels.
+    /// <para>行标签使用的本地化字符串查询。</para></param>
+    /// <returns>The failure rows in display order. <para>按显示顺序排列的失败行。</para></returns>
+    private static List<FlashDeviceStatusEntry> RkdlStatusFailureRows(ILocalizer language) =>
+    [
+        new()
+        {
+            Key = FlashDeviceStatusRowKeys.Stage,
+            Name = language.GetString("Flash_RkStatus"),
+            Value = language.GetString("Flash_RkStatusQueryFailed"),
+        },
+    ];
 
     /// <summary>
     /// Starts one device-status fill and returns its epoch: a publication whose epoch is no longer current is dropped, so
@@ -321,14 +342,16 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Builds the device status rows from one open RKDL session: the loader-ready line first, then the
-    /// information commands, and the storage groups the running loader answers; the media those groups list
-    /// and the current medium's ordinal are returned so the selector can offer the same set.
-    /// <para>从一个已打开的 RKDL 会话构建设备状态行：先写 loader 已就绪行，再写信息类命令的应答，最后写
-    /// 运行中的 loader 才能应答的存储分组；同时返回各组列出的介质与当前介质序号，供选择框提供同一集合。</para>
+    /// Builds the device status rows from one decoded device-information read: the loader-ready line first, then the
+    /// information commands, and the storage groups the running loader answered; the media those groups list and the
+    /// current medium's ordinal are returned so the selector can offer the same set.
+    /// <para>从一次解码后的设备信息读取构建设备状态行：先写 loader 已就绪行，再写信息类命令的应答，最后写运行中的
+    /// loader 应答的存储分组；同时返回各组列出的介质与当前介质序号，供选择框提供同一集合。</para>
     /// </summary>
-    /// <param name="session">Open RKDL session on the selected device.
-    /// <para>选中设备上已打开的 RKDL 会话。</para></param>
+    /// <param name="info">The information and the storage probe one read decoded.
+    /// <para>一次读取解码出的信息与存储探测。</para></param>
+    /// <param name="storages">The storage probe of that read, which the caller proved present.
+    /// <para>同一次读取的存储探测；调用方已证明它存在。</para></param>
     /// <param name="language">Localized string lookup for the row labels.
     /// <para>行标签使用的本地化字符串查询。</para></param>
     /// <returns>The rows in display order, the ordinals of the media that produced a storage group, and the
@@ -337,7 +360,7 @@ public sealed partial class FlashViewModel
     /// <para>按显示顺序排列的状态行、产生了存储分组的介质序号，以及当前介质序号（未产生分组时为 <c>-1</c>）；
     /// 当前介质无法命名时序号为 <see langword="null"/>。</para></returns>
     private static (List<FlashDeviceStatusEntry> Rows, List<int>? Storages, int CurrentStorage)
-        BuildRkdlStatusRows(RkdlSession session, ILocalizer language)
+        BuildRkdlStatusRows(RockchipDeviceInfo info, RockchipStorageProbe storages, ILocalizer language)
     {
         List<FlashDeviceStatusEntry> rows = [
             new()
@@ -348,28 +371,25 @@ public sealed partial class FlashViewModel
             },
         ];
 
-        var capability = session.ReadCapability();
-        var chipInfo = session.ReadChipInfo();
-        var flashId = session.ReadFlashId();
         rows.Add(new FlashDeviceStatusEntry
         {
             Key = FlashDeviceStatusRowKeys.Chip,
             Name = language.GetString("Flash_RkChipName"),
-            Value = chipInfo.ChipName,
+            Value = info.ChipName,
         });
         rows.Add(new FlashDeviceStatusEntry
         {
             Key = FlashDeviceStatusRowKeys.FlashId,
             Name = language.GetString("Flash_RkFlashId"),
-            Value = $"0x{Convert.ToHexString(flashId)}",
+            Value = $"0x{info.FlashIdHex}",
         });
         rows.Add(new FlashDeviceStatusEntry
         {
             Key = FlashDeviceStatusRowKeys.Capability,
             Name = language.GetString("Flash_RkCapability"),
-            Value = $"0x{Convert.ToHexString(capability.Raw)}",
+            Value = $"0x{Convert.ToHexString(info.Capability.Raw)}",
         });
-        foreach (var line in capability.Describe())
+        foreach (var line in info.Capability.Describe())
         {
             rows.Add(new FlashDeviceStatusEntry
             {
@@ -379,33 +399,33 @@ public sealed partial class FlashViewModel
             });
         }
 
-        var (storages, currentStorage) = AppendRkFlashRows(rows, session, language);
-        return (rows, storages, currentStorage);
+        var (mediaStorages, currentStorage) = AppendRkFlashRows(rows, storages, language);
+        return (rows, mediaStorages, currentStorage);
     }
 
     /// <summary>
-    /// Probes the storage media the vendor table offers and appends one group per medium that reported flash
-    /// geometry: the current medium first under <see cref="FlashDeviceStatusRowKeys.Storage"/>, then every other
-    /// medium the read-back mask proves present under <see cref="FlashDeviceStatusRowKeys.StorageProbe"/>. A
-    /// medium whose read-back mask does not name it, or that answers without reporting any geometry, produces
-    /// no row, so the table and the selector only offer media the device actually serves; the device is
-    /// switched back to the medium it started on.
-    /// <para>探测厂商表提供的存储介质，并为每个报告了闪存几何的介质追加一组：当前介质在前，写在
-    /// <see cref="FlashDeviceStatusRowKeys.Storage"/> 下；其余经读回掩码证明存在的介质写在
-    /// <see cref="FlashDeviceStatusRowKeys.StorageProbe"/> 下。读回掩码不指向、或应答了却没有报告任何几何的
-    /// 介质不产生行，使表格与选择框只提供设备真正提供的介质；结束时设备切回探测前的介质。</para>
+    /// Appends one group per medium the storage probe proved present: the current medium first under
+    /// <see cref="FlashDeviceStatusRowKeys.Storage"/>, then every other medium under
+    /// <see cref="FlashDeviceStatusRowKeys.StorageProbe"/>. A medium the probe could not name or could not read
+    /// produces no row, so the table and the selector only offer media the device actually serves.
+    /// <para>为存储探测证明存在的每个介质追加一组：当前介质在前，写在
+    /// <see cref="FlashDeviceStatusRowKeys.Storage"/> 下；其余介质写在
+    /// <see cref="FlashDeviceStatusRowKeys.StorageProbe"/> 下。探测无法命名或无法读取的介质不产生行，使表格与
+    /// 选择框只提供设备真正提供的介质。</para>
     /// </summary>
     /// <remarks>
     /// The current medium goes first: candidates the vendor table lists before it must not push its geometry
     /// into the lower half of the table.
     /// <para>当前介质先行：官方表里排在它前面的候选介质不会把它的几何挤到表格下半部分。</para>
-    /// A medium that cannot be served produces no row; the failure is already logged by the sweep's first pass.
-    /// <para>无法服务的介质不产生行：日志侧已在同一动作的第一遍探测中记录失败。</para>
-    /// A failed switch-back is likewise surfaced only by the first-pass log; no medium row is added for it.
-    /// <para>切回失败的提示同样由第一遍探测的日志给出，不在表格里补介质行。</para>
+    /// A medium that cannot be served produces no row; the notes the probe recorded for it belong to the
+    /// read-device-info action's log, not to this table.
+    /// <para>无法服务的介质不产生行：探测为它记录的条目属于读取设备信息动作的日志，而不写进本表格。</para>
+    /// A failed switch-back adds no row either; the probe reports it to the caller that logged its probe.
+    /// <para>切回失败同样不补介质行；探测把它上报给记录了本次探测的调用方。</para>
     /// </remarks>
     /// <param name="rows">Row list under construction.<para>正在构建的行列表。</para></param>
-    /// <param name="session">Open RKDL session in loader mode.<para>loader 模式下已打开的 RKDL 会话。</para></param>
+    /// <param name="storages">The storage probe of the read being published.
+    /// <para>正在发布的这次读取的存储探测。</para></param>
     /// <param name="language">Localized string lookup for the row labels.
     /// <para>行标签使用的本地化字符串查询。</para></param>
     /// <returns>The ordinals of the media that produced a group, and the current medium's ordinal when it
@@ -414,63 +434,41 @@ public sealed partial class FlashViewModel
     /// <para>产生了分组的介质序号，以及当前介质产生分组时的序号（否则为 <c>-1</c>）；序号为
     /// <see langword="null"/> 表示当前介质无法命名，选择框保持原样。</para></returns>
     private static (List<int>? Storages, int CurrentStorage) AppendRkFlashRows(
-        List<FlashDeviceStatusEntry> rows, RkdlSession session, ILocalizer language)
+        List<FlashDeviceStatusEntry> rows, RockchipStorageProbe storages, ILocalizer language)
     {
-        var initialMask = session.ReadStorageMask();
-        var initialIndex = RkdlStorage.IndexOfMask(initialMask);
-        if (initialIndex < 0)
+        if (storages.InitialOrdinal < 0)
         {
             rows.Add(new FlashDeviceStatusEntry
             {
                 Key = FlashDeviceStatusRowKeys.Storage,
-                Name = $"0x{initialMask:X8}",
+                Name = $"0x{storages.InitialMask:X8}",
                 Value = string.Empty,
             });
             return (null, -1);
         }
 
-        var media = new List<(string Key, int Ordinal, IReadOnlyList<string> Geometry)>(RkdlStorage.Names.Length)
+        var initialIndex = storages.InitialOrdinal;
+        var media = new List<(string Key, int Ordinal, IReadOnlyList<string> Geometry)>(storages.Media.Count + 1);
+        var current = storages.Media.FirstOrDefault(medium => medium.Ordinal == initialIndex);
+        if (current is not null)
         {
-            (FlashDeviceStatusRowKeys.Storage, initialIndex,
-                DescribeRkFlashGeometry(session.ReadFlashInfo(), language)),
-        };
-        for (var index = 0; index < RkdlStorage.Names.Length; index++)
+            media.Add((FlashDeviceStatusRowKeys.Storage, current.Ordinal,
+                DescribeRkFlashGeometry(current.Geometry, language)));
+        }
+
+        foreach (var medium in storages.Media)
         {
-            if (index == initialIndex)
+            if (medium.Ordinal == initialIndex)
             {
                 continue;
             }
 
-            try
-            {
-                session.ChangeStorage(RkdlStorage.WireBits[index]);
-                if (session.ReadStorageMask() != 1u << RkdlStorage.WireBits[index])
-                {
-                    continue;
-                }
-
-                media.Add((FlashDeviceStatusRowKeys.StorageProbe, index,
-                    DescribeRkFlashGeometry(session.ReadFlashInfo(), language)));
-            }
-            catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-                or InvalidOperationException or ObjectDisposedException)
-            {
-                _ = exception;
-            }
+            media.Add((FlashDeviceStatusRowKeys.StorageProbe, medium.Ordinal,
+                DescribeRkFlashGeometry(medium.Geometry, language)));
         }
 
-        try
-        {
-            session.ChangeStorage(RkdlStorage.WireBits[initialIndex]);
-        }
-        catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-            or InvalidOperationException or ObjectDisposedException)
-        {
-            _ = exception;
-        }
-
-        var storages = AppendRkStorageRows(rows, media);
-        return (storages, storages.Contains(initialIndex) ? initialIndex : -1);
+        var mediaStorages = AppendRkStorageRows(rows, media);
+        return (mediaStorages, mediaStorages.Contains(initialIndex) ? initialIndex : -1);
     }
 
     /// <summary>

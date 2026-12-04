@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
 using UotanStudio.Services.Devices;
@@ -19,70 +20,17 @@ public sealed record EdlPartitionDigest(string Partition, long StartSector, long
     string? Sha256Hex);
 
 /// <summary>
-/// Runs the Firehose setbootablestoragedrive and getsha256digest verbs with input validation. Core methods
-/// take an initialized <see cref="FirehoseProtocol"/>; entry points open an EDL session and delegate.
-/// <para>带输入校验地执行 Firehose 的 setbootablestoragedrive 与 getsha256digest 动词。核心方法接受已初始化的
-/// <see cref="FirehoseProtocol"/>，入口负责打开 EDL 会话后转调。</para>
+/// Runs the Firehose setbootablestoragedrive and getsha256digest verbs through Comm, which owns the programmer
+/// upload, the device-GPT resolution and the verbs themselves.
+/// <para>经 Comm 执行 Firehose 的 setbootablestoragedrive 与 getsha256digest 动词；programmer 上传、设备 GPT 解析
+/// 与动词本身都由 Comm 持有。</para>
 /// </summary>
 internal static class EdlStorageControlService
 {
     /// <summary>
     /// Sets the target bootable storage drive to the given number, accepting values from 0 through 255.
-    /// A target NAK raises <see cref="EdlException"/> from the protocol and becomes a failure result here.
-    /// <para>把目标的可引导存储驱动器设为指定编号，接受 0 到 255。目标返回 NAK 时协议层抛出
-    /// <see cref="EdlException"/>，本方法把它转成失败结果。</para>
-    /// </summary>
-    /// <param name="firehose">An initialized Firehose protocol. <para>已初始化的 Firehose 协议实例。</para></param>
-    /// <param name="value">The bootable storage drive number. <para>可引导存储驱动器编号。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>The set result. <para>设置结果。</para></returns>
-    /// <exception cref="ArgumentOutOfRangeException">The value is outside 0 through 255. <para>编号不在 0 到 255
-    /// 之间。</para></exception>
-    internal static async Task<FlashResult> SetBootableStorageDriveCoreAsync(FirehoseProtocol firehose, int value,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(firehose);
-        var response = await firehose.SetBootableStorageDriveAsync(value, ct).ConfigureAwait(false);
-        return new FlashResult
-        {
-            Success = response.IsAck,
-            Summary = $"Set bootable storage drive to {value}. 已将可引导存储驱动器设为 {value}。"
-        };
-    }
-
-    /// <summary>
-    /// Asks the target to compute a SHA-256 over the full range of the named partition in its own GPT without
-    /// reading the partition data back. The name is matched exactly, and a null LUN scans across LUNs.
-    /// <para>请求目标对自身 GPT 中具名分区的完整范围计算 SHA-256，无需把分区数据读回。分区名精确匹配，
-    /// LUN 为空时跨 LUN 扫描定位。</para>
-    /// </summary>
-    /// <param name="firehose">An initialized Firehose protocol. <para>已初始化的 Firehose 协议实例。</para></param>
-    /// <param name="partition">The partition name to digest. <para>要摘要的分区名。</para></param>
-    /// <param name="lun">The explicit LUN; <see langword="null"/> scans by name. <para>显式 LUN；为空时按名
-    /// 扫描。</para></param>
-    /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>The digest result. <para>摘要结果。</para></returns>
-    /// <exception cref="KeyNotFoundException">No readable GPT carries the partition name. <para>没有可读 GPT
-    /// 上报该分区名。</para></exception>
-    internal static async Task<EdlPartitionDigest> GetPartitionSha256CoreAsync(FirehoseProtocol firehose,
-        string partition, int? lun, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(firehose);
-        var (snapshot, entry) = await EdlGptPartitionService.ResolvePartitionSnapshotAsync(firehose, partition, lun, ct)
-            .ConfigureAwait(false);
-        var start = checked((long)entry.FirstLba);
-        var sectors = checked((long)(entry.LastLba - entry.FirstLba + 1UL));
-        var digest = await firehose.GetSha256DigestAsync(start, sectors, snapshot.Geometry.PhysicalPartitionNumber, ct)
-            .ConfigureAwait(false);
-        return new EdlPartitionDigest(partition, start, sectors, snapshot.Geometry.PhysicalPartitionNumber,
-            digest is { } bytes ? Convert.ToHexStringLower(bytes) : null);
-    }
-
-    /// <summary>
-    /// Opens an EDL session and sets the device bootable storage drive to the given number through
-    /// <see cref="SetBootableStorageDriveCoreAsync"/>.
-    /// <para>打开 EDL 会话，经 <see cref="SetBootableStorageDriveCoreAsync"/> 把设备端可引导存储驱动器设为
-    /// 指定编号。</para>
+    /// A target NAK is reported as a failure result.
+    /// <para>把目标的可引导存储驱动器设为指定编号，接受 0 到 255。目标返回 NAK 时以失败结果上报。</para>
     /// </summary>
     /// <param name="device">The target EDL device. <para>目标 EDL 设备。</para></param>
     /// <param name="value">The bootable storage drive number, UFS→1 and eMMC→0. <para>可引导存储驱动器编号，
@@ -96,31 +44,21 @@ internal static class EdlStorageControlService
     /// mapping; it takes precedence over <paramref name="programmerPath"/>.
     /// <para>可选的预构建 programmer 镜像集合，例如内存推断的映射；优先于 <paramref name="programmerPath"/>。</para></param>
     /// <returns>The set result. <para>设置结果。</para></returns>
-    internal static Task<FlashResult> SetBootableStorageDriveAsync(DeviceTarget device, int value, CancellationToken ct,
-        string? programmerPath = null, EdlInitializationOptions? initialization = null,
+    internal static async Task<FlashResult> SetBootableStorageDriveAsync(DeviceTarget device, int value,
+        CancellationToken ct, string? programmerPath = null, EdlInitializationOptions? initialization = null,
         EdlProgrammerImageSet? programmerImages = null)
-        => App.DeviceMonitor.RunEdlAsync(device.Endpoint, async session =>
-        {
-            if (programmerImages is not null)
-            {
-                await EdlProgrammerSession.EnsureInitializedAsync(session, programmerImages, initialization, ct)
-                    .ConfigureAwait(false);
-            }
-            else
-            {
-                await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization, ct)
-                    .ConfigureAwait(false);
-            }
-            var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
-            return await SetBootableStorageDriveCoreAsync(firehose, value, ct).ConfigureAwait(false);
-        }, ct);
+    {
+        var outcome = await App.DeviceMonitor.RunEdlAsync(device.Endpoint, session =>
+            EdlMaintenanceOperations.SetBootableStorageDriveAsync(session, value, programmerPath, initialization,
+                programmerImages, ct), ct).ConfigureAwait(false);
+        return new FlashResult { Success = outcome.Success, Summary = outcome.Summary };
+    }
 
     /// <summary>
-    /// Opens an EDL session and asks the target for the SHA-256 digest of the named partition through
-    /// <see cref="GetPartitionSha256CoreAsync"/>.
-    /// <para>打开 EDL 会话，经 <see cref="GetPartitionSha256CoreAsync"/> 请求目标计算具名分区的 SHA-256
-    /// 摘要。</para>
+    /// Asks the target to compute a SHA-256 over the full range of the named partition in its own GPT without
+    /// reading the partition data back. The name is matched exactly, and a null LUN scans across LUNs.
+    /// <para>请求目标对自身 GPT 中具名分区的完整范围计算 SHA-256，无需把分区数据读回。分区名精确匹配，
+    /// LUN 为空时跨 LUN 扫描定位。</para>
     /// </summary>
     /// <param name="device">The target EDL device. <para>目标 EDL 设备。</para></param>
     /// <param name="partition">The partition name to digest. <para>要摘要的分区名。</para></param>
@@ -135,24 +73,14 @@ internal static class EdlStorageControlService
     /// mapping; it takes precedence over <paramref name="programmerPath"/>.
     /// <para>可选的预构建 programmer 镜像集合，例如内存推断的映射；优先于 <paramref name="programmerPath"/>。</para></param>
     /// <returns>The digest result. <para>摘要结果。</para></returns>
-    internal static Task<EdlPartitionDigest> GetPartitionSha256Async(DeviceTarget device, string partition, int? lun,
-        CancellationToken ct, string? programmerPath = null, EdlInitializationOptions? initialization = null,
-        EdlProgrammerImageSet? programmerImages = null)
-        => App.DeviceMonitor.RunEdlAsync(device.Endpoint, async session =>
-        {
-            if (programmerImages is not null)
-            {
-                await EdlProgrammerSession.EnsureInitializedAsync(session, programmerImages, initialization, ct)
-                    .ConfigureAwait(false);
-            }
-            else
-            {
-                await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization, ct)
-                    .ConfigureAwait(false);
-            }
-            var firehose = session.Firehose
-                ?? throw new InvalidOperationException("EDL session has no Firehose protocol instance.");
-            return await GetPartitionSha256CoreAsync(firehose, partition, lun, ct).ConfigureAwait(false);
-        }, ct);
-
+    internal static async Task<EdlPartitionDigest> GetPartitionSha256Async(DeviceTarget device, string partition,
+        int? lun, CancellationToken ct, string? programmerPath = null,
+        EdlInitializationOptions? initialization = null, EdlProgrammerImageSet? programmerImages = null)
+    {
+        var result = await App.DeviceMonitor.RunEdlAsync(device.Endpoint, session =>
+            EdlMaintenanceOperations.GetPartitionSha256Async(session, partition, lun, programmerPath, initialization,
+                programmerImages, ct), ct).ConfigureAwait(false);
+        return new EdlPartitionDigest(result.Partition, result.StartSector, result.SectorCount, result.Lun,
+            result.Sha256Hex);
+    }
 }

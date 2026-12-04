@@ -131,39 +131,7 @@ public sealed partial class DeviceMonitorService
             observedTimestamp));
     }
 
-    private async Task HandshakeArrivalPathInBackgroundAsync(string devicePath)
-    {
-        try
-        {
-            using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(AutomaticMtkHandshakeTimeoutSeconds));
-            var lease = await _controller.HandshakeMtkArrivalPathAsync(devicePath, AutomaticMtkBaudRate, budget.Token)
-                .ConfigureAwait(false);
-            if (lease is not null)
-            {
-                await _mtkConnections.ParkArrivalLeaseAsync(lease, devicePath, budget.Token)
-                    .ConfigureAwait(false);
-                LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-                    $"Automatic MTK handshake completed on arrival path '{devicePath}' and parked for reuse.");
-                return;
-            }
-
-            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
-                $"MTK arrival path '{devicePath}' answered neither VCOM nor USB.");
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
-                $"MTK arrival handshake on '{devicePath}' failed: {ex.GetType().Name}: {ex.Message}");
-        }
-        finally
-        {
-            lock (_scheduledMtkHandshakesGate)
-            {
-                _scheduledMtkHandshakes.Remove(devicePath);
-            }
-        }
-    }
-    private FastComPortProbe? _comPortProbe;
+    private BootPortWatcher? _comPortProbe;
 
     /// <summary>
     /// Starts the serial-port watcher, which handshakes a VCOM preloader the moment its port appears. This is the
@@ -186,7 +154,7 @@ public sealed partial class DeviceMonitorService
             }
         }
 
-        var probe = new FastComPortProbe(
+        var probe = new BootPortWatcher(
             OnComPortArrived,
             ex => LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
                 $"MTK COM port probe callback failed: {ex.GetType().Name}: {ex.Message}"));
@@ -257,39 +225,6 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
-    /// Handshakes one newly appeared COM port and parks the lease under its port name. Ports that do not answer
-    /// the boot handshake are simply left alone: a Bluetooth serial port is a legitimate COM device on this
-    /// machine and must not be treated as a failure. Disposing a completed handshake instead of parking it would
-    /// burn the preloader's few-second window for every later consumer.
-    /// <para>对刚出现的 COM 口执行握手，并按端口名暂存租约。不应答 boot 握手的端口会被直接放过：蓝牙串口在
-    /// 本机是合法的 COM 设备，不得当作失败。若握手完成后直接释放而不暂存，就会为后续所有消费方烧掉
-    /// preloader 的数秒窗口。</para>
-    /// </summary>
-    private async Task HandshakeComPortInBackgroundAsync(string port)
-    {
-        try
-        {
-            using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(AutomaticMtkHandshakeTimeoutSeconds));
-            var lease = await _mtkConnections.HandshakePortAsync(port,
-                token => _controller.HandshakeMtkSerialPortAsync(port, AutomaticMtkBaudRate, token),
-                budget.Token).ConfigureAwait(false);
-            if (lease is not null)
-            {
-                LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-                    $"MTK VCOM handshake completed on '{port}' and parked for reuse.");
-                return;
-            }
-
-            LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                $"COM port '{port}' was skipped: another handshake owns it.");
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                $"COM port '{port}' did not answer the MTK boot handshake: {ex.GetType().Name}: {ex.Message}");
-        }
-    }
-    /// <summary>
     /// Starts a boot handshake as soon as a USB topology <c>Added</c> event names an MTK BROM/preloader port.
     /// The event carries the fresh descriptors, so this path does not wait for the debounced full scan that a
     /// short-lived preloader cannot survive.
@@ -328,111 +263,7 @@ public sealed partial class DeviceMonitorService
         var mode = MtkModeClassifier.Classify(info).Mode;
         return mode is not (MtkUsbMode.LoggingOnly or MtkUsbMode.DaRuntime or MtkUsbMode.AgentlessAdb);
     }
-    /// <summary>
-    /// Handshakes a just-arrived MTK device over its VCOM serial port directly from the topology descriptors,
-    /// without waiting for the debounced inventory refresh that a short-lived preloader cannot survive.
-    /// <para>直接用拓扑描述符在刚到达 MTK 设备的 VCOM 串口上握手，不等短暂 preloader 无法承受的去抖动清单刷新。</para>
-    /// </summary>
-    private async Task HandshakeArrivalInBackgroundAsync(UsbDeviceInfo info)
-    {
-        var deviceKey = info.DeviceKey;
-        try
-        {
-            using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(AutomaticMtkHandshakeTimeoutSeconds));
-            var device = new DetectedDevice
-            {
-                Key = deviceKey,
-                Serial = info.SerialNumber ?? $"{info.VendorId:X4}:{info.ProductId:X4}",
-                PhysicalId = null,
-                Endpoint = null,
-                Protocol = DeviceProtocolKind.Mtk,
-                Transport = DeviceTransportKind.Usb,
-                VendorId = info.VendorId,
-                ProductId = info.ProductId,
-            };
-            // Try the VCOM port first: a serial-bound preloader has no openable USB interface at all. A WINUSB-bound
-            // preloader (Class=USBDevice, Service=WINUSB) publishes no COM port, so a miss must fall back to opening
-            // the USB interfaces directly rather than abandoning the handshake.
-            // 先试 VCOM 口：串口绑定的 preloader 完全没有可打开的 USB 接口。WINUSB 绑定的 preloader
-            // （Class=USBDevice、Service=WINUSB）不公布 COM 口，因此未命中必须回退到直接打开 USB 接口，
-            // 而不是放弃握手。
-            var lease = await _mtkConnections.HandshakeVcomAsync(info, device, AutomaticMtkBaudRate, budget.Token)
-                .ConfigureAwait(false);
-            if (lease is not null)
-            {
-                LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-                    $"Automatic MTK VCOM handshake completed for '{deviceKey}' ({info.VendorId:X4}:{info.ProductId:X4}).");
-                return;
-            }
 
-            await _mtkConnections.HandshakeAsync(device, budget.Token, info).ConfigureAwait(false);
-            LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-                $"Automatic MTK USB handshake completed for '{deviceKey}' ({info.VendorId:X4}:{info.ProductId:X4}).");
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
-                $"Automatic MTK VCOM handshake for '{deviceKey}' failed: " +
-                $"{ex.GetType().Name}: {ex.Message}");
-        }
-        finally
-        {
-            lock (_scheduledMtkHandshakesGate)
-            {
-                _scheduledMtkHandshakes.Remove(deviceKey);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Runs one automatic boot handshake in the background for an MTK BROM/preloader endpoint found by a scan.
-    /// A device that was already attached when the application started never produces a topology Added event, so
-    /// this path must handshake it too — over the VCOM port when the endpoint carries a USB device path, which is
-    /// how a serial-bound preloader is reached.
-    /// <para>为扫描发现的 MTK BROM/preloader 端点在后台执行一次自动 boot 握手。应用启动时已插入的设备不会产生
-    /// 拓扑 Added 事件，因此本路径也必须握手——端点带 USB 设备路径时优先走 VCOM 串口，这正是访问串口绑定
-    /// preloader 的方式。</para>
-    /// </summary>
-    /// <param name="device">The MTK endpoint to classify. <para>要分类的 MTK 端点。</para></param>
-    private async Task HandshakeMtkInBackgroundAsync(DetectedDevice device)
-    {
-        try
-        {
-            using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(AutomaticMtkHandshakeTimeoutSeconds));
-            // Prefer the VCOM port: a serial-bound preloader has no openable USB interface, and reaching it by
-            // device key would first walk the whole USB inventory.
-            // 优先走 VCOM 串口：串口绑定的 preloader 没有可打开的 USB 接口，按键打开会先遍历整棵 USB 清单。
-            DeviceLease? lease = null;
-            if (device.Endpoint?.UsbInfo is { } info)
-            {
-                lease = await _mtkConnections.HandshakeVcomAsync(info, device, AutomaticMtkBaudRate, budget.Token)
-                    .ConfigureAwait(false);
-            }
-
-            if (lease is not null)
-            {
-                LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-                    $"Automatic MTK VCOM handshake completed for '{device.Key}' ({device.State}).");
-                return;
-            }
-
-            await _mtkConnections.HandshakeAsync(device, budget.Token).ConfigureAwait(false);
-            LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
-                $"Automatic MTK boot handshake completed for '{device.Key}' ({device.State}).");
-            return;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
-                $"Automatic MTK handshake for '{device.Key}' failed: " +
-                $"{ex.GetType().Name}: {ex.Message}");
-        }
-
-        lock (_scheduledMtkHandshakesGate)
-        {
-            _scheduledMtkHandshakes.Remove(device.Key);
-        }
-    }
 
     /// <summary>
     /// Schedules automatic handshakes for every newly discovered MTK BROM/preloader endpoint; already scheduled

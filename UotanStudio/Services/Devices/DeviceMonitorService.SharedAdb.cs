@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Diagnostics;
 
@@ -13,13 +14,23 @@ public sealed partial class DeviceMonitorService
     /// <para>同一台物理设备的所有宿主消费方共享的一次直连 ADB 会话。ADB 连接复用多条流，因此日志抓取、
     /// shell 命令、属性查询、root 探测与投屏服务端必须复用同一份独占端点租约，而不是各自再开一份。</para>
     /// </summary>
-    internal sealed class SharedAdbSession(DeviceLease lease, IAdbDeviceSession session)
+    internal sealed class SharedAdbSession(DeviceController controller, DeviceEndpointId endpoint,
+        IDeviceLoan loan, IAdbDeviceSession session)
     {
         private int _disposed;
         private readonly TaskCompletionSource _teardownCompleted =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public DeviceLease Lease { get; } = lease;
+        public DeviceController? Controller { get; } = controller;
+
+        /// <summary>The endpoint identity Comm holds custody of for this pooled session.
+        /// <para>本池内会话在 Comm 侧被保管的端点身份。</para></summary>
+        public DeviceEndpointId Endpoint { get; } = endpoint;
+
+        /// <summary>The single borrow this pooled session owns; it is returned when the session leaves the pool,
+        /// so Comm's idle sweep takes the device back instead of the host deciding its lifetime.
+        /// <para>本池内会话拥有的唯一一次借用；会话离开池时归还，使 Comm 的空闲清扫收回设备，而不是由宿主决定生命周期。</para></summary>
+        public IDeviceLoan Loan { get; } = loan;
 
         public IAdbDeviceSession Session { get; } = session;
 
@@ -176,7 +187,17 @@ public sealed partial class DeviceMonitorService
                 throw;
             }
 
-            var shared = new SharedAdbSession(opened.Lease, session) { References = 1 };
+            var endpoint = opened.Lease.Endpoint.Id;
+            _controller.SettleAndBorrow(opened.Lease, DeviceSessionKind.Adb);
+            if (!_controller.TryBorrowSettled(endpoint, TimeSpan.FromSeconds(30), out var loan) || loan is null)
+            {
+                session.Dispose();
+                CloseLease(opened.Lease);
+                throw new InvalidOperationException(
+                    $"The settled ADB endpoint {device.Serial} could not be borrowed after settling.");
+            }
+
+            var shared = new SharedAdbSession(_controller, endpoint, loan, session) { References = 1 };
             lock (_sharedAdbLock)
             {
                 _sharedAdbSessions[key] = shared;
@@ -344,11 +365,14 @@ public sealed partial class DeviceMonitorService
 
             try
             {
-                shared.Lease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                // Returning the borrow is what frees the endpoint: the session is dead, so custody must drain now
+                // instead of keeping a reservation that makes every later open fail as busy.
+                // 归还借用才能真正腾出端点：会话已失效，保管必须立刻排空，而不是继续占用使之后每次打开都以占用告败。
+                shared.Loan.Dispose();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                CommTrace.Debug("adb-session", $"Releasing the shared ADB lease failed: {ex.GetType().Name}: {ex.Message}");
+                CommTrace.Debug("adb-session", $"Returning the shared ADB borrow failed: {ex.GetType().Name}: {ex.Message}");
             }
         }
         finally

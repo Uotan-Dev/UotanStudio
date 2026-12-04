@@ -4,12 +4,11 @@ using UotanStudio.Comm.Transports.Usb.Drivers;
 namespace UotanStudio.Services.Devices;
 
 /// <summary>
-/// The elevated-helper command line used by the USB takeover and the settings driver package actions: the
-/// running process relaunches the application with <c>runas</c>, and the new process parses these
-/// arguments, runs the takeover, release or vendor package operation, and writes the outcome to the result
-/// file for the parent to read.
-/// <para>USB 接管与设置页驱动包操作使用的提权助手命令行：当前进程以 <c>runas</c> 重启应用，新进程解析
-/// 这些参数，执行接管、解除接管或厂商驱动包操作，并把结果写入父进程读取的结果文件。</para>
+/// The elevated-helper command line used by the USB takeover: the running process relaunches the
+/// application with <c>runas</c>, and the new process parses these arguments, runs the takeover or release,
+/// and writes the outcome to the result file for the parent to read.
+/// <para>USB 接管使用的提权助手命令行：当前进程以 <c>runas</c> 重启应用，新进程解析这些参数，执行接管或
+/// 解除接管，并把结果写入父进程读取的结果文件。</para>
 /// </summary>
 public static class UsbDriverElevatedCommand
 {
@@ -27,18 +26,6 @@ public static class UsbDriverElevatedCommand
     public const string ReleaseSwitch = "--usb-driver-release";
 
     /// <summary>
-    /// The switch selecting a vendor driver package install; followed by the package identifier.
-    /// <para>选择厂商驱动包安装的开关；后接包标识。</para>
-    /// </summary>
-    public const string PackageInstallSwitch = "--usb-driver-package-install";
-
-    /// <summary>
-    /// The switch selecting a vendor driver package removal; followed by the package identifier.
-    /// <para>选择厂商驱动包移除的开关；后接包标识。</para>
-    /// </summary>
-    public const string PackageUninstallSwitch = "--usb-driver-package-uninstall";
-
-    /// <summary>
     /// The switch carrying the file the helper writes its outcome to.
     /// <para>携带助手写入结果文件路径的开关。</para>
     /// </summary>
@@ -50,11 +37,11 @@ public static class UsbDriverElevatedCommand
     /// </summary>
     /// <param name="args">The process arguments. <para>进程参数。</para></param>
     /// <returns>
-    /// <see langword="true"/> when the first argument selects a takeover, release or package operation.
-    /// <para>首个参数选择接管、解除接管或驱动包操作时为 <see langword="true"/>。</para>
+    /// <see langword="true"/> when the first argument selects a takeover or release.
+    /// <para>首个参数选择接管或解除接管时为 <see langword="true"/>。</para>
     /// </returns>
     public static bool IsRequested(string[] args) =>
-        args is [TakeoverSwitch or ReleaseSwitch or PackageInstallSwitch or PackageUninstallSwitch, ..];
+        args is [TakeoverSwitch or ReleaseSwitch, ..];
 
     /// <summary>
     /// Runs the requested driver operation in this process and writes its outcome to the result file.
@@ -130,20 +117,6 @@ public static class UsbDriverElevatedCommand
                 ? new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
                     "Ending the takeover requires a device instance id.")
                 : installer.UninstallTakeover(values[0]);
-        }
-
-        if (args[0] is PackageInstallSwitch or PackageUninstallSwitch)
-        {
-            if (values.Count < 1)
-            {
-                return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
-                    "The elevated driver package operation requires a package identifier.");
-            }
-
-            var packages = new DriverPackageInstaller();
-            return args[0] == PackageInstallSwitch
-                ? packages.Install(values[0])
-                : packages.Uninstall(values[0]);
         }
 
         return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
@@ -321,7 +322,9 @@ public sealed partial class FlashViewModel
     /// <para>存储命令是 loader 才应答的命令：不应答即视为等待 loader，而不是把设备的拒绝当作错误。</para>
     /// </remarks>
     /// <param name="device">Target RKDL endpoint.<para>目标 RKDL 端点。</para></param>
-    /// <param name="cancellationToken">Token cancelling the session commands. <para>取消会话命令的令牌。</para></param>
+    /// <param name="cancellationToken">Token checked while the device lease is acquired, before the read starts; the
+    /// probe itself runs to its own end exactly as the session body it replaced did.
+    /// <para>在取得设备租约、读取开始之前检查的令牌；探测本身与被替换的会话体一样运行到最后。</para></param>
     private async Task RunRkReadInfoAsync(DetectedDevice device, CancellationToken cancellationToken)
     {
         var language = _localizer;
@@ -329,26 +332,20 @@ public sealed partial class FlashViewModel
         var lines = new List<string>();
         var storageLabel = string.Empty;
 
-        await App.DeviceMonitor.RunRkdlAsync(device, session =>
+        var info = await App.DeviceMonitor.RunRkdlAsync(device,
+            session => RockchipOperations.ReadDeviceInfoAsync(session), cancellationToken)
+            .ConfigureAwait(true);
+        lines.AddRange(DescribeRkDeviceInformation(info, language));
+        if (info.Storages is { } storages)
         {
-            lines.AddRange(ReadRkDeviceInformation(session, language));
-            uint initialMask;
-            try
-            {
-                initialMask = session.ReadStorageMask();
-            }
-            catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-                or InvalidOperationException or ObjectDisposedException)
-            {
-                lines.Add(language.GetString("Flash_RkStorageNeedsLoader"));
-                return Task.FromResult(true);
-            }
-
-            lines.Add($"{language.GetString("Flash_RkStorage")}: {DescribeRkStorage(initialMask)}");
-            lines.AddRange(ProbeRkStorages(session, language, initialMask));
-            storageLabel = DescribeRkStorage(initialMask);
-            return Task.FromResult(true);
-        }, cancellationToken).ConfigureAwait(true);
+            storageLabel = storages.InitialMedium;
+            lines.Add($"{language.GetString("Flash_RkStorage")}: {storageLabel}");
+            lines.AddRange(DescribeRkStorageProbe(storages, language));
+        }
+        else
+        {
+            lines.Add(language.GetString("Flash_RkStorageNeedsLoader"));
+        }
 
         foreach (var line in lines)
         {
@@ -360,75 +357,45 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Switches the running loader through every storage medium in the vendor table, reports each present
-    /// medium's flash geometry one value per line under a medium line, and ends by switching the device back
-    /// to the medium <paramref name="initialMask"/> names; a medium the read-back mask does not name is
-    /// skipped silently instead of reported as absent, and one whose switch or geometry read fails is
-    /// reported and skipped instead of ending the probe. The device acknowledges CHANGE_STORAGE even when it
-    /// cannot serve the medium, so only the read-back mask proves the switch, matching the switch action's
-    /// verification.
-    /// <para>让运行中的 loader 依次切换厂商表的每个存储介质，在介质行下按一项一行报告每个存在的介质的闪存
-    /// 几何，最后把设备切回 <paramref name="initialMask"/> 命名的介质；读回掩码不指向的介质静默跳过而不报告
-    /// 为不存在，切换或几何读取失败的介质只记录并跳过，不终止探测。设备对无法服务的介质也会应答
-    /// CHANGE_STORAGE 成功，因此只有读回掩码能证明切换，与切换存储动作的校验一致。</para>
+    /// Renders one storage probe as the report lines the read-device-info action logs: the probe header, then one
+    /// medium line with its geometry under it per medium the probe proved present, the notes the probe recorded for
+    /// the media it could not read, and the line that closes the probe on the medium the device was switched back to.
+    /// <para>把一次存储探测渲染为读取设备信息动作记录的日志行：先写探测表头，再为探测证明存在的每个介质写一行
+    /// 介质名并逐项写出其几何，随后写出探测为无法读取的介质所记录的条目，最后写探测切回的介质行。</para>
     /// </summary>
-    /// <param name="session">Open RKDL session on the target device. <para>目标设备上已打开的 RKDL 会话。</para></param>
+    /// <remarks>
+    /// The probe reports its notes, including the value the restore failed with, as stable English diagnostics,
+    /// because they carry device messages rather than interface text; the labels stay localized.
+    /// <para>探测把它记录的条目（包括切回失败时的取值）作为稳定的英文诊断上报，因为这些内容携带的是设备消息而不是
+    /// 界面文案；标签仍保持本地化。</para>
+    /// </remarks>
+    /// <param name="storages">The probe the operation performed. <para>操作完成的探测。</para></param>
     /// <param name="language">Localized string lookup for the report labels.
     /// <para>报告标签使用的本地化字符串查询。</para></param>
-    /// <param name="initialMask">The storage mask the device answered with before the probe started, which
-    /// the probe restores when it ends.<para>探测开始前设备应答的存储掩码；探测结束时恢复到该介质。</para></param>
     /// <returns>The report lines in probe order.<para>按探测顺序排列的报告行。</para></returns>
-    private static List<string> ProbeRkStorages(RkdlSession session, ILocalizer language, uint initialMask)
+    private static List<string> DescribeRkStorageProbe(RockchipStorageProbe storages, ILocalizer language)
     {
-        var header = language.GetString("Flash_RkStorageProbeHeader");
-        List<string> lines = [with(RkdlStorage.Names.Length + 2), header];
-        for (var index = 0; index < RkdlStorage.Names.Length; index++)
+        List<string> lines = [
+            with(storages.Media.Count * 4 + storages.Notes.Count + 2),
+            language.GetString("Flash_RkStorageProbeHeader"),
+        ];
+        foreach (var medium in storages.Media)
         {
-            var label = RkdlStorage.Names[index];
-            try
-            {
-                session.ChangeStorage(RkdlStorage.WireBits[index]);
-                if (session.ReadStorageMask() != 1u << RkdlStorage.WireBits[index])
-                {
-                    continue;
-                }
-
-                var geometry = DescribeRkFlashGeometry(session.ReadFlashInfo(), language);
-                if (geometry.Count == 0)
-                {
-                    lines.Add(string.Format(CultureInfo.InvariantCulture,
-                        language.GetString("Flash_RkStorageProbeMedium"), label));
-                    continue;
-                }
-
-                lines.Add($"{language.GetString("Flash_RkStorage")}: {label}");
-                lines.AddRange(geometry);
-            }
-            catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-                or InvalidOperationException or ObjectDisposedException)
-            {
-                lines.Add(string.Format(CultureInfo.InvariantCulture,
-                    language.GetString("Flash_RkStorageProbeFailed"), label, exception.Message));
-            }
+            lines.Add($"{language.GetString("Flash_RkStorage")}: {medium.Medium}");
+            lines.AddRange(DescribeRkFlashGeometry(medium.Geometry, language));
         }
 
-        var initialIndex = RkdlStorage.IndexOfMask(initialMask);
-        if (initialIndex >= 0)
+        lines.AddRange(storages.Notes);
+        if (storages.InitialOrdinal < 0)
         {
-            try
-            {
-                session.ChangeStorage(RkdlStorage.WireBits[initialIndex]);
-                lines.Add($"{language.GetString("Flash_RkStorage")}: {RkdlStorage.Names[initialIndex]}");
-            }
-            catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-                or InvalidOperationException or ObjectDisposedException)
-            {
-                lines.Add(string.Format(CultureInfo.InvariantCulture,
-                    language.GetString("Flash_RkStorageProbeFailed"), RkdlStorage.Names[initialIndex],
-                    exception.Message));
-            }
+            return lines;
         }
 
+        lines.Add(storages.Restored
+            ? $"{language.GetString("Flash_RkStorage")}: {storages.InitialMedium}"
+            : string.Format(CultureInfo.InvariantCulture,
+                language.GetString("Flash_RkStorageProbeFailed"), storages.InitialMedium,
+                storages.RestoreError ?? string.Empty));
         return lines;
     }
 
@@ -467,8 +434,8 @@ public sealed partial class FlashViewModel
 
                 AppendLog(string.Format(CultureInfo.InvariantCulture,
                     language.GetString("Flash_RkLoaderDeclared"), loader));
-                await session.DownloadBootLoaderAsync(loaderBytes, token).ConfigureAwait(false);
-                return session.CreateLoaderTransitionOffer();
+                return await RockchipOperations.DownloadLoaderAsync(session, loaderBytes, token)
+                    .ConfigureAwait(false);
             },
             (_, _) =>
             {
@@ -479,41 +446,25 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Reads the information commands mask ROM answers as well as a loader does, so the chip can be identified
-    /// before any storage command is attempted.
-    /// <para>读取 Mask ROM 与 loader 都能应答的信息类命令，使芯片在尝试任何存储命令之前就能被识别。</para>
+    /// Renders the information commands one device-info read answered as the report lines the read-device-info action
+    /// logs: the capability word with its decoded bits, the chip model and the flash ID.
+    /// <para>把一次设备信息读取应答的信息类命令渲染为读取设备信息动作记录的日志行：能力字及其解码位、芯片型号与
+    /// flash ID。</para>
     /// </summary>
-    /// <param name="session">Open RKDL session on the target device. <para>目标设备上已打开的 RKDL 会话。</para></param>
+    /// <param name="info">The decoded device information. <para>解码后的设备信息。</para></param>
     /// <param name="language">Localized string lookup for the report labels.
     /// <para>报告标签使用的本地化字符串查询。</para></param>
     /// <returns>The report lines, without the storage line the caller adds once a loader can answer it.
     /// <para>报告行；存储行由调用方在 loader 可应答后追加。</para></returns>
-    private static List<string> ReadRkDeviceInformation(RkdlSession session, ILocalizer language)
+    private static List<string> DescribeRkDeviceInformation(RockchipDeviceInfo info, ILocalizer language)
     {
-        var capability = session.ReadCapability();
-        var chipInfo = session.ReadChipInfo();
-        var flashId = session.ReadFlashId();
         List<string> lines = [
-            $"{language.GetString("Flash_RkCapability")}: 0x{Convert.ToHexString(capability.Raw)}"
+            $"{language.GetString("Flash_RkCapability")}: 0x{Convert.ToHexString(info.Capability.Raw)}"
         ];
-        lines.AddRange(capability.Describe());
-        lines.Add($"{language.GetString("Flash_RkChipName")}: {chipInfo.ChipName}");
-        lines.Add($"FlashID: 0x{Convert.ToHexString(flashId)}");
+        lines.AddRange(info.Capability.Describe());
+        lines.Add($"{language.GetString("Flash_RkChipName")}: {info.ChipName}");
+        lines.Add($"FlashID: 0x{info.FlashIdHex}");
         return lines;
-    }
-
-    /// <summary>
-    /// Maps a READ_STORAGE mask to the medium name through the official wire-bit table, or reports the
-    /// raw mask when it names no single medium.
-    /// <para>经官方线上位表把 READ_STORAGE 掩码映射为介质名；掩码不对应单一介质时报告原始值。</para>
-    /// </summary>
-    /// <param name="mask">The READ_STORAGE bitmask.<para>READ_STORAGE 位掩码。</para></param>
-    /// <returns>The medium name such as <c>EMMC</c>, or the raw mask text.
-    /// <para>介质名（如 <c>EMMC</c>），或原始掩码文本。</para></returns>
-    private static string DescribeRkStorage(uint mask)
-    {
-        var index = RkdlStorage.IndexOfMask(mask);
-        return index >= 0 ? RkdlStorage.Names[index] : $"0x{mask:X8}";
     }
 
     /// <summary>
@@ -615,11 +566,11 @@ public sealed partial class FlashViewModel
         try
         {
             AppendLog(language.GetString("Flash_RkTestDevice"));
-            var progress = new Progress<(ushort Current, ushort Total)>(update =>
-                AppendLog($"{language.GetString("Flash_RkTestDeviceProgress")}: {update.Current}/{update.Total}"));
+            var progress = new Progress<RockchipProgress>(update =>
+                AppendLog($"{language.GetString("Flash_RkTestDeviceProgress")}: {update.Completed}/{update.Total}"));
             var ready = await App.DeviceMonitor.RunRkdlAsync(device,
-                session => session.WaitForLoaderReadyAsync(RkTestDeviceTimeoutMs, progress, cancellation.Token),
-                cancellation.Token).ConfigureAwait(true);
+                session => RockchipOperations.WaitForLoaderReadyAsync(session, RkTestDeviceTimeoutMs, progress,
+                    cancellation.Token), cancellation.Token).ConfigureAwait(true);
             AppendLog(language.GetString(ready ? "Flash_Done" : "Flash_Failed"));
         }
         catch (OperationCanceledException) { AppendLog(language.GetString("Flash_Canceled")); }
@@ -652,20 +603,12 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            var lines = await App.DeviceMonitor.RunRkdlAsync(device, session =>
-            {
-                var report = new List<string>();
-                var mask = session.ReadStorageMask();
-                var index = RkdlStorage.IndexOfMask(mask);
-                var label = index >= 0 ? RkdlStorage.Names[index] : $"0x{mask:X8}";
-                report.Add($"{language.GetString("Flash_RkStorage")}: {label}");
-                report.AddRange(DescribeRkFlashGeometry(session.ReadFlashInfo(), language));
-                return Task.FromResult(report);
-            }, CancellationToken.None).ConfigureAwait(true);
-            var label = lines.Count > 0
-                ? lines[0].Substring($"{language.GetString("Flash_RkStorage")}: ".Length)
-                : string.Empty;
-            foreach (var line in lines)
+            var state = await App.DeviceMonitor.RunRkdlAsync(device,
+                session => RockchipOperations.GetStorageAsync(session, CancellationToken.None),
+                CancellationToken.None).ConfigureAwait(true);
+            var label = state.Medium;
+            AppendLog($"{language.GetString("Flash_RkStorage")}: {label}");
+            foreach (var line in DescribeRkFlashGeometry(state.Geometry, language))
             {
                 AppendLog(line);
             }
@@ -719,57 +662,33 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            var sweep = await App.DeviceMonitor.RunRkdlAsync(device, session =>
+            var sweep = await App.DeviceMonitor.RunRkdlAsync(device,
+                session => RockchipOperations.ReadPartitionsAsync(session),
+                cancellation.Token).ConfigureAwait(true);
+            var report = new List<string>
             {
-                var report = new List<string>();
-                var rows = new List<FlashPartitionEntry>();
-                var initialMask = session.ReadStorageMask();
-                report.Add($"{language.GetString("Flash_RkStorage")}: {DescribeRkStorage(initialMask)}");
-                var visited = new HashSet<uint>();
-                for (var index = 0; index < RkdlStorage.Names.Length; index++)
-                {
-                    var wireBit = RkdlStorage.WireBits[index];
-                    if (!visited.Add(1u << wireBit))
-                    {
-                        continue;
-                    }
+                $"{language.GetString("Flash_RkStorage")}: {sweep.InitialMedium}",
+            };
+            var rows = new List<FlashPartitionEntry>();
+            foreach (var medium in sweep.Media)
+            {
+                rows.AddRange(ReadRkMediumPartitions(medium, language, report));
+            }
 
-                    session.ChangeStorage((byte)wireBit);
-                    var mask = session.ReadStorageMask();
-                    if (mask != 1u << wireBit)
-                    {
-                        continue;
-                    }
-
-                    var label = RkdlStorage.Names[index];
-                    try
-                    {
-                        var mediumRows = ReadRkMediumPartitions(session, label, language, report);
-                        rows.AddRange(mediumRows);
-                    }
-                    catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-                        or InvalidOperationException or ObjectDisposedException)
-                    {
-                        _ = exception;
-                    }
-                }
-
-                var initialIndex = RkdlStorage.IndexOfMask(initialMask);
-                if (initialIndex >= 0)
-                {
-                    session.ChangeStorage(RkdlStorage.WireBits[initialIndex]);
-                }
-
-                return Task.FromResult((report, rows));
-            }, cancellation.Token).ConfigureAwait(true);
-            foreach (var line in sweep.report)
+            foreach (var line in report)
             {
                 AppendLog(line);
             }
 
-            Partitions.Replace(sweep.rows);
+            if (sweep.RestoreError is { } restoreError)
+            {
+                AppendError(string.Format(CultureInfo.InvariantCulture,
+                    language.GetString("Flash_RkStorageProbeFailed"), sweep.InitialMedium, restoreError));
+            }
+
+            Partitions.Replace(rows);
             AppendLog(string.Format(CultureInfo.InvariantCulture,
-                language.GetString("Flash_RkPartitionsImported"), sweep.rows.Count));
+                language.GetString("Flash_RkPartitionsImported"), rows.Count));
         }
         catch (OperationCanceledException) { AppendLog(language.GetString("Flash_Canceled")); }
         catch (Exception ex) { AppendError(ex); }
@@ -782,78 +701,73 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Reads one medium's partition table and returns one grid row per partition: the GPT at LBA 0 is decoded
-    /// when present, and otherwise the vendor parameter blob at LBA 0x2000 is parsed. The medium reports
-    /// itself as one <c>name=value</c> line per fact in the device-capability style, and a medium that
-    /// declares no table at all reports nothing and yields no rows.
-    /// <para>读取一个介质的分区表并为每个分区返回一行：LBA 0 处存在 GPT 就解码 GPT，否则解析 LBA 0x2000 处的
-    /// 厂商 parameter 块。介质按设备能力样式以每个事实一行 <c>名称=值</c> 报告自己，完全没有分区表的介质
-    /// 不输出任何内容也不产生任何行。</para>
+    /// Renders one medium's decoded partition table as grid rows and report lines: the capacity line when the medium
+    /// declared sectors, the GPT line with its sector count and CRC evidence or the vendor parameter fallback line,
+    /// and one grid row per partition.
+    /// <para>把某个介质解码出的分区表渲染为表格行与报告行：介质声明了扇区时给出容量行，GPT 行带扇区数与 CRC
+    /// 证据（没有 GPT 时为厂商 parameter 回退行），每个分区一行表格。</para>
     /// </summary>
     /// <remarks>
-    /// When neither table exists on the medium, nothing is reported because the medium holds no partitions.
-    /// <para>介质上两种表都不存在时不报告任何内容，因为它没有承载分区。</para>
+    /// A medium the sweep found no readable table on reports nothing and yields no rows, because the medium holds
+    /// no partitions. <para>遍历没有读到可读分区表的介质不输出任何内容也不产生任何行，因为它没有承载分区。</para>
     /// </remarks>
-    /// <param name="session">Open RKDL session positioned on the medium.<para>已定位到该介质的 RKDL 会话。</para></param>
-    /// <param name="medium">The medium label written onto every row, for example <c>EMMC</c>.
-    /// <para>写到每一行的介质名，例如 <c>EMMC</c>。</para></param>
+    /// <param name="medium">The table the operation decoded for one medium.
+    /// <para>操作为一个介质解码出的分区表。</para></param>
     /// <param name="language">Localized string lookup for the report labels.
     /// <para>报告标签使用的本地化字符串查询。</para></param>
     /// <param name="report">The log lines the read produces.<para>读取过程产生的日志行。</para></param>
     /// <returns>The grid rows in table order.<para>按表内顺序排列的表格行。</para></returns>
-    private static List<FlashPartitionEntry> ReadRkMediumPartitions(RkdlSession session, string medium,
+    private static List<FlashPartitionEntry> ReadRkMediumPartitions(RockchipMediumPartitions medium,
         ILocalizer language, List<string> report)
     {
-        var lines = new List<string>();
-        var storage = language.GetString("Flash_RkStorage");
-        var geometry = session.ReadFlashInfo();
-        if (geometry.SectorCount > 0)
+        if (medium.Source == RockchipPartitionSource.None)
         {
-            lines.Add($"{storage}[{medium}]={FormatByteSize(geometry.Size)} ({geometry.SectorCount} × {geometry.SectorSize} B)");
+            return [];
         }
 
-        List<(string Name, long OffsetSectors, long SizeSectors)> partitions;
-        string source;
-        try
+        var lines = new List<string>(3);
+        var storage = language.GetString("Flash_RkStorage");
+        var label = medium.Medium;
+        if (medium.Geometry.SectorCount > 0)
         {
-            var table = session.ReadGpt(CancellationToken.None);
-            var crcNotes = new List<string>(2);
-            if (!table.HeaderCrcValid)
+            lines.Add($"{storage}[{label}]={FormatByteSize(medium.Geometry.SizeBytes)} " +
+                $"({medium.Geometry.SectorCount} × {medium.Geometry.SectorSize} B)");
+        }
+
+        string source;
+        if (medium.Source == RockchipPartitionSource.Gpt)
+        {
+            if (medium.Gpt is { } gpt)
             {
-                crcNotes.Add(language.GetString("Flash_RkGptHeaderCrcMismatch"));
+                var crcNotes = new List<string>(2);
+                if (!gpt.HeaderCrcValid)
+                {
+                    crcNotes.Add(language.GetString("Flash_RkGptHeaderCrcMismatch"));
+                }
+
+                if (!gpt.EntriesCrcValid)
+                {
+                    crcNotes.Add(language.GetString("Flash_RkGptEntriesCrcMismatch"));
+                }
+
+                var crcNote = crcNotes.Count > 0 ? $", {string.Join("; ", crcNotes)}" : string.Empty;
+                lines.Add($"{storage}[{label}]=GPT, {gpt.TotalSectors} sectors{crcNote}");
             }
 
-            if (!table.EntriesCrcValid)
-            {
-                crcNotes.Add(language.GetString("Flash_RkGptEntriesCrcMismatch"));
-            }
-
-            var crcNote = crcNotes.Count > 0 ? $", {string.Join("; ", crcNotes)}" : string.Empty;
-            lines.Add($"{storage}[{medium}]=GPT, {table.TotalSectors} sectors{crcNote}");
-            partitions = table.Partitions.Select(entry =>
-                (entry.Name, (long)entry.FirstLba, (long)entry.SectorCount)).ToList();
             source = "GPT";
         }
-        catch (Exception exception) when (exception is RkdlException or IOException or TimeoutException
-            or InvalidOperationException or ObjectDisposedException)
+        else
         {
-            var parameter = ParseDeviceParameterBlob(session);
-            if (parameter is not { Count: > 0 })
-            {
-                return [];
-            }
-
-            partitions = parameter.Select(entry => (entry.Name, entry.OffsetSectors, entry.SizeSectors)).ToList();
             source = language.GetString("Flash_RkPartitionSourceParameter");
-            lines.Add($"{storage}[{medium}]={source}, {partitions.Count} partitions");
+            lines.Add($"{storage}[{label}]={source}, {medium.Partitions.Count} partitions");
         }
 
         report.AddRange(lines);
-        return partitions.Select(entry => new FlashPartitionEntry
+        return medium.Partitions.Select(entry => new FlashPartitionEntry
         {
             Name = entry.Name,
             Command = "flash",
-            StorageMedium = medium,
+            StorageMedium = label,
             Offset = $"0x{entry.OffsetSectors:X8}",
             Size = FormatByteSize(entry.SizeSectors * RkdlConstants.SectorSize),
             StatusText = source,
@@ -861,68 +775,29 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Reads and parses the vendor parameter blob the loader stores at LBA 0x2000 ("PARA" + length + CMDLINE
-    /// text), giving the parameter-file fallback the vendor tool's <c>ppt</c> uses when no GPT is present.
-    /// <para>读取并解析 loader 存放在 LBA 0x2000 的厂商 parameter 块（"PARA" + 长度 + CMDLINE 文本），提供
-    /// 厂商工具 <c>ppt</c> 在没有 GPT 时使用的 parameter 回退。</para>
-    /// </summary>
-    /// <param name="session">Open RKDL session.<para>已打开的 RKDL 会话。</para></param>
-    /// <returns>The parsed partitions, or <see langword="null"/> when the medium carries no parameter blob.
-    /// <para>解析出的分区；介质上没有 parameter 块时为 <see langword="null"/>。</para></returns>
-    private static IReadOnlyList<RockchipPartition>? ParseDeviceParameterBlob(RkdlSession session)
-    {
-        const int blobSectors = 512;
-        const int commandLineLimit = 64 * 1024;
-        var blob = session.ReadLbaSectors(0x2000, blobSectors, CancellationToken.None);
-        if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(blob) != 0x4D524150)
-        {
-            return null;
-        }
-
-        var size = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(4));
-        if (size == 0 || size > commandLineLimit)
-        {
-            return null;
-        }
-
-        var end = 8 + (int)size;
-        if (end > blob.Length)
-        {
-            return null;
-        }
-
-        var text = System.Text.Encoding.ASCII.GetString(blob, 8, end - 8);
-        var line = text.Split('\n').Select(part => part.Trim())
-            .FirstOrDefault(part => part.StartsWith("CMDLINE:", StringComparison.OrdinalIgnoreCase));
-        return line is null
-            ? null
-            : RockchipParameterParser.ParseCommandLine(line["CMDLINE:".Length..].Trim());
-    }
-
-    /// <summary>
-    /// Formats one medium's flash geometry as one line per value: the capacity when the device declared
+    /// Formats one medium's flash geometry as one line per value: the capacity when the medium declared
     /// sectors, then the erase block, the page size and the flash manufacturer it declared with the block
     /// geometry, so no value shares a line with another one and every storage report shows the same shape.
-    /// <para>把某个介质的闪存几何格式化为一项一行：设备声明了扇区时给出容量，随后是它随块几何一并声明的擦除
+    /// <para>把某个介质的闪存几何格式化为一项一行：介质声明了扇区时给出容量，随后是它随块几何一并声明的擦除
     /// 块、页大小与闪存厂商，使任何两个取值都不共行，且每份存储报告形状一致。</para>
     /// </summary>
-    /// <param name="info">Flash geometry the device reported.<para>设备上报的闪存几何。</para></param>
+    /// <param name="geometry">Flash geometry the operation decoded.<para>操作解码出的闪存几何。</para></param>
     /// <param name="language">Localized string lookup for the labels.<para>标签使用的本地化字符串查询。</para></param>
     /// <returns>The geometry lines, possibly empty.<para>几何报告行；可能为空。</para></returns>
-    internal static List<string> DescribeRkFlashGeometry(RkFlashInfo info, ILocalizer language)
+    internal static List<string> DescribeRkFlashGeometry(RockchipStorageGeometry geometry, ILocalizer language)
     {
         var lines = new List<string>(4);
-        if (info.SectorCount > 0)
+        if (geometry.SectorCount > 0)
         {
-            lines.Add(language.GetString("Flash_RkStorageSize", FormatByteSize(info.Size), info.SectorCount,
-                info.SectorSize));
+            lines.Add(language.GetString("Flash_RkStorageSize", FormatByteSize(geometry.SizeBytes),
+                geometry.SectorCount, geometry.SectorSize));
         }
 
-        if (info.BlockSizeSectors > 0)
+        if (geometry.BlockSizeSectors > 0)
         {
-            lines.Add(language.GetString("Flash_RkEraseBlockSize", info.BlockSizeBytes / 1024));
-            lines.Add(language.GetString("Flash_RkPageSizeBytes", info.PageSizeSectors * info.SectorSize));
-            lines.Add(language.GetString("Flash_RkFlashVendor", info.ManufacturerName));
+            lines.Add(language.GetString("Flash_RkEraseBlockSize", geometry.BlockSizeBytes / 1024));
+            lines.Add(language.GetString("Flash_RkPageSizeBytes", geometry.PageSizeBytes));
+            lines.Add(language.GetString("Flash_RkFlashVendor", geometry.ManufacturerName));
         }
 
         return lines;
@@ -954,14 +829,11 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            var reported = await App.DeviceMonitor.RunRkdlAsync(device, session =>
-            {
-                session.ChangeStorage(target);
-                return Task.FromResult(session.ReadStorageMask());
-            }, cancellation.Token).ConfigureAwait(true);
+            var switched = await App.DeviceMonitor.RunRkdlAsync(device,
+                session => RockchipOperations.SwitchStorageAsync(session, target),
+                cancellation.Token).ConfigureAwait(true);
             AppendLog($"{language.GetString("Flash_RkSwitchStorage")}: {RkdlStorage.Names[index]}");
-            var actualIndex = RkdlStorage.IndexOfMask(reported);
-            if (actualIndex == index)
+            if (switched.Ordinal == index)
             {
                 AppendLog(language.GetString("Flash_RkStorageSwitched"));
             }
@@ -970,7 +842,7 @@ public sealed partial class FlashViewModel
                 AppendLog(string.Format(CultureInfo.InvariantCulture,
                     "{0}: {1}",
                     language.GetString("Flash_RkStorage"),
-                    actualIndex >= 0 ? RkdlStorage.Names[actualIndex] : $"0x{reported:X8}"));
+                    switched.Ordinal >= 0 ? RkdlStorage.Names[switched.Ordinal] : $"0x{switched.Mask:X8}"));
             }
         }
         catch (OperationCanceledException) { AppendLog(language.GetString("Flash_Canceled")); }
@@ -1011,9 +883,9 @@ public sealed partial class FlashViewModel
         try
         {
             var erased = await App.DeviceMonitor.RunRkdlAsync(device,
-                session => Task.Run(
-                    () => session.EraseAllFlash(forceBlockErase: false, progress: null, cancellation.Token),
-                    cancellation.Token), cancellation.Token).ConfigureAwait(true);
+                session => RockchipOperations.EraseWholeFlashAsync(session,
+                    RockchipOperations.WipeConfirmationPhrase, progress: null, cancellationToken: cancellation.Token),
+                cancellation.Token).ConfigureAwait(true);
             AppendLog($"{language.GetString("Flash_RkEraseFlash")}: {erased}");
         }
         catch (OperationCanceledException) { AppendLog(language.GetString("Flash_Canceled")); }
@@ -1043,35 +915,20 @@ public sealed partial class FlashViewModel
         });
         if (file is null || file.TryGetLocalPath() is not { } path) return;
 
-        var length = checked(sectors * RkdlConstants.SectorSize);
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
-        var temporary = Path.Combine(directory, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
         try
         {
-            var written = await App.DeviceMonitor.RunRkdlAsync(device, async session =>
-            {
-                await using var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write,
-                    FileShare.None, 128 * 1024, FileOptions.SequentialScan);
-                var bytes = await Task.Run(
-                    () => session.ReadLBA(address, stream, length, null, cancellation.Token),
-                    cancellation.Token).ConfigureAwait(false);
-                await stream.FlushAsync(cancellation.Token).ConfigureAwait(false);
-                return bytes;
-            }, cancellation.Token).ConfigureAwait(true);
-            File.Move(temporary, path, overwrite: true);
+            var written = await App.DeviceMonitor.RunRkdlAsync(device,
+                session => RockchipOperations.ReadLbaRangeToFileAsync(session, address, sectors, path,
+                    progress: null, cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
             AppendLog($"{_localizer.GetString("Flash_RkLbaRead")}: {FormatByteSize(written)}");
         }
         catch (OperationCanceledException) { AppendLog(_localizer.GetString("Flash_Canceled")); }
         catch (Exception ex) { AppendError(ex); }
         finally
         {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); } catch (IOException) { }
-            }
             SetBusy(false);
             _flashCancellation = null;
             UpdateEdlButton();
@@ -1114,14 +971,9 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            var written = await App.DeviceMonitor.RunRkdlAsync(device, async session =>
-            {
-                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-                    128 * 1024, FileOptions.SequentialScan);
-                return await Task.Run(
-                    () => session.WriteLBA(address, stream, length, null, cancellation.Token),
-                    cancellation.Token).ConfigureAwait(false);
-            }, cancellation.Token).ConfigureAwait(true);
+            var written = await App.DeviceMonitor.RunRkdlAsync(device,
+                session => RockchipOperations.WriteLbaFromFileAsync(session, address, path,
+                    progress: null, cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
             AppendLog($"{_localizer.GetString("Flash_RkLbaWrite")}: {FormatByteSize(written)}");
         }
         catch (OperationCanceledException) { AppendLog(_localizer.GetString("Flash_Canceled")); }
@@ -1164,10 +1016,9 @@ public sealed partial class FlashViewModel
         try
         {
             var badBlocks = await App.DeviceMonitor.RunRkdlAsync(device,
-                session => Task.Run(
-                    () => session.EraseRange(address, sectors, forceBlockErase: false, progress: null,
-                        cancellation.Token),
-                    cancellation.Token), cancellation.Token).ConfigureAwait(true);
+                session => RockchipOperations.EraseRangeAsync(session, address, sectors,
+                    RockchipOperations.WipeConfirmationPhrase, progress: null, cancellationToken: cancellation.Token),
+                cancellation.Token).ConfigureAwait(true);
             AppendLog($"{language.GetString("Flash_RkEraseSectors")}: LBA 0x{address:X}, {sectors}, " +
                 $"{language.GetString("Flash_RkBadBlocks")}: {badBlocks}");
         }

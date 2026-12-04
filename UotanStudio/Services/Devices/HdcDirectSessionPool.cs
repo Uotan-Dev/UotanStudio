@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Routing;
@@ -26,11 +27,13 @@ internal static class HdcDirectSessionPool
     /// longer connected is replaced on the next acquire instead of reused.
     /// <para>一条活动直连会话及其当前租用它的操作数。不再处于连接状态的会话会在下次获取时被替换，而不是复用。</para>
     /// </summary>
-    private sealed class Entry(string key, DeviceLease lease, HdcSession session)
+    private sealed class Entry(string key, DeviceEndpointId settled, HdcSession session,
+        DeviceController controller)
     {
         public string Key { get; } = key;
-        public DeviceLease Lease { get; } = lease;
+        public DeviceEndpointId Settled { get; } = settled;
         public HdcSession Session { get; } = session;
+        public DeviceController Controller { get; } = controller;
         public int References { get; set; } = 1;
         public bool Closed { get; set; }
         public bool Alive => !Closed && Session.IsConnected;
@@ -89,7 +92,7 @@ internal static class HdcDirectSessionPool
             }
 
             var opened = HdcDirectConnection.OpenFresh(monitor, device);
-            var entry = new Entry(key, opened.Lease, opened.Session);
+            var entry = new Entry(key, opened.Settled, opened.Session, monitor.Controller);
             lock (Gate)
             {
                 Sessions[key] = entry;
@@ -128,7 +131,7 @@ internal static class HdcDirectSessionPool
     {
         try
         {
-            entry.Lease.Dispose();
+            entry.Controller.ReleaseSettledDeviceAsync(entry.Settled).AsTask().GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

@@ -21,7 +21,7 @@ internal static class HdcDirectConnection
     /// <param name="monitor">The monitor owning the controller lease.<para>持有控制器租约的监视器。</para></param>
     /// <param name="device">The target to open.<para>要打开的目标。</para></param>
     /// <returns>The owned lease and its connected session.<para>所持有的租约与其已连接会话。</para></returns>
-    internal static (DeviceLease Lease, HdcSession Session) OpenFresh(
+    internal static (DeviceEndpointId Settled, HdcSession Session) OpenFresh(
         DeviceMonitorService monitor, DetectedDevice device)
     {
         if (DebugBridgeRoute.Mode == DebugBridgeRouteMode.ServerOnly)
@@ -59,7 +59,16 @@ internal static class HdcDirectConnection
                 Route = "direct",
                 RouteEpoch = DebugBridgeRoute.Current.Epoch
             };
-            return (monitor.AdoptHdcSession(endpoint, networkSession), networkSession);
+            var networkLease = monitor.AdoptHdcSession(endpoint, networkSession);
+            try
+            {
+                return (monitor.Controller.SettleLease(networkLease, DeviceSessionKind.Hdc).Id, networkSession);
+            }
+            catch
+            {
+                networkLease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                throw;
+            }
         }
 
         var direct = ResolveUsbWithFreshCache(monitor, device);
@@ -88,7 +97,7 @@ internal static class HdcDirectConnection
         try
         {
             session.Connect();
-            return (lease, session);
+            return (monitor.Controller.SettleLease(lease, DeviceSessionKind.Hdc).Id, session);
         }
         catch
         {

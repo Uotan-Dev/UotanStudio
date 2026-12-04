@@ -121,37 +121,14 @@ public sealed partial class DeviceMonitorService
     /// <returns>The reported identity and service answers. <para>上报的身份与服务应答。</para></returns>
     internal Task<SunxiDeviceStatus> QuerySunxiStatusAsync(DetectedDevice device,
         CancellationToken cancellationToken = default) =>
-        RunSunxiAsync(device, async (session, _, token) =>
-        {
-            if (!session.IsFes)
-            {
-                return new SunxiDeviceStatus(session.Identity, null, null, null);
-            }
+        QueryStatusAsync(device, cancellationToken);
 
-            var fes = session.Fes;
-            var storage = await fes.QueryStorageAsync(token).ConfigureAwait(false);
-            uint? secure = null;
-            uint? sectors = null;
-            try
-            {
-                secure = await fes.QuerySecureAsync(token).ConfigureAwait(false);
-            }
-            catch (SunxiEfexException)
-            {
-            }
-
-            try
-            {
-                // NAND answers zero while the controller is open, so the vendor order closes it first.
-                // NAND 在控制器打开时应答 0，因此按厂商顺序先关闭控制器。
-                sectors = await fes.ProbeFlashSizeWithControllerOffAsync(storage, token).ConfigureAwait(false);
-            }
-            catch (SunxiEfexException)
-            {
-            }
-
-            return new SunxiDeviceStatus(session.Identity, storage, sectors, secure);
-        }, cancellationToken);
+    private async Task<SunxiDeviceStatus> QueryStatusAsync(DetectedDevice device,
+        CancellationToken cancellationToken)
+    {
+        var status = await _controller.QuerySunxiStatusAsync(device.Key, cancellationToken).ConfigureAwait(false);
+        return new SunxiDeviceStatus(status.Identity, status.StorageType, status.FlashSectors, status.SecureWord);
+    }
 
 
     /// <summary>
@@ -172,13 +149,8 @@ public sealed partial class DeviceMonitorService
     /// <exception cref="InvalidOperationException">The device is not running FES.
     /// <para>设备未运行 FES。</para></exception>
     internal Task<uint> ProbeSunxiCapacityAsync(DetectedDevice device, uint storageType, bool controllerOn,
-        CancellationToken cancellationToken = default) =>
-        RunSunxiAsync(device, async (session, _, token) =>
-        {
-            RequireFes(session);
-            await session.Fes.SetFlashAsync(storageType, controllerOn, token).ConfigureAwait(false);
-            return await session.Fes.ProbeFlashSizeAsync(token).ConfigureAwait(false);
-        }, cancellationToken);
+        CancellationToken cancellationToken = default)
+        => _controller.ProbeSunxiCapacityAsync(device.Key, storageType, controllerOn, cancellationToken);
 
     /// <summary>
     /// Reads the vendor MBR partition table (16 KiB at sector zero) straight off the FES storage.
@@ -191,14 +163,8 @@ public sealed partial class DeviceMonitorService
     /// <para>原始表字节，可直接交给 <c>SunxiMbrTable.Parse</c>。</para></returns>
     /// <exception cref="InvalidOperationException">The device is not running FES.
     /// <para>设备未运行 FES。</para></exception>
-    internal Task<byte[]> ReadSunxiMbrAsync(DetectedDevice device, CancellationToken cancellationToken = default) =>
-        RunSunxiAsync(device, async (session, _, token) =>
-        {
-            RequireFes(session);
-            var table = new byte[SunxiMbrTable.TableSize];
-            await session.Fes.UploadAsync(0, table, SunxiFesDataTag.Flash, token).ConfigureAwait(false);
-            return table;
-        }, cancellationToken);
+    internal Task<byte[]> ReadSunxiMbrAsync(DetectedDevice device, CancellationToken cancellationToken = default)
+        => _controller.ReadSunxiMbrAsync(device.Key, cancellationToken);
 
     /// <summary>
     /// Reads the requested partitions off the FES storage in one lease: every request streams its range into a
@@ -225,46 +191,16 @@ public sealed partial class DeviceMonitorService
             return;
         }
 
-        await RunSunxiAsync(device, async (session, _, token) =>
+        var translated = new Comm.Devices.Operations.SunxiPartitionReadRequest[requests.Count];
+        for (var index = 0; index < requests.Count; index++)
         {
-            RequireFes(session);
-            foreach (var request in requests)
-            {
-                token.ThrowIfCancellationRequested();
-                var directory = Path.GetDirectoryName(Path.GetFullPath(request.DestinationPath)) ?? string.Empty;
-                var temporary = Path.Combine(directory,
-                    $".{Path.GetFileName(request.DestinationPath)}.{Guid.NewGuid():N}.tmp");
-                try
-                {
-                    await using (var output = File.Create(temporary))
-                    {
-                        var inner = progress is null
-                            ? null
-                            : new Progress<long>(done => progress.Report(
-                                new SunxiFlashProgress("upload", request.Name, done, request.ByteCount,
-                                    $"Reading partition '{request.Name}'.")));
-                        await session.Fes.UploadStreamAsync(request.FirstSector, output, request.ByteCount, inner,
-                            token).ConfigureAwait(false);
-                    }
+            var request = requests[index];
+            translated[index] = new Comm.Devices.Operations.SunxiPartitionReadRequest(request.Name,
+                request.FirstSector, request.ByteCount, request.DestinationPath);
+        }
 
-                    File.Move(temporary, request.DestinationPath, overwrite: true);
-                }
-                catch
-                {
-                    try
-                    {
-                        File.Delete(temporary);
-                    }
-                    catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-                    {
-                    }
-
-                    throw;
-                }
-            }
-
-            return true;
-        }, cancellationToken).ConfigureAwait(false);
+        await _controller.ReadSunxiPartitionsAsync(device.Key, translated, progress, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -282,13 +218,7 @@ public sealed partial class DeviceMonitorService
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
-        return RunSunxiAsync(device, async (session, _, token) =>
-        {
-            RequireFel(session);
-            var buffer = new byte[length];
-            await session.Fel.ReadAsync(address, buffer, token).ConfigureAwait(false);
-            return buffer;
-        }, cancellationToken);
+        return _controller.ReadSunxiMemoryAsync(device.Key, address, length, cancellationToken);
     }
 
     /// <summary>
@@ -311,12 +241,7 @@ public sealed partial class DeviceMonitorService
             throw new ArgumentException("A memory write needs at least one byte.", nameof(data));
         }
 
-        return RunSunxiAsync(device, async (session, _, token) =>
-        {
-            RequireFel(session);
-            await session.Fel.WriteAsync(address, data, token).ConfigureAwait(false);
-            return true;
-        }, cancellationToken);
+        return _controller.WriteSunxiMemoryAsync(device.Key, address, data, cancellationToken);
     }
 
     /// <summary>
@@ -331,12 +256,7 @@ public sealed partial class DeviceMonitorService
     /// <exception cref="InvalidOperationException">The device is not in FEL mode.
     /// <para>设备不在 FEL 模式。</para></exception>
     internal Task ExecuteSunxiAsync(DetectedDevice device, uint address, CancellationToken cancellationToken = default) =>
-        RunSunxiAsync(device, async (session, _, token) =>
-        {
-            RequireFel(session);
-            await session.Fel.ExecuteAsync(address, token).ConfigureAwait(false);
-            return true;
-        }, cancellationToken);
+        _controller.ExecuteSunxiAsync(device.Key, address, cancellationToken);
 
     /// <summary>
     /// Leaves the FES service by asking it to reboot, which is the only way back to the boot ROM from the host: a
@@ -353,18 +273,7 @@ public sealed partial class DeviceMonitorService
     /// <exception cref="InvalidOperationException">The endpoint is not running FES.
     /// <para>端点未运行 FES。</para></exception>
     internal Task RebootSunxiServiceAsync(DetectedDevice device, CancellationToken cancellationToken = default) =>
-        RunSunxiAsync(device, async (session, _, token) =>
-        {
-            if (!session.IsFes)
-            {
-                throw new InvalidOperationException(
-                    $"The device reports mode {session.Mode} but rebooting requires FES mode.");
-            }
-
-            await session.Fes.SetToolModeAsync(SunxiToolMode.Normal, SunxiToolMode.Reboot, token)
-                .ConfigureAwait(false);
-            return true;
-        }, cancellationToken);
+        _controller.RebootSunxiServiceAsync(device.Key, cancellationToken);
 
     /// <summary>
     /// Uploads the first-stage DRAM loader and the service payload, waits for the re-enumerated device and returns
@@ -506,19 +415,8 @@ public sealed partial class DeviceMonitorService
         }
 
         CancelBackgroundEndpointWork(device);
-        await RunSunxiAsync(device, async (session, _, token) =>
-        {
-            if (!session.IsFes)
-            {
-                throw new InvalidOperationException(
-                    $"The device reports mode {session.Mode} but flashing requires FES mode.");
-            }
-
-            using var plan = await Task.Run(() => SunxiFlashPlan.Load(imagePath, token), token)
-                .ConfigureAwait(false);
-            await new SunxiFlasher(plan, options).ExecuteAsync(session.Fes, progress, token).ConfigureAwait(false);
-            return true;
-        }, cancellationToken).ConfigureAwait(false);
+        await _controller.FlashSunxiAsync(device.Key, imagePath, options, progress, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async Task<(DeviceLease Lease, SunxiFesSession Session, SunxiDeviceIdentity Identity)> ReopenSunxiFesAsync(

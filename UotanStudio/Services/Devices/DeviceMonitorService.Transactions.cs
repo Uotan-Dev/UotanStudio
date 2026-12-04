@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
@@ -186,9 +187,8 @@ public sealed partial class DeviceMonitorService
         ArgumentNullException.ThrowIfNull(device);
         return RunAdbAsync(device, async session =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await using var sync = session.CreateSyncClient();
-            await sync.PushAsync(localPath, remotePath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await AdbFileOperations.PushFileAsync(session, localPath, remotePath, cancellationToken)
+                .ConfigureAwait(false);
             return true;
         }, cancellationToken);
     }
@@ -209,9 +209,8 @@ public sealed partial class DeviceMonitorService
         ArgumentException.ThrowIfNullOrWhiteSpace(localPath);
         return RunAdbAsync(device, async session =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await using var sync = session.CreateSyncClient();
-            await sync.PullAsync(remotePath, localPath, cancellationToken).ConfigureAwait(false);
+            await AdbFileOperations.PullFileAsync(session, remotePath, localPath, cancellationToken)
+                .ConfigureAwait(false);
             return true;
         }, cancellationToken);
     }

@@ -177,6 +177,14 @@ public sealed partial class DeviceMonitorService : IDisposable
     public static DeviceMonitorService Create() => new();
 
     private readonly DeviceController _controller;
+
+    /// <summary>
+    /// The controller that owns every device handle, exposed to the device collaborators in this assembly so none of
+    /// them has to keep a lease of its own. <para>持有全部设备句柄的控制器，供本程序集内的设备协作者使用，使它们无需各自
+    /// 持有租约。</para>
+    /// </summary>
+    internal DeviceController Controller => _controller;
+
     private static HdcDeviceService HdcOperations => HdcDeviceService.FromSettings();
 
 }

@@ -1,4 +1,8 @@
 using System.Text;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Commands;
+using UotanStudio.Comm.Devices.Operations;
+using UotanStudio.Comm.Devices.Settling;
 
 namespace UotanStudio.Services.Devices;
 
@@ -138,12 +142,16 @@ public sealed class DeviceFileSystemService
             return await HdcDeviceService.FromSettings().ShellAsync(device, command, cancellationToken).ConfigureAwait(false);
         }
 
-        return await App.DeviceMonitor.RunAdbAsync(device, async session =>
+        if (await TryRunSettledAdbCommandAsync(device, command, CommandTimeoutMs, cancellationToken)
+                .ConfigureAwait(false) is { Succeeded: true } submitted)
         {
-            var result = await session.CreateShellClient(command)
-                .ExecuteAsync(CommandTimeoutMs, cancellationToken).ConfigureAwait(false);
-            return Encoding.UTF8.GetString(result.Stdout);
-        }, cancellationToken).ConfigureAwait(false);
+            return submitted.StandardOutput;
+        }
+
+        var result = await App.DeviceMonitor.RunAdbAsync(device,
+            session => AdbFileOperations.RunShellAsync(session, command, CommandTimeoutMs, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        return Encoding.UTF8.GetString(result.Stdout);
     }
 
     /// <summary>
@@ -201,11 +209,9 @@ public sealed class DeviceFileSystemService
         const uint PosixDirectory = 0x4000;
         const uint PosixSymlink = 0xA000;
 
-        var rawEntries = await App.DeviceMonitor.RunAdbAsync(device, async session =>
-        {
-            await using var sync = session.CreateSyncClient();
-            return await sync.List64Async(listPath, cancellationToken).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+        var rawEntries = await App.DeviceMonitor.RunAdbAsync(device,
+            session => AdbFileOperations.ListDirectoryAsync(session, listPath, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
 
         var entries = new List<DeviceFileSystemEntry>(rawEntries.Count);
         foreach (var item in rawEntries)
@@ -468,7 +474,12 @@ public sealed class DeviceFileSystemService
             return;
         }
 
-        await App.DeviceMonitor.PushAdbFileAsync(device, localPath, remotePath, cancellationToken).ConfigureAwait(false);
+        await App.DeviceMonitor.RunAdbAsync(device, async session =>
+        {
+            await AdbFileOperations.PushFileAsync(session, localPath, remotePath, cancellationToken)
+                .ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -491,7 +502,12 @@ public sealed class DeviceFileSystemService
             return;
         }
 
-        await App.DeviceMonitor.PullAdbFileAsync(device, remotePath, localPath, cancellationToken).ConfigureAwait(false);
+        await App.DeviceMonitor.RunAdbAsync(device, async session =>
+        {
+            await AdbFileOperations.PullFileAsync(session, remotePath, localPath, cancellationToken)
+                .ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -556,5 +572,87 @@ public sealed class DeviceFileSystemService
         {
             throw new IOException($"Failed to create remote directory: {output.Trim()}");
         }
+    }
+
+    /// <summary>
+    /// Submits one shell command through Comm's command port when Comm already holds the device, and reports
+    /// <see langword="null"/> otherwise so the caller keeps its session path. Nothing is settled or released here: a
+    /// device that Comm does not hold yet keeps the shared-session behaviour, and the first session use hands the
+    /// device to Comm, so later commands arrive on the port. A submission that reports failure never reached the
+    /// device, so a caller that gets one keeps its session path instead of surfacing a transient custody loss.
+    /// <para>当 Comm 已持有设备时经指令端口提交一条 shell 命令；否则返回 <see langword="null"/>，使调用方沿用会话路径。
+    /// 此处不建立也不撤销保管：Comm 尚未持有的设备保持共享会话行为，而首次使用会话即把设备交给 Comm，因此之后的命令
+    /// 都经端口提交。上报失败的提交从未到达设备，因此得到失败结果的调用方仍沿用会话路径，而不是把一次瞬时的保管丢失
+    /// 暴露给用户。</para>
+    /// </summary>
+    /// <param name="device">ADB target to run against. <para>要执行命令的 ADB 目标。</para></param>
+    /// <param name="command">Shell command line. <para>shell 命令行。</para></param>
+    /// <param name="timeoutMs">Per-read wait before the command is considered stuck.
+    /// <para>判定命令卡住之前的单次读取等待。</para></param>
+    /// <param name="cancellationToken">Cancels the submission. <para>取消本次提交。</para></param>
+    /// <returns>The captured outcome, or <see langword="null"/> when Comm does not hold the device.
+    /// <para>捕获的结果；Comm 未持有该设备时为 <see langword="null"/>。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="device"/> is <see langword="null"/>.
+    /// <para><paramref name="device"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="command"/> is blank, or <paramref name="timeoutMs"/> is not
+    /// positive. <para><paramref name="command"/> 为空白，或 <paramref name="timeoutMs"/> 不是正数。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
+    /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
+    internal static async Task<DeviceCommandResult?> TryRunSettledAdbCommandAsync(DetectedDevice device,
+        string command, int timeoutMs, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentException.ThrowIfNullOrWhiteSpace(command);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutMs);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (FindSettledAdbDevice(device) is not { } settled)
+        {
+            return null;
+        }
+
+        return await App.DeviceMonitor.Controller.Commands.ExecuteAsync(new DeviceCommandRequest
+        {
+            Device = settled.Id,
+            Kind = DeviceCommandKind.Shell,
+            Argument = command,
+            TimeoutMs = timeoutMs,
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Finds the settled ADB device that answers for this target: the direct USB endpoint keyed by the device key, or
+    /// the server endpoint keyed by the serial, which is the identity the server route settles under.
+    /// <para>找出对应该目标的已稳定 ADB 设备：按设备键匹配的直连 USB 端点，或按序列号匹配的 server 端点——后者正是
+    /// server 路由稳定持有时的身份。</para>
+    /// </summary>
+    /// <param name="device">ADB target to match. <para>要匹配的 ADB 目标。</para></param>
+    /// <returns>The settled device, or <see langword="null"/> when Comm holds none for this target.
+    /// <para>已稳定设备；Comm 未为该目标持有任何设备时为 <see langword="null"/>。</para></returns>
+    private static ISettledDevice? FindSettledAdbDevice(DetectedDevice device)
+    {
+        foreach (var candidate in App.DeviceMonitor.Controller.SettledDevices)
+        {
+            if (candidate.Kind != DeviceSessionKind.Adb)
+            {
+                continue;
+            }
+
+            var endpoint = candidate.Endpoint;
+            if (!string.IsNullOrEmpty(device.Key) &&
+                string.Equals(endpoint.Address, device.Key, StringComparison.Ordinal))
+            {
+                return candidate;
+            }
+
+            if (!string.IsNullOrEmpty(device.Serial) &&
+                string.Equals(endpoint.Address, device.Serial, StringComparison.Ordinal) &&
+                (string.Equals(endpoint.Route, "server", StringComparison.Ordinal) ||
+                    device.Key.StartsWith("adb-tcp:", StringComparison.Ordinal)))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 }

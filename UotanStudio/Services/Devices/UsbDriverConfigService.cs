@@ -16,7 +16,7 @@ namespace UotanStudio.Services.Devices;
 public interface IUsbDriverConfigService
 {
     /// <summary>
-    /// Gets whether driver configuration is supported here: Windows with the driver backend available, or
+    /// Gets whether driver configuration is supported here: Windows with the takeover backend available, or
     /// Linux with a usable privilege-escalation launcher for the udev access configuration.
     /// <para>获取当前环境是否支持驱动配置：Windows 需驱动后端可用；Linux 需可用于 udev 访问配置的提权启动器。</para>
     /// </summary>
@@ -25,9 +25,9 @@ public interface IUsbDriverConfigService
     bool IsSupported { get; }
 
     /// <summary>
-    /// Gets whether the current process runs with an administrator token, which the takeover and package
-    /// operations require.
-    /// <para>获取当前进程是否持有管理员令牌；安装与卸载操作需要该令牌。</para>
+    /// Gets whether the current process runs with an administrator token, which the takeover operations
+    /// require.
+    /// <para>获取当前进程是否持有管理员令牌；接管操作需要该令牌。</para>
     /// </summary>
     /// <value><see langword="true"/> when the process is elevated on Windows.
     /// <para>Windows 上进程已提权时为 <see langword="true"/>。</para></value>
@@ -77,28 +77,6 @@ public interface IUsbDriverConfigService
     WinUsbDriverOperationResult UninstallTakeover(string instanceId);
 
     /// <summary>
-    /// Stages one vendor driver package into the driver store and asks PnP to install it on every present
-    /// device that currently has no driver. The operation requires an administrator token; a non-elevated
-    /// process raises a UAC prompt and stages from an elevated child process.
-    /// <para>把一个厂商驱动包暂存到驱动仓库，并请求 PnP 在所有当前无驱动的在位设备上安装。操作需要管理员
-    /// 令牌；进程未提权时会弹出 UAC 提示，并由提权后的子进程完成暂存。</para>
-    /// </summary>
-    /// <param name="packageId">The package identifier.<para>驱动包标识。</para></param>
-    /// <returns>The operation result; never throws and fails outside Windows.
-    /// <para>操作结果；绝不抛出，非 Windows 下返回失败。</para></returns>
-    WinUsbDriverOperationResult InstallPackage(string packageId);
-
-    /// <summary>
-    /// Removes the staged driver packages of one vendor package, leaving packages this application did not
-    /// stage untouched. Requires an administrator token obtained the same way as the install.
-    /// <para>移除一个厂商包已暂存的驱动包，绝不动非本应用暂存的包。需要与安装相同方式获得的管理员令牌。</para>
-    /// </summary>
-    /// <param name="packageId">The package identifier.<para>驱动包标识。</para></param>
-    /// <returns>The operation result; never throws and fails outside Windows.
-    /// <para>操作结果；绝不抛出，非 Windows 下返回失败。</para></returns>
-    WinUsbDriverOperationResult UninstallPackage(string packageId);
-
-    /// <summary>
     /// Reports whether the shipped udev rule is currently installed. The check is read-only, needs no
     /// elevation, and reports <see langword="false"/> outside Linux.
     /// <para>报告随包 udev 规则当前是否已安装。检查只读、无需提权，Linux 之外返回
@@ -131,12 +109,11 @@ public interface IUsbDriverConfigService
 /// is only reached through guarded paths, while the class itself stays constructible on every platform.
 /// Taking over a device and ending that takeover both run through an elevated relaunch of the same
 /// executable, because the install may fall back to the synchronous PnP install API and the uninstall can
-/// block device enumeration; the vendor package operations stay in-process when the host already holds an
-/// administrator token.
+/// block device enumeration.
 /// <para><see cref="IUsbDriverConfigService"/> 的默认实现，内部唯一持有
 /// <see cref="WinUsbDriverInstaller"/> 实例。Windows 专属成员带平台标注，安装器只经守卫路径触达，
 /// 类本身在任何平台都可构造。接管安装与解除接管一律通过以管理员身份重启同一个可执行文件完成：安装可能回退到
-/// 同步 PnP 安装 API，卸载可能阻塞设备枚举；宿主已持管理员令牌时，厂商驱动包操作在本进程内执行。</para>
+/// 同步 PnP 安装 API，卸载可能阻塞设备枚举。</para>
 /// </summary>
 public sealed class UsbDriverConfigService : IUsbDriverConfigService
 {
@@ -212,23 +189,6 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
         return RunElevated([UsbDriverElevatedCommand.ReleaseSwitch, instanceId]);
     }
 
-    /// <inheritdoc cref="IUsbDriverConfigService.InstallPackage" />
-    [SupportedOSPlatform("windows")]
-    public WinUsbDriverOperationResult InstallPackage(string packageId)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed, "Windows only");
-        }
-
-        if (WinUsbDriverInstaller.IsElevated)
-        {
-            return new DriverPackageInstaller().Install(packageId);
-        }
-
-        return RunElevated([UsbDriverElevatedCommand.PackageInstallSwitch, packageId]);
-    }
-
     /// <inheritdoc cref="IUsbDriverConfigService.IsUdevRuleInstalled" />
     public bool IsUdevRuleInstalled() => LinuxUdevDeviceAccess.IsInstalled();
 
@@ -243,23 +203,6 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
         => OperatingSystem.IsLinux()
             ? LinuxUdevDeviceAccess.Uninstall()
             : new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.Failed, "Linux only");
-
-    /// <inheritdoc cref="IUsbDriverConfigService.UninstallPackage" />
-    [SupportedOSPlatform("windows")]
-    public WinUsbDriverOperationResult UninstallPackage(string packageId)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed, "Windows only");
-        }
-
-        if (WinUsbDriverInstaller.IsElevated)
-        {
-            return new DriverPackageInstaller().Uninstall(packageId);
-        }
-
-        return RunElevated([UsbDriverElevatedCommand.PackageUninstallSwitch, packageId]);
-    }
 
     /// <summary>
     /// Relaunches the application with <c>runas</c>, waits for the elevated child to finish the driver

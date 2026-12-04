@@ -49,16 +49,37 @@ public sealed partial class DeviceMonitorService
         // OpenLeaseByKeyAsync 直接打开精确设备。
         _mtkConnections = new MtkConnectionCache(
             async (device, token) =>
-                await _controller.OpenLeaseByKeyAsync(device.Key, Comm.Contracts.DeviceSessionKind.Mtk, token)
+            {
+                var lease = await _controller
+                    .OpenLeaseByKeyAsync(device.Key, Comm.Contracts.DeviceSessionKind.Mtk, token)
                     .ConfigureAwait(false)
-                    ?? throw new IOException($"The MTK device '{device.Key}' is no longer present."),
+                    ?? throw new IOException($"The MTK device '{device.Key}' is no longer present.");
+                _controller.SettleAndBorrow(lease, Comm.Contracts.DeviceSessionKind.Mtk);
+                return lease;
+            },
             ScheduleChange,
-            (info, baudRate, token) => _controller.OpenVcomLeaseAsync(info, baudRate, token),
+            async (info, baudRate, token) =>
+            {
+                var lease = await _controller.BringUpAsync(new Comm.Devices.BringUp.DeviceBringUpSignal
+                {
+                    ProtocolToken = "mtk",
+                    Kind = Comm.Devices.BringUp.DeviceArrivalKind.UsbDescriptors,
+                    Address = info.DeviceKey,
+                    Descriptors = info,
+                    BaudRate = baudRate,
+                }, token).ConfigureAwait(false);
+                if (lease is not null)
+                {
+                    _controller.SettleAndBorrow(lease, Comm.Contracts.DeviceSessionKind.Mtk);
+                }
+
+                return lease;
+            },
             portResolver: info =>
             {
                 try
                 {
-                    return _controller.ResolveMtkSerialPort(info);
+                    return _controller.ResolveBoundSerialPort(info);
                 }
                 catch (Exception)
                 {
@@ -73,6 +94,8 @@ public sealed partial class DeviceMonitorService
             _edlHandshakeLeases[device.Key] = new WeakReference<DeviceLease>(lease);
             return lease;
         }, ScheduleChange);
+        _mtkConnections.ReleaseDevice = ReleaseDeviceLeaseAsync;
+        _edlConnections.ReleaseDevice = ReleaseDeviceLeaseAsync;
         _edlConnections.ReconnectWaiter = async (offer, timeoutMs, cancellationToken) =>
         {
             var previous = offer.PreviousEndpoint;
@@ -93,6 +116,29 @@ public sealed partial class DeviceMonitorService
                 policy, timeoutMs, cancellationToken).ConfigureAwait(false);
         };
         RestorePairedNetworkTargets();
+    }
+
+    /// <summary>
+    /// Gives a device back to the controller: the borrow is returned first so the custody drain sees no outstanding
+    /// claim, then custody itself is dropped so the endpoint is really free again.
+    /// <para>把设备交还给控制器：先归还借用，使保管排空时不再有未结认领，随后撤销保管，使端点真正空闲。</para>
+    /// </summary>
+    /// <param name="lease">The lease the caller currently borrows. <para>调用方当前借用的租约。</para></param>
+    /// <returns>A task completing after the endpoint is released. <para>端点释放后完成的任务。</para></returns>
+    private async Task ReleaseDeviceLeaseAsync(DeviceLease lease)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var endpoint = lease.Endpoint.Id;
+        await lease.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await _controller.ReleaseSettledDeviceAsync(endpoint).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
+                $"Releasing the settled device {endpoint.Address} failed: {exception.GetType().Name}: {exception.Message}");
+        }
     }
 
     /// <summary>

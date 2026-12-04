@@ -43,6 +43,35 @@ internal sealed class EdlConnectionCache(
     /// <value>The generation-liveness probe, or <c>null</c> when generation is not checked.<para>代际判活探针；不检查代际时为 <c>null</c>。</para></value>
     internal Func<DeviceLease, bool>? LeaseCurrentProbe { get; set; }
 
+    /// <summary>
+    /// Releases the device behind a lease: the owner returns the borrow and then drops custody, so the endpoint is
+    /// really free again. Without it the lease's own dispose only returns the borrow and the device stays settled.
+    /// <para>释放租约背后的设备：持有方先归还借用再撤销保管，使端点真正重新空闲。未设置时，租约自身的释放只归还借用，
+    /// 设备会继续留在稳定持有状态。</para>
+    /// </summary>
+    /// <value>The release delegate, or <c>null</c> to fall back to the lease's own disposal.
+    /// <para>释放委托；为 <c>null</c> 时回退到租约自身的释放。</para></value>
+    internal Func<DeviceLease, Task>? ReleaseDevice { get; set; }
+
+    private Task ReleaseAsync(DeviceLease lease)
+        => ReleaseDevice is { } release ? release(lease) : lease.DisposeAsync().AsTask();
+
+    private void ReleaseLease(DeviceLease? lease)
+    {
+        if (lease is null)
+        {
+            return;
+        }
+
+        if (ReleaseDevice is { } release)
+        {
+            release(lease).GetAwaiter().GetResult();
+            return;
+        }
+
+        lease.Dispose();
+    }
+
     private sealed class Entry
     {
         internal readonly SemaphoreSlim Operation = new(1, 1);
@@ -190,7 +219,7 @@ internal sealed class EdlConnectionCache(
             }
             if (entry.Parked is { } parked && !LeaseIsLive(parked))
             {
-                await entry.Parked.DisposeAsync().ConfigureAwait(false);
+                await ReleaseAsync(entry.Parked).ConfigureAwait(false);
                 ClearParked(entry);
                 Publish(entry, EdlProtocolState.Unknown);
             }
@@ -250,7 +279,7 @@ internal sealed class EdlConnectionCache(
                         lease = TakeParked(entry);
                         if (lease is not null && !LeaseIsLive(lease))
                         {
-                            await lease.DisposeAsync().ConfigureAwait(false);
+                            await ReleaseAsync(lease).ConfigureAwait(false);
                             lease = null;
                             Publish(entry, EdlProtocolState.Unknown);
                         }
@@ -283,7 +312,7 @@ internal sealed class EdlConnectionCache(
                     }
                     if (lease is not null)
                     {
-                        await lease.DisposeAsync().ConfigureAwait(false);
+                        await ReleaseAsync(lease).ConfigureAwait(false);
                         lease = null;
                     }
 
@@ -321,7 +350,7 @@ internal sealed class EdlConnectionCache(
                     }
                     else
                     {
-                        await lease.DisposeAsync().ConfigureAwait(false);
+                        await ReleaseAsync(lease).ConfigureAwait(false);
                     }
                 }
             }
@@ -534,7 +563,7 @@ internal sealed class EdlConnectionCache(
     private static EdlSession RequireSession(DeviceLease lease)
         => lease.Session as EdlSession ?? throw new IOException("The endpoint has no EDL session.");
 
-    private static void Release(Entry entry)
+    private void Release(Entry entry)
     {
         try
         {
@@ -542,7 +571,7 @@ internal sealed class EdlConnectionCache(
             {
                 var parked = entry.Parked;
                 ClearParked(entry);
-                parked?.Dispose();
+                ReleaseLease(parked);
             }
         }
         finally
@@ -599,7 +628,7 @@ internal sealed class EdlConnectionCache(
             {
                 var abandoned = entry.Parked;
                 ClearParked(entry);
-                abandoned?.Dispose();
+                ReleaseLease(abandoned);
                 return;
             }
 
@@ -611,7 +640,7 @@ internal sealed class EdlConnectionCache(
             }
 
             ClearParked(entry);
-            parked.Dispose();
+            ReleaseLease(parked);
             Publish(entry, EdlProtocolState.Unknown);
         }
         finally

@@ -34,7 +34,6 @@ internal partial class WinUSBDevice
             var transferred = await OverlappedTransferAsync(buffer, clampedLength, _readBulkID, effectiveTimeoutMs, cancellationToken).ConfigureAwait(false);
             if (transferred > 0)
             {
-                Interlocked.Exchange(ref _consecutiveAbortedTransfers, 0);
                 return UsbChunkResult.Success((int)transferred);
             }
 
@@ -51,7 +50,7 @@ internal partial class WinUSBDevice
 
             if (IsAbortedTransferError(ex.NativeErrorCode))
             {
-                return RecoverAbortedTransfer(ex.NativeErrorCode, _readBulkID);
+                return ReportAbortedTransfer(ex.NativeErrorCode, _readBulkID);
             }
 
             UsbTrace.LogError(
@@ -93,7 +92,7 @@ internal partial class WinUSBDevice
 
             if (IsAbortedTransferError(ex.NativeErrorCode))
             {
-                return RecoverAbortedTransfer(ex.NativeErrorCode, _writeBulkID);
+                return ReportAbortedTransfer(ex.NativeErrorCode, _writeBulkID);
             }
 
             UsbTrace.LogError(
@@ -169,52 +168,33 @@ internal partial class WinUSBDevice
         }
     }
 
-    /// <summary>Number of aborted bulk transfers seen in a row since the last completed one.
-    /// <para>自上次完成传输以来连续出现的中止批量传输次数。</para></summary>
-    private int _consecutiveAbortedTransfers;
-
-    /// <summary>Maximum consecutive aborts before the transfer is reported as fatal instead of retryable.
-    /// <para>连续中止次数上限；超过后该传输按致命错误上报。</para></summary>
-    private const int MaximumConsecutiveAborts = 3;
-
     /// <summary>
-    /// Recovers one aborted bulk transfer: resets the affected pipe and reports a retryable timeout, so the protocol
-    /// loop re-issues the transfer instead of faulting a session that is still healthy. A closed handle or a burst of
-    /// consecutive aborts is fatal, because retrying those would spin without ever completing.
-    /// <para>恢复一次被中止的批量传输：复位受影响的管道并上报可重试的超时，使协议循环重新发起该传输，而不是让仍然
-    /// 健康的会话失败。句柄已关闭或连续多次中止属于致命错误，因为重试只会空转而永不完成。</para>
+    /// Reports one bulk transfer that the driver aborted on its own as fatal instead of retrying it.
+    /// <para>把驱动自行中止的一次批量传输按致命错误上报，而不是重试。</para>
     /// </summary>
+    /// <remarks>
+    /// An abort means the URB was torn down under us: the endpoint no longer has a defined byte position, and anything
+    /// the endpoint still held for the transfer being assembled is gone. Resetting the pipe cannot restore that
+    /// position — <c>WinUsb_ResetPipe</c> clears the halt and the data toggle, so the very next read continues from
+    /// wherever the device happens to be in its stream. Reporting the abort as a retryable timeout invited exactly that:
+    /// the protocol loop re-issued a transfer it could never complete, and a framed link read the middle of a payload as
+    /// a frame header, which then faulted the session anyway. A closed handle and a live link fail the same way, so both
+    /// paths report the fatal result and let the caller rebuild the session on a clean handle.
+    /// <para>中止意味着 URB 被从下方拆除：端点已没有确定的字节位置，端点当时仍持有的、属于正在组装的这次传输的字节也已丢失。
+    /// 复位管道无法恢复该位置——<c>WinUsb_ResetPipe</c> 清除 halt 与数据翻转，下一次读取会从设备当前所处的位置继续。
+    /// 把中止报成可重试超时正是这样做的后果：协议循环重新发起一次永远无法完成的传输，帧式链路把负载中段读成帧头，
+    /// 最终仍然让会话失败。句柄已关闭与链路仍在时结果相同，因此两条路径都上报致命结果，由调用方用干净句柄重建会话。</para>
+    /// </remarks>
     /// <param name="nativeError">Native abort error code. <para>中止的原生错误码。</para></param>
     /// <param name="pipeId">Bulk pipe that was aborted. <para>被中止的批量管道。</para></param>
-    /// <returns>A retryable timeout, or a fatal result for a closed handle or a repeated abort.
-    /// <para>可重试的超时；句柄已关闭或反复中止时返回致命结果。</para></returns>
-    private UsbChunkResult RecoverAbortedTransfer(int nativeError, byte pipeId)
+    /// <returns>Always a fatal chunk result. <para>始终为致命的块结果。</para></returns>
+    private static UsbChunkResult ReportAbortedTransfer(int nativeError, byte pipeId)
     {
-        if (_winUsbHandle.IsInvalid || _fileHandle.IsInvalid)
-        {
-            return UsbChunkResult.Fatal(nativeError);
-        }
-
-        var aborts = Interlocked.Increment(ref _consecutiveAbortedTransfers);
-        if (aborts > MaximumConsecutiveAborts)
-        {
-            UsbTrace.LogError(
-                $"WinUSB: bulk pipe 0x{pipeId:X2} was aborted {aborts} times in a row; reporting a fatal transfer so the session is rebuilt instead of retrying forever.");
-            return UsbChunkResult.Fatal(nativeError);
-        }
-
-        UsbTrace.Log(
-            $"WinUSB: bulk pipe 0x{pipeId:X2} was aborted (native error {nativeError}); resetting the pipe and reporting a retryable timeout ({aborts}/{MaximumConsecutiveAborts}).");
-        try
-        {
-            WinUsb_ResetPipe(_winUsbHandle.DangerousGetHandle(), pipeId);
-        }
-        catch (Exception ex) when (ex is ObjectDisposedException or Win32Exception)
-        {
-            return UsbChunkResult.Fatal(nativeError);
-        }
-
-        return UsbChunkResult.Timeout(nativeError);
+        UsbTrace.LogError(
+            $"WinUSB: bulk pipe 0x{pipeId:X2} was aborted by the driver (native error {nativeError}); the endpoint has no " +
+            "defined byte position any more, so the transfer is reported as fatal and the session is rebuilt on a clean " +
+            "handle instead of resuming a frame whose remaining bytes the abort already discarded.");
+        return UsbChunkResult.Fatal(nativeError);
     }
 
     /// <summary>Whether a native bulk error means the overlapped transfer was aborted rather than left pending.

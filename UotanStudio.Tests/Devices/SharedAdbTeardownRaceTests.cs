@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Services.Devices;
 using Xunit;
@@ -18,10 +19,12 @@ public sealed class SharedAdbTeardownRaceTests
             transport,
             null,
             static () => { });
-        var shared = new DeviceMonitorService.SharedAdbSession(lease, new StubAdbSession());
+        var loan = new GatedLoan(lease);
+        var shared = new DeviceMonitorService.SharedAdbSession(null!, lease.Endpoint.Id, loan,
+            new StubAdbSession());
 
         var first = Task.Run(() => DeviceMonitorService.DisposeSharedAdbSession(shared), cancellationToken);
-        await transport.DisposeStarted.Task.WaitAsync(cancellationToken);
+        await loan.DisposeStarted.Task.WaitAsync(cancellationToken);
         Assert.False(shared.Teardown.IsCompleted);
 
         var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -34,12 +37,35 @@ public sealed class SharedAdbTeardownRaceTests
         await Task.Delay(50, cancellationToken);
         Assert.False(second.IsCompleted);
 
-        transport.Release();
+        loan.Release();
         await first.WaitAsync(cancellationToken);
         await second.WaitAsync(cancellationToken);
 
         Assert.True(shared.Teardown.IsCompleted);
-        Assert.Equal(1, transport.DisposeCount);
+        Assert.Equal(1, loan.DisposeCount);
+        Assert.Equal(0, transport.DisposeCount);
+    }
+
+    private sealed class GatedLoan(DeviceLease lease) : IDeviceLoan
+    {
+        private readonly TaskCompletionSource _release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public DeviceLease Lease { get; } = lease;
+
+        public TaskCompletionSource DisposeStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int DisposeCount { get; private set; }
+
+        public void Release() => _release.TrySetResult();
+
+        public void Dispose()
+        {
+            DisposeCount++;
+            DisposeStarted.TrySetResult();
+            _release.Task.Wait(TimeSpan.FromSeconds(10));
+        }
     }
 
     private sealed class GatedTransport : IAsyncDisposable

@@ -30,6 +30,35 @@ internal sealed class MtkConnectionCache(
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private bool _disposed;
 
+    /// <summary>
+    /// Releases the device behind a lease: the owner returns the borrow and then drops custody, so the endpoint is
+    /// really free again. Without it the lease's own dispose only returns the borrow and the device stays settled.
+    /// <para>释放租约背后的设备：持有方先归还借用再撤销保管，使端点真正重新空闲。未设置时，租约自身的释放只归还借用，
+    /// 设备会继续留在稳定持有状态。</para>
+    /// </summary>
+    /// <value>The release delegate, or <c>null</c> to fall back to the lease's own disposal.
+    /// <para>释放委托；为 <c>null</c> 时回退到租约自身的释放。</para></value>
+    internal Func<DeviceLease, Task>? ReleaseDevice { get; set; }
+
+    private Task ReleaseAsync(DeviceLease lease)
+        => ReleaseDevice is { } releaseDevice ? releaseDevice(lease) : lease.DisposeAsync().AsTask();
+
+    private void ReleaseLease(DeviceLease? lease)
+    {
+        if (lease is null)
+        {
+            return;
+        }
+
+        if (ReleaseDevice is { } releaseDevice)
+        {
+            releaseDevice(lease).GetAwaiter().GetResult();
+            return;
+        }
+
+        lease.Dispose();
+    }
+
     /// <summary>Prefix of the synthetic cache keys that park a lease under the serial port name a watcher
     /// reported, so device-keyed consumers can adopt it regardless of which arrival path opened it first.
     /// <para>以监视器上报的串口名暂存租约的合成缓存键前缀，使按设备键消费的调用方无论哪条到达路径先打开
@@ -129,7 +158,7 @@ internal sealed class MtkConnectionCache(
             ObjectDisposedException.ThrowIf(_disposed || entry.Removed, this);
             if (entry.Parked is { } parked && !LeaseIsLive(parked))
             {
-                await entry.Parked.DisposeAsync().ConfigureAwait(false);
+                await ReleaseAsync(entry.Parked).ConfigureAwait(false);
                 ClearParked(entry);
             }
             if (entry.Parked is null
@@ -240,7 +269,7 @@ internal sealed class MtkConnectionCache(
             ObjectDisposedException.ThrowIf(_disposed || entry.Removed, this);
             if (entry.Parked is { } parked && !LeaseIsLive(parked))
             {
-                await parked.DisposeAsync().ConfigureAwait(false);
+                await ReleaseAsync(parked).ConfigureAwait(false);
                 ClearParked(entry);
             }
             if (entry.Parked is null)
@@ -289,7 +318,7 @@ internal sealed class MtkConnectionCache(
         var entry = GetEntryByKey(key);
         if (!await entry.Operation.WaitAsync(HandshakeJoinBudgetMs, cancellationToken).ConfigureAwait(false))
         {
-            await lease.DisposeAsync().ConfigureAwait(false);
+            await ReleaseAsync(lease).ConfigureAwait(false);
             return;
         }
 
@@ -303,14 +332,14 @@ internal sealed class MtkConnectionCache(
                 // 同一端点的到达触发两次，且只有第一个租约已死亡时两次打开才会都成功；已暂存租约在线意味着
                 // 新租约与之重复，不能两者都保留。
                 ClearParked(entry);
-                await parked.DisposeAsync().ConfigureAwait(false);
+                await ReleaseAsync(parked).ConfigureAwait(false);
             }
             Park(entry, lease);
             Publish();
         }
         catch
         {
-            await lease.DisposeAsync().ConfigureAwait(false);
+            await ReleaseAsync(lease).ConfigureAwait(false);
             throw;
         }
         finally
@@ -388,7 +417,7 @@ internal sealed class MtkConnectionCache(
                     return lease;
                 }
 
-                await lease.DisposeAsync().ConfigureAwait(false);
+                await ReleaseAsync(lease).ConfigureAwait(false);
             }
             finally
             {
@@ -450,7 +479,7 @@ internal sealed class MtkConnectionCache(
             lease = TakeParked(entry);
             if (lease is not null && !LeaseIsLive(lease))
             {
-                await lease.DisposeAsync().ConfigureAwait(false);
+                await ReleaseAsync(lease).ConfigureAwait(false);
                 lease = null;
             }
             lease ??= await TryAdoptCoveringLeaseAsync(entry, device.Endpoint?.UsbInfo).ConfigureAwait(false);
@@ -485,7 +514,7 @@ internal sealed class MtkConnectionCache(
                     }
                     else
                     {
-                        await lease.DisposeAsync().ConfigureAwait(false);
+                        await ReleaseAsync(lease).ConfigureAwait(false);
                     }
                 }
             }
@@ -588,7 +617,7 @@ internal sealed class MtkConnectionCache(
         ClearParked(entry);
         if (parked is not null)
         {
-            await parked.DisposeAsync().ConfigureAwait(false);
+            await ReleaseAsync(parked).ConfigureAwait(false);
         }
     }
 
@@ -600,7 +629,7 @@ internal sealed class MtkConnectionCache(
             {
                 var parked = entry.Parked;
                 ClearParked(entry);
-                parked?.Dispose();
+                ReleaseLease(parked);
             }
         }
         finally
@@ -685,7 +714,7 @@ internal sealed class MtkConnectionCache(
             {
                 var abandoned = entry.Parked;
                 ClearParked(entry);
-                abandoned?.Dispose();
+                ReleaseLease(abandoned);
                 return;
             }
 
@@ -697,7 +726,7 @@ internal sealed class MtkConnectionCache(
             }
 
             ClearParked(entry);
-            parked.Dispose();
+            ReleaseLease(parked);
         }
         finally
         {

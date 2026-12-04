@@ -1,6 +1,5 @@
 using UotanStudio.Assets;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
-using UotanStudio.Comm.Transports.Usb.Drivers;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.PatchPackages;
 
@@ -19,10 +18,6 @@ internal enum ToolboxContentKind
     /// <summary>A cache filled by downloads that the application can always rebuild.
     /// <para>由下载填充、应用随时可以重建的缓存。</para></summary>
     DownloadCache,
-
-    /// <summary>A vendor driver package that can be staged into the Windows driver store.
-    /// <para>可以暂存到 Windows 驱动仓库的厂商驱动包。</para></summary>
-    DriverPackage,
 
     /// <summary>The single Linux udev rule file this application installs and removes.
     /// <para>本应用安装与移除的唯一 Linux udev 规则文件。</para></summary>
@@ -59,16 +54,15 @@ internal enum ToolboxBundleRole
 /// <para>描述单份内嵌、已下载或可安装内容的工具箱行。</para>
 /// </summary>
 /// <param name="Kind">The content category.<para>内容类别。</para></param>
-/// <param name="Id">Stable identifier; driver rows carry the catalog package id, cache rows the directory role and
-/// root patch rows the upstream project key.<para>稳定标识；驱动行携带目录包标识，缓存行携带目录角色，补丁包行携带上游项目键。</para></param>
+/// <param name="Id">Stable identifier; bundle rows carry the asset bundle key, cache rows the directory role and
+/// root patch rows the upstream project key.<para>稳定标识；资源包行携带资源包键，缓存行携带目录角色，补丁包行携带上游项目键。</para></param>
 /// <param name="TitleKey">Locale key of the display name; <see langword="null"/> when the row supplies
 /// <paramref name="LiteralTitle"/> instead.<para>显示名称的语言资源键；该行改用 <paramref name="LiteralTitle"/> 时为
 /// <see langword="null"/>。</para></param>
 /// <param name="LiteralTitle">A display name that is not translated, such as an upstream project name.
 /// <para>不参与翻译的显示名称，例如上游项目名。</para></param>
 /// <param name="DescriptionKey">Locale key of the description.<para>说明的语言资源键。</para></param>
-/// <param name="DeclaredBytes">Size declared by the manifest or the package catalog.
-/// <para>清单或驱动包目录声明的体积。</para></param>
+/// <param name="DeclaredBytes">Size declared by the manifest.<para>清单声明的体积。</para></param>
 /// <param name="PresentBytes">Size currently on disk; <c>0</c> when nothing is cached.
 /// <para>当前磁盘上的体积；没有缓存时为 <c>0</c>。</para></param>
 /// <param name="FileCount">Entries declared by the source; for caches the number of files on disk.
@@ -79,13 +73,10 @@ internal enum ToolboxBundleRole
 /// <para>本次构建是否真的随包该负载。</para></param>
 /// <param name="CanPurge">Whether the derived cache of this row can be deleted.
 /// <para>该行的派生缓存是否可删除。</para></param>
-/// <param name="CanInstall">Whether the row offers a driver-staging action.
-/// <para>该行是否提供驱动暂存动作。</para></param>
-/// <param name="IsInstalled">Whether the driver package is staged in the Windows driver store or the udev rule is
-/// installed; always <see langword="false"/> for other rows.
-/// <para>驱动包是否已暂存到 Windows 驱动仓库，或 udev 规则是否已安装；其它行始终为 <see langword="false"/>。</para></param>
-/// <param name="Detail">Optional secondary detail such as a driver availability reason.
-/// <para>可选附加细节，例如驱动不可用原因。</para></param>
+/// <param name="CanInstall">Whether the row offers an install/remove action.
+/// <para>该行是否提供安装/移除动作。</para></param>
+/// <param name="IsInstalled">Whether the udev rule is installed; always <see langword="false"/> for other rows.
+/// <para>udev 规则是否已安装；其它行始终为 <see langword="false"/>。</para></param>
 /// <param name="Entries">The individual downloaded artifacts behind a cache or patch row, each with its own path;
 /// <see langword="null"/> for rows that describe one indivisible payload.
 /// <para>缓存行或补丁行背后逐个下载下来的产物，每个都带自己的路径；描述单一不可分负载的行则为
@@ -107,7 +98,6 @@ internal sealed record ToolboxContentRow(
     bool CanPurge,
     bool CanInstall,
     bool IsInstalled,
-    string? Detail,
     IReadOnlyList<ToolboxContentEntry>? Entries = null,
     ToolboxBundleRole BundleRole = ToolboxBundleRole.None);
 
@@ -136,11 +126,6 @@ internal sealed record ToolboxContentEntry(string Name, string Path, long Bytes)
 /// </remarks>
 internal static class ToolboxContentService
 {
-    /// <summary>Prefix every vendor driver payload bundle is stored under.
-    /// <para>每个厂商驱动负载资源包存放时所处的前缀。</para>
-    /// </summary>
-    private const string DriverBundlePrefix = "drivers/";
-
     /// <summary>The asset bundle keys whose payloads the toolbox exports as one selectable group.
     /// <para>工具箱作为单个可选组导出的资源包键。</para>
     /// </summary>
@@ -149,24 +134,20 @@ internal static class ToolboxContentService
         {
             [AssetNames.Bundles.Fonts] = ("Toolbox_BundleFonts", "Toolbox_BundleFontsHint"),
             [AssetNames.Bundles.OhosDevice] = ("Toolbox_BundleOhosDevice", "Toolbox_BundleOhosDeviceHint"),
-            [AssetNames.Bundles.WinUsbCoinstaller] =
-                ("Toolbox_BundleWinUsbCoinstaller", "Toolbox_BundleWinUsbCoinstallerHint"),
             [AssetNames.Bundles.DeliveryUpdater] = ("Toolbox_BundleDeliveryUpdater", "Toolbox_BundleDeliveryUpdaterHint"),
             [AssetNames.Bundles.MagicRules] = ("Toolbox_BundleMagicRules", "Toolbox_BundleMagicRulesHint"),
         };
 
     /// <summary>
-    /// Builds every toolbox row: embedded bundles with their driver packages, rebuildable download caches, and the
-    /// root patch packages already on disk.
-    /// <para>构建全部工具箱行：内嵌资源包及其驱动包、可重建的下载缓存，以及磁盘上已有的 root 补丁包。</para>
+    /// Builds every toolbox row: embedded bundles, the Linux udev rule, rebuildable download caches, and the root
+    /// patch packages already on disk.
+    /// <para>构建全部工具箱行：内嵌资源包、Linux udev 规则、可重建的下载缓存，以及磁盘上已有的 root 补丁包。</para>
     /// </summary>
-    /// <returns>The rows in display order, drivers directly after the bundle that carries them.
-    /// <para>按显示顺序排列的行，驱动包紧跟携带它的资源包。</para></returns>
+    /// <returns>The rows in display order.<para>按显示顺序排列的行。</para></returns>
     internal static IReadOnlyList<ToolboxContentRow> Enumerate()
     {
         List<ToolboxContentRow> rows = [];
         rows.AddRange(EnumerateBundles());
-        rows.AddRange(EnumerateDrivers());
         rows.AddRange(EnumerateUdevRule());
         rows.AddRange(EnumerateCaches());
         rows.AddRange(EnumerateRootPatches());
@@ -301,15 +282,8 @@ internal static class ToolboxContentService
     }
 
     /// <summary>
-    /// Resolves one bundle by its catalog key, so the settings page never has to hold asset types itself.
-    /// <para>按目录键解析单个资源包，使设置页无需自行持有资源类型。</para>
-    /// </summary>
-    /// <param name="bundleKey">The bundle key.<para>资源包键。</para></param>
-    /// <returns>The bundle, or <see langword="null"/> when the key is unknown.
-    /// <para>资源包；键未知时为 <see langword="null"/>。</para></returns>
-    /// <summary>
-    /// Resolves the asset bundle key that backs a row, so an export never has to guess how a driver package id maps to
-    /// its bundle.<para>解析某行背后的资源包键，使导出流程无需猜测驱动包标识如何对应到资源包。</para>
+    /// Resolves the asset bundle key that backs a row, so an export never has to guess how a row id maps to its
+    /// bundle.<para>解析某行背后的资源包键，使导出流程无需猜测行标识如何对应到资源包。</para>
     /// </summary>
     /// <param name="row">The row to resolve.<para>要解析的行。</para></param>
     /// <returns>The bundle key present in <see cref="AssetCatalog.Bundles"/>.
@@ -319,15 +293,6 @@ internal static class ToolboxContentService
     internal static string BundleKeyFor(ToolboxContentRow row)
     {
         ArgumentNullException.ThrowIfNull(row);
-
-        if (row.Kind == ToolboxContentKind.DriverPackage)
-        {
-            var driverKey = DriverBundlePrefix + row.Id;
-            if (FindBundle(driverKey) is { } driverBundle)
-            {
-                return driverBundle.Key;
-            }
-        }
 
         if (FindBundle(row.Id) is { } bundle)
         {
@@ -366,12 +331,6 @@ internal static class ToolboxContentService
                 continue;
             }
 
-            if (!OperatingSystem.IsWindows() &&
-                string.Equals(bundle.Key, AssetNames.Bundles.WinUsbCoinstaller, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             long declared = 0;
             foreach (var entry in bundle.Entries)
             {
@@ -394,7 +353,6 @@ internal static class ToolboxContentService
                 CanPurge: false,
                 CanInstall: false,
                 IsInstalled: false,
-                Detail: null,
                 Entries: null,
                 BundleRole: RoleFor(bundle.Key));
         }
@@ -418,33 +376,6 @@ internal static class ToolboxContentService
         return string.Equals(bundleKey, AssetNames.Bundles.OhosDevice, StringComparison.Ordinal)
             ? ToolboxBundleRole.OhosDevice
             : ToolboxBundleRole.None;
-    }
-
-    private static IEnumerable<ToolboxContentRow> EnumerateDrivers()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            yield break;
-        }
-
-        foreach (var package in DriverPackageCatalog.Packages)
-        {
-            yield return new ToolboxContentRow(
-                ToolboxContentKind.DriverPackage,
-                package.Id,
-                $"Toolbox_Driver{package.DisplayNameKey}",
-                LiteralTitle: null,
-                $"Toolbox_Driver{package.DisplayNameKey}Hint",
-                package.TotalBytes,
-                0,
-                package.FileCount,
-                Locator: null,
-                package.IsAvailable,
-                CanPurge: false,
-                CanInstall: package.IsAvailable,
-                IsInstalled: package.IsAvailable && IsDriverInstalled(package.Id),
-                Detail: package.UnavailableReasonKey);
-        }
     }
 
     /// <summary>
@@ -476,8 +407,7 @@ internal static class ToolboxContentService
             IsShipped: true,
             CanPurge: false,
             CanInstall: true,
-            IsInstalled: LinuxUdevDeviceAccess.IsInstalled(),
-            Detail: null);
+            IsInstalled: LinuxUdevDeviceAccess.IsInstalled());
     }
 
     /// <summary>
@@ -512,7 +442,6 @@ internal static class ToolboxContentService
                 CanPurge: bytes > 0,
                 CanInstall: false,
                 IsInstalled: false,
-                Detail: null,
                 CollectEntries(cache.Root));
         }
     }
@@ -551,25 +480,8 @@ internal static class ToolboxContentService
                 CanPurge: bytes > 0,
                 CanInstall: false,
                 IsInstalled: false,
-                Detail: null,
                 CollectDownloadedFiles(folder));
         }
-    }
-
-    /// <summary>Reports whether one vendor driver package is currently staged in the Windows driver store.
-    /// <para>判断某个厂商驱动包当前是否已暂存到 Windows 驱动仓库。</para>
-    /// </summary>
-    /// <param name="packageId">Driver package id from the catalog.<para>目录中的驱动包标识。</para></param>
-    /// <returns><see langword="true"/> when the package is staged; the driver store only exists on Windows.
-    /// <para>驱动包已暂存时为 <see langword="true"/>；驱动仓库仅存在于 Windows。</para></returns>
-    private static bool IsDriverInstalled(string packageId)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
-
-        return DriverPackageInstaller.IsInstalled(packageId);
     }
 
     /// <summary>

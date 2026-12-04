@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
@@ -78,12 +79,12 @@ internal static class FlashEdlBundleService
                     await InspectAllAsync(session, options, ct).ConfigureAwait(false);
                     if (programmerImages is not null)
                     {
-                        await EdlProgrammerSession.EnsureInitializedAsync(session, programmerImages, initialization,
+                        await EdlMaintenanceOperations.InitializeSessionAsync(session, null, initialization, programmerImages,
                             ct).ConfigureAwait(false);
                     }
                     else
                     {
-                        await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, initialization,
+                        await EdlMaintenanceOperations.InitializeSessionAsync(session, programmerPath, initialization, null,
                             ct).ConfigureAwait(false);
                     }
                     return await ExecuteAllAsync(session, options, progress, chunkProgress, ct).ConfigureAwait(false);

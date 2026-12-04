@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Ui;
@@ -13,31 +14,34 @@ namespace UotanStudio.ViewModels.Flash;
 public sealed partial class FlashViewModel
 {
     /// <summary>
-    /// Confirmation token the dangerous dialog requires before a firmware-side erase is allowed to start.
-    /// <para>危险确认窗口要求在固件侧擦除开始前输入的确认口令。</para>
+    /// Confirmation token the dangerous dialog requires before a firmware-side erase is allowed to start; it is the
+    /// exact phrase the Comm operation behind the same gesture requires, so the word the user types and the word the
+    /// operation validates can never drift apart.
+    /// <para>危险确认窗口要求在固件侧擦除开始前输入的确认口令；它与同一动作背后的 Comm 操作要求的精确短语一致，因此用户
+    /// 输入的口令与操作校验的口令不会出现分歧。</para>
     /// </summary>
-    internal const string RkMaintenanceConfirmWord = "WIPE";
+    internal const string RkMaintenanceConfirmWord = RockchipOperations.WipeConfirmationPhrase;
 
     /// <summary>Erases the system disk through the device firmware after the dangerous confirmation.
     /// <para>经危险操作确认后，通过设备固件擦除系统盘。</para></summary>
     internal async void OnRkEraseSystemClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunRkFirmwareEraseAsync("Flash_RkEraseSystem", "Flash_RkEraseSystemConfirm",
-            static (session, token) => session.EraseSystemDiskBySubCode(RkMaintenanceConfirmWord,
-                cancellationToken: token)).ConfigureAwait(true);
+            static (session, token) => RockchipOperations.EraseSystemDiskAsync(session,
+                RockchipOperations.WipeConfirmationPhrase, cancellationToken: token)).ConfigureAwait(true);
 
     /// <summary>Lower-formats the storage through the device firmware after the dangerous confirmation.
     /// <para>经危险操作确认后，通过设备固件对存储执行低级格式化。</para></summary>
     internal async void OnRkLowerFormatClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunRkFirmwareEraseAsync("Flash_RkLowerFormat", "Flash_RkLowerFormatConfirm",
-            static (session, token) => session.LowerFormatBySubCode(RkMaintenanceConfirmWord,
-                cancellationToken: token)).ConfigureAwait(true);
+            static (session, token) => RockchipOperations.LowerFormatAsync(session,
+                RockchipOperations.WipeConfirmationPhrase, cancellationToken: token)).ConfigureAwait(true);
 
     /// <summary>Erases the user-data area through the device firmware after the dangerous confirmation.
     /// <para>经危险操作确认后，通过设备固件擦除用户数据区。</para></summary>
     internal async void OnRkEraseUserDataClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunRkFirmwareEraseAsync("Flash_RkEraseUserData", "Flash_RkEraseUserDataConfirm",
-            static (session, token) => session.EraseUserDataBySubCode(RkMaintenanceConfirmWord,
-                cancellationToken: token)).ConfigureAwait(true);
+            static (session, token) => RockchipOperations.EraseUserDataAsync(session,
+                RockchipOperations.WipeConfirmationPhrase, cancellationToken: token)).ConfigureAwait(true);
 
     /// <summary>
     /// Asks the firmware whether the user-data area is addressable and reports the answer.
@@ -59,7 +63,8 @@ public sealed partial class FlashViewModel
         try
         {
             var present = await App.DeviceMonitor.RunRkdlAsync(device,
-                session => Task.FromResult(session.GetUserSectorMap()), cancellation.Token).ConfigureAwait(true);
+                session => RockchipOperations.GetUserSectorMapAsync(session), cancellation.Token)
+                .ConfigureAwait(true);
             AppendLog($"{language.GetString("Flash_RkUserSectorMap")}: " +
                 language.GetString(present ? "Flash_RkUserSectorMapPresent" : "Flash_RkUserSectorMapAbsent"));
         }
@@ -79,10 +84,10 @@ public sealed partial class FlashViewModel
     /// </summary>
     /// <param name="titleKey">Resource key of the action name. <para>动作名对应的资源键。</para></param>
     /// <param name="detailKey">Resource key of the warning detail. <para>警示说明对应的资源键。</para></param>
-    /// <param name="operation">The session operation to run once confirmed.
-    /// <para>确认后执行的会话操作。</para></param>
+    /// <param name="operation">The Comm operation to run once confirmed.
+    /// <para>确认后执行的 Comm 操作。</para></param>
     private async Task RunRkFirmwareEraseAsync(string titleKey, string detailKey,
-        Action<RkdlSession, CancellationToken> operation)
+        Func<RkdlSession, CancellationToken, Task> operation)
     {
         if (_busy || _confirming) return;
         if (SelectedDevice is not { Protocol: DeviceProtocolKind.Rkdl } device ||
@@ -114,10 +119,10 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            await App.DeviceMonitor.RunRkdlAsync(device, session =>
+            await App.DeviceMonitor.RunRkdlAsync(device, async session =>
             {
-                operation(session, cancellation.Token);
-                return Task.FromResult(true);
+                await operation(session, cancellation.Token).ConfigureAwait(false);
+                return true;
             }, cancellation.Token).ConfigureAwait(true);
             AppendLog($"{title}: {language.GetString("Flash_Done")}");
         }

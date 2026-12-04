@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -444,7 +445,7 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
             case MtkNodeOperation.ReturnToBrom:
                 {
                     var timeoutSeconds = NodeDataUtil.ToInt(ReadInput("Timeout"), 0);
-                    await MtkPreloaderService.ReturnToBootRomAsync(session, timeoutSeconds, true,
+                    await MtkMaintenanceOperations.ReturnPreloaderToBootRomAsync(session, timeoutSeconds, true,
                         context.CancellationToken).ConfigureAwait(false);
                     path = string.Empty;
                     bytes = 0;
@@ -485,79 +486,65 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
         {
             case MtkDaProtocol.XFlash:
                 {
-                    var snapshot = await session.ReadXFlashGptAsync(MtkNodeSupport.ResolveXFlashPartition(storage, physical),
-                        token).ConfigureAwait(false);
-                    using var plan = PrepareXFlashPlan(snapshot, scatter, partition, image, verify, token);
-                    return await session.ExecuteXFlashPlanAsync(plan, progress, EraseTimeoutMs, token)
-                        .ConfigureAwait(false);
+                    if (!string.IsNullOrWhiteSpace(scatter))
+                    {
+                        var resolution = MtkScatterPackage.Resolve(scatter, MtkScatterPackage.Read(scatter));
+                        var row = MtkNodeSupport.FindScatterRow(resolution, partition);
+                        return await MtkMaintenanceOperations.FlashXFlashScatterAsync(session,
+                            MtkNodeSupport.ResolveXFlashPartition(storage, physical), resolution.Storage,
+                            [MtkScatterPackage.CreateStep(resolution, row, verify)], progress, EraseTimeoutMs, token)
+                            .ConfigureAwait(false);
+                    }
+
+                    var length = new FileInfo(image!).Length;
+                    return await MtkMaintenanceOperations.FlashXFlashPartitionAsync(session,
+                        MtkNodeSupport.ResolveXFlashPartition(storage, physical),
+                        [new MtkPartitionFlashStep(MtkFlashStepKind.Raw, partition, 0, length, image, 0, verify)],
+                        progress, EraseTimeoutMs, token).ConfigureAwait(false);
                 }
             case MtkDaProtocol.Legacy:
                 {
-                    var snapshot = await session.ReadLegacyGptAsync(MtkNodeSupport.ResolveLegacyPartition(storage, physical),
+                    MtkLegacyPartitionFlashStep step;
+                    if (!string.IsNullOrWhiteSpace(scatter))
+                    {
+                        var resolution = MtkScatterPackage.Resolve(scatter, MtkScatterPackage.Read(scatter));
+                        var row = MtkNodeSupport.FindScatterRow(resolution, partition);
+                        step = MtkScatterPackage.CreateLegacyStep(resolution, row, verify);
+                    }
+                    else
+                    {
+                        var length = new FileInfo(image!).Length;
+                        step = new MtkLegacyPartitionFlashStep(partition, MtkFlashStepKind.Raw, 0, length, image, 0,
+                            verify);
+                    }
+
+                    return await MtkMaintenanceOperations.FlashLegacyPartitionAsync(session,
+                        MtkNodeSupport.ResolveLegacyPartition(storage, physical), [step], progress, EraseTimeoutMs,
                         token).ConfigureAwait(false);
-                    using var plan = PrepareLegacyPlan(snapshot, scatter, partition, image, verify, token);
-                    return await session.ExecuteLegacyPlanAsync(plan, progress, EraseTimeoutMs, token)
-                        .ConfigureAwait(false);
                 }
             case MtkDaProtocol.Xml:
                 {
-                    var snapshot = await session.ReadXmlGptAsync(MtkNodeSupport.ResolveXmlRegion(storage, physical),
-                        cancellationToken: token).ConfigureAwait(false);
-                    using var plan = PrepareXmlPlan(snapshot, scatter, partition, image, verify, token);
-                    return await session.ExecuteXmlPlanAsync(plan, progress, EraseTimeoutMs, token)
+                    MtkXmlPartitionFlashStep step;
+                    if (!string.IsNullOrWhiteSpace(scatter))
+                    {
+                        var resolution = MtkScatterPackage.Resolve(scatter, MtkScatterPackage.Read(scatter));
+                        var row = MtkNodeSupport.FindScatterRow(resolution, partition);
+                        step = MtkScatterPackage.CreateXmlStep(resolution, row, verify);
+                    }
+                    else
+                    {
+                        var length = new FileInfo(image!).Length;
+                        step = new MtkXmlPartitionFlashStep(partition, MtkFlashStepKind.Raw, 0, length, image, 0,
+                            verify);
+                    }
+
+                    return await MtkMaintenanceOperations.FlashXmlPartitionAsync(session,
+                        MtkNodeSupport.ResolveXmlRegion(storage, physical), [step], progress, EraseTimeoutMs, token)
                         .ConfigureAwait(false);
                 }
             default:
                 throw new ArgumentOutOfRangeException(nameof(family));
         }
-    }
-
-    private static MtkFlashPlan PrepareXFlashPlan(MtkGptSnapshot snapshot, string? scatter, string partition,
-        string? image, bool verify, CancellationToken token)
-    {
-        if (!string.IsNullOrWhiteSpace(scatter))
-        {
-            var resolution = MtkScatterPackage.Resolve(scatter, MtkScatterPackage.Read(scatter));
-            var row = MtkNodeSupport.FindScatterRow(resolution, partition);
-            return MtkFlashPlan.Prepare(snapshot, resolution.Storage,
-                [MtkScatterPackage.CreateStep(resolution, row, verify)], token);
-        }
-
-        var length = new FileInfo(image!).Length;
-        return MtkFlashPlan.Prepare(snapshot,
-            [new MtkPartitionFlashStep(MtkFlashStepKind.Raw, partition, 0, length, image, 0, verify)], token);
-    }
-
-    private static MtkLegacyFlashPlan PrepareLegacyPlan(MtkLegacyGptSnapshot snapshot, string? scatter,
-        string partition, string? image, bool verify, CancellationToken token)
-    {
-        if (!string.IsNullOrWhiteSpace(scatter))
-        {
-            var resolution = MtkScatterPackage.Resolve(scatter, MtkScatterPackage.Read(scatter));
-            var row = MtkNodeSupport.FindScatterRow(resolution, partition);
-            return MtkLegacyFlashPlan.Prepare(snapshot,
-                [MtkScatterPackage.CreateLegacyStep(resolution, row, verify)], token);
-        }
-
-        var length = new FileInfo(image!).Length;
-        return MtkLegacyFlashPlan.Prepare(snapshot,
-            [new MtkLegacyPartitionFlashStep(partition, MtkFlashStepKind.Raw, 0, length, image, 0, verify)], token);
-    }
-
-    private static MtkXmlFlashPlan PrepareXmlPlan(MtkXmlGptSnapshot snapshot, string? scatter, string partition,
-        string? image, bool verify, CancellationToken token)
-    {
-        if (!string.IsNullOrWhiteSpace(scatter))
-        {
-            var resolution = MtkScatterPackage.Resolve(scatter, MtkScatterPackage.Read(scatter));
-            var row = MtkNodeSupport.FindScatterRow(resolution, partition);
-            return MtkXmlFlashPlan.Prepare(snapshot,
-                [MtkScatterPackage.CreateXmlStep(resolution, row, verify)], token);
-        }
-
-        var length = new FileInfo(image!).Length;
-        return MtkXmlFlashPlan.Prepare(snapshot,
-            [new MtkXmlPartitionFlashStep(partition, MtkFlashStepKind.Raw, 0, length, image, 0, verify)], token);
     }
 
     private static async Task<MtkFlashPlanResult> EraseAsync(INodeExecutionContext context, MtkSession session,
@@ -568,35 +555,17 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
         switch (family)
         {
             case MtkDaProtocol.XFlash:
-                {
-                    var snapshot = await session.ReadXFlashGptAsync(MtkNodeSupport.ResolveXFlashPartition(storage, physical),
-                        token).ConfigureAwait(false);
-                    var length = MtkNodeSupport.PartitionLength(snapshot, partition);
-                    using var plan = MtkFlashPlan.Prepare(snapshot,
-                        [new MtkPartitionFlashStep(MtkFlashStepKind.Erase, partition, 0, length)], token);
-                    return await session.ExecuteXFlashPlanAsync(plan, progress, EraseTimeoutMs, token)
-                        .ConfigureAwait(false);
-                }
+                return await MtkMaintenanceOperations.EraseXFlashPartitionAsync(session,
+                    MtkNodeSupport.ResolveXFlashPartition(storage, physical), partition, progress, EraseTimeoutMs,
+                    token).ConfigureAwait(false);
             case MtkDaProtocol.Legacy:
-                {
-                    var snapshot = await session.ReadLegacyGptAsync(MtkNodeSupport.ResolveLegacyPartition(storage, physical),
-                        token).ConfigureAwait(false);
-                    var length = MtkNodeSupport.PartitionLength(snapshot, partition);
-                    using var plan = MtkLegacyFlashPlan.Prepare(snapshot,
-                        [new MtkLegacyPartitionFlashStep(partition, MtkFlashStepKind.Erase, 0, length)], token);
-                    return await session.ExecuteLegacyPlanAsync(plan, progress, EraseTimeoutMs, token)
-                        .ConfigureAwait(false);
-                }
+                return await MtkMaintenanceOperations.EraseLegacyPartitionAsync(session,
+                    MtkNodeSupport.ResolveLegacyPartition(storage, physical), partition, progress, EraseTimeoutMs,
+                    token).ConfigureAwait(false);
             case MtkDaProtocol.Xml:
-                {
-                    var snapshot = await session.ReadXmlGptAsync(MtkNodeSupport.ResolveXmlRegion(storage, physical),
-                        cancellationToken: token).ConfigureAwait(false);
-                    var length = MtkNodeSupport.PartitionLength(snapshot, partition);
-                    using var plan = MtkXmlFlashPlan.Prepare(snapshot,
-                        [new MtkXmlPartitionFlashStep(partition, MtkFlashStepKind.Erase, 0, length)], token);
-                    return await session.ExecuteXmlPlanAsync(plan, progress, EraseTimeoutMs, token)
-                        .ConfigureAwait(false);
-                }
+                return await MtkMaintenanceOperations.EraseXmlPartitionAsync(session,
+                    MtkNodeSupport.ResolveXmlRegion(storage, physical), partition, progress, EraseTimeoutMs, token)
+                    .ConfigureAwait(false);
             default:
                 throw new ArgumentOutOfRangeException(nameof(family));
         }
@@ -611,29 +580,20 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
         switch (family)
         {
             case MtkDaProtocol.XFlash:
-                {
-                    var snapshot = await session.ReadXFlashGptAsync(MtkNodeSupport.ResolveXFlashPartition(storage, physical),
-                        token).ConfigureAwait(false);
-                    await session.ReadXFlashPartitionToFileAsync(snapshot, partition, destination,
-                        cancellationToken: token).ConfigureAwait(false);
-                    break;
-                }
+                await MtkMaintenanceOperations.ReadXFlashPartitionToFileAsync(session,
+                    MtkNodeSupport.ResolveXFlashPartition(storage, physical), partition, destination, token)
+                    .ConfigureAwait(false);
+                break;
             case MtkDaProtocol.Legacy:
-                {
-                    var snapshot = await session.ReadLegacyGptAsync(MtkNodeSupport.ResolveLegacyPartition(storage, physical),
-                        token).ConfigureAwait(false);
-                    await session.ReadLegacyPartitionToFileAsync(snapshot, partition, destination,
-                        cancellationToken: token).ConfigureAwait(false);
-                    break;
-                }
+                await MtkMaintenanceOperations.ReadLegacyPartitionToFileAsync(session,
+                    MtkNodeSupport.ResolveLegacyPartition(storage, physical), partition, destination, token)
+                    .ConfigureAwait(false);
+                break;
             case MtkDaProtocol.Xml:
-                {
-                    var snapshot = await session.ReadXmlGptAsync(MtkNodeSupport.ResolveXmlRegion(storage, physical),
-                        cancellationToken: token).ConfigureAwait(false);
-                    await session.ReadXmlPartitionToFileAsync(snapshot, partition, destination,
-                        cancellationToken: token).ConfigureAwait(false);
-                    break;
-                }
+                await MtkMaintenanceOperations.ReadXmlPartitionToFileAsync(session,
+                    MtkNodeSupport.ResolveXmlRegion(storage, physical), partition, destination, token)
+                    .ConfigureAwait(false);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(family));
         }
@@ -646,8 +606,8 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
     {
         var directory = Path.GetFullPath(outputPath);
         Directory.CreateDirectory(directory);
-        var progress = new Progress<FlashProgress>(update => context.ReportProgress(update.Percent / 100.0));
-        var result = await MtkBulkReadService.ReadWholeFlashAsync(session, family, directory, progress,
+        var progress = new Progress<MtkMaintenanceProgress>(update => context.ReportProgress(update.Percent / 100.0));
+        var result = await MtkMaintenanceOperations.ReadWholeFlashAsync(session, family, directory, progress,
             context.CancellationToken).ConfigureAwait(false);
         return (directory, result.TotalBytes);
     }
@@ -657,8 +617,8 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
     {
         var destination = Path.GetFullPath(outputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var progress = new Progress<FlashProgress>(update => context.ReportProgress(update.Percent / 100.0));
-        var record = await MtkFullDumpService.CaptureAsync(session, family, destination, progress,
+        var progress = new Progress<MtkMaintenanceProgress>(update => context.ReportProgress(update.Percent / 100.0));
+        var record = await MtkMaintenanceOperations.CaptureFullDumpAsync(session, family, destination, progress,
             context.CancellationToken).ConfigureAwait(false);
         return (destination, record.ByteLength);
     }
@@ -666,7 +626,7 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
     private static async Task<MtkFlashPlanResult> RepairGptAsync(INodeExecutionContext context, MtkSession session,
         MtkDaProtocol family, MtkXFlashStorageKind storage)
     {
-        using var preparation = await MtkGptRepairService.PrepareAsync(session, family, storage,
+        using var preparation = await MtkMaintenanceOperations.PrepareGptRepairAsync(session, family, storage,
             context.CancellationToken).ConfigureAwait(false);
         return await preparation.ExecuteAsync(PlanProgress(context), EraseTimeoutMs, context.CancellationToken)
             .ConfigureAwait(false);

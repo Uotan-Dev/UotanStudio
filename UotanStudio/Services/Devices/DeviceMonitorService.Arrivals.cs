@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
 using UotanStudio.Comm.Protocols.Mtk;
@@ -59,11 +60,15 @@ public sealed partial class DeviceMonitorService
             // 完全没有可打开的 USB 接口。
             if (arrival.FallbackKey is { } fallback)
             {
-                var lease = LooksLikeComPort(fallback)
-                    ? await _controller.HandshakeMtkSerialPortAsync(fallback, AutomaticMtkBaudRate, token)
-                        .ConfigureAwait(false)
-                    : await _controller.HandshakeMtkArrivalPathAsync(fallback, AutomaticMtkBaudRate, token)
-                        .ConfigureAwait(false);
+                var lease = await _controller.BringUpAsync(new DeviceBringUpSignal
+                {
+                    ProtocolToken = "mtk",
+                    Kind = LooksLikeComPort(fallback)
+                        ? DeviceArrivalKind.SerialPort
+                        : DeviceArrivalKind.UsbDevicePath,
+                    Address = fallback,
+                    BaudRate = AutomaticMtkBaudRate,
+                }, token).ConfigureAwait(false);
                 if (lease is not null)
                 {
                     facts = facts.Union(HandshakeEvidenceAdapters.FromLease(lease));
@@ -136,8 +141,22 @@ public sealed partial class DeviceMonitorService
             // 使串口绑定设备在其短窗口内被捕获，而不必等待整棵清单扫描。
             if (arrival.FallbackKey is { } fallbackKey)
             {
-                var lease = await _controller.HandshakeUnisocArrivalPathAsync(fallbackKey,
-                    AutomaticUnisocBaudRate, token).ConfigureAwait(false);
+                // A COM-port arrival carries a bare port name, not a USB device path: treating it as a device path
+                // would parse VID/PID 0:0 out of "COM12" and then build a malformed USB key. The UNISOC bring-up
+                // policy owns the CHECK_BAUD header this path writes, so the port must be opened as a serial shape
+                // to spend the Boot ROM's two-second window inside PrepareSerialArrival.
+                // COM 口到达携带的是裸端口名而非 USB 设备路径：把它当设备路径会从 "COM12" 解析出 0:0 的
+                // VID/PID，随后构造出畸形的 USB 键。紫光拉起策略拥有本路径写出的 CHECK_BAUD 头字节，因此必须
+                // 以串口形态打开该端口，才能在 PrepareSerialArrival 内用掉 Boot ROM 的两秒窗口。
+                var lease = await _controller.BringUpAsync(new DeviceBringUpSignal
+                {
+                    ProtocolToken = "unisoc",
+                    Kind = LooksLikeComPort(fallbackKey)
+                        ? DeviceArrivalKind.SerialPort
+                        : DeviceArrivalKind.UsbDevicePath,
+                    Address = fallbackKey,
+                    BaudRate = AutomaticUnisocBaudRate,
+                }, token).ConfigureAwait(false);
                 if (lease is null)
                 {
                     // No transport shape answered; reporting success here would make the arrival pipeline claim a

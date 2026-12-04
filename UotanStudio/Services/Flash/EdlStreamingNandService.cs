@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Streaming;
 using UotanStudio.Services.Devices;
@@ -564,7 +565,7 @@ internal static class EdlStreamingNandService
     {
         ArgumentNullException.ThrowIfNull(session);
         var options = RequireStreamDloadInitialization(initialization);
-        await EdlProgrammerSession.EnsureInitializedAsync(session, programmerPath, options, ct).ConfigureAwait(false);
+        await EdlMaintenanceOperations.InitializeSessionAsync(session, programmerPath, options, null, ct).ConfigureAwait(false);
         return EdlStreamingFlashService.RequireStreamingSession(session);
     }
 

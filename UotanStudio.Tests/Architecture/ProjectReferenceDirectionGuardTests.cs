@@ -12,7 +12,7 @@ public partial class ProjectReferenceDirectionGuardTests
         ["UotanStudio.Hash"] = new HashSet<string>(StringComparer.Ordinal),
         ["UotanStudio.Compress"] = Set("UotanStudio.Diagnostics", "UotanStudio.Hash"),
         ["UotanStudio.DD"] = Set("UotanStudio.Compress", "UotanStudio.Hash"),
-        ["UotanStudio.Assets"] = Set("UotanStudio.Compress", "UotanStudio.Hash"),
+        ["UotanStudio.Assets"] = Set("UotanStudio.Compress", "UotanStudio.Hash", "UotanStudio.Net"),
         ["UotanStudio.Firmware"] = Set("UotanStudio.Assets", "UotanStudio.Compress", "UotanStudio.Diagnostics", "UotanStudio.Hash"),
         ["UotanStudio.Comm"] = Set("UotanStudio.Assets", "UotanStudio.Firmware", "UotanStudio.Hash"),
         ["UotanStudio.Mirroring"] = Set("UotanStudio.Assets", "UotanStudio.Comm"),

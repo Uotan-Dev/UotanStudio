@@ -1,5 +1,6 @@
 using UotanStudio.Comm;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Fastboot;
@@ -45,7 +46,9 @@ public sealed partial class DeviceMonitorService
     {
         try
         {
-            return _controller.AdoptSession(endpoint, session);
+            var adopted = _controller.AdoptSession(endpoint, session);
+            _controller.SettleAndBorrow(adopted, DeviceSessionKind.Hdc);
+            return adopted;
         }
         catch
         {
@@ -58,8 +61,31 @@ public sealed partial class DeviceMonitorService
     /// <param name="deviceKey">The exact stable physical key of the endpoint.<para>端点的精确稳定物理键。</para></param>
     /// <param name="kind">The session kind the lease must provide.<para>租约需要提供的会话类型。</para></param>
     /// <returns>The lease for that key, or <c>null</c>.<para>该键对应的租约，或为 <c>null</c>。</para></returns>
+    private static DeviceSessionKind SessionKindFromProtocolToken(string? token) => token switch
+    {
+        "adb" => DeviceSessionKind.Adb,
+        "hdc" => DeviceSessionKind.Hdc,
+        "fastboot" => DeviceSessionKind.Fastboot,
+        "edl" => DeviceSessionKind.Edl,
+        "rkdl" => DeviceSessionKind.Bootrom,
+        "mtk" => DeviceSessionKind.Mtk,
+        "diag" => DeviceSessionKind.Diagnostic,
+        "sunxi" => DeviceSessionKind.Sunxi,
+        "unisoc" => DeviceSessionKind.Unisoc,
+        "tegra" => DeviceSessionKind.Tegra,
+        _ => throw new NotSupportedException("The endpoint protocol '" + (token ?? "null") + "' has no session kind.")
+    };
+
     internal DeviceLease? OpenLeaseByKey(string deviceKey, DeviceSessionKind kind)
-        => _controller.OpenLeaseByKeyAsync(deviceKey, kind).GetAwaiter().GetResult();
+    {
+        var lease = _controller.OpenLeaseByKeyAsync(deviceKey, kind).GetAwaiter().GetResult();
+        if (lease is not null)
+        {
+            _controller.SettleAndBorrow(lease, kind);
+        }
+
+        return lease;
+    }
 
     internal DetectedDevice ResolveDirectUsbDevice(DetectedDevice device)
     {
@@ -145,6 +171,10 @@ public sealed partial class DeviceMonitorService
         try
         {
             lease = _controller.OpenLeaseByKeyAsync(key, DeviceSessionKind.Adb).GetAwaiter().GetResult();
+            if (lease is not null)
+            {
+                _controller.SettleAndBorrow(lease, DeviceSessionKind.Adb);
+            }
         }
         catch (DeviceEndpointBusyException busy)
         {
@@ -213,7 +243,9 @@ public sealed partial class DeviceMonitorService
     {
         try
         {
-            return _controller.AdoptSession(endpoint, session);
+            var adopted = _controller.AdoptSession(endpoint, session);
+            _controller.SettleAndBorrow(adopted, SessionKindFromProtocolToken(endpoint.Protocol));
+            return adopted;
         }
         catch
         {
@@ -548,8 +580,8 @@ public sealed partial class DeviceMonitorService
     {
         try
         {
-            return RunRkdlAsync(device, session =>
-                Task.FromResult(session.IsRockchipDevice() && session.TestDeviceReady())).GetAwaiter().GetResult();
+            return RunRkdlAsync(device, session => RockchipOperations.IsReadyAsync(session))
+                .GetAwaiter().GetResult();
         }
         catch { return false; }
     }

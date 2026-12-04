@@ -923,6 +923,12 @@ internal sealed class AdbConnection : IDisposable
                 return null;
             }
 
+            if (await TryResynchronizeFramesAsync($"rejected frame #{sequence} {headerPreview}", cancellationToken)
+                .ConfigureAwait(false))
+            {
+                return null;
+            }
+
             await ProbeForeignStreamAsync(sequence, cancellationToken).ConfigureAwait(false);
             throw;
         }
@@ -933,6 +939,12 @@ internal sealed class AdbConnection : IDisposable
             CommTrace.Error("adb-link",
                 $"rx #{sequence} header ({TransportTag}): {headerPreview} — payload length {payloadLength} exceeds the limit {InboundPayloadLimit()}.");
             if (await TryResynchronizeHandshakeAsync(headerPreview, header, cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            if (await TryResynchronizeFramesAsync($"frame #{sequence} with an oversized payload {headerPreview}",
+                    cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
@@ -953,7 +965,9 @@ internal sealed class AdbConnection : IDisposable
             catch (TimeoutException)
             {
                 if (!await TryResynchronizeHandshakeAsync(headerPreview, header, cancellationToken)
-                    .ConfigureAwait(false))
+                    .ConfigureAwait(false)
+                    && !await TryResynchronizeFramesAsync($"frame #{sequence} {command} stalled inside its payload",
+                        cancellationToken).ConfigureAwait(false))
                 {
                     throw;
                 }
@@ -1250,6 +1264,188 @@ internal sealed class AdbConnection : IDisposable
 
         return totalRead + take;
     }
+
+    /// <summary>Bytes one frame-resynchronization scan step reads from the transport at most.
+    /// <para>帧重同步扫描单步最多从传输读取的字节数。</para></summary>
+    private const int FrameResyncScanChunkBytes = 512;
+
+    /// <summary>Total bytes one frame-resynchronization scan may discard before giving up; one or two frames of a busy
+    /// streaming service fit inside it, so a single lost frame is recovered without hunting through megabytes.
+    /// <para>帧重同步扫描最多丢弃的总字节数；繁忙流服务的约一两帧即可容纳，单次丢帧无须翻遍成兆字节。</para></summary>
+    private const int FrameResyncScanBudgetBytes = 8192;
+
+    /// <summary>Deadline for one frame-resynchronization scan step.
+    /// <para>帧重同步扫描单步的期限。</para></summary>
+    private const int FrameResyncScanReadDeadlineMs = 1000;
+
+    /// <summary>Wall-clock budget of one frame-resynchronization scan.
+    /// <para>一次帧重同步扫描的墙钟预算。</para></summary>
+    private const int FrameResyncScanTotalDeadlineMs = 3000;
+
+    /// <summary>How often one connection may resynchronize an established stream; a link that keeps jumping between
+    /// frames is dead rather than momentarily misaligned.
+    /// <para>单个连接在已建立的流上允许重同步的次数；反复在帧之间跳跃的链路是失效而不是暂时错位。</para></summary>
+    private const int MaximumFrameResyncs = 8;
+
+    /// <summary>Resynchronizations performed on this connection so far.
+    /// <para>本连接已执行的重同步次数。</para></summary>
+    private int _frameResyncs;
+
+    /// <summary>
+    /// Recovers framing after the handshake: discards the misaligned prefix and resumes on the next valid ADB header
+    /// instead of faulting a session that the peer only interrupted mid-frame.
+    /// <para>握手完成后恢复帧边界：丢弃错位前缀，从下一个合法 ADB 帧头继续，而不是因为对端只在帧中途中断就判整条会话失败。</para>
+    /// </summary>
+    /// <remarks>
+    /// A USB bulk pipe has no message boundary of its own, so a device reboot, an endpoint reset, or a second reader on
+    /// the same interface can leave the next read starting inside a payload. Every such event used to reach
+    /// <see cref="ProbeForeignStreamAsync"/> and fault the whole session, which tears the transport down and re-enumerates
+    /// the device; resuming on the next header costs one frame of the affected stream instead.
+    /// <para>USB 批量管道本身没有消息边界，因此设备重启、端点复位或同一接口上的第二个读取者都会让下一次读取从某个负载中间开始。
+    /// 这类事件此前一律进入 <see cref="ProbeForeignStreamAsync"/> 并让整条会话失败，进而拆除传输并重新枚举设备；
+    /// 改为从下一个帧头继续，只损失受影响流的一帧。</para>
+    /// </remarks>
+    /// <param name="detail">What the rejected framing looked like, for the trace. <para>被拒帧的描述，用于日志。</para></param>
+    /// <param name="cancellationToken">Stops the scan when the connection shuts down. <para>连接关停时停止扫描。</para></param>
+    /// <returns><see langword="true"/> when a valid header was located and its continuation is buffered.
+    /// <para>定位到合法帧头且其后续字节已缓冲时为 <see langword="true"/>。</para></returns>
+    private async ValueTask<bool> TryResynchronizeFramesAsync(string detail, CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _peerReadyObserved) == 0 || UsesServer || _transport is null ||
+            _transport is Transports.Tcp.AdbTlsTransport)
+        {
+            return false;
+        }
+
+        if (Interlocked.Increment(ref _frameResyncs) > MaximumFrameResyncs)
+        {
+            return false;
+        }
+
+        return await ScanForFrameHeaderAsync(detail, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Consumes inbound bytes until a well-formed ADB header appears, discarding the misaligned prefix and keeping the
+    /// located header together with every byte that follows it for the next framing reads.
+    /// <para>消费入站字节直到出现格式良好的 ADB 帧头，丢弃错位前缀，并把定位到的帧头及其后全部字节留给后续帧读取。</para>
+    /// </summary>
+    /// <param name="detail">What the rejected framing looked like, for the trace. <para>被拒帧的描述，用于日志。</para></param>
+    /// <param name="cancellationToken">Stops the scan when the connection shuts down. <para>连接关停时停止扫描。</para></param>
+    /// <returns><see langword="true"/> when framing resumed on a located header. <para>已在定位到的帧头恢复分帧时为 <see langword="true"/>。</para></returns>
+    private async ValueTask<bool> ScanForFrameHeaderAsync(string detail, CancellationToken cancellationToken)
+    {
+        var totalDeadline = Environment.TickCount64 + FrameResyncScanTotalDeadlineMs;
+        var consumedBytes = 0;
+        var window = new byte[AdbConstants.HeaderSize - 1 + FrameResyncScanChunkBytes];
+        var windowCount = 0;
+        while (consumedBytes < FrameResyncScanBudgetBytes && Environment.TickCount64 < totalDeadline)
+        {
+            var chunk = Math.Min(FrameResyncScanChunkBytes, FrameResyncScanBudgetBytes - consumedBytes);
+            int received;
+            try
+            {
+                received = await Transport.ReadAsync(window, windowCount, chunk, FrameResyncScanReadDeadlineMs,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when ((ex is TimeoutException or System.ComponentModel.Win32Exception)
+                && Environment.TickCount64 < totalDeadline)
+            {
+                continue;
+            }
+
+            if (received <= 0)
+            {
+                if (!Transport.IsConnected)
+                {
+                    return false;
+                }
+
+                await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            windowCount += received;
+            consumedBytes += received;
+            var headerOffset = FindFrameHeaderOffset(window.AsSpan(0, windowCount));
+            if (headerOffset < 0)
+            {
+                var keep = Math.Min(windowCount, AdbConstants.HeaderSize - 1);
+                Buffer.BlockCopy(window, windowCount - keep, window, 0, keep);
+                windowCount = keep;
+                continue;
+            }
+
+            var carryCount = windowCount - headerOffset;
+            _pendingCarry = new byte[carryCount];
+            Buffer.BlockCopy(window, headerOffset, _pendingCarry, 0, carryCount);
+            _pendingCarryOffset = 0;
+            _pendingCarryCount = carryCount;
+
+            CommTrace.Error("adb-link",
+                $"{DescribeLink()} {detail}; discarded the misaligned prefix after {consumedBytes} B and resumed framing on " +
+                "the next valid ADB header, so one lost frame costs that frame instead of the whole session.");
+            return true;
+        }
+
+        CommTrace.Error("adb-link",
+            $"{DescribeLink()} {detail}; no valid ADB header within {consumedBytes} B of scanned bytes, so framing cannot be " +
+            "recovered on this link.");
+        return false;
+    }
+
+    /// <summary>
+    /// Reports the offset of the first well-formed ADB frame header inside a byte window, or a negative value when none
+    /// is present: the command word must name a real ADB command, its magic must invert it, and the declared payload
+    /// length must stay inside the negotiated limit.
+    /// <para>报告字节窗口内第一个格式良好的 ADB 帧头偏移，没有则为负值：命令字必须是真实 ADB 命令，magic 必须与之取反匹配，
+    /// 且声明的负载长度不得超过协商上限。</para>
+    /// </summary>
+    /// <param name="window">Raw bytes to scan. <para>待扫描的原始字节。</para></param>
+    /// <returns>The header offset, or <c>-1</c> when no valid header is present.
+    /// <para>帧头偏移；不存在合法帧头时为 <c>-1</c>。</para></returns>
+    private int FindFrameHeaderOffset(ReadOnlySpan<byte> window)
+    {
+        for (var offset = 0; offset + AdbConstants.HeaderSize <= window.Length; offset++)
+        {
+            var candidate = window.Slice(offset, AdbConstants.HeaderSize);
+            var command = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(candidate);
+            if (!IsAdbCommandWord(command))
+            {
+                continue;
+            }
+
+            var magic = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(candidate[20..]);
+            if ((command ^ 0xFFFFFFFF) != magic)
+            {
+                continue;
+            }
+
+            var payloadLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(candidate[12..]);
+            if (payloadLength > InboundPayloadLimit())
+            {
+                continue;
+            }
+
+            return offset;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Reports whether a 32-bit word is one of the commands this connection can receive.
+    /// <para>判断 32 位字是否为本连接可能收到的命令之一。</para>
+    /// </summary>
+    /// <param name="word">Command word read little-endian from a candidate header.
+    /// <para>从候选头部按小端读出的命令字。</para></param>
+    /// <returns><see langword="true"/> for a known ADB command. <para>为已知 ADB 命令时返回 <see langword="true"/>。</para></returns>
+    private static bool IsAdbCommandWord(uint word) => (AdbCommand)word switch
+    {
+        AdbCommand.Auth or AdbCommand.Clse or AdbCommand.Cnxn or AdbCommand.Okay or AdbCommand.Fail or AdbCommand.Open
+            or AdbCommand.Stls or AdbCommand.Sync or AdbCommand.Wrte => true,
+        _ => false
+    };
 
     /// <summary>
     /// Decides whether the endpoint keeps streaming foreign bytes once the resynchronization scan has failed to locate

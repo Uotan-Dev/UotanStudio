@@ -35,12 +35,14 @@ public sealed record UnisocPartitionReadRequest(string Name, long Offset, long L
 public sealed partial class DeviceMonitorService
 {
     /// <summary>
-    /// Runs one operation on a leased UNISOC endpoint; the session resolves the loader stage from the handshake.
-    /// <para>在已租用的紫光展锐端点上执行一次操作；会话由握手确定加载阶段。</para>
+    /// Submits one UNISOC operation to Comm, which owns the device for its duration. The host never acquires a lease
+    /// here; the borrowed lease is only handed to the operation body for the length of the call.
+    /// <para>把一次紫光展锐操作提交给 Comm，由 Comm 在其期间持有设备。宿主在此不再取得租约；借出的租约只在调用期间交给
+    /// 操作体。</para>
     /// </summary>
     /// <typeparam name="TResult">Result of the operation. <para>操作的结果。</para></typeparam>
     /// <param name="device">The selected UNISOC endpoint. <para>所选紫光展锐端点。</para></param>
-    /// <param name="operation">Work to run over the session and its lease. <para>经会话及其租约执行的工作。</para></param>
+    /// <param name="operation">Work to run over the session and its lent lease. <para>经会话及其借出租约执行的工作。</para></param>
     /// <param name="cancellationToken">Cancels discovery, opening and the operation.
     /// <para>取消发现、打开与操作。</para></param>
     /// <returns>The value produced by <paramref name="operation"/>. <para><paramref name="operation"/> 产生的值。</para></returns>
@@ -48,33 +50,30 @@ public sealed partial class DeviceMonitorService
     /// <para>设备不是紫光展锐端点。</para></exception>
     /// <exception cref="IOException">The endpoint does not expose a UNISOC session.
     /// <para>端点未提供紫光展锐会话。</para></exception>
-    internal async Task<TResult> RunUnisocAsync<TResult>(DetectedDevice device,
+    internal Task<TResult> RunUnisocAsync<TResult>(DetectedDevice device,
         Func<UnisocDeviceSession, DeviceLease, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(operation);
-        cancellationToken.ThrowIfCancellationRequested();
         if (device.Protocol != DeviceProtocolKind.Unisoc)
         {
             throw new ArgumentException("A UNISOC target is required.", nameof(device));
         }
 
-        var lease = LeaseEndpoint(device, sessionKind: DeviceSessionKind.Unisoc,
-            cancellationToken: cancellationToken);
-        try
+        return _controller.Operations.RunAsync(new Comm.Devices.Operations.DeviceOperationRequest
+        {
+            DeviceKey = device.Key,
+            Kind = DeviceSessionKind.Unisoc,
+        }, async (lease, token) =>
         {
             if (!lease.TryGetSession<UnisocDeviceSession>(out var session))
             {
                 throw new IOException("The selected device does not expose a UNISOC session.");
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            return await operation(session, lease, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            CloseLease(lease);
-        }
+            return await operation(session, lease, token).ConfigureAwait(false);
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -84,11 +83,12 @@ public sealed partial class DeviceMonitorService
     /// <param name="device">The selected UNISOC endpoint. <para>所选紫光展锐端点。</para></param>
     /// <param name="cancellationToken">Cancels the query. <para>取消本次查询。</para></param>
     /// <returns>The handshake identity. <para>握手身份。</para></returns>
-    internal Task<UnisocDeviceStatus> QueryUnisocStatusAsync(DetectedDevice device,
-        CancellationToken cancellationToken = default) =>
-        RunUnisocAsync(device, (session, _, _) =>
-            Task.FromResult(new UnisocDeviceStatus(session.Stage, session.Identity.Version,
-                session.Identity.SecureBoot)), cancellationToken);
+    internal async Task<UnisocDeviceStatus> QueryUnisocStatusAsync(DetectedDevice device,
+        CancellationToken cancellationToken = default)
+    {
+        var status = await _controller.QueryUnisocStatusAsync(device.Key, cancellationToken).ConfigureAwait(false);
+        return new UnisocDeviceStatus(status.Stage, status.Version, status.SecureBoot);
+    }
 
     /// <summary>
     /// Reads the chip UID. <para>读取芯片 UID。</para>
@@ -96,9 +96,8 @@ public sealed partial class DeviceMonitorService
     /// <param name="device">The selected UNISOC endpoint. <para>所选紫光展锐端点。</para></param>
     /// <param name="cancellationToken">Cancels the query. <para>取消本次查询。</para></param>
     /// <returns>The raw UID bytes. <para>原始 UID 字节。</para></returns>
-    internal Task<byte[]> ReadUnisocChipUidAsync(DetectedDevice device,
-        CancellationToken cancellationToken = default) =>
-        RunUnisocAsync(device, (session, _, token) => session.ReadChipUidAsync(token), cancellationToken);
+    internal Task<byte[]> ReadUnisocChipUidAsync(DetectedDevice device, CancellationToken cancellationToken = default)
+        => _controller.ReadUnisocChipUidAsync(device.Key, cancellationToken);
 
     /// <summary>
     /// Resolves the partitions the device exposes: the validated <c>user_partition</c> GPT when present, otherwise
@@ -111,16 +110,13 @@ public sealed partial class DeviceMonitorService
     /// <param name="cancellationToken">Cancels the resolution. <para>取消解析。</para></param>
     /// <returns>The resolved partition targets. <para>解析出的分区目标。</para></returns>
     internal Task<IReadOnlyList<UnisocPartitionTarget>> ResolveUnisocPartitionsAsync(DetectedDevice device,
-        CancellationToken cancellationToken = default) =>
-        RunUnisocAsync(device, (session, _, token) => new UnisocFlasher(session).ResolvePartitionsAsync(token),
-            cancellationToken);
+        CancellationToken cancellationToken = default)
+        => _controller.ResolveUnisocPartitionsAsync(device.Key, cancellationToken);
 
     /// <summary>
-    /// Reads the requested partitions in one lease: every request streams its range into a temporary sibling of
-    /// its destination file and moves the file into place only after the whole range arrived, so a cancelled or
-    /// failed run never leaves a partial image behind.
-    /// <para>在同一次租约内读取请求的分区：每个请求把区间流式写入目标文件的临时同目录文件，整段到达后才移动
-    /// 到位，因此取消或失败的运行不会留下半截镜像。</para>
+    /// Reads the requested partitions in one operation; every request streams its range into a temporary sibling of
+    /// its destination file and moves the file into place only after the whole range arrived.
+    /// <para>在一次操作内读取请求的分区：每个请求把区间流式写入目标文件的临时同目录文件，整段到达后才移动到位。</para>
     /// </summary>
     /// <param name="device">The selected UNISOC endpoint; it must be connected to FDL2.
     /// <para>所选紫光展锐端点；必须已连接到 FDL2。</para></param>
@@ -128,70 +124,31 @@ public sealed partial class DeviceMonitorService
     /// <para>待拉取的分区，含字节范围与目标文件。</para></param>
     /// <param name="progress">Optional per-partition byte progress. <para>可选的逐分区字节进度。</para></param>
     /// <param name="cancellationToken">Cancels the reads and the moves. <para>取消读取与移动。</para></param>
-    internal async Task ReadUnisocPartitionsAsync(DetectedDevice device,
+    /// <returns>A task completing when every request landed. <para>每个请求都落盘后完成的任务。</para></returns>
+    internal Task ReadUnisocPartitionsAsync(DetectedDevice device,
         IReadOnlyList<UnisocPartitionReadRequest> requests, IProgress<UnisocFlashProgress>? progress,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(requests);
         if (requests.Count == 0)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        await RunUnisocAsync(device, async (session, _, token) =>
+        var translated = new Comm.Devices.Operations.UnisocPartitionReadRequest[requests.Count];
+        for (var index = 0; index < requests.Count; index++)
         {
-            var storage = session.OpenStorage();
-            foreach (var request in requests)
-            {
-                token.ThrowIfCancellationRequested();
-                var directory = Path.GetDirectoryName(Path.GetFullPath(request.DestinationPath)) ?? string.Empty;
-                var temporary = Path.Combine(directory,
-                    $".{Path.GetFileName(request.DestinationPath)}.{Guid.NewGuid():N}.tmp");
-                try
-                {
-                    progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, request.Name, 0,
-                        request.Length));
-                    await using (var output = File.Create(temporary))
-                    {
-                        var byteProgress = new ReadByteProgress(request.Name, request.Length, progress);
-                        var read = await storage.ReadPartitionAsync(request.Name, request.Offset, request.Length,
-                            output, token, byteProgress).ConfigureAwait(false);
-                        progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, request.Name, read,
-                            request.Length));
-                        if (read < request.Length)
-                        {
-                            progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, request.Name, read,
-                                request.Length, $"Partition '{request.Name}' ended after {read} bytes."));
-                        }
-                    }
+            var request = requests[index];
+            translated[index] = new Comm.Devices.Operations.UnisocPartitionReadRequest(request.Name, request.Offset,
+                request.Length, request.DestinationPath);
+        }
 
-                    File.Move(temporary, request.DestinationPath, overwrite: true);
-                }
-                catch
-                {
-                    try
-                    {
-                        File.Delete(temporary);
-                    }
-                    catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-                    {
-                    }
-
-                    throw;
-                }
-            }
-
-            return true;
-        }, cancellationToken).ConfigureAwait(false);
+        return _controller.ReadUnisocPartitionsAsync(device.Key, translated, progress, cancellationToken);
     }
 
-
     /// <summary>
-    /// Erases the selected partitions on the endpoint without writing any image: the plan's loaders bring the link to
-    /// FDL2 and each named partition is erased in turn. NV partitions are refused by the storage session and are
-    /// skipped rather than aborting the run.
-    /// <para>在端点上擦除所选分区而不写入任何镜像：计划的加载器把链路提升到 FDL2，随后逐个擦除指定分区。存储会话会拒绝
-    /// NV 分区，因此这些分区被跳过而不是中断整个运行。</para>
+    /// Erases the selected partitions on the endpoint without writing any image; NV partitions are skipped rather
+    /// than aborting the run. <para>在端点上擦除所选分区而不写入任何镜像；NV 分区被跳过而不是中断运行。</para>
     /// </summary>
     /// <param name="device">The selected UNISOC endpoint. <para>所选紫光展锐端点。</para></param>
     /// <param name="packagePath">PAC package that supplies the loaders. <para>提供加载器的 PAC 包。</para></param>
@@ -199,47 +156,15 @@ public sealed partial class DeviceMonitorService
     /// <param name="confirmation">The exact flash confirmation phrase. <para>精确的刷写确认短语。</para></param>
     /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     /// <param name="cancellationToken">Cancels the run. <para>取消本次运行。</para></param>
+    /// <returns>A task completing when every requested partition was erased or skipped.
+    /// <para>每个请求的分区都被擦除或跳过后完成的任务。</para></returns>
     internal Task EraseUnisocPartitionsAsync(DetectedDevice device, string packagePath,
         IReadOnlyList<string> partitionNames, string confirmation, IProgress<UnisocFlashProgress>? progress,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(partitionNames);
-        if (device.Protocol != DeviceProtocolKind.Unisoc)
-        {
-            throw new ArgumentException("A UNISOC target is required.", nameof(device));
-        }
-
-        if (!string.Equals(confirmation, UnisocFlashOptions.ConfirmationPhrase, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("The erase request is not confirmed with the exact phrase.", nameof(confirmation));
-        }
-
-        if (!File.Exists(packagePath))
-        {
-            throw new FileNotFoundException($"The UNISOC package '{packagePath}' does not exist.", packagePath);
-        }
-
-        return RunUnisocAsync(device, async (session, _, token) =>
-        {
-            using var plan = await Task.Run(() => UnisocFlashPlan.Load(packagePath, token), token).ConfigureAwait(false);
-            var storage = session.OpenStorage();
-            foreach (var name in partitionNames)
-            {
-                token.ThrowIfCancellationRequested();
-                if (name.Contains("nv", StringComparison.OrdinalIgnoreCase))
-                {
-                    progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, name, 0, 0,
-                        "NV partitions are never erased."));
-                    continue;
-                }
-
-                progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Erase, name, 0, 0));
-                await storage.ErasePartitionAsync(name, confirmation, token).ConfigureAwait(false);
-            }
-
-            return true;
-        }, cancellationToken);
+        return _controller.EraseUnisocPartitionsAsync(device.Key, packagePath, partitionNames, confirmation, progress,
+            cancellationToken);
     }
 
     /// <summary>
@@ -256,44 +181,17 @@ public sealed partial class DeviceMonitorService
     /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     /// <param name="cancellationToken">Cancels opening, the plan load and the run.
     /// <para>取消打开、计划加载与运行。</para></param>
-    /// <exception cref="FileNotFoundException">The package does not exist. <para>包不存在。</para></exception>
-    internal async Task FlashUnisocAsync(DetectedDevice device, string packagePath, UnisocFlashOptions options,
+    /// <param name="externalImages">Per-partition external image overrides.
+    /// <para>逐分区的外部镜像覆盖。</para></param>
+    /// <returns>A task completing when the package finished. <para>包执行完成后完成的任务。</para></returns>
+    internal Task FlashUnisocAsync(DetectedDevice device, string packagePath, UnisocFlashOptions options,
         IReadOnlyList<string>? selectedNames, IProgress<UnisocFlashProgress>? progress,
         CancellationToken cancellationToken = default,
         IReadOnlyDictionary<string, string>? externalImages = null)
     {
         ArgumentNullException.ThrowIfNull(device);
-        ArgumentNullException.ThrowIfNull(options);
-        if (device.Protocol != DeviceProtocolKind.Unisoc)
-        {
-            throw new ArgumentException("A UNISOC target is required.", nameof(device));
-        }
-
-        if (!File.Exists(packagePath))
-        {
-            throw new FileNotFoundException($"The UNISOC package '{packagePath}' does not exist.", packagePath);
-        }
-
         CancelBackgroundEndpointWork(device);
-        await RunUnisocAsync(device, async (session, _, token) =>
-        {
-            using var plan = await Task.Run(() => UnisocFlashPlan.Load(packagePath, token), token)
-                .ConfigureAwait(false);
-            await new UnisocFlasher(session, progress)
-                .ExecuteAsync(plan, options, selectedNames, token, externalImages)
-                .ConfigureAwait(false);
-            return true;
-        }, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Bridges cumulative read bytes into per-chunk Unisoc progress records so the UI advances during a
-    /// long partition read instead of jumping from 0 to 100 only when the read finishes.
-    /// <para>把累计读取字节桥接为逐块紫光进度记录，使长分区回读期间界面持续推进，而不是只在读完时从 0 跳到 100。</para>
-    /// </summary>
-    private sealed class ReadByteProgress(string name, long total, IProgress<UnisocFlashProgress>? progress) : IProgress<long>
-    {
-        public void Report(long value)
-            => progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, name, value, total));
+        return _controller.FlashUnisocAsync(device.Key, packagePath, options, selectedNames, progress,
+            cancellationToken, externalImages);
     }
 }
