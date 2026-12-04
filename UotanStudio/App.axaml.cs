@@ -15,6 +15,7 @@ using UotanStudio.Fonts;
 using UotanStudio.Messages;
 using UotanStudio.Models;
 using UotanStudio.Services;
+using UotanStudio.Services.Assets;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Launch;
 using UotanStudio.Services.Logging;
@@ -138,6 +139,10 @@ public partial class App : Application
                 _macApplicationMenu = new MacOSApplicationMenu(this,
                     () => GetDesktopMainViewModel()?.MenuVM.AboutCommand.Execute(null));
             desktop.Exit += OnDesktopExit;
+            // The cached remote asset overlay must be installed before the bundled fonts decode, so an updated
+            // resource set applies to the splash and every later read; the remote refresh stays in the background.
+            AssetOverlayCoordinator.Shared.Start();
+            LogStartupMark("Asset overlay installed");
             // The global text style resolves the bundled MiSans collection, so every platform must register
             // it before the first window; a missing family fails the splash layout outright.
             RegisterBundledFonts();
@@ -400,6 +405,7 @@ public partial class App : Application
         catch (Exception ex) { LogService.Instance.Write(LogLevel.Error, "Lifecycle", ex.Message); }
         finally
         {
+            AssetOverlayCoordinator.Shared.Stop();
             _macApplicationMenu?.Dispose();
             _macApplicationMenu = null;
             _desktopServices = null;

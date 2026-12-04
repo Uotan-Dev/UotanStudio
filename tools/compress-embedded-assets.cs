@@ -11,9 +11,16 @@ var arguments = args;
 var checkOnly = arguments.Contains("--check");
 var root = FindRepositoryRoot();
 var fontsSource = ReadOption("--fonts-source") ?? Path.Combine(root, "reference", "resource", "fonts-source");
-var driverSource = Path.Combine(root, "reference", "driver", "driver-pkg");
 var assetsRoot = Path.Combine(root, "UotanStudio.Assets", "Assets");
-var driversTarget = Path.Combine(assetsRoot, "drivers");
+
+// 版本库内保存两类负载：字体帧由本脚本从 reference/ 的源 TTF 压缩得到；firmware/magic 的帧由
+// UotanStudio.Firmware.MagicGen 直接产出，本脚本只索引、不重新压缩。ohos/device、delivery 与可选 scrcpy
+// 已经迁到远程资源仓库 uotan-dev/uotanstudio.assets，构建前由 tools/prepare-embedded-assets.cs 展开到
+// obj/embedded-assets/<ref>，不在本脚本的范围内。
+// Two payloads stay in the repository: the font frames, which this script compresses from the source TTFs below
+// reference/, and the firmware/magic rule frame, which UotanStudio.Firmware.MagicGen writes directly and this
+// script only indexes. The ohos/device, delivery and optional scrcpy bundles live in the remote asset repository
+// and are materialized by tools/prepare-embedded-assets.cs before the build, so this script ignores them.
 
 var specs = new BundleSpec[]
 {
@@ -26,90 +33,12 @@ var specs = new BundleSpec[]
             new("JetBrainsMonoVF.ttf", Path.Combine("JetBrainsMono", "fonts", "variable", "JetBrainsMono[wght].ttf")),
             new("JetBrainsMonoItalicVF.ttf", Path.Combine("JetBrainsMono", "fonts", "variable", "JetBrainsMono-Italic[wght].ttf")),
         ]),
-    new("ohos/device", Path.Combine(assetsRoot, "ohos", "device"), null, "*.so", Generated: false, Optional: false),
-    new("drivers/rockusb", Path.Combine(driversTarget, "rockusb"), null, "rockusb.*", Generated: false, Optional: false),
-    new("drivers/mediatek-vcom", Path.Combine(driversTarget, "mediatek-vcom"),
-        Path.Combine(driverSource, "mediatek-vcom-whql-wu-catalog", "small"), "*", Generated: false, Optional: false,
-        [
-            new("cdc-acm.cat", "cdc-acm.cat"),
-            new("cdc-acm.inf", "cdc-acm.inf"),
-            new("x64__usb2ser.sys", "x64/usb2ser.sys"),
-        ]),
-    new("drivers/mediatek-full", Path.Combine(driversTarget, "mediatek-full"),
-        Path.Combine(driverSource, "mediatek-vcom-whql-wu-catalog", "big"), "*", Generated: false, Optional: false,
-        [
-            new("amd64__WdfCoInstaller01009.dll", "amd64/WdfCoInstaller01009.dll"),
-            new("amd64__winusbcoinstaller2.dll", "amd64/winusbcoinstaller2.dll"),
-            new("android_winusb.inf", "android_winusb.inf"),
-            new("androidwinusb.cat", "androidwinusb.cat"),
-            new("cdc-acm.cat", "cdc-acm.cat"),
-            new("cdc-acm.inf", "cdc-acm.inf"),
-            new("x64__usb2ser.sys", "x64/usb2ser.sys"),
-        ]),
-    new("drivers/google-usb", Path.Combine(driversTarget, "google-usb"),
-        Path.Combine(driverSource, "google-usb-driver-r13"), "*", Generated: false, Optional: false,
-        [
-            new("android_winusb.inf", "android_winusb.inf"),
-            new("androidwinusb86.cat", "androidwinusb86.cat"),
-            new("androidwinusba64.cat", "androidwinusba64.cat"),
-        ]),
-    new("drivers/rockchip-adb", Path.Combine(driversTarget, "rockchip-adb"),
-        Path.Combine(driverSource, "adbdriver-rockchip-v5.14"), "*", Generated: false, Optional: false,
-        [
-            new("NOTICE.txt", "amd64/NOTICE.txt"),
-            new("android_winusb.inf", "android_winusb.inf"),
-            new("androidwinusb86.cat", "androidwinusb86.cat"),
-            new("androidwinusba64.cat", "androidwinusba64.cat"),
-        ]),
-    new("drivers/qualcomm-qud", Path.Combine(driversTarget, "qualcomm-qud"),
-        Path.Combine(driverSource, "qualcomm-qud-win-v1.00.95.6"), "*", Generated: false, Optional: false,
-        [
-            new("filter__amd64__qcusbfilter.sys", "filter/amd64/qcusbfilter.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("filter__arm64__qcusbfilter.sys", "filter/arm64/qcusbfilter.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("ndis__amd64__qcusbwwan.sys", "ndis/amd64/qcusbwwan.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("ndis__arm64__qcusbwwan.sys", "ndis/arm64/qcusbwwan.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcadb.cat", "qcadb.cat", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcadb.inf", "qcadb.inf", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcfilter.cat", "qcfilter.cat", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcfilter.inf", "qcfilter.inf", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcwdfmdm.inf", "qcwdfmdm.inf", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcwdfser.inf", "qcwdfser.inf", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcwdfserial.cat", "qcwdfserial.cat", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcwwan.cat", "qcwwan.cat", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qcwwan.inf", "qcwwan.inf", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qdbusb.cat", "qdbusb.cat", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qdbusb.inf", "qdbusb.inf", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qdss__amd64__qdbusb.sys", "qdss/amd64/qdbusb.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("qdss__arm64__qdbusb.sys", "qdss/arm64/qdbusb.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("wdfserial__amd64__qcwdfserial.sys", "wdfserial/amd64/qcwdfserial.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-            new("wdfserial__arm64__qcwdfserial.sys", "wdfserial/arm64/qcwdfserial.sys", "qud-win-v1.00.95.6_64bit_signed.zip"),
-        ]),
-    new("drivers/unisoc-spreadtrum", Path.Combine(driversTarget, "unisoc-spreadtrum"),
-        Path.Combine(driverSource, "unisoc-spreadtrum"), "*", Generated: false, Optional: false,
-        [
-            new("rdavcom.cat", "rdavcom.cat"),
-            new("rdavcom.inf", "rdavcom.inf"),
-            new("sprdadb.cat", "sprdadb.cat"),
-            new("sprdadb.inf", "sprdadb.inf"),
-            new("sprdvcom.cat", "sprdvcom.cat"),
-            new("sprdvcom.inf", "sprdvcom.inf"),
-            new("sprdvmdm.cat", "sprdvmdm.cat"),
-            new("sprdvmdm.inf", "sprdvmdm.inf"),
-            new("amd64__rdavcom.sys", "amd64/rdavcom.sys"),
-            new("amd64__sprdvcom.sys", "amd64/sprdvcom.sys"),
-            new("amd64__sprdvmdm.sys", "amd64/sprdvmdm.sys"),
-            new("amd64__WdfCoInstaller01009.dll", "amd64/WdfCoInstaller01009.dll"),
-            new("amd64__winusbcoinstaller2.dll", "amd64/winusbcoinstaller2.dll"),
-        ]),
-    new("drivers/winusb-coinstaller", Path.Combine(driversTarget, "winusb-coinstaller"),
-        Path.Combine(driverSource, "google-usb-driver-r13"), "*", Generated: false, Optional: false,
-        [
-            new("amd64__WdfCoInstaller01009.dll", "amd64/WdfCoInstaller01009.dll"),
-            new("amd64__winusbcoinstaller2.dll", "amd64/winusbcoinstaller2.dll"),
-        ]),
-    new("delivery", Path.Combine(assetsRoot, "delivery"), null, "update-binary-arm64", Generated: false, Optional: false),
+
+    // firmware/magic 的帧由 UotanStudio.Firmware.MagicGen 直接写进 Assets/firmware/magic，本脚本只读取并索引，
+    // 不重新压缩；清单行记 origin=generated。
+    // UotanStudio.Firmware.MagicGen writes the firmware/magic frame into Assets/firmware/magic; this script only
+    // indexes it (origin=generated) and never recompresses it.
     new("firmware/magic", Path.Combine(assetsRoot, "firmware", "magic"), null, "*.zst", Generated: true, Optional: false),
-    new("scrcpy", Path.Combine(assetsRoot, "scrcpy"), null, "scrcpy-server.jar", Generated: false, Optional: true),
 };
 
 var rows = new List<Row>();
@@ -296,28 +225,6 @@ int ProcessBundle(BundleSpec spec)
 byte[]? TryReadPayload(string sourceDirectory, string name, PayloadSource? declared)
 {
     var relativePath = declared?.SourcePath ?? name;
-    if (declared?.Archive is { } archiveName)
-    {
-        var archivePath = Path.Combine(sourceDirectory, archiveName);
-        if (!File.Exists(archivePath))
-        {
-            return null;
-        }
-
-        using var archive = ZipFile.OpenRead(archivePath);
-        var entry = archive.Entries.FirstOrDefault(candidate =>
-            string.Equals(candidate.FullName.Replace('\\', '/'), relativePath, StringComparison.OrdinalIgnoreCase));
-        if (entry is null)
-        {
-            return null;
-        }
-
-        using var entryStream = entry.Open();
-        using var buffer = new MemoryStream();
-        entryStream.CopyTo(buffer);
-        return buffer.ToArray();
-    }
-
     var path = Path.Combine(sourceDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
     return File.Exists(path) ? File.ReadAllBytes(path) : null;
 }
@@ -449,6 +356,6 @@ internal sealed record BundleSpec(
     bool Optional,
     IReadOnlyList<PayloadSource>? Payloads = null);
 
-internal sealed record PayloadSource(string PayloadName, string SourcePath, string? Archive = null);
+internal sealed record PayloadSource(string PayloadName, string SourcePath);
 
 internal sealed record Row(string Bundle, string Path, long Length, string Sha256, string Origin);

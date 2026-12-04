@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Codecs.Zstd;
 using UotanStudio.Hash.Digests;
@@ -68,25 +69,26 @@ internal sealed class AssetStoreInstance
         return payload;
     }
 
-    internal string Materialize(AssetBundle bundle, CancellationToken cancellationToken)
+    internal string Materialize(AssetBundle bundle, CancellationToken cancellationToken, AssetOverlay? overlay = null)
     {
-        EnsurePresent(bundle);
+        EnsurePresent(bundle, overlay);
         var gate = _gates.GetOrAdd(bundle.Key, static _ => new Lock());
         lock (gate)
         {
-            var directory = CacheDirectory(bundle);
+            var directory = CacheDirectory(bundle, overlay);
             Directory.CreateDirectory(directory);
-            foreach (var entry in bundle.Entries)
+            foreach (var item in ResolveEntries(bundle, overlay))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var targetPath = Path.Combine(directory, entry.Path);
+                var targetPath = Path.Combine(directory, item.Path);
                 var target = new FileInfo(targetPath);
-                if (target.Exists && target.Length == entry.Length)
+                if (target.Exists && target.Length == item.Length
+                    && (item.Overlay is null || MatchesDigest(targetPath, item.Sha256)))
                 {
                     continue;
                 }
 
-                WriteEntry(entry, targetPath);
+                WriteResolvedEntry(item, targetPath, overlay);
             }
 
             return directory;
@@ -94,9 +96,9 @@ internal sealed class AssetStoreInstance
     }
 
     internal IReadOnlyList<string> Extract(AssetBundle bundle, string destinationDirectory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, AssetOverlay? overlay = null)
     {
-        EnsurePresent(bundle);
+        EnsurePresent(bundle, overlay);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
         if (!Directory.Exists(destinationDirectory))
         {
@@ -104,30 +106,57 @@ internal sealed class AssetStoreInstance
                 $"The asset destination '{destinationDirectory}' does not exist. 资源目标目录 '{destinationDirectory}' 不存在。");
         }
 
-        var names = new List<string>(bundle.Entries.Count);
-        foreach (var entry in bundle.Entries)
+        var items = ResolveEntries(bundle, overlay);
+        var names = new List<string>(items.Count);
+        foreach (var item in items)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            WriteEntry(entry, Path.Combine(destinationDirectory, entry.Path));
-            names.Add(entry.Path);
+            WriteResolvedEntry(item, Path.Combine(destinationDirectory, item.Path), overlay);
+            names.Add(item.Path);
         }
 
         return names;
     }
 
-    private static string ResourceName(AssetEntry entry) => $"assets/{entry.Bundle}/{entry.Path}.zst";
+    private static List<ResolvedAsset> ResolveEntries(AssetBundle bundle, AssetOverlay? overlay)
+    {
+        var resolved = new List<ResolvedAsset>(bundle.Entries.Count);
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in bundle.Entries)
+        {
+            resolved.Add(overlay is not null && overlay.TryGetEntry(entry.Bundle, entry.Path, out var overlayEntry)
+                ? new ResolvedAsset(null, overlayEntry)
+                : new ResolvedAsset(entry, null));
+            covered.Add(entry.Path);
+        }
 
-    private static void EnsurePresent(AssetBundle bundle)
+        if (overlay is not null)
+        {
+            foreach (var overlayEntry in overlay.EntriesFor(bundle.Key))
+            {
+                if (covered.Add(overlayEntry.Path))
+                {
+                    resolved.Add(new ResolvedAsset(null, overlayEntry));
+                }
+            }
+        }
+
+        return resolved;
+    }
+
+    private static void EnsurePresent(AssetBundle bundle, AssetOverlay? overlay)
     {
         ArgumentNullException.ThrowIfNull(bundle);
-        if (!bundle.IsPresent)
+        if (!bundle.IsPresent && (overlay is null || overlay.EntriesFor(bundle.Key).Count == 0))
         {
             throw new InvalidOperationException(
                 $"The asset bundle '{bundle.Key}' is not shipped in this build. 本次构建未随包资源 '{bundle.Key}'。");
         }
     }
 
-    private string CacheDirectory(AssetBundle bundle)
+    private static string ResourceName(AssetEntry entry) => $"assets/{entry.Bundle}/{entry.Path}.zst";
+
+    private string CacheDirectory(AssetBundle bundle, AssetOverlay? overlay)
     {
         var directory = _cacheRoot;
         foreach (var segment in bundle.Key.Split('/'))
@@ -135,12 +164,31 @@ internal sealed class AssetStoreInstance
             directory = Path.Combine(directory, segment);
         }
 
-        return Path.Combine(directory, bundle.Digest[..DirectoryHashLength]);
+        var digest = bundle.Digest;
+        if (digest.Length < DirectoryHashLength)
+        {
+            IEnumerable<string> rows = overlay is null
+                ? Array.Empty<string>()
+                : overlay.EntriesFor(bundle.Key).Select(static entry => $"{entry.Path}\t{entry.Length}\t{entry.Sha256}");
+            digest = Sha256.ComputeHexLower(Encoding.UTF8.GetBytes(bundle.Key + '\n' + string.Join('\n', rows)));
+        }
+
+        return Path.Combine(directory, digest[..DirectoryHashLength]);
     }
 
-    private void WriteEntry(AssetEntry entry, string targetPath)
+    private void WriteResolvedEntry(ResolvedAsset item, string targetPath, AssetOverlay? overlay)
     {
-        var payload = Read(entry);
+        if (item.Overlay is { } overlayEntry)
+        {
+            WritePayload(overlay!.ReadEntry(overlayEntry), targetPath);
+            return;
+        }
+
+        WritePayload(Read(item.Embedded!), targetPath);
+    }
+
+    private static void WritePayload(byte[] payload, string targetPath)
+    {
         var temporaryPath = targetPath + ".tmp";
         try
         {
@@ -155,5 +203,21 @@ internal sealed class AssetStoreInstance
                 File.Delete(temporaryPath);
             }
         }
+    }
+
+    private static bool MatchesDigest(string path, string expectedSha256)
+    {
+        using var stream = File.OpenRead(path);
+        var digest = Convert.ToHexStringLower(Sha256.ComputeHash(stream));
+        return string.Equals(digest, expectedSha256, StringComparison.Ordinal);
+    }
+
+    private readonly record struct ResolvedAsset(AssetEntry? Embedded, AssetOverlayEntry? Overlay)
+    {
+        internal string Path => Overlay?.Path ?? Embedded!.Path;
+
+        internal long Length => Overlay?.Length ?? Embedded!.Length;
+
+        internal string Sha256 => Overlay?.Sha256 ?? Embedded!.Sha256;
     }
 }
