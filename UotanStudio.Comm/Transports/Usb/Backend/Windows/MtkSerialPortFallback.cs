@@ -8,13 +8,20 @@ using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
 /// <summary>
-/// Resolves the serial port a MediaTek boot endpoint is bound to when the target exposes no openable USB
-/// interface at all. The MediaTek preloader publishes the very same boot protocol over a VCOM/CDC-ACM pipe, so a
-/// device the platform bound to its serial driver can still be driven, and refusing it would report a healthy
-/// device as unopenable.
-/// <para>当联发科启动端点完全没有可打开的 USB 接口时，解析它被绑定到的串口。联发科 preloader 在同一 VCOM/CDC-ACM
-/// 管道上提供完全相同的启动协议，因此被平台绑定到串口驱动的设备仍可驱动；拒绝它会把一个健康的设备报成不可打开。</para>
+/// Resolves the serial port any USB download endpoint is bound to when the target exposes no openable USB
+/// interface at all. A preloader that also publishes its boot protocol over a VCOM/CDC-ACM pipe can be driven over
+/// that pipe, so a device the platform bound to its serial driver is still usable, and refusing it would report a
+/// healthy device as unopenable.
+/// <para>当任何 USB 下载端点完全没有可打开的 USB 接口时，解析它被绑定到的串口。同时经 VCOM/CDC-ACM 管道提供同一启动协议的
+/// preloader 可以经由该管道驱动，因此被平台绑定到串口驱动的设备依然可用；拒绝它会把一个健康的设备报成不可打开。</para>
 /// </summary>
+/// <remarks>
+/// The name is historical: the resolution was first introduced for MediaTek preloaders, but the port identity rules
+/// below are vendor-neutral and every caller in the client uses them for any download endpoint. Nothing in this type
+/// inspects a vendor or product id.
+/// <para>本名称属于历史遗留：该解析最初为联发科 preloader 引入，但下面的端口身份规则与厂商无关，本客户端中每个调用方都用它处理
+/// 任意下载端点。本类型不检查任何厂商或产品 ID。</para>
+/// </remarks>
 /// <remarks>
 /// Every branch is fail-closed and resolves identity from the platform's own topology rather than from a port name
 /// that shifts across re-enumerations: Windows matches the endpoint's exact PnP device node (itself or one of its

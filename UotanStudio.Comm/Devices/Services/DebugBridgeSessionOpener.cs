@@ -16,8 +16,9 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public static class DebugBridgeSessionOpener
 {
-    /// <summary>Checks ADB ownership by exact serial; unknown identities stay protected when targets exist. The route mode and the snapshot decide whether the server is consulted at all.
-    /// <para>按精确序列号检查 ADB 归属；存在目标时未知身份仍受保护。是否咨询 server 由路由模式与快照共同决定。</para></summary>
+    /// <summary>Checks ADB ownership by exact serial; unknown identities stay protected when targets exist. The route mode and the snapshot decide whether the server is consulted at all, and a listing read within the ownership window is reused instead of paying a fresh control-socket exchange.
+    /// <para>按精确序列号检查 ADB 归属；存在目标时未知身份仍受保护。是否咨询 server 由路由模式与快照共同决定；
+    /// 归属窗口内已读取的列表会被复用，而不是重付一次控制套接字往返。</para></summary>
     /// <param name="serial">Target serial to check; when null or blank, any nonempty target list counts as ownership.
     /// <para>待检查的目标序列号；为 null 或空白时，只要目标列表非空即视为归属。</para></param>
     /// <param name="host">adb server host to decide for.<para>待判定的 adb server 主机。</para></param>
@@ -27,6 +28,8 @@ public static class DebugBridgeSessionOpener
     /// <c>ANDROID_ADB_SERVER_PORT</c> 或 5037 解析出的端口。</para></param>
     /// <returns><see langword="true"/> when the server is selected by the mode, marked available, and owns the serial.
     /// <para>模式选择 server、快照标记可用且拥有该序列号时为 <see langword="true"/>。</para></returns>
+    /// <exception cref="IOException">The ownership listing could not be read; the failure is reported instead of
+    /// being answered from an older listing.<para>归属列表无法读取；此处报告该失败，而不是用更旧的列表作答。</para></exception>
     public static bool AdbServerOwns(string? serial, string host = DebugBridgeEndpoints.ServerHost, int? port = null)
     {
         port ??= DebugBridgeEndpoints.AdbServerPort;
@@ -36,10 +39,12 @@ public static class DebugBridgeSessionOpener
             return false;
         }
 
-        var targets = new AdbServerServices(string.Empty, host, port.Value).ListTargets();
-        return string.IsNullOrWhiteSpace(serial)
-            ? targets.Count != 0
-            : targets.Any(target => string.Equals(target.Serial, serial, StringComparison.Ordinal));
+        if (!AdbTargetSnapshotCache.TryGet(host, port.Value, out var targets))
+        {
+            targets = AdbTargetSnapshotCache.Load(host, port.Value);
+        }
+
+        return AdbTargetSnapshotCache.Owns(targets, serial);
     }
 
     /// <summary>Checks HDC ownership by exact connect key against the verbose list, so an offline or unauthorized target remains server-owned instead of falling back to direct USB. The route mode decides whether the server is consulted at all.

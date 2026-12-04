@@ -553,9 +553,10 @@ internal static partial class WinUSBFinder
             _ => BackendLegacy
         };
 
-    /// <summary>Serializes descriptor probes so one scan never opens the same interface twice at once.
-    /// <para>串行化描述符探测，使一次扫描不会同时打开同一个接口两次。</para></summary>
-    private static readonly FifoGate SerialProbeGate = new();
+    /// <summary>Serializes descriptor probes per interface path, so one scan never opens the same interface twice at
+    /// once while probes of different devices proceed in parallel.
+    /// <para>按接口路径串行化描述符探测，使一次扫描不会同时打开同一个接口两次，同时不同设备的探测可以并行。</para></summary>
+    private static readonly SerialProbeShardGate SerialProbeGate = new();
 
     /// <summary>Interface class of the vendor-specific debug interfaces whose iSerial exists only in the descriptor.
     /// <para>厂商自定义调试接口的接口类，其 iSerial 只存在于描述符中。</para>
@@ -644,9 +645,13 @@ internal static partial class WinUSBFinder
         => ShouldProbeDeviceDescriptor(probe) ? ProbeDescriptors(path, instanceId).Serial : null;
 
     /// <summary>
-    /// Runs one gated descriptor probe and remembers what it read, marking the interface unavailable for a short window
-    /// when the probe read nothing at all.
-    /// <para>在闸门下执行一次描述符探测并记住读到的内容；探测什么都没读到时，把该接口标记为短时不可用。</para>
+    /// Runs one descriptor probe under the gate of its own interface path and remembers what it read, marking the
+    /// interface unavailable for a short window when the probe read nothing at all. The interface gate only serializes
+    /// probes of the same path, so the wait before entering re-reads the cache: a probe that queued behind another one of
+    /// the same interface answers from what that earlier probe recorded instead of opening the handle twice.
+    /// <para>在自身接口路径的闸门下执行一次描述符探测并记住读到的内容；探测什么都没读到时，把该接口标记为短时不可用。
+    /// 接口闸门只串行化同一路径的探测，因此进入闸门前的等待会重读缓存：排在同接口另一次探测之后的探测直接由前一次记录的
+    /// 内容作答，而不会第二次打开句柄。</para>
     /// </summary>
     /// <param name="path">Device interface path. <para>设备接口路径。</para></param>
     /// <param name="instanceId">Device instance id observed now. <para>本次观测到的设备实例 ID。</para></param>
@@ -654,14 +659,19 @@ internal static partial class WinUSBFinder
     /// <para>探测读到的取值；什么都没读到时两个成员均为 <see langword="null"/>。</para></returns>
     private static DescriptorProbe ProbeDescriptors(string path, string? instanceId)
     {
-        var nowTicks = Environment.TickCount64;
-        if (UsbSerialCache.IsRecentlyUnavailable(path, instanceId, nowTicks))
+        if (UsbSerialCache.IsRecentlyUnavailable(path, instanceId, Environment.TickCount64))
         {
             return default;
         }
 
-        using (SerialProbeGate.Enter())
+        using (SerialProbeGate.Enter(path))
         {
+            var nowTicks = Environment.TickCount64;
+            if (UsbSerialCache.IsRecentlyUnavailable(path, instanceId, nowTicks))
+            {
+                return default;
+            }
+
             var peeked = PeekDeviceDescriptors(path);
             if (peeked.Serial is null && peeked.BcdUsb is null)
             {

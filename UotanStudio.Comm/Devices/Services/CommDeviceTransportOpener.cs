@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Diagnostics;
@@ -9,7 +10,6 @@ using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
-using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm.Devices.Services;
@@ -150,29 +150,8 @@ internal sealed class CommDeviceTransportOpener(
             var session = OpenNativeSessionWithRetry(endpoint, usb, cancellationToken);
             if (session is null)
             {
-                if (string.Equals(endpoint.Protocol, "sunxi", StringComparison.OrdinalIgnoreCase))
-                {
-                    var awUsb = AwUsbDevice.TryOpen(usb);
-                    if (awUsb is not null)
-                    {
-                        var awSession = new UsbDeviceSession("awusb", usb.Backend, awUsb);
-                        if (!UsbDeviceIdentity.MatchesOpenedKey(endpoint.Address, awSession.DeviceInfo.DeviceKey))
-                        {
-                            awSession.Dispose();
-                            throw new IOException("USB opener returned a different endpoint.");
-                        }
-
-                        if (cancellationToken.IsCancellationRequested)
-                        {
-                            awSession.Dispose();
-                            cancellationToken.ThrowIfCancellationRequested();
-                        }
-
-                        return new OwnedDeviceTransport<IUsbDeviceSession>(awSession);
-                    }
-                }
-
-                throw new IOException(DescribeUnopenableEndpoint(endpoint, usb));
+                return OpenFallbackTransport(endpoint, usb, cancellationToken)
+                    ?? throw new IOException(DescribeUnopenableEndpoint(endpoint, usb));
             }
             if (session.DeviceInfo.SourceApiKind != usb.Backend ||
                 !UsbDeviceIdentity.MatchesOpenedKey(endpoint.Address, session.DeviceInfo.DeviceKey))
@@ -230,6 +209,23 @@ internal sealed class CommDeviceTransportOpener(
         }
 
         throw new NotSupportedException("Endpoint route is not configured for this opener.");
+    }
+
+    /// <summary>
+    /// Asks the endpoint's own bring-up policy whether it can serve a transport the shared native open could not,
+    /// so this opener never names a vendor or a driver dialect itself.
+    /// <para>询问端点自身的拉起策略能否提供共享原生打开无法提供的传输，使本开启器自身不再涉及任何厂商或驱动方言。</para>
+    /// </summary>
+    /// <param name="endpoint">The endpoint whose native open failed. <para>原生打开失败的端点。</para></param>
+    /// <param name="usb">The USB details recorded at discovery. <para>发现阶段记录的 USB 详细信息。</para></param>
+    /// <param name="cancellationToken">Cancels the fallback open. <para>取消回退打开。</para></param>
+    /// <returns>The owned fallback transport, or <see langword="null"/> when the protocol has none.
+    /// <para>受管的回退传输；该协议没有回退时为 <see langword="null"/>。</para></returns>
+    private IAsyncDisposable? OpenFallbackTransport(DeviceEndpoint endpoint, UsbEndpointDetails usb,
+        CancellationToken cancellationToken)
+    {
+        var policy = DeviceBringUpPolicyRegistry.Default.Find(endpoint.Protocol);
+        return policy?.TryOpenFallbackTransport(new BootPortFallbackRequest(endpoint, usb), cancellationToken);
     }
 
     /// <summary>
