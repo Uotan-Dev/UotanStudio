@@ -386,13 +386,12 @@ public sealed partial class MtkSession : IProtocolSession
     /// </summary>
     /// <param name="reopener">The factory-backed reopener, or <see langword="null"/> to report reconnect as unsupported.
     /// <para>由工厂支撑的重开器；传 <see langword="null"/> 表示重连不受支持。</para></param>
-    /// <remarks>The device session factory attaches this before the session is handed to callers; a session without
-    /// one keeps working for the current transport and simply cannot recover from a fault. The session takes
-    /// ownership of every transport the reopener returns.
-    /// <para>设备会话工厂在把会话交给调用方之前挂接；未挂接的会话对当前传输仍然可用，只是无法从故障中恢复。
+    /// <remarks>A session without a reopener keeps working for the current transport and cannot recover from a
+    /// fault. The session takes ownership of every transport the reopener returns.
+    /// <para>没有重开器的会话对当前传输仍然可用，但无法从故障中恢复。
     /// 会话接管重开器返回的每一个传输。</para>
     /// </remarks>
-    public void AttachReopener(IMtkTransportReopener? reopener) => _reopener = reopener;
+    internal void AttachReopener(IMtkTransportReopener? reopener) => _reopener = reopener;
 
     /// <summary>
     /// Replaces the faulted transport with a freshly opened one and reruns the boot handshake.

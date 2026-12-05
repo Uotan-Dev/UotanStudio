@@ -39,8 +39,8 @@ public sealed partial class MtkSession
 
     /// <summary>Advertises implemented callbacks and requests hardware initialization under one operation lease.
     /// <para>在一次操作租约下声明已实现的回调，并请求硬件初始化。</para></summary>
-    /// <remarks>Only progress-report handling is advertised by default. When <see cref="HostFileStore"/> is attached, the file transfer and filesystem size callbacks are also declared and device-initiated requests are served through it; otherwise an unexpected request faults the session. Both complete command exchanges must succeed before advancing. This is the agent's acknowledgement, not a storage readiness or hardware interoperability guarantee.
-    /// <para>默认只声明进度上报处理能力。当附加了 <see cref="HostFileStore"/> 时， 文件传输和文件系统大小回调也会被声明，设备发起的请求会通过它得到服务；否则意外请求会使会话进入故障状态。 两次完整的命令交换都必须成功才能推进状态。这只是代理的确认，并非存储就绪或硬件互操作性的保证。</para></remarks>
+    /// <remarks>Only progress-report handling is advertised. File transfer and filesystem size callbacks are not declared; a device-initiated file request faults the session. Both complete command exchanges must succeed before advancing. This is the agent's acknowledgement, not a storage readiness or hardware interoperability guarantee.
+    /// <para>仅声明进度上报处理能力，不声明文件传输与文件系统大小回调；设备发起的文件请求会使会话进入故障状态。两次完整的命令交换都必须成功才能推进状态。这只是代理的确认，并非存储就绪或硬件互操作性的保证。</para></remarks>
     /// <param name="timeoutMs">Cooperative deadline shared by both exchanges, from 1 ms to 24 hours.
     /// <para>两次交换共享的协作式截止时间，范围从 1 毫秒到 24 小时。</para></param>
     /// <param name="cancellationToken">Cancellation for both command exchanges.
@@ -74,10 +74,7 @@ public sealed partial class MtkSession
     }
 
     private (XElement Capabilities, XElement Initialize) XmlHardwareCommands() =>
-        (XmlHostCapabilities(
-            download: HostFileStore is not null,
-            upload: HostFileStore is not null,
-            fileSize: HostFileStore is not null),
+        (XmlHostCapabilities(download: false),
         new("da", new XElement("version", "1.0"), new XElement("command", "CMD:NOTIFY-INIT-HW")));
 
     private static XElement XmlHostCapabilities(bool download, bool upload = false, bool fileSize = false) => new("da", new XElement("version", "1.0"),

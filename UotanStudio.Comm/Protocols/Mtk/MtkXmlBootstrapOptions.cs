@@ -33,14 +33,8 @@ public sealed record MtkXmlBootstrapOptions
     /// the default here too. <para>最多 256 个 XML 兼容字符；该工具发送空字符串，此处默认值同样为空。</para></value>
     public string HostInfo { get; init; } = string.Empty;
 
-    /// <summary>Gets the caller-owned policy for device-requested files, including DRAM resources.
-    /// <para>获取调用方持有的设备请求文件策略，包括 DRAM 资源。</para></summary>
-    /// <value>The restricted file store, or null to reject device file requests.
-    /// <para>受限文件存储；为 null 时拒绝设备文件请求。</para></value>
-    public IMtkXmlHostFileStore? HostFileStore { get; init; }
-
-    /// <summary>Gets the maximum length of each device-requested file transfer.
-    /// <para>获取每次设备请求文件传输的最大长度。</para></summary>
+    /// <summary>Gets the byte limit used for device-requested file transfers.
+    /// <para>获取设备请求文件传输使用的字节上限。</para></summary>
     /// <value>A positive byte limit, defaulting to 64 MiB.
     /// <para>正数字节上限，默认为 64 MiB。</para></value>
     public long MaximumHostFileTransferBytes { get; init; } = 64L * 1024 * 1024;

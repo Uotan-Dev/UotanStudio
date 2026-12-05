@@ -6,7 +6,6 @@ public static partial class MtkBootstrap
         MtkBootstrapOptions options, CancellationToken cancellationToken)
     {
         var xml = options.Xml!;
-        session.HostFileStore = xml.HostFileStore;
         session.MaximumHostFileTransferBytes = xml.MaximumHostFileTransferBytes;
         session.XmlFieldPolicy = xml.XmlFieldPolicy;
         await session.AttachXmlAgentAsync(cancellationToken).ConfigureAwait(false);

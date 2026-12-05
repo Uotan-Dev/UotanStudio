@@ -103,13 +103,11 @@ public enum MtkSecCfgRuntimeState
 /// <summary>Which transformation protected the version 4 configuration hash.
 /// <para>用于保护版本 4 配置摘要的变换方式。</para></summary>
 /// <remarks>
-/// This client probes the stored hash against several transforms in order, software first, then
-/// the hardware engine variants. Only the software variant is reproducible
-/// off-device, so the hardware variants are reported as <see cref="Unresolved"/> unless a caller supplies a
-/// target-driven <c>IMtkSecCfgHashEngine</c>.
-/// <para>本客户端按顺序对存储的摘要试探多种变换：先软件，再硬件引擎变体。
-/// 只有软件变体可在设备外复现，因此调用方未提供目标驱动的 <c>IMtkSecCfgHashEngine</c> 时，硬件变体上报为
-/// <see cref="Unresolved"/>。</para>
+/// The reader probes the stored hash against the software transform reproducible off-device.
+/// Layouts whose stored digest needs a target SEJ engine are reported as <see cref="Unresolved"/>;
+/// the hardware variants name those layouts but are not resolved by this client.
+/// <para>读取器用可在设备外复现的软件变换试探存储摘要。存储摘要需要目标 SEJ 引擎的布局上报为
+/// <see cref="Unresolved"/>；硬件变体用于标识这些布局，本客户端不会解析它们。</para>
 /// </remarks>
 public enum MtkSecCfgHashKind
 {

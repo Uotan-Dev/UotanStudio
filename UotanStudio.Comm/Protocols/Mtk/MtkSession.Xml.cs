@@ -271,7 +271,7 @@ public sealed partial class MtkSession
     private async Task<bool> SendXmlInitialReplyOwnedAsync(MtkXmlChannel channel, XElement command, CancellationToken token)
     {
         await channel.SendCommandAsync(command, token).ConfigureAwait(false);
-        for (var serviced = 0; ; serviced++)
+        while (true)
         {
             var reply = await channel.ReceiveTextAsync(token).ConfigureAwait(false);
             if (IsPositiveXmlAcknowledgement(reply))
@@ -279,10 +279,9 @@ public sealed partial class MtkSession
                 return true;
             }
 
-            if (serviced < 16 && reply.Contains("<command", StringComparison.Ordinal) &&
-                await TryServiceXmlFileRequestOwnedAsync(channel, ParseXmlControlReplyOwned(reply), token).ConfigureAwait(false))
+            if (reply.Contains("<command", StringComparison.Ordinal))
             {
-                continue;
+                RejectDeviceInitiatedXmlFileRequest(ParseXmlControlReplyOwned(reply));
             }
 
             if (reply == "ERR!UNSUPPORTED")
@@ -385,14 +384,12 @@ public sealed partial class MtkSession
     private Task<MtkXmlMessage> ReceiveXmlCommandOwnedAsync(MtkXmlChannel channel, CancellationToken token)
         => ReceiveServicedXmlCommandOwnedAsync(channel, token, expectFileRequests: false);
 
-    /// <summary>Receives the next non-progress command, servicing device-initiated file requests
-    /// when the host file store is attached (bounded, like the progress-report budget).
-    /// <para>接收下一条非进度命令；在附加主机文件存储时服务设备发起的文件请求（与进度报告一样有界）。</para></summary>
+    /// <summary>Receives the next non-progress command, rejecting device-initiated file requests.
+    /// <para>接收下一条非进度命令，拒绝设备发起的文件请求。</para></summary>
     private async Task<MtkXmlMessage> ReceiveServicedXmlCommandOwnedAsync(MtkXmlChannel channel, CancellationToken token,
         bool expectFileRequests = true)
     {
         var reports = 0;
-        var serviced = 0;
         while (true)
         {
             var message = ParseXmlMessageOwned(await channel.ReceiveTextAsync(token).ConfigureAwait(false));
@@ -427,17 +424,9 @@ public sealed partial class MtkSession
                 continue;
             }
 
-            if (expectFileRequests && IsXmlFileRequest(message))
+            if (expectFileRequests)
             {
-                if (++serviced > 16)
-                {
-                    throw new MtkProtocolException("Too many XML DA device-initiated file requests.");
-                }
-
-                if (await TryServiceXmlFileRequestOwnedAsync(channel, message, token).ConfigureAwait(false))
-                {
-                    continue;
-                }
+                RejectDeviceInitiatedXmlFileRequest(message);
             }
 
             return message;

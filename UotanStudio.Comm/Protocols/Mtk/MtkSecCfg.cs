@@ -10,13 +10,12 @@ namespace UotanStudio.Comm.Protocols.Mtk.Security;
 /// Every layout rule, constant and state transition here describes the on-disk secure-boot
 /// configuration format and the partition-level selection rules of the XFlash and Legacy families.
 /// Reading is pure and allocates nothing on the device. Writing is limited to the two states the
-/// evidence names. The software transform is reproduced off-device; the hardware SEJ variants
-/// stay refused unless a caller supplies an
-/// <see cref="IMtkSecCfgHashEngine"/> bound to the running target.
+/// evidence names. The software transform is reproduced off-device; layouts whose stored digest needs
+/// a target SEJ engine are reported as <see cref="MtkSecCfgHashKind.Unresolved"/>.
 /// <para>此处的每条布局规则、常量与状态转换都对应安全启动配置在磁盘上的格式，
 /// 分区级选择规则属于 XFlash 与 Legacy 家族。读取是纯函数且不在设备上分配。写入只限于证据命名的
-/// 两个状态。软件变换在设备外复现；硬件 SEJ 变体在调用方未提供绑定到
-/// 运行中目标的 <see cref="IMtkSecCfgHashEngine"/> 时仍被拒绝。</para>
+/// 两个状态。软件变换在设备外复现；存储摘要需要目标 SEJ 引擎的布局上报为
+/// <see cref="MtkSecCfgHashKind.Unresolved"/>。</para>
 /// </remarks>
 public static class MtkSecCfg
 {
@@ -274,55 +273,6 @@ public static class MtkSecCfg
         hash.CopyTo(image.AsSpan(Version4HeaderLength));
         var padded = (image.Length + ImageAlignment - 1) / ImageAlignment * ImageAlignment;
         return padded == image.Length ? image : [.. image, .. new byte[padded - image.Length]];
-    }
-
-    /// <summary>Decodes a version 4 secure-boot configuration image, resolving hardware-protected hash variants through a target-driven engine when the software transform does not match.
-    /// <para>解码版本 4 安全启动配置镜像；软件变换不匹配时，通过目标驱动的引擎解析硬件保护的摘要变体。</para></summary>
-    /// <remarks>The probe order is: software first, then the version 3 engine variant without the legacy bring-up, the same variant with it, and finally the first-generation engine variant.
-    /// <para>试探顺序为：先软件，再不带遗留启动序列的版本 3 引擎变体、带遗留启动序列的同一变体，最后是第一代引擎变体。</para></remarks>
-    /// <param name="image">The exact partition bytes read from the device.
-    /// <para>从设备读取的分区原始字节。</para></param>
-    /// <param name="engine">The optional target-driven engine. <para>可选的目标驱动引擎。</para></param>
-    /// <param name="cancellationToken">Cancellation for every target exchange.
-    /// <para>每次目标交换的取消令牌。</para></param>
-    /// <returns>The decoded report, or <see langword="null"/> when neither documented header matches or no transform explained the stored hash.
-    /// <para>解码结果；头部都不匹配或没有任何变换能解释存储摘要时为 <see langword="null"/>。</para></returns>
-    public static async Task<MtkSecCfgV4Report?> TryReadVersion4Async(ReadOnlyMemory<byte> image,
-        IMtkSecCfgHashEngine? engine, CancellationToken cancellationToken = default)
-    {
-        if (!TryReadVersion4(image.Span, out var report) || report is null)
-        {
-            return null;
-        }
-
-        if (report.HashKind != MtkSecCfgHashKind.Unresolved || engine is null)
-        {
-            return report;
-        }
-
-        var storedHash = image.Span.Slice((int)report.Size - 0x20, 0x20).ToArray();
-        var computed = Convert.FromHexString(report.ComputedHashHex);
-        foreach (var legacy in new[] { false, true })
-        {
-            var kind = legacy ? MtkSecCfgHashKind.HardwareV3Legacy : MtkSecCfgHashKind.HardwareV3;
-            var decrypted = await engine.TransformAsync(kind, storedHash, encrypt: false, cancellationToken)
-                .ConfigureAwait(false);
-            if (decrypted.AsSpan().SequenceEqual(computed))
-            {
-                return report with { HashKind = kind };
-            }
-        }
-
-        {
-            var decrypted = await engine.TransformAsync(MtkSecCfgHashKind.Hardware, storedHash, encrypt: false,
-                cancellationToken).ConfigureAwait(false);
-            if (decrypted.AsSpan().SequenceEqual(computed))
-            {
-                return report with { HashKind = MtkSecCfgHashKind.Hardware };
-            }
-        }
-
-        return report;
     }
 
     /// <summary>Validates that a caller-supplied image carries one of the documented headers and is

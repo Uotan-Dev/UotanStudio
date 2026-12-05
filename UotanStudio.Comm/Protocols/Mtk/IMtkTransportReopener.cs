@@ -15,7 +15,7 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 /// 而释放它会关闭句柄。因此恢复必须回到设备会话工厂，这正是本接缝的作用。未注入重开器的会话会把重连
 /// 报告为不支持，而不是假装成功。</para>
 /// </remarks>
-public interface IMtkTransportReopener
+internal interface IMtkTransportReopener
 {
     /// <summary>
     /// Opens a new transport bound to the same physical target and command endpoints.
