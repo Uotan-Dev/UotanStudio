@@ -1,6 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
+using UotanStudio.Comm.Devices.Services.Sessions;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;
 
@@ -23,6 +24,41 @@ public sealed class DeviceBringUpPolicyRegistryTests
 
         Assert.Equal(["edl", "mtk", "sunxi", "unisoc"],
             registry.All.Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Default_PoliciesComeFromTheSingleSessionFactorySet()
+    {
+        var registry = DeviceBringUpPolicyRegistry.Default;
+        var factoryPolicies = DefaultDeviceSessionFactories.All
+            .Select(factory => factory switch
+            {
+                UotanStudio.Comm.Devices.Services.Sessions.EdlDeviceSessionFactory edl => edl.BringUpPolicy,
+                UotanStudio.Comm.Devices.Services.Sessions.MtkDeviceSessionFactory mtk => mtk.BringUpPolicy,
+                UotanStudio.Comm.Devices.Services.Sessions.SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
+                UotanStudio.Comm.Devices.Services.Sessions.UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
+                _ => null,
+            })
+            .Where(policy => policy is not null)
+            .ToArray();
+
+        Assert.Equal(factoryPolicies.Length, registry.All.Count);
+        foreach (var policy in factoryPolicies)
+        {
+            Assert.Same(policy, registry.Find(policy!.ProtocolToken));
+        }
+    }
+
+    [Fact]
+    public void Default_EachRegisteredPolicySessionKindHasAMatchingDefaultFactory()
+    {
+        var registry = DeviceBringUpPolicyRegistry.Default;
+
+        foreach (var policy in registry.All)
+        {
+            Assert.Contains(DefaultDeviceSessionFactories.All,
+                factory => factory.Kind == policy.SessionKind);
+        }
     }
 
     [Fact]

@@ -1,7 +1,4 @@
-using UotanStudio.Comm.Protocols.Edl;
-using UotanStudio.Comm.Protocols.Mtk.Discovery;
-using UotanStudio.Comm.Protocols.Sunxi;
-using UotanStudio.Comm.Protocols.Unisoc;
+using UotanStudio.Comm.Devices.Services.Sessions;
 
 namespace UotanStudio.Comm.Devices.BringUp;
 
@@ -13,15 +10,26 @@ namespace UotanStudio.Comm.Devices.BringUp;
 /// </summary>
 internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
 {
-    /// <summary>The process-wide registry built from every protocol that ships a bring-up policy.
-    /// <para>由每个随包提供拉起策略的协议构成的进程级注册表。</para></summary>
+    /// <summary>
+    /// The process-wide registry built from the session factories that carry a bring-up policy. The policies themselves
+    /// live beside the factories, so adding a protocol with a policy needs one registration in
+    /// <see cref="DefaultDeviceSessionFactories.All"/> and no edit here.
+    /// <para>由携带拉起策略的会话工厂构成的进程级注册表。策略本身与工厂相邻，因此新增带策略的协议只需在
+    /// <see cref="DefaultDeviceSessionFactories.All"/> 中注册一次，无需改动此处。</para>
+    /// </summary>
     internal static DeviceBringUpPolicyRegistry Default { get; } = new(
-    [
-        new EdlBringUpPolicy(),
-        new MtkBringUpPolicy(),
-        new SunxiBringUpPolicy(),
-        new UnisocBringUpPolicy(),
-    ]);
+        DefaultDeviceSessionFactories.All
+            .Select(static factory => factory switch
+            {
+                EdlDeviceSessionFactory edl => edl.BringUpPolicy,
+                MtkDeviceSessionFactory mtk => mtk.BringUpPolicy,
+                SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
+                UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
+                _ => null
+            })
+            .Where(static policy => policy is not null)
+            .Select(static policy => policy!)
+            .ToArray());
 
     private readonly Dictionary<string, IDeviceBringUpPolicy> _byToken;
 

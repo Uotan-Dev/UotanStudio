@@ -176,9 +176,9 @@ public sealed partial class DeviceController
     }
 
     /// <summary>
-    /// Opens a named MTK VCOM port with the same bounded retries and no flow control as the topology-resolved
-    /// fallback, so an already-present port is not lost to a single transient exclusive-handle failure.
-    /// <para>以与拓扑解析回退相同的有界重试和无流控设置打开指定的 MTK VCOM 端口，
+    /// Opens a named serial port (COM on Windows, TTY on Unix) with bounded retries and no flow control, so an
+    /// already-present port is not lost to a single transient exclusive-handle failure.
+    /// <para>以有界重试和无流控设置打开指定的串口（Windows 上为 COM，Unix 上为 TTY），
     /// 使启动前已存在的端口不会因一次独占句柄的瞬时失败而丢失。</para>
     /// </summary>
     private static SerialTransport? OpenNamedSerialPort(string portName, int baudRate)
@@ -209,10 +209,9 @@ public sealed partial class DeviceController
     /// <summary>
     /// Resolves the transport an arrival address may use by asking the driver-occupancy arbiter, so an arrival
     /// never blind-tries the serial port before the native endpoint. The verdict is authoritative: a serial-bound
-    /// device whose port cannot be opened is reported as unavailable instead of silently becoming a native USB
-    /// open, which is exactly what the arrival paths used to do.
+    /// device whose port cannot be opened is reported as unavailable instead of silently becoming a native USB open.
     /// <para>经驱动占用仲裁器解析到达地址可用的传输，使到达路径绝不在原生端点之前盲试串口。结论是权威的：串口绑定
-    /// 但端口无法打开的端点被上报为不可用，而不是静默变成原生 USB 打开——这正是到达路径过去的行为。</para>
+    /// 但端口无法打开的端点被上报为不可用，而不是静默变成原生 USB 打开。</para>
     /// </summary>
     /// <param name="protocolToken">Observed protocol token, or <see langword="null"/> to let the descriptors decide.
     /// <para>已观测的协议标记；为 <see langword="null"/> 时由描述符判定。</para></param>

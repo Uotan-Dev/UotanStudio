@@ -1,5 +1,7 @@
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Protocols.BootPort;
 using UotanStudio.Comm.Protocols.Bootrom;
+using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Devices.Discovery;
@@ -59,13 +61,14 @@ internal static class RkdlSerialReader
         try
         {
             usb = kit.OpenUsbDeviceSessionByKey(device.DeviceKey, device.SourceApiKind);
-            if (usb is null || !new RkdlFactory().TryCreate(usb, out var protocol) ||
-                protocol is not RkdlSession created)
+            if (usb is null ||
+                !string.Equals(BootPortTable.ProtocolFor(usb.DeviceInfo.VendorId, usb.DeviceInfo.ProductId),
+                    "rkdl", StringComparison.Ordinal))
             {
                 return null;
             }
 
-            session = created;
+            session = new RkdlSession(new UsbDeviceTransport(usb));
             var label = session.IsRockusbMode ? ProbeChipName(session) : "maskrom";
             return $"{label}-{location}";
         }

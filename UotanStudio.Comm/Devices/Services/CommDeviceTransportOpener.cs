@@ -80,8 +80,8 @@ internal sealed class CommDeviceTransportOpener(
     /// </summary>
     private const int NativeOpenRetryDelayMs = 250;
 
-    /// <summary>Opens exactly the endpoint's own transport without changing routes; an <c>edl</c>, <c>unisoc</c> or <c>mtk</c> endpoint whose device was bound as a COM port falls back to that serial port.
-    /// <para>只打开端点自身的传输且不改变路由；设备已被驱动绑定为 COM 口的 <c>edl</c>、<c>unisoc</c> 或 <c>mtk</c> 端点回退到该串口。</para></summary>
+    /// <summary>Opens exactly the endpoint's own transport without changing routes; when the native open fails, the endpoint's bring-up policy decides whether a serial fallback transport is available.
+    /// <para>只打开端点自身的传输且不改变路由；原生打开失败时，由端点的拉起策略决定是否提供串口回退传输。</para></summary>
     /// <param name="endpoint">The endpoint produced by discovery; anything unrecognized is rejected.
     /// <para>发现层产出的端点；任何无法识别的输入都会被拒绝。</para></param>
     /// <param name="cancellationToken">Cancels the open; a validation already in flight keeps its own bounded socket timeouts.
@@ -214,7 +214,7 @@ internal sealed class CommDeviceTransportOpener(
     /// <summary>
     /// Asks the endpoint's own bring-up policy whether it can serve a transport the shared native open could not,
     /// so this opener never names a vendor or a driver dialect itself.
-    /// <para>询问端点自身的拉起策略能否提供共享原生打开无法提供的传输，使本开启器自身不再涉及任何厂商或驱动方言。</para>
+    /// <para>询问端点自身的拉起策略能否提供共享原生打开无法提供的传输；本开启器自身不涉及任何厂商或驱动方言。</para>
     /// </summary>
     /// <param name="endpoint">The endpoint whose native open failed. <para>原生打开失败的端点。</para></param>
     /// <param name="usb">The USB details recorded at discovery. <para>发现阶段记录的 USB 详细信息。</para></param>

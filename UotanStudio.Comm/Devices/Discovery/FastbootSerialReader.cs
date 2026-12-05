@@ -1,5 +1,7 @@
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Protocols.BootPort;
 using UotanStudio.Comm.Protocols.Fastboot;
+using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Devices.Discovery;
@@ -38,13 +40,14 @@ internal static class FastbootSerialReader
         try
         {
             session = kit.OpenUsbDeviceSessionByKey(device.DeviceKey, device.SourceApiKind);
-            if (session is null || !new FastbootFactory(2000).TryCreate(session, out var protocol) ||
-                protocol is not FastbootSession created)
+            if (session is null ||
+                !string.Equals(BootPortTable.ProtocolFor(session.DeviceInfo.VendorId, session.DeviceInfo.ProductId),
+                    "fastboot", StringComparison.Ordinal))
             {
                 return null;
             }
 
-            fastboot = created;
+            fastboot = new FastbootSession(new UsbDeviceTransport(session), 2000);
             var serial = fastboot.GetVariable("serialno", useCache: false).Trim();
             return IsUsable(serial) ? serial : null;
         }

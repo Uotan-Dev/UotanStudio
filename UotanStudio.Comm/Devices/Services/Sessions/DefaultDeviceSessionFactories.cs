@@ -1,6 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.BringUp;
+using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Protocols.Adb;
+using UotanStudio.Comm.Protocols.BootPort;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Diag;
 using UotanStudio.Comm.Protocols.Edl;
@@ -25,12 +28,12 @@ internal static class DefaultDeviceSessionFactories
         new AdbDeviceSessionFactory(),
         new HdcDeviceSessionFactory(),
         new FastbootDeviceSessionFactory(),
-        new EdlDeviceSessionFactory(),
+        new EdlDeviceSessionFactory(new EdlBringUpPolicy()),
         new BootromDeviceSessionFactory(),
-        new MtkDeviceSessionFactory(),
+        new MtkDeviceSessionFactory(new MtkBringUpPolicy()),
         new DiagnosticDeviceSessionFactory(),
-        new SunxiDeviceSessionFactory(),
-        new UnisocDeviceSessionFactory(),
+        new SunxiDeviceSessionFactory(new SunxiBringUpPolicy()),
+        new UnisocDeviceSessionFactory(new UnisocBringUpPolicy()),
         new TegraDeviceSessionFactory()
     ];
 }
@@ -67,45 +70,51 @@ internal static class LeasedTransport
             throw new NotSupportedException($"The endpoint does not carry an observed {protocol} protocol.");
         }
     }
-}
-
-internal sealed class AdbDeviceSessionFactory : IDeviceSessionFactory
-{
-    public DeviceSessionKind Kind => DeviceSessionKind.Adb;
 
     /// <summary>
-    /// Rejects a direct USB session whose lease is not bound to the ADB interface. The observed protocol on
-    /// the endpoint comes from classification, while the lease binds whichever interface the discovered key
-    /// names; when those disagree the CNXN frame would be written into an unrelated bulk pipe (a PTP/MTP
-    /// interface, for example) and the device answers by closing it, which reads as a failed handshake
-    /// instead of the wrong interface it actually is.
-    /// <para>拒绝未绑定到 ADB 接口的直连 USB 会话。端点上的协议来自分类结果，而租约绑定的是发现键所指定的
-    /// 接口；两者不一致时，CNXN 帧会被写进无关的 bulk 管道（例如 PTP/MTP 接口），设备以关闭管道作答，
-    /// 表现为握手失败，而不是它真正的原因——接口选错了。</para>
+    /// Verifies that a leased USB interface is the protocol's debug-bridge interface before a session sends its
+    /// handshake on that bulk pipe. An unavailable descriptor is left to the endpoint's observed protocol; an
+    /// observed but different triple means the lease named the wrong interface and is rejected.
+    /// <para>在会话向批量管道发送握手之前，校验已租约的 USB 接口是否为该协议的调试桥接口。描述符不可用时以端点上
+    /// 已观测的协议为准；描述符存在但三元组不同表示租约指错了接口，必须拒绝。</para>
     /// </summary>
-    /// <param name="info">The device metadata carried by the leased session.
-    /// <para>租约会话携带的设备元数据。</para></param>
-    /// <exception cref="IOException">The leased interface is not an ADB interface and its metadata was
-    /// observed, so the device genuinely does not expose one.
-    /// <para>租约接口不是 ADB 接口且其元数据为实测所得，即设备确实没有暴露 ADB 接口。</para></exception>
-    private static void RequireAdbInterface(UsbDeviceInfo info)
+    /// <param name="usb">The leased USB session. <para>已租约的 USB 会话。</para></param>
+    /// <param name="protocol">The protocol whose interface triple is required. <para>要求其接口三元组的协议。</para></param>
+    /// <exception cref="IOException">The leased interface was observed and does not carry that protocol.
+    /// <para>租约接口已被观测但不承载该协议。</para></exception>
+    public static void RequireInterface(IUsbDeviceSession usb, string protocol)
     {
+        var info = usb.DeviceInfo;
         if (!info.InterfaceMetadataObserved)
         {
             return;
         }
 
-        if (info.InterfaceClass == AdbConstants.InterfaceClass &&
-            info.InterfaceSubClass == AdbConstants.InterfaceSubclass &&
-            info.InterfaceProtocol == AdbConstants.InterfaceProtocol)
+        foreach (var iface in info.Interfaces)
+        {
+            if (string.Equals(UsbProtocolClassifier.ClassifyInterface(iface.Class, iface.SubClass, iface.Protocol),
+                    protocol, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        if (info.Interfaces.Count == 0 &&
+            string.Equals(UsbProtocolClassifier.ClassifyInterface(info.InterfaceClass, info.InterfaceSubClass,
+                info.InterfaceProtocol), protocol, StringComparison.Ordinal))
         {
             return;
         }
 
         throw new IOException(
             $"The leased USB interface {info.InterfaceClass:X2}/{info.InterfaceSubClass:X2}/{info.InterfaceProtocol:X2} " +
-            "is not the ADB interface (FF/42/01); the direct ADB session was not opened.");
+            $"is not the {protocol} interface; the direct session was not opened.");
     }
+}
+
+internal sealed class AdbDeviceSessionFactory : IDeviceSessionFactory
+{
+    public DeviceSessionKind Kind => DeviceSessionKind.Adb;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
@@ -117,15 +126,13 @@ internal sealed class AdbDeviceSessionFactory : IDeviceSessionFactory
         }
 
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
-        RequireAdbInterface(usb.DeviceInfo);
+        LeasedTransport.RequireInterface(usb, "adb");
         return Task.FromResult<object>(AdbSession.ForDirectUsb(usb));
     }
 }
 
 internal sealed class HdcDeviceSessionFactory : IDeviceSessionFactory
 {
-    private readonly HdcFactory _factory = new();
-
     public DeviceSessionKind Kind => DeviceSessionKind.Hdc;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
@@ -138,19 +145,18 @@ internal sealed class HdcDeviceSessionFactory : IDeviceSessionFactory
         }
 
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
-        if (!_factory.TryCreate(usb, out var session) || session is not HdcSession hdcSession)
+        LeasedTransport.RequireInterface(usb, "hdc");
+        if (usb.EndpointIn == 0 || usb.EndpointOut == 0)
         {
-            throw new IOException("The device does not expose an HDC interface.");
+            throw new IOException("The leased HDC interface does not expose a bound bulk endpoint pair.");
         }
 
-        return Task.FromResult<object>(hdcSession);
+        return Task.FromResult<object>(HdcSession.ForDirectUsb(usb));
     }
 }
 
 internal sealed class FastbootDeviceSessionFactory : IDeviceSessionFactory
 {
-    private readonly FastbootFactory _factory = new();
-
     public DeviceSessionKind Kind => DeviceSessionKind.Fastboot;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
@@ -158,18 +164,16 @@ internal sealed class FastbootDeviceSessionFactory : IDeviceSessionFactory
         cancellationToken.ThrowIfCancellationRequested();
         LeasedTransport.RequireProtocol(endpoint, "fastboot");
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
-        if (!_factory.TryCreate(usb, out var session) || session is not FastbootSession fastbootSession)
-        {
-            throw new IOException("The device does not expose a fastboot interface.");
-        }
-
-        return Task.FromResult<object>(fastbootSession);
+        LeasedTransport.RequireInterface(usb, "fastboot");
+        return Task.FromResult<object>(new FastbootSession(new UsbDeviceTransport(usb)));
     }
 }
 
-internal sealed class EdlDeviceSessionFactory : IDeviceSessionFactory
+internal sealed class EdlDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Edl;
+
+    internal IDeviceBringUpPolicy? BringUpPolicy { get; } = bringUpPolicy;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
@@ -225,9 +229,11 @@ internal sealed class DiagnosticDeviceSessionFactory : IDeviceSessionFactory
 /// Completes the Allwinner identity handshake over the leased USB endpoint and returns the mode-specific session.
 /// <para>在已租用的 USB 端点之上完成全志身份握手，并返回对应模式的会话。</para>
 /// </summary>
-internal sealed class SunxiDeviceSessionFactory : IDeviceSessionFactory
+internal sealed class SunxiDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Sunxi;
+
+    internal IDeviceBringUpPolicy? BringUpPolicy { get; } = bringUpPolicy;
 
     public async Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport,
         CancellationToken cancellationToken)
@@ -244,12 +250,13 @@ internal sealed class SunxiDeviceSessionFactory : IDeviceSessionFactory
 /// Completes the UNISOC loader-stage handshake over the leased download transport and returns the session.
 /// <para>在已租用的下载传输之上完成紫光展锐加载阶段握手，并返回会话。</para>
 /// </summary>
-internal sealed class UnisocDeviceSessionFactory : IDeviceSessionFactory
+internal sealed class UnisocDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Unisoc;
 
-    public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport,
-        CancellationToken cancellationToken)
+    internal IDeviceBringUpPolicy? BringUpPolicy { get; } = bringUpPolicy;
+
+    public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
         => CreateWithOptionsAsync(endpoint, transport, null, cancellationToken);
 
     /// <inheritdoc/>
@@ -308,9 +315,11 @@ internal sealed class TegraDeviceSessionFactory : IDeviceSessionFactory
 /// <para>串口形态不携带 USB 描述符，因此描述符级阶段分类与命令接口选择无法进行、被有意跳过：身份来自
 /// 启动握手本身。USB 形态保留两道守卫，因为歧义或仅日志接口绝不能收到联科命令。</para>
 /// </remarks>
-internal sealed class MtkDeviceSessionFactory : IDeviceSessionFactory
+internal sealed class MtkDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Mtk;
+
+    internal IDeviceBringUpPolicy? BringUpPolicy { get; } = bringUpPolicy;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {

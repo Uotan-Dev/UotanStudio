@@ -17,11 +17,11 @@ internal enum FastbootMatchMode
 
     /// <summary>
     /// Match the standard fastboot interface first; additionally accept devices listed in
-    /// <see cref="FastbootFactory.KnownDeviceProfiles"/> by exact vendor/product id pair,
+    /// <see cref="FastbootDeviceProfiles.Default"/> by exact vendor/product id pair,
     /// even when their interface descriptor is not the standard fastboot one
     /// (e.g. legacy Amazon Kindle bootloaders).
     /// <para>优先匹配标准 fastboot 接口；此外按精确的厂商/产品 ID 对匹配
-    /// <see cref="FastbootFactory.KnownDeviceProfiles"/> 中列出的设备，
+    /// <see cref="FastbootDeviceProfiles.Default"/> 中列出的设备，
     /// 即使其接口描述符并非标准 fastboot 接口（如老款 Amazon Kindle bootloader）。</para>
     /// </summary>
     InterfaceOrKnownVidPid = 1

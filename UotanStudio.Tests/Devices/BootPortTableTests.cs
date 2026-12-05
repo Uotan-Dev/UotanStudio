@@ -1,7 +1,6 @@
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Protocols.BootPort;
-using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;
 
@@ -107,8 +106,9 @@ public sealed class BootPortTableTests
         Assert.True(BootPortTable.TryFindOemRebrand(vendorId, productId, out var entry));
         Assert.Equal((BootPortStage)expectedStage, entry.Stage);
         Assert.Equal("mtk", entry.ProtocolToken);
-        Assert.True(MtkFactory.IsOemDownloadPort(vendorId, productId, out var factoryStage));
-        Assert.Equal(entry.Stage, factoryStage);
+        Assert.True(BootPortTable.TryFindOemRebrand(vendorId, productId, out var rebrand));
+        Assert.Equal(entry, rebrand);
+        Assert.Equal(entry.Stage, rebrand.Stage);
     }
 
     [Theory]
@@ -120,7 +120,7 @@ public sealed class BootPortTableTests
     {
         Assert.False(BootPortTable.TryFindOemRebrand(vendorId, productId, out _));
         Assert.Null(BootPortTable.ProtocolFor(vendorId, productId));
-        Assert.False(MtkFactory.IsMtkBootromPort(vendorId, productId));
+        Assert.False(BootPortTable.IsPortOf(vendorId, productId, "mtk"));
     }
 
     [Theory]
@@ -135,7 +135,7 @@ public sealed class BootPortTableTests
         int expectedStage)
     {
         Assert.Equal((BootPortStage)expectedStage, BootPortTable.StageOf(vendorId, productId));
-        Assert.True(MtkFactory.IsMtkBootromPort(vendorId, productId));
+        Assert.True(BootPortTable.IsPortOf(vendorId, productId, "mtk"));
     }
 
     [Theory]
