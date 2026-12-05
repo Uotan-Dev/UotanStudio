@@ -2,7 +2,6 @@ using System.Buffers;
 using UotanStudio.Compress;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Diff;
 using UotanStudio.Firmware.OtaDelta.Diff.Zucchini;
 using UotanStudio.Firmware.OtaDelta.Payload.IO;

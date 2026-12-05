@@ -3,7 +3,6 @@ using UotanStudio.Compress.Zip;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Application.Containers;
 

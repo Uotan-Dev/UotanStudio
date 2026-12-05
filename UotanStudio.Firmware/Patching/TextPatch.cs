@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 

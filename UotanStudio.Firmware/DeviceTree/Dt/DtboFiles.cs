@@ -8,7 +8,6 @@ using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Adler32;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;

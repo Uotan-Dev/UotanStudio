@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Text;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Firmware.VendorFirmware.Rockchip;

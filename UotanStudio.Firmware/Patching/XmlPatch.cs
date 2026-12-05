@@ -3,7 +3,6 @@ using System.Xml;
 using System.Xml.Linq;
 using System.Xml.XPath;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 

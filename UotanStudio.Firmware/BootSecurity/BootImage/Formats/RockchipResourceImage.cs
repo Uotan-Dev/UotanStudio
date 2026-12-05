@@ -4,7 +4,6 @@ using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage.Formats;
 

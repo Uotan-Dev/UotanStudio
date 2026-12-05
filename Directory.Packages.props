@@ -75,6 +75,11 @@
     <PackageVersion Include="FluentFTP" Version="55.1.0" />
     <PackageVersion Include="LTRData.DiscUtils.Fat" Version="1.0.91" />
     <PackageVersion Include="LTRData.DiscUtils.ExFat" Version="1.0.91" />
+    <PackageVersion Include="LTRData.DiscUtils.Ntfs" Version="1.0.91" />
+    <PackageVersion Include="LTRData.DiscUtils.Iso9660" Version="1.0.91" />
+    <PackageVersion Include="LTRData.DiscUtils.Udf" Version="1.0.91" />
+    <PackageVersion Include="LTRData.DiscUtils.Wim" Version="1.0.91" />
+    <PackageVersion Include="LTRData.DiscUtils.Core" Version="1.0.91" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
   </ItemGroup>

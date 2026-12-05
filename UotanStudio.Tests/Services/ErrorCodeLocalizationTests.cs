@@ -1,6 +1,5 @@
 using UotanStudio.Compress;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Services;
 using Xunit;
 

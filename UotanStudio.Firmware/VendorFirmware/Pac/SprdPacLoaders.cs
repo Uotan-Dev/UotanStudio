@@ -4,7 +4,6 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;
 

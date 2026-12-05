@@ -6,7 +6,6 @@ using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Firmware.OtaDelta.Payload.Models;

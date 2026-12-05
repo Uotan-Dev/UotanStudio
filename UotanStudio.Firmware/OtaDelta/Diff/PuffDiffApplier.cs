@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using Google.Protobuf;
 using UotanStudio.Compress.Codecs.Deflate;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Payload;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;

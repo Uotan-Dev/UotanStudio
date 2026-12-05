@@ -8,7 +8,6 @@ using UotanStudio.Firmware.BlockImage.Sparse.Models;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Sparse;
 

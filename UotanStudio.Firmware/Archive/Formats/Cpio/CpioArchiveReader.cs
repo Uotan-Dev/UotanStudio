@@ -4,7 +4,6 @@ using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.IO;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Archive.Formats.Cpio;
 

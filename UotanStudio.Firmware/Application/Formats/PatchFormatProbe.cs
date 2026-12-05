@@ -6,7 +6,6 @@ using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
 using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Executable;
 using UotanStudio.Firmware.Executable.Elf;
 using UotanStudio.Firmware.Patching;

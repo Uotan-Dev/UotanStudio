@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using Google.Protobuf;
 using UotanStudio.Compress.Codecs.Lz4;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;

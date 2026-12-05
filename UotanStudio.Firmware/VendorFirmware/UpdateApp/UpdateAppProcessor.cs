@@ -4,7 +4,6 @@ using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Streams;
 using UotanStudio.Firmware.Core.Text;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16CcittReversed;
 
 namespace UotanStudio.Firmware.VendorFirmware.UpdateApp;

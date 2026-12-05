@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
 

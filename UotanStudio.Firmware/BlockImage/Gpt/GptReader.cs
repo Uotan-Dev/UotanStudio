@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
 

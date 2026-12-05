@@ -3,7 +3,6 @@ using System.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
 using UotanStudio.Firmware.Core.Text;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;
 

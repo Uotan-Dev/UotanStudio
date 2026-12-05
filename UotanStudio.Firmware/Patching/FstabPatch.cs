@@ -1,6 +1,5 @@
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Patching;
 

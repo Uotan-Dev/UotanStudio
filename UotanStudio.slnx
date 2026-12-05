@@ -4,6 +4,9 @@
     <File Path="Directory.Packages.props" />
     <File Path="Version.props" />
   </Folder>
+  <Project Path="UotanStudio.Core/UotanStudio.Core.csproj" />
+  <Project Path="UotanStudio.FileSystem/UotanStudio.FileSystem.csproj" />
+  <Project Path="UotanStudio.WindowsImage/UotanStudio.WindowsImage.csproj" />
   <Project Path="UotanStudio.Pipeline/UotanStudio.Pipeline.csproj" />
   <Project Path="UotanStudio.Comm/UotanStudio.Comm.csproj" />
   <Project Path="UotanStudio.Desktop/UotanStudio.Desktop.csproj" />

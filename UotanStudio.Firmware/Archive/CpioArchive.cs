@@ -5,7 +5,6 @@ using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Formats.Tar;
 using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.Archive.Writing;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Archive;
 

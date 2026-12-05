@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.CpbCrc16;
 
 namespace UotanStudio.Firmware.VendorFirmware.Coolpad.Cpb;

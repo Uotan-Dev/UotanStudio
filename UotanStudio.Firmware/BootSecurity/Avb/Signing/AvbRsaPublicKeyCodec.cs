@@ -3,7 +3,6 @@ using System.Numerics;
 using System.Security.Cryptography;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;
 

@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Numerics;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Executable.Elf;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;

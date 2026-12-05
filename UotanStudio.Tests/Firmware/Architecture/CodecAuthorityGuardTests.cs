@@ -88,7 +88,7 @@ public sealed class CodecAuthorityGuardTests
         var offenders = Scan(
             line => line.Contains("0xED26FF3A", StringComparison.OrdinalIgnoreCase),
             new Dictionary<string, string>(StringComparer.Ordinal),
-            "UotanStudio.Firmware/Core/BlockImageMagic.cs");
+            "UotanStudio.Core/Core/BlockImageMagic.cs");
 
         Assert.True(offenders.Count == 0,
             "Production code spells the sparse magic outside SparseFormat.SparseHeaderMagic: " + string.Join(", ", offenders)

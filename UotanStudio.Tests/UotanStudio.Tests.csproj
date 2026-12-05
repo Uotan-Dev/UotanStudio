@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UotanStudio.Pipeline\UotanStudio.Pipeline.csproj" />
+    <ProjectReference Include="..\UotanStudio.WindowsImage\UotanStudio.WindowsImage.csproj" />
+    <ProjectReference Include="..\UotanStudio.FileSystem\UotanStudio.FileSystem.csproj" />
     <ProjectReference Include="..\UotanStudio.Firmware\UotanStudio.Firmware.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
     <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />

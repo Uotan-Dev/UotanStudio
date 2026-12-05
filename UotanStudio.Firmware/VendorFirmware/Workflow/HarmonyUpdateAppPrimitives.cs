@@ -2,7 +2,6 @@ using System.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.Patching;
 
 namespace UotanStudio.Firmware.VendorFirmware.Workflow;

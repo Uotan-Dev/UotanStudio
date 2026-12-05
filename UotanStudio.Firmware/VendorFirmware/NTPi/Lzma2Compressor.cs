@@ -2,7 +2,6 @@ using System.Text;
 using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Firmware.VendorFirmware.NTPi.Models;
 
 namespace UotanStudio.Firmware.VendorFirmware.NTPi;

@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32c;
 using UotanStudio.Hash.Crc32Ieee;
 

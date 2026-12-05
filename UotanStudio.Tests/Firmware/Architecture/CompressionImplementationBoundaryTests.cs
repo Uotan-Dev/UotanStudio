@@ -34,7 +34,7 @@ public class CompressionImplementationBoundaryTests
             "DTBO zlib members stay on the built-in ZLibStream: the library's zlib codec is a different deflate implementation whose level enum has no smallest-size member, so the packing band would shift. The gzip branch already goes through CompressionService.",
         ["UotanStudio.Firmware/OtaDelta/Diff/ImageDeltaPatch.cs"] =
             "IMGDIFF2 must reproduce the exact compressed bytes recorded in the patch; the built-in DeflateStream cannot, so the recording side uses SharpCompress's DeflateStream deliberately while the applying side keeps the built-in decoder.",
-        ["UotanStudio.Firmware/FileSystem/Erofs/ErofsCompression.cs"] =
+        ["UotanStudio.FileSystem/Erofs/ErofsCompression.cs"] =
             "EROFS raw DEFLATE and ZLIB4C pcluster codecs are format-domain compression belonging to the on-disk EROFS layout, not generic compression.",
         ["UotanStudio.Tests/"] =
             "The test project builds fixtures with the in-box streams on purpose so library decoders are checked against an independent encoder; it is excluded from this scan wholesale.",
@@ -125,7 +125,7 @@ public class CompressionImplementationBoundaryTests
     [Fact]
     public void FindGenericCompressionConstructors_AllowListedPath_IsReportedAsRetainedRatherThanViolating()
     {
-        const string allowListedPath = "UotanStudio.Firmware/FileSystem/Erofs/ErofsCompression.cs";
+        const string allowListedPath = "UotanStudio.FileSystem/Erofs/ErofsCompression.cs";
         const string content = "var inflater = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);";
 
         var offenders = FindGenericCompressionConstructors([(allowListedPath, content)]);

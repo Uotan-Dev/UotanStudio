@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Archive.Formats.Cpio;
 

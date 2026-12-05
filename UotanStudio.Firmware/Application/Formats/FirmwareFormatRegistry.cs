@@ -34,7 +34,9 @@ public static class FirmwareFormatRegistry
 
             Register(new BlockImage.Lp.LpFormatHandler());
 
-            Register(new BlockImage.Sparse.SparseFormatHandler());
+            var sparseHandler = new BlockImage.Sparse.SparseFormatHandler();
+            Register(sparseHandler);
+            Core.Bridges.SparseContainerBridgeAccess.Register(sparseHandler);
             Register(new VendorFirmware.Allwinner.CardImage.SunxiCardImageFormatHandler());
             Register(new BlockImage.Gpt.GptFormatHandler());
             Core.Bridges.SparsePreservationAccess.Register(FileSystem.Rebuilding.FileSystemSparsePreservation.Instance);

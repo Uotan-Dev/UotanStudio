@@ -2,7 +2,6 @@ using System.IO.Compression;
 using UotanStudio.Compress.Internal;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 

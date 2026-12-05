@@ -1,5 +1,4 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.Radio.Qcn;
 

@@ -1,5 +1,4 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 using UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
 

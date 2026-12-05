@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>UotanStudio.WindowsImage</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LTRData.DiscUtils.Iso9660" />
+    <PackageReference Include="LTRData.DiscUtils.Udf" />
+    <PackageReference Include="LTRData.DiscUtils.Wim" />
+    <PackageReference Include="LTRData.DiscUtils.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\UotanStudio.Core\UotanStudio.Core.csproj" />
+    <ProjectReference Include="..\UotanStudio.FileSystem\UotanStudio.FileSystem.csproj" />
+    <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />
+    <ProjectReference Include="..\UotanStudio.Diagnostics\UotanStudio.Diagnostics.csproj" />
+    <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
+  </ItemGroup>
+</Project>

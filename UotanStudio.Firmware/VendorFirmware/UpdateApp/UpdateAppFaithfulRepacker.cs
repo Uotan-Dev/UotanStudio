@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
 using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc16CcittReversed;
 using UotanStudio.Hash.Digests;
 

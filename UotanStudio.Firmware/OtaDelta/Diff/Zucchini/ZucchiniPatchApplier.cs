@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff.Zucchini;

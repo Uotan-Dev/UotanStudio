@@ -7,7 +7,6 @@ using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
 using UotanStudio.Firmware.Core.Magic;
-using UotanStudio.Firmware.Diagnostics;
 using ZLinq;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher;

@@ -2,7 +2,6 @@ using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Compressors;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;
 

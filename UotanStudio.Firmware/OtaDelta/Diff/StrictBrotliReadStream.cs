@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.IO.Compression;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 

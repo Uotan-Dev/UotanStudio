@@ -6,7 +6,6 @@ using Sdcb.SimdCodecs.Jpeg;
 using Sdcb.SimdCodecs.Png;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.LogoPartition;
 

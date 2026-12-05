@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Diagnostics;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 
