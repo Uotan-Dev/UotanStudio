@@ -49,3 +49,14 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 ```
 
 - 设备 I/O 归属与 scrcpy 分离没有自动架构门禁，只能靠评审；Windows-only 构建与测试不证明 Linux/macOS 后端或 NativeAOT 行为。
+
+### 架构评审清单（新增协议/策略/流能力）
+
+新增或改动协议、`IDeviceBringUpPolicy`、会话工厂或流能力时，逐一核对并在评审中勾验下列文档位置，使注释与实现同步、不留下演进措辞：
+
+- [ ] 新增协议：在 `README.md` 的「Layers」表登记其 `Protocols/` 目录；若有 VID/PID 枚举分类，同步 `Protocols/BootPort/BootPortTable.cs`（协议与 (VID,PID) 映射的单一事实来源）。
+- [ ] 新增 `IDeviceBringUpPolicy`：在 `README.md` 的 BringUpPolicy 清单与 `Devices/BringUp/DeviceBringUpPolicyRegistry.cs` 的显式数组中同时登记；若协议走串口回退，确认 `CommDeviceTransportOpener` 经策略分派而不写厂商分支。
+- [ ] 新增会话工厂或 `DeviceSessionKind`：同步 `Devices/Services/Sessions/DefaultDeviceSessionFactories.All`、`README.md` 的会话与工厂说明，并核对冻结公开面的 `DiscoveryLifecycleSurfaceTests` 是否需要显式更新断言（不是放宽）。
+- [ ] 改 `DeviceStreamCapability`（新流类型、MaxConcurrent、AllowsCommandsDuringStream）：同步 `README.md` 中 ADB/HDC 的流类型与并发通道数描述，并核对 `Devices/Streams/DeviceStreamCapability.cs` 的 `For(...)` 分派与 `Devices/Streams/IDeviceStreamPort.cs` 契约。
+- [ ] 新增或改名公开成员：补齐中英双语 XML 注释；文档只描述当前契约，不写「已移除/此前/改为/不再/previously/removed/used to」等与历史草稿的演进对比。
+- [ ] 真机、Linux/macOS 后端与 NativeAOT 行为未被 Windows-only 构建证明；未执行的验证在报告中标记为跳过，不写成通过。

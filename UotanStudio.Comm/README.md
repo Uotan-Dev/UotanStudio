@@ -84,7 +84,7 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
 A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
-(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `UnisocBringUpPolicy`); the registry composes them as an explicit array, so
+(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`); the registry composes them as an explicit array, so
 trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
 serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
 `ISerialArrivalPolicy` instead of teaching the controller about those bytes.
@@ -115,7 +115,7 @@ The host never needs the lease. `DeviceController.Commands` submits one `DeviceC
 through `IDeviceLoan`; `DeviceController.Streams` is the only long-lived exception, handing out an
 `IDeviceStreamSession` for shell, logcat, file transfer or a mirroring handoff and arbitrating concurrent channels per
 `DeviceStreamCapability` so two streams never race on one session. ADB declares four stream kinds with eight concurrent
-channels; HDC currently declares none, so HarmonyOS log capture keeps its existing path.
+channels; HDC declares two (`Shell`, `Logcat`) with the same limit of eight.
 
 
 USB discovery, session opening and hot-plug registration go through registered providers
@@ -286,8 +286,8 @@ BROM/preloader USB (VID 0x0E8D; the classifier accepts product ids 0x0003, 0x200
 classified as `mtk` and has a
 controller session factory; the byte protocol over USB bulk endpoints matches the serial
 profile (mtkclient). V6 all-in-one DA containers are accepted (Firmware-side parsing is
-DA-version independent). Device-initiated XML file operations are served only when
-`MtkSession.HostFileStore` is attached; without it the session stays fail-closed.
+DA-version independent). Device-initiated XML file operations are
+not served: the session faults on such requests and stays fail-closed.
 SLA/DAA key material comes exclusively from an `IMtkDaaResourceProvider`
 (e.g. `MtkDirectoryKeyStore` over a user-supplied directory); nothing is bundled.
 
