@@ -1,7 +1,7 @@
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BootSecurity.LogoPartition;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core;
+using UotanStudio.Core.Magic;
 using UotanStudio.Firmware.Executable.Elf;
 using UotanStudio.Services.Images;
 using UotanStudio.Services.Workspace.Documents;

@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Services;
 using UotanStudio.Services.Ui;
 using UotanStudio.UiAbstractions;

@@ -4,7 +4,7 @@ using Dock.Model.Controls;
 using Dock.Model.Core;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Ui.Workspace;

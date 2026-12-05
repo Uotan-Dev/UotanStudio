@@ -106,7 +106,7 @@ flowchart TD
 
 ## 🪟 Windows images and managed boundary
 
-`UotanStudio.WindowsImage` reads ISO/UDF and WIM/ESD through managed adapters. The supplied Windows 11 25H2 ISO was verified for its UDF tree, `sources/install.wim` (7,578,937,450 bytes), and six WIM indexes. The LZMS decoder is based on the Apache-2.0/MIT `napbat/lzms` reference and passed fixed `cabinet.dll` vectors. No LGPL wimlib code or native binary is included. LZMS compression, WIM repacking, real driver injection, CBS mutation, and workspace panel integration remain later tasks.
+`UotanStudio.WindowsImage` reads ISO/UDF and WIM/ESD through managed adapters. The supplied Windows 11 25H2 ISO was verified for its UDF tree, `sources/install.wim` (7,578,937,450 bytes), and six WIM indexes. The LZMS decoder is based on the Apache-2.0/MIT `napbat/lzms` reference and passed fixed `cabinet.dll` vectors. No LGPL wimlib code or native binary is included. LZMS compression, WIM repacking, real driver injection, and CBS mutation remain later tasks. The firmware information panel now shows ISO/UDF/WIM/ESD metadata, and the partition editor exposes GPT GUID presets, three GPT attribute bits, and MBR Active.
 
 `UotanStudio.FileSystem` owns the existing Android filesystem implementations and the MIT DiscUtils.Ntfs adapter. Filesystem code does not depend on Firmware. NTFS access works over seekable streams and can target image files or unmounted raw devices with permission.
 

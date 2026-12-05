@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using UotanStudio.Assets;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Components.Scrcpy;
 using UotanStudio.Net.Http;

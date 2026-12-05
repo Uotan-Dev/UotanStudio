@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using Sdcb.SimdCodecs;
 using Sdcb.SimdCodecs.Abstractions;
 using Sdcb.SimdCodecs.Heif;
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core.Magic;
 
 namespace UotanStudio.Services.Images;
 

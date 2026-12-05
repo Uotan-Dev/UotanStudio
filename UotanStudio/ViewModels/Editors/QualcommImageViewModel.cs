@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Executable.Qualcomm;
 using UotanStudio.Services;
 

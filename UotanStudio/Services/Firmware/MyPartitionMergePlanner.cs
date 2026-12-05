@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Services.Firmware;
 

@@ -1,6 +1,6 @@
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Storage;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Services.Flash;
 

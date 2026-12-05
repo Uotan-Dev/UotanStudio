@@ -13,12 +13,12 @@ using UotanStudio.Firmware.BootSecurity.BootImage;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.BootSecurity.Patcher;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Firmware.HarmonyMeta.Hap;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Payload;
@@ -85,7 +85,7 @@ public sealed class FirmwareOperationResult
     /// <param name="result">Library result to mirror. <para>待映射的库结果。</para></param>
     /// <returns>The converted result carrying the same success flag, summary, entries and metadata.
     /// <para>携带相同成功标志、摘要、明细行与元数据的转换结果。</para></returns>
-    public static FirmwareOperationResult From(UotanStudio.Firmware.Core.FirmwareOpResult result)
+    public static FirmwareOperationResult From(UotanStudio.Core.FirmwareOpResult result)
         => new()
         {
             Success = result.Success,
@@ -1327,8 +1327,8 @@ public sealed class FirmwareService
             async frozen =>
             {
                 var extracted = await UnpackFileSystemImageCoreAsync(frozen, outputDirectory, progress, cancellationToken, byteProgress).ConfigureAwait(false);
-                return extracted.Success ? UotanStudio.Firmware.Core.FirmwareOpResult.Ok(extracted.Summary)
-                    : UotanStudio.Firmware.Core.FirmwareOpResult.Fail(extracted.Summary);
+                return extracted.Success ? UotanStudio.Core.FirmwareOpResult.Ok(extracted.Summary)
+                    : UotanStudio.Core.FirmwareOpResult.Fail(extracted.Summary);
             }).ConfigureAwait(false);
         return FirmwareOperationResult.From(result);
     }

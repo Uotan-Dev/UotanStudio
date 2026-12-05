@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.UiAbstractions;
 
 namespace UotanStudio.Services.Ui.Workspace.Documents;

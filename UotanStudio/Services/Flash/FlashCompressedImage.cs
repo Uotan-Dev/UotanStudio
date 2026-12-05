@@ -1,5 +1,5 @@
 using UotanStudio.Compress.Compressors;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Services.Flash;
 

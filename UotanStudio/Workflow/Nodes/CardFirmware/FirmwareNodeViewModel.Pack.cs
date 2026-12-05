@@ -1,5 +1,5 @@
 using Avalonia;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Workflow.Execution;

@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Build;
 using UotanStudio.Firmware.Application.Containers;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.VendorFirmware.Workflow;
 using UotanStudio.Messages;
 using UotanStudio.Pipeline.Projects;

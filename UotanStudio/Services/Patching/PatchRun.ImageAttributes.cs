@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Firmware.Patching;
 
 namespace UotanStudio.Services.Patching;

@@ -5,7 +5,7 @@ using System.Text;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.BootSecurity.Avb.Signing;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Firmware.OtaDelta.Payload.Verification;
 using UotanStudio.Pipeline.Delivery;

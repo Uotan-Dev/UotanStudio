@@ -1,5 +1,5 @@
 using UotanStudio.Build;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.GitHub;
 using UotanStudio.Net.Http;

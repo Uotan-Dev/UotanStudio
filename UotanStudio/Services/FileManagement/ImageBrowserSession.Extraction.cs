@@ -1,8 +1,8 @@
 using UotanStudio.Firmware.Archive.Browsing;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.Fat;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.Fat;
 
 namespace UotanStudio.Services.FileManagement;
 

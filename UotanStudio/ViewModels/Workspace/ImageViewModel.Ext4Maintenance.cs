@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Native;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Native;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;

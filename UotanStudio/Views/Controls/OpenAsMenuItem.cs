@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using CommunityToolkit.Mvvm.Messaging;
 using Dock.Model.Core;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Messages;
 using UotanStudio.Services.Ui.Workspace.Documents;
 using UotanStudio.Services.Workspace.Documents;
