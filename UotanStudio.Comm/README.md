@@ -191,11 +191,12 @@ certificate changes on each connection. The host therefore accepts any server
 certificate, matching upstream's `SetCertVerifyCallback([](X509_STORE_CTX*) { return 1; })`,
 and never records a fingerprint.
 
-Legacy HDC `RsaEncrypt` and the MTK Boot ROM SLA responder share
-`RsaTypeOneSignature` (PKCS#1 v1.5 type-1 over an unframed payload). That helper
-is deliberately not a digesting signer: both peers recover `00 01 FF..FF 00 ||
-payload` with the host public exponent, so inserting a DigestInfo prefix would
-break them.
+Legacy HDC `RsaEncrypt` uses `RsaTypeOneSignature` (PKCS#1 v1.5 type-1 over an
+unframed payload). That helper is deliberately not a digesting signer: the peer
+recovers `00 01 FF..FF 00 || payload` with the host public exponent, so inserting
+a DigestInfo prefix would break the exchange. MTK SLA/DAA authentication uses
+`IMtkBootResourceProvider` (implemented by `MtkFileBootResourceProvider` and
+`MtkDirectoryKeyStore`); it does not call `RsaTypeOneSignature`.
 
 Not surfaced from upstream, and deliberately not implemented here:
 
@@ -288,8 +289,10 @@ controller session factory; the byte protocol over USB bulk endpoints matches th
 profile (mtkclient). V6 all-in-one DA containers are accepted (Firmware-side parsing is
 DA-version independent). Device-initiated XML file operations are
 not served: the session faults on such requests and stays fail-closed.
-SLA/DAA key material comes exclusively from an `IMtkDaaResourceProvider`
-(e.g. `MtkDirectoryKeyStore` over a user-supplied directory); nothing is bundled.
+SLA/DAA key material is injected through `IMtkBootResourceProvider`
+(`MtkFileBootResourceProvider` or `MtkDirectoryKeyStore` over a user-supplied
+directory); `MtkDirectoryKeyStore` also implements the narrower
+`IMtkDaaResourceProvider` view. Nothing is bundled.
 
 ## Sunxi notes
 
