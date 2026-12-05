@@ -3806,6 +3806,7 @@ internal static class LocaleKeySets
         "Device_State",
         "Device_Transport",
         "Device_LinkPort",
+        "Device_DiagPort",
         "Device_UsbIds",
         "Device_Vendor",
         "Device_Brand",

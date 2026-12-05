@@ -108,6 +108,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(VendorName), nameof(IsAdb), nameof(IsHdc), nameof(HasSystemInfo),
                 nameof(IsFastboot), nameof(SupportsFastbootd), nameof(FastbootStage), nameof(FastbootBadge),
                 nameof(IsEdl), nameof(IsRkdl), nameof(RkdlBadge),
+                nameof(IsDiagnostic), nameof(HasDiagnosticConnection), nameof(DiagnosticBadge), nameof(DiagPortPath),
                 nameof(IsSunxi), nameof(SunxiMode), nameof(SunxiBadge),
                 nameof(IsUnisoc), nameof(UnisocStage), nameof(UnisocBadge),
                 nameof(IsUsb), nameof(IsNetwork), nameof(IsSerial), nameof(CanManageConnection),
@@ -621,9 +622,30 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => LinkSource.NetworkAlias ?? LinkSource.Serial,
         DeviceTransportKind.Serial => LinkSource.Key,
         DeviceTransportKind.Usb when ReferenceEquals(LinkSource, Device) && EdlSerialPort.Length > 0 => EdlSerialPort,
-        DeviceTransportKind.Usb => UsbDevicePath(),
+        DeviceTransportKind.Usb => AppendDiagPath(UsbDevicePath()),
         _ => "Unknown",
     };
+
+    /// <summary>
+    /// Appends the diagnostic port path to a USB device path so the physical link line reports both
+    /// interfaces one physical device exposes; an absent diagnostic port leaves the path untouched.
+    /// <para>在 USB 设备路径后追加诊断端口路径，使物理链路一行同时报告同一物理设备暴露的两个接口；
+    /// 没有诊断端口时路径保持不变。</para>
+    /// </summary>
+    /// <param name="usbPath">The device path already resolved for the selected link.
+    /// <para>已为所选链路解析出的设备路径。</para></param>
+    /// <returns>The combined path, or <paramref name="usbPath"/> when no diagnostic port exists.
+    /// <para>合并后的路径；没有诊断端口时为 <paramref name="usbPath"/>。</para></returns>
+    private string AppendDiagPath(string usbPath)
+    {
+        var diag = DiagPortPath;
+        if (diag.Length == 0 || string.Equals(diag, usbPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return usbPath;
+        }
+
+        return $"{usbPath} · Diag: {diag}";
+    }
 
     /// <summary>
     /// Device path the backend recorded for this physical device: the selected endpoint's own path first,
@@ -994,6 +1016,58 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>是否为 RKDL 设备。</para>
     /// </summary>
     public bool IsRkdl => Device.Protocol == DeviceProtocolKind.Rkdl;
+
+    /// <summary>
+    /// Whether the device is a Qualcomm (or modem-vendor) DIAG baseband diagnostic port.
+    /// <para>是否为高通（或基带厂商）DIAG 基带诊断端口。</para>
+    /// </summary>
+    public bool IsDiagnostic => Device.Protocol == DeviceProtocolKind.Diagnostic;
+
+    /// <summary>
+    /// Diagnostic badge text. A single physical device can expose a DIAG interface beside its ADB interface,
+    /// so this badge is driven by the presence of a <see cref="DeviceProtocolKind.Diagnostic"/> connection
+    /// anywhere in <see cref="Connections"/>, not by the selected endpoint alone.
+    /// <para>诊断徽章文本。同一物理设备可能在其 ADB 接口之外另外暴露 DIAG 接口，因此该徽章由
+    /// <see cref="Connections"/> 中是否存在 <see cref="DeviceProtocolKind.Diagnostic"/> 连接决定，而不只看所选端点。</para>
+    /// </summary>
+    public string DiagnosticBadge => "Qualcomm · Diag";
+
+    /// <summary>
+    /// Whether any connection of this physical device is a DIAG diagnostic port.
+    /// <para>本物理设备的任一端点是否为 DIAG 诊断端口。</para>
+    /// </summary>
+    public bool HasDiagnosticConnection =>
+        Device.Protocol == DeviceProtocolKind.Diagnostic ||
+        Connections.Any(static connection => connection.Protocol == DeviceProtocolKind.Diagnostic);
+
+    /// <summary>
+    /// Diagnostic port path of this physical device: the selected endpoint's own path when it is the DIAG
+    /// port, otherwise the path of the DIAG connection found among the device's other endpoints. Empty when
+    /// the device exposes no diagnostic port.
+    /// <para>本物理设备的诊断端口路径：所选端点本身是 DIAG 端口时用其自身路径，否则用该设备其它端点中的
+    /// DIAG 连接路径。设备没有诊断端口时为空。</para>
+    /// </summary>
+    public string DiagPortPath
+    {
+        get
+        {
+            if (Device.Protocol == DeviceProtocolKind.Diagnostic && Device.Endpoint?.Usb?.Path is { Length: > 0 } own)
+            {
+                return own;
+            }
+
+            foreach (var connection in Connections)
+            {
+                if (connection.Protocol == DeviceProtocolKind.Diagnostic &&
+                    connection.Endpoint?.Usb?.Path is { Length: > 0 } path)
+                {
+                    return path;
+                }
+            }
+
+            return string.Empty;
+        }
+    }
 
     /// <summary>
     /// Whether the device is a MediaTek target.

@@ -333,6 +333,10 @@
                                                         <TextBlock Text="{Binding RkdlBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                            IsVisible="{Binding HasDiagnosticConnection}">
+                                                        <TextBlock Text="{Binding DiagnosticBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                    </Border>
+                                                    <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                             IsVisible="{Binding IsSunxi}">
                                                         <TextBlock Text="{Binding SunxiBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
@@ -414,6 +418,10 @@
                                                 <TextBlock Text="{Binding RkdlBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
                                             </Border>
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                    IsVisible="{Binding HasDiagnosticConnection}">
+                                                <TextBlock Text="{Binding DiagnosticBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
+                                            </Border>
+                                            <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                     IsVisible="{Binding IsSunxi}">
                                                 <TextBlock Text="{Binding SunxiBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
                                             </Border>
@@ -440,7 +448,7 @@
                             <Border Classes="InfoCard">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_DeviceInfo}" />
-                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                           RowSpacing="8">
                                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_Serial}" />
@@ -474,9 +482,17 @@
                                                              ToolTip.Tip="{Binding LinkPort}" />
 
                                         <TextBlock Grid.Row="6" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_DiagPort}"
+                                                   IsVisible="{Binding HasDiagnosticConnection}" />
+                                        <SelectableTextBlock Grid.Row="6" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding DiagPortPath}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding DiagPortPath}"
+                                                             IsVisible="{Binding HasDiagnosticConnection}" />
+
+                                        <TextBlock Grid.Row="7" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_Vendor}"
                                                    IsVisible="{Binding VendorName, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-                                        <TextBlock Grid.Row="6" Grid.Column="1" Classes="CardValue"
+                                        <TextBlock Grid.Row="7" Grid.Column="1" Classes="CardValue"
                                                    Text="{Binding VendorName}"
                                                    IsVisible="{Binding VendorName, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                     </Grid>

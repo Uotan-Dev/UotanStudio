@@ -303,6 +303,9 @@
   <data name="Device_LinkPort" xml:space="preserve">
     <value>Link Port</value>
   </data>
+  <data name="Device_DiagPort" xml:space="preserve">
+    <value>Diag Port</value>
+  </data>
   <data name="Device_UsbIds" xml:space="preserve">
     <value>Vendor/Product ID</value>
   </data>

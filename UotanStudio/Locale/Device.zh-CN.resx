@@ -303,6 +303,9 @@
   <data name="Device_LinkPort" xml:space="preserve">
     <value>链接端口</value>
   </data>
+  <data name="Device_DiagPort" xml:space="preserve">
+    <value>诊断端口</value>
+  </data>
   <data name="Device_UsbIds" xml:space="preserve">
     <value>厂商/产品 ID</value>
   </data>
