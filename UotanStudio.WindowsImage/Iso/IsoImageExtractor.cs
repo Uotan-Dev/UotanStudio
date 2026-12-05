@@ -1,5 +1,5 @@
 using System.Buffers;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.WindowsImage.Iso;
 

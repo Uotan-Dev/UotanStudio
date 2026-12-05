@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Runtime.ExceptionServices;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
 /// EROFS parser part that owns the bounded pcluster decode pipeline: a ring of reusable slots with one

@@ -3,9 +3,9 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Romfs;
+namespace UotanStudio.FileSystem.Romfs;
 
 /// <summary>
 /// Read-only parser for RomFS images (Linux <c>Documentation/filesystems/romfs.txt</c>): big-endian

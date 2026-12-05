@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Text;
 
-namespace UotanStudio.Firmware.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>
 /// Translates the Android file-context regex dialect (RE2 with POSIX classes and Perl shorthands) into a

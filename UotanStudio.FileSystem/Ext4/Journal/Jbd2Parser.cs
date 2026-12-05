@@ -1,6 +1,6 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Journal;
+namespace UotanStudio.FileSystem.Ext4.Journal;
 
 internal sealed class Jbd2Parser
 {

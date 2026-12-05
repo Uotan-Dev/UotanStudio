@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Lightweight argument validation helpers for firmware library code.

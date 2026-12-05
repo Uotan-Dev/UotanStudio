@@ -1,6 +1,6 @@
 using System.Globalization;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.Firmware.Patching;
 

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Magic;
+namespace UotanStudio.Core.Magic;
 
 /// <summary>
 /// Payload class of a compiled magic rule.

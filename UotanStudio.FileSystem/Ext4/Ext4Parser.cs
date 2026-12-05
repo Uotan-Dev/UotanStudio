@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Ext4.Models;
+using UotanStudio.FileSystem.Metadata;
 using ZLinq;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4;
+namespace UotanStudio.FileSystem.Ext4;
 
 /// <summary>
 /// Read-only parser for raw ext4 images. The image is treated as untrusted: superblock geometry, block size, feature flags, backup-group identity, group descriptor table size, inode numbers, directory depth, cycles and xattr values are bounds-checked before content is produced, and an optional JBD2 journal replay is folded in.

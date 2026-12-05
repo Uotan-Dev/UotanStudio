@@ -1,6 +1,6 @@
 using UotanStudio.Hash.Digests;
 
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Read-only stream wrapper that folds every byte range returned by the inner stream into an

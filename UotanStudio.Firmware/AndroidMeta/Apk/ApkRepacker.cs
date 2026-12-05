@@ -4,7 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk;

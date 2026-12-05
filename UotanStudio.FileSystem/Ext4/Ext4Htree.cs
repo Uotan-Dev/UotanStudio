@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
+using UotanStudio.Core;
+using UotanStudio.FileSystem.Ext4.Models;
 using UotanStudio.Hash.Crc32c;
 using UotanStudio.Hash.HalfMd4Hash;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4;
+namespace UotanStudio.FileSystem.Ext4;
 
 internal static class Ext4Htree
 {

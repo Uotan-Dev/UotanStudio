@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Compress.Zip;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;

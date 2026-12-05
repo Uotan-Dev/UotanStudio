@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
 /// Addressing state carried by a unified inode's <c>u</c> field: exactly one of the flat block

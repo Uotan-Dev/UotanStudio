@@ -1,9 +1,9 @@
 using UotanStudio.Diagnostics;
 
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UnifiedErofsInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UnifiedErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// Builder options controlling the layout, compression, metadata and device tables of a generated EROFS image.

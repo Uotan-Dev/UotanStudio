@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.FileSystem.Native;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.FileSystem.Native;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4;
+namespace UotanStudio.FileSystem.Ext4;
 
 /// <summary>Checks, optionally repairs, and minimizes an existing raw EXT4 image on a private copy with native filesystem tools.
 /// <para>在私有副本上用原生文件系统工具对既有 raw EXT4 镜像进行检查、可选修复与容量最小化。</para></summary>

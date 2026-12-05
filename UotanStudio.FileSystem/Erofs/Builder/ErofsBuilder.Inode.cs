@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
-using ErofsInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using ErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// EROFS builder part that selects the compact or extended inode header, fills the inode fields for every data layout, and measures or writes the bin-packed directory blocks.

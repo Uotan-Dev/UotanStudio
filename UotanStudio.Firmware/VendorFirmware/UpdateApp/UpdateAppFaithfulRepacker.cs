@@ -2,8 +2,8 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 using UotanStudio.Hash.Crc16CcittReversed;
 using UotanStudio.Hash.Digests;
 

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Bridges;
+namespace UotanStudio.Core.Bridges;
 
 /// <summary>
 /// Single resolution point through which the sparse container context reaches the preserved-filesystem lifecycle.

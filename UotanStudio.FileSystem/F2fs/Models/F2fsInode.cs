@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
+namespace UotanStudio.FileSystem.F2fs.Models;
 
 internal sealed record F2fsInode
 {

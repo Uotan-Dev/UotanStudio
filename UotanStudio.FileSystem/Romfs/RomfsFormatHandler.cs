@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Romfs;
+namespace UotanStudio.FileSystem.Romfs;
 
 /// <summary>
 /// Read-only format handler for RomFS images: detection by the <c>-rom1fs-</c> magic, metadata reading

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Romfs;
+namespace UotanStudio.FileSystem.Romfs;
 
 /// <summary>
 /// RomFS entry categories decoded from the three type bits of the next-field mode nibble.

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.FileSystem.Squashfs;
+namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Version 4 SquashFS on-disk superblock: the 96-byte fixed layout plus magic/endianness validation.

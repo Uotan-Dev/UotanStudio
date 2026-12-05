@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Repacking;
+namespace UotanStudio.Core.Repacking;
 
 /// <summary>
 /// Explicit metadata context distinguishing "explicit project root", "explicit no-project local

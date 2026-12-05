@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
+namespace UotanStudio.FileSystem.F2fs.Models;
 
 internal sealed record F2fsDirectoryEntry
 {

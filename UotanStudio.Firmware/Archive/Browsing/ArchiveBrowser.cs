@@ -5,8 +5,8 @@ using UotanStudio.Compress.Detection;
 using UotanStudio.Firmware.Archive.Extraction;
 using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.Archive.Browsing;
 

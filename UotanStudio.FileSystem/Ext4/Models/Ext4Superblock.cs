@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Models;
+namespace UotanStudio.FileSystem.Ext4.Models;
 
 internal sealed class Ext4Superblock
 {

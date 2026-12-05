@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using UotanStudio.Firmware.BootSecurity.Avb.Signing;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Verification;

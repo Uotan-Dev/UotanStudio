@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// How strongly a detection result is supported by the inspected evidence.

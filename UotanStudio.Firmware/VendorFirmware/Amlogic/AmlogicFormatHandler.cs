@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Hash.Crc32Register;
 using UotanStudio.Hash.Digests;
 using ZLinq;

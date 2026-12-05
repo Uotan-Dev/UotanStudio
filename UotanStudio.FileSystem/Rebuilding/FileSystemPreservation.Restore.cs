@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>
 /// Retains source semantics and resolves edited host files into filesystem builders with original or inherited Linux attributes.

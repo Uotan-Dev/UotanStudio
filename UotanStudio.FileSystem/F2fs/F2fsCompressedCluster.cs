@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.F2fs.Models;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 internal sealed record F2fsCompressedCluster
 {

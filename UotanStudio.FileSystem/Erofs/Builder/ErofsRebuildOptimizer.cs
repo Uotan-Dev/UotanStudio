@@ -1,9 +1,9 @@
 using System.Globalization;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core.IO;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// Replays the compression estimates captured at extraction and retains the smallest complete rebuild within

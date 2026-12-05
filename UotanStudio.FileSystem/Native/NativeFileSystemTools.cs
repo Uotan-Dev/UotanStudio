@@ -2,12 +2,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.Native;
+namespace UotanStudio.FileSystem.Native;
 
 /// <summary>Runs installed filesystem tools without a shell; Windows callers may select a WSL distribution.
 /// <para>以无 shell 方式运行已安装的文件系统工具；Windows 调用方可选择 WSL 发行版。</para></summary>

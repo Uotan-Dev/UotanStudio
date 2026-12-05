@@ -1,12 +1,12 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UnifiedDataLayout = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
-using UnifiedInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Erofs.Models;
+using UnifiedDataLayout = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
+using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
 /// EROFS parser part that copies inode data out of the image: it checks every offset and length against the image size, dispatches on the inline, flat, chunk-based and compressed layouts, and reports pcluster coverage deficits against the pre-5.13 decoding rules.

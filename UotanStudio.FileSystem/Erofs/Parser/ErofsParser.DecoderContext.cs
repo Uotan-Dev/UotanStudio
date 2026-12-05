@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
 /// Decoder-state plumbing shared by the compressed read paths: every pcluster decode borrows the parser's

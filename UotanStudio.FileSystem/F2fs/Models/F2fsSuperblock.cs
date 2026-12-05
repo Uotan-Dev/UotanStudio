@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
+namespace UotanStudio.FileSystem.F2fs.Models;
 
 internal sealed class F2fsSuperblock
 {

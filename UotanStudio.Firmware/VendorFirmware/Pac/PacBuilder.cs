@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 using UotanStudio.Hash.Crc16Arc;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;

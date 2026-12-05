@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 internal sealed class PreservedInodeEntry
 {

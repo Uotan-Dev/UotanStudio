@@ -1,7 +1,7 @@
 using System.Buffers;
 using Microsoft.Win32.SafeHandles;
 
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// A write-only stream that decouples a producer's writes from the file system: bytes are gathered into two

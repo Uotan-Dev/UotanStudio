@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
-namespace UotanStudio.Firmware.Core.Repacking;
+namespace UotanStudio.Core.Repacking;
 
 /// <summary>
 /// Records the source format and packing configuration of an extraction directory.

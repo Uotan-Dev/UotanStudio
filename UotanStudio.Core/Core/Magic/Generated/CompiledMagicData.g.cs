@@ -1,7 +1,7 @@
 
 #nullable enable
 
-namespace UotanStudio.Firmware.Core.Magic.Generated;
+namespace UotanStudio.Core.Magic.Generated;
 
 /// <summary>Metadata for the generated compiled magic rule table. <para>生成器产出的编译型规则表元数据。</para></summary>
 internal static partial class CompiledMagicData

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
 /// Physical layout of an inode's payload as encoded in the <c>EROFS_I_DATALAYOUT</c> bits of

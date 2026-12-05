@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Magic;
+namespace UotanStudio.Core.Magic;
 
 /// <summary>
 /// Public entry point for managed magic identification: the generator compiles the magic(5)

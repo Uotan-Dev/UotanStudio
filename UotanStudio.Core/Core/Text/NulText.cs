@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace UotanStudio.Firmware.Core.Text;
+namespace UotanStudio.Core.Text;
 
 /// <summary>
 /// Decodes fixed-width binary fields to text and strips the trailing NUL padding those fields

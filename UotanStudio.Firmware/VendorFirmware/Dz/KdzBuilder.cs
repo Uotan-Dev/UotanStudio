@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core;
+using UotanStudio.Core.Text;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;

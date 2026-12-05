@@ -6,8 +6,8 @@ using UotanStudio.Firmware.BootSecurity.Avb;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage;
 

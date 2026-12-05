@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using DiscUtils.ExFat;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Read-only view over an exFAT volume image, decoding through the managed DiscUtils exFAT implementation behind bounded-input guards: a structural boot-record check, ceilings on the sector geometry and the allocation table, and the shared entry-count and depth limits of the directory walk.

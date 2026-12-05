@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Parses package-supplied XML under the limits the firmware layer treats as untrusted input: no document

@@ -4,7 +4,7 @@
 
 - Keep shared streams, bounded IO, repack metadata, operation contracts, and bridge contracts here.
 - Do not reference Firmware, FileSystem, WindowsImage, Comm, UI, or native tools.
-- Keep the legacy UotanStudio.Firmware.Core.* namespaces during the migration.
+- Use the UotanStudio.Core.* namespaces for all shared types.
 - Keep stable error codes in UotanStudio.Diagnostics.
 
 ## Validation

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
 /// EROFS parser part that owns the bounded per-file index read window, so repeated compact-index lookups reuse one cached buffer instead of re-reading the image.

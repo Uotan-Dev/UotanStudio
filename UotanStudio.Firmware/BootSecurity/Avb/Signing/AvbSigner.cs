@@ -2,9 +2,9 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Text;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;

@@ -1,19 +1,19 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Metadata;
 using ZLinq;
-using UnifiedChunkIdata = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsChunkIdata;
-using UnifiedCompressedIdata = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsCompressedIdata;
-using UnifiedDataLayout = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
-using UnifiedFlatIdata = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsFlatIdata;
-using UnifiedIdata = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsIdata;
-using UnifiedInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
+using UnifiedChunkIdata = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsChunkIdata;
+using UnifiedCompressedIdata = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsCompressedIdata;
+using UnifiedDataLayout = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
+using UnifiedFlatIdata = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsFlatIdata;
+using UnifiedIdata = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsIdata;
+using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// Captures and restores the verified EROFS rebuild profile. The original image is not retained,

@@ -1,12 +1,12 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Extraction;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Extraction;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Patching;

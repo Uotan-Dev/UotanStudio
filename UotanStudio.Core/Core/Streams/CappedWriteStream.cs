@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Write-only stream that refuses to exceed a byte cap, checked together with a <see cref="CancellationToken"/> on

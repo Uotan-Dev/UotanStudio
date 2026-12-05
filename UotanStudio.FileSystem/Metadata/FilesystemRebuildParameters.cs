@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace UotanStudio.Firmware.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>
 /// Parameters captured from the source image at extraction so a tree can be rebuilt without retaining

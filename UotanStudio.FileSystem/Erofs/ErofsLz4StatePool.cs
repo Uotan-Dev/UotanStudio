@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using UotanStudio.Compress.Codecs.Lz4;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// One reusable LZ4 encoder context, borrowed from <see cref="ErofsLz4StatePool"/> for the duration of one

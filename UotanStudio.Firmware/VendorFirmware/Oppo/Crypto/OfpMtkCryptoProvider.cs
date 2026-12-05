@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
 

@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>Bounded default concurrency for firmware operations. Each operation snapshots its limit.
 /// <para>固件操作的有界默认并发度；每个操作会快照自己所用的上限。</para></summary>

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>Applies Linux chmod masking to serialized access ACLs without changing named identities.
 /// <para>对序列化的访问 ACL 施加 Linux chmod 掩码，且不改变具名身份。</para></summary>

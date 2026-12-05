@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Coalesces cumulative progress positions so a sink receives at most one notification per reporting window and always

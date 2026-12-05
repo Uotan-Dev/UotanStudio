@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.F2fs.Models;
 using UotanStudio.Hash.Crc32Register;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 /// <summary>One directory-tree entry of a parsed F2FS image, addressed by its image-relative path.
 /// <para>已解析 F2FS 镜像目录树中的一个条目，以镜像内相对路径定位。</para></summary>

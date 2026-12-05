@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.Radio.Qcn;
 

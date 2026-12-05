@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Codecs.Zstd;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// The reusable encoder state one planning worker keeps for the duration of one payload: the LZ4 native

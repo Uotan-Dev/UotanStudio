@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.Ext4.Journal;
+using UotanStudio.FileSystem.Ext4.Journal;
 using UotanStudio.Hash.Crc32c;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// EXT4 builder part that lays out inode records: the internal journal area and inode 8, per-node inode encoding with block counts and <c>metadata_csum</c> checksums, and the inline extended-attribute area.

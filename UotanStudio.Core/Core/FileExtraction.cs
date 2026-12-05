@@ -1,7 +1,7 @@
 using System.Buffers;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Validates extraction paths and commits complete output files.

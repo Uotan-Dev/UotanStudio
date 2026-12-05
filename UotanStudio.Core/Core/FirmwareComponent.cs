@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// One named artifact produced or touched by a firmware operation, together with its byte size.

@@ -1,5 +1,5 @@
 using Google.Protobuf;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.OtaDelta.Diff;
 using UotanStudio.Firmware.OtaDelta.Payload.Proto;
 using UotanStudio.Hash.Digests;

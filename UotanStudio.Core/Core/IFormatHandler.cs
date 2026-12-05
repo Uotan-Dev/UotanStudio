@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Read-only format handler: detection, metadata reading, and unpacking.
@@ -7,9 +7,9 @@ namespace UotanStudio.Firmware.Core;
 public interface IReadonlyFormatHandler
 {
     /// <summary>
-    /// Stable format identifier, also used as the registration key in <c>FormatDetector</c>; a
+    /// Stable format identifier, also used as the registration key in <see cref="FormatDetector"/>; a
     /// second handler with the same name is not added.
-    /// <para>稳定的格式标识，同时作为 <c>FormatDetector</c> 中的注册键；同名的第二个处理器不会被加入。</para>
+    /// <para>稳定的格式标识，同时作为 <see cref="FormatDetector"/> 中的注册键；同名的第二个处理器不会被加入。</para>
     /// </summary>
     /// <value>
     /// The format name, unique among registered handlers.

@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.Core;
+using UotanStudio.FileSystem.F2fs.Models;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 /// <summary>
 /// F2FS builder part that emits the metadata regions: the fixed-geometry superblock with its checksum, the checkpoint packs and summary, the SIT and NAT tables, and the SSA blocks holding inode and dnode nodes.

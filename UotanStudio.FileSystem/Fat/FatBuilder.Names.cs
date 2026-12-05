@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 public static partial class FatBuilder
 {

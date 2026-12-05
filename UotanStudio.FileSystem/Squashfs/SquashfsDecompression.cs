@@ -5,7 +5,7 @@ using UotanStudio.Compress.Codecs.Lzo;
 using UotanStudio.Compress.Codecs.Zstd;
 using UotanStudio.Compress.Compressors;
 
-namespace UotanStudio.Firmware.FileSystem.Squashfs;
+namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Block decompression for the SquashFS v4 compressor ids, wired to the repository codecs. Each call

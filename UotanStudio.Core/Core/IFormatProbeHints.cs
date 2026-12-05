@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Optional capability a format handler publishes so the registry can make a low-cost structural magic confirmation beyond extension candidates, checking a header the caller already read instead of re-opening the file.

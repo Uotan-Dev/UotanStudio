@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Read-only view over one absolute byte window of a seekable stream. Reads stop at the window end and return 0 there, positions are relative to the window start, and every seek outside the window is rejected. The underlying stream is positioned on demand, so several windows may share one stream.

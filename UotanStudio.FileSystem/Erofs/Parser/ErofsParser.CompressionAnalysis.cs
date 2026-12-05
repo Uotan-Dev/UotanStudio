@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Metadata;
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 internal delegate bool CompressionObserver(ErofsCompressionAlgorithm algorithm,
     ReadOnlySpan<byte> encoded, ReadOnlySpan<byte> decoded, int clusterOfs, int kernelExpectedOutputSize);

@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk;
 

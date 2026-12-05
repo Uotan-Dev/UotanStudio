@@ -1,8 +1,8 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Read-only format handler for FAT12, FAT16 and FAT32 volume images: detection by the volume boot record

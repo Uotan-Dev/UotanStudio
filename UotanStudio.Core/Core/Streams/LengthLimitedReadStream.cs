@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Read-only, forward-only view over the next <paramref name="length"/> bytes of the inner stream without seeking it.

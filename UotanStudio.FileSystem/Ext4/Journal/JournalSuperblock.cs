@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Journal;
+namespace UotanStudio.FileSystem.Ext4.Journal;
 
 internal sealed class JournalSuperblock
 {

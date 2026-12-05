@@ -1,5 +1,5 @@
 using UotanStudio.Compress.Zip;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
 

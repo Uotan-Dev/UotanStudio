@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.IO;
+namespace UotanStudio.Core.IO;
 
 /// <summary>
 /// Publishes a fully written staged file over its target in a single overwrite move, the repo-wide atomic

@@ -1,5 +1,5 @@
 
-namespace UotanStudio.Firmware.Core.Magic;
+namespace UotanStudio.Core.Magic;
 
 /// <summary>
 /// A decoded compiled magic rule with its sub-rule tree; consumed by <see cref="CompiledMagicEngine"/>.

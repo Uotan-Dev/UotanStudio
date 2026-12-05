@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Ext4;
+namespace UotanStudio.FileSystem.Ext4;
 
 /// <summary>
 /// Shared on-disk constants of the ext4 extended-attribute (xattr) format, used by both the parser and the builder.

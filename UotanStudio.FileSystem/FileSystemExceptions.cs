@@ -1,6 +1,6 @@
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem;
+namespace UotanStudio.FileSystem;
 
 /// <summary>
 /// Base type for failures caused by damaged or unsupported source image or filesystem data thrown by this library.

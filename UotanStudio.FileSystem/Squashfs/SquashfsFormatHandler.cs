@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Squashfs;
+namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Read-only format handler for SquashFS version 4 images: detection by the <c>hsqs</c>/<c>sqsh</c> magic,

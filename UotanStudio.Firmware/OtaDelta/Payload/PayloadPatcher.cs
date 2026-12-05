@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.OtaDelta.Payload;
 

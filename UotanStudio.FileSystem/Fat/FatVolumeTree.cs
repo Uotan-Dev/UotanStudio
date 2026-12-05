@@ -1,8 +1,8 @@
 using System.Buffers;
 using DiscUtils;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Shared bounded directory walk, file copy and tree extraction over a mounted FAT-family volume. The

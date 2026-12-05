@@ -1,15 +1,15 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Ext4.Models;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.Crc32c;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// Builds raw ext4 filesystem images from a host directory. The layout — block groups, bitmaps, group descriptors, extent trees, journal and resize inode — is planned from the scanned tree, and every geometry decision is bounded: a capacity that cannot hold metadata plus content fails instead of silently truncating.

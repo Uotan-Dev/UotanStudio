@@ -1,7 +1,7 @@
 using UotanStudio.Compress;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;

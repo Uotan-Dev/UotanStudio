@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
 /// One planned pcluster of a compressed inode: its logical source window, the accepted encoded

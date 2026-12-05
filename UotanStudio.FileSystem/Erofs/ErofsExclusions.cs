@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// Compiled image-relative exclusion rules for the EROFS writer.

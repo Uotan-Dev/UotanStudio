@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Optional header-based capability a format handler can publish so detection can confirm the format from

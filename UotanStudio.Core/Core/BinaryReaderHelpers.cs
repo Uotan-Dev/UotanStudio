@@ -1,8 +1,8 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Endian and ASCII primitive readers shared by firmware parsers, surfaced as extension members on

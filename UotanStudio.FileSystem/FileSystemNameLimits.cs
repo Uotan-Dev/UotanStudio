@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace UotanStudio.Firmware.FileSystem;
+namespace UotanStudio.FileSystem;
 
 /// <summary>
 /// On-disk representability guard for directory-entry names: a 255 UTF-8-byte length limit and a

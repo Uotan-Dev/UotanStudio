@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 using System.Text;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.OtaDelta.Payload.Models;
 

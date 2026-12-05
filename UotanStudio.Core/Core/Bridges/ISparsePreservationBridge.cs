@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 
-namespace UotanStudio.Firmware.Core.Bridges;
+namespace UotanStudio.Core.Bridges;
 
 /// <summary>
 /// Seam over the preserved-filesystem lifecycle for the sparse container context, which unpacks and repacks the

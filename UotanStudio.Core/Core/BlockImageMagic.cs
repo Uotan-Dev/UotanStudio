@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Structural magic values shared by every block-image reader, writer and verifier, so a format change cannot drift

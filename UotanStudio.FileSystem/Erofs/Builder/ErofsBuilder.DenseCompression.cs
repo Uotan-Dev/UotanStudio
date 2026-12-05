@@ -1,8 +1,8 @@
 using System.Buffers;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
-using ErofsInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using ErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// EROFS builder part that plans byte-granular dense pclusters: it first lets the destination-filling encoder name the span its frame fits, falls back to binary-searching that span when the frame is refused, keeps only the accepted frame, stages it once, and falls back to plain clusters when compression gains nothing. Every LZ4 build the cluster-restarting planner cannot fill uses this plan, including the default one-block budget; a plan that needs a plain frame the emitted reader cannot address, or that saves no block at all, is handed back to the cluster-restarting planner.

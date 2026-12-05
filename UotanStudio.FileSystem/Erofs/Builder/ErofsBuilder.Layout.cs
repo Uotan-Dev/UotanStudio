@@ -3,12 +3,12 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
 using UotanStudio.Hash.Digests;
-using ErofsInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
+using ErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// EROFS builder part that orchestrates the image layout phases extracted from

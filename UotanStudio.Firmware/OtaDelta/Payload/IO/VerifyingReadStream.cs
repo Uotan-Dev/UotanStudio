@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.OtaDelta.Payload.IO;
 

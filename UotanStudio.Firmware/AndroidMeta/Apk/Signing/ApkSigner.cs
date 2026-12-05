@@ -4,7 +4,7 @@ using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.AndroidMeta.Apk.Signing;

@@ -1,8 +1,8 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Streams;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>
 /// Retains source semantics and resolves edited host files into filesystem builders with original or inherited Linux attributes.

@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>
 /// Preservation part that verifies results: it checks inode flag support per format, then re-reads a rebuilt or captured image — sparse containers are expanded first — and fails on any attribute, xattr, timestamp, hardlink or content mismatch.

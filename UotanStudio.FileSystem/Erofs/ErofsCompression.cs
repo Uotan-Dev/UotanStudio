@@ -7,9 +7,9 @@ using UotanStudio.Compress.Codecs.Lz4;
 using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Codecs.Zstd;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// EROFS on-disk compression algorithm identifiers recorded in inodes and the superblock algorithm bitmap.

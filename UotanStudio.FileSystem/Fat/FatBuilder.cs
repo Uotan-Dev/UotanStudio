@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Builds FAT12, FAT16 and FAT32 volume images from a host directory. The writer plans the whole tree first,

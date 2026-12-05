@@ -1,11 +1,11 @@
 using UotanStudio.Compress.Zip;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Parsers;
-using FileExtraction = UotanStudio.Firmware.Core.FileExtraction;
+using FileExtraction = UotanStudio.Core.FileExtraction;
 using OppFormatDetector = UotanStudio.Firmware.VendorFirmware.Oppo.Parsers.OppFormatDetector;
 
 namespace UotanStudio.Firmware.VendorFirmware.Oppo;

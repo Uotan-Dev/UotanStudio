@@ -1,3 +1,6 @@
+// Ported from napbat/lzms 0.1.0 commit 639d6d7f8ac57cb4d6e6100f73e39f1a8a5ba95f.
+// Licensed under MIT OR Apache-2.0; see the accompanying license files.
+// This C# port adds UotanStudio bounds and API integration.
 namespace UotanStudio.WindowsImage.Lzms;
 
 internal sealed class LzmsAdaptiveHuffman

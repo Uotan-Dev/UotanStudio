@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Extraction;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Extraction;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
 /// EROFS parser part that freezes everything repack-metadata capture reads — the entry list the flat export and

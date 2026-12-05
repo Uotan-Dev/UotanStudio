@@ -2,12 +2,12 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4.Models;
+using UotanStudio.FileSystem.F2fs.Models;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 internal static class FileSystemRepackConfiguration
 {

@@ -1,6 +1,6 @@
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>A filesystem timestamp independent of the host clock range and precision.
 /// <para>与宿主机时钟范围和精度无关的文件系统时间戳。</para></summary>

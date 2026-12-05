@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Text;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
 

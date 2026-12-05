@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Frozen;
 using System.Text;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
+namespace UotanStudio.FileSystem.F2fs.Models;
 
 /// <summary>
 /// Reads and writes the Linux F2FS aligned xattr header and entry layout.

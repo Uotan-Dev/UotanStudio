@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// Canonical selector tokens the packing panel writes for the EROFS codec, and the mapping from a

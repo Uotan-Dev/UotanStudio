@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Repacking;
+namespace UotanStudio.Core.Repacking;
 
 /// <summary>
 /// Supplies format-owned rebuild configuration and optional preservation artifacts.

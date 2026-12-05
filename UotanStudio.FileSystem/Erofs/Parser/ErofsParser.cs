@@ -1,14 +1,14 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.Hash.Crc32c;
-using UnifiedDataLayout = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
-using UnifiedInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
+using UnifiedDataLayout = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
+using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>One inode listing produced by <see cref="ErofsParser"/>: path, size, inode number and decoded metadata.
 /// <para><see cref="ErofsParser"/> 输出的一条 inode 清单：路径、大小、inode 编号与已解析的元数据。</para></summary>

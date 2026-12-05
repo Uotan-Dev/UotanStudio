@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>Selects the inode record width the builder emits for a file or directory.
 /// <para>选择打包器为文件或目录写出的 inode 记录宽度。</para></summary>

@@ -1,6 +1,6 @@
 using System.Buffers;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Shared staging area for compressed payloads accepted during a parallel planning pass. Accepted frames

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs.Models;
+namespace UotanStudio.FileSystem.F2fs.Models;
 
 internal sealed record F2fsCheckpoint
 {

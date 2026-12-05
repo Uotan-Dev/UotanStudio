@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
 /// Flat and inline-data addressing: the file's whole block-aligned prefix is stored at

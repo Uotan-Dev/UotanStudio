@@ -1,7 +1,7 @@
 using System.Buffers;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.Nb0.Models;
 using UotanStudio.Hash.Digests;
 

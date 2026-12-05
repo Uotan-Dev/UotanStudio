@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;

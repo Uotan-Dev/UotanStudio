@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Ext4.Builder;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4;
+namespace UotanStudio.FileSystem.Ext4;
 
 /// <summary>
 /// Format handler exposing raw EXT4 images to the generic unpack and pack pipeline, and publishing the stream-unpack capability so container formats can cascade-unpack an EXT4 payload from an already-resolved logical stream.

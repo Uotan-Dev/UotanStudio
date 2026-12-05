@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Counts bytes read from the underlying stream and reports each read through an optional callback.

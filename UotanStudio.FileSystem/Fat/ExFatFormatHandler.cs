@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Read-only format handler for exFAT volume images: detection by the volume boot record and its declared

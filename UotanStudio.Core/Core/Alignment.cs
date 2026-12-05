@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Scalar alignment helpers for fixed-width binary layout offsets. The stream-padding equivalent

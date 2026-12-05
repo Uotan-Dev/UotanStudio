@@ -1,6 +1,6 @@
 using UotanStudio.Compress;
 using UotanStudio.Compress.Files;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Application.Formats;
 

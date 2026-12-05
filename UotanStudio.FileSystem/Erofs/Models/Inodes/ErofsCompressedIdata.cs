@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
 /// Compressed addressing: the compressed block count stored in <c>u.i_blocks</c> plus the pcluster

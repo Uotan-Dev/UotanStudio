@@ -1,7 +1,7 @@
 using System.Diagnostics;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Identifies independently measured phases of filesystem build/extraction work.

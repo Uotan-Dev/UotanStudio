@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 public sealed partial class F2fsBuilder
 {

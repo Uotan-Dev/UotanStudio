@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
+namespace UotanStudio.FileSystem.Erofs.Models;
 
 internal sealed class ErofsSuperblock
 {

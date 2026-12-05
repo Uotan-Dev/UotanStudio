@@ -1,10 +1,10 @@
 using System.Globalization;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>Resolves filesystem packing options from the captured metadata context.
 /// <para>从已采集的元数据上下文解析文件系统打包选项。</para></summary>

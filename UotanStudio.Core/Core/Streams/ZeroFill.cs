@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Writes bulk zero runs and page-alignment padding to a stream in bounded chunks instead of byte-at-a-time loops.

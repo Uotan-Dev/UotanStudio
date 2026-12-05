@@ -1,10 +1,10 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Text;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Text;
+using UotanStudio.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 /// <summary>
 /// Format-handler entry point that maps F2FS images onto the generic read-metadata, unpack and

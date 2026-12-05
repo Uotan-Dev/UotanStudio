@@ -2,9 +2,9 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
+using UotanStudio.Core.Text;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
 

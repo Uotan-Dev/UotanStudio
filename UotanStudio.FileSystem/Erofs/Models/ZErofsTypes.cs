@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
+namespace UotanStudio.FileSystem.Erofs.Models;
 
 internal enum ErofsAlgorithm : byte
 {

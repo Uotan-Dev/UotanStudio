@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Text;
 using System.Text.RegularExpressions;
-using UotanStudio.Firmware.Core.Text;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core.Text;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>Infers file object contexts without inventing process domains or executable entrypoint types.
 /// <para>推断文件对象上下文，且不虚构进程域或可执行入口类型。</para></summary>

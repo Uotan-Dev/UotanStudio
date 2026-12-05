@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Hash.RockchipCrc32;
 

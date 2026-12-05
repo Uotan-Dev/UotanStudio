@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// Compiled <c>--compress-hints</c> rules for the EROFS writer.

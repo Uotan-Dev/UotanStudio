@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Bridges the fraction-of-one progress reported by format handlers into an <see cref="IFirmwareProgress"/> sink with

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Uniform outcome of a firmware operation: a success flag, a human-readable summary, list entries,

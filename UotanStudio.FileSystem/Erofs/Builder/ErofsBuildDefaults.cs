@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// Process-wide EROFS build defaults, synced from host settings at startup so build paths without

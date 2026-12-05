@@ -1,15 +1,15 @@
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Native;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Native;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.F2fsDentryHash;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 public sealed partial class F2fsBuilder
 {

@@ -3,7 +3,7 @@ using Microsoft.Win32.SafeHandles;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// EXT4 builder part for content-identical data blocks: it indexes blocks in disk-backed staging storage, allocates one physical block per distinct content across group boundaries, and then walks every source block once — re-reading it to compare against the staged copy and writing each distinct block on its first confirmed reference.

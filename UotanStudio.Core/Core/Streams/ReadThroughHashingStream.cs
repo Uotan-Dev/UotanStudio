@@ -1,6 +1,6 @@
 using UotanStudio.Hash.Digests;
 
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Read-only pass-through that folds every byte read through it into an incremental SHA-256 digest while keeping

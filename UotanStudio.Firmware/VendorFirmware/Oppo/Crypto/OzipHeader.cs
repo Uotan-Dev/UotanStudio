@@ -1,6 +1,6 @@
 using System.Text;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core;
+using UotanStudio.Core.Text;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 
 namespace UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem;
+namespace UotanStudio.FileSystem;
 
 /// <summary>
 /// POSIX <c>S_IFMT</c> file-type bits of a 16-bit inode mode, shared by the filesystem builders when

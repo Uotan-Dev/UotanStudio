@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.VendorFirmware.Meizu.Mpk;
 

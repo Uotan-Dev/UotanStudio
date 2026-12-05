@@ -1,5 +1,5 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.AndroidMeta.Art;
 

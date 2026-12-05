@@ -1,7 +1,7 @@
 using UotanStudio.Compress.Zip;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
 
 namespace UotanStudio.Firmware.Application.Containers;

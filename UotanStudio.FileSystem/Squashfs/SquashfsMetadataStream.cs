@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 
-namespace UotanStudio.Firmware.FileSystem.Squashfs;
+namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Streams the metadata window chain of one SquashFS table (inode or directory). Windows are addressed by

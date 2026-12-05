@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;
 

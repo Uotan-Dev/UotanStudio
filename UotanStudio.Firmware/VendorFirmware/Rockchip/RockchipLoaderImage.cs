@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Firmware.VendorFirmware.Rockchip;

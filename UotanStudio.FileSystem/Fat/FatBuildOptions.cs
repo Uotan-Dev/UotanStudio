@@ -1,7 +1,7 @@
 using System.Globalization;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// FAT variant a <see cref="FatBuilder"/> build writes.

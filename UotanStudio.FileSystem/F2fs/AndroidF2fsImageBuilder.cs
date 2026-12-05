@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.FileSystem.Native;
+using UotanStudio.Core.IO;
+using UotanStudio.FileSystem.Native;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 /// <summary>Builds an Android-profile F2FS image with native quota and read-only metadata structures.
 /// <para>使用原生配额与只读元数据结构构建 Android 配置的 F2FS 镜像。</para></summary>

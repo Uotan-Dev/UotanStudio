@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Explicit-endianness fixed-width byte writers over <see cref="BinaryPrimitives"/>. The read-side

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
+namespace UotanStudio.FileSystem.Erofs.Models;
 
 /// <summary>
 /// Logical EROFS feature identifiers named after the format's feature list. Several identifiers share one physical superblock bit, so they are distinct flags a caller can use to name either face of an alias; the on-disk word cannot tell them apart.

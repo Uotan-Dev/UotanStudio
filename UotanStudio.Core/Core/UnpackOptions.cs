@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Groups the caller-supplied knobs shared by the archive, Payload and filesystem unpack paths.

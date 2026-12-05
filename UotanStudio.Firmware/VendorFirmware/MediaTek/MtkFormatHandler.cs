@@ -1,8 +1,8 @@
 using System.Text;
 using System.Xml;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.VendorFirmware.MediaTek;
 

@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UnifiedDataLayout = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
-using UnifiedInode = UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes.ErofsInode;
+using UotanStudio.FileSystem.Erofs.Models;
+using UnifiedDataLayout = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
+using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Parser;
+namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
 /// EROFS parser part that decodes logical-cluster entries from the full and compact index formats, including the bit-level 4-byte and 2-byte slots and the big-pcluster lookback.

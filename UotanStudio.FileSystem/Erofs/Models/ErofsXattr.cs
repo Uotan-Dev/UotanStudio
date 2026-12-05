@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Hash.Xxh32;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
+namespace UotanStudio.FileSystem.Erofs.Models;
 
 /// <summary>
 /// One resolved EROFS extended attribute: full name, raw value bytes and the on-disk name index.

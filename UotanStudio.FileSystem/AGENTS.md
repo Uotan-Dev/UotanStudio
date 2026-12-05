@@ -3,7 +3,7 @@
 ## Boundary
 
 - Own cross-platform filesystem readers, writers, rebuilders, extraction, metadata, and NTFS access.
-- Preserve the UotanStudio.Firmware.FileSystem.* namespaces during migration.
+- Use the UotanStudio.FileSystem.* namespaces for all filesystem types.
 - Reference Core, Compress, Diagnostics, and Hash only.
 - Use managed NuGet implementations where they meet the contract. LTRData.DiscUtils packages are MIT licensed.
 - Do not reference Firmware or FormatDetector. Use Core bridge contracts for sparse access.

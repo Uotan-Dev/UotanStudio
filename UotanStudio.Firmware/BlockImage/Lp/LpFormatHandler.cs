@@ -3,9 +3,9 @@ using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
 

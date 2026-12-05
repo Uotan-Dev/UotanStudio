@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs;
+namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// Per-codec compression level bounds. The level is a codec property rather than an image-format property,

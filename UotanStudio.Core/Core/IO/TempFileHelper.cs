@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.IO;
+namespace UotanStudio.Core.IO;
 
 /// <summary>
 /// Shared helpers for transient files: a registry-based cleanup list and uniform unique path factories

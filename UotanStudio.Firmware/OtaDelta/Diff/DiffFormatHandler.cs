@@ -1,5 +1,5 @@
 using System.Globalization;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 

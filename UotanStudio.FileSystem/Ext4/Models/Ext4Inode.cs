@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Models;
+namespace UotanStudio.FileSystem.Ext4.Models;
 
 internal sealed record Ext4Inode
 {

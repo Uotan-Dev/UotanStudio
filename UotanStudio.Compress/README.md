@@ -55,24 +55,24 @@
 
 本库不得引用 `UotanStudio.Firmware`：Firmware 反过来调用本库的压缩能力，反向引用会形成程序集环。该边界由 `UotanStudio.Tests/Firmware/Architecture/CompressProjectBoundaryTests.cs` 守护，它同时校验每个源文件声明的命名空间与文件夹路径一致。
 
-`UotanStudio.Firmware` 的 `Core/` 是“不依赖第三方、不被下层依赖”的共享内核，本库位于其之下，因此不能复用内核里的 `TempFileHelper`、`StreamCopy`、`AtomicPublish`、`CountingReadStream`、`CountingWriteStream`，必须自带最小实现：`Internal/ScratchFile` 提供临时刮擦路径、`Internal/ExactCopy` 提供精确字节复制、`Internal/AtomicFilePublish` 提供原子发布的暂存文件、`Internal/ByteCountingReadStream` 与 `Internal/BoundedWriteStream` 提供计数与有界流包装。同一个 `CountingWriteStream` 在 Firmware 中另有 40 多处用途，内核副本保留不动，两侧不共享。
+`UotanStudio.Core` 与本库是独立的低层项目。本库只引用 `UotanStudio.Diagnostics` 与 `UotanStudio.Hash`，不引用 Core，以保持压缩边界稳定。因此本库保留最小的内部流/文件实现：`Internal/ScratchFile` 提供临时刮擦路径、`Internal/ExactCopy` 提供精确字节复制、`Internal/AtomicFilePublish` 提供原子发布暂存、`Internal/ByteCountingReadStream` 与 `Internal/BoundedWriteStream` 提供计数与有界流包装。Core 中的通用实现服务于其上层消费者，不构成 Compress 的反向依赖。
 
 ## 不在此项目内
 
 下列领域封装留在 `UotanStudio.Firmware`，本库不复制其语义：
 
-- SquashFS、EROFS、F2FS 的块级压缩簇封装（`FileSystem/Squashfs/SquashfsDecompression.cs`、`FileSystem/Erofs/ErofsCompression.cs`、`FileSystem/F2fs/F2fsCompression.cs`）。
+- SquashFS、EROFS、F2FS 的块级压缩簇封装（`UotanStudio.FileSystem/Squashfs/SquashfsDecompression.cs`、`UotanStudio.FileSystem/Erofs/ErofsCompression.cs`、`UotanStudio.FileSystem/F2fs/F2fsCompression.cs`）。
 - boot 镜像组件封装（`BootSecurity/BootImage/Components/BootCompressor.cs`）。
 - Payload 压缩操作（`OtaDelta/Payload/**`）。
 - `.cpio.gz`、`.tar.xz` 等归档与压缩组合（`Archive/**`）。
 - NTPi 的 `Lzma2Compressor`，它还处理 `NTDECOMP` 头部约束。
 - `.dz` 厂商容器。
-- 格式处理器 `CompressFormatHandler`，位于 `UotanStudio.Firmware.Application.Formats`，实现 `IFormatHandler` 并走 `Core/Repacking/RepackMetadata`，属于固件的组合层。
+- 格式处理器 `CompressFormatHandler`，位于 `UotanStudio.Firmware.Application.Formats`，实现 `IFormatHandler` 并走 `UotanStudio.Core.Repacking.RepackMetadata`，属于固件的组合层。
 
 下列固件路径直接使用第三方编码器或自带实现，不是因为漏接本库，而是本库当前不提供它们需要的控制；改动前请先确认这些前提仍然成立：
 
-- `FileSystem/Erofs/ErofsCompression.cs`：MicroLZMA、带 `windowBits`/策略选择的裸 DEFLATE、无帧 LZ4 块、写入 `windowLog` 的 zstd 帧，以及按簇复用压缩上下文。本库只有容器/流级入口，没有裸块 span 编解码与这些参数。
-- `FileSystem/F2fs/F2fsCompression.cs` 的 zstd 解压分支：依赖 `Unwrap(source, expectedSize)` 的尺寸提示并原样返回数组，本库的 span 解压返回写入字节数，替换会静默改变数组长度。
+- `UotanStudio.FileSystem/Erofs/ErofsCompression.cs`：MicroLZMA、带 `windowBits`/策略选择的裸 DEFLATE、无帧 LZ4 块、写入 `windowLog` 的 zstd 帧，以及按簇复用压缩上下文。本库只有容器/流级入口，没有裸块 span 编解码与这些参数。
+- `UotanStudio.FileSystem/F2fs/F2fsCompression.cs` 的 zstd 解压分支：依赖 `Unwrap(source, expectedSize)` 的尺寸提示并原样返回数组，本库的 span 解压返回写入字节数，替换会静默改变数组长度。
 - `DeviceTree/Dt/DtboFiles.cs` 的 zlib 两个方向：本库 `ZlibCompressor` 由 SharpCompress 支撑，其等级映射到不了 `CompressionLevel.SmallestSize`，且截断载荷抛出的异常类型与 BCL 不同，重打包字节保真测试会失败。
 - `BootSecurity/BootImage/Components/BootCompressor.cs` 的 `Detect`：它的魔数表与 `Detection/CompressionDetector` 有意不等价（空输入返回 `None` 而非抛异常、4 字节短路、`5D 00 00` 的裸 LZMA 判据、9 字节 lzop 魔数、额外的 `0B 0A` brotli 规则），且 `DecompressOrReturn` 依赖“未识别即原样返回”。解压分支已全部走本库。
 - `VendorFirmware/NTPi/Lzma2Compressor.cs`、`VendorFirmware/SonySin/SonySinFormatHandler.cs`、`OtaDelta/Diff/StrictBrotliReadStream.cs`、`OtaDelta/Payload/**` 的 zstd 字典与 `checksumFlag`/`windowLog` 设置：分别属于 `NTDECOMP` 成帧、厂商私有 LZ、严格帧校验（拒绝尾字节与截断）与载荷字典语义，本库不提供也不应提供这些语义。puffin 局部解压已统一到本库的 `PuffDeflateCodec`。

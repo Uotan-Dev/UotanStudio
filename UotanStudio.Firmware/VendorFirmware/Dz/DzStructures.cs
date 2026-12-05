@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 
 namespace UotanStudio.Firmware.VendorFirmware.Dz;
 

@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 /// <summary>
 /// Options controlling how a directory tree is built into an F2FS image.

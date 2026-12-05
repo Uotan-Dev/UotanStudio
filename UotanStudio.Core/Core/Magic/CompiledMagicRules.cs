@@ -1,8 +1,8 @@
 using UotanStudio.Assets;
-using UotanStudio.Firmware.Core.Magic.Generated;
+using UotanStudio.Core.Magic.Generated;
 using UotanStudio.Hash.Digests;
 
-namespace UotanStudio.Firmware.Core.Magic;
+namespace UotanStudio.Core.Magic;
 
 /// <summary>
 /// Loads the compiled magic rule table from the shipped <c>firmware/magic</c> asset bundle: the table is decoded once

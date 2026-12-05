@@ -1,5 +1,5 @@
-﻿using System.Text;
-using UotanStudio.Firmware.Core.Streams;
+using System.Text;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.NTPi.Models;
 
 namespace UotanStudio.Firmware.VendorFirmware.NTPi.Writer;

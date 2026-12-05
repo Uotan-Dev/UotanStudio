@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.VendorFirmware.UpdateApp;
 

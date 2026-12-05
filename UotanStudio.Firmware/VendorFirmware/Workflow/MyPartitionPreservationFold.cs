@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Rebuilding;
 
 namespace UotanStudio.Firmware.VendorFirmware.Workflow;
 

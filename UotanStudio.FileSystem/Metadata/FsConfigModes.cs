@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>
 /// Reads and writes the <c>fs_config</c> permission token in the one dialect the format accepts: octal

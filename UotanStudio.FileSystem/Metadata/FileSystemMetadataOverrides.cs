@@ -1,9 +1,9 @@
 using System.Globalization;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Rebuilding;
 
-namespace UotanStudio.Firmware.FileSystem.Metadata;
+namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>
 /// One parsed <c>fs_config</c> entry: POSIX identity and permission bits for an image path.

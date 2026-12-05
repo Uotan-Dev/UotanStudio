@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
+namespace UotanStudio.FileSystem.Erofs.Models;
 
 internal sealed class ErofsDirectoryEntry
 {

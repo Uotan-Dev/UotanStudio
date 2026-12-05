@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb;
 

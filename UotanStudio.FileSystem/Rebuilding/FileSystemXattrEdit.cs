@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>Sets or deletes a user-namespace xattr; null means absent and empty bytes mean an existing empty value.
 /// <para>设置或删除 user 命名空间的扩展属性；<see langword="null"/> 表示属性不存在，空字节数组表示存在但值为空。</para></summary>

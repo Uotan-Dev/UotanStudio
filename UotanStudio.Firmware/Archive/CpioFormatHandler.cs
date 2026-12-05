@@ -2,10 +2,10 @@ using System.Text;
 using UotanStudio.Firmware.Archive.Extraction;
 using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.Firmware.Archive;
 

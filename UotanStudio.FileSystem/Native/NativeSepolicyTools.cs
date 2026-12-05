@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Native;
+namespace UotanStudio.FileSystem.Native;
 
 /// <summary>
 /// Read-only SELinux policy analysis through the external <c>sesearch</c> and <c>seinfo</c> binaries, composed

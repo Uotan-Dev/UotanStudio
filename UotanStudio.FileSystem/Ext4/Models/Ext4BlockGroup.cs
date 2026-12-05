@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Models;
+namespace UotanStudio.FileSystem.Ext4.Models;
 
 internal sealed record Ext4BlockGroup
 {

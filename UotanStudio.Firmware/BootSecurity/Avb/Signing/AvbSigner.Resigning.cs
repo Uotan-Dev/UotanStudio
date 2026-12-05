@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;

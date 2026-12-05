@@ -1,7 +1,7 @@
 using System.Buffers;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// Collects the frames a planning worker accepts into one local buffer and hands them to the shared staging

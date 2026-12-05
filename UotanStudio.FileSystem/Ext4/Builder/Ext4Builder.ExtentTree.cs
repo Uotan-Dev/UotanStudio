@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// EXT4 builder part that turns file contents into extents: it detects all-zero blocks, merges the remaining runs and emits a single node or a multi-level B-tree of index and leaf blocks sized by the block size.

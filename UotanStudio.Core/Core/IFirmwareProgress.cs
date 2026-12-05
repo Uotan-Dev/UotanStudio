@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Sink for progress notifications raised by long-running firmware operations such as unpack and pack.

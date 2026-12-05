@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Ext4;
+namespace UotanStudio.FileSystem.Ext4;
 
 /// <summary>Selects whether byte-identical regular-file data blocks each keep their own physical blocks or may share one.
 /// <para>选择内容完全相同的普通文件数据块是各自占用物理块，还是允许共享同一个物理块。</para></summary>

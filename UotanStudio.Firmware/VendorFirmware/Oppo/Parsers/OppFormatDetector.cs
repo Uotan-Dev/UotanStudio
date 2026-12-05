@@ -1,5 +1,5 @@
-﻿using System.Buffers.Binary;
-using UotanStudio.Firmware.Core;
+using System.Buffers.Binary;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
 
 namespace UotanStudio.Firmware.VendorFirmware.Oppo.Parsers;

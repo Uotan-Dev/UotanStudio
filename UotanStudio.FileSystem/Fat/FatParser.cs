@@ -3,9 +3,9 @@ using System.Text;
 using DiscUtils.Fat;
 using DiscUtils.Streams;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Read-only view over a FAT12/FAT16/FAT32 volume image, decoding through the managed DiscUtils FAT implementation behind bounded-input guards: a structural boot-record check, an allocation-table ceiling, directory walk limits, and per-file extent validation against the real image length.

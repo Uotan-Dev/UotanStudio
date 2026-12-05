@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Extraction;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Extraction;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>
 /// Retains source semantics and resolves edited host files into filesystem builders with original or inherited Linux attributes.

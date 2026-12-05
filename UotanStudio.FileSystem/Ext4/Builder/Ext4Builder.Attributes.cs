@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 using UotanStudio.Hash.Crc32c;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// Partial declaration implementing inode timestamp/identity writing and external xattr block planning.

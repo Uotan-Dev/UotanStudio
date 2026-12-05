@@ -2,7 +2,7 @@ using System.Runtime.ExceptionServices;
 using Google.Protobuf;
 using UotanStudio.Compress.Codecs.Zstd;
 using UotanStudio.Compress.Compressors;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.OtaDelta.Payload.Proto;
 using UotanStudio.Hash.Digests;
 

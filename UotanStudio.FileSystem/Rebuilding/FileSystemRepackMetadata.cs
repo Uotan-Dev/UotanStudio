@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>Owns source filesystem configuration, sidecar generation and preservation capture.
 /// <para>负责源文件系统配置、附属文件生成与保留式捕获。</para></summary>

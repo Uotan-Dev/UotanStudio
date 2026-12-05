@@ -1,6 +1,6 @@
 using UotanStudio.Hash.Digests;
 
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Write-only stream wrapper that folds every written byte range into an incremental SHA-256 digest

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Bridges;
+namespace UotanStudio.Core.Bridges;
 
 /// <summary>
 /// Read-only view of the logical byte range exposed by a block container, without naming the container format.

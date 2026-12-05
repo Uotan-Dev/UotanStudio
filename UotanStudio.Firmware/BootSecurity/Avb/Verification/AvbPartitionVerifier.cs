@@ -1,6 +1,6 @@
 using System.Numerics;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Verification;

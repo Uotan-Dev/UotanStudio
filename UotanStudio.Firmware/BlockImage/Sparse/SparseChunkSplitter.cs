@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.BlockImage.Sparse;
 

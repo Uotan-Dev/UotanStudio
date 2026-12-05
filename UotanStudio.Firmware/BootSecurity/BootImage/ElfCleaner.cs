@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage;
 

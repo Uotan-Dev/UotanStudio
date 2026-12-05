@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.VendorFirmware.Workflow;
 

@@ -2,11 +2,11 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Extraction;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Extraction;
 
-namespace UotanStudio.Firmware.FileSystem.Squashfs;
+namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Read-only parser for SquashFS version 4 images: superblock validation, id and fragment tables, inode

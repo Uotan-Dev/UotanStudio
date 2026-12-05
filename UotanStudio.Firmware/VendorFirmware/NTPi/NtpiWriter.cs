@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.VendorFirmware.NTPi.Models;
 using UotanStudio.Firmware.VendorFirmware.NTPi.Writer;
 

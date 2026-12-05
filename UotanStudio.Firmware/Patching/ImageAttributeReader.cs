@@ -1,7 +1,7 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4;
 
 namespace UotanStudio.Firmware.Patching;
 

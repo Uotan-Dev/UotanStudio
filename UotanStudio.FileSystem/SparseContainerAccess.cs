@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Core.Bridges;
+using UotanStudio.Core.Bridges;
 
-namespace UotanStudio.Firmware.FileSystem;
+namespace UotanStudio.FileSystem;
 
 /// <summary>
 /// Single resolution point through which this bounded context reaches the sparse container utilities.

@@ -4,7 +4,7 @@
 
 ## 上下文边界
 
-- 顶层目录是限界上下文；`Core` 是共享内核。`Core` 不得引用任何具体上下文，也不得引入第三方命名空间；具体上下文不得引用 `Application` 或 `Infrastructure`；`Application` 不得引用 `Infrastructure`。
+- 本项目的顶层目录（不含 `Application`、`Infrastructure`）是限界上下文；共享内核与跨项目契约位于独立 `UotanStudio.Core` 项目，且不得引用 Firmware、FileSystem、WindowsImage 或宿主。具体上下文不得引用 `Application` 或 `Infrastructure`；`Application` 不得引用 `Infrastructure`。
 - 下载与 GitHub Release 能力由叶子库 `UotanStudio.Net` 提供；本库不在 Firmware 内新增网络下载、镜像选择或 Release 元数据解析逻辑。
 - 跨上下文依赖只允许 `FirmwareArchitectureGuardTests.AllowedCrossContextEdges` 中列出的边，新增边必须同步更新该清单。禁止形成依赖环。
 - 每个源文件的命名空间必须由目录推导，`Properties/` 除外；`FirmwareNamespaceFolderTests.cs` 会扫描整个固件树。
@@ -21,9 +21,9 @@
 
 ## 重打包与持久化
 
-- `Core/Repacking/RepackMetadata` 是通用来源信息、元数据路径、操作上下文与有界原子发布的统一入口；目录重建能力只来自 `IRepackMetadataProvider`。新增格式通过该契约接入，不在共享层增加具体格式判断。
+- `UotanStudio.Core.Repacking.RepackMetadata` 是通用来源信息、元数据路径、操作上下文与有界原子发布的统一入口；目录重建能力只来自 `IRepackMetadataProvider`。新增格式通过该契约接入，不在共享层增加具体格式判断。
 - 元数据文件名、JSON schema、版本与字段构成当前持久化契约，改动会影响已保存工程；不能把它当作内部临时格式随手改。
-- `FileSystem/Metadata`、`FileSystem/Extraction`、`FileSystem/Rebuilding` 的职责分工保持现状；Sparse 与 LP/Super 归 `BlockImage`，DAT/Payload 归 `OtaDelta`。
+- `UotanStudio.FileSystem/Metadata`、`UotanStudio.FileSystem/Extraction`、`UotanStudio.FileSystem/Rebuilding` 的职责分工保持现状；Sparse 与 LP/Super 归 `BlockImage`，DAT/Payload 归 `OtaDelta`。
 
 ## HarmonyMeta
 

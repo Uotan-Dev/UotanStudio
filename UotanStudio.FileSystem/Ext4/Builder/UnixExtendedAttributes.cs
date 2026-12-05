@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// Reads one extended attribute through the platform <c>getxattr</c> entry point, which returns the attribute value directly; "absent, empty or unreadable" all mean no attribute.

@@ -1,5 +1,5 @@
 using System.Globalization;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Hash.CpbCrc16;
 
 namespace UotanStudio.Firmware.VendorFirmware.Coolpad.Cpb;

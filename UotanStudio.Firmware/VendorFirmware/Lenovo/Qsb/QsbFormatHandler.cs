@@ -1,5 +1,5 @@
 using System.Xml;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.VendorFirmware.Lenovo.Qsb;
 

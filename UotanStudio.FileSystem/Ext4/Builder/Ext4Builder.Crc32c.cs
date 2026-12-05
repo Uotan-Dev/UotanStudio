@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Hash.Crc32c;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// EXT4 builder part carrying the CRC32c entry points used by <c>metadata_csum</c> together with the little-endian write and power-of-two rounding helpers.

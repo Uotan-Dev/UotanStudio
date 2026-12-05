@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace UotanStudio.Firmware.Core.Magic;
+namespace UotanStudio.Core.Magic;
 
 /// <summary>
 /// Compiled magic engine: decodes the generator's rule tables and matches file bytes against them.

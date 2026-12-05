@@ -1,8 +1,8 @@
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Bridges;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Bridges;
+using UotanStudio.Core.Repacking;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>
 /// Publishes the preserved-filesystem lifecycle to the sparse container context. The container handler defers its

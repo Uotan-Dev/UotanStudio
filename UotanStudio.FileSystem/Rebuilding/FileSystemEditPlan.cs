@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>Resolves image paths and inherited Linux attributes independently of host filesystem metadata.
 /// <para>独立于宿主文件系统元数据解析镜像路径与继承的 Linux 属性。</para></summary>

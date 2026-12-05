@@ -3,7 +3,7 @@ using UotanStudio.Compress.Codecs.Lz4;
 using UotanStudio.Compress.Codecs.Lzo;
 using UotanStudio.Compress.Codecs.Zstd;
 
-namespace UotanStudio.Firmware.FileSystem.F2fs;
+namespace UotanStudio.FileSystem.F2fs;
 
 /// <summary>
 /// Cluster compression codecs selectable for F2FS file data. The numeric values are library

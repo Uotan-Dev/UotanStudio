@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
+namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
 /// Unified EROFS inode that holds the tree position, the on-disk fields and the build-time source

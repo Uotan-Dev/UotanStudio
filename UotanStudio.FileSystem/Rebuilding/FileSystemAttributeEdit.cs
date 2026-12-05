@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Rebuilding;
+namespace UotanStudio.FileSystem.Rebuilding;
 
 /// <summary>Explicit Linux ownership and permission changes; the inode file type is retained.
 /// <para>显式修改 Linux 属主与权限；保留 inode 的文件类型。</para></summary>

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Squashfs;
+namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Logical SquashFS inode categories; the extended (4.1) variants collapse onto the same kind.

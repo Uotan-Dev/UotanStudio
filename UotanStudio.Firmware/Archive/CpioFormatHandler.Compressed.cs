@@ -9,11 +9,11 @@ using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Internal;
 using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.Archive.Writing;
-using UotanStudio.Firmware.Core.IO;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Repacking;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Archive;

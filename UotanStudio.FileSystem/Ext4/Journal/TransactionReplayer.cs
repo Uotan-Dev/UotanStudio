@@ -1,4 +1,4 @@
-﻿namespace UotanStudio.Firmware.FileSystem.Ext4.Journal;
+namespace UotanStudio.FileSystem.Ext4.Journal;
 
 internal static class TransactionReplayer
 {

@@ -1,5 +1,5 @@
 using UotanStudio.Hash.Crc32c;
-namespace UotanStudio.Firmware.FileSystem.Erofs.Builder;
+namespace UotanStudio.FileSystem.Erofs.Builder;
 
 /// <summary>
 /// EROFS builder part that carries the CRC32c helper used by superblock and metadata checksums.

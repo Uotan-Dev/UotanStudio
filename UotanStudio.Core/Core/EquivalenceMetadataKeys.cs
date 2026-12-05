@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core;
+namespace UotanStudio.Core;
 
 /// <summary>
 /// Metadata flag names of the four equivalence dimensions a rebuild reports separately. The names live in the

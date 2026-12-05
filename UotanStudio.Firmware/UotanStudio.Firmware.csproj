@@ -22,7 +22,6 @@
   <ItemGroup>
     <Compile Remove="Core\BlockImageMagic.cs" />
     <Compile Remove="FileSystem\**\*.cs" />
-    <Compile Include="FileSystem\Erofs\ErofsFormatHandler.cs;FileSystem\Ext4\Ext4FormatHandler.cs;FileSystem\F2fs\F2fsFormatHandler.cs;FileSystem\Fat\ExFatFormatHandler.cs;FileSystem\Fat\FatFormatHandler.cs;FileSystem\Romfs\RomfsFormatHandler.cs;FileSystem\Squashfs\SquashfsFormatHandler.cs" />
     <Compile Remove="Core\IO\**\*.cs;Core\Streams\**\*.cs;Core\Repacking\**\*.cs;Core\Text\NulText.cs;Core\Bridges\ISparseContainerBridge.cs;Core\Bridges\ISparsePreservationBridge.cs;Core\Bridges\SparsePreservationAccess.cs;Core\Alignment.cs;Core\BinaryReaderHelpers.cs;Core\ByteWriter.cs;Core\Guard.cs;Core\EquivalenceMetadataKeys.cs;Core\UntrustedXmlDocument.cs;Core\FileExtraction.cs;Core\FirmwareComponent.cs;Core\FirmwareOpResult.cs;Core\UnpackOptions.cs;Core\FileSystemByteProgress.cs;Core\IFirmwareProgress.cs;Core\IFormatHandler.cs;Core\IFormatProbeHints.cs;Core\IStreamUnpackableFormatHandler.cs;Core\FirmwareParallelism.cs;Core\CompressionPayloadStaging.cs;Core\ProgressThrottle.cs" />
   </ItemGroup>
 

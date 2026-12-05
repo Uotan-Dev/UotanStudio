@@ -1,6 +1,6 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core;
+using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
 

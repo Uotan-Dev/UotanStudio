@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
+using UotanStudio.FileSystem.Ext4.Models;
 using UotanStudio.Hash.Crc32c;
 
-namespace UotanStudio.Firmware.FileSystem.Ext4.Builder;
+namespace UotanStudio.FileSystem.Ext4.Builder;
 
 /// <summary>
 /// Partial declaration implementing in-place growth of an existing ext4 image by appending whole block groups.

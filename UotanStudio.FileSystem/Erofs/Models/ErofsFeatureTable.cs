@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Erofs.Models;
+namespace UotanStudio.FileSystem.Erofs.Models;
 
 /// <summary>
 /// Single source of truth mapping each <see cref="ErofsFeature"/> to its on-disk word, bit, feature

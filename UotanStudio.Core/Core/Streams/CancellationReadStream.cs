@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Read-only stream wrapper that checks a <see cref="CancellationToken"/> before every read so long copies abort

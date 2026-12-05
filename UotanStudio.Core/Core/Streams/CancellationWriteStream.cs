@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Core.Streams;
+namespace UotanStudio.Core.Streams;
 
 /// <summary>
 /// Write stream wrapper that checks a <see cref="CancellationToken"/> before and after every write, plus before flush

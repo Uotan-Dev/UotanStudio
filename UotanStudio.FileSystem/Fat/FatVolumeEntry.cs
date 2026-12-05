@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.FileSystem.Fat;
+namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>One file or directory inside a FAT-family volume (FAT12, FAT16, FAT32 or exFAT).
 /// <para>FAT 家族卷（FAT12、FAT16、FAT32 或 exFAT）内的单个文件或目录。</para></summary>
