@@ -240,7 +240,7 @@ public partial class App : Application
 
         Comm.DeviceCommunicationConfiguration.Current = settings.DeviceCommunication;
         _ = RefreshFileAssociationsAsync([.. settings.AssociatedFileExtensions]);
-        Firmware.Core.FirmwareParallelism.Workers = settings.FirmwareParallelism;
+        Core.FirmwareParallelism.Workers = settings.FirmwareParallelism;
         _desktopServices = new DesktopApplicationServices();
 
         await ReportAsync(SplashPhase.ApplyingSettings);

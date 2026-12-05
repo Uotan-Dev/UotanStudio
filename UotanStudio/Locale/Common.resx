@@ -2094,6 +2094,21 @@ Retry the save, or close without saving and lose the unsaved changes?</value>
   <data name="Dock_Partition_TypeHint" xml:space="preserve">
     <value>e.g. linear / zero / mtd / 0x83 / GPT GUID</value>
   </data>
+  <data name="Dock_Partition_GptPreset" xml:space="preserve">
+    <value>GPT type preset</value>
+  </data>
+  <data name="Dock_Partition_Required" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="Dock_Partition_NoBlockIo" xml:space="preserve">
+    <value>No Block IO</value>
+  </data>
+  <data name="Dock_Partition_LegacyBiosBootable" xml:space="preserve">
+    <value>Legacy BIOS bootable</value>
+  </data>
+  <data name="Dock_Partition_MbrActive" xml:space="preserve">
+    <value>MBR Active (0x80)</value>
+  </data>
   <data name="Dock_Partition_Add" xml:space="preserve">
     <value>Add Partition</value>
   </data>

@@ -23,6 +23,7 @@
 
 - 🍀 Cross-platform: Windows, Linux and macOS
 - 📦 Firmware parsing and rebuilding: file systems, partitions, OTA, boot images and vendor packages
+- 🪟 Windows images: ISO/UDF browsing, WIM/ESD indexes, managed XPRESS/LZX/LZMS decoding, NTFS adapters and CBS/driver/offline-boot contracts
 - 🔌 Device communication: ADB, HDC, Fastboot, Qualcomm EDL, MediaTek, Rockchip RKDL and Allwinner Sunxi (FEL/FES) over USB/TCP/UDP/serial
 - 🛠 Visual programming: node canvas, workflow templates, script nodes and plugin packages
 - 🤖 Embedded MCP server: companion mode inside the GUI and a headless mode for AI clients to invoke firmware and device capabilities
@@ -39,7 +40,10 @@ flowchart TD
  Hash["UotanStudio.Hash<br/>Checksums · hashing"]
  Compress["UotanStudio.Compress<br/>Compression · containers"]
  Assets["UotanStudio.Assets<br/>Bundled assets · manifest"]
- Firmware["UotanStudio.Firmware<br/>Formats · file systems<br/>Signing"]
+ Core["UotanStudio.Core<br/>Shared streams · contracts"]
+ FileSystem["UotanStudio.FileSystem<br/>File systems · NTFS"]
+ WindowsImage["UotanStudio.WindowsImage<br/>ISO/UDF · WIM/ESD"]
+ Firmware["UotanStudio.Firmware<br/>Format registry · signing"]
  MagicGen["UotanStudio.<br/>Firmware.MagicGen<br/>Magic tables"]
  Pipeline["UotanStudio.Pipeline<br/>Sessions · delivery"]
  Media["UotanStudio.Media<br/>Audio/video decoding"]
@@ -50,10 +54,19 @@ flowchart TD
  Desktop["UotanStudio.Desktop<br/>Entry point · NativeAOT"]
  Tests["UotanStudio.Tests<br/>Single test host"]
 
- MagicGen --> Firmware
+ Core --> Hash
+ Core --> Assets
+ FileSystem --> Core
+ FileSystem --> Compress
+ WindowsImage --> Core
+ WindowsImage --> FileSystem
+ WindowsImage --> Compress
+ MagicGen --> Core
  Compress --> Hash
  Assets --> Compress
  Assets --> Hash
+ Firmware --> Core
+ Firmware --> FileSystem
  Firmware --> Compress
  Firmware --> Assets
  Comm --> Firmware
@@ -82,13 +95,20 @@ flowchart TD
 | Area | Formats |
 | --- | --- |
 | Archives and compression | ZIP, CPIO; Brotli, Bzip2, Deflate, Gzip, LZ4, LZO, LZMA, XZ, Zlib, Zstd (the compression algorithms and container codecs are provided by `UotanStudio.Compress`) |
-| File systems | ext4, EROFS, F2FS, SquashFS, ROMFS, FAT12/16/32, exFAT |
+| File systems | ext4, EROFS, F2FS, SquashFS, ROMFS, FAT12/16/32, exFAT, NTFS (managed read/write adapter) |
 | Partitions and block devices | GPT, Android LP (`super`), sparse images, partition editor with per-partition read and write |
 | OTA and deltas | `payload.bin`, `.transfer.list` + `.new.dat`/`.new.dat.br` + `.patch.dat`, care_map |
 | Boot and security | boot / recovery / vendor_boot / dtbo parsing and repacking, AVB descriptor verification and signing, hashtree and FEC construction, SELinux policy parsing, boot patch footprint analysis |
 | Android metadata | `resources.arsc`, binary XML, DEX decompilation and Smali, OAT/VDEX, APK parsing and repacking, v1/v2/v3 signing with JKS key stores, QCN modem configuration |
 | Device tree and executables | DTB/DTS editing, ELF inspection, Qualcomm images and PBT |
 | Vendor packages | OPPO/OnePlus (`.ops`), Meizu MPK, Lenovo QSB, Coolpad CPB, Huawei UpdateApp, Rockchip PAC/IMG and RKBOOT/RKLOADER loaders, Amlogic DZ/KDZ, Allwinner IMAGEWTY, MediaTek, Sony SIN, NTPi, NB0, HTC RUU (`.ruu`, ROM ZIP read/decrypt/unpack) |
+| Windows images | ISO9660/Joliet/UDF, El Torito browsing, WIM indexes, ESD header detection, XPRESS/XPRESS-Huffman/LZX decoding, pure-managed LZMS raw-block decoding, CBS/driver/offline-boot contracts |
+
+## 🪟 Windows images and managed boundary
+
+`UotanStudio.WindowsImage` reads ISO/UDF and WIM/ESD through managed adapters. The supplied Windows 11 25H2 ISO was verified for its UDF tree, `sources/install.wim` (7,578,937,450 bytes), and six WIM indexes. The LZMS decoder is based on the Apache-2.0/MIT `napbat/lzms` reference and passed fixed `cabinet.dll` vectors. No LGPL wimlib code or native binary is included. LZMS compression, WIM repacking, real driver injection, CBS mutation, and workspace panel integration remain later tasks.
+
+`UotanStudio.FileSystem` owns the existing Android filesystem implementations and the MIT DiscUtils.Ntfs adapter. Filesystem code does not depend on Firmware. NTFS access works over seekable streams and can target image files or unmounted raw devices with permission.
 
 ## 🔌 Device communication
 

@@ -2094,6 +2094,21 @@
   <data name="Dock_Partition_TypeHint" xml:space="preserve">
     <value>如 linear / zero / mtd / 0x83 / GPT GUID</value>
   </data>
+  <data name="Dock_Partition_GptPreset" xml:space="preserve">
+    <value>GPT 类型预设</value>
+  </data>
+  <data name="Dock_Partition_Required" xml:space="preserve">
+    <value>Required（必须保留）</value>
+  </data>
+  <data name="Dock_Partition_NoBlockIo" xml:space="preserve">
+    <value>No Block IO（禁止块 IO）</value>
+  </data>
+  <data name="Dock_Partition_LegacyBiosBootable" xml:space="preserve">
+    <value>Legacy BIOS Bootable（传统 BIOS 可引导）</value>
+  </data>
+  <data name="Dock_Partition_MbrActive" xml:space="preserve">
+    <value>MBR Active（0x80）</value>
+  </data>
   <data name="Dock_Partition_Add" xml:space="preserve">
     <value>添加分区</value>
   </data>

@@ -24,6 +24,8 @@
     <ProjectReference Include="..\UotanStudio.Comm\UotanStudio.Comm.csproj" />
     <ProjectReference Include="..\UotanStudio.Mirroring\UotanStudio.Mirroring.csproj" />
     <ProjectReference Include="..\UotanStudio.Firmware\UotanStudio.Firmware.csproj" />
+    <ProjectReference Include="..\UotanStudio.FileSystem\UotanStudio.FileSystem.csproj" />
+    <ProjectReference Include="..\UotanStudio.WindowsImage\UotanStudio.WindowsImage.csproj" />
     <ProjectReference Include="..\UotanStudio.Mcp\UotanStudio.Mcp.csproj" />
     <ProjectReference Include="..\UotanStudio.Media\UotanStudio.Media.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />

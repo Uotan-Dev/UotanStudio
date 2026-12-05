@@ -122,3 +122,21 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - 除 win-x64 外的 RID 发布未在宿主全量上执行；`loongarch-publish.yml` 的 qemu 方案未执行过。
 - CI `dotnet test --solution` 路径与 Runner 机器未实测；Satori GC 的延迟与吞吐特性只在合成负载测量。
 - NativeAOT 仅证明发布成功，发布产物启动冒烟未执行。
+
+## WindowsImage / Core / FileSystem 迁移轮次（2026-12）
+
+- 全量 Debug 解决方案构建：通过，0 警告、0 错误。
+- 独立项目构建：UotanStudio.Core、UotanStudio.FileSystem、UotanStudio.WindowsImage、UotanStudio.Firmware 和宿主项目均通过。
+- 架构测试：UotanStudio.Tests.Architecture 45/45 通过；UotanStudio.Tests.Firmware.Architecture 53/53 通过。
+- LZMS 回归：3/3 xUnit 用例通过；另用 napbat/lzms 固定 cabinet.dll 向量验证 repeat、text、zeros、x86 filter 和 far-match，6 个 SHA-256 全部一致。
+- 真实 ISO：D:\Firmware\Win11_25H2_Chinese_Simplified_x64_v2.iso 只读验证通过；UDF 文件树可遍历，sources/install.wim 为 7,578,937,450 字节，WIM 清单列出 6 个索引。
+- 纯托管依赖：LTRData DiscUtils 1.0.91 的 Core/Fat/ExFat/Ntfs/Iso9660/Udf/Wim 包均为 MIT，包内仅有托管 lib/net* 资产，没有 runtimes 原生目录。
+- Core/FileSystem/Diagnostics 命名空间已完成非兼容迁移；旧 UotanStudio.Firmware.Core、UotanStudio.Firmware.FileSystem、UotanStudio.Firmware.Diagnostics C# 残留为 0。
+
+### 未完成或未验证边界
+
+- 未实现许可兼容的 LZMS 编码器。LGPL wimlib 和 LGPL-3.0 CompressionWorkbench 均未纳入；napbat/lzms 只提供解码。
+- WIM/ESD 资源重写、WIM capture、完整驱动注入、离线注册表 hive 修改、CBS 组件事务、ESP 启动标志写入仍是后续实现项。
+- UotanStudio.WindowsImage 工作区固件信息面板和 NTFS/ESP 文件系统视图尚未修改；范围确认卡未收到用户回答。
+- NTFS 适配器已编译并封装 MIT DiscUtils.Ntfs，但尚未在真实 Windows/Linux/macOS 物理 NTFS 设备上写入；macOS 主机无 .NET runtime，未执行跨主机托管回环。
+- 未执行全量测试、dotnet format、NativeAOT 发布和真实 GKI 文件系统往返；这些不能由本轮 Debug 构建替代。

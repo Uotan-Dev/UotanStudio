@@ -69,17 +69,17 @@
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
     <PackageVersion Include="DiffPlex" Version="1.9.0" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />
     <PackageVersion Include="FluentFTP" Version="55.1.0" />
-    <PackageVersion Include="LTRData.DiscUtils.Fat" Version="1.0.91" />
-    <PackageVersion Include="LTRData.DiscUtils.ExFat" Version="1.0.91" />
-    <PackageVersion Include="LTRData.DiscUtils.Ntfs" Version="1.0.91" />
-    <PackageVersion Include="LTRData.DiscUtils.Iso9660" Version="1.0.91" />
-    <PackageVersion Include="LTRData.DiscUtils.Udf" Version="1.0.91" />
-    <PackageVersion Include="LTRData.DiscUtils.Wim" Version="1.0.91" />
-    <PackageVersion Include="LTRData.DiscUtils.Core" Version="1.0.91" />
+    <PackageVersion Include="LTRData.DiscUtils.Fat" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.ExFat" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.Ntfs" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.Iso9660" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.Udf" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.Wim" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.Core" Version="1.0.92" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
   </ItemGroup>
