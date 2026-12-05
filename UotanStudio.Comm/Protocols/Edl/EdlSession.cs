@@ -580,6 +580,40 @@ public sealed partial class EdlSession : IProtocolSession
                 : new Dictionary<uint, Stream> { [(uint)SaharaImageId.Firehose] = programmerImage },
             cancellationToken, options);
 
+    /// <summary>
+    /// Reports whether a configured session already addresses the storage media the options declare, so
+    /// initialization can return without repeating the handshake and configure.
+    /// <para>报告已配置会话是否已寻址选项声明的存储介质，使初始化无需重复握手与 configure 即可返回。</para>
+    /// </summary>
+    /// <remarks>
+    /// A declared <see cref="EdlInitializationOptions.StoragePolicy"/> is decided by
+    /// <see cref="FirehoseStoragePolicy.IsSatisfiedBy"/> alone: the session is reused only while the configured
+    /// media is the policy's declared medium, so a fallback adopted from an earlier refusal renegotiates when the
+    /// caller pins that media. Without a policy the existing equality test applies unchanged, and absent any
+    /// storage requirement the session is always reusable.
+    /// <para>声明的 <see cref="EdlInitializationOptions.StoragePolicy"/> 只按
+    /// <see cref="FirehoseStoragePolicy.IsSatisfiedBy"/> 判定：仅当已配置介质为策略声明介质时才复用会话，
+    /// 因此先前拒绝所采用的回退介质在调用方锁定该介质时会重新协商。没有策略时沿用原有相等判定；完全没有存储
+    /// 要求时始终可复用。</para>
+    /// </remarks>
+    /// <param name="configuration">The configuration carried by <see cref="Firehose"/>.
+    /// <para><see cref="Firehose"/> 携带的配置。</para></param>
+    /// <param name="options">The startup requirements, or <see langword="null"/>.
+    /// <para>启动要求；没有时为 <see langword="null"/>。</para></param>
+    /// <returns><see langword="true"/> when the configured session needs no new configure.
+    /// <para>已配置会话不需要新的 configure 时为 <see langword="true"/>。</para></returns>
+    private static bool IsStorageRequirementSatisfied(FirehoseConfiguration configuration,
+        EdlInitializationOptions? options)
+    {
+        if (options?.StoragePolicy is { } policy)
+        {
+            return policy.IsSatisfiedBy(configuration.StorageType);
+        }
+
+        return options?.StorageType is not { } requestedMedia
+            || configuration.StorageType == requestedMedia;
+    }
+
     /// <summary>Initializes from a set of images keyed by the Sahara image id the target will request, while the
     /// caller holds this session's Firehose operation lease.</summary>
     internal async Task InitializeOwnedFromImagesAsync(IReadOnlyDictionary<uint, Stream>? programmerImages,
@@ -593,8 +627,7 @@ public sealed partial class EdlSession : IProtocolSession
             {
                 throw new InvalidOperationException("The configured session has no verified Sahara identity report.");
             }
-            if (options?.StorageType is not { } requestedMedia
-                || Firehose!.Configuration.StorageType == requestedMedia)
+            if (IsStorageRequirementSatisfied(Firehose!.Configuration, options))
             {
                 return;
             }
@@ -603,8 +636,14 @@ public sealed partial class EdlSession : IProtocolSession
         var skipResponse = options?.SkipResponseOnReadWrite ?? false;
         Firehose!.Configuration.SkipResponseOnErase = skipResponse;
         Firehose.Configuration.SkipResponseOnReadWrite = skipResponse;
-        if (options?.StorageType is { } storageType)
+        if (options?.StoragePolicy is { } storagePolicy)
         {
+            Firehose.Configuration.StoragePolicy = storagePolicy;
+            Firehose.Configuration.StorageType = storagePolicy.StorageType;
+        }
+        else if (options?.StorageType is { } storageType)
+        {
+            Firehose.Configuration.StoragePolicy = null;
             Firehose.Configuration.StorageType = storageType;
         }
         if (HasProgrammerImages(programmerImages) && !_programmerHashPreflightDone)
@@ -1126,8 +1165,7 @@ public sealed partial class EdlSession : IProtocolSession
         ArgumentNullException.ThrowIfNull(programmerImages);
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
-        if (IsConfigured && (initialization?.StorageType is not { } requestedMedia
-            || Firehose!.Configuration.StorageType == requestedMedia))
+        if (IsConfigured && IsStorageRequirementSatisfied(Firehose!.Configuration, initialization))
         {
             return;
         }

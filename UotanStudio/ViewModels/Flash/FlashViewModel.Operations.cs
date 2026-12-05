@@ -166,9 +166,35 @@ public sealed partial class FlashViewModel
 
     private DeviceViewModel? _deviceViewModel;
 
-    private readonly LocalizedOptionSet _edlStorageTypeOptions = LocalizedOptionSet.FromOptions(
-        LocalizedOption.FromText("eMMC"),
-        LocalizedOption.FromText("UFS"));
+    /// <summary>
+    /// Picker index of the automatic storage target: the session keeps its own media order, asking for UFS first,
+    /// falling back to eMMC when the programmer refuses UFS, and honouring a third medium only when the refusal
+    /// names one. This is the default because an EDL package is built for UFS while its target may turn out to own
+    /// eMMC, and pinning either medium would make the other fail.
+    /// <para>自动存储介质目标的索引：会话沿用自身的介质顺序，先请求 UFS，被 programmer 拒绝时回退到 eMMC，
+    /// 只有在拒绝语指明第三种介质时才采纳它。这是默认项，因为 EDL 包按 UFS 构建而目标可能实际为 eMMC，
+    /// 锁定其中任一介质都会让另一种失败。</para>
+    /// </summary>
+    private const int DefaultEdlStorageTargetIndex = 0;
+
+    /// <summary>
+    /// Locale keys of the storage-target picker in display order. The position is the contract shared with
+    /// <see cref="StoragePolicyForSelection"/>, so a medium is only ever appended, never reordered: a swapped
+    /// label would declare one medium while the page reads another.
+    /// <para>存储介质目标选择框按显示顺序排列的语言资源键。位置是与 <see cref="StoragePolicyForSelection"/>
+    /// 共享的契约，因此只允许在末尾追加介质、绝不重排：标签互换会让页面读到与声明不符的介质。</para>
+    /// </summary>
+    internal static readonly string[] EdlStorageTargetResourceKeys =
+    [
+        "Flash_Auto",
+        "Flash_EdlStorageTargetUfs",
+        "Flash_EdlStorageTargetEmmc",
+        "Flash_EdlStorageTargetSpinor",
+        "Flash_EdlStorageTargetNand",
+        "Flash_EdlStorageTargetNvme"
+    ];
+
+    private readonly LocalizedOptionSet _edlStorageTypeOptions = new(EdlStorageTargetResourceKeys);
     private readonly LocalizedOptionSet _edlSectorSizeOptions = LocalizedOptionSet.FromOptions(
         LocalizedOption.FromResource("Flash_Auto"),
         LocalizedOption.FromText("512"),
@@ -2222,9 +2248,14 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Builds the EDL startup requirements from the page; outputs null when no compatibility switch, signature
-    /// file or storage media choice is requested and every timeout keeps its default.
-    /// <para>按界面选择构造 EDL 启动要求：未请求任何兼容开关、签名文件或存储介质选择且超时保持默认时输出 null。</para>
+    /// file or storage target is requested and every timeout keeps its default.
+    /// <para>按界面选择构造 EDL 启动要求：未请求任何兼容开关、签名文件或存储介质目标且超时保持默认时输出 null。</para>
     /// </summary>
+    /// <param name="initialization">The startup requirements, or <see langword="null"/> when the session needs
+    /// none. <para>启动要求；会话无需任何要求时为 <see langword="null"/>。</para></param>
+    /// <returns><see langword="false"/> when the selected signature file could not be read and the caller must
+    /// abort instead of starting without it.
+    /// <para>所选签名文件无法读取、调用方必须中止而不是在不带签名的情况下启动时为 <see langword="false"/>。</para></returns>
     private bool TryBuildEdlInitialization(out EdlInitializationOptions? initialization)
     {
         initialization = null;
@@ -2238,9 +2269,9 @@ public sealed partial class FlashViewModel
         var pendingCompletion = Field<CheckBox>("EdlPendingCompletionBox").IsChecked == true;
         var streamDload = Field<CheckBox>("EdlAllowStreamDloadBox").IsChecked == true;
         var skipResponse = Field<CheckBox>("EdlSkipResponseBox").IsChecked == true;
-        var storageType = StorageTypeForSelection(Field<ComboBox>("EdlStorageTypeBox").SelectedIndex);
+        var storagePolicy = StoragePolicyForSelection(Field<ComboBox>("EdlStorageTypeBox").SelectedIndex);
         initialization = qudRecovery || pendingCompletion || streamDload || skipResponse || signature is { Length: > 0 }
-            || storageType is not null
+            || storagePolicy is not null
             ? new EdlInitializationOptions
             {
                 QudHelloRecoveryEnabled = qudRecovery,
@@ -2248,24 +2279,31 @@ public sealed partial class FlashViewModel
                 AllowStreamDload = streamDload,
                 SkipResponseOnReadWrite = skipResponse,
                 VendorAuthSignature = signature,
-                StorageType = storageType
+                StoragePolicy = storagePolicy
             }
             : null;
         return true;
     }
 
     /// <summary>
-    /// Maps the storage-media picker selection to the media the session configures.
-    /// <para>把存储介质选择框的选中项映射为会话要配置的介质。</para>
+    /// Maps the storage-target picker selection to the policy the session configures with.
+    /// <para>把存储介质目标选择框的选中项映射为会话配置时使用的策略。</para>
     /// </summary>
     /// <param name="selectedIndex">Selected picker index; negative while the picker is not attached.
     /// <para>选择框的选中索引；未附加界面时为负值。</para></param>
-    /// <returns>The chosen media, or <see langword="null"/> when nothing was selected and the session default
-    /// applies. <para>选中的介质；未选中任何项、沿用会话默认时为 <see langword="null"/>。</para></returns>
-    internal static FirehoseStorageType? StorageTypeForSelection(int selectedIndex) => selectedIndex switch
+    /// <returns>The declared medium and its single permitted fallback, or <see langword="null"/> when the
+    /// selection leaves the session default in place. The returned policy is what keeps the page from silently
+    /// programming a medium the user did not choose.
+    /// <para>声明的介质及其唯一允许的回退介质；选择沿用会话默认时为 <see langword="null"/>。返回的策略使页面
+    /// 无法在未声明的隐情下刷写用户未选择的介质。</para></returns>
+    internal static FirehoseStoragePolicy? StoragePolicyForSelection(int selectedIndex) => selectedIndex switch
     {
-        0 => FirehoseStorageType.Emmc,
-        1 => FirehoseStorageType.Ufs,
+        0 => null,
+        1 => new FirehoseStoragePolicy(FirehoseStorageType.Ufs),
+        2 => new FirehoseStoragePolicy(FirehoseStorageType.Emmc),
+        3 => new FirehoseStoragePolicy(FirehoseStorageType.Spinor),
+        4 => new FirehoseStoragePolicy(FirehoseStorageType.Nand),
+        5 => new FirehoseStoragePolicy(FirehoseStorageType.Nvme),
         _ => null
     };
 

@@ -64,7 +64,7 @@ public sealed partial class FlashViewModel
         UpdateRootControlsState();
 
         Field<ComboBox>("EdlStorageTypeBox").ItemsSource = _edlStorageTypeOptions.Options;
-        Field<ComboBox>("EdlStorageTypeBox").SelectedIndex = 1;
+        Field<ComboBox>("EdlStorageTypeBox").SelectedIndex = DefaultEdlStorageTargetIndex;
         Field<ComboBox>("EdlSectorSizeBox").ItemsSource = _edlSectorSizeOptions.Options;
         Field<ComboBox>("EdlSectorSizeBox").SelectedIndex = 0;
         Field<ComboBox>("EdlSlotBox").ItemsSource = _edlSlotOptions.Options;

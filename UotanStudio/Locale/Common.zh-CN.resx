@@ -1117,7 +1117,22 @@
     <value>自动</value>
   </data>
   <data name="Flash_EdlStorageType" xml:space="preserve">
-    <value>存储介质</value>
+    <value>存储介质目标</value>
+  </data>
+  <data name="Flash_EdlStorageTargetUfs" xml:space="preserve">
+    <value>UFS</value>
+  </data>
+  <data name="Flash_EdlStorageTargetEmmc" xml:space="preserve">
+    <value>eMMC</value>
+  </data>
+  <data name="Flash_EdlStorageTargetSpinor" xml:space="preserve">
+    <value>SPI NOR</value>
+  </data>
+  <data name="Flash_EdlStorageTargetNand" xml:space="preserve">
+    <value>NAND</value>
+  </data>
+  <data name="Flash_EdlStorageTargetNvme" xml:space="preserve">
+    <value>NVMe</value>
   </data>
   <data name="Flash_EdlSectorSize" xml:space="preserve">
     <value>扇区大小</value>

@@ -64,6 +64,25 @@ public class FirehoseConfiguration
     public FirehoseStorageType StorageType { get; set; } = FirehoseStorageType.Ufs;
 
     /// <summary>
+    /// Gets or sets the policy that pins the media this session declares and bounds any switch away from it.
+    /// <para>获取或设置锁定本会话所声明介质、并限制任何切换的策略。</para>
+    /// </summary>
+    /// <remarks>
+    /// While this is <see langword="null"/> the legacy behaviour is unchanged: <see cref="StorageType"/> keeps its
+    /// own default and a refused configure may still walk the built-in eMMC/UFS pair. When it is set, every
+    /// configure request declares <see cref="FirehoseStoragePolicy.StorageType"/>, and the only replacement a
+    /// rejection may produce is <see cref="FirehoseStoragePolicy.FallbackStorageType"/>; a pinned policy therefore
+    /// fails loudly instead of silently programming the other media.
+    /// <para>该值为 <see langword="null"/> 时旧行为完全不变：<see cref="StorageType"/> 保留自身默认值，被拒绝的
+    /// configure 仍可走内置的 eMMC/UFS 成对回退。设置后每次 configure 请求都声明
+    /// <see cref="FirehoseStoragePolicy.StorageType"/>，拒绝至多替换为
+    /// <see cref="FirehoseStoragePolicy.FallbackStorageType"/>；因此锁定策略会如实失败，而不是悄悄刷写到另一种介质。</para>
+    /// </remarks>
+    /// <value>The declared media and its single permitted fallback, or <see langword="null"/> to keep the legacy
+    /// automatic behaviour. <para>声明的介质与其唯一允许的回退，或 <see langword="null"/> 保留旧的自动行为。</para></value>
+    public FirehoseStoragePolicy? StoragePolicy { get; set; }
+
+    /// <summary>
     /// Gets or sets the maximum payload to target (bytes).
     /// <para>获取或设置到目标的最大负载（字节）。</para>
     /// </summary>
@@ -287,8 +306,12 @@ public class FirehoseConfiguration
     /// <para>转换存储类型为 Firehose XML 字符串。</para>
     /// </summary>
     /// <value>The configure <c>STORAGE_TYPE</c> token: <c>ufs</c>, <c>nand</c>, <c>spinor</c>, <c>eMMC</c>, or an empty string for <see cref="FirehoseStorageType.Unknown"/>.
-    /// <para>configure 的 <c>STORAGE_TYPE</c> 记号：<c>ufs</c>、<c>nand</c>、<c>spinor</c>、<c>eMMC</c>；<see cref="FirehoseStorageType.Unknown"/> 时为空字符串。</para></value>
-    public string StorageTypeString => StorageType switch
+    /// While <see cref="StoragePolicy"/> is set this reports the policy's declared medium, so a request always asks
+    /// for the media the page pinned even before the first configure synchronizes <see cref="StorageType"/>.
+    /// <para>configure 的 <c>STORAGE_TYPE</c> 记号：<c>ufs</c>、<c>nand</c>、<c>spinor</c>、<c>eMMC</c>；
+    /// <see cref="FirehoseStorageType.Unknown"/> 时为空字符串。设置 <see cref="StoragePolicy"/> 时报告策略声明的介质，
+    /// 使请求始终索取页面锁定的介质，即使首次 configure 尚未同步 <see cref="StorageType"/>。</para></value>
+    public string StorageTypeString => (StoragePolicy?.StorageType ?? StorageType) switch
     {
         FirehoseStorageType.Ufs => "ufs",
         FirehoseStorageType.Nand => "nand",
@@ -424,6 +447,7 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
         bool deferStorageDetection = false)
     {
         ThrowIfDisposed();
+        DeclarePolicyStorageType();
         var attemptedStorageTypes = new HashSet<FirehoseStorageType> { Configuration.StorageType };
         EdlException? lastTimeout = null;
         for (var attempt = 0; attempt < maxRetries; attempt++)
@@ -582,6 +606,12 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
             return;
         }
 
+        if (!IsStorageTypePermitted(parsed, Configuration.StoragePolicy))
+        {
+            Log($"Ignoring configure ACK MemoryName {parsed}: the storage policy does not permit it.");
+            return;
+        }
+
         Log($"Adopting configure ACK MemoryName: {Configuration.StorageType} -> {parsed}.");
         Configuration.StorageType = parsed;
     }
@@ -605,11 +635,14 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
     {
         string?[] responses = [response["MemoryName"], response.RawValue, response.RawXml];
         var candidates = responses.Concat(targetLogs);
+        var policy = Configuration.StoragePolicy;
+        var switched = false;
         foreach (var candidate in candidates)
         {
             if (candidate is null || !TryMatchRefusedStorageType(candidate, out var refused)
                 || refused != Configuration.StorageType
-                || TryGetAlternateStorageType(refused) is not { } alternate
+                || !IsStorageTypePermitted(refused, policy)
+                || TryGetAlternateStorageType(refused, policy) is not { } alternate
                 || !attemptedStorageTypes.Add(alternate))
             {
                 continue;
@@ -617,13 +650,20 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
 
             Log($"The programmer refused the {refused} MemoryName; retrying with {alternate}.");
             Configuration.StorageType = alternate;
+            switched = true;
+            break;
+        }
+
+        if (switched)
+        {
             return;
         }
 
         foreach (var candidate in candidates)
         {
             if (candidate is null || !TryMatchStorageTypeText(candidate, out var matched)
-                || matched == Configuration.StorageType || !attemptedStorageTypes.Add(matched))
+                || matched == Configuration.StorageType || !attemptedStorageTypes.Add(matched)
+                || !IsStorageTypePermitted(matched, policy))
             {
                 continue;
             }
@@ -632,6 +672,50 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
             Configuration.StorageType = matched;
             return;
         }
+
+        if (policy is not null)
+        {
+            Log($"Configure was refused for the pinned {policy.StorageType} MemoryName, and the storage policy " +
+                $"{(policy.FallbackStorageType is { } fallback ? $"allows only {fallback}" : "allows no other medium")}; " +
+                "no further storage type will be tried.");
+        }
+    }
+
+    /// <summary>
+    /// Declares the media a non-null policy pins, so the first configure request asks for that medium instead of
+    /// whatever the configuration happened to carry.
+    /// <para>声明非空策略所锁定的介质，使首次 configure 请求索取该介质，而不是配置里碰巧携带的那一种。</para>
+    /// </summary>
+    private void DeclarePolicyStorageType()
+    {
+        if (Configuration.StoragePolicy is not { } policy || Configuration.StorageType == policy.StorageType)
+        {
+            return;
+        }
+
+        Log($"Storage policy declares {policy.StorageType} for this configure; replacing {Configuration.StorageType}.");
+        Configuration.StorageType = policy.StorageType;
+    }
+
+    /// <summary>
+    /// Reports whether a medium may be used while the given policy is in force.
+    /// <para>报告在给定策略生效期间是否可以使用某种介质。</para>
+    /// </summary>
+    /// <param name="storageType">The medium a rejection or acknowledgement named.
+    /// <para>拒绝或应答所指的介质。</para></param>
+    /// <param name="policy">The policy in force, or <see langword="null"/> for the legacy automatic behaviour.
+    /// <para>生效中的策略；为 <see langword="null"/> 时表示旧自动行为。</para></param>
+    /// <returns><see langword="true"/> for any concrete medium when no policy is set; otherwise only the declared
+    /// medium and its single fallback are permitted.
+    /// <para>未设置策略时任何具体介质都为 <see langword="true"/>；否则只允许声明介质与其唯一回退。</para></returns>
+    private static bool IsStorageTypePermitted(FirehoseStorageType storageType, FirehoseStoragePolicy? policy)
+    {
+        if (policy is null)
+        {
+            return storageType != FirehoseStorageType.Unknown;
+        }
+
+        return policy.IsSatisfiedBy(storageType) || policy.AllowsTransitionTo(storageType);
     }
 
     /// <summary>
@@ -952,7 +1036,7 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
 
         var (sectorSize, targetRejected) = await TryDetectSectorSizeOwnedAsync(cancellationToken).ConfigureAwait(false);
         if (sectorSize <= 0 && targetRejected && !RequiresReconnect
-            && TryGetAlternateStorageType(Configuration.StorageType) is { } alternate)
+            && TryGetAlternateStorageType(Configuration.StorageType, Configuration.StoragePolicy) is { } alternate)
         {
             Log($"getstorageinfo was rejected as {Configuration.StorageType}; reconfiguring as " +
                 $"{alternate} and retrying detection once.");
@@ -1008,7 +1092,7 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
             Log($"getstorageinfo as {Configuration.StorageType} lost the link ({ex.GetType().Name}: {ex.Message}). " +
                 "A target addressed with the wrong media usually stops answering at its first storage command, " +
                 $"so this is read as a media mismatch; reconnect and configure " +
-                $"{TryGetAlternateStorageType(Configuration.StorageType)?.ToString() ?? "the media the package was built for"} instead.");
+                $"{TryGetAlternateStorageType(Configuration.StorageType, Configuration.StoragePolicy)?.ToString() ?? "the media the package was built for"} instead.");
             throw;
         }
     }
@@ -1022,14 +1106,28 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
     /// programmer 对任意 memory 名称都确认、直到打开存储才失败。NAND、SPI NOR 与非成对类型没有备选。</para>
     /// </summary>
     /// <param name="storageType">The storage type that just failed detection. <para>刚刚探测失败的存储类型。</para></param>
+    /// <param name="policy">The storage policy in force; a non-null policy replaces the built-in pair with its single
+    /// permitted fallback, and a pinned policy yields no alternate at all.
+    /// <para>生效中的存储策略；非空策略以其唯一允许的回退替代内置成对切换，锁定策略完全没有备选。</para></param>
     /// <returns>The alternate storage type, or <see langword="null"/> when none applies.
     /// <para>备选存储类型；不适用时为 <see langword="null"/>。</para></returns>
-    private static FirehoseStorageType? TryGetAlternateStorageType(FirehoseStorageType storageType) => storageType switch
+    private static FirehoseStorageType? TryGetAlternateStorageType(FirehoseStorageType storageType,
+        FirehoseStoragePolicy? policy)
     {
-        FirehoseStorageType.Emmc or FirehoseStorageType.Unknown => FirehoseStorageType.Ufs,
-        FirehoseStorageType.Ufs => FirehoseStorageType.Emmc,
-        _ => null
-    };
+        if (policy is not null)
+        {
+            return policy.FallbackStorageType is { } fallback && policy.AllowsTransitionTo(fallback)
+                ? fallback
+                : null;
+        }
+
+        return storageType switch
+        {
+            FirehoseStorageType.Emmc or FirehoseStorageType.Unknown => FirehoseStorageType.Ufs,
+            FirehoseStorageType.Ufs => FirehoseStorageType.Emmc,
+            _ => null
+        };
+    }
 
     /// <summary>
     /// Sends an XML command and waits for its response.

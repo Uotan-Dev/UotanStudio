@@ -40,6 +40,27 @@ public sealed record EdlInitializationOptions
     /// <para>要配置的介质；为 <see langword="null"/> 时保持配置当前的默认值。</para></value>
     public FirehoseStorageType? StorageType { get; init; }
 
+    /// <summary>Gets the storage policy that bounds the medium this session configures and the one medium a
+    /// configure refusal may still switch to.
+    /// <para>获取约束本会话所配置介质以及 configure 被拒时仍允许切换到的唯一介质的存储策略。</para>
+    /// </summary>
+    /// <remarks>
+    /// A policy carries the declared medium plus the single medium that a refusal naming another medium may
+    /// adopt, so a page that pins UFS cannot end up programming an eMMC target without the caller saying so.
+    /// When this policy and <see cref="StorageType"/> are both supplied the policy wins: initialization writes
+    /// <see cref="FirehoseConfiguration.StoragePolicy"/> from the policy and sets
+    /// <see cref="FirehoseConfiguration.StorageType"/> to <see cref="FirehoseStoragePolicy.StorageType"/>,
+    /// ignoring <see cref="StorageType"/>.
+    /// <para>策略同时携带声明介质与唯一允许采用的替代介质，因此锁定 UFS 的页面绝不会在调用方未声明的情况下刷写
+    /// eMMC 目标。同时提供该策略与 <see cref="StorageType"/> 时以策略为准：初始化按策略写入
+    /// <see cref="FirehoseConfiguration.StoragePolicy"/>，并把 <see cref="FirehoseConfiguration.StorageType"/>
+    /// 设为 <see cref="FirehoseStoragePolicy.StorageType"/>，忽略 <see cref="StorageType"/>。</para>
+    /// </remarks>
+    /// <value>The policy the session honors, or <see langword="null"/> to keep the unbounded
+    /// <see cref="StorageType"/> behavior.
+    /// <para>会话遵守的策略；为 <see langword="null"/> 时沿用不受约束的 <see cref="StorageType"/> 行为。</para></value>
+    public FirehoseStoragePolicy? StoragePolicy { get; init; }
+
     /// <summary>Gets whether a command-mode Sahara target with no programmer image may switch to
     /// the streaming DLOAD backend instead of failing the handshake.
     /// <para>获取在没有 programmer 镜像时，命令模式 Sahara 目标可否切换到流式 DLOAD 后端，而不是

@@ -141,6 +141,126 @@ public sealed class EdlSessionStorageMediaTests
     }
 
     [Fact]
+    public async Task Initialize_WithPinnedStoragePolicy_SetsPolicyAndDeclaredMedia()
+    {
+        var transport = CreateTransport();
+        using var session = new EdlSession(transport, Configuration());
+        var policy = new FirehoseStoragePolicy(FirehoseStorageType.Emmc);
+        var options = new EdlInitializationOptions { StoragePolicy = policy };
+
+        await session.InitializeAsync(null, options, TestContext.Current.CancellationToken);
+
+        Assert.True(session.IsConfigured);
+        Assert.Same(policy, session.Firehose!.Configuration.StoragePolicy);
+        Assert.Equal(FirehoseStorageType.Emmc, session.Firehose.Configuration.StorageType);
+        Assert.True(session.Firehose.Configuration.StoragePolicy!.IsSatisfiedBy(
+            session.Firehose.Configuration.StorageType));
+        Assert.Contains("MemoryName=\"eMMC\"", ConfigureText(transport), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Initialize_WithFallbackStoragePolicy_ExposesDeclaredAndFallbackMedia()
+    {
+        var transport = CreateTransport();
+        using var session = new EdlSession(transport, Configuration());
+        var policy = new FirehoseStoragePolicy(FirehoseStorageType.Ufs, FirehoseStorageType.Emmc);
+
+        await session.InitializeAsync(null, new EdlInitializationOptions { StoragePolicy = policy },
+            TestContext.Current.CancellationToken);
+
+        var configured = session.Firehose!.Configuration;
+        Assert.Equal(policy, configured.StoragePolicy);
+        Assert.Equal(FirehoseStorageType.Ufs, configured.StorageType);
+        Assert.Equal(FirehoseStorageType.Emmc, configured.StoragePolicy!.FallbackStorageType);
+        Assert.True(configured.StoragePolicy.AllowsTransitionTo(FirehoseStorageType.Emmc));
+        Assert.False(configured.StoragePolicy.AllowsTransitionTo(FirehoseStorageType.Nand));
+        Assert.Contains("MemoryName=\"ufs\"", ConfigureText(transport), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Initialize_WithPolicyAndLegacyStorageType_PolicyWins()
+    {
+        var transport = CreateTransport();
+        using var session = new EdlSession(transport, Configuration());
+        var options = new EdlInitializationOptions
+        {
+            StoragePolicy = new FirehoseStoragePolicy(FirehoseStorageType.Ufs),
+            StorageType = FirehoseStorageType.Emmc
+        };
+
+        await session.InitializeAsync(null, options, TestContext.Current.CancellationToken);
+
+        Assert.Equal(FirehoseStorageType.Ufs, session.Firehose!.Configuration.StorageType);
+        Assert.Equal(FirehoseStorageType.Ufs, session.Firehose.Configuration.StoragePolicy!.StorageType);
+        Assert.Contains("MemoryName=\"ufs\"", ConfigureText(transport), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Initialize_ConfiguredSessionWithSatisfiedPolicy_ReusesSession()
+    {
+        var transport = CreateTransport();
+        using var session = new EdlSession(transport, Configuration());
+        var options = new EdlInitializationOptions
+        {
+            StoragePolicy = new FirehoseStoragePolicy(FirehoseStorageType.Ufs)
+        };
+
+        await session.InitializeAsync(null, options, TestContext.Current.CancellationToken);
+        await session.InitializeAsync(null, options, TestContext.Current.CancellationToken);
+
+        Assert.Single(transport.Writes,
+            bytes => Encoding.UTF8.GetString(bytes).Contains("<configure", StringComparison.Ordinal));
+        Assert.Equal(FirehoseStorageType.Ufs, session.Firehose!.Configuration.StorageType);
+    }
+
+    [Fact]
+    public async Task Initialize_ConfiguredSessionWithUnsatisfiedPolicy_ReconfiguresWithDeclaredMedia()
+    {
+        var transport = CreateTransport();
+        using var session = new EdlSession(transport, Configuration());
+        await session.InitializeAsync(null, new EdlInitializationOptions { StorageType = FirehoseStorageType.Emmc },
+            TestContext.Current.CancellationToken);
+
+        await session.InitializeAsync(null, new EdlInitializationOptions
+        {
+            StoragePolicy = new FirehoseStoragePolicy(FirehoseStorageType.Ufs)
+        }, TestContext.Current.CancellationToken);
+
+        var configures = transport.Writes
+            .Select(Encoding.UTF8.GetString)
+            .Where(text => text.Contains("<configure", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(2, configures.Length);
+        Assert.Contains("MemoryName=\"eMMC\"", configures[0], StringComparison.Ordinal);
+        Assert.Contains("MemoryName=\"ufs\"", configures[1], StringComparison.Ordinal);
+        Assert.Equal(FirehoseStorageType.Ufs, session.Firehose!.Configuration.StorageType);
+    }
+
+    [Fact]
+    public async Task Initialize_ConfiguredSessionWithLegacyStorageType_ClearsStoragePolicy()
+    {
+        var transport = CreateTransport();
+        using var session = new EdlSession(transport, Configuration());
+        await session.InitializeAsync(null, new EdlInitializationOptions
+        {
+            StoragePolicy = new FirehoseStoragePolicy(FirehoseStorageType.Ufs)
+        }, TestContext.Current.CancellationToken);
+
+        await session.InitializeAsync(null, new EdlInitializationOptions { StorageType = FirehoseStorageType.Emmc },
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(session.Firehose!.Configuration.StoragePolicy);
+        Assert.Equal(FirehoseStorageType.Emmc, session.Firehose.Configuration.StorageType);
+        var configures = transport.Writes
+            .Select(Encoding.UTF8.GetString)
+            .Where(text => text.Contains("<configure", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(2, configures.Length);
+        Assert.Contains("MemoryName=\"ufs\"", configures[0], StringComparison.Ordinal);
+        Assert.Contains("MemoryName=\"eMMC\"", configures[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Initialize_SameDeclaredMediaTwice_ConfiguresOnce()
     {
         var transport = CreateTransport();
