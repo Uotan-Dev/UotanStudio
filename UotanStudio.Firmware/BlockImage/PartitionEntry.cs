@@ -34,4 +34,10 @@ public sealed class PartitionEntry
     /// </summary>
     /// <value>The type text of the partition. <para>分区的类型文本。</para></value>
     public string Type { get; set; } = string.Empty;
+
+    /// <summary>GPT attribute bits; only the low three bits are valid. <para>GPT 属性位；仅低三位有效。</para></summary>
+    public ulong GptAttributes { get; set; }
+
+    /// <summary>MBR active flag. <para>MBR 活动标志。</para></summary>
+    public bool MbrBootable { get; set; }
 }

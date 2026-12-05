@@ -6,6 +6,7 @@
              xmlns:controls="using:UotanStudio.Views.Controls"
              xmlns:icons="https://irihi.tech/iconica/tdesign"
              mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="600"
+             x:Name="PartitionEditorRoot"
              x:Class="UotanStudio.Views.Editors.PartitionEditorView"
              x:DataType="viewmodels:PartitionEditorViewModel">
   <UserControl.Styles>
@@ -284,6 +285,16 @@
                          Text="{Binding SelectedPartition.Type, Mode=TwoWay}"
                          PlaceholderText="{x:Static viewmodels:PartitionEditorViewModel.TypeHintLabel}" />
               </Grid>
+              <Grid ColumnDefinitions="120,*" RowDefinitions="Auto" IsVisible="{Binding #PartitionEditorRoot.DataContext.IsGpt}">
+                <TextBlock Grid.Column="0" Classes="field-label" Text="{DynamicResource Dock_Partition_GptPreset}" />
+                <ComboBox Grid.Column="1" Classes="field-value" IsEditable="True" ItemsSource="{x:Static viewmodels:PartitionEditorViewModel.GptTypePresetValues}" SelectedItem="{Binding SelectedPartition.Type, Mode=TwoWay}" />
+              </Grid>
+              <StackPanel Spacing="4" IsVisible="{Binding #PartitionEditorRoot.DataContext.IsGpt}">
+                <CheckBox Content="{DynamicResource Dock_Partition_Required}" IsChecked="{Binding SelectedPartition.GptRequired, Mode=TwoWay}" />
+                <CheckBox Content="{DynamicResource Dock_Partition_NoBlockIo}" IsChecked="{Binding SelectedPartition.GptNoBlockIo, Mode=TwoWay}" />
+                <CheckBox Content="{DynamicResource Dock_Partition_LegacyBiosBootable}" IsChecked="{Binding SelectedPartition.GptLegacyBiosBootable, Mode=TwoWay}" />
+              </StackPanel>
+              <CheckBox Content="{DynamicResource Dock_Partition_MbrActive}" IsVisible="{Binding #PartitionEditorRoot.DataContext.IsMbrLike}" IsChecked="{Binding SelectedPartition.MbrBootable, Mode=TwoWay}" />
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Services;
 
 namespace UotanStudio.ViewModels.Editors;
@@ -189,6 +189,11 @@ public partial class FirmwareInfoViewModel : Document, ITool
 
         try
         {
+            if (await TryLoadWindowsImageAsync(path, source.Token).ConfigureAwait(true))
+            {
+                return;
+            }
+
             FirmwareFormatRegistry.RegisterAll();
 
             var detectionResult = detection ?? await Task.Run(() => FormatDetector.DetectDetailed(path), source.Token).ConfigureAwait(true);

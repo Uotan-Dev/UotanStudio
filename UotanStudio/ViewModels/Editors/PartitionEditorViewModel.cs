@@ -11,7 +11,7 @@ using UotanStudio.Firmware.BlockImage;
 using UotanStudio.Firmware.BlockImage.Gpt;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.BlockImage.Mbr;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Amlogic;
 using UotanStudio.Models;
 using UotanStudio.Services;
@@ -70,6 +70,22 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
     /// <para>属性面板“大小”字段的本地化标题。</para>
     /// </summary>
     public static string SizeLabel => LanguageService.Instance.GetString("Dock_Partition_Size");
+
+    /// <summary>Gets standard GPT type GUID presets for the properties pane. <para>获取属性面板使用的标准 GPT 类型 GUID 预设。</para></summary>
+    public static IReadOnlyList<string> GptTypePresetValues { get; } =
+    [
+        GptTypePresets.EfiSystemPartition.ToString("D"), GptTypePresets.MicrosoftBasicData.ToString("D"),
+        GptTypePresets.MicrosoftReserved.ToString("D"), GptTypePresets.WindowsRecovery.ToString("D"),
+        GptTypePresets.LinuxFilesystem.ToString("D"), GptTypePresets.LinuxSwap.ToString("D"),
+        GptTypePresets.LinuxLvm.ToString("D"), GptTypePresets.LinuxRaid.ToString("D"),
+        GptTypePresets.AppleApfs.ToString("D"), GptTypePresets.AppleHfs.ToString("D")
+    ];
+
+    /// <summary>Gets whether the loaded table is GPT. <para>获取当前加载的分区表是否为 GPT。</para></summary>
+    public bool IsGpt => _source == PartitionTableSource.Gpt;
+
+    /// <summary>Gets whether the loaded table is MBR or Amlogic. <para>获取当前加载的分区表是否为 MBR 或 Amlogic。</para></summary>
+    public bool IsMbrLike => _source is PartitionTableSource.Mbr or PartitionTableSource.Amlogic;
 
     /// <summary>
     /// The localized title of the type field in the properties pane.
@@ -796,7 +812,8 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
                     Name = entry.Name,
                     StartSector = entry.FirstLba,
                     SizeSectors = entry.LastLba >= entry.FirstLba ? (entry.LastLba - entry.FirstLba) + 1 : 0,
-                    Type = entry.TypeId.ToString("D")
+                    Type = entry.TypeId.ToString("D"),
+                    GptAttributes = entry.Attributes
                 },
                 i,
                 group: null,
@@ -817,7 +834,8 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
                     Name = $"p{i + 1}",
                     StartSector = partition.StartLba,
                     SizeSectors = partition.SizeSectors,
-                    Type = FormatPartitionType(partition.Type)
+                    Type = FormatPartitionType(partition.Type),
+                    MbrBootable = partition.Bootable
                 },
                 i,
                 group: null,
@@ -838,7 +856,8 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
                     Name = partition.Name,
                     StartSector = partition.StartLba,
                     SizeSectors = partition.SizeSectors,
-                    Type = FormatPartitionType(partition.Type)
+                    Type = FormatPartitionType(partition.Type),
+                    MbrBootable = partition.Bootable
                 },
                 i,
                 group: null,
@@ -870,7 +889,7 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
                 original?.Id ?? Guid.NewGuid(),
                 item.StartSector,
                 checked(item.StartSector + item.SizeSectors - 1),
-                original?.Attributes ?? 0,
+                item.GptAttributes & 0x7UL,
                 item.Name,
                 ByteOffsetOf(item.StartSector),
                 ByteLengthOf(item.SizeSectors)));
@@ -901,7 +920,7 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
                 SizeSectors = item.SizeSectors,
                 Type = FormatPartitionType(type)
             });
-            bootable.Add(original?.Bootable ?? false);
+            bootable.Add(item.MbrBootable);
         }
 
         await WriteTableAsync(FilePath!, MbrTable.Build(_mbr.DiskSignature, entries, bootable)).ConfigureAwait(true);
@@ -929,7 +948,7 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
                 SizeSectors = item.SizeSectors,
                 Type = FormatPartitionType(type)
             });
-            bootable.Add(original?.Bootable ?? false);
+            bootable.Add(item.MbrBootable);
         }
 
         await WriteTableAsync(FilePath!, AmlogicPartitionTable.Build(_amlogic.DiskSignature, entries, bootable)).ConfigureAwait(true);
@@ -1522,6 +1541,8 @@ public partial class PartitionItemViewModel : ObservableObject
             StartBytes = PartitionTableFormat.FormatBytes(entry.StartSector * (ulong)PartitionTableFormat.SectorSize);
             SizeBytes = PartitionTableFormat.FormatBytes(entry.SizeSectors * (ulong)PartitionTableFormat.SectorSize);
             Type = entry.Type;
+            GptAttributes = entry.GptAttributes;
+            MbrBootable = entry.MbrBootable;
         }
         finally
         {
@@ -1645,6 +1666,26 @@ public partial class PartitionItemViewModel : ObservableObject
     [ObservableProperty] private string _type;
     partial void OnTypeChanged(string value) => _onChanged?.Invoke();
 
+    /// <summary>Gets or sets GPT attribute bits. <para>获取或设置 GPT 属性位。</para></summary>
+    [ObservableProperty] private ulong _gptAttributes;
+    public bool GptRequired { get => (GptAttributes & 1) != 0; set => SetGptAttribute(1, value); }
+    public bool GptNoBlockIo { get => (GptAttributes & 2) != 0; set => SetGptAttribute(2, value); }
+    public bool GptLegacyBiosBootable { get => (GptAttributes & 4) != 0; set => SetGptAttribute(4, value); }
+    partial void OnGptAttributesChanged(ulong value)
+    {
+        OnPropertyChanged(nameof(GptRequired)); OnPropertyChanged(nameof(GptNoBlockIo)); OnPropertyChanged(nameof(GptLegacyBiosBootable)); _onChanged?.Invoke();
+    }
+
+    /// <summary>Gets or sets the MBR active flag. <para>获取或设置 MBR 活动标志。</para></summary>
+    [ObservableProperty] private bool _mbrBootable;
+    partial void OnMbrBootableChanged(bool value) => _onChanged?.Invoke();
+
+    /// <summary>Applies the EFI System Partition type GUID. <para>应用 EFI 系统分区类型 GUID。</para></summary>
+    public void SetGptType(Guid type) => Type = type.ToString("D");
+
+    /// <summary>Applies one GPT attribute bit. <para>应用一个 GPT 属性位。</para></summary>
+    public void SetGptAttribute(ulong mask, bool enabled) => GptAttributes = enabled ? GptAttributes | mask : GptAttributes & ~mask;
+
     /// <summary>
     /// Runs a two-way field synchronisation with the re-entrancy guard raised, so the linked field's own
     /// handler does not echo the write back.
@@ -1709,6 +1750,8 @@ public partial class PartitionItemViewModel : ObservableObject
         _entry.StartSector = start;
         _entry.SizeSectors = size;
         _entry.Type = Type;
+        _entry.GptAttributes = GptAttributes & 0x7UL;
+        _entry.MbrBootable = MbrBootable;
         return true;
     }
 }
