@@ -7,6 +7,9 @@ public class NamespaceOwnershipGuardTests
     private static readonly IReadOnlyDictionary<string, string> AssemblyRoots = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["UotanStudio.Diagnostics"] = "UotanStudio.Diagnostics",
+        ["UotanStudio.Core"] = "UotanStudio.Core",
+        ["UotanStudio.FileSystem"] = "UotanStudio.FileSystem",
+        ["UotanStudio.WindowsImage"] = "UotanStudio.WindowsImage",
         ["UotanStudio.Hash"] = "UotanStudio.Hash",
         ["UotanStudio.Net"] = "UotanStudio.Net",
         ["UotanStudio.Compress"] = "UotanStudio.Compress",

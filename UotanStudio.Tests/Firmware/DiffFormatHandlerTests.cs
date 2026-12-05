@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.OtaDelta.Diff;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

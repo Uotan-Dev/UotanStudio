@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

@@ -4,7 +4,7 @@
 
 ## 边界与产物
 
-- 生成物为版本库里的 `UotanStudio.Assets/Assets/firmware/magic/CompiledMagicData.zst` 与 `UotanStudio.Firmware/Core/Magic/Generated/CompiledMagicData.g.cs`，两者都随主仓库提交。默认输出目录是版本库内的 `Assets/firmware/magic`，`--output <dir>` 可整体覆盖，`--dry-run` 只打印解析结果而不写盘。固件库经 `AssetCatalog`/`AssetStore` 读取规则帧，不得反向引用本工程。
+- 生成物为版本库里的 `UotanStudio.Assets/Assets/firmware/magic/CompiledMagicData.zst` 与 `UotanStudio.Core/Core/Magic/Generated/CompiledMagicData.g.cs`，两者都随主仓库提交。默认输出目录是版本库内的 `Assets/firmware/magic`，`--output <dir>` 可整体覆盖，`--dry-run` 只打印解析结果而不写盘。固件库经 `AssetCatalog`/`AssetStore` 读取规则帧，不得反向引用本工程。
 - 重生成后必须跑 `dotnet run tools/compress-embedded-assets.cs` 把 `UotanStudio.Assets/Assets/manifest.tsv` 里 `firmware/magic` 行的长度与 SHA-256 更新为新帧的值（该脚本只索引生成帧，不重新压缩）：清单缺失或不符会让 `UotanStudio.Assets` 构建失败。之后再跑一次 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 刷新缓存清单即可；magic 不再发布到资源仓库。
 - 不要手改 `CompiledMagicData.g.cs`；改解析器、发射器或语料后重新生成，并把生成物的差异一起审查。
 - `corpus/LOAD_ORDER.txt` 决定规则优先级，不得重排语料或清单；语料的来源与许可信息维护在 `corpus/README.md`。

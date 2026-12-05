@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using ModelContextProtocol.Protocol;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Mcp.Tools;
 

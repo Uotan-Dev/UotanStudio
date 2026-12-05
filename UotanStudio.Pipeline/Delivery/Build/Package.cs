@@ -8,7 +8,7 @@ using System.Text;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.OtaDelta.CareMap;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Diff;

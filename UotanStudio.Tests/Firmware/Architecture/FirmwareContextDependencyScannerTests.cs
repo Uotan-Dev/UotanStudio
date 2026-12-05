@@ -28,7 +28,7 @@ public class FirmwareContextDependencyScannerTests
         const string content = """
             using UotanStudio.Firmware.Archive;
 
-            namespace UotanStudio.Firmware.FileSystem.Squashfs;
+            namespace UotanStudio.FileSystem.Squashfs;
 
             public sealed partial class SquashfsFormatHandler
             {
@@ -46,7 +46,7 @@ public class FirmwareContextDependencyScannerTests
     {
         const string path = "UotanStudio.Firmware/FileSystem/Erofs/ErofsFormatHandler.cs";
         const string content = """
-            namespace UotanStudio.Firmware.FileSystem.Erofs;
+            namespace UotanStudio.FileSystem.Erofs;
 
             public sealed class ErofsFormatHandler
             {
@@ -98,7 +98,7 @@ public class FirmwareContextDependencyScannerTests
             ("UotanStudio.Firmware/BlockImage/SparseImageReader.cs", """
                 public sealed class SparseImageReader
                 {
-                    public void Read() => UotanStudio.Firmware.FileSystem.F2fs.F2fsBuilder.Write();
+                    public void Read() => UotanStudio.FileSystem.F2fs.F2fsBuilder.Write();
                 }
                 """),
        ];
@@ -156,7 +156,7 @@ public class FirmwareContextDependencyScannerTests
         const string path = "UotanStudio.Firmware/DeviceTree/DtoParser.cs";
         const string content = """
             /// <summary>Reads trees; see UotanStudio.Firmware.Archive for container layout.</summary>
-            /// <para>参考 UotanStudio.Firmware.FileSystem 与 UotanStudio.Firmware.BlockImage。</para>
+            /// <para>参考 UotanStudio.FileSystem 与 UotanStudio.Firmware.BlockImage。</para>
             namespace UotanStudio.Firmware.DeviceTree;
 
             public sealed class DtoParser
@@ -176,11 +176,11 @@ public class FirmwareContextDependencyScannerTests
     {
         const string path = "UotanStudio.Firmware/FileSystem/Squashfs/SquashfsDecompression.cs";
         const string content = """
-            using UotanStudio.Firmware.FileSystem.Squashfs;
+            using UotanStudio.FileSystem.Squashfs;
 
             public sealed class SquashfsDecompression
             {
-                public void Run() => UotanStudio.Firmware.FileSystem.Squashfs.SuperBlock.Read();
+                public void Run() => UotanStudio.FileSystem.Squashfs.SuperBlock.Read();
             }
             """;
 
@@ -196,7 +196,7 @@ public class FirmwareContextDependencyScannerTests
         const string content = """
             public static class StreamCopy
             {
-                public static void Run() => UotanStudio.Firmware.FileSystem.Squashfs.SquashfsParser.Parse();
+                public static void Run() => UotanStudio.FileSystem.Squashfs.SquashfsParser.Parse();
             }
             """;
 
@@ -267,8 +267,8 @@ public class FirmwareContextDependencyScannerTests
         const string content = """
             public sealed class PayloadBuilder
             {
-                public void First() => UotanStudio.Firmware.FileSystem.Squashfs.SquashfsParser.Parse();
-                public void Second() => UotanStudio.Firmware.FileSystem.Squashfs.SquashfsParser.Parse();
+                public void First() => UotanStudio.FileSystem.Squashfs.SquashfsParser.Parse();
+                public void Second() => UotanStudio.FileSystem.Squashfs.SquashfsParser.Parse();
                 public void Third() => UotanStudio.Firmware.BlockImage.Sparse.SparseReader.Read();
             }
             """;
@@ -299,7 +299,7 @@ public class FirmwareContextDependencyScannerTests
         Directory.CreateDirectory(ignoredDirectory);
         File.WriteAllText(Path.Combine(sourceDirectory, "TarReader.cs"), "public class TarReader { }");
         File.WriteAllText(Path.Combine(ignoredDirectory, "AssemblyInfo.cs"), "public class Generated { }");
-        File.WriteAllText(Path.Combine(sourceDirectory, "Notes.md"), "UotanStudio.Firmware.FileSystem");
+        File.WriteAllText(Path.Combine(sourceDirectory, "Notes.md"), "UotanStudio.FileSystem");
 
         try
         {

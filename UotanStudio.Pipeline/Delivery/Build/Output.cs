@@ -7,7 +7,7 @@ using UotanStudio.Compress.Compressors;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.Application.Equivalence;
 using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Pipeline.Delivery;

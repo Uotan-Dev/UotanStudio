@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.NTPi;
 using UotanStudio.Firmware.VendorFirmware.NTPi.Models;
 using UotanStudio.Tests.TestInfrastructure;

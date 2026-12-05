@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Erofs.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -460,7 +460,7 @@ public sealed partial class FlashViewModel
                     await Task.Run(() =>
                     {
                         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
-                        return Firmware.Core.FormatDetector.Detect(path) is Firmware.BlockImage.Lp.LpFormatHandler;
+                        return Core.FormatDetector.Detect(path) is Firmware.BlockImage.Lp.LpFormatHandler;
                     }))
                 {
                     var partitions = await FlashSuperService.ListAsync(path, cancellation.Token);

@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

@@ -6,7 +6,7 @@ using Google.Protobuf;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.Projects;
@@ -128,7 +128,7 @@ internal static class SourceContainerMetadataService
         if (kind == ContainerKind.Super)
         {
             var metadata = MetadataReader.ReadFromImageFile(source);
-            var header = UotanStudio.Firmware.Core.FormatDetector.ReadHeader(source, 4);
+            var header = UotanStudio.Core.FormatDetector.ReadHeader(source, 4);
             return new DeliverySourceContainerSettings
             {
                 SourceName = Path.GetFileName(source),

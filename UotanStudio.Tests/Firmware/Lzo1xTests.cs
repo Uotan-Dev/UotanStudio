@@ -1,5 +1,5 @@
 using UotanStudio.Compress.Codecs.Lzo;
-using UotanStudio.Firmware.FileSystem.F2fs;
+using UotanStudio.FileSystem.F2fs;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

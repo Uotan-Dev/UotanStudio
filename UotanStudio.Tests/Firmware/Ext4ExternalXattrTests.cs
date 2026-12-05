@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Ext4.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

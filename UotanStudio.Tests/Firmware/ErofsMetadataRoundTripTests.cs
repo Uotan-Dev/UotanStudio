@@ -1,10 +1,10 @@
 using System.Text;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

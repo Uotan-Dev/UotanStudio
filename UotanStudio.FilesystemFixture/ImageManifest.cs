@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.F2fs;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.FilesystemFixture;

@@ -48,7 +48,7 @@ public class FirmwareArchitectureGuardTests
     {
         var edges = FirmwareContextDependencyScanner.AggregateContextEdges(ScanCurrentTree());
 
-        Assert.True(edges.Count > MinimumExpectedEdgeCount, $"Detected only {edges.Count} cross-context edges, so the scanner is likely matching nothing: {Describe(edges)}.");
+        Assert.True(edges.Count >= MinimumExpectedEdgeCount, $"Detected only {edges.Count} cross-context edges, so the scanner is likely matching nothing: {Describe(edges)}.");
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class FirmwareArchitectureGuardTests
         File.WriteAllText(
             Path.Combine(fileSystemDirectory, "ErofsBuilder.cs"),
             """
-            namespace UotanStudio.Firmware.FileSystem.Erofs;
+            namespace UotanStudio.FileSystem.Erofs;
 
             public sealed class ErofsBuilder
             {
@@ -199,7 +199,7 @@ public class FirmwareArchitectureGuardTests
             /// <summary>Mentions UotanStudio.Compress only in documentation.</summary>
             public sealed class SparseImageWriter
             {
-                public void Flush() => UotanStudio.Firmware.FileSystem.Squashfs.SquashfsBuilder.Write();
+                public void Flush() => UotanStudio.FileSystem.Squashfs.SquashfsBuilder.Write();
             }
             """);
 

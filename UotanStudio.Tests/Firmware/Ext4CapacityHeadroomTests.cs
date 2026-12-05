@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Ext4.Builder;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

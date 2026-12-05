@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Composition;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Mcp;
 using UotanStudio.Messages;
 using UotanStudio.Models;
@@ -74,9 +74,9 @@ public class AppSettings : IJsonOnDeserialized
     public int FirmwareParallelism
     {
         get;
-        set => field = value is >= 1 and <= UotanStudio.Firmware.Core.FirmwareParallelism.MaximumWorkers
-            ? value : UotanStudio.Firmware.Core.FirmwareParallelism.DefaultWorkers;
-    } = UotanStudio.Firmware.Core.FirmwareParallelism.DefaultWorkers;
+        set => field = value is >= 1 and <= UotanStudio.Core.FirmwareParallelism.MaximumWorkers
+            ? value : UotanStudio.Core.FirmwareParallelism.DefaultWorkers;
+    } = UotanStudio.Core.FirmwareParallelism.DefaultWorkers;
 
     /// <summary>Copies settings with independently editable collections.<para>复制设置，隔离可编辑集合。</para></summary>
     /// <returns>The copied settings instance. <para>复制出的设置实例。</para></returns>
@@ -113,7 +113,7 @@ public class AppSettings : IJsonOnDeserialized
     /// <value>True when the smallest-image search runs. <para>为真时执行最小镜像搜索。</para></value>
     [JsonPropertyName("erofsRebuildOptimization")]
     public bool ErofsRebuildOptimization { get; set; } =
-        UotanStudio.Firmware.FileSystem.Erofs.Builder.ErofsBuildDefaults.DefaultRebuildOptimization;
+        UotanStudio.FileSystem.Erofs.Builder.ErofsBuildDefaults.DefaultRebuildOptimization;
 
     /// <summary>
     /// Gets or sets the culture name of the current language, such as "en-US" or "zh-CN"; empty follows the system.

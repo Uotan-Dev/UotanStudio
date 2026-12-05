@@ -8,7 +8,7 @@ public sealed class ProjectContextService
 {
     public static ProjectContextService Instance { get; } = new();
     internal ProjectContext Core { get; } = new();
-    private ProjectContextService() => Core.Changed += () => UotanStudio.Firmware.Core.Repacking.RepackMetadata.DefaultMetadataRoot = Core.GetMetadataRoot();
+    private ProjectContextService() => Core.Changed += () => UotanStudio.Core.Repacking.RepackMetadata.DefaultMetadataRoot = Core.GetMetadataRoot();
     public string? CurrentSolutionPath => Core.CurrentSolutionPath;
     public string? SolutionName => Core.SolutionName;
     public string? RootDirectory => Core.RootDirectory;
@@ -39,10 +39,10 @@ public sealed class ProjectContextService
     /// <param name="path">The source or extraction directory to resolve.<para>要解析的源目录或解压目录。</para></param>
     /// <returns>A project-root context when an owning root exists, otherwise a local-directory context.
     /// <para>存在所属根目录时返回项目根上下文，否则返回本地目录上下文。</para></returns>
-    public UotanStudio.Firmware.Core.Repacking.RepackMetadataContext CaptureMetadataContext(string path)
+    public UotanStudio.Core.Repacking.RepackMetadataContext CaptureMetadataContext(string path)
         => GetMetadataRoot(path) is { } root
-            ? UotanStudio.Firmware.Core.Repacking.RepackMetadataContext.FromProjectRoot(root)
-            : UotanStudio.Firmware.Core.Repacking.RepackMetadataContext.LocalDirectory;
+            ? UotanStudio.Core.Repacking.RepackMetadataContext.FromProjectRoot(root)
+            : UotanStudio.Core.Repacking.RepackMetadataContext.LocalDirectory;
     public string? ResolvePath(string path) => Core.ResolvePath(path);
     public string? RelativePath(string path) => Core.RelativePath(path);
 }

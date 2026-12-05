@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Romfs;
+using UotanStudio.Core;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Romfs;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

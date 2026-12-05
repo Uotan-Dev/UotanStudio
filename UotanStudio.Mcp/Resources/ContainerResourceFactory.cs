@@ -4,11 +4,11 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.F2fs;
+using UotanStudio.Core;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
 
 namespace UotanStudio.Mcp.Resources;
 

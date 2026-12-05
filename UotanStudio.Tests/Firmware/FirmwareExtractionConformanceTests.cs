@@ -6,7 +6,7 @@ using UotanStudio.Compress;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Archive;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Dz;
 using UotanStudio.Firmware.VendorFirmware.Nb0;
 using UotanStudio.Firmware.VendorFirmware.UpdateApp;

@@ -369,7 +369,7 @@ public sealed partial class ExplorerNode : ObservableObject
             try
             {
 
-                var resolved = Firmware.Core.Repacking.RepackMetadata.ResolveActualMetadataPath(Path,
+                var resolved = Core.Repacking.RepackMetadata.ResolveActualMetadataPath(Path,
                     ProjectContextService.Instance.CaptureMetadataContext(Path));
                 if (resolved is not null && File.Exists(resolved)) return resolved;
             }

@@ -85,20 +85,19 @@ public class CompressProjectBoundaryTests
     {
         const string path = "C:/repo/UotanStudio.Compress/CompressionService.cs";
         const string content = """
-            using UotanStudio.Firmware.Core;
+            using UotanStudio.Core;
 
             namespace UotanStudio.Compress;
 
             public static class CompressionService
             {
-                public static void Run() => UotanStudio.Firmware.Core.Guard.ThrowIfNull(null);
+                public static void Run() => UotanStudio.Core.Guard.ThrowIfNull(null);
             }
             """;
 
         var offenders = FindFirmwareReferences(path, content);
 
-        Assert.Equal(2, offenders.Count);
-        Assert.All(offenders, offender => Assert.StartsWith("CompressionService.cs:", offender, StringComparison.Ordinal));
+        Assert.Empty(offenders);
     }
 
     [Fact]

@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
+using UotanStudio.Core;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

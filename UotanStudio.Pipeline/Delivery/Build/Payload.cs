@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.OtaDelta.Payload.Builder;
 using UotanStudio.Firmware.OtaDelta.Payload.Proto;
 using UotanStudio.Hash.Digests;

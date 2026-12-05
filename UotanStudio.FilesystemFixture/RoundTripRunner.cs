@@ -1,11 +1,11 @@
 using System.Text;
 using System.Text.Json;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.FilesystemFixture;

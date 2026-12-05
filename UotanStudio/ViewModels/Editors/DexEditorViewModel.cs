@@ -744,7 +744,7 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// Runs one post-processing operation with busy state, logging and status reporting.
     /// <para>以忙碌状态、日志与状态上报执行一个后处理操作。</para>
     /// </summary>
-    private async Task RunPostProcessingAsync(string label, Func<Task<UotanStudio.Firmware.Core.FirmwareOpResult>> operation)
+    private async Task RunPostProcessingAsync(string label, Func<Task<UotanStudio.Core.FirmwareOpResult>> operation)
     {
         if (string.IsNullOrWhiteSpace(FilePath))
         {

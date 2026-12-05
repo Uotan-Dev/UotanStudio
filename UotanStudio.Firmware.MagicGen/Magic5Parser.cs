@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core.Magic;
 
 namespace UotanStudio.Firmware.MagicGen;
 

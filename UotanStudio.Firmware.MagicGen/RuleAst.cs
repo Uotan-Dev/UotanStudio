@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core.Magic;
 
 namespace UotanStudio.Firmware.MagicGen;
 

@@ -1,5 +1,5 @@
 using System.Text;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend;
 

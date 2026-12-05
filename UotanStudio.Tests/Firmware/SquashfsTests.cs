@@ -2,9 +2,9 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using K4os.Compression.LZ4;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Squashfs;
+using UotanStudio.Core;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Squashfs;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

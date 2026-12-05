@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using UotanStudio.Compress.Codecs.Zstd;
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core.Magic;
 using UotanStudio.Firmware.MagicGen;
 using UotanStudio.Hash.Digests;
 
@@ -50,7 +50,7 @@ var corpusDir = positional.Length > 0
     : Path.Combine(repoRoot, "UotanStudio.Firmware.MagicGen", "corpus");
 var outputCs = positional.Length > 1
     ? positional[1]
-    : Path.Combine(repoRoot, "UotanStudio.Firmware", "Core", "Magic", "Generated", "CompiledMagicData.g.cs");
+    : Path.Combine(repoRoot, "UotanStudio.Core", "Core", "Magic", "Generated", "CompiledMagicData.g.cs");
 var blobDirectory = outputOverride is not null
     ? Path.GetFullPath(outputOverride)
     : Path.Combine(repoRoot, "UotanStudio.Assets", "Assets", "firmware", "magic");
@@ -116,7 +116,7 @@ sb.AppendLine("// The rule table frame is hosted by UotanStudio.Assets as the fi
 sb.AppendLine();
 sb.AppendLine("#nullable enable");
 sb.AppendLine();
-sb.AppendLine("namespace UotanStudio.Firmware.Core.Magic.Generated;");
+sb.AppendLine("namespace UotanStudio.Core.Magic.Generated;");
 sb.AppendLine();
 sb.AppendLine("/// <summary>Metadata for the generated compiled magic rule table. <para>生成器产出的编译型规则表元数据。</para></summary>");
 sb.AppendLine("internal static partial class CompiledMagicData");

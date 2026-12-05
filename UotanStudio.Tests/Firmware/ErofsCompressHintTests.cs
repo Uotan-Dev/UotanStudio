@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

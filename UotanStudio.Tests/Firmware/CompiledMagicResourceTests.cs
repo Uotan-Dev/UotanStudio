@@ -1,6 +1,6 @@
 using UotanStudio.Assets;
-using UotanStudio.Firmware.Core.Magic;
-using UotanStudio.Firmware.Core.Magic.Generated;
+using UotanStudio.Core.Magic;
+using UotanStudio.Core.Magic.Generated;
 using UotanStudio.Hash.Digests;
 using Xunit;
 

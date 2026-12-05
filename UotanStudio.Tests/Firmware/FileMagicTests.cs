@@ -1,5 +1,5 @@
 using System.Text;
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core.Magic;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

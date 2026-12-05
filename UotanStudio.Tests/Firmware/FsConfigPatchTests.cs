@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Metadata;
 using UotanStudio.Firmware.Patching;
 using Xunit;
 

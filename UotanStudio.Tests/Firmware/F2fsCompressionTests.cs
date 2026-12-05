@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Codecs.Zstd;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.F2fs.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

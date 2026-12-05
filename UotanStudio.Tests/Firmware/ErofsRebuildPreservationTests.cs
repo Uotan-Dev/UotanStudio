@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Models.Inodes;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -35,7 +35,7 @@ public class ErofsRebuildPreservationTests
         Assert.True(captured.SourceInodes is { Count: > 0 });
         Assert.All(captured.SourceInodes!.Values, inode => Assert.False(string.IsNullOrEmpty(inode.SourcePath)));
 
-        var document = new UotanStudio.Firmware.FileSystem.Metadata.ErofsRebuildParameters();
+        var document = new UotanStudio.FileSystem.Metadata.ErofsRebuildParameters();
         SetInodes(document, captured);
         var restored = Restore(document);
 
@@ -58,8 +58,8 @@ public class ErofsRebuildPreservationTests
     [Fact]
     public void Restore_LegacyDocumentWithoutPaths_FallsBackToNidTable()
     {
-        var document = new UotanStudio.Firmware.FileSystem.Metadata.ErofsRebuildParameters();
-        document.Inodes.Add(new UotanStudio.Firmware.FileSystem.Metadata.ErofsRebuildInode
+        var document = new UotanStudio.FileSystem.Metadata.ErofsRebuildParameters();
+        document.Inodes.Add(new UotanStudio.FileSystem.Metadata.ErofsRebuildInode
         {
             Nid = 7,
             Compressed = true,
@@ -110,11 +110,11 @@ public class ErofsRebuildPreservationTests
         }
     }
 
-    private static void SetInodes(UotanStudio.Firmware.FileSystem.Metadata.ErofsRebuildParameters document, ErofsOptions captured)
+    private static void SetInodes(UotanStudio.FileSystem.Metadata.ErofsRebuildParameters document, ErofsOptions captured)
     {
         foreach (var inode in captured.SourceInodes!.OrderBy(pair => pair.Key))
         {
-            document.Inodes.Add(new UotanStudio.Firmware.FileSystem.Metadata.ErofsRebuildInode
+            document.Inodes.Add(new UotanStudio.FileSystem.Metadata.ErofsRebuildInode
             {
                 Nid = inode.Key,
                 Path = inode.Value.SourcePath,
@@ -130,7 +130,7 @@ public class ErofsRebuildPreservationTests
         }
     }
 
-    private static ErofsOptions Restore(UotanStudio.Firmware.FileSystem.Metadata.ErofsRebuildParameters document)
+    private static ErofsOptions Restore(UotanStudio.FileSystem.Metadata.ErofsRebuildParameters document)
     {
         var method = typeof(ErofsRebuildMetadata)
             .GetMethod("Restore", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

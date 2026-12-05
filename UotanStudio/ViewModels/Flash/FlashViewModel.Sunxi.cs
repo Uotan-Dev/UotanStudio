@@ -308,7 +308,7 @@ public sealed partial class FlashViewModel
         return await Task.Run(() =>
         {
             Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
-            return Firmware.Core.FormatDetector.Detect(path) is
+            return Core.FormatDetector.Detect(path) is
                 Firmware.VendorFirmware.Allwinner.CardImage.SunxiCardImageFormatHandler;
         }, cancellationToken).ConfigureAwait(false);
     }

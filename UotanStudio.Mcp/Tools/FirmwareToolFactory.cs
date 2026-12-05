@@ -5,7 +5,7 @@ using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BlockImage.Gpt;
 using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Mcp.Tools;
 

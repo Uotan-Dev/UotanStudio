@@ -248,7 +248,7 @@ public sealed partial class FlashViewModel
     private static (string? ProblemKey, string Summary) InspectRkLoader(string path)
     {
         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
-        if (Firmware.Core.FormatDetector.Detect(path) is not { } handler ||
+        if (Core.FormatDetector.Detect(path) is not { } handler ||
             !handler.FormatName.Equals(LoaderFormatName, StringComparison.Ordinal))
         {
             return ("Flash_RkLoaderNotLoader", string.Empty);

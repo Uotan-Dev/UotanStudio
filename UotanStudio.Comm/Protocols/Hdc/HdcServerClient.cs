@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Firmware.Core.Text;
+using UotanStudio.Core.Text;
 using ZLinq;
 
 namespace UotanStudio.Comm.Protocols.Hdc;

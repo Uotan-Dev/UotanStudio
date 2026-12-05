@@ -1,5 +1,5 @@
 using System.Runtime.ExceptionServices;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

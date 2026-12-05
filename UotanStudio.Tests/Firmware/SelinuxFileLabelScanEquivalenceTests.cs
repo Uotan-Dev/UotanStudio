@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

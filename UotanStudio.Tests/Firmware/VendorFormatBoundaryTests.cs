@@ -403,7 +403,7 @@ public sealed class VendorFormatBoundaryTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => new SelinuxSwitchService().CreatePlan(path, SelinuxSwitchMode.Permissive));
     }
 
-    private async Task<UotanStudio.Firmware.Core.FirmwareOpResult> ReadSonyMetadataAsync(
+    private async Task<UotanStudio.Core.FirmwareOpResult> ReadSonyMetadataAsync(
         string fileName,
         byte[] bytes)
     {

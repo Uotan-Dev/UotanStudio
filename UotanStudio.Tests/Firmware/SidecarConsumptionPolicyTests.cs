@@ -3,11 +3,11 @@ using System.Text.Json.Nodes;
 using UotanStudio.Firmware.Archive;
 using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.Archive.Writing;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Ext4.Builder;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Native;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Native;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

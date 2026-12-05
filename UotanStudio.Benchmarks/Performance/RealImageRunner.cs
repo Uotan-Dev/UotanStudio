@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using UotanStudio.Benchmarks.Infrastructure;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
+using UotanStudio.Core;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Benchmarks.Performance;

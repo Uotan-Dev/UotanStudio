@@ -3,9 +3,9 @@ using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Jobs;
 using UotanStudio.Benchmarks.Infrastructure;
 using UotanStudio.Benchmarks.Inputs;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Parser;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

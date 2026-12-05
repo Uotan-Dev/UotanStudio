@@ -42,7 +42,7 @@
 `firmware/magic` 的帧由 `UotanStudio.Firmware.MagicGen` 产出并随版本库保存；帧缺失或需要更新时按固定顺序执行：
 
 1. 先跑 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 产出缓存与合并清单；MagicGen 依赖本工程可构建，缓存缺失时 csproj 的 `ValidateBundledAssets` 会先失败。
-2. 运行 MagicGen 重生成规则表：它把 `CompiledMagicData.zst` 写进版本库的 `UotanStudio.Assets/Assets/firmware/magic`，并把 `CompiledMagicData.g.cs` 写进固件库；`--output <dir>` 可改帧的目标目录，`--dry-run` 只打印解析结果。
+2. 运行 MagicGen 重生成规则表：它把 `CompiledMagicData.zst` 写进版本库的 `UotanStudio.Assets/Assets/firmware/magic`，并把 `CompiledMagicData.g.cs` 写进 `UotanStudio.Core` 项目；`--output <dir>` 可改帧的目标目录，`--dry-run` 只打印解析结果。
 3. 跑 `dotnet run tools/compress-embedded-assets.cs` 把本地片段里 `firmware/magic` 行的长度与 SHA-256 更新为新帧的值（该脚本只索引生成帧，不重新压缩）。
 4. 再跑 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 刷新缓存清单，然后构建与测试。
 

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using UotanStudio.Compress.Zip;
-using UotanStudio.Firmware.Core.IO;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Http;
 

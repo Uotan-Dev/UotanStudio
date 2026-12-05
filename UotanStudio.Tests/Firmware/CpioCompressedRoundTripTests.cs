@@ -2,7 +2,7 @@ using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Firmware.Archive;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core.Repacking;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

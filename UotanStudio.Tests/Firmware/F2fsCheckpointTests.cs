@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.F2fs.Models;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

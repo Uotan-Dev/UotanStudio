@@ -1,8 +1,8 @@
 using System.Text.Json;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Firmware.Patching;
 using UotanStudio.Firmware.VendorFirmware.Workflow;
 using Xunit;

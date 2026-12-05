@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Rockchip;
 using UotanStudio.Hash.RockchipCrc32;
 using UotanStudio.Services.Workspace.Documents;

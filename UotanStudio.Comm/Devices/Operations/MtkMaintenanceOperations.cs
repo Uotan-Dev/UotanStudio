@@ -1,7 +1,7 @@
 using System.Buffers;
 using UotanStudio.Comm.Protocols.Common;
 using UotanStudio.Comm.Protocols.Mtk;
-using UotanStudio.Firmware.Core.Streams;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.VendorFirmware.MediaTek;
 using UotanStudio.Hash.Digests;
 

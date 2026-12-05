@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
-using UotanStudio.Firmware.FileSystem;
-using UotanStudio.Firmware.FileSystem.F2fs;
+using UotanStudio.FileSystem;
+using UotanStudio.FileSystem.F2fs;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -167,12 +167,12 @@ public class F2fsTests
             File.WriteAllBytes(Path.Combine(root, "b.bin"), new byte[8192]);
             var collector = new ProgressCollector();
 
-            var result = await ((UotanStudio.Firmware.Core.IWritableFormatHandler)new F2fsFormatHandler())
+            var result = await ((UotanStudio.Core.IWritableFormatHandler)new F2fsFormatHandler())
                 .PackAsync(root, imagePath, collector, TestContext.Current.CancellationToken);
 
             Assert.True(result.Success);
             Assert.NotEmpty(collector.Frames);
-            Assert.All(collector.Frames, frame => Assert.Equal(UotanStudio.Firmware.Core.FileSystemWorkStage.BuildingImage, frame.Stage));
+            Assert.All(collector.Frames, frame => Assert.Equal(UotanStudio.Core.FileSystemWorkStage.BuildingImage, frame.Stage));
             var processed = collector.Frames.Select(static frame => frame.Processed).ToArray();
             Assert.Equal(2, processed.Length);
             Assert.Equal(processed.OrderBy(static value => value).ToArray(), processed);
@@ -187,13 +187,13 @@ public class F2fsTests
         }
     }
 
-    private sealed class ProgressCollector : IProgress<UotanStudio.Firmware.Core.FileSystemByteProgress>
+    private sealed class ProgressCollector : IProgress<UotanStudio.Core.FileSystemByteProgress>
     {
-        private readonly List<UotanStudio.Firmware.Core.FileSystemByteProgress> _frames = [];
+        private readonly List<UotanStudio.Core.FileSystemByteProgress> _frames = [];
 
-        public IReadOnlyList<UotanStudio.Firmware.Core.FileSystemByteProgress> Frames => _frames;
+        public IReadOnlyList<UotanStudio.Core.FileSystemByteProgress> Frames => _frames;
 
-        public void Report(UotanStudio.Firmware.Core.FileSystemByteProgress value)
+        public void Report(UotanStudio.Core.FileSystemByteProgress value)
         {
             lock (_frames) _frames.Add(value);
         }

@@ -14,7 +14,7 @@ public static class FirmwareContextDependencyScanner
 
     private static readonly Regex ContextReferencePattern = new(@"BoundedContexts\.([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant);
     private static readonly Regex RegionReferencePattern = new(@"UotanStudio\.Firmware\.(Application|Core|Infrastructure)\b", RegexOptions.CultureInvariant);
-    private static readonly Regex FlatReferencePattern = new(@"UotanStudio\.Firmware\.(?!BoundedContexts\b)([A-Za-z_][A-Za-z0-9_]*)\b", RegexOptions.CultureInvariant);
+    private static readonly Regex FlatReferencePattern = new(@"(?:UotanStudio\.Firmware\.|UotanStudio\.)(?!Firmware\b|BoundedContexts\b)([A-Za-z_][A-Za-z0-9_]*)\b", RegexOptions.CultureInvariant);
     private static readonly Regex NamespaceDeclarationPattern = new(@"^(?:internal\s+)?(?:public\s+)?(?:file-scoped\s+)?(?:static\s+)?(?:partial\s+)?namespace\s", RegexOptions.CultureInvariant);
 
     /// <summary>
@@ -144,9 +144,9 @@ public static class FirmwareContextDependencyScanner
     /// <summary>
     /// Extracts every dependency edge written in a single source file, ignoring documentation comments and the file's own
     /// namespace declaration. When <paramref name="knownContextNames"/> is provided, flat references such as
-    /// <c>UotanStudio.Firmware.FileSystem</c> count as context edges only for those names.
+    /// <c>UotanStudio.FileSystem</c> count as context edges only for those names.
     /// <para>提取单个源文件中写出的所有依赖边，忽略文档注释与文件自身的 namespace 声明。提供
-    /// <paramref name="knownContextNames"/> 时，<c>UotanStudio.Firmware.FileSystem</c> 之类的扁平引用只有命中已知上下文名才计为上下文边。</para>
+    /// <paramref name="knownContextNames"/> 时，<c>UotanStudio.FileSystem</c> 之类的扁平引用只有命中已知上下文名才计为上下文边。</para>
     /// </summary>
     /// <param name="path">Path of the source file, used to attribute the edge source.</param>
     /// <param name="content">Full text of the source file.</param>

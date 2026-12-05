@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.Tests.TestInfrastructure;
 using UotanStudio.UiAbstractions;

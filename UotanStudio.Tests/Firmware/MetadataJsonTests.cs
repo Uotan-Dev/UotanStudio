@@ -3,18 +3,18 @@ using System.Text.Json.Nodes;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Builder;
-using UotanStudio.Firmware.FileSystem.Erofs.Models;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Ext4.Builder;
-using UotanStudio.Firmware.FileSystem.Metadata;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.FileSystem.Metadata;
+using UotanStudio.FileSystem.Rebuilding;
 using Xunit;
-using F2fsFormatHandler = UotanStudio.Firmware.FileSystem.F2fs.F2fsFormatHandler;
+using F2fsFormatHandler = UotanStudio.FileSystem.F2fs.F2fsFormatHandler;
 
 namespace UotanStudio.Tests.Firmware;
 
@@ -224,7 +224,7 @@ public sealed class MetadataJsonTests : IDisposable
         var result = await new F2fsFormatHandler().PackAsync(extracted, output, Token);
 
         Assert.True(result.Success, result.Summary);
-        using var parser = new UotanStudio.Firmware.FileSystem.F2fs.F2fsParser(output);
+        using var parser = new UotanStudio.FileSystem.F2fs.F2fsParser(output);
         var entries = parser.ListEntriesWithRoot().ToDictionary(entry => entry.Path, StringComparer.Ordinal);
         var data = entries["data"];
         Assert.Equal(9000u, data.Uid);
@@ -379,8 +379,8 @@ public sealed class MetadataJsonTests : IDisposable
                 break;
             default:
                 new F2fsFormatHandler();
-                UotanStudio.Firmware.FileSystem.F2fs.F2fsBuilder.Build(source, image,
-                    new UotanStudio.Firmware.FileSystem.F2fs.F2fsOptions { FsConfigPath = cfg, FileContextsPath = ctx });
+                UotanStudio.FileSystem.F2fs.F2fsBuilder.Build(source, image,
+                    new UotanStudio.FileSystem.F2fs.F2fsOptions { FsConfigPath = cfg, FileContextsPath = ctx });
                 handler = new F2fsFormatHandler();
                 break;
         }
@@ -395,7 +395,7 @@ public sealed class MetadataJsonTests : IDisposable
         {
             case "EXT4": using (var parser = new Ext4Parser(image)) parser.ReadFile(path, output); break;
             case "EROFS": using (var parser = new ErofsParser(image)) parser.ReadFile(path, output); break;
-            default: using (var parser = new UotanStudio.Firmware.FileSystem.F2fs.F2fsParser(image)) parser.ReadFile(path, output); break;
+            default: using (var parser = new UotanStudio.FileSystem.F2fs.F2fsParser(image)) parser.ReadFile(path, output); break;
         }
         output.Position = 0;
         return new StreamReader(output).ReadToEnd();

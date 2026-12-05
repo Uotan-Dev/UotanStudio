@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Metadata;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Metadata;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

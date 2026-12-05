@@ -543,7 +543,7 @@ internal sealed class SunxiPartitionSource : IDisposable
                 $"The payload of partition '{name}' escapes the card image.");
         }
 
-        var range = new UotanStudio.Firmware.Core.Streams.BoundedReadStream(container, offset, length,
+        var range = new UotanStudio.Core.Streams.BoundedReadStream(container, offset, length,
             leaveOpen: true);
         return new SunxiPartitionSource(range, range, length);
     }

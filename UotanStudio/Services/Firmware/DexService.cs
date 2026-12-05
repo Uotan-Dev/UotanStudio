@@ -36,14 +36,14 @@ public sealed class DexService
     /// </param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary carries the file description. <para>操作结果，摘要为文件描述。</para></returns>
-    public Task<UotanStudio.Firmware.Core.FirmwareOpResult> ParseDexAsync(string path, string? entryName = null, CancellationToken ct = default)
+    public Task<UotanStudio.Core.FirmwareOpResult> ParseDexAsync(string path, string? entryName = null, CancellationToken ct = default)
     {
         try
         {
             ct.ThrowIfCancellationRequested();
             var dex = LoadDex(path, entryName);
             var summary = dex.Describe();
-            return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Ok(summary));
+            return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Ok(summary));
         }
         catch (OperationCanceledException)
         {
@@ -51,7 +51,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message));
+            return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Fail(ex.Message));
         }
     }
 
@@ -66,7 +66,7 @@ public sealed class DexService
     /// <param name="entryName">The container DEX entry name; empty picks the first DEX entry, ignored for plain files. <para>容器内 DEX 条目名；为空时取第一个 DEX 条目，非容器路径忽略。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary names the written file. <para>操作结果，摘要指明写出的文件。</para></returns>
-    public async Task<UotanStudio.Firmware.Core.FirmwareOpResult> DisassembleDexAsync(string path, string? outputDirectory, string? entryName = null, CancellationToken ct = default)
+    public async Task<UotanStudio.Core.FirmwareOpResult> DisassembleDexAsync(string path, string? outputDirectory, string? entryName = null, CancellationToken ct = default)
     {
         try
         {
@@ -85,7 +85,7 @@ public sealed class DexService
             await File.WriteAllTextAsync(smaliPath, smali, Encoding.UTF8, ct).ConfigureAwait(false);
 
             var summary = $"Disassembled DEX to {smaliPath} ({Encoding.UTF8.GetByteCount(smali)} bytes)";
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Ok(summary, [smaliPath]);
+            return UotanStudio.Core.FirmwareOpResult.Ok(summary, [smaliPath]);
         }
         catch (OperationCanceledException)
         {
@@ -93,7 +93,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class DexService
     /// <param name="ct">Cancellation token.<para>取消令牌。</para></param>
     /// <returns>Operation result whose summary names the written path.
     /// <para>操作结果，摘要指明写出路径。</para></returns>
-    public Task<UotanStudio.Firmware.Core.FirmwareOpResult> RebuildDexAsync(string path, string outputPath, string? entryName = null, CancellationToken ct = default)
+    public Task<UotanStudio.Core.FirmwareOpResult> RebuildDexAsync(string path, string outputPath, string? entryName = null, CancellationToken ct = default)
     {
         try
         {
@@ -115,13 +115,13 @@ public sealed class DexService
             {
                 var containerEntry = ResolveEntryName(path, entryName);
                 JarDexContainer.WriteBack(path, containerEntry, LoadDex(path, containerEntry).ToArray(), ct);
-                return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Ok(
+                return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Ok(
                     $"Rebuilt {containerEntry} written back to {path}", [path]));
             }
 
             var dex = DexFile.Load(path);
             dex.Write(outputPath);
-            return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Ok($"Rebuilt DEX written to {outputPath}", [outputPath]));
+            return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Ok($"Rebuilt DEX written to {outputPath}", [outputPath]));
         }
         catch (OperationCanceledException)
         {
@@ -129,7 +129,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message));
+            return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Fail(ex.Message));
         }
     }
 
@@ -143,7 +143,7 @@ public sealed class DexService
     /// <param name="options">Decompilation options; <see langword="null"/> uses the defaults. <para>反编译选项；空值使用默认设置。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary names the output path and byte count. <para>操作结果，摘要给出输出路径与字节数。</para></returns>
-    public async Task<UotanStudio.Firmware.Core.FirmwareOpResult> DecompileDexAsync(string path, string? outputPath, string? entryName = null, DecompileOptions? options = null, CancellationToken ct = default)
+    public async Task<UotanStudio.Core.FirmwareOpResult> DecompileDexAsync(string path, string? outputPath, string? entryName = null, DecompileOptions? options = null, CancellationToken ct = default)
     {
         try
         {
@@ -163,7 +163,7 @@ public sealed class DexService
             await File.WriteAllTextAsync(outputPath, java, Encoding.UTF8, ct).ConfigureAwait(false);
 
             var summary = $"Decompiled DEX to {outputPath} ({Encoding.UTF8.GetByteCount(java)} bytes)";
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Ok(summary, [outputPath]);
+            return UotanStudio.Core.FirmwareOpResult.Ok(summary, [outputPath]);
         }
         catch (OperationCanceledException)
         {
@@ -171,7 +171,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
         }
     }
 
@@ -191,7 +191,7 @@ public sealed class DexService
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary reports part count, class count and the re-signing reminder; the entry list names every written file.
     /// <para>操作结果，摘要报告分区数、类数与重签提醒；条目列表列出全部写出文件。</para></returns>
-    public async Task<UotanStudio.Firmware.Core.FirmwareOpResult> RepartitionDexAsync(string path, string? outputPath, CancellationToken ct = default)
+    public async Task<UotanStudio.Core.FirmwareOpResult> RepartitionDexAsync(string path, string? outputPath, CancellationToken ct = default)
     {
         try
         {
@@ -202,12 +202,12 @@ public sealed class DexService
             {
                 if (string.IsNullOrWhiteSpace(outputPath) || string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
                 {
-                    return UotanStudio.Firmware.Core.FirmwareOpResult.Fail("Repartition output must be a new container path different from the input. 重新分配输出必须是不同于输入的新容器路径。");
+                    return UotanStudio.Core.FirmwareOpResult.Fail("Repartition output must be a new container path different from the input. 重新分配输出必须是不同于输入的新容器路径。");
                 }
                 var dexEntryNames = JarDexContainer.ListDexEntries(path);
                 if (dexEntryNames.Count == 0)
                 {
-                    return UotanStudio.Firmware.Core.FirmwareOpResult.Fail("The container has no classes*.dex entry. 容器内没有 classes*.dex 条目。");
+                    return UotanStudio.Core.FirmwareOpResult.Fail("The container has no classes*.dex entry. 容器内没有 classes*.dex 条目。");
                 }
                 var sourceBytes = dexEntryNames
                     .Select(name => JarDexContainer.LoadEntry(path, name, ct))
@@ -251,7 +251,7 @@ public sealed class DexService
                 + "The rewrite dropped v1 signature entries and the APK Signing Block; re-sign the output before installing. "
                 + $"Legacy-device main-dex lists are not computed. 已重新分配为 {parts.Count} 个 dex 分区，共 {classCount} 个类。"
                 + "重写已剥离 v1 签名条目与 APK 签名块，安装前请重新签名。旧设备的 main-dex 列表不会被计算。";
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Ok(summary, written);
+            return UotanStudio.Core.FirmwareOpResult.Ok(summary, written);
         }
         catch (OperationCanceledException)
         {
@@ -259,7 +259,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
         }
     }
 
@@ -278,7 +278,7 @@ public sealed class DexService
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary names the output path and byte shrink.
     /// <para>操作结果，摘要给出输出路径与缩小量。</para></returns>
-    public async Task<UotanStudio.Firmware.Core.FirmwareOpResult> StripDebugInfoAsync(string path, string outputPath, string? entryName = null, bool clearSourceFile = true, CancellationToken ct = default)
+    public async Task<UotanStudio.Core.FirmwareOpResult> StripDebugInfoAsync(string path, string outputPath, string? entryName = null, bool clearSourceFile = true, CancellationToken ct = default)
     {
         try
         {
@@ -291,7 +291,7 @@ public sealed class DexService
                 + (clearSourceFile ? " (class source file names cleared)" : string.Empty)
                 + $" 调试信息已剥离：{original.Length} → {rebuilt.Length} 字节，已写入 {outputPath}"
                 + (clearSourceFile ? "（类源文件名已清除）" : string.Empty);
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Ok(summary, [outputPath]);
+            return UotanStudio.Core.FirmwareOpResult.Ok(summary, [outputPath]);
         }
         catch (OperationCanceledException)
         {
@@ -299,7 +299,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
         }
     }
 
@@ -315,7 +315,7 @@ public sealed class DexService
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary lists the repair actions.
     /// <para>操作结果，摘要列出修复动作。</para></returns>
-    public async Task<UotanStudio.Firmware.Core.FirmwareOpResult> RepairDexAsync(string path, string outputPath, string? entryName = null, CancellationToken ct = default)
+    public async Task<UotanStudio.Core.FirmwareOpResult> RepairDexAsync(string path, string outputPath, string? entryName = null, CancellationToken ct = default)
     {
         try
         {
@@ -329,7 +329,7 @@ public sealed class DexService
             if (report.SignatureMismatched) actions.Add("SHA-1 signature recomputed (mismatched) / SHA-1 签名不一致已重算");
             if (report.TruncatedTrailingBytes) actions.Add($"{report.TruncatedByteCount} trailing bytes cut / 切除 {report.TruncatedByteCount} 字节尾部");
             if (actions.Count == 0) actions.Add("image parsed cleanly; tables, signature and checksum rebuilt / 镜像解析正常；表、签名与校验和已重建");
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Ok(
+            return UotanStudio.Core.FirmwareOpResult.Ok(
                 $"Repaired DEX written to {outputPath}: {string.Join("; ", actions)} 已修复并写入 {outputPath}：{string.Join("；", actions)}",
                 [outputPath]);
         }
@@ -339,7 +339,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
         }
     }
 
@@ -363,7 +363,7 @@ public sealed class DexService
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary carries counters and the mapping text.
     /// <para>操作结果，摘要含计数与 mapping 文本。</para></returns>
-    public async Task<UotanStudio.Firmware.Core.FirmwareOpResult> DeobfuscateDexAsync(
+    public async Task<UotanStudio.Core.FirmwareOpResult> DeobfuscateDexAsync(
         string path, string outputPath, string? entryName, IReadOnlyList<string> rules, bool decryptStrings, CancellationToken ct = default)
     {
         try
@@ -402,7 +402,7 @@ public sealed class DexService
                 return string.Join("\n", lines) + $"\nwritten to {outputPath} ({rebuilt.Length} bytes) 已写入 {outputPath}（{rebuilt.Length} 字节）";
             }, ct).ConfigureAwait(false);
             await WriteDexBytesAsync(path, outputPath, entryName, rebuilt, ct).ConfigureAwait(false);
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Ok(summary, [outputPath]);
+            return UotanStudio.Core.FirmwareOpResult.Ok(summary, [outputPath]);
         }
         catch (OperationCanceledException)
         {
@@ -410,7 +410,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
         }
     }
 
@@ -471,14 +471,14 @@ public sealed class DexService
     /// <param name="options">Signing options; <see langword="null"/> uses the defaults. <para>签名选项；空值使用默认设置。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>Operation result whose summary names the signed output path. <para>操作结果，摘要指明签名输出路径。</para></returns>
-    public Task<UotanStudio.Firmware.Core.FirmwareOpResult> SignJarAsync(
+    public Task<UotanStudio.Core.FirmwareOpResult> SignJarAsync(
         string inputPath, string outputPath, string keyPath, string certPath, ApkSigningOptions? options = null, CancellationToken ct = default)
     {
         try
         {
             ct.ThrowIfCancellationRequested();
             ApkSigner.Sign(inputPath, outputPath, ApkSignerKeyMaterial.Load(keyPath, null, certPath, null), options, ct);
-            return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Ok($"Signed JAR written to {outputPath}", [outputPath]));
+            return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Ok($"Signed JAR written to {outputPath}", [outputPath]));
         }
         catch (OperationCanceledException)
         {
@@ -486,7 +486,7 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return Task.FromResult(UotanStudio.Firmware.Core.FirmwareOpResult.Fail(ex.Message));
+            return Task.FromResult(UotanStudio.Core.FirmwareOpResult.Fail(ex.Message));
         }
     }
 

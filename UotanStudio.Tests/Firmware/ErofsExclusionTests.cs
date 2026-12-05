@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.FileSystem.Erofs;
-using UotanStudio.Firmware.FileSystem.Erofs.Parser;
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

@@ -1,10 +1,10 @@
 using System.IO.Compression;
 using System.Text;
 using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.Core.Streams;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Ext4.Builder;
-using UotanStudio.Firmware.FileSystem.Fat;
+using UotanStudio.Core.Streams;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.FileSystem.Fat;
 using UotanStudio.Services.Flash;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

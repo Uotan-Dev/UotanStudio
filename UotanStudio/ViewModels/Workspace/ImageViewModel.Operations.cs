@@ -1,13 +1,13 @@
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
-using UotanStudio.Firmware.Core.Repacking;
-using UotanStudio.Firmware.FileSystem.Erofs;
+using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem.Erofs;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Projects;
 using UotanStudio.Services.Ui;
-using FormatDetector = UotanStudio.Firmware.Core.FormatDetector;
+using FormatDetector = UotanStudio.Core.FormatDetector;
 
 namespace UotanStudio.ViewModels.Workspace;
 
@@ -255,7 +255,7 @@ internal partial class ImageViewModel
     {
         paths.ValidateExtraction();
         var targetDirectory = ResolveUnpackTargetDirectory(paths);
-        using var metadataScope = Firmware.Core.Repacking.RepackMetadata.UseContext(
+        using var metadataScope = Core.Repacking.RepackMetadata.UseContext(
             ProjectContextService.Instance.CaptureMetadataContext(targetDirectory));
         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
         var format = ImageInputService.ParseFormatLabel(entry.Format);
@@ -290,7 +290,7 @@ internal partial class ImageViewModel
                 byteProgress: byteProgress, erofsExtraDevicePaths: erofsDevices, cancellationToken: cancellationToken),
             _ => await Task.Run(async () =>
             {
-                var options = new Firmware.Core.UnpackOptions { FileSystemProgress = byteProgress };
+                var options = new Core.UnpackOptions { FileSystemProgress = byteProgress };
                 if (itemProgress is not null) options.Progress = new FirmwareItemProgress(itemProgress);
                 var unpacked = await handler.UnpackAsync(paths.Source, targetDirectory, options, cancellationToken);
                 return FirmwareOperationResult.From(unpacked);

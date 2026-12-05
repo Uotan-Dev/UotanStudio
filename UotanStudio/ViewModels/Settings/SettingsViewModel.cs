@@ -702,10 +702,10 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         get => _appSettings.FirmwareParallelism;
         set
         {
-            var workers = Math.Clamp(value, 1, Firmware.Core.FirmwareParallelism.MaximumWorkers);
+            var workers = Math.Clamp(value, 1, Core.FirmwareParallelism.MaximumWorkers);
             if (_appSettings.FirmwareParallelism == workers) return;
             _appSettings.FirmwareParallelism = workers;
-            Firmware.Core.FirmwareParallelism.Workers = workers;
+            Core.FirmwareParallelism.Workers = workers;
             OnPropertyChanged();
             DebouncedSaveSettings();
         }
@@ -774,7 +774,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         {
             if (SetProperty(ref field, value))
             {
-                Firmware.FileSystem.Erofs.Builder.ErofsBuildDefaults.RebuildOptimization = value;
+                FileSystem.Erofs.Builder.ErofsBuildDefaults.RebuildOptimization = value;
                 DebouncedSaveSettings();
             }
         }
@@ -1021,8 +1021,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         _loading = true;
         try
         {
-            Firmware.Core.FirmwareParallelism.Workers = settings.FirmwareParallelism;
-            Firmware.FileSystem.Erofs.Builder.ErofsBuildDefaults.RebuildOptimization = settings.ErofsRebuildOptimization;
+            Core.FirmwareParallelism.Workers = settings.FirmwareParallelism;
+            FileSystem.Erofs.Builder.ErofsBuildDefaults.RebuildOptimization = settings.ErofsRebuildOptimization;
 
             ErofsRebuildOptimization = settings.ErofsRebuildOptimization;
             SelectedLanguage = string.IsNullOrEmpty(settings.CultureName)

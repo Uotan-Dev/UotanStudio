@@ -1,6 +1,6 @@
 using System.Text;
 using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

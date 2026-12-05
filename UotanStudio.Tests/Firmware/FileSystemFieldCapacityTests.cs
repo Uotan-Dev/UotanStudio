@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.FileSystem.Ext4;
-using UotanStudio.Firmware.FileSystem.Ext4.Builder;
-using UotanStudio.Firmware.FileSystem.Ext4.Models;
-using UotanStudio.Firmware.FileSystem.F2fs;
-using UotanStudio.Firmware.FileSystem.F2fs.Models;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.FileSystem.Ext4.Models;
+using UotanStudio.FileSystem.F2fs;
+using UotanStudio.FileSystem.F2fs.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -6,8 +6,8 @@ using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage;
 using UotanStudio.Firmware.BootSecurity.BootImage.Formats;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Repacking;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

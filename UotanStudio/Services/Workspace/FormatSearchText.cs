@@ -50,7 +50,7 @@ internal static class FormatSearchText
         byte[] header;
         try
         {
-            header = UotanStudio.Firmware.Core.FormatDetector.ReadHeader(path, ArscHeaderLength);
+            header = UotanStudio.Core.FormatDetector.ReadHeader(path, ArscHeaderLength);
         }
         catch
         {

@@ -1,5 +1,5 @@
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 using UotanStudio.Firmware.DeviceTree.Dt;
 using Xunit;
 

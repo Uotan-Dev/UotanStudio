@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using UotanStudio.Firmware.Core;
+using UotanStudio.Core;
 
 namespace UotanStudio.Mcp.Tools;
 

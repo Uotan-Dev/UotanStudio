@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.FileSystem.Rebuilding;
+using UotanStudio.FileSystem.Rebuilding;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
