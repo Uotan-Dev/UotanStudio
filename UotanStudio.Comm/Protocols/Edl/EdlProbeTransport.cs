@@ -142,10 +142,9 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
             {
                 break;
             }
-            var canWake = !wakeSent && !_wakeAttempted && !pendingDocument && HasNoProtocolEvidence(buffered);
-            var canProbe = !nopSent && !readPendingAfterWake && !pendingDocument
-                && AcceptsFirehoseProbe(buffered)
-                && (nopAllowed || HasFirehoseDocumentEvidence(buffered));
+            var canWake = MayWriteSaharaWake(buffered, wakeSent, pendingDocument);
+            var canProbe = MayWriteFirehoseProbe(buffered, nopSent, readPendingAfterWake, pendingDocument,
+                nopAllowed);
 
             var remaining = (int)Math.Max(1, MaximumProbeMilliseconds - elapsed);
             var chunk = Math.Min(ProbeReadChunkBytes, MaximumProbeBytes - _length);
@@ -302,6 +301,64 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
         _length += bytes.Length;
         _bufferedAtMilliseconds = Environment.TickCount64;
     }
+
+    /// <summary>
+    /// Protocol-decision boundary: reports whether the probe may still write one Sahara RESET_STATE_MACHINE
+    /// packet. The decision uses only the buffered evidence and the once-per-session wake flags; the packet
+    /// and its timeout are unchanged.
+    /// <para>协议决策边界：报告探测是否仍可写入一条 Sahara RESET_STATE_MACHINE 数据包。判定只依据缓冲证据与
+    /// 每会话一次的唤醒标志；数据包与超时保持不变。</para>
+    /// </summary>
+    /// <param name="buffered">Buffered probe bytes.<para>已缓冲的探测字节。</para></param>
+    /// <param name="wakeSent">Whether a wake was already written this probe.<para>本次探测是否已写过唤醒。</para></param>
+    /// <param name="pendingDocument">Whether a Firehose document is still incomplete.
+    /// <para>是否有未完成的 Firehose 文档。</para></param>
+    /// <returns><see langword="true"/> when the wake may be written.
+    /// <para>可写入唤醒时为 <see langword="true"/>。</para></returns>
+    internal bool MayWriteSaharaWake(ReadOnlySpan<byte> buffered, bool wakeSent, bool pendingDocument)
+        => !wakeSent && !_wakeAttempted && !pendingDocument && HasNoProtocolEvidence(buffered);
+
+    /// <summary>
+    /// Protocol-decision boundary: reports whether the probe may write one Firehose NOP. A serial transport
+    /// needs a complete Firehose document first so a live Sahara target is never handed XML; other transports
+    /// may probe on silence. The write width and budget are unchanged.
+    /// <para>协议决策边界：报告探测是否可写入一条 Firehose NOP。串口必须先看到完整的 Firehose 文档，以免向
+    /// 活着的 Sahara 目标发 XML；其他传输可在静默时探测。写入宽度与预算保持不变。</para>
+    /// </summary>
+    /// <param name="buffered">Buffered probe bytes.<para>已缓冲的探测字节。</para></param>
+    /// <param name="nopSent">Whether a NOP was already written this probe.
+    /// <para>本次探测是否已写过 NOP。</para></param>
+    /// <param name="readPendingAfterWake">Whether a wake was just written and needs a read first.
+    /// <para>是否刚写过唤醒、需先读取。</para></param>
+    /// <param name="pendingDocument">Whether a Firehose document is still incomplete.
+    /// <para>是否有未完成的 Firehose 文档。</para></param>
+    /// <param name="nopAllowed">Whether the transport can lose the bootrom HELLO silently.
+    /// <para>该传输是否可能静默丢掉 bootrom HELLO。</para></param>
+    /// <returns><see langword="true"/> when the NOP may be written.
+    /// <para>可写入 NOP 时为 <see langword="true"/>。</para></returns>
+    internal static bool MayWriteFirehoseProbe(ReadOnlySpan<byte> buffered, bool nopSent,
+        bool readPendingAfterWake, bool pendingDocument, bool nopAllowed)
+        => !nopSent && !readPendingAfterWake && !pendingDocument
+            && AcceptsFirehoseProbe(buffered)
+            && (nopAllowed || HasFirehoseDocumentEvidence(buffered));
+
+    /// <summary>
+    /// Cache/push-back boundary: reports whether a buffered prefix may be replayed to the protocol layer.
+    /// Both the age of the last buffered byte and its protocol-compatible prefix are checked here; the read
+    /// width, timeouts and RESET_STATE_MACHINE behavior are not touched.
+    /// <para>缓存/回推边界：报告缓冲前缀是否可回放给协议层。这里同时检查最后缓冲字节的时效与其协议兼容前缀；
+    /// 读取宽度、超时与 RESET_STATE_MACHINE 行为均不改变。</para>
+    /// </summary>
+    /// <param name="bytes">Unread buffered bytes.<para>未读的缓冲字节。</para></param>
+    /// <param name="position">Read position in the buffer.<para>缓冲区中的读取位置。</para></param>
+    /// <param name="length">Buffered byte count.<para>缓冲字节数。</para></param>
+    /// <param name="evidenceStale">Whether the buffered evidence already aged out.
+    /// <para>缓冲证据是否已过期。</para></param>
+    /// <returns><see langword="true"/> when the prefix may be served from cache.
+    /// <para>前缀可从缓存提供时为 <see langword="true"/>。</para></returns>
+    internal static bool MayReplayBufferedEvidence(ReadOnlySpan<byte> bytes, int position, int length,
+        bool evidenceStale)
+        => position < length && !evidenceStale && IsProtocolCompatiblePrefix(bytes);
 
     /// <summary>
     /// Reports whether the buffered bytes are a Firehose document that has started but not finished, so the

@@ -54,8 +54,10 @@ public sealed record TegraNv3pDeviceStatus(string Message, uint Code, uint Flags
 /// <para>设备应答按不可信输入处理：每个声明的长度在驱动读取或分配之前都有上界，会话不信任设备会把负载限制在
 /// <see cref="TegraNv3pConstants.MaximumDataPayloadLength"/> 之内。</para>
 /// </remarks>
-public sealed class TegraNv3pSession : IDisposable
+public sealed class TegraNv3pSession : IDisposable, ITegraDistinctSession
 {
+    string ITegraDistinctSession.SessionIdentity => "nv3p";
+
     /// <summary>
     /// Default timeout of a single transport transfer, in milliseconds.
     /// <para>单次传输的默认超时（毫秒）。</para>

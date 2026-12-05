@@ -137,11 +137,9 @@ public sealed partial class RkdlSession : IProtocolSession
     /// <see cref="NotSupportedException"/>。</para>
     /// </summary>
     private IUsbDeviceSession GetUsbSession()
-    {
-        return Transport is UsbDeviceTransport usb
-            ? usb.Session
+        => Transport.TryGetUsbSession(out var usb)
+            ? usb
             : throw new NotSupportedException("RKDL loader download and vendor control transfers require a USB transport.");
-    }
 
     private void ThrowIfDisposed()
     {

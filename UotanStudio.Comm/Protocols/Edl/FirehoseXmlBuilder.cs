@@ -76,6 +76,74 @@ public static partial class FirehoseXmlBuilder
     }
 
     /// <summary>
+    /// Builds the &lt;configure&gt; XML command from an immutable command spec. The spec is read-only, so
+    /// repeated calls are pure and cannot observe a value changed between attribute appends. The mutable
+    /// <see cref="FirehoseConfiguration"/> overload remains available for existing callers.
+    /// <para>根据不可变命令 spec 构建 &lt;configure&gt; XML 命令。spec 只读，因此重复调用是纯函数，不会观察到
+    /// 属性拼接过程中被改动的值。现有的可变 <see cref="FirehoseConfiguration"/> 重载保持可用。</para>
+    /// </summary>
+    /// <param name="spec">The immutable configure command fields.
+    /// <para>不可变的 configure 命令字段。</para></param>
+    /// <returns>The configure XML string. <para>配置 XML 字符串。</para></returns>
+    internal static string BuildConfigure(FirehoseConfigureCommandSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        var sb = new StringBuilder();
+        sb.Append(EdlConstants.XmlHeader);
+        sb.Append(EdlConstants.DataOpen);
+        sb.Append($"<configure MemoryName=\"{spec.MemoryName}\"");
+        sb.Append($" Verbose=\"{spec.Verbose}\"");
+        sb.Append($" AlwaysValidate=\"{spec.AlwaysValidate}\"");
+        sb.Append($" MaxDigestTableSizeInBytes=\"{spec.MaxDigestTableSizeInBytes}\"");
+        sb.Append($" MaxPayloadSizeToTargetInBytes=\"{spec.MaxPayloadSizeToTarget}\"");
+        sb.Append($" ZlpAwareHost=\"{(spec.ZlpAwareHost ? 1 : 0)}\"");
+        if (spec.SkipStorageInit != 0)
+        {
+            sb.Append($" SkipStorageInit=\"{spec.SkipStorageInit}\"");
+        }
+
+        if (spec.SkipWrite != 0)
+        {
+            sb.Append($" SkipWrite=\"{spec.SkipWrite}\"");
+        }
+
+        if (spec.SkipSettingMinClocks != 0)
+        {
+            sb.Append($" SkipSettingMinClocks=\"{spec.SkipSettingMinClocks}\"");
+        }
+
+        if (spec.SkipSettingMaxClocks != 0)
+        {
+            sb.Append($" SkipSettingMaxClocks=\"{spec.SkipSettingMaxClocks}\"");
+        }
+
+        if (!string.IsNullOrEmpty(spec.TargetName))
+        {
+            sb.Append($" TargetName=\"{EscapeXml(spec.TargetName)}\"");
+        }
+
+        if (spec.Slot != 0)
+        {
+            sb.Append($" slot=\"{spec.Slot}\"");
+        }
+
+        if (spec.StorageSlot != 0)
+        {
+            sb.Append($" StorageSlot=\"{spec.StorageSlot}\"");
+        }
+
+        if (spec.MemoryName == "nand" && spec.NandPagesPerBlock > 0)
+        {
+            sb.Append($" PAGES_PER_BLOCK=\"{spec.NandPagesPerBlock}\"");
+        }
+
+        sb.Append(" />\n");
+        sb.Append(EdlConstants.DataClose);
+        return sb.ToString();
+    }
+
+    /// <summary>
     /// Builds the &lt;program&gt; XML command.
     /// <para>构建 &lt;program&gt; XML 命令。</para>
     /// </summary>

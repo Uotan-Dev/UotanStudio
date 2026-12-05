@@ -10,8 +10,10 @@ namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 /// <para>基于 TCP 的 Fastboot 传输，实现 fastboot-over-TCP 线协议
 /// （"FB01" 握手与 8 字节大端长度前缀帧）。</para>
 /// </summary>
-internal sealed class FastbootTcpTransport : ICommTransport
+internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCarrier
 {
+    bool IRequestResponseCarrier.IsRequestResponse => false;
+
     private const int DefaultIoTimeoutMs = 10000;
     private const int HandshakeTimeoutMs = 30000;
 

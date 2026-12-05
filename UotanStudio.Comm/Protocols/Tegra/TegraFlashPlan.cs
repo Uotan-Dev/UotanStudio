@@ -67,8 +67,12 @@ public sealed record TegraFlashStep(TegraFlashStage Stage, string Target, string
 /// <para>Tegra 烧录运行的有序计划：RCM 握手、miniloader、nv3p 握手、BCT 与 bootloader，以及目标芯片。计划由选项构建，
 /// 并在任何线上字节移动之前完成校验；它从不写存储分区，因为分区写入经 bootloader 而非 nv3p。</para>
 /// </summary>
-public sealed class TegraFlashPlan
+public sealed class TegraFlashPlan : IOfflineFlashPlan
 {
+    void IOfflineFlashPlan.MarkOfflineFlashPlan()
+    {
+    }
+
     private TegraFlashPlan(TegraChip chip, IReadOnlyList<TegraFlashStep> steps, long totalBytes)
     {
         Chip = chip;

@@ -64,8 +64,12 @@ public sealed record SunxiFlashStep(SunxiFlashStepKind Kind, string Name, SunxiF
 /// 安全与存储应答选择引导变体。卡镜像则按 GPT 条目产出一个按扇区寻址的分区步骤：它的引导链与分区表就在镜像
 /// 内部，因此不会以 MBR、boot0 或 boot1 标签下载任何内容。计划保持容器打开，运行后必须释放。</para>
 /// </summary>
-public sealed class SunxiFlashPlan : IDisposable
+public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
 {
+    void IOfflineFlashPlan.MarkOfflineFlashPlan()
+    {
+    }
+
     /// <summary>Largest tagged entry the plan reads fully into memory; boot images stay far below it.
     /// <para>计划整读进内存的最大带标签条目；引导镜像远低于该值。</para></summary>
     private const long MaximumTaggedEntryBytes = 64 * 1024 * 1024;

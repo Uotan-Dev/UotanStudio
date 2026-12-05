@@ -123,7 +123,7 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
                     continue;
                 }
 
-                if (DiagHdlcCodec.TryDecode(segment, withCrc: true, verifyCrc: false, out var payload)
+                if (DiagHdlcCodec.TryDecode(segment, withCrc: true, verifyCrc: true, out var payload)
                     && payload is not null && payload.Length > 0
                     && (payload[0] == requestCommand || payload[0] == responseVariant))
                 {

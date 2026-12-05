@@ -24,6 +24,9 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// 使分块流承载的内容与单次传输写入的内容一致。设置 <see cref="SpacemiTFlashOptions.VerifyAfterFlash"/>
 /// 时，每个非 sparse 分区会额外回读并与源镜像做 SHA-256 比对，<c>env</c>（U-Boot 会重存，
 /// 厂商 verify_board 脚本同款跳过）与块设备上的 hidden 分区（设备 GPT 无条目可回读）除外。</para>
+/// <para>本类型是 Fastboot 上层离线脚本编排：消费 <see cref="IOfflineFlashPlan"/> 标记的解包烧录包，
+/// 在调用方提供的 <see cref="FastbootSession"/> 上执行 <c>fastboot.yaml</c> 动作；它不注册新的 DeviceSessionKind，
+/// 也不伪装成在线协议会话。</para>
 /// </summary>
 /// <remarks>
 /// Device contract (verified against SpacemiT U-Boot <c>fb_spacemit.c</c>/<c>fb_mmc.c</c>/<c>fb_blk.c</c>):

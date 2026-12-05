@@ -21,6 +21,7 @@ public sealed record UnisocPartitionTarget(string Name, long? Offset, long? Leng
 /// completion mode. NV partitions are never written or erased.
 /// <para>对已连接的紫光展锐会话执行一次刷写流程：用计划的加载器把链路提升到 FDL2、解析设备分区、应用擦除模式、
 /// 带进度写入所选镜像并执行收尾模式。NV 分区永不写入或擦除。</para>
+/// <para>计划实现 <see cref="IOfflineFlashPlan"/>，只描述主机侧 PAC 包；会话由调用方拥有，编排不把计划伪装成会话。</para>
 /// </summary>
 public sealed class UnisocFlasher
 {

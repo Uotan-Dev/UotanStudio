@@ -191,13 +191,13 @@ public sealed partial class DiagSession
         while (offset + 4 <= reply.Length)
         {
             var recordSize = BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(offset, 4));
-            if (recordSize < 4 || offset + recordSize > reply.Length)
+            if (recordSize < 6 || offset + recordSize > reply.Length)
             {
                 break;
             }
 
             var type = reply[offset + 4];
-            var nameBytes = reply.AsSpan(offset + 6, (int)Math.Min(recordSize - 6, reply.Length - offset - 6));
+            var nameBytes = reply.AsSpan(offset + 6, (int)(recordSize - 6));
             var nul = nameBytes.IndexOf((byte)0);
             if (nul >= 0)
             {

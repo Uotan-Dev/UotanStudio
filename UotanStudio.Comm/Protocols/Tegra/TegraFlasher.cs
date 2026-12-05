@@ -8,6 +8,8 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// through the bootloader rather than nv3p — so the type stops once the bootloader has been handed over.
 /// <para>对 RCM（APX）端点执行 Tegra 下载链：RCM 握手、miniloader 下载、切换到 nv3p、引导配置表与 bootloader。
 /// 它从不写存储分区——分区写入经 bootloader 而非 nv3p——因此本类型在 bootloader 交付完成后即停止。</para>
+/// <para>实现 <see cref="IOfflineFlashPlan"/> 的 <see cref="TegraFlashPlan"/> 只描述主机侧负载文件；
+/// 本编排跨越 RCM 与 nv3p 两个不同会话，二者不共享会话身份。</para>
 /// </summary>
 /// <remarks>
 /// <para>The miniloader makes the device re-enumerate, so the transport the RCM handshake ran on stops answering once

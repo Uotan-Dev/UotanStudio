@@ -8,6 +8,8 @@ namespace UotanStudio.Comm.Protocols.Sunxi;
 /// <para>对 FES 会话执行全志烧录计划，遵循参考刷机流程：按模式擦除、分区表、在打开闪存访问后写分区、按服务应答
 /// 选择引导镜像、逐次 CRC 校验，最后切换完成用的工具模式。包内不存在的分区与不在所选范围内的分区按跳过上报；
 /// 不做任何零填充。</para>
+/// <para>本类型是 <see cref="IOfflineFlashPlan"/> 包计划与在线 FES 会话之间的编排层：计划只描述主机侧固件包，
+/// 不承载设备会话；会话由调用方拥有。</para>
 /// </summary>
 public sealed class SunxiFlasher
 {

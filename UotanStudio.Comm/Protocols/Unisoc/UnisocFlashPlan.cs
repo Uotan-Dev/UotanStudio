@@ -92,8 +92,12 @@ public sealed class UnisocFlashImage
 /// 包内可能带有 scheme 从未引用的负载条目，它们被有意排除。加载器角色（<c>FDL</c>/<c>FDL1</c>/<c>FDL2</c>）单独上报，
 /// 绝不作为镜像出现。</para>
 /// </remarks>
-public sealed class UnisocFlashPlan : IDisposable
+public sealed class UnisocFlashPlan : IDisposable, IOfflineFlashPlan
 {
+    void IOfflineFlashPlan.MarkOfflineFlashPlan()
+    {
+    }
+
     private readonly PacImage _image;
 
     private UnisocFlashPlan(string packagePath, PacImage image, SprdPacLoaderSet loaders,

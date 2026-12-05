@@ -9,8 +9,12 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// <para>解包后的 SpacemiT 烧录包（titan flasher 布局）：<c>fastboot.yaml</c> 脚本，
 /// 以及它引用的分区表 JSON 与镜像文件。</para>
 /// </summary>
-public sealed class SpacemiTFlashPackage
+public sealed class SpacemiTFlashPackage : IOfflineFlashPlan
 {
+    void IOfflineFlashPlan.MarkOfflineFlashPlan()
+    {
+    }
+
     /// <summary>
     /// Name of the flash script file every package must contain at its root.
     /// <para>每个烧录包根目录必须包含的刷机脚本文件名。</para>

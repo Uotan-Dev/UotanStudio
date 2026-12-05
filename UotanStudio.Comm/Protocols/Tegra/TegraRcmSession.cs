@@ -16,8 +16,10 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// <para>本会话绝不自行对消息签名。运行在安全模式下的设备会拒绝未签名下载，而签名需要主机提供密钥材料，因此下载方法
 /// 在配置密钥之前直接抛出，而不是发出设备必然拒绝的帧。</para>
 /// </remarks>
-public sealed class TegraRcmSession : IDisposable
+public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
 {
+    string ITegraDistinctSession.SessionIdentity => "rcm";
+
     /// <summary>Default per-read timeout in milliseconds.
     /// <para>默认的每次读取超时时间（毫秒）。</para></summary>
     public const int DefaultTimeoutMs = 10_000;

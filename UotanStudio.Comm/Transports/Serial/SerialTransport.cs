@@ -24,7 +24,7 @@ public sealed class SerialTransport(
     int dataBits = 8,
     StopBits stopBits = StopBits.One,
     Handshake handshake = Handshake.RequestToSend)
-    : ICommTransport, ICommTransportBaudRateControl, ICommTransportZeroLengthWrite
+    : ICommTransport, ICommTransportBaudRateControl, ICommTransportCapabilities, ICommTransportZeroLengthWrite
 {
     private SerialPort? _port;
     private int _baudRate = baudRate;
@@ -47,6 +47,16 @@ public sealed class SerialTransport(
     /// </summary>
     /// <returns>The available port names. <para>可用的串口名称列表。</para></returns>
     public static IReadOnlyList<string> GetAvailablePorts() => SerialPort.GetPortNames();
+
+    /// <summary>
+    /// Gets the byte-level read semantics published by this transport.
+    /// <para>获取该传输发布的字节级读取语义。</para>
+    /// </summary>
+    /// <value>Always <see cref="TransportCapabilities.SerialStream"/>: a serial line carries an unframed
+    /// byte stream, reports no data as a timeout, and returns zero at EOF.
+    /// <para>始终为 <see cref="TransportCapabilities.SerialStream"/>：串口承载无帧字节流，无数据时
+    /// 抛出超时异常，EOF 时返回零字节。</para></value>
+    TransportCapabilities ICommTransportCapabilities.Capabilities => TransportCapabilities.SerialStream;
 
     /// <summary>
     /// Gets a value indicating whether the serial port is open.

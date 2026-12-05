@@ -1,3 +1,5 @@
+using UotanStudio.Comm.Protocols.Common.Evidence;
+
 namespace UotanStudio.Comm.Protocols.Mtk;
 
 public sealed partial class MtkSession
@@ -30,8 +32,7 @@ public sealed partial class MtkSession
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(eraseTimeoutMs);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(eraseTimeoutMs, 86400000);
+        MtkFlashPlanCrossCutting.ValidateEraseTimeout(eraseTimeoutMs);
         await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -48,8 +49,10 @@ public sealed partial class MtkSession
             }
             var operations = plan.BeginExecution();
             var succeeded = false;
+            var planGate = MtkFlashPlanCrossCutting.CreateOperationGate(cancellationToken);
             try
             {
+                planGate.ThrowIfCancelled();
                 foreach (var prepared in operations)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -109,7 +112,13 @@ public sealed partial class MtkSession
                 cancellationToken.ThrowIfCancellationRequested();
                 ThrowIfDisposed();
                 succeeded = true;
+                planGate.RecordTerminal("xflash-plan", CommandOutcomeKind.Completed);
                 return new MtkFlashPlanResult(operations.Count, written, erased, verified);
+            }
+            catch (Exception error)
+            {
+                planGate.RecordTerminal("xflash-plan", MtkFlashPlanCrossCutting.ClassifyFailure(error), error);
+                throw;
             }
             finally
             {
