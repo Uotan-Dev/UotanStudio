@@ -20,11 +20,17 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     private int _returnedToOwner;
 
     internal DeviceLease(DeviceEndpoint endpoint, IAsyncDisposable transport, object? session, Action release,
-        TransportGeneration? generation = null)
+        TransportGeneration? generation = null, DeviceSessionKind? sessionKind = null)
     {
         Endpoint = endpoint;
         Transport = transport;
         Session = session;
+        SessionView = session switch
+        {
+            null => null,
+            IDeviceSession typed => typed,
+            _ => new DeviceSessionLifecycleAdapter(session, endpoint, sessionKind)
+        };
         Commands = new DeviceCommandDispatcher();
         Generation = generation;
         _release = release;
@@ -90,14 +96,24 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Gets the typed session view when the boxed <see cref="Session"/> implements <see cref="IDeviceSession"/>.
-    /// The boxed session stays available through <see cref="Session"/>, so object-based consumers keep working.
-    /// <para>装箱的 <see cref="Session"/> 实现 <see cref="IDeviceSession"/> 时给出其强类型视图。
-    /// 装箱会话仍可通过 <see cref="Session"/> 取得，基于 object 的消费方继续可用。</para>
+    /// Gets the read-only lifecycle view of the boxed session. The view never replaces the boxed instance and
+    /// is never disposed by the lease's teardown order; it exists solely for typed state/capability reads.
+    /// <para>获取装箱会话的只读生命周期视图。该视图绝不替换装箱实例，也不参与租约的清理顺序；
+    /// 它只用于强类型地读取状态与能力。</para>
     /// </summary>
-    /// <value>The typed view, or <see langword="null"/> for a transport-only or untyped session.
-    /// <para>强类型视图；纯传输租约或未类型化的会话为 <see langword="null"/>。</para></value>
-    public IDeviceSession? TypedSession => Session as IDeviceSession;
+    /// <value>The session view, or <see langword="null"/> for a transport-only lease.
+    /// <para>会话视图；纯传输租约为 <see langword="null"/>。</para></value>
+    public IDeviceSession? SessionView { get; }
+
+    /// <summary>
+    /// Gets the typed protocol session view when the lease carries one. The boxed session stays available through
+    /// <see cref="Session"/>, so object-based consumers keep working.
+    /// <para>租约携带协议会话时给出其强类型视图。装箱会话仍可通过 <see cref="Session"/> 取得，
+    /// 基于 object 的消费方继续可用。</para>
+    /// </summary>
+    /// <value>The same view as <see cref="SessionView"/>.
+    /// <para>与 <see cref="SessionView"/> 相同的视图。</para></value>
+    public IDeviceSession? TypedSession => SessionView;
 
     /// <summary>
     /// Tries to read the typed session view without boxing it into a protocol-specific type.

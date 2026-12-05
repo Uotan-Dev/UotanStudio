@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Protocols.BootPort;
@@ -197,5 +198,77 @@ public sealed class BootPortTableTests
         ushort productId, string? expected)
     {
         Assert.Equal(expected, BootPortTable.ProtocolFor(vendorId, productId));
+    }
+
+    [Fact]
+    public void ProtocolIdFor_EveryExactRow_MatchesTheStringProjection()
+    {
+        var mismatches = BootPortTable.Entries
+            .Where(entry => BootPortTable.ProtocolIdFor(entry.VendorId, entry.ProductId) is not { } protocol
+                || !string.Equals(protocol.Value, BootPortTable.ProtocolFor(entry.VendorId, entry.ProductId),
+                    StringComparison.Ordinal))
+            .Select(entry => $"0x{entry.VendorId:X4}:0x{entry.ProductId:X4}")
+            .ToArray();
+
+        Assert.Empty(mismatches);
+    }
+
+    [Theory]
+    [InlineData(0x1F3A, 0xEFE8, "sunxi")]
+    [InlineData(0x1782, 0x4D00, "unisoc")]
+    [InlineData(0x05C6, 0x9008, "edl")]
+    [InlineData(0x0FCE, 0x9DDE, "edl")]
+    [InlineData(0x0FCE, 0xF200, "mtk")]
+    [InlineData(0x1004, 0x6000, "mtk")]
+    [InlineData(0x22D9, 0x0006, "mtk")]
+    [InlineData(0x05C6, 0x901D, "diag")]
+    [InlineData(0x0955, 0x7820, "tegra")]
+    [InlineData(0x2207, 0x330A, "rkdl")]
+    public void ProtocolIdFor_DocumentedPort_ResolvesTheCanonicalIdentity(ushort vendorId, ushort productId,
+        string expected)
+    {
+        var protocol = BootPortTable.ProtocolIdFor(vendorId, productId);
+
+        Assert.NotNull(protocol);
+        var identity = protocol!.Value;
+        Assert.Equal(expected, identity.Value);
+        Assert.Equal(ProtocolId.Parse(expected), protocol);
+        Assert.Equal(BootPortTable.ProtocolFor(vendorId, productId), identity.Value);
+        Assert.Equal(protocol, UsbProtocolClassifier.ClassifyBootromId(vendorId, productId));
+    }
+
+    [Theory]
+    [InlineData(0x1234, 0x5678)]
+    [InlineData(0x0E8D, 0x9999)]
+    [InlineData(0x0BB4, 0x2910)]
+    [InlineData(0x071B, 0x3203)]
+    [InlineData(0x0955, 0x7011)]
+    public void ProtocolIdFor_UnknownPair_FailsClosed(ushort vendorId, ushort productId)
+    {
+        Assert.Null(BootPortTable.ProtocolFor(vendorId, productId));
+        Assert.Null(BootPortTable.ProtocolIdFor(vendorId, productId));
+        Assert.Null(UsbProtocolClassifier.ClassifyBootromId(vendorId, productId));
+    }
+
+    [Fact]
+    public void ProtocolIdFor_WithoutAProductId_FailsClosedForAClaimedVendor()
+    {
+        Assert.Null(BootPortTable.ProtocolIdFor(0x0E8D, null));
+        Assert.Null(UsbProtocolClassifier.ClassifyBootromId(0x0E8D, null));
+    }
+
+    [Fact]
+    public void ClassifyBootromId_EveryExactRow_MatchesTheStringClassifier()
+    {
+        foreach (var entry in BootPortTable.Entries)
+        {
+            var protocol = UsbProtocolClassifier.ClassifyBootromId(entry.VendorId, entry.ProductId);
+
+            Assert.NotNull(protocol);
+            var identity = protocol!.Value;
+            Assert.Equal(UsbProtocolClassifier.Classify(entry.VendorId, entry.ProductId, null, null, null),
+                identity.Value);
+            Assert.Equal(entry.ProtocolToken, identity.Value);
+        }
     }
 }

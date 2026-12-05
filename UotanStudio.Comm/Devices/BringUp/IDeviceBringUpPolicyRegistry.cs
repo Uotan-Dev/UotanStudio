@@ -1,3 +1,5 @@
+using UotanStudio.Comm.Contracts;
+
 namespace UotanStudio.Comm.Devices.BringUp;
 
 /// <summary>
@@ -21,6 +23,21 @@ public interface IDeviceBringUpPolicyRegistry
     IDeviceBringUpPolicy? Find(string? protocolToken);
 
     /// <summary>
+    /// Finds the policy that owns one validated protocol identity.
+    /// <para>查找某个已验证协议身份所属的策略。</para>
+    /// </summary>
+    /// <param name="protocol">The validated identity to match. <para>要匹配的已验证协议身份。</para></param>
+    /// <returns>The matching policy, or <see langword="null"/> when no policy claims the identity.
+    /// <para>匹配的策略；没有任何协议声明该身份时为 <see langword="null"/>。</para></returns>
+    /// <remarks>
+    /// The default projection goes through <see cref="Find(string?)"/> so the string and identity queries share one
+    /// lookup; a <see langword="null"/> identity is deliberately unclassified and fails closed.
+    /// <para>默认投影经 <see cref="Find(string?)"/> 完成，使字符串查询与身份查询共用一次查找；
+    /// <see langword="null"/> 身份表示未分类，因此 fail-closed。</para>
+    /// </remarks>
+    IDeviceBringUpPolicy? Find(ProtocolId? protocol) => protocol is { } id ? Find(id.Value) : null;
+
+    /// <summary>
     /// Reports whether the protocol owning a token accepts a serial transport shape.
     /// <para>报告某个标记所属的协议是否接受串口传输形态。</para>
     /// </summary>
@@ -31,4 +48,13 @@ public interface IDeviceBringUpPolicyRegistry
     /// <para>仅当该标记有已注册策略且接受串口传输时为 <see langword="true"/>；未知或未分类的标记返回
     /// <see langword="false"/>。</para></returns>
     bool SupportsSerialTransport(string? protocolToken);
+
+    /// <summary>
+    /// Reports whether the protocol owning a validated identity accepts a serial transport shape.
+    /// <para>报告某个已验证身份所属的协议是否接受串口传输形态。</para>
+    /// </summary>
+    /// <param name="protocol">The validated identity to match. <para>要匹配的已验证协议身份。</para></param>
+    /// <returns><see langword="true"/> only when a registered policy for that identity accepts a serial transport.
+    /// <para>仅当该身份有已注册策略且接受串口传输时为 <see langword="true"/>。</para></returns>
+    bool SupportsSerialTransport(ProtocolId? protocol) => Find(protocol) is { SupportsSerialTransport: true };
 }

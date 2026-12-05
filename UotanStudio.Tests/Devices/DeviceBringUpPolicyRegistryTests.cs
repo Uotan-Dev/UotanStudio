@@ -109,6 +109,66 @@ public sealed class DeviceBringUpPolicyRegistryTests
         Assert.Null(DeviceBringUpPolicyRegistry.Default.Find("adb"));
     }
 
+    [Theory]
+    [InlineData("mtk")]
+    [InlineData("edl")]
+    [InlineData("unisoc")]
+    public void Find_ProtocolIdProjection_MatchesStringLookup(string token)
+    {
+        var expected = DeviceBringUpPolicyRegistry.Default.Find(token);
+        var protocol = ProtocolId.Parse(token);
+
+        var actual = DeviceBringUpPolicyRegistry.Default.Find(protocol);
+
+        Assert.Same(expected, actual);
+        Assert.Equal(expected!.SessionKind, actual!.SessionKind);
+    }
+
+    [Theory]
+    [InlineData("MTK")]
+    [InlineData(" mtk ")]
+    [InlineData("EDL")]
+    [InlineData("unisoc")]
+    public void Find_ProtocolIdCasingAndPadding_StillResolves(string token)
+    {
+        var protocol = ProtocolId.Parse(token);
+
+        Assert.NotNull(DeviceBringUpPolicyRegistry.Default.Find(protocol));
+    }
+
+    [Fact]
+    public void Find_NullProtocolId_FailsClosed()
+    {
+        Assert.Null(DeviceBringUpPolicyRegistry.Default.Find((ProtocolId?)null));
+        Assert.False(DeviceBringUpPolicyRegistry.Default.SupportsSerialTransport((ProtocolId?)null));
+    }
+
+    [Fact]
+    public void SupportsSerialTransport_ProtocolIdProjection_MatchesStringLookup()
+    {
+        var registry = DeviceBringUpPolicyRegistry.Default;
+
+        foreach (var policy in registry.All)
+        {
+            var protocol = ProtocolId.Parse(policy.ProtocolToken);
+            Assert.Equal(registry.SupportsSerialTransport(policy.ProtocolToken),
+                registry.SupportsSerialTransport(protocol));
+        }
+
+        Assert.True(registry.SupportsSerialTransport(ProtocolId.Mtk));
+        Assert.False(registry.SupportsSerialTransport(ProtocolId.Sunxi));
+    }
+
+    [Fact]
+    public void TypedLookup_RegistryThroughPublicInterface_StillResolves()
+    {
+        IDeviceBringUpPolicyRegistry registry = DeviceBringUpPolicyRegistry.Default;
+
+        Assert.Same(registry.Find("mtk"), registry.Find(ProtocolId.Mtk));
+        Assert.True(registry.SupportsSerialTransport(ProtocolId.Edl));
+        Assert.Null(registry.Find((ProtocolId?)null));
+    }
+
     [Fact]
     public void Constructor_DuplicateToken_Throws()
     {
@@ -181,7 +241,13 @@ public sealed class DeviceBringUpPolicyRegistryTests
             => policies.FirstOrDefault(policy =>
                 string.Equals(policy.ProtocolToken, protocolToken, StringComparison.OrdinalIgnoreCase));
 
+        public IDeviceBringUpPolicy? Find(ProtocolId? protocol)
+            => protocol is { } id ? Find(id.Value) : null;
+
         public bool SupportsSerialTransport(string? protocolToken)
             => Find(protocolToken) is { SupportsSerialTransport: true };
+
+        public bool SupportsSerialTransport(ProtocolId? protocol)
+            => Find(protocol) is { SupportsSerialTransport: true };
     }
 }

@@ -58,9 +58,8 @@ public enum DeviceSessionKind
     /// </summary>
     Unisoc,
     /// <summary>
-    /// NVIDIA Tegra RCM session on a direct USB transport; the same session carries the nv3p download once the
-    /// boot ROM has accepted a miniloader.
-    /// <para>运行在直连 USB 传输上的 NVIDIA Tegra RCM 会话；boot ROM 接受 miniloader 之后，同一会话承载 nv3p 下载。</para>
+    /// NVIDIA Tegra RCM session on a direct USB transport; the nv3p download uses a separate session transport.
+    /// <para>运行在直连 USB 传输上的 NVIDIA Tegra RCM 会话；nv3p 下载使用独立的会话传输。</para>
     /// </summary>
     Tegra
 }

@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Tegra;
 
@@ -333,4 +334,23 @@ internal static class BootPortTable
 
         return vendorId == RkdlConstants.RockchipVid && RkdlConstants.IsBootromProduct(present) ? "rkdl" : null;
     }
+
+    /// <summary>
+    /// Resolves the canonical protocol identity that owns a pair, as a fail-closed strongly typed projection of
+    /// <see cref="ProtocolFor"/>.
+    /// <para>解析拥有某个组合的规范协议身份，作为 <see cref="ProtocolFor"/> 的 fail-closed 强类型投影。</para>
+    /// </summary>
+    /// <param name="vendorId">The USB vendor ID. <para>USB 厂商 ID。</para></param>
+    /// <param name="productId">The USB product ID, or <see langword="null"/> when the node carries none.
+    /// <para>USB 产品 ID；节点未携带时为 <see langword="null"/>。</para></param>
+    /// <returns>The validated identity, or <see langword="null"/> when no rule claims the pair or its token is not a
+    /// known protocol. <para>已验证的协议身份；没有规则声明该组合，或其标记不是已知协议时为 <see langword="null"/>。</para></returns>
+    /// <remarks>
+    /// Every value is derived from <see cref="ProtocolFor"/>, so the string and typed projections cannot disagree;
+    /// a malformed token is rejected instead of being wrapped in an identity.
+    /// <para>所有取值都从 <see cref="ProtocolFor"/> 派生，因此字符串投影与强类型投影不会分歧；不合法的标记会被拒绝，
+    /// 而不会包装成协议身份。</para>
+    /// </remarks>
+    internal static ProtocolId? ProtocolIdFor(ushort vendorId, ushort? productId)
+        => ProtocolId.TryParse(ProtocolFor(vendorId, productId), out var protocol) ? protocol : null;
 }

@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.BootPort;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
@@ -115,6 +116,20 @@ public static class UsbProtocolClassifier
             (0xff, 0x42, 3) => "fastboot",
             _ => null
         };
+
+    /// <summary>
+    /// Classifies a bootrom VID/PID pair into a canonical protocol identity, the strongly typed counterpart of
+    /// <see cref="Classify(ushort, ushort?, byte?, byte?, byte?)"/> for boot ports.
+    /// <para>把 bootrom 的 VID/PID 对分类为规范协议身份，是启动端口上
+    /// <see cref="Classify(ushort, ushort?, byte?, byte?, byte?)"/> 的强类型对应方法。</para>
+    /// </summary>
+    /// <param name="vendorId">USB vendor id. <para>USB 厂商 ID。</para></param>
+    /// <param name="productId">USB product id, or <see langword="null"/> when the node carries none.
+    /// <para>USB 产品 ID；节点未携带时为 <see langword="null"/>。</para></param>
+    /// <returns>The validated bootrom protocol identity, or <see langword="null"/> when no known protocol claims the
+    /// pair. <para>已验证的 bootrom 协议身份；没有已知协议声明该组合时为 <see langword="null"/>。</para></returns>
+    public static ProtocolId? ClassifyBootromId(ushort vendorId, ushort? productId)
+        => BootPortTable.ProtocolIdFor(vendorId, productId);
 
     /// <summary>
     /// Maps a bootrom VID/PID pair to <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c> or

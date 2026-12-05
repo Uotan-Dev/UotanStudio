@@ -61,6 +61,14 @@ public sealed record DeviceEndpoint
     /// </value>
     public string? Protocol { get; init; }
     /// <summary>
+    /// Gets the validated protocol identity projected from <see cref="Protocol"/>.
+    /// <para>获取从 <see cref="Protocol"/> 投影出的已验证协议身份。</para>
+    /// </summary>
+    /// <value>The canonical identity, or <see langword="null"/> for an unknown or absent tag.
+    /// <para>规范协议身份；协议标记未知或缺失时为 <see langword="null"/>。</para></value>
+    public ProtocolId? ProtocolIdentity
+        => ProtocolId.TryParse(Protocol, out var protocol) ? protocol : null;
+    /// <summary>
     /// Server or direct USB ownership; never inferred from a matching serial.
     /// <para>server 归属还是直连 USB 归属；绝不依据相匹配的 serial 推断。</para>
     /// </summary>

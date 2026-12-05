@@ -30,7 +30,7 @@ public sealed partial class SyncBoundaryGuardTests
         "UotanStudio.Comm/Devices/Operations/DeviceController.SpacemiTOperations.cs:306",
         "UotanStudio.Comm/Devices/Operations/DeviceController.SpacemiTOperations.cs:322",
         "UotanStudio.Comm/Devices/Services/DeviceController.cs:1171",
-        "UotanStudio.Comm/Devices/Services/DeviceLease.cs:305",
+        "UotanStudio.Comm/Devices/Services/DeviceLease.cs:321",
         "UotanStudio.Comm/Devices/Settling/DeviceController.Operations.cs:212",
         "UotanStudio.Comm/Protocols/Adb/AdbDeviceServices.cs:78",
         "UotanStudio.Comm/Protocols/Adb/AdbServerShellChannel.cs:221",

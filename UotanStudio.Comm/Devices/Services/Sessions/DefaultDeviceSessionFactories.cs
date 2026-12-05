@@ -72,6 +72,20 @@ internal static class LeasedTransport
     }
 
     /// <summary>
+    /// Requires the endpoint to carry the canonical observed protocol identity.
+    /// <para>要求端点携带规范的已观测协议身份。</para>
+    /// </summary>
+    /// <param name="endpoint">The endpoint carrying the observed protocol. <para>携带已观测协议的端点。</para></param>
+    /// <param name="protocol">The canonical protocol identity to require. <para>必须匹配的规范协议身份。</para></param>
+    public static void RequireProtocol(DeviceEndpoint endpoint, ProtocolId protocol)
+    {
+        if (endpoint.ProtocolIdentity != protocol)
+        {
+            throw new NotSupportedException($"The endpoint does not carry an observed {protocol} protocol.");
+        }
+    }
+
+    /// <summary>
     /// Verifies that a leased USB interface is the protocol's debug-bridge interface before a session sends its
     /// handshake on that bulk pipe. An unavailable descriptor is left to the endpoint's observed protocol; an
     /// observed but different triple means the lease named the wrong interface and is rejected.
@@ -119,7 +133,7 @@ internal sealed class AdbDeviceSessionFactory : IDeviceSessionFactory
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "adb");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Adb);
         if (LeasedTransport.TryUnwrap<AdbSession>(transport, out var serverSession))
         {
             return Task.FromResult<object>(serverSession);
@@ -138,7 +152,7 @@ internal sealed class HdcDeviceSessionFactory : IDeviceSessionFactory
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "hdc");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Hdc);
         if (LeasedTransport.TryUnwrap<HdcSession>(transport, out var serverSession))
         {
             return Task.FromResult<object>(serverSession);
@@ -162,7 +176,7 @@ internal sealed class FastbootDeviceSessionFactory : IDeviceSessionFactory
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "fastboot");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Fastboot);
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         LeasedTransport.RequireInterface(usb, "fastboot");
         return Task.FromResult<object>(new FastbootSession(new UsbDeviceTransport(usb)));
@@ -178,7 +192,7 @@ internal sealed class EdlDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolic
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "edl");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Edl);
         if (LeasedTransport.TryUnwrap<SerialTransport>(transport, out var serial))
         {
             return Task.FromResult<object>(new EdlSession(serial));
@@ -196,7 +210,7 @@ internal sealed class BootromDeviceSessionFactory : IDeviceSessionFactory
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "rkdl");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Rkdl);
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         return Task.FromResult<object>(new RkdlSession(new UsbDeviceTransport(usb)));
     }
@@ -214,7 +228,7 @@ internal sealed class DiagnosticDeviceSessionFactory : IDeviceSessionFactory
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "diag");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Diag);
         if (LeasedTransport.TryUnwrap<SerialTransport>(transport, out var serial))
         {
             return Task.FromResult<object>(new DiagSession(serial));
@@ -239,7 +253,7 @@ internal sealed class SunxiDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPol
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "sunxi");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Sunxi);
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         return await SunxiDeviceSession.OpenAsync(new SunxiEfexUsbTransport(usb), cancellationToken)
             .ConfigureAwait(false);
@@ -270,7 +284,7 @@ internal sealed class UnisocDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPo
         UnisocSessionOptions? options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "unisoc");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Unisoc);
         if (LeasedTransport.TryUnwrap<SerialTransport>(transport, out var serial))
         {
             return await UnisocDeviceSession.OpenAsync(new UnisocSerialTransport(serial), options, cancellationToken)
@@ -295,7 +309,7 @@ internal sealed class TegraDeviceSessionFactory : IDeviceSessionFactory
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "tegra");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Tegra);
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         return Task.FromResult<object>(new TegraRcmSession(new UsbDeviceTransport(usb)));
     }
@@ -324,7 +338,7 @@ internal sealed class MtkDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolic
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LeasedTransport.RequireProtocol(endpoint, "mtk");
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Mtk);
         if (LeasedTransport.TryUnwrap<SerialTransport>(transport, out var serial))
         {
             var serialSession = new MtkSession(serial);

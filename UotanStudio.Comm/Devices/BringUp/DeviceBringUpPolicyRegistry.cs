@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services.Sessions;
 
 namespace UotanStudio.Comm.Devices.BringUp;
@@ -67,6 +68,14 @@ internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
         => string.IsNullOrWhiteSpace(protocolToken) ? null : _byToken.GetValueOrDefault(protocolToken.Trim());
 
     /// <inheritdoc/>
+    public IDeviceBringUpPolicy? Find(ProtocolId? protocol)
+        => protocol is { } id && _byToken.GetValueOrDefault(id.Value) is { } policy ? policy : null;
+
+    /// <inheritdoc/>
     public bool SupportsSerialTransport(string? protocolToken)
         => Find(protocolToken) is { SupportsSerialTransport: true };
+
+    /// <inheritdoc/>
+    public bool SupportsSerialTransport(ProtocolId? protocol)
+        => Find(protocol) is { SupportsSerialTransport: true };
 }

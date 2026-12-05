@@ -17,8 +17,24 @@ namespace UotanStudio.Comm.Transports.Abstractions;
 /// <para>在指定会话上初始化新的 <see cref="UsbDeviceTransport"/>。</para>
 /// </remarks>
 /// <param name="session">The opened USB device session. <para>已打开的 USB 设备会话。</para></param>
-internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTransport, ICommTransportZeroLengthWrite
+internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTransport, ICommTransportCapabilities, ICommTransportUsbSession, ICommTransportZeroLengthWrite
 {
+    /// <summary>
+    /// Gets the underlying USB device session for vendor control transfers.
+    /// <para>获取用于 vendor 控制传输的底层 USB 设备会话。</para>
+    /// </summary>
+    IUsbDeviceSession ICommTransportUsbSession.UsbSession => Session;
+
+    /// <summary>
+    /// Gets the byte-level read semantics published by this transport.
+    /// <para>获取该传输发布的字节级读取语义。</para>
+    /// </summary>
+    /// <value>Always <see cref="TransportCapabilities.UsbBulk"/>: USB bulk payloads are binary, short packets
+    /// delimit messages, and reads surface timeout, EOF and cancellation.
+    /// <para>始终为 <see cref="TransportCapabilities.UsbBulk"/>：USB 批量负载为二进制，短包分隔消息，
+    /// 读取会上报超时、EOF 与取消。</para></value>
+    TransportCapabilities ICommTransportCapabilities.Capabilities => TransportCapabilities.UsbBulk;
+
     /// <summary>
     /// Gets the underlying USB device session, exposed for protocol layers that need
     /// USB-specific operations (ControlTransfer, WriteZlp, interrupt endpoints, ...).

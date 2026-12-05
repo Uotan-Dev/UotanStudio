@@ -471,6 +471,89 @@ public class DeviceLinkDisplayTests
             DeviceViewModel.EnrichmentSignature(hdcWithAdb));
     }
 
+    [Fact]
+    public void DiagBadge_SingleDiagnosticEndpoint_ReportsBadgeAndOwnPath()
+    {
+        var device = new DeviceInfo(new DetectedDevice
+        {
+            Key = "usb:05C6:901D:0A1B2C3D",
+            Serial = "0A1B2C3D",
+            Protocol = DeviceProtocolKind.Diagnostic,
+            Transport = DeviceTransportKind.Usb,
+            State = "diag",
+            Endpoint = new DeviceEndpoint
+            {
+                Source = "usb",
+                Transport = "Native",
+                Address = "usb:05C6:901D:0A1B2C3D",
+                Protocol = "diag",
+                Usb = new UsbEndpointDetails(UsbApiKind.Native, "usb#vid_05c6&pid_901d#0a1b2c3d", 0x05C6, 0x901D,
+                    null, null, null),
+            },
+        });
+
+        Assert.True(device.IsDiagnostic);
+        Assert.True(device.HasDiagnosticConnection);
+        Assert.Equal("Qualcomm · Diag", device.DiagnosticBadge);
+        Assert.Equal("usb#vid_05c6&pid_901d#0a1b2c3d", device.DiagPortPath);
+        Assert.DoesNotContain("Diag:", device.LinkPort, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DiagBadge_AdbDeviceWithoutDiagnosticPort_ReportsNoBadgeOrPath()
+    {
+        var device = Create(DeviceProtocolKind.Adb, DeviceTransportKind.Usb, "device");
+
+        Assert.False(device.IsDiagnostic);
+        Assert.False(device.HasDiagnosticConnection);
+        Assert.Empty(device.DiagPortPath);
+    }
+
+    [Fact]
+    public void DiagBadge_DeviceWithDiagnosticSibling_AppendsDiagPathToLinkPort()
+    {
+        var adb = new DetectedDevice
+        {
+            Key = "usb:05C6:9008:0A1B2C3D",
+            Serial = "0A1B2C3D",
+            Protocol = DeviceProtocolKind.Adb,
+            Transport = DeviceTransportKind.Usb,
+            State = "device",
+            PhysicalId = "usb:05C6:9008:0A1B2C3D",
+            Endpoint = new DeviceEndpoint
+            {
+                Source = "usb",
+                Transport = "Native",
+                Address = "usb:05C6:9008:0A1B2C3D",
+                Protocol = "adb",
+                Usb = new UsbEndpointDetails(UsbApiKind.Native, "adb-path", 0x05C6, 0x9008, null, null, null),
+            },
+        };
+        var diag = new DetectedDevice
+        {
+            Key = "usb:05C6:901D:0A1B2C3D",
+            Serial = "0A1B2C3D",
+            Protocol = DeviceProtocolKind.Diagnostic,
+            Transport = DeviceTransportKind.Usb,
+            State = "diag",
+            PhysicalId = "usb:05C6:9008:0A1B2C3D",
+            Endpoint = new DeviceEndpoint
+            {
+                Source = "usb",
+                Transport = "Native",
+                Address = "usb:05C6:901D:0A1B2C3D",
+                Protocol = "diag",
+                Usb = new UsbEndpointDetails(UsbApiKind.Native, "diag-path", 0x05C6, 0x901D, null, null, null),
+            },
+        };
+        var device = new DeviceInfo([adb, diag]);
+
+        Assert.False(device.IsDiagnostic);
+        Assert.True(device.HasDiagnosticConnection);
+        Assert.Equal("diag-path", device.DiagPortPath);
+        Assert.Equal("adb-path · Diag: diag-path", device.LinkPort);
+    }
+
     private static DeviceInfo Create(DeviceProtocolKind protocol, DeviceTransportKind transport, string state,
         string? serial = null)
         => new(new DetectedDevice
