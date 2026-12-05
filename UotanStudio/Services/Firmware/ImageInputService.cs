@@ -6,12 +6,13 @@ using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BootSecurity.BootImage;
 using UotanStudio.Firmware.BootSecurity.BootImage.Formats;
-using UotanStudio.Firmware.Core;
-using UotanStudio.Firmware.Core.Magic;
+using UotanStudio.Core;
+using UotanStudio.Core.Magic;
+using UotanStudio.WindowsImage;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Services.Workspace.Documents;
-using FormatDetector = UotanStudio.Firmware.Core.FormatDetector;
+using FormatDetector = UotanStudio.Core.FormatDetector;
 
 namespace UotanStudio.Services.Firmware;
 
@@ -38,6 +39,15 @@ internal enum ImageFormatKind
 {
     /// <summary>Unrecognized content.<para>未能识别的内容。</para></summary>
     Unknown,
+
+    /// <summary>Windows ISO/UDF optical image.<para>Windows ISO/UDF 光盘映像。</para></summary>
+    WindowsIso,
+
+    /// <summary>Windows WIM image.<para>Windows WIM 映像。</para></summary>
+    WindowsWim,
+
+    /// <summary>Windows ESD image.<para>Windows ESD 映像。</para></summary>
+    WindowsEsd,
 
     /// <summary>Raw image without a recognized header.<para>无可识别头部的 raw 镜像。</para></summary>
     Raw,
@@ -189,6 +199,10 @@ internal sealed class ImageInputService
     /// <returns>The detected format identity. <para>探测得到的格式标识。</para></returns>
     internal static ImageFormatKind ProbeFormat(string filePath)
     {
+        var windowsKind = WindowsImageProbe.Detect(filePath);
+        if (windowsKind is WindowsImageKind.Iso) return ImageFormatKind.WindowsIso;
+        if (windowsKind is WindowsImageKind.Wim) return ImageFormatKind.WindowsWim;
+        if (windowsKind is WindowsImageKind.Esd) return ImageFormatKind.WindowsEsd;
         if (DatFileSet.IsTransferList(filePath)) return ImageFormatKind.Dat;
         if (filePath.EndsWith(".dat", StringComparison.OrdinalIgnoreCase)) return ImageFormatKind.Dat;
         if (DatFileSet.IsBrotli(filePath)) return ImageFormatKind.Brotli;
@@ -330,6 +344,9 @@ internal sealed class ImageInputService
         ImageFormatKind.RkResource => "rk_resource",
         ImageFormatKind.Raw => "raw",
         ImageFormatKind.Folder => "folder",
+        ImageFormatKind.WindowsIso => "windows_iso",
+        ImageFormatKind.WindowsWim => "windows_wim",
+        ImageFormatKind.WindowsEsd => "windows_esd",
         _ => "unknown",
     };
 
@@ -369,6 +386,9 @@ internal sealed class ImageInputService
         "rk_resource" => ImageFormatKind.RkResource,
         "raw" => ImageFormatKind.Raw,
         "folder" => ImageFormatKind.Folder,
+        "windows_iso" => ImageFormatKind.WindowsIso,
+        "windows_wim" => ImageFormatKind.WindowsWim,
+        "windows_esd" => ImageFormatKind.WindowsEsd,
         _ => ImageFormatKind.Unknown,
     };
 
@@ -424,7 +444,8 @@ internal sealed class ImageInputService
     /// <param name="format">Already-probed format identity. <para>已探测出的格式标识。</para></param>
     /// <returns><see langword="true"/> when the image supports unpacking. <para>镜像支持解包时为 <see langword="true"/>。</para></returns>
     internal static bool SupportsUnpack(string path, ImageFormatKind format) => format is not ImageFormatKind.Unknown
-        && (ContainsFileSystem(path)
+        && (format is ImageFormatKind.WindowsIso or ImageFormatKind.WindowsWim or ImageFormatKind.WindowsEsd
+            || ContainsFileSystem(path)
             || IsBootFamilyFormat(format)
             || format is ImageFormatKind.UpdateBin or ImageFormatKind.Cpb);
 
