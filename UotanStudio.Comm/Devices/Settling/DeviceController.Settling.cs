@@ -22,7 +22,12 @@ public sealed partial class DeviceController
     private readonly Lock _settledGate = new();
     private SettledDeviceRegistry? _settled;
     private IDeviceCommandPort? _commandPort;
-    private IDeviceStreamPort? _streamPort;
+    private DeviceStreamPort? _streamPort;
+
+    /// <summary>Optional per-controller override of stream capabilities, for tests that exercise capability-driven
+    /// arbitration without changing the registered protocol declarations. <para>可选的按控制器流能力覆盖，供测试在
+    /// 不改变已登记协议声明的前提下验证由能力驱动的仲裁。</para></summary>
+    internal Func<DeviceSessionKind, DeviceStreamCapability>? StreamCapabilityResolver { get; set; }
 
     /// <summary>Devices Comm currently holds after a successful handshake, newest first.
     /// <para>Comm 在握手成功后当前持有的设备，最新在前。</para>
@@ -89,6 +94,14 @@ public sealed partial class DeviceController
         }
     }
 
+    /// <summary>Whether a submitted command must be refused because the device's stream capability forbids commands
+    /// while a stream is open. <para>当设备的流能力禁止流开启期间执行指令时，判断已提交指令是否必须被拒绝。</para></summary>
+    /// <param name="device">The device the command targets. <para>指令目标设备。</para></param>
+    /// <returns><see langword="true"/> when a stream is open and the protocol disallows concurrent commands.
+    /// <para>已有流开启且协议不允许并发指令时为 <see langword="true"/>。</para></returns>
+    private bool CommandsBlockedByStream(DeviceEndpointId device)
+        => _streamPort?.BlocksCommands(device) ?? false;
+
     /// <summary>Releases settled devices whose endpoint the removal watch just tore down.
     /// <para>释放移除监视刚刚拆除其端点的已稳定设备。</para>
     /// </summary>
@@ -126,6 +139,12 @@ public sealed partial class DeviceController
                 settled is null)
             {
                 return DeviceCommandResult.Failed("The device '" + request.Device.Address + "' is not settled.");
+            }
+
+            if (owner.CommandsBlockedByStream(request.Device))
+            {
+                return DeviceCommandResult.Failed("The device '" + request.Device.Address +
+                    "' holds a stream that forbids commands.");
             }
 
             IDeviceBorrow borrow;
@@ -265,7 +284,23 @@ public sealed partial class DeviceController
     {
         private readonly Lock _gate = new();
         private readonly Dictionary<DeviceEndpointId, List<long>> _open = [];
+        private readonly HashSet<DeviceEndpointId> _commandForbidden = [];
         private long _nextStreamId;
+
+        /// <summary>Whether an open stream on <paramref name="device"/> forbids commands. A device is counted only
+        /// while its capability denies concurrent commands and at least one such stream is still open.
+        /// <para>判断 <paramref name="device"/> 上已开启的流是否禁止指令。仅当设备能力拒绝并发指令且至少一条此类流
+        /// 仍然开启时才计入。</para></summary>
+        /// <param name="device">The device to inspect. <para>要检查的设备。</para></param>
+        /// <returns><see langword="true"/> while commands must be refused. <para>必须拒绝指令时为
+        /// <see langword="true"/>。</para></returns>
+        internal bool BlocksCommands(DeviceEndpointId device)
+        {
+            lock (_gate)
+            {
+                return _commandForbidden.Contains(device);
+            }
+        }
 
         public IReadOnlyList<long> ActiveStreams(DeviceEndpointId device)
         {
@@ -288,7 +323,8 @@ public sealed partial class DeviceController
                     "The device '" + request.Device.Address + "' is not settled.");
             }
 
-            var capability = DeviceStreamCapability.For(settled.Kind);
+            var capability = owner.StreamCapabilityResolver?.Invoke(settled.Kind)
+                ?? DeviceStreamCapability.For(settled.Kind);
             if (capability.MaxConcurrent == 0 || !capability.Kinds.Contains(request.Kind))
             {
                 throw new DeviceStreamNotSupportedException(
@@ -313,6 +349,10 @@ public sealed partial class DeviceController
 
                 streamId = ++_nextStreamId;
                 list.Add(streamId);
+                if (!capability.AllowsCommandsDuringStream)
+                {
+                    _commandForbidden.Add(request.Device);
+                }
             }
 
             IDeviceBorrow? borrow = null;
@@ -386,6 +426,7 @@ public sealed partial class DeviceController
                     if (list.Count == 0)
                     {
                         _open.Remove(device);
+                        _commandForbidden.Remove(device);
                     }
                 }
             }

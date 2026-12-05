@@ -4,9 +4,13 @@ namespace UotanStudio.Comm.Devices.Streams;
 
 /// <summary>
 /// The one exception to command-only access: a caller may hold long-lived channels for shell, logcat, file transfer
-/// or mirroring. Comm allocates and tracks every stream so concurrent ones never race on the shared session.
+/// or mirroring. Comm allocates and tracks every stream so concurrent ones never race on the shared session. When the
+/// protocol's <see cref="DeviceStreamCapability.AllowsCommandsDuringStream"/> is <see langword="false"/>, the
+/// command port refuses commands until every stream on that device is closed.
 /// <para>“只发指令”的唯一例外：调用方可持有用于 shell、logcat、文件传输或投屏的长期通道。Comm 分配并跟踪每条流，
-/// 使并发的流绝不在共享会话上相互竞争。</para>
+/// 使并发的流绝不在共享会话上相互竞争。当协议的
+/// <see cref="DeviceStreamCapability.AllowsCommandsDuringStream"/> 为 <see langword="false"/> 时，指令端口在该设备
+/// 所有流关闭之前拒绝执行指令。</para>
 /// </summary>
 public interface IDeviceStreamPort
 {
