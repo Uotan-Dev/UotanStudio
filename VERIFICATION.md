@@ -137,6 +137,6 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 - 未实现许可兼容的 LZMS 编码器。LGPL wimlib 和 LGPL-3.0 CompressionWorkbench 均未纳入；napbat/lzms 只提供解码。
 - WIM/ESD 资源重写、WIM capture、完整驱动注入、离线注册表 hive 修改、CBS 组件事务、ESP 启动标志写入仍是后续实现项。
-- UotanStudio.WindowsImage 工作区固件信息面板和 NTFS/ESP 文件系统视图尚未修改；范围确认卡未收到用户回答。
+- UotanStudio.WindowsImage 已接入现有 FirmwareInfoViewModel 的 ISO/UDF/WIM/ESD 信息展示；PartitionEditor 已接入 GPT GUID 预设、三个 GPT 属性位和 MBR Active。NTFS/ESP 文件系统目录视图尚未完成，未做 UI 人工点击验收。
 - NTFS 适配器已编译并封装 MIT DiscUtils.Ntfs，但尚未在真实 Windows/Linux/macOS 物理 NTFS 设备上写入；macOS 主机无 .NET runtime，未执行跨主机托管回环。
 - 未执行全量测试、dotnet format、NativeAOT 发布和真实 GKI 文件系统往返；这些不能由本轮 Debug 构建替代。
