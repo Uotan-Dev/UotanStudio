@@ -880,6 +880,7 @@ internal sealed class AdbServiceStream(Contracts.IAdbStream stream) : Stream
     private bool _disposed;
     private byte[]? _pending;
     private int _offset;
+    private readonly Stream? _socketStream = stream as Stream;
     /// <summary>
     /// Gets or sets the synchronous read timeout in milliseconds.
     /// <para>获取或设置同步读取的毫秒级超时。</para>
@@ -1101,14 +1102,25 @@ internal sealed class AdbServiceStream(Contracts.IAdbStream stream) : Stream
             return direct.Read(ReadTimeout);
         }
 
-        using var deadline = Deadline(CancellationToken.None);
         try
         {
-            return stream.ReadAsync(deadline.Token).AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
+            var socket = _socketStream ?? throw new InvalidOperationException("ADB server service stream is not a socket stream.");
+            socket.ReadTimeout = ReadTimeout;
+            Span<byte> lengthBytes = stackalloc byte[4];
+            socket.ReadExactly(lengthBytes);
+            if (!int.TryParse(Encoding.ASCII.GetString(lengthBytes), NumberStyles.HexNumber,
+                    CultureInfo.InvariantCulture, out var length) || length < 0)
+            {
+                throw new IOException("Invalid ADB server service chunk length.");
+            }
+
+            var payload = new byte[length];
+            socket.ReadExactly(payload);
+            return payload;
         }
-        catch (OperationCanceledException) when (!stream.IsClosed)
+        catch (IOException ex) when (ex.InnerException is SocketException { SocketErrorCode: SocketError.TimedOut })
         {
-            throw new TimeoutException("ADB service read timed out.");
+            throw new TimeoutException("ADB service read timed out.", ex);
         }
     }
 
@@ -1162,6 +1174,11 @@ internal sealed class AdbServiceStream(Contracts.IAdbStream stream) : Stream
             return;
         }
 
-        stream.WriteAsync(payload, CancellationToken.None).AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
+        if (_socketStream is not { } socket)
+        {
+            throw new InvalidOperationException("ADB server service stream is not a socket stream.");
+        }
+
+        socket.Write(payload);
     }
 }
