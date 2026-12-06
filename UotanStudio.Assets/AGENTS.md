@@ -46,7 +46,7 @@
 3. 跑 `dotnet run tools/compress-embedded-assets.cs` 把本地片段里 `firmware/magic` 行的长度与 SHA-256 更新为新帧的值（该脚本只索引生成帧，不重新压缩）。
 4. 再跑 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 刷新缓存清单，然后构建与测试。
 
-`ValidateBundledAssets` 只判断“缓存清单在且至少有一个缓存帧”，清单与帧的逐行双比由 prepare/publish 的 `--check` 与清单测试守护。
+`ValidateBundledAssets` 只判断“缓存清单在且至少有一个缓存帧”，清单与帧的逐行双比由 prepare/publish 的 `--check` 与清单测试守护。prepare 工具本身引用本工程，空缓存下会先撞上该守卫；CI 用 `dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true --` 引导：该属性只跳过缓存守卫与远程 `EmbeddedResource`，不改动工具行为，缓存生成后的正式构建仍照常校验并嵌入。
 
 ## 失败语义与上限
 

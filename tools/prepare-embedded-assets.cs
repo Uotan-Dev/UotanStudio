@@ -1,5 +1,5 @@
 #:property ManagePackageVersionsCentrally=false
-#:project ..\UotanStudio.Assets\UotanStudio.Assets.csproj
+#:project ../UotanStudio.Assets/UotanStudio.Assets.csproj
 
 using System.Diagnostics;
 using System.Globalization;

@@ -5,6 +5,8 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EmbeddedAssetsRoot Condition="'$(EmbeddedAssetsRoot)' == ''">$(MSBuildProjectDirectory)\obj\embedded-assets\main</EmbeddedAssetsRoot>
+    <!-- tools/prepare-embedded-assets.cs references this project to materialize the cache; it must build before the cache exists. -->
+    <SkipBundledAssetsValidation Condition="'$(SkipBundledAssetsValidation)' == ''">false</SkipBundledAssetsValidation>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,14 +26,14 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(SkipBundledAssetsValidation)' != 'true'">
     <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\ohos\device\*.zst">
       <LogicalName>assets/ohos/device/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(SkipBundledAssetsValidation)' != 'true'">
     <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\delivery\*.zst">
       <LogicalName>assets/delivery/%(Filename)%(Extension)</LogicalName>
       <WithCulture>false</WithCulture>
@@ -50,7 +52,7 @@
     <ItemGroup>
       <_EmbeddedAssetFrame Include="$(EmbeddedAssetsRoot)\frames\**\*.zst" />
     </ItemGroup>
-    <Error Condition="!Exists('$(EmbeddedAssetsRoot)/manifest.tsv') or '@(_EmbeddedAssetFrame)' == ''"
+    <Error Condition="'$(SkipBundledAssetsValidation)' != 'true' and (!Exists('$(EmbeddedAssetsRoot)/manifest.tsv') or '@(_EmbeddedAssetFrame)' == '')"
            Text="Missing '$(EmbeddedAssetsRoot)/manifest.tsv' or every zstd frame under '$(EmbeddedAssetsRoot)/frames'. The ohos/device, delivery and optional scrcpy payloads are served by the remote asset repository instead of this checkout: materialize them with 'dotnet run tools/prepare-embedded-assets.cs -- --source &lt;asset-repository-checkout&gt;' (drop --source to synchronize online), or point -p:EmbeddedAssetsRoot at an existing cache." />
   </Target>
 
