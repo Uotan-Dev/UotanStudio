@@ -1,11 +1,27 @@
-using System.Buffers.Binary;
-
 namespace UotanStudio.WindowsImage;
 
 /// <summary>Detects Windows image containers from bounded headers. <para>从有界文件头检测 Windows 映像容器。</para></summary>
 public static class WindowsImageProbe
 {
-    private static readonly byte[] WimMagic = "MSWIM\0\0\0"u8.ToArray();
+    private static ReadOnlySpan<byte> WimMagic => "MSWIM\0\0"u8;
+
+    /// <summary>Detects a container from a bounded header sample. <para>从有界头部样本检测容器。</para></summary>
+    /// <param name="header">Leading bytes of the container; a sample shorter than an ISO descriptor can only detect WIM. <para>容器起始字节；短于 ISO 描述符的样本只能识别 WIM。</para></param>
+    /// <returns>The detected kind. <para>检测得到的容器类型。</para></returns>
+    public static WindowsImageKind Detect(ReadOnlySpan<byte> header)
+    {
+        if (header.Length >= 19 * 2048 + 7)
+        {
+            var descriptor = header.Slice(16 * 2048, 7);
+            if (descriptor[0] == 1 && descriptor[1..6].SequenceEqual("CD001"u8)) { return WindowsImageKind.Iso; }
+            descriptor = header.Slice(19 * 2048, 7);
+            if (descriptor[0] == 0 && descriptor[1..6].SequenceEqual("NSR02"u8)) { return WindowsImageKind.Iso; }
+        }
+
+        return header.Length >= 7 && header[..7].SequenceEqual(WimMagic)
+            ? WindowsImageKind.Wim
+            : WindowsImageKind.Unknown;
+    }
 
     /// <summary>Detects a container from a seekable stream without consuming it. <para>从可寻址流检测容器且不消耗当前位置。</para></summary>
     /// <param name="stream">A readable, seekable stream. <para>可读且可寻址的流。</para></param>
@@ -17,27 +33,11 @@ public static class WindowsImageProbe
         var origin = stream.Position;
         try
         {
-            if (stream.Length >= 17 * 2048L + 7)
-            {
-                stream.Position = 16 * 2048L;
-                Span<byte> descriptor = stackalloc byte[7];
-                stream.ReadExactly(descriptor);
-                if (descriptor[0] == 1 && descriptor[1..6].SequenceEqual("CD001"u8)) { return WindowsImageKind.Iso; }
-                stream.Position = 19 * 2048L;
-                stream.ReadExactly(descriptor);
-                if (descriptor[0] == 0 && descriptor[1..6].SequenceEqual("NSR02"u8)) { return WindowsImageKind.Iso; }
-            }
-            if (stream.Length >= 8)
-            {
-                stream.Position = 0;
-                Span<byte> magic = stackalloc byte[8];
-                stream.ReadExactly(magic);
-                if (magic[..7].SequenceEqual(WimMagic.AsSpan(0, 7)))
-                {
-                    return WindowsImageKind.Wim;
-                }
-            }
-            return WindowsImageKind.Unknown;
+            var length = (int)Math.Min(stream.Length, 19 * 2048L + 7);
+            Span<byte> header = stackalloc byte[length];
+            stream.Position = 0;
+            stream.ReadExactly(header);
+            return Detect(header);
         }
         finally { stream.Position = origin; }
     }

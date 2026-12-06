@@ -1,6 +1,10 @@
 using System.Buffers.Binary;
 using System.Collections.Frozen;
 using System.Text;
+using UotanStudio.Core;
+using UotanStudio.FileSystem.Erofs;
+using UotanStudio.FileSystem.Ext4;
+using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BlockImage;
 using UotanStudio.Firmware.BlockImage.Lp;
@@ -9,11 +13,7 @@ using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BootSecurity.Avb;
 using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Core;
 using UotanStudio.Firmware.DeviceTree.Dt;
-using UotanStudio.FileSystem.Erofs;
-using UotanStudio.FileSystem.Ext4;
-using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Firmware.HarmonyMeta.Hap;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Firmware.VendorFirmware.Rockchip;
@@ -301,6 +301,18 @@ public static class DocumentFormatPolicy
             || ext.Equals(".erofs", StringComparison.OrdinalIgnoreCase)
             || ext.Equals(".f2fs", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Whether the extension names a Windows installation image owned by <c>UotanStudio.WindowsImage</c>.
+    /// <para>扩展名是否指向由 <c>UotanStudio.WindowsImage</c> 负责的 Windows 安装映像。</para>
+    /// </summary>
+    /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
+    /// <returns><see langword="true"/> for <c>.wim</c>, <c>.esd</c> and <c>.iso</c>.<para>为 <c>.wim</c>、<c>.esd</c> 或 <c>.iso</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsWindowsImageExtension(string? ext) =>
+        ext is not null
+        && (ext.Equals(".wim", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".esd", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".iso", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Whether the extension is a CPIO/TAR archive one (.cpio/.tar).

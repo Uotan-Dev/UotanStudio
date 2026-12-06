@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BootSecurity.LogoPartition;
 using UotanStudio.Core;
 using UotanStudio.Core.Magic;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.BootSecurity.LogoPartition;
 using UotanStudio.Firmware.Executable.Elf;
 using UotanStudio.Services.Images;
 using UotanStudio.Services.Workspace.Documents;
@@ -10,6 +10,7 @@ using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Editors;
 using UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 using UotanStudio.ViewModels.Shell.ScreenMirror;
+using UotanStudio.WindowsImage;
 
 namespace UotanStudio.Services.Ui.Workspace.Documents;
 
@@ -490,6 +491,11 @@ internal static class DocumentOpenRegistry
             return DocumentFormatPolicy.IsDexExtension(ext) || DocumentFormatPolicy.IsJarExtension(ext);
         }),
 
+        // Windows images own their inspector; route them before generic firmware/filesystem probes so a WIM is
+        // never claimed by a filesystem handler that happens to see an image-shaped header.
+        new(EditorOpenMode.Firmware, static (_, header, _, _) =>
+            header is not null && WindowsImageProbe.Detect(header) is not WindowsImageKind.Unknown),
+
         new(EditorOpenMode.Elf, static (_, header, _, _) =>
             header is not null && header.AsSpan().StartsWith("\u007fELF"u8) && ElfReader.TryReadHeader(header, out _)),
         new(EditorOpenMode.Hex, static (_, header, _, _) =>
@@ -672,6 +678,11 @@ internal static class DocumentOpenRegistry
         if (DocumentFormatPolicy.IsDtsExtension(ext))
         {
             return EditorOpenMode.Text;
+        }
+
+        if (DocumentFormatPolicy.IsWindowsImageExtension(ext))
+        {
+            return EditorOpenMode.Firmware;
         }
 
         if (DocumentFormatPolicy.IsFilesystemImageExtension(ext) && DocumentFormatPolicy.IsFilesystemImage(path))
