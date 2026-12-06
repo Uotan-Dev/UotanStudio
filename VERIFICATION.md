@@ -139,9 +139,18 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - Offline Registry hive create/write/reopen test: 1/1 passed; OfflineBootEditor SafeBoot/ESP test: 2/2 passed; OfflineBcdEditor Boot Manager timeout test: 1/1 passed; the test writes a service key with DWORD and string values in a temporary hive.
 - INF/DriverStore tests: plan validation 2/2 passed and managed file+SYSTEM-hive injection 1/1 passed; the combination copies DriverStore files and writes basic service Start/Type values. Full Windows driver ranking, catalog/signature validation, CBS integration, and registry transaction recovery remain unimplemented.
 - WIM 208-byte header 和 50-byte 64-bit resource table entry 解析已完成边界校验；合成 resource table 回归测试 1/1 通过，并提供未压缩 resource 的 bounded stream，以及按 image index/path 直接读取 image 文件的托管入口；压缩资源按 resource hash 定位后的实际 XPRESS/LZX/LZMS 解压、资源重写和 WIM capture 仍是后续实现项；CBS manifest/dependency 测试 2/2，CBS component planner 测试 2/2；CBS component installer 文件复制测试 1/1、离线 Registry hive、SafeBoot 和 ESP GUID 测试已通过。完整驱动排名/签名、CBS 组件事务和 ESP 目录视图仍未完成。
-- LZMS Compression API buffer 已支持固定/可变块读取和合法 stored-block Compress fallback；该 fallback 不降低熵编码大小，原创 entropy encoder 仍未完成。
+- LZMS Compression API buffer 已支持固定/可变块读取和合法 stored-block Compress fallback；2026-12-06 起 `Compress` 已接入原创熵编码器（literal + LZ match，delta match 未实现），小块或不划算时回退 stored。
 - UotanStudio.WindowsImage 已接入现有 FirmwareInfoViewModel 的 ISO/UDF/WIM/ESD 信息展示；PartitionEditor 已接入 GPT GUID 预设、三个 GPT 属性位和 MBR Active。NTFS/ESP 文件系统目录视图尚未完成，未做 UI 人工点击验收。
 - NTFS 适配器已编译并封装 MIT DiscUtils.Ntfs；临时镜像 512-byte/4Kn 写入、DriverStore 路径/INF 创建和重开回读测试 3/3 通过。尚未在真实 Windows/Linux/macOS 物理 NTFS 设备上写入；macOS 主机无 .NET runtime，未执行跨主机托管回环。
 - FirmwareInfoViewModel 已接入 ISO/UDF 根条目和 WIM/ESD 索引摘要；ImageInputService 已识别 Windows ISO/WIM/ESD；PartitionEditor 已提供 GPT 类型 GUID 预设、GPT 三属性位和 MBR Active 编辑。尚未进行人工 UI 点击验收。
 - NativeAOT `win-x64` self-contained publish 已执行并退出码 0，发布目录已生成；日志仍有既有第三方 Avalonia/Ursa/Dock/YamlDotNet/Satori trim/AOT 警告。dotnet format 全量门禁仍被仓库既有 import 顺序/末尾换行基线阻断，真实 GKI 文件系统往返尚未执行。
 - 完整解决方案测试 `dotnet test --solution UotanStudio.slnx --no-restore -c Debug`：8,107 passed, 0 failed, 0 skipped；COMM/USB 诊断日志来自脚本化测试场景。Firmware registry 迁移断言已更新为扫描 Firmware 与 FileSystem handler assemblies。
+
+### 2026-12-06 WindowsImage 剩余能力轮次
+
+- 全量 Debug 构建：0 警告 / 0 错误；WindowsImage 定向测试 45/45、0 失败 / 0 跳过（改动前 17/17）。
+- 完整解决方案测试：8,135 passed / 0 failed / 0 skipped（改动前 8,107，新增 28 个用例）；COMM/USB Error 日志仍为脚本化诊断场景。
+- `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes`：189 + 183 = 372 条既有违规，与改动前基线一致；本轮新增 C# 文件零违规（已清理 7 个 LZMS 文件的末尾换行）。
+- NativeAOT `win-x64` self-contained publish：退出码 0，`UotanStudio.Desktop.exe` 169,332,224 字节；39 条 trim/AOT 警告全部来自既有第三方 Avalonia/Ursa/Dock/YamlDotNet/Satori/LTRData.Extensions/Common.Logging，新增 WindowsImage 代码零 AOT 警告。
+- 真实 `D:/Firmware/Win11_25H2_Chinese_Simplified_x64_v2.iso` 只读 smoke：定位 `sources/install.wim` 资源表与压缩资源，实测 WIM 使用 4 字节 chunk offset 表、高位 codec 标志 `0x40000=LZX`、chunk 32768 字节；按此帧格式读取有界压缩前缀通过。ESD solid chunk 仍显式不支持。
+- LZMS 原创熵编码器（literal + LZ match，含 x86 filter 编码器）与 WIM compressed resource framing 已有往返/边界测试；CBS 事务日志与回滚、BCD 会话事务与常用元素类型化读写已通过定向测试。编码侧与 `cabinet.dll` 固定向量、真实 ESD、真实 BCD hive 的二进制互操作尚未验证。

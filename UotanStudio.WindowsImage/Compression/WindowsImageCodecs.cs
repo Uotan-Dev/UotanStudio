@@ -48,4 +48,25 @@ public static class WindowsImageCodecs
 
     /// <summary>Reports whether the requested codec has a managed implementation. <para>报告请求的编解码器是否有托管实现。</para></summary>
     public static bool IsManaged(WindowsImageCodec codec) => codec is WindowsImageCodec.Xpress or WindowsImageCodec.XpressHuffman or WindowsImageCodec.Lzx or WindowsImageCodec.Lzms;
+
+    internal static bool TryDecompressXpressBlock(ReadOnlySpan<byte> compressed, Span<byte> destination, out int written) =>
+        XpressLz77.TryDecompress(compressed, destination, out written);
+
+    internal static bool TryDecompressXpressHuffmanBlock(ReadOnlySpan<byte> compressed, Span<byte> destination, out int written)
+    {
+        if (!XpressHuffman.TryDecompress(compressed, destination, XpressHuffmanMode.Windows, out var consumed, out written))
+        {
+            return false;
+        }
+        return consumed <= compressed.Length && written > 0 && written <= destination.Length;
+    }
+
+    internal static int DecompressLzxBlock(ReadOnlySpan<byte> compressed, Span<byte> destination)
+    {
+        if (!Lzx.TryDecompress(compressed, destination, 15, out _, out var written))
+        {
+            return 0;
+        }
+        return written;
+    }
 }

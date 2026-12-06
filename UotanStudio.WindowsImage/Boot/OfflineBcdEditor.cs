@@ -1,26 +1,308 @@
+using DiscUtils.Registry;
+
 namespace UotanStudio.WindowsImage.Boot;
 
-/// <summary>Edits selected offline BCD elements through a managed hive. <para>通过托管 hive 编辑选定的离线 BCD 元素。</para></summary>
+/// <summary>
+/// Edits offline BCD objects and common elements through a managed registry hive.
+/// <para>通过托管注册表 hive 编辑离线 BCD 对象与常用元素。</para>
+/// </summary>
+/// <remarks>
+/// Every write is wrapped in a <see cref="BcdEditSession"/> that backs up the hive first and restores it if the
+/// write fails. Object lists are encoded as a little-endian count followed by 16-byte GUIDs, and object references
+/// as a 16-byte GUID. Full BCD binary schema coverage is not attempted.
+/// <para>每次写入都由 <see cref="BcdEditSession"/> 包裹：先备份 hive，写入失败则恢复。对象列表编码为小端计数加
+/// 16 字节 GUID 序列，对象引用编码为 16 字节 GUID。本实现不追求覆盖完整 BCD 二进制架构。</para>
+/// </remarks>
 public sealed class OfflineBcdEditor
 {
-    private static readonly Guid BootManagerObject = new("9DEA862C-5CDD-4E70-ACC1-F32B344D4795");
-    private const string TimeoutElement = "25000004";
     private readonly string _bcdPath;
+    private readonly OfflineRegistryHive? _sessionHive;
 
     /// <summary>Creates an editor for one BCD hive path. <para>为一个 BCD hive 路径创建编辑器。</para></summary>
+    /// <param name="bcdPath">The BCD hive path. <para>BCD hive 路径。</para></param>
+    /// <exception cref="ArgumentException">The path is empty. <para>路径为空。</para></exception>
     public OfflineBcdEditor(string bcdPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bcdPath);
         _bcdPath = Path.GetFullPath(bcdPath);
+        _sessionHive = null;
+    }
+
+    internal OfflineBcdEditor(OfflineRegistryHive sessionHive, string bcdPath)
+    {
+        _sessionHive = sessionHive;
+        _bcdPath = bcdPath;
     }
 
     /// <summary>Sets the Windows Boot Manager timeout in seconds. <para>设置 Windows Boot Manager 超时时间（秒）。</para></summary>
+    /// <param name="seconds">The timeout in seconds, between 0 and 86400. <para>超时秒数，范围 0 到 86400。</para></param>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the supported range. <para>值超出支持范围。</para></exception>
     public void SetBootManagerTimeout(int seconds)
     {
-        if (seconds is < 0 or > 86400) { throw new ArgumentOutOfRangeException(nameof(seconds)); }
-        using var hive = OfflineRegistryHive.Open(_bcdPath, writable: true);
-        var path = string.Join((char)92, "Objects", BootManagerObject.ToString("B").ToUpperInvariant(), "Elements", TimeoutElement);
-        using var element = hive.Root.CreateSubKey(path);
-        element.SetValue("Element", seconds, DiscUtils.Registry.RegistryValueType.Dword);
+        if (seconds is < 0 or > 86400)
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        }
+
+        Mutate(hive => WriteDword(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.Timeout), seconds));
+    }
+
+    /// <summary>Gets the Windows Boot Manager timeout, if present. <para>获取 Windows Boot Manager 超时时间；不存在时为 <see langword="null"/>。</para></summary>
+    /// <returns>The timeout in seconds, or <see langword="null"/>. <para>超时秒数，或 <see langword="null"/>。</para></returns>
+    public int? GetBootManagerTimeout() => Read(hive => ReadDword(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.Timeout)));
+
+    /// <summary>Sets the one-shot boot sequence of the Windows Boot Manager. <para>设置 Windows Boot Manager 的一次性启动序列。</para></summary>
+    /// <param name="objectIds">The object identifiers in boot order. <para>按启动顺序排列的对象标识符。</para></param>
+    /// <exception cref="ArgumentNullException">The list is <see langword="null"/>. <para>列表为 <see langword="null"/>。</para></exception>
+    public void SetBootSequence(IReadOnlyList<Guid> objectIds)
+    {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        ValidateObjectIds(objectIds);
+        Mutate(hive => WriteBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.BootSequence), BcdObjectListCodec.Encode(objectIds)));
+    }
+
+    /// <summary>Gets the one-shot boot sequence of the Windows Boot Manager. <para>获取 Windows Boot Manager 的一次性启动序列。</para></summary>
+    /// <returns>The object identifiers in boot order. <para>按启动顺序排列的对象标识符。</para></returns>
+    public IReadOnlyList<Guid> GetBootSequence() =>
+        Read(hive => ReadBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.BootSequence))) is { } data
+            ? BcdObjectListCodec.Decode(data)
+            : [];
+
+    /// <summary>Sets the default boot object, or clears it when <paramref name="objectId"/> is <see langword="null"/>. <para>设置默认启动对象；<paramref name="objectId"/> 为 <see langword="null"/> 时清除。</para></summary>
+    /// <param name="objectId">The default object identifier, or <see langword="null"/>. <para>默认对象标识符，或 <see langword="null"/>。</para></param>
+    /// <exception cref="ArgumentException">The identifier is empty. <para>标识符为空。</para></exception>
+    public void SetDefaultObject(Guid? objectId)
+    {
+        if (objectId == Guid.Empty)
+        {
+            throw new ArgumentException("A BCD object identifier cannot be empty.", nameof(objectId));
+        }
+
+        var path = ElementsPath(BcdElements.BootManagerObject, BcdElements.DefaultObject);
+        Mutate(hive =>
+        {
+            if (objectId is { } value)
+            {
+                WriteBinary(hive, path, BcdObjectReferenceCodec.Encode(value));
+            }
+            else
+            {
+                DeleteElement(hive, path);
+            }
+        });
+    }
+
+    /// <summary>Gets the default boot object, if present. <para>获取默认启动对象；不存在时为 <see langword="null"/>。</para></summary>
+    /// <returns>The default object identifier, or <see langword="null"/>. <para>默认对象标识符，或 <see langword="null"/>。</para></returns>
+    public Guid? GetDefaultObject() =>
+        Read(hive => ReadBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.DefaultObject))) is { } data
+            ? BcdObjectReferenceCodec.Decode(data)
+            : null;
+
+    /// <summary>Sets the display order of the Windows Boot Manager. <para>设置 Windows Boot Manager 的显示顺序。</para></summary>
+    /// <param name="objectIds">The object identifiers in display order. <para>按显示顺序排列的对象标识符。</para></param>
+    /// <exception cref="ArgumentNullException">The list is <see langword="null"/>. <para>列表为 <see langword="null"/>。</para></exception>
+    public void SetDisplayOrder(IReadOnlyList<Guid> objectIds)
+    {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        ValidateObjectIds(objectIds);
+        Mutate(hive => WriteBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.DisplayOrder), BcdObjectListCodec.Encode(objectIds)));
+    }
+
+    /// <summary>Gets the display order of the Windows Boot Manager. <para>获取 Windows Boot Manager 的显示顺序。</para></summary>
+    /// <returns>The object identifiers in display order. <para>按显示顺序排列的对象标识符。</para></returns>
+    public IReadOnlyList<Guid> GetDisplayOrder() =>
+        Read(hive => ReadBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.DisplayOrder))) is { } data
+            ? BcdObjectListCodec.Decode(data)
+            : [];
+
+    /// <summary>Sets the tools display order of the Windows Boot Manager. <para>设置 Windows Boot Manager 的工具显示顺序。</para></summary>
+    /// <param name="objectIds">The object identifiers in display order. <para>按显示顺序排列的对象标识符。</para></param>
+    /// <exception cref="ArgumentNullException">The list is <see langword="null"/>. <para>列表为 <see langword="null"/>。</para></exception>
+    public void SetToolsDisplayOrder(IReadOnlyList<Guid> objectIds)
+    {
+        ArgumentNullException.ThrowIfNull(objectIds);
+        ValidateObjectIds(objectIds);
+        Mutate(hive => WriteBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.ToolsDisplayOrder), BcdObjectListCodec.Encode(objectIds)));
+    }
+
+    /// <summary>Gets the tools display order of the Windows Boot Manager. <para>获取 Windows Boot Manager 的工具显示顺序。</para></summary>
+    /// <returns>The object identifiers in display order. <para>按显示顺序排列的对象标识符。</para></returns>
+    public IReadOnlyList<Guid> GetToolsDisplayOrder() =>
+        Read(hive => ReadBinary(hive, ElementsPath(BcdElements.BootManagerObject, BcdElements.ToolsDisplayOrder))) is { } data
+            ? BcdObjectListCodec.Decode(data)
+            : [];
+
+    /// <summary>Creates or replaces the typed description, application path and optional locale elements of one application object. <para>创建或替换一个应用程序对象的描述、应用程序路径与可选区域设置元素。</para></summary>
+    /// <param name="objectId">The application object identifier. <para>应用程序对象标识符。</para></param>
+    /// <param name="description">The display description. <para>显示描述。</para></param>
+    /// <param name="applicationPath">The boot application path. <para>启动应用程序路径。</para></param>
+    /// <param name="preferredLocale">The optional preferred locale. <para>可选的首选区域设置。</para></param>
+    /// <param name="systemRoot">The optional system root. <para>可选的系统根目录。</para></param>
+    /// <exception cref="ArgumentException">An identifier or required string is empty. <para>标识符或必需字符串为空。</para></exception>
+    public void CreateApplicationObject(Guid objectId, string description, string applicationPath, string? preferredLocale = null, string? systemRoot = null)
+    {
+        if (objectId == Guid.Empty)
+        {
+            throw new ArgumentException("A BCD object identifier cannot be empty.", nameof(objectId));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        ArgumentException.ThrowIfNullOrWhiteSpace(applicationPath);
+        var objectGuid = FormatObjectId(objectId);
+        Mutate(hive =>
+        {
+            WriteString(hive, ElementsPath(objectGuid, BcdElements.Description), description);
+            WriteString(hive, ElementsPath(objectGuid, BcdElements.ApplicationPath), applicationPath);
+            if (preferredLocale is not null)
+            {
+                WriteString(hive, ElementsPath(objectGuid, BcdElements.PreferredLocale), preferredLocale);
+            }
+
+            if (systemRoot is not null)
+            {
+                WriteString(hive, ElementsPath(objectGuid, BcdElements.SystemRoot), systemRoot);
+            }
+        });
+    }
+
+    /// <summary>Gets the typed elements of one application object, if the object exists. <para>获取一个应用程序对象的类型化元素；对象不存在时为 <see langword="null"/>。</para></summary>
+    /// <param name="objectId">The application object identifier. <para>应用程序对象标识符。</para></param>
+    /// <returns>The typed object, or <see langword="null"/>. <para>类型化对象，或 <see langword="null"/>。</para></returns>
+    /// <exception cref="ArgumentException">The identifier is empty. <para>标识符为空。</para></exception>
+    public BcdApplicationObject? GetApplicationObject(Guid objectId)
+    {
+        if (objectId == Guid.Empty)
+        {
+            throw new ArgumentException("A BCD object identifier cannot be empty.", nameof(objectId));
+        }
+
+        return Read(hive =>
+        {
+            var objectGuid = FormatObjectId(objectId);
+            using var objectKey = hive.Root.OpenSubKey(string.Join('\\', "Objects", objectGuid));
+            if (objectKey is null)
+            {
+                return null;
+            }
+
+            return new BcdApplicationObject
+            {
+                ObjectId = objectId,
+                Description = ReadString(hive, ElementsPath(objectGuid, BcdElements.Description)),
+                ApplicationPath = ReadString(hive, ElementsPath(objectGuid, BcdElements.ApplicationPath)),
+                PreferredLocale = ReadString(hive, ElementsPath(objectGuid, BcdElements.PreferredLocale)),
+                SystemRoot = ReadString(hive, ElementsPath(objectGuid, BcdElements.SystemRoot)),
+            };
+        });
+    }
+
+    /// <summary>Lists the BCD object identifiers present in the hive. <para>列出 hive 中存在的 BCD 对象标识符。</para></summary>
+    /// <returns>The object identifiers. <para>对象标识符列表。</para></returns>
+    public IReadOnlyList<Guid> ListObjects() =>
+        Read(hive =>
+        {
+            using var objectsKey = hive.Root.OpenSubKey("Objects");
+            if (objectsKey is null)
+            {
+                return Array.Empty<Guid>();
+            }
+
+            var result = new List<Guid>();
+            foreach (var name in objectsKey.SubKeyNames)
+            {
+                if (Guid.TryParse(name, out var identifier))
+                {
+                    result.Add(identifier);
+                }
+            }
+
+            return (IReadOnlyList<Guid>)result;
+        }) ?? [];
+
+    private void Mutate(Action<OfflineRegistryHive> action)
+    {
+        if (_sessionHive is not null)
+        {
+            action(_sessionHive);
+            return;
+        }
+
+        using var session = BcdEditSession.Begin(_bcdPath);
+        session.Apply(action);
+        session.Commit();
+    }
+
+    private T Read<T>(Func<OfflineRegistryHive, T> reader)
+    {
+        if (_sessionHive is not null)
+        {
+            return reader(_sessionHive);
+        }
+
+        if (!File.Exists(_bcdPath))
+        {
+            return default!;
+        }
+
+        using var hive = OfflineRegistryHive.Open(_bcdPath);
+        return reader(hive);
+    }
+
+    private static string ElementsPath(string objectGuid, string elementId) => string.Join('\\', "Objects", objectGuid, "Elements", elementId);
+
+    private static string FormatObjectId(Guid objectId) => objectId.ToString("B").ToUpperInvariant();
+
+    private static void ValidateObjectIds(IReadOnlyList<Guid> objectIds)
+    {
+        foreach (var identifier in objectIds)
+        {
+            if (identifier == Guid.Empty)
+            {
+                throw new ArgumentException("A BCD object identifier cannot be empty.", nameof(objectIds));
+            }
+        }
+    }
+
+    private static void WriteDword(OfflineRegistryHive hive, string path, int value)
+    {
+        using var key = hive.Root.CreateSubKey(path);
+        key.SetValue("Element", value, RegistryValueType.Dword);
+    }
+
+    private static void WriteString(OfflineRegistryHive hive, string path, string value)
+    {
+        using var key = hive.Root.CreateSubKey(path);
+        key.SetValue("Element", value, RegistryValueType.String);
+    }
+
+    private static void WriteBinary(OfflineRegistryHive hive, string path, byte[] value)
+    {
+        using var key = hive.Root.CreateSubKey(path);
+        key.SetValue("Element", value, RegistryValueType.Binary);
+    }
+
+    private static void DeleteElement(OfflineRegistryHive hive, string path)
+    {
+        using var key = hive.Root.OpenSubKey(path);
+        key?.DeleteValue("Element");
+    }
+
+    private static int? ReadDword(OfflineRegistryHive hive, string path)
+    {
+        using var key = hive.Root.OpenSubKey(path);
+        return key?.GetValue("Element") is int value ? value : null;
+    }
+
+    private static string? ReadString(OfflineRegistryHive hive, string path)
+    {
+        using var key = hive.Root.OpenSubKey(path);
+        return key?.GetValue("Element") as string;
+    }
+
+    private static byte[]? ReadBinary(OfflineRegistryHive hive, string path)
+    {
+        using var key = hive.Root.OpenSubKey(path);
+        return key?.GetValue("Element") as byte[];
     }
 }

@@ -16,11 +16,13 @@ public static class LzmsBufferCodec
     public static byte[] Decompress(ReadOnlySpan<byte> input, long maximumOutputBytes = MaximumOutputSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maximumOutputBytes);
-        if (input.Length < HeaderSize + 4) { throw new InvalidDataException("The LZMS buffer header is truncated."); }
+        if (input.Length < HeaderSize) { throw new InvalidDataException("The LZMS buffer header is truncated."); }
         if (BinaryPrimitives.ReadUInt32LittleEndian(input) != Signature) { throw new InvalidDataException("The LZMS buffer signature is invalid."); }
         var headerSize = BinaryPrimitives.ReadUInt16LittleEndian(input[4..]);
-        if (headerSize < HeaderSize || headerSize > input.Length - 4 || input[7] != Algorithm) { throw new InvalidDataException("The LZMS buffer header is invalid."); }
+        if (headerSize < HeaderSize || headerSize > input.Length || input[7] != Algorithm) { throw new InvalidDataException("The LZMS buffer header is invalid."); }
         var expected = BinaryPrimitives.ReadUInt64LittleEndian(input[8..]);
+        if (expected == 0) { return []; }
+        if (headerSize > input.Length - 4) { throw new InvalidDataException("The LZMS buffer header is invalid."); }
         var blockSize = BinaryPrimitives.ReadUInt32LittleEndian(input[16..]);
         var variable = (BinaryPrimitives.ReadUInt16LittleEndian(input[20..]) & 1) != 0;
         if (blockSize == 0 || blockSize > MaximumBlockSize || expected > (ulong)maximumOutputBytes || expected > int.MaxValue) { throw new InvalidDataException("The LZMS buffer output limit is invalid."); }
@@ -54,9 +56,48 @@ public static class LzmsBufferCodec
         return output;
     }
 
-    /// <summary>Compresses input into a valid LZMS buffer. <para>将输入压缩为合法 LZMS 缓冲区。</para></summary>
-    /// <remarks>This release uses a bounded stored-block fallback. It is interoperable, but it does not reduce entropy size. The independent entropy encoder remains in development. <para>本版本使用有界 stored-block 回退，可互操作但不会降低熵编码后的大小；独立熵编码器仍在开发中。</para></remarks>
-    public static byte[] Compress(ReadOnlySpan<byte> input, int blockSize = 1 << 20) => CompressStored(input, blockSize);
+    /// <summary>Compresses input into a valid LZMS buffer, falling back to stored blocks when entropy coding cannot reduce size. <para>将输入压缩为合法 LZMS 缓冲区；当熵编码无法减小体积时回退到 stored 块。</para></summary>
+    /// <remarks>Fixed and variable buffer headers, block framing and CRC handling are identical to <see cref="CompressStored"/>. <para>固定块与可变块头、块帧和 CRC 处理与 <see cref="CompressStored"/> 完全一致。</para></remarks>
+    public static byte[] Compress(ReadOnlySpan<byte> input, int blockSize = 1 << 20)
+    {
+        var stored = CompressStored(input, blockSize);
+        if (input.IsEmpty)
+        {
+            return stored;
+        }
+        var compressed = TryCompressEntropy(input, blockSize, stored);
+        return compressed.Length < stored.Length ? compressed : stored;
+    }
+
+    private static byte[] TryCompressEntropy(ReadOnlySpan<byte> input, int blockSize, byte[] stored)
+    {
+        var encoder = new LzmsEncoder();
+        var output = new byte[stored.Length];
+        stored.AsSpan(0, HeaderSize).CopyTo(output);
+        var writeOffset = HeaderSize;
+        var source = 0;
+        while (source < input.Length)
+        {
+            var length = Math.Min(blockSize, input.Length - source);
+            var block = encoder.Compress(input.Slice(source, length));
+            if (block.Length >= length + 4)
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(writeOffset), (uint)length);
+                writeOffset += 4;
+                input.Slice(source, length).CopyTo(output.AsSpan(writeOffset));
+                writeOffset += length;
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(writeOffset), (uint)block.Length);
+                writeOffset += 4;
+                block.CopyTo(output.AsSpan(writeOffset));
+                writeOffset += block.Length;
+            }
+            source += length;
+        }
+        return output.AsSpan(0, writeOffset).ToArray();
+    }
 
     /// <summary>Stores input in a valid LZMS buffer without entropy compression. <para>将输入写入合法 LZMS 缓冲区但不进行熵压缩。</para></summary>
     public static byte[] CompressStored(ReadOnlySpan<byte> input, int blockSize = 1 << 20)

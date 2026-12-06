@@ -44,8 +44,45 @@ public sealed class WimContainer : IWimImage
         return ReadResourceTable().FirstOrDefault(resource => resource.Hash.AsSpan().SequenceEqual(requested));
     }
 
-    /// <summary>Opens a resource using its stored representation. <para>按资源存储表示打开资源。</para></summary>
-    public Stream OpenResource(WimResourceInfo resource) => OpenUncompressedResource(resource);
+    /// <summary>Opens a resource as a bounded read stream, decoding WIM chunks when it is compressed. <para>以有界读流打开资源；资源压缩时逐块解压。</para></summary>
+    /// <param name="resource">The resource entry. <para>资源条目。</para></param>
+    /// <returns>A bounded stream over the uncompressed resource bytes. <para>覆盖未压缩资源字节的有界流。</para></returns>
+    /// <exception cref="InvalidDataException">The chunk framing or the resource hash is invalid. <para>块 framing 或资源哈希无效。</para></exception>
+    /// <exception cref="NotSupportedException">The compression form is not supported. <para>不支持该压缩形态。</para></exception>
+    public Stream OpenResource(WimResourceInfo resource) => OpenResource(resource, CancellationToken.None);
+
+    /// <summary>Opens a resource as a bounded read stream with cancellation. <para>带取消支持地以有界读流打开资源。</para></summary>
+    /// <param name="resource">The resource entry. <para>资源条目。</para></param>
+    /// <param name="cancellationToken">Cancels chunk decoding and subsequent reads. <para>取消块解压与后续读取。</para></param>
+    /// <returns>A bounded stream over the uncompressed resource bytes. <para>覆盖未压缩资源字节的有界流。</para></returns>
+    /// <exception cref="OperationCanceledException">Cancellation was requested. <para>请求了取消。</para></exception>
+    /// <exception cref="InvalidDataException">The chunk framing or the resource hash is invalid. <para>块 framing 或资源哈希无效。</para></exception>
+    /// <exception cref="NotSupportedException">The compression form is not supported. <para>不支持该压缩形态。</para></exception>
+    public Stream OpenResource(WimResourceInfo resource, CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(resource);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!resource.IsCompressed) { return OpenUncompressedResource(resource); }
+        return new WimCompressedResourceStream(_stream, resource, ReadHeader(), cancellationToken, IsEsd);
+    }
+
+    /// <summary>Opens a compressed resource whose exact uncompressed size is known. <para>打开已知精确未压缩大小的压缩资源。</para></summary>
+    /// <param name="resource">The compressed resource entry. <para>压缩资源条目。</para></param>
+    /// <param name="uncompressedSize">The exact number of uncompressed bytes. <para>精确的未压缩字节数。</para></param>
+    /// <param name="cancellationToken">Cancels chunk decoding and subsequent reads. <para>取消块解压与后续读取。</para></param>
+    /// <returns>A bounded stream over the uncompressed resource bytes. <para>覆盖未压缩资源字节的有界流。</para></returns>
+    /// <exception cref="OperationCanceledException">Cancellation was requested. <para>请求了取消。</para></exception>
+    /// <exception cref="InvalidDataException">The chunk framing, size or resource hash is invalid. <para>块 framing、大小或资源哈希无效。</para></exception>
+    /// <exception cref="NotSupportedException">The compression form is not supported. <para>不支持该压缩形态。</para></exception>
+    public Stream OpenResource(WimResourceInfo resource, long uncompressedSize, CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(resource);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!resource.IsCompressed) { return OpenUncompressedResource(resource); }
+        return new WimCompressedResourceStream(_stream, resource, ReadHeader(), cancellationToken, IsEsd, uncompressedSize);
+    }
 
     /// <summary>Opens one uncompressed resource as a bounded read stream. <para>以有界读流打开一个未压缩资源。</para></summary>
     /// <param name="resource">The resource entry. <para>资源条目。</para></param>

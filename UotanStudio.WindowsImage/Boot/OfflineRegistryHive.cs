@@ -51,6 +51,8 @@ public sealed class OfflineRegistryKey : IDisposable
     public OfflineRegistryKey CreateSubKey(string name) => new(_key.CreateSubKey(name));
     /// <summary>Gets a value. <para>获取值。</para></summary>
     public object? GetValue(string name) => _key.GetValue(name);
+    /// <summary>Gets the registry type of a named value. <para>获取命名值的注册表类型。</para></summary>
+    public RegistryValueType GetValueType(string name) => _key.GetValueType(name);
     /// <summary>Sets a value with an explicit registry type. <para>按显式注册表类型设置值。</para></summary>
     public void SetValue(string name, object value, RegistryValueType type = RegistryValueType.String) => _key.SetValue(name, value, type);
     /// <summary>Deletes a value. <para>删除值。</para></summary>

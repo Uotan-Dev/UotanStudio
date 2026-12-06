@@ -10,8 +10,10 @@ public sealed record WimResourceInfo
     public required byte Flags { get; init; }
     /// <summary>Gets the file offset of the resource. <para>获取资源文件偏移。</para></summary>
     public required long Offset { get; init; }
-    /// <summary>Gets the stored resource size. <para>获取存储资源大小。</para></summary>
+    /// <summary>Gets the uncompressed resource size. <para>获取未压缩资源大小。</para></summary>
     public required long Size { get; init; }
+    /// <summary>Gets the size of the resource as stored in the WIM stream. <para>获取资源在 WIM 流中实际占用的大小。</para></summary>
+    public required long StoredSize { get; init; }
     /// <summary>Gets the owning WIM part number. <para>获取所属 WIM 分片编号。</para></summary>
     public required ushort PartNumber { get; init; }
     /// <summary>Gets the reference count. <para>获取引用计数。</para></summary>
@@ -97,6 +99,7 @@ internal static class WimResourceReader
                 Size = checked((long)BinaryPrimitives.ReadUInt64LittleEndian(entry.AsSpan(16, 8))),
                 PartNumber = BinaryPrimitives.ReadUInt16LittleEndian(entry.AsSpan(24, 2)),
                 ReferenceCount = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(26, 4)),
+                StoredSize = checked((long)(BinaryPrimitives.ReadUInt64LittleEndian(entry) & 0x00FF_FFFF_FFFF_FFFF)),
                 Hash = entry.AsSpan(30, 20).ToArray(),
             });
         }
@@ -113,6 +116,7 @@ internal static class WimResourceReader
             Flags = data[7],
             Offset = checked((long)offset),
             Size = checked((long)size),
+            StoredSize = checked((long)size),
             PartNumber = 0,
             ReferenceCount = 0,
             Hash = Sha1.ComputeHash(data),
