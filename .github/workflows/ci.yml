@@ -83,13 +83,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Checkout embedded assets
-        uses: actions/checkout@v5
-        with:
-          repository: uotan-dev/uotanstudio.assets
-          ref: main
-          path: .assets-source
-          fetch-depth: 1
+      - name: Download embedded assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .assets-source
+          gh api "repos/uotan-dev/uotanstudio.assets/tarball/main" | tar -xz --strip-components=1 -C .assets-source
+          test -f .assets-source/index.json
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -283,13 +285,15 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Checkout embedded assets
-        uses: actions/checkout@v5
-        with:
-          repository: uotan-dev/uotanstudio.assets
-          ref: main
-          path: .assets-source
-          fetch-depth: 1
+      - name: Download embedded assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .assets-source
+          gh api "repos/uotan-dev/uotanstudio.assets/tarball/main" | tar -xz --strip-components=1 -C .assets-source
+          test -f .assets-source/index.json
 
       - name: Cache NuGet packages
         if: ${{ !contains(matrix.rid, 'musl') }}
@@ -448,13 +452,15 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Checkout embedded assets
-        uses: actions/checkout@v5
-        with:
-          repository: uotan-dev/uotanstudio.assets
-          ref: main
-          path: .assets-source
-          fetch-depth: 1
+      - name: Download embedded assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .assets-source
+          gh api "repos/uotan-dev/uotanstudio.assets/tarball/main" | tar -xz --strip-components=1 -C .assets-source
+          test -f .assets-source/index.json
 
       - name: Resolve community SDK
         id: sdk
