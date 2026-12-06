@@ -46,22 +46,21 @@ public class FirmwareNamespaceFolderTests
     }
 
     [Fact]
-    public void ScanCurrentFirmwareSources_Core_UsesNoThirdPartyNamespaces()
+    public void ScanSharedKernelSources_UsesNoThirdPartyNamespaces()
     {
-        var firmwareDirectory = FirmwareSourceTree.LocateFirmwareDirectory();
-        var coreDirectory = Path.Combine(firmwareDirectory, "Core");
-        Assert.True(Directory.Exists(coreDirectory), $"Core directory '{coreDirectory}' is missing.");
+        var coreDirectory = FirmwareSourceTree.LocateSharedKernelDirectory();
+        Assert.True(Directory.Exists(coreDirectory), $"Shared kernel directory '{coreDirectory}' is missing.");
 
         var offenders = new List<string>();
         foreach (var (path, content) in FirmwareContextDependencyScanner.ReadSourceFiles(coreDirectory))
         {
             foreach (Match match in FirmwareThirdPartyReferencePattern.Matches(content))
             {
-                offenders.Add($"{Path.GetRelativePath(firmwareDirectory, path)}: {match.Value}");
+                offenders.Add($"{Path.GetRelativePath(coreDirectory, path)}: {match.Value}");
             }
         }
 
-        Assert.True(offenders.Count == 0, $"Core picked up third-party dependencies and can no longer ride below every bounded context: {Describe(offenders)}.");
+        Assert.True(offenders.Count == 0, $"The shared kernel picked up third-party dependencies and can no longer ride below every bounded context: {Describe(offenders)}.");
     }
 
     private static bool IsNamespaceFreeFileAllowed(string path, string firmwareDirectory)

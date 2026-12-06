@@ -811,7 +811,7 @@ jobs:
 
           dotnet --info
 
-          dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- --source .assets-source
+          dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -p:UseAppHost=false -- --source .assets-source
 
           dotnet restore "$PUBLISH_PROJECT" -r linux-${{ matrix.arch }} \
             -p:NETCoreSdkPortableRuntimeIdentifier=linux-x64 \
