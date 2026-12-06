@@ -36,6 +36,8 @@ jobs:
       alpine_ready: ${{ steps.src.outputs.alpine_ready }}
       arch_matrix: ${{ steps.src.outputs.arch_matrix }}
       arch_ready: ${{ steps.src.outputs.arch_ready }}
+      appimage_matrix: ${{ steps.src.outputs.appimage_matrix }}
+      appimage_ready: ${{ steps.src.outputs.appimage_ready }}
     steps:
       - name: Resolve sources
         id: src
@@ -148,6 +150,11 @@ jobs:
           has linux-riscv64 && arc+=('{"rid":"linux-riscv64","pkg_arch":"riscv64","runner":"ubuntu-24.04"}')
           has linux-loongarch64 && arc+=('{"rid":"linux-loongarch64","pkg_arch":"loongarch64","runner":"ubuntu-24.04"}')
           emit_matrix arch arch "$(IFS=,; printf '%s' "${arc[*]:-}")"
+
+          aimg=()
+          has linux-x64 && aimg+=('{"rid":"linux-x64","appimage_arch":"x86_64","tool_asset":"appimagetool-x86_64.AppImage"}')
+          has linux-arm64 && aimg+=('{"rid":"linux-arm64","appimage_arch":"aarch64","tool_asset":"appimagetool-aarch64.AppImage"}')
+          emit_matrix appimage appimage "$(IFS=,; printf '%s' "${aimg[*]:-}")"
 
   windows:
     name: MSIX ${{ matrix.rid }}
@@ -1008,5 +1015,146 @@ jobs:
         with:
           name: uotanstudio-${{ needs.prepare.outputs.ver }}-${{ matrix.rid }}-pacman
           path: ${{ runner.temp }}/archbuild/out/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 30
+
+  appimage:
+    name: AppImage ${{ matrix.rid }}
+    needs: prepare
+    if: needs.prepare.outputs.appimage_ready == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.appimage_matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch build artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ver='${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].ver }}'
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          if [ '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].mode }}' = release ]; then
+            gh release download '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].tag }}' \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "uotanstudio-$ver-${{ matrix.rid }}.tar.gz" \
+              --pattern "uotanstudio-$ver-linux-glibc-*.tar.gz" --clobber
+            src=$(find . -maxdepth 1 -name 'uotanstudio-*.tar.gz' | head -1)
+          else
+            gh run download '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].run_id }}' \
+              --repo "$GITHUB_REPOSITORY" --name '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].artifact }}' -D artifact
+            src=$(find artifact -name 'uotanstudio-*.tar.gz' | head -1)
+          fi
+          mkdir -p publish
+          tar -xzf "$src" -C publish
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          icon="$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png"
+          mkdir -p "$RUNNER_TEMP/hicolor"
+          for size in 16 24 32 48 64 128 256 512; do
+            convert "$icon" -filter Lanczos -resize "${size}x${size}" \
+              "$RUNNER_TEMP/hicolor/uotanstudio-$size.png"
+          done
+
+      - name: Build AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          appdir="$RUNNER_TEMP/AppDir"
+          out="$RUNNER_TEMP/appimage"
+          rm -rf "$appdir"
+          mkdir -p "$appdir/opt/$APP_NAME" "$appdir/usr/share/applications"
+          mkdir -p "$appdir/usr/share/mime/packages" "$out"
+
+          cp -R publish/. "$appdir/opt/$APP_NAME/"
+          chmod +x "$appdir/opt/$APP_NAME/$EXE_NAME"
+
+          for size in 16 24 32 48 64 128 256 512; do
+            install -Dm 644 "$RUNNER_TEMP/hicolor/uotanstudio-$size.png" \
+              "$appdir/usr/share/icons/hicolor/${size}x${size}/apps/uotanstudio.png"
+          done
+          install -Dm 644 "$RUNNER_TEMP/hicolor/uotanstudio-256.png" "$appdir/uotanstudio.png"
+          ln -sf "opt/$APP_NAME/$EXE_NAME" "$appdir/AppRun"
+
+          cat > "$appdir/usr/share/mime/packages/uotanstudio.xml" <<'MIME'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+          <mime-type type="application/x-uotanstudio-uotan"><glob pattern="*.uotan"/></mime-type>
+          <mime-type type="application/x-uotanstudio-uotanfw"><glob pattern="*.uotanfw"/></mime-type>
+          <mime-type type="application/x-uotanstudio-uotannode"><glob pattern="*.uotannode"/></mime-type>
+          <mime-type type="application/x-uotanstudio-img"><glob pattern="*.img"/></mime-type>
+          <mime-type type="application/x-uotanstudio-bin"><glob pattern="*.bin"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dat"><glob pattern="*.dat"/></mime-type>
+          <mime-type type="application/x-uotanstudio-lz4"><glob pattern="*.lz4"/></mime-type>
+          <mime-type type="application/x-uotanstudio-br"><glob pattern="*.br"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dtb"><glob pattern="*.dtb"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dtbo"><glob pattern="*.dtbo"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dts"><glob pattern="*.dts"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dtsi"><glob pattern="*.dtsi"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ext4"><glob pattern="*.ext4"/></mime-type>
+          <mime-type type="application/x-uotanstudio-erofs"><glob pattern="*.erofs"/></mime-type>
+          <mime-type type="application/x-uotanstudio-f2fs"><glob pattern="*.f2fs"/></mime-type>
+          <mime-type type="application/x-uotanstudio-qcn"><glob pattern="*.qcn"/></mime-type>
+          <mime-type type="application/x-uotanstudio-pac"><glob pattern="*.pac"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ops"><glob pattern="*.ops"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ofp"><glob pattern="*.ofp"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ozip"><glob pattern="*.ozip"/></mime-type>
+          <mime-type type="application/x-uotanstudio-nb0"><glob pattern="*.nb0"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dz"><glob pattern="*.dz"/></mime-type>
+          <mime-type type="application/x-uotanstudio-kdz"><glob pattern="*.kdz"/></mime-type>
+          <mime-type type="application/x-uotanstudio-app"><glob pattern="*.app"/></mime-type>
+          <mime-type type="application/x-uotanstudio-sin"><glob pattern="*.sin"/></mime-type>
+          <mime-type type="application/x-uotanstudio-mpk"><glob pattern="*.mpk"/></mime-type>
+          <mime-type type="application/x-uotanstudio-cpb"><glob pattern="*.cpb"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ntpi"><glob pattern="*.ntpi"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ruu"><glob pattern="*.ruu"/></mime-type>
+          <mime-type type="application/x-uotanstudio-ftf"><glob pattern="*.ftf"/></mime-type>
+          <mime-type type="application/x-uotanstudio-apk"><glob pattern="*.apk"/></mime-type>
+          <mime-type type="application/x-uotanstudio-hap"><glob pattern="*.hap"/></mime-type>
+          <mime-type type="application/x-uotanstudio-dex"><glob pattern="*.dex"/></mime-type>
+          <mime-type type="application/x-uotanstudio-arsc"><glob pattern="*.arsc"/></mime-type>
+          <mime-type type="application/x-uotanstudio-prop"><glob pattern="*.prop"/></mime-type>
+          <mime-type type="application/x-uotanstudio-rc"><glob pattern="*.rc"/></mime-type>
+          <mime-type type="application/x-uotanstudio-logcat"><glob pattern="*.logcat"/></mime-type>
+          </mime-info>
+          MIME
+
+          cat > "$appdir/uotanstudio.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Type=Application
+          Name=UotanStudio
+          Comment=UotanStudio desktop toolkit
+          Exec=/opt/UotanStudio/UotanStudio.Desktop
+          Icon=uotanstudio
+          Categories=Development;Utility;
+          Terminal=false
+          MimeType=application/x-uotanstudio-uotan;application/x-uotanstudio-uotanfw;application/x-uotanstudio-uotannode;application/x-uotanstudio-img;application/x-uotanstudio-bin;application/x-uotanstudio-dat;application/x-uotanstudio-lz4;application/x-uotanstudio-br;application/x-uotanstudio-dtb;application/x-uotanstudio-dtbo;application/x-uotanstudio-dts;application/x-uotanstudio-dtsi;application/x-uotanstudio-ext4;application/x-uotanstudio-erofs;application/x-uotanstudio-f2fs;application/x-uotanstudio-qcn;application/x-uotanstudio-pac;application/x-uotanstudio-ops;application/x-uotanstudio-ofp;application/x-uotanstudio-ozip;application/x-uotanstudio-nb0;application/x-uotanstudio-dz;application/x-uotanstudio-kdz;application/x-uotanstudio-app;application/x-uotanstudio-sin;application/x-uotanstudio-mpk;application/x-uotanstudio-cpb;application/x-uotanstudio-ntpi;application/x-uotanstudio-ruu;application/x-uotanstudio-ftf;application/x-uotanstudio-apk;application/x-uotanstudio-hap;application/x-uotanstudio-dex;application/x-uotanstudio-arsc;application/x-uotanstudio-prop;application/x-uotanstudio-rc;application/x-uotanstudio-logcat;
+          DESKTOP
+          install -Dm 644 "$appdir/uotanstudio.desktop" "$appdir/usr/share/applications/uotanstudio.desktop"
+
+          tool="$RUNNER_TEMP/${{ matrix.tool_asset }}"
+          curl -fsSL --retry 3 -o "$tool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/${{ matrix.tool_asset }}"
+          chmod +x "$tool"
+          rm -rf squashfs-root
+          "$tool" --appimage-extract >/dev/null
+          rm -f "$tool"
+
+          export ARCH="${{ matrix.appimage_arch }}"
+          export VERSION="$VER"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export NO_STRIP=1
+          ./squashfs-root/AppRun "$appdir" "$out/uotanstudio-$VER-${{ matrix.rid }}.AppImage"
+
+          find "$out" -type f -ls
+          test -s "$out/uotanstudio-$VER-${{ matrix.rid }}.AppImage"
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: uotanstudio-${{ needs.prepare.outputs.ver }}-${{ matrix.rid }}-appimage
+          path: ${{ runner.temp }}/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 30
