@@ -784,7 +784,7 @@ internal static class Program
                 }
 
                 var speed = new SpeedProgress($"{target.Name}", length);
-                speed.Report(alreadyRead); // seed baseline; subsequent reports carry the absolute offset
+                speed.Report(alreadyRead);
                 await using (var output = new FileStream(temporary, alreadyRead > 0 ? FileMode.Append : FileMode.Create,
                     FileAccess.Write, FileShare.Read))
                 {

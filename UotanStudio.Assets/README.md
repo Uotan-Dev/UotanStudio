@@ -198,7 +198,7 @@ var report = await service.SynchronizeAsync(targetDirectory, ["ohos/device"], ca
 - 覆盖层包含 `(bundle, path)` 时，`AssetStore.Read(AssetEntry)`、`Read(AssetBundle, string)`、`Materialize`、`Extract` 优先使用覆盖文件；未覆盖的组合回落内嵌帧。
 - `Materialize`/`Extract` 还会追加覆盖层中该 bundle 独有、内嵌清单没有的文件；`Extract` 返回的名单为内嵌顺序加追加项。
 - 覆盖层文件缺失、长度或 SHA-256 与目录不符时抛 `InvalidDataException`（`Assets.Source.OverlayPayloadInvalid`），绝不静默回落内嵌帧。
-- 未调用 `SetOverlay` 时行为与之前完全一致；覆盖层只由宿主显式装载。
+- 未调用 `SetOverlay` 时只使用内嵌资源；覆盖层只由宿主显式装载。
 
 新增错误码：`Assets.Source.UpdateStateInvalid`（状态或快照不可用）、`Assets.Source.OverlayPayloadInvalid`（覆盖层文件缺失或长度、摘要不符）。
 ## 缓存布局

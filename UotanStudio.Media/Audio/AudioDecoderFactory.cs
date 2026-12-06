@@ -48,9 +48,11 @@ public static class AudioDecoderFactory
     /// <example>
     /// <code>
     /// using IAudioDecoder decoder = AudioDecoderFactory.Create(AudioCodecId.Flac);
-    /// decoder.Initialize([], frame => { /* copy or queue the PCM inside this callback */ });
+    /// decoder.Initialize([], onFrame);
     /// decoder.Decode(packet, timestampTicks);
     /// </code>
+    /// <para>The frame callback copies or queues the PCM data.</para>
+    /// <para><c>onFrame</c> 负责复制或排队 PCM 数据。</para>
     /// </example>
     public static IAudioDecoder Create(AudioCodecId codec = AudioCodecId.Aac, AudioDecoderBackend backend = AudioDecoderBackend.Auto)
     {

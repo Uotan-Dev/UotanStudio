@@ -179,7 +179,9 @@ public static class DtsFormat
     /// <para><paramref name="text"/> 为 <see langword="null"/>。</para></exception>
     /// <example>
     /// <code>var result = DtsFormat.Parse("/ { compatible = \"acme,board\"; };");
-    /// if (result.Tree is not null &amp;&amp; result.IsSuccess) { /* use result.Tree */ }</code>
+    /// if (result.Tree is not null &amp;&amp; result.IsSuccess) { Consume(result.Tree); }</code>
+    /// <para><c>Consume</c> uses the parsed tree.</para>
+    /// <para><c>Consume</c> 使用解析出的树。</para>
     /// </example>
     public static DtsParseResult Parse(string text)
     {

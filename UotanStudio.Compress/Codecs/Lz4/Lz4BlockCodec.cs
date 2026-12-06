@@ -95,7 +95,8 @@ public static class Lz4BlockCodec
     /// delta patch — need this instead of <see cref="Decode"/>: a full decode would report an error for a block that is
     /// simply longer than the destination, while the prefix it does produce is exactly the payload those formats store.
     /// The partner of <see cref="Decode"/> stays K4os so the partial path and the strict path read the same bitstream
-    /// dialect.</para>    /// <para>存储块可能只是其明文前缀的格式——OTA 增量补丁的 LZ4DIFF 源——需要本方法而非 <see cref="Decode"/>：
+    /// dialect.</para>
+    /// <para>存储块可能只是其明文前缀的格式——OTA 增量补丁的 LZ4DIFF 源——需要本方法而非 <see cref="Decode"/>：
     /// 完整解码会把「块本身长于目标」报成错误，而它实际产出的前缀正是这类格式所存储的载荷。与 <see cref="Decode"/>
     /// 同样落在 K4os 上，使部分解码与严格解码读的是同一种位流方言。</para>
     /// </remarks>

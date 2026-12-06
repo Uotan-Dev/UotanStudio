@@ -8,16 +8,16 @@
 | --- | --- |
 | `AndroidMeta` | APK、DEX、AXML、ARSC 等 Android 包与元数据 |
 | `Archive` | 归档成员、路径、元数据、浏览、提取与写入；CPIO 和 TAR 格式读写 |
-| `UotanStudio.Compress` | 通用压缩已外移为独立项目；本项目只保留各领域的块级压缩簇封装 |
+| `UotanStudio.Compress` | 通用压缩由独立项目 `UotanStudio.Compress` 提供；本项目只保留各领域的块级压缩簇封装 |
 | `BootSecurity` | 启动镜像、AVB 签名与验证、启动补丁 |
 | `DeviceTree` | 设备树解析与构建 |
-| `FileSystem` | 文件系统实现已迁移到独立项目 `UotanStudio.FileSystem`；本项目只保留 Firmware 格式组合与注册适配 |
+| `FileSystem` | 文件系统实现位于独立项目 `UotanStudio.FileSystem`；本项目只保留 Firmware 格式组合与注册适配 |
 | `BlockImage` | Sparse 块映射、原始镜像转换、LP/Super 元数据与逻辑分区布局 |
 | `OtaDelta` | Payload、DAT、增量操作与差分应用 |
 | `VendorFirmware` | 厂商固件容器与对应封装协议 |
 | `Executable` | ELF 可执行文件读取与 Qualcomm 镜像分析、认证与元数据解析 |
 | `Patching` | 针对 fstab、init.rc、property、INI、JSON、XML、fs_config 等镜像配置与文本内容的补丁应用 |
-| `Core` | 共享基础能力已迁移到独立项目 `UotanStudio.Core`；Firmware 只消费其公开契约 |
+| `Core` | 共享基础能力位于独立项目 `UotanStudio.Core`；Firmware 只消费其公开契约 |
 | `Application/Formats` | 内置格式处理器的注册与组装 |
 | `Application/Containers` | 组合 ZIP、Payload、LP/Super 与 HarmonyOS update.bin 能力，分析容器结构并提取选定成员 |
 
@@ -44,7 +44,7 @@ Firmware 内部上下文按实际格式职责组织；跨项目共享契约位�
 
 `FileSystemByteProgress` 位于共享契约中，因为格式接口的打包重载和 `UnpackOptions` 对所有调用方公开该进度类型。它不负责选择文件系统实现。
 
-## 压缩能力入口（已外移）
+## 压缩能力入口
 
 通用压缩由 `UotanStudio.Compress` 提供：`CompressionService` 负责算法选择与流/字节数组的压缩解压，`Files/CompressionFile` 负责文件生命周期、取消、大小上限、进度与原子发布，`CompressionFormats` 是格式名称、别名、扩展名与能力的统一来源，`Detection/CompressionDetector` 负责字节与流头部识别。不要在调用方复制格式列表或头部探测逻辑。
 

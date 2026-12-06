@@ -85,8 +85,10 @@ public static class TegraChips
     /// </returns>
     /// <example>
     /// <code>
-    /// var chip = TegraChips.FromTegraId("35.1.2.0.0"); // TegraChip.Tegra114
+    /// var chip = TegraChips.FromTegraId("35.1.2.0.0");
     /// </code>
+    /// <para>Returns <see cref="TegraChip.Tegra114"/>.</para>
+    /// <para>返回 <see cref="TegraChip.Tegra114"/>。</para>
     /// </example>
     public static TegraChip FromTegraId(string? tegraId)
         => tegraId is null ? TegraChip.Unknown : FromTegraId(tegraId.AsSpan());

@@ -6,10 +6,10 @@ namespace UotanStudio.Tests.Architecture;
 
 /// <summary>
 /// Freezes the synchronous blocking boundary in <c>UotanStudio.Comm</c>: every production
-/// <c>GetAwaiter().GetResult()</c> must be one of the sites registered by
-/// <c>docs/ADR-sync-boundary.md</c>, and any new site fails the gate.
+/// <c>GetAwaiter().GetResult()</c> must be one of the sites in the frozen <c>Whitelist</c> below,
+/// and any new site fails the gate.
 /// <para>冻结 <c>UotanStudio.Comm</c> 的同步阻塞边界：生产代码中的每个
-/// <c>GetAwaiter().GetResult()</c> 都必须是 <c>docs/ADR-sync-boundary.md</c> 登记的站点，新增站点会使门失败。</para>
+/// <c>GetAwaiter().GetResult()</c> 都必须列在本测试冻结的 <c>Whitelist</c> 中，新增站点会使门失败。</para>
 /// </summary>
 /// <remarks>
 /// Scanning is line-oriented text over the checked-out Comm project, skipping build outputs, as in the other
