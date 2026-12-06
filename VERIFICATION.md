@@ -129,14 +129,19 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - 独立项目构建：UotanStudio.Core、UotanStudio.FileSystem、UotanStudio.WindowsImage、UotanStudio.Firmware 和宿主项目均通过。
 - 架构测试：UotanStudio.Tests.Architecture 45/45 通过；UotanStudio.Tests.Firmware.Architecture 53/53 通过。
 - LZMS 回归：3/3 xUnit 用例通过；另用 napbat/lzms 固定 cabinet.dll 向量验证 repeat、text、zeros、x86 filter 和 far-match，6 个 SHA-256 全部一致。
-- 真实 ISO：D:\Firmware\Win11_25H2_Chinese_Simplified_x64_v2.iso 只读验证通过；UDF 文件树可遍历，sources/install.wim 为 7,578,937,450 字节，WIM 清单列出 6 个索引。
+- 真实 ISO：D:\Firmware\Win11_25H2_Chinese_Simplified_x64_v2.iso 只读验证通过；UDF 文件树可遍历，sources/install.wim 为 7,578,937,450 字节，WIM 清单列出 6 个索引；image 1 的 Windows/System32/config/SYSTEM 文件流读取 smoke 成功（10,485,760 字节，registry hive 头为 72656766FD000000）。
 - 纯托管依赖：LTRData DiscUtils 1.0.91 的 Core/Fat/ExFat/Ntfs/Iso9660/Udf/Wim 包均为 MIT，包内仅有托管 lib/net* 资产，没有 runtimes 原生目录。
 - Core/FileSystem/Diagnostics 命名空间已完成非兼容迁移；旧 UotanStudio.Firmware.Core、UotanStudio.Firmware.FileSystem、UotanStudio.Firmware.Diagnostics C# 残留为 0。
 
 ### 未完成或未验证边界
 
 - 未实现许可兼容的 LZMS 编码器。LGPL wimlib 和 LGPL-3.0 CompressionWorkbench 均未纳入；napbat/lzms 只提供解码。
-- WIM/ESD 资源重写、WIM capture、完整驱动注入、离线注册表 hive 修改、CBS 组件事务、ESP 启动标志写入仍是后续实现项。
+- Offline Registry hive create/write/reopen test: 1/1 passed; OfflineBootEditor SafeBoot/ESP test: 2/2 passed; OfflineBcdEditor Boot Manager timeout test: 1/1 passed; the test writes a service key with DWORD and string values in a temporary hive.
+- INF/DriverStore tests: plan validation 2/2 passed and managed file+SYSTEM-hive injection 1/1 passed; the combination copies DriverStore files and writes basic service Start/Type values. Full Windows driver ranking, catalog/signature validation, CBS integration, and registry transaction recovery remain unimplemented.
+- WIM 208-byte header 和 50-byte 64-bit resource table entry 解析已完成边界校验；合成 resource table 回归测试 1/1 通过，并提供未压缩 resource 的 bounded stream，以及按 image index/path 直接读取 image 文件的托管入口；压缩资源按 resource hash 定位后的实际 XPRESS/LZX/LZMS 解压、资源重写和 WIM capture 仍是后续实现项；CBS manifest/dependency 测试 2/2，CBS component planner 测试 2/2；CBS component installer 文件复制测试 1/1、离线 Registry hive、SafeBoot 和 ESP GUID 测试已通过。完整驱动排名/签名、CBS 组件事务和 ESP 目录视图仍未完成。
+- LZMS Compression API buffer 已支持固定/可变块读取和合法 stored-block Compress fallback；该 fallback 不降低熵编码大小，原创 entropy encoder 仍未完成。
 - UotanStudio.WindowsImage 已接入现有 FirmwareInfoViewModel 的 ISO/UDF/WIM/ESD 信息展示；PartitionEditor 已接入 GPT GUID 预设、三个 GPT 属性位和 MBR Active。NTFS/ESP 文件系统目录视图尚未完成，未做 UI 人工点击验收。
-- NTFS 适配器已编译并封装 MIT DiscUtils.Ntfs，但尚未在真实 Windows/Linux/macOS 物理 NTFS 设备上写入；macOS 主机无 .NET runtime，未执行跨主机托管回环。
-- 未执行全量测试、dotnet format、NativeAOT 发布和真实 GKI 文件系统往返；这些不能由本轮 Debug 构建替代。
+- NTFS 适配器已编译并封装 MIT DiscUtils.Ntfs；临时镜像 512-byte/4Kn 写入、DriverStore 路径/INF 创建和重开回读测试 3/3 通过。尚未在真实 Windows/Linux/macOS 物理 NTFS 设备上写入；macOS 主机无 .NET runtime，未执行跨主机托管回环。
+- FirmwareInfoViewModel 已接入 ISO/UDF 根条目和 WIM/ESD 索引摘要；ImageInputService 已识别 Windows ISO/WIM/ESD；PartitionEditor 已提供 GPT 类型 GUID 预设、GPT 三属性位和 MBR Active 编辑。尚未进行人工 UI 点击验收。
+- NativeAOT `win-x64` self-contained publish 已执行并退出码 0，发布目录已生成；日志仍有既有第三方 Avalonia/Ursa/Dock/YamlDotNet/Satori trim/AOT 警告。dotnet format 全量门禁仍被仓库既有 import 顺序/末尾换行基线阻断，真实 GKI 文件系统往返尚未执行。
+- 完整解决方案测试 `dotnet test --solution UotanStudio.slnx --no-restore -c Debug`：8,107 passed, 0 failed, 0 skipped；COMM/USB 诊断日志来自脚本化测试场景。Firmware registry 迁移断言已更新为扫描 Firmware 与 FileSystem handler assemblies。

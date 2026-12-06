@@ -9,6 +9,8 @@ public sealed record DriverInjectionRequest
     public required IReadOnlyList<string> DriverPackages { get; init; }
     /// <summary>Gets whether boot-critical drivers are allowed. <para>获取是否允许启动关键驱动。</para></summary>
     public bool AllowBootCritical { get; init; }
+    /// <summary>Gets an optional offline SYSTEM hive path, relative to ImageRoot or absolute inside it. <para>获取可选的离线 SYSTEM hive 路径，可相对 ImageRoot 或位于其内部。</para></summary>
+    public string? SystemHivePath { get; init; }
 }
 
 /// <summary>Defines a managed offline driver injection operation. <para>定义托管的离线驱动注入操作。</para></summary>

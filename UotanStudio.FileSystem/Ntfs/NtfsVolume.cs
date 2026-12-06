@@ -24,6 +24,16 @@ public sealed class NtfsVolume : IDisposable
     /// <summary>Gets the total cluster count. <para>获取总簇数。</para></summary>
     public long TotalClusters => _fileSystem.TotalClusters;
 
+    /// <summary>Detects whether a seekable stream contains NTFS. <para>检测可寻址流是否包含 NTFS。</para></summary>
+    public static bool Detect(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek) { return false; }
+        var position = stream.Position;
+        try { return NtfsFileSystem.Detect(stream); }
+        finally { stream.Position = position; }
+    }
+
     /// <summary>Opens an NTFS volume over a seekable stream. <para>通过可寻址流打开 NTFS 卷。</para></summary>
     /// <param name="stream">A stream containing an NTFS volume. <para>包含 NTFS 卷的流。</para></param>
     /// <param name="leaveOpen">A value indicating whether the caller retains the stream. <para>指示是否由调用方继续拥有流。</para></param>

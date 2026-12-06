@@ -25,6 +25,40 @@ public sealed class WimContainer : IWimImage
     /// <summary>Gets the embedded manifest XML. <para>获取嵌入的清单 XML。</para></summary>
     public string Manifest => _file.Manifest;
 
+    /// <summary>Reads the bounded WIM header. <para>读取有界 WIM 头。</para></summary>
+    public WimHeaderInfo ReadHeader() { ThrowIfDisposed(); return WimResourceReader.ReadHeader(_stream); }
+
+    /// <summary>Reads the offset/resource table. <para>读取偏移/资源表。</para></summary>
+    public IReadOnlyList<WimResourceInfo> ReadResourceTable()
+    {
+        ThrowIfDisposed();
+        var header = ReadHeader();
+        return WimResourceReader.ReadResourceTable(_stream, header.OffsetTable);
+    }
+
+    /// <summary>Finds a resource by its 20-byte hash. <para>按 20 字节哈希查找资源。</para></summary>
+    public WimResourceInfo? FindResource(ReadOnlySpan<byte> hash)
+    {
+        if (hash.Length != 20) { throw new ArgumentException("A WIM resource hash must contain 20 bytes.", nameof(hash)); }
+        var requested = hash.ToArray();
+        return ReadResourceTable().FirstOrDefault(resource => resource.Hash.AsSpan().SequenceEqual(requested));
+    }
+
+    /// <summary>Opens a resource using its stored representation. <para>按资源存储表示打开资源。</para></summary>
+    public Stream OpenResource(WimResourceInfo resource) => OpenUncompressedResource(resource);
+
+    /// <summary>Opens one uncompressed resource as a bounded read stream. <para>以有界读流打开一个未压缩资源。</para></summary>
+    /// <param name="resource">The resource entry. <para>资源条目。</para></param>
+    /// <returns>A bounded stream over the resource bytes. <para>覆盖资源字节的有界流。</para></returns>
+    public Stream OpenUncompressedResource(WimResourceInfo resource)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(resource);
+        if (resource.IsCompressed) { throw new NotSupportedException("Compressed WIM resources require a codec-specific resource reader."); }
+        if (resource.Offset < 0 || resource.Size < 0 || resource.Offset > _stream.Length || resource.Size > _stream.Length - resource.Offset) { throw new InvalidDataException("The WIM resource is outside the input bounds."); }
+        return new WimBoundedStream(_stream, resource.Offset, resource.Size);
+    }
+
     /// <summary>Gets the zero-based boot image index, or -1 when none is declared. <para>获取从零开始的启动映像索引；未声明时为 -1。</para></summary>
     public int BootImage => _file.BootImage;
 
@@ -62,6 +96,7 @@ public sealed class WimContainer : IWimImage
             var languages = windows?.Elements().FirstOrDefault(e => string.Equals(e.Name.LocalName, "LANGUAGES", StringComparison.OrdinalIgnoreCase));
             var version = windows?.Elements().FirstOrDefault(e => string.Equals(e.Name.LocalName, "VERSION", StringComparison.OrdinalIgnoreCase));
             var name = Value(image, "NAME");
+            var sizeText = Value(image, "TOTALBYTES");
             var description = Value(image, "DESCRIPTION");
             var displayName = Value(image, "DISPLAYNAME");
             var displayDescription = Value(image, "DISPLAYDESCRIPTION");
@@ -71,12 +106,37 @@ public sealed class WimContainer : IWimImage
             var language = Value(languages, "DEFAULT");
             yield return new WimImageInfo
             {
-                Index = i + 1, Name = name, Description = description, DisplayName = displayName,
-                DisplayDescription = displayDescription, EditionId = edition, Architecture = architecture,
+                Index = i + 1,
+                Name = name,
+                Description = description,
+                DisplayName = displayName,
+                DisplayDescription = displayDescription,
+                EditionId = edition,
+                Architecture = architecture,
                 Build = int.TryParse(buildText, System.Globalization.CultureInfo.InvariantCulture, out var build) ? build : null,
                 Language = language,
+                Size = long.TryParse(sizeText, System.Globalization.CultureInfo.InvariantCulture, out var size) ? size : null,
             };
             await Task.Yield();
+        }
+    }
+
+    /// <summary>Opens one file inside a one-based image index. <para>打开一个从一开始的映像索引中的文件。</para></summary>
+    /// <param name="oneBasedIndex">The one-based image index. <para>从一开始的映像索引。</para></param>
+    /// <param name="path">The image-relative file path. <para>映像相对文件路径。</para></param>
+    /// <returns>A readable file stream. <para>可读文件流。</para></returns>
+    public Stream OpenImageFile(int oneBasedIndex, string path)
+    {
+        var image = OpenImage(oneBasedIndex);
+        try
+        {
+            var stream = image.OpenRead(path);
+            return new OwnedImageStream(stream, image);
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
         }
     }
 
@@ -101,6 +161,24 @@ public sealed class WimContainer : IWimImage
         return ValueTask.CompletedTask;
     }
 
+    private sealed class WimBoundedStream(Stream source, long offset, long length) : Stream
+    {
+        private long _position;
+        public override bool CanRead => true; public override bool CanSeek => true; public override bool CanWrite => false;
+        public override long Length => length; public override long Position { get => _position; set => Seek(value, SeekOrigin.Begin); }
+        public override int Read(Span<byte> buffer)
+        {
+            var remaining = length - _position;
+            if (remaining <= 0) { return 0; }
+            var take = (int)Math.Min(buffer.Length, remaining);
+            lock (source) { source.Position = offset + _position; var read = source.Read(buffer[..take]); _position += read; return read; }
+        }
+        public override int Read(byte[] buffer, int offsetBuffer, int count) => Read(buffer.AsSpan(offsetBuffer, count));
+        public override long Seek(long value, SeekOrigin origin) => _position = origin switch { SeekOrigin.Begin => value, SeekOrigin.Current => _position + value, SeekOrigin.End => length + value, _ => throw new ArgumentOutOfRangeException(nameof(origin)) } is var next && next >= 0 && next <= length ? next : throw new IOException("The WIM resource seek is outside its bounds.");
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException(); public override void Write(byte[] buffer, int offsetBuffer, int count) => throw new NotSupportedException();
+    }
+
     private static XDocument ParseManifest(string manifest)
     {
         const int maximumCharacters = 4 * 1024 * 1024;
@@ -108,8 +186,10 @@ public sealed class WimContainer : IWimImage
         using var text = new StringReader(manifest);
         using var reader = System.Xml.XmlReader.Create(text, new System.Xml.XmlReaderSettings
         {
-            DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null,
-            MaxCharactersInDocument = maximumCharacters, MaxCharactersFromEntities = 1024,
+            DtdProcessing = System.Xml.DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = maximumCharacters,
+            MaxCharactersFromEntities = 1024,
         });
         return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
     }
@@ -117,6 +197,17 @@ public sealed class WimContainer : IWimImage
     private static string? Value(XElement? parent, string name) =>
         parent?.Elements().FirstOrDefault(e => string.Equals(e.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))?.Value;
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
+    private sealed class OwnedImageStream(Stream stream, IDisposable owner) : Stream
+    {
+        public override bool CanRead => stream.CanRead; public override bool CanSeek => stream.CanSeek; public override bool CanWrite => false; public override long Length => stream.Length; public override long Position { get => stream.Position; set => stream.Position = value; }
+        public override int Read(byte[] buffer, int offset, int count) => stream.Read(buffer, offset, count);
+        public override int Read(Span<byte> buffer) => stream.Read(buffer);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => stream.ReadAsync(buffer, cancellationToken);
+        public override long Seek(long offset, SeekOrigin origin) => stream.Seek(offset, origin);
+        public override void Flush() => throw new NotSupportedException(); public override void SetLength(long value) => throw new NotSupportedException(); public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { if (disposing) { stream.Dispose(); owner.Dispose(); } base.Dispose(disposing); }
+    }
 
     private sealed class WimFileSystemAdapter(WimFileSystem fileSystem) : IWimFileSystem
     {

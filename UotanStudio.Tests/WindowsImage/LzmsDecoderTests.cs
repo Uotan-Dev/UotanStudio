@@ -27,6 +27,17 @@ public sealed class LzmsDecoderTests
     }
 
     [Fact]
+    public void BufferCodec_StoredRoundTrip_PreservesInput()
+    {
+        var input = Enumerable.Range(0, 100_000).Select(index => (byte)(index * 17)).ToArray();
+
+        var compressed = LzmsBufferCodec.CompressStored(input);
+        var actual = LzmsBufferCodec.Decompress(compressed);
+
+        Assert.Equal(input, actual);
+    }
+
+    [Fact]
     public void Decompress_TruncatedCompressedBlock_ThrowsInvalidDataException()
     {
         var decoder = new LzmsDecoder();

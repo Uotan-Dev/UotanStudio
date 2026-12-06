@@ -9,6 +9,7 @@
     <PackageReference Include="LTRData.DiscUtils.Udf" />
     <PackageReference Include="LTRData.DiscUtils.Wim" />
     <PackageReference Include="LTRData.DiscUtils.Core" />
+    <PackageReference Include="LTRData.DiscUtils.Registry" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\UotanStudio.Core\UotanStudio.Core.csproj" />

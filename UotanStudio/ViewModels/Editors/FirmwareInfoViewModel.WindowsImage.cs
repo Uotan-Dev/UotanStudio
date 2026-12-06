@@ -60,7 +60,10 @@ public partial class FirmwareInfoViewModel
             Entries.Clear();
             foreach (var image in images)
             {
-                Entries.Add($"[{image.Index}] {image.DisplayName ?? image.Name ?? image.Description ?? "Windows image"}");
+                var title = image.DisplayName ?? image.Name ?? image.Description ?? "Windows image";
+                var edition = string.IsNullOrWhiteSpace(image.EditionId) ? string.Empty : $" ({image.EditionId})";
+                var size = image.Size is { } bytes ? $" - {FormatSize(bytes)}" : string.Empty;
+                Entries.Add($"[{image.Index}] {title}{edition}{size}");
             }
             HasEntries = Entries.Count > 0;
             RebuildTabs();

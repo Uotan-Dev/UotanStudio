@@ -9,6 +9,7 @@ using UotanStudio.Firmware.BootSecurity.BootImage.Formats;
 using UotanStudio.Core;
 using UotanStudio.Core.Magic;
 using UotanStudio.WindowsImage;
+using UotanStudio.FileSystem.Ntfs;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Services.Workspace.Documents;
@@ -48,6 +49,9 @@ internal enum ImageFormatKind
 
     /// <summary>Windows ESD image.<para>Windows ESD 映像。</para></summary>
     WindowsEsd,
+
+    /// <summary>NTFS filesystem image. <para>NTFS 文件系统镜像。</para></summary>
+    Ntfs,
 
     /// <summary>Raw image without a recognized header.<para>无可识别头部的 raw 镜像。</para></summary>
     Raw,
@@ -203,6 +207,7 @@ internal sealed class ImageInputService
         if (windowsKind is WindowsImageKind.Iso) return ImageFormatKind.WindowsIso;
         if (windowsKind is WindowsImageKind.Wim) return ImageFormatKind.WindowsWim;
         if (windowsKind is WindowsImageKind.Esd) return ImageFormatKind.WindowsEsd;
+        if (TryDetectNtfs(filePath)) return ImageFormatKind.Ntfs;
         if (DatFileSet.IsTransferList(filePath)) return ImageFormatKind.Dat;
         if (filePath.EndsWith(".dat", StringComparison.OrdinalIgnoreCase)) return ImageFormatKind.Dat;
         if (DatFileSet.IsBrotli(filePath)) return ImageFormatKind.Brotli;
@@ -347,6 +352,7 @@ internal sealed class ImageInputService
         ImageFormatKind.WindowsIso => "windows_iso",
         ImageFormatKind.WindowsWim => "windows_wim",
         ImageFormatKind.WindowsEsd => "windows_esd",
+        ImageFormatKind.Ntfs => "ntfs",
         _ => "unknown",
     };
 
@@ -389,6 +395,7 @@ internal sealed class ImageInputService
         "windows_iso" => ImageFormatKind.WindowsIso,
         "windows_wim" => ImageFormatKind.WindowsWim,
         "windows_esd" => ImageFormatKind.WindowsEsd,
+        "ntfs" => ImageFormatKind.Ntfs,
         _ => ImageFormatKind.Unknown,
     };
 
@@ -421,6 +428,16 @@ internal sealed class ImageInputService
     /// </summary>
     /// <param name="filePath">Path of the file to probe. <para>待探测的文件路径。</para></param>
     /// <returns><see langword="true"/> when the registered handler is the LP handler. <para>注册表命中的处理器为 LP 处理器时为 <see langword="true"/>。</para></returns>
+    private static bool TryDetectNtfs(string filePath)
+    {
+        try
+        {
+            using var stream = File.OpenRead(filePath);
+            return NtfsVolume.Detect(stream);
+        }
+        catch { return false; }
+    }
+
     private static bool IsLpSuper(string filePath) => DetectRegisteredFormat(filePath) is LpFormatHandler;
 
     /// <summary>

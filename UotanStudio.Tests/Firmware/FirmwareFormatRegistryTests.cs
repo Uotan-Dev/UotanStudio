@@ -1,5 +1,6 @@
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
+using UotanStudio.FileSystem.Erofs;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -23,8 +24,9 @@ public class FirmwareFormatRegistryTests
     {
         FirmwareFormatRegistry.RegisterAll();
 
-        var assembly = typeof(FirmwareFormatRegistry).Assembly;
-        var bundledHandlers = assembly.GetTypes()
+        var bundledHandlers = new[]
+            { typeof(FirmwareFormatRegistry).Assembly, typeof(ErofsFormatHandler).Assembly }
+            .SelectMany(assembly => assembly.GetTypes())
             .Where(t => t is { IsClass: true, IsAbstract: false, IsNested: false }
                         && typeof(IReadonlyFormatHandler).IsAssignableFrom(t))
             .ToHashSet();

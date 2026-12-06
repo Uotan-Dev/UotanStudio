@@ -80,6 +80,7 @@
     <PackageVersion Include="LTRData.DiscUtils.Udf" Version="1.0.92" />
     <PackageVersion Include="LTRData.DiscUtils.Wim" Version="1.0.92" />
     <PackageVersion Include="LTRData.DiscUtils.Core" Version="1.0.92" />
+    <PackageVersion Include="LTRData.DiscUtils.Registry" Version="1.0.92" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
   </ItemGroup>
