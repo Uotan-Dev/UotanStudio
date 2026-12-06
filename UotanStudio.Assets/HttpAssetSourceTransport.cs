@@ -23,6 +23,9 @@ namespace UotanStudio.Assets;
 /// raw 主机特判。<see cref="AssetSourceOptions.EnableMirrors"/> 开启时，候选源为
 /// <see cref="HttpDownload.EnumerateSources"/>（源站优先，随后是全部启用镜像，包括 <c>UotanStudio.Net</c> 后续加入的
 /// 镜像），按顺序尝试。这里不做测速：每个帧都要付出的测速成本不值得，因此源站保持优先，镜像只在源站失败时兜底。</para>
+/// A source whose catalog response fails <c>AssetSourceCatalog.Parse</c> is skipped, and the failure reports every
+/// rejected host.
+/// <para>目录响应无法通过 <c>AssetSourceCatalog.Parse</c> 校验的源会被跳过，失败时列出全部被拒绝的主机。</para>
 /// </remarks>
 public sealed class HttpAssetSourceTransport : IAssetSourceTransport
 {
@@ -55,7 +58,8 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         return DownloadAsync(options, BuildCatalogUri(options), options.MaxCatalogBytes,
-            AssetErrorCodes.CatalogUnavailable, AssetErrorCodes.CatalogInvalid, frameMayBeAbsent: false, cancellationToken);
+            AssetErrorCodes.CatalogUnavailable, AssetErrorCodes.CatalogInvalid, catalogExpected: true,
+            frameMayBeAbsent: false, cancellationToken);
     }
 
     /// <summary><inheritdoc/></summary>
@@ -66,7 +70,8 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         return DownloadAsync(options, BuildFrameUri(options, entry), options.MaxFrameBytes,
-            AssetErrorCodes.DownloadFailed, AssetErrorCodes.DownloadFailed, frameMayBeAbsent: true, cancellationToken);
+            AssetErrorCodes.DownloadFailed, AssetErrorCodes.DownloadFailed, catalogExpected: false,
+            frameMayBeAbsent: true, cancellationToken);
     }
 
     private static Uri BuildCatalogUri(AssetSourceOptions options) => BuildUri(options, options.IndexPath);
@@ -102,7 +107,8 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
     }
 
     private async Task<byte[]> DownloadAsync(AssetSourceOptions options, Uri logicalAddress, long maximumBytes,
-        string failureCode, string sizeCode, bool frameMayBeAbsent, CancellationToken cancellationToken)
+        string failureCode, string sizeCode, bool catalogExpected, bool frameMayBeAbsent,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<Uri> sources = options.EnableMirrors
             ? [.. HttpDownload.EnumerateSources(logicalAddress)]
@@ -144,6 +150,19 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
                 }
 
                 var bytes = await File.ReadAllBytesAsync(temporaryPath, cancellationToken).ConfigureAwait(false);
+                if (catalogExpected)
+                {
+                    try
+                    {
+                        AssetSourceCatalog.Parse(bytes);
+                    }
+                    catch (InvalidDataException error)
+                    {
+                        errors.Add(source.Host + ": " + error.Message);
+                        continue;
+                    }
+                }
+
                 Volatile.Write(ref _usedHost, source.Host);
                 return bytes;
             }
@@ -180,9 +199,11 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
                 "The frame is absent from every source: " + logicalAddress + "\n" + string.Join("\n", errors));
         }
 
-        throw new AssetSyncException(failureCode,
-            "No source delivered '" + logicalAddress + "'. 没有任何源成功送出 '" + logicalAddress + "'。\n"
-            + string.Join("\n", errors));
+        var summary = catalogExpected
+            ? "No source delivered a valid asset catalog for '" + logicalAddress
+                + "'. 没有任何源提供有效的资源目录 '" + logicalAddress + "'。\n"
+            : "No source delivered '" + logicalAddress + "'. 没有任何源成功送出 '" + logicalAddress + "'。\n";
+        throw new AssetSyncException(failureCode, summary + string.Join("\n", errors));
     }
 
     private static void TryDelete(string path)

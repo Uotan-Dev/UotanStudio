@@ -58,7 +58,7 @@ Test-Path tools/compress-embedded-assets.cs
 ```
 
 4. 补稳定键：新 bundle 要同时进 `AssetNames.Bundles`（以及该 bundle 的文件名常量）与 `AssetCatalog` 的属性，否则消费方拿不到 `AssetBundle`。
-5. 核对：`dotnet run tools/publish-embedded-assets.cs -- --version <YYYY.MM.DD> --revision <n> --check` 逐条比对 `index.json` 与 `frames/`，再审查合并清单 `obj/embedded-assets/<ref>/manifest.tsv` 的新增行。
+5. 核对：`dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n> --check` 逐条比对 `index.json` 与 `frames/`，再审查合并清单 `obj/embedded-assets/<ref>/manifest.tsv` 的新增行。
 
 资源 path 只能是纯文件名，自带目录结构的负载用 `__` 编码一级目录（`x64__usb2ser.sys` 代表 `x64/usb2ser.sys`），由消费方物化时还原。发布选择排除 `fonts` 与 `firmware/magic`，它们不会出现在资源仓库里。
 
@@ -85,7 +85,7 @@ dotnet run tools/compress-embedded-assets.cs -- --check
 ```powershell
 dotnet run tools/prepare-embedded-assets.cs -- --check --source <资源仓库工作副本>
 dotnet run tools/compress-embedded-assets.cs -- --check
-dotnet run tools/publish-embedded-assets.cs -- --version <YYYY.MM.DD> --revision <n> --check
+dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n> --check
 dotnet build UotanStudio.Assets/UotanStudio.Assets.csproj --nologo
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Assets --minimum-expected-tests 1
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug

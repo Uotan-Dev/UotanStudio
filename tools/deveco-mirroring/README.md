@@ -26,7 +26,7 @@ pwsh -File tools/deveco-mirroring/extract.ps1 -DevEcoRoot 'D:\Huawei\DevEco Stud
 
 脚本按正则覆盖 `libscrcpy/*.so` 与 `uitest_agent*.so` 的全部条目（当前 DevEco 26.0.1 为 17 个），条目数随 DevEco 版本变化，不写死；它会打印每个文件的大小与 SHA-256；
 来源、版本和摘要记录在 `UotanStudio.Assets/Assets/ohos/README.md`。重新提取后先跑
-`dotnet run tools/publish-embedded-assets.cs -- --version <YYYY.MM.DD> --revision <n>` 发布到资源仓库，再跑 prepare 刷新缓存，最后清理暂存目录。
+`dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n>` 发布到资源仓库，再跑 prepare 刷新缓存，最后清理暂存目录。
 
 ## 边界
 

@@ -22,7 +22,7 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 构建前先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`，帧会展开到
 `UotanStudio.Assets/obj/embedded-assets/<ref>/frames/ohos/device/<文件名>.zst`，再由 csproj 内嵌进
 `UotanStudio.Assets` 程序集，逻辑资源名是 `assets/ohos/device/<文件名>.zst`。重新提取后先经
-`dotnet run tools/publish-embedded-assets.cs -- --version <YYYY.MM.DD> --revision <n>` 发布到资源仓库，再跑 prepare 刷新缓存。
+`dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n>` 发布到资源仓库，再跑 prepare 刷新缓存。
 
 运行时由 `AssetStore.Materialize(AssetCatalog.OhosDevice, cancellationToken)` 把 `ohos/device` 资源包物化到
 `%TEMP%/UotanStudio/assets/ohos/device/<bundle 摘要前 16 位>/`；每个帧的长度与 SHA-256 由 `AssetStore` 按清单

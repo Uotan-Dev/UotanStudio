@@ -65,6 +65,7 @@ artifacts/
 # Local tooling and temporary preview output
 .tools/
 tools/mtk-probe/
+.assets-source/
 
 # Tye
 .tye/

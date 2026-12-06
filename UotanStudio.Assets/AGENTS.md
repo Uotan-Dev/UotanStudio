@@ -31,7 +31,7 @@
 远程 bundle（`ohos/device`、`delivery`、可选 `scrcpy`）：
 
 1. 把帧按 `frames/<bundle>/<path>.zst` 放进资源仓库工作副本，并在它的 `index.json` 补对应文件记录（`framePath`、`encoding`、`origin`、解压长度与两个 SHA-256）；资源仓库自身的结构说明以该仓库的 README 为准。
-2. 运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 让缓存出现该帧与清单行，再跑 `dotnet run tools/publish-embedded-assets.cs -- --version <YYYY.MM.DD> --revision <n> --check` 核对 `index.json` 与帧是否自洽。
+2. 运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 让缓存出现该帧与清单行，再跑 `dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n> --check` 核对 `index.json` 与帧是否自洽。
 3. 在 `UotanStudio.Assets.csproj` 加一组 `<EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\<bundle>\*.zst"><LogicalName>assets/<bundle>/%(Filename)%(Extension)</LogicalName><WithCulture>false</WithCulture></EmbeddedResource>`。
 4. 把新键补进 `AssetNames` 与 `AssetCatalog`，再跑 prepare 刷新缓存后构建。
 
@@ -46,7 +46,7 @@
 3. 跑 `dotnet run tools/compress-embedded-assets.cs` 把本地片段里 `firmware/magic` 行的长度与 SHA-256 更新为新帧的值（该脚本只索引生成帧，不重新压缩）。
 4. 再跑 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 刷新缓存清单，然后构建与测试。
 
-`ValidateBundledAssets` 只判断“缓存清单在且至少有一个缓存帧”，清单与帧的逐行双比由 prepare/publish 的 `--check` 与清单测试守护。prepare 工具本身引用本工程，空缓存下会先撞上该守卫；CI 用 `dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true --` 引导：该属性只跳过缓存守卫与远程 `EmbeddedResource`，不改动工具行为，缓存生成后的正式构建仍照常校验并嵌入。
+`ValidateBundledAssets` 只判断“缓存清单在且至少有一个缓存帧”，清单与帧的逐行双比由 prepare/publish 的 `--check` 与清单测试守护。prepare 工具本身引用本工程，空缓存下会先撞上该守卫；CI 自行检出资源仓库到工作区内，用 `dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- --source .assets-source` 引导：该属性只跳过缓存守卫与远程 `EmbeddedResource`，不改动工具行为，缓存生成后的正式构建仍照常校验并嵌入。
 
 ## 失败语义与上限
 
@@ -66,6 +66,6 @@ dotnet build UotanStudio.Assets/UotanStudio.Assets.csproj --nologo
 dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>
 dotnet run tools/prepare-embedded-assets.cs -- --check --source <资源仓库工作副本>
 dotnet run tools/compress-embedded-assets.cs -- --check
-dotnet run tools/publish-embedded-assets.cs -- --version <YYYY.MM.DD> --revision <n> --check
+dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n> --check
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Assets --minimum-expected-tests 1
 ```

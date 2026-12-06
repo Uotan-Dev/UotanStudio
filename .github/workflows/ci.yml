@@ -83,14 +83,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Checkout embedded assets
+        uses: actions/checkout@v5
+        with:
+          repository: uotan-dev/uotanstudio.assets
+          ref: main
+          path: .assets-source
+          fetch-depth: 1
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "11.0.x"
 
-      - name: Prepare embedded assets
+      - name: Prepare embedded assets from CI checkout
         shell: bash
-        run: dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true --
+        run: dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- --source .assets-source
 
       - name: Restore
         run: dotnet restore UotanStudio.slnx
@@ -275,6 +283,14 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Checkout embedded assets
+        uses: actions/checkout@v5
+        with:
+          repository: uotan-dev/uotanstudio.assets
+          ref: main
+          path: .assets-source
+          fetch-depth: 1
+
       - name: Cache NuGet packages
         if: ${{ !contains(matrix.rid, 'musl') }}
         uses: actions/cache@v6
@@ -297,10 +313,10 @@ jobs:
         with:
           dotnet-version: "11.0.x"
 
-      - name: Prepare embedded assets
+      - name: Prepare embedded assets from CI checkout
         if: ${{ !contains(matrix.rid, 'musl') }}
         shell: bash
-        run: dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true --
+        run: dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- --source .assets-source
 
       - name: Install NativeAOT toolchain (Linux)
         if: ${{ matrix.os == 'linux' && !contains(matrix.rid, 'musl') }}
@@ -350,7 +366,7 @@ jobs:
             sh -c 'cd /src &&
               apk add --no-cache clang gcc zlib-dev binutils >/dev/null &&
               export DOTNET_CLI_HOME=/dotnet-home DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 &&
-              dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- &&
+              dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- --source .assets-source &&
               dotnet publish "/src/$PUBLISH_PROJECT" \
                 -c Release -r "$MATRIX_RID" --self-contained true \
                 -p:DebugType=none -p:DebugSymbols=false \
@@ -430,6 +446,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 1
+
+      - name: Checkout embedded assets
+        uses: actions/checkout@v5
+        with:
+          repository: uotan-dev/uotanstudio.assets
+          ref: main
+          path: .assets-source
           fetch-depth: 1
 
       - name: Resolve community SDK
@@ -781,7 +805,7 @@ jobs:
 
           dotnet --info
 
-          dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true --
+          dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true -- --source .assets-source
 
           dotnet restore "$PUBLISH_PROJECT" -r linux-${{ matrix.arch }} \
             -p:NETCoreSdkPortableRuntimeIdentifier=linux-x64 \

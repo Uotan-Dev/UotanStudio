@@ -13,7 +13,7 @@ const int MaximumPathLength = 128;
 const long MaximumEntryBytes = 256L * 1024 * 1024;
 const int MaximumCommitLength = 128;
 const int MaximumReportedDifferences = 40;
-const string DefaultRepository = @"E:\uotanstudio.assets";
+const string RepositoryEnvironmentVariable = "UOTAN_ASSET_REPOSITORY";
 
 return Run(args);
 
@@ -80,7 +80,11 @@ int RunCore(string[] arguments)
     }
 
     var checkOnly = Has(arguments, "--check");
-    var repositoryRoot = Path.GetFullPath(ReadOption(arguments, "--repository") ?? DefaultRepository);
+    var repositoryPath = ReadOption(arguments, "--repository")
+        ?? Environment.GetEnvironmentVariable(RepositoryEnvironmentVariable)
+        ?? throw new ToolFailure("Assets.Publish.Usage",
+            $"--repository <dir> or {RepositoryEnvironmentVariable} is required.", 2);
+    var repositoryRoot = Path.GetFullPath(repositoryPath);
     var version = ReadOption(arguments, "--version")
         ?? throw new ToolFailure("Assets.Publish.Usage", "--version <YYYY.MM.DD> is required.", 2);
     if (!DateOnly.TryParseExact(version, "yyyy.MM.dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
@@ -1053,7 +1057,7 @@ static void PrintUsage(TextWriter output)
     output.WriteLine("Usage: dotnet run tools/publish-embedded-assets.cs -- [options]");
     output.WriteLine();
     output.WriteLine("Options:");
-    output.WriteLine($"  --repository <dir>      target repository checkout (default: {DefaultRepository})");
+    output.WriteLine($"  --repository <dir>      target repository checkout (required, or {RepositoryEnvironmentVariable})");
     output.WriteLine("  --version <YYYY.MM.DD>  sourceVersion to publish (required)");
     output.WriteLine("  --revision <n>          sourceRevision, at least 1 (default: 1)");
     output.WriteLine("  --commit <text>         sourceCommit label (default: pending)");
