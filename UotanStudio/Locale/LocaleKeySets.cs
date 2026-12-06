@@ -2745,6 +2745,17 @@ internal static class LocaleKeySets
         "Dock_Preloader_Warning",
         "Explorer_OpenAsLk",
         "Explorer_OpenAsPreloader",
+        "Dock_WindowsImageTree",
+        "WindowsImageTree_Refresh",
+        "WindowsImageTree_Cancel",
+        "WindowsImageTree_CollapseAll",
+        "WindowsImageTree_Loading",
+        "WindowsImageTree_Path",
+        "WindowsImageTree_Cancelled",
+        "WindowsImageTree_InvalidPath",
+        "WindowsImageTree_Unsupported",
+        "WindowsImageTree_LimitExceeded",
+        "WindowsImageTree_ErrorIo",
     ];
 
     internal static readonly string[] Node =

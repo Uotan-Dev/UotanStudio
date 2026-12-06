@@ -22,6 +22,7 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
     private readonly AiSettingsViewModel _aiSettings;
     private ProjectExplorerViewModel? _projectExplorer;
     internal ProjectExplorerViewModel? ProjectExplorer => _projectExplorer;
+    private WindowsImageTreeViewModel? _imageTree;
 
     object? IWorkspaceDockFactory.ProjectExplorer => _projectExplorer;
     private PluginToolViewModel? _pluginTool;
@@ -188,6 +189,23 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         imagesView.CanClose = true;
         imagesView.OriginalOwner = null;
 
+        WindowsImageTreeViewModel imageTree;
+        if (reuseExistingPanels && _imageTree is not null)
+        {
+            imageTree = _imageTree;
+        }
+        else
+        {
+            _imageTree?.Dispose();
+            imageTree = _imageTree = new WindowsImageTreeViewModel(observeImageSelection: true)
+            {
+                Id = WindowsImageTreeViewModel.PanelKey,
+                CanClose = true
+            };
+        }
+
+        imageTree.OriginalOwner = null;
+
         var aiAssistant = AppFeatures.AiAssistantEnabled
             ? (reuseExistingPanels && _aiAssistant is not null
                 ? _aiAssistant
@@ -264,7 +282,7 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
             Alignment = Alignment.Right,
             Proportion = double.NaN,
             ActiveDockable = imagesView,
-            VisibleDockables = CreateList<IDockable>(imagesView)
+            VisibleDockables = CreateList<IDockable>(imagesView, imageTree)
         };
         if (aiAssistant is not null)
         {
@@ -353,6 +371,8 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         panels.Register(WorkspacePanelService.ProjectSetting, projectSetting, leftTools, visible: false);
         panels.Register(WorkspacePanelService.PluginTool, pluginTool, leftTools, visible: true);
         panels.Register(WorkspacePanelService.ImagesView, imagesView, rightToolsTop, visible: true);
+        panels.Register(WindowsImageTreeViewModel.PanelKey, imageTree, rightToolsTop, visible: true);
+        panels.RegisterLocalizedTitle(imageTree, "Dock_WindowsImageTree");
         if (aiAssistant is not null)
         {
             panels.Register(WorkspacePanelService.AiAssistant, aiAssistant, rightToolsTop, visible: true);
@@ -444,7 +464,11 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         ContextLocator = new Dictionary<string, Func<object?>>
         {
             ["ProjectExplorer"] = () => _projectExplorer ??= new ProjectExplorerViewModel { Id = "ProjectExplorer" },
-            ["Properties"] = () => _properties ??= new PropertiesViewModel { Id = "Properties" }
+            ["Properties"] = () => _properties ??= new PropertiesViewModel { Id = "Properties" },
+            [WindowsImageTreeViewModel.PanelKey] = () => _imageTree ??= new WindowsImageTreeViewModel(observeImageSelection: true)
+            {
+                Id = WindowsImageTreeViewModel.PanelKey
+            }
         };
 
         HostWindowLocator = new Dictionary<string, Func<IHostWindow?>>

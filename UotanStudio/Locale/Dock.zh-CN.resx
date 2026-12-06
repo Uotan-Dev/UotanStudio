@@ -2145,4 +2145,37 @@
   <data name="Explorer_OpenAsPreloader" xml:space="preserve">
     <value>以预加载器打开</value>
   </data>
+  <data name="Dock_WindowsImageTree" xml:space="preserve">
+    <value>Windows 镜像目录树</value>
+  </data>
+  <data name="WindowsImageTree_Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="WindowsImageTree_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="WindowsImageTree_CollapseAll" xml:space="preserve">
+    <value>全部折叠</value>
+  </data>
+  <data name="WindowsImageTree_Loading" xml:space="preserve">
+    <value>正在加载目录树...</value>
+  </data>
+  <data name="WindowsImageTree_Path" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="WindowsImageTree_Cancelled" xml:space="preserve">
+    <value>操作已取消。</value>
+  </data>
+  <data name="WindowsImageTree_InvalidPath" xml:space="preserve">
+    <value>镜像路径无效。</value>
+  </data>
+  <data name="WindowsImageTree_Unsupported" xml:space="preserve">
+    <value>不支持该镜像文件系统。</value>
+  </data>
+  <data name="WindowsImageTree_LimitExceeded" xml:space="preserve">
+    <value>目录树超出安全浏览上限。</value>
+  </data>
+  <data name="WindowsImageTree_ErrorIo" xml:space="preserve">
+    <value>无法读取镜像。</value>
+  </data>
 </root>

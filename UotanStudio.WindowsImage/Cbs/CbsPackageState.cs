@@ -7,6 +7,129 @@ namespace UotanStudio.WindowsImage.Cbs;
 /// <param name="Language">The installed language, if known. <para>已安装语言；未知时为 <see langword="null"/>。</para></param>
 public sealed record CbsInstalledPackage(string Name, string? Version, string? Architecture, string? Language);
 
+/// <summary>
+/// Compares CBS package identity fields without invoking CBS services.
+/// <para>在不调用 CBS 服务的前提下比较 CBS 包标识字段。</para>
+/// </summary>
+/// <remarks>
+/// Versions are normalized to four numeric components. An unknown version never satisfies an explicit requirement.
+/// <para>版本被规范化为四个数字分段。未知版本永远不会满足显式版本要求。</para>
+/// </remarks>
+public static class CbsIdentityComparison
+{
+    /// <summary>Compares two versions lexicographically, returning <see langword="null"/> when either is unknown. <para>按分段比较两个版本；任一版本未知时返回 <see langword="null"/>。</para></summary>
+    /// <param name="left">The installed version. <para>已安装版本。</para></param>
+    /// <param name="right">The required version. <para>要求的版本。</para></param>
+    /// <returns>A negative, zero or positive value, or <see langword="null"/>. <para>负数、零、正数，或 <see langword="null"/>。</para></returns>
+    public static int? CompareVersion(string? left, string? right)
+    {
+        if (!TryParseVersion(left, out var leftParts) || !TryParseVersion(right, out var rightParts))
+        {
+            return null;
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            if (leftParts[i] != rightParts[i])
+            {
+                return leftParts[i] < rightParts[i] ? -1 : 1;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>Checks whether an installed architecture satisfies a requirement. <para>检查已安装架构是否满足要求。</para></summary>
+    /// <param name="installed">The installed architecture. <para>已安装架构。</para></param>
+    /// <param name="required">The required architecture. <para>要求的架构。</para></param>
+    /// <returns><see langword="true"/> when compatible. <para>兼容时为 <see langword="true"/>。</para></returns>
+    public static bool IsArchitectureCompatible(string? installed, string? required)
+    {
+        if (string.IsNullOrWhiteSpace(required) || IsNeutral(required) || string.IsNullOrWhiteSpace(installed) || IsNeutral(installed))
+        {
+            return true;
+        }
+
+        return string.Equals(installed, required, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Checks whether an installed language satisfies a requirement. <para>检查已安装语言是否满足要求。</para></summary>
+    /// <param name="installed">The installed language. <para>已安装语言。</para></param>
+    /// <param name="required">The required language. <para>要求的语言。</para></param>
+    /// <returns><see langword="true"/> when compatible. <para>兼容时为 <see langword="true"/>。</para></returns>
+    public static bool IsLanguageCompatible(string? installed, string? required)
+    {
+        if (string.IsNullOrWhiteSpace(required) || IsNeutral(required) || string.IsNullOrWhiteSpace(installed) || IsNeutral(installed))
+        {
+            return true;
+        }
+
+        return string.Equals(installed, required, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Checks whether an installed package satisfies one dependency. <para>检查已安装包是否满足一个依赖。</para></summary>
+    /// <param name="installed">The installed package. <para>已安装包。</para></param>
+    /// <param name="dependency">The dependency requirement. <para>依赖要求。</para></param>
+    /// <returns><see langword="true"/> when the dependency is satisfied. <para>依赖已满足时为 <see langword="true"/>。</para></returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>. <para>参数为 <see langword="null"/>。</para></exception>
+    public static bool InstalledSatisfies(CbsInstalledPackage installed, CbsPackageDependency dependency)
+    {
+        ArgumentNullException.ThrowIfNull(installed);
+        ArgumentNullException.ThrowIfNull(dependency);
+        if (!string.Equals(installed.Name, dependency.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!IsArchitectureCompatible(installed.Architecture, dependency.Architecture) ||
+            !IsLanguageCompatible(installed.Language, dependency.Language))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(dependency.Version))
+        {
+            return true;
+        }
+
+        return CompareVersion(installed.Version, dependency.Version) is >= 0;
+    }
+
+    private static bool IsNeutral(string value)
+    {
+        return string.Equals(value, "neutral", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(value, "all", StringComparison.OrdinalIgnoreCase) ||
+            value == "*";
+    }
+
+    private static bool TryParseVersion(string? text, out int[] parts)
+    {
+        parts = new int[4];
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        var segments = text.Split('.');
+        if (segments.Length is < 1 or > 4)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < segments.Length; i++)
+        {
+            if (!int.TryParse(segments[i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value) || value < 0)
+            {
+                return false;
+            }
+
+            parts[i] = value;
+        }
+
+        return true;
+    }
+}
+
 /// <summary>Gives the reason a CBS manifest was accepted or skipped. <para>给出 CBS 清单被接受或跳过的原因。</para></summary>
 public enum CbsApplicabilityReason
 {
@@ -14,6 +137,8 @@ public enum CbsApplicabilityReason
     Applicable,
     /// <summary>The same identity and version are already installed. <para>相同标识与版本已安装。</para></summary>
     AlreadyInstalled,
+    /// <summary>The installed version is newer than the manifest version. <para>已安装版本比清单版本更新。</para></summary>
+    SupersededVersion,
     /// <summary>The manifest architecture does not match the target. <para>清单架构与目标不匹配。</para></summary>
     ArchitectureMismatch,
     /// <summary>The manifest language does not match the target. <para>清单语言与目标不匹配。</para></summary>
@@ -76,9 +201,19 @@ public static class CbsApplicability
         ArgumentNullException.ThrowIfNull(installed);
         ArgumentNullException.ThrowIfNull(available);
 
-        if (installed.TryGetValue(manifest.Name, out var existing) && string.Equals(existing.Version, manifest.Version, StringComparison.OrdinalIgnoreCase))
+        var existing = FindInstalled(installed, manifest.Name, manifest.Architecture, manifest.Language);
+        if (existing is not null)
         {
-            return Decision(manifest.Name, false, CbsApplicabilityReason.AlreadyInstalled, "The same package identity and version are already installed.");
+            var comparison = CbsIdentityComparison.CompareVersion(existing.Version, manifest.Version);
+            if (comparison is 0 || (comparison is null && string.Equals(existing.Version, manifest.Version, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Decision(manifest.Name, false, CbsApplicabilityReason.AlreadyInstalled, "The same package identity and version are already installed.");
+            }
+
+            if (comparison is > 0)
+            {
+                return Decision(manifest.Name, false, CbsApplicabilityReason.SupersededVersion, "A newer package identity is already installed.");
+            }
         }
 
         if (targetArchitecture is { Length: > 0 } architecture &&
@@ -99,7 +234,8 @@ public static class CbsApplicability
         var availableNames = new HashSet<string>(available.Select(item => item.Name), StringComparer.OrdinalIgnoreCase);
         foreach (var dependency in manifest.Dependencies)
         {
-            if (!installed.ContainsKey(dependency.Name) && !availableNames.Contains(dependency.Name))
+            var installedMatch = installed.Values.Any(item => CbsIdentityComparison.InstalledSatisfies(item, dependency));
+            if (!installedMatch && !availableNames.Contains(dependency.Name))
             {
                 return Decision(manifest.Name, false, CbsApplicabilityReason.DependencyMissing, "Required dependency " + dependency.Name + " is neither installed nor supplied.");
             }
@@ -122,17 +258,52 @@ public static class CbsApplicability
     {
         ArgumentNullException.ThrowIfNull(manifests);
         ArgumentNullException.ThrowIfNull(installed);
-        var all = manifests.ToArray();
+        var active = manifests.ToArray();
         var decisions = new Dictionary<string, CbsApplicabilityResult>(StringComparer.OrdinalIgnoreCase);
-        var applicable = new List<CbsManifest>();
-        foreach (var manifest in all)
+        List<CbsManifest> applicable;
+        while (true)
         {
-            var decision = Evaluate(manifest, installed, all, targetArchitecture, targetLanguage);
-            decisions[manifest.Name] = decision;
-            if (decision.Applicable)
+            decisions.Clear();
+            applicable = [];
+            foreach (var manifest in active)
             {
-                applicable.Add(manifest);
+                var decision = Evaluate(manifest, installed, active, targetArchitecture, targetLanguage);
+                decisions[manifest.Name] = decision;
+                if (decision.Applicable)
+                {
+                    applicable.Add(manifest);
+                }
             }
+
+            var viable = new HashSet<string>(applicable.Select(item => item.Name), StringComparer.OrdinalIgnoreCase);
+            var changed = false;
+            for (var i = applicable.Count - 1; i >= 0; i--)
+            {
+                var manifest = applicable[i];
+                foreach (var dependency in manifest.Dependencies)
+                {
+                    var installedMatch = installed.Values.Any(item => CbsIdentityComparison.InstalledSatisfies(item, dependency));
+                    var suppliedMatch = viable.Any(name => SuppliedSatisfies(active, name, dependency));
+                    if (!installedMatch && !suppliedMatch)
+                    {
+                        decisions[manifest.Name] = Decision(
+                            manifest.Name,
+                            false,
+                            CbsApplicabilityReason.DependencyMissing,
+                            "Required dependency " + dependency.Name + " is not installed or is skipped in this plan.");
+                        applicable.RemoveAt(i);
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!changed)
+            {
+                break;
+            }
+
+            active = applicable.ToArray();
         }
 
         return CbsComponentPlanner.Order(applicable)
@@ -148,7 +319,59 @@ public static class CbsApplicability
         Detail = detail,
     };
 
-    private static bool IsLanguageNeutral(string language) => language is "neutral" or "*";
+    private static CbsInstalledPackage? FindInstalled(
+        IReadOnlyDictionary<string, CbsInstalledPackage> installed,
+        string name,
+        string? architecture,
+        string? language)
+    {
+        if (installed.TryGetValue(name, out var exact) &&
+            CbsIdentityComparison.IsArchitectureCompatible(exact.Architecture, architecture) &&
+            CbsIdentityComparison.IsLanguageCompatible(exact.Language, language))
+        {
+            return exact;
+        }
+
+        foreach (var item in installed.Values)
+        {
+            if (string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                CbsIdentityComparison.IsArchitectureCompatible(item.Architecture, architecture) &&
+                CbsIdentityComparison.IsLanguageCompatible(item.Language, language))
+            {
+                return item;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool SuppliedSatisfies(IEnumerable<CbsManifest> active, string name, CbsPackageDependency dependency)
+    {
+        foreach (var manifest in active)
+        {
+            if (!string.Equals(manifest.Name, name, StringComparison.OrdinalIgnoreCase) ||
+                !CbsIdentityComparison.IsArchitectureCompatible(manifest.Architecture, dependency.Architecture) ||
+                !CbsIdentityComparison.IsLanguageCompatible(manifest.Language, dependency.Language))
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(dependency.Version) ||
+                CbsIdentityComparison.CompareVersion(manifest.Version, dependency.Version) is >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsLanguageNeutral(string language)
+    {
+        return string.Equals(language, "neutral", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(language, "all", StringComparison.OrdinalIgnoreCase) ||
+            language == "*";
+    }
 }
 
 /// <summary>
@@ -248,14 +471,15 @@ public sealed class CbsPackageStateStore
 /// <para>报告 CBS 负载的纯托管校验边界。</para>
 /// </summary>
 /// <remarks>
-/// Catalogue (.cat) parsing plus Authenticode signature and strong-name verification cannot be implemented without
-/// native crypto or Windows trust APIs. This type fails loudly instead of silently claiming verification.
-/// <para>目录（.cat）解析以及 Authenticode 签名与强名称校验无法在不使用原生加密或 Windows 信任 API 的情况下完成。
-/// 本类型会显式失败，而不是静默声称已校验。</para>
+/// Bounded SignedData structure parsing and declared digest matching are available through <see cref="CbsCatalogParser"/>
+/// and <see cref="CbsCatalogVerifier"/>. Authenticode trust and strong-name verification cannot be implemented without
+/// native crypto or Windows trust APIs, so this type fails loudly instead of silently claiming verification.
+/// <para><see cref="CbsCatalogParser"/> 与 <see cref="CbsCatalogVerifier"/> 提供有界 SignedData 结构解析与声明摘要匹配。
+/// Authenticode 信任与强名称校验无法在不使用原生加密或 Windows 信任 API 的情况下完成，因此本类型显式失败，不静默声称已校验。</para>
 /// </remarks>
 public static class CbsSourceVerification
 {
-    /// <summary>Fails loudly because catalogue and signature verification is outside the managed boundary. <para>因为目录与签名校验超出纯托管边界而显式失败。</para></summary>
+    /// <summary>Fails loudly because signature and trust verification is outside the managed boundary. <para>因为签名与信任校验超出纯托管边界而显式失败。</para></summary>
     /// <param name="catalogPath">The catalogue path, used only in the diagnostic. <para>目录路径，仅用于诊断。</para></param>
     /// <param name="payload">The payload stream, which is not read. <para>负载流，不会被读取。</para></param>
     /// <exception cref="NotSupportedException">Always thrown. <para>总是抛出。</para></exception>
@@ -264,19 +488,20 @@ public static class CbsSourceVerification
         ArgumentException.ThrowIfNullOrWhiteSpace(catalogPath);
         ArgumentNullException.ThrowIfNull(payload);
         throw new NotSupportedException(
-            "CBS catalogue and signature verification is not supported by the pure managed implementation: " +
-            catalogPath + ". Authenticode trust, .cat digest tables and strong-name validation require platform " +
-            "crypto or Windows trust APIs, which this library must not call. Payload integrity must be established " +
-            "by the caller before installing.");
+            "CBS catalogue signature verification is not supported by the pure managed implementation: " +
+            catalogPath + ". Parse structure and declared digests with CbsCatalogParser and CbsCatalogVerifier; " +
+            "Authenticode trust and strong-name validation require platform crypto or Windows trust APIs, which " +
+            "this library must not call.");
     }
 
     /// <summary>Lists the CBS capabilities that are supported and explicitly unsupported. <para>列出受支持与明确不支持的 CBS 能力。</para></summary>
     /// <returns>English boundary descriptions. <para>英文边界描述。</para></returns>
     public static IReadOnlyList<string> DescribeBoundaries() =>
     [
-        "Supported: bounded manifest parsing with DTD disabled, identity and dependency comparison, dependency-first planning, installed-package state persistence.",
+        "Supported: bounded manifest parsing with DTD disabled, identity/version/language/architecture comparison, dependency-first planning with state filtering, installed-package state persistence.",
+        "Supported: bounded .cat SignedData structure parsing, SHA-256 digest table/messageDigest matching and manifest correspondence checks.",
         "Supported: journaled file, registry value and service configuration edits with reverse-order rollback and recovery.",
-        "Unsupported: .cat catalogue parsing, Authenticode signature verification, strong-name verification and CBS database semantics.",
+        "Unsupported: Authenticode signature verification, strong-name verification, certificate trust chains, real Microsoft catalog digest table layouts beyond the bounded subset and full CBS registry database semantics.",
         "Unsupported: calls to CBS services, DISM, Windows APIs, P/Invoke and external tools.",
     ];
 }

@@ -93,6 +93,68 @@ public sealed class LzmsEncoderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => LzmsBufferCodec.Compress([1, 2, 3], (1 << 26) + 1));
     }
 
+    [Fact]
+    public void Compress_RampData_EmitsDeltaMatchesAndRoundTrips()
+    {
+        var input = new byte[512];
+        for (var index = 0; index < input.Length; index++)
+        {
+            input[index] = (byte)(index + 1);
+        }
+        var encoder = new LzmsEncoder();
+
+        var compressed = encoder.Compress(input);
+        var actual = new LzmsDecoder().Decompress(compressed, input.Length);
+
+        Assert.Equal(input, actual);
+        Assert.True(encoder.DeltaMatchCount > 0);
+        Assert.True(compressed.Length < input.Length);
+    }
+
+    [Fact]
+    public void RawBlockEncoder_ExplicitAndRepeatDeltaMatches_RoundTrip()
+    {
+        var expected = new byte[191];
+        for (var index = 0; index < expected.Length; index++)
+        {
+            expected[index] = (byte)(index + 1);
+        }
+        var block = new LzmsRawBlockEncoder(expected.Length);
+        for (var index = 0; index < 65; index++)
+        {
+            block.EncodeLiteral(expected[index]);
+        }
+        block.EncodeDeltaMatch(0, 64, 63, -1);
+        block.EncodeLiteral(expected[128]);
+        block.EncodeDeltaMatch(0, 64, 62, 0);
+
+        var compressed = block.Finish();
+        var actual = new LzmsDecoder().Decompress(compressed, expected.Length);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void RawBlockEncoder_ScaledDeltaMatch_RoundTrips()
+    {
+        var expected = new byte[104];
+        for (var index = 0; index < expected.Length; index++)
+        {
+            expected[index] = (byte)(index + 1);
+        }
+        var block = new LzmsRawBlockEncoder(expected.Length);
+        for (var index = 0; index < 72; index++)
+        {
+            block.EncodeLiteral(expected[index]);
+        }
+        block.EncodeDeltaMatch(3, 8, 32, -1);
+
+        var compressed = block.Finish();
+        var actual = new LzmsDecoder().Decompress(compressed, expected.Length);
+
+        Assert.Equal(expected, actual);
+    }
+
     private static byte[] CreateLiteralOnlyData(int length)
     {
         var values = new List<byte>(length);

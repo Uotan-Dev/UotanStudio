@@ -154,3 +154,13 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - NativeAOT `win-x64` self-contained publish：退出码 0，`UotanStudio.Desktop.exe` 169,332,224 字节；39 条 trim/AOT 警告全部来自既有第三方 Avalonia/Ursa/Dock/YamlDotNet/Satori/LTRData.Extensions/Common.Logging，新增 WindowsImage 代码零 AOT 警告。
 - 真实 `D:/Firmware/Win11_25H2_Chinese_Simplified_x64_v2.iso` 只读 smoke：定位 `sources/install.wim` 资源表与压缩资源，实测 WIM 使用 4 字节 chunk offset 表、高位 codec 标志 `0x40000=LZX`、chunk 32768 字节；按此帧格式读取有界压缩前缀通过。ESD solid chunk 仍显式不支持。
 - LZMS 原创熵编码器（literal + LZ match，含 x86 filter 编码器）与 WIM compressed resource framing 已有往返/边界测试；CBS 事务日志与回滚、BCD 会话事务与常用元素类型化读写已通过定向测试。编码侧与 `cabinet.dll` 固定向量、真实 ESD、真实 BCD hive 的二进制互操作尚未验证。
+
+## 第二轮 Windows Image 剩余能力（2026-12-06）
+
+- 全量 Debug 构建：0 警告 / 0 错误；WindowsImage 定向测试 79/79（新增 WIM repack 9、ESD solid 8、LZMS delta 3、CBS catalog/BCD schema 等），UI 目录树服务层 9/9。
+- 完整解决方案测试：8,178 passed / 0 failed / 0 skipped（第一轮 8,135，新增 43 个用例）。
+- `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes`：187 + 183 = 370 条既有违规（比第一轮 372 少 2）；本轮新增 C# 文件零违规，已清理 10 个改动文件的末尾换行；未清理全仓库既有违规以免改动任务外文件。
+- NativeAOT `win-x64` self-contained publish：退出码 0，`UotanStudio.Desktop.exe` 169,425,408 字节；39 条 trim/AOT 警告全部来自既有第三方，新增代码零 AOT 警告。
+- 新增能力：WIM capture/merge/repack（去重、metadata/image count/boot index 保持、原子替换与回滚；仅未压缩输出）；LZMS delta match 与 ESD solid chunk（16 字节头 + uint32 chunk size 表 + 跨 chunk x86 filter 状态 + 窗口 SHA-1）与 integrity table 校验；CBS catalog DER/PKCS#7 结构解析与 SHA-256 digest 表、BCD 常用 element/object schema 扩充；NTFS/ESP 目录树 Workspace Tool（纯 VM/service 层单测，人工 GUI 验收未做）。
+- RID 矩阵：`linux-x64` NativeAOT 发布在 Windows 宿主失败（`Cross-OS native compilation is not supported`，ILCompiler 硬限制），osx-* 同理，未声称通过；GKI 文件系统往返因无 QEMU/WSL 被沙箱拒绝未执行；真实物理设备写入未执行。
+- 未验证边界：真实 ESD solid / 真实 BCD hive / 真实 Microsoft catalog 布局的二进制互操作；Authenticode 签名链、CBS registry database 完整语义、BCD 全 schema；压缩 WIM 输出、分片 WIM、solid 资源 repack 均 fail-loud；UI 人工验收。

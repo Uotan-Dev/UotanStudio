@@ -25,6 +25,8 @@ public sealed record WimResourceInfo
     public bool IsCompressed => (Flags & 0x04) != 0;
     /// <summary>Gets whether the resource is metadata. <para>获取资源是否为元数据。</para></summary>
     public bool IsMetadata => (Flags & 0x02) != 0;
+    /// <summary>Gets whether the resource entry belongs to a solid run. <para>获取资源条目是否属于 solid run。</para></summary>
+    public bool IsSolid => (Flags & 0x10) != 0;
 }
 
 /// <summary>Describes the bounded WIM header resource locations. <para>描述有界 WIM 头资源位置。</para></summary>
@@ -46,6 +48,8 @@ public sealed record WimHeaderInfo
     public required WimResourceInfo OffsetTable { get; init; }
     /// <summary>Gets the XML manifest resource. <para>获取 XML 清单资源。</para></summary>
     public required WimResourceInfo XmlData { get; init; }
+    /// <summary>Gets the optional WIM integrity table resource. <para>获取可选的 WIM 完整性表资源。</para></summary>
+    public required WimResourceInfo IntegrityTable { get; init; }
 }
 
 internal static class WimResourceReader
@@ -75,6 +79,7 @@ internal static class WimResourceReader
             BootIndex = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(120, 4)),
             OffsetTable = ReadResourceHeader(header.AsSpan(48, ResourceHeaderSize), stream.Length),
             XmlData = ReadResourceHeader(header.AsSpan(72, ResourceHeaderSize), stream.Length),
+            IntegrityTable = ReadResourceHeader(header.AsSpan(124, ResourceHeaderSize), stream.Length),
         };
     }
 

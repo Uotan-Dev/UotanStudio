@@ -2145,4 +2145,37 @@
   <data name="Explorer_OpenAsPreloader" xml:space="preserve">
     <value>Open as preloader</value>
   </data>
+  <data name="Dock_WindowsImageTree" xml:space="preserve">
+    <value>Windows Image Tree</value>
+  </data>
+  <data name="WindowsImageTree_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="WindowsImageTree_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="WindowsImageTree_CollapseAll" xml:space="preserve">
+    <value>Collapse all</value>
+  </data>
+  <data name="WindowsImageTree_Loading" xml:space="preserve">
+    <value>Loading directory tree...</value>
+  </data>
+  <data name="WindowsImageTree_Path" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="WindowsImageTree_Cancelled" xml:space="preserve">
+    <value>The operation was cancelled.</value>
+  </data>
+  <data name="WindowsImageTree_InvalidPath" xml:space="preserve">
+    <value>The image path is invalid.</value>
+  </data>
+  <data name="WindowsImageTree_Unsupported" xml:space="preserve">
+    <value>The image filesystem is not supported.</value>
+  </data>
+  <data name="WindowsImageTree_LimitExceeded" xml:space="preserve">
+    <value>The directory tree exceeds the safe browsing limit.</value>
+  </data>
+  <data name="WindowsImageTree_ErrorIo" xml:space="preserve">
+    <value>The image could not be read.</value>
+  </data>
 </root>

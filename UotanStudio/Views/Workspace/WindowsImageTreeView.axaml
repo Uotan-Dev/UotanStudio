@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewmodels="using:UotanStudio.ViewModels.Workspace"
+             x:Class="UotanStudio.Views.Workspace.WindowsImageTreeView"
+             x:DataType="viewmodels:WindowsImageTreeViewModel">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4" Margin="4,2">
+            <Button Classes="Small" Padding="8,2" FontSize="12"
+                    Content="{DynamicResource WindowsImageTree_Refresh}"
+                    Command="{Binding RefreshCommand}" />
+            <Button Classes="Small" Padding="8,2" FontSize="12"
+                    Content="{DynamicResource WindowsImageTree_Cancel}"
+                    Command="{Binding CancelCommand}" />
+            <Button Classes="Small" Padding="8,2" FontSize="12"
+                    Content="{DynamicResource WindowsImageTree_CollapseAll}"
+                    Command="{Binding CollapseAllCommand}" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Vertical" Margin="4,0">
+            <TextBlock FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{DynamicResource WindowsImageTree_Loading}" IsVisible="{Binding IsLoading}" />
+            <TextBlock FontSize="11" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <TreeView Grid.Row="2" Margin="2,0" FontSize="12"
+                  ItemsSource="{Binding Roots}"
+                  SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
+            <TreeView.ItemContainerTheme>
+                <ControlTheme TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                    <Setter Property="IsExpanded"
+                            Value="{Binding IsExpanded, Mode=TwoWay, x:DataType=viewmodels:WindowsImageTreeNodeViewModel}" />
+                </ControlTheme>
+            </TreeView.ItemContainerTheme>
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="viewmodels:WindowsImageTreeNodeViewModel" ItemsSource="{Binding Children}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DisplaySize}" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   IsVisible="{Binding !IsDirectory}" />
+                    </StackPanel>
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="6" Margin="4,2">
+            <TextBlock FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{DynamicResource WindowsImageTree_Path}" />
+            <TextBlock FontSize="11" Text="{Binding SelectedPath}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+    </Grid>
+</UserControl>

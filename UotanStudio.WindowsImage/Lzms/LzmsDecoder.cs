@@ -10,10 +10,24 @@ public sealed class LzmsDecoder
     public const int MaximumBlockSize = 1 << 30;
     private readonly uint[] _lastUse = new uint[LzmsX86Filter.TargetCount];
 
+    /// <summary>Creates a decoder with an independent x86 filter history. <para>创建具有独立 x86 过滤器历史的解码器。</para></summary>
+    public LzmsDecoder()
+    {
+        ResetFilterState();
+    }
+
     /// <summary>Decompresses one raw block into a caller-owned buffer. <para>将一个原始块解压到调用方缓冲区。</para></summary>
     /// <param name="input">The compressed block. <para>压缩块。</para></param>
     /// <param name="output">The destination with the exact uncompressed size. <para>大小与未压缩数据完全相同的目标缓冲区。</para></param>
     public void DecompressInto(ReadOnlySpan<byte> input, Span<byte> output)
+    {
+        ResetFilterState();
+        DecompressIntoCore(input, output);
+    }
+
+    internal void DecompressSolidInto(ReadOnlySpan<byte> input, Span<byte> output) => DecompressIntoCore(input, output);
+
+    private void DecompressIntoCore(ReadOnlySpan<byte> input, Span<byte> output)
     {
         if (output.Length > MaximumBlockSize) { throw new InvalidDataException("The LZMS output exceeds the 1 GiB block limit."); }
         if (input.IsEmpty) { throw new InvalidDataException("The LZMS block is empty."); }
@@ -37,6 +51,8 @@ public sealed class LzmsDecoder
         DecompressInto(input, output);
         return output;
     }
+
+    internal void ResetFilterState() => _lastUse.AsSpan().Fill(0xFFFF_0000);
 }
 
 internal sealed class LzmsRecentQueue<T> where T : struct

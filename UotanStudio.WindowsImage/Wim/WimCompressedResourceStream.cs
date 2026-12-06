@@ -17,7 +17,8 @@ internal sealed class WimCompressedResourceStream : Stream
     private const uint LzxFlag = 0x40000;
     private const uint LzmsFlag = 0x80000;
     private const uint CodecFlagMask = XpressFlag | LzxFlag | LzmsFlag;
-    private const uint MinimumSolidVersion = 0x10000;
+    private const uint DefaultWimVersion = 0x10D00;
+    private const uint SolidWimVersion = 0xE00;
 
     private readonly Stream _source;
     private readonly long _resourceOffset;
@@ -61,9 +62,9 @@ internal sealed class WimCompressedResourceStream : Stream
         {
             throw new InvalidDataException("The WIM chunk size is outside the supported 4-byte chunk offset table range.");
         }
-        if (header.Version < MinimumSolidVersion)
+        if (header.Version is not (DefaultWimVersion or SolidWimVersion))
         {
-            throw new NotSupportedException("ESD version 0xE00 solid resources with a 4-byte chunk offset table are not supported by this reader.");
+            throw new NotSupportedException("This WIM version is not supported by the compressed resource reader.");
         }
         var highFlags = header.Flags & CodecFlagMask;
         _codec = highFlags switch
@@ -83,7 +84,7 @@ internal sealed class WimCompressedResourceStream : Stream
         };
         if (isEsd && _codec == WindowsImageCodec.Lzms)
         {
-            throw new NotSupportedException("ESD LZMS solid chunks with a 4-byte chunk offset table are not supported by this reader.");
+            throw new NotSupportedException("Non-solid ESD LZMS resources are not supported; use a resource with the solid flag.");
         }
         if (expectedUncompressedSize is < 0 or > MaximumTotalOutputBytes)
         {

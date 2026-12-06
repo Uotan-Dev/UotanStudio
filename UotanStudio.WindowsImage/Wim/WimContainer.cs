@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Xml.Linq;
 using DiscUtils.Wim;
+using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.WindowsImage.Wim;
 
@@ -63,6 +65,7 @@ public sealed class WimContainer : IWimImage
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(resource);
         cancellationToken.ThrowIfCancellationRequested();
+        if (resource.IsSolid) { return OpenSolidResource(resource, cancellationToken); }
         if (!resource.IsCompressed) { return OpenUncompressedResource(resource); }
         return new WimCompressedResourceStream(_stream, resource, ReadHeader(), cancellationToken, IsEsd);
     }
@@ -80,8 +83,86 @@ public sealed class WimContainer : IWimImage
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(resource);
         cancellationToken.ThrowIfCancellationRequested();
+        if (resource.IsSolid) { return OpenSolidResource(resource, cancellationToken); }
         if (!resource.IsCompressed) { return OpenUncompressedResource(resource); }
         return new WimCompressedResourceStream(_stream, resource, ReadHeader(), cancellationToken, IsEsd, uncompressedSize);
+    }
+
+    /// <summary>Verifies the optional whole-image integrity table. <para>校验可选的整包完整性表。</para></summary>
+    /// <param name="cancellationToken">Cancels table and chunk reads. <para>取消表与块读取。</para></param>
+    /// <returns>The verification status for the checked byte range. <para>被校验字节范围的校验状态。</para></returns>
+    /// <exception cref="InvalidDataException">The integrity table or the covered range is malformed. <para>完整性表或覆盖范围格式错误。</para></exception>
+    /// <exception cref="NotSupportedException">The integrity table is compressed or solid. <para>完整性表经过压缩或属于 solid 资源。</para></exception>
+    public WimIntegrityStatus VerifyIntegrity(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        cancellationToken.ThrowIfCancellationRequested();
+        var header = ReadHeader();
+        var table = header.IntegrityTable;
+        if (table.Size == 0)
+        {
+            return WimIntegrityStatus.NotPresent;
+        }
+        if (table.IsCompressed || table.IsSolid)
+        {
+            throw new NotSupportedException("Compressed or solid WIM integrity tables are not supported by this reader.");
+        }
+        if (table.Size < 12 || table.Size > int.MaxValue)
+        {
+            throw new InvalidDataException("The WIM integrity table size is invalid.");
+        }
+        const long headerLength = 208;
+        var checkedEnd = checked(header.OffsetTable.Offset + header.OffsetTable.Size);
+        if (header.OffsetTable.Offset < headerLength || checkedEnd > _stream.Length || checkedEnd < headerLength)
+        {
+            throw new InvalidDataException("The WIM integrity table covers an invalid byte range.");
+        }
+        var tableBytes = new byte[(int)table.Size];
+        lock (_stream)
+        {
+            _stream.Position = table.Offset;
+            _stream.ReadExactly(tableBytes);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var declaredSize = BinaryPrimitives.ReadUInt32LittleEndian(tableBytes.AsSpan(0, 4));
+        var entryCount = BinaryPrimitives.ReadUInt32LittleEndian(tableBytes.AsSpan(4, 4));
+        var chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(tableBytes.AsSpan(8, 4));
+        if (declaredSize != tableBytes.Length || chunkSize == 0 || chunkSize > (1u << 27) || entryCount > (uint)((tableBytes.Length - 12) / Sha1.HashSizeInBytes) || declaredSize != 12u + (entryCount * Sha1.HashSizeInBytes))
+        {
+            throw new InvalidDataException("The WIM integrity table header is inconsistent with its size.");
+        }
+        var bytesToCheck = checkedEnd - headerLength;
+        var expectedEntries = (bytesToCheck + chunkSize - 1) / chunkSize;
+        if (entryCount != expectedEntries)
+        {
+            throw new InvalidDataException("The WIM integrity table entry count does not match the covered range.");
+        }
+        var scratch = new byte[(int)Math.Min(chunkSize, 1u << 20)];
+        for (var index = 0u; index < entryCount; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var offset = headerLength + ((long)index * chunkSize);
+            var length = (int)Math.Min(chunkSize, checkedEnd - offset);
+            using var hasher = Sha1.CreateAccumulator();
+            lock (_stream)
+            {
+                _stream.Position = offset;
+                var remaining = length;
+                while (remaining > 0)
+                {
+                    var take = Math.Min(remaining, scratch.Length);
+                    _stream.ReadExactly(scratch.AsSpan(0, take));
+                    hasher.Append(scratch.AsSpan(0, take));
+                    remaining -= take;
+                }
+            }
+            var actual = hasher.GetHashAndReset();
+            if (!actual.AsSpan().SequenceEqual(tableBytes.AsSpan(12 + (int)index * Sha1.HashSizeInBytes, Sha1.HashSizeInBytes)))
+            {
+                return WimIntegrityStatus.Invalid;
+            }
+        }
+        return WimIntegrityStatus.Valid;
     }
 
     /// <summary>Opens one uncompressed resource as a bounded read stream. <para>以有界读流打开一个未压缩资源。</para></summary>
@@ -231,6 +312,63 @@ public sealed class WimContainer : IWimImage
         return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
     }
 
+    private Stream OpenSolidResource(WimResourceInfo resource, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (resource.Offset < 0 || resource.Size <= 0 || resource.Offset > long.MaxValue - resource.Size)
+        {
+            throw new InvalidDataException("The solid WIM blob range is invalid.");
+        }
+        var entries = ReadResourceTable();
+        var index = -1;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (SameSolidEntry(entries[i], resource))
+            {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0)
+        {
+            throw new InvalidDataException("The solid WIM resource is not present in the resource table.");
+        }
+        var runStart = index;
+        while (runStart > 0 && entries[runStart - 1].IsSolid)
+        {
+            runStart--;
+        }
+        var logicalBase = 0L;
+        for (var i = runStart; i <= index; i++)
+        {
+            var entry = entries[i];
+            if (!entry.IsSolid)
+            {
+                break;
+            }
+            if (entry.Size != WimSolidResourceStream.SolidResourceMagic)
+            {
+                continue;
+            }
+            var header = WimSolidResourceStream.ReadHeader(_stream, entry, cancellationToken);
+            if (resource.Offset >= logicalBase && resource.Offset - logicalBase <= header.UncompressedSize && resource.Size <= header.UncompressedSize - (resource.Offset - logicalBase))
+            {
+                return new WimSolidResourceStream(_stream, entry, resource.Offset - logicalBase, resource.Size, resource.Hash, cancellationToken);
+            }
+            logicalBase += header.UncompressedSize;
+        }
+        throw new InvalidDataException("The solid WIM blob is not contained in any resource in its solid run.");
+    }
+
+    private static bool SameSolidEntry(WimResourceInfo left, WimResourceInfo right) =>
+        left.Flags == right.Flags
+        && left.Offset == right.Offset
+        && left.Size == right.Size
+        && left.StoredSize == right.StoredSize
+        && left.PartNumber == right.PartNumber
+        && left.ReferenceCount == right.ReferenceCount
+        && left.Hash.AsSpan().SequenceEqual(right.Hash);
+
     private static string? Value(XElement? parent, string name) =>
         parent?.Elements().FirstOrDefault(e => string.Equals(e.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))?.Value;
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
@@ -268,4 +406,15 @@ public interface IWimFileSystem : IDisposable
     long GetFileLength(string path);
     /// <summary>Opens a file for reading. <para>打开文件进行读取。</para></summary>
     Stream OpenRead(string path);
+}
+
+/// <summary>Reports the result of a WIM integrity table verification. <para>报告 WIM 完整性表的校验结果。</para></summary>
+public enum WimIntegrityStatus
+{
+    /// <summary>The WIM has no integrity table. <para>WIM 不含完整性表。</para></summary>
+    NotPresent,
+    /// <summary>Every checked SHA-1 digest matched. <para>所有被校验的 SHA-1 摘要均匹配。</para></summary>
+    Valid,
+    /// <summary>At least one checked SHA-1 digest did not match. <para>至少一个被校验的 SHA-1 摘要不匹配。</para></summary>
+    Invalid,
 }

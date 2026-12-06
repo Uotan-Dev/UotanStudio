@@ -13,7 +13,6 @@ internal static class LzmsX86Filter
         if (lastUse.Length < TargetCount) { throw new ArgumentException("The x86 filter table is too small.", nameof(lastUse)); }
         if (data.Length <= TailBytes + 1) { return; }
         var end = data.Length - TailBytes;
-        lastUse[..TargetCount].Fill(0xFFFF_0000);
         uint lastX86 = unchecked(0u - 1024u);
         var i = 1;
         while (i < end)
