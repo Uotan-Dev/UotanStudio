@@ -1,8 +1,5 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Erofs;
@@ -13,6 +10,9 @@ using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Rebuilding;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using Xunit;
 using F2fsFormatHandler = UotanStudio.FileSystem.F2fs.F2fsFormatHandler;
 

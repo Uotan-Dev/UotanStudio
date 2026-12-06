@@ -1,4 +1,3 @@
-using System.Text;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Services.Devices;
 

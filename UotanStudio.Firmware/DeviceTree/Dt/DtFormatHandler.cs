@@ -1,6 +1,6 @@
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Diagnostics;
 using DtTree = UotanStudio.Firmware.DeviceTree.Dt.DeviceTree;
 
 namespace UotanStudio.Firmware.DeviceTree.Dt;

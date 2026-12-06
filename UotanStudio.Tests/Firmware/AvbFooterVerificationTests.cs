@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
+using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BootSecurity.Avb;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Core;
 using UotanStudio.Firmware.DeviceTree.Dt;
 using Xunit;
 

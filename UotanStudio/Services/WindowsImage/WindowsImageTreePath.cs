@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace UotanStudio.Services.WindowsImage;
 
 /// <summary>

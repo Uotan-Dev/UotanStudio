@@ -1,18 +1,18 @@
 using System.Buffers.Binary;
 using System.Collections.Frozen;
+using UotanStudio.Core;
+using UotanStudio.Core.Magic;
+using UotanStudio.FileSystem.Ntfs;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BlockImage.Lp;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BootSecurity.BootImage;
 using UotanStudio.Firmware.BootSecurity.BootImage.Formats;
-using UotanStudio.Core;
-using UotanStudio.Core.Magic;
-using UotanStudio.WindowsImage;
-using UotanStudio.FileSystem.Ntfs;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Firmware.OtaDelta.Payload;
 using UotanStudio.Services.Workspace.Documents;
+using UotanStudio.WindowsImage;
 using FormatDetector = UotanStudio.Core.FormatDetector;
 
 namespace UotanStudio.Services.Firmware;

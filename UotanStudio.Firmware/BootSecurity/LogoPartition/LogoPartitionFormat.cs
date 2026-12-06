@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using Sdcb.SimdCodecs;
 using Sdcb.SimdCodecs.Abstractions;
 using Sdcb.SimdCodecs.Bmp;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.LogoPartition;
 

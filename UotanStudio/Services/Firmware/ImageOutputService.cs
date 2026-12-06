@@ -1,7 +1,7 @@
 using UotanStudio.Compress.Files;
+using UotanStudio.Core;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Core;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Services.Ui.Firmware;
 

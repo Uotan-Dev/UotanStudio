@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.VendorFirmware.Oppo;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
 using Xunit;

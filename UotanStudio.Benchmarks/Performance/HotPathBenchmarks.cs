@@ -1,11 +1,11 @@
 using System.Text;
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Firmware.Application.Equivalence;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.Firmware.Application.Equivalence;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Benchmarks.Performance;

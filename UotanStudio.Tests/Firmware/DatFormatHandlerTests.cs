@@ -1,7 +1,7 @@
 using System.Globalization;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.OtaDelta.Dat;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

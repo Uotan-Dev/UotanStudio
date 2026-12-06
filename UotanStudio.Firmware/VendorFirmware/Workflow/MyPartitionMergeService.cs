@@ -1,7 +1,7 @@
 using System.Text;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Patching;
 
 namespace UotanStudio.Firmware.VendorFirmware.Workflow;

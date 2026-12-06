@@ -1,12 +1,12 @@
-using UotanStudio.Firmware.Application.Equivalence;
-using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Rebuilding;
+using UotanStudio.Firmware.Application.Equivalence;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.BlockImage.Sparse;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware.Equivalence;

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core.Text;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.BlockImage.Lp;
 

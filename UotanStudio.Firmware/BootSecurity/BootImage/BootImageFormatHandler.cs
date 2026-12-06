@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Core;
+using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Formats;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
-using UotanStudio.Core;
-using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage;
 

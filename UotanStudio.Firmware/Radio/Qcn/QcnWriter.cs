@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.CompoundFile;
 using UotanStudio.Core.IO;
+using UotanStudio.Firmware.CompoundFile;
 
 namespace UotanStudio.Firmware.Radio.Qcn;
 

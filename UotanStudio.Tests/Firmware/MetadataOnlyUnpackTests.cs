@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Archive;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Firmware.Archive;
 using UotanStudio.Firmware.VendorFirmware.Dz;
 using Xunit;
 

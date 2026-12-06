@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using System.Text;
 using DiscUtils.Fat;
 using DiscUtils.Streams;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.FileSystem.Fat;
 

@@ -1,4 +1,3 @@
-using UotanStudio.Comm.Protocols.Diag;
 using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Comm.Protocols.Sunxi;
 using UotanStudio.Comm.Protocols.Tegra;

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 using UotanStudio.Core.IO;
+using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
 
 namespace UotanStudio.Firmware.HarmonyMeta.Hap;
 

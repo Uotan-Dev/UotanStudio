@@ -1,15 +1,15 @@
-using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Browsing;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.Fat;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.Archive;
+using UotanStudio.Firmware.Archive.Browsing;
+using UotanStudio.Firmware.Archive.Models;
+using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.BlockImage.Sparse.IO;
 
 namespace UotanStudio.Services.FileManagement;
 

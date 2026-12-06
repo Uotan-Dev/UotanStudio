@@ -1,9 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
 using UotanStudio.Core.Streams;
+using UotanStudio.Diagnostics;
 using UotanStudio.FileSystem.Extraction;
 
 namespace UotanStudio.FileSystem.Squashfs;

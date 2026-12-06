@@ -1,10 +1,10 @@
-using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

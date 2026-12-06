@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using ModelContextProtocol.Server;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
+using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Mcp.Tools;
 

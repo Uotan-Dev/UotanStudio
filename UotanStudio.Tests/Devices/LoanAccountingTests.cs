@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Devices.Settling;

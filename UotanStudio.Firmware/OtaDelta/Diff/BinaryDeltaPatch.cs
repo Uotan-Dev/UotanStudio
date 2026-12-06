@@ -1,7 +1,7 @@
 using SharpCompress.Compressors;
 using SharpCompress.Compressors.BZip2;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core.Streams;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.OtaDelta.Diff;
 

@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Core.Magic;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
-using UotanStudio.Core.Magic;
 using ZLinq;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher;

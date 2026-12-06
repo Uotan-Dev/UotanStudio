@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Core.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Core.Text;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Signing;
 

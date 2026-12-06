@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
-using UotanStudio.Firmware.AndroidMeta.AXml;
 using UotanStudio.Core;
+using UotanStudio.Firmware.AndroidMeta.AXml;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Exceptions;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Parsers;
 using Xunit;

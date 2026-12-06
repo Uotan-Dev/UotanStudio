@@ -4,8 +4,8 @@ using Sdcb.SimdCodecs.Abstractions;
 using Sdcb.SimdCodecs.Bmp;
 using Sdcb.SimdCodecs.Jpeg;
 using Sdcb.SimdCodecs.Png;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.BootSecurity.LogoPartition;
 

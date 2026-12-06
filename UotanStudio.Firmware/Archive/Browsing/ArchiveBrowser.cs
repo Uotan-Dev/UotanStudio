@@ -2,11 +2,11 @@ using SharpCompress.Archives;
 using SharpCompress.Readers;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Detection;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Archive.Extraction;
 using UotanStudio.Firmware.Archive.Formats.Cpio;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Core.IO;
-using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.Archive.Browsing;
 

@@ -1,6 +1,6 @@
+using UotanStudio.Core;
 using UotanStudio.Firmware.BlockImage.Gpt;
 using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Core;
 using UotanStudio.Firmware.OtaDelta.Diff;
 using UotanStudio.Firmware.VendorFirmware.Oppo;
 using Xunit;

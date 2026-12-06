@@ -1,7 +1,7 @@
 using System.Formats.Tar;
 using System.Text;
-using UotanStudio.Firmware.Archive.Models;
 using UotanStudio.Core.Streams;
+using UotanStudio.Firmware.Archive.Models;
 
 namespace UotanStudio.Firmware.Archive.Formats.Tar;
 

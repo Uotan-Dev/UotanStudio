@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text;
+using UotanStudio.Core;
 using UotanStudio.Firmware.Archive.Internal;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Archive.Extraction;
 

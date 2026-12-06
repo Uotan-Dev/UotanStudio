@@ -1,5 +1,5 @@
-using UotanStudio.Diagnostics;
 using UotanStudio.Core.IO;
+using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Crc16Arc;
 
 namespace UotanStudio.Firmware.VendorFirmware.Pac;

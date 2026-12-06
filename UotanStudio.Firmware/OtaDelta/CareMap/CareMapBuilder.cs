@@ -1,7 +1,7 @@
+using UotanStudio.Core;
 using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
-using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.OtaDelta.CareMap;
 

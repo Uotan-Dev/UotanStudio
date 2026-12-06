@@ -1,9 +1,9 @@
 using System.Formats.Tar;
 using System.Globalization;
 using UotanStudio.Compress;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
+using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.OtaDelta.Diff;
 
 namespace UotanStudio.Firmware.OtaDelta.Dat;

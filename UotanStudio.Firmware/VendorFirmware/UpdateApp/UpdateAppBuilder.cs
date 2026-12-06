@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Crc16CcittReversed;
 
 namespace UotanStudio.Firmware.VendorFirmware.UpdateApp;

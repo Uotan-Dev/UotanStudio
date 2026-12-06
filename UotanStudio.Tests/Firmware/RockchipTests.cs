@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.VendorFirmware.Rockchip;
 using Xunit;
 

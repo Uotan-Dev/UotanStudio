@@ -1,6 +1,6 @@
 using System.Xml;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core.Streams;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.Lenovo.Qsb;
 

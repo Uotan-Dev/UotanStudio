@@ -1,6 +1,4 @@
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Sparse;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem;
@@ -12,6 +10,8 @@ using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Extraction;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.Rebuilding;
+using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.BlockImage.Sparse;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
-using UotanStudio.Firmware.Application.Equivalence;
 using UotanStudio.Core;
+using UotanStudio.Firmware.Application.Equivalence;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware.Equivalence;

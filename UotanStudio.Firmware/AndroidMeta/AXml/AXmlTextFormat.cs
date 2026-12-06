@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
-using UotanStudio.Firmware.AndroidMeta.Resources;
 using UotanStudio.Core;
+using UotanStudio.Firmware.AndroidMeta.Resources;
 
 namespace UotanStudio.Firmware.AndroidMeta.AXml;
 

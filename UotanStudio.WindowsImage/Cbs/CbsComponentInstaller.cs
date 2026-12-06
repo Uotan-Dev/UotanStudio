@@ -1,5 +1,3 @@
-using UotanStudio.Core;
-
 namespace UotanStudio.WindowsImage.Cbs;
 
 /// <summary>Describes one offline CBS component installation request. <para>描述一个离线 CBS 组件安装请求。</para></summary>

@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
 using UotanStudio.Core.Streams;
+using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.BootImage.Components;

@@ -1,6 +1,6 @@
 using System.Text;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.VendorFirmware.Oppo;
 using Xunit;
 

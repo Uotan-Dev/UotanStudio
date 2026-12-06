@@ -1,8 +1,8 @@
 using System.Text;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Fat;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

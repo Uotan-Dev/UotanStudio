@@ -1,6 +1,6 @@
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 using UotanStudio.Core;
+using UotanStudio.Firmware.AndroidMeta.Dex.Smali;
 
 namespace UotanStudio.Firmware.AndroidMeta.Dex;
 

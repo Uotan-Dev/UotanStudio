@@ -2,13 +2,13 @@ using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
-using UotanStudio.Firmware.Application.Containers;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
+using UotanStudio.Firmware.Application.Containers;
+using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Mcp.Resources;
 

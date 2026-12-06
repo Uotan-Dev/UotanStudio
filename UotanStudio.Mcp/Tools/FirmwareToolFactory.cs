@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.BlockImage.Gpt;
 using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Core;
 
 namespace UotanStudio.Mcp.Tools;
 

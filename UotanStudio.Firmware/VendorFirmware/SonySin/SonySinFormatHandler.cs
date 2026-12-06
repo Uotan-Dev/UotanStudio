@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using UotanStudio.Diagnostics;
 using UotanStudio.Core;
+using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.VendorFirmware.SonySin;
 

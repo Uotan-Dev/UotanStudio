@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.VendorFirmware.Pac;
 using UotanStudio.Hash.Crc16Arc;
 using Xunit;

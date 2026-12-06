@@ -3,7 +3,6 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Protocols.Adb;
-using UotanStudio.Comm.Protocols.BootPort;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Diag;
 using UotanStudio.Comm.Protocols.Edl;

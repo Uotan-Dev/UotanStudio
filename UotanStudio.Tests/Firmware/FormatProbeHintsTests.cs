@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.Core.Magic;
+using UotanStudio.Firmware.Application.Formats;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

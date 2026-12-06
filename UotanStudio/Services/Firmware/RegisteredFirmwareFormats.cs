@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
+using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Services.Firmware;
 

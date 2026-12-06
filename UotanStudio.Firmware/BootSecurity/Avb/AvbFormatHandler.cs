@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.BootSecurity.Avb.Verification;
 using UotanStudio.Core;
+using UotanStudio.Firmware.BootSecurity.Avb.Verification;
 using UotanStudio.Firmware.DeviceTree.Dt;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb;

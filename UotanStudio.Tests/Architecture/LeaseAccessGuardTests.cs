@@ -46,11 +46,11 @@ public sealed partial class LeaseAccessGuardTests
                 "Validates the ADB session handed out by the host's own exclusive endpoint-open path.",
             ["UotanStudio/Services/Devices/DeviceMonitorService.SpacemiT.cs:75"] =
                 "Leases a Fastboot endpoint for a SpacemiT readback transaction outside the ADB/HDC stream capabilities.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:99"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:98"] =
                 "Leases a Sunxi endpoint for one bounded FEL/FES transaction whose protocol has no Commands/Streams surface.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:319"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:318"] =
                 "Checks the FEL-mode gate on a leased Sunxi endpoint before the FES handoff reopens it.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:437"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:436"] =
                 "Probes a freshly reopened Sunxi endpoint to confirm FES mode before parking the lease.",
             ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:262"] =
                 "Leases a Fastboot endpoint for one bounded transaction; Fastboot has no Commands/Streams surface.",
@@ -62,7 +62,7 @@ public sealed partial class LeaseAccessGuardTests
                 "Resolves the UNISOC session inside an Operations.RunAsync callback on a protocol with no Commands/Streams surface.",
             ["UotanStudio/Services/Devices/EdlConnectionCache.cs:155"] =
                 "Checks whether a parked EDL lease is still connected for cache reuse.",
-            ["UotanStudio/Services/Devices/HdcDirectConnection.cs:92"] =
+            ["UotanStudio/Services/Devices/HdcDirectConnection.cs:91"] =
                 "Validates a direct-USB HDC lease before handing it to SettleLease.",
             ["UotanStudio/Services/Devices/MtkConnectionCache.cs:128"] =
                 "Reads the serial port name of a parked MTK lease for cache keying.",

@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

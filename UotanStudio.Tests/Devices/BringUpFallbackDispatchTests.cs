@@ -2,8 +2,6 @@ using System.Reflection;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services;
-using UotanStudio.Comm.Protocols.Edl;
-using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Sunxi;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;

@@ -42,4 +42,3 @@ public sealed class WimResourceTableTests
         Assert.Equal(Enumerable.Range(0, 20).Select(i => (byte)i), table[0].Hash);
     }
 }
-

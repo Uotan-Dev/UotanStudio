@@ -1,10 +1,10 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using UotanStudio.Core;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BootSecurity.BootImage.Components;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
-using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.BootSecurity.Kernel;
 

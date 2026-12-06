@@ -1,6 +1,5 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
-using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Protocols.Mtk.Discovery;

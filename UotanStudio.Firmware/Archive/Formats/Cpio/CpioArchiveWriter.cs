@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Archive.Writing;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
+using UotanStudio.Firmware.Archive.Models;
+using UotanStudio.Firmware.Archive.Writing;
 using UotanStudio.Hash.Sums;
 
 namespace UotanStudio.Firmware.Archive.Formats.Cpio;

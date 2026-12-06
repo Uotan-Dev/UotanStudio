@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Zip;
+using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Archive.Editing;
 using UotanStudio.Firmware.Archive.Models;
@@ -11,7 +12,6 @@ using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
 using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
 using UotanStudio.Firmware.BootSecurity.Workflow;
-using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Patcher;

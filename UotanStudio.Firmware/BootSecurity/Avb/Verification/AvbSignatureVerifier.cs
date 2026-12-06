@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
 using UotanStudio.Core.Text;
+using UotanStudio.Firmware.BootSecurity.Avb.Signing;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.BootSecurity.Avb.Verification;

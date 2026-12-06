@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using UotanStudio.Core;
 using UotanStudio.Firmware.Archive;
 using UotanStudio.Firmware.Archive.Extraction;
 using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Core;
 using UotanStudio.Firmware.VendorFirmware.Nb0;
 using UotanStudio.Firmware.VendorFirmware.Oppo;
 using UotanStudio.Firmware.VendorFirmware.Oppo.Models;

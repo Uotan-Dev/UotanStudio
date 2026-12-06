@@ -1,11 +1,10 @@
 using System.Text;
-using UotanStudio.Firmware.BootSecurity.Patcher;
 using UotanStudio.Core.IO;
+using UotanStudio.Firmware.BootSecurity.Patcher;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Components.Root;
 using UotanStudio.Net.GitHub;
 using UotanStudio.Net.Http;
-
 using UotanStudio.Services.Network;
 namespace UotanStudio.Services.PatchPackages;
 

@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
+using UotanStudio.Firmware.Application.Formats;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

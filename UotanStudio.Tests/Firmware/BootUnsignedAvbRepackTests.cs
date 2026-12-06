@@ -1,8 +1,8 @@
+using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.BootSecurity.Avb.Signing;
 using UotanStudio.Firmware.BootSecurity.BootImage;
 using UotanStudio.Firmware.BootSecurity.BootImage.Models;
 using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
-using UotanStudio.Core.Repacking;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

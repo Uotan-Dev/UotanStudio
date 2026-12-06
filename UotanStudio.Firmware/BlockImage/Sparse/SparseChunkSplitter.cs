@@ -2,11 +2,11 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using UotanStudio.Core;
+using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.BlockImage.Sparse.IO;
 using UotanStudio.Firmware.BlockImage.Sparse.Models;
-using UotanStudio.Core;
-using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.BlockImage.Sparse;
 

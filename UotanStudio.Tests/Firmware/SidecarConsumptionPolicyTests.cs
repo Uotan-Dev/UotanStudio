@@ -1,13 +1,13 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Archive.Writing;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Native;
+using UotanStudio.Firmware.Archive;
+using UotanStudio.Firmware.Archive.Models;
+using UotanStudio.Firmware.Archive.Writing;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
