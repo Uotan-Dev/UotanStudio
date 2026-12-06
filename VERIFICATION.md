@@ -164,3 +164,10 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - 新增能力：WIM capture/merge/repack（去重、metadata/image count/boot index 保持、原子替换与回滚；仅未压缩输出）；LZMS delta match 与 ESD solid chunk（16 字节头 + uint32 chunk size 表 + 跨 chunk x86 filter 状态 + 窗口 SHA-1）与 integrity table 校验；CBS catalog DER/PKCS#7 结构解析与 SHA-256 digest 表、BCD 常用 element/object schema 扩充；NTFS/ESP 目录树 Workspace Tool（纯 VM/service 层单测，人工 GUI 验收未做）。
 - RID 矩阵：`linux-x64` NativeAOT 发布在 Windows 宿主失败（`Cross-OS native compilation is not supported`，ILCompiler 硬限制），osx-* 同理，未声称通过；GKI 文件系统往返因无 QEMU/WSL 被沙箱拒绝未执行；真实物理设备写入未执行。
 - 未验证边界：真实 ESD solid / 真实 BCD hive / 真实 Microsoft catalog 布局的二进制互操作；Authenticode 签名链、CBS registry database 完整语义、BCD 全 schema；压缩 WIM 输出、分片 WIM、solid 资源 repack 均 fail-loud；UI 人工验收。
+
+## CI 内嵌资源与 WIM 路由修复（2026-12-06）
+
+- CI 根因：`dotnet publish` 前未物化远程资源帧，`UotanStudio.Assets` 的 `ValidateBundledAssets` 在空 `obj/embedded-assets/main` 上失败。gate/build（含 musl 容器）与 cross 容器在构建/发布前统一运行 `dotnet run tools/prepare-embedded-assets.cs -p:SkipBundledAssetsValidation=true --`；该属性只让工具自身跳过缓存守卫与远程 `EmbeddedResource`，正式构建仍照常校验并嵌入。
+- WIM 回落根因：宿主自动打开规则的固件/文件系统探测先于 Windows 映像专用探测，WIM 没有注册进 Firmware 格式表，因此 `.wim`/`.esd` 与带 WIM 魔数的 `.img` 会落到文件系统/十六进制路径。现在 `WindowsImageProbe.Detect(ReadOnlySpan<byte>)` 参与内容路由并排在通用探测之前，`.wim`/`.esd`/`.iso` 扩展名直接路由到固件信息面板（其已接入 WIM/ESD/ISO 展示）；同时修正了探针原来在 34,823–38,918 字节样本上读取越界的边界。
+- 验证：全量 Debug 构建 0 警告 / 0 错误；`DocumentOpenRoutingTests` 10/10、WindowsImage 79/79、全解决方案 8,182/8,182；`dotnet format whitespace/style --verify-no-changes` 均退出 0（已应用全仓库格式与末尾换行基线，`LeaseAccessGuardTests` 冻结行号随格式变更同步更新）；NativeAOT `win-x64` self-contained publish 退出 0，39 条 trim/AOT 警告均为既有第三方。
+- 未验证边界：在线 GitHub Actions 运行本身未在本机复现（仅验证了 prepare 工具在空缓存下的引导属性与 CI 步骤配置）；musl/cross 容器内的 prepare 步骤未在容器环境实跑；WIM 路由只做了服务层打开方式单测，未做人工 GUI 点击验收。
