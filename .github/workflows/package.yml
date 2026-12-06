@@ -152,8 +152,10 @@ jobs:
           emit_matrix arch arch "$(IFS=,; printf '%s' "${arc[*]:-}")"
 
           aimg=()
-          has linux-x64 && aimg+=('{"rid":"linux-x64","appimage_arch":"x86_64","tool_asset":"appimagetool-x86_64.AppImage"}')
-          has linux-arm64 && aimg+=('{"rid":"linux-arm64","appimage_arch":"aarch64","tool_asset":"appimagetool-aarch64.AppImage"}')
+          has linux-x64 && aimg+=('{"rid":"linux-x64","appimage_arch":"x86_64","runtime_asset":"runtime-x86_64","runtime_url":"","tool_asset":"appimagetool-x86_64.AppImage"}')
+          has linux-arm64 && aimg+=('{"rid":"linux-arm64","appimage_arch":"aarch64","runtime_asset":"runtime-aarch64","runtime_url":"","tool_asset":"appimagetool-x86_64.AppImage"}')
+          has linux-riscv64 && aimg+=('{"rid":"linux-riscv64","appimage_arch":"x86_64","runtime_asset":"runtime-riscv64","runtime_url":"https://github.com/redpanda-cpp/appimage-riscv64/releases/download/20230808.0/runtime-riscv64","tool_asset":"appimagetool-x86_64.AppImage"}')
+          has linux-loongarch64 && aimg+=('{"rid":"linux-loongarch64","appimage_arch":"x86_64","runtime_asset":"runtime-loongarch64","runtime_url":"msojocs/loong64","tool_asset":"appimagetool-x86_64.AppImage"}')
           emit_matrix appimage appimage "$(IFS=,; printf '%s' "${aimg[*]:-}")"
 
   windows:
@@ -1141,6 +1143,26 @@ jobs:
           rm -rf squashfs-root
           "$tool" --appimage-extract >/dev/null
           rm -f "$tool"
+
+          runtime="${{ matrix.runtime_asset }}"
+          runtime_url="${{ matrix.runtime_url }}"
+          runtime_path="$RUNNER_TEMP/$runtime"
+          if [ -n "$runtime_url" ] && [ "$runtime_url" != "msojocs/loong64" ]; then
+            curl -fsSL --retry 3 -o "$runtime_path" "$runtime_url"
+          elif [ "$runtime_url" = "msojocs/loong64" ]; then
+            community="$RUNNER_TEMP/appimagetool-loong64.AppImage"
+            curl -fsSL --retry 3 -o "$community" \
+              "https://github.com/msojocs/appimagetool-loongarch/releases/download/continuous/appimagetool-loong64.AppImage"
+            offset="$(python3 -c 'import sys;d=open(sys.argv[1],"rb").read();i=d.find(b"hsqs");sys.exit("no payload") if i<0 else print(i)' "$community")"
+            echo "loongarch64 runtime carved at offset $offset"
+            head -c "$offset" "$community" > "$runtime_path"
+            rm -f "$community"
+          else
+            curl -fsSL --retry 3 -o "$runtime_path" \
+              "https://github.com/AppImage/type2-runtime/releases/download/continuous/$runtime"
+          fi
+          test -s "$runtime_path"
+          export APPIMAGETOOL_RUNTIME_FILE="$runtime_path"
 
           export ARCH="${{ matrix.appimage_arch }}"
           export VERSION="$VER"
