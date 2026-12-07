@@ -1322,6 +1322,13 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ToggleAiAssistant() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.AiAssistant);
 
+    /// <summary>
+    /// Show or hide the Windows image directory tree panel.
+    /// <para>显示或隐藏 Windows 镜像目录树面板。</para>
+    /// </summary>
+    [RelayCommand]
+    private void ToggleWindowsImageTree() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.WindowsImageTree);
+
     /// <summary>Show or hide the properties panel. <para>显示或隐藏属性面板。</para></summary>
     [RelayCommand]
     private void ToggleProperties() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.Properties);

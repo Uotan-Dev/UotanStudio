@@ -308,6 +308,12 @@
 							  IsChecked="{Binding MenuVM.WorkspacePanels.ImagesViewVisible, Mode=OneWay}"
 							  Click="OnWindowEntryClick"
 							  Command="{Binding MenuVM.ToggleImagesViewCommand}" />
+					<MenuItem Header="{DynamicResource Dock_WindowsImageTree}"
+					          Tag="WindowsImageTree"
+					          ToggleType="CheckBox"
+					          IsChecked="{Binding MenuVM.WorkspacePanels.WindowsImageTreeVisible, Mode=OneWay}"
+					          Click="OnWindowEntryClick"
+					          Command="{Binding MenuVM.ToggleWindowsImageTreeCommand}" />
 					<MenuItem Header="{DynamicResource Dock_AiAssistant}"
 					          Tag="AiAssistant"
 					          IsVisible="{x:Static app:AppFeatures.AiAssistantEnabled}"
