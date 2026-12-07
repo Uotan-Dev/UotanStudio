@@ -59,4 +59,5 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 - [ ] 新增会话工厂或 `DeviceSessionKind`：同步 `Devices/Services/Sessions/DefaultDeviceSessionFactories.All`、`README.md` 的会话与工厂说明，并核对冻结公开面的 `DiscoveryLifecycleSurfaceTests` 是否需要显式更新断言（不是放宽）。
 - [ ] 改 `DeviceStreamCapability`（新流类型、MaxConcurrent、AllowsCommandsDuringStream）：同步 `README.md` 中 ADB/HDC 的流类型与并发通道数描述，并核对 `Devices/Streams/DeviceStreamCapability.cs` 的 `For(...)` 分派与 `Devices/Streams/IDeviceStreamPort.cs` 契约。
 - [ ] 新增或改名公开成员：补齐中英双语 XML 注释；文档只描述当前契约，不写「已移除/此前/改为/不再/previously/removed/used to」等与历史草稿的演进对比。
+- [ ] 新增平台后端：只在 `Transports/Usb/Backend/<OS>/` 下建目录，并在 `UsbBackendLayoutGuardTests.OperatingSystemAdapters` 中登记该操作系统名；厂商行为一律进 `Protocols/<Vendor>/`，不得在 `Backend/` 下建厂商目录（`UsbBackendLayoutGuardTests` 会直接失败）。后端适配器继承根目录的 `UsbDevice`，不得复制传输机制。
 - [ ] 真机、Linux/macOS 后端与 NativeAOT 行为未被 Windows-only 构建证明；未执行的验证在报告中标记为跳过，不写成通过。
