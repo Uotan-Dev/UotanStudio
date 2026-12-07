@@ -63,7 +63,7 @@ leaves that every upper layer may reference.
 
 | Boundary | Code | Responsibility |
 | --- | --- | --- |
-| OS adapters | `Transports/Usb/Backend/{Windows,Linux,MacOS}` | Native enumeration, handles, endpoint I/O and hotplug. |
+| OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`, and `UsbBackendLayoutGuardTests` enforces both rules. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
 | Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi}` | Framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
 | Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds). No internal dependencies. |
@@ -191,12 +191,13 @@ certificate changes on each connection. The host therefore accepts any server
 certificate, matching upstream's `SetCertVerifyCallback([](X509_STORE_CTX*) { return 1; })`,
 and never records a fingerprint.
 
-Legacy HDC `RsaEncrypt` uses `RsaTypeOneSignature` (PKCS#1 v1.5 type-1 over an
-unframed payload). That helper is deliberately not a digesting signer: the peer
-recovers `00 01 FF..FF 00 || payload` with the host public exponent, so inserting
-a DigestInfo prefix would break the exchange. MTK SLA/DAA authentication uses
+Legacy HDC `RsaEncrypt` uses `Protocols/Hdc/RsaTypeOneSignature` (PKCS#1 v1.5
+type-1 over an unframed payload). That helper is deliberately not a digesting
+signer: the daemon recovers `00 01 FF..FF 00 || payload` with the host public
+exponent, so inserting a DigestInfo prefix would break the exchange. It is
+HDC-only; MTK SLA/DAA authentication is unrelated and uses
 `IMtkBootResourceProvider` (implemented by `MtkFileBootResourceProvider` and
-`MtkDirectoryKeyStore`); it does not call `RsaTypeOneSignature`.
+`MtkDirectoryKeyStore`).
 
 Not surfaced from upstream, and deliberately not implemented here:
 
