@@ -15,13 +15,13 @@ namespace UotanStudio.Assets;
 /// The path shape is the one every prefix-proxy mirror rewrites: a mirror serves
 /// <c>&lt;mirror&gt;/{owner}/{repository}/raw/{ref}/...</c>, so the origin, atomgit and the other sites share a single
 /// rule instead of special-casing one raw host. When <see cref="AssetSourceOptions.EnableMirrors"/> is on, the candidate
-/// list is <see cref="HttpDownload.EnumerateSources"/> (origin first, then every enabled mirror, including the mirrors
+/// list is <see cref="HttpDownload.EnumerateSources(Uri)"/> (origin first, then every enabled mirror, including the mirrors
 /// <c>UotanStudio.Net</c> adds later), tried in order. No speed probe runs: every frame would pay for it, so the origin
 /// stays first and mirrors cover a failed origin instead.
 /// <para>该路径形状正是所有前缀代理镜像共用的改写规则：镜像提供
 /// <c>&lt;mirror&gt;/{owner}/{repository}/raw/{ref}/...</c>，因此源站、atomgit 与其它站点共用同一条规则，不必为某个
 /// raw 主机特判。<see cref="AssetSourceOptions.EnableMirrors"/> 开启时，候选源为
-/// <see cref="HttpDownload.EnumerateSources"/>（源站优先，随后是全部启用镜像，包括 <c>UotanStudio.Net</c> 后续加入的
+/// <see cref="HttpDownload.EnumerateSources(Uri)"/>（源站优先，随后是全部启用镜像，包括 <c>UotanStudio.Net</c> 后续加入的
 /// 镜像），按顺序尝试。这里不做测速：每个帧都要付出的测速成本不值得，因此源站保持优先，镜像只在源站失败时兜底。</para>
 /// A source whose catalog response fails <c>AssetSourceCatalog.Parse</c> is skipped, and the failure reports every
 /// rejected host.
