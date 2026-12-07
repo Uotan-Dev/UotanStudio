@@ -61,8 +61,8 @@
     <PackageVersion Include="ZLinq" Version="1.6.1" />
     <PackageVersion Include="BsDiff" Version="1.1.0" />
     <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
-    <PackageVersion Include="K4os.Compression.LZ4" Version="1.3.8" />
-    <PackageVersion Include="K4os.Compression.LZ4.Streams" Version="1.3.8" />
+    <PackageVersion Include="K4os.Compression.LZ4" Version="1.3.9" />
+    <PackageVersion Include="K4os.Compression.LZ4.Streams" Version="1.3.9" />
     <PackageVersion Include="LZMA-SDK" Version="22.1.1" />
     <PackageVersion Include="SharpCompress" Version="0.50.12" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.0" />
