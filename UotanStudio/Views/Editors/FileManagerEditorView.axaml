@@ -171,7 +171,7 @@
         <ColumnDefinition Width="*" MinWidth="180" />
       </Grid.ColumnDefinitions>
 
-      <TreeView x:Name="FileTree" Grid.Column="0" ItemsSource="{Binding DirectoryRoots}"
+      <TreeView x:Name="FileTree" Classes="smooth-scroll" Grid.Column="0" ItemsSource="{Binding DirectoryRoots}"
                 SelectedItem="{Binding CurrentDirectory, Mode=TwoWay}" IsEnabled="{Binding !IsLoading}"
                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <TreeView.ItemTemplate>
@@ -207,7 +207,7 @@
           </Grid>
         </Border>
 
-        <ListBox x:Name="FileList" Grid.Row="1" Classes="file-list" Classes.grid-view="{Binding IsGridView}"
+        <ListBox x:Name="FileList" Grid.Row="1" Classes="file-list smooth-scroll" Classes.grid-view="{Binding IsGridView}"
                  Margin="4" BorderThickness="0" Background="Transparent"
                  ItemsSource="{Binding CurrentEntries}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
                  IsEnabled="{Binding !IsLoading}" SelectionMode="Multiple"

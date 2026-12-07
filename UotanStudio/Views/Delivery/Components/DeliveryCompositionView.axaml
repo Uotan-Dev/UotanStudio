@@ -69,7 +69,7 @@
                                            HorizontalAlignment="Right" />
                             </Grid>
                             <Grid Grid.Row="1">
-                                <ListBox Name="OrderedImages" Classes="composition-images" Background="Transparent" Padding="0"
+                                <ListBox Name="OrderedImages" Classes="composition-images smooth-scroll" Background="Transparent" Padding="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          AutomationProperties.Name="{Binding #ImageListTitle.Text}">
                                     <ListBox.ItemsPanel>

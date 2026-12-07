@@ -81,7 +81,7 @@
                                Opacity="0.7" HorizontalAlignment="Center"
                                TextAlignment="Center" TextWrapping="Wrap" MaxWidth="220" />
                 </StackPanel>
-                <ListBox x:Name="VisualPluginList" Classes="plugin-list"
+                <ListBox x:Name="VisualPluginList" Classes="plugin-list smooth-scroll"
                          ItemsSource="{Binding Items}"
                          SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0" Padding="0"

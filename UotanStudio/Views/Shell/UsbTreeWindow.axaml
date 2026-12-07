@@ -134,7 +134,7 @@
     </Border>
     <Grid Grid.Row="1" ColumnDefinitions="*,340">
       <Grid Grid.Column="0">
-        <TreeView Name="UsbTopologyTreeView" Margin="4,4,4,0"
+        <TreeView Name="UsbTopologyTreeView" Classes="smooth-scroll" Margin="4,4,4,0"
                   ItemsSource="{Binding Roots}"
                   SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
           <TreeView.ItemContainerTheme>

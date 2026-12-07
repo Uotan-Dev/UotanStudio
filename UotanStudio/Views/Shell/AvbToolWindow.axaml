@@ -331,7 +331,7 @@
                                                IsVisible="{Binding !HasOtaPartitions}"
                                                TextWrapping="Wrap" FontSize="12" Opacity="0.65"
                                                VerticalAlignment="Center" />
-                                    <ListBox ItemsSource="{Binding OtaPartitions}"
+                                    <ListBox Classes="smooth-scroll" ItemsSource="{Binding OtaPartitions}"
                                              IsVisible="{Binding HasOtaPartitions}"
                                              Background="Transparent" BorderThickness="0" Padding="0"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">

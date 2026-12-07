@@ -8,7 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="UotanStudio.Views.Workspace.ProjectExplorerView"
              x:DataType="viewmodels:ProjectExplorerViewModel">
-    <TreeView x:Name="ProjectTree" Margin="0 5 0 0" ItemsSource="{Binding TreeViewContent}"
+    <TreeView x:Name="ProjectTree" Classes="smooth-scroll" Margin="0 5 0 0" ItemsSource="{Binding TreeViewContent}"
               SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
         <TreeView.ItemContainerTheme>
             <ControlTheme TargetType="TreeViewItem"

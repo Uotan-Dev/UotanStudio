@@ -276,7 +276,7 @@
                         </StackPanel>
 
                         <!-- 全部设备 -->
-                        <ListBox Classes="DeviceList"
+                        <ListBox Classes="DeviceList smooth-scroll"
                                  ItemsSource="{Binding Devices}"
                                  SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
                                  IsVisible="{Binding HasNoDevices, Converter={x:Static BoolConverters.Not}}"

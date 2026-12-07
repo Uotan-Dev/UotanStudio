@@ -73,7 +73,7 @@
                         <icons:Refresh Width="16" Height="16" />
                     </Button>
                 </Grid>
-                <ListBox Name="KeyList" Grid.Row="2" Classes="key-list" ItemsSource="{Binding Keys}" SelectedItem="{Binding SelectedKey}"
+                <ListBox Name="KeyList" Grid.Row="2" Classes="key-list smooth-scroll" ItemsSource="{Binding Keys}" SelectedItem="{Binding SelectedKey}"
                          Background="Transparent" BorderThickness="0" Padding="0"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
                     <ListBox.ItemTemplate>

@@ -41,7 +41,7 @@
                                 </Grid>
                             </Border>
                             <Grid Grid.Row="1">
-                                <ListBox Classes="pack-image-list" ItemsSource="{Binding Images}" Background="Transparent"
+                                <ListBox Classes="pack-image-list smooth-scroll" ItemsSource="{Binding Images}" Background="Transparent"
                                          BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          ScrollViewer.VerticalScrollBarVisibility="Auto">
                                     <ListBox.ItemsPanel>

@@ -181,7 +181,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Border>
-                    <ListBox Name="ImageList" Grid.Row="1" Classes="image-list" Background="Transparent"
+                    <ListBox Name="ImageList" Grid.Row="1" Classes="image-list smooth-scroll" Background="Transparent"
                              BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <ListBox.ItemsPanel>

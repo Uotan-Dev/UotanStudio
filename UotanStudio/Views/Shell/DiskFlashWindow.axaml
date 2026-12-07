@@ -140,8 +140,7 @@
           </StackPanel>
 
           <!-- 驱动器列表 -->
-          <ListBox Name="DriveList"
-                   Classes="drive-list"
+          <ListBox Name="DriveList" Classes="drive-list smooth-scroll"
                    Background="Transparent"
                    BorderThickness="0"
                    Padding="0"

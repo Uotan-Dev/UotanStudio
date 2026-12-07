@@ -45,7 +45,7 @@
       </Grid.ColumnDefinitions>
 
       <Border Grid.Column="0">
-        <TreeView x:Name="ElementTree"
+        <TreeView x:Name="ElementTree" Classes="smooth-scroll"
                   ItemsSource="{Binding Nodes}"
                   SelectionChanged="OnTreeSelectionChanged">
           <TreeView.ItemTemplate>

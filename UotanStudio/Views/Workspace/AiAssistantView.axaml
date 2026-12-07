@@ -51,7 +51,7 @@
                             <Flyout Placement="BottomEdgeAlignedRight">
                                 <StackPanel Width="240" Spacing="8">
                                     <TextBlock Text="{DynamicResource AI_History}" FontWeight="SemiBold" />
-                                    <ListBox ItemsSource="{Binding Conversations}" MaxHeight="280"
+                                    <ListBox Classes="smooth-scroll" ItemsSource="{Binding Conversations}" MaxHeight="280"
                                              SelectedItem="{Binding SelectedConversation, Mode=TwoWay}">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:AiConversationViewModel">

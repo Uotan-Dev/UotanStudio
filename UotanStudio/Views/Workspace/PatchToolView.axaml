@@ -62,7 +62,7 @@
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="220" />
             </StackPanel>
 
-            <ListBox Classes="PluginList"
+            <ListBox Classes="PluginList smooth-scroll"
                      ItemsSource="{Binding Plugins}"
                      SelectedItem="{Binding SelectedPlugin, Mode=TwoWay}"
                      IsVisible="{Binding !!Plugins.Count}"

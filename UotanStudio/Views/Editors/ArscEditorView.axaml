@@ -22,7 +22,7 @@
 
       <!-- 左：包→类型→配置→条目资源树 -->
       <Border Grid.Column="0">
-        <TreeView x:Name="ResourceTree"
+        <TreeView x:Name="ResourceTree" Classes="smooth-scroll"
                   ItemsSource="{Binding Nodes}"
                   SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
                   SelectionChanged="OnTreeSelectionChanged">

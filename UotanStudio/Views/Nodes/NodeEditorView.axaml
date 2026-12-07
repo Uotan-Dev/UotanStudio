@@ -539,7 +539,7 @@
                 <TextBlock Text="{DynamicResource Node_Patch_CompositeReportHint}" TextWrapping="Wrap" Margin="8,0" />
                 <TextBlock Text="{DynamicResource Node_Patch_CompositeReportTruncated}" IsVisible="{Binding CompositeReportTruncated}"
                            TextWrapping="Wrap" Margin="8,0" />
-                <ListBox x:Name="CompositeExecutionList" ItemsSource="{Binding CompositeExecutions}" MaxHeight="140">
+                <ListBox x:Name="CompositeExecutionList" Classes="smooth-scroll" ItemsSource="{Binding CompositeExecutions}" MaxHeight="140">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:PatchCompositeExecutionViewModel}">
                             <StackPanel Spacing="3" Margin="4">
@@ -552,7 +552,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <ListBox x:Name="PatchChangeList" ItemsSource="{Binding PatchChanges}" MaxHeight="240">
+                <ListBox x:Name="PatchChangeList" Classes="smooth-scroll" ItemsSource="{Binding PatchChanges}" MaxHeight="240">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:PatchChangeViewModel}">
                             <StackPanel Spacing="3" Margin="4">

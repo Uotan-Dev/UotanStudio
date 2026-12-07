@@ -67,7 +67,7 @@
           <TextBlock DockPanel.Dock="Top" Margin="12,8,12,0" Opacity="0.6" TextWrapping="Wrap"
                      Text="{x:Static viewmodels:RockchipConfigEditorViewModel.EmptyLabel}"
                      IsVisible="{Binding HasNoRows}" />
-          <ListBox Classes="rk-list" Margin="4,0,4,4"
+          <ListBox Classes="rk-list smooth-scroll" Margin="4,0,4,4"
                    ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                    Background="Transparent" BorderThickness="0" Padding="0"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
