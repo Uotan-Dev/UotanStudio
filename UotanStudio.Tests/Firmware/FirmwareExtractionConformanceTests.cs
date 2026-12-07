@@ -5,11 +5,12 @@ using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.VendorFirmware.Dz;
-using UotanStudio.Firmware.VendorFirmware.Nb0;
-using UotanStudio.Firmware.VendorFirmware.UpdateApp;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Formats.Dz;
+using UotanStudio.Firmware.Formats.Nb0;
+using UotanStudio.Firmware.Formats.UpdateApp;
+using UotanStudio.Firmware.Shared.Archive;
+using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -1,7 +1,7 @@
 ﻿using System.Buffers;
 using UotanStudio.Comm.Transports.Abstractions;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.Edl;

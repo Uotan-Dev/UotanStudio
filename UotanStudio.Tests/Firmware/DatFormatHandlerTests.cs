@@ -2,7 +2,7 @@ using System.Globalization;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -275,7 +275,7 @@ public class DatFormatHandlerTests
         var raw = BuildPattern(24 * DatWriter.BlockSize, 4);
         var rawPath = temp.WriteBytes("cache.img", raw);
         var sparsePath = Path.Combine(temp.Path, "cache.simg");
-        UotanStudio.Firmware.BlockImage.Sparse.SparseImageConverter
+        UotanStudio.Firmware.Formats.Sparse.SparseImageConverter
             .ConvertRawToSparse(rawPath, sparsePath);
 
         var outputDir = Path.Combine(temp.Path, "pair");

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Arsc;
-using UotanStudio.Firmware.AndroidMeta.Resources;
+using UotanStudio.Firmware.Formats.Arsc;
+using UotanStudio.Firmware.Formats.AXml;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

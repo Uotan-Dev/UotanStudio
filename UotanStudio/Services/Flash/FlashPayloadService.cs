@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.OtaDelta.Payload;
+using UotanStudio.Firmware.Formats.Payload;
 
 namespace UotanStudio.Services.Flash;
 

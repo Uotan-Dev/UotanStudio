@@ -1,8 +1,8 @@
 using System.Globalization;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Profile;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
+using UotanStudio.Firmware.Formats.Mtk;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 
 namespace UotanStudio.Services.Flash;
 

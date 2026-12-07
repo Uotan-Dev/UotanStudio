@@ -6,7 +6,7 @@ using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Rebuilding;
-using UotanStudio.Firmware.Patching;
+using UotanStudio.Firmware.Shared.Patching;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

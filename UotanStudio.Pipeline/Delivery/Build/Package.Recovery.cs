@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
 
 namespace UotanStudio.Pipeline.Delivery;
 

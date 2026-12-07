@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using UotanStudio.Firmware.AndroidMeta.Arsc;
+using UotanStudio.Firmware.Formats.Arsc;
 
 namespace UotanStudio.ViewModels.Editors;
 

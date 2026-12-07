@@ -8,11 +8,11 @@ namespace UotanStudio.Comm.Transports.Usb.Core;
 /// <para>按设备路径记住最近一次被拒绝打开时后端给出的错误原文，使宿主最终看到的异常能写出原生原因，而不是猜测。</para>
 /// </summary>
 /// <remarks>
-/// A failed open produces no session, so the only place that knew the IOReturn or LIBUSB error is the backend object
+/// A failed open produces no session, so the only place that knew the IOReturn or native errno is the backend object
 /// that failed; the opener runs afterwards and would otherwise be limited to the generic "another process may hold the
 /// port" wording. Entries are bounded and keyed by path only because the device may already be gone by the time the
 /// message is composed.
-/// <para>打开失败不会留下会话，唯一知道 IOReturn 或 LIBUSB 错误的地方就是失败的后端对象；开启器在其之后运行，
+/// <para>打开失败不会留下会话，唯一知道 IOReturn 或原生 errno的地方就是失败的后端对象；开启器在其之后运行，
 /// 否则只能使用“可能被其他进程占用”这类泛化文案。记录有界，并且只按路径索引，因为拼装消息时设备可能已经消失。</para>
 /// </remarks>
 internal static class UsbOpenFailures

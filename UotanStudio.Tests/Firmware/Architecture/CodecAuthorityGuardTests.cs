@@ -18,9 +18,9 @@ public sealed class CodecAuthorityGuardTests
 
     private static readonly IReadOnlyDictionary<string, string> RetainedCodecLibraryImports = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["UotanStudio.Firmware/Archive/Browsing/ArchiveBrowser.cs"] =
+        ["UotanStudio.Firmware/Formats/Cpio/ArchiveBrowser.cs"] =
             "The archive browser enumerates arbitrary third-party archives (7z, RAR, TAR) through SharpCompress readers, which the generic compression facade does not model.",
-        ["UotanStudio.Firmware/OtaDelta/Diff/BinaryDeltaPatch.cs"] =
+        ["UotanStudio.Firmware/Formats/Diff/BinaryDeltaPatch.cs"] =
             "The bsdiff applier reads the bzip2 section of a third-party patch stream in place; the container framing is the patch format's own contract.",
     };
 
@@ -28,11 +28,11 @@ public sealed class CodecAuthorityGuardTests
     {
         ["UotanStudio.Pipeline/Delivery/Build/Package.cs"] =
             "OTA finalization needs a ZIP64-aware stored-range reader and an in-place CRC repair, neither of which a streaming archive reader exposes.",
-        ["UotanStudio.Firmware/AndroidMeta/Apk/ApkEntryStripper.cs"] =
+        ["UotanStudio.Firmware/Formats/Apk/ApkEntryStripper.cs"] =
             "APK member surgery rewrites stored members in place and cannot re-encode the archive.",
-        ["UotanStudio.Firmware/AndroidMeta/Apk/ApkRepacker.cs"] =
+        ["UotanStudio.Firmware/Formats/Apk/ApkRepacker.cs"] =
             "APK repacking keeps original member offsets, so it works on the end record directly.",
-        ["UotanStudio.Firmware/HarmonyMeta/Hap/HapZipArchive.cs"] =
+        ["UotanStudio.Firmware/Formats/Hap/HapZipArchive.cs"] =
             "HAP signing rebuilds the archive with the signing block before the central directory and a pre-block EOCD for the digest; the format owns its end record.",
         ["UotanStudio/Services/Firmware/RemoteRomService.cs"] =
             "Header sniffing over a remote HTTP response only inspects the end record signature.",

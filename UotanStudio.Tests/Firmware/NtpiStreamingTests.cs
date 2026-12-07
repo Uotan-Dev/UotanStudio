@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Core.Streams;
-using UotanStudio.Firmware.VendorFirmware.NTPi;
-using UotanStudio.Firmware.VendorFirmware.NTPi.Models;
+using UotanStudio.Firmware.Formats.NTPi;
+using UotanStudio.Firmware.Formats.NTPi.Models;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

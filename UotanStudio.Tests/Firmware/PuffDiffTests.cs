@@ -1,6 +1,6 @@
 using System.Text;
-using UotanStudio.Firmware.OtaDelta.Diff;
-using UotanStudio.Firmware.OtaDelta.Payload;
+using UotanStudio.Firmware.Formats.Diff;
+using UotanStudio.Firmware.Formats.Payload;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

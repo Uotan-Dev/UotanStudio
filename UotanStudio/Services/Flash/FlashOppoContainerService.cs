@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
-using UotanStudio.Firmware.VendorFirmware.Oppo;
-using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
+using UotanStudio.Firmware.Formats.Mtk;
+using UotanStudio.Firmware.Formats.Oppo;
+using UotanStudio.Firmware.Formats.Oppo.Models;
 
 namespace UotanStudio.Services.Flash;
 

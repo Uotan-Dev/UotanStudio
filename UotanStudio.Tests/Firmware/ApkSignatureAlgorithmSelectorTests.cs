@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
+using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

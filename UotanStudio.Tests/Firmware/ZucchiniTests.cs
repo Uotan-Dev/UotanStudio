@@ -1,10 +1,10 @@
 using System.IO.Hashing;
 using System.Security.Cryptography;
 using Google.Protobuf;
-using UotanStudio.Firmware.OtaDelta.Diff.Zucchini;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Models;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Diff.Zucchini;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Models;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

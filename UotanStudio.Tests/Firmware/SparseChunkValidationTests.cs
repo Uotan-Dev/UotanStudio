@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 using Xunit;
-using ChunkType = UotanStudio.Firmware.BlockImage.Sparse.Models.ChunkType;
+using ChunkType = UotanStudio.Firmware.Formats.Sparse.Models.ChunkType;
 
 namespace UotanStudio.Tests.Firmware;
 

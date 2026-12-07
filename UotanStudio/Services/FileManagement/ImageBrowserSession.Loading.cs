@@ -5,11 +5,11 @@ using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.Fat;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Browsing;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Shared.Archive;
+using UotanStudio.Firmware.Shared.Archive.Models;
 
 namespace UotanStudio.Services.FileManagement;
 

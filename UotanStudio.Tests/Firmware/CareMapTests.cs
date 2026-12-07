@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.OtaDelta.CareMap;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.CareMap;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

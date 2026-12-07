@@ -1,7 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Sunxi;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
+using UotanStudio.Firmware.Formats.AllwinnerImageWty;
 
 namespace UotanStudio.Comm.Devices.Services;
 

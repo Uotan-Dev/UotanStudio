@@ -1,7 +1,7 @@
 using System.Text;
 using UotanStudio.Comm.Protocols.Fastboot;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
@@ -97,7 +97,7 @@ public static class FlashSuperEmptyService
 
         using var sparse = FlashSuperEmptySparse.BuildModel(prepared, ct);
         var maxDownload = session.GetMaxDownloadSize();
-        using var image = new UotanStudio.Firmware.BlockImage.Sparse.IO.SparseContainerReadStream(sparse);
+        using var image = new UotanStudio.Firmware.Formats.Sparse.IO.SparseContainerReadStream(sparse);
         if (image.Length <= maxDownload)
         {
             session.FlashPartition("super", image, image.Length,

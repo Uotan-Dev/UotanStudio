@@ -1,6 +1,5 @@
-using UotanStudio.Firmware.CompoundFile;
-using UotanStudio.Firmware.Radio.Qcn;
-
+using UotanStudio.Firmware.Formats.Qcn;
+using UotanStudio.Firmware.Shared.CompoundFile;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

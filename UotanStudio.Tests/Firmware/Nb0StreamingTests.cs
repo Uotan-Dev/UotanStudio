@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.VendorFirmware.Nb0;
-using UotanStudio.Firmware.VendorFirmware.Nb0.Models;
+using UotanStudio.Firmware.Formats.Nb0;
+using UotanStudio.Firmware.Formats.Nb0.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

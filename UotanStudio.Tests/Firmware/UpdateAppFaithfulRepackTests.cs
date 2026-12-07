@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Core.Repacking;
-using UotanStudio.Firmware.VendorFirmware.UpdateApp;
+using UotanStudio.Firmware.Formats.UpdateApp;
 using UotanStudio.Hash.Crc16CcittReversed;
 using Xunit;
 

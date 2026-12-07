@@ -4,10 +4,10 @@ namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 /// Represents an opened USB device session with both synchronous and asynchronous I/O methods.
 /// <para>表示一个已打开的 USB 设备会话，同时提供同步与异步 I/O 方法。</para>
 /// Backends that expose native asynchronous I/O (WinUSB overlapped, Linux usbfs URBs,
-/// libusb transfers) implement the async methods without blocking a thread-pool thread;
+/// mobile USB Manager descriptors) implement the async methods without blocking a thread-pool thread;
 /// backends without a native async path fall back to running the synchronous call on the
 /// thread pool.
-/// <para>暴露原生异步 I/O 的后端（WinUSB 重叠 I/O、Linux usbfs URB、libusb 传输）实现异步方法时
+/// <para>暴露原生异步 I/O 的后端（WinUSB 重叠 I/O、Linux usbfs URB、移动 USB Manager 描述符）实现异步方法时
 /// 不会阻塞线程池线程；无原生异步路径的后端回退到在线程池上执行同步调用。</para>
 /// </summary>
 internal interface IUsbDeviceSession : IDisposable

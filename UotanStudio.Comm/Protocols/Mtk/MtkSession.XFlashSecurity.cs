@@ -1,6 +1,6 @@
 using UotanStudio.Comm.Protocols.Common.Evidence;
 using UotanStudio.Comm.Protocols.Mtk.Security;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.Mtk;

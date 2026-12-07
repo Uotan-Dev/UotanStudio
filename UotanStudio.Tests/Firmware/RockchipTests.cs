@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Rockchip;
+using UotanStudio.Firmware.Formats.Rockchip;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

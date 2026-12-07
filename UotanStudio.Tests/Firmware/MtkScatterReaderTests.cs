@@ -1,5 +1,5 @@
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
+using UotanStudio.Firmware.Formats.Mtk;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

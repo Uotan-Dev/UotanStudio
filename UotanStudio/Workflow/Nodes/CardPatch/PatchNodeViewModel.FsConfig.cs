@@ -1,5 +1,5 @@
 using System.Globalization;
-using UotanStudio.Firmware.Patching;
+using UotanStudio.Firmware.Shared.Patching;
 
 namespace UotanStudio.Workflow.Nodes;
 

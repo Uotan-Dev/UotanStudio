@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.OtaDelta.Dat;
-using UotanStudio.Firmware.OtaDelta.Diff;
+using UotanStudio.Firmware.Formats.Dat;
+using UotanStudio.Firmware.Formats.Diff;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

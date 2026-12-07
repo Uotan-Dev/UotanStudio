@@ -14,8 +14,8 @@ using UotanStudio.Comm.Protocols.Edl.Programmer;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Comm.Protocols.SpacemiT;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -460,7 +460,7 @@ public sealed partial class FlashViewModel
                     await Task.Run(() =>
                     {
                         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
-                        return Core.FormatDetector.Detect(path) is Firmware.BlockImage.Lp.LpFormatHandler;
+                        return Core.FormatDetector.Detect(path) is Firmware.Formats.Lp.LpFormatHandler;
                     }))
                 {
                     var partitions = await FlashSuperService.ListAsync(path, cancellation.Token);
@@ -4787,7 +4787,7 @@ public sealed partial class FlashViewModel
         using var stream = File.OpenRead(path);
         Span<byte> header = stackalloc byte[4];
         return stream.Read(header) == 4 && BinaryPrimitives.ReadUInt32LittleEndian(header) ==
-            UotanStudio.Firmware.BlockImage.Sparse.SparseFormat.SparseHeaderMagic;
+            UotanStudio.Firmware.Formats.Sparse.SparseFormat.SparseHeaderMagic;
     }
 
     private static bool LooksLikeScatter(string path)

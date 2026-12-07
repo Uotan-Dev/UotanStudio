@@ -101,8 +101,8 @@ public sealed class MtkLegacyNandFrameTests
     {
         foreach (var version in new byte[] { 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15 })
         {
-            var emi = new UotanStudio.Firmware.VendorFirmware.MediaTek.MtkEmiParameters(
-                0, 0, 0, UotanStudio.Firmware.VendorFirmware.MediaTek.MtkEmiPayloadLayout.BootloaderInfo,
+            var emi = new UotanStudio.Firmware.Formats.Mtk.MtkEmiParameters(
+                0, 0, 0, UotanStudio.Firmware.Formats.Mtk.MtkEmiPayloadLayout.BootloaderInfo,
                 [0x00, version]);
 
             MtkSession.ValidateLegacyEmi(emi);

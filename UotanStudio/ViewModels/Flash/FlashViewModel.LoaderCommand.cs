@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia.Controls;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
-using UotanStudio.Firmware.Executable.Qualcomm;
+using UotanStudio.Firmware.Formats.Qualcomm;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
 

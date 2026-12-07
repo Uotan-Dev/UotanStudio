@@ -1,9 +1,9 @@
 using System.IO.Compression;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.OtaDelta.Dat;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
-using UotanStudio.Firmware.VendorFirmware.Workflow;
+using UotanStudio.Firmware.Formats.Dat;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Builder;
+using UotanStudio.Firmware.Formats.VendorWorkflow;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -93,7 +93,7 @@ public class SamsungIncrementalMergeTests
         superSource.WriteBytes("system.img", OldSystem);
         superSource.WriteBytes("vendor.img", BlockPattern(0x90, 2));
         var superPath = Path.Combine(temp.Path, "super.img");
-        var packed = await new UotanStudio.Firmware.BlockImage.Lp.LpFormatHandler()
+        var packed = await new UotanStudio.Firmware.Formats.Lp.LpFormatHandler()
             .PackAsync(superSource.Path, superPath, TestContext.Current.CancellationToken);
         Assert.True(packed.Success, packed.Summary);
         var lz4Path = temp.WriteBytes("super.img.lz4",

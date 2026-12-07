@@ -1,5 +1,5 @@
 using System.Text;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

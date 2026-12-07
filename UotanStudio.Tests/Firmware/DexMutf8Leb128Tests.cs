@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.AndroidMeta.Dex;
+using UotanStudio.Firmware.Formats.Dex;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

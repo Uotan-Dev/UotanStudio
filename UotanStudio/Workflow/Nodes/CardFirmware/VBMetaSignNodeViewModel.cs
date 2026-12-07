@@ -1,6 +1,6 @@
 using System.Globalization;
 using Avalonia;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
+using UotanStudio.Firmware.Formats.Avb.Signing;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;
 

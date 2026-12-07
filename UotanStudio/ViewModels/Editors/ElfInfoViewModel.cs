@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.Executable.Elf;
+using UotanStudio.Firmware.Formats.Elf;
 using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.UiAbstractions;

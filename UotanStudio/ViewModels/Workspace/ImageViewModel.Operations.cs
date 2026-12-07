@@ -260,7 +260,7 @@ internal partial class ImageViewModel
         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
         var format = ImageInputService.ParseFormatLabel(entry.Format);
         var handler = ImageInputService.IsBootFamilyFormat(format)
-            ? new Firmware.BootSecurity.BootImage.BootImageFormatHandler()
+            ? new Firmware.Formats.BootImage.BootImageFormatHandler()
             : FormatDetector.Detect(paths.Source) ?? throw new IOException("Unsupported firmware format.");
         if (Directory.Exists(targetDirectory)
             && !await RequestExtractOverwriteAsync(targetDirectory))

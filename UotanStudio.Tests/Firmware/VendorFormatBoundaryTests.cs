@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.BootSecurity.Workflow;
-using UotanStudio.Firmware.VendorFirmware.Amlogic;
-using UotanStudio.Firmware.VendorFirmware.SonySin;
+using UotanStudio.Firmware.Formats.Amlogic;
+using UotanStudio.Firmware.Formats.BootWorkflow;
+using UotanStudio.Firmware.Formats.SonySin;
 using UotanStudio.Hash.Crc32Register;
 using Xunit;
 

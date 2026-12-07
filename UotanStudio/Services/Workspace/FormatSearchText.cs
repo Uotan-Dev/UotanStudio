@@ -1,8 +1,8 @@
-using UotanStudio.Firmware.AndroidMeta.Arsc;
-using UotanStudio.Firmware.AndroidMeta.AXml;
-using UotanStudio.Firmware.AndroidMeta.Dex;
-using UotanStudio.Firmware.AndroidMeta.Dex.Smali;
-using UotanStudio.Firmware.DeviceTree.Dt;
+using UotanStudio.Firmware.Formats.Arsc;
+using UotanStudio.Firmware.Formats.AXml;
+using UotanStudio.Firmware.Formats.DeviceTree;
+using UotanStudio.Firmware.Formats.Dex;
+using UotanStudio.Firmware.Formats.Dex.Smali;
 using UotanStudio.Services.Workspace.Documents;
 
 namespace UotanStudio.Services.Workspace;

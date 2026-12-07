@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 
 namespace UotanStudio.Pipeline.Delivery;
 

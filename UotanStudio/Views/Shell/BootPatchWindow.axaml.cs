@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using UotanStudio.Firmware.BootSecurity.Patcher;
+using UotanStudio.Firmware.Formats.Patcher;
 using UotanStudio.Services;
 using UotanStudio.Services.PatchPackages;
 using UotanStudio.Services.Ui;

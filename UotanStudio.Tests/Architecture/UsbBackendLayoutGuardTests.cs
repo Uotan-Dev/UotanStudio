@@ -27,6 +27,7 @@ public class UsbBackendLayoutGuardTests
         "Linux",
         "MacOS",
         "Android",
+        "Harmony",
     ];
 
     /// <summary>

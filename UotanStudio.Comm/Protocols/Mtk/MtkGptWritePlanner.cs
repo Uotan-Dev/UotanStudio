@@ -1,5 +1,5 @@
 using UotanStudio.Comm.Protocols.Mtk.Storage;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 

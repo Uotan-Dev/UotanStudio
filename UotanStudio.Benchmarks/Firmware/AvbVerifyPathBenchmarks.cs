@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.BootSecurity.Avb.Verification;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Avb.Verification;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Benchmarks.Firmware;

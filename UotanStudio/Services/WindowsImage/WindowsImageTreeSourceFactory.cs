@@ -39,7 +39,6 @@ public static class WindowsImageTreeSourceFactory
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            // A header probe failure only means this is not a FAT image; continue with the other formats.
         }
 
         cancellationToken.ThrowIfCancellationRequested();

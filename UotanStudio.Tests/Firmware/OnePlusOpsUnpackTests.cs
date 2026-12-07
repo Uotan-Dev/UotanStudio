@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using UotanStudio.Core;
-using UotanStudio.Firmware.VendorFirmware.OnePlusOps;
+using UotanStudio.Firmware.Formats.OnePlusOps;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.OtaDelta.Diff;
+using UotanStudio.Firmware.Formats.Diff;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

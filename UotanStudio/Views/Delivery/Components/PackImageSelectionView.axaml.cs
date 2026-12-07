@@ -4,7 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Services;
 using UotanStudio.Services.Delivery;
 using UotanStudio.Services.Projects;

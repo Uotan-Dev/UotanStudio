@@ -1,6 +1,6 @@
 using System.Text;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.SpacemiT;

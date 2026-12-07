@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Dex;
-using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Formats.Dex;
+using UotanStudio.Firmware.Formats.Dex.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

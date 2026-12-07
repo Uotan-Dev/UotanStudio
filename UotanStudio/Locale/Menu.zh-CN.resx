@@ -425,7 +425,7 @@
     <value>仓库</value>
   </data>
   <data name="About_OpenSourceNotice" xml:space="preserve">
-    <value>本软件以 GNU GPL-3.0 分发，使用或参考下列开源项目，并分别遵循其许可协议。&#10;MIT、BSD 与 Apache-2.0 组件与 GPL-3.0 兼容，其声明予以保留。&#10;Semi.Avalonia.AvaloniaEdit 与 Semi.Avalonia.Dock 主题为 IRIHI 专有、闭源包，受 IRIHI EULA 约束，与 GPL-3.0 不兼容。&#10;LibUsbDotNet（LGPL-3.0-or-later）为静态链接。&#10;界面使用的 MiSans 字体版权归 Xiaomi Inc. 所有，按 MiSans 字体许可协议未修改使用。</value>
+    <value>本软件以 GNU GPL-3.0 分发，使用或参考下列开源项目，并分别遵循其许可协议。&#10;MIT、BSD 与 Apache-2.0 组件与 GPL-3.0 兼容，其声明予以保留。&#10;Semi.Avalonia.AvaloniaEdit 与 Semi.Avalonia.Dock 主题为 IRIHI 专有、闭源包，受 IRIHI EULA 约束，与 GPL-3.0 不兼容。&#10;界面使用的 MiSans 字体版权归 Xiaomi Inc. 所有，按 MiSans 字体许可协议未修改使用。</value>
   </data>
   <data name="About_Gc" xml:space="preserve">
     <value>垃圾回收器</value>

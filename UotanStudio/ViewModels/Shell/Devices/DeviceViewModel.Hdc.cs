@@ -1,7 +1,7 @@
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Comm.Protocols.Hdc;
-using UotanStudio.Firmware.HarmonyMeta.Hap;
+using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Harmony;

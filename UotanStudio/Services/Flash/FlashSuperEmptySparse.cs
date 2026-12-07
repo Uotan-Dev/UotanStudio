@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 
 namespace UotanStudio.Services.Flash;
 

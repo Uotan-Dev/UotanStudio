@@ -3,8 +3,8 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using UotanStudio.Compress.Zip;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Apk.Signing;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

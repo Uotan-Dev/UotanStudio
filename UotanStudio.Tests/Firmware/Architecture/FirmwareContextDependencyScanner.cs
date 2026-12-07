@@ -13,7 +13,7 @@ public static class FirmwareContextDependencyScanner
     private const string ProjectMarker = "UotanStudio.Firmware/";
 
     private static readonly Regex ContextReferencePattern = new(@"BoundedContexts\.([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant);
-    private static readonly Regex RegionReferencePattern = new(@"UotanStudio\.Firmware\.(Application|Core|Infrastructure)\b", RegexOptions.CultureInvariant);
+    private static readonly Regex RegionReferencePattern = new(@"UotanStudio\.Firmware\.(Application|Core|Infrastructure|Formats|Shared)\b", RegexOptions.CultureInvariant);
     private static readonly Regex FlatReferencePattern = new(@"(?:UotanStudio\.Firmware\.|UotanStudio\.)(?!Firmware\b|BoundedContexts\b)([A-Za-z_][A-Za-z0-9_]*)\b", RegexOptions.CultureInvariant);
     private static readonly Regex NamespaceDeclarationPattern = new(@"^(?:internal\s+)?(?:public\s+)?(?:file-scoped\s+)?(?:static\s+)?(?:partial\s+)?namespace\s", RegexOptions.CultureInvariant);
 
@@ -26,6 +26,9 @@ public static class FirmwareContextDependencyScanner
         "Application",
         "Core",
         "Infrastructure",
+
+        "Formats",
+        "Shared",
     };
 
     /// <summary>

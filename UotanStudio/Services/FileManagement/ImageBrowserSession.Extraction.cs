@@ -2,7 +2,7 @@ using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.Fat;
-using UotanStudio.Firmware.Archive.Browsing;
+using UotanStudio.Firmware.Formats.Cpio;
 
 namespace UotanStudio.Services.FileManagement;
 

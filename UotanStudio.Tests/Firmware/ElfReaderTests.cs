@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Executable;
-using UotanStudio.Firmware.Executable.Elf;
+using UotanStudio.Firmware.Formats.Elf;
+using UotanStudio.Firmware.Shared.Executable;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
+using UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Tests.TestInfrastructure;

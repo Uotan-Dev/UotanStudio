@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
-using UotanStudio.Firmware.VendorFirmware.Pac;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.BootImage;
+using UotanStudio.Firmware.Formats.BootImage.Parser;
+using UotanStudio.Firmware.Formats.Pac;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

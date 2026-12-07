@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;

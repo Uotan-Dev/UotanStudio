@@ -1,0 +1,249 @@
+using System.Security.Cryptography;
+using UotanStudio.Core.IO;
+using UotanStudio.Core.Streams;
+using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Formats.Diff;
+using UotanStudio.Firmware.Formats.Payload.IO;
+using UotanStudio.Firmware.Formats.Payload.Proto;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Hash.Digests;
+
+namespace UotanStudio.Firmware.Formats.Dat;
+
+/// <summary>Reconstructs Android block OTA images with bounded streams. <para>通过有界流重建 Android 块 OTA 镜像。</para></summary>
+internal static class DatReader
+{
+    /// <summary>Gets the Android transfer block size. <para>获取 Android 传输块大小。</para></summary>
+    public const int BlockSize = 4096;
+
+    /// <summary>Unpacks a full OTA image. <para>解包全量 OTA 镜像。</para></summary>
+    /// <param name="transferListPath">Path to the <c>.transfer.list</c> command file. <para>指向 <c>.transfer.list</c> 命令文件的路径。</para></param>
+    /// <param name="newDataPath">Path to the raw new data stream. <para>指向原始新数据流的路径。</para></param>
+    /// <param name="outputImagePath">Destination image path written atomically. <para>以原子方式写入的目标镜像路径。</para></param>
+    /// <param name="progress">Receives completion fractions in <c>0</c>..&lt;<c>1</c>&gt;, or <see langword="null"/> to omit reporting. <para>接收 <c>0</c>..&lt;<c>1</c>&gt; 的完成进度；为 <see langword="null"/> 时不报告。</para></param>
+    /// <param name="cancellationToken">Cancels unpacking before the output is published. <para>在输出发布前取消解包。</para></param>
+    public static void Unpack(string transferListPath, string newDataPath, string outputImagePath, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        => Unpack(transferListPath, newDataPath, null, null, outputImagePath, false, progress, cancellationToken);
+    /// <summary>Unpacks a full OTA with optional Brotli data. <para>解包可选 Brotli 数据的全量 OTA。</para></summary>
+    /// <param name="transferListPath">Path to the <c>.transfer.list</c> command file. <para>指向 <c>.transfer.list</c> 命令文件的路径。</para></param>
+    /// <param name="newDataPath">Path to the new data stream, Brotli-compressed when <paramref name="brotliCompressed"/> is set. <para>指向新数据流的路径；当 <paramref name="brotliCompressed"/> 置位时为 Brotli 压缩。</para></param>
+    /// <param name="outputImagePath">Destination image path written atomically. <para>以原子方式写入的目标镜像路径。</para></param>
+    /// <param name="brotliCompressed">Forces Brotli decoding of <paramref name="newDataPath"/> regardless of its extension. <para>无论扩展名如何，都强制对 <paramref name="newDataPath"/> 进行 Brotli 解码。</para></param>
+    /// <param name="progress">Receives completion fractions in <c>0</c>..&lt;<c>1</c>&gt;, or <see langword="null"/> to omit reporting. <para>接收 <c>0</c>..&lt;<c>1</c>&gt; 的完成进度；为 <see langword="null"/> 时不报告。</para></param>
+    /// <param name="cancellationToken">Cancels unpacking before the output is published. <para>在输出发布前取消解包。</para></param>
+    public static void Unpack(string transferListPath, string newDataPath, string outputImagePath, bool brotliCompressed, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        => Unpack(transferListPath, newDataPath, null, null, outputImagePath, brotliCompressed, progress, cancellationToken);
+    /// <summary>Unpacks a full or incremental block OTA. <para>解包全量或增量块 OTA。</para></summary>
+    /// <param name="transferListPath">Path to the <c>.transfer.list</c> command file. <para>指向 <c>.transfer.list</c> 命令文件的路径。</para></param>
+    /// <param name="newDataPath">Path to the raw new data stream. <para>指向原始新数据流的路径。</para></param>
+    /// <param name="patchDataPath">Path to <c>.patch.dat</c> for diff/imgdiff commands, or <see langword="null"/> for a full OTA. <para>diff/imgdiff 命令对应的 <c>.patch.dat</c> 路径；全量 OTA 时为 <see langword="null"/>。</para></param>
+    /// <param name="sourceImagePath">Path to the source image required by incremental commands, or <see langword="null"/> for a full OTA. <para>增量命令所需源镜像的路径；全量 OTA 时为 <see langword="null"/>。</para></param>
+    /// <param name="outputImagePath">Destination image path written atomically. <para>以原子方式写入的目标镜像路径。</para></param>
+    /// <param name="progress">Receives completion fractions in <c>0</c>..&lt;<c>1</c>&gt;, or <see langword="null"/> to omit reporting. <para>接收 <c>0</c>..&lt;<c>1</c>&gt; 的完成进度；为 <see langword="null"/> 时不报告。</para></param>
+    /// <param name="cancellationToken">Cancels unpacking before the output is published. <para>在输出发布前取消解包。</para></param>
+    public static void Unpack(string transferListPath, string newDataPath, string? patchDataPath, string? sourceImagePath, string outputImagePath, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        => Unpack(transferListPath, newDataPath, patchDataPath, sourceImagePath, outputImagePath, false, progress, cancellationToken);
+    /// <summary>Unpacks an OTA and commits its output only after all commands pass. <para>解包 OTA，并在全部命令验证通过后提交输出。</para></summary>
+    /// <param name="transferListPath">Path to the <c>.transfer.list</c> command file. <para>指向 <c>.transfer.list</c> 命令文件的路径。</para></param>
+    /// <param name="newDataPath">Path to the new data stream, Brotli-compressed when <paramref name="brotliCompressed"/> is set. <para>指向新数据流的路径；当 <paramref name="brotliCompressed"/> 置位时为 Brotli 压缩。</para></param>
+    /// <param name="patchDataPath">Path to <c>.patch.dat</c> for diff/imgdiff commands, or <see langword="null"/> when none apply. <para>diff/imgdiff 命令对应的 <c>.patch.dat</c> 路径；无此类命令时为 <see langword="null"/>。</para></param>
+    /// <param name="sourceImagePath">Path to the source image required by move/stash/diff/imgdiff commands, or <see langword="null"/>. <para>move/stash/diff/imgdiff 命令所需源镜像的路径；可为 <see langword="null"/>。</para></param>
+    /// <param name="outputImagePath">Destination image path; the existing file is replaced atomically only on success. <para>目标镜像路径；仅在成功时原子替换现有文件。</para></param>
+    /// <param name="brotliCompressed">Forces Brotli decoding of <paramref name="newDataPath"/> regardless of its extension. <para>无论扩展名如何，都强制对 <paramref name="newDataPath"/> 进行 Brotli 解码。</para></param>
+    /// <param name="progress">Receives completion fractions in <c>0</c>..&lt;<c>1</c>&gt;, or <see langword="null"/> to omit reporting. <para>接收 <c>0</c>..&lt;<c>1</c>&gt; 的完成进度；为 <see langword="null"/> 时不报告。</para></param>
+    /// <param name="cancellationToken">Cancels unpacking before the output is published. <para>在输出发布前取消解包。</para></param>
+    /// <exception cref="ArgumentException">The transfer list needs a source image or patch data that was not supplied. <para>传输清单需要源镜像或补丁数据，但未提供。</para></exception>
+    /// <exception cref="InvalidDataException">A command's ranges, stash, hash or patch output fails validation. <para>某个命令的范围、暂存、哈希或补丁输出未通过校验。</para></exception>
+    public static void Unpack(string transferListPath, string newDataPath, string? patchDataPath, string? sourceImagePath, string outputImagePath, bool brotliCompressed, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var list = TransferListParser.Parse(transferListPath);
+        var needsSource = list.Commands.Any(command => command.Kind is TransferListCommandKind.Move or TransferListCommandKind.Stash or TransferListCommandKind.Diff or TransferListCommandKind.Imgdiff);
+        var needsPatch = list.Commands.Any(command => command.Kind is TransferListCommandKind.Diff or TransferListCommandKind.Imgdiff);
+        if (needsSource && string.IsNullOrWhiteSpace(sourceImagePath)) throw new ArgumentException("An incremental OTA requires a source image.", nameof(sourceImagePath));
+        if (needsPatch && string.IsNullOrWhiteSpace(patchDataPath)) throw new ArgumentException("An incremental diff requires .patch.dat.", nameof(patchDataPath));
+        using var newData = OpenData(newDataPath, brotliCompressed, checked(list.NewDataBlocks * BlockSize), cancellationToken);
+        var patchLimit = list.Commands.Aggregate(0L, (limit, command) => Math.Max(limit, checked(command.PatchOffset + command.PatchLength)));
+        using var patch = needsPatch ? OpenData(patchDataPath!, false, patchLimit, cancellationToken) : null;
+        var destination = Path.GetFullPath(outputImagePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temporary = TempFileHelper.CreateAdjacentPath(destination);
+        try
+        {
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            {
+                using (var source = needsSource ? File.OpenRead(sourceImagePath!) : null)
+                    if (source is not null) BinaryDeltaPatch.CopyExactly(source, output, source.Length, cancellationToken);
+                output.SetLength(Math.Max(output.Length, checked(list.TotalBlocks * BlockSize)));
+                Execute(list, newData, patch, output, progress, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            AtomicPublish.Publish(temporary, destination);
+        }
+        finally { File.Delete(temporary); }
+    }
+
+    private static void Execute(TransferList list, Stream newData, Stream? patch, FileStream output, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var stashes = new Dictionary<string, FileStream>(StringComparer.Ordinal);
+        var zeros = new byte[64 * 1024];
+        long stashBlocks = 0;
+        var index = 0;
+        try
+        {
+            foreach (var command in list.Commands)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                switch (command.Kind)
+                {
+                    case TransferListCommandKind.New:
+                        using (var target = WriteRanges(output, command.Ranges))
+                        {
+                            BinaryDeltaPatch.CopyExactly(newData, target, target.Length, cancellationToken);
+                            target.Complete();
+                        }
+                        break;
+                    case TransferListCommandKind.Zero:
+                    case TransferListCommandKind.Erase:
+                        using (var target = WriteRanges(output, command.Ranges))
+                        {
+                            while (target.Position < target.Length)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                target.Write(zeros, 0, (int)Math.Min(zeros.Length, target.Length - target.Position));
+                            }
+                            target.Complete();
+                        }
+                        break;
+                    case TransferListCommandKind.Stash:
+                        {
+                            using var ranges = ReadRanges(output, command.Ranges);
+                            var id = command.StashId!;
+                            if (stashes.ContainsKey(id)) throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate live stash identifier."), FirmwareErrorCodes.PayloadCorrupted);
+                            var nextStashBlocks = checked(stashBlocks + ranges.Length / BlockSize);
+                            if (nextStashBlocks > list.MaxStashedBlocks) throw ErrorCodeTag.Tag(new InvalidDataException("Stash block limit exceeded."), FirmwareErrorCodes.PayloadCorrupted);
+                            var saved = BinaryDeltaPatch.CreateTemporaryStream();
+                            try
+                            {
+                                BinaryDeltaPatch.CopyExactly(ranges, saved, ranges.Length);
+                                if (list.Version >= 3) VerifyHash(saved, id);
+                                stashes.Add(id, saved); stashBlocks = nextStashBlocks;
+                            }
+                            catch { saved.Dispose(); throw; }
+                            break;
+                        }
+                    case TransferListCommandKind.Free:
+                        if (!stashes.Remove(command.StashId!, out var released)) throw ErrorCodeTag.Tag(new InvalidDataException("Unknown stash identifier."), FirmwareErrorCodes.PayloadCorrupted);
+                        stashBlocks -= released.Length / BlockSize; released.Dispose();
+                        break;
+                    case TransferListCommandKind.Move:
+                    case TransferListCommandKind.Diff:
+                    case TransferListCommandKind.Imgdiff:
+                        {
+                            using var assembled = AssembleSource(command, output, stashes);
+                            VerifyHash(assembled, command.SourceHash);
+                            using var result = BinaryDeltaPatch.CreateTemporaryStream();
+                            var expected = checked(command.Ranges.Sum(range => range.BlockCount) * BlockSize);
+                            if (command.Kind == TransferListCommandKind.Move)
+                            {
+                                if (assembled.Length != expected) throw ErrorCodeTag.Tag(new InvalidDataException("MOVE source and target lengths differ."), FirmwareErrorCodes.PayloadCorrupted);
+                                BinaryDeltaPatch.CopyExactly(assembled, result, expected);
+                            }
+                            else
+                            {
+                                using var patchRange = new BoundedReadStream(patch!, command.PatchOffset, command.PatchLength, leaveOpen: true);
+                                if (command.Kind == TransferListCommandKind.Imgdiff)
+                                    ImageDeltaPatch.Apply(assembled, patchRange, result, expected);
+                                else BinaryDeltaPatch.Apply(assembled, patchRange, result, expected);
+                                if (result.Length != expected) throw ErrorCodeTag.Tag(new InvalidDataException("Patch output does not match target ranges."), FirmwareErrorCodes.PayloadCorrupted);
+                            }
+                            VerifyHash(result, command.TargetHash);
+                            result.Position = 0;
+                            using var target = WriteRanges(output, command.Ranges);
+                            BinaryDeltaPatch.CopyExactly(result, target, expected); target.Complete();
+                            break;
+                        }
+                }
+                progress?.Report((double)++index / list.Commands.Count);
+            }
+            if (newData.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("Unexpected trailing new.dat data."), FirmwareErrorCodes.PayloadCorrupted);
+        }
+        finally { foreach (var stash in stashes.Values) stash.Dispose(); }
+    }
+
+    private static FileStream AssembleSource(TransferListCommand command, Stream image, Dictionary<string, FileStream> stashes)
+    {
+        var assembled = BinaryDeltaPatch.CreateTemporaryStream();
+        try
+        {
+            assembled.SetLength(checked(command.SourceBlockCount * BlockSize));
+            using (var disk = ReadRanges(image, command.SourceRanges))
+            using (var target = WriteRanges(assembled, command.SourceLocations))
+            { BinaryDeltaPatch.CopyExactly(disk, target, disk.Length); target.Complete(); }
+            foreach (var (id, locations) in command.StashReferences)
+            {
+                if (!stashes.TryGetValue(id, out var stash)) throw new InvalidDataException($"Missing stash: {id}");
+                stash.Position = 0;
+                using var target = WriteRanges(assembled, locations);
+                BinaryDeltaPatch.CopyExactly(stash, target, stash.Length); target.Complete();
+            }
+            assembled.Position = 0;
+            return assembled;
+        }
+        catch { assembled.Dispose(); throw; }
+    }
+
+    private static IEnumerable<Extent> Extents(IEnumerable<BlockRange> ranges) => ranges.Select(range => new Extent
+    { StartBlock = checked((ulong)range.Start), NumBlocks = checked((ulong)range.BlockCount) });
+    private static ExtentReadStream ReadRanges(Stream source, IEnumerable<BlockRange> ranges) => new(source, Extents(ranges), BlockSize);
+    private static ExtentWriteStream WriteRanges(Stream output, IEnumerable<BlockRange> ranges) => new(output, Extents(ranges), BlockSize, requireExactLength: true);
+    private static void VerifyHash(Stream stream, string? expected)
+    {
+        stream.Position = 0;
+        if (expected is not null && (expected.Length != 40 || !expected.All(Uri.IsHexDigit) ||
+            !CryptographicOperations.FixedTimeEquals(Sha1.ComputeHash(stream), Convert.FromHexString(expected))))
+            throw ErrorCodeTag.Tag(new InvalidDataException("Transfer command SHA-1 mismatch."), FirmwareErrorCodes.PayloadCorrupted);
+        stream.Position = 0;
+    }
+    private static Stream OpenData(string path, bool forceBrotli, long maximumLength, CancellationToken cancellationToken)
+    {
+        var file = File.OpenRead(path);
+        if (!forceBrotli && !path.EndsWith(".br", StringComparison.OrdinalIgnoreCase))
+        {
+            Span<byte> magic = stackalloc byte[4];
+            var isSparse = file.Read(magic) == 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(magic) == SparseFormat.SparseHeaderMagic;
+            file.Position = 0;
+            if (!isSparse) return file;
+            file.Dispose();
+            var logical = new SparseReadStream(SparseReader.FromImageFile(path, validateCrc: true));
+            if (logical.Length > maximumLength) { logical.Dispose(); throw ErrorCodeTag.Tag(new InvalidDataException("Sparse DAT data exceeds the declared output length."), FirmwareErrorCodes.PayloadCorrupted); }
+            return logical;
+        }
+        var temporary = BinaryDeltaPatch.CreateTemporaryStream();
+        try
+        {
+            using (file)
+            using (var decoder = new StrictBrotliReadStream(file))
+            using (var bounded = new CountingWriteStream(temporary, maximumLength, leaveOpen: true))
+            {
+                var buffer = new byte[64 * 1024];
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var read = decoder.Read(buffer);
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    bounded.Write(buffer, 0, read);
+                }
+            }
+            temporary.Position = 0;
+            return temporary;
+        }
+        catch { temporary.Dispose(); file.Dispose(); throw; }
+    }
+
+}

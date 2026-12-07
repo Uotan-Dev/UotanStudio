@@ -1,6 +1,6 @@
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Firmware.VendorFirmware.OnePlusOps;
+using UotanStudio.Firmware.Formats.OnePlusOps;
 
 namespace UotanStudio.Services.Devices;
 

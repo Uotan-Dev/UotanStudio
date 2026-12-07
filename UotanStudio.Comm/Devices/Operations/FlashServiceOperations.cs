@@ -4,7 +4,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Comm.Devices.Operations;
 

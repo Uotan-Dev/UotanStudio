@@ -2,9 +2,9 @@ using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Tests.TestInfrastructure;
 using UotanStudio.ViewModels.Delivery;
@@ -66,12 +66,12 @@ public sealed class DeliveryTests : IDisposable
         Assert.Equal(bytes.Length.ToString(), properties["FILE_SIZE"]);
         var metadataSize = int.Parse(properties["METADATA_SIZE"]);
         Assert.Equal(Convert.ToBase64String(SHA256.HashData(bytes.AsSpan(0, metadataSize))), properties["METADATA_HASH"]);
-        var manifest = UotanStudio.Firmware.OtaDelta.Payload.Proto.DeltaArchiveManifest.Parser.ParseFrom(bytes.AsSpan(24, metadataSize - 24).ToArray());
+        var manifest = UotanStudio.Firmware.Formats.Payload.Proto.DeltaArchiveManifest.Parser.ParseFrom(bytes.AsSpan(24, metadataSize - 24).ToArray());
         Assert.Equal(minorVersion, manifest.MinorVersion);
         Assert.NotNull(manifest.DynamicPartitionMetadata);
         Assert.Equal("system", Assert.Single(Assert.Single(manifest.DynamicPartitionMetadata.Groups).PartitionNames));
         var extracted = Path.Combine(Root, "extracted"); Directory.CreateDirectory(extracted);
-        UotanStudio.Firmware.OtaDelta.Payload.PayloadParser.Extract(payload, ["system"], extracted);
+        UotanStudio.Firmware.Formats.Payload.PayloadParser.Extract(payload, ["system"], extracted);
         Assert.Equal(expected, File.ReadAllBytes(Path.Combine(extracted, "system.img")));
     }
 
@@ -98,7 +98,7 @@ public sealed class DeliveryTests : IDisposable
         using var zip = ZipFile.OpenRead(Path.Combine(plan.OutputDirectory, "ota.zip"));
         var payload = Path.Combine(Root, "payload.bin");
         zip.GetEntry("payload.bin")!.ExtractToFile(payload);
-        var metadata = UotanStudio.Firmware.OtaDelta.Payload.PayloadParser.GetPayloadMetadata(payload);
+        var metadata = UotanStudio.Firmware.Formats.Payload.PayloadParser.GetPayloadMetadata(payload);
         var partition = Assert.Single(metadata.Manifest.Partitions);
         Assert.Equal("vm-bootsys", partition.PartitionName);
         Assert.Equal(SHA256.HashData(File.ReadAllBytes(file.SourcePath!)), partition.NewPartitionInfo!.Hash.ToByteArray());

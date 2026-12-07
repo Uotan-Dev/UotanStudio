@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.DeviceTree.Dt;
+using UotanStudio.Firmware.Formats.DeviceTree;
 using UotanStudio.Messages;
 using UotanStudio.Services.Workspace;
 

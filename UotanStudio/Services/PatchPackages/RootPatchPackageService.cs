@@ -1,6 +1,6 @@
 using System.Text;
 using UotanStudio.Core.IO;
-using UotanStudio.Firmware.BootSecurity.Patcher;
+using UotanStudio.Firmware.Formats.Patcher;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Components.Root;
 using UotanStudio.Net.GitHub;

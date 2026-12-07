@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Pac;
+using UotanStudio.Firmware.Formats.Pac;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

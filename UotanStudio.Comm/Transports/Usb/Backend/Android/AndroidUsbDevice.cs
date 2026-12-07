@@ -132,7 +132,6 @@ internal sealed class AndroidUsbDevice : UsbDevice
                 return -5;
             }
 
-            // The connection outlives this JNI frame, so it must be promoted before the local reference dies.
             _connection = AndroidJniEnv.NewGlobalRef(env, connection);
             AndroidJniEnv.DeleteLocalRef(env, connection);
             connection = IntPtr.Zero;
@@ -207,11 +206,15 @@ internal sealed class AndroidUsbDevice : UsbDevice
     /// <returns>The number of bytes written. <para>实际写入的字节数。</para></returns>
     public override long Write(byte[] data, int length) => Write(data, 0, length, DefaultTimeoutMs);
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Reports that the platform publishes no serial number: string descriptors are owned by the kernel and are
+    /// not exposed through the USB Host API.
+    /// <para>报告平台不公开序列号：字符串描述符由内核拥有，不经 USB Host API 暴露。</para>
+    /// </summary>
+    /// <returns>Always <c>0</c>; <see cref="UsbDevice.SerialNumber"/> stays <see langword="null"/>.
+    /// <para>恒为 <c>0</c>；<see cref="UsbDevice.SerialNumber"/> 保持 <see langword="null"/>。</para></returns>
     public override int GetSerialNumber()
     {
-        // The platform publishes no serial number on a device object: its string descriptors are owned by the
-        // kernel and are not exposed through the USB Host API.
         SerialNumber = null;
         return 0;
     }
@@ -262,9 +265,6 @@ internal sealed class AndroidUsbDevice : UsbDevice
 
         if (transferred < 0)
         {
-            // The platform reports a stalled transfer and a timeout with the same negative answer, so the
-            // caller's deadline decides between them: a read that waited out its timeout surfaces as a timeout,
-            // while a write (or an immediate refusal) is an endpoint error.
             return isRead && timeoutMs > 0
                 ? UsbChunkResult.Timeout(ErrorTimeout)
                 : UsbChunkResult.Fatal(ErrorTransfer);
@@ -358,11 +358,13 @@ internal sealed class AndroidUsbDevice : UsbDevice
         }
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Resets by closing the platform connection: the API offers no pipe-level reset, so the caller reopens the
+    /// device afterwards, which is consistent with its reported re-enumeration.
+    /// <para>以关闭平台连接的方式复位：该 API 不提供管道级复位，调用方随后重开设备，与其上报的重新枚举一致。</para>
+    /// </summary>
     public override void Reset()
     {
-        // The platform has no pipe-level reset: closing the connection is the reset, and the caller reopens the
-        // device because ResetReenumeratesDevice is true.
         ReleasePlatformConnection();
     }
 

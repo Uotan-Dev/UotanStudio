@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

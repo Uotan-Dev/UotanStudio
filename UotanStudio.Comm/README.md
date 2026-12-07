@@ -63,7 +63,7 @@ leaves that every upper layer may reference.
 
 | Boundary | Code | Responsibility |
 | --- | --- | --- |
-| OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`, and `UsbBackendLayoutGuardTests` enforces both rules. |
+| OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`, and `UsbBackendLayoutGuardTests` enforces both rules. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
 | Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi}` | Framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
 | Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds). No internal dependencies. |
@@ -124,7 +124,50 @@ for custom ones):
 
 | Provider | `UsbApiKind` | Backends | Platform gate | Notes |
 | --- | --- | --- | --- | --- |
-| `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost), android-usbhost | Windows/Linux/macOS; Android when the host published a context | Default on Windows/Linux/macOS (`Auto`). |
+| `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost), android-usbhost, harmony-usbmanager | Windows/Linux/macOS; Android when the host published a context; HarmonyOS in whichever form the process runs as | Default on Windows/Linux/macOS (`Auto`). |
+
+### USB host forms: desktop and mobile
+
+Native backends fall into two interface shapes, and the split cuts across operating systems rather than
+following them. A **desktop** backend owns the device: the process opens a driver handle or device node and runs
+transfers itself over a stable user-space API. A **mobile** backend borrows it: a platform service enumerates the
+device, the user authorizes it, and only then does the service hand out something the process can drive.
+
+| Form | Systems | Who owns the device | How transfers run |
+| --- | --- | --- | --- |
+| `Desktop` | Windows, Linux, macOS | This process, through WinUSB / usbfs / IOKit | Directly, on the handle or node |
+| `Mobile` | HarmonyOS, Android | A platform service (USB Manager) until the user grants access | Through what the service hands out, after authorization |
+
+`UsbHostForm` names the two shapes and `UsbHostForms.For(UsbDeviceType)` maps each backend to one, so a
+protocol layer can ask what a session may do without testing operating-system names.
+`UsbApiCapabilities.HostForm` reports the form in force, and each entry in `Backends` carries its own. The
+practical consequence is that a mobile-form session never owns its device node: switching configurations and
+forcing an interface claim past a bound kernel driver are desktop-only, which is what
+`SupportsInterfaceConfigSwitching` states.
+
+### HarmonyOS USB host
+
+HarmonyOS is a Linux kernel, so `OperatingSystem.IsLinux` is true there and the kernel release string is what
+identifies the system. It presents the mobile form only: an application never owns a USB device node, so every
+call goes through the USB Manager service declared by `BasicServicesKit/ohusb_manager.h`
+(`libohusb_manager.so`). That surface deliberately declares no transfer function — it enumerates devices,
+obtains permission through `OH_UsbManager_RequestPermission` (which raises the system dialog) and returns a
+kernel descriptor, which the adapter then drives with the documented `USBDEVFS_BULK`/`USBDEVFS_CONTROL`
+ioctls. `HarmonyUsbHost.DeclareHarmonyOs` covers a distribution whose release string omits the marker.
+
+```text
+UotanStudio.Comm/Transports/Usb/Backend/Harmony/
+  HarmonyUsbHost.cs            HarmonyOS detection and host declaration
+  HarmonyUsbModel.cs           device/interface/endpoint model and the surface contract
+  HarmonyUsbSurfaceRegistry.cs the single surface and the form it reports
+  HarmonyUsbSurface.cs         enumeration, permission and descriptor acquisition
+  HarmonyUsbSession.cs         usbfs ioctl claims and transfers over that descriptor
+  HarmonyUsbFinder.cs          enumeration and filtering, projected into backend devices
+  HarmonyUsbDevice.cs          the shared UsbDevice adapter
+  HarmonyUsbManagerApi.cs      libohusb_manager.so declarations
+  HarmonyUsbManagerStructs.cs  the C header's device/interface/config/endpoint layouts
+  HarmonyUsbFsIoctl.cs         USBDEVFS_* request codes and ioctl entry points
+```
 
 ### Android USB host
 

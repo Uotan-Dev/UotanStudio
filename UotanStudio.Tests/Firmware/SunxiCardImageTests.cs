@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
+using UotanStudio.Firmware.Formats.AllwinnerCardImage;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Art;
+using UotanStudio.Firmware.Formats.Art;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

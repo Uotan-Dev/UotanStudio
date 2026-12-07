@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using UotanStudio.Firmware.AndroidMeta.AXml;
+using UotanStudio.Firmware.Formats.AXml;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

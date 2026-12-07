@@ -1,5 +1,5 @@
 using System.Globalization;
-using UotanStudio.Firmware.Executable.Qualcomm;
+using UotanStudio.Firmware.Formats.Qualcomm;
 
 namespace UotanStudio.ViewModels.Editors;
 

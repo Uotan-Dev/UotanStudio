@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.BootSecurity.Selinux;
+using UotanStudio.Firmware.Formats.Selinux;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

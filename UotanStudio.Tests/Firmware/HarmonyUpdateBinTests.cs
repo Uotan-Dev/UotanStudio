@@ -3,7 +3,7 @@ using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
+using UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

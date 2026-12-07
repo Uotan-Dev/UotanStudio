@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
+using UotanStudio.Firmware.Formats.AllwinnerCardImage;
 
 namespace UotanStudio.Services.Flash;
 

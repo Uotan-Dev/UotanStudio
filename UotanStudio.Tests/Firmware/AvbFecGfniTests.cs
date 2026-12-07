@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.Avb;
+using UotanStudio.Firmware.Formats.Avb;
 using UotanStudio.Hash.Simd;
 using Xunit;
 

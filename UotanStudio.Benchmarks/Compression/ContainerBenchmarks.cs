@@ -1,10 +1,11 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Extraction;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.Archive.Writing;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Shared.Archive;
+using UotanStudio.Firmware.Shared.Archive.Extraction;
+using UotanStudio.Firmware.Shared.Archive.Models;
+using UotanStudio.Firmware.Shared.Archive.Writing;
 
 namespace UotanStudio.Benchmarks.Compression;
 

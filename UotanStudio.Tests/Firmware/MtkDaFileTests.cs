@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
+using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

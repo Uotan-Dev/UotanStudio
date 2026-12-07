@@ -4,8 +4,8 @@ using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
-using UotanStudio.Firmware.HarmonyMeta.Hap;
+using UotanStudio.Firmware.Formats.Apk.Signing;
+using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

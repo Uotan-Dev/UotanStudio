@@ -10,11 +10,11 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 /// The numbering is fixed by the boot agent: <c>1</c> and <c>2</c> are the two boot areas, <c>3</c> is the
 /// replay-protected block, <c>4</c> through <c>7</c> are the general-purpose areas and <c>8</c> is the user area
 /// that carries the partition table. Only the user area holds a GPT or MBR; the boot areas begin with a
-/// <see cref="UotanStudio.Firmware.BlockImage.MediaTek.MtkBromLayoutHeader"/> prefix instead, so reading a
+/// <see cref="UotanStudio.Firmware.Formats.MtkBootRom.MtkBromLayoutHeader"/> prefix instead, so reading a
 /// partition table from them reports a layout header rather than a table.
 /// <para>该编号由引导代理固定：<c>1</c> 与 <c>2</c> 是两块引导区，<c>3</c> 是重放保护块，<c>4</c> 至 <c>7</c>
 /// 是通用区，<c>8</c> 是承载分区表的用户区。只有用户区持有 GPT 或 MBR；引导区以
-/// <see cref="UotanStudio.Firmware.BlockImage.MediaTek.MtkBromLayoutHeader"/> 前缀开始，因此从引导区读取分区表
+/// <see cref="UotanStudio.Firmware.Formats.MtkBootRom.MtkBromLayoutHeader"/> 前缀开始，因此从引导区读取分区表
 /// 会得到布局头而不是分区表。</para>
 /// </remarks>
 public static class MtkLegacyEmmcRegion

@@ -1,6 +1,6 @@
 using UotanStudio.Compress.Zip;
 using UotanStudio.Firmware.Application.Containers;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Services.Projects;

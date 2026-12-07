@@ -3,7 +3,7 @@ using System.IO.Ports;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Comm.Transports.Serial;
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
+using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Services.Flash;
 
 namespace UotanStudio.Workflow.Nodes;

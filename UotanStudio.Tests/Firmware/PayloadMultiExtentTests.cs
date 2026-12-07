@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using BsDiff;
 using Google.Protobuf;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Models;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Models;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

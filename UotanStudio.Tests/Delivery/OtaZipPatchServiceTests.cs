@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Google.Protobuf;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Pipeline.Delivery;
 using Xunit;
 

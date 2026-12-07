@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BlockImage.Sparse.DataProviders;
+using UotanStudio.Firmware.Formats.Sparse.DataProviders;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

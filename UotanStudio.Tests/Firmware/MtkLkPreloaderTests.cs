@@ -1,6 +1,6 @@
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.MediaTek.Lk;
-using UotanStudio.Firmware.VendorFirmware.MediaTek.Preloader;
+using UotanStudio.Firmware.Formats.MtkLk;
+using UotanStudio.Firmware.Formats.MtkPreloader;
 using UotanStudio.Services.Ui.Workspace.Documents;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.UiAbstractions;

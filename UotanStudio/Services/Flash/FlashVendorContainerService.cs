@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.VendorFirmware.Nb0;
-using UotanStudio.Firmware.VendorFirmware.NTPi;
+using UotanStudio.Firmware.Formats.Nb0;
+using UotanStudio.Firmware.Formats.NTPi;
 
 namespace UotanStudio.Services.Flash;
 

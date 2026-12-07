@@ -2,9 +2,9 @@ using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 
 namespace UotanStudio.Pipeline.Delivery;
 

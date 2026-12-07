@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.Archive.Extraction;
-using UotanStudio.Firmware.Archive.Models;
+using UotanStudio.Firmware.Shared.Archive.Extraction;
+using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.BootSecurity.LogoPartition;
+using UotanStudio.Firmware.Formats.LogoPartition;
 using UotanStudio.Services.Ui.Workspace.Documents;
 using UotanStudio.UiAbstractions;
 using Xunit;

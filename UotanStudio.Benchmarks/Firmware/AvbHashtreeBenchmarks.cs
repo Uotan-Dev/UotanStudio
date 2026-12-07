@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Firmware.BootSecurity.Avb;
+using UotanStudio.Firmware.Formats.Avb;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

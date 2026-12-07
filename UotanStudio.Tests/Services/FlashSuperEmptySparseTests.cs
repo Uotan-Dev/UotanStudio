@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Services.Flash;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

@@ -16,11 +16,11 @@ public sealed partial class SaharaProtocol
     /// <summary>
     /// Width of the read handed to the transport for a packet prefix. A bootrom can queue more than one announcement
     /// of the same handshake state, and a request narrower than the queued burst makes the host controller abort the
-    /// transfer as a babble, which libusb surfaces as <c>LIBUSB_ERROR_OVERFLOW</c> and the transport then raises as a
+    /// transfer as a babble, which the host surfaces as a transfer overflow and the transport then raises as a
     /// failed transfer. 1 KiB covers a burst of the largest packet this protocol dispatches (a 48-byte HELLO) with
     /// room to spare, so the queue never outruns the buffer.
     /// <para>读取数据包前缀时交给传输的宽度。bootrom 可能排下不止一份同一握手状态的宣告，而比队列中的这一批更窄的请求
-    /// 会让主机以 babble 中止传输，libusb 将其呈现为 <c>LIBUSB_ERROR_OVERFLOW</c>，传输层再把它抛成传输失败。
+    /// 会让主机以 babble 中止传输，主机将其呈现为传输溢出，传输层再把它抛成传输失败。
     /// 1 KiB 足以覆盖本协议分发的最大数据包（48 字节 HELLO）的整批重复，并留有余量，队列因此不会超出缓冲区。</para>
     /// </summary>
     private const int PacketBurstBufferBytes = 1024;
@@ -92,13 +92,13 @@ public sealed partial class SaharaProtocol
     /// <remarks>
     /// The read handed to the transport is <see cref="PacketBurstBufferBytes"/> wide, not <paramref name="bound"/>:
     /// a bootrom that answers with more bytes than the request describes makes the host controller abort the transfer
-    /// as a babble, which libusb reports as <c>LIBUSB_ERROR_OVERFLOW</c> and the transport raises as a failed transfer,
+    /// as a babble, which the host reports as a transfer overflow and the transport raises as a failed transfer,
     /// so a request sized to the 48-byte HELLO alone kills the flash the moment the target has queued a second copy of
     /// it. Sizing the request for a whole burst keeps that case a normal read, and only the prefix is returned because
     /// every packet this host dispatches is smaller than it; any surplus is a duplicate announcement of the same
     /// handshake state and is dropped with a log line instead of being spliced into the next packet.
     /// <para>交给传输的读取宽度是 <see cref="PacketBurstBufferBytes"/> 而不是 <paramref name="bound"/>：bootrom 应答的
-    /// 字节多于请求所描述的字节时，主机会以 babble 中止该次传输，libusb 将其报告为 <c>LIBUSB_ERROR_OVERFLOW</c>，
+    /// 字节多于请求所描述的字节时，主机会以 babble 中止该次传输，主机将其报告为传输溢出，
     /// 传输层再把它抛成传输失败——因此只按 48 字节 HELLO 取宽度的请求，会在目标多排了一份 HELLO 时直接终止烧录。
     /// 按一整批取宽度可以让这种情况仍是一次正常读取；只返回前缀是因为本主机分发的每个数据包都比它小，多余的字节属于
     /// 同一握手状态的重复宣告，记录一行日志后丢弃，而不会拼进下一个数据包。</para>

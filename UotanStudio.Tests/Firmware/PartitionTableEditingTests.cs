@@ -1,7 +1,8 @@
-using UotanStudio.Firmware.BlockImage;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.BlockImage.Mbr;
-using UotanStudio.Firmware.VendorFirmware.Amlogic;
+using UotanStudio.Firmware.Formats;
+using UotanStudio.Firmware.Formats.Amlogic;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.Mbr;
+using UotanStudio.Firmware.Formats.PartitionTable;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

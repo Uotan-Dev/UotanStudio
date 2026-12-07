@@ -5,9 +5,9 @@ using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using Google.Protobuf;
 using UotanStudio.Firmware.Application.Containers;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.Firmware;
 using Xunit;
@@ -175,7 +175,7 @@ public sealed partial class DeliveryCompletionTests : IDisposable
     {
         var image = Image("boot");
         var sparse = Path.Combine(_root, "boot-sparse.img");
-        UotanStudio.Firmware.BlockImage.Sparse.SparseImageConverter.ConvertRawToSparse(image.SourcePath, sparse);
+        UotanStudio.Firmware.Formats.Sparse.SparseImageConverter.ConvertRawToSparse(image.SourcePath, sparse);
         var alternate = Image("alternative") with { Partition = "boot", Optional = true };
         var plan = new DeliveryPlan
         {

@@ -6,8 +6,8 @@ using System.Text.Json.Serialization;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Core.IO;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Avb.Signing;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Pipeline.Projects;
 

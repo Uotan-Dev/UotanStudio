@@ -1,7 +1,7 @@
 using System.Text;
 using UotanStudio.Comm.Protocols.Edl.Streaming;
 using UotanStudio.Comm.Transports.Abstractions;
-using UotanStudio.Firmware.Radio.Qcn;
+using UotanStudio.Firmware.Formats.Qcn;
 
 namespace UotanStudio.Comm.Protocols.Diag;
 

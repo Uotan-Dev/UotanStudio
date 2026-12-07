@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
-using UotanStudio.Firmware.BootSecurity.Workflow;
+using UotanStudio.Firmware.Formats.Avb.Signing;
+using UotanStudio.Firmware.Formats.BootWorkflow;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

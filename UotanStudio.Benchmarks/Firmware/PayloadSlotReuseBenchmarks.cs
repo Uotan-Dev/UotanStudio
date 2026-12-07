@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
+using UotanStudio.Firmware.Formats.Payload.Builder;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

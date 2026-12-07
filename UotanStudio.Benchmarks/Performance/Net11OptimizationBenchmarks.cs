@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.BlockImage.Lp;
+using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Hash.Adler32;
 using UotanStudio.Services;
 using UotanStudio.Services.Logging;

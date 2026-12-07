@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.VendorFirmware.Workflow;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.VendorWorkflow;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

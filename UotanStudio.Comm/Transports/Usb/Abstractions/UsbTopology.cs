@@ -126,8 +126,8 @@ public sealed record UsbTopologyNode
     /// <summary>Installer class GUID, Windows only. <para>安装类 GUID，仅 Windows 提供。</para></summary>
     public Guid? ClassGuid { get; init; }
 
-    /// <summary>Kernel service backing the node, e.g. <c>WINUSB</c> or <c>libusb0</c>.
-    /// <para>节点背后的内核服务，例如 <c>WINUSB</c> 或 <c>libusb0</c>。</para></summary>
+    /// <summary>Kernel service backing the node, e.g. <c>WINUSB</c> or <c>usbfs</c>.
+    /// <para>节点背后的内核服务，例如 <c>WINUSB</c> 或 <c>usbfs</c>。</para></summary>
     public string? DriverService { get; init; }
 
     /// <summary>Published driver INF name when the backend exposes it. <para>后端暴露时给出的已发布驱动 INF 名。</para></summary>

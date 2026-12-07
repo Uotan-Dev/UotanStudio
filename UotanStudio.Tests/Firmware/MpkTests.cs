@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Core;
-using UotanStudio.Firmware.VendorFirmware.Meizu.Mpk;
+using UotanStudio.Firmware.Formats.Mpk;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

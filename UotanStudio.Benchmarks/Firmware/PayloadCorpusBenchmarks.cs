@@ -1,9 +1,9 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Core;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Builder;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

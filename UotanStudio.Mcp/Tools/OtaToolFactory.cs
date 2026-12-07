@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
+using UotanStudio.Firmware.Formats.Payload.Builder;
 using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Mcp.Tools;

@@ -4,10 +4,10 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core.IO;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
-using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Verification;
+using UotanStudio.Firmware.Formats.Avb.Signing;
+using UotanStudio.Firmware.Formats.Avb.Verification;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Verification;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.Delivery;
 

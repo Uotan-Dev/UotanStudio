@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.OtaDelta.Diff;
+using UotanStudio.Firmware.Formats.Diff;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

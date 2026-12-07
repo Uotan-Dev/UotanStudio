@@ -90,8 +90,6 @@ internal sealed class AndroidUsbHotplugMonitor : IDisposable
             return;
         }
 
-        // The platform delivers broadcasts on its main thread; the incremental pass walks the bus, so it runs on
-        // the thread pool and never blocks the application's UI thread.
         _ = Task.Run(Pump);
     }
 

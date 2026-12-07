@@ -1106,13 +1106,13 @@ internal partial class PropertiesViewModel : Tool
 
         switch (node.Payload)
         {
-            case Firmware.AndroidMeta.Arsc.ResPackage pkg:
+            case Firmware.Formats.Arsc.ResPackage pkg:
                 Properties.Add(CreateLocalizedRow("Dock_Properties_Arsc_SelectedNode", pkg.Name));
                 Properties.Add(CreateLocalizedRow("Dock_Properties_Arsc_SelectedNodeKind", $"0x{pkg.Id:x2}"));
                 Properties.Add(CreateLocalizedRow("Dock_Properties_Arsc_SelectedNodeChildren", pkg.Types.Count.ToString("N0")));
                 break;
 
-            case Firmware.AndroidMeta.Arsc.ResType type:
+            case Firmware.Formats.Arsc.ResType type:
                 Properties.Add(CreateLocalizedRow("Dock_Properties_Arsc_SelectedNode", $"0x{type.Id:x2}"));
                 Properties.Add(CreateLocalizedRow("Dock_Properties_Arsc_SelectedNodeKind", "type"));
                 Properties.Add(CreateLocalizedRow("Dock_Properties_Arsc_SelectedNodeDetail", type.ConfigDescription));

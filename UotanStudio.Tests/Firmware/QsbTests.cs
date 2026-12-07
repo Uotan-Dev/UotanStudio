@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.Lenovo.Qsb;
+using UotanStudio.Firmware.Formats.Qsb;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

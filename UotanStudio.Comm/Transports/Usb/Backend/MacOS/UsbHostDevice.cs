@@ -19,11 +19,11 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 /// Error codes are IOReturn values reported through NSError.code. Interface access does not require a device user
 /// client, so a device whose interfaces are partly owned by system drivers still yields a working bulk session; only
 /// device-level calls (serial string, configuration, reset) depend on the device client. The device-level
-/// <c>resetWithError:</c> re-enumerates the device (the session must be re-opened afterwards) — this matches libusb's
+/// <c>resetWithError:</c> re-enumerates the device (the session must be re-opened afterwards) — this matches IOKit's
 /// darwin backend semantics.
 /// <para>错误码为经 NSError.code 上报的 IOReturn 值。接口访问不要求设备级用户客户端，因此即使设备的某些接口被系统驱动
 /// 占用，仍能得到可用的批量会话；只有设备级调用（序列号、配置、复位）依赖设备客户端。设备级
-/// <c>resetWithError:</c> 会使设备重新枚举（之后必须重开会话）——与 libusb darwin 后端语义一致。</para>
+/// <c>resetWithError:</c> 会使设备重新枚举（之后必须重开会话）——与 IOKit 语义一致。</para>
 /// </remarks>
 internal class UsbHostDevice : UsbDevice
 {

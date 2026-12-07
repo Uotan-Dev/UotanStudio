@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using UotanStudio.Firmware.OtaDelta.CareMap;
+using UotanStudio.Firmware.Formats.CareMap;
 using UotanStudio.Pipeline.Delivery;
 using Xunit;
 

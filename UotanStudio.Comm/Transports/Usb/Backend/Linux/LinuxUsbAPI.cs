@@ -223,9 +223,9 @@ internal static partial class LinuxUsbAPI
 
     /// <summary>
     /// Interrupt URB type code from <c>linux/usbdevice_fs.h</c>; usbfs uses 1, while
-    /// <c>libusb_transfer_type</c> uses 3 for interrupt transfers.
+    /// <c>usbfs</c> uses 3 for interrupt transfers.
     /// <para><c>linux/usbdevice_fs.h</c> 中的中断 URB 类型编号；usbfs 取 1，
-    /// <c>libusb_transfer_type</c> 的中断传输取 3。</para>
+    /// <c>usbfs</c> 的中断传输取 3。</para>
     /// </summary>
     public const byte USBDEVFS_URB_TYPE_INTERRUPT = 1;
 
@@ -237,9 +237,9 @@ internal static partial class LinuxUsbAPI
 
     /// <summary>
     /// Bulk URB type code from <c>linux/usbdevice_fs.h</c>; usbfs uses 3, while
-    /// <c>libusb_transfer_type</c> uses 2 for bulk transfers.
+    /// <c>usbfs</c> uses 2 for bulk transfers.
     /// <para><c>linux/usbdevice_fs.h</c> 中的批量 URB 类型编号；usbfs 取 3，
-    /// <c>libusb_transfer_type</c> 的批量传输取 2。</para>
+    /// <c>usbfs</c> 的批量传输取 2。</para>
     /// </summary>
     public const byte USBDEVFS_URB_TYPE_BULK = 3;
 

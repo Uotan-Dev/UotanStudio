@@ -6,8 +6,8 @@ using Google.Protobuf;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Application.Containers;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.OtaDelta.Payload;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.Projects;
 

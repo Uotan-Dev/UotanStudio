@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Patching;
+using UotanStudio.Firmware.Shared.Patching;
 
 namespace UotanStudio.Services.Patching;
 

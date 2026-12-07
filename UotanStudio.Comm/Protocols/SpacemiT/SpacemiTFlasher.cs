@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.SpacemiT;
@@ -1041,7 +1041,7 @@ public sealed class SpacemiTFlasher
     {
         Report(progress, "flash-partition", partition,
             $"sparse image exceeds max-download-size {maxDownload}; reparsing into chunks");
-        using var sparseFile = UotanStudio.Firmware.BlockImage.Sparse.IO.SparseReader.FromImageFile(imagePath);
+        using var sparseFile = UotanStudio.Firmware.Formats.Sparse.IO.SparseReader.FromImageFile(imagePath);
         var totalChunks = 0;
         var totalBytes = 0L;
         var sentBytes = 0L;

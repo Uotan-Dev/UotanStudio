@@ -4,51 +4,26 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware.Architecture;
 
 /// <summary>
-/// Freezes the bounded-context dependency baseline of <c>UotanStudio.Firmware</c>: no new context-to-context edge and no
-/// cycle in the context graph.
-/// <para>冻结 <c>UotanStudio.Firmware</c> 的限界上下文依赖基线：不允许新增上下文间依赖，上下文图中不允许出现环。</para>
+/// Freezes the region dependency baseline of <c>UotanStudio.Firmware</c>: the scan still finds references, no new
+/// context-to-context edge appears, the context graph stays acyclic, and every format lives in its own folder under
+/// <c>Formats/</c> so the scanner attributes it to that region.
+/// <para>冻结 <c>UotanStudio.Firmware</c> 的区域依赖基线：扫描仍能找到引用、不新增上下文间依赖、上下文图无环，
+/// 且每种格式各自位于 <c>Formats/</c> 下的独立目录、由扫描器归属到该区域。</para>
 /// </summary>
 public class FirmwareArchitectureGuardTests
 {
-    private const int MinimumExpectedEdgeCount = 10;
+    private const int MinimumExpectedEdgeCount = 1;
 
-    private static readonly HashSet<string> AllowedCrossContextEdges =
-    [
-        "AndroidMeta -> Executable",
-        "HarmonyMeta -> AndroidMeta",
-        "Archive -> FileSystem",
-        "BootSecurity -> Archive",
-        "BootSecurity -> BlockImage",
-        "BootSecurity -> DeviceTree",
-        "OtaDelta -> BlockImage",
-        "Patching -> FileSystem",
-        "Radio -> CompoundFile",
-        "VendorFirmware -> BlockImage",
-        "VendorFirmware -> FileSystem",
-        "VendorFirmware -> OtaDelta",
-        "VendorFirmware -> Patching",
+    private const int MinimumExpectedFormatDirectoryCount = 20;
 
-        "Archive -> Diagnostics",
-        "CompoundFile -> Diagnostics",
-        "Executable -> Diagnostics",
-        "FileSystem -> Diagnostics",
-        "OtaDelta -> Diagnostics",
-        "Patching -> Diagnostics",
-        "Radio -> Diagnostics",
-        "AndroidMeta -> Diagnostics",
-        "HarmonyMeta -> Diagnostics",
-        "BlockImage -> Diagnostics",
-        "BootSecurity -> Diagnostics",
-        "DeviceTree -> Diagnostics",
-        "VendorFirmware -> Diagnostics",
-    ];
+    private static readonly HashSet<string> AllowedCrossContextEdges = [];
 
     [Fact]
-    public void ScanDirectory_CurrentFirmwareSource_DetectsMoreThanTenCrossContextEdges()
+    public void ScanDirectory_CurrentFirmwareSource_ScannerFindsFormatReferences()
     {
-        var edges = FirmwareContextDependencyScanner.AggregateContextEdges(ScanCurrentTree());
+        var edges = ScanCurrentTree();
 
-        Assert.True(edges.Count >= MinimumExpectedEdgeCount, $"Detected only {edges.Count} cross-context edges, so the scanner is likely matching nothing: {Describe(edges)}.");
+        Assert.True(edges.Count >= MinimumExpectedEdgeCount, $"Detected only {edges.Count} references in the current firmware tree, so the scanner is likely matching nothing: {Describe(edges)}.");
     }
 
     [Fact]
@@ -161,19 +136,22 @@ public class FirmwareArchitectureGuardTests
     }
 
     [Fact]
-    public void ScanDirectory_CurrentFirmwareSource_EveryContextIsAttributedFromItsDirectory()
+    public void ScanDirectory_CurrentFirmwareSource_EveryFormatDirectoryOwnsItsFiles()
     {
         var firmwareDirectory = FirmwareProjectDirectory();
 
-        var contextNames = FirmwareContextDependencyScanner.DiscoverContextNames(firmwareDirectory);
+        var formatDirectories = Directory.GetDirectories(Path.Combine(firmwareDirectory, "Formats"))
+            .Select(Path.GetFileName)
+            .Where(name => name is not null)
+            .ToList();
 
-        Assert.True(contextNames.Count >= 10, $"Only {contextNames.Count} bounded contexts discovered from '{firmwareDirectory}'; the context folders drifted from the scanner's expectations.");
-        foreach (var name in contextNames)
+        Assert.True(formatDirectories.Count >= MinimumExpectedFormatDirectoryCount, $"Only {formatDirectories.Count} format directories discovered from '{firmwareDirectory}'; the one-format-one-folder layout drifted from the scanner's expectations.");
+        foreach (var name in formatDirectories)
         {
-            var probe = Path.Combine(firmwareDirectory, name, "Probe.cs");
+            var probe = Path.Combine(firmwareDirectory, "Formats", name!, "Probe.cs");
             var owner = FirmwareContextDependencyScanner.OwnerOf(probe);
 
-            Assert.Equal(name, owner);
+            Assert.Equal("Formats", owner);
         }
     }
 

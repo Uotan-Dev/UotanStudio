@@ -5,9 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.Archive.Browsing;
-using UotanStudio.Firmware.HarmonyMeta.Hap;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
@@ -399,7 +399,7 @@ public partial class APPEditorViewModel : Document, ITool
         MinimumSystemDisplay = info.MinSdkVersion > 0 ? info.MinSdkVersion.ToString() : "-";
         SdkDisplay = $"min {info.MinSdkVersion} / target {info.TargetSdkVersion} / compile {info.CompileSdkVersion}";
         var verification = await Task.Run(
-            () => UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSignatureVerifier.Verify(path, default),
+            () => UotanStudio.Firmware.Formats.Apk.Signing.ApkSignatureVerifier.Verify(path, default),
             default).ConfigureAwait(true);
         SigningStateDisplay = FormatSignatureVerification(info.SigningSchemes, verification);
         HardeningStateDisplay = info.HardeningProvider is { Length: > 0 } provider
@@ -501,13 +501,13 @@ public partial class APPEditorViewModel : Document, ITool
     /// <para>由方案存在列表与验签结果构建带有效性标记的逐方案状态行。</para>
     /// </summary>
     private string FormatSignatureVerification(
-        IReadOnlyCollection<string> presentSchemes, UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSignatureVerification verification)
+        IReadOnlyCollection<string> presentSchemes, UotanStudio.Firmware.Formats.Apk.Signing.ApkSignatureVerification verification)
     {
-        string Mark(string scheme, UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSchemeStatus status) => status switch
+        string Mark(string scheme, UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus status) => status switch
         {
-            UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSchemeStatus.Valid => scheme + " ✓",
-            UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSchemeStatus.Invalid => scheme + " ✗",
-            UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSchemeStatus.Unsupported => scheme + " ?",
+            UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Valid => scheme + " ✓",
+            UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Invalid => scheme + " ✗",
+            UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Unsupported => scheme + " ?",
             _ => presentSchemes.Contains(scheme) ? scheme + " ?" : scheme + " –"
         };
         var text = $"{Mark("v1", verification.V1)}  {Mark("v2", verification.V2)}  {Mark("v3", verification.V3)}";

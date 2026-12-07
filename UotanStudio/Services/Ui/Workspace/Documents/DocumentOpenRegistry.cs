@@ -1,8 +1,8 @@
 using UotanStudio.Core;
 using UotanStudio.Core.Magic;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BootSecurity.LogoPartition;
-using UotanStudio.Firmware.Executable.Elf;
+using UotanStudio.Firmware.Formats.Elf;
+using UotanStudio.Firmware.Formats.LogoPartition;
 using UotanStudio.Services.Images;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.UiAbstractions;
@@ -158,7 +158,7 @@ internal static class DocumentOpenRegistry
             LocaleKey = "Explorer_OpenAsAxml",
             MenuOrder = 9,
             IconKind = AppIconKind.FileXml,
-            Probe = static r => UotanStudio.Firmware.AndroidMeta.AXml.AXmlParser.IsAxml(ProbeHeader(r)),
+            Probe = static r => UotanStudio.Firmware.Formats.AXml.AXmlParser.IsAxml(ProbeHeader(r)),
             Open = static (w, r) => w.OpenManifestAsync(r.Path!, r.Activate),
             GetPath = vm => ((ManifestEditorViewModel)vm).FilePath,
             Cleanup = vm => { try { ((ManifestEditorViewModel)vm).Cleanup(); } catch { } },
@@ -217,7 +217,7 @@ internal static class DocumentOpenRegistry
             {
                 var ext = Path.GetExtension(r.Path ?? string.Empty);
                 return DocumentFormatPolicy.IsFilesystemImageExtension(ext) || DocumentFormatPolicy.IsCpioArchiveExtension(ext)
-                    || UotanStudio.Firmware.Archive.Browsing.ArchiveBrowser.SupportsPath(r.Path ?? string.Empty);
+                    || UotanStudio.Firmware.Formats.Cpio.ArchiveBrowser.SupportsPath(r.Path ?? string.Empty);
             },
             Open = static (w, r) => w.OpenFileSystemAsync(r.Path!, r.Activate),
             GetPath = vm => ((FileManagerEditorViewModel)vm).FilePath,
@@ -272,7 +272,7 @@ internal static class DocumentOpenRegistry
             LocaleKey = "Explorer_OpenAsLk",
             MenuOrder = 18,
             IconKind = AppIconKind.EntryChain,
-            Probe = static r => UotanStudio.Firmware.VendorFirmware.MediaTek.Lk.LkImageReader.IsLkImage(ProbeHeader(r)),
+            Probe = static r => UotanStudio.Firmware.Formats.MtkLk.LkImageReader.IsLkImage(ProbeHeader(r)),
             Open = static (w, r) => w.OpenLkImageAsync(r.Path!, r.Activate),
             GetPath = vm => ((LkImageViewModel)vm).FilePath,
             Cleanup = vm => ((LkImageViewModel)vm).Cleanup(),
@@ -285,7 +285,7 @@ internal static class DocumentOpenRegistry
             LocaleKey = "Explorer_OpenAsPreloader",
             MenuOrder = 17,
             IconKind = AppIconKind.Chip,
-            Probe = static r => UotanStudio.Firmware.VendorFirmware.MediaTek.Preloader.MtkPreloaderReader.IsPreloader(ProbeHeader(r)),
+            Probe = static r => UotanStudio.Firmware.Formats.MtkPreloader.MtkPreloaderReader.IsPreloader(ProbeHeader(r)),
             Open = static (w, r) => w.OpenMtkPreloaderAsync(r.Path!, r.Activate),
             GetPath = vm => ((MtkPreloaderViewModel)vm).FilePath,
             Cleanup = vm => ((MtkPreloaderViewModel)vm).Cleanup(),
@@ -491,8 +491,6 @@ internal static class DocumentOpenRegistry
             return DocumentFormatPolicy.IsDexExtension(ext) || DocumentFormatPolicy.IsJarExtension(ext);
         }),
 
-        // Windows images own their inspector; route them before generic firmware/filesystem probes so a WIM is
-        // never claimed by a filesystem handler that happens to see an image-shaped header.
         new(EditorOpenMode.Firmware, static (_, header, _, _) =>
             header is not null && WindowsImageProbe.Detect(header) is not WindowsImageKind.Unknown),
 
@@ -505,7 +503,7 @@ internal static class DocumentOpenRegistry
             header is not null && DocumentFormatPolicy.IsRockchipConfigHeader(header)),
 
         new(EditorOpenMode.Axml, static (_, header, _, _) =>
-            header is not null && UotanStudio.Firmware.AndroidMeta.AXml.AXmlParser.IsAxml(header)),
+            header is not null && UotanStudio.Firmware.Formats.AXml.AXmlParser.IsAxml(header)),
 
         new(EditorOpenMode.Dtb, static (_, header, _, _) =>
             header is not null && DocumentFormatPolicy.IsDtbMagic(header)),
@@ -546,10 +544,10 @@ internal static class DocumentOpenRegistry
             header is not null && LogoPartitionFormat.IsLogoPartitionHeader(header)),
 
         new(EditorOpenMode.LkImage, static (_, header, _, _) =>
-            header is not null && UotanStudio.Firmware.VendorFirmware.MediaTek.Lk.LkImageReader.IsLkImage(header)),
+            header is not null && UotanStudio.Firmware.Formats.MtkLk.LkImageReader.IsLkImage(header)),
 
         new(EditorOpenMode.MtkPreloader, static (_, header, _, _) =>
-            header is not null && UotanStudio.Firmware.VendorFirmware.MediaTek.Preloader.MtkPreloaderReader.IsPreloader(header)),
+            header is not null && UotanStudio.Firmware.Formats.MtkPreloader.MtkPreloaderReader.IsPreloader(header)),
 
         new(EditorOpenMode.Image, static (_, header, _, extension) =>
             header is not null && ImageFileCatalog.IsDecodableImageHeader(header)
@@ -590,7 +588,7 @@ internal static class DocumentOpenRegistry
         new(EditorOpenMode.Hex, static (_, _, _, extension) => extension.Value == EditorOpenMode.Hex),
 
         new(EditorOpenMode.Arsc, static (_, header, _, _) =>
-            header is not null && UotanStudio.Firmware.AndroidMeta.Arsc.ArscParser.IsArsc(header)),
+            header is not null && UotanStudio.Firmware.Formats.Arsc.ArscParser.IsArsc(header)),
 
         new(EditorOpenMode.Firmware, static (path, header, detection, _) =>
             header is not null && header.Length > 0 && string.IsNullOrEmpty(Path.GetExtension(path))
@@ -695,7 +693,7 @@ internal static class DocumentOpenRegistry
             return EditorOpenMode.Firmware;
         }
 
-        if (UotanStudio.Firmware.Archive.Browsing.ArchiveBrowser.SupportsPath(path))
+        if (UotanStudio.Firmware.Formats.Cpio.ArchiveBrowser.SupportsPath(path))
         {
             return EditorOpenMode.FileSystem;
         }

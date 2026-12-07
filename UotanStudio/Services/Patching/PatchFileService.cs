@@ -1,6 +1,6 @@
 using System.IO.Enumeration;
 using System.Text;
-using UotanStudio.Firmware.Patching;
+using UotanStudio.Firmware.Shared.Patching;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Services.Patching;

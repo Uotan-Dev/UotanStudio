@@ -1,5 +1,5 @@
 using UotanStudio.Compress.Codecs.Deflate;
-using UotanStudio.Firmware.OtaDelta.Diff;
+using UotanStudio.Firmware.Formats.Diff;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -32,7 +32,7 @@ public class PuffDiffUpstreamTests
     {
         var patch = Convert.FromHexString("505546310000000C080112061881808080011A00");
         var before = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Throws<UotanStudio.Firmware.OtaDelta.Payload.PayloadException>(() => PuffDiffApplier.Apply(patch, Array.Empty<byte>()));
+        Assert.Throws<UotanStudio.Firmware.Formats.Payload.PayloadException>(() => PuffDiffApplier.Apply(patch, Array.Empty<byte>()));
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1024 * 1024);
     }
     private const string Old = "1122636462666105003303006304004455";

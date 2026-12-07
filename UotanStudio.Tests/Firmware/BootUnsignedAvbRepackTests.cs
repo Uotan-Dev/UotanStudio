@@ -1,8 +1,8 @@
 using UotanStudio.Core.Repacking;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
-using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Firmware.BootSecurity.BootImage.Models;
-using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
+using UotanStudio.Firmware.Formats.Avb.Signing;
+using UotanStudio.Firmware.Formats.BootImage;
+using UotanStudio.Firmware.Formats.BootImage.Models;
+using UotanStudio.Firmware.Formats.BootImage.Parser;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -43,7 +43,7 @@ public sealed class BootUnsignedAvbRepackTests : IDisposable
 
         Assert.True(result.Success, result.Summary);
         Assert.True(File.Exists(output));
-        Assert.Null(UotanStudio.Firmware.BootSecurity.Avb.AvbFooter.TryReadFile(output));
+        Assert.Null(UotanStudio.Firmware.Formats.Avb.AvbFooter.TryReadFile(output));
         using var parser = new BootImageParser();
         parser.ParseFile(output);
         Assert.Equal(BootImageVersion.V4, parser.Header.HeaderVersion);

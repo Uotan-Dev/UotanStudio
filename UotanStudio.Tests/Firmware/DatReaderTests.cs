@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
+using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

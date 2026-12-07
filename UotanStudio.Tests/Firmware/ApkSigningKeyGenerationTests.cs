@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using UotanStudio.Firmware.AndroidMeta.Apk;
+using UotanStudio.Firmware.Formats.Apk;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

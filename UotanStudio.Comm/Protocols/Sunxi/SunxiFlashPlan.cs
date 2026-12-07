@@ -1,7 +1,7 @@
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
+using UotanStudio.Firmware.Formats.AllwinnerCardImage;
+using UotanStudio.Firmware.Formats.AllwinnerImageWty;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 
 namespace UotanStudio.Comm.Protocols.Sunxi;
 

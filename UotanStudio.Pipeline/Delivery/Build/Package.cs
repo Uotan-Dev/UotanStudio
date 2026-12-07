@@ -7,11 +7,11 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core.Streams;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.OtaDelta.CareMap;
-using UotanStudio.Firmware.OtaDelta.Dat;
-using UotanStudio.Firmware.OtaDelta.Diff;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.CareMap;
+using UotanStudio.Firmware.Formats.Dat;
+using UotanStudio.Firmware.Formats.Diff;
+using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
 

@@ -1,5 +1,5 @@
 using Avalonia;
-using UotanStudio.Firmware.BootSecurity.Workflow;
+using UotanStudio.Firmware.Formats.BootWorkflow;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;
 

@@ -14,8 +14,8 @@ internal sealed class UsbDeviceProbeHint
 
     /// <summary>
     /// Gets the OS device path (a WinUSB interface path, Linux <c>/dev/bus/usb/BBB/DDD</c>, or the
-    /// libusb <c>Bus X Device Y</c> form), when the source reports one.
-    /// <para>获取操作系统设备路径（WinUSB 接口路径、Linux 的 <c>/dev/bus/usb/BBB/DDD</c>，或 libusb 的
+    /// IOKit <c>Bus X Device Y</c> form), when the source reports one.
+    /// <para>获取操作系统设备路径（WinUSB 接口路径、Linux 的 <c>/dev/bus/usb/BBB/DDD</c>，或 IOKit 的
     /// <c>Bus X Device Y</c> 形式）；来源上报时才有值。</para>
     /// </summary>
     public string? DevicePath { get; init; }

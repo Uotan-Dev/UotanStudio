@@ -146,8 +146,8 @@ public sealed class UsbTransferEvent
     /// Gets or sets native error code if available.
     /// <para>获取或设置原生错误码（若可用）。</para>
     /// </summary>
-    /// <value>The raw backend error code (Win32 / libusb) associated with the outcome, or <see langword="null"/> when the backend reported none.
-    /// <para>与结果相关的原始后端错误码（Win32 / libusb）；后端未上报时为 <see langword="null"/>。</para></value>
+    /// <value>The raw backend error code (Win32 / trusty IOReturn) associated with the outcome, or <see langword="null"/> when the backend reported none.
+    /// <para>与结果相关的原始后端错误码（Win32 / IOReturn）；后端未上报时为 <see langword="null"/>。</para></value>
     public int? NativeErrorCode { get; set; }
 
     /// <summary>

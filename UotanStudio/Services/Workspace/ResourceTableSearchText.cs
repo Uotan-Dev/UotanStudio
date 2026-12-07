@@ -1,5 +1,5 @@
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Arsc;
+using UotanStudio.Firmware.Formats.Arsc;
 
 namespace UotanStudio.Services.Workspace;
 

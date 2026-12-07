@@ -4,7 +4,7 @@ using UotanStudio.Core.Streams;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Fat;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Services.Flash;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

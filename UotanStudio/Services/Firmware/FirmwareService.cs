@@ -6,24 +6,25 @@ using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.Rebuilding;
-using UotanStudio.Firmware.AndroidMeta.Apk;
 using UotanStudio.Firmware.Application.Equivalence;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
-using UotanStudio.Firmware.BootSecurity.Avb.Verification;
-using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Firmware.BootSecurity.BootImage.Components;
-using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
-using UotanStudio.Firmware.BootSecurity.Patcher;
-using UotanStudio.Firmware.HarmonyMeta.Hap;
-using UotanStudio.Firmware.OtaDelta.Dat;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.VendorFirmware.Oppo;
-using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Avb.Signing;
+using UotanStudio.Firmware.Formats.Avb.Verification;
+using UotanStudio.Firmware.Formats.BootImage;
+using UotanStudio.Firmware.Formats.BootImage.Components;
+using UotanStudio.Firmware.Formats.BootImage.Parser;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Formats.Dat;
+using UotanStudio.Firmware.Formats.Hap;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Oppo;
+using UotanStudio.Firmware.Formats.Oppo.Models;
+using UotanStudio.Firmware.Formats.Patcher;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Services.Firmware;
@@ -486,13 +487,13 @@ public sealed class FirmwareService
             {
                 using var keyMaterial = ApkSignerKeyMaterial.Load(
                     keyPath, keyPassword, certPath, certPassword);
-                var options = new UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSigningOptions
+                var options = new UotanStudio.Firmware.Formats.Apk.Signing.ApkSigningOptions
                 {
                     EnableV1 = enableV1,
                     EnableV2 = enableV2,
                     EnableV3 = enableV3,
                 };
-                UotanStudio.Firmware.AndroidMeta.Apk.Signing.ApkSigner.Sign(
+                UotanStudio.Firmware.Formats.Apk.Signing.ApkSigner.Sign(
                     inputApk, outputApk, keyMaterial, options, cancellationToken);
 
                 List<string> schemes = [];
@@ -896,7 +897,7 @@ public sealed class FirmwareService
     }
 
     private static void WriteRamdiskArchive(string directory, string name, byte[] ramdisk,
-        UotanStudio.Firmware.BootSecurity.BootImage.Models.CompressionType compression)
+        UotanStudio.Firmware.Formats.BootImage.Models.CompressionType compression)
     {
         if (ramdisk.Length == 0)
         {

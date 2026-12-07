@@ -3,7 +3,7 @@ using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Pac;
+using UotanStudio.Firmware.Formats.Pac;
 using UotanStudio.Hash.Crc16Arc;
 using Xunit;
 

@@ -1,5 +1,5 @@
 using System.Globalization;
-using UotanStudio.Firmware.Patching;
+using UotanStudio.Firmware.Shared.Patching;
 using UotanStudio.Services.Patching;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Registry;

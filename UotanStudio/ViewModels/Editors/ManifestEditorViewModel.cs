@@ -3,8 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.AndroidMeta.AXml;
-using UotanStudio.Firmware.AndroidMeta.Resources;
+using UotanStudio.Firmware.Formats.AXml;
+using UotanStudio.Firmware.Shared.AndroidMeta;
 using UotanStudio.Services;
 using UotanStudio.Services.Workspace;
 

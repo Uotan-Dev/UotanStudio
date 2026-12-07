@@ -25,20 +25,20 @@ public static class FirmwareFormatRegistry
                 return;
             }
 
-            Register(new Archive.CpioFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Cpio.CpioFormatHandler());
             Register(new CompressFormatHandler());
 
-            Register(new OtaDelta.Payload.PayloadFormatHandler());
-            Register(new OtaDelta.Dat.DatFormatHandler());
-            Register(new OtaDelta.Diff.DiffFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Payload.PayloadFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Dat.DatFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Diff.DiffFormatHandler());
 
-            Register(new BlockImage.Lp.LpFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Lp.LpFormatHandler());
 
-            var sparseHandler = new BlockImage.Sparse.SparseFormatHandler();
+            var sparseHandler = new UotanStudio.Firmware.Formats.Sparse.SparseFormatHandler();
             Register(sparseHandler);
             Core.Bridges.SparseContainerBridgeAccess.Register(sparseHandler);
-            Register(new VendorFirmware.Allwinner.CardImage.SunxiCardImageFormatHandler());
-            Register(new BlockImage.Gpt.GptFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.AllwinnerCardImage.SunxiCardImageFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Gpt.GptFormatHandler());
             Core.Bridges.SparsePreservationAccess.Register(FileSystem.Rebuilding.FileSystemSparsePreservation.Instance);
             Register(new FileSystem.Ext4.Ext4FormatHandler());
             Register(new FileSystem.Erofs.ErofsFormatHandler());
@@ -48,37 +48,37 @@ public static class FirmwareFormatRegistry
             Register(new FileSystem.Fat.FatFormatHandler());
             Register(new FileSystem.Fat.ExFatFormatHandler());
 
-            Register(new BootSecurity.Avb.AvbFormatHandler());
-            Register(new BootSecurity.LogoPartition.LogoPartitionFormatHandler());
-            Register(new BootSecurity.BootImage.BootImageFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Avb.AvbFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.LogoPartition.LogoPartitionFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.BootImage.BootImageFormatHandler());
 
-            Register(new AndroidMeta.Dex.DexFormatHandler());
-            Register(new AndroidMeta.AXml.AXmlFormatHandler());
-            Register(new AndroidMeta.Arsc.ArscFormatHandler());
-            Register(new AndroidMeta.Apk.ApkFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Dex.DexFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.AXml.AXmlFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Arsc.ArscFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Apk.ApkFormatHandler());
 
-            Register(new DeviceTree.Dt.DtFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.DeviceTree.DtFormatHandler());
 
-            Register(new VendorFirmware.NTPi.NtpiFormatHandler());
-            Register(new VendorFirmware.Nb0.Nb0FormatHandler());
-            Register(new VendorFirmware.Oppo.OppoFormatHandler());
-            Register(new VendorFirmware.OnePlusOps.OnePlusOpsFormatHandler());
-            Register(new VendorFirmware.Pac.PacFormatHandler());
-            Register(new VendorFirmware.Dz.DzFormatHandler());
-            Register(new VendorFirmware.HarmonyOS.HarmonyUpdateBinFormatHandler());
-            Register(new VendorFirmware.UpdateApp.UpdateAppFormatHandler());
-            Register(new VendorFirmware.Rockchip.RockchipFormatHandler());
-            Register(new VendorFirmware.Rockchip.RockchipLoaderFormatHandler());
-            Register(new VendorFirmware.Amlogic.AmlogicFormatHandler());
-            Register(new VendorFirmware.SonyFtf.SonyFtfFormatHandler());
-            Register(new VendorFirmware.SonySin.SonySinFormatHandler());
-            Register(new VendorFirmware.Meizu.Mpk.MpkFormatHandler());
-            Register(new VendorFirmware.Lenovo.Qsb.QsbFormatHandler());
-            Register(new VendorFirmware.Coolpad.Cpb.CpbFormatHandler());
-            Register(new VendorFirmware.Allwinner.ImageWty.AllwinnerImageWtyFormatHandler());
-            Register(new VendorFirmware.MediaTek.MtkFormatHandler());
-            Register(new VendorFirmware.Oppo.OppoSplashFormatHandler());
-            Register(new VendorFirmware.Htc.Ruu.RuuFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.NTPi.NtpiFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Nb0.Nb0FormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Oppo.OppoFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.OnePlusOps.OnePlusOpsFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Pac.PacFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Dz.DzFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.UpdateApp.UpdateAppFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Rockchip.RockchipFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Rockchip.RockchipLoaderFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Amlogic.AmlogicFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.SonyFtf.SonyFtfFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.SonySin.SonySinFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Mpk.MpkFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Qsb.QsbFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Cpb.CpbFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.AllwinnerImageWty.AllwinnerImageWtyFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Mtk.MtkFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Oppo.OppoSplashFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Ruu.RuuFormatHandler());
 
             IsRegistered = true;
         }

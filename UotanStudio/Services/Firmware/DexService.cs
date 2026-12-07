@@ -1,10 +1,10 @@
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
-using UotanStudio.Firmware.AndroidMeta.Dex;
-using UotanStudio.Firmware.AndroidMeta.Dex.Decompile;
-using UotanStudio.Firmware.AndroidMeta.Dex.Obfuscation;
-using UotanStudio.Firmware.AndroidMeta.Dex.Smali;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Apk.Signing;
+using UotanStudio.Firmware.Formats.Dex;
+using UotanStudio.Firmware.Formats.Dex.Decompile;
+using UotanStudio.Firmware.Formats.Dex.Obfuscation;
+using UotanStudio.Firmware.Formats.Dex.Smali;
 
 namespace UotanStudio.Services.Firmware;
 

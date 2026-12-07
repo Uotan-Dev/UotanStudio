@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.DataProviders;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.DataProviders;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -492,7 +492,7 @@ public class SparseRoundTripTests
 
         foreach (var model in new[]
         {
-            UotanStudio.Firmware.BlockImage.Sparse.IO.SparseReader.FromImageFile(sparsePath),
+            UotanStudio.Firmware.Formats.Sparse.IO.SparseReader.FromImageFile(sparsePath),
             SparseImageConverter.BuildSparseModelFromRawFile(rawPath, BlockSize, TestContext.Current.CancellationToken)
         })
         {

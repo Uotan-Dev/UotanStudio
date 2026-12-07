@@ -2,12 +2,12 @@ using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Editing;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Firmware.BootSecurity.BootImage.Formats;
-using UotanStudio.Firmware.BootSecurity.BootImage.Models;
+using UotanStudio.Firmware.Formats.BootImage;
+using UotanStudio.Firmware.Formats.BootImage.Formats;
+using UotanStudio.Firmware.Formats.BootImage.Models;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Shared.Archive;
+using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

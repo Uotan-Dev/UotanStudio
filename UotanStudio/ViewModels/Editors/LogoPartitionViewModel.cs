@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Core.Magic;
-using UotanStudio.Firmware.BootSecurity.LogoPartition;
+using UotanStudio.Firmware.Formats.LogoPartition;
 using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.UiAbstractions;

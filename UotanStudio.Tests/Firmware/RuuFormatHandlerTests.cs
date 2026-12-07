@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Htc.Ruu;
+using UotanStudio.Firmware.Formats.Ruu;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

@@ -3,12 +3,12 @@ using System.Text;
 using System.Text.Json;
 using System.Xml;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.Executable;
-using UotanStudio.Firmware.Executable.Elf;
-using UotanStudio.Firmware.Patching;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Elf;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.Models;
+using UotanStudio.Firmware.Shared.Executable;
+using UotanStudio.Firmware.Shared.Patching;
 
 namespace UotanStudio.Firmware.Application.Formats;
 

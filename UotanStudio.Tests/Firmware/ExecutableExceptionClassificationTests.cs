@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Executable;
-using UotanStudio.Firmware.Executable.Qualcomm;
+using UotanStudio.Firmware.Formats.Qualcomm;
+using UotanStudio.Firmware.Shared.Executable;
 using UotanStudio.Hash.Digests;
 using Xunit;
 

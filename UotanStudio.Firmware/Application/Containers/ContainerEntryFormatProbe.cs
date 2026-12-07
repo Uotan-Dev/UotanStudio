@@ -171,7 +171,7 @@ public static class ContainerEntryFormatProbe
         if (header.Length >= 4)
         {
             var magic32 = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header);
-            if (magic32 == BlockImage.Sparse.SparseFormat.SparseHeaderMagic)
+            if (magic32 == UotanStudio.Firmware.Formats.Sparse.SparseFormat.SparseHeaderMagic)
             {
                 return "sparse";
             }

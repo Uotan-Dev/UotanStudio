@@ -1,7 +1,7 @@
 using System.Text;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Builder;
 
 namespace UotanStudio.Pipeline.Delivery;
 

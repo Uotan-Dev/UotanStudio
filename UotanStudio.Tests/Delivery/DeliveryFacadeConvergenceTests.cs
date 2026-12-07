@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Google.Protobuf;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.Keys;
 using Xunit;

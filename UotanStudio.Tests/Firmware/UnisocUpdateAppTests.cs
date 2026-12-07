@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.UpdateApp;
+using UotanStudio.Firmware.Formats.UpdateApp;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

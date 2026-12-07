@@ -1,6 +1,6 @@
 using System.IO.Compression;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.AndroidMeta.Dex;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Dex;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

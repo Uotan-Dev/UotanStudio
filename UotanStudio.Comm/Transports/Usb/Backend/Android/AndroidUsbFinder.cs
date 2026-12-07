@@ -1,5 +1,5 @@
-using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;

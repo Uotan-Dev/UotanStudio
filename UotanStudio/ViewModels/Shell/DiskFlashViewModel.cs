@@ -7,7 +7,7 @@ using UotanStudio.DD;
 using UotanStudio.DD.Drives;
 using UotanStudio.DD.Images;
 using UotanStudio.DD.Writing;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
+using UotanStudio.Firmware.Formats.AllwinnerCardImage;
 using UotanStudio.Services;
 using UotanStudio.Services.Flash;
 using UotanStudio.UiAbstractions;

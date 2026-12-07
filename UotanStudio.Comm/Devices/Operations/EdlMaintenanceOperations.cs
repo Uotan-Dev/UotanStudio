@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 
 namespace UotanStudio.Comm.Devices.Operations;
 

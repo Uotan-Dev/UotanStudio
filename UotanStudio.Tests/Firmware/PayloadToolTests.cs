@@ -1,6 +1,6 @@
 using UotanStudio.Compress.Zip;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.Builder;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

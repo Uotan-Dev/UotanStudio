@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

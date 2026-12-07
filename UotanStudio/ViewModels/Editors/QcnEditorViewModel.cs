@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.Radio.Qcn;
+using UotanStudio.Firmware.Formats.Qcn;
 
 namespace UotanStudio.ViewModels.Editors;
 

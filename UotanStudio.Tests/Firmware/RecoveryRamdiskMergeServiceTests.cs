@@ -1,11 +1,12 @@
 using UotanStudio.Compress;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Firmware.BootSecurity.BootImage.Components;
-using UotanStudio.Firmware.BootSecurity.BootImage.Models;
-using UotanStudio.Firmware.BootSecurity.BootImage.Parser;
-using UotanStudio.Firmware.BootSecurity.Workflow;
+using UotanStudio.Firmware.Formats.BootImage;
+using UotanStudio.Firmware.Formats.BootImage.Components;
+using UotanStudio.Firmware.Formats.BootImage.Models;
+using UotanStudio.Firmware.Formats.BootImage.Parser;
+using UotanStudio.Firmware.Formats.BootWorkflow;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Shared.Archive;
+using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

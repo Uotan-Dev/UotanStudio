@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.OtaDelta.Payload;
+using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

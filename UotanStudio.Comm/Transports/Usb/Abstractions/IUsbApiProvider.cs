@@ -3,9 +3,9 @@ namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 /// <summary>
 /// Provides a complete USB backend contract: discovery, session enumeration, and capabilities.
 /// <para>提供完整的 USB 后端契约：发现、会话枚举和能力描述。</para>
-/// Implementations back a specific USB API (WinUSB, libusb, native) and
+/// Implementations back a specific USB API (WinUSB, usbfs, IOKit and the mobile USB Manager) and
 /// expose both metadata-only discovery and full session opening through this single contract.
-/// <para>实现类支撑特定 USB API（WinUSB、libusb、原生），
+/// <para>实现类支撑特定 USB API（WinUSB、usbfs、IOKit 与移动 USB Manager），
 /// 通过单一契约暴露仅元数据发现与会话打开能力。</para>
 /// </summary>
 internal interface IUsbApiProvider

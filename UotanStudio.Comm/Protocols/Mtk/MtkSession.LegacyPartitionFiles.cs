@@ -1,5 +1,5 @@
 using UotanStudio.Comm.Protocols.Common;
-using UotanStudio.Firmware.BlockImage;
+using UotanStudio.Firmware.Formats.PartitionTable;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 

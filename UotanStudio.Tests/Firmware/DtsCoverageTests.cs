@@ -1,5 +1,5 @@
 using System.Text;
-using UotanStudio.Firmware.DeviceTree.Dt;
+using UotanStudio.Firmware.Formats.DeviceTree;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

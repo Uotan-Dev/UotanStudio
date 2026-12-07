@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.BlockImage;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.BlockImage.MediaTek;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.MtkBootRom;
+using UotanStudio.Firmware.Formats.PartitionTable;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 

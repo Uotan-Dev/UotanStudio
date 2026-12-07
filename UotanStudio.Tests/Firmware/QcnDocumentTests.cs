@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.Radio.Qcn;
+using UotanStudio.Firmware.Formats.Qcn;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Comm.Protocols.Unisoc;
-using UotanStudio.Firmware.VendorFirmware.Pac;
+using UotanStudio.Firmware.Formats.Pac;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Ui;

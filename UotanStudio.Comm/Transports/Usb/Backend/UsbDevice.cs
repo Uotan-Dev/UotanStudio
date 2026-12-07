@@ -138,8 +138,8 @@ internal abstract partial class UsbDevice : IDisposable
     /// <para>获取或设置后端对最近一次句柄创建被拒绝给出的原文；后端未记录原生细节时为 <see langword="null"/>。
     /// 开启器据此上报真实原因，而不是猜测。</para>
     /// </summary>
-    /// <value>Short text such as <c>kIOReturnExclusiveAccess (0xE00002E5)</c> or a libusb error name.
-    /// <para>例如 <c>kIOReturnExclusiveAccess (0xE00002E5)</c> 或 libusb 错误名。</para></value>
+    /// <value>Short text such as <c>kIOReturnExclusiveAccess (0xE00002E5)</c> or an <c>IOReturn</c> name.
+    /// <para>例如 <c>kIOReturnExclusiveAccess (0xE00002E5)</c> 或 <c>IOReturn</c> 错误名。</para></value>
     internal string? OpenFailureDetail { get; set; }
 
     /// <summary>
@@ -175,7 +175,7 @@ internal abstract partial class UsbDevice : IDisposable
     protected abstract UsbChunkResult WriteChunk(IntPtr buffer, int length, int timeoutMs);
 
     /// <summary>Asynchronously performs a single chunked bulk read.
-    /// <para>异步执行单次分块批量读取。</para>Backends with a native asynchronous transfer path (WinUSB overlapped, Linux usbfs URBs, libusb transfers) override this to avoid blocking a thread-pool thread; the default implementation runs <see cref="ReadChunk"/> on the thread pool.<para>具有原生异步传输路径的后端（WinUSB 重叠 I/O、Linux usbfs URB、libusb 传输） 覆盖此方法以避免阻塞线程池线程；默认实现在线程池上运行 <see cref="ReadChunk"/>。</para></summary>
+    /// <para>异步执行单次分块批量读取。</para>Backends with a native asynchronous transfer path (WinUSB overlapped, Linux usbfs URBs, mobile USB Manager descriptors) override this to avoid blocking a thread-pool thread; the default implementation runs <see cref="ReadChunk"/> on the thread pool.<para>具有原生异步传输路径的后端（WinUSB 重叠 I/O、Linux usbfs URB、移动 USB Manager 描述符） 覆盖此方法以避免阻塞线程池线程；默认实现在线程池上运行 <see cref="ReadChunk"/>。</para></summary>
     /// <param name="buffer">The pinned destination buffer pointer.<para>已固定的目标缓冲区指针。</para></param>
     /// <param name="length">The number of bytes to read.<para>要读取的字节数。</para></param>
     /// <param name="timeoutMs">The timeout in milliseconds.<para>超时时间（毫秒）。</para></param>
@@ -434,5 +434,11 @@ internal enum UsbDeviceType
     /// Android USB Host backend (android.hardware.usb).
     /// <para>Android USB Host 后端（android.hardware.usb）。</para>
     /// </summary>
-    Android = 6
+    Android = 6,
+
+    /// <summary>
+    /// HarmonyOS USB backend through the USB Manager service.
+    /// <para>鸿蒙 USB 后端（经 USB Manager 服务）。</para>
+    /// </summary>
+    Harmony = 7
 }

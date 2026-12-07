@@ -3,9 +3,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Core.Streams;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.OtaDelta.Payload.Builder;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Payload.Builder;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Pipeline.Delivery;

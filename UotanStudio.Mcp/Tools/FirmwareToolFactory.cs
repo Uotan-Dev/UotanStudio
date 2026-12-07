@@ -4,8 +4,8 @@ using ModelContextProtocol.Server;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Mcp.Tools;
 

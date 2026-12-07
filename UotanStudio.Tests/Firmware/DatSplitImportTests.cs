@@ -1,7 +1,7 @@
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

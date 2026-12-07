@@ -46,8 +46,8 @@ public sealed class InstallDirectoryBoundaryTests
         "UotanStudio.Mcp/McpServerConfig.cs",
         "UotanStudio.Comm/Protocols/Hdc/HdcServerRemoteCommand.cs",
         "UotanStudio/ViewModels/Workspace/TerminalViewModel.cs",
-        "UotanStudio.Firmware/OtaDelta/Payload/PayloadExtractor.cs",
-        "UotanStudio.Firmware/VendorFirmware/NTPi/NtpiWriter.cs",
+        "UotanStudio.Firmware/Formats/Payload/PayloadExtractor.cs",
+        "UotanStudio.Firmware/Formats/NTPi/NtpiWriter.cs",
         "UotanStudio.Firmware.MagicGen/Program.cs",
     ];
 

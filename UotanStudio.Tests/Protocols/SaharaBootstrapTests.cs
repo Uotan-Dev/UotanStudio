@@ -84,7 +84,7 @@ public sealed class SaharaBootstrapTests
             Assert.Equal(SaharaMode.ImageTxPending, mode);
             Assert.True(transport.ReadRequestLengths[0] >= 2 * HelloPacketBytes,
                 "a request narrower than the queued burst makes the host controller abort the read as a babble, " +
-                "which libusb raises as Error.Overflow and the flash dies before the handshake starts");
+                "which the host raises as Error.Overflow and the flash dies before the handshake starts");
         }
         finally
         {

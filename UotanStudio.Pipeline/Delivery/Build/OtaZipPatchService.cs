@@ -4,7 +4,7 @@ using System.Text;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
-using UotanStudio.Firmware.OtaDelta.Payload;
+using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Pipeline.Delivery;

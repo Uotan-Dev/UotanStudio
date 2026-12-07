@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

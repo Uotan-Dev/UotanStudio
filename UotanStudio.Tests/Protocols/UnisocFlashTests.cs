@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Comm.Protocols.Unisoc;
-using UotanStudio.Firmware.VendorFirmware.Pac;
+using UotanStudio.Firmware.Formats.Pac;
 using UotanStudio.Hash.Crc16Arc;
 using UotanStudio.ViewModels.Flash;
 using Xunit;

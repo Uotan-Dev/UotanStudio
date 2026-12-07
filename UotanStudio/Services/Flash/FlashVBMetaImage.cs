@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
+using UotanStudio.Firmware.Formats.Avb.Signing;
 
 namespace UotanStudio.Services.Flash;
 

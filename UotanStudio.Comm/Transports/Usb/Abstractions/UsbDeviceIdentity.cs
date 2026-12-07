@@ -55,7 +55,7 @@ internal static class UsbDeviceIdentity
     /// 逐字节相同的键在检查任何分段之前由序数相等短路接受，这正是既不报序列号也不报路径
     /// 的后端仍可用的原因。</para>
     /// Residual risk: device paths are recycled by the operating system — Linux usbfs uses
-    /// <c>/dev/bus/usb/BBB/DDD</c> and libusb uses <c>Bus X Device Y: VVVV:PPPP</c>, both of
+    /// <c>/dev/bus/usb/BBB/DDD</c> and macOS IOKit uses <c>Bus X Device Y: VVVV:PPPP</c>, both of
     /// which the kernel reassigns after an unplug/replug or re-enumeration. While the serial
     /// is absent this matcher therefore cannot distinguish "same device" from "a different
     /// device now sitting on the recycled path"; the risk is inherent to path-based matching
@@ -65,7 +65,7 @@ internal static class UsbDeviceIdentity
     /// enumeration order), which lives in the device-discovery layer above this transport
     /// abstraction and so is deliberately not referenced here.
     /// <para>残留风险：设备路径会被操作系统回收复用——Linux usbfs 使用
-    /// <c>/dev/bus/usb/BBB/DDD</c>，libusb 使用 <c>Bus X Device Y: VVVV:PPPP</c>，
+    /// <c>/dev/bus/usb/BBB/DDD</c>，macOS IOKit 使用 <c>Bus X Device Y: VVVV:PPPP</c>，
     /// 两者在拔插或重新枚举后都会被内核重新分配。因此序列号缺失时本匹配器无法区分
     /// "同一台设备"与"另一台设备恰好占用了被回收的路径"；该风险源自基于路径的匹配本身，
     /// 并非由接受空序列号引入，但空序列号移除了唯一可作佐证的段。彻底解法是用最优证据
@@ -164,8 +164,8 @@ internal static class UsbDeviceIdentity
     }
 
     /// <summary>
-    /// Builds a backend-independent physical identity key so the same physical device deduplicates across native and libusb backends. Based on VID/PID, interface class, subclass and serial; the interface protocol is excluded so a mode change reports as metadata changed, not remove and add.
-    /// <para>构建与后端无关的物理标识键，使同一物理设备在 native 与 libusb 后端之间去重。依据 VID/PID、接口 class/subclass 与序列号；排除接口 PROTOCOL，使模式变化报告为元数据变更而非删除加新增。</para>
+    /// Builds a backend-independent physical identity key so the same physical device deduplicates across every native backend. Based on VID/PID, interface class, subclass and serial; the interface protocol is excluded so a mode change reports as metadata changed, not remove and add.
+    /// <para>构建与后端无关的物理标识键，使同一物理设备在所有原生后端之间去重。依据 VID/PID、接口 class/subclass 与序列号；排除接口 PROTOCOL，使模式变化报告为元数据变更而非删除加新增。</para>
     /// </summary>
     /// <param name="info">The device metadata. <para>设备元数据。</para></param>
     /// <returns>A backend-independent physical identity string. <para>与后端无关的物理标识字符串。</para></returns>

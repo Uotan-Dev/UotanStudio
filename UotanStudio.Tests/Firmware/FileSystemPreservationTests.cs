@@ -11,7 +11,7 @@ using UotanStudio.FileSystem.Extraction;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Sparse;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -177,7 +177,7 @@ public sealed class FileSystemPreservationTests : IDisposable
             xattrEdits: [new("/data", "user.patch", [0, 255, 128], true)]));
         using (var image = File.OpenRead(output))
         {
-            Assert.Equal(new byte[] { 0, 255, 128 }, UotanStudio.Firmware.Patching.ImageAttributeReader.ReadXattr(
+            Assert.Equal(new byte[] { 0, 255, 128 }, UotanStudio.Firmware.Shared.Patching.ImageAttributeReader.ReadXattr(
                 image, format, "/data", "user.patch", Token));
         }
         var secondTree = Path.Combine(_root, "second");
@@ -186,7 +186,7 @@ public sealed class FileSystemPreservationTests : IDisposable
         Assert.True(FileSystemPreservation.TryRestore(secondTree, removed, format, Token,
             xattrEdits: [new("/data", "user.patch", null, true, [0, 255, 128])]));
         using var result = File.OpenRead(removed);
-        Assert.Null(UotanStudio.Firmware.Patching.ImageAttributeReader.ReadXattr(result, format, "/data", "user.patch", Token));
+        Assert.Null(UotanStudio.Firmware.Shared.Patching.ImageAttributeReader.ReadXattr(result, format, "/data", "user.patch", Token));
         Assert.Equal("original-content", ReadImageFile(format, removed, "data"));
     }
 

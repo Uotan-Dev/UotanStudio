@@ -11,8 +11,8 @@ using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.BlockImage.Sparse;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 using Xunit;
 using F2fsFormatHandler = UotanStudio.FileSystem.F2fs.F2fsFormatHandler;
 

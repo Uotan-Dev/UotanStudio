@@ -1,8 +1,9 @@
 using System.Buffers.Binary;
 using UotanStudio.Comm.Protocols.Mtk;
-using UotanStudio.Firmware.BlockImage;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.BlockImage.MediaTek;
+using UotanStudio.Firmware.Formats;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.MtkBootRom;
+using UotanStudio.Firmware.Formats.PartitionTable;
 using Xunit;
 
 namespace UotanStudio.Tests.Protocols;

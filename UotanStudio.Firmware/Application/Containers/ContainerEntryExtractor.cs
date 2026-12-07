@@ -2,7 +2,7 @@ using System.Buffers;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.BlockImage.Lp;
+using UotanStudio.Firmware.Formats.Lp;
 
 namespace UotanStudio.Firmware.Application.Containers;
 
@@ -162,7 +162,7 @@ public static class ContainerEntryExtractor
         IProgress<double>? progress, IProgress<(long Processed, long Total)>? byteProgress = null)
     {
         var outputDir = outputDirectory;
-        await OtaDelta.Payload.PayloadParser.ExtractAsync(
+        await global::UotanStudio.Firmware.Formats.Payload.PayloadParser.ExtractAsync(
             containerPath, [.. partitionNames], outputDir, cancellationToken, byteProgress: new CallbackProgress<(long Processed, long Total)>(sample =>
             {
                 progress?.Report(sample.Total > 0 ? sample.Processed * 100.0 / sample.Total : 0);
@@ -206,7 +206,7 @@ public static class ContainerEntryExtractor
         using (var stream = new FileStream(containerPath, FileMode.Open, FileAccess.Read, FileShare.Read,
             64 * 1024, FileOptions.SequentialScan))
         {
-            var package = VendorFirmware.HarmonyOS.HarmonyUpdateBinReader.Read(stream, stream.Length,
+            var package = global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinReader.Read(stream, stream.Length,
                 cancellationToken);
             var selected = package.Components
                 .Where(component => names.Contains(component.Name) || names.Contains(component.OutputName))
@@ -233,7 +233,7 @@ public static class ContainerEntryExtractor
                 ? null
                 : new UpdateBinProgress(progress, byteProgress, totalBytes)
         };
-        var unpacked = await new VendorFirmware.HarmonyOS.HarmonyUpdateBinFormatHandler()
+        var unpacked = await new global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinFormatHandler()
             .UnpackComponentsAsync(containerPath, outputDirectory, options, cancellationToken).ConfigureAwait(false);
         if (!unpacked.Success)
         {
@@ -447,8 +447,8 @@ public static class ContainerEntryExtractor
 
         var requested = new HashSet<string>(selectedNames.Select(name => name["update.bin/".Length..]),
             StringComparer.OrdinalIgnoreCase);
-        using var source = new VendorFirmware.HarmonyOS.ForwardSeekableStream(entry.Open(), entry.Length);
-        var package = VendorFirmware.HarmonyOS.HarmonyUpdateBinReader.Read(source, entry.Length, cancellationToken);
+        using var source = new global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.ForwardSeekableStream(entry.Open(), entry.Length);
+        var package = global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinReader.Read(source, entry.Length, cancellationToken);
         var selected = package.Components.Where(component =>
             requested.Contains(component.Name) || requested.Contains(component.OutputName)).ToArray();
         if (selected.Length != requested.Count)

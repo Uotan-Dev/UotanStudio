@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.Avb;
+using UotanStudio.Firmware.Formats.Avb;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

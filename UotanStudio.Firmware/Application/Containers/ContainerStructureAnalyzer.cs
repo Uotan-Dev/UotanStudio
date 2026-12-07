@@ -1,8 +1,8 @@
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.VendorFirmware.HarmonyOS;
+using UotanStudio.Firmware.Formats.HarmonyUpdateBin;
+using UotanStudio.Firmware.Formats.Lp;
 
 namespace UotanStudio.Firmware.Application.Containers;
 
@@ -55,7 +55,7 @@ public static class ContainerStructureAnalyzer
                 return AnalyzePayload(filePath);
             }
 
-            if (new VendorFirmware.HarmonyOS.HarmonyUpdateBinFormatHandler().CanHandle(filePath))
+            if (new global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinFormatHandler().CanHandle(filePath))
             {
                 return AnalyzeUpdateBin(filePath);
             }
@@ -84,7 +84,7 @@ public static class ContainerStructureAnalyzer
     /// </summary>
     private static ContainerStructure AnalyzePayload(string filePath)
     {
-        var info = OtaDelta.Payload.PayloadParser.GetPartitionInfo(filePath);
+        var info = global::UotanStudio.Firmware.Formats.Payload.PayloadParser.GetPartitionInfo(filePath);
         var entries = info.Select(p => new ContainerEntry(p.Name, "payload", (long)p.SizeBytes, FromPayload: true))
             .ToList();
         return new ContainerStructure(ContainerKind.Payload, entries);
@@ -98,7 +98,7 @@ public static class ContainerStructureAnalyzer
     {
         using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             64 * 1024, FileOptions.SequentialScan);
-        var package = VendorFirmware.HarmonyOS.HarmonyUpdateBinReader.Read(stream, stream.Length);
+        var package = global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinReader.Read(stream, stream.Length);
         var entries = new List<ContainerEntry>(package.Components.Count);
         foreach (var component in package.Components)
         {
@@ -186,7 +186,7 @@ public static class ContainerStructureAnalyzer
 
         if (hasPayload)
         {
-            var info = OtaDelta.Payload.PayloadParser.GetPartitionInfo(filePath);
+            var info = global::UotanStudio.Firmware.Formats.Payload.PayloadParser.GetPartitionInfo(filePath);
             entries.AddRange(info.Select(p => new ContainerEntry(p.Name, "payload", (long)p.SizeBytes, FromPayload: true)
             { PayloadMemberPath = payloadMemberPath }));
         }
@@ -243,7 +243,7 @@ public static class ContainerStructureAnalyzer
             return ContainerStructure.Empty;
         }
 
-        if (handler is Archive.CpioFormatHandler archiveHandler)
+        if (handler is UotanStudio.Firmware.Formats.Cpio.CpioFormatHandler archiveHandler)
         {
             return AnalyzeArchive(filePath, archiveHandler);
         }
@@ -268,7 +268,7 @@ public static class ContainerStructureAnalyzer
     /// <param name="handler">The archive handler that accepted the file. <para>接受该文件的归档处理器。</para></param>
     /// <returns>A <see cref="ContainerKind.Vendor"/> structure, or an empty structure when nothing was listed.
     /// <para><see cref="ContainerKind.Vendor"/> 结构；未列出任何条目时为空结构。</para></returns>
-    private static ContainerStructure AnalyzeArchive(string filePath, Archive.CpioFormatHandler handler)
+    private static ContainerStructure AnalyzeArchive(string filePath, UotanStudio.Firmware.Formats.Cpio.CpioFormatHandler handler)
     {
         var metadata = handler.ReadMetadataAsync(filePath).GetAwaiter().GetResult();
         if (!metadata.Success || metadata.Entries.Count == 0 || metadata.Entries.Count > MaximumVendorEntries)
@@ -326,7 +326,7 @@ public static class ContainerStructureAnalyzer
     /// <param name="filePath">The archive path. <para>归档路径。</para></param>
     /// <param name="names">Entry names to probe. <para>待探测的条目名。</para></param>
     /// <returns>A map from entry name to the probed type label. <para>条目名到探测类型标签的映射。</para></returns>
-    private static Dictionary<string, string> ProbeArchiveEntries(Archive.CpioFormatHandler handler, string filePath, IReadOnlyList<string> names) =>
+    private static Dictionary<string, string> ProbeArchiveEntries(UotanStudio.Firmware.Formats.Cpio.CpioFormatHandler handler, string filePath, IReadOnlyList<string> names) =>
         handler.ProbeEntryFormats(filePath, [.. names]);
 
     /// <summary>

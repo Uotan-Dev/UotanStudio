@@ -1,6 +1,6 @@
 using System.Globalization;
-using UotanStudio.Firmware.BlockImage.Lp;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Lp;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 
 namespace UotanStudio.Pipeline.Delivery;
 

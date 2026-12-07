@@ -9,7 +9,7 @@ using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
 using UotanStudio.Comm.Protocols.Fastboot;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Messages;
 using UotanStudio.Services.Devices;
@@ -439,7 +439,7 @@ public sealed class FlashService : IFlashService
         ArgumentException.ThrowIfNullOrEmpty(imagePath);
         try
         {
-            var header = UotanStudio.Firmware.BlockImage.Sparse.IO.SparseReader.PeekHeader(imagePath);
+            var header = UotanStudio.Firmware.Formats.Sparse.IO.SparseReader.PeekHeader(imagePath);
             if (header.IsValid())
             {
                 return checked((long)header.TotalBlocks * header.BlockSize);
@@ -474,7 +474,7 @@ public sealed class FlashService : IFlashService
         {
             using var fs = File.OpenRead(path);
             Span<byte> header = stackalloc byte[4];
-            return fs.Read(header) == 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header) == UotanStudio.Firmware.BlockImage.Sparse.SparseFormat.SparseHeaderMagic;
+            return fs.Read(header) == 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header) == UotanStudio.Firmware.Formats.Sparse.SparseFormat.SparseHeaderMagic;
         }
 
         if (imageLength <= maxDownloadSize)
@@ -491,15 +491,15 @@ public sealed class FlashService : IFlashService
         }
 
         using var sparseFile = IsSparseImage(imagePath)
-            ? UotanStudio.Firmware.BlockImage.Sparse.IO.SparseReader.FromImageFile(imagePath)
-            : UotanStudio.Firmware.BlockImage.Sparse.SparseImageConverter.BuildSparseModelFromRawFile(imagePath, cancellationToken: ct);
+            ? UotanStudio.Firmware.Formats.Sparse.IO.SparseReader.FromImageFile(imagePath)
+            : UotanStudio.Firmware.Formats.Sparse.SparseImageConverter.BuildSparseModelFromRawFile(imagePath, cancellationToken: ct);
 
         Report(progress, partition, 4, FlashLogText.Get("Flash_Progress_SplittingSparse"));
         var totalChunks = 0;
         var totalBytes = 0L;
         var bytesDone = 0L;
         var chunkCount = 0;
-        UotanStudio.Firmware.BlockImage.Sparse.SparseImageConverter.ResparseModelToStreams(
+        UotanStudio.Firmware.Formats.Sparse.SparseImageConverter.ResparseModelToStreams(
             sparseFile, maxDownloadSize,
             (chunkStream, chunkLength) =>
             {

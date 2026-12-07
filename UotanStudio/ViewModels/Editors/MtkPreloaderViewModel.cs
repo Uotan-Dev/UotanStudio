@@ -2,7 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
-using UotanStudio.Firmware.VendorFirmware.MediaTek.Preloader;
+using UotanStudio.Firmware.Formats.MtkPreloader;
 using UotanStudio.Services;
 
 namespace UotanStudio.ViewModels.Editors;

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.BlockImage.Lp;
+using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

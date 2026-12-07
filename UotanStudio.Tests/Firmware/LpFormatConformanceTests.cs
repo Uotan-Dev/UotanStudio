@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.BlockImage.Lp;
+using UotanStudio.Firmware.Formats.Lp;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

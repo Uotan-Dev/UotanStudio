@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using UotanStudio.Comm.Diagnostics;
-using UotanStudio.Firmware.BlockImage.Sparse.DataProviders;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BlockImage.Sparse.Models;
+using UotanStudio.Firmware.Formats.Sparse.DataProviders;
+using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Firmware.Formats.Sparse.Models;
 
 namespace UotanStudio.Comm.Protocols.Bootrom;
 

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
+using UotanStudio.Firmware.Formats.AllwinnerImageWty;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

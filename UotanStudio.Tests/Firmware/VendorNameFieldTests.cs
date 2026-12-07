@@ -1,9 +1,9 @@
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.Dz;
-using UotanStudio.Firmware.VendorFirmware.Nb0;
-using UotanStudio.Firmware.VendorFirmware.Nb0.Models;
-using UotanStudio.Firmware.VendorFirmware.OnePlusOps;
-using UotanStudio.Firmware.VendorFirmware.UpdateApp;
+using UotanStudio.Firmware.Formats.Dz;
+using UotanStudio.Firmware.Formats.Nb0;
+using UotanStudio.Firmware.Formats.Nb0.Models;
+using UotanStudio.Firmware.Formats.OnePlusOps;
+using UotanStudio.Firmware.Formats.UpdateApp;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

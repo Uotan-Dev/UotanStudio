@@ -1,5 +1,5 @@
 using UotanStudio.Comm.Protocols.Edl;
-using UotanStudio.Firmware.BlockImage.Gpt;
+using UotanStudio.Firmware.Formats.Gpt;
 using Xunit;
 
 namespace UotanStudio.Tests.Protocols;

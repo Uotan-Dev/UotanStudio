@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BlockImage.Lp;
+using UotanStudio.Firmware.Formats.Lp;
 
 namespace UotanStudio.Services.Flash;
 

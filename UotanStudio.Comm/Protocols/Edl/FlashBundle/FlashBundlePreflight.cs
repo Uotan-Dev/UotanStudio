@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 

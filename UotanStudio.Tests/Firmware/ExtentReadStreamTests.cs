@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.OtaDelta.Payload.IO;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload.IO;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

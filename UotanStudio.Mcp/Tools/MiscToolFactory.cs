@@ -1,12 +1,12 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
-using UotanStudio.Firmware.AndroidMeta.Apk;
-using UotanStudio.Firmware.AndroidMeta.Apk.Signing;
-using UotanStudio.Firmware.AndroidMeta.AXml;
-using UotanStudio.Firmware.AndroidMeta.Dex;
-using UotanStudio.Firmware.AndroidMeta.Dex.Decompile;
-using UotanStudio.Firmware.AndroidMeta.Dex.Obfuscation;
-using UotanStudio.Firmware.AndroidMeta.Dex.Smali;
+using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Firmware.Formats.Apk.Signing;
+using UotanStudio.Firmware.Formats.AXml;
+using UotanStudio.Firmware.Formats.Dex;
+using UotanStudio.Firmware.Formats.Dex.Decompile;
+using UotanStudio.Firmware.Formats.Dex.Obfuscation;
+using UotanStudio.Firmware.Formats.Dex.Smali;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Http;
 
@@ -341,7 +341,7 @@ internal static class MiscToolHandlers
         {
             var resolved = sandbox.Resolve(path, mustExist: true);
             GuardMetaSize(resolved);
-            var table = Firmware.AndroidMeta.Arsc.ArscParser.Parse(File.ReadAllBytes(resolved));
+            var table = Firmware.Formats.Arsc.ArscParser.Parse(File.ReadAllBytes(resolved));
             var packages = table.Packages.Select(p => new ArscPackagePayload(
                 p.Name,
                 (int)p.Id,

@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.Patcher;
+using UotanStudio.Firmware.Formats.Patcher;
 
 namespace UotanStudio.Services.Flash;
 

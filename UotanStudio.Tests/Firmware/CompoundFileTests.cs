@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.CompoundFile;
+using UotanStudio.Firmware.Shared.CompoundFile;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

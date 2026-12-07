@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using Google.Protobuf;
 using UotanStudio.Compress;
-using UotanStudio.Firmware.OtaDelta.Payload;
-using UotanStudio.Firmware.OtaDelta.Payload.IO;
-using UotanStudio.Firmware.OtaDelta.Payload.Proto;
+using UotanStudio.Firmware.Formats.Payload;
+using UotanStudio.Firmware.Formats.Payload.IO;
+using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

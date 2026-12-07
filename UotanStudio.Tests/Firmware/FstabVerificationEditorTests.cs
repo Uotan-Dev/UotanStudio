@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.Workflow;
+using UotanStudio.Firmware.Formats.BootWorkflow;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

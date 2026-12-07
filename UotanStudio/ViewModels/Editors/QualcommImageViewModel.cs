@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Core.IO;
-using UotanStudio.Firmware.Executable.Qualcomm;
+using UotanStudio.Firmware.Formats.Qualcomm;
 using UotanStudio.Services;
 
 namespace UotanStudio.ViewModels.Editors;

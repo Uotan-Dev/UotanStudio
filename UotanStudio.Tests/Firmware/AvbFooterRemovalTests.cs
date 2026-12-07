@@ -1,5 +1,5 @@
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Avb.Signing;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

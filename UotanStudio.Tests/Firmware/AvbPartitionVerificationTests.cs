@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.BootSecurity.Avb.Verification;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Avb.Verification;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

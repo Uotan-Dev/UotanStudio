@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.Patcher.Kernel;
+using UotanStudio.Firmware.Formats.Patcher.Kernel;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

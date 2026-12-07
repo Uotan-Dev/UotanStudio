@@ -5,7 +5,7 @@ using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.F2fs;
-using UotanStudio.Firmware.BlockImage.Sparse;
+using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Projects;

@@ -3,8 +3,8 @@ using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Rebuilding;
-using UotanStudio.Firmware.Patching;
-using UotanStudio.Firmware.VendorFirmware.Workflow;
+using UotanStudio.Firmware.Formats.VendorWorkflow;
+using UotanStudio.Firmware.Shared.Patching;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

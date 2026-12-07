@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.AndroidMeta.Dex;
-using UotanStudio.Firmware.AndroidMeta.Dex.Decompile;
-using UotanStudio.Firmware.AndroidMeta.Dex.Models;
+using UotanStudio.Firmware.Formats.Dex;
+using UotanStudio.Firmware.Formats.Dex.Decompile;
+using UotanStudio.Firmware.Formats.Dex.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

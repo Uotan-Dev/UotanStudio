@@ -1,0 +1,305 @@
+using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
+using UotanStudio.Core;
+using UotanStudio.Firmware.Shared.AndroidMeta;
+
+namespace UotanStudio.Firmware.Formats.AXml;
+
+/// <summary>
+/// Conversion between the XML text representation of AXML and its model, reusing the original attribute types and namespaces when a reference model is supplied.
+/// <para>AXML 的 XML 文本表示与模型之间的转换；提供参照模型时复用原属性类型与命名空间。</para>
+/// </summary>
+public static class AXmlTextFormat
+{
+    /// <summary>Parses XML text back into an AXML model; <paramref name="reference"/> supplies type and namespace hints.
+    /// <para>把 XML 文本解析回 AXML 模型；<paramref name="reference"/> 提供类型与命名空间参照。</para></summary>
+    /// <param name="xml">The XML text, normally the output of <see cref="AXmlDocument.ToXml"/>.
+    /// <para>XML 文本，通常来自 <see cref="AXmlDocument.ToXml"/>。</para></param>
+    /// <param name="reference">The original model whose attribute types and namespaces are reused; when absent, types are inferred from text.
+    /// <para>原模型，其属性类型与命名空间会被复用；缺失时按文本推断类型。</para></param>
+    /// <returns>The rebuilt AXML model, carrying the reference header size and resource map when a reference is supplied.
+    /// <para>重建的 AXML 模型；提供参照模型时沿用其头部大小与资源映射。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="xml"/> is <see langword="null"/>.
+    /// <para><paramref name="xml"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="AXmlException">XML parsing fails or the document has no root element.
+    /// <para>XML 解析失败或文档没有根元素。</para></exception>
+    public static AXmlDocument Parse(string xml, AXmlDocument? reference = null)
+    {
+        ArgumentNullException.ThrowIfNull(xml);
+        XDocument document;
+        try
+        {
+            document = UntrustedXmlDocument.Parse(xml, preserveWhitespace: true);
+        }
+        catch (XmlException ex)
+        {
+            throw new AXmlException($"Invalid XML text: {ex.Message}");
+        }
+
+        if (document.Root is null)
+        {
+            throw new AXmlException("XML text has no root element");
+        }
+
+        var result = new AXmlDocument { HeaderSize = reference?.HeaderSize ?? 8 };
+        if (reference is not null)
+        {
+            foreach (var ns in reference.Namespaces)
+            {
+                result.Namespaces.Add(ns);
+            }
+
+            result.ResourceMap.AddRange(reference.ResourceMap);
+        }
+        else
+        {
+            CollectNamespaces(document.Root, result);
+        }
+
+        result.Root = BuildElement(document.Root, reference?.Root, reference, result, depth: 0);
+        return result;
+    }
+
+    private static void CollectNamespaces(XElement root, AXmlDocument document)
+    {
+        foreach (var attribute in root.Attributes())
+        {
+            if (!attribute.IsNamespaceDeclaration)
+            {
+                continue;
+            }
+
+            var prefix = attribute.Name.LocalName == "xmlns" ? string.Empty : attribute.Name.LocalName;
+            document.Namespaces.Add(new AXmlNamespace { Prefix = prefix, Uri = attribute.Value });
+        }
+    }
+
+    private static AXmlElement BuildElement(XElement source, AXmlElement? reference, AXmlDocument? referenceDocument,
+        AXmlDocument document, int depth)
+    {
+        var element = new AXmlElement
+        {
+            Name = source.Name.LocalName,
+            Namespace = string.IsNullOrEmpty(source.Name.NamespaceName) ? null : source.Name.NamespaceName,
+            Depth = depth,
+            LineNumber = source is IXmlLineInfo lineInfo && lineInfo.HasLineInfo() ? lineInfo.LineNumber : 0
+        };
+
+        foreach (var attribute in source.Attributes())
+        {
+            if (attribute.IsNamespaceDeclaration)
+            {
+                continue;
+            }
+
+            element.Attributes.Add(BuildAttribute(attribute, FindReferenceAttribute(reference, attribute),
+                referenceDocument, document));
+        }
+
+        var children = source.Elements().ToList();
+        if (children.Count == 0)
+        {
+            var text = string.Concat(source.Nodes().OfType<XText>().Select(node => node.Value));
+            if (text.Length > 0)
+            {
+                element.Text = text;
+            }
+        }
+        else
+        {
+            var referenceChildren = reference?.Children;
+            for (var i = 0; i < children.Count; i++)
+            {
+                var referenceChild = referenceChildren is not null && i < referenceChildren.Count
+                    ? referenceChildren[i]
+                    : null;
+                element.Children.Add(BuildElement(children[i], referenceChild, referenceDocument, document, depth + 1));
+            }
+        }
+
+        return element;
+    }
+
+    private static AXmlAttribute? FindReferenceAttribute(AXmlElement? reference, XAttribute attribute)
+    {
+        if (reference is null)
+        {
+            return null;
+        }
+
+        var namespaceName = string.IsNullOrEmpty(attribute.Name.NamespaceName) ? null : attribute.Name.NamespaceName;
+        foreach (var candidate in reference.Attributes)
+        {
+            if (string.Equals(candidate.Name, attribute.Name.LocalName, StringComparison.Ordinal)
+                && string.Equals(candidate.Namespace, namespaceName, StringComparison.Ordinal))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static AXmlAttribute BuildAttribute(XAttribute source, AXmlAttribute? reference,
+        AXmlDocument? referenceDocument, AXmlDocument document)
+    {
+        var text = source.Value;
+        var name = source.Name.LocalName;
+        var namespaceName = string.IsNullOrEmpty(source.Name.NamespaceName) ? null : source.Name.NamespaceName;
+
+        if (reference is not null && referenceDocument is not null
+            && string.Equals(reference.FormatValue(referenceDocument.StringPool, referenceDocument.ResourceMap),
+                text, StringComparison.Ordinal))
+        {
+            var valueData = reference.ValueType == AXmlValueType.String
+                ? (uint)document.StringPool.Intern(text)
+                : reference.ValueData;
+            return new AXmlAttribute
+            {
+                Name = name,
+                Namespace = namespaceName,
+                OriginalNameIndex = reference.OriginalNameIndex,
+                RawValue = reference.RawValue ?? (reference.ValueType == AXmlValueType.String ? text : null),
+                ValueType = reference.ValueType,
+                ValueData = valueData
+            };
+        }
+
+        var valueType = reference?.ValueType ?? InferType(text);
+        return Encode(name, namespaceName, text, valueType, document.StringPool);
+    }
+
+    private static AXmlAttribute Encode(string name, string? namespaceName, string text,
+        AXmlValueType type, AXmlStringPool pool)
+    {
+        if (TryEncode(text, type, pool, out var data))
+        {
+            return new AXmlAttribute
+            {
+                Name = name,
+                Namespace = namespaceName,
+                RawValue = text,
+                ValueType = type,
+                ValueData = data
+            };
+        }
+
+        return new AXmlAttribute
+        {
+            Name = name,
+            Namespace = namespaceName,
+            RawValue = text,
+            ValueType = AXmlValueType.String,
+            ValueData = (uint)pool.Intern(text)
+        };
+    }
+
+    /// <summary>
+    /// Infers a value type from the text shape when no reference model is available.
+    /// <para>无参照模型时按文本形态推断值类型。</para>
+    /// </summary>
+    /// <param name="text">Attribute text to classify. <para>待归类的属性文本。</para></param>
+    /// <returns>The matching value type, defaulting to string. <para>匹配的值类型，默认按字符串处理。</para></returns>
+    private static AXmlValueType InferType(string text)
+    {
+        if (text.StartsWith("?0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return AXmlValueType.Attribute;
+        }
+
+        if (text.StartsWith("@null", StringComparison.OrdinalIgnoreCase)
+            || text.StartsWith("@0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return AXmlValueType.Reference;
+        }
+
+        if (text.StartsWith('#'))
+        {
+            return text.Length > 7 ? AXmlValueType.IntColorArgb8 : AXmlValueType.IntColorRgb8;
+        }
+
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && text.Length > 2)
+        {
+            return AXmlValueType.IntHex;
+        }
+
+        if (bool.TryParse(text, out _))
+        {
+            return AXmlValueType.IntBoolean;
+        }
+
+        return AXmlValueType.String;
+    }
+
+    private static bool TryEncode(string text, AXmlValueType type, AXmlStringPool pool, out uint data)
+    {
+        data = 0;
+        switch (type)
+        {
+            case AXmlValueType.String:
+                data = (uint)pool.Intern(text);
+                return true;
+            case AXmlValueType.Null:
+                data = 0;
+                return true;
+            case AXmlValueType.IntDec:
+                if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var dec))
+                {
+                    data = unchecked((uint)dec);
+                    return true;
+                }
+
+                return false;
+            case AXmlValueType.IntHex:
+                return TryParseHex(text, "0x", out data);
+            case AXmlValueType.IntBoolean:
+                if (bool.TryParse(text, out var boolean))
+                {
+                    data = boolean ? 1u : 0u;
+                    return true;
+                }
+
+                return false;
+            case AXmlValueType.Float:
+                if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                {
+                    data = unchecked((uint)BitConverter.SingleToInt32Bits(value));
+                    return true;
+                }
+
+                return false;
+            case AXmlValueType.IntColorArgb8:
+            case AXmlValueType.IntColorRgb8:
+            case AXmlValueType.IntColorArgb4:
+            case AXmlValueType.IntColorRgb4:
+                return TryParseHex(text, "#", out data);
+            case AXmlValueType.Reference:
+            case AXmlValueType.DynamicReference:
+                if (text.StartsWith("@null", StringComparison.OrdinalIgnoreCase))
+                {
+                    data = 0;
+                    return true;
+                }
+
+                return TryParseHex(text, "@0x", out data);
+            case AXmlValueType.Attribute:
+            case AXmlValueType.DynamicAttribute:
+                return TryParseHex(text, "?0x", out data);
+            default:
+                return false;
+        }
+    }
+
+    private static bool TryParseHex(string text, string prefix, out uint data)
+    {
+        data = 0;
+        if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return uint.TryParse(text.AsSpan(prefix.Length), NumberStyles.HexNumber,
+            CultureInfo.InvariantCulture, out data);
+    }
+}

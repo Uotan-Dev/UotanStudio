@@ -93,7 +93,7 @@ internal abstract partial class UsbDevice
     }
 
     /// <summary>Reads bytes from an interrupt IN endpoint into a caller-provided buffer.
-    /// <para>从中断 IN 端点将数据读取到调用方提供的缓冲区。</para>The default implementation reports the capability as unsupported; backends that can perform interrupt transfers (usbfs/libusb/WinUSB) override this method.<para>默认实现报告该能力不受支持；可执行中断传输的后端（usbfs/libusb/WinUSB） 覆盖此方法。</para></summary>
+    /// <para>从中断 IN 端点将数据读取到调用方提供的缓冲区。</para>The default implementation reports the capability as unsupported; backends that can perform interrupt transfers (usbfs/IOKit/WinUSB/USB Manager) override this method.<para>默认实现报告该能力不受支持；可执行中断传输的后端（usbfs/IOKit/WinUSB/USB Manager） 覆盖此方法。</para></summary>
     /// <param name="endpointAddress">The interrupt IN endpoint address (bit 7 set).
     /// <para>中断 IN 端点地址（bit 7 置位）。</para></param>
     /// <param name="buffer">The destination buffer.<para>目标缓冲区。</para></param>
@@ -189,9 +189,9 @@ internal abstract partial class UsbDevice
     /// Gets whether the native device handle is currently acquired (the device is open).
     /// <para>获取是否已获取原生设备句柄（设备处于打开状态）。</para>
     /// Most backends only create devices after a successful open, so the default is
-    /// <c>true</c>; the libusb backend overrides it because its finder reports busy
+    /// <c>true</c>; the mobile USB Manager backend overrides it because its finder reports busy
     /// devices (occupied by another session/process) with metadata only.
-    /// <para>大多数后端仅在成功打开后创建设备，因此默认值为 <c>true</c>；libusb 后端重写
+    /// <para>大多数后端仅在成功打开后创建设备，因此默认值为 <c>true</c>；移动 USB Manager 后端重写
     /// 该方法，因为其 finder 会以仅元数据的形式报告被占用设备（被其他会话/进程占用）。</para>
     /// </summary>
     internal virtual bool IsHandleOpen => true;

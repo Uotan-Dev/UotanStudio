@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using UotanStudio.Firmware.Application.Containers;
-using UotanStudio.Firmware.BlockImage.Lp;
+using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;
 

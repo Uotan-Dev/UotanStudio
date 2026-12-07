@@ -8,8 +8,9 @@ using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.DeviceTree.Dt;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Formats.DeviceTree;
+using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Ui.Firmware;
 using Xunit;
@@ -116,8 +117,8 @@ public sealed class RepackMetadataTests : IDisposable
             input.Position = 0;
             if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(magic) == 0xED26FF3A)
             {
-                using var sparse = UotanStudio.Firmware.BlockImage.Sparse.IO.SparseReader.FromStream(input);
-                using var logical = new UotanStudio.Firmware.BlockImage.Sparse.IO.SparseReadStream(sparse);
+                using var sparse = UotanStudio.Firmware.Formats.Sparse.IO.SparseReader.FromStream(input);
+                using var logical = new UotanStudio.Firmware.Formats.Sparse.IO.SparseReadStream(sparse);
                 using var sparseParser = new Ext4Parser(logical);
                 return sparseParser.ListEntriesWithRoot().Select(entry => entry.Path).ToArray();
             }
@@ -164,8 +165,8 @@ public sealed class RepackMetadataTests : IDisposable
         var original = RepackMetadata.Read(Extracted)!.Configuration;
         var sparsePath = Path.Combine(_root, "sparse.img");
         var sparseOutput = Path.Combine(_root, "sparse-output");
-        UotanStudio.Firmware.BlockImage.Sparse.SparseImageConverter.ConvertRawToSparse(Image, sparsePath);
-        var result = await new UotanStudio.Firmware.BlockImage.Sparse.SparseFormatHandler()
+        UotanStudio.Firmware.Formats.Sparse.SparseImageConverter.ConvertRawToSparse(Image, sparsePath);
+        var result = await new UotanStudio.Firmware.Formats.Sparse.SparseFormatHandler()
             .UnpackAsync(sparsePath, sparseOutput, cancellationToken: Cancellation);
         Assert.True(result.Success, result.Summary);
         var wrapped = RepackMetadata.Read(sparseOutput)!;

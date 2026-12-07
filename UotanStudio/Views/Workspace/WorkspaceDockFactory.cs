@@ -275,10 +275,6 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
             EmptyContent = CreateEmptyDocumentContent()
         };
 
-        // 镜像目录树默认不参与布局：先放进根级的隐藏列表，用户从「窗口」菜单勾选后再回到
-        // 本停靠区，因此默认布局里看不到它。
-        // The image tree is hidden by default: it starts in the root's hidden list and returns to
-        // this dock only after the user enables it from the Window menu.
         var rightToolsTop = new ToolDock
         {
             Id = "RightPaneTop",

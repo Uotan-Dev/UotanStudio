@@ -1,6 +1,6 @@
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Coolpad.Cpb;
+using UotanStudio.Firmware.Formats.Cpb;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

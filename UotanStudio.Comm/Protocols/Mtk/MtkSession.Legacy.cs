@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using UotanStudio.Comm.Protocols.Common.Evidence;
 using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Comm.Protocols.Mtk.Storage;
-using UotanStudio.Firmware.VendorFirmware.MediaTek;
+using UotanStudio.Firmware.Formats.Mtk;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 

@@ -191,7 +191,7 @@ public class DiagSessionTests
             using var session = new DiagSession(transport);
             var refused = await session.BackupQcnAsync(path, [10, 11], cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal([11], refused);
-            var parsed = await UotanStudio.Firmware.Radio.Qcn.QcnReader.ParseAsync(path, TestContext.Current.CancellationToken);
+            var parsed = await UotanStudio.Firmware.Formats.Qcn.QcnReader.ParseAsync(path, TestContext.Current.CancellationToken);
             Assert.Single(parsed.Items);
             Assert.Equal((ushort)10, parsed.Items[0].Id);
         }

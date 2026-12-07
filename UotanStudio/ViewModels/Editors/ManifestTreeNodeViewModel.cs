@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using UotanStudio.Firmware.AndroidMeta.AXml;
+using UotanStudio.Firmware.Formats.AXml;
 
 namespace UotanStudio.ViewModels.Editors;
 

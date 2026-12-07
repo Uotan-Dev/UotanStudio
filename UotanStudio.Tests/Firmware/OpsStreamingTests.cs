@@ -1,7 +1,7 @@
 using System.Text;
-using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
-using UotanStudio.Firmware.VendorFirmware.Oppo.Models;
-using UotanStudio.Firmware.VendorFirmware.Oppo.Parsers;
+using UotanStudio.Firmware.Formats.Oppo.Crypto;
+using UotanStudio.Firmware.Formats.Oppo.Models;
+using UotanStudio.Firmware.Formats.Oppo.Parsers;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

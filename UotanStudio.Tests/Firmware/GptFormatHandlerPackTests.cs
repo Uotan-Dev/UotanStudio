@@ -1,8 +1,8 @@
 using UotanStudio.Core;
-using UotanStudio.Firmware.BlockImage.Gpt;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.OtaDelta.Diff;
-using UotanStudio.Firmware.VendorFirmware.Oppo;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Diff;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.Oppo;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

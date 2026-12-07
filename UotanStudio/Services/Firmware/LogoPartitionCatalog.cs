@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.BootSecurity.LogoPartition;
+using UotanStudio.Firmware.Formats.LogoPartition;
 
 namespace UotanStudio.Services.Firmware;
 

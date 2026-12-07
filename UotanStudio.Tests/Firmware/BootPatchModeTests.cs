@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using UotanStudio.Firmware.BootSecurity.Patcher;
+using UotanStudio.Firmware.Formats.Patcher;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -104,17 +104,17 @@ public sealed class BootPatchModeTests
             var bootPath = Path.Combine(work, "boot.img");
             var packagePath = Path.Combine(work, "Image");
             var outputPath = Path.Combine(work, "patched.img");
-            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion.V3, ramdisk));
+            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion.V3, ramdisk));
             File.WriteAllBytes(packagePath, replacement);
 
             var result = await new BootPatchService().PatchAsync(packagePath, bootPath, outputPath,
                 cancellationToken: TestContext.Current.CancellationToken);
 
-            using var parser = new UotanStudio.Firmware.BootSecurity.BootImage.Parser.BootImageParser();
+            using var parser = new UotanStudio.Firmware.Formats.BootImage.Parser.BootImageParser();
             parser.ParseFile(outputPath);
             Assert.Equal(replacement, parser.Kernel.ToArray());
             Assert.Equal(ramdisk, parser.Ramdisk.ToArray());
-            var editor = new UotanStudio.Firmware.Archive.Editing.CpioArchiveEditor();
+            var editor = new UotanStudio.Firmware.Formats.Cpio.CpioArchiveEditor();
             using var ramdiskStream = new MemoryStream(parser.Ramdisk);
             editor.Load(ramdiskStream);
             Assert.Equal("stock-init"u8.ToArray(), editor.Find("init")!.Data);
@@ -140,7 +140,7 @@ public sealed class BootPatchModeTests
             var bootPath = Path.Combine(work, "boot.img");
             var packagePath = Path.Combine(work, "anykernel3.zip");
             var outputPath = Path.Combine(work, "patched.img");
-            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion.V3, ramdisk));
+            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion.V3, ramdisk));
             File.WriteAllBytes(Path.Combine(work, "image.bin"), replacement);
             using (var zip = ZipFile.Open(packagePath, ZipArchiveMode.Create))
             {
@@ -150,7 +150,7 @@ public sealed class BootPatchModeTests
             var result = await new BootPatchService().PatchAsync(packagePath, bootPath, outputPath,
                 cancellationToken: TestContext.Current.CancellationToken);
 
-            using var parser = new UotanStudio.Firmware.BootSecurity.BootImage.Parser.BootImageParser();
+            using var parser = new UotanStudio.Firmware.Formats.BootImage.Parser.BootImageParser();
             parser.ParseFile(outputPath);
             Assert.Equal(replacement, parser.Kernel.ToArray());
             Assert.Equal(BootPatchKind.GkiKernel, result.Detection.Kind);
@@ -175,13 +175,13 @@ public sealed class BootPatchModeTests
             var bootPath = Path.Combine(work, "boot.img");
             var packagePath = Path.Combine(work, "Image");
             var outputPath = Path.Combine(work, "patched.img");
-            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion.V1, ramdisk));
+            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion.V1, ramdisk));
             File.WriteAllBytes(packagePath, replacement);
 
             var result = await new BootPatchService().PatchAsync(packagePath, bootPath, outputPath,
                 cancellationToken: TestContext.Current.CancellationToken);
 
-            using var parser = new UotanStudio.Firmware.BootSecurity.BootImage.Parser.BootImageParser();
+            using var parser = new UotanStudio.Firmware.Formats.BootImage.Parser.BootImageParser();
             parser.ParseFile(outputPath);
             Assert.Equal([.. replacement, .. kernel[0x200..]], parser.Kernel.ToArray());
             Assert.Contains("re-attach the original kernel DTB", result.Changes);
@@ -209,7 +209,7 @@ public sealed class BootPatchModeTests
             var bootPath = Path.Combine(work, "boot.img");
             var packagePath = Path.Combine(work, "sukisu.apk");
             var outputPath = Path.Combine(work, "patched.img");
-            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion.V3, ramdisk));
+            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion.V3, ramdisk));
             File.WriteAllBytes(Path.Combine(work, "kpimg.bin"), kpimg);
             File.WriteAllBytes(Path.Combine(work, "ksuinit.bin"), "ksu-init"u8.ToArray());
             File.WriteAllBytes(Path.Combine(work, "lkm.bin"), "fake-kernelsu-ko"u8.ToArray());
@@ -224,12 +224,12 @@ public sealed class BootPatchModeTests
                 new BootPatchOptions { Mode = BootPatchMode.Kpm, SuperPassword = "123" },
                 TestContext.Current.CancellationToken);
 
-            using var parser = new UotanStudio.Firmware.BootSecurity.BootImage.Parser.BootImageParser();
+            using var parser = new UotanStudio.Firmware.Formats.BootImage.Parser.BootImageParser();
             parser.ParseFile(outputPath);
-            Assert.Equal(UotanStudio.Firmware.BootSecurity.Patcher.Kernel.KernelPatchInjector.Patch(kernel, kpimg, "123"),
+            Assert.Equal(UotanStudio.Firmware.Formats.Patcher.Kernel.KernelPatchInjector.Patch(kernel, kpimg, "123"),
                 parser.Kernel.ToArray());
             Assert.Equal(ramdisk, parser.Ramdisk.ToArray());
-            var editor = new UotanStudio.Firmware.Archive.Editing.CpioArchiveEditor();
+            var editor = new UotanStudio.Firmware.Formats.Cpio.CpioArchiveEditor();
             using var ramdiskStream = new MemoryStream(parser.Ramdisk);
             editor.Load(ramdiskStream);
             Assert.Equal("stock-init"u8.ToArray(), editor.Find("init")!.Data);
@@ -277,7 +277,7 @@ public sealed class BootPatchModeTests
             var ramdisk = BuildCpio([("init", "stock-init"u8.ToArray())]);
             var bootPath = Path.Combine(work, "boot.img");
             var packagePath = Path.Combine(work, "kernelsu.apk");
-            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion.V3, ramdisk));
+            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion.V3, ramdisk));
             File.WriteAllBytes(Path.Combine(work, "ksuinit.bin"), "ksu-init"u8.ToArray());
             File.WriteAllBytes(Path.Combine(work, "lkm.bin"), "fake-kernelsu-ko"u8.ToArray());
             using (var zip = ZipFile.Open(packagePath, ZipArchiveMode.Create))
@@ -306,7 +306,7 @@ public sealed class BootPatchModeTests
             var ramdisk = BuildCpio([("init", "stock-init"u8.ToArray())]);
             var bootPath = Path.Combine(work, "boot.img");
             var packagePath = Path.Combine(work, "kernel.zip");
-            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion.V3, ramdisk));
+            File.WriteAllBytes(bootPath, PackBootImage(kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion.V3, ramdisk));
             using (var zip = ZipFile.Open(packagePath, ZipArchiveMode.Create))
             {
                 zip.CreateEntry("README.txt");
@@ -339,19 +339,19 @@ public sealed class BootPatchModeTests
 
     private static byte[] BuildCpio(params (string Name, byte[] Data)[] entries)
     {
-        var archive = new UotanStudio.Firmware.Archive.CpioArchive();
+        var archive = new UotanStudio.Firmware.Formats.Cpio.CpioArchive();
         using var stream = new MemoryStream();
-        archive.SaveAll(stream, [.. entries.Select(e => new UotanStudio.Firmware.Archive.Models.ArchiveEntry
+        archive.SaveAll(stream, [.. entries.Select(e => new UotanStudio.Firmware.Shared.Archive.Models.ArchiveEntry
         {
             Name = e.Name,
             Data = e.Data,
-            Metadata = new UotanStudio.Firmware.Archive.Models.ArchiveEntryMetadata
+            Metadata = new UotanStudio.Firmware.Shared.Archive.Models.ArchiveEntryMetadata
             {
-                FileType = UotanStudio.Firmware.Archive.Models.CpioFileType.Regular,
+                FileType = UotanStudio.Firmware.Shared.Archive.Models.CpioFileType.Regular,
                 UnixPermissions = 0x81ED,
                 LinkCount = 1
             }
-        })], UotanStudio.Firmware.Archive.Models.ArchiveFormat.NewAscii);
+        })], UotanStudio.Firmware.Shared.Archive.Models.ArchiveFormat.NewAscii);
         return stream.ToArray();
     }
 
@@ -362,12 +362,12 @@ public sealed class BootPatchModeTests
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(kernel.AsSpan(offset + 4), (uint)total);
     }
 
-    private static byte[] PackBootImage(byte[] kernel, UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageVersion version,
+    private static byte[] PackBootImage(byte[] kernel, UotanStudio.Firmware.Formats.BootImage.Models.BootImageVersion version,
         byte[]? ramdisk = null)
     {
-        var packer = new UotanStudio.Firmware.BootSecurity.BootImage.BootImagePacker
+        var packer = new UotanStudio.Firmware.Formats.BootImage.BootImagePacker
         {
-            Header = new UotanStudio.Firmware.BootSecurity.BootImage.Models.BootImageHeader
+            Header = new UotanStudio.Firmware.Formats.BootImage.Models.BootImageHeader
             {
                 HeaderVersion = version,
                 OsVersion = 0x01030000,

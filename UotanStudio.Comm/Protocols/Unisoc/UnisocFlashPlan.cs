@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.VendorFirmware.Pac;
+using UotanStudio.Firmware.Formats.Pac;
 
 namespace UotanStudio.Comm.Protocols.Unisoc;
 

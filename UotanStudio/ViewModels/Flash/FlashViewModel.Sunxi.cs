@@ -4,8 +4,8 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Comm.Protocols.Sunxi;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.CardImage;
-using UotanStudio.Firmware.VendorFirmware.Allwinner.ImageWty;
+using UotanStudio.Firmware.Formats.AllwinnerCardImage;
+using UotanStudio.Firmware.Formats.AllwinnerImageWty;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Ui;
 using UotanStudio.UiAbstractions;
@@ -309,7 +309,7 @@ public sealed partial class FlashViewModel
         {
             Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
             return Core.FormatDetector.Detect(path) is
-                Firmware.VendorFirmware.Allwinner.CardImage.SunxiCardImageFormatHandler;
+                Firmware.Formats.AllwinnerCardImage.SunxiCardImageFormatHandler;
         }, cancellationToken).ConfigureAwait(false);
     }
 

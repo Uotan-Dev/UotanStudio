@@ -334,7 +334,7 @@ public partial class KeyManagerViewModel : ViewModelBase
     private Task GenerateApkCertificateAsync()
     {
         var name = string.IsNullOrWhiteSpace(CertificateAlias) ? Name : CertificateAlias;
-        var subject = new Firmware.AndroidMeta.Apk.ApkSigningKeyOptions
+        var subject = new Firmware.Formats.Apk.ApkSigningKeyOptions
         {
             CommonName = CommonName,
             OrganizationalUnit = OrganizationalUnit,
@@ -344,18 +344,18 @@ public partial class KeyManagerViewModel : ViewModelBase
             Country = CountryCode,
         };
         var keyType = AlgorithmIndex == 1
-            ? Firmware.AndroidMeta.Apk.ApkSigningKeyType.EcP256
-            : Firmware.AndroidMeta.Apk.ApkSigningKeyType.Rsa2048;
+            ? Firmware.Formats.Apk.ApkSigningKeyType.EcP256
+            : Firmware.Formats.Apk.ApkSigningKeyType.Rsa2048;
 
         var size = SelectedApkKeySize;
         keyType = size switch
         {
-            2048 => Firmware.AndroidMeta.Apk.ApkSigningKeyType.Rsa2048,
-            3072 => Firmware.AndroidMeta.Apk.ApkSigningKeyType.Rsa3072,
-            4096 => Firmware.AndroidMeta.Apk.ApkSigningKeyType.Rsa4096,
-            384 => Firmware.AndroidMeta.Apk.ApkSigningKeyType.EcP384,
-            521 => Firmware.AndroidMeta.Apk.ApkSigningKeyType.EcP521,
-            _ => Firmware.AndroidMeta.Apk.ApkSigningKeyType.EcP256,
+            2048 => Firmware.Formats.Apk.ApkSigningKeyType.Rsa2048,
+            3072 => Firmware.Formats.Apk.ApkSigningKeyType.Rsa3072,
+            4096 => Firmware.Formats.Apk.ApkSigningKeyType.Rsa4096,
+            384 => Firmware.Formats.Apk.ApkSigningKeyType.EcP384,
+            521 => Firmware.Formats.Apk.ApkSigningKeyType.EcP521,
+            _ => Firmware.Formats.Apk.ApkSigningKeyType.EcP256,
         };
         var password = KeystorePassword;
         var validity = ValidityYears;

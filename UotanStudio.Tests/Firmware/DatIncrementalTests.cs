@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using BsDiff;
-using UotanStudio.Firmware.OtaDelta.Dat;
+using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

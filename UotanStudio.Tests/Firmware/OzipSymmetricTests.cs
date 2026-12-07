@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.VendorFirmware.Oppo;
-using UotanStudio.Firmware.VendorFirmware.Oppo.Crypto;
+using UotanStudio.Firmware.Formats.Oppo;
+using UotanStudio.Firmware.Formats.Oppo.Crypto;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

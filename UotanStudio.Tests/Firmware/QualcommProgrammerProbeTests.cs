@@ -1,4 +1,4 @@
-using UotanStudio.Firmware.Executable.Qualcomm;
+using UotanStudio.Firmware.Formats.Qualcomm;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

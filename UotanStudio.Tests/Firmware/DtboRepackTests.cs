@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
-using UotanStudio.Firmware.DeviceTree.Dt;
+using UotanStudio.Firmware.Formats.DeviceTree;
 using UotanStudio.Services;
 using UotanStudio.Services.Ui.Firmware;
 using UotanStudio.Workflow.Execution;

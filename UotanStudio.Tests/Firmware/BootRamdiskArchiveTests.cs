@@ -1,10 +1,11 @@
 using System.Text;
 using UotanStudio.Compress;
 using UotanStudio.Core.Repacking;
-using UotanStudio.Firmware.Archive;
-using UotanStudio.Firmware.Archive.Models;
-using UotanStudio.Firmware.BootSecurity.BootImage;
-using UotanStudio.Firmware.BootSecurity.BootImage.Models;
+using UotanStudio.Firmware.Formats.BootImage;
+using UotanStudio.Firmware.Formats.BootImage.Models;
+using UotanStudio.Firmware.Formats.Cpio;
+using UotanStudio.Firmware.Shared.Archive;
+using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Services.Firmware;
 using Xunit;
 

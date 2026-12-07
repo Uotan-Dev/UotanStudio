@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using UotanStudio.Firmware.BlockImage.Sparse.IO;
-using UotanStudio.Firmware.BootSecurity.Avb;
-using UotanStudio.Firmware.BootSecurity.Avb.Signing;
-using UotanStudio.Firmware.BootSecurity.Avb.Verification;
+using UotanStudio.Firmware.Formats.Avb;
+using UotanStudio.Firmware.Formats.Avb.Signing;
+using UotanStudio.Firmware.Formats.Avb.Verification;
+using UotanStudio.Firmware.Formats.Sparse.IO;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

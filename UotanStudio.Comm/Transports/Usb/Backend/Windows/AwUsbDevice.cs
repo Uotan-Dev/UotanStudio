@@ -86,9 +86,9 @@ internal sealed class AwUsbDevice : UsbDevice
 
     /// <summary>
     /// Opens the AWUSB device interface a legacy Allwinner driver binding publishes for this endpoint, or
-    /// returns <see langword="null"/> when the device carries no such interface (a WinUSB or libusb binding
+    /// returns <see langword="null"/> when the device carries no such interface (a WinUSB binding
     /// must serve it instead).
-    /// <para>打开旧式全志驱动绑定为该端点公布的 AWUSB 设备接口；设备没有该接口（由 WinUSB 或 libusb 绑定
+    /// <para>打开旧式全志驱动绑定为该端点公布的 AWUSB 设备接口；设备没有该接口（由 WinUSB 绑定
     /// 提供服务）时返回 <see langword="null"/>。</para>
     /// </summary>
     /// <param name="usb">The discovered USB details, whose device path anchors the instance id and whose
