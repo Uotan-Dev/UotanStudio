@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend;
+using UotanStudio.Comm.Transports.Usb.Backend.Android;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
@@ -16,15 +17,23 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
 
     public override UsbApiKind ApiKind => UsbApiKind.Native;
 
+    /// <summary>
+    /// Gets whether this provider can serve the current platform: Windows, Linux or macOS natively, or Android
+    /// when the host published its context and the process runs on a Java VM.
+    /// <para>获取本提供器能否服务当前平台：Windows、Linux 或 macOS 走原生路径；Android 在宿主已公布上下文且进程运行于
+    /// Java VM 时可用。</para>
+    /// </summary>
     public override bool IsSupportedOnCurrentPlatform =>
         RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ||
         RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ||
-        RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
+        RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ||
+        AndroidUsbHost.IsAvailable;
 
     public override UsbApiCapabilities GetCapabilities()
     {
         var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
         var isLinux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
+        var isAndroid = AndroidUsbHost.IsAvailable;
         var notes = "WinUSB overlapped I/O (Windows) and USBDEVFS URBs (Linux) implement bulk and interrupt async I/O natively; macOS IOUSBHost/IOKit calls are synchronous. Hot-plug monitoring is event-driven on Windows (WM_DEVICECHANGE), Linux (uevent netlink) and macOS (IOKit service notifications).";
 
         return new UsbApiCapabilities
@@ -35,9 +44,9 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
             SupportsNativeDiscovery = true,
             SupportsDeviceSessions = true,
             SupportsControlTransfers = true,
-            SupportsInterfaceConfigSwitching = true,
+            SupportsInterfaceConfigSwitching = !isAndroid,
             SupportsNativeAsyncIo = isWindows || isLinux,
-            SupportsNativeHotPlugMonitoring = isWindows || isLinux || RuntimeInformation.IsOSPlatform(OSPlatform.OSX),
+            SupportsNativeHotPlugMonitoring = isWindows || isLinux || RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || isAndroid,
             RequiresExternalRuntime = false,
             ResetReenumeratesDevice = true,
             Notes = notes,
@@ -48,7 +57,8 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
                 new UsbBackendCapability { BackendName = "winusb-legacy", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false },
                 new UsbBackendCapability { BackendName = "linux-usbfs", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false },
                 new UsbBackendCapability { BackendName = "macos-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true },
-                new UsbBackendCapability { BackendName = "macos-iokit", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true }
+                new UsbBackendCapability { BackendName = "macos-iokit", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true },
+                new UsbBackendCapability { BackendName = "android-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true }
             ],
         };
     }
@@ -81,6 +91,12 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
 
             var match = EnumerateDeviceInfos(filter).FirstOrDefault(hint.Matches);
             return match is null ? UsbDeviceProbeResult.Absent : UsbDeviceProbeResult.Found(match);
+        }
+
+        if (AndroidUsbHost.IsAvailable)
+        {
+            var probed = AndroidUsbFinder.ProbeDevice(hint.DevicePath, filter, out var handled);
+            return handled ? FromProbe(probed, filter) : UsbDeviceProbeResult.Unhandled;
         }
 
         return UsbDeviceProbeResult.Unhandled;
@@ -117,6 +133,11 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
         {
             return LinuxUsbFinder.FindDevice(filter);
+        }
+
+        if (AndroidUsbHost.IsAvailable)
+        {
+            return AndroidUsbFinder.FindDevice(filter);
         }
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))

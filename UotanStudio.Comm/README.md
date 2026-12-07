@@ -124,7 +124,24 @@ for custom ones):
 
 | Provider | `UsbApiKind` | Backends | Platform gate | Notes |
 | --- | --- | --- | --- | --- |
-| `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost) | Windows/Linux/macOS | Default on Windows/Linux/macOS (`Auto`). |
+| `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost), android-usbhost | Windows/Linux/macOS; Android when the host published a context | Default on Windows/Linux/macOS (`Auto`). |
+
+### Android USB host
+
+The Android adapter targets plain `net11.0` and reaches the platform's USB Host API over JNI, so a desktop
+build carries it without an Android target framework and it stays dormant unless the process has both a Java VM
+and a published context. A host process publishes what only it can supply, once, during its own start-up:
+
+| Seam | What the host supplies | Effect when absent |
+| --- | --- | --- |
+| `AndroidUsbHost.PublishContext(IntPtr)` | The `android.content.Context` as a global JNI reference, which the adapter resolves `UsbManager` from. | The adapter reports itself unsupported and every enumeration returns nothing. |
+| `AndroidUsbHost.RegisterPermissionRequester(...)` | The activity-owned prompt that turns `UsbManager.requestPermission` into an answer. | Devices stay enumerated but never open: no standing permission can never become a transfer. |
+| `AndroidUsbHost.RegisterHotplugSink(...)` | The host's `BroadcastReceiver` for `USB_DEVICE_ATTACHED`/`USB_DEVICE_DETACHED`. | Monitoring falls back to polling, like the other backends without native events. |
+
+The adapter classifies devices through `UsbProtocolClassifier` and `BootPortTable`, so Android needs no
+product-id list of its own: a port that table already knows is classified by the same row every other backend
+reads. The platform exposes no serial string and no device reset on a connection, so a session reports the
+serial as absent and recovers from a stalled pipe by reopening the device.
 
 `DeviceEndpointId` includes the discovery source, transport and address. A
 physical USB association requires unique, verified identity evidence; matching
