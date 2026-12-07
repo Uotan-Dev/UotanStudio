@@ -58,6 +58,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 - 指针声明与 `&`、`fixed`、`sizeof`、`stackalloc`→指针都必须在 `unsafe` 上下文中书写，生产代码的 `unsafe` 要求保持不变。
 - 启用 `GenerateDocumentationFile` 的项目必须为公共类型与成员提供中英双语 XML 注释；`CS1591` 与 `TreatWarningsAsErrors` 的差异见各项目文件。公共形态只由代码与 XML 注释声明，不维护 `PublicAPI.*.txt`。
 - 生产代码不得用项目级 `NoWarn` 隐藏新的生产警告，也不得用它掩盖可修复的空引用、裁剪或异步问题。裁剪兼容性优先修复真实调用链；避免在生产路径使用 `StackFrame.GetMethod()` 等需要反射元数据的 API，确需使用时要标注并验证裁剪边界，不能为了安静构建而全局禁用 IL2026。
+- LINQ 与 ZLinq：热路径可按需使用 ZLinq，但必须显式写 `AsValueEnumerable()`（不启用 `ZLinq.DropInGenerator`），以保留“哪些查询走 ZLinq”的可读边界。**不得**把 `List<T>`、`T[]` 上的 `.Where(...).ToList()` 改为 ZLinq：实测该形态慢约 2 倍且不减少分配（源为 `List<T>`/`T[]` 时 System.Linq 的链本就零分配），`.Where(...).ToArray()`/`.Count()`/`.FirstOrDefault()` 才按站点收益取舍。`UotanStudio.Tests` 不引入 ZLinq。ZLinq 的 `ValueEnumerable` 在 .NET 9+ 是 `ref struct`，不能跨 `await`/`yield`、不能作 `IEnumerable<T>` 参数、不能存入字段或装箱、不能在循环中重新赋值；遇到这些形态保持 System.Linq，或在链尾物化后再脱离。
 
 ### XML 注释
 
