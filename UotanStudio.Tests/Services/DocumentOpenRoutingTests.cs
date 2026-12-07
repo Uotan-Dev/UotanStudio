@@ -1,4 +1,3 @@
-using System.IO;
 using System.IO.Compression;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;

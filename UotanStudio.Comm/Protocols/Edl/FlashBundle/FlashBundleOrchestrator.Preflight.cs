@@ -66,7 +66,7 @@ public sealed partial class FlashBundleOrchestrator
             return entries;
         }
 
-        return entries.AsValueEnumerable()
+        return entries
             .Where(e => (labelSet is null || (!string.IsNullOrEmpty(e.Label) && labelSet.Contains(e.Label)))
                 && (notLabelSet is null || string.IsNullOrEmpty(e.Label) || !notLabelSet.Contains(e.Label)))
             .ToList();
@@ -84,7 +84,7 @@ public sealed partial class FlashBundleOrchestrator
             return entries;
         }
 
-        return entries.AsValueEnumerable()
+        return entries
             .Where(e => (labelSet is null || (e.Label != null && labelSet.Contains(e.Label)))
                 && (notLabelSet is null || e.Label == null || !notLabelSet.Contains(e.Label)))
             .ToList();
@@ -102,7 +102,7 @@ public sealed partial class FlashBundleOrchestrator
             return entries;
         }
 
-        return entries.AsValueEnumerable()
+        return entries
             .Where(e => (labelSet is null || labelSet.Contains(e.Label))
                 && (notLabelSet is null || !notLabelSet.Contains(e.Label)))
             .ToList();

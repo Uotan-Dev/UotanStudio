@@ -172,7 +172,7 @@ internal static class ErofsRebuildMetadata
                     Compacted2B = (source.ZAdvise & ZErofsMapHeader.AdviseCompacted2B) != 0,
                     InterlacedPcluster = (source.ZAdvise & ZErofsMapHeader.AdviseInterlacedPcluster) != 0,
                     Xattrs = source.XattrEntries is { Count: > 0 } attributes
-                        ? attributes.AsValueEnumerable().Select(attribute => new ErofsRebuildXattr
+                        ? attributes.Select(attribute => new ErofsRebuildXattr
                         {
                             NameIndex = attribute.NameIndex,
                             Name = attribute.Name,
@@ -222,7 +222,7 @@ internal static class ErofsRebuildMetadata
                 Algorithm = estimate.Options.Algorithm.ToString(),
                 Samples = estimate.Samples,
                 SampleBytes = estimate.SampleBytes,
-                Candidates = estimate.Candidates.AsValueEnumerable().Select(candidate => new ErofsRebuildCompressionCandidate
+                Candidates = estimate.Candidates.Select(candidate => new ErofsRebuildCompressionCandidate
                 {
                     Level = candidate.Level,
                     HighCompression = candidate.HighCompression,
