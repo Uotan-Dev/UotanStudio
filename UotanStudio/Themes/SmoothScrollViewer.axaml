@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:SmoothScroll.Avalonia.Controls">
+    <!-- 平滑滚动：把 ScrollViewer 的模板换成 SmoothScroll.Avalonia 的 ScrollPresenter。
+         基础样式仍来自 Semi 的默认 ScrollViewer 主题，模板选择器（PART_ScrollBarsSeparator
+         等）由本文件的 ControlTheme 重新声明。 -->
+    <!-- Smooth scroll: swaps the ScrollViewer template for SmoothScroll.Avalonia's ScrollPresenter.
+         The base theme is Semi's default ScrollViewer theme; the template-scoped selectors
+         (PART_ScrollBarsSeparator and friends) are re-declared by this ControlTheme. -->
+    <ControlTheme x:Key="SmoothScrollViewerTheme" TargetType="ScrollViewer"
+                  BasedOn="{StaticResource {x:Type ScrollViewer}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <controls:ScrollPresenter
+                        Name="PART_ContentPresenter"
+                        Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}"
+                        HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+                        HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+                        ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}"
+                        VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+                        VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
+                        ZIndex="1" />
+                    <ScrollBar Name="PART_HorizontalScrollBar"
+                               VerticalAlignment="Bottom"
+                               Orientation="Horizontal"
+                               ZIndex="1" />
+                    <ScrollBar Name="PART_VerticalScrollBar"
+                               HorizontalAlignment="Right"
+                               Orientation="Vertical"
+                               ZIndex="1" />
+                    <Panel x:Name="PART_ScrollBarsSeparator" Opacity="0">
+                        <Panel.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Opacity" Duration="0:0:0.1" />
+                            </Transitions>
+                        </Panel.Transitions>
+                    </Panel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^[IsExpanded=true] /template/ Panel#PART_ScrollBarsSeparator">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

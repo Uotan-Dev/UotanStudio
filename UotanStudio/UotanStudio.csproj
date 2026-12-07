@@ -41,6 +41,7 @@
     <PackageReference Include="Iciclecreek.Avalonia.Terminal" />
     <PackageReference Include="Porta.Pty" />
     <PackageReference Include="Avalonia.Controls.DataGrid" />
+    <PackageReference Include="SmoothScroll.Avalonia" />
     <PackageReference Include="Tint" />
     <PackageReference Include="Tint.Grammars" />
     <PackageReference Include="Tint.Themes" />

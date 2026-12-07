@@ -18,6 +18,9 @@
                 <!-- 全局主题色：单独成档，换色只需改 Themes/AccentColors.axaml。 -->
                 <!-- Global accent: kept in its own file so re-skinning only touches Themes/AccentColors.axaml. -->
                 <ResourceInclude Source="avares://UotanStudio/Themes/AccentColors.axaml"/>
+                <!-- 平滑滚动的 ScrollViewer 主题资源，由下方按控件的样式显式套用。 -->
+                <!-- Smooth-scroll ScrollViewer theme resource, applied explicitly by the per-control styles below. -->
+                <ResourceInclude Source="avares://UotanStudio/Themes/SmoothScrollViewer.axaml"/>
             </ResourceDictionary.MergedDictionaries>
             <FontFamily x:Key="MonospaceFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
             <converters:IntEqualConverter x:Key="IntEqualConverter" />
@@ -160,5 +163,18 @@
         <!-- 按钮/分段单选的悬浮与选中态补丁（主色底 + 浅色文字）。 -->
         <!-- Hover/selection patch for buttons and segmented radios (accent fill with light text). -->
         <StyleInclude Source="avares://UotanStudio/Themes/AccentControls.axaml" />
+        <!-- 平滑滚动：仅对显式声明 smooth-scroll 类的 ListBox/TreeView 套用 SmoothScroll.Avalonia
+             模板（以类作用域选中控件内部的 ScrollViewer），不替换全局 ScrollViewer 主题，
+             也不影响 AvaloniaEdit 等自带滚动逻辑的控件。 -->
+        <!-- Smooth scrolling: only ListBox/TreeView instances that declare the smooth-scroll class
+             get the SmoothScroll.Avalonia template (scoped to the ScrollViewer inside that control).
+             The global ScrollViewer theme is left untouched, so controls with their own scrolling
+             logic—AvaloniaEdit in particular—keep the stock template. -->
+        <Style Selector="ListBox.smooth-scroll /template/ ScrollViewer">
+            <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
+        </Style>
+        <Style Selector="TreeView.smooth-scroll /template/ ScrollViewer">
+            <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
+        </Style>
     </Application.Styles>
 </Application>
