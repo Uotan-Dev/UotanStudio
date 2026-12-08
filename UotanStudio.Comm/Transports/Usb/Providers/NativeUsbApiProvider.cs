@@ -3,6 +3,7 @@ using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend;
 using UotanStudio.Comm.Transports.Usb.Backend.Android;
+using UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
@@ -27,13 +28,15 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
         RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ||
         RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ||
         RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ||
-        AndroidUsbHost.IsAvailable;
+        AndroidUsbHost.IsAvailable ||
+        HarmonyUsbSurfaceRegistry.IsAvailable;
 
     public override UsbApiCapabilities GetCapabilities()
     {
         var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
         var isLinux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
         var isAndroid = AndroidUsbHost.IsAvailable;
+        var isHarmony = HarmonyUsbSurfaceRegistry.IsAvailable;
         var notes = "WinUSB overlapped I/O (Windows) and USBDEVFS URBs (Linux) implement bulk and interrupt async I/O natively; macOS IOUSBHost/IOKit calls are synchronous. Hot-plug monitoring is event-driven on Windows (WM_DEVICECHANGE), Linux (uevent netlink) and macOS (IOKit service notifications).";
 
         return new UsbApiCapabilities
@@ -44,23 +47,45 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
             SupportsNativeDiscovery = true,
             SupportsDeviceSessions = true,
             SupportsControlTransfers = true,
-            SupportsInterfaceConfigSwitching = !isAndroid,
+            SupportsInterfaceConfigSwitching = !isAndroid && !isHarmony,
             SupportsNativeAsyncIo = isWindows || isLinux,
-            SupportsNativeHotPlugMonitoring = isWindows || isLinux || RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || isAndroid,
+            SupportsNativeHotPlugMonitoring = isWindows || isLinux || RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || isAndroid || isHarmony,
             RequiresExternalRuntime = false,
             ResetReenumeratesDevice = true,
             Notes = notes,
+            HostForm = ResolveHostForm(),
             Backends =
             [
-                new UsbBackendCapability { BackendName = "winusb", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false },
-                new UsbBackendCapability { BackendName = "rockusb", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false },
-                new UsbBackendCapability { BackendName = "winusb-legacy", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false },
-                new UsbBackendCapability { BackendName = "linux-usbfs", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false },
-                new UsbBackendCapability { BackendName = "macos-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true },
-                new UsbBackendCapability { BackendName = "macos-iokit", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true },
-                new UsbBackendCapability { BackendName = "android-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true }
+                new UsbBackendCapability { BackendName = "winusb", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "rockusb", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "winusb-legacy", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "linux-usbfs", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "macos-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "macos-iokit", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "android-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true, HostForm = UsbHostForm.Mobile },
+                new UsbBackendCapability { BackendName = "ohusb", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true, HostForm = UsbHostForm.Mobile }
             ],
         };
+    }
+
+    /// <summary>
+    /// Resolves the interface form this process presents, from the backend that actually serves it.
+    /// <para>从实际服务本进程的后端解析其所呈现的接口形态。</para>
+    /// </summary>
+    /// <returns>The form in force. <para>当前生效的形态。</para></returns>
+    private static UsbHostForm ResolveHostForm()
+    {
+        if (AndroidUsbHost.IsAvailable)
+        {
+            return UsbHostForm.Mobile;
+        }
+
+        if (HarmonyUsbSurfaceRegistry.IsAvailable)
+        {
+            return UsbHostForm.Mobile;
+        }
+
+        return UsbHostForm.Desktop;
     }
 
     /// <inheritdoc/>
@@ -96,6 +121,12 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
         if (AndroidUsbHost.IsAvailable)
         {
             var probed = AndroidUsbFinder.ProbeDevice(hint.DevicePath, filter, out var handled);
+            return handled ? FromProbe(probed, filter) : UsbDeviceProbeResult.Unhandled;
+        }
+
+        if (HarmonyUsbSurfaceRegistry.IsAvailable)
+        {
+            var probed = HarmonyUsbFinder.ProbeDevice(hint.DevicePath, filter, out var handled);
             return handled ? FromProbe(probed, filter) : UsbDeviceProbeResult.Unhandled;
         }
 
@@ -138,6 +169,11 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
         if (AndroidUsbHost.IsAvailable)
         {
             return AndroidUsbFinder.FindDevice(filter);
+        }
+
+        if (HarmonyUsbSurfaceRegistry.IsAvailable)
+        {
+            return HarmonyUsbFinder.FindDevice(filter);
         }
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))

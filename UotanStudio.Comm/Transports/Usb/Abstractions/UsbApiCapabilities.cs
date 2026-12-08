@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Transports.Usb.Backend;
 
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
@@ -19,6 +20,19 @@ internal sealed class UsbApiCapabilities
     /// <para>获取或设置后端类型。</para>
     /// </summary>
     public UsbApiKind ApiKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the interface form the provider's backends present on this platform.
+    /// <para>获取或设置该提供器的后端在当前平台呈现的接口形态。</para>
+    /// </summary>
+    /// <remarks>
+    /// A desktop-form backend owns the device it drives; a mobile-form backend borrows it from a platform
+    /// service after authorization. Protocol layers that must switch configurations or force an interface claim
+    /// past a kernel driver check this instead of testing operating-system names.
+    /// <para>桌面形态后端拥有其驱动的设备；移动形态后端在授权后从平台服务借用它。必须切换配置、或越过内核驱动强制申请接口的
+    /// 协议层检查此值，而不是判断操作系统名。</para>
+    /// </remarks>
+    public UsbHostForm HostForm { get; set; }
 
     /// <summary>
     /// Gets or sets whether this backend is available on the current platform.
@@ -126,6 +140,12 @@ internal sealed class UsbBackendCapability
     /// （参见 <see cref="UsbApiCapabilities.ResetReenumeratesDevice"/>）。</para>
     /// </summary>
     public bool ResetReenumeratesDevice { get; set; }
+
+    /// <summary>
+    /// Gets or sets the interface form this single backend presents.
+    /// <para>获取或设置该单个后端呈现的接口形态。</para>
+    /// </summary>
+    public UsbHostForm HostForm { get; set; }
 }
 
 /// <summary>
