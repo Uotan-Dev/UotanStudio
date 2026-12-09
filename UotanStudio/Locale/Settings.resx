@@ -688,22 +688,22 @@
     <value>Exporting {0} failed: {1}</value>
   </data>
   <data name="Toolbox_BundleFonts" xml:space="preserve">
-    <value>MiSans &amp; JetBrains Mono fonts</value>
+    <value>MiSans font</value>
   </data>
   <data name="Toolbox_BundleFontsHint" xml:space="preserve">
-    <value>The interface and monospace fonts decoded into memory at startup.</value>
+    <value>The interface font decoded into memory at startup.</value>
+  </data>
+  <data name="Toolbox_BundleJetBrainsMono" xml:space="preserve">
+    <value>JetBrains Mono font</value>
+  </data>
+  <data name="Toolbox_BundleJetBrainsMonoHint" xml:space="preserve">
+    <value>The monospace upright and italic faces decoded into memory at startup.</value>
   </data>
   <data name="Toolbox_BundleOhosDevice" xml:space="preserve">
-    <value>OpenHarmony capture libraries</value>
+    <value>HarmonyOS mirroring runtime</value>
   </data>
   <data name="Toolbox_BundleOhosDeviceHint" xml:space="preserve">
-    <value>UI Test capture libraries and control agents.</value>
-  </data>
-  <data name="Toolbox_BundleDeliveryUpdater" xml:space="preserve">
-    <value>Recovery updater</value>
-  </data>
-  <data name="Toolbox_BundleDeliveryUpdaterHint" xml:space="preserve">
-    <value>Native ARM64 Edify updater used by recovery packages.</value>
+    <value>UI Test capture libraries, control agents and the scrcpy server jar.</value>
   </data>
   <data name="Toolbox_BundleMagicRules" xml:space="preserve">
     <value>Compiled Magic rules</value>

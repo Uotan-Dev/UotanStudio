@@ -11,26 +11,27 @@ public static class AssetNames
     /// </summary>
     public static class Bundles
     {
-        /// <summary>Bundled UI and monospace font faces. <para>随包界面与等宽字形。</para></summary>
-        public const string Fonts = "fonts";
+        /// <summary>The MiSans variable face the interface is set in.
+        /// <para>界面使用的 MiSans 可变字形。</para>
+        /// </summary>
+        public const string MiSansFonts = "fonts/misans";
 
-        /// <summary>OpenHarmony UI Test capture libraries and control agents.
-        /// <para>OpenHarmony UI Test 采集库与控制代理。</para></summary>
-        public const string OhosDevice = "ohos/device";
-
-        /// <summary>Native arm64 Edify updater. <para>原生 arm64 Edify 更新器。</para></summary>
-        public const string DeliveryUpdater = "delivery";
+        /// <summary>The JetBrains Mono variable faces used for code, hex, log and terminal views.
+        /// <para>用于代码、十六进制、日志与终端视图的 JetBrains Mono 可变字形。</para>
+        /// </summary>
+        public const string JetBrainsMonoFonts = "fonts/jetbrains-mono";
 
         /// <summary>Compiled magic(5) rule table. <para>编译型 magic(5) 规则表。</para></summary>
         public const string MagicRules = "firmware/magic";
 
-        /// <summary>Bundled scrcpy server jar; empty unless the repository ships it.
-        /// <para>随包的 scrcpy 服务端 jar；仓库未随包时为空。</para></summary>
-        public const string ScrcpyServer = "scrcpy";
+        /// <summary>HarmonyOS screen-mirroring device runtime and the scrcpy server jar.
+        /// <para>鸿蒙投屏设备运行时与 scrcpy 服务端 jar。</para>
+        /// </summary>
+        public const string Mirroring = "mirroring";
     }
 
-    /// <summary>File names inside <see cref="Bundles.Fonts"/>.
-    /// <para><see cref="Bundles.Fonts"/> 内的文件名。</para>
+    /// <summary>File names inside the font bundles.
+    /// <para>字体资源包内的文件名。</para>
     /// </summary>
     public static class Fonts
     {
@@ -53,15 +54,6 @@ public static class AssetNames
         public const string MonospaceItalic = "JetBrainsMonoItalicVF.ttf";
     }
 
-    /// <summary>File names inside <see cref="Bundles.DeliveryUpdater"/>.
-    /// <para><see cref="Bundles.DeliveryUpdater"/> 内的文件名。</para>
-    /// </summary>
-    public static class Delivery
-    {
-        /// <summary>Native updater executable. <para>原生更新器可执行文件。</para></summary>
-        public const string Updater = "update-binary-arm64";
-    }
-
     /// <summary>File names inside <see cref="Bundles.MagicRules"/>.
     /// <para><see cref="Bundles.MagicRules"/> 内的文件名。</para>
     /// </summary>
@@ -71,10 +63,10 @@ public static class AssetNames
         public const string Rules = "CompiledMagicData";
     }
 
-    /// <summary>File names inside <see cref="Bundles.ScrcpyServer"/>.
-    /// <para><see cref="Bundles.ScrcpyServer"/> 内的文件名。</para>
+    /// <summary>File names inside <see cref="Bundles.Mirroring"/>.
+    /// <para><see cref="Bundles.Mirroring"/> 内的文件名。</para>
     /// </summary>
-    public static class Scrcpy
+    public static class Mirroring
     {
         /// <summary>Server jar pushed to the device. <para>推送到设备的服务端 jar。</para></summary>
         public const string ServerJar = "scrcpy-server.jar";

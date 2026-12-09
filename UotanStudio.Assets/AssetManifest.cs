@@ -12,7 +12,9 @@ internal static class AssetManifest
 
     private const int ColumnCount = 6;
 
-    internal static IReadOnlyDictionary<string, AssetBundle> Parse(ReadOnlySpan<byte> manifest)
+    internal static IReadOnlyDictionary<string, AssetBundle> Parse(
+        ReadOnlySpan<byte> manifest,
+        IReadOnlyDictionary<string, AssetPackInfo>? packs = null)
     {
         if (manifest.Length is 0 or > AssetLimits.MaximumManifestBytes)
         {
@@ -79,7 +81,13 @@ internal static class AssetManifest
                 }
             }
 
-            bundles[group.Key] = new AssetBundle(group.Key, entries);
+            AssetPackInfo? pack = null;
+            if (packs is not null && packs.TryGetValue(group.Key, out var declared))
+            {
+                pack = declared;
+            }
+
+            bundles[group.Key] = new AssetBundle(group.Key, entries, pack);
         }
 
         return bundles;
@@ -144,7 +152,7 @@ internal static class AssetManifest
         return new AssetEntry(bundle, path, length, digest, AssetEncoding.Zstd);
     }
 
-    private static bool IsUsableBundleKey(string key)
+    internal static bool IsUsableBundleKey(string key)
     {
         if (key.Length is 0 or > AssetLimits.MaximumBundleKeyLength
             || key[0] == '/'
@@ -192,7 +200,7 @@ internal static class AssetManifest
         return true;
     }
 
-    private static bool IsSha256Hex(string digest)
+    internal static bool IsSha256Hex(string digest)
     {
         if (digest.Length != 64)
         {

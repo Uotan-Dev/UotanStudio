@@ -170,10 +170,10 @@ public sealed class ScrcpyServerService
     /// <summary>Candidate paths of a jar placed next to the executable by a portable install, in lookup order.
     /// <para>便携安装放在可执行文件旁的 jar 的候选路径，按查找顺序。</para></summary>
     /// <remarks>
-    /// The bundled jar ships as a zstd frame in the asset bundle and is resolved through
-    /// <see cref="AssetCatalog.ScrcpyServer"/>; these paths keep a portable install working when the jar is put
+    /// The bundled jar ships inside the <c>mirroring</c> pack frame and is resolved through
+    /// <see cref="AssetCatalog.Mirroring"/>; these paths keep a portable install working when the jar is put
     /// next to the executable instead of being packed.
-    /// <para>随包 jar 以资源包的 zstd 帧分发，并经 <see cref="AssetCatalog.ScrcpyServer"/> 解析；这些路径服务把
+    /// <para>随包 jar 在 <c>mirroring</c> 资源包帧内分发，并经 <see cref="AssetCatalog.Mirroring"/> 解析；这些路径服务把
     /// jar 直接放在可执行文件旁的便携安装。</para>
     /// </remarks>
     /// <value>Two absolute paths; the first existing one is used. <para>两个绝对路径，使用首个存在的那个。</para></value>
@@ -189,12 +189,12 @@ public sealed class ScrcpyServerService
     /// <remarks>
     /// A provisioned jar is accepted only when its bytes still hash to the digest recorded at install time, so a
     /// half-written or hand-edited cache file falls back to the next source instead of breaking every launch. The
-    /// bundled jar comes from <see cref="AssetCatalog.ScrcpyServer"/> and is materialized by <see cref="AssetStore"/>,
-    /// which already checked its length and SHA-256 against the asset manifest. A jar found through
+    /// bundled jar comes from <see cref="AssetCatalog.Mirroring"/> and is materialized by <see cref="AssetStore"/>,
+    /// which already checked its length, SHA-256 and pack frame against the asset manifests. A jar found through
     /// <see cref="BundledCandidates"/> is used without a digest match: a locally replaced jar still starts, and the
     /// server itself reports the version mismatch on the device.
     /// <para>已供给的 jar 只有在其字节仍能哈希到安装时记录的摘要时才被接受，因此写坏一半或被手工改过的缓存文件会回落到
-    /// 下一个来源，而不是让每次启动都失败。随包 jar 来自 <see cref="AssetCatalog.ScrcpyServer"/>，由
+    /// 下一个来源，而不是让每次启动都失败。随包 jar 来自 <see cref="AssetCatalog.Mirroring"/>，由
     /// <see cref="AssetStore"/> 物化，长度与 SHA-256 已在资源清单校验通过。经 <see cref="BundledCandidates"/>
     /// 找到的 jar 不做摘要匹配即使用：本地替换的 jar 仍然能启动，版本不一致由服务端在设备上自行上报。</para>
     /// </remarks>
@@ -217,10 +217,12 @@ public sealed class ScrcpyServerService
             }
         }
 
-        if (AssetCatalog.ScrcpyServer.IsPresent)
+        if (AssetCatalog.Mirroring.IsPresent
+            && AssetCatalog.Mirroring.Entries.Any(entry => string.Equals(entry.Path, AssetNames.Mirroring.ServerJar,
+                StringComparison.Ordinal)))
         {
-            var directory = AssetStore.Materialize(AssetCatalog.ScrcpyServer);
-            return new ScrcpyServerArtifact(Path.Combine(directory, AssetNames.Scrcpy.ServerJar), BundledVersion,
+            var directory = AssetStore.Materialize(AssetCatalog.Mirroring);
+            return new ScrcpyServerArtifact(Path.Combine(directory, AssetNames.Mirroring.ServerJar), BundledVersion,
                 BundledSha256, ScrcpyServerSource.Bundled);
         }
 
@@ -235,9 +237,9 @@ public sealed class ScrcpyServerService
         throw new FileNotFoundException(
             "No scrcpy server jar is available: the provisioned cache is empty and no bundled jar was found at "
             + string.Join(", ", BundledCandidates) + ". The bundled asset is located at "
-            + "UotanStudio.Assets/Assets/scrcpy/scrcpy-server.jar. "
+            + "the scrcpy bundle of the asset repository. "
             + "没有可用的 scrcpy 服务端 jar：已供给缓存为空，且以上路径都没有随包 jar；"
-            + "随包资源位置为 UotanStudio.Assets/Assets/scrcpy/scrcpy-server.jar。");
+            + "随包资源随 mirroring 资源包发布，由资源仓库的 scrcpy 资源包提供。");
     }
 
     /// <summary>Reads the installation manifest. <para>读取安装清单。</para></summary>

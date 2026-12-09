@@ -1,6 +1,5 @@
 using System.Text;
 using UotanStudio.Assets;
-using UotanStudio.Compress;
 using UotanStudio.Hash.Digests;
 using Xunit;
 
@@ -11,10 +10,10 @@ public sealed class AssetOverlayCollection;
 
 /// <summary>
 /// Exercises the runtime overlay and its integration with <see cref="AssetStore"/>: a committed state and snapshot expose
-/// verified entries, reads validate length and digest before returning bytes, covered pairs win over embedded frames,
-/// uncovered pairs fall back, and a corrupt overlay file fails loudly instead of silently using the embedded frame.
-/// <para>覆盖运行期覆盖层及其与 <see cref="AssetStore"/> 的集成：已提交的状态与快照暴露已校验条目，读取在返回字节前校验长度
-/// 与摘要，被覆盖的组合优先于内嵌帧，未覆盖的组合回落，损坏的覆盖文件必须报错而不是静默使用内嵌帧。</para>
+/// verified entries, reads validate length and digest before returning bytes, covered pairs win over the bundle's pack
+/// frame, uncovered pairs fall back, and a corrupt overlay file fails loudly instead of silently using the pack frame.
+/// <para>覆盖运行期覆盖层及其与 <see cref="AssetStore"/> 的集成：已提交的状态与快照暴露已校验条目，读取在返回字节前校验
+/// 长度与摘要，被覆盖的组合优先于资源包帧，未覆盖的组合回落，损坏的覆盖文件必须报错而不是静默使用资源包帧。</para>
 /// </summary>
 [Collection("Asset overlay")]
 public sealed class AssetOverlayTests : IDisposable
@@ -175,7 +174,7 @@ public sealed class AssetOverlayTests : IDisposable
     [Fact]
     public void AssetStoreSetOverlay_CoveredEntry_ReturnsOverlayPayload()
     {
-        var entry = AssetCatalog.Fonts[AssetNames.Fonts.Variable];
+        var entry = AssetCatalog.MiSans[AssetNames.Fonts.Variable];
         var payload = Encoding.UTF8.GetBytes("overlay-font");
         var (payloadDirectory, stateDirectory) = WriteOverlay("2026.12.03", 1,
             new OverlayFile(entry.Bundle, entry.Path, payload));
@@ -185,13 +184,13 @@ public sealed class AssetOverlayTests : IDisposable
         AssetStore.SetOverlay(overlay);
 
         Assert.Equal(payload, AssetStore.Read(entry));
-        Assert.Equal(payload, AssetStore.Read(AssetCatalog.Fonts, entry.Path));
+        Assert.Equal(payload, AssetStore.Read(AssetCatalog.MiSans, entry.Path));
     }
 
     [Fact]
-    public void AssetStoreSetOverlay_UncoveredEntry_FallsBackToEmbeddedFrame()
+    public void AssetStoreSetOverlay_UncoveredEntry_FallsBackToEmbeddedPackFrame()
     {
-        var entry = AssetCatalog.Fonts[AssetNames.Fonts.Variable];
+        var entry = AssetCatalog.MiSans[AssetNames.Fonts.Variable];
         var embedded = AssetStore.Read(entry);
         var (payloadDirectory, stateDirectory) = WriteOverlay("2026.12.03", 1,
             new OverlayFile("other/bundle", "unrelated.bin", Encoding.UTF8.GetBytes("unrelated")));
@@ -201,17 +200,17 @@ public sealed class AssetOverlayTests : IDisposable
         AssetStore.SetOverlay(overlay);
 
         Assert.Equal(embedded, AssetStore.Read(entry));
-        Assert.Equal(embedded, AssetStore.Read(AssetCatalog.Fonts, entry.Path));
+        Assert.Equal(embedded, AssetStore.Read(AssetCatalog.MiSans, entry.Path));
     }
 
     [Fact]
     public void AssetStoreSetOverlay_CorruptCoveredEntry_ThrowsInsteadOfFallingBack()
     {
-        var entry = AssetCatalog.Fonts[AssetNames.Fonts.Variable];
+        var entry = AssetCatalog.MiSans[AssetNames.Fonts.Variable];
         var (payloadDirectory, stateDirectory) = WriteOverlay("2026.12.03", 1,
             new OverlayFile(entry.Bundle, entry.Path, Encoding.UTF8.GetBytes("overlay-font")));
         var overlay = AssetOverlay.Load(payloadDirectory, stateDirectory);
-        File.WriteAllBytes(Path.Combine(payloadDirectory, "fonts", entry.Path),
+        File.WriteAllBytes(Path.Combine(payloadDirectory, "fonts", "misans", entry.Path),
             Encoding.UTF8.GetBytes("corrupted-overlay-font"));
         AssetStore.SetOverlay(overlay);
 
@@ -221,15 +220,30 @@ public sealed class AssetOverlayTests : IDisposable
     }
 
     [Fact]
+    public async Task AssetStoreSetOverlay_CorruptCoveredEntry_ThrowsAsyncInsteadOfFallingBack()
+    {
+        var entry = AssetCatalog.MiSans[AssetNames.Fonts.Variable];
+        var (payloadDirectory, stateDirectory) = WriteOverlay("2026.12.03", 1,
+            new OverlayFile(entry.Bundle, entry.Path, Encoding.UTF8.GetBytes("overlay-font")));
+        var overlay = AssetOverlay.Load(payloadDirectory, stateDirectory);
+        File.WriteAllBytes(Path.Combine(payloadDirectory, "fonts", "misans", entry.Path),
+            Encoding.UTF8.GetBytes("corrupted-overlay-font"));
+        AssetStore.SetOverlay(overlay);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => Task.FromResult(AssetStore.Read(entry)));
+
+        Assert.Equal(AssetErrorCodes.OverlayPayloadInvalid, AssetSourceErrors.ResolveErrorCode(error, "missing"));
+    }
+
+    [Fact]
     public void MaterializeAndExtract_OverlayOverridesEmbeddedAndAddsNewEntries()
     {
         var token = TestContext.Current.CancellationToken;
-        var alpha = Encoding.UTF8.GetBytes("embedded-alpha");
-        var beta = Encoding.UTF8.GetBytes("embedded-beta");
-        var bundle = DeclareBundle(Declare("alpha.bin", alpha), Declare("beta.bin", beta));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "embedded-alpha"), ("beta.bin", "embedded-beta"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(alpha, CompressionFormat.Zstd));
-        source.Register(FrameName("beta.bin"), CompressionService.Compress(beta, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "embedded-alpha"), ("beta.bin", "embedded-beta")));
         var store = CreateStore(source, bundle);
         var overlayAlpha = Encoding.UTF8.GetBytes("overlay-alpha");
         var overlayGamma = Encoding.UTF8.GetBytes("overlay-gamma");
@@ -242,14 +256,14 @@ public sealed class AssetOverlayTests : IDisposable
         var directory = store.Materialize(bundle, token, overlay);
 
         Assert.Equal(overlayAlpha, File.ReadAllBytes(Path.Combine(directory, "alpha.bin")));
-        Assert.Equal(beta, File.ReadAllBytes(Path.Combine(directory, "beta.bin")));
+        Assert.Equal("embedded-beta", File.ReadAllText(Path.Combine(directory, "beta.bin")));
         Assert.Equal(overlayGamma, File.ReadAllBytes(Path.Combine(directory, "gamma.bin")));
         var destination = Path.Combine(_root, "extract");
         Directory.CreateDirectory(destination);
         var names = store.Extract(bundle, destination, token, overlay);
         Assert.Equal(["alpha.bin", "beta.bin", "gamma.bin"], names.ToArray());
         Assert.Equal(overlayAlpha, File.ReadAllBytes(Path.Combine(destination, "alpha.bin")));
-        Assert.Equal(beta, File.ReadAllBytes(Path.Combine(destination, "beta.bin")));
+        Assert.Equal("embedded-beta", File.ReadAllText(Path.Combine(destination, "beta.bin")));
         Assert.Equal(overlayGamma, File.ReadAllBytes(Path.Combine(destination, "gamma.bin")));
     }
 
@@ -257,17 +271,18 @@ public sealed class AssetOverlayTests : IDisposable
     public void Materialize_BundleAbsentFromBuildButCoveredByOverlay_WritesOverlayFiles()
     {
         var token = TestContext.Current.CancellationToken;
-        var bundle = AssetBundle.Empty("scrcpy");
+        var bundle = AssetBundle.Empty(AssetNames.Bundles.Mirroring);
         var payload = Encoding.UTF8.GetBytes("overlay-server");
         var (payloadDirectory, stateDirectory) = WriteOverlay("2026.12.03", 1,
-            new OverlayFile("scrcpy", "scrcpy-server.jar", payload));
+            new OverlayFile(AssetNames.Bundles.Mirroring, AssetNames.Mirroring.ServerJar, payload));
         var overlay = AssetOverlay.Load(payloadDirectory, stateDirectory);
         Assert.NotNull(overlay);
-        var store = new AssetStoreInstance(new Dictionary<string, AssetBundle>(StringComparer.Ordinal), new RecordingPayloadSource(), Path.Combine(_root, "cache"));
+        var store = new AssetStoreInstance(new Dictionary<string, AssetBundle>(StringComparer.Ordinal),
+            new RecordingPayloadSource(), Path.Combine(_root, "cache"));
 
         var directory = store.Materialize(bundle, token, overlay);
 
-        Assert.Equal(payload, File.ReadAllBytes(Path.Combine(directory, "scrcpy-server.jar")));
+        Assert.Equal(payload, File.ReadAllBytes(Path.Combine(directory, AssetNames.Mirroring.ServerJar)));
     }
 
     private (string PayloadDirectory, string StateDirectory) WriteOverlay(string version, int revision,
@@ -307,22 +322,6 @@ public sealed class AssetOverlayTests : IDisposable
         var map = bundles.ToDictionary(static bundle => bundle.Key, static bundle => bundle, StringComparer.Ordinal);
         return new AssetStoreInstance(map, source, Path.Combine(_root, "cache"));
     }
-
-    private static AssetBundle DeclareBundle(params (string Path, long Length, string Sha256)[] rows)
-    {
-        var lines = new List<string> { Header };
-        foreach (var (path, length, sha256) in rows)
-        {
-            lines.Add($"{BundleKey}\t{path}\t{length}\t{sha256}\tzstd\tsource");
-        }
-
-        return AssetManifest.Parse(Encoding.UTF8.GetBytes(string.Join('\n', lines)))[BundleKey];
-    }
-
-    private static (string Path, long Length, string Sha256) Declare(string path, byte[] payload) =>
-        (path, payload.LongLength, Sha256.ComputeHexLower(payload));
-
-    private static string FrameName(string path) => $"assets/{BundleKey}/{path}.zst";
 
     private sealed record OverlayFile(string Bundle, string Path, byte[] Payload);
 

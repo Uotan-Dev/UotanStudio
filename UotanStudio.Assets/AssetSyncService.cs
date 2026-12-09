@@ -13,14 +13,21 @@ namespace UotanStudio.Assets;
 /// </summary>
 /// <remarks>
 /// The synchronization order is fixed: fetch the catalog, validate its schema and version metadata, filter by bundle,
-/// then handle entries one by one. Each entry downloads its frame, checks <see cref="AssetSourceEntry.FrameSha256"/>,
-/// decodes the zstd frame with <see cref="CompressionService"/>, checks the decoded length and
-/// <see cref="AssetSourceEntry.Sha256"/>, writes a temporary file in the target directory and replaces the destination
-/// with one move. A failure at any point leaves an existing destination byte-identical and removes the temporary file.
-/// <para>同步顺序固定：取目录、校验架构与版本元数据、按资源包过滤，再逐条处理。每个条目先下载帧、校验
-/// <see cref="AssetSourceEntry.FrameSha256"/>，经 <see cref="CompressionService"/> 解压 zstd 帧、校验解码长度与
-/// <see cref="AssetSourceEntry.Sha256"/>，在目标目录写出临时文件后一次移动替换目标。任一步失败都会让既有目标保持
-/// 逐字节不变，并删除临时文件。</para>
+/// then handle entries one by one. The asset repository keeps one frame per file, so each entry downloads its own
+/// frame, checks <see cref="AssetSourceEntry.FrameSha256"/>, decodes the zstd frame with
+/// <see cref="CompressionService"/>, checks the decoded length and <see cref="AssetSourceEntry.Sha256"/>, writes a
+/// temporary file in the target directory and replaces the destination with one move. A failure at any point leaves an
+/// existing destination byte-identical and removes the temporary file.
+/// <para>同步顺序固定：取目录、校验架构与版本元数据、按资源包过滤，再逐条处理。资源仓库保持每个文件一个帧，因此每个
+/// 条目下载它自己的帧、校验 <see cref="AssetSourceEntry.FrameSha256"/>，经 <see cref="CompressionService"/> 解压该 zstd
+/// 帧、校验解码长度与 <see cref="AssetSourceEntry.Sha256"/>，在目标目录写出临时文件后一次移动替换目标。任一步失败都会让
+/// 既有目标保持逐字节不变，并删除临时文件。</para>
+/// <remarks>
+/// This is the remote layout, not the embedded one: the assembly embeds one frame per bundle, and
+/// <c>tools/prepare-embedded-assets.cs</c> is the only place that converts per-file frames into that per-bundle
+/// layout. <para>这是远程布局，不是内嵌布局：程序集为每个资源包只内嵌一个帧，而把逐文件帧转换成该逐包布局只发生在
+/// <c>tools/prepare-embedded-assets.cs</c> 里。</para>
+/// </remarks>
 /// </remarks>
 public sealed class AssetSyncService
 {

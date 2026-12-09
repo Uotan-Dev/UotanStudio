@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using UotanStudio.Assets;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.ViewModels.Delivery;
 using Xunit;
@@ -9,6 +10,28 @@ namespace UotanStudio.Tests.Delivery;
 
 public sealed partial class DeliveryCompletionTests
 {
+    private sealed class FixedUpdaterTools : IDeliveryTools
+    {
+        private readonly string? _path;
+
+        private readonly Exception? _failure;
+
+        internal FixedUpdaterTools(string path) => _path = path;
+
+        internal FixedUpdaterTools(Exception failWith) => _failure = failWith;
+
+        internal int ResolveUpdaterCalls { get; private set; }
+
+        public Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress,
+            CancellationToken token) => Task.CompletedTask;
+
+        public Task<string> ResolveUpdaterAsync(CancellationToken token)
+        {
+            ResolveUpdaterCalls++;
+            return _failure is null ? Task.FromResult(_path!) : Task.FromException<string>(_failure);
+        }
+    }
+
     private string WriteUpdaterFixture(string? path = null)
     {
         path ??= Path.Combine(_root, "update-binary");
@@ -114,12 +137,51 @@ public sealed partial class DeliveryCompletionTests
     public void NativeUpdaterDiscoveryRejectsMissingAndShellInterpreters()
     {
         var plan = DatPlan() with { Package = new() };
-        Assert.Throws<InvalidDataException>(() => DeliveryRecoveryUpdater.Resolve(plan));
+        var tools = new NoTools();
+        Assert.Throws<InvalidDataException>(() => DeliveryRecoveryUpdater.Resolve(plan, tools, Token));
         var path = WriteUpdaterFixture(Path.Combine(_root, "META-INF", "com", "google", "android", "update-binary"));
-        Assert.Equal(path, DeliveryRecoveryUpdater.Resolve(plan));
+        Assert.Equal(path, DeliveryRecoveryUpdater.Resolve(plan, tools, Token));
         File.WriteAllText(path, "#!/sbin/sh\n" + new string('#', 64));
-        Assert.Throws<InvalidDataException>(() => DeliveryRecoveryUpdater.Resolve(plan));
+        Assert.Throws<InvalidDataException>(() => DeliveryRecoveryUpdater.Resolve(plan, tools, Token));
         Assert.Contains("block_image_update", DeliveryScriptGenerator.Generate(plan)["updater-script"]);
+    }
+
+    [Fact]
+    public void NativeUpdaterDiscovery_SeveralCandidates_AcquiresTheDownloadedUpdaterInsteadOfEmbeddingOne()
+    {
+        var plan = DatPlan() with { Package = new() };
+        var downloaded = WriteUpdaterFixture(Path.Combine(_root, "cache", "update-binary-arm64"));
+        var tools = new FixedUpdaterTools(downloaded);
+        WriteUpdaterFixture(Path.Combine(_root, "META-INF", "com", "google", "android", "update-binary"));
+        var nestedDat = Path.Combine(_root, "nested", "system.new.dat");
+        WriteUpdaterFixture(Path.Combine(_root, "nested", "META-INF", "com", "google", "android", "update-binary"));
+        Directory.CreateDirectory(Path.GetDirectoryName(nestedDat)!);
+        File.WriteAllBytes(nestedDat, [1, 2, 3, 4]);
+        plan = plan with { Files = [.. plan.Files, DatFile(nestedDat)] };
+
+        var resolved = DeliveryRecoveryUpdater.Resolve(plan, tools, Token);
+
+        Assert.Equal(Path.GetFullPath(downloaded), resolved);
+        Assert.Equal(1, tools.ResolveUpdaterCalls);
+    }
+
+    [Fact]
+    public void NativeUpdaterDiscovery_SeveralCandidatesAndFailingDownload_PropagatesTheSyncFailure()
+    {
+        var plan = DatPlan() with { Package = new() };
+        WriteUpdaterFixture(Path.Combine(_root, "META-INF", "com", "google", "android", "update-binary"));
+        var nestedDat = Path.Combine(_root, "nested", "system.new.dat");
+        WriteUpdaterFixture(Path.Combine(_root, "nested", "META-INF", "com", "google", "android", "update-binary"));
+        Directory.CreateDirectory(Path.GetDirectoryName(nestedDat)!);
+        File.WriteAllBytes(nestedDat, [1, 2, 3, 4]);
+        plan = plan with { Files = [.. plan.Files, DatFile(nestedDat)] };
+        var tools = new FixedUpdaterTools(failWith: new AssetSyncException(AssetErrorCodes.FrameMissing,
+            "the delivery bundle is not published"));
+
+        var error = Assert.Throws<AssetSyncException>(() => DeliveryRecoveryUpdater.Resolve(plan, tools, Token));
+
+        Assert.Equal(AssetErrorCodes.FrameMissing, error.ErrorCode);
+        Assert.Equal(1, tools.ResolveUpdaterCalls);
     }
 
     [Theory]
@@ -180,7 +242,7 @@ public sealed partial class DeliveryCompletionTests
         model.Reset(plan);
         foreach (var row in model.Output) { row.PartitionName = "vendor"; row.IsDefault = true; }
         Assert.All(model.Output, row => { Assert.Equal("vendor", row.PartitionName); Assert.True(row.IsDefault); });
-        DeliveryValidation.Validate(plan with { Files = model.Output.Select(i => i.Snapshot()).ToList() }, false);
+        DeliveryValidation.Validate(plan with { Files = model.Output.Select(i => i.Snapshot()).ToList() }, false, cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]

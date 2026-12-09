@@ -9,10 +9,11 @@ using UotanStudio.Assets;
 namespace UotanStudio.Fonts;
 
 /// <summary>
-/// A font collection that decodes bundled variable faces from the <see cref="AssetCatalog.Fonts"/> bundle
-/// into memory once at startup and serves every requested weight by pinning the variable <c>wght</c> axis.
-/// <para>启动时把随包可变字形从 <see cref="AssetCatalog.Fonts"/> 资源包一次性解码到内存，
-/// 并按请求的字重固定可变字形的 <c>wght</c> 轴来提供全部字重。</para>
+/// A font collection that decodes a bundled variable face from either the <see cref="AssetCatalog.MiSans"/> or the
+/// <see cref="AssetCatalog.JetBrainsMono"/> bundle into memory once at startup and serves every requested weight by
+/// pinning the variable <c>wght</c> axis.
+/// <para>启动时把随包可变字形从 <see cref="AssetCatalog.MiSans"/> 或 <see cref="AssetCatalog.JetBrainsMono"/> 资源包
+/// 一次性解码到内存，并按请求的字重固定可变字形的 <c>wght</c> 轴来提供全部字重。</para>
 /// </summary>
 /// <remarks>
 /// Variable faces declare a standard 400 default. The override below maps each requested weight onto
@@ -24,9 +25,9 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
 {
     private static readonly Uri _uiKey = new(BundledFont.CollectionKey);
     private static readonly Uri _monospaceKey = new(BundledFont.MonospaceCollectionKey);
-    private static readonly AssetEntry _uiFace = AssetCatalog.Fonts[AssetNames.Fonts.Variable];
-    private static readonly AssetEntry _monospaceFace = AssetCatalog.Fonts[AssetNames.Fonts.Monospace];
-    private static readonly AssetEntry _monospaceItalicFace = AssetCatalog.Fonts[AssetNames.Fonts.MonospaceItalic];
+    private static readonly AssetEntry _uiFace = AssetCatalog.MiSans[AssetNames.Fonts.Variable];
+    private static readonly AssetEntry _monospaceFace = AssetCatalog.JetBrainsMono[AssetNames.Fonts.Monospace];
+    private static readonly AssetEntry _monospaceItalicFace = AssetCatalog.JetBrainsMono[AssetNames.Fonts.MonospaceItalic];
 
     private const uint WghtAxisTag = 0x77676874;
 
@@ -113,7 +114,7 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     /// 调用方可在后台线程运行它，再把结果交给构造函数。</para>
     /// </summary>
     /// <returns>The decoded variable face bytes.<para>解码后的可变字形字节。</para></returns>
-    /// <exception cref="TypeInitializationException">The <c>fonts</c> bundle of this build does not declare the
+    /// <exception cref="TypeInitializationException">The <c>fonts/misans</c> bundle of this build does not declare the
     /// variable face; the inner <see cref="KeyNotFoundException"/> names the missing file.
     /// <para>本次构建的 <c>fonts</c> 资源包缺少可变字形时类型初始化失败，内部的 <see cref="KeyNotFoundException"/> 会指明缺失的文件。</para></exception>
     /// <exception cref="InvalidDataException">The face frame is missing, truncated, corrupt, or does not match the

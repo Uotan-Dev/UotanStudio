@@ -15,45 +15,49 @@
     <ProjectReference Include="..\UotanStudio.Net\UotanStudio.Net.csproj" />
   </ItemGroup>
 
+  <!-- 一个资源包 = 一个 zstd 帧。本地三个包的帧随版本库，逻辑名必须写完整字面量：%(Filename)%(Extension) 拼不出
+       fonts/misans 这种带一级目录的 bundle 键。 -->
+  <!-- One frame per bundle. The three local packs ship with the repository; their logical names must be written as
+       complete literals because %(Filename)%(Extension) cannot rebuild a bundle key such as fonts/misans. -->
   <ItemGroup>
-    <EmbeddedResource Include="Assets\fonts\*.zst">
-      <LogicalName>assets/fonts/%(Filename)%(Extension)</LogicalName>
+    <EmbeddedResource Include="Assets\frames\fonts\misans.zst">
+      <LogicalName>assets/fonts/misans.zst</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
-    <EmbeddedResource Include="Assets\firmware\magic\*.zst">
-      <LogicalName>assets/firmware/magic/%(Filename)%(Extension)</LogicalName>
+    <EmbeddedResource Include="Assets\frames\fonts\jetbrains-mono.zst">
+      <LogicalName>assets/fonts/jetbrains-mono.zst</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(SkipBundledAssetsValidation)' != 'true'">
-    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\ohos\device\*.zst">
-      <LogicalName>assets/ohos/device/%(Filename)%(Extension)</LogicalName>
+    <EmbeddedResource Include="Assets\frames\firmware\magic.zst">
+      <LogicalName>assets/firmware/magic.zst</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
   </ItemGroup>
 
+  <!-- 远程 mirroring 包与两个合并清单只存在于 prepare 缓存；引导阶段用 -p:SkipBundledAssetsValidation=true 跳过。 -->
+  <!-- The remote mirroring pack and both merged manifests come from the prepare cache, so the bootstrap that
+       creates that cache skips them with -p:SkipBundledAssetsValidation=true. -->
   <ItemGroup Condition="'$(SkipBundledAssetsValidation)' != 'true'">
-    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\delivery\*.zst">
-      <LogicalName>assets/delivery/%(Filename)%(Extension)</LogicalName>
-      <WithCulture>false</WithCulture>
-    </EmbeddedResource>
-    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\scrcpy\*.zst">
-      <LogicalName>assets/scrcpy/%(Filename)%(Extension)</LogicalName>
+    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\frames\mirroring.zst">
+      <LogicalName>assets/mirroring.zst</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
     <EmbeddedResource Include="$(EmbeddedAssetsRoot)\manifest.tsv">
       <LogicalName>assets/manifest.tsv</LogicalName>
       <WithCulture>false</WithCulture>
     </EmbeddedResource>
+    <EmbeddedResource Include="$(EmbeddedAssetsRoot)\packs.tsv">
+      <LogicalName>assets/packs.tsv</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
   </ItemGroup>
 
   <Target Name="ValidateBundledAssets" BeforeTargets="PrepareForBuild">
     <ItemGroup>
-      <_EmbeddedAssetFrame Include="$(EmbeddedAssetsRoot)\frames\**\*.zst" />
+      <_EmbeddedAssetFrame Include="$(EmbeddedAssetsRoot)\frames\*.zst" />
     </ItemGroup>
-    <Error Condition="'$(SkipBundledAssetsValidation)' != 'true' and (!Exists('$(EmbeddedAssetsRoot)/manifest.tsv') or '@(_EmbeddedAssetFrame)' == '')"
-           Text="Missing '$(EmbeddedAssetsRoot)/manifest.tsv' or every zstd frame under '$(EmbeddedAssetsRoot)/frames'. The ohos/device, delivery and optional scrcpy payloads are served by the remote asset repository instead of this checkout: materialize them with 'dotnet run tools/prepare-embedded-assets.cs -- --source &lt;asset-repository-checkout&gt;' (drop --source to synchronize online), or point -p:EmbeddedAssetsRoot at an existing cache." />
+    <Error Condition="'$(SkipBundledAssetsValidation)' != 'true' and (!Exists('$(EmbeddedAssetsRoot)/manifest.tsv') or !Exists('$(EmbeddedAssetsRoot)/packs.tsv') or '@(_EmbeddedAssetFrame)' == '')"
+           Text="Missing '$(EmbeddedAssetsRoot)/manifest.tsv', '$(EmbeddedAssetsRoot)/packs.tsv' or the mirroring frame below '$(EmbeddedAssetsRoot)/frames'. The mirroring payloads are served by the remote asset repository instead of this checkout: repack them with 'dotnet run tools/prepare-embedded-assets.cs -- --source &lt;asset-repository-checkout&gt;' (drop --source to synchronize online), or point -p:EmbeddedAssetsRoot at an existing cache. The three local frames are rebuilt with 'dotnet run tools/compress-embedded-assets.cs'." />
   </Target>
 
 </Project>

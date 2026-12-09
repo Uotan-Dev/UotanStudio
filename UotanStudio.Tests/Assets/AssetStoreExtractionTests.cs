@@ -1,24 +1,20 @@
 using System.Collections.Concurrent;
 using System.Text;
 using UotanStudio.Assets;
-using UotanStudio.Compress;
-using UotanStudio.Hash.Digests;
 using Xunit;
 
 namespace UotanStudio.Tests.Assets;
 
 /// <summary>
-/// Exercises the store against an in-memory payload source: every read decodes a zstd frame and checks it against the
-/// manifest, materialization reuses one cache directory and stops re-reading frames, extraction writes verified bytes,
-/// and each documented failure surfaces as its own exception type.
-/// <para>用内存负载源驱动存储层：每次读取都解码一个 zstd 帧并对照清单校验，物化复用一个缓存目录且不再重读帧，
+/// Exercises the store against an in-memory payload source: every read opens the bundle's single pack frame and checks
+/// the entry against the manifest, materialization reuses one cache directory and stops re-opening the frame,
+/// extraction writes verified bytes, and each documented failure surfaces as its own exception type.
+/// <para>用内存负载源驱动存储层：每次读取都打开资源包唯一的帧并对照清单校验条目，物化复用一个缓存目录且不再重开帧，
 /// 抽取写出已校验字节，各类已记录的失败路径各自抛出对应异常类型。</para>
 /// </summary>
 public sealed class AssetStoreExtractionTests : IDisposable
 {
     private const string BundleKey = "demo/bundle";
-
-    private const string Header = "# <bundle>\t<path>\t<length>\t<sha256>\t<encoding>\t<origin>";
 
     private readonly string _root;
 
@@ -37,25 +33,24 @@ public sealed class AssetStoreExtractionTests : IDisposable
     }
 
     [Fact]
-    public void Read_RegisteredFrame_ReturnsTheOriginalPayload()
+    public void Read_RegisteredPackFrame_ReturnsTheOriginalPayload()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", payload));
+        var payload = "uotan-asset-payload";
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", payload));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(payload, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey), AssetPackTestHarness.BuildFrame(("alpha.bin", payload)));
         var store = CreateStore(source, bundle);
 
         var decoded = store.Read(bundle["alpha.bin"]);
 
-        Assert.Equal(payload, decoded);
-        Assert.Equal(1, source.ReadCount(FrameName("alpha.bin")));
+        Assert.Equal(payload, Encoding.UTF8.GetString(decoded));
+        Assert.Equal(1, source.ReadCount(AssetPackTestHarness.FrameResourceName(BundleKey)));
     }
 
     [Fact]
     public void Read_FrameMissing_ThrowsInvalidDataException()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", payload));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "uotan-asset-payload"));
         var store = CreateStore(new RecordingPayloadSource(), bundle);
 
         Assert.Throws<InvalidDataException>(() =>
@@ -67,10 +62,10 @@ public sealed class AssetStoreExtractionTests : IDisposable
     [Fact]
     public void Read_FrameThatIsNotZstd_ThrowsInvalidDataException()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", payload));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "uotan-asset-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), Encoding.UTF8.GetBytes("this frame is not a zstd frame at all"));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            Encoding.UTF8.GetBytes("this frame is not a zstd frame at all"));
         var store = CreateStore(source, bundle);
 
         Assert.Throws<InvalidDataException>(() =>
@@ -80,12 +75,12 @@ public sealed class AssetStoreExtractionTests : IDisposable
     }
 
     [Fact]
-    public void Read_DeclaredLengthShorterThanDecoded_ThrowsInvalidDataException()
+    public void Read_DeclaredLengthDiffersFromThePackEntry_ThrowsInvalidDataException()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var bundle = DeclareBundle(("alpha.bin", payload.LongLength - 1, Sha256.ComputeHexLower(payload)));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "uotan-asset-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(payload, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "uotan-asset-payloa")));
         var store = CreateStore(source, bundle);
 
         Assert.Throws<InvalidDataException>(() =>
@@ -97,11 +92,10 @@ public sealed class AssetStoreExtractionTests : IDisposable
     [Fact]
     public void Read_DeclaredDigestDiffersFromDecodedBytes_ThrowsInvalidDataException()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var otherDigest = Sha256.ComputeHexLower(Encoding.UTF8.GetBytes("some-other-payload"));
-        var bundle = DeclareBundle(("alpha.bin", payload.LongLength, otherDigest));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "uotan-asset-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(payload, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "some-other-payload")));
         var store = CreateStore(source, bundle);
 
         Assert.Throws<InvalidDataException>(() =>
@@ -111,15 +105,44 @@ public sealed class AssetStoreExtractionTests : IDisposable
     }
 
     [Fact]
-    public void Materialize_CalledTwice_ReusesTheCacheDirectoryWithoutRereadingFrames()
+    public void Read_PackHoldsNoSuchEntry_ThrowsKeyNotFoundException()
+    {
+        var bundle = AssetPackTestHarness.BuildBundleDeclaringMoreEntries(BundleKey,
+            [("alpha.bin", "alpha-payload")], [("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload")]);
+        var source = new RecordingPayloadSource();
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload")));
+        var store = CreateStore(source, bundle);
+
+        Assert.Throws<KeyNotFoundException>(() =>
+        {
+            store.Read(bundle["beta.bin"]);
+        });
+    }
+
+    [Fact]
+    public void Read_BundleWithoutDeclaredPackFrame_ThrowsInvalidDataException()
+    {
+        var bundle = AssetPackTestHarness.DeclareWithoutPack(BundleKey, ("alpha.bin", "alpha-payload"));
+        var source = new RecordingPayloadSource();
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload")));
+        var store = CreateStore(source, bundle);
+
+        Assert.Null(bundle.Pack);
+        var error = Assert.Throws<InvalidDataException>(() => store.Read(bundle["alpha.bin"]));
+
+        Assert.Contains("declares no frame", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Materialize_CalledTwice_ReusesTheCacheDirectoryWithoutReopeningTheFrame()
     {
         var token = TestContext.Current.CancellationToken;
-        var alpha = Encoding.UTF8.GetBytes("alpha-payload");
-        var beta = Encoding.UTF8.GetBytes("beta-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", alpha), Declare("beta.bin", beta));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(alpha, CompressionFormat.Zstd));
-        source.Register(FrameName("beta.bin"), CompressionService.Compress(beta, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload")));
         var store = CreateStore(source, bundle);
 
         var first = store.Materialize(bundle, token);
@@ -128,22 +151,20 @@ public sealed class AssetStoreExtractionTests : IDisposable
 
         Assert.Equal(first, second);
         Assert.Equal(Path.Combine(CacheRoot, "demo", "bundle", bundle.Digest[..16]), first);
-        Assert.Equal(2, readsAfterFirst);
+        Assert.Equal(1, readsAfterFirst);
         Assert.Equal(readsAfterFirst, source.TotalReadCount);
-        Assert.Equal(alpha, File.ReadAllBytes(Path.Combine(first, "alpha.bin")));
-        Assert.Equal(beta, File.ReadAllBytes(Path.Combine(first, "beta.bin")));
+        Assert.Equal("alpha-payload", File.ReadAllText(Path.Combine(first, "alpha.bin")));
+        Assert.Equal("beta-payload", File.ReadAllText(Path.Combine(first, "beta.bin")));
     }
 
     [Fact]
     public async Task Materialize_ConcurrentCalls_ReturnTheSameCacheDirectory()
     {
         var token = TestContext.Current.CancellationToken;
-        var alpha = Encoding.UTF8.GetBytes("alpha-payload");
-        var beta = Encoding.UTF8.GetBytes("beta-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", alpha), Declare("beta.bin", beta));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(alpha, CompressionFormat.Zstd));
-        source.Register(FrameName("beta.bin"), CompressionService.Compress(beta, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload")));
         var store = CreateStore(source, bundle);
 
         var directories = await Task.WhenAll(
@@ -153,20 +174,18 @@ public sealed class AssetStoreExtractionTests : IDisposable
         {
             Assert.Equal(directories[0], directory);
         });
-        Assert.Equal(2, source.TotalReadCount);
-        Assert.Equal(alpha, File.ReadAllBytes(Path.Combine(directories[0], "alpha.bin")));
-        Assert.Equal(beta, File.ReadAllBytes(Path.Combine(directories[0], "beta.bin")));
+        Assert.Equal(1, source.TotalReadCount);
+        Assert.Equal("alpha-payload", File.ReadAllText(Path.Combine(directories[0], "alpha.bin")));
+        Assert.Equal("beta-payload", File.ReadAllText(Path.Combine(directories[0], "beta.bin")));
     }
 
     [Fact]
     public void Extract_ExistingDirectory_WritesVerifiedBytesAndReturnsManifestOrder()
     {
-        var alpha = Encoding.UTF8.GetBytes("alpha-payload");
-        var beta = Encoding.UTF8.GetBytes("beta-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", alpha), Declare("beta.bin", beta));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(alpha, CompressionFormat.Zstd));
-        source.Register(FrameName("beta.bin"), CompressionService.Compress(beta, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey),
+            AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload"), ("beta.bin", "beta-payload")));
         var store = CreateStore(source, bundle);
         var destination = Path.Combine(_root, "extract");
         Directory.CreateDirectory(destination);
@@ -174,8 +193,8 @@ public sealed class AssetStoreExtractionTests : IDisposable
         var names = store.Extract(bundle, destination, TestContext.Current.CancellationToken);
 
         Assert.Equal(["alpha.bin", "beta.bin"], names.ToArray());
-        Assert.Equal(alpha, File.ReadAllBytes(Path.Combine(destination, "alpha.bin")));
-        Assert.Equal(beta, File.ReadAllBytes(Path.Combine(destination, "beta.bin")));
+        Assert.Equal("alpha-payload", File.ReadAllText(Path.Combine(destination, "alpha.bin")));
+        Assert.Equal("beta-payload", File.ReadAllText(Path.Combine(destination, "beta.bin")));
         Assert.False(File.Exists(Path.Combine(destination, "alpha.bin.tmp")));
         Assert.False(File.Exists(Path.Combine(destination, "beta.bin.tmp")));
     }
@@ -183,10 +202,9 @@ public sealed class AssetStoreExtractionTests : IDisposable
     [Fact]
     public void Extract_MissingDestinationDirectory_ThrowsDirectoryNotFoundException()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", payload));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "alpha-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(payload, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey), AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload")));
         var store = CreateStore(source, bundle);
 
         Assert.Throws<DirectoryNotFoundException>(() =>
@@ -211,10 +229,9 @@ public sealed class AssetStoreExtractionTests : IDisposable
     [Fact]
     public void Materialize_CancelledToken_ThrowsOperationCanceledException()
     {
-        var payload = Encoding.UTF8.GetBytes("uotan-asset-payload");
-        var bundle = DeclareBundle(Declare("alpha.bin", payload));
+        var bundle = AssetPackTestHarness.BuildBundle(BundleKey, ("alpha.bin", "alpha-payload"));
         var source = new RecordingPayloadSource();
-        source.Register(FrameName("alpha.bin"), CompressionService.Compress(payload, CompressionFormat.Zstd));
+        source.Register(AssetPackTestHarness.FrameResourceName(BundleKey), AssetPackTestHarness.BuildFrame(("alpha.bin", "alpha-payload")));
         var store = CreateStore(source, bundle);
 
         Assert.Throws<OperationCanceledException>(() =>
@@ -225,27 +242,11 @@ public sealed class AssetStoreExtractionTests : IDisposable
 
     private string CacheRoot => Path.Combine(_root, "cache");
 
-    private AssetStoreInstance CreateStore(IAssetPayloadSource source, params AssetBundle[] bundles)
-    {
-        var map = bundles.ToDictionary(static bundle => bundle.Key, static bundle => bundle, StringComparer.Ordinal);
-        return new AssetStoreInstance(map, source, CacheRoot);
-    }
+    private AssetStoreInstance CreateStore(IAssetPayloadSource source, params AssetBundle[] bundles) =>
+        new(CreateStoreMap(bundles), source, CacheRoot);
 
-    private static AssetBundle DeclareBundle(params (string Path, long Length, string Sha256)[] rows)
-    {
-        var lines = new List<string> { Header };
-        foreach (var (path, length, sha256) in rows)
-        {
-            lines.Add($"{BundleKey}\t{path}\t{length}\t{sha256}\tzstd\tsource");
-        }
-
-        return AssetManifest.Parse(Encoding.UTF8.GetBytes(string.Join('\n', lines)))[BundleKey];
-    }
-
-    private static (string Path, long Length, string Sha256) Declare(string path, byte[] payload) =>
-        (path, payload.LongLength, Sha256.ComputeHexLower(payload));
-
-    private static string FrameName(string path) => $"assets/{BundleKey}/{path}.zst";
+    private static Dictionary<string, AssetBundle> CreateStoreMap(params AssetBundle[] bundles) =>
+        bundles.ToDictionary(static bundle => bundle.Key, static bundle => bundle, StringComparer.Ordinal);
 
     private sealed class RecordingPayloadSource : IAssetPayloadSource
     {

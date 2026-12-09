@@ -111,7 +111,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 **内嵌资源与字体源**
 
 - `reference/resource/fonts-source/` 只有 MiSans 的源 TTF，JetBrains Mono 的两份可变字形上游源文件不在当前工作副本与 git 历史中。
-- 字体帧按 zstd level 19 压缩；`Assets/manifest.tsv` 的本地片段只含 `fonts` 三行与 `firmware/magic` 一行。
+- 每个资源包只产出一个 zstd 帧（存储式 ZIP + zstd level 22 / windowLog 23），单包 ZIP 上限 256 MiB、单包条目上限 4096；`Assets/manifest.tsv` 与 `Assets/packs.tsv` 两个本地片段分别只含三个本地包的 4 条文件行与 3 条包行。
 
 **界面与平台**
 

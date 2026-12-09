@@ -1,10 +1,12 @@
 #:property ManagePackageVersionsCentrally=false
+#:project ../UotanStudio.Compress/UotanStudio.Compress.csproj
 
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using UotanStudio.Compress.Packs;
 
 const int SupportedSchemaVersion = 1;
 const int MaximumEntries = 4096;
@@ -144,36 +146,99 @@ int RunCore(string[] arguments)
 
     EnsureRepositoryIsSeparate(root, cacheRoot, repositoryRoot);
 
-    var rows = ReadManifest(manifestPath);
-    var selectedRows = rows.Where(row => IsSelectedBundle(row.Bundle)).ToArray();
-    if (selectedRows.Length == 0)
+    // 缓存清单里只有 mirroring 一个来源包的行；三个本地包（fonts/misans、fonts/jetbrains-mono、firmware/magic）
+    // 由版本库维护，永不发布。资源仓库仍是逐文件帧布局，所以这里从镜像包里取出每个条目的字节、按条目重新
+    // 生成独立的逐文件帧。
+    // Only the mirroring source bundle contributes rows to the cache manifest; the three local bundles are kept in
+    // this repository and are never published. The asset repository is still a per-file frame layout, so each entry
+    // is read out of the mirroring pack and republished as its own frame.
+    var sourceBundles = ReadSourceBundles(Path.Combine(cacheRoot, "index.json"));
+    var rows = ReadManifest(manifestPath)
+        .Select(row => sourceBundles.TryGetValue(row.Path, out var source)
+            ? row with { OriginBundle = source }
+            : null)
+        .OfType<ManifestRow>()
+        .ToArray();
+    if (rows.Length == 0)
     {
         throw new ToolFailure("Assets.Publish.EmptySelection",
-            "no manifest row belongs to ohos/device, delivery or scrcpy; fonts and firmware/magic are local "
-            + "bundles and are never published.", 3);
+            "the prepared cache declares no mirroring row; fonts/misans, fonts/jetbrains-mono and firmware/magic are "
+            + "local bundles and are never published. Run 'dotnet run tools/prepare-embedded-assets.cs' first.", 3);
     }
 
-    var entries = new List<IndexFile>(selectedRows.Length);
+    var mirroringPacks = ReadPacks(Path.Combine(cacheRoot, "packs.tsv"));
+    var mirroringPack = mirroringPacks.FirstOrDefault(pack => pack.Bundle == "mirroring")
+        ?? throw new ToolFailure("Assets.Publish.FrameMissing",
+            $"the prepared cache '{cacheRoot}/packs.tsv' declares no mirroring pack; run "
+            + "'dotnet run tools/prepare-embedded-assets.cs -- --source <asset-repository-checkout>' first.", 3);
+    var mirroringFramePath = Path.Combine(cacheFramesRoot, "mirroring.zst");
+    if (!File.Exists(mirroringFramePath))
+    {
+        throw new ToolFailure("Assets.Publish.FrameMissing",
+            $"the mirroring frame '{mirroringFramePath}' is missing; run 'dotnet run tools/prepare-embedded-assets.cs "
+            + "-- --source <asset-repository-checkout>' to refresh the cache.", 3);
+    }
+
+    var mirroringFrame = File.ReadAllBytes(mirroringFramePath);
+    var mirroringFrameSha256 = Convert.ToHexStringLower(SHA256.HashData(mirroringFrame));
+    if (!string.Equals(mirroringFrameSha256, mirroringPack.FrameSha256, StringComparison.Ordinal))
+    {
+        throw new ToolFailure("Assets.Publish.ManifestStale",
+            $"the mirroring frame hashes to {mirroringFrameSha256} while packs.tsv records {mirroringPack.FrameSha256}; "
+            + "run 'dotnet run tools/prepare-embedded-assets.cs -- --source <asset-repository-checkout>' to refresh "
+            + "the cache.", 3);
+    }
+
+    IReadOnlyList<AssetPackFile> packedFiles;
+    try
+    {
+        packedFiles = AssetPack.OpenFrame(mirroringFrame, mirroringPack.ZipLength);
+    }
+    catch (Exception error) when (error is InvalidDataException or ArgumentException)
+    {
+        throw new ToolFailure("Assets.Publish.FrameInvalid",
+            $"the mirroring frame is not a readable asset pack: {error.Message}", 3);
+    }
+
+    var packed = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    foreach (var file in packedFiles)
+    {
+        packed[file.Path] = file.Payload;
+    }
+
+    var entries = new List<IndexFile>(rows.Length);
     var totalPayloadBytes = 0L;
     var totalFrameBytes = 0L;
-    foreach (var row in selectedRows)
+    foreach (var row in rows.OrderBy(static row => row.Path, StringComparer.Ordinal))
     {
-        var sourceFramePath = CombineUnder(cacheFramesRoot, row.Bundle, row.Path + ".zst");
-        if (!File.Exists(sourceFramePath))
+        if (!packed.TryGetValue(row.Path, out var payload))
         {
-            throw new ToolFailure("Assets.Publish.FrameMissing",
-                $"the frame '{sourceFramePath}' of '{row.Bundle}/{row.Path}' is missing; "
-                + "run 'dotnet run tools/prepare-embedded-assets.cs -- --source <asset-repository-checkout>' to "
-                + "refresh the cache.", 3);
+            throw new ToolFailure("Assets.Publish.ManifestStale",
+                $"the mirroring pack holds no entry '{row.Path}'; run 'dotnet run tools/prepare-embedded-assets.cs "
+                + "-- --source <asset-repository-checkout>' to refresh the cache.", 3);
         }
 
-        var frame = File.ReadAllBytes(sourceFramePath);
-        VerifyPayload(frame, row, sourceFramePath);
-        var frameSha256 = Convert.ToHexStringLower(SHA256.HashData(frame));
-        entries.Add(new IndexFile(row.Bundle, row.Path, $"frames/{row.Bundle}/{row.Path}.zst", "zstd", row.Origin,
-            row.Length, row.Sha256, frameSha256, LicenseFor(row.Bundle)));
+        VerifyPayload(payload, row, mirroringFramePath);
+        var sourceBundle = row.OriginBundle!;
+        var framePath = $"frames/{sourceBundle}/{row.Path}.zst";
+        var standalone = CreateStandaloneFrame(payload);
+        entries.Add(new IndexFile(sourceBundle, row.Path, framePath, "zstd", row.Origin, row.Length, row.Sha256,
+            Convert.ToHexStringLower(SHA256.HashData(standalone)), LicenseFor(sourceBundle)));
         totalPayloadBytes += row.Length;
-        totalFrameBytes += frame.LongLength;
+        totalFrameBytes += standalone.LongLength;
+    }
+
+    // delivery 与可选的 scrcpy 不进入内嵌缓存，但仍留在资源仓库供运行期同步：这里把它们按现有 index.json 的
+    // 声明原样带上，既不重写也不删除。
+    // delivery and the optional scrcpy bundle are not embedded any more but stay in the asset repository for runtime
+    // synchronization, so their existing index.json entries are carried through untouched.
+    var carried = ReadCarriedEntries(Path.Combine(repositoryRoot, "index.json"),
+        new HashSet<string>(rows.Select(static row => row.Path), StringComparer.Ordinal));
+    if (carried.Count > 0)
+    {
+        entries.AddRange(carried);
+        Console.WriteLine($"carried:    {carried.Count} repository-only entr(y/ies) kept as index.json declares them "
+            + $"({string.Join(", ", carried.Select(static entry => entry.Bundle).Distinct(StringComparer.Ordinal))})");
     }
 
     // index.json orders bundles and then paths by ordinal comparison, as UotanStudio.Assets/AGENTS.md and the asset
@@ -247,15 +312,21 @@ int RunCore(string[] arguments)
             continue;
         }
 
+        if (!packed.TryGetValue(entry.Path, out var payload))
+        {
+            throw new ToolFailure("Assets.Publish.ManifestStale",
+                $"the mirroring pack holds no entry '{entry.Path}'.", 3);
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
         var temporaryPath = targetPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
-            File.Copy(CombineUnder(cacheFramesRoot, entry.Bundle, entry.Path + ".zst"), temporaryPath, overwrite: true);
+            File.WriteAllBytes(temporaryPath, CreateStandaloneFrame(payload));
             if (!string.Equals(HashFile(temporaryPath), entry.FrameSha256, StringComparison.Ordinal))
             {
                 throw new ToolFailure("Assets.Publish.CopyCorrupted",
-                    $"the copied frame for '{entry.Bundle}/{entry.Path}' does not match its source digest.", 4);
+                    $"the written frame for '{entry.Bundle}/{entry.Path}' does not match its digest.", 4);
             }
 
             File.Move(temporaryPath, targetPath, overwrite: true);
@@ -648,34 +719,23 @@ static List<ManifestRow> ReadManifest(string path)
     return rows;
 }
 
-static void VerifyPayload(byte[] frame, ManifestRow row, string sourceFramePath)
+static void VerifyPayload(byte[] payload, ManifestRow row, string mirroringFramePath)
 {
-    var expectedLength = checked((int)row.Length);
-    byte[] decoded;
-    try
+    if (payload.LongLength != row.Length)
     {
-        decoded = new byte[expectedLength];
-        if (!ZstandardDecoder.TryDecompress(frame, decoded, out var written) || written != expectedLength)
-        {
-            throw new ToolFailure("Assets.Publish.ManifestStale",
-                $"the frame '{sourceFramePath}' does not decode to {row.Length} bytes; "
-                + "run 'dotnet run tools/prepare-embedded-assets.cs -- --source <asset-repository-checkout>' to "
-                + "refresh the cache.", 3);
-        }
-    }
-    catch (Exception error) when (error is not ToolFailure)
-    {
-        throw new ToolFailure("Assets.Publish.FrameInvalid",
-            $"the frame '{sourceFramePath}' is not a valid zstd frame: {error.Message}", 3);
+        throw new ToolFailure("Assets.Publish.ManifestStale",
+            $"the entry '{row.Path}' of '{mirroringFramePath}' is {payload.LongLength} bytes while manifest.tsv "
+            + $"records {row.Length}; run 'dotnet run tools/prepare-embedded-assets.cs -- --source "
+            + "<asset-repository-checkout>' to refresh the cache.", 3);
     }
 
-    var digest = Convert.ToHexStringLower(SHA256.HashData(decoded));
+    var digest = Convert.ToHexStringLower(SHA256.HashData(payload));
     if (!string.Equals(digest, row.Sha256, StringComparison.Ordinal))
     {
         throw new ToolFailure("Assets.Publish.ManifestStale",
-            $"the frame '{sourceFramePath}' decodes to sha256 {digest} while manifest.tsv records {row.Sha256}; "
-            + "run 'dotnet run tools/prepare-embedded-assets.cs -- --source <asset-repository-checkout>' to "
-            + "refresh the cache.", 3);
+            $"the entry '{row.Path}' of '{mirroringFramePath}' hashes to {digest} while manifest.tsv records "
+            + $"{row.Sha256}; run 'dotnet run tools/prepare-embedded-assets.cs -- --source "
+            + "<asset-repository-checkout>' to refresh the cache.", 3);
     }
 }
 
@@ -793,6 +853,151 @@ static void ReportDifferences(List<string> differences)
 }
 
 static bool IsSelectedBundle(string bundle) => bundle is "ohos/device" or "delivery" or "scrcpy";
+
+// 资源仓库仍是逐文件帧布局：每个条目重新包成一个只含该条目的资源包帧。编码参数由 AssetPack 的默认值
+// （level 22、windowLog 23）决定，与运行期解码一致。
+// The asset repository stays a per-file frame layout, so each entry is repacked into a pack frame holding only
+// itself. The encoder parameters come from the AssetPack defaults (level 22, windowLog 23), matching the decoder
+// the runtime uses.
+static byte[] CreateStandaloneFrame(byte[] payload) => AssetPack.CreateFrame([new AssetPackFile("payload", payload)]);
+
+// mirroring 的条目来自 ohos/device 与可选 scrcpy 两个来源 bundle；帧路径里的 bundle 段必须还原成来源包，
+// 否则资源仓库的帧目录与 index.json 的 framePath 不再一致。
+// A mirroring entry originates from ohos/device or the optional scrcpy bundle; the frame path must name that source
+// bundle again, or the repository's frame directories and the index.json framePath would disagree.
+static Dictionary<string, string> ReadSourceBundles(string snapshotPath)
+{
+    if (!File.Exists(snapshotPath))
+    {
+        throw new ToolFailure("Assets.Publish.CacheMissing",
+            $"the prepared cache '{snapshotPath}' is missing; run 'dotnet run tools/prepare-embedded-assets.cs -- "
+            + "--source <asset-repository-checkout>' first.", 3);
+    }
+
+    var bundles = new Dictionary<string, string>(StringComparer.Ordinal);
+    var sourceBundles = new Dictionary<string, string>(StringComparer.Ordinal);
+    using var document = JsonDocument.Parse(File.ReadAllBytes(snapshotPath));
+    if (!document.RootElement.TryGetProperty("bundles", out var array) || array.ValueKind != JsonValueKind.Array)
+    {
+        throw new ToolFailure("Assets.Publish.LockInvalid",
+            $"the cached index.json '{snapshotPath}' has no bundles array.", 3);
+    }
+
+    foreach (var bundleElement in array.EnumerateArray())
+    {
+        var bundle = Text(bundleElement, "bundle");
+        if (bundle is null || !bundleElement.TryGetProperty("files", out var files)
+            || files.ValueKind != JsonValueKind.Array)
+        {
+            continue;
+        }
+
+        foreach (var file in files.EnumerateArray())
+        {
+            var filePath = Text(file, "path");
+            if (filePath is not null && IsSelectedBundle(bundle))
+            {
+                sourceBundles[filePath] = bundle;
+            }
+        }
+    }
+
+    return sourceBundles;
+}
+
+static List<IndexFile> ReadCarriedEntries(string indexPath, IReadOnlySet<string> publishedPaths)
+{
+    var carried = new List<IndexFile>();
+    if (!File.Exists(indexPath))
+    {
+        return carried;
+    }
+
+    using var document = JsonDocument.Parse(File.ReadAllBytes(indexPath));
+    if (!document.RootElement.TryGetProperty("bundles", out var array) || array.ValueKind != JsonValueKind.Array)
+    {
+        return carried;
+    }
+
+    foreach (var bundleElement in array.EnumerateArray())
+    {
+        var bundle = Text(bundleElement, "bundle");
+        if (bundle is null || !IsSelectedBundle(bundle)
+            || !bundleElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array)
+        {
+            continue;
+        }
+
+        foreach (var file in files.EnumerateArray())
+        {
+            var filePath = Text(file, "path");
+            if (filePath is null || publishedPaths.Contains(filePath))
+            {
+                continue;
+            }
+
+            carried.Add(new IndexFile(bundle, filePath, Text(file, "framePath") ?? string.Empty,
+                Text(file, "encoding") ?? string.Empty, Text(file, "origin") ?? string.Empty,
+                Number(file, "uncompressedLength") ?? 0, Text(file, "sha256") ?? string.Empty,
+                Text(file, "frameSha256") ?? string.Empty, Text(file, "license") ?? string.Empty));
+        }
+    }
+
+    return carried;
+}
+
+static List<PackRow> ReadPacks(string path)
+{
+    if (!File.Exists(path))
+    {
+        throw new ToolFailure("Assets.Publish.CacheMissing",
+            $"the prepared cache '{path}' is missing; run 'dotnet run tools/prepare-embedded-assets.cs -- --source "
+            + "<asset-repository-checkout>' first.", 3);
+    }
+
+    var packs = new List<PackRow>();
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    var lineNumber = 0;
+    foreach (var rawLine in File.ReadLines(path, Encoding.UTF8))
+    {
+        lineNumber++;
+        var line = rawLine.EndsWith('\r') ? rawLine[..^1] : rawLine;
+        if (line.Length == 0 || line.TrimStart().StartsWith('#'))
+        {
+            continue;
+        }
+
+        var columns = line.Split('\t');
+        if (columns.Length != 3)
+        {
+            throw new ToolFailure("Assets.Publish.ManifestInvalid",
+                $"{path}:{lineNumber}: expected 3 tab-separated columns, found {columns.Length}.", 3);
+        }
+
+        if (!int.TryParse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture, out var zipLength)
+            || zipLength <= 0)
+        {
+            throw new ToolFailure("Assets.Publish.ManifestInvalid",
+                $"{path}:{lineNumber}: the zipLength '{columns[1]}' must be a positive integer.", 3);
+        }
+
+        if (!IsSha256Hex(columns[2]))
+        {
+            throw new ToolFailure("Assets.Publish.ManifestInvalid",
+                $"{path}:{lineNumber}: the frameSha256 must be 64 lowercase hexadecimal characters.", 3);
+        }
+
+        if (!seen.Add(columns[0]))
+        {
+            throw new ToolFailure("Assets.Publish.DuplicateEntry",
+                $"{path}:{lineNumber}: the pack '{columns[0]}' is declared more than once.", 3);
+        }
+
+        packs.Add(new PackRow(columns[0], zipLength, columns[2]));
+    }
+
+    return packs;
+}
 
 static string LicenseFor(string bundle) => bundle switch
 {
@@ -1048,11 +1253,13 @@ static string NormalizeRefForDirectory(string reference)
 
 static void PrintUsage(TextWriter output)
 {
-    output.WriteLine("Publishes the asset frames of ohos/device, delivery and optional scrcpy to the remote asset");
-    output.WriteLine("repository and regenerates its index.json; fonts and firmware/magic are local bundles and stay");
-    output.WriteLine("in the repository. Input is the prepared cache");
-    output.WriteLine("UotanStudio.Assets/obj/embedded-assets/<ref>/ (its merged manifest.tsv and frames/), so run");
-    output.WriteLine("tools/prepare-embedded-assets.cs before publishing or checking.");
+    output.WriteLine("Publishes the asset frames of the mirroring sources (ohos/device, delivery and optional scrcpy) to");
+    output.WriteLine("the remote asset repository and regenerates its index.json; fonts/misans, fonts/jetbrains-mono and");
+    output.WriteLine("firmware/magic are local bundles and stay in this repository. Input is the prepared cache");
+    output.WriteLine("UotanStudio.Assets/obj/embedded-assets/<ref>/ (its packs.tsv, manifest.tsv, index.json and the");
+    output.WriteLine("mirroring frame), so run tools/prepare-embedded-assets.cs before publishing or checking.");
+    output.WriteLine("The cache keeps ONE frame per bundle, while the repository keeps one frame per file: every mirroring");
+    output.WriteLine("entry is read out of that pack and republished as its own frame under the bundle it came from.");
     output.WriteLine();
     output.WriteLine("Usage: dotnet run tools/publish-embedded-assets.cs -- [options]");
     output.WriteLine();
@@ -1068,7 +1275,10 @@ static void PrintUsage(TextWriter output)
     output.WriteLine("Exit codes: 0 success, 1 --check found differences, 2 usage, 3 validation, 4 I/O.");
 }
 
-internal sealed record ManifestRow(string Bundle, string Path, long Length, string Sha256, string Origin);
+internal sealed record ManifestRow(string Bundle, string Path, long Length, string Sha256, string Origin,
+    string? OriginBundle = null);
+
+internal sealed record PackRow(string Bundle, int ZipLength, string FrameSha256);
 
 internal sealed record IndexFile(string Bundle, string Path, string FramePath, string Encoding, string Origin,
     long UncompressedLength, string Sha256, string FrameSha256, string License);

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Google.Protobuf;
 using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Pipeline.Delivery;
@@ -117,5 +117,8 @@ public sealed class DeliveryWiringTests : IDisposable
     private sealed class NoTools : IDeliveryTools
     {
         public Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress, CancellationToken token) => Task.CompletedTask;
+
+        public Task<string> ResolveUpdaterAsync(CancellationToken token)
+            => throw new NotSupportedException("Tests never download the recovery updater.");
     }
 }

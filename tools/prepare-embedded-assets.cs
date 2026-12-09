@@ -3,11 +3,13 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using UotanStudio.Assets;
+using UotanStudio.Compress.Packs;
 
 const int MaximumEntries = 4096;
 const int MaximumBundleKeyLength = 128;
@@ -16,6 +18,8 @@ const long MaximumEntryBytes = 256L * 1024 * 1024;
 const int MaximumReportedDifferences = 40;
 const string ErrorCodeDataKey = "UotanStudio.Assets.ErrorCode";
 const string DefaultRef = "main";
+const string MirroringBundle = "mirroring";
+const string MirroringFrameName = "mirroring.zst";
 
 return await Run(args);
 
@@ -128,7 +132,7 @@ async Task<int> RunCore(string[] arguments)
     var snapshotPath = Path.Combine(cacheRoot, "index.json");
     var statePath = Path.Combine(cacheRoot, "state.json");
     var manifestPath = Path.Combine(cacheRoot, "manifest.tsv");
-    var localManifestPath = Path.Combine(root, "UotanStudio.Assets", "Assets", "manifest.tsv");
+    var packsPath = Path.Combine(cacheRoot, "packs.tsv");
     var mode = sourceDirectory is not null
         ? "source (local repository, no network)"
         : offline ? "offline (no network)" : "online";
@@ -141,27 +145,7 @@ async Task<int> RunCore(string[] arguments)
     Console.WriteLine($"cache:      {Path.GetRelativePath(root, cacheRoot)}");
     Console.WriteLine($"mode:       {mode}");
 
-    if (!File.Exists(localManifestPath))
-    {
-        throw new ToolFailure("Assets.Prepare.LocalManifestMissing", $"'{localManifestPath}' is missing.", 3);
-    }
-
-    var localRows = ReadManifest(localManifestPath).ToArray();
-    if (localRows.Length == 0)
-    {
-        throw new ToolFailure("Assets.Prepare.LocalManifestEmpty",
-            $"'{localManifestPath}' declares no row, so the merged manifest would lose the local payloads.", 3);
-    }
-
-    foreach (var row in localRows)
-    {
-        if (!IsLocalBundle(row.Bundle))
-        {
-            throw new ToolFailure("Assets.Prepare.UnsupportedBundle",
-                $"'{localManifestPath}' declares bundle '{row.Bundle}', which is not a local bundle; local rows are "
-                + "limited to fonts and firmware/magic.", 3);
-        }
-    }
+    var localRows = ReadLocalFragments(root, out var localPacks);
 
     using var cancellation = new CancellationTokenSource();
     ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
@@ -174,16 +158,18 @@ async Task<int> RunCore(string[] arguments)
     {
         if (sourceDirectory is not null)
         {
-            return RunSource(root, sourceDirectory, cacheRoot, snapshotPath, manifestPath, checkOnly, localRows);
+            return RunSource(root, sourceDirectory, cacheRoot, snapshotPath, manifestPath, packsPath, checkOnly,
+                localRows, localPacks);
         }
 
         if (offline)
         {
-            return RunOffline(root, cacheRoot, snapshotPath, statePath, manifestPath, checkOnly, localRows);
+            return RunOffline(root, cacheRoot, snapshotPath, statePath, manifestPath, packsPath, checkOnly,
+                localRows, localPacks);
         }
 
-        return await RunOnlineAsync(options, root, cacheRoot, snapshotPath, statePath, manifestPath, checkOnly,
-            localRows, cancellation.Token);
+        return await RunOnlineAsync(options, root, cacheRoot, snapshotPath, statePath, manifestPath, packsPath,
+            checkOnly, localRows, localPacks, cancellation.Token);
     }
     finally
     {
@@ -192,7 +178,7 @@ async Task<int> RunCore(string[] arguments)
 }
 
 int RunSource(string root, string sourceDirectory, string cacheRoot, string snapshotPath, string manifestPath,
-    bool checkOnly, ManifestRow[] localRows)
+    string packsPath, bool checkOnly, ManifestRow[] localRows, PackRow[] localPacks)
 {
     var fullSource = Path.GetFullPath(sourceDirectory);
     if (!Directory.Exists(fullSource))
@@ -210,18 +196,36 @@ int RunSource(string root, string sourceDirectory, string cacheRoot, string snap
     var sourceIndexBytes = File.ReadAllBytes(sourceIndexPath);
     var indexSha256 = Sha256Hex(sourceIndexBytes);
     var catalog = ParseCatalog(sourceIndexBytes);
-    var entries = SelectedEntries(catalog);
-    var merged = Merge(catalog, localRows);
-    var manifestText = BuildManifestText(merged);
+    var entries = MirroringFiles(SelectedEntries(catalog));
     var framesRoot = Path.Combine(cacheRoot, "frames");
+    var mirroringPath = Path.Combine(framesRoot, MirroringFrameName);
 
     Console.WriteLine($"source dir: {fullSource}");
     Console.WriteLine($"index:      {Describe(catalog)}, sha256 {indexSha256[..12]}...");
 
+    var payloads = ReadSourcePayloads(fullSource, entries);
+    var pack = BuildMirroringFrame(payloads);
+    var mirroringRow = new PackRow(MirroringBundle, pack.ZipLength, Sha256Hex(pack.Frame));
+    var rows = MergeMirroring(entries, localRows);
+    var packs = MergePacks(mirroringRow, localPacks);
+    var manifestText = BuildManifestText(rows);
+    var packsText = BuildPacksText(packs);
+
     if (checkOnly)
     {
         var differences = new List<string>();
-        CollectSourceDifferences(cacheRoot, entries, indexSha256, manifestText, differences);
+        if (!File.Exists(mirroringPath))
+        {
+            differences.Add($"missing frame 'frames/{MirroringFrameName}'");
+        }
+        else if (!File.ReadAllBytes(mirroringPath).AsSpan().SequenceEqual(pack.Frame))
+        {
+            differences.Add($"frames/{MirroringFrameName} differs from the pack rebuilt from the source frames");
+        }
+
+        CompareTextFile(Path.Combine(cacheRoot, "manifest.tsv"), manifestText, differences);
+        CompareTextFile(Path.Combine(cacheRoot, "packs.tsv"), packsText, differences);
+        CompareIndexSnapshot(cacheRoot, indexSha256, differences);
         ReportDifferences(differences);
         if (differences.Count > 0)
         {
@@ -229,65 +233,33 @@ int RunSource(string root, string sourceDirectory, string cacheRoot, string snap
             return 1;
         }
 
-        Console.WriteLine($"prepare check: {entries.Count} frames and {merged.Count} manifest rows match "
+        Console.WriteLine($"prepare check: {entries.Count} mirroring file(s) and {rows.Count} manifest rows match "
             + "the source");
         return 0;
     }
 
-    var added = 0;
-    var updated = 0;
-    var unchanged = 0;
-    foreach (var entry in entries)
-    {
-        var targetPath = CombineUnder(framesRoot, entry.Bundle, entry.Path + ".zst");
-        var existed = File.Exists(targetPath);
-        if (existed && string.Equals(HashFile(targetPath), entry.FrameSha256, StringComparison.Ordinal))
-        {
-            unchanged++;
-            continue;
-        }
-
-        var sourceFramePath = ResolveUnder(fullSource, entry.FramePath);
-        if (!File.Exists(sourceFramePath))
-        {
-            throw new ToolFailure(AssetErrorCodes.FrameMissing,
-                $"the source frame '{sourceFramePath}' of '{entry.Bundle}/{entry.Path}' is missing.", 3);
-        }
-
-        var frame = File.ReadAllBytes(sourceFramePath);
-        var digest = Sha256Hex(frame);
-        if (!string.Equals(digest, entry.FrameSha256, StringComparison.Ordinal))
-        {
-            throw new ToolFailure(AssetErrorCodes.DigestMismatch,
-                $"the source frame '{entry.FramePath}' hashes to {digest} instead of {entry.FrameSha256}.", 3);
-        }
-
-        WriteBytes(targetPath, frame);
-        if (existed)
-        {
-            updated++;
-        }
-        else
-        {
-            added++;
-        }
-    }
-
-    var pruned = PruneTree(framesRoot, entries, stripZstSuffix: true);
-    var indexWritten = WriteBytesIfChanged(snapshotPath, sourceIndexBytes);
+    Directory.CreateDirectory(framesRoot);
+    var pruned = PruneCacheFrames(framesRoot);
+    var frameWritten = WriteBytesIfChanged(mirroringPath, pack.Frame);
     var manifestWritten = WriteIfChanged(manifestPath, manifestText);
+    var packsWritten = WriteIfChanged(packsPath, packsText);
+    var indexWritten = WriteBytesIfChanged(snapshotPath, sourceIndexBytes);
 
-    Console.WriteLine($"frames:     {added} added, {updated} updated, {unchanged} unchanged"
-        + (pruned > 0 ? $", {pruned} orphan(s) removed" : string.Empty));
-    Console.WriteLine($"manifest:   {merged.Count} rows ({entries.Count} remote + {localRows.Length} local) -> "
+    Console.WriteLine($"mirroring:  {entries.Count} file(s) repacked into frames/{MirroringFrameName} "
+        + $"({pack.Frame.LongLength:N0} frame bytes, zipLength {pack.ZipLength:N0})"
+        + (pruned > 0 ? $", {pruned} stale cache file(s) removed" : string.Empty));
+    Console.WriteLine($"frames:     {Path.GetRelativePath(root, mirroringPath)} ({(frameWritten ? "written" : "unchanged")})");
+    Console.WriteLine($"manifest:   {rows.Count} rows ({entries.Count} mirroring + {localRows.Length} local) -> "
         + $"{Path.GetRelativePath(root, manifestPath)} ({(manifestWritten ? "written" : "unchanged")})");
+    Console.WriteLine($"packs:      {packs.Count} rows ({1} mirroring + {localPacks.Length} local) -> "
+        + $"{Path.GetRelativePath(root, packsPath)} ({(packsWritten ? "written" : "unchanged")})");
     Console.WriteLine($"index.json: {(indexWritten ? "written" : "unchanged")}");
     Console.WriteLine("prepare:    OK (source import)");
     return 0;
 }
 
 int RunOffline(string root, string cacheRoot, string snapshotPath, string statePath, string manifestPath,
-    bool checkOnly, ManifestRow[] localRows)
+    string packsPath, bool checkOnly, ManifestRow[] localRows, PackRow[] localPacks)
 {
     if (!File.Exists(snapshotPath))
     {
@@ -297,34 +269,47 @@ int RunOffline(string root, string cacheRoot, string snapshotPath, string stateP
     }
 
     var catalog = ParseCatalog(File.ReadAllBytes(snapshotPath));
-    var entries = SelectedEntries(catalog);
+    var entries = MirroringFiles(SelectedEntries(catalog));
     var state = ReadState(statePath);
-    var (payloadBytes, frameBytes, elapsed) = VerifyCacheContent(entries, cacheRoot);
+    var cached = ReadCachedMirroring(entries, cacheRoot);
+    var rows = MergeMirroring(entries, localRows);
+    var packs = MergePacks(cached.Row, localPacks);
     Console.WriteLine($"cached:     {Describe(catalog)}");
     Console.WriteLine($"state:      {DescribeState(state)}");
-    Console.WriteLine($"sync:       offline, 0 added, 0 updated, {entries.Count} unchanged, 0 skipped, "
-        + $"{entries.Count}/{entries.Count} payloads and "
-        + $"{entries.Count}/{entries.Count} frames match, {payloadBytes:N0} payload bytes + "
-        + $"{frameBytes:N0} frame bytes, host <none>, {elapsed.TotalSeconds:F2} s");
+    Console.WriteLine($"sync:       offline, {entries.Count} mirroring file(s), {cached.PayloadBytes:N0} payload bytes + "
+        + $"{cached.FrameBytes:N0} frame bytes verified, {cached.Elapsed.TotalSeconds:F2} s");
 
-    var merged = Merge(catalog, localRows);
     if (checkOnly)
     {
-        Console.WriteLine($"manifest:   {merged.Count} rows ({entries.Count} remote + {localRows.Length} local); "
-            + "not written (--check)");
-        Console.WriteLine($"prepare:    OK ({payloadBytes + frameBytes:N0} bytes verified, --check)");
+        var differences = new List<string>();
+        CompareTextFile(manifestPath, BuildManifestText(rows), differences);
+        CompareTextFile(packsPath, BuildPacksText(packs), differences);
+        CompareIndexSnapshot(cacheRoot, Sha256Hex(File.ReadAllBytes(snapshotPath)), differences);
+        ReportDifferences(differences);
+        if (differences.Count > 0)
+        {
+            Console.Error.WriteLine($"prepare check: {differences.Count} difference(s) in '{cacheRoot}'");
+            return 1;
+        }
+
+        Console.WriteLine($"manifests:  {rows.Count} row(s) and {packs.Count} pack row(s) are current");
+        Console.WriteLine("prepare:    OK (--check)");
         return 0;
     }
 
-    var written = WriteIfChanged(manifestPath, BuildManifestText(merged));
-    Console.WriteLine($"manifest:   {merged.Count} rows ({entries.Count} remote + {localRows.Length} local) -> "
-        + $"{Path.GetRelativePath(root, manifestPath)} ({(written ? "written" : "unchanged")})");
-    Console.WriteLine($"prepare:    OK ({payloadBytes + frameBytes:N0} bytes verified)");
+    var manifestWritten = WriteIfChanged(manifestPath, BuildManifestText(rows));
+    var packsWritten = WriteIfChanged(packsPath, BuildPacksText(packs));
+    Console.WriteLine($"manifest:   {rows.Count} rows ({entries.Count} mirroring + {localRows.Length} local) -> "
+        + $"{Path.GetRelativePath(root, manifestPath)} ({(manifestWritten ? "written" : "unchanged")})");
+    Console.WriteLine($"packs:      {packs.Count} rows ({1} mirroring + {localPacks.Length} local) -> "
+        + $"{Path.GetRelativePath(root, packsPath)} ({(packsWritten ? "written" : "unchanged")})");
+    Console.WriteLine("prepare:    OK");
     return 0;
 }
 
 async Task<int> RunOnlineAsync(AssetSourceOptions options, string root, string cacheRoot, string snapshotPath,
-    string statePath, string manifestPath, bool checkOnly, ManifestRow[] localRows, CancellationToken cancellationToken)
+    string statePath, string manifestPath, string packsPath, bool checkOnly, ManifestRow[] localRows,
+    PackRow[] localPacks, CancellationToken cancellationToken)
 {
     if (!checkOnly)
     {
@@ -337,22 +322,23 @@ async Task<int> RunOnlineAsync(AssetSourceOptions options, string root, string c
     var catalogBytes = await transport.GetCatalogAsync(options, cancellationToken).ConfigureAwait(false);
     var indexSha256 = Sha256Hex(catalogBytes);
     var catalog = ParseCatalog(catalogBytes);
-    var entries = SelectedEntries(catalog);
+    var entries = MirroringFiles(SelectedEntries(catalog));
     var state = ReadState(statePath);
     // state.json records the index digest that produced the cache; the cached snapshot carries the same fact, so
-    // accepting either lets a deleted or stale state.json be repaired without re-downloading every frame. The
-    // payload and frame digests keep a partially cleaned or --source-imported cache from being reported as current.
+    // accepting either lets a deleted or stale state.json be repaired without re-downloading every frame.
     var snapshotMatches = File.Exists(snapshotPath)
         && string.Equals(Sha256Hex(File.ReadAllBytes(snapshotPath)), indexSha256, StringComparison.Ordinal);
     var stateMatches = state is not null
         && string.Equals(state.IndexSha256, indexSha256, StringComparison.Ordinal);
-    var upToDate = snapshotMatches && PayloadsMatch(entries, cacheRoot) && FramesMatch(entries, cacheRoot);
+    var upToDate = snapshotMatches && CacheIsConsistent(entries, cacheRoot, localRows, localPacks);
 
     Console.WriteLine($"remote:     {Describe(catalog)}, index sha256 {indexSha256[..12]}...");
     Console.WriteLine($"state:      {DescribeState(state)}");
 
     if (upToDate)
     {
+        var rows = MergeMirroring(entries, localRows);
+        var packs = MergePacks(ReadCachedMirroring(entries, cacheRoot).Row, localPacks);
         Console.WriteLine($"up to date: {Describe(catalog)}");
         if (checkOnly)
         {
@@ -367,10 +353,12 @@ async Task<int> RunOnlineAsync(AssetSourceOptions options, string root, string c
             Console.WriteLine("state:      stale state.json rewritten");
         }
 
-        var merged = Merge(catalog, localRows);
-        var written = WriteIfChanged(manifestPath, BuildManifestText(merged));
-        Console.WriteLine($"manifest:   {merged.Count} rows ({entries.Count} remote + {localRows.Length} local) -> "
-            + $"{Path.GetRelativePath(root, manifestPath)} ({(written ? "written" : "unchanged")})");
+        var manifestWritten = WriteIfChanged(manifestPath, BuildManifestText(rows));
+        var packsWritten = WriteIfChanged(packsPath, BuildPacksText(packs));
+        Console.WriteLine($"manifest:   {rows.Count} rows ({entries.Count} mirroring + {localRows.Length} local) -> "
+            + $"{Path.GetRelativePath(root, manifestPath)} ({(manifestWritten ? "written" : "unchanged")})");
+        Console.WriteLine($"packs:      {packs.Count} rows ({1} mirroring + {localPacks.Length} local) -> "
+            + $"{Path.GetRelativePath(root, packsPath)} ({(packsWritten ? "written" : "unchanged")})");
         Console.WriteLine("prepare:    OK (up to date)");
         return 0;
     }
@@ -382,28 +370,26 @@ async Task<int> RunOnlineAsync(AssetSourceOptions options, string root, string c
         return 1;
     }
 
-    var mergedManifest = Merge(catalog, localRows);
-    var manifestText = BuildManifestText(mergedManifest);
-    var newState = new CacheState(indexSha256, catalog.SourceVersion, catalog.SourceRevision,
-        catalog.SourceCommit);
-    var outcome = await SyncAndPromoteAsync(transport, options, cacheRoot, catalogBytes, manifestText, newState,
-        entries, cancellationToken).ConfigureAwait(false);
+    var newState = new CacheState(indexSha256, catalog.SourceVersion, catalog.SourceRevision, catalog.SourceCommit);
+    var outcome = await SyncAndPromoteAsync(transport, options, cacheRoot, catalogBytes, entries, newState,
+        localRows, localPacks, cancellationToken).ConfigureAwait(false);
     var report = outcome.Report;
     Console.WriteLine($"sync:       added {report.Added}, updated {report.Updated}, unchanged {report.Unchanged}, "
         + $"skipped {report.Skipped}, written {report.TotalBytes:N0} bytes, host {report.UsedHost ?? "<none>"}, "
         + $"{report.Duration.TotalSeconds:F2} s");
-    Console.WriteLine($"frames:     {outcome.FramesAdded} added, {outcome.FramesUpdated} updated, "
-        + $"{outcome.FramesUnchanged} unchanged"
-        + (outcome.Pruned > 0 ? $", {outcome.Pruned} orphan(s) removed" : string.Empty));
-    Console.WriteLine($"manifest:   {mergedManifest.Count} rows ({entries.Count} remote + "
+    Console.WriteLine($"mirroring:  {entries.Count} file(s) repacked into frames/{MirroringFrameName} "
+        + $"({outcome.FrameBytes:N0} frame bytes, zipLength {outcome.ZipLength:N0})");
+    Console.WriteLine($"manifest:   {outcome.ManifestRows} rows ({entries.Count} mirroring + "
         + $"{localRows.Length} local) -> {Path.GetRelativePath(root, manifestPath)}");
+    Console.WriteLine($"packs:      {outcome.PackRows} rows ({1} mirroring + {localPacks.Length} local) -> "
+        + $"{Path.GetRelativePath(root, packsPath)}");
     Console.WriteLine("prepare:    OK");
     return 0;
 }
 
 async Task<SyncOutcome> SyncAndPromoteAsync(IAssetSourceTransport transport, AssetSourceOptions options,
-    string cacheRoot, byte[] catalogBytes, string manifestText, CacheState state,
-    IReadOnlyList<AssetSourceEntry> entries, CancellationToken cancellationToken)
+    string cacheRoot, byte[] catalogBytes, IReadOnlyList<AssetSourceEntry> entries, CacheState state,
+    ManifestRow[] localRows, PackRow[] localPacks, CancellationToken cancellationToken)
 {
     var parent = Path.GetDirectoryName(cacheRoot)
         ?? throw new ToolFailure("Assets.Prepare.CachePathRejected",
@@ -412,143 +398,54 @@ async Task<SyncOutcome> SyncAndPromoteAsync(IAssetSourceTransport transport, Ass
     var stagingRoot = cacheRoot + ".staging-" + Guid.NewGuid().ToString("N");
     try
     {
-        // Every payload and frame lands in a staging directory first; the live cache is replaced only after the whole
-        // set has been verified and its metadata written, so a failed transfer never exposes a half-updated cache.
-        // Seeding from the live cache lets the transport and the frame pass skip files whose digest already matches.
-        SeedFromCache(cacheRoot, stagingRoot);
+        // 每个来源文件帧先下载并校验 frameSha256，再由 CompressionService 解出负载、校验长度与 sha256；
+        // 只有全部条目都通过后才打包成镜像帧，整个缓存也只在打包与元数据写完之后替换。
+        // Every source frame is downloaded and checked against frameSha256, then decoded by CompressionService and
+        // checked against its length and sha256. Only when every entry passes is the mirroring pack built, and the
+        // live cache is replaced only after the pack and its metadata are written.
+        // 目录已经取回；AssetSyncService 负责逐帧校验 frameSha256、解码并校验负载长度与 sha256，把负载写进
+        // 暂存目录。随后这些负载被打包成一个 mirroring 帧，缓存只在打包与两个清单写完之后才替换。
+        // The catalog is already fetched; AssetSyncService verifies every frameSha256 and decodes each payload
+        // against its length and sha256 into the staging directory. Those payloads are then packed into one
+        // mirroring frame, and the live cache is replaced only after the pack and both manifests are written.
         var payloadRoot = Path.Combine(stagingRoot, "payload");
         var service = new AssetSyncService(new SeededCatalogTransport(transport, catalogBytes), options);
         var report = await service.SynchronizeAsync(payloadRoot, SelectedBundles(entries), cancellationToken)
             .ConfigureAwait(false);
-        var frames = await SyncFramesAsync(transport, options, stagingRoot, entries, cancellationToken)
-            .ConfigureAwait(false);
-        var pruned = PruneTree(payloadRoot, entries, stripZstSuffix: false)
-            + PruneTree(Path.Combine(stagingRoot, "frames"), entries, stripZstSuffix: true);
-        Directory.CreateDirectory(stagingRoot);
+        var payloads = new List<AssetPackFile>(entries.Count);
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var payloadPath = Path.Combine(payloadRoot, entry.Bundle.Replace('/', Path.DirectorySeparatorChar),
+                entry.Path);
+            if (!File.Exists(payloadPath))
+            {
+                throw new ToolFailure(AssetErrorCodes.FrameMissing,
+                    $"the synchronization did not materialize '{entry.Bundle}/{entry.Path}'.", 3);
+            }
+
+            payloads.Add(new AssetPackFile(entry.Path, File.ReadAllBytes(payloadPath)));
+        }
+
+        var pack = BuildMirroringFrame(payloads);
+        var framesRoot = Path.Combine(stagingRoot, "frames");
+        Directory.CreateDirectory(framesRoot);
+        WriteBytes(Path.Combine(framesRoot, MirroringFrameName), pack.Frame);
+        var rows = MergeMirroring(entries, localRows);
+        var packs = MergePacks(new PackRow(MirroringBundle, pack.ZipLength, Sha256Hex(pack.Frame)), localPacks);
         WriteBytes(Path.Combine(stagingRoot, "index.json"), catalogBytes);
         WriteText(Path.Combine(stagingRoot, "state.json"), BuildStateJson(state));
-        WriteText(Path.Combine(stagingRoot, "manifest.tsv"), manifestText);
+        WriteText(Path.Combine(stagingRoot, "manifest.tsv"), BuildManifestText(rows));
+        WriteText(Path.Combine(stagingRoot, "packs.tsv"), BuildPacksText(packs));
+        TryDeleteDirectory(payloadRoot);
         PromoteCache(stagingRoot, cacheRoot);
-        return new SyncOutcome(report, frames.Added, frames.Updated, frames.Unchanged, pruned);
+        return new SyncOutcome(report, pack.Frame.LongLength, pack.ZipLength, rows.Count, packs.Count);
     }
     catch
     {
         TryDeleteDirectory(stagingRoot);
         throw;
     }
-}
-
-async Task<FrameSyncCounts> SyncFramesAsync(IAssetSourceTransport transport, AssetSourceOptions options,
-    string stagingRoot, IReadOnlyList<AssetSourceEntry> entries, CancellationToken cancellationToken)
-{
-    var framesRoot = Path.Combine(stagingRoot, "frames");
-    var added = 0;
-    var updated = 0;
-    var unchanged = 0;
-    foreach (var entry in entries)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var targetPath = CombineUnder(framesRoot, entry.Bundle, entry.Path + ".zst");
-        var existed = File.Exists(targetPath);
-        if (existed && string.Equals(HashFile(targetPath), entry.FrameSha256, StringComparison.Ordinal))
-        {
-            unchanged++;
-            continue;
-        }
-
-        var frame = await transport.GetFrameAsync(options, entry, cancellationToken).ConfigureAwait(false);
-        if (frame is null || frame.Length == 0)
-        {
-            throw new ToolFailure(AssetErrorCodes.FrameMissing,
-                $"the transport returned an empty frame for '{entry.Bundle}/{entry.Path}'.", 3);
-        }
-
-        if (frame.LongLength > options.MaxFrameBytes)
-        {
-            throw new ToolFailure(AssetErrorCodes.DownloadFailed,
-                $"the frame '{entry.FramePath}' is {frame.LongLength} bytes, which exceeds the configured bound of "
-                + $"{options.MaxFrameBytes} bytes.", 3);
-        }
-
-        var digest = Sha256Hex(frame);
-        if (!string.Equals(digest, entry.FrameSha256, StringComparison.Ordinal))
-        {
-            throw new ToolFailure(AssetErrorCodes.DigestMismatch,
-                $"the frame '{entry.FramePath}' hashes to {digest} instead of {entry.FrameSha256}.", 3);
-        }
-
-        WriteBytes(targetPath, frame);
-        if (existed)
-        {
-            updated++;
-        }
-        else
-        {
-            added++;
-        }
-    }
-
-    return new FrameSyncCounts(added, updated, unchanged);
-}
-
-static void SeedFromCache(string cacheRoot, string stagingRoot)
-{
-    foreach (var name in new[] { "payload", "frames" })
-    {
-        var source = Path.Combine(cacheRoot, name);
-        if (!Directory.Exists(source))
-        {
-            continue;
-        }
-
-        var destination = Path.Combine(stagingRoot, name);
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(destination, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
-        }
-    }
-}
-
-static int PruneTree(string root, IReadOnlyList<AssetSourceEntry> entries, bool stripZstSuffix)
-{
-    if (!Directory.Exists(root))
-    {
-        return 0;
-    }
-
-    var expected = new HashSet<string>(StringComparer.Ordinal);
-    foreach (var entry in entries)
-    {
-        expected.Add(entry.Bundle + '\0' + entry.Path);
-    }
-
-    var removed = 0;
-    foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToArray())
-    {
-        var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-        var segments = relative.Split('/');
-        string? key = null;
-        if (segments.Length >= 2)
-        {
-            var name = segments[^1];
-            if (!stripZstSuffix || name.EndsWith(".zst", StringComparison.Ordinal))
-            {
-                var bundle = string.Join('/', segments[..^1]);
-                var path = stripZstSuffix ? name[..^4] : name;
-                key = bundle + '\0' + path;
-            }
-        }
-
-        if (key is null || !expected.Contains(key))
-        {
-            File.Delete(file);
-            removed++;
-        }
-    }
-
-    return removed;
 }
 
 static void PromoteCache(string stagingRoot, string cacheRoot)
@@ -646,6 +543,34 @@ static void TryDeleteDirectory(string path)
     catch (UnauthorizedAccessException)
     {
     }
+}
+
+static int PruneCacheFrames(string framesRoot)
+{
+    // 缓存只保留一个逐包帧；旧的逐文件帧与临时文件都删掉。
+    // The cache keeps one frame per bundle; every legacy per-file frame and leftover temporary file is removed.
+    var removed = 0;
+    foreach (var file in Directory.EnumerateFiles(framesRoot, "*", SearchOption.AllDirectories).ToArray())
+    {
+        if (string.Equals(Path.GetFileName(file), MirroringFrameName, StringComparison.Ordinal))
+        {
+            continue;
+        }
+
+        File.Delete(file);
+        removed++;
+    }
+
+    foreach (var directory in Directory.EnumerateDirectories(framesRoot, "*", SearchOption.AllDirectories)
+                 .OrderByDescending(static path => path.Length).ToArray())
+    {
+        if (!Directory.EnumerateFileSystemEntries(directory).Any())
+        {
+            Directory.Delete(directory);
+        }
+    }
+
+    return removed;
 }
 
 SourceLock ReadLock(string path)
@@ -814,159 +739,365 @@ static string DescribeState(CacheState? state) => state is null
 
 static string CommitText(string commit) => commit.Length == 0 ? "-" : commit;
 
-static bool PayloadsMatch(IReadOnlyList<AssetSourceEntry> entries, string cacheRoot)
+static string FramePathOf(string cacheRoot) => Path.Combine(cacheRoot, "frames", MirroringFrameName);
+
+IReadOnlyList<AssetPackFile> ReadSourcePayloads(string fullSource, IReadOnlyList<AssetSourceEntry> entries)
 {
-    var payloadRoot = Path.Combine(cacheRoot, "payload");
+    var files = new List<AssetPackFile>(entries.Count);
+    var seen = new HashSet<string>(StringComparer.Ordinal);
     foreach (var entry in entries)
     {
-        var path = CombineUnder(payloadRoot, entry.Bundle, entry.Path);
-        if (!File.Exists(path) || new FileInfo(path).Length != entry.UncompressedLength
-            || !string.Equals(HashFile(path), entry.Sha256, StringComparison.Ordinal))
+        var sourceFramePath = ResolveUnder(fullSource, entry.FramePath);
+        if (!File.Exists(sourceFramePath))
         {
-            return false;
+            throw new ToolFailure(AssetErrorCodes.FrameMissing,
+                $"the source frame '{sourceFramePath}' of '{entry.Bundle}/{entry.Path}' is missing.", 3);
         }
+
+        var frame = File.ReadAllBytes(sourceFramePath);
+        if (frame.LongLength > AssetPack.MaximumFrameBytes)
+        {
+            throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+                $"the source frame '{entry.FramePath}' is {frame.LongLength} bytes, above the bound of "
+                + $"{AssetPack.MaximumFrameBytes}.", 3);
+        }
+
+        var digest = Sha256Hex(frame);
+        if (!string.Equals(digest, entry.FrameSha256, StringComparison.Ordinal))
+        {
+            throw new ToolFailure(AssetErrorCodes.DigestMismatch,
+                $"the source frame '{entry.FramePath}' hashes to {digest} instead of {entry.FrameSha256}.", 3);
+        }
+
+        var payload = DecodeFrame(frame, entry.FramePath);
+        ValidatePayload(entry, payload);
+        if (!seen.Add(entry.Path))
+        {
+            throw new ToolFailure("Assets.Prepare.DuplicateEntry",
+                $"the mirroring pack would carry '{entry.Path}' more than once.", 3);
+        }
+
+        files.Add(new AssetPackFile(entry.Path, payload));
     }
 
-    return true;
+    return files;
 }
 
-static bool FramesMatch(IReadOnlyList<AssetSourceEntry> entries, string cacheRoot)
+static void ValidatePayload(AssetSourceEntry entry, byte[] payload)
 {
-    var framesRoot = Path.Combine(cacheRoot, "frames");
-    foreach (var entry in entries)
+    if (payload.LongLength != entry.UncompressedLength)
     {
-        var path = CombineUnder(framesRoot, entry.Bundle, entry.Path + ".zst");
-        if (!File.Exists(path) || !string.Equals(HashFile(path), entry.FrameSha256, StringComparison.Ordinal))
-        {
-            return false;
-        }
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the frame '{entry.FramePath}' decoded to {payload.LongLength} bytes while the catalog declares "
+            + $"{entry.UncompressedLength}.", 3);
     }
 
-    return true;
+    var digest = Sha256Hex(payload);
+    if (!string.Equals(digest, entry.Sha256, StringComparison.Ordinal))
+    {
+        throw new ToolFailure(AssetErrorCodes.DigestMismatch,
+            $"the decoded asset '{entry.Bundle}/{entry.Path}' hashes to {digest} instead of {entry.Sha256}.", 3);
+    }
 }
 
-static (long PayloadBytes, long FrameBytes, TimeSpan Elapsed) VerifyCacheContent(
-    IReadOnlyList<AssetSourceEntry> entries, string cacheRoot)
+static byte[] DecodeFrame(byte[] frame, string name)
+{
+    byte[] payload;
+    try
+    {
+        if (!ZstandardDecoder.TryGetMaxDecompressedLength(frame, out var declared)
+            || declared is <= 0 or > int.MaxValue)
+        {
+            throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+                $"the frame '{name}' does not declare a decodable zstd content size.", 3);
+        }
+
+        payload = GC.AllocateUninitializedArray<byte>(checked((int)declared));
+        if (!ZstandardDecoder.TryDecompress(frame, payload, out var written) || written != payload.Length)
+        {
+            throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+                $"the frame '{name}' is not a zstd frame that decodes to {declared} bytes.", 3);
+        }
+    }
+    catch (InvalidDataException error)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the frame '{name}' is not a usable zstd frame: {error.Message}", 3);
+    }
+
+    return payload;
+}
+
+static (byte[] Frame, int ZipLength) BuildMirroringFrame(IReadOnlyList<AssetPackFile> files)
+{
+    if (files.Count == 0)
+    {
+        throw new ToolFailure(AssetErrorCodes.CatalogInvalid,
+            $"no file would enter the mirroring pack; the remote catalog is empty for "
+            + $"{string.Join(", ", MirroringSources())}.", 3);
+    }
+
+    byte[] frame;
+    try
+    {
+        frame = AssetPack.CreateFrame(files);
+    }
+    catch (Exception error) when (error is InvalidDataException or ArgumentException)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the mirroring pack could not be written: {error.Message}", 3);
+    }
+
+    if (!ZstandardDecoder.TryGetMaxDecompressedLength(frame, out var declared)
+        || declared is <= 0 or > int.MaxValue)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            "the freshly packed mirroring frame does not declare a decodable zstd content size.", 3);
+    }
+
+    var zipLength = checked((int)declared);
+    if (zipLength > AssetPack.MaximumFrameBytes)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the mirroring pack declares {zipLength} archive bytes, above {AssetPack.MaximumFrameBytes}.", 3);
+    }
+
+    VerifyPackRoundTrip(files, frame, zipLength);
+    return (frame, zipLength);
+}
+
+static void VerifyPackRoundTrip(IReadOnlyList<AssetPackFile> files, byte[] frame, int zipLength)
+{
+    IReadOnlyList<AssetPackFile> opened;
+    try
+    {
+        opened = AssetPack.OpenFrame(frame, zipLength);
+    }
+    catch (Exception error) when (error is InvalidDataException or ArgumentException)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the mirroring pack does not reopen: {error.Message}", 3);
+    }
+
+    if (opened.Count != files.Count)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the mirroring pack holds {opened.Count} entry/entries while {files.Count} were written.", 3);
+    }
+
+    var byName = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    foreach (var entry in opened)
+    {
+        byName[entry.Path] = entry.Payload;
+    }
+
+    foreach (var file in files)
+    {
+        if (!byName.TryGetValue(file.Path, out var payload) || !payload.AsSpan().SequenceEqual(file.Payload))
+        {
+            throw new ToolFailure(AssetErrorCodes.DigestMismatch,
+                $"the mirroring pack entry '{file.Path}' does not decode to its source bytes.", 3);
+        }
+    }
+}
+
+static CachedPack ReadCachedMirroring(IReadOnlyList<AssetSourceEntry> entries, string cacheRoot)
 {
     var started = Stopwatch.GetTimestamp();
-    var payloadRoot = Path.Combine(cacheRoot, "payload");
-    var framesRoot = Path.Combine(cacheRoot, "frames");
+    var framePath = FramePathOf(cacheRoot);
+    if (!File.Exists(framePath))
+    {
+        throw new ToolFailure(AssetErrorCodes.FrameMissing,
+            $"the cached frame '{framePath}' is missing; run once without --offline to populate the cache.", 3);
+    }
+
+    var frame = File.ReadAllBytes(framePath);
+    var frameSha256 = Sha256Hex(frame);
+    var zipLength = DeclaredLength(frame, framePath);
+    IReadOnlyList<AssetPackFile> opened;
+    try
+    {
+        opened = AssetPack.OpenFrame(frame, zipLength);
+    }
+    catch (Exception error) when (error is InvalidDataException or ArgumentException)
+    {
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the cached frame '{framePath}' does not hold a readable asset pack: {error.Message}", 3);
+    }
+
+    var byName = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    foreach (var entry in opened)
+    {
+        if (!byName.TryAdd(entry.Path, entry.Payload))
+        {
+            throw new ToolFailure("Assets.Prepare.DuplicateEntry",
+                $"the cached pack declares '{entry.Path}' more than once.", 3);
+        }
+    }
+
+    var files = new List<AssetPackFile>(entries.Count);
     var missing = new List<string>();
-    var lengthMismatches = new List<string>();
-    var digestMismatches = new List<string>();
-    var payloadBytes = 0L;
-    var frameBytes = 0L;
     foreach (var entry in entries)
     {
-        var payloadPath = CombineUnder(payloadRoot, entry.Bundle, entry.Path);
-        if (!File.Exists(payloadPath))
+        if (!byName.Remove(entry.Path, out var payload))
         {
-            missing.Add($"{entry.Bundle}/{entry.Path} (payload)");
-        }
-        else if (new FileInfo(payloadPath).Length != entry.UncompressedLength)
-        {
-            lengthMismatches.Add($"{entry.Bundle}/{entry.Path} (payload)");
-        }
-        else if (!string.Equals(HashFile(payloadPath), entry.Sha256, StringComparison.Ordinal))
-        {
-            digestMismatches.Add($"{entry.Bundle}/{entry.Path} (payload)");
-        }
-        else
-        {
-            payloadBytes += entry.UncompressedLength;
+            missing.Add(entry.Path);
+            continue;
         }
 
-        var framePath = CombineUnder(framesRoot, entry.Bundle, entry.Path + ".zst");
-        if (!File.Exists(framePath))
-        {
-            missing.Add($"{entry.Bundle}/{entry.Path} (frame)");
-        }
-        else if (!string.Equals(HashFile(framePath), entry.FrameSha256, StringComparison.Ordinal))
-        {
-            digestMismatches.Add($"{entry.Bundle}/{entry.Path} (frame)");
-        }
-        else
-        {
-            frameBytes += new FileInfo(framePath).Length;
-        }
+        ValidatePayload(entry, payload);
+        files.Add(new AssetPackFile(entry.Path, payload));
     }
 
     if (missing.Count > 0)
     {
         throw new ToolFailure(AssetErrorCodes.FrameMissing,
-            $"{missing.Count} cached file(s) are missing below '{cacheRoot}': {Sample(missing)}; run once "
-            + "without --offline to populate the cache.", 3);
+            $"{missing.Count} mirroring entry/entries are missing from the cached pack: {Sample(missing)}; run once "
+            + "without --offline to repack it.", 3);
     }
 
-    if (lengthMismatches.Count > 0)
-    {
-        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
-            $"{lengthMismatches.Count} cached payload(s) have the wrong length: {Sample(lengthMismatches)}; delete "
-            + "the cache and run once without --offline.", 3);
-    }
-
-    if (digestMismatches.Count > 0)
+    if (byName.Count > 0)
     {
         throw new ToolFailure(AssetErrorCodes.DigestMismatch,
-            $"{digestMismatches.Count} cached file(s) have the wrong sha256: {Sample(digestMismatches)}; delete "
-            + "the cache and run once without --offline.", 3);
+            $"{byName.Count} cached pack entry/entries are not declared by the index: "
+            + $"{Sample([.. byName.Keys])}; run once without --offline to repack it.", 3);
     }
 
-    return (payloadBytes, frameBytes, Stopwatch.GetElapsedTime(started));
+    return new CachedPack(new PackRow(MirroringBundle, zipLength, frameSha256),
+        files.Sum(static file => file.Payload.LongLength), frame.LongLength, Stopwatch.GetElapsedTime(started));
 }
 
-static void CollectSourceDifferences(string cacheRoot, IReadOnlyList<AssetSourceEntry> entries, string indexSha256,
-    string manifestText, List<string> differences)
+static int DeclaredLength(byte[] frame, string name)
 {
-    var framesRoot = Path.Combine(cacheRoot, "frames");
-    var expected = new HashSet<string>(StringComparer.Ordinal);
-    foreach (var entry in entries)
+    if (!ZstandardDecoder.TryGetMaxDecompressedLength(frame, out var declared) || declared is <= 0 or > int.MaxValue)
     {
-        expected.Add(entry.Bundle + '\0' + entry.Path);
-        var targetPath = CombineUnder(framesRoot, entry.Bundle, entry.Path + ".zst");
-        if (!File.Exists(targetPath))
+        throw new ToolFailure(AssetErrorCodes.LengthMismatch,
+            $"the frame '{name}' does not declare a decodable zstd content size.", 3);
+    }
+
+    return checked((int)declared);
+}
+
+static bool CacheIsConsistent(IReadOnlyList<AssetSourceEntry> entries, string cacheRoot, ManifestRow[] localRows,
+    PackRow[] localPacks)
+{
+    CachedPack cached;
+    try
+    {
+        cached = ReadCachedMirroring(entries, cacheRoot);
+    }
+    catch (ToolFailure failure)
+    {
+        Console.WriteLine($"cache:      stale ({failure.Message})");
+        return false;
+    }
+
+    var manifestText = BuildManifestText(MergeMirroring(entries, localRows));
+    var packsText = BuildPacksText(MergePacks(cached.Row, localPacks));
+    var manifestPath = Path.Combine(cacheRoot, "manifest.tsv");
+    var packsPath = Path.Combine(cacheRoot, "packs.tsv");
+    if (!File.Exists(manifestPath) || !string.Equals(ReadText(manifestPath), manifestText, StringComparison.Ordinal))
+    {
+        Console.WriteLine("cache:      stale (manifest.tsv differs)");
+        return false;
+    }
+
+    if (!File.Exists(packsPath) || !string.Equals(ReadText(packsPath), packsText, StringComparison.Ordinal))
+    {
+        Console.WriteLine("cache:      stale (packs.tsv differs)");
+        return false;
+    }
+
+    return true;
+}
+
+static void CompareTextFile(string path, string expected, List<string> differences)
+{
+    if (!File.Exists(path))
+    {
+        differences.Add($"'{Path.GetFileName(path)}' is missing from the cache");
+        return;
+    }
+
+    var actualText = ReadText(path);
+    if (string.Equals(actualText, expected, StringComparison.Ordinal))
+    {
+        return;
+    }
+
+    if (string.Equals(Path.GetFileName(path), "packs.tsv", StringComparison.Ordinal))
+    {
+        differences.AddRange(CompareTextRows(actualText, expected, path, 3, "pack"));
+        return;
+    }
+
+    var actual = ParseManifest(actualText.Split('\n'), "cache manifest.tsv");
+    var expectedRows = ParseManifest(expected.Split('\n'), "expected manifest");
+    differences.AddRange(CompareManifestRows(actual, expectedRows));
+}
+
+static List<string> CompareTextRows(string actualText, string expectedText, string path, int columns, string kind)
+{
+    var differences = new List<string>();
+    var actual = ParseColumns(actualText.Split('\n'), path, columns);
+    var expected = ParseColumns(expectedText.Split('\n'), "expected " + Path.GetFileName(path), columns);
+    foreach (var (key, line) in expected)
+    {
+        if (!actual.TryGetValue(key, out var existing))
         {
-            differences.Add($"missing frame '{entry.FramePath}'");
+            differences.Add($"{kind} row '{key}' is missing from {Path.GetFileName(path)}");
             continue;
         }
 
-        var digest = HashFile(targetPath);
-        if (!string.Equals(digest, entry.FrameSha256, StringComparison.Ordinal))
+        if (!string.Equals(existing, line, StringComparison.Ordinal))
         {
-            differences.Add($"frame '{entry.FramePath}' hashes to {digest} instead of {entry.FrameSha256}");
+            differences.Add($"row '{key}' is '{existing}' instead of '{line}' in {Path.GetFileName(path)}");
         }
     }
 
-    if (Directory.Exists(framesRoot))
+    foreach (var (key, _) in actual)
     {
-        foreach (var file in Directory.EnumerateFiles(framesRoot, "*.zst", SearchOption.AllDirectories))
+        if (!expected.ContainsKey(key))
         {
-            var relative = Path.GetRelativePath(framesRoot, file).Replace('\\', '/');
-            var segments = relative.Split('/');
-            if (segments.Length < 2 || !expected.Contains(
-                    string.Join('/', segments[..^1]) + '\0' + segments[^1][..^4]))
-            {
-                differences.Add($"unexpected frame 'frames/{relative}' (not in the source index)");
-            }
+            differences.Add($"row '{key}' is unexpected in {Path.GetFileName(path)}");
         }
     }
 
-    var manifestPath = Path.Combine(cacheRoot, "manifest.tsv");
-    if (!File.Exists(manifestPath))
+    return differences;
+}
+
+static Dictionary<string, string> ParseColumns(IEnumerable<string> lines, string origin, int columns)
+{
+    var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+    var lineNumber = 0;
+    foreach (var rawLine in lines)
     {
-        differences.Add("manifest.tsv is missing from the cache");
-    }
-    else
-    {
-        var actualText = ReadText(manifestPath);
-        if (!string.Equals(actualText, manifestText, StringComparison.Ordinal))
+        lineNumber++;
+        var line = rawLine.EndsWith('\r') ? rawLine[..^1] : rawLine;
+        if (line.Length == 0 || line.TrimStart().StartsWith('#'))
         {
-            var actual = ParseManifest(actualText.Split('\n'), "cache manifest.tsv");
-            var expectedRows = ParseManifest(manifestText.Split('\n'), "source manifest");
-            differences.AddRange(CompareManifestRows(actual, expectedRows));
+            continue;
+        }
+
+        var values = line.Split('\t');
+        if (values.Length != columns)
+        {
+            throw new ToolFailure("Assets.Prepare.ManifestInvalid",
+                $"{origin}:{lineNumber}: expected {columns} tab-separated columns, found {values.Length}.", 3);
+        }
+
+        if (!rows.TryAdd(values[0], line))
+        {
+            throw new ToolFailure("Assets.Prepare.DuplicateEntry",
+                $"{origin}:{lineNumber}: '{values[0]}' is declared more than once.", 3);
         }
     }
 
+    return rows;
+}
+
+static void CompareIndexSnapshot(string cacheRoot, string indexSha256, List<string> differences)
+{
     var snapshotPath = Path.Combine(cacheRoot, "index.json");
     if (!File.Exists(snapshotPath))
     {
@@ -1044,40 +1175,28 @@ static void ReportDifferences(List<string> differences)
     }
 }
 
-static List<ManifestRow> Merge(AssetSourceCatalog catalog, ManifestRow[] localRows)
+static List<ManifestRow> MergeMirroring(IReadOnlyList<AssetSourceEntry> entries, ManifestRow[] localRows)
 {
-    var entries = SelectedEntries(catalog);
-    foreach (var entry in entries)
-    {
-        if (IsLocalBundle(entry.Bundle))
-        {
-            throw new ToolFailure("Assets.Prepare.UnsupportedBundle",
-                $"the remote catalog ships bundle '{entry.Bundle}', which is merged from the local manifest; remove "
-                + "it from the remote index.", 3);
-        }
-    }
-
     var merged = new List<ManifestRow>(entries.Count + localRows.Length);
     var seen = new HashSet<string>(StringComparer.Ordinal);
     foreach (var entry in entries)
     {
-        var key = entry.Bundle + '\0' + entry.Path;
-        if (!seen.Add(key))
+        if (!seen.Add(entry.Bundle + '\0' + entry.Path))
         {
             throw new ToolFailure("Assets.Prepare.DuplicateEntry",
                 $"the remote catalog declares '{entry.Bundle}/{entry.Path}' more than once.", 3);
         }
 
-        merged.Add(new ManifestRow(entry.Bundle, entry.Path, entry.UncompressedLength, entry.Sha256, entry.Origin));
+        merged.Add(new ManifestRow(MirroringBundle, entry.Path, entry.UncompressedLength, entry.Sha256,
+            string.IsNullOrEmpty(entry.Origin) ? "source" : entry.Origin));
     }
 
     foreach (var row in localRows)
     {
-        var key = row.Bundle + '\0' + row.Path;
-        if (!seen.Add(key))
+        if (!seen.Add(row.Bundle + '\0' + row.Path))
         {
             throw new ToolFailure("Assets.Prepare.DuplicateEntry",
-                $"the remote catalog and the local manifest both declare '{row.Bundle}/{row.Path}'.", 3);
+                $"the mirroring pack and the local manifest both declare '{row.Bundle}/{row.Path}'.", 3);
         }
 
         merged.Add(row);
@@ -1086,12 +1205,50 @@ static List<ManifestRow> Merge(AssetSourceCatalog catalog, ManifestRow[] localRo
     return merged;
 }
 
-static bool IsLocalBundle(string bundle) => bundle is "fonts" or "firmware/magic";
+static List<PackRow> MergePacks(PackRow mirroring, IReadOnlyList<PackRow> localPacks)
+{
+    var merged = new List<PackRow>(localPacks.Count + 1) { mirroring };
+    foreach (var pack in localPacks)
+    {
+        if (string.Equals(pack.Bundle, mirroring.Bundle, StringComparison.Ordinal))
+        {
+            throw new ToolFailure("Assets.Prepare.DuplicateEntry",
+                $"the local packs fragment declares '{pack.Bundle}', which prepare builds from the source bundles.", 3);
+        }
 
-static bool IsRemoteBundle(string bundle) => bundle is "ohos/device" or "delivery" or "scrcpy";
+        merged.Add(pack);
+    }
+
+    return merged;
+}
+
+static bool IsLocalBundle(string bundle) => bundle is "fonts/misans" or "fonts/jetbrains-mono" or "firmware/magic";
+
+static string[] MirroringSources() => ["ohos/device", "scrcpy"];
+
+static bool IsMirroringSource(string bundle) => MirroringSources().Contains(bundle, StringComparer.Ordinal);
 
 static List<AssetSourceEntry> SelectedEntries(AssetSourceCatalog catalog) =>
-    [.. catalog.Entries.Where(static entry => IsRemoteBundle(entry.Bundle))];
+    [.. catalog.Entries.Where(static entry => IsMirroringSource(entry.Bundle))];
+
+static IReadOnlyList<AssetSourceEntry> MirroringFiles(IReadOnlyList<AssetSourceEntry> selected)
+{
+    var files = new List<AssetSourceEntry>(selected.Count);
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var entry in selected)
+    {
+        if (!seen.Add(entry.Path))
+        {
+            throw new ToolFailure("Assets.Prepare.DuplicateEntry",
+                $"the remote catalog declares '{entry.Path}' in more than one mirroring source bundle.", 3);
+        }
+
+        files.Add(entry);
+    }
+
+    files.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Path, right.Path));
+    return files;
+}
 
 static string[] SelectedBundles(IReadOnlyList<AssetSourceEntry> entries) =>
     [.. entries.Select(static entry => entry.Bundle).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
@@ -1113,6 +1270,85 @@ static string BuildManifestText(IReadOnlyList<ManifestRow> rows)
     }
 
     return text.ToString();
+}
+
+static string BuildPacksText(IReadOnlyList<PackRow> packs)
+{
+    var text = new StringBuilder(packs.Count * 80 + 256);
+    text.Append("# Generated by tools/prepare-embedded-assets.cs from the locked remote source; do not edit by hand.\n");
+    text.Append("# <bundle>\t<zipLength>\t<frameSha256>\n");
+    foreach (var pack in packs.OrderBy(static pack => pack.Bundle, StringComparer.Ordinal))
+    {
+        text.Append(pack.Bundle).Append('\t')
+            .Append(pack.ZipLength.ToString(CultureInfo.InvariantCulture)).Append('\t')
+            .Append(pack.FrameSha256).Append('\n');
+    }
+
+    return text.ToString();
+}
+
+ManifestRow[] ReadLocalFragments(string root, out PackRow[] localPacks)
+{
+    var assetsDirectory = Path.Combine(root, "UotanStudio.Assets", "Assets");
+    var localManifestPath = Path.Combine(assetsDirectory, "manifest.tsv");
+    var localPacksPath = Path.Combine(assetsDirectory, "packs.tsv");
+    if (!File.Exists(localManifestPath))
+    {
+        throw new ToolFailure("Assets.Prepare.LocalManifestMissing", $"'{localManifestPath}' is missing.", 3);
+    }
+
+    if (!File.Exists(localPacksPath))
+    {
+        throw new ToolFailure("Assets.Prepare.LocalManifestMissing",
+            $"'{localPacksPath}' is missing; run 'dotnet run tools/compress-embedded-assets.cs' to regenerate the "
+            + "local fragments.", 3);
+    }
+
+    var localRows = ReadManifest(localManifestPath).ToArray();
+    if (localRows.Length == 0)
+    {
+        throw new ToolFailure("Assets.Prepare.LocalManifestEmpty",
+            $"'{localManifestPath}' declares no row, so the merged manifest would lose the local payloads.", 3);
+    }
+
+    foreach (var row in localRows)
+    {
+        if (!IsLocalBundle(row.Bundle))
+        {
+            throw new ToolFailure("Assets.Prepare.UnsupportedBundle",
+                $"'{localManifestPath}' declares bundle '{row.Bundle}', which is not a local bundle; local rows are "
+                + "limited to fonts/misans, fonts/jetbrains-mono and firmware/magic.", 3);
+        }
+    }
+
+    localPacks = ReadPacks(localPacksPath).ToArray();
+    var declaredBundles = new HashSet<string>(localRows.Select(static row => row.Bundle), StringComparer.Ordinal);
+    var packBundles = new HashSet<string>(localPacks.Select(static pack => pack.Bundle), StringComparer.Ordinal);
+    foreach (var pack in localPacks)
+    {
+        if (!IsLocalBundle(pack.Bundle))
+        {
+            throw new ToolFailure("Assets.Prepare.UnsupportedBundle",
+                $"'{localPacksPath}' declares pack '{pack.Bundle}', which is not a local bundle.", 3);
+        }
+
+        if (!declaredBundles.Contains(pack.Bundle))
+        {
+            throw new ToolFailure("Assets.Prepare.ManifestInvalid",
+                $"'{localPacksPath}' declares pack '{pack.Bundle}', which has no row in '{localManifestPath}'.", 3);
+        }
+    }
+
+    foreach (var bundle in declaredBundles)
+    {
+        if (!packBundles.Contains(bundle))
+        {
+            throw new ToolFailure("Assets.Prepare.ManifestInvalid",
+                $"'{localManifestPath}' declares bundle '{bundle}', which has no row in '{localPacksPath}'.", 3);
+        }
+    }
+
+    return localRows;
 }
 
 static List<ManifestRow> ReadManifest(string path) => ParseManifest(File.ReadLines(path, Encoding.UTF8), path);
@@ -1193,6 +1429,61 @@ static List<ManifestRow> ParseManifest(IEnumerable<string> lines, string origin)
     }
 
     return rows;
+}
+
+static List<PackRow> ReadPacks(string path) => ParsePacks(File.ReadLines(path, Encoding.UTF8), path);
+
+static List<PackRow> ParsePacks(IEnumerable<string> lines, string origin)
+{
+    var packs = new List<PackRow>();
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    var lineNumber = 0;
+    foreach (var rawLine in lines)
+    {
+        lineNumber++;
+        var line = rawLine.EndsWith('\r') ? rawLine[..^1] : rawLine;
+        if (line.Length == 0 || line.TrimStart().StartsWith('#'))
+        {
+            continue;
+        }
+
+        var columns = line.Split('\t');
+        if (columns.Length != 3)
+        {
+            throw new ToolFailure("Assets.Prepare.ManifestInvalid",
+                $"{origin}:{lineNumber}: expected 3 tab-separated columns, found {columns.Length}.", 3);
+        }
+
+        if (!IsUsableBundleKey(columns[0]))
+        {
+            throw new ToolFailure("Assets.Prepare.PathRejected",
+                $"{origin}:{lineNumber}: the bundle '{columns[0]}' is not a usable asset bundle key.", 3);
+        }
+
+        if (!int.TryParse(columns[1], NumberStyles.None, CultureInfo.InvariantCulture, out var zipLength)
+            || zipLength <= 0 || zipLength > AssetPack.MaximumFrameBytes)
+        {
+            throw new ToolFailure("Assets.Prepare.ManifestInvalid",
+                $"{origin}:{lineNumber}: the zipLength '{columns[1]}' must be positive and at most "
+                + $"{AssetPack.MaximumFrameBytes}.", 3);
+        }
+
+        if (!IsSha256Hex(columns[2]))
+        {
+            throw new ToolFailure("Assets.Prepare.ManifestInvalid",
+                $"{origin}:{lineNumber}: the frameSha256 must be 64 lowercase hexadecimal characters.", 3);
+        }
+
+        if (!seen.Add(columns[0]))
+        {
+            throw new ToolFailure("Assets.Prepare.DuplicateEntry",
+                $"{origin}:{lineNumber}: the pack '{columns[0]}' is declared more than once.", 3);
+        }
+
+        packs.Add(new PackRow(columns[0], zipLength, columns[2]));
+    }
+
+    return packs;
 }
 
 static AssetSourceCatalog ParseCatalog(byte[] bytes)
@@ -1337,29 +1628,6 @@ static string Sample(IReadOnlyList<string> entries)
     return entries.Count > 5 ? sample + $", ... ({entries.Count} total)" : sample;
 }
 
-static string CombineUnder(string root, string bundle, string fileName)
-{
-    var fullRoot = Path.GetFullPath(root);
-    var path = fullRoot;
-    foreach (var segment in bundle.Split('/'))
-    {
-        path = Path.Combine(path, segment);
-    }
-
-    var fullPath = Path.GetFullPath(Path.Combine(path, fileName));
-    var prefix = fullRoot.EndsWith(Path.DirectorySeparatorChar)
-        ? fullRoot
-        : fullRoot + Path.DirectorySeparatorChar;
-    var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-    if (!fullPath.StartsWith(prefix, comparison))
-    {
-        throw new ToolFailure("Assets.Prepare.PathRejected",
-            $"the asset path '{bundle}/{fileName}' resolves outside '{fullRoot}'.", 3);
-    }
-
-    return fullPath;
-}
-
 static string ResolveUnder(string root, string relativePath)
 {
     var fullRoot = Path.GetFullPath(root);
@@ -1435,7 +1703,7 @@ static bool IsSha256Hex(string value)
 
     foreach (var character in value)
     {
-        if (character is not (>= '0' and <= '9') && character is not (>= 'a' and <= 'f'))
+        if (character is not (>= '0' and <= '9') and not (>= 'a' and <= 'f'))
         {
             return false;
         }
@@ -1445,12 +1713,6 @@ static bool IsSha256Hex(string value)
 }
 
 static string Sha256Hex(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-
-static string HashFile(string path)
-{
-    using var stream = File.OpenRead(path);
-    return Convert.ToHexStringLower(SHA256.HashData(stream));
-}
 
 static string ReadText(string path)
 {
@@ -1608,20 +1870,24 @@ static string FindRepositoryRoot()
 
 static void PrintUsage(TextWriter output)
 {
-    output.WriteLine("Synchronizes the embedded asset frames from the ref named by tools/embedded-assets-source.json into");
-    output.WriteLine("UotanStudio.Assets/obj/embedded-assets/<ref>/ and writes the merged manifest.tsv (remote entries plus");
-    output.WriteLine("the local rows, i.e. fonts and firmware/magic). Only the ohos/device, delivery and optional");
-    output.WriteLine("scrcpy bundles are imported from the remote catalog; fonts and firmware/magic stay local. The cache");
-    output.WriteLine("holds index.json, state.json, manifest.tsv,");
-    output.WriteLine("frames/<bundle>/<path>.zst and payload/<bundle>/<path>; the remote index.json SHA-256 is compared with");
-    output.WriteLine("the cached state.json, so an unchanged remote skips every frame download.");
+    output.WriteLine("Repacks the remote asset bundles into the embedded per-bundle frames and merges both manifests.");
+    output.WriteLine();
+    output.WriteLine("The asset repository still publishes one frame per file under frames/<bundle>/<path>.zst. This tool");
+    output.WriteLine("decodes the frames of the mirroring sources (ohos/device and the optional scrcpy bundle from the");
+    output.WriteLine("remote index.json), verifies each decoded payload against the catalog, packs them into ONE mirroring");
+    output.WriteLine("frame and writes it to UotanStudio.Assets/obj/embedded-assets/<ref>/frames/mirroring.zst. The delivery");
+    output.WriteLine("bundle stays in the asset repository for runtime synchronization and is never embedded.");
+    output.WriteLine();
+    output.WriteLine("The cache holds index.json, state.json, frames/mirroring.zst, manifest.tsv and packs.tsv:");
+    output.WriteLine("  manifest.tsv  the mirroring file rows plus every row of UotanStudio.Assets/Assets/manifest.tsv");
+    output.WriteLine("  packs.tsv     the mirroring pack row plus every row of UotanStudio.Assets/Assets/packs.tsv");
     output.WriteLine();
     output.WriteLine("Usage: dotnet run tools/prepare-embedded-assets.cs -- [options]");
     output.WriteLine();
     output.WriteLine("Options:");
-    output.WriteLine("  --source <dir>  import frames and manifest.tsv from a local asset repository checkout (no network)");
+    output.WriteLine("  --source <dir>  repack from a local asset repository checkout (no network)");
     output.WriteLine("  --check         verify the cache against the remote or --source and exit 1 on drift; write nothing");
-    output.WriteLine("  --offline       never touch the network; verify the cached payloads and frames, then rebuild the manifest");
+    output.WriteLine("  --offline       never touch the network; verify the cached frame and both manifests");
     output.WriteLine("  --ref <ref>     override the branch, tag or commit from the lock file");
     output.WriteLine("  --help, -h      show this help");
     output.WriteLine();
@@ -1633,12 +1899,13 @@ internal sealed record SourceLock(string Repository, string Owner, string Reposi
 
 internal sealed record ManifestRow(string Bundle, string Path, long Length, string Sha256, string Origin);
 
+internal sealed record PackRow(string Bundle, int ZipLength, string FrameSha256);
+
 internal sealed record CacheState(string IndexSha256, string SourceVersion, int SourceRevision, string SourceCommit);
 
-internal sealed record SyncOutcome(AssetSyncReport Report, int FramesAdded, int FramesUpdated, int FramesUnchanged,
-    int Pruned);
+internal sealed record SyncOutcome(AssetSyncReport Report, long FrameBytes, int ZipLength, int ManifestRows, int PackRows);
 
-internal sealed record FrameSyncCounts(int Added, int Updated, int Unchanged);
+internal sealed record CachedPack(PackRow Row, long PayloadBytes, long FrameBytes, TimeSpan Elapsed);
 
 internal sealed class SeededCatalogTransport(IAssetSourceTransport inner, byte[] catalogBytes) : IAssetSourceTransport
 {

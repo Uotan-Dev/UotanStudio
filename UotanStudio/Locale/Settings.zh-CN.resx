@@ -688,22 +688,22 @@
     <value>导出 {0} 失败：{1}</value>
   </data>
   <data name="Toolbox_BundleFonts" xml:space="preserve">
-    <value>MiSans 与 JetBrains Mono 字体</value>
+    <value>MiSans 字体</value>
   </data>
   <data name="Toolbox_BundleFontsHint" xml:space="preserve">
-    <value>启动时解码进内存的界面与等宽字体。</value>
+    <value>启动时解码进内存的界面字体。</value>
+  </data>
+  <data name="Toolbox_BundleJetBrainsMono" xml:space="preserve">
+    <value>JetBrains Mono 字体</value>
+  </data>
+  <data name="Toolbox_BundleJetBrainsMonoHint" xml:space="preserve">
+    <value>启动时解码进内存的等宽正体与斜体字形。</value>
   </data>
   <data name="Toolbox_BundleOhosDevice" xml:space="preserve">
-    <value>OpenHarmony 采集库</value>
+    <value>鸿蒙投屏运行时</value>
   </data>
   <data name="Toolbox_BundleOhosDeviceHint" xml:space="preserve">
-    <value>UI Test 采集库与控制代理。</value>
-  </data>
-  <data name="Toolbox_BundleDeliveryUpdater" xml:space="preserve">
-    <value>卡刷更新器</value>
-  </data>
-  <data name="Toolbox_BundleDeliveryUpdaterHint" xml:space="preserve">
-    <value>卡刷包使用的原生 ARM64 Edify 更新器。</value>
+    <value>UI Test 采集库、控制代理与 scrcpy 服务端 jar。</value>
   </data>
   <data name="Toolbox_BundleMagicRules" xml:space="preserve">
     <value>编译型 Magic 规则</value>

@@ -227,6 +227,9 @@ public sealed class DeliveryFacadeConvergenceTests : IDisposable
     {
         public Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress,
             CancellationToken token) => Task.CompletedTask;
+
+        public Task<string> ResolveUpdaterAsync(CancellationToken token)
+            => throw new NotSupportedException("Tests never download the recovery updater.");
     }
 
     private sealed class TestSigningKeys : IDeliverySigningKeyProvider

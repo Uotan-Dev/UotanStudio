@@ -132,9 +132,9 @@ internal static class ToolboxContentService
     private static readonly Dictionary<string, (string TitleKey, string DescriptionKey)> BundlePresentation =
         new(StringComparer.Ordinal)
         {
-            [AssetNames.Bundles.Fonts] = ("Toolbox_BundleFonts", "Toolbox_BundleFontsHint"),
-            [AssetNames.Bundles.OhosDevice] = ("Toolbox_BundleOhosDevice", "Toolbox_BundleOhosDeviceHint"),
-            [AssetNames.Bundles.DeliveryUpdater] = ("Toolbox_BundleDeliveryUpdater", "Toolbox_BundleDeliveryUpdaterHint"),
+            [AssetNames.Bundles.MiSansFonts] = ("Toolbox_BundleFonts", "Toolbox_BundleFontsHint"),
+            [AssetNames.Bundles.JetBrainsMonoFonts] = ("Toolbox_BundleJetBrainsMono", "Toolbox_BundleJetBrainsMonoHint"),
+            [AssetNames.Bundles.Mirroring] = ("Toolbox_BundleOhosDevice", "Toolbox_BundleOhosDeviceHint"),
             [AssetNames.Bundles.MagicRules] = ("Toolbox_BundleMagicRules", "Toolbox_BundleMagicRulesHint"),
         };
 
@@ -368,12 +368,13 @@ internal static class ToolboxContentService
     /// <para>资源包角色；普通资源包为 <see cref="ToolboxBundleRole.None"/>。</para></returns>
     private static ToolboxBundleRole RoleFor(string bundleKey)
     {
-        if (string.Equals(bundleKey, AssetNames.Bundles.Fonts, StringComparison.Ordinal))
+        if (string.Equals(bundleKey, AssetNames.Bundles.MiSansFonts, StringComparison.Ordinal)
+            || string.Equals(bundleKey, AssetNames.Bundles.JetBrainsMonoFonts, StringComparison.Ordinal))
         {
             return ToolboxBundleRole.Fonts;
         }
 
-        return string.Equals(bundleKey, AssetNames.Bundles.OhosDevice, StringComparison.Ordinal)
+        return string.Equals(bundleKey, AssetNames.Bundles.Mirroring, StringComparison.Ordinal)
             ? ToolboxBundleRole.OhosDevice
             : ToolboxBundleRole.None;
     }

@@ -1,62 +1,98 @@
 #:property ManagePackageVersionsCentrally=false
+#:project ../UotanStudio.Compress/UotanStudio.Compress.csproj
 
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using UotanStudio.Compress.Packs;
 
-const int Level = 19;
+const string ManifestFileName = "manifest.tsv";
+const string PacksFileName = "packs.tsv";
+const long MaximumEntryBytes = 256L * 1024 * 1024;
 
 var arguments = args;
-var checkOnly = arguments.Contains("--check");
+var checkOnly = arguments.Contains("--check", StringComparer.Ordinal);
 var root = FindRepositoryRoot();
-var fontsSource = ReadOption("--fonts-source") ?? Path.Combine(root, "reference", "resource", "fonts-source");
 var assetsRoot = Path.Combine(root, "UotanStudio.Assets", "Assets");
+var framesRoot = Path.Combine(assetsRoot, "frames");
+var fontsSource = ReadOption("--fonts-source") ?? Path.Combine(root, "reference", "resource", "fonts-source");
 
-// 版本库内保存两类负载：字体帧由本脚本从 reference/ 的源 TTF 压缩得到；firmware/magic 的帧由
-// UotanStudio.Firmware.MagicGen 直接产出，本脚本只索引、不重新压缩。ohos/device、delivery 与可选 scrcpy
-// 已经迁到远程资源仓库 uotan-dev/uotanstudio.assets，构建前由 tools/prepare-embedded-assets.cs 展开到
-// obj/embedded-assets/<ref>，不在本脚本的范围内。
-// Two payloads stay in the repository: the font frames, which this script compresses from the source TTFs below
-// reference/, and the firmware/magic rule frame, which UotanStudio.Firmware.MagicGen writes directly and this
-// script only indexes. The ohos/device, delivery and optional scrcpy bundles live in the remote asset repository
-// and are materialized by tools/prepare-embedded-assets.cs before the build, so this script ignores them.
+// 本地只保留三个资源包，每个资源包恰好产出一个 zst 帧（包内是存储式 ZIP，整包再包进一个 zstd 帧）：
+// 字体两个包，源文件取自 reference/resource/fonts-source/（--fonts-source 可指向别处）；firmware/magic 的
+// 负载由 UotanStudio.Firmware.MagicGen 写进 Assets/firmware/magic/CompiledMagicData.zst，本脚本解出该帧的
+// 负载后重新打成资源包。remote 的 mirroring 包由 tools/prepare-embedded-assets.cs 重打包进缓存。
+// Three local bundles, each producing exactly one zst frame: the two font packs, compressed from the source TTFs
+// below reference/, and firmware/magic, whose payload UotanStudio.Firmware.MagicGen writes as a zstd frame that this
+// script decodes before repacking it. The remote mirroring pack is built by tools/prepare-embedded-assets.cs.
 
 var specs = new BundleSpec[]
 {
-    // 随包可变字体 MiSansVF（界面）与 JetBrains Mono VF（正体 + 斜体，等宽）；宿主按请求字重固定其 wght 轴。
-    // Ship the MiSansVF (UI) and JetBrains Mono VF (upright + italic, monospace) variable fonts; the host
-    // pins their wght axis to the requested weight.
-    new("fonts", Path.Combine(assetsRoot, "fonts"), fontsSource, "*.ttf", Generated: false, Optional: false,
+    // 随包可变字体 MiSansVF（界面）；宿主按请求字重固定其 wght 轴。
+    // Ship the MiSansVF (UI) variable font; the host pins its wght axis to the requested weight.
+    new(
+        Bundle: "fonts/misans",
+        SourceDirectory: fontsSource,
+        Files: [new PayloadSource("MiSansVF.ttf", Path.Combine("MiSans", "可变字体", "MiSansVF.ttf"))]),
+
+    // JetBrains Mono VF 正体与斜体（等宽，代码/日志/终端）。
+    // The upright and italic JetBrains Mono VF faces used by the monospace views.
+    new(
+        Bundle: "fonts/jetbrains-mono",
+        SourceDirectory: fontsSource,
+        Files:
         [
-            new("MiSansVF.ttf", Path.Combine("MiSans", "可变字体", "MiSansVF.ttf")),
-            new("JetBrainsMonoVF.ttf", Path.Combine("JetBrainsMono", "fonts", "variable", "JetBrainsMono[wght].ttf")),
-            new("JetBrainsMonoItalicVF.ttf", Path.Combine("JetBrainsMono", "fonts", "variable", "JetBrainsMono-Italic[wght].ttf")),
+            new PayloadSource("JetBrainsMonoVF.ttf",
+                Path.Combine("JetBrainsMono", "fonts", "variable", "JetBrainsMono[wght].ttf")),
+            new PayloadSource("JetBrainsMonoItalicVF.ttf",
+                Path.Combine("JetBrainsMono", "fonts", "variable", "JetBrainsMono-Italic[wght].ttf")),
         ]),
 
-    // firmware/magic 的帧由 UotanStudio.Firmware.MagicGen 直接写进 Assets/firmware/magic，本脚本只读取并索引，
-    // 不重新压缩；清单行记 origin=generated。
-    // UotanStudio.Firmware.MagicGen writes the firmware/magic frame into Assets/firmware/magic; this script only
-    // indexes it (origin=generated) and never recompresses it.
-    new("firmware/magic", Path.Combine(assetsRoot, "firmware", "magic"), null, "*.zst", Generated: true, Optional: false),
+    // firmware/magic 的负载由 MagicGen 以 zstd 帧写进 Assets/firmware/magic；本脚本解出负载后重打包，
+    // 清单行与条目记 origin=generated。
+    // MagicGen writes the firmware/magic payload as a zstd frame; this script decodes and repacks it, recording
+    // the manifest row and the pack entry as origin=generated.
+    new(
+        Bundle: "firmware/magic",
+        SourceDirectory: assetsRoot,
+        Files: [new PayloadSource("CompiledMagicData", Path.Combine("firmware", "magic", "CompiledMagicData.zst"))],
+        Generated: true),
 };
 
-var rows = new List<Row>();
+var rows = new List<ManifestRow>();
+var packs = new List<PackRow>();
 var failures = 0;
+var fileCount = 0;
+var payloadBytes = 0L;
+var frameBytes = 0L;
+
+Directory.CreateDirectory(framesRoot);
 
 foreach (var spec in specs)
 {
     failures += ProcessBundle(spec);
 }
 
-var manifestPath = Path.Combine(assetsRoot, "manifest.tsv");
+var manifestPath = Path.Combine(assetsRoot, ManifestFileName);
+var packsPath = Path.Combine(assetsRoot, PacksFileName);
 if (checkOnly)
 {
-    failures += VerifyManifest(manifestPath, rows);
+    failures += VerifyTextFile(manifestPath, BuildManifestText());
+    failures += VerifyTextFile(packsPath, BuildPacksText());
+    failures += StaleFrames(remove: false);
 }
 else
 {
-    WriteManifest(manifestPath, rows);
+    WriteText(manifestPath, BuildManifestText());
+    WriteText(packsPath, BuildPacksText());
+    failures += StaleFrames(remove: true);
+    failures += RemoveLegacyFrames();
+}
+
+if (packs.Count > 0)
+{
+    Console.WriteLine($"{packs.Count} bundle(s), {fileCount} file(s): {payloadBytes:N0} payload bytes -> "
+        + $"{frameBytes:N0} frame bytes ({frameBytes * 100.0 / payloadBytes:F1}%)");
 }
 
 Console.WriteLine(failures == 0
@@ -66,209 +102,323 @@ return failures == 0 ? 0 : 1;
 
 int ProcessBundle(BundleSpec spec)
 {
-    var failures = 0;
-    var sourceDirectory = spec.SourceDirectory ?? spec.TargetDirectory;
-    Directory.CreateDirectory(spec.TargetDirectory);
-
-    var names = new List<string>();
-    if (spec.Generated)
+    var files = new List<AssetPackFile>();
+    var bundleRows = new List<ManifestRow>();
+    var declaredNames = new HashSet<string>(StringComparer.Ordinal);
+    var bundlePayloadBytes = 0L;
+    foreach (var declared in spec.Files)
     {
-        foreach (var frame in Directory.EnumerateFiles(spec.TargetDirectory, spec.Pattern))
+        if (!declaredNames.Add(declared.Name))
         {
-            if (frame.EndsWith(".zst", StringComparison.OrdinalIgnoreCase))
-            {
-                names.Add(Path.GetFileName(frame)[..^4]);
-            }
-        }
-    }
-    else if (spec.Payloads is { } declared)
-    {
-        foreach (var payload in declared)
-        {
-            names.Add(payload.PayloadName);
-        }
-    }
-    else if (Directory.Exists(sourceDirectory))
-    {
-        foreach (var payloadPath in Directory.EnumerateFiles(sourceDirectory, spec.Pattern))
-        {
-            if (payloadPath.EndsWith(".zst", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            names.Add(Path.GetFileName(payloadPath));
-        }
-    }
-
-    names.Sort(StringComparer.Ordinal);
-    if (names.Count == 0)
-    {
-        if (spec.Optional)
-        {
-            Console.WriteLine($"{spec.Key,-18} skipped (no payload)");
-            if (!checkOnly)
-            {
-                RemoveStaleFrames(spec, []);
-            }
-
-            return 0;
-        }
-
-        if (checkOnly && Directory.Exists(spec.TargetDirectory)
-            && Directory.EnumerateFiles(spec.TargetDirectory, "*.zst").Any())
-        {
-            foreach (var frame in Directory.EnumerateFiles(spec.TargetDirectory, "*.zst"))
-            {
-                names.Add(Path.GetFileName(frame)[..^4]);
-            }
-
-            names.Sort(StringComparer.Ordinal);
-        }
-        else
-        {
-            Console.Error.WriteLine($"{spec.Key}: no payload matched '{spec.Pattern}' in '{sourceDirectory}'");
+            Console.Error.WriteLine($"{spec.Bundle}: the entry '{declared.Name}' is declared more than once");
             return 1;
         }
-    }
 
-    foreach (var name in names)
-    {
-        var framePath = Path.Combine(spec.TargetDirectory, name + ".zst");
-        byte[] payload;
-        if (spec.Generated)
+        var sourcePath = Path.Combine(spec.SourceDirectory, declared.SourcePath);
+        if (!File.Exists(sourcePath))
         {
-            if (!File.Exists(framePath))
+            if (spec.Optional)
             {
-                Console.Error.WriteLine($"{spec.Key}: generated frame '{framePath}' is missing");
-                failures++;
-                continue;
+                Console.WriteLine($"{spec.Bundle}: skipped (payload source '{declared.SourcePath}' is missing)");
+                return 0;
             }
 
-            payload = Unwrap(File.ReadAllBytes(framePath), framePath);
-            rows.Add(Row(spec.Key, name, payload.Length, payload, "generated"));
+            Console.Error.WriteLine($"{spec.Bundle}: payload source '{Path.GetRelativePath(root, sourcePath)}' "
+                + "is missing");
+            return 1;
+        }
+
+        byte[] payload;
+        try
+        {
+            payload = ReadPayload(sourcePath, spec.Generated);
+        }
+        catch (InvalidDataException error)
+        {
+            Console.Error.WriteLine($"{spec.Bundle}: '{Path.GetRelativePath(root, sourcePath)}' is unusable: "
+                + error.Message);
+            return 1;
+        }
+
+        if (payload.Length == 0)
+        {
+            Console.Error.WriteLine($"{spec.Bundle}: the payload '{declared.Name}' is empty");
+            return 1;
+        }
+
+        if (payload.LongLength > MaximumEntryBytes)
+        {
+            Console.Error.WriteLine($"{spec.Bundle}: the payload '{declared.Name}' is {payload.LongLength} bytes, "
+                + $"above {MaximumEntryBytes}");
+            return 1;
+        }
+
+        bundlePayloadBytes += payload.LongLength;
+        files.Add(new AssetPackFile(declared.Name, payload));
+        bundleRows.Add(new ManifestRow(spec.Bundle, declared.Name, payload.LongLength,
+            Convert.ToHexStringLower(SHA256.HashData(payload)), spec.Generated ? "generated" : "source"));
+    }
+
+    var framePath = Path.Combine(framesRoot, spec.Bundle + ".zst");
+    byte[] frame;
+    if (checkOnly)
+    {
+        if (!File.Exists(framePath))
+        {
+            Console.Error.WriteLine($"{spec.Bundle}: frame '{Path.GetRelativePath(root, framePath)}' is missing");
+            return 1;
+        }
+
+        frame = File.ReadAllBytes(framePath);
+        if (!VerifyBundleFrame(spec, files, frame, framesRoot, out var cachedZipLength))
+        {
+            return 1;
+        }
+
+        rows.AddRange(bundleRows);
+        packs.Add(new PackRow(spec.Bundle, cachedZipLength, Convert.ToHexStringLower(SHA256.HashData(frame))));
+        fileCount += files.Count;
+        payloadBytes += bundlePayloadBytes;
+        frameBytes += frame.LongLength;
+        Console.WriteLine($"{spec.Bundle,-22} {files.Count,2} file(s) {bundlePayloadBytes,12:N0} -> "
+            + $"{frame.LongLength,12:N0} frame, zip {cachedZipLength,12:N0} (verified)");
+        return 0;
+    }
+
+    frame = AssetPack.CreateFrame(files);
+    if (!VerifyBundleFrame(spec, files, frame, framesRoot, out var zipLength))
+    {
+        Console.Error.WriteLine($"{spec.Bundle}: the freshly packed frame failed its round trip");
+        return 1;
+    }
+
+    WriteBytes(framePath, frame);
+    rows.AddRange(bundleRows);
+    packs.Add(new PackRow(spec.Bundle, zipLength, Convert.ToHexStringLower(SHA256.HashData(frame))));
+    fileCount += files.Count;
+    payloadBytes += bundlePayloadBytes;
+    frameBytes += frame.LongLength;
+    Console.WriteLine($"{spec.Bundle,-22} {files.Count,2} file(s) {bundlePayloadBytes,12:N0} -> "
+        + $"{frame.LongLength,12:N0} frame ({frame.LongLength * 100.0 / bundlePayloadBytes,5:F1}%), "
+        + $"zip {zipLength,12:N0}");
+    return 0;
+}
+
+byte[] ReadPayload(string path, bool generatedFrame)
+{
+    var bytes = File.ReadAllBytes(path);
+    if (!generatedFrame)
+    {
+        return bytes;
+    }
+
+    if (!ZstandardDecoder.TryGetMaxDecompressedLength(bytes, out var declared)
+        || declared is <= 0 or > int.MaxValue)
+    {
+        throw new InvalidDataException(
+            $"'{Path.GetRelativePath(root, path)}' does not declare a decodable zstd content size");
+    }
+
+    var payload = GC.AllocateUninitializedArray<byte>(checked((int)declared));
+    if (!ZstandardDecoder.TryDecompress(bytes, payload, out var written) || written != payload.Length)
+    {
+        throw new InvalidDataException(
+            $"'{Path.GetRelativePath(root, path)}' is not a zstd frame that decodes to {declared} bytes");
+    }
+
+    return payload;
+}
+
+bool VerifyBundleFrame(BundleSpec spec, IReadOnlyList<AssetPackFile> files, byte[] frame, string frameRoot,
+    out int zipLength)
+{
+    zipLength = 0;
+    var relative = Path.GetRelativePath(root, Path.Combine(frameRoot, spec.Bundle + ".zst"));
+    if (!ZstandardDecoder.TryGetMaxDecompressedLength(frame, out var declared)
+        || declared is <= 0 or > int.MaxValue)
+    {
+        Console.Error.WriteLine($"{spec.Bundle}: frame '{relative}' does not declare a decodable zstd content size");
+        return false;
+    }
+
+    zipLength = checked((int)declared);
+    IReadOnlyList<AssetPackFile> opened;
+    try
+    {
+        opened = AssetPack.OpenFrame(frame, zipLength);
+    }
+    catch (Exception error) when (error is InvalidDataException or ArgumentException or NotSupportedException)
+    {
+        Console.Error.WriteLine($"{spec.Bundle}: frame '{relative}' does not hold a readable asset pack: "
+            + error.Message);
+        return false;
+    }
+
+    if (opened.Count != files.Count)
+    {
+        Console.Error.WriteLine($"{spec.Bundle}: frame '{relative}' holds {opened.Count} entry/entries while "
+            + $"{files.Count} are expected; re-run without --check to repack it");
+        return false;
+    }
+
+    var byName = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    foreach (var entry in opened)
+    {
+        byName[entry.Path] = entry.Payload;
+    }
+
+    foreach (var file in files)
+    {
+        if (!byName.TryGetValue(file.Path, out var payload))
+        {
+            Console.Error.WriteLine($"{spec.Bundle}: frame '{relative}' has no entry '{file.Path}'; re-run "
+                + "without --check to repack it");
+            return false;
+        }
+
+        if (!payload.AsSpan().SequenceEqual(file.Payload))
+        {
+            Console.Error.WriteLine($"{spec.Bundle}: frame '{relative}' entry '{file.Path}' decodes to sha256 "
+                + $"{Convert.ToHexStringLower(SHA256.HashData(payload))}, while the source is "
+                + $"{Convert.ToHexStringLower(SHA256.HashData(file.Payload))}; re-run without --check to repack it");
+            return false;
+        }
+    }
+
+    return true;
+}
+
+int StaleFrames(bool remove)
+{
+    var expected = new HashSet<string>(
+        packs.Select(static pack => pack.Bundle + ".zst"), StringComparer.Ordinal);
+    var failures = 0;
+    foreach (var file in Directory.EnumerateFiles(framesRoot, "*.zst", SearchOption.AllDirectories))
+    {
+        var relative = Path.GetRelativePath(framesRoot, file).Replace('\\', '/');
+        if (expected.Contains(relative))
+        {
             continue;
         }
 
-        var declaredSource = spec.Payloads?.FirstOrDefault(
-            payload => string.Equals(payload.PayloadName, name, StringComparison.Ordinal));
-        var source = TryReadPayload(sourceDirectory, name, declaredSource);
-        if (source is not null)
+        if (!remove)
         {
-            if (checkOnly)
-            {
-                if (!File.Exists(framePath))
-                {
-                    Console.Error.WriteLine($"{spec.Key}: frame '{framePath}' is missing");
-                    failures++;
-                    continue;
-                }
-
-                var decoded = Unwrap(File.ReadAllBytes(framePath), framePath);
-                if (!decoded.AsSpan().SequenceEqual(source))
-                {
-                    Console.Error.WriteLine($"{spec.Key}: frame '{framePath}' does not decode to '{name}'");
-                    failures++;
-                    continue;
-                }
-            }
-            else
-            {
-                var frameBuffer = new byte[ZstandardEncoder.GetMaxCompressedLength(source.LongLength)];
-                if (!ZstandardEncoder.TryCompress(source, frameBuffer, out var frameLength, Level,
-                        ZstandardCompressionOptions.DefaultWindowLog2))
-                {
-                    Console.Error.WriteLine($"{spec.Key}: compression failed for '{name}'");
-                    failures++;
-                    continue;
-                }
-
-                var compressed = frameBuffer[..frameLength];
-                var roundTrip = Unwrap(compressed, framePath);
-                if (!roundTrip.AsSpan().SequenceEqual(source))
-                {
-                    Console.Error.WriteLine($"{spec.Key}: round trip mismatch for '{name}'");
-                    failures++;
-                    continue;
-                }
-
-                File.WriteAllBytes(framePath, compressed);
-                Console.WriteLine(
-                    $"{spec.Key}/{name,-38} {source.Length,10:N0} -> {compressed.Length,10:N0} ({compressed.Length * 100.0 / source.Length,5:F1}%)");
-                rows.Add(Row(spec.Key, name, source.Length, source, "source"));
-                continue;
-            }
-        }
-        else if (checkOnly && File.Exists(framePath))
-        {
-            Console.WriteLine($"{spec.Key}/{name}: payload source missing, verifying the frame only");
-            source = Unwrap(File.ReadAllBytes(framePath), framePath);
-        }
-        else
-        {
-            Console.Error.WriteLine($"{spec.Key}: payload source '{name}' is missing");
+            Console.Error.WriteLine($"frames/{relative} is not declared by any bundle; re-run without --check to "
+                + "remove it");
             failures++;
             continue;
         }
 
-        rows.Add(Row(spec.Key, name, source.Length, source, "source"));
-    }
-
-    if (!checkOnly)
-    {
-        RemoveStaleFrames(spec, names);
+        Console.WriteLine($"removing stale frame 'frames/{relative}'");
+        File.Delete(file);
     }
 
     return failures;
 }
 
-byte[]? TryReadPayload(string sourceDirectory, string name, PayloadSource? declared)
+int RemoveLegacyFrames()
 {
-    var relativePath = declared?.SourcePath ?? name;
-    var path = Path.Combine(sourceDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
-    return File.Exists(path) ? File.ReadAllBytes(path) : null;
+    // 只清理旧的逐文件字体帧目录。Assets/firmware/magic 下的 CompiledMagicData.zst 是 MagicGen 的产物，
+    // 同时是 firmware/magic 包的源，永不删除；任何被某个包声明为源的路径同样受保护。
+    // Only the legacy per-file font frame directory is pruned. The CompiledMagicData.zst below
+    // Assets/firmware/magic is the MagicGen output and the source of the firmware/magic pack, so it is never
+    // deleted, and neither is any path some bundle already declares as its source.
+    var protectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var spec in specs)
+    {
+        foreach (var declared in spec.Files)
+        {
+            protectedPaths.Add(Path.GetFullPath(Path.Combine(spec.SourceDirectory, declared.SourcePath)));
+        }
+    }
+
+    var legacy = Path.Combine(assetsRoot, "fonts");
+    if (!Directory.Exists(legacy))
+    {
+        return 0;
+    }
+
+    var failures = 0;
+    foreach (var file in Directory.EnumerateFiles(legacy, "*.zst"))
+    {
+        if (protectedPaths.Contains(Path.GetFullPath(file)))
+        {
+            continue;
+        }
+
+        Console.WriteLine($"removing legacy per-file frame '{Path.GetRelativePath(root, file)}'");
+        try
+        {
+            File.Delete(file);
+        }
+        catch (IOException error)
+        {
+            Console.Error.WriteLine($"'{Path.GetRelativePath(root, file)}': {error.Message}");
+            failures++;
+        }
+    }
+
+    return failures;
 }
 
-void RemoveStaleFrames(BundleSpec spec, List<string> names)
+int VerifyTextFile(string path, string expected)
 {
-    foreach (var frame in Directory.EnumerateFiles(spec.TargetDirectory, "*.zst"))
+    var relative = Path.GetRelativePath(root, path);
+    if (!File.Exists(path))
     {
-        var name = Path.GetFileName(frame)[..^4];
-        if (!names.Contains(name, StringComparer.Ordinal))
+        Console.Error.WriteLine($"'{relative}' is missing");
+        return 1;
+    }
+
+    if (!string.Equals(File.ReadAllText(path, new UTF8Encoding(false)), expected, StringComparison.Ordinal))
+    {
+        Console.Error.WriteLine($"{relative} is out of date; re-run without --check to regenerate it");
+        return 1;
+    }
+
+    Console.WriteLine($"{relative} is up to date");
+    return 0;
+}
+
+void WriteText(string path, string text)
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    var temporaryPath = path + ".tmp-" + Guid.NewGuid().ToString("N");
+    try
+    {
+        File.WriteAllText(temporaryPath, text, new UTF8Encoding(false));
+        File.Move(temporaryPath, path, overwrite: true);
+    }
+    finally
+    {
+        if (File.Exists(temporaryPath))
         {
-            Console.WriteLine($"{spec.Key}: removing stale frame '{Path.GetFileName(frame)}'");
-            File.Delete(frame);
+            File.Delete(temporaryPath);
+        }
+    }
+
+    Console.WriteLine($"wrote {Path.GetRelativePath(root, path)}");
+}
+
+void WriteBytes(string path, byte[] bytes)
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    var temporaryPath = path + ".tmp-" + Guid.NewGuid().ToString("N");
+    try
+    {
+        File.WriteAllBytes(temporaryPath, bytes);
+        File.Move(temporaryPath, path, overwrite: true);
+    }
+    finally
+    {
+        if (File.Exists(temporaryPath))
+        {
+            File.Delete(temporaryPath);
         }
     }
 }
 
-int VerifyManifest(string manifestPath, List<Row> rows)
-{
-    if (!File.Exists(manifestPath))
-    {
-        Console.Error.WriteLine($"manifest '{manifestPath}' is missing");
-        return 1;
-    }
-
-    var expected = BuildManifestText(rows);
-    var actual = File.ReadAllText(manifestPath, new UTF8Encoding(false));
-    if (!string.Equals(expected, actual, StringComparison.Ordinal))
-    {
-        Console.Error.WriteLine("manifest.tsv is out of date; re-run without --check to regenerate it");
-        return 1;
-    }
-
-    Console.WriteLine("manifest.tsv is up to date");
-    return 0;
-}
-
-void WriteManifest(string manifestPath, List<Row> rows)
-{
-    File.WriteAllText(manifestPath, BuildManifestText(rows), new UTF8Encoding(false));
-    Console.WriteLine($"wrote {Path.GetRelativePath(root, manifestPath)}");
-}
-
-string BuildManifestText(List<Row> rows)
+string BuildManifestText()
 {
     var text = new StringBuilder();
     text.Append("# Generated by tools/compress-embedded-assets.cs; do not edit by hand.\n");
@@ -287,34 +437,19 @@ string BuildManifestText(List<Row> rows)
     return text.ToString();
 }
 
-Row Row(string bundle, string path, long length, byte[] payload, string origin) =>
-    new(bundle, path, length, Convert.ToHexStringLower(SHA256.HashData(payload)), origin);
-
-byte[] Unwrap(byte[] frame, string framePath)
+string BuildPacksText()
 {
-    try
+    var text = new StringBuilder();
+    text.Append("# Generated by tools/compress-embedded-assets.cs; do not edit by hand.\n");
+    text.Append("# <bundle>\t<zipLength>\t<frameSha256>\n");
+    foreach (var pack in packs.OrderBy(static pack => pack.Bundle, StringComparer.Ordinal))
     {
-        if (!ZstandardDecoder.TryGetMaxDecompressedLength(frame, out var length) || length is < 0 or > int.MaxValue)
-        {
-            throw new InvalidOperationException($"'{framePath}' does not declare a decodable zstd content size.");
-        }
+        text.Append(pack.Bundle).Append('\t')
+            .Append(pack.ZipLength.ToString(CultureInfo.InvariantCulture)).Append('\t')
+            .Append(pack.FrameSha256).Append('\n');
+    }
 
-        var decoded = new byte[length];
-        if (!ZstandardDecoder.TryDecompress(frame, decoded, out var written) || written != length)
-        {
-            throw new InvalidOperationException($"'{framePath}' is not a valid zstd frame.");
-        }
-
-        return decoded;
-    }
-    catch (InvalidOperationException)
-    {
-        throw;
-    }
-    catch (Exception error)
-    {
-        throw new InvalidOperationException($"'{framePath}' is not a zstd frame: {error.Message}", error);
-    }
+    return text.ToString();
 }
 
 string? ReadOption(string name)
@@ -348,14 +483,14 @@ static string FindRepositoryRoot()
 }
 
 internal sealed record BundleSpec(
-    string Key,
-    string TargetDirectory,
-    string? SourceDirectory,
-    string Pattern,
-    bool Generated,
-    bool Optional,
-    IReadOnlyList<PayloadSource>? Payloads = null);
+    string Bundle,
+    string SourceDirectory,
+    IReadOnlyList<PayloadSource> Files,
+    bool Generated = false,
+    bool Optional = false);
 
-internal sealed record PayloadSource(string PayloadName, string SourcePath);
+internal sealed record PayloadSource(string Name, string SourcePath);
 
-internal sealed record Row(string Bundle, string Path, long Length, string Sha256, string Origin);
+internal sealed record ManifestRow(string Bundle, string Path, long Length, string Sha256, string Origin);
+
+internal sealed record PackRow(string Bundle, int ZipLength, string FrameSha256);

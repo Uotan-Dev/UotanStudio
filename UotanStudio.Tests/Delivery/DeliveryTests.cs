@@ -26,6 +26,9 @@ public sealed class DeliveryTests : IDisposable
     private sealed class NoTools : IDeliveryTools
     {
         public Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress, CancellationToken token) => Task.CompletedTask;
+
+        public Task<string> ResolveUpdaterAsync(CancellationToken token)
+            => throw new NotSupportedException("Tests never download the recovery updater.");
     }
 
     [Theory]
@@ -167,7 +170,7 @@ public sealed class DeliveryTests : IDisposable
         Assert.False(Directory.Exists(plan.OutputDirectory));
         Assert.Empty(Directory.GetDirectories(Root, ".uotan-delivery-*"));
         Assert.True(File.Exists(file.SourcePath));
-        Assert.Throws<NotSupportedException>(() => DeliveryValidation.Validate(plan with { Payload = new() { SignatureFile = "signature" } }));
+        Assert.Throws<NotSupportedException>(() => DeliveryValidation.Validate(plan with { Payload = new() { SignatureFile = "signature" } }, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -446,7 +449,7 @@ public sealed class DeliveryTests : IDisposable
         Assert.Equal("boot images/boot.img\r\ninit_boot images/init_boot.img\r\n", scripts["flash.txt"]);
         Assert.Equal("boot images/boot.img\r\ninit_boot images/init_boot_ksu.img\r\n", scripts["flash-init_boot_ksu.txt"]);
         Assert.NotEqual(DeliveryScriptGenerator.Fingerprint(plan), DeliveryScriptGenerator.Fingerprint(plan with { Slot = "all" }));
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Files = [plan.Files[1], plan.Files[2] with { Default = true }] }));
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Files = [plan.Files[1], plan.Files[2] with { Default = true }] }, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -582,7 +585,7 @@ public sealed class DeliveryTests : IDisposable
             Container = [Input("system")],
             OutputDirectory = Path.Combine(Root, "empty-zstd-out")
         };
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan));
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -602,7 +605,7 @@ public sealed class DeliveryTests : IDisposable
             Container = [Input("system")],
             OutputDirectory = Path.Combine(Root, "bad-zstd-out")
         };
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan));
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -634,7 +637,7 @@ public sealed class DeliveryTests : IDisposable
             Scripts = new() { ["FlashWindows.bat"] = "user draft" },
             OutputDirectory = Path.Combine(Root, "empty-direct")
         };
-        DeliveryValidation.Validate(plan);
+        DeliveryValidation.Validate(plan, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(DeliveryScriptGenerator.Generate(plan));
         var expected = Path.Combine(plan.OutputDirectory, "super_empty.img");
         Assert.Equal([expected], DeliveryOutputService.PlannedOutputPaths(plan));
@@ -651,6 +654,9 @@ public sealed class DeliveryTests : IDisposable
     {
         public Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress, CancellationToken token)
             => throw new InvalidOperationException("Metadata-only output must not prepare tools.");
+
+        public Task<string> ResolveUpdaterAsync(CancellationToken token)
+            => throw new InvalidOperationException("Metadata-only output must not download the recovery updater.");
     }
 
     [Fact]
@@ -667,7 +673,7 @@ public sealed class DeliveryTests : IDisposable
             Files = [new DeliveryFile { Generated = true, FileName = "super_empty.img", Partition = "super_empty" }],
             OutputDirectory = Path.Combine(Root, "script-out")
         };
-        DeliveryValidation.Validate(plan, false);
+        DeliveryValidation.Validate(plan, false, cancellationToken: TestContext.Current.CancellationToken);
         var scripts = DeliveryScriptGenerator.Generate(plan, key => key);
         foreach (var (_, content) in scripts)
             Assert.DoesNotContain("super_empty", content, StringComparison.OrdinalIgnoreCase);

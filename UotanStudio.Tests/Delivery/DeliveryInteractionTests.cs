@@ -222,9 +222,9 @@ public sealed class DeliveryInteractionTests : IDisposable
             Container = [empty],
             Super = new() { AutoZero = true, DeviceType = "VAB", DeviceSize = 8 * 1024 * 1024 }
         };
-        DeliveryValidation.Validate(plan);
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Super = plan.Super with { AutoZero = false } }));
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Container = [Input("my_bigball_a", 0)] }));
+        DeliveryValidation.Validate(plan, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Super = plan.Super with { AutoZero = false } }, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Container = [Input("my_bigball_a", 0)] }, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

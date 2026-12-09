@@ -29,6 +29,9 @@ public sealed partial class DeliveryCompletionTests : IDisposable
     private sealed class NoTools : IDeliveryTools
     {
         public Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress, CancellationToken token) => Task.CompletedTask;
+
+        public Task<string> ResolveUpdaterAsync(CancellationToken token)
+            => throw new NotSupportedException("Tests never download the recovery updater.");
     }
 
     private sealed class FixedSigningKeys(RSA key) : IDeliverySigningKeyProvider
@@ -457,7 +460,7 @@ public sealed partial class DeliveryCompletionTests : IDisposable
             ArchiveName = "bad/name",
             Files = [new() { FileName = "boot.img", Partition = "boot" }]
         };
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan));
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -495,9 +498,9 @@ public sealed partial class DeliveryCompletionTests : IDisposable
             Files = [new() { Generated = true, Partition = "super", FileName = "super.img" }],
             OutputDirectory = Path.Combine(_root, "no-size-out")
         };
-        var error = Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan));
+        var error = Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("super-partition-size", error.Message, StringComparison.Ordinal);
-        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Super = new() { Empty = true } }));
+        Assert.Throws<InvalidDataException>(() => DeliveryValidation.Validate(plan with { Super = new() { Empty = true } }, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

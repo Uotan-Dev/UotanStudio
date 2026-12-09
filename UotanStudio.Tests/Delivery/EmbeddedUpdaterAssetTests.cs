@@ -1,26 +1,60 @@
+using System.Security.Cryptography;
+using System.Text;
+using UotanStudio.Assets;
 using UotanStudio.Pipeline.Delivery;
-using UotanStudio.Pipeline.Delivery.Build;
 using Xunit;
 
 namespace UotanStudio.Tests.Delivery;
 
 /// <summary>
-/// Guards the embedded native updater: the zstd frame must materialize into a verified arm64 ELF that passes the same
-/// Edify validation the asset must pass before packing.
-/// <para>守护内嵌原生更新器：zstd 帧必须解压成已校验的 arm64 ELF，并通过原先松散资产所走的同一套 Edify 校验。</para>
+/// Guards the downloaded native updater contract now that it is no longer embedded: the delivery tool service resolves
+/// the <c>delivery</c> bundle through <see cref="AssetSyncService"/> from the local asset repository into its tool cache,
+/// the published file is byte-identical to the catalog record, its SHA-256 matches, it passes the same Edify validation
+/// the package builder applies, and a second call reuses the cached file without downloading again. No test performs
+/// network I/O: the repository is a working copy below <c>reference/resource</c>.
+/// <para>守护已不再内嵌的原生更新器下载契约：交付工具服务经 <see cref="AssetSyncService"/> 把 <c>delivery</c> 资源包从本地
+/// 资源仓库解析到工具缓存，发布出的文件与目录记录逐字节一致、SHA-256 吻合，并通过打包器使用的同一套 Edify 校验，
+/// 二次调用复用缓存不再下载。全部用例不产生网络 I/O：仓库是 <c>reference/resource</c> 下的工作副本。</para>
 /// </summary>
-public class EmbeddedUpdaterAssetTests
+public sealed class EmbeddedUpdaterAssetTests : IDisposable
 {
-    private const int UpdaterLength = 2_002_464;
+    private const string UpdaterEntry = "update-binary-arm64";
+
+    private const string RepositoryRelativePath = "reference/resource/uotanstudio.assets";
+
+    private readonly string _root;
+
+    private readonly EnvironmentVariableScope _repository;
+
+    public EmbeddedUpdaterAssetTests()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "UotanStudio.Tests.Delivery", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+        _repository = EnvironmentVariableScope.Set("UOTANSTUDIO_ASSETS_DIR", AssetRepository());
+    }
+
+    public void Dispose()
+    {
+        _repository.Dispose();
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
 
     [Fact]
-    public void Embedded_EmbeddedUpdater_PassesEdifyValidationAndWritesTheArm64Elf()
+    public async Task ResolveUpdaterAsync_LocalRepository_PublishesTheCatalogRecordedUpdater()
     {
-        var path = DeliveryRecoveryUpdater.Embedded();
-        var bytes = File.ReadAllBytes(path);
+        var token = TestContext.Current.CancellationToken;
+        var service = new DeliveryToolService(new HttpClient(), Path.Combine(_root, "tools"));
+
+        var path = await service.ResolveUpdaterAsync(token);
 
         Assert.True(File.Exists(path));
-        Assert.Equal(UpdaterLength, bytes.Length);
+        var bytes = await File.ReadAllBytesAsync(path, token);
+        var entry = await UpdaterCatalogEntryAsync(token);
+        Assert.Equal(entry.UncompressedLength, bytes.LongLength);
+        Assert.Equal(entry.Sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
         Assert.Equal((byte)0x7F, bytes[0]);
         Assert.Equal((byte)'E', bytes[1]);
         Assert.Equal((byte)'L', bytes[2]);
@@ -30,12 +64,71 @@ public class EmbeddedUpdaterAssetTests
     }
 
     [Fact]
-    public void Extract_RepeatedCall_ReusesTheSameVerifiedFile()
+    public async Task ResolveUpdaterAsync_DownloadedUpdater_PassesTheEdifyValidation()
     {
-        var first = UpdaterAssets.Extract();
-        var second = UpdaterAssets.Extract();
+        var token = TestContext.Current.CancellationToken;
+        var service = new DeliveryToolService(new HttpClient(), Path.Combine(_root, "tools"));
+
+        var path = await service.ResolveUpdaterAsync(token);
+
+        Assert.Equal(Path.GetFullPath(path), DeliveryRecoveryUpdater.Validate(path));
+        var bytes = await File.ReadAllBytesAsync(path, token);
+        foreach (var required in (ReadOnlySpan<string>)["block_image_update", "block_image_verify",
+                     "package_extract_file", "file_getprop", "updater-script"])
+        {
+            Assert.Contains(required, Encoding.ASCII.GetString(bytes), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveUpdaterAsync_CalledTwice_ReusesTheCachedFileWithoutDownloadingAgain()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var cacheDirectory = Path.Combine(_root, "tools");
+        var service = new DeliveryToolService(new HttpClient(), cacheDirectory);
+
+        var first = await service.ResolveUpdaterAsync(token);
+        var firstBytes = await File.ReadAllBytesAsync(first, token);
+        var written = File.GetLastWriteTimeUtc(first);
+        var second = await service.ResolveUpdaterAsync(token);
 
         Assert.Equal(first, second);
-        Assert.True(File.Exists(first));
+        Assert.Equal(written, File.GetLastWriteTimeUtc(second));
+        Assert.Equal(firstBytes, await File.ReadAllBytesAsync(second, token));
+        Assert.False(Directory.Exists(Path.Combine(cacheDirectory, "updater-staging"))
+            && Directory.GetFiles(Path.Combine(cacheDirectory, "updater-staging"), "*", SearchOption.AllDirectories).Length > 0,
+            "the staging copy is moved out of the way on success");
+    }
+
+    private static async Task<AssetSourceEntry> UpdaterCatalogEntryAsync(CancellationToken token)
+    {
+        var sync = new AssetSyncService(new LocalAssetSourceTransport(AssetRepository()), new AssetSourceOptions());
+        var catalog = await sync.FetchCatalogAsync(token);
+        return Assert.Single(catalog.Entries, entry => string.Equals(entry.Bundle, "delivery", StringComparison.Ordinal)
+            && string.Equals(entry.Path, UpdaterEntry, StringComparison.Ordinal));
+    }
+
+    private static string AssetRepository()
+    {
+        var root = UotanStudio.Tests.Architecture.RepositoryLayout.LocateRoot();
+        return Path.Combine(root, RepositoryRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    }
+
+    private sealed class EnvironmentVariableScope : IDisposable
+    {
+        private const string Name = DeliveryToolService.AssetRepositoryVariable;
+
+        private readonly string? _original;
+
+        private EnvironmentVariableScope(string? original) => _original = original;
+
+        internal static EnvironmentVariableScope Set(string name, string value)
+        {
+            var original = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+            return new EnvironmentVariableScope(original);
+        }
+
+        public void Dispose() => Environment.SetEnvironmentVariable(Name, _original);
     }
 }

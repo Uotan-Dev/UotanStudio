@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Codecs.Zstd;
+using UotanStudio.Compress.Packs;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Assets;
@@ -37,33 +36,23 @@ internal sealed class AssetStoreInstance
     internal byte[] Read(AssetEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var resourceName = ResourceName(entry);
-        var frame = _source.Read(resourceName);
-        byte[] payload;
-        try
-        {
-            payload = ZstdBlockCodec.Decompress(frame, checked((int)entry.Length));
-        }
-        catch (CompressionException error)
+        var pack = RequirePack(entry.Bundle);
+        using var reader = OpenReader(pack);
+        var payload = reader.ReadFile(entry.Path);
+        if (payload.LongLength != entry.Length)
         {
             throw new InvalidDataException(
-                $"The asset frame '{resourceName}' is not a zstd frame that decodes to {entry.Length} bytes. "
-                + $"资源帧 '{resourceName}' 不是可解出 {entry.Length} 字节的 zstd 帧。", error);
-        }
-
-        if (payload.Length != entry.Length)
-        {
-            throw new InvalidDataException(
-                $"The asset frame '{resourceName}' decoded to {payload.Length} bytes while the manifest declares "
-                + $"{entry.Length}. 资源帧 '{resourceName}' 解出 {payload.Length} 字节，与清单声明的 {entry.Length} 不符。");
+                $"The asset '{entry.Bundle}/{entry.Path}' decoded to {payload.LongLength} bytes while the manifest "
+                + $"declares {entry.Length}. 资源 '{entry.Bundle}/{entry.Path}' 解出 {payload.LongLength} 字节，与清单"
+                + $"声明的 {entry.Length} 不符。");
         }
 
         var digest = Sha256.ComputeHexLower(payload);
         if (!string.Equals(digest, entry.Sha256, StringComparison.Ordinal))
         {
             throw new InvalidDataException(
-                $"The asset '{resourceName}' hashes to {digest} instead of {entry.Sha256}. "
-                + $"资源 '{resourceName}' 摘要为 {digest}，与清单记录的 {entry.Sha256} 不符。");
+                $"The asset '{entry.Bundle}/{entry.Path}' hashes to {digest} instead of {entry.Sha256}. "
+                + $"资源 '{entry.Bundle}/{entry.Path}' 摘要为 {digest}，与清单记录的 {entry.Sha256} 不符。");
         }
 
         return payload;
@@ -77,6 +66,7 @@ internal sealed class AssetStoreInstance
         {
             var directory = CacheDirectory(bundle, overlay);
             Directory.CreateDirectory(directory);
+            var pending = new List<ResolvedAsset>();
             foreach (var item in ResolveEntries(bundle, overlay))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -88,9 +78,15 @@ internal sealed class AssetStoreInstance
                     continue;
                 }
 
-                WriteResolvedEntry(item, targetPath, overlay);
+                pending.Add(item);
             }
 
+            if (pending.Count == 0)
+            {
+                return directory;
+            }
+
+            WriteResolvedEntries(bundle, pending, directory, overlay);
             return directory;
         }
     }
@@ -107,11 +103,11 @@ internal sealed class AssetStoreInstance
         }
 
         var items = ResolveEntries(bundle, overlay);
+        WriteResolvedEntries(bundle, items, destinationDirectory, overlay);
         var names = new List<string>(items.Count);
         foreach (var item in items)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            WriteResolvedEntry(item, Path.Combine(destinationDirectory, item.Path), overlay);
             names.Add(item.Path);
         }
 
@@ -154,7 +150,111 @@ internal sealed class AssetStoreInstance
         }
     }
 
-    private static string ResourceName(AssetEntry entry) => $"assets/{entry.Bundle}/{entry.Path}.zst";
+    /// <summary>Writes the resolved entries, decoding the bundle's single frame once for every embedded entry.
+    /// <para>写入已解析的条目；对每个内嵌条目只解码资源包的那一个帧一次。</para>
+    /// </summary>
+    private void WriteResolvedEntries(AssetBundle bundle, IReadOnlyList<ResolvedAsset> items, string directory,
+        AssetOverlay? overlay)
+    {
+        var embedded = new Dictionary<string, AssetEntry>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (item.Embedded is { } entry)
+            {
+                embedded[entry.Path] = entry;
+            }
+        }
+
+        Dictionary<string, byte[]>? decoded = null;
+        if (embedded.Count > 0)
+        {
+            decoded = ReadPackFiles(bundle, embedded);
+        }
+
+        try
+        {
+            foreach (var item in items)
+            {
+                var targetPath = Path.Combine(directory, item.Path);
+                var payload = item.Overlay is { } overlayEntry
+                    ? overlay!.ReadEntry(overlayEntry)
+                    : decoded![item.Path];
+                WritePayload(payload, targetPath);
+            }
+        }
+        finally
+        {
+            if (decoded is not null)
+            {
+                foreach (var payload in decoded.Values)
+                {
+                    Array.Clear(payload);
+                }
+            }
+        }
+    }
+
+    private Dictionary<string, byte[]> ReadPackFiles(AssetBundle bundle, Dictionary<string, AssetEntry> entries)
+    {
+        var pack = RequirePack(bundle.Key);
+        using var reader = OpenReader(pack);
+        var decoded = new Dictionary<string, byte[]>(entries.Count, StringComparer.Ordinal);
+        foreach (var (path, entry) in entries)
+        {
+            var payload = reader.ReadFile(path);
+            if (payload.LongLength != entry.Length)
+            {
+                throw new InvalidDataException(
+                    $"The asset '{entry.Bundle}/{entry.Path}' decoded to {payload.LongLength} bytes while the manifest "
+                    + $"declares {entry.Length}. 资源 '{entry.Bundle}/{entry.Path}' 解出 {payload.LongLength} 字节，与清单"
+                    + $"声明的 {entry.Length} 不符。");
+            }
+
+            var digest = Sha256.ComputeHexLower(payload);
+            if (!string.Equals(digest, entry.Sha256, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    $"The asset '{entry.Bundle}/{entry.Path}' hashes to {digest} instead of {entry.Sha256}. "
+                    + $"资源 '{entry.Bundle}/{entry.Path}' 摘要为 {digest}，与清单记录的 {entry.Sha256} 不符。");
+            }
+
+            decoded[path] = payload;
+        }
+
+        return decoded;
+    }
+
+    private AssetPackInfo RequirePack(string bundleKey) =>
+        _bundles.TryGetValue(bundleKey, out var bundle) && bundle.Pack is { } pack
+            ? pack
+            : throw new InvalidDataException(
+                $"The asset pack manifest declares no frame for the bundle '{bundleKey}'. "
+                + $"资源包清单没有为资源包 '{bundleKey}' 声明帧。");
+
+    private AssetPackReader OpenReader(AssetPackInfo pack)
+    {
+        var resourceName = FrameResourceName(pack.Bundle);
+        var frame = _source.Read(resourceName);
+        var digest = Sha256.ComputeHexLower(frame);
+        if (!string.Equals(digest, pack.FrameSha256, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException(
+                $"The asset frame '{resourceName}' hashes to {digest} instead of {pack.FrameSha256}. "
+                + $"资源帧 '{resourceName}' 摘要为 {digest}，与资源包清单记录的 {pack.FrameSha256} 不符。");
+        }
+
+        try
+        {
+            return AssetPackReader.Open(frame, checked((int)pack.ZipLength));
+        }
+        catch (InvalidDataException error)
+        {
+            throw new InvalidDataException(
+                $"The asset frame '{resourceName}' is not a zstd frame that decodes to {pack.ZipLength} bytes holding a "
+                + $"readable ZIP archive. 资源帧 '{resourceName}' 不是可解出 {pack.ZipLength} 字节并承载可读 ZIP 归档的 zstd 帧。",
+                error);
+        }
+    }
 
     private string CacheDirectory(AssetBundle bundle, AssetOverlay? overlay)
     {
@@ -176,19 +276,9 @@ internal sealed class AssetStoreInstance
         return Path.Combine(directory, digest[..DirectoryHashLength]);
     }
 
-    private void WriteResolvedEntry(ResolvedAsset item, string targetPath, AssetOverlay? overlay)
-    {
-        if (item.Overlay is { } overlayEntry)
-        {
-            WritePayload(overlay!.ReadEntry(overlayEntry), targetPath);
-            return;
-        }
-
-        WritePayload(Read(item.Embedded!), targetPath);
-    }
-
     private static void WritePayload(byte[] payload, string targetPath)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
         var temporaryPath = targetPath + ".tmp";
         try
         {
@@ -211,6 +301,8 @@ internal sealed class AssetStoreInstance
         var digest = Convert.ToHexStringLower(Sha256.ComputeHash(stream));
         return string.Equals(digest, expectedSha256, StringComparison.Ordinal);
     }
+
+    internal static string FrameResourceName(string bundleKey) => $"assets/{bundleKey}.zst";
 
     private readonly record struct ResolvedAsset(AssetEntry? Embedded, AssetOverlayEntry? Overlay)
     {

@@ -13,13 +13,22 @@ public sealed class AssetBundle
 {
     private readonly IReadOnlyList<AssetEntry> _entries;
 
-    internal AssetBundle(string key, IEnumerable<AssetEntry> entries)
+    internal AssetBundle(string key, IEnumerable<AssetEntry> entries, AssetPackInfo? pack = null)
     {
         Key = key;
         var ordered = entries.OrderBy(static entry => entry.Path, StringComparer.Ordinal).ToArray();
         _entries = new ReadOnlyCollection<AssetEntry>(ordered);
         Digest = ordered.Length == 0 ? string.Empty : ComputeDigest(key, ordered);
+        Pack = pack;
     }
+
+    /// <summary>The single frame that carries this bundle, or <see langword="null"/> when the bundle is not shipped.
+    /// <para>承载本资源包的唯一帧；资源包未随包时为 <see langword="null"/>。</para>
+    /// </summary>
+    /// <remarks>The frame is the unit of embedding and publication: one bundle is one zstd frame whose decoded content
+    /// is a stored ZIP archive holding every entry. <para>帧是内嵌与发布的单位：一个资源包就是一个 zstd 帧，其解出内容
+    /// 是承载全部条目的存储式 ZIP 归档。</para></remarks>
+    public AssetPackInfo? Pack { get; }
 
     /// <summary>Bundle key, which is also its directory below the asset root.
     /// <para>资源包键，同时是它在资源根下的目录。</para>
@@ -72,7 +81,7 @@ public sealed class AssetBundle
         }
     }
 
-    internal static AssetBundle Empty(string key) => new(key, []);
+    internal static AssetBundle Empty(string key, AssetPackInfo? pack = null) => new(key, [], pack);
 
     private static string ComputeDigest(string key, AssetEntry[] entries)
     {

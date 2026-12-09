@@ -1,5 +1,6 @@
 using UotanStudio.Assets;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Packs;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Tests.Architecture;
 using UotanStudio.Tests.Firmware.Architecture;
@@ -8,24 +9,26 @@ using Xunit;
 namespace UotanStudio.Tests.Assets;
 
 /// <summary>
-/// Checks the checked-in manifest fragment against the frames on disk. The repository keeps the font bundle and the
-/// generated <c>firmware/magic</c> rule frame, so the declared rows and the <c>*.zst</c> files under
-/// <c>UotanStudio.Assets/Assets</c> are exactly the three variable font faces plus the compiled magic table, and every
-/// frame decodes to the length and SHA-256 its row records. The HarmonyOS device and delivery frames are served by the
-/// remote asset repository, reach the assembly through the prepare cache and are asserted through
-/// <see cref="AssetCatalog"/> in <see cref="AssetCatalogIntegrityTests"/>; vendor driver packages were removed and
-/// must not reappear under <c>Assets/</c>.
-/// <para>校验入库清单片段与磁盘上的帧。仓库保留字体资源包与生成的 <c>firmware/magic</c> 规则帧，因此声明的行与
-/// <c>UotanStudio.Assets/Assets</c> 下的 <c>*.zst</c> 文件恰好是三个可变字体面加编译型魔数规则表，且每个帧解出的
-/// 长度与 SHA-256 与其清单行一致。鸿蒙设备库与 delivery 的帧由远程资源仓库提供，经 prepare 缓存进入程序集，
-/// 并由 <see cref="AssetCatalogIntegrityTests"/> 通过 <see cref="AssetCatalog"/> 校验；厂商驱动包已移除，不得再出现在
-/// <c>Assets/</c> 下。</para>
+/// Checks the two checked-in manifest fragments against the frames on disk. The repository keeps the two font packs and
+/// the generated <c>firmware/magic</c> rule pack, so <c>Assets/manifest.tsv</c> (file rows) and <c>Assets/packs.tsv</c>
+/// (pack rows) describe exactly those three bundles, every frame decodes to the length and digest its pack row records,
+/// and every entry the file rows declare is present in that frame. Coverage runs both ways: the file rows cover every
+/// entry of every declared pack, and the pack rows cover every bundle the file rows mention. The HarmonyOS device runtime
+/// and the delivery updater are served by the remote asset repository and reach the assembly only through the prepare
+/// cache; they are asserted through <see cref="AssetCatalog"/> in <see cref="AssetCatalogIntegrityTests"/>.
+/// <para>校验入库的两个清单片段与磁盘上的帧。仓库保留两个字体资源包与生成的 <c>firmware/magic</c> 规则包，因此
+/// <c>Assets/manifest.tsv</c>（文件行）与 <c>Assets/packs.tsv</c>（包行）恰好描述这三个资源包，每个帧解出的长度与摘要
+/// 与其包行一致，且文件行声明的每个条目都存在于该帧内。覆盖是双向的：文件行覆盖每个声明资源包的全部条目，包行覆盖
+/// 文件行出现的每个资源包。鸿蒙设备运行时与交付更新器由远程资源仓库提供，只经 prepare 缓存进入程序集，由
+/// <see cref="AssetCatalogIntegrityTests"/> 通过 <see cref="AssetCatalog"/> 校验。</para>
 /// </summary>
 public class AssetsManifestFileTests
 {
     private const string AssetsPath = "UotanStudio.Assets/Assets";
 
     private const string ManifestPath = "UotanStudio.Assets/Assets/manifest.tsv";
+
+    private const string PacksPath = "UotanStudio.Assets/Assets/packs.tsv";
 
     [Fact]
     public void Manifest_RepositoryFragment_DeclaresTheFontFacesAndTheGeneratedMagicRule()
@@ -34,9 +37,9 @@ public class AssetsManifestFileTests
 
         string[] expected =
         [
-            $"{AssetNames.Bundles.Fonts}/{AssetNames.Fonts.Variable}",
-            $"{AssetNames.Bundles.Fonts}/{AssetNames.Fonts.Monospace}",
-            $"{AssetNames.Bundles.Fonts}/{AssetNames.Fonts.MonospaceItalic}",
+            $"{AssetNames.Bundles.MiSansFonts}/{AssetNames.Fonts.Variable}",
+            $"{AssetNames.Bundles.JetBrainsMonoFonts}/{AssetNames.Fonts.Monospace}",
+            $"{AssetNames.Bundles.JetBrainsMonoFonts}/{AssetNames.Fonts.MonospaceItalic}",
             $"{AssetNames.Bundles.MagicRules}/{AssetNames.Magic.Rules}",
         ];
 
@@ -45,43 +48,155 @@ public class AssetsManifestFileTests
             declared.Select(static entry => $"{entry.Bundle}/{entry.Path}").Order(StringComparer.Ordinal).ToArray());
         Assert.Equal("generated", OriginOf(AssetNames.Bundles.MagicRules, AssetNames.Magic.Rules));
         Assert.All(
-            declared.Where(static entry => entry.Bundle == AssetNames.Bundles.Fonts),
-            static entry => Assert.Equal("source", OriginOf(entry.Bundle, entry.Path)));
+            declared.Where(static entry => entry.Bundle != AssetNames.Bundles.MagicRules),
+            entry => Assert.Equal("source", OriginOf(entry.Bundle, entry.Path)));
     }
 
     [Fact]
-    public void Manifest_DeclaredRowsAndFramesOnDisk_AreInBijection()
+    public void Packs_RepositoryFragment_DeclaresOneRowForEveryLocalBundle()
     {
-        var declared = DeclaredEntries()
-            .Select(static entry => $"{entry.Bundle}/{entry.Path}.zst")
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+        var packs = DeclaredPacks();
 
-        var onDisk = FramesOnDisk();
+        string[] expected =
+        [
+            AssetNames.Bundles.MagicRules,
+            AssetNames.Bundles.JetBrainsMonoFonts,
+            AssetNames.Bundles.MiSansFonts,
+        ];
 
-        Assert.Equal(declared, onDisk);
+        Assert.Equal(expected, packs.Keys.Order(StringComparer.Ordinal).ToArray());
+        Assert.All(packs.Values, static pack =>
+        {
+            Assert.True(pack.ZipLength > 0);
+            Assert.Equal(64, pack.FrameSha256.Length);
+        });
+    }
+
+    [Fact]
+    public void Packs_FileRowsAndPackRows_CoverEachOtherInBothDirections()
+    {
+        var entries = DeclaredEntries();
+        var packs = DeclaredPacks();
+
+        var bundlesInFileRows = entries.Select(static entry => entry.Bundle).Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal).ToArray();
+        var bundlesInPackRows = packs.Keys.Order(StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(bundlesInPackRows, bundlesInFileRows);
+    }
+
+    [Fact]
+    public void Packs_EveryFileRow_ResolvesToAnEntryInsideItsDeclaredFrame()
+    {
+        var assetsDirectory = AssetsDirectory();
+        var packs = DeclaredPacks();
+        var entries = DeclaredEntries();
+        var failures = new List<string>();
+        foreach (var group in entries.GroupBy(static entry => entry.Bundle, StringComparer.Ordinal))
+        {
+            if (!packs.TryGetValue(group.Key, out var pack))
+            {
+                failures.Add($"'{group.Key}' has file rows but no pack row. 资源包 '{group.Key}' 有文件行但没有包行。");
+                continue;
+            }
+
+            var framePath = FramePathOf(assetsDirectory, group.Key);
+            if (!File.Exists(framePath))
+            {
+                failures.Add($"'{group.Key}': no frame at '{framePath}'. 资源包 '{group.Key}' 在 '{framePath}' 没有帧。");
+                continue;
+            }
+
+            var frame = File.ReadAllBytes(framePath);
+            using var reader = TryOpenReader(frame, pack, group.Key, failures);
+            if (reader is null)
+            {
+                continue;
+            }
+
+            foreach (var entry in group)
+            {
+                if (!reader.Paths.Contains(entry.Path, StringComparer.Ordinal))
+                {
+                    failures.Add($"'{group.Key}/{entry.Path}' is declared but absent from the pack frame. "
+                        + $"文件行 '{group.Key}/{entry.Path}' 已声明，但资源包帧内没有该条目。");
+                    continue;
+                }
+
+                if (reader.GetLength(entry.Path) != entry.Length)
+                {
+                    failures.Add($"'{group.Key}/{entry.Path}': {entry.Length} declared, "
+                        + $"{reader.GetLength(entry.Path)} packed. 文件行声明 {entry.Length} 字节，帧内为 "
+                        + $"{reader.GetLength(entry.Path)} 字节。");
+                }
+            }
+
+        }
+
+        Assert.True(failures.Count == 0, "Pack frames must match both manifest fragments:\n" + string.Join('\n', failures));
+    }
+
+    [Fact]
+    public void Packs_EveryDeclaredFrame_DecodesToItsZipLengthAndFrameDigest()
+    {
+        var assetsDirectory = AssetsDirectory();
+        var failures = new List<string>();
+        foreach (var (bundle, pack) in DeclaredPacks())
+        {
+            var framePath = FramePathOf(assetsDirectory, bundle);
+            if (!File.Exists(framePath))
+            {
+                failures.Add($"'{bundle}': no frame at '{framePath}'. 资源包 '{bundle}' 在 '{framePath}' 没有帧。");
+                continue;
+            }
+
+            var frame = File.ReadAllBytes(framePath);
+            var digest = Sha256.ComputeHexLower(frame);
+            if (!string.Equals(digest, pack.FrameSha256, StringComparison.Ordinal))
+            {
+                failures.Add($"'{bundle}': {pack.FrameSha256} recorded, {digest} on disk. "
+                    + $"包行记录 {pack.FrameSha256}，磁盘上为 {digest}。");
+                continue;
+            }
+
+            var archive = CompressionService.Decompress(frame, CompressionFormat.Zstd);
+            if (archive.LongLength != pack.ZipLength)
+            {
+                failures.Add($"'{bundle}': {pack.ZipLength} bytes declared, {archive.LongLength} decoded. "
+                    + $"包行声明解出 {pack.ZipLength} 字节，实际 {archive.LongLength} 字节。");
+            }
+        }
+
+        Assert.True(failures.Count == 0, "Pack rows must match their frames:\n" + string.Join('\n', failures));
     }
 
     [Fact]
     public void Manifest_EveryDeclaredRow_DecodesToDeclaredLengthAndDigest()
     {
         var assetsDirectory = AssetsDirectory();
+        var packs = DeclaredPacks();
         var failures = new List<string>();
         foreach (var entry in DeclaredEntries())
         {
-            var framePath = Path.Combine(
-                assetsDirectory,
-                entry.Bundle.Replace('/', Path.DirectorySeparatorChar),
-                entry.Path + ".zst");
-            if (!File.Exists(framePath))
+            var framePath = FramePathOf(assetsDirectory, entry.Bundle);
+            if (!File.Exists(framePath) || !packs.TryGetValue(entry.Bundle, out var pack))
             {
-                failures.Add(
-                    $"{entry.Bundle}/{entry.Path}: no frame at '{framePath}'. "
-                    + $"清单行 '{entry.Bundle}/{entry.Path}' 在 '{framePath}' 没有对应帧。");
+                failures.Add($"{entry.Bundle}/{entry.Path}: no usable frame. 没有可用的帧。");
                 continue;
             }
 
-            var payload = CompressionService.Decompress(File.ReadAllBytes(framePath), CompressionFormat.Zstd);
+            var frame = File.ReadAllBytes(framePath);
+            byte[] payload;
+            try
+            {
+                payload = AssetPack.ReadFile(frame, checked((int)pack.ZipLength), entry.Path);
+            }
+            catch (Exception error) when (error is InvalidDataException or KeyNotFoundException)
+            {
+                failures.Add($"{entry.Bundle}/{entry.Path}: {error.Message}");
+                continue;
+            }
+
             if (payload.LongLength != entry.Length)
             {
                 failures.Add(
@@ -99,52 +214,60 @@ public class AssetsManifestFileTests
             }
         }
 
-        Assert.True(failures.Count == 0, "Manifest rows must match their frames:\n" + string.Join("\n", failures));
+        Assert.True(failures.Count == 0, "Manifest rows must match their frames:\n" + string.Join('\n', failures));
     }
 
     [Fact]
-    public void Repository_AssetsTree_KeepsTheLocalPayloadsAndDropsTheMigratedOnes()
+    public void Repository_AssetsTree_KeepsOneFramePerLocalBundleAndDropsTheMigratedOnes()
     {
         var assetsDirectory = AssetsDirectory();
 
-        Assert.Equal(3, Directory.GetFiles(Path.Combine(assetsDirectory, "fonts"), "*.zst").Length);
+        Assert.Equal(
+            [
+                "frames/firmware/magic.zst",
+                "frames/fonts/jetbrains-mono.zst",
+                "frames/fonts/misans.zst",
+            ],
+            FramesOnDisk());
         Assert.True(File.Exists(Path.Combine(assetsDirectory, "ohos", "README.md")));
-
-        var magicDirectory = Path.Combine(assetsDirectory, "firmware", "magic");
         Assert.Equal(
             [AssetNames.Magic.Rules + ".zst"],
-            Directory.GetFiles(magicDirectory, "*", SearchOption.AllDirectories)
+            Directory.GetFiles(Path.Combine(assetsDirectory, "firmware", "magic"), "*", SearchOption.AllDirectories)
                 .Select(static path => Path.GetFileName(path)).ToArray());
-
         Assert.False(Directory.Exists(Path.Combine(assetsDirectory, "drivers")));
-        var migratedDirectories = Directory.EnumerateDirectories(assetsDirectory)
-            .Where(static directory => Path.GetFileName(directory) is "delivery")
-            .ToArray();
-        Assert.All(migratedDirectories, static directory =>
-            Assert.Empty(Directory.GetFiles(directory, "*", SearchOption.AllDirectories)));
-
-        var ohosDevice = Path.Combine(assetsDirectory, "ohos", "device");
-        var devicePayloads = Directory.Exists(ohosDevice)
-            ? Directory.GetFiles(ohosDevice, "*", SearchOption.AllDirectories)
-            : [];
-        Assert.Empty(devicePayloads);
+        Assert.Empty(Directory.GetFiles(Path.Combine(assetsDirectory, "fonts"), "*.zst", SearchOption.AllDirectories));
+        Assert.True(File.Exists(Path.Combine(assetsDirectory, "fonts", "NOTICE.md")));
     }
+
+    private static AssetPackReader? TryOpenReader(byte[] frame, AssetPackInfo pack, string bundle, List<string> failures)
+    {
+        try
+        {
+            return AssetPackReader.Open(frame, checked((int)pack.ZipLength));
+        }
+        catch (InvalidDataException error)
+        {
+            failures.Add($"'{bundle}': {error.Message}");
+            return null;
+        }
+    }
+
+    private static string FramePathOf(string assetsDirectory, string bundle) => Path.Combine(assetsDirectory, "frames",
+        bundle.Replace('/', Path.DirectorySeparatorChar) + ".zst");
 
     private static AssetEntry[] DeclaredEntries()
     {
-        var manifestPath = Path.Combine(RepositoryRoot(), ManifestPath.Replace('/', Path.DirectorySeparatorChar));
-        Assert.True(
-            File.Exists(manifestPath),
-            $"The repository manifest fragment '{ManifestPath}' is missing. 仓库清单片段 '{ManifestPath}' 缺失。");
-
-        var bundles = AssetManifest.Parse(File.ReadAllBytes(manifestPath));
-        return [.. bundles.Values.SelectMany(static bundle => bundle.Entries)];
+        var segments = AssetManifest.Parse(File.ReadAllBytes(FragmentPath(ManifestPath)));
+        return [.. segments.Values.SelectMany(static bundle => bundle.Entries)];
     }
+
+    private static Dictionary<string, AssetPackInfo> DeclaredPacks() =>
+        AssetPackManifest.Parse(File.ReadAllBytes(FragmentPath(PacksPath)))
+            .ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal);
 
     private static string OriginOf(string bundle, string path)
     {
-        var manifestPath = Path.Combine(RepositoryRoot(), ManifestPath.Replace('/', Path.DirectorySeparatorChar));
-        foreach (var line in File.ReadLines(manifestPath))
+        foreach (var line in File.ReadLines(FragmentPath(ManifestPath)))
         {
             if (line.Length == 0 || line.TrimStart().StartsWith('#'))
             {
@@ -164,15 +287,18 @@ public class AssetsManifestFileTests
     private static string[] FramesOnDisk()
     {
         var assetsDirectory = AssetsDirectory();
-        var frames = Directory.EnumerateFiles(assetsDirectory, "*.zst", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(assetsDirectory, path).Replace("\\", "/"))
+        var frames = Directory.EnumerateFiles(Path.Combine(assetsDirectory, "frames"), "*.zst", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(assetsDirectory, path).Replace('\\', '/'))
             .OrderBy(static name => name, StringComparer.Ordinal);
         return [.. frames];
     }
 
+    private static string FragmentPath(string relativePath) => Path.Combine(RepositoryRoot(),
+        relativePath.Replace('/', Path.DirectorySeparatorChar));
+
     private static string AssetsDirectory()
     {
-        var assetsDirectory = Path.Combine(RepositoryRoot(), AssetsPath.Replace('/', Path.DirectorySeparatorChar));
+        var assetsDirectory = FragmentPath(AssetsPath);
         Assert.True(
             Directory.Exists(assetsDirectory),
             $"The asset directory '{AssetsPath}' is missing. 资源目录 '{AssetsPath}' 缺失。");
