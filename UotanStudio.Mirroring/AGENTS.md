@@ -8,15 +8,13 @@
 - 设备 I/O 全部经 Comm 契约：`IAdbDeviceSession`（`OpenStream`/`OpenServiceStream`/`CreateSyncClient`）、`AdbServerServices`、`IHdcDeviceSession`、`DeviceLease`。本层不得自建 socket、USB 句柄或启动 adb/hdc 进程。
 - ADB server 复用由宿主决定：`DeviceMonitorService.StartMirror` 在目标由 server 管理时复用已运行的 server，不新起 server；否则使用原生 USB 会话。两种来源分别对应 `MirrorSessionFacade.StartScrcpyOverAdbServer` 与 `StartScrcpyOverUsbSession`，`ScrcpyClient` 只是内部实现。
 - server jar 的获取、长度与 SHA-256 校验、暂存后原子发布、缓存摘要复验与随包回退都在宿主 `ScrcpyServerService`；本层只接收本地路径并把 jar 推到 `/data/local/tmp/scrcpy-server.jar`。
-- HDC 目标的设备端产物不是安装包：采集库与 UI Test 代理的 `.so` 由远程资源仓库 `uotan-dev/uotanstudio.assets` 的 `ohos/device` bundle 提供，版本库内不保存这些二进制；构建前经 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>` 解出这些文件帧并重打包成**一个** `mirroring` 包（帧内是存储式 ZIP，外层一个 zstd 帧，level 22 / windowLog 23），写入 `UotanStudio.Assets/obj/embedded-assets/<ref>/frames/mirroring.zst` 后由 csproj 内嵌为 `assets/mirroring.zst`；`scrcpy` 的 `scrcpy-server.jar` 一并进同一个包。运行时由 `UotanStudio.Assets` 的 `AssetStore.Materialize` 把 `mirroring` 包物化到 `%TEMP%/UotanStudio/assets/mirroring/<bundle 摘要前 16 位>/`，长度与 SHA-256 由 `AssetStore` 逐条目校验、帧层另有 `packs.tsv` 的 `zipLength` 与 `frameSha256`；`OhscrcpyDeviceAssets` 只是取该目录的薄适配器，`OhscrcpyServerManager.RuntimeDirectory` 返回它，选择与推送仍操作真实文件。改设备库后先 `publish` 到资源仓库再 prepare 刷新缓存；不要在运行时下载或查询 Release 来补设备库。
+- HDC 目标的设备端产物不是安装包：采集库与 UI Test 代理的 `.so` 随 `UotanStudio.Assets/Assets/frames/mirroring.zst` 提交，**一个** zstd 帧（帧内是存储式 ZIP，外层一个 zstd 帧，level 22 / windowLog 23）由 csproj 直接内嵌为 `assets/mirroring.zst`；`scrcpy` 的 `scrcpy-server.jar` 一并进同一个包。运行时由 `UotanStudio.Assets` 的 `AssetStore.Materialize(AssetCatalog.Mirroring, ...)` 把 `mirroring` 包物化到 `%TEMP%/UotanStudio/assets/mirroring/<bundle 摘要前 16 位>/`，长度与 SHA-256 由 `AssetStore` 逐条目校验、帧层另有 `packs.tsv` 的 `zipLength` 与 `frameSha256`；`OhscrcpyDeviceAssets` 只是取该目录的薄适配器，`OhscrcpyServerManager.RuntimeDirectory` 返回它，选择与推送仍操作真实文件。改设备库后重打该帧并同步两份清单；不要在运行时下载或查询 Release 来补设备库。
 - 呈现不在本层：本层只交付压缩视频/音频包与控制消息；GPU 呈现与 CPU 位图回退在宿主 `ScreenMirrorGpuPresenter` / `ScreenMirrorViewModel`。
-- AirPlay 接收端（`AirPlay/`）是设备**入站**的呈现连接：设备浏览 mDNS 并连到本机监听端口，因此“本层不得自建 socket”针对设备方向的 I/O，不适用于该监听器；它仍不得接触 USB 句柄、adb/HDC server 或设备端口。接收端只读，没有反向控制通道；帧形状与 scrcpy 一致（`ScrcpyVideoFrame` 的 config/key 标志），音频按 AAC-ELD 44100/2ch/480 交付。
-- AirPlay 的 mDNS 广播不依赖 Bonjour，也不解析对端地址；`AirPlayOptions.FairPlayKeyPath` 是外部密钥材料入口，仓库不携带 FairPlay 密钥表，未配置时加密流必须被明确拒绝而不是解成乱码。
 - csproj 设置 `GenerateDocumentationFile`，公共类型与成员要写中英双语 XML 注释；本项目不启用 `TreatWarningsAsErrors`，但不要用 `NoWarn` 压掉新增警告。
 
 ## 公共门面与内部实现
 
-- 宿主只经 `MirrorSessionFacade` 启动和管理投屏会话：`StartScrcpyOverAdbServer`、`StartScrcpyOverUsbSession`、`StartOhscrcpyOverHdcSession`、`StartAirPlayReceiver`（返回 `ManagedAirPlaySession`，宿主用 `FromAirPlay` 包装）。HDC 目标走 UI Test 扩展路径，没有 HAP 安装/更新 API；不要再加 `IsOhscrcpyInstalled`、`InstallOhscrcpyHap` 一类入口。工厂负责设备探测、推送、守护进程、fport 转发与客户端构造，并保持 `ManagedMirrorSession` / `ManagedOhscrcpySession` 的释放顺序。
+- 宿主只经 `MirrorSessionFacade` 启动和管理投屏会话：`StartScrcpyOverAdbServer`、`StartScrcpyOverUsbSession`、`StartOhscrcpyOverHdcSession`。HDC 目标走 UI Test 扩展路径，没有 HAP 安装/更新 API；不要再加 `IsOhscrcpyInstalled`、`InstallOhscrcpyHap` 一类入口。工厂负责设备探测、推送、守护进程、fport 转发与客户端构造，并保持 `ManagedMirrorSession` / `ManagedOhscrcpySession` 的释放顺序。
 - `ScrcpyClient`、`OhscrcpyClient`、`ScrcpyServerManager`、`OhscrcpyServerManager`、`OhoscrcpyGrpcTransport` 是 internal 实现，不属于公共 API；测试经 `InternalsVisibleTo("UotanStudio.Tests")` 访问。`ManagedMirrorSession` 与 `ManagedOhscrcpySession` 类型保持 public 供宿主持有，但构造函数 internal，只能由 facade 创建。
 - `ScrcpyConstants`、`ScrcpyControlMessageWriter`、`ScrcpyServerOptions`、`OhscrcpyConstants`、`OhscrcpyProtocol`、`OhscrcpyLaunchOptions`、`OhscrcpyControlAction` 的帧与消息记录保持 public：宿主 ViewModel/View 仍直接使用控制常量与编码器，帧类型跨层传递。控制写入器暴露的是线协议编码而非会话管理入口，因此不随客户端类型收窄。
 - 采集参数用 public 记录 `OhscrcpyLaunchOptions`（帧率、码率、关键帧间隔）在 facade 边界校验；Mirroring 不引用宿主类型，新增启动参数时同步该记录、`OhscrcpyConstants` 的上下界与设备命令。
@@ -58,5 +56,4 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 - 直连控制/转发全链路（`fport` → gRPC/UI Test JSON）没有自动化覆盖，须人工评审与真机验证。
 - server 会话的投屏链路（server 路由的 shell 探测、sync 文件推送与 `fport` 回退）从未被自动化覆盖；推送、转发与控制没有硬件通过记录，不能写成已验证。
 - scrcpy 的真实投屏结论目前来自模拟器回环端口；设备→客户端剪贴板推送未在硬件上观察到，不能写成已验证。
-- 不要用 `--filter-namespace UotanStudio.Tests.Mirroring` 当门禁：`AirPlayReceiverSessionTests` 会绑定 `TcpListener`，在受限主机上以 `SocketException`（访问套接字被拒绝）失败 5 项，属环境限制而非产品缺陷；该命名空间请按类单跑，跳过 AirPlay 接收端相关类。
 - HDC 视频路径未在本机硬件验证：采集库需要设备侧匹配的 protobuf/gRPC ABI（模拟器还缺 `libgrpc.z.so`），`dlopen` 失败时视频解码/播放与 UI 渲染都不可用；设备库随包分发只代表文件存在，不代表可加载，不能写成已验证。
