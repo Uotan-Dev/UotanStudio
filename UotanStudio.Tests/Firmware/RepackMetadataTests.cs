@@ -10,7 +10,6 @@ using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.DeviceTree;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Ui.Firmware;
 using Xunit;

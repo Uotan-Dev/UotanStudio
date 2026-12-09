@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using UotanStudio.Firmware.Formats;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Mbr;
 using UotanStudio.Firmware.Formats.PartitionTable;

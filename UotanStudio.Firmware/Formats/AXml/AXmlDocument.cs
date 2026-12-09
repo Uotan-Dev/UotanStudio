@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Xml.Linq;
-using UotanStudio.Firmware.Shared.AndroidMeta;
 
 namespace UotanStudio.Firmware.Formats.AXml;
 

@@ -1,5 +1,4 @@
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Shared.Executable;
 
 namespace UotanStudio.Firmware.Shared.Executable;
 

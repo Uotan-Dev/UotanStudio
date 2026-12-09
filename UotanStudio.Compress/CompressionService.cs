@@ -66,6 +66,43 @@ public static class CompressionService
     }
 
 
+    /// <summary>Decompresses data whose decoded length the caller already knows.
+    /// <para>解压调用方已知解码长度的数据。</para></summary>
+    /// <param name="data">Complete compressed payload, treated as untrusted input.
+    /// <para>完整的压缩数据，按不可信输入处理。</para></param>
+    /// <param name="format">Container the payload is decoded with.<para>用于解码该数据的容器格式。</para></param>
+    /// <param name="expectedLength">Plaintext length the caller declares, for example a length recorded beside the
+    /// frame by the format that produced it. <para>调用方声明的明文长度，例如由产出该帧的格式在其旁记录的尺寸。</para></param>
+    /// <returns>The decoded bytes. <para>解码后的字节。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
+    /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="expectedLength"/> is negative.
+    /// <para><paramref name="expectedLength"/> 为负数。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot decompress.
+    /// <para><paramref name="format"/> 未知或不支持解压。</para></exception>
+    /// <exception cref="CompressionException">The payload is malformed, truncated or corrupt for the selected format,
+    /// or it decodes to more bytes than declared. <para>数据相对于所选格式损坏、截断或格式非法，或解码字节多于声明数量。</para></exception>
+    /// <remarks>
+    /// The length is a hint that removes the growth and final copy of the un-sized entry point; it is never trusted for
+    /// bounds, because every decoder still enforces its own limits and the LZ4 path rejects a frame that exceeds it.
+    /// Formats whose decoder does not consume a hint take the ordinary path and this argument has no effect.
+    /// <para>该长度只是消除无尺寸入口那一步增长与拷贝的提示，从不用于边界判定：每个解码器仍强制自身上限，LZ4 路径还会
+    /// 拒绝超出它的帧。解码器不消费尺寸提示的格式走普通路径，该参数不产生作用。</para>
+    /// </remarks>
+    public static byte[] Decompress(byte[] data, CompressionFormat format, int expectedLength)
+    {
+        if (data == null)
+        {
+            throw new ArgumentNullException(nameof(data));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(expectedLength);
+        ValidateForDecompression(format);
+        return format == CompressionFormat.Lz4
+            ? Lz4Compressor.Decompress(data, expectedLength)
+            : DecompressCore(data, format);
+    }
+
     /// <summary>Streaming compression.<para>流式压缩。</para></summary>
     /// <param name="input">Readable source positioned where the plaintext starts; it is read to end of stream and never closed by this call.
     /// <para>定位在明文起始处的可读源流，读取到流末尾且不会被本调用关闭。</para></param>
@@ -102,7 +139,7 @@ public static class CompressionService
         }
 
         var info = CompressionFormats.GetInfo(format)!;
-        if (info.IsStreaming)
+        if (info.DispatchesThroughStreamingLoop)
         {
             CompressStreaming(input, output, format, options);
             return;
@@ -112,7 +149,7 @@ public static class CompressionService
         {
             case CompressionFormat.Xz:
                 XzCompressor.Compress(input, output,
-                    options?.DictionarySize ?? Lzma2Encoder.DefaultDictionarySize,
+                    options?.DictionarySize ?? XzCompressor.DefaultDictionarySize,
                     maxDegreeOfParallelism: options?.MaxDegreeOfParallelism);
                 return;
             case CompressionFormat.Lzma:
@@ -274,7 +311,7 @@ public static class CompressionService
         }
 
         var info = CompressionFormats.GetInfo(format)!;
-        if (info.IsStreaming)
+        if (info.DispatchesThroughStreamingLoop)
         {
             DecompressStreaming(input, output, format);
             return;
@@ -453,7 +490,7 @@ public static class CompressionService
             CompressionFormat.Lz4 => Lz4Compressor.Compress(data, options),
             CompressionFormat.Lz4Legacy => Lz4Compressor.CompressLegacy(data, options),
             CompressionFormat.Lzma => LzmaCompressor.Compress(data),
-            CompressionFormat.Xz => XzCompressor.Compress(data, options?.DictionarySize ?? Lzma2Encoder.DefaultDictionarySize, maxDegreeOfParallelism: options?.MaxDegreeOfParallelism),
+            CompressionFormat.Xz => XzCompressor.Compress(data, options?.DictionarySize ?? XzCompressor.DefaultDictionarySize, maxDegreeOfParallelism: options?.MaxDegreeOfParallelism),
             CompressionFormat.Bzip2 => Bzip2Compressor.Compress(data, options),
             CompressionFormat.Zstd => ZstdCompressor.Compress(data, options),
             CompressionFormat.None => data,

@@ -6,7 +6,6 @@ using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Native;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Firmware.Shared.Archive.Writing;
 using Xunit;

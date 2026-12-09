@@ -925,8 +925,8 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="About_Project_SharpCompress" xml:space="preserve">
     <value>Compression and archive library (ZIP and other formats; bundles third-party 7-Zip, xz, bzip2, zlib and unRAR code).</value>
   </data>
-  <data name="About_Project_K4osCompressionLz4" xml:space="preserve">
-    <value>LZ4 compression library; the managed layer is MIT and the embedded liblz4 is BSD-2-Clause (Yann Collet).</value>
+  <data name="About_Project_Lz4Managed" xml:space="preserve">
+    <value>Fully managed C# port of LZ4 1.11 with block and frame formats, fast and high compression, streams and dictionaries.</value>
   </data>
   <data name="About_Project_LzmaSdk" xml:space="preserve">
     <value>LZMA/LZMA2 decompression; the NuGet wrapper is MIT and the bundled 7-Zip LZMA SDK is public domain.</value>

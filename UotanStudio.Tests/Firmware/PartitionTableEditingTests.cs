@@ -1,4 +1,3 @@
-using UotanStudio.Firmware.Formats;
 using UotanStudio.Firmware.Formats.Amlogic;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Mbr;

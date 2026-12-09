@@ -14,7 +14,7 @@ public sealed class CompressionFormatInfo
         byte[]? magic,
         bool canCompress,
         bool canDecompress,
-        bool isStreaming)
+        bool dispatchesThroughStreamingLoop)
     {
         Format = format;
         Name = name;
@@ -23,7 +23,7 @@ public sealed class CompressionFormatInfo
         Magic = magic;
         CanCompress = canCompress;
         CanDecompress = canDecompress;
-        IsStreaming = isStreaming;
+        DispatchesThroughStreamingLoop = dispatchesThroughStreamingLoop;
     }
 
     /// <summary>
@@ -89,12 +89,32 @@ public sealed class CompressionFormatInfo
     public bool CanDecompress { get; }
 
     /// <summary>
-    /// Whether the codec processes data incrementally instead of buffering the whole result.
-    /// <para>编解码器是否增量处理数据而非完整缓冲结果。</para>
+    /// Whether <see cref="M:UotanStudio.Compress.CompressionService.Compress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,UotanStudio.Compress.CompressionOptions)"/>
+    /// and <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat)"/>
+    /// reach the codec through the lazy-streaming dispatch loop.
+    /// <para>压缩与解压的流入口是否经惰性流式分派循环抵达该编解码器。</para>
     /// </summary>
-    /// <value><see langword="true"/> for streaming codecs, <see langword="false"/> for whole-buffer codecs.
-    /// <para>流式编解码器为 <see langword="true"/>，整块缓冲的编解码器为 <see langword="false"/>。</para></value>
-    public bool IsStreaming { get; }
+    /// <value>
+    /// <see langword="true"/> for gzip, zlib, DEFLATE, Brotli, LZ4 and bzip2, whose stream entry points hand the work to
+    /// the codec's own copy loop; <see langword="false"/> for formats the service dispatches by name instead - LZMA,
+    /// XZ, Zstandard, LZ4 legacy, lzop and zopfli.
+    /// <para>gzip、zlib、DEFLATE、Brotli、LZ4 与 bzip2 为 <see langword="true"/>，它们的流入口把工作交给编解码器自己的拷贝
+    /// 循环；服务改为按名称分派的格式为 <see langword="false"/>，即 LZMA、XZ、Zstandard、LZ4 传统格式、lzop 与 zopfli。</para>
+    /// </value>
+    /// <remarks>
+    /// This is an internal routing flag, not a capability claim. A <see langword="false"/> value does not mean the format
+    /// cannot stream: every one of them has an incremental entry point in
+    /// <see cref="M:UotanStudio.Compress.CompressionService.CreateCompressionStream(System.IO.Stream,UotanStudio.Compress.CompressionFormat,UotanStudio.Compress.CompressionOptions)"/>
+    /// or <see cref="M:UotanStudio.Compress.CompressionService.CreateDecompressionStream(System.IO.Stream,UotanStudio.Compress.CompressionFormat)"/>,
+    /// and Zstandard in particular streams through its own leaf and still exposes optional parallel chunking, so routing
+    /// it here would silently drop that behaviour. Use the creation entry points to find out what can stream.
+    /// <para>这是内部分派标志，不是能力声明。<see langword="false"/> 不表示该格式不能流式处理：它们每一个都在
+    /// <see cref="M:UotanStudio.Compress.CompressionService.CreateCompressionStream(System.IO.Stream,UotanStudio.Compress.CompressionFormat,UotanStudio.Compress.CompressionOptions)"/>
+    /// 或 <see cref="M:UotanStudio.Compress.CompressionService.CreateDecompressionStream(System.IO.Stream,UotanStudio.Compress.CompressionFormat)"/> 中
+    /// 有增量入口，其中 Zstandard 更是在自己的叶子里流式处理并仍提供可选的并行分块，把它分派到这里会静默丢掉该行为。
+    /// 要判断哪些格式能流式处理，请使用创建入口。</para>
+    /// </remarks>
+    public bool DispatchesThroughStreamingLoop { get; }
 
     /// <summary>
     /// Whether a magic byte sequence is registered for the format.

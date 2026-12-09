@@ -1,14 +1,13 @@
 using System.Buffers;
-using K4os.Compression.LZ4;
-using K4os.Compression.LZ4.Streams;
+using LZ4.Managed;
 using UotanStudio.Compress.Codecs.Lz4;
 using UotanStudio.Compress.Internal;
 
 namespace UotanStudio.Compress.Compressors;
 
 /// <summary>
-/// LZ4 codec covering both on-disk layouts: the standard frame produced by the K4os stream implementation and the legacy block frame made of a magic followed by little-endian 4-byte length prefixed blocks with no frame descriptor, checksum or end marker.
-/// <para>LZ4 编解码器，覆盖两种落盘布局：由 K4os 流实现生成的标准帧，以及传统块帧——魔数后跟小端 4 字节长度前缀的若干块，不含帧描述符、校验和与结束标记。</para>
+/// LZ4 codec covering both on-disk layouts: the standard frame produced by the managed LZ4 frame encoder and the legacy block frame made of a magic followed by little-endian 4-byte length prefixed blocks with no frame descriptor, checksum or end marker.
+/// <para>LZ4 编解码器，覆盖两种落盘布局：由受管 LZ4 帧编码器生成的标准帧，以及传统块帧——魔数后跟小端 4 字节长度前缀的若干块，不含帧描述符、校验和与结束标记。</para>
 /// </summary>
 internal static class Lz4Compressor
 {
@@ -36,11 +35,13 @@ internal static class Lz4Compressor
         {
 
 
+            var frameOptions = ToFrameOptions(options?.Level);
             using var output = new MemoryStream();
-            using (var encoder = LZ4Stream.Encode(output, ToLz4Level(options?.Level), leaveOpen: true))
+            using (var encoder = new LZ4FrameEncoderStream(output, frameOptions, contentSize: data.Length, leaveOpen: true))
             {
                 encoder.Write(data, 0, data.Length);
             }
+
             return output.ToArray();
         }
         catch (Exception ex)
@@ -66,11 +67,55 @@ internal static class Lz4Compressor
 
         try
         {
-            using var input = new MemoryStream(data);
-            using var decoder = LZ4Stream.Decode(input);
-            using var output = new MemoryStream();
-            ExactCopy.ToEnd(decoder, output);
-            return output.ToArray();
+            return LZ4Frame.Decompress(data);
+        }
+        catch (Exception ex)
+        {
+            throw new CompressionException(CompressErrorCodes.DecompressFailed, "LZ4 decompression failed.", ex);
+        }
+    }
+
+    /// <summary>Standard LZ4 frame decompression into an exactly sized array, when the caller already knows the
+    /// plaintext length. <para>调用方已知明文长度时，把标准 LZ4 帧解压进尺寸恰好的数组。</para></summary>
+    /// <param name="data">Complete LZ4 frame, treated as untrusted input.
+    /// <para>完整的 LZ4 帧，按不可信输入处理。</para></param>
+    /// <param name="expectedLength">Plaintext length the caller declares, for example the size recorded by a format
+    /// that stores the decoded length beside the frame. <para>调用方声明的明文长度，例如由在帧旁记录解码长度的格式
+    /// 所提供的尺寸。</para></param>
+    /// <returns>The decoded bytes; a frame that decodes to fewer bytes than declared is trimmed to what it produced, and
+    /// one that decodes to more is rejected. <para>解码后的字节；产出少于声明数量的帧按实际产出裁剪，产出多于声明数量的帧
+    /// 则被拒绝。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
+    /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="expectedLength"/> is negative or above the largest
+    /// array length. <para><paramref name="expectedLength"/> 为负数或超过最大数组长度。</para></exception>
+    /// <exception cref="CompressionException">The frame is malformed, truncated, or produced more bytes than declared.
+    /// <para>帧非法、被截断，或产出的字节多于声明数量。</para></exception>
+    /// <remarks>
+    /// The caller-declared length avoids growing a buffer and the final copy. The frame itself may or may not carry a
+    /// content size; this entry point decodes into exactly the capacity the caller already knows.
+    /// <para>调用方声明的长度可避免增长缓冲与最后一次拷贝。帧本身是否携带内容尺寸并不影响本入口，它直接解码到调用方已知尺寸的缓冲区。</para>
+    /// </remarks>
+    public static byte[] Decompress(byte[] data, int expectedLength)
+    {
+        if (data == null)
+        {
+            throw new ArgumentNullException(nameof(data));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(expectedLength);
+        if (expectedLength == 0)
+        {
+            return [];
+        }
+
+        try
+        {
+            return LZ4Frame.Decompress(data, maxDecompressedSize: expectedLength);
+        }
+        catch (CompressionException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -103,7 +148,7 @@ internal static class Lz4Compressor
 
         try
         {
-            using var encoder = LZ4Stream.Encode(output, ToLz4Level(options?.Level), leaveOpen: true);
+            using var encoder = new LZ4FrameEncoderStream(output, ToFrameOptions(options?.Level), contentSize: -1, leaveOpen: true);
             ExactCopy.ToEnd(input, encoder);
         }
         catch (Exception ex)
@@ -123,7 +168,7 @@ internal static class Lz4Compressor
     /// <returns>A writable frame encoder stream whose dispose writes the end marker without closing <paramref name="output"/>.
     /// <para>可写帧编码器流；释放时写出结束标记且不关闭 <paramref name="output"/>。</para></returns>
     internal static Stream CreateCompressionStream(Stream output, CompressionOptions? options)
-        => LZ4Stream.Encode(new NonDisposingStream(output), ToLz4Level(options?.Level), leaveOpen: true);
+        => new LZ4FrameEncoderStream(new NonDisposingStream(output), ToFrameOptions(options?.Level), contentSize: -1, leaveOpen: true);
 
     /// <summary>Streaming standard LZ4 frame decompression.<para>流式标准 LZ4 帧解压。</para></summary>
     /// <param name="input">Readable LZ4 frame consumed block by block; the stream is left open at the offset the frame ended at, so a concatenated payload continues from there.
@@ -148,7 +193,7 @@ internal static class Lz4Compressor
 
         try
         {
-            using var decoder = LZ4Stream.Decode(input, leaveOpen: true);
+            using var decoder = new LZ4FrameDecoderStream(input, leaveOpen: true);
             ExactCopy.ToEnd(decoder, output);
         }
         catch (Exception ex)
@@ -166,7 +211,7 @@ internal static class Lz4Compressor
     /// <returns>A readable stream of decoded bytes that stops at the end of the current frame and leaves <paramref name="input"/> open when disposed.
     /// <para>解码字节的可读流，在当前帧末尾停止，释放时不关闭 <paramref name="input"/>。</para></returns>
     internal static Stream CreateDecompressionStream(Stream input)
-        => LZ4Stream.Decode(new NonDisposingStream(input), leaveOpen: true);
+        => new LZ4FrameDecoderStream(new NonDisposingStream(input), leaveOpen: true);
 
     /// <summary>Streaming standard LZ4 frame decompression with output limit (decompression bomb protection).
     /// <para>流式标准 LZ4 帧解压，带输出上限（防解压炸弹）。</para></summary>
@@ -201,7 +246,7 @@ internal static class Lz4Compressor
 
         try
         {
-            using var decoder = LZ4Stream.Decode(source, leaveOpen: true);
+            using var decoder = new LZ4FrameDecoderStream(source, leaveOpen: true);
             var buffer = ArrayPool<byte>.Shared.Rent(81920);
             try
             {
@@ -297,7 +342,7 @@ internal static class Lz4Compressor
 
         try
         {
-            CompressBlockFrame(input, output, [0x02, 0x21, 0x4C, 0x18], ToLz4Level(options?.Level), options?.MaxDegreeOfParallelism);
+            CompressBlockFrame(input, output, [0x02, 0x21, 0x4C, 0x18], ToLevel(options?.Level), options?.MaxDegreeOfParallelism);
         }
         catch (CompressionException)
         {
@@ -498,22 +543,90 @@ internal static class Lz4Compressor
                data[0] == 0x02 && data[1] == 0x21 && data[2] == 0x4C && data[3] == 0x18;
     }
 
-    private static LZ4Level ToLz4Level(int? level)
+    /// <summary>
+    /// Decodes a standard LZ4 frame whose declared content size is known straight into an array of exactly that size.
+    /// <para>把已声明内容尺寸的标准 LZ4 帧直接解码进恰好该尺寸的数组。</para>
+    /// </summary>
+    /// <param name="decoder">Frame reader positioned at the magic; consumed through the frame end marker.
+    /// <para>定位在魔数处的帧读取器；会被消费到帧结束标记为止。</para></param>
+    /// <param name="declared">Declared decoded length, already validated as a non-negative array length.
+    /// <para>声明的解码长度，已校验为非负的合法数组长度。</para></param>
+    /// <returns>The decoded bytes, trimmed if the frame produced fewer than it declared.
+    /// <para>解码后的字节；帧产出少于声明数量时按实际长度裁剪。</para></returns>
+    /// <exception cref="CompressionException">The frame is malformed, truncated, or produced more bytes than it declared.
+    /// <para>帧非法、被截断，或产出的字节多于其声明数量。</para></exception>
+    private static byte[] DecodeIntoDeclaredSize(Stream decoder, int declared)
     {
-        if (!level.HasValue)
+        var destination = GC.AllocateUninitializedArray<byte>(declared);
+        var written = 0;
+        while (written < destination.Length)
         {
-            return LZ4Level.L00_FAST;
+            var read = decoder.Read(destination, written, destination.Length - written);
+            if (read <= 0)
+            {
+                break;
+            }
+
+            written += read;
         }
 
-        var v = level.Value;
-        return (LZ4Level)(v < 0 ? 0 : v > 12 ? 12 : v);
+        if (written == destination.Length)
+        {
+            // A frame that disagrees with its own declaration is rejected instead of silently truncated.
+            return decoder.ReadByte() < 0
+                ? destination
+                : throw new CompressionException(
+                    CompressErrorCodes.StructureInvalid,
+                    $"The LZ4 frame declares {declared} bytes but produced more.");
+        }
+
+        return destination[..written];
     }
+
+    /// <summary>
+    /// Decodes a frame that carries no declared content size into a fresh array, growing as the plaintext arrives.
+    /// <para>把未声明内容尺寸的帧解码进新数组，数组随明文产出增长。</para>
+    /// </summary>
+    /// <param name="decoder">Frame reader positioned at the magic; consumed through the frame end marker.
+    /// <para>定位在魔数处的帧读取器；会被消费到帧结束标记为止。</para></param>
+    /// <returns>The decoded bytes. <para>解码后的字节。</para></returns>
+    private static byte[] ReadToArray(Stream decoder)
+    {
+        using var output = new MemoryStream();
+        CopyToOutput(decoder, output);
+        return output.ToArray();
+    }
+
+    private static void CopyToOutput(Stream source, Stream destination)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                destination.Write(buffer, 0, read);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static LZ4FrameOptions ToFrameOptions(int? level)
+    {
+        var compressionLevel = level is null ? 0 : Math.Clamp(level.Value, 0, 12);
+        return new LZ4FrameOptions { CompressionLevel = compressionLevel };
+    }
+
+    private static int ToLevel(int? level) => level is null ? 0 : Math.Clamp(level.Value, 0, 12);
 
     /// <summary>
     /// Shared LZ4 block-frame streaming compression: writes the magic then reads and compresses 64 KiB chunks in a bounded-memory pipeline.
     /// <para>共享的 LZ4 块帧流式压缩：写魔数后按 64 KiB 块边读边压（有界内存）， 每块独立压缩（无跨块依赖），支持有界窗口并行；按块序拼接，输出与串行逐字节一致。</para>
     /// </summary>
-    private static void CompressBlockFrame(Stream input, Stream output, byte[] magic, LZ4Level level, int? maxDegreeOfParallelism)
+    private static void CompressBlockFrame(Stream input, Stream output, byte[] magic, int level, int? maxDegreeOfParallelism)
     {
         output.Write(magic, 0, magic.Length);
 
@@ -556,7 +669,7 @@ internal static class Lz4Compressor
                     Parallel.For(0, staged, new ParallelOptions { MaxDegreeOfParallelism = dop }, i =>
                     {
                         sizes[i] = Lz4BlockCodec.Encode(
-                            sources[i].AsSpan(0, lengths[i]), destinations[i].AsSpan(0, maxEncoded), (int)level);
+                            sources[i].AsSpan(0, lengths[i]), destinations[i].AsSpan(0, maxEncoded), level);
                     });
                 }
                 else
@@ -564,7 +677,7 @@ internal static class Lz4Compressor
                     for (var i = 0; i < staged; i++)
                     {
                         sizes[i] = Lz4BlockCodec.Encode(
-                            sources[i].AsSpan(0, lengths[i]), destinations[i].AsSpan(0, maxEncoded), (int)level);
+                            sources[i].AsSpan(0, lengths[i]), destinations[i].AsSpan(0, maxEncoded), level);
                     }
                 }
 

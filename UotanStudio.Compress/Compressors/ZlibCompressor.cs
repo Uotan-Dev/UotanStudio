@@ -83,7 +83,7 @@ public static class ZlibCompressor
 
         try
         {
-            using var output = new MemoryStream();
+            using var output = PooledByteBuffer.ForCompressedLength(data.Length);
             var offset = 0;
 
 
@@ -91,7 +91,7 @@ public static class ZlibCompressor
             {
                 using var sub = new MemoryStream(data, offset, data.Length - offset, writable: false);
                 using var zlib = new ZlibStream(sub, CompressionMode.Decompress);
-                ExactCopy.ToEnd(zlib, output);
+                output.Drain(zlib);
 
                 var consumed = zlib.TotalIn;
                 if (consumed <= 0)
@@ -102,7 +102,7 @@ public static class ZlibCompressor
                 offset += (int)consumed;
             }
 
-            return output.ToArray();
+            return output.ToExactArray();
         }
         catch (CompressionException)
         {

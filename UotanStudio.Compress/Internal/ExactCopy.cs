@@ -57,11 +57,13 @@ internal static class ExactCopy
         }
     }
 
-    /// <summary>Transfer buffer size used by <see cref="ToEnd"/>; large enough to keep the copy loop cheap for
-    /// multi-megabyte partitions while staying pooled.
-    /// <para><see cref="ToEnd"/> 使用的传输缓冲大小：足够让多兆字节分区的复制循环保持廉价，同时仍然走池化。</para>
+    /// <summary>Transfer buffer size used by <see cref="ToEnd"/>; capped at 128 KiB so a compressed decoder that
+    /// passes a read straight through to its source never issues a request larger than the firmware payload reader's
+    /// bounded-read budget.
+    /// <para><see cref="ToEnd"/> 使用的传输缓冲大小：上限为 128 KiB，使把读取直接透传给来源的压缩解码器
+    /// 不会发出超过固件 Payload 读取器有界读取预算的请求。</para>
     /// </summary>
-    internal const int BufferBytes = 256 * 1024;
+    internal const int BufferBytes = 128 * 1024;
 
     /// <summary>Reads <paramref name="source"/> to its end and writes every byte to <paramref name="destination"/>.
     /// <para>把 <paramref name="source"/> 读到末尾，并把每个字节写入 <paramref name="destination"/>。</para></summary>

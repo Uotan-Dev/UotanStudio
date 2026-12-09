@@ -61,9 +61,9 @@ public static class BrotliCompressor
         {
             using var input = new MemoryStream(data);
             using var brotli = new BrotliStream(input, CompressionMode.Decompress, leaveOpen: false);
-            using var output = new MemoryStream();
-            ExactCopy.ToEnd(brotli, output);
-            return output.ToArray();
+            using var output = PooledByteBuffer.ForCompressedLength(data.Length);
+            output.Drain(brotli);
+            return output.ToExactArray();
         }
         catch (Exception ex)
         {

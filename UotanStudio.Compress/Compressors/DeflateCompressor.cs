@@ -1,8 +1,6 @@
 using System.Buffers;
 using System.IO.Compression;
 using UotanStudio.Compress.Internal;
-using SCCompressionMode = SharpCompress.Compressors.CompressionMode;
-using SCDeflateStream = SharpCompress.Compressors.Deflate.DeflateStream;
 
 namespace UotanStudio.Compress.Compressors;
 
@@ -14,10 +12,9 @@ public static class DeflateCompressor
 {
     /// <summary>DEFLATE compression.<para>DEFLATE 压缩。</para></summary>
     /// <param name="data">Plaintext compressed in one pass.<para>一次性压缩的明文字节。</para></param>
-    /// <param name="options"><see cref="CompressionOptions.Level"/> selects the BCL level band (0 and below no compression, 1-3 fastest, 4-8 optimal, 9 and above smallest size, unset optimal); <see cref="CompressionOptions.MaxDegreeOfParallelism"/> above 1 encodes independent 1 MiB chunks in parallel and concatenates them as separate members.
-    /// <para><see cref="CompressionOptions.Level"/> 决定 BCL 等级档位（0 及以下不压缩、1-3 最快、4-8 最优、9 及以上最小，未设置按最优）；<see cref="CompressionOptions.MaxDegreeOfParallelism"/> 大于 1 时并行压缩相互独立的 1 MiB 块，并作为多个成员串接。</para></param>
-    /// <returns>A raw deflate stream, or several concatenated streams when the parallel chunk path was taken.
-    /// <para>原始 deflate 流；走并行分块路径时为多个串接的流。</para></returns>
+    /// <param name="options"><see cref="CompressionOptions.Level"/> selects the BCL level band (0 and below no compression, 1-3 fastest, 4-8 optimal, 9 and above smallest size, unset optimal). <see cref="CompressionOptions.MaxDegreeOfParallelism"/> has no effect: one member is written and the decoder reads exactly that member.
+    /// <para><see cref="CompressionOptions.Level"/> 决定 BCL 等级档位（0 及以下不压缩、1-3 最快、4-8 最优、9 及以上最小，未设置按最优）。<see cref="CompressionOptions.MaxDegreeOfParallelism"/> 不产生作用：只写出单个成员，解码器也只读取该成员。</para></param>
+    /// <returns>A single raw deflate stream. <para>单个原始 deflate 流。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
     /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="CompressionException">The encoder failed.<para>编码器执行失败。</para></exception>
@@ -30,14 +27,6 @@ public static class DeflateCompressor
 
         try
         {
-
-            var parallel = ParallelCompression.TryCompressChunks(data, options?.MaxDegreeOfParallelism,
-                (start, count, destination) => CompressChunk(data, start, count, options, destination));
-            if (parallel != null)
-            {
-                return parallel;
-            }
-
             using var output = new MemoryStream(Math.Min(data.Length, ParallelCompression.DefaultChunkSize));
             using (var deflate = new DeflateStream(output, CompressionLevelMapper.ToBclCompressionLevel(options?.Level), leaveOpen: true))
             {
@@ -51,27 +40,14 @@ public static class DeflateCompressor
         }
     }
 
-    /// <summary>
-    /// Compresses [start, start+count) into an independent raw deflate stream (for parallel chunking).
-    /// <para>把 [start, start+count) 压缩为独立的 raw deflate 流（并行分块用）。</para>
-    /// </summary>
-    private static void CompressChunk(byte[] data, int start, int count, CompressionOptions? options, Stream destination)
-    {
-        using (var deflate = new DeflateStream(destination, CompressionLevelMapper.ToBclCompressionLevel(options?.Level), leaveOpen: true))
-        {
-            deflate.Write(data, start, count);
-        }
-    }
-
     /// <summary>DEFLATE decompression.<para>DEFLATE 解压。</para></summary>
-    /// <param name="data">One or more concatenated raw deflate members; the whole expansion is buffered in memory with no output cap.
-    /// <para>一个或多个串接的原始 deflate 成员；解压结果整体驻留内存且没有上限。</para></param>
-    /// <returns>The decoded bytes of every member, in member order.
-    /// <para>按成员顺序拼接的全部解码字节。</para></returns>
+    /// <param name="data">A raw deflate stream; the whole expansion is buffered in memory with no output cap.
+    /// <para>原始 deflate 流；解压结果整体驻留内存且没有上限。</para></param>
+    /// <returns>The decoded bytes. <para>解码后的字节。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
     /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="CompressionException">A member is corrupt, truncated, or consumes no input byte, which leaves the member boundary undetermined.
-    /// <para>某个成员损坏、截断，或未消耗任何输入字节因而无法确定成员边界。</para></exception>
+    /// <exception cref="CompressionException">The stream is corrupt or truncated.
+    /// <para>流损坏或被截断。</para></exception>
     public static byte[] Decompress(byte[] data)
     {
         if (data == null)
@@ -81,26 +57,11 @@ public static class DeflateCompressor
 
         try
         {
-            using var output = new MemoryStream();
-            var offset = 0;
-
-
-            while (offset < data.Length)
-            {
-                using var sub = new MemoryStream(data, offset, data.Length - offset, writable: false);
-                using var deflate = new SCDeflateStream(sub, SCCompressionMode.Decompress);
-                ExactCopy.ToEnd(deflate, output);
-
-                var consumed = deflate.TotalIn;
-                if (consumed <= 0)
-                {
-                    throw new CompressionException(CompressErrorCodes.StructureInvalid, "DEFLATE data is invalid: the member boundary could not be located.");
-                }
-
-                offset += (int)consumed;
-            }
-
-            return output.ToArray();
+            using var output = PooledByteBuffer.ForCompressedLength(data.Length);
+            using var input = new MemoryStream(data, writable: false);
+            using var deflate = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
+            output.Drain(deflate);
+            return output.ToExactArray();
         }
         catch (CompressionException)
         {
@@ -185,38 +146,8 @@ public static class DeflateCompressor
 
         try
         {
-            if (input.CanSeek)
-            {
-
-
-                while (true)
-                {
-                    var memberStart = input.Position;
-                    using var deflate = new SCDeflateStream(new NonDisposingStream(input), SCCompressionMode.Decompress);
-                    ExactCopy.ToEnd(deflate, output);
-
-                    var consumed = deflate.TotalIn;
-                    if (consumed <= 0)
-                    {
-                        break;
-                    }
-
-                    var next = memberStart + consumed;
-                    if (next >= input.Length)
-                    {
-                        break;
-                    }
-
-                    input.Position = next;
-                }
-            }
-            else
-            {
-
-
-                using var deflate = new SCDeflateStream(new NonDisposingStream(input), SCCompressionMode.Decompress);
-                ExactCopy.ToEnd(deflate, output);
-            }
+            using var deflate = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
+            ExactCopy.ToEnd(deflate, output);
         }
         catch (Exception ex)
         {
@@ -235,7 +166,7 @@ public static class DeflateCompressor
     /// A readable stream of decoded bytes stopping at the end of the first member, unlike the array overload that walks every concatenated member; disposing the stream leaves <paramref name="input"/> open.
     /// <para>解码字节的可读流，在首个成员末尾停止（与遍历全部串联成员的数组重载不同）；释放该流不会关闭 <paramref name="input"/>。</para></returns>
     internal static Stream CreateDecompressionStream(Stream input)
-        => new SCDeflateStream(new NonDisposingStream(input), SCCompressionMode.Decompress);
+        => new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
 
     /// <summary>Streaming DEFLATE decompression with output limit (decompression bomb protection).
     /// <para>流式 DEFLATE 解压，带输出上限（防解压炸弹）。</para></summary>
@@ -274,38 +205,8 @@ public static class DeflateCompressor
             var buffer = ArrayPool<byte>.Shared.Rent(81920);
             try
             {
-                if (source.CanSeek)
-                {
-
-
-                    while (true)
-                    {
-                        var memberStart = source.Position;
-                        using var deflate = new SCDeflateStream(new NonDisposingStream(source), SCCompressionMode.Decompress);
-                        totalWritten = BoundedCopy(deflate, destination, buffer, totalWritten, maxOutputBytes);
-
-                        var consumed = deflate.TotalIn;
-                        if (consumed <= 0)
-                        {
-                            break;
-                        }
-
-                        var next = memberStart + consumed;
-                        if (next >= source.Length)
-                        {
-                            break;
-                        }
-
-                        source.Position = next;
-                    }
-                }
-                else
-                {
-
-
-                    using var deflate = new SCDeflateStream(new NonDisposingStream(source), SCCompressionMode.Decompress);
-                    BoundedCopy(deflate, destination, buffer, totalWritten, maxOutputBytes);
-                }
+                using var deflate = new DeflateStream(source, CompressionMode.Decompress, leaveOpen: true);
+                BoundedCopy(deflate, destination, buffer, totalWritten, maxOutputBytes);
             }
             finally
             {

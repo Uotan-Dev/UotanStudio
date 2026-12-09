@@ -80,9 +80,9 @@ public static class Bzip2Compressor
         {
             using var input = new MemoryStream(data);
             using var bzip2 = BZip2Stream.Create(input, CompressionMode.Decompress, decompressConcatenated: true, leaveOpen: false);
-            using var output = new MemoryStream();
-            ExactCopy.ToEnd(bzip2, output);
-            return output.ToArray();
+            using var output = PooledByteBuffer.ForCompressedLength(data.Length);
+            output.Drain(bzip2);
+            return output.ToExactArray();
         }
         catch (Exception ex)
         {

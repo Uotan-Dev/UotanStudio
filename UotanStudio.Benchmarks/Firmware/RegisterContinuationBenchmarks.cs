@@ -1,5 +1,4 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Compress.Codecs.Xz;
 using UotanStudio.Hash.Crc16CcittFalse;
 using UotanStudio.Hash.Crc32Register;
 
@@ -18,7 +17,6 @@ public class RegisterContinuationBenchmarks
 {
     private byte[] _block = [];
     private byte[] _frame = [];
-    private byte[] _delta = [];
     private byte[] _continuationBlock = [];
 
     [Params(4 * 1024, 64 * 1024, 4 * 1024 * 1024)]
@@ -29,11 +27,9 @@ public class RegisterContinuationBenchmarks
     {
         _block = new byte[4 * 1024 * 1024];
         _frame = new byte[1024 * 1024];
-        _delta = new byte[4 * 1024 * 1024];
         _continuationBlock = new byte[ContinuationBlockBytes];
         Random.Shared.NextBytes(_block);
         Random.Shared.NextBytes(_frame);
-        Random.Shared.NextBytes(_delta);
         Random.Shared.NextBytes(_continuationBlock);
     }
 
@@ -67,28 +63,6 @@ public class RegisterContinuationBenchmarks
     [Benchmark]
     public ushort Crc16FrameByteWise() => Crc16ByteWiseReference(_frame);
 
-    /// <summary>
-    /// The vectorized inverse XZ delta filter (distance 32) over one 4 MiB decode chunk.
-    /// <para>向量化逆 XZ 差分过滤器（步长 32）处理一个 4 MiB 解码块。</para>
-    /// </summary>
-    [Benchmark]
-    public int DeltaVectorized()
-    {
-        var filter = new XzDeltaFilter(32);
-        return filter.Transform(_delta, _delta.Length, 0);
-    }
-
-    /// <summary>
-    /// The byte-at-a-time reference of the same decode, which the whole output ran through before vectorization.
-    /// <para>同一解码的逐字节参考实现，向量化之前全部输出都走这条路径。</para>
-    /// </summary>
-    [Benchmark]
-    public int DeltaScalar()
-    {
-        var filter = new XzDeltaFilter(32);
-        filter.TransformScalar(_delta, _delta.Length);
-        return _delta.Length;
-    }
 
     /// <summary>
     /// The byte-at-a-time table walk that served the RKDL download frames before the slice existed.

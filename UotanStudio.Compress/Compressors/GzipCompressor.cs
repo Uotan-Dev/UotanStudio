@@ -80,9 +80,9 @@ public static class GzipCompressor
         {
             using var input = new MemoryStream(data);
             using var gzip = new GZipStream(input, CompressionMode.Decompress);
-            using var output = new MemoryStream();
-            ExactCopy.ToEnd(gzip, output);
-            return output.ToArray();
+            using var output = PooledByteBuffer.ForCompressedLength(data.Length);
+            output.Drain(gzip);
+            return output.ToExactArray();
         }
         catch (Exception ex)
         {

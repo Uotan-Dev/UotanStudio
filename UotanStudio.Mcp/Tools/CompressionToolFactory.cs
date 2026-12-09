@@ -101,6 +101,30 @@ internal static class CompressionToolFactory
 /// </summary>
 internal static class CompressionToolHandlers
 {
+    /// <summary>
+    /// Reports whether the format has a genuine incremental entry point, which is what a client asking for
+    /// "streaming" wants to know; the registry's dispatch flag answers a different, internal question.
+    /// <para>报告该格式是否具备真正的增量入口，这才是询问「流式」的客户端想知道的；注册表的分派标志回答的是另一个
+    /// 内部问题。</para>
+    /// </summary>
+    /// <param name="format">Format reported to the client. <para>向客户端报告的格式。</para></param>
+    /// <returns><see langword="true"/> when an incremental encoder or decoder can be created for the format.
+    /// <para>该格式可以创建增量编码器或解码器时为 <see langword="true"/>。</para></returns>
+    private static bool SupportsIncrementalEntryPoint(CompressionFormat format) => format switch
+    {
+        CompressionFormat.None
+            or CompressionFormat.Gzip
+            or CompressionFormat.Zlib
+            or CompressionFormat.Deflate
+            or CompressionFormat.Brotli
+            or CompressionFormat.Lz4
+            or CompressionFormat.Bzip2
+            or CompressionFormat.Xz
+            or CompressionFormat.Zstd
+            or CompressionFormat.Zopfli => true,
+        _ => false,
+    };
+
     public static ToolResult ListAlgorithms()
     {
         var algorithms = CompressionFormats.All
@@ -111,7 +135,7 @@ internal static class CompressionToolHandlers
                 info.Extensions,
                 info.CanCompress,
                 info.CanDecompress,
-                info.IsStreaming))
+                SupportsIncrementalEntryPoint(info.Format)))
             .ToList();
         return new ToolResult(true, $"{algorithms.Count} compression algorithm(s) available.", ToolJson.Data(algorithms));
     }

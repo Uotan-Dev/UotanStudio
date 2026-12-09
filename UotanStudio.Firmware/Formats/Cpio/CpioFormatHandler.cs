@@ -3,7 +3,6 @@ using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Metadata;
-using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive.Extraction;
 using UotanStudio.Firmware.Shared.Archive.Models;
 

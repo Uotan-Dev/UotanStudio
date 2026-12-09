@@ -6,7 +6,6 @@ using UotanStudio.Firmware.Formats.BootImage;
 using UotanStudio.Firmware.Formats.BootImage.Formats;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 

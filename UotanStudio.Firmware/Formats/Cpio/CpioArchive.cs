@@ -1,6 +1,5 @@
 using System.Text;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Tar;
 using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Extraction;

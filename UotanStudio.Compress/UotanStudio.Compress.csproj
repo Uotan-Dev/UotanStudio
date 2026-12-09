@@ -14,9 +14,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="K4os.Compression.LZ4" />
-    <PackageReference Include="K4os.Compression.LZ4.Streams" />
-    <PackageReference Include="LZMA-SDK" />
+    <PackageReference Include="LZ4.Managed" />
+    <PackageReference Include="Altemiq.IO.Compression.Lzma" />
+    <PackageReference Include="Lzma.Net" />
     <PackageReference Include="SharpCompress" />
   </ItemGroup>
 

@@ -12,8 +12,6 @@ namespace UotanStudio.Compress.Compressors;
 /// </summary>
 public static class ZstdCompressor
 {
-    private const int MinimumLevel = -5;
-    private const int MaximumLevel = 22;
 
     /// <summary>
     /// Zstd compression.
@@ -21,7 +19,7 @@ public static class ZstdCompressor
     /// </summary>
     /// <param name="data">Plaintext buffer to compress. <para>要压缩的明文缓冲区。</para></param>
     /// <param name="options">Optional compression level and parallel-chunking degree; <see langword="null"/>
-    /// uses level <c>3</c> in one frame. <para>可选压缩级别与并行分块度；为 <see langword="null"/> 时按级别 <c>3</c> 生成单帧。</para></param>
+    /// uses <see cref="Codecs.Zstd.ZstdLimits.DefaultLevel"/> in one frame. <para>可选压缩级别与并行分块度；为 <see langword="null"/> 时按 <see cref="Codecs.Zstd.ZstdLimits.DefaultLevel"/> 生成单帧。</para></param>
     /// <returns>The zstd frame, or concatenated per-chunk frames when parallel chunking applied.
     /// <para>zstd 帧；启用并行分块时为逐块帧的串联。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null. <para><paramref name="data"/> 为 null。</para></exception>
@@ -43,7 +41,7 @@ public static class ZstdCompressor
                 return parallel;
             }
 
-            var level = ClampLevel(options?.Level ?? 3);
+            var level = ZstdLimits.ClampLevel(options?.Level ?? ZstdLimits.DefaultLevel);
             var windowLog2 = ZstandardCompressionOptions.DefaultWindowLog2;
             var encoder = ZstdBlockCodec.CompressorCache.Rent(level, windowLog2);
             try
@@ -90,7 +88,7 @@ public static class ZstdCompressor
     /// </summary>
     private static void CompressChunk(byte[] data, int start, int count, CompressionOptions? options, Stream destination)
     {
-        var level = ClampLevel(options?.Level ?? 3);
+        var level = ZstdLimits.ClampLevel(options?.Level ?? ZstdLimits.DefaultLevel);
         var windowLog2 = ZstandardCompressionOptions.DefaultWindowLog2;
         var encoder = ZstdBlockCodec.CompressorCache.Rent(level, windowLog2);
         try
@@ -158,8 +156,9 @@ public static class ZstdCompressor
     /// <para>可读源流，读取到末尾并保持打开；通过有界预读分块，因此不需要可寻址。</para></param>
     /// <param name="output">Writable target stream; frames are flushed on completion but the stream is not closed.
     /// <para>可写目标流；完成时刷新帧但不关闭流。</para></param>
-    /// <param name="options">Optional compression level; <see langword="null"/> uses level <c>3</c>.
-    /// <para>可选压缩级别；为 <see langword="null"/> 时使用级别 <c>3</c>。</para></param>
+    /// <param name="options">Optional compression level; <see langword="null"/> uses
+    /// <see cref="Codecs.Zstd.ZstdLimits.DefaultLevel"/>.
+    /// <para>可选压缩级别；为 <see langword="null"/> 时使用 <see cref="Codecs.Zstd.ZstdLimits.DefaultLevel"/>。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is null.
     /// <para><paramref name="input"/> 或 <paramref name="output"/> 为 null。</para></exception>
     /// <exception cref="CompressionException">Compression or stream copying failed.
@@ -184,7 +183,7 @@ public static class ZstdCompressor
             }
             var compressionOptions = new ZstandardCompressionOptions
             {
-                Quality = ClampLevel(options?.Level ?? 3),
+                Quality = ZstdLimits.ClampLevel(options?.Level ?? ZstdLimits.DefaultLevel),
             };
             using var compressor = new ZstandardStream(output, compressionOptions, leaveOpen: true);
             ExactCopy.ToEnd(input, compressor);
@@ -201,15 +200,17 @@ public static class ZstdCompressor
     /// </summary>
     /// <param name="output">Writable destination; the frame starts at its current position.
     /// <para>可写目标流；帧从其当前位置开始。</para></param>
-    /// <param name="options">Only <see cref="CompressionOptions.Level"/> is read, <see langword="null"/> selecting level <c>3</c>; parallel chunking has no effect because one incremental frame is produced.
-    /// <para>仅读取 <see cref="CompressionOptions.Level"/>，为 <see langword="null"/> 时取级别 <c>3</c>；增量写出只生成单帧，并行分块不生效。</para></param>
+    /// <param name="options">Only <see cref="CompressionOptions.Level"/> is read, <see langword="null"/> selecting
+    /// <see cref="Codecs.Zstd.ZstdLimits.DefaultLevel"/>; parallel chunking has no effect because one incremental frame is produced.
+    /// <para>仅读取 <see cref="CompressionOptions.Level"/>，为 <see langword="null"/> 时取
+    /// <see cref="Codecs.Zstd.ZstdLimits.DefaultLevel"/>；增量写出只生成单帧，并行分块不生效。</para></param>
     /// <returns>A writable frame encoder stream whose dispose closes the frame without closing <paramref name="output"/>.
     /// <para>可写帧编码器流；释放时收尾该帧但不关闭 <paramref name="output"/>。</para></returns>
     internal static Stream CreateCompressionStream(Stream output, CompressionOptions? options)
     {
         var compressionOptions = new ZstandardCompressionOptions
         {
-            Quality = ClampLevel(options?.Level ?? 3),
+            Quality = ZstdLimits.ClampLevel(options?.Level ?? ZstdLimits.DefaultLevel),
         };
         return new ZstandardStream(output, compressionOptions, leaveOpen: true);
     }
@@ -239,7 +240,7 @@ public static class ZstdCompressor
         }
 
         var requestedDegree = options.MaxDegreeOfParallelism.Value;
-        var level = ClampLevel(options.Level ?? 3);
+        var level = ZstdLimits.ClampLevel(options.Level ?? ZstdLimits.DefaultLevel);
         var chunkSize = ParallelCompression.DefaultChunkSize;
 
         if (input.CanSeek && TryGetRemainingLength(input, out var remaining))
@@ -491,14 +492,6 @@ public static class ZstdCompressor
     /// <para>解码字节的可读流，解压结果不会整体驻留内存，释放时不关闭 <paramref name="input"/>。</para></returns>
     internal static Stream CreateDecompressionStream(Stream input)
         => new ZstandardStream(input, CompressionMode.Decompress, leaveOpen: true);
-
-    /// <summary>
-    /// Clamps a caller-supplied level into the range the zstd engine accepts for this facade.
-    /// <para>把调用方给出的级别夹取到本门面所允许的 zstd 引擎区间。</para>
-    /// </summary>
-    /// <param name="level">Requested compression level. <para>请求的压缩级别。</para></param>
-    /// <returns>The clamped level. <para>夹取后的级别。</para></returns>
-    private static int ClampLevel(int level) => Math.Clamp(level, MinimumLevel, MaximumLevel);
 
     /// <summary>
     /// Detects whether the data is in zstd format (magic 28 B5 2F FD).

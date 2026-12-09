@@ -1,5 +1,4 @@
 using UotanStudio.Firmware.Formats.AXml;
-using UotanStudio.Firmware.Shared.AndroidMeta;
 
 namespace UotanStudio.Firmware.Formats.Apk;
 

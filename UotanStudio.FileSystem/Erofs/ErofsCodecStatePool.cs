@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Codecs.Zstd;
+using ErofsLzmaDecoder = UotanStudio.Compress.Codecs.Lzma.LzmaDecoder;
+using ErofsLzmaEncoder = UotanStudio.Compress.Codecs.Lzma.LzmaEncoder;
 
 namespace UotanStudio.FileSystem.Erofs;
 
@@ -40,7 +42,7 @@ internal sealed class ErofsEncoderContext : IDisposable
     private readonly Queue<(int Level, int WindowLog)> _zstdOrder = new();
     private ErofsLz4Context? _lz4Fast;
     private ErofsLz4Context? _lz4HighCompression;
-    private LzmaEncoder? _lzma;
+    private ErofsLzmaEncoder? _lzma;
     private int _lzmaLevel = int.MinValue;
     private int _lzmaDictionarySize = int.MinValue;
     private MemoryStream? _lzmaOutput;
@@ -113,12 +115,12 @@ internal sealed class ErofsEncoderContext : IDisposable
     /// <para>已按帧长封顶的字典字节数。</para></param>
     /// <returns>The encoder this context owns until it is disposed.
     /// <para>由本上下文持有至其被释放的编码器。</para></returns>
-    internal LzmaEncoder RentLzma(int compressionLevel, int dictionarySize)
+    internal ErofsLzmaEncoder RentLzma(int compressionLevel, int dictionarySize)
     {
         var encoder = _lzma;
         if (encoder is null)
         {
-            encoder = new LzmaEncoder();
+            encoder = new ErofsLzmaEncoder();
             ErofsCompression.ConfigureLzmaEncoder(encoder, compressionLevel, dictionarySize);
             _lzma = encoder;
             _lzmaLevel = compressionLevel;
@@ -278,7 +280,7 @@ internal sealed class ErofsDecoderContext
 {
     private ZstdDecoder? _zstd;
     private int _zstdWindowLog = int.MinValue;
-    private LzmaDecoder? _lzma;
+    private ErofsLzmaDecoder? _lzma;
 
     /// <summary>
     /// Returns the ZSTD decompressor constrained to the requested window log, replacing the retained one when
@@ -308,7 +310,7 @@ internal sealed class ErofsDecoderContext
     /// resolve a different dictionary size for each pcluster.
     /// <para>返回保留的 MicroLZMA 解码器。调用方可能为每个 pcluster 解析不同的字典大小，因此解码属性逐次应用。</para>
     /// </summary>
-    internal LzmaDecoder LzmaDecoder => _lzma ??= new LzmaDecoder();
+    internal ErofsLzmaDecoder LzmaDecoder => _lzma ??= new ErofsLzmaDecoder();
 
     /// <summary>
     /// The five-byte property block handed to <see cref="LzmaDecoder.SetProperties(byte[])"/>. It is

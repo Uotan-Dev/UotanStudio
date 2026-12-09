@@ -10,7 +10,6 @@ using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Rebuilding;
-using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Internal;
 using UotanStudio.Firmware.Shared.Archive.Models;

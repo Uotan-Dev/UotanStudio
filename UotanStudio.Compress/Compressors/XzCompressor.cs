@@ -1,34 +1,66 @@
-using UotanStudio.Compress.Codecs.Xz;
 using UotanStudio.Compress.Internal;
-using UotanStudio.Hash.Crc32Ieee;
-using UotanStudio.Hash.XzCrc64;
+using XZ = LzmaNet;
 
 namespace UotanStudio.Compress.Compressors;
 
 /// <summary>
-/// XZ container codec: LZMA2 payload wrapped in the standard stream header, block, padding, index and footer layout with a CRC-32 or CRC-64 check over the uncompressed data.
-/// <para>XZ 容器编解码器：将 LZMA2 负载包装为标准的流头、块、填充、索引与尾部布局，并对未压缩数据计算 CRC-32 或 CRC-64 校验。</para>
+/// XZ container codec: LZMA2 payload wrapped in the standard stream header, block, padding, index and footer layout
+/// with a CRC-32 or CRC-64 check over the uncompressed data, provided by the Lzma.Net container implementation.
+/// <para>XZ 容器编解码器：把 LZMA2 负载包装为标准的流头、块、填充、索引与尾部布局，并对未压缩数据计算 CRC-32 或
+/// CRC-64 校验；容器实现由 Lzma.Net 提供。</para>
 /// </summary>
+/// <remarks>
+/// The container framing is no longer assembled here: the block header, the dictionary property encoding, the index and
+/// the footer come from the container implementation, so a stream this type writes is accepted by the reference xz tool
+/// and a stream that tool writes is accepted back. Decoding is intentionally stricter than a plain read-until-end loop: a
+/// container followed by unrelated bytes is rejected instead of being silently accepted, because a reader that stops
+/// exactly at the declared container boundary (a squashfs xz block) is the shape the format-domain callers pass in.
+/// <para>容器不再由本库拼装：块头、字典属性编码、索引与尾部都来自容器实现，因此本类型写出的流可被参考 xz 工具接受，
+/// 该工具写出的流也能被读回。解码刻意比「一直读到结束」更严格：容器之后跟有无关字节会被拒绝而不是静默接受，因为格式域
+/// 调用方（squashfs 的 xz 块）传入的正是恰好停在容器声明边界上的读取器。</para>
+/// </remarks>
 public static class XzCompressor
 {
-    private static readonly byte[] Lzma2EosMarker = [0x00];
+    /// <summary>Default LZMA2 dictionary window recorded in the block filter properties.
+    /// <para>写入块过滤器属性的默认 LZMA2 字典窗口。</para></summary>
+    public const uint DefaultDictionarySize = 1u << 23;
+
+    /// <summary>Check identifier stored in the stream footer for CRC-32.
+    /// <para>流尾部存储的 CRC-32 校验类型标识。</para></summary>
+    public const byte CheckTypeCrc32 = 0x01;
+
+    /// <summary>Check identifier stored in the stream footer for CRC-64.
+    /// <para>流尾部存储的 CRC-64 校验类型标识。</para></summary>
+    public const byte CheckTypeCrc64 = 0x04;
+
+    /// <summary>Smallest dictionary window the container implementation accepts.
+    /// <para>容器实现接受的最小字典窗口。</para></summary>
+    private const uint MinimumDictionarySize = 4096;
+
+    /// <summary>Largest dictionary window the container implementation accepts for compression.
+    /// <para>容器实现压缩时接受的最大字典窗口。</para></summary>
+    private const uint MaximumDictionarySize = 1u << 30;
+
+    /// <summary>Preset whose dictionary, match finder and parser suit the windows this codec is given.
+    /// <para>与本编解码器所给窗口相称的预设，其字典、匹配查找器与解析器保持一致。</para></summary>
+    private const int Preset = 6;
 
     /// <summary>XZ compression.<para>XZ 压缩。</para></summary>
     /// <param name="data">Plaintext encoded in full from the array; an empty array produces a valid container holding no block data.
-    /// <para>整体取自数组并完整编码的明文字节；空数组生成不含块数据但合法的容器。</para></param>
-    /// <param name="dictionarySize">LZMA2 dictionary window in bytes, also recorded in the block's LZMA2 filter properties so a reader can size its buffer; the default is 8 MiB.
-    /// <para>LZMA2 字典窗口大小（字节），同时写入块的 LZMA2 过滤器属性供读取器分配缓冲；默认为 8 MiB。</para></param>
-    /// <param name="checkType">Check identifier stored in the stream footer, <c>0x01</c> for CRC-32 (default) or <c>0x04</c> for CRC-64; the value is written without further validation.
-    /// <para>写入流尾部的校验类型标识，<c>0x01</c> 为 CRC-32（默认），<c>0x04</c> 为 CRC-64；该值不做额外校验即写出。</para></param>
-    /// <param name="maxDegreeOfParallelism"><see langword="null"/> or 1 and below encodes sequentially; above 1 encodes independent windows concurrently, with the bytes identical to the sequential result.
-    /// <para>为 <see langword="null"/> 或小于等于 1 时串行编码；大于 1 时并发编码相互独立的窗口，输出字节与串行结果一致。</para></param>
-    /// <returns>A complete single-block <c>.xz</c> stream ending with the CRC check, padding and index.
-    /// <para>完整的单块 <c>.xz</c> 流，末尾包含 CRC 校验、填充与索引。</para></returns>
+    /// <para>从数组整块编码的明文；空数组产出一个不含块数据的合法容器。</para></param>
+    /// <param name="dictionarySize">Dictionary window recorded in the block filter properties, in bytes; a value below the format minimum is raised to it.
+    /// <para>写入块过滤器属性的字典窗口字节数；小于格式下限的取值会被提升到下限。</para></param>
+    /// <param name="checkType">Check stored per block: <see cref="CheckTypeCrc32"/> or <see cref="CheckTypeCrc64"/>; any other value is encoded as CRC-32.
+    /// <para>逐块存储的校验类型：<see cref="CheckTypeCrc32"/> 或 <see cref="CheckTypeCrc64"/>；其他取值按 CRC-32 编码。</para></param>
+    /// <param name="maxDegreeOfParallelism">Worker thread count for the encoder, or <see langword="null"/> and <c>1</c> for one thread.
+    /// <para>编码器的工作线程数；<see langword="null"/> 与 <c>1</c> 都表示单线程。</para></param>
+    /// <returns>The complete single-stream container, including the block check, the padding and the index.
+    /// <para>完整的单流容器，包含块校验、填充与索引。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
     /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="CompressionException">The LZMA2 encoder or the container writer failed.
-    /// <para>LZMA2 编码器或容器写入失败。</para></exception>
-    public static byte[] Compress(byte[] data, uint dictionarySize = Lzma2Encoder.DefaultDictionarySize, byte checkType = XzContainer.CheckTypeCrc32, int? maxDegreeOfParallelism = null)
+    /// <exception cref="CompressionException">The container writer failed.
+    /// <para>容器写入失败。</para></exception>
+    public static byte[] Compress(byte[] data, uint dictionarySize = DefaultDictionarySize, byte checkType = CheckTypeCrc32, int? maxDegreeOfParallelism = null)
     {
         if (data == null)
         {
@@ -37,13 +69,7 @@ public static class XzCompressor
 
         try
         {
-            if (data.Length == 0)
-            {
-                return XzContainer.Wrap(Lzma2EosMarker, data, dictionarySize, checkType);
-            }
-
-            var lzma2 = Lzma2Encoder.Encode(data, dictionarySize, maxDegreeOfParallelism);
-            return XzContainer.Wrap(lzma2, data, dictionarySize, checkType);
+            return XZ.XzCompressor.Compress(data, Options(dictionarySize, checkType, maxDegreeOfParallelism));
         }
         catch (Exception ex)
         {
@@ -51,24 +77,25 @@ public static class XzCompressor
         }
     }
 
-    /// <summary>Compresses bounded 64 KiB input windows and writes the container in place when the destination allows it, spooling the LZMA2 payload otherwise.
-    /// <para>按有界 64 KiB 窗口压缩输入；目标允许时就地写出容器，否则暂存 LZMA2 载荷。</para></summary>
-    /// <param name="input">Readable source drained window by window from its current position; the uncompressed bytes are hashed as they are read and the plaintext is never held in memory as a whole. Ownership stays with the caller.
-    /// <para>从当前位置逐窗口读取的可读源流；读取时即对未压缩字节计算校验值，明文不会整体驻留内存。所有权归调用方。</para></param>
-    /// <param name="output">Writable destination that receives the finished container; it is not closed. When the stream is also readable and positioned at its end, the block header is reserved, the payload is written directly and the sizes and index are backfilled in place; otherwise the LZMA2 payload is spooled to a temporary file in the system temp directory which is deleted when the encoding handle is released, whether the call succeeds or fails.
-    /// <para>接收完整容器的写入目标，不会被本调用关闭。流同时可读且定位在末尾时，预留块头、直接写出载荷，并在原位回填大小与索引；否则 LZMA2 负载暂存于系统临时目录中的临时文件，编码句柄释放时无论成功失败都会被删除。</para></param>
-    /// <param name="dictionarySize">LZMA2 dictionary window in bytes recorded in the block filter properties; the default is 8 MiB.
-    /// <para>写入块过滤器属性的 LZMA2 字典窗口大小（字节），默认为 8 MiB。</para></param>
-    /// <param name="checkType">Check identifier stored in the stream footer, <c>0x01</c> for CRC-32 (default) or <c>0x04</c> for CRC-64; any other value writes a four-byte CRC-32 check while advertising that value.
-    /// <para>写入流尾部的校验类型标识，<c>0x01</c> 为 CRC-32（默认），<c>0x04</c> 为 CRC-64；其他取值仍会写出四字节的 CRC-32 校验值，但宣告的是该取值。</para></param>
-    /// <param name="maxDegreeOfParallelism"><see langword="null"/> or 1 and below encodes sequentially; above 1 that many windows are read and encoded concurrently while staying in input order.
-    /// <para>为 <see langword="null"/> 或小于等于 1 时串行编码；大于 1 时并发读取并编码相应数量的窗口，窗口仍按输入顺序写出。</para></param>
+    /// <summary>Streaming XZ compression: the container is written as the input is consumed, so a large source is never
+    /// held in memory as one array.
+    /// <para>流式 XZ 压缩：容器随输入消费逐段写出，大体积来源不会被整体驻留为单个数组。</para></summary>
+    /// <param name="input">Readable source drained from its current position; it is not closed by this call.
+    /// <para>从其当前位置读空的可读来源；本调用不会关闭它。</para></param>
+    /// <param name="output">Writable destination receiving the container at its current position and left open.
+    /// <para>在其当前位置接收容器、且本调用不会关闭的写入目标。</para></param>
+    /// <param name="dictionarySize">Dictionary window recorded in the block filter properties, in bytes.
+    /// <para>写入块过滤器属性的字典窗口字节数。</para></param>
+    /// <param name="checkType">Check stored per block: <see cref="CheckTypeCrc32"/> or <see cref="CheckTypeCrc64"/>; any other value is encoded as CRC-32.
+    /// <para>逐块存储的校验类型：<see cref="CheckTypeCrc32"/> 或 <see cref="CheckTypeCrc64"/>；其他取值按 CRC-32 编码。</para></param>
+    /// <param name="maxDegreeOfParallelism">Worker thread count for the encoder, or <see langword="null"/> and <c>1</c> for one thread.
+    /// <para>编码器的工作线程数；<see langword="null"/> 与 <c>1</c> 都表示单线程。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is <see langword="null"/>.
     /// <para><paramref name="input"/> 或 <paramref name="output"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="CompressionException">Reading, encoding, creating or spooling the temporary file, moving the in-place payload, or writing the container failed. An in-place destination is truncated back to its starting length before the failure is reported when the stream supports it.
-    /// <para>读取、编码、临时文件的创建或暂存写入、就地移动载荷或容器写出失败。就地写出的目标在流支持时会于报告失败前截断回起始长度。</para></exception>
-    public static void Compress(Stream input, Stream output, uint dictionarySize = Lzma2Encoder.DefaultDictionarySize,
-        byte checkType = XzContainer.CheckTypeCrc32, int? maxDegreeOfParallelism = null)
+    /// <exception cref="CompressionException">The container writer failed, or writing to <paramref name="output"/> failed.
+    /// <para>容器写入失败，或写入 <paramref name="output"/> 失败。</para></exception>
+    public static void Compress(Stream input, Stream output, uint dictionarySize = DefaultDictionarySize,
+        byte checkType = CheckTypeCrc32, int? maxDegreeOfParallelism = null)
     {
         if (input == null)
         {
@@ -82,14 +109,8 @@ public static class XzCompressor
 
         try
         {
-            if (CanWriteInPlace(output))
-            {
-                CompressInPlace(input, output, dictionarySize, checkType, maxDegreeOfParallelism);
-            }
-            else
-            {
-                CompressSpooled(input, output, dictionarySize, checkType, maxDegreeOfParallelism);
-            }
+            using var encoder = new XZ.XzCompressStream(output, Options(dictionarySize, checkType, maxDegreeOfParallelism), leaveOpen: true);
+            ExactCopy.ToEnd(input, encoder);
         }
         catch (Exception ex)
         {
@@ -97,155 +118,20 @@ public static class XzCompressor
         }
     }
 
-    private static bool CanWriteInPlace(Stream output)
-    {
-        if (!output.CanRead || !output.CanSeek || !output.CanWrite)
-        {
-            return false;
-        }
-
-        try
-        {
-            return output.Position == output.Length;
-        }
-        catch (NotSupportedException)
-        {
-            return false;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
-
-    private static void CompressSpooled(Stream input, Stream output, uint dictionarySize, byte checkType,
-        int? maxDegreeOfParallelism)
-    {
-        using var lzma2 = new FileStream(ScratchFile.CreateScratchPath("uotan-xz"),
-            FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536,
-            FileOptions.DeleteOnClose | FileOptions.SequentialScan);
-
-        var crc64 = new XzCrc64();
-        var crc32 = new Crc32IeeeAccumulator();
-        void OnWindow(byte[] window, int offset, int count)
-        {
-            if (checkType == XzContainer.CheckTypeCrc64)
-            {
-                crc64.Append(new ReadOnlySpan<byte>(window, offset, count));
-            }
-            else
-            {
-                crc32.Append(new ReadOnlySpan<byte>(window, offset, count));
-            }
-        }
-
-        var total = Lzma2Encoder.Encode(input, lzma2, dictionarySize, maxDegreeOfParallelism, OnWindow);
-        var check = CreateCheck(checkType, crc64, crc32);
-        var compressedSize = lzma2.Length;
-        lzma2.Position = 0;
-        XzContainer.WriteContainer(output, lzma2, compressedSize, (ulong)total, check, dictionarySize, checkType);
-    }
-
-    private static void CompressInPlace(Stream input, Stream output, uint dictionarySize, byte checkType,
-        int? maxDegreeOfParallelism)
-    {
-        var start = output.Position;
-        try
-        {
-            var streamFlags = XzContainer.WriteStreamHeader(output, checkType);
-            Span<byte> reserved = stackalloc byte[XzContainer.MaximumBlockHeaderSize];
-            reserved.Clear();
-            output.Write(reserved);
-            var payloadStart = output.Position;
-
-            var crc64 = new XzCrc64();
-            var crc32 = new Crc32IeeeAccumulator();
-            void OnWindow(byte[] window, int offset, int count)
-            {
-                if (checkType == XzContainer.CheckTypeCrc64)
-                {
-                    crc64.Append(new ReadOnlySpan<byte>(window, offset, count));
-                }
-                else
-                {
-                    crc32.Append(new ReadOnlySpan<byte>(window, offset, count));
-                }
-            }
-
-            var total = Lzma2Encoder.Encode(input, output, dictionarySize, maxDegreeOfParallelism, OnWindow);
-            var payloadEnd = output.Position;
-            var compressedSize = payloadEnd - payloadStart;
-            var blockHeader = XzContainer.BuildBlockHeader(compressedSize, (ulong)total, dictionarySize);
-            if (blockHeader.Length != XzContainer.MaximumBlockHeaderSize)
-            {
-                throw new InvalidOperationException("The XZ block header did not fill its reserved size.");
-            }
-
-            output.Position = payloadStart - XzContainer.MaximumBlockHeaderSize;
-            output.Write(blockHeader, 0, blockHeader.Length);
-            output.Position = payloadEnd;
-            XzContainer.WriteContainerTail(output, compressedSize, blockHeader.Length, (ulong)total,
-                CreateCheck(checkType, crc64, crc32), streamFlags);
-        }
-        catch
-        {
-            TryRewind(output, start);
-            throw;
-        }
-    }
-
-    private static byte[] CreateCheck(byte checkType, XzCrc64 crc64, Crc32IeeeAccumulator crc32)
-    {
-        if (checkType == XzContainer.CheckTypeCrc64)
-        {
-            var crc = crc64.GetCurrentHashAsUInt64();
-            var check = new byte[8];
-            for (var i = 0; i < 8; i++)
-            {
-                check[i] = (byte)((crc >> (8 * i)) & 0xFF);
-            }
-
-            return check;
-        }
-
-        var crc32Value = crc32.GetCurrentHash();
-        var check32 = new byte[4];
-        for (var i = 0; i < 4; i++)
-        {
-            check32[i] = (byte)((crc32Value >> (8 * i)) & 0xFF);
-        }
-
-        return check32;
-    }
-
-    private static void TryRewind(Stream output, long start)
-    {
-        try
-        {
-            output.SetLength(start);
-            output.Position = start;
-        }
-        catch (Exception)
-        {
-        }
-    }
-
     /// <summary>XZ decompression.<para>XZ 解压。</para></summary>
-    /// <param name="data">Complete <c>.xz</c> stream, treated as untrusted input; the whole expansion is buffered in memory with no output cap.
-    /// <para>完整的 <c>.xz</c> 流，按不可信输入处理；解压结果整体驻留内存且没有上限。</para></param>
-    /// <returns>The decoded bytes of every block in the container.<para>容器中所有块解码后的字节。</para></returns>
+    /// <param name="data">
+    /// Complete <c>.xz</c> stream treated as untrusted input: the whole decoded result is held in memory and is not capped.
+    /// <para>完整的 <c>.xz</c> 流，按不可信输入处理：解码结果整体驻留内存且没有上限。</para></param>
+    /// <returns>The decoded bytes of the container.<para>容器解码后的字节。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
     /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="CompressionException">The container is malformed or truncated, a stored CRC does not match, the filter or check type is unsupported, or any other read or decode failure occurred; the original error is kept as <see cref="Exception.InnerException"/>.
-    /// <para>容器非法或被截断、存储的 CRC 不匹配、过滤器或校验类型不受支持，或发生其他读取/解码失败；原始异常保留在 <see cref="Exception.InnerException"/> 中。</para></exception>
+    /// <exception cref="CompressionException">The container is malformed or truncated, a stored check does not match, the filter or check type is unsupported, or any other read or decode failure occurred; the original error is kept as <see cref="Exception.InnerException"/>.
+    /// <para>容器非法或被截断、存储的校验不匹配、过滤器或校验类型不受支持，或发生其他读取/解码失败；原始异常保留在 <see cref="Exception.InnerException"/> 中。</para></exception>
     public static byte[] Decompress(byte[] data)
     {
         try
         {
-            using var input = new MemoryStream(data);
-            using var output = new MemoryStream();
-            Decompress(input, output);
-            return output.ToArray();
+            return XZ.XzCompressor.Decompress(data);
         }
         catch (Exception ex)
         {
@@ -253,16 +139,19 @@ public static class XzCompressor
         }
     }
 
-    /// <summary>Streaming XZ decompression: the underlying XZStream is inherently streaming, so large inputs are piped without full buffering.
-    /// <para>流式 XZ 解压：底层 XZStream 本身是流式的，无需整块缓冲，适合大输入。</para></summary>
-    /// <param name="input">Readable <c>.xz</c> payload positioned at its magic; only the bytes the container consumes are read and the stream is not closed.
-    /// <para>定位在魔数处的可读 <c>.xz</c> 数据；只读取容器消费的字节，不会关闭该流。</para></param>
-    /// <param name="output">Writable destination fed as blocks decode, with no cap on the total size and no closing; a failure partway leaves the bytes already written.
+    /// <summary>Streaming XZ decompression: blocks are decoded and forwarded as they are read, so a large container is
+    /// never held in memory as one array.
+    /// <para>流式 XZ 解压：逐块解码并转发，大体积容器不会被整体驻留为单个数组。</para></summary>
+    /// <param name="input">Readable <c>.xz</c> payload positioned at its magic; it is not closed by this call, and a reader
+    /// that ends exactly at the container boundary is accepted.
+    /// <para>定位在魔数处的可读 <c>.xz</c> 数据；本调用不会关闭它，恰好停在容器边界结束的读取器同样被接受。</para></param>
+    /// <param name="output">Writable destination fed as blocks decode, with no cap on the total size and no closing; a failure
+    /// partway leaves the bytes already written.
     /// <para>随块解码即写入的写入目标，总大小不设上限、不会被本调用关闭；中途失败时已写字节会保留。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is <see langword="null"/>.
     /// <para><paramref name="input"/> 或 <paramref name="output"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="CompressionException">The container is malformed or truncated, a stored CRC does not match, the filter or check type is unsupported, or writing to <paramref name="output"/> failed.
-    /// <para>容器非法或被截断、存储的 CRC 不匹配、过滤器或校验类型不受支持，或写入 <paramref name="output"/> 失败。</para></exception>
+    /// <exception cref="CompressionException">The container is malformed or truncated, a stored check does not match, the filter or check type is unsupported, or writing to <paramref name="output"/> failed.
+    /// <para>容器非法或被截断、存储的校验不匹配、过滤器或校验类型不受支持，或写入 <paramref name="output"/> 失败。</para></exception>
     public static void Decompress(Stream input, Stream output)
     {
         if (input == null)
@@ -277,8 +166,8 @@ public static class XzCompressor
 
         try
         {
-            using var xzStream = new XzDecoderStream(input, leaveOpen: true);
-            ExactCopy.ToEnd(xzStream, output);
+            using var decoder = new XZ.XzDecompressStream(input, leaveOpen: true);
+            ExactCopy.ToEnd(decoder, output);
         }
         catch (Exception ex)
         {
@@ -292,10 +181,10 @@ public static class XzCompressor
     /// </summary>
     /// <param name="input">Readable <c>.xz</c> payload positioned at its magic; the reader takes the stream header, the blocks and the index as it goes.
     /// <para>定位在魔数处的可读 <c>.xz</c> 数据；读取器按需取得流头、数据块与索引。</para></param>
-    /// <returns>A readable stream of decoded bytes that verifies the stored CRC as the container ends and leaves <paramref name="input"/> open when disposed.
-    /// <para>解码字节的可读流，在容器末尾校验存储的 CRC，释放时不关闭 <paramref name="input"/>。</para></returns>
+    /// <returns>A readable stream of decoded bytes that verifies the stored check as the container ends and leaves <paramref name="input"/> open when disposed.
+    /// <para>解码字节的可读流，在容器末尾校验存储的校验值，释放时不关闭 <paramref name="input"/>。</para></returns>
     internal static Stream CreateDecompressionStream(Stream input)
-        => new XzDecoderStream(input, leaveOpen: true);
+        => new XZ.XzDecompressStream(input, leaveOpen: true);
 
     /// <summary>
     /// Detects whether the data is in XZ format (magic FD 37 7A 58 5A 00).
@@ -315,4 +204,34 @@ public static class XzCompressor
                data[0] == 0xFD && data[1] == 0x37 && data[2] == 0x7A &&
                data[3] == 0x58 && data[4] == 0x5A && data[5] == 0x00;
     }
+
+    /// <summary>
+    /// Builds the container options from the codec arguments, clamping the dictionary to the range the container
+    /// implementation accepts and collapsing no-preference and one worker to a single thread.
+    /// <para>按编解码参数构建容器选项，把字典夹到容器实现接受的区间，并把「无偏好」与单工作者统一为单线程。</para>
+    /// </summary>
+    /// <param name="dictionarySize">Requested dictionary window in bytes. <para>请求的字典窗口字节数。</para></param>
+    /// <param name="checkType">Requested check identifier. <para>请求的校验类型标识。</para></param>
+    /// <param name="maxDegreeOfParallelism">Requested worker count. <para>请求的工作线程数。</para></param>
+    /// <returns>Options the container implementation accepts. <para>容器实现接受的选项。</para></returns>
+    private static XZ.XzCompressOptions Options(uint dictionarySize, byte checkType, int? maxDegreeOfParallelism)
+        => new()
+        {
+            Preset = Preset,
+            DictionarySize = (int)Math.Clamp(dictionarySize, MinimumDictionarySize, MaximumDictionarySize),
+            CheckType = ToCheckType(checkType),
+            Threads = maxDegreeOfParallelism is > 1 ? maxDegreeOfParallelism.Value : 1,
+        };
+
+    /// <summary>
+    /// Maps a stored check identifier to the container check type. Only <see cref="CheckTypeCrc32"/> and
+    /// <see cref="CheckTypeCrc64"/> are distinguishable here; any other identifier is written as CRC-32, which keeps a
+    /// stream decodable instead of declaring a check this codec cannot compute.
+    /// <para>把存储的校验标识映射到容器校验类型。此处只能区分 <see cref="CheckTypeCrc32"/> 与 <see cref="CheckTypeCrc64"/>；
+    /// 其他标识按 CRC-32 写出，使流仍可解码，而不是声明一个本编解码器算不出的校验。</para>
+    /// </summary>
+    /// <param name="checkType">Stored check identifier. <para>存储的校验标识。</para></param>
+    /// <returns>The container check type to compute. <para>要计算的容器校验类型。</para></returns>
+    private static XZ.XzCheckType ToCheckType(byte checkType)
+        => checkType == CheckTypeCrc64 ? XZ.XzCheckType.Crc64 : XZ.XzCheckType.Crc32;
 }

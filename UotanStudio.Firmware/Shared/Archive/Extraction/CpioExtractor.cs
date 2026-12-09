@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
 using UotanStudio.Core;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Internal;
 using UotanStudio.Firmware.Shared.Archive.Models;
 

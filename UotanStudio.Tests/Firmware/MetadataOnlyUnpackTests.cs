@@ -2,7 +2,6 @@ using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Dz;
-using UotanStudio.Firmware.Shared.Archive;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

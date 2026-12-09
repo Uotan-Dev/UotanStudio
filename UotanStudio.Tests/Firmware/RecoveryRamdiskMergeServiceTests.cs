@@ -5,7 +5,6 @@ using UotanStudio.Firmware.Formats.BootImage.Models;
 using UotanStudio.Firmware.Formats.BootImage.Parser;
 using UotanStudio.Firmware.Formats.BootWorkflow;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

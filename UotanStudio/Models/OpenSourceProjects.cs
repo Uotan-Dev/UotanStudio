@@ -235,14 +235,14 @@ public static class OpenSourceProjects
         },
         new OpenSourceProject
         {
-            Name = "K4os.Compression.LZ4",
-            DescriptionKey = "About_Project_K4osCompressionLz4",
-            RepositoryUrl = "https://github.com/MiloszKrajewski/K4os.Compression.LZ4",
-            LicenseName = "MIT / BSD-2-Clause (liblz4)",
-            LicenseUrl = "https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/master/LICENSE",
-            AuthorName = "Milosz Krajewski / Yann Collet",
-            AuthorGitHubUrl = "https://github.com/MiloszKrajewski",
-            AuthorAvatarUrl = "https://github.com/MiloszKrajewski.png"
+            Name = "LZ4.Managed",
+            DescriptionKey = "About_Project_Lz4Managed",
+            RepositoryUrl = "https://github.com/azhmur/lz4managed",
+            LicenseName = "BSD-2-Clause AND BSD-3-Clause",
+            LicenseUrl = "https://www.nuget.org/packages/LZ4.Managed/1.11.2.1/license",
+            AuthorName = "Anatoly Zhmur",
+            AuthorGitHubUrl = "https://github.com/azhmur",
+            AuthorAvatarUrl = "https://github.com/azhmur.png"
         },
         new OpenSourceProject
         {

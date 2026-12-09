@@ -9,7 +9,6 @@ using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Dz;
 using UotanStudio.Firmware.Formats.Nb0;
 using UotanStudio.Firmware.Formats.UpdateApp;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 

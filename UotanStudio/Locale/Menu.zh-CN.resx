@@ -925,8 +925,8 @@
   <data name="About_Project_SharpCompress" xml:space="preserve">
     <value>压缩/归档库（zip 等格式读写；含 7-Zip/xz/bzip2/zlib/unRAR 等第三方代码）</value>
   </data>
-  <data name="About_Project_K4osCompressionLz4" xml:space="preserve">
-    <value>LZ4 压缩库；托管层 MIT，内嵌 liblz4（BSD-2-Clause，Yann Collet）</value>
+  <data name="About_Project_Lz4Managed" xml:space="preserve">
+    <value>LZ4 1.11 的纯托管 C# 移植，支持块与帧格式、快速与高压缩、流和字典</value>
   </data>
   <data name="About_Project_LzmaSdk" xml:space="preserve">
     <value>LZMA/LZMA2 解压；NuGet 包装层 MIT，内含 7-Zip LZMA SDK（公有领域）</value>

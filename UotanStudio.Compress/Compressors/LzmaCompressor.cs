@@ -1,12 +1,11 @@
-using SevenZip;
-using SevenZip.Compression.LZMA;
+using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Internal;
 
 namespace UotanStudio.Compress.Compressors;
 
 /// <summary>
-/// LZMA-alone codec built on the LZMA-SDK: a five-byte coder-properties header, an eight-byte little-endian uncompressed size, then the encoded stream.
-/// <para>基于 LZMA-SDK 的 LZMA-alone 编解码器：五字节编码器属性头、八字节小端未压缩大小，随后是编码流。</para>
+/// LZMA-alone codec built on the Altemiq managed codec: a five-byte coder-properties header, an eight-byte little-endian uncompressed size, then the encoded stream.
+/// <para>基于 Altemiq 托管编解码器的 LZMA-alone 编解码器：五字节编码器属性头、八字节小端未压缩大小，随后是编码流。</para>
 /// </summary>
 public static class LzmaCompressor
 {
@@ -98,7 +97,7 @@ public static class LzmaCompressor
             throw new ArgumentNullException(nameof(data));
         }
 
-        var encoder = CoderCache<DefaultEncoderProfile, Encoder>.Rent();
+        var encoder = CoderCache<DefaultEncoderProfile, LzmaEncoder>.Rent();
         try
         {
             using var input = new MemoryStream(data);
@@ -112,7 +111,7 @@ public static class LzmaCompressor
                 output.WriteByte((byte)(dataSize >> (8 * i)));
             }
 
-            encoder.Code(input, output, data.Length, -1, null);
+            encoder.Code(input, output, data.Length, -1);
             return output.Buffer.AsSpan(0, output.WrittenLength).ToArray();
         }
         catch (Exception ex)
@@ -121,11 +120,11 @@ public static class LzmaCompressor
         }
         finally
         {
-            CoderCache<DefaultEncoderProfile, Encoder>.Return(encoder);
+            CoderCache<DefaultEncoderProfile, LzmaEncoder>.Return(encoder);
         }
     }
 
-    /// <summary>Streaming LZMA compression: the LZMA-SDK encoder consumes the input stream directly without full buffering, suitable for large inputs.
+    /// <summary>Streaming LZMA compression: the managed encoder consumes the input stream directly without full buffering, suitable for large inputs.
     /// <para>流式 LZMA 压缩：LZMA-SDK 编码器直接消费输入流，无需整块缓冲，适合大输入。</para></summary>
     /// <param name="input">Readable source starting at the bytes to encode; the header size field records <c>Length - Position</c> for a seekable stream and <c>-1</c> otherwise. Ownership stays with the caller.
     /// <para>从待编码字节开始的可读源流；可定位流的头部大小字段记录 <c>Length - Position</c>，否则写入 <c>-1</c>。所有权归调用方。</para></param>
@@ -149,12 +148,15 @@ public static class LzmaCompressor
 
         try
         {
-            var encoder = CoderCache<ExplicitEncoderProfile, Encoder>.Rent();
+            var encoder = CoderCache<ExplicitEncoderProfile, LzmaEncoder>.Rent();
             try
             {
-                encoder.SetCoderProperties(
-                    [CoderPropID.DictionarySize, CoderPropID.PosStateBits, CoderPropID.LitPosBits, CoderPropID.LitContextBits, CoderPropID.EndMarker],
-                    [(int)EncoderDefaultDictionarySize, 2, 0, 3, true]);
+                encoder.Configure(
+                    dictionarySize: (int)EncoderDefaultDictionarySize,
+                    posStateBits: 2,
+                    litPosBits: 0,
+                    litContextBits: 3,
+                    endMarker: true);
 
                 encoder.WriteCoderProperties(output);
 
@@ -166,11 +168,11 @@ public static class LzmaCompressor
                 }
 
 
-                encoder.Code(input, output, -1, -1, null);
+                encoder.Code(input, output, -1, -1);
             }
             finally
             {
-                CoderCache<ExplicitEncoderProfile, Encoder>.Return(encoder);
+                CoderCache<ExplicitEncoderProfile, LzmaEncoder>.Return(encoder);
             }
         }
         catch (CompressionException)
@@ -215,7 +217,7 @@ public static class LzmaCompressor
         }
     }
 
-    /// <summary>Streaming LZMA decompression: the LZMA-SDK decoder consumes streams directly, so large inputs are piped without full buffering.
+    /// <summary>Streaming LZMA decompression: the managed decoder consumes streams directly, so large inputs are piped without full buffering.
     /// <para>流式 LZMA 解压：LZMA-SDK 解码器本身接受流，无需整块缓冲，适合大输入。</para></summary>
     /// <param name="input">Readable payload positioned at its first properties byte; thirteen header bytes are consumed up front and the decoder then reads only as far as the declared size or the end marker requires. The stream is not closed.
     /// <para>定位在首个属性字节处的可读数据；先消费 13 字节的头，随后解码器只读到声明大小或结束标记为止，不会关闭该流。</para></param>
@@ -239,7 +241,7 @@ public static class LzmaCompressor
 
         try
         {
-            var decoder = CoderCache<DecoderProfile, Decoder>.Rent();
+            var decoder = CoderCache<DecoderProfile, LzmaDecoder>.Rent();
             try
             {
                 var properties = new byte[5];
@@ -248,7 +250,7 @@ public static class LzmaCompressor
                     throw new CompressionException(CompressErrorCodes.HeaderInvalid, "LZMA data is invalid: the properties byte is missing.");
                 }
 
-                decoder.SetDecoderProperties(properties);
+                decoder.SetProperties(properties);
 
                 var fileSizeBytes = new byte[8];
                 if (ReadExactly(input, fileSizeBytes, 8) != 8)
@@ -262,11 +264,11 @@ public static class LzmaCompressor
                     fileSize |= (long)fileSizeBytes[i] << (8 * i);
                 }
 
-                decoder.Code(input, output, -1, fileSize, null);
+                decoder.Code(input, output, -1, fileSize);
             }
             finally
             {
-                CoderCache<DecoderProfile, Decoder>.Return(decoder);
+                CoderCache<DecoderProfile, LzmaDecoder>.Return(decoder);
             }
         }
         catch (CompressionException)

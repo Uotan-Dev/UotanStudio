@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using K4os.Compression.LZ4;
+using LZ4.Managed;
 using UotanStudio.Core;
 using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Squashfs;
@@ -57,7 +57,7 @@ public class SquashfsTests
     }
 
     [Fact]
-    public void Extract_Lz4CompressedDataBlock_DecodesThroughK4os()
+    public void Extract_Lz4CompressedDataBlock_DecodesThroughLz4BlockCodec()
     {
         var fixture = BuildImage(compressionId: 5, lz4FirstDataBlock: true);
         using var ms = new MemoryStream(fixture.Image);
@@ -201,8 +201,8 @@ public class SquashfsTests
         uint firstWord;
         if (lz4FirstDataBlock)
         {
-            var destination = new byte[LZ4Codec.MaximumOutputSize(firstPlain.Length)];
-            var written = LZ4Codec.Encode(firstPlain, 0, firstPlain.Length, destination, 0, destination.Length, LZ4Level.L00_FAST);
+            var destination = new byte[LZ4Codec.CompressBound(firstPlain.Length)];
+            var written = LZ4Codec.Compress(firstPlain, destination);
             firstEncoded = destination.AsSpan(0, written).ToArray();
             firstWord = (uint)written;
         }

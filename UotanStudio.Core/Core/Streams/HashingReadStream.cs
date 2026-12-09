@@ -14,6 +14,12 @@ public sealed class HashingReadStream : Stream
     private readonly Stream _inner;
     private readonly bool _leaveOpen;
     private readonly DigestAccumulator _hash = Sha256.CreateAccumulator();
+
+    /// <summary>Maximum read request sent to the inner stream, keeping a codec's large decode buffer from turning
+    /// into an equally large request on the firmware payload reader.
+    /// <para>发给底层流的最大读取请求，避免编解码器的大解码缓冲变成固件 Payload 读取器上的同等大请求。</para></summary>
+    private const int MaximumReadRequest = 128 * 1024;
+
     private long _bytesRead;
     private bool _disposed;
 
@@ -99,7 +105,7 @@ public sealed class HashingReadStream : Stream
     /// <para>底层流返回并入摘要的字节数；流结束时为 <c>0</c>。</para></returns>
     public override int Read(byte[] buffer, int offset, int count)
     {
-        var read = _inner.Read(buffer, offset, count);
+        var read = _inner.Read(buffer, offset, Math.Min(count, MaximumReadRequest));
         if (read > 0)
         {
             _hash.Append(buffer.AsSpan(offset, read));
@@ -119,7 +125,7 @@ public sealed class HashingReadStream : Stream
     /// end of stream. <para>底层流返回并入摘要的字节数；流结束时为 <c>0</c>。</para></returns>
     public override int Read(Span<byte> buffer)
     {
-        var read = _inner.Read(buffer);
+        var read = _inner.Read(buffer[..Math.Min(buffer.Length, MaximumReadRequest)]);
         if (read > 0)
         {
             _hash.Append(buffer[..read]);
@@ -141,7 +147,7 @@ public sealed class HashingReadStream : Stream
     /// <para>任务结果为写入 <paramref name="buffer"/> 起始处的字节数；<c>0</c> 表示底层流已结束，不会向摘要追加内容。</para></returns>
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        var read = await _inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        var read = await _inner.ReadAsync(buffer[..Math.Min(buffer.Length, MaximumReadRequest)], cancellationToken).ConfigureAwait(false);
         if (read > 0)
         {
             _hash.Append(buffer[..read].Span);

@@ -49,9 +49,10 @@ public sealed class CodecAuthorityGuardTests
     {
         var offenders = Scan(
             line => line.Contains("using ZstdSharp", StringComparison.Ordinal)
-                || line.Contains("using K4os.", StringComparison.Ordinal)
+                || line.Contains("using LZ4.Managed", StringComparison.Ordinal)
                 || line.Contains("using SharpCompress", StringComparison.Ordinal)
-                || line.Contains("using SevenZip", StringComparison.Ordinal),
+                || line.Contains("using Altemiq", StringComparison.Ordinal)
+                || line.Contains("using LzmaNet", StringComparison.Ordinal),
             RetainedCodecLibraryImports,
             CodecLibraryDirectory);
 

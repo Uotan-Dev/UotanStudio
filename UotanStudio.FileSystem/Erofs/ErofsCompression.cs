@@ -4,10 +4,11 @@ using System.IO.Compression;
 using System.Numerics;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Codecs.Lz4;
-using UotanStudio.Compress.Codecs.Lzma;
 using UotanStudio.Compress.Codecs.Zstd;
 using UotanStudio.Diagnostics;
 using UotanStudio.FileSystem.Erofs.Models;
+using ErofsLzmaDecoder = UotanStudio.Compress.Codecs.Lzma.LzmaDecoder;
+using ErofsLzmaEncoder = UotanStudio.Compress.Codecs.Lzma.LzmaEncoder;
 
 namespace UotanStudio.FileSystem.Erofs;
 
@@ -703,7 +704,7 @@ internal static class ErofsCompression
         }
 
         var dictionarySize = ResolveLzmaDictionarySize(sourceLength, dictSize);
-        var encoder = context is null ? new LzmaEncoder() : context.RentLzma(compressionLevel, dictionarySize);
+        var encoder = context is null ? new ErofsLzmaEncoder() : context.RentLzma(compressionLevel, dictionarySize);
         if (context is null)
         {
             ConfigureLzmaEncoder(encoder, compressionLevel, dictionarySize);
@@ -760,7 +761,7 @@ internal static class ErofsCompression
     /// <para>选择 LZMA 算法与 fast-bytes 数量的等级。</para></param>
     /// <param name="dictionarySize">Dictionary size in bytes already capped to the frame length.
     /// <para>已按帧长封顶的字典字节数。</para></param>
-    internal static void ConfigureLzmaEncoder(LzmaEncoder encoder, int compressionLevel, int dictionarySize)
+    internal static void ConfigureLzmaEncoder(ErofsLzmaEncoder encoder, int compressionLevel, int dictionarySize)
         => encoder.Configure(
             dictionarySize: dictionarySize,
             posStateBits: LzmaPosStateBits,
@@ -812,7 +813,7 @@ internal static class ErofsCompression
         properties[0] = propertyByte;
         BinaryPrimitives.WriteUInt32LittleEndian(properties.AsSpan(1), (uint)dictionarySize);
 
-        var decoder = context?.LzmaDecoder ?? new LzmaDecoder();
+        var decoder = context?.LzmaDecoder ?? new ErofsLzmaDecoder();
         decoder.SetProperties(properties);
 
         using var input = new MicroLzmaInputStream(source, sourceIndex, sourceLength);
@@ -1187,10 +1188,10 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// Read-only stream presenting one EROFS MicroLZMA frame to <see cref="LzmaDecoder"/> without copying it: the
+    /// Read-only stream presenting one EROFS MicroLZMA frame to <see cref="ErofsLzmaDecoder"/> without copying it: the
     /// stream yields the synthetic leading zero byte the LZMA range coder expects, then the frame bytes after
     /// the property byte, exactly the sequence a rented copy would expose.
-    /// <para>向 <see cref="LzmaDecoder"/> 呈现单个 EROFS MicroLZMA 帧而不复制它的只读流：先产出 LZMA 区间编码器
+    /// <para>向 <see cref="ErofsLzmaDecoder"/> 呈现单个 EROFS MicroLZMA 帧而不复制它的只读流：先产出 LZMA 区间编码器
     /// 期望的前导零字节，随后是属性字节之后的帧字节，与租借缓冲复制出的序列完全一致。</para>
     /// </summary>
     private sealed class MicroLzmaInputStream(byte[] source, int sourceIndex, int length) : Stream

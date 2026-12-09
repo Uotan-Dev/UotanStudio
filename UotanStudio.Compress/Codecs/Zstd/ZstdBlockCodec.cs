@@ -26,11 +26,8 @@ namespace UotanStudio.Compress.Codecs.Zstd;
 /// </remarks>
 public static class ZstdBlockCodec
 {
-    private const int MinimumLevel = -5;
-    private const int MaximumLevel = 22;
-    private const int DefaultLevel = 3;
+    private const int DefaultLevel = ZstdLimits.DefaultLevel;
     private const int SmallSourceThreshold = 128 << 10;
-    private const int MinimumWindowLog = 10;
     private const int UnknownSizeInitialBytes = 64 << 10;
 
     /// <summary>
@@ -83,10 +80,8 @@ public static class ZstdBlockCodec
             return 0;
         }
 
-        var clamped = Math.Clamp(level, MinimumLevel, MaximumLevel);
-        var windowLog2 = windowLog >= MinimumWindowLog
-            ? windowLog
-            : ZstandardCompressionOptions.DefaultWindowLog2;
+        var clamped = ZstdLimits.ClampLevel(level);
+        var windowLog2 = ZstdLimits.ResolveWindowLog(windowLog);
         var encoder = CompressorCache.Rent(clamped, windowLog2);
         try
         {
