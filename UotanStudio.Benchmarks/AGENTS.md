@@ -39,4 +39,4 @@ dotnet run -c Release --project UotanStudio.Benchmarks -- --profile --workload e
 - `Firmware/ErofsBenchmarkCorpus.cs` 在 `%TEMP%` 生成确定性混合语料（文本/结构化/随机/单个大文件/符号链接/硬链接，约 44 MiB），基准结束或失败退出时删除。
 - `Firmware/ErofsFillPlannerBenchmarks.cs` 覆盖 LZ4 4K 全索引、LZ4HC 4K/64K 与 Zstd 构建；`Firmware/ErofsExtractionThroughputBenchmarks.cs` 覆盖 `ErofsParser.ExtractToDirectory`（1/8 worker）与 `ErofsFormatHandler.UnpackAsync`。
 - 运行：`dotnet run -c Release --project UotanStudio.Benchmarks -- --filter '*ErofsBuildFillBenchmarks*'`；提取与处理器类替换过滤器即可。
-- 44.51 MiB 实测基线、`fsck.erofs -p`/`--extract` 与 GKI 5.10/6.1/6.6 语义门见 [../tools/gki-fs-lab/EROFS-PERFORMANCE-GATE.md](../tools/gki-fs-lab/EROFS-PERFORMANCE-GATE.md)；基准数字不能替代该门。
+- 44.51 MiB 实测基线只作性能参考；基准数字不能替代定向正确性测试与真实镜像验证。仓库内的 GKI 内核语义门已移除，如需内核侧验收须在仓库外单独搭建并标注边界。
