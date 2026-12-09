@@ -10,10 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Google.Protobuf" />
     <PackageReference Include="Sdcb.SimdCodecs" />
-    <PackageReference Include="Sdcb.SimdCodecs.Bmp" />
-    <PackageReference Include="Sdcb.SimdCodecs.Png" />
-    <PackageReference Include="Sdcb.SimdCodecs.Jpeg" />
-    <PackageReference Include="Sdcb.SimdCodecs.Abstractions" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="ZLinq" />
