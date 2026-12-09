@@ -13,9 +13,9 @@ namespace UotanStudio.Compress.Codecs.Lz4;
 /// nothing never reaches disk, while the F2FS and SquashFS readers reject only a negative count and treat a short but
 /// valid decode as recoverable data whose length they still have to read. Folding both cases into a single
 /// <see langword="false"/> would throw that length away, so the negative-return contract is preserved deliberately.</para>
-/// <para>This is not <see cref="Lz4DestinationCodec"/>. That codec is a managed liblz4 port with its own match
-/// selection and destination-size limits, only the EROFS paths consume it, and it emits different bytes from the
-/// standard block encoder for the same input; a format must keep using the codec its clusters were written with.</para>
+/// <para>The encoder is the single LZ4 implementation this repository ships. The former vendored liblz4 port with its
+/// destination-size limits is gone, so there is no second codec whose bytes a format could have been written with;
+/// every caller now shares these spans.</para>
 /// <para>Lengths and capacities are assumed already bounded by the format reader that calls in — this class adds no
 /// ceiling of its own, it only forwards spans, so oversized or negative lengths are the caller's check.</para>
 /// </remarks>
@@ -62,6 +62,68 @@ public static class Lz4BlockCodec
         return level < (int)Lz4BlockLevel.High
             ? LZ4Codec.Compress(source, destination, acceleration: 1)
             : LZ4Codec.CompressHC(source, destination, level);
+    }
+
+    /// <summary>
+    /// Compresses one frameless LZ4 block with the single-pass searcher at a caller-chosen acceleration, and
+    /// reports a block that does not fit as zero instead of truncating it.
+    /// <para>以调用方指定的加速倍率用单遍搜索压缩单个无帧 LZ4 块；放不下的块报零而不是被截断。</para>
+    /// </summary>
+    /// <param name="source">Block payload to compress; overlapping <paramref name="source"/> and
+    /// <paramref name="destination"/> is not supported and must be staged by the caller.
+    /// <para>待压缩的块载荷；不支持 <paramref name="source"/> 与 <paramref name="destination"/> 重叠，需由调用方分阶段缓冲。</para></param>
+    /// <param name="destination">Destination span; no byte is written beyond its length.
+    /// <para>目标 span；不会写入超出其长度的位置。</para></param>
+    /// <param name="acceleration">Searcher stride, where <c>1</c> is the densest block and each step up trades
+    /// ratio for speed. Values below one select the codec default.
+    /// <para>搜索步长，<c>1</c> 产出最密的块，每提高一档以压缩率换速度。小于 1 的值使用编解码器默认值。</para></param>
+    /// <returns>Number of bytes written into <paramref name="destination"/>, zero when the source is empty or when
+    /// the encoded block does not fit the destination. <para>写入 <paramref name="destination"/> 的字节数；源为空或编码块放不进
+    /// 目标时为零。</para></returns>
+    /// <remarks>
+    /// The zero return is the same predicate the high-compression overload reports, so a caller that treats a
+    /// non-positive count as "did not fit" keeps working across both searchers. It is deliberately not the
+    /// destination-filling behaviour of the liblz4 <c>fillOutput</c> mode, which emits a truncated but decodable
+    /// prefix and reports the span it consumed; a caller that needs that shape has to pick its own span instead.
+    /// <para>返回零与高压缩重载的判定一致，因此把非正值视为「放不下」的调用方在两种搜索之间都能继续工作。它刻意不是
+    /// liblz4 <c>fillOutput</c> 模式的行为——后者发出可解码的截断前缀并报告其装下的跨度；需要该形态的调用方必须自行
+    /// 选定跨度。</para>
+    /// </remarks>
+    public static int EncodeFast(ReadOnlySpan<byte> source, Span<byte> destination, int acceleration)
+    {
+        if (source.IsEmpty)
+        {
+            return 0;
+        }
+
+        return LZ4Codec.Compress(source, destination, acceleration);
+    }
+
+    /// <summary>
+    /// Compresses one frameless LZ4 block with the high-complexity searcher and reports a block that does not fit
+    /// as zero instead of truncating it.
+    /// <para>以高复杂度搜索压缩单个无帧 LZ4 块；放不下的块报零而不是被截断。</para>
+    /// </summary>
+    /// <param name="source">Block payload to compress; overlapping spans are not supported.
+    /// <para>待压缩的块载荷；不支持重叠的 span。</para></param>
+    /// <param name="destination">Destination span; no byte is written beyond its length.
+    /// <para>目标 span；不会写入超出其长度的位置。</para></param>
+    /// <param name="level">Compression level on the high-complexity scale, where <c>3</c>, <c>6</c> and <c>9</c> are
+    /// the hash-chain anchors and <c>10</c> to <c>12</c> select the optimal parser. Levels below two select the
+    /// codec default and values above twelve are capped, matching the block encoder's own contract.
+    /// <para>高复杂度尺度的压缩级别：<c>3</c>、<c>6</c>、<c>9</c> 为哈希链锚点，<c>10</c> 到 <c>12</c> 选择最优解析器。
+    /// 小于 2 的值使用编解码器默认值，大于 12 的值被截断，与块编码器自身的契约一致。</para></param>
+    /// <returns>Number of bytes written into <paramref name="destination"/>, zero when the source is empty or when
+    /// the encoded block does not fit the destination. <para>写入 <paramref name="destination"/> 的字节数；源为空或编码块放不进
+    /// 目标时为零。</para></returns>
+    public static int EncodeHigh(ReadOnlySpan<byte> source, Span<byte> destination, int level)
+    {
+        if (source.IsEmpty)
+        {
+            return 0;
+        }
+
+        return LZ4Codec.CompressHC(source, destination, level);
     }
 
     /// <summary>

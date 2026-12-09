@@ -7,19 +7,19 @@ using ErofsLzmaEncoder = UotanStudio.Compress.Codecs.Lzma.LzmaEncoder;
 namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
-/// The reusable encoder state one planning worker keeps for the duration of one payload: the LZ4 native
-/// context rented from <see cref="ErofsLz4StatePool"/>, the ZSTD compressors of the level and window pairs
-/// the node set uses, and one MicroLZMA encoder together with the buffer it encodes into. A planner probe
-/// asks for the backend its node's algorithm needs, and each backend is created at most once per payload
-/// instead of once per probe. LZ4 and ZSTD receive their full parameter set before each encode, and the
-/// MicroLZMA coder properties are applied whenever the level and frame-capped dictionary change, so a reused
-/// context emits exactly the bytes a freshly constructed one emits. Buffers and encoders whose retained
-/// working set grew past the configured limits are released instead of recycled.
-/// <para>规划工作者在一份负载期间保留的可复用编码器状态：从 <see cref="ErofsLz4StatePool"/> 借用的 LZ4 原生上下文、
-/// 节点所用（级别，窗口对数）组合对应的 ZSTD 压缩器，以及一个 MicroLZMA 编码器与其编码缓冲。规划探测按节点算法
-/// 取用对应后端，每个后端每份负载最多创建一次，而不是每次探测创建一次。LZ4 与 ZSTD 在每次编码前都会收到完整参数集，
-/// MicroLZMA 编码属性在等级与按帧长封顶的字典变化时应用，因此复用上下文输出的字节与新构造的上下文完全一致；
-/// 保留工作集超过既定上限的缓冲与编码器会被释放而不是回收。</para>
+/// The reusable encoder state one planning worker keeps for the duration of one payload: the ZSTD compressors
+/// of the level and window pairs the node set uses, and one MicroLZMA encoder together with the buffer it
+/// encodes into. A planner probe asks for the backend its node's algorithm needs, and each backend is created
+/// at most once per payload instead of once per probe. ZSTD receives its full parameter set before each
+/// encode, and the MicroLZMA coder properties are applied whenever the level and frame-capped dictionary
+/// change, so a reused context emits exactly the bytes a freshly constructed one emits. Buffers and encoders
+/// whose retained working set grew past the configured limits are released instead of recycled. The LZ4 block
+/// encoder holds no reusable state of its own, so probes go straight to <c>Lz4BlockCodec</c>.
+/// <para>规划工作者在一份负载期间保留的可复用编码器状态：节点所用（级别，窗口对数）组合对应的 ZSTD 压缩器，以及
+/// 一个 MicroLZMA 编码器与其编码缓冲。规划探测按节点算法取用对应后端，每个后端每份负载最多创建一次，而不是每次探测
+/// 创建一次。ZSTD 在每次编码前都会收到完整参数集，MicroLZMA 编码属性在等级与按帧长封顶的字典变化时应用，因此复用
+/// 上下文输出的字节与新构造的上下文完全一致；保留工作集超过既定上限的缓冲与编码器会被释放而不是回收。LZ4 块编码器
+/// 自身不持有可复用状态，因此探测直接交给 <c>Lz4BlockCodec</c>。</para>
 /// </summary>
 internal sealed class ErofsEncoderContext : IDisposable
 {
@@ -37,28 +37,12 @@ internal sealed class ErofsEncoderContext : IDisposable
     /// （约为窗口的一个数量级），如此大的字典会让每个池化工作者占住数十兆字节。</para></summary>
     private const int LargeLzmaDictionarySize = 256 * 1024;
 
-    private readonly ErofsLz4StatePool _lz4States = new();
     private readonly Dictionary<(int Level, int WindowLog), ZstdEncoder> _zstd = [];
     private readonly Queue<(int Level, int WindowLog)> _zstdOrder = new();
-    private ErofsLz4Context? _lz4Fast;
-    private ErofsLz4Context? _lz4HighCompression;
     private ErofsLzmaEncoder? _lzma;
     private int _lzmaLevel = int.MinValue;
     private int _lzmaDictionarySize = int.MinValue;
     private MemoryStream? _lzmaOutput;
-
-    /// <summary>
-    /// Borrows the LZ4 context of the requested identity, renting it from the LZ4 pool on first use.
-    /// <para>借出请求身份的 LZ4 上下文；首次使用时从 LZ4 池借用。</para>
-    /// </summary>
-    /// <param name="highCompression"><see langword="true"/> for the HC context.
-    /// <para>为 <see langword="true"/> 时使用 HC 上下文。</para></param>
-    /// <returns>The context this instance owns until it is disposed.
-    /// <para>由本实例持有至其被释放的上下文。</para></returns>
-    internal ErofsLz4Context RentLz4(bool highCompression)
-        => highCompression
-            ? _lz4HighCompression ??= _lz4States.Rent(true)
-            : _lz4Fast ??= _lz4States.Rent(false);
 
     /// <summary>
     /// Returns the ZSTD compressor configured for the requested level and window log, keeping the compressors
@@ -189,19 +173,6 @@ internal sealed class ErofsEncoderContext : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_lz4Fast is not null)
-        {
-            _lz4States.Return(_lz4Fast);
-            _lz4Fast = null;
-        }
-
-        if (_lz4HighCompression is not null)
-        {
-            _lz4States.Return(_lz4HighCompression);
-            _lz4HighCompression = null;
-        }
-
-        _lz4States.Dispose();
         foreach (var compressor in _zstd.Values)
         {
             compressor.Dispose();

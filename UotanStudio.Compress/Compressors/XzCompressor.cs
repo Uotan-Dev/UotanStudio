@@ -15,9 +15,22 @@ namespace UotanStudio.Compress.Compressors;
 /// and a stream that tool writes is accepted back. Decoding is intentionally stricter than a plain read-until-end loop: a
 /// container followed by unrelated bytes is rejected instead of being silently accepted, because a reader that stops
 /// exactly at the declared container boundary (a squashfs xz block) is the shape the format-domain callers pass in.
-/// <para>容器不再由本库拼装：块头、字典属性编码、索引与尾部都来自容器实现，因此本类型写出的流可被参考 xz 工具接受，
-/// 该工具写出的流也能被读回。解码刻意比「一直读到结束」更严格：容器之后跟有无关字节会被拒绝而不是静默接受，因为格式域
-/// 调用方（squashfs 的 xz 块）传入的正是恰好停在容器声明边界上的读取器。</para>
+/// This type is the only source of the <c>.xz</c> container in the repository, and it cannot be rebuilt on the LZMA codec
+/// the rest of the library uses. <c>Altemiq.IO.Compression.Lzma</c> exports exactly <c>LzmaStream</c>,
+/// <c>LzmaEncoder</c>, <c>LzmaDecoder</c>, <c>LzmaCompressionOptions</c> and <c>LzmaMatchFinder</c>: an LZMA1 range coder
+/// with no stream header, no block, padding, index or footer structure, no CRC-32/CRC-64 container check, and no LZMA2
+/// chunk framing. Rebuilding the container on it would mean writing the v1.0 stream and block headers, the LZMA2 property
+/// encoding, the block check, the index and the footer here, plus an LZMA2 chunk coder, which is the container
+/// implementation this type already delegates to. The two entry points therefore split by product: this one produces and
+/// reads the <c>.xz</c> container, and <see cref="LzmaCompressor"/> produces and reads the <c>.lzma</c> LZMA-alone frame on
+/// the Altemiq codec. Neither can replace the other.
+/// <para>本类型是仓库内 <c>.xz</c> 容器的唯一来源，且无法改建在本库其余部分所用的 LZMA 编解码器之上。
+/// <c>Altemiq.IO.Compression.Lzma</c> 只导出 <c>LzmaStream</c>、<c>LzmaEncoder</c>、<c>LzmaDecoder</c>、
+/// <c>LzmaCompressionOptions</c> 与 <c>LzmaMatchFinder</c>：一个 LZMA1 区间编码器，没有流头，没有块、填充、索引或尾部结构，
+/// 没有 CRC-32/CRC-64 容器校验，也没有 LZMA2 分块框架。要在它之上重建容器，就得在这里自己写 v1.0 流头与块头、LZMA2 属性
+/// 编码、块校验、索引与尾部，外加一个 LZMA2 分块编码器——而这正是本类型已经委派的容器实现。因此这两个入口按产物分工：本
+/// 类型产出并读取 <c>.xz</c> 容器，<see cref="LzmaCompressor"/> 在 Altemiq 编解码器上产出并读取 <c>.lzma</c> LZMA-alone
+/// 帧。两者不可互相替代。</para>
 /// </remarks>
 public static class XzCompressor
 {

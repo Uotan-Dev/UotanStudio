@@ -79,7 +79,12 @@ internal static class Lz4DiffApplier
                 if (block.StoredLength >= block.Length) plainTarget.AsSpan(block.Offset, block.Length).CopyTo(stored);
                 else
                 {
-                    var encoded = Lz4DestinationCodec.Encode(plainTarget.AsSpan(block.Offset), stored, targetInfo.Algorithm, targetInfo.Level, out _);
+                    var plain = plainTarget.AsSpan(block.Offset, block.Length);
+                    var encoded = targetInfo.Algorithm == 2
+                        ? Lz4BlockCodec.EncodeHigh(plain, stored, targetInfo.Level)
+                        : Lz4BlockCodec.EncodeFast(plain, stored, targetInfo.Level);
+                    if (encoded <= 0)
+                        throw ErrorCodeTag.Tag(new InvalidDataException("LZ4DIFF recompressed block does not fit its stored extent."), FirmwareErrorCodes.PayloadCorrupted);
                     if (targetInfo.ZeroPadding)
                     { stored[..encoded].CopyTo(stored[(stored.Length - encoded)..]); stored[..(stored.Length - encoded)].Clear(); }
                     else stored[encoded..].Clear();

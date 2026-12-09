@@ -8,12 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Update="Codecs\Lz4\Lz4DestinationCodec.LICENSE"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
-          Pack="true" PackagePath="licenses/Lz4DestinationCodec.LICENSE" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="LZ4.Managed" />
     <PackageReference Include="Altemiq.IO.Compression.Lzma" />
     <PackageReference Include="Lzma.Net" />

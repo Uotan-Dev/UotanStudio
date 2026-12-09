@@ -368,7 +368,7 @@ internal static class ErofsCompression
         return options.Algorithm switch
         {
             ErofsCompressionAlgorithm.Lz4 => CompressLz4(source, sourceIndex, sourceLength, target, targetIndex,
-                targetLength, level, options.Lz4HighCompression, context?.RentLz4(options.Lz4HighCompression)),
+                targetLength, level, options.Lz4HighCompression),
             ErofsCompressionAlgorithm.Lzma => CompressLzma(source, sourceIndex, sourceLength, target, targetIndex,
                 targetLength, level, options.DictionarySize, context),
             ErofsCompressionAlgorithm.Deflate => CompressDeflate(source, sourceIndex, sourceLength, target,
@@ -460,60 +460,16 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// Encodes one LZ4 block through a caller-owned encoder context, so a planning loop reuses one native
-    /// allocation across its probes instead of allocating a fresh context per probe. The frame bytes are
-    /// identical to the context-free overload, which the shared encoder guarantees by clearing the context
-    /// before every use.
-    /// <para>经调用方持有的编码器上下文输出一个 LZ4 块，使规划循环在各次探测之间复用同一块原生分配，而不是
-    /// 每次探测都新建上下文。帧字节与不带上下文的重载逐字节相同，这一致性由共享编码器在每次使用前清零上下文
-    /// 保证。</para>
-    /// </summary>
-    /// <param name="options">Codec settings of the node being planned, supplying the level and LZ4 encoder
-    /// identity; an LZ4HC level above 9 is clamped to 9. <para>正在规划的节点的编解码设置，提供级别与 LZ4
-    /// 编码器身份；LZ4HC 超过 9 的等级截断到 9。</para></param>
-    /// <param name="context">Context borrowed by the calling worker from
-    /// <see cref="ErofsLz4StatePool"/>; <see langword="null"/> allocates a private one for this call.
-    /// <para>调用工作者从 <see cref="ErofsLz4StatePool"/> 借用的上下文；为 <see langword="null"/> 时仅为本调用
-    /// 分配私有上下文。</para></param>
-    /// <param name="source">Buffer holding the uncompressed input. <para>存放未压缩输入的缓冲区。</para></param>
-    /// <param name="sourceIndex">Offset in <paramref name="source"/> where the input region starts.
-    /// <para><paramref name="source"/> 中输入区域的起始偏移。</para></param>
-    /// <param name="sourceLength">Number of input bytes read from <paramref name="sourceIndex"/>.
-    /// <para>自 <paramref name="sourceIndex"/> 起读取的输入字节数。</para></param>
-    /// <param name="target">Buffer the compressed bytes are written into. <para>写入压缩字节的缓冲区。</para></param>
-    /// <param name="targetIndex">Offset in <paramref name="target"/> where the output region starts.
-    /// <para><paramref name="target"/> 中输出区域的起始偏移。</para></param>
-    /// <param name="targetLength">Number of bytes reserved for the output inside <paramref name="target"/>.
-    /// <para><paramref name="target"/> 中为输出预留的字节数。</para></param>
-    /// <returns>The number of compressed bytes written to <paramref name="target"/>, or <c>0</c> when the block
-    /// does not fit the destination. <para>写入 <paramref name="target"/> 的压缩字节数；块放不下目标时为
-    /// <c>0</c>。</para></returns>
-    internal static int AlgorithmCompressLz4(
-        ErofsOptions options,
-        ErofsLz4Context? context,
-        byte[] source,
-        int sourceIndex,
-        int sourceLength,
-        byte[] target,
-        int targetIndex,
-        int targetLength)
-    {
-        ValidateRange(source, sourceIndex, sourceLength, nameof(source));
-        ValidateRange(target, targetIndex, targetLength, nameof(target));
-        return CompressLz4(source, sourceIndex, sourceLength, target, targetIndex, targetLength,
-            Math.Max(1, options.CompressionLevel),
-            options.Algorithm == ErofsCompressionAlgorithm.Lz4 && options.Lz4HighCompression,
-            context);
-    }
-
-    /// <summary>
-    /// Encodes one LZ4 block into a destination bounded by the pcluster frame limit and reports the input
-    /// bytes the encoder consumed. A frame that consumes only part of the input is a success: it decodes to
-    /// exactly those bytes, which is the pcluster span the destination-filling encoder fitted, and the caller
-    /// emits that span as the index's source length.
-    /// <para>在 pcluster 帧上限所约束的目标区间内编码一个 LZ4 块，并报告编码器消费的输入字节数。只消费部分输入的帧
-    /// 属于成功结果：它解码出的正是这些字节，也就是填满目标的编码器装入的 pcluster 跨度，调用方以该跨度作为索引的
-    /// 源长度。</para>
+    /// Encodes the longest input prefix whose LZ4 block fits <paramref name="targetLength"/>, and reports how
+    /// many input bytes that prefix covers. The bounded block encoder has no fill-output mode: it either fits
+    /// the whole input or reports nothing, so the span is searched here instead. Every probe encodes into a
+    /// scratch buffer sized to the codec bound, never into the caller's frame limit, because a destination
+    /// capped at the limit would change which sequences the encoder accepts. The accepted prefix is re-encoded
+    /// once into <paramref name="target"/>, so the emitted frame always decodes to exactly <c>consumed</c> bytes.
+    /// <para>编码 LZ4 块能放进 <paramref name="targetLength"/> 的最长输入前缀，并报告该前缀覆盖的输入字节数。有界块
+    /// 编码器没有填满目标的模式：它要么装下整份输入，要么什么都不输出，因此这里改为搜索该跨度。每次探测都编码进一块
+    /// 按编解码器上界分配的暂存缓冲，绝不使用调用方的帧上限，因为把目标限制到上限会改变编码器接受的序列。被接受的前缀
+    /// 随后再编码一次写入 <paramref name="target"/>，因此发出的帧总是恰好解码出 <c>consumed</c> 字节。</para>
     /// </summary>
     /// <param name="options">Codec settings supplying the level and the LZ4 encoder identity.
     /// <para>提供等级与 LZ4 编码器身份的编解码设置。</para></param>
@@ -527,12 +483,14 @@ internal static class ErofsCompression
     /// <para>提供给编码器的输入字节数。</para></param>
     /// <param name="target">Buffer the compressed bytes are written into.
     /// <para>写入压缩字节的缓冲区。</para></param>
-    /// <param name="targetLength">Frame limit passed as the destination capacity; the encoder stops at the
-    /// last input byte that still fits. <para>作为目标容量传入的帧上限；编码器停在仍能装入的最后一个输入字节处。</para></param>
+    /// <param name="targetLength">Frame limit the emitted block has to fit; the encoder accepts the longest
+    /// input prefix whose block stays within it. <para>发出的块必须装入的帧上限；编码器接受块仍在该上限内的
+    /// 最长输入前缀。</para></param>
     /// <param name="consumed">Input bytes the emitted frame decodes to, or <c>0</c> when nothing was encoded.
     /// <para>发出的帧所解码出的输入字节数；未编码任何内容时为 <c>0</c>。</para></param>
-    /// <returns>The encoded byte count, or <c>0</c> when the input or destination is empty.
-    /// <para>编码字节数；输入或目标为空时为 <c>0</c>。</para></returns>
+    /// <returns>The encoded byte count, or <c>0</c> when the input or destination is empty or when not even one
+    /// input byte fits the frame limit. <para>编码字节数；输入或目标为空、或连一个输入字节都放不进帧上限时为
+    /// <c>0</c>。</para></returns>
     internal static int CompressLz4Fill(
         ErofsOptions options,
         ErofsEncoderContext? context,
@@ -552,25 +510,120 @@ internal static class ErofsCompression
         }
 
         var highCompression = options.Algorithm == ErofsCompressionAlgorithm.Lz4 && options.Lz4HighCompression;
-        ResolveLz4Encoder(highCompression, Math.Max(1, options.CompressionLevel), out var algorithm, out var level);
+        ResolveLz4Encoder(highCompression, Math.Max(1, options.CompressionLevel), out var level);
         var sourceSpan = source.AsSpan(sourceIndex, sourceLength);
         var targetSpan = target.AsSpan(0, targetLength);
-        var lz4Context = context?.RentLz4(highCompression);
-        var encoded = lz4Context is null
-            ? Lz4DestinationCodec.Encode(sourceSpan, targetSpan, algorithm, level, out consumed)
-            : lz4Context.Encode(sourceSpan, targetSpan, algorithm, level, out consumed);
-        if (encoded <= 0)
-        {
-            consumed = 0;
-            return 0;
-        }
 
-        return encoded;
+        var scratchLength = Lz4BlockCodec.MaximumOutputSize(sourceLength);
+        var scratch = ArrayPool<byte>.Shared.Rent(scratchLength);
+        try
+        {
+            var scratchSpan = scratch.AsSpan(0, scratchLength);
+            var acceptedLength = 0;
+            for (var probe = 1; probe <= sourceLength;)
+            {
+                if (Probe(probe, sourceSpan, scratchSpan, targetLength, highCompression, level) <= 0)
+                {
+                    break;
+                }
+
+                acceptedLength = probe;
+                if (probe == sourceLength)
+                {
+                    break;
+                }
+
+                probe = probe == 1 ? 2 : (int)Math.Min((long)probe * 2, sourceLength);
+            }
+
+            if (acceptedLength == 0)
+            {
+                return 0;
+            }
+
+            var low = acceptedLength;
+            var high = (int)Math.Min((long)acceptedLength * 2, sourceLength);
+            if (acceptedLength == sourceLength)
+            {
+                high = sourceLength;
+            }
+
+            while (low < high)
+            {
+                var middle = low + (high - low + 1) / 2;
+                if (Probe(middle, sourceSpan, scratchSpan, targetLength, highCompression, level) > 0)
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle - 1;
+                }
+            }
+
+            var final = highCompression
+                ? Lz4BlockCodec.EncodeHigh(sourceSpan[..low], targetSpan, level)
+                : Lz4BlockCodec.EncodeFast(sourceSpan[..low], targetSpan, level);
+            if (final <= 0 || final > targetLength)
+            {
+                return 0;
+            }
+
+            consumed = low;
+            return final;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
     }
 
     /// <summary>
-    /// Encodes one LZ4 block with the managed destination-size encoder ported from liblz4 1.9.4.
-    /// <para>用移植自 liblz4 1.9.4 的托管限定目标大小编码器输出一个 LZ4 块。</para>
+    /// Encodes one prefix into the scratch buffer as a search probe and reports whether its block fits the frame
+    /// limit. The scratch buffer is sized to the codec bound rather than to the limit, so a probe measures the
+    /// prefix's true block size instead of being truncated by the destination.
+    /// <para>把某个前缀编码进暂存缓冲作为搜索探测，并报告其块是否放得进帧上限。暂存缓冲按编解码器上界而非上限分配，
+    /// 因此探测量出的是该前缀真实的块大小，而不是被目标截断的结果。</para>
+    /// </summary>
+    /// <param name="prefixLength">Input bytes offered to the encoder. <para>提供给编码器的输入字节数。</para></param>
+    /// <param name="source">Candidate span. <para>候选区间。</para></param>
+    /// <param name="scratch">Destination sized to the codec bound. <para>按编解码器上界分配的目标缓冲。</para></param>
+    /// <param name="frameLimit">Frame limit the block must fit. <para>块必须装入的帧上限。</para></param>
+    /// <param name="highCompression">Whether the HC searcher is used. <para>是否使用 HC 搜索器。</para></param>
+    /// <param name="level">Level handed to the searcher. <para>交给搜索器的等级。</para></param>
+    /// <returns>The block size when it fits <paramref name="frameLimit"/>, otherwise <c>0</c>.
+    /// <para>块放得进 <paramref name="frameLimit"/> 时的块大小，否则为 <c>0</c>。</para></returns>
+    private static int Probe(
+        int prefixLength,
+        ReadOnlySpan<byte> source,
+        Span<byte> scratch,
+        int frameLimit,
+        bool highCompression,
+        int level)
+    {
+        if (prefixLength <= 0 || prefixLength > source.Length)
+        {
+            return 0;
+        }
+
+        var probeSpan = source[..prefixLength];
+        var written = highCompression
+            ? Lz4BlockCodec.EncodeHigh(probeSpan, scratch, level)
+            : Lz4BlockCodec.EncodeFast(probeSpan, scratch, level);
+        return written > 0 && written <= frameLimit ? written : 0;
+    }
+
+    /// <summary>
+    /// Encodes one LZ4 block with the managed block encoder and reports a block that does not fit the
+    /// destination as zero. This is the whole-block contract of <c>LZ4_compress_fast</c> and
+    /// <c>LZ4_compress_HC</c>: the input is encoded in one pass, and nothing is emitted when the result would
+    /// exceed the destination, so every caller that treats a zero return as "did not fit" keeps its predicate.
+    /// A planner that wants the encoder to fill the destination and report a shorter consumed span must ask
+    /// <see cref="CompressLz4Fill"/> instead; this path never truncates its input.
+    /// <para>用托管块编码器输出一个 LZ4 块，并把它放不进目标的情形报为零。这正是 <c>LZ4_compress_fast</c> 与
+    /// <c>LZ4_compress_HC</c> 的整块契约：输入一次编码完成，结果超出目标时不输出任何字节，因此把零返回值视为
+    /// 「放不下」的调用方保持原有判定。需要编码器填满目标并报告更短消耗跨度的规划器应改用
+    /// <see cref="CompressLz4Fill"/>；本路径从不截断输入。</para>
     /// </summary>
     private static int CompressLz4(
         byte[] source,
@@ -581,60 +634,36 @@ internal static class ErofsCompression
         int targetLength,
         int compressionLevel,
         bool highCompression)
-        => CompressLz4(source, sourceIndex, sourceLength, target, targetIndex, targetLength, compressionLevel,
-            highCompression, context: null);
-
-    private static int CompressLz4(
-        byte[] source,
-        int sourceIndex,
-        int sourceLength,
-        byte[] target,
-        int targetIndex,
-        int targetLength,
-        int compressionLevel,
-        bool highCompression,
-        ErofsLz4Context? context)
     {
         if (sourceLength == 0 || targetLength == 0)
         {
             return 0;
         }
 
-        ResolveLz4Encoder(highCompression, compressionLevel, out var algorithm, out var level);
+        ResolveLz4Encoder(highCompression, compressionLevel, out var level);
         var sourceSpan = source.AsSpan(sourceIndex, sourceLength);
         var targetSpan = target.AsSpan(targetIndex, targetLength);
-        int encoded;
-        int consumed;
-        if (context is null)
-        {
-            encoded = Lz4DestinationCodec.Encode(sourceSpan, targetSpan, algorithm, level, out consumed);
-        }
-        else
-        {
-            encoded = context.Encode(sourceSpan, targetSpan, algorithm, level, out consumed);
-        }
-
-        return consumed == sourceLength ? encoded : 0;
+        return highCompression
+            ? Lz4BlockCodec.EncodeHigh(sourceSpan, targetSpan, level)
+            : Lz4BlockCodec.EncodeFast(sourceSpan, targetSpan, level);
     }
 
     /// <summary>
-    /// Resolves the destination-size encoder identity and level the EROFS LZ4 path applies, including the
-    /// cap that keeps the LZ4HC optimal parser off the format path.
-    /// <para>解析 EROFS LZ4 路径实际使用的限定目标大小编码器身份与等级，包括把 LZ4HC 最优解析器挡在格式路径外的
-    /// 等级上限。</para>
+    /// Resolves the level the EROFS LZ4 path hands to the selected searcher, including the cap that keeps the
+    /// LZ4HC optimal parser off the format path. The fast path maps the level onto an acceleration stride, so a
+    /// larger requested value selects a faster, weaker encode; the high-complexity path uses the level directly.
+    /// <para>解析 EROFS LZ4 路径交给所选搜索器的等级，包括把 LZ4HC 最优解析器挡在格式路径外的等级上限。快速路径把
+    /// 等级映射为加速步长，因此请求值越大编码越快、压缩率越低；高复杂度路径直接使用该等级。</para>
     /// </summary>
-    /// <param name="highCompression"><see langword="true"/> for the LZ4HC encoder.
-    /// <para>为 <see langword="true"/> 时使用 LZ4HC 编码器。</para></param>
-    /// <param name="compressionLevel">Validated level; the fast path maps it as <c>10 - level</c>.
-    /// <para>经校验的等级；快速路径按 <c>10 - level</c> 映射。</para></param>
-    /// <param name="algorithm"><c>1</c> for the fast path, <c>2</c> for LZ4HC.
-    /// <para><c>1</c> 为快速路径，<c>2</c> 为 LZ4HC。</para></param>
-    /// <param name="level">Level handed to the selected encoder.
-    /// <para>交给所选编码器的等级。</para></param>
-    private static void ResolveLz4Encoder(bool highCompression, int compressionLevel, out int algorithm,
-        out int level)
+    /// <param name="highCompression"><see langword="true"/> for the LZ4HC searcher.
+    /// <para>为 <see langword="true"/> 时使用 LZ4HC 搜索器。</para></param>
+    /// <param name="compressionLevel">Validated level; the fast path maps it as <c>10 - level</c>, which is the
+    /// acceleration stride and not a search-effort level. <para>经校验的等级；快速路径按 <c>10 - level</c> 映射，
+    /// 该结果是加速步长而不是搜索强度等级。</para></param>
+    /// <param name="level">Level handed to the selected searcher.
+    /// <para>交给所选搜索器的等级。</para></param>
+    private static void ResolveLz4Encoder(bool highCompression, int compressionLevel, out int level)
     {
-        algorithm = highCompression ? 2 : 1;
         level = highCompression
             ? Math.Min(compressionLevel, ErofsCompressionLevel.Lz4HighCompressionBest)
             : Math.Clamp(10 - compressionLevel, 1, 10);
