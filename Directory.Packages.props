@@ -55,7 +55,7 @@
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
     <PackageVersion Include="HarfBuzzSharp" Version="15.0.0.100" />
     <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
-    <PackageVersion Include="System.IO.Ports" Version="11.0.0" />
+    <PackageVersion Include="System.IO.Ports" Version="11.0.1" />
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="ZLinq" Version="1.6.1" />
     <PackageVersion Include="BsDiff" Version="1.1.0" />
@@ -64,8 +64,8 @@
     <PackageVersion Include="Altemiq.IO.Compression.Lzma" Version="2.0.0" />
     <PackageVersion Include="Lzma.Net" Version="5.8.5.1" />
     <PackageVersion Include="SharpCompress" Version="0.50.12" />
-    <PackageVersion Include="System.IO.Hashing" Version="11.0.0" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageVersion Include="YamlDotNet" Version="18.1.1" />
@@ -81,6 +81,6 @@
     <PackageVersion Include="LTRData.DiscUtils.Core" Version="1.0.92" />
     <PackageVersion Include="LTRData.DiscUtils.Registry" Version="1.0.92" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
   </ItemGroup>
 </Project>
