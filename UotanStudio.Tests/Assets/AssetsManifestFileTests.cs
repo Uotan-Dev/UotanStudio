@@ -3,24 +3,19 @@ using UotanStudio.Compress;
 using UotanStudio.Compress.Packs;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Tests.Architecture;
-using UotanStudio.Tests.Firmware.Architecture;
 using Xunit;
 
 namespace UotanStudio.Tests.Assets;
 
 /// <summary>
-/// Checks the two checked-in manifest fragments against the frames on disk. The repository keeps the two font packs and
-/// the generated <c>firmware/magic</c> rule pack, so <c>Assets/manifest.tsv</c> (file rows) and <c>Assets/packs.tsv</c>
-/// (pack rows) describe exactly those three bundles, every frame decodes to the length and digest its pack row records,
-/// and every entry the file rows declare is present in that frame. Coverage runs both ways: the file rows cover every
-/// entry of every declared pack, and the pack rows cover every bundle the file rows mention. The HarmonyOS device runtime
-/// and the delivery updater are served by the remote asset repository and reach the assembly only through the prepare
-/// cache; they are asserted through <see cref="AssetCatalog"/> in <see cref="AssetCatalogIntegrityTests"/>.
-/// <para>校验入库的两个清单片段与磁盘上的帧。仓库保留两个字体资源包与生成的 <c>firmware/magic</c> 规则包，因此
-/// <c>Assets/manifest.tsv</c>（文件行）与 <c>Assets/packs.tsv</c>（包行）恰好描述这三个资源包，每个帧解出的长度与摘要
-/// 与其包行一致，且文件行声明的每个条目都存在于该帧内。覆盖是双向的：文件行覆盖每个声明资源包的全部条目，包行覆盖
-/// 文件行出现的每个资源包。鸿蒙设备运行时与交付更新器由远程资源仓库提供，只经 prepare 缓存进入程序集，由
-/// <see cref="AssetCatalogIntegrityTests"/> 通过 <see cref="AssetCatalog"/> 校验。</para>
+/// Checks the two checked-in manifests against the four frames on disk. Every frame decodes to the length and digest
+/// its pack row records, and every entry the file rows declare is present in that frame. Coverage runs both ways:
+/// the file rows cover every entry of every declared pack, and the pack rows cover every bundle the file rows mention.
+/// The delivery updater is still served only by the remote asset repository and is asserted through
+/// <see cref="AssetCatalog"/> in <see cref="AssetCatalogIntegrityTests"/>.
+/// <para>校验入库的两份清单与磁盘上的四个帧。每个帧解出的长度与摘要与对应包行一致，文件行声明的每个条目都存在于
+/// 该帧内。覆盖是双向的：文件行覆盖每个声明资源包的全部条目，包行覆盖文件行出现的每个资源包。交付更新器仍只由
+/// 远程资源仓库提供，由 <see cref="AssetCatalogIntegrityTests"/> 通过 <see cref="AssetCatalog"/> 校验。</para>
 /// </summary>
 public class AssetsManifestFileTests
 {
@@ -31,21 +26,19 @@ public class AssetsManifestFileTests
     private const string PacksPath = "UotanStudio.Assets/Assets/packs.tsv";
 
     [Fact]
-    public void Manifest_RepositoryFragment_DeclaresTheFontFacesAndTheGeneratedMagicRule()
+    public void Manifest_RepositoryManifests_DeclareAllBundlesAndTheirOrigins()
     {
         var declared = DeclaredEntries();
 
-        string[] expected =
-        [
-            $"{AssetNames.Bundles.MiSansFonts}/{AssetNames.Fonts.Variable}",
-            $"{AssetNames.Bundles.JetBrainsMonoFonts}/{AssetNames.Fonts.Monospace}",
-            $"{AssetNames.Bundles.JetBrainsMonoFonts}/{AssetNames.Fonts.MonospaceItalic}",
-            $"{AssetNames.Bundles.MagicRules}/{AssetNames.Magic.Rules}",
-        ];
-
         Assert.Equal(
-            expected.Order(StringComparer.Ordinal).ToArray(),
-            declared.Select(static entry => $"{entry.Bundle}/{entry.Path}").Order(StringComparer.Ordinal).ToArray());
+            [
+                AssetNames.Bundles.MagicRules,
+                AssetNames.Bundles.JetBrainsMonoFonts,
+                AssetNames.Bundles.MiSansFonts,
+                AssetNames.Bundles.Mirroring,
+            ],
+            declared.Select(static entry => entry.Bundle).Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal).ToArray());
         Assert.Equal("generated", OriginOf(AssetNames.Bundles.MagicRules, AssetNames.Magic.Rules));
         Assert.All(
             declared.Where(static entry => entry.Bundle != AssetNames.Bundles.MagicRules),
@@ -53,7 +46,7 @@ public class AssetsManifestFileTests
     }
 
     [Fact]
-    public void Packs_RepositoryFragment_DeclaresOneRowForEveryLocalBundle()
+    public void Packs_RepositoryManifests_DeclareOneRowPerBundle()
     {
         var packs = DeclaredPacks();
 
@@ -62,9 +55,10 @@ public class AssetsManifestFileTests
             AssetNames.Bundles.MagicRules,
             AssetNames.Bundles.JetBrainsMonoFonts,
             AssetNames.Bundles.MiSansFonts,
+            AssetNames.Bundles.Mirroring,
         ];
 
-        Assert.Equal(expected, packs.Keys.Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(expected.Order(StringComparer.Ordinal).ToArray(), packs.Keys.Order(StringComparer.Ordinal).ToArray());
         Assert.All(packs.Values, static pack =>
         {
             Assert.True(pack.ZipLength > 0);
@@ -218,7 +212,7 @@ public class AssetsManifestFileTests
     }
 
     [Fact]
-    public void Repository_AssetsTree_KeepsOneFramePerLocalBundleAndDropsTheMigratedOnes()
+    public void Repository_AssetsTree_KeepsOneFramePerBundleAndDropsMigratedOnes()
     {
         var assetsDirectory = AssetsDirectory();
 
@@ -227,6 +221,7 @@ public class AssetsManifestFileTests
                 "frames/firmware/magic.zst",
                 "frames/fonts/jetbrains-mono.zst",
                 "frames/fonts/misans.zst",
+                "frames/mirroring.zst",
             ],
             FramesOnDisk());
         Assert.True(File.Exists(Path.Combine(assetsDirectory, "ohos", "README.md")));
@@ -306,13 +301,5 @@ public class AssetsManifestFileTests
         return assetsDirectory;
     }
 
-    private static string RepositoryRoot()
-    {
-        var found = FirmwareContextDependencyScanner.TryFindRepositoryRoot(AppContext.BaseDirectory, out var located);
-        Assert.True(
-            found && located is not null,
-            "The test host is not running inside a UotanStudio.slnx checkout, so the asset manifest fragment is not on disk.");
-
-        return RepositoryLayout.LocateRoot();
-    }
+    private static string RepositoryRoot() => RepositoryLayout.LocateRoot();
 }

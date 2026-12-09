@@ -313,6 +313,6 @@ static void PrintUsage(TextWriter output)
     output.WriteLine("  --files <path>  print the identification of the given files");
     output.WriteLine("  --help, -h      show this help");
     output.WriteLine();
-    output.WriteLine("The magic frame is a repository-local asset: after generating it, run");
-    output.WriteLine("tools/compress-embedded-assets.cs so Assets/manifest.tsv picks up the new length and digest.");
+    output.WriteLine("The magic frame is a repository-local asset: after generating it, repack");
+    output.WriteLine("Assets/frames/firmware/magic.zst and update both Assets manifests together.");
 }

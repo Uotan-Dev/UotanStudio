@@ -38,7 +38,7 @@
 - `assets/manifest.tsv` —— **文件行**，六列制表符分隔：`bundle`、`path`、解压长度、小写 SHA-256、编码（当前只接受 `zstd`）、`origin`。每行是包内一个条目，长度与摘要指该条目解出后的字节。
 - `assets/packs.tsv` —— **包行**，三列制表符分隔：`bundle`、`zipLength`、`frameSha256`。每行一个资源包，`zipLength` 是帧解码后的长度（即帧内存储式 ZIP 的大小），`frameSha256` 是 `.zst` 帧文件自身的摘要。
 
-版本库里的两份只是**本地片段**（三个本地包），程序集内嵌的是 prepare 合并后的 `obj/embedded-assets/<ref>/` 版本；两者都由工具生成，不得手改。
+版本库里的两份就是程序集内嵌的完整清单，覆盖四个包；它们与四个帧一起更新，不得手改。
 
 ## 公共 API
 
@@ -113,7 +113,7 @@ var written = AssetStore.Extract(AssetCatalog.Mirroring, staging);
 
 ## 远程资源同步（显式）
 
-`AssetSyncService` 把远程资源仓库的目录与帧同步到调用方目录。它不会被 `AssetCatalog`/`AssetStore` 隐式调用；只有构造服务并调用 `FetchCatalogAsync`/`SynchronizeAsync` 才会联网。资源仓库里的帧是**逐文件**的（`frames/<bundle>/<path>.zst`），程序集内嵌的是**逐包**帧；两者布局不同，重打包只发生在构建期的 prepare。
+`AssetSyncService` 把远程资源仓库的目录与帧同步到调用方目录。它不会被 `AssetCatalog`/`AssetStore` 隐式调用；只有构造服务并调用 `FetchCatalogAsync`/`SynchronizeAsync` 才会联网。资源仓库里的帧是**逐文件**的（`frames/<bundle>/<path>.zst`），程序集内嵌的是**逐包**帧；两者布局不同，运行期同步只取逐文件帧，不生成内嵌包帧。
 
 `delivery` bundle 只走这条在线路径：程序集不内嵌 `update-binary-arm64`，`AssetCatalog` 也不再暴露 delivery 包，消费方按 `SynchronizeAsync(targetDirectory, ["delivery"], ct)` 同步后自行落盘。
 
@@ -199,7 +199,7 @@ var report = await service.SynchronizeAsync(targetDirectory, ["delivery"], cance
 
 远程同步不改变 `AssetCatalog`/`AssetStore` 的行为，也不参与内嵌帧的读取；它只把经过同一套长度与摘要规则的字节写到调用方目录。
 
-镜像路由由 `UotanStudio.Net` 的内置镜像列表决定，本库不持有镜像地址：`HttpDownload` 对 `github.com` 地址追加启用中的镜像，源站与所有前缀代理镜像共用 `/{owner}/{repo}/raw/{ref}/...` 路径形状（`atomgit` 因此得到 `https://atomgit.com/{owner}/{repo}/raw/{ref}/...`）。因此 `tools/embedded-assets-source.json` 的 `mirrors` 字段只用于记录与人工核对，`EnableMirrors=true` 才是启用镜像的开关。
+镜像路由由 `UotanStudio.Net` 的内置镜像列表决定，本库不持有镜像地址：`HttpDownload` 对 `github.com` 地址追加启用中的镜像，源站与所有前缀代理镜像共用 `/{owner}/{repo}/raw/{ref}/...` 路径形状（`atomgit` 因此得到 `https://atomgit.com/{owner}/{repo}/raw/{ref}/...`）；`EnableMirrors=true` 才是启用镜像的开关。
 
 ## 运行期覆盖层与自动更新
 

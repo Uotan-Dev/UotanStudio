@@ -22,12 +22,9 @@ namespace UotanStudio.Assets;
 /// 条目下载它自己的帧、校验 <see cref="AssetSourceEntry.FrameSha256"/>，经 <see cref="CompressionService"/> 解压该 zstd
 /// 帧、校验解码长度与 <see cref="AssetSourceEntry.Sha256"/>，在目标目录写出临时文件后一次移动替换目标。任一步失败都会让
 /// 既有目标保持逐字节不变，并删除临时文件。</para>
-/// <remarks>
-/// This is the remote layout, not the embedded one: the assembly embeds one frame per bundle, and
-/// <c>tools/prepare-embedded-assets.cs</c> is the only place that converts per-file frames into that per-bundle
-/// layout. <para>这是远程布局，不是内嵌布局：程序集为每个资源包只内嵌一个帧，而把逐文件帧转换成该逐包布局只发生在
-/// <c>tools/prepare-embedded-assets.cs</c> 里。</para>
-/// </remarks>
+/// This is the remote layout, not the embedded one: the assembly embeds one frame per bundle, while the remote
+/// repository publishes one frame per file. <para>这是远程布局，不是内嵌布局：程序集为每个资源包只内嵌一个帧，
+/// 远程仓库则每个文件一个帧。</para>
 /// </remarks>
 public sealed class AssetSyncService
 {

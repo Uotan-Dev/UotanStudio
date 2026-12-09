@@ -1,7 +1,7 @@
 # OpenHarmony 投屏设备端运行时
 
-本目录的 `device/` 是 UotanStudio 的 HDC 投屏在设备侧使用的二进制运行时：UI Test 控制代理与
-`libscrcpy_server*.z.so` 采集库。它们由 `OhscrcpyServerManager` 在会话建立时按 UI Test 版本与
+本目录的来源是 UotanStudio 的 HDC 投屏在设备侧使用的二进制运行时：UI Test 控制代理与
+`libscrcpy_server*.z.so`。它们由 `OhscrcpyServerManager` 在会话建立时按 UI Test 版本与
 CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 
 ## 来源
@@ -18,20 +18,19 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 
 ## 打包与运行时布局
 
-原始负载与压缩帧都在远程资源仓库 `uotan-dev/uotanstudio.assets` 的 `ohos/device` bundle 里。
-构建前先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`，帧会展开到
-`UotanStudio.Assets/obj/embedded-assets/<ref>/frames/ohos/device/<文件名>.zst`，再由 csproj 内嵌进
-`UotanStudio.Assets` 程序集，逻辑资源名是 `assets/ohos/device/<文件名>.zst`。重新提取后先经
-`dotnet run tools/publish-embedded-assets.cs -- --repository <资源仓库工作副本> --version <YYYY.MM.DD> --revision <n>` 发布到资源仓库，再跑 prepare 刷新缓存。
+这些文件随 `UotanStudio.Assets/Assets/frames/mirroring.zst` 提交：一个 zstd 帧解出存储式 ZIP，
+由 csproj 直接内嵌为 `assets/mirroring.zst`。构建不再依赖资源仓库或 prepare 缓存；运行期同步只用于覆盖层与
+`delivery`，不参与内嵌帧。
 
-运行时由 `AssetStore.Materialize(AssetCatalog.OhosDevice, cancellationToken)` 把 `ohos/device` 资源包物化到
-`%TEMP%/UotanStudio/assets/ohos/device/<bundle 摘要前 16 位>/`；每个帧的长度与 SHA-256 由 `AssetStore` 按清单
-校验，写入经同目录临时文件加原子替换，同一 bundle 摘要的目录后续直接复用。采集库与 UI Test 代理的选择、推送
-仍按真实文件路径进行。
+运行时由 `AssetStore.Materialize(AssetCatalog.Mirroring, cancellationToken)` 把 `mirroring` 包物化到
+`%TEMP%/UotanStudio/assets/mirroring/<bundle 摘要前 16 位>/`；每个条目的长度与 SHA-256 由 `AssetStore` 按
+`manifest.tsv` 校验，帧层由 `packs.tsv` 的 `zipLength` 与 `frameSha256` 校验，写入经同目录临时文件加原子替换，
+同一 bundle 摘要的目录后续直接复用。采集库与 UI Test 代理的选择、推送仍按真实文件路径进行。
 
-`ohos/device` 在合并清单（`obj/embedded-assets/<ref>/manifest.tsv`）里的行是六列 `bundle`/`path`/长度/SHA-256/编码/来源，`path` 列就是上表里的纯文件名。
+`mirroring` 在 `UotanStudio.Assets/Assets/manifest.tsv` 里的行是六列 `bundle`/`path`/长度/SHA-256/编码/来源，
+`path` 列就是下表中的纯文件名。
 
-当前随包的 20 条来自 DevEco 26.0.1.450：插件 JAR 17 条，CLI 资源目录 3 条；每条的帧都由对应原始文件压缩产生，摘要记录在 `index.json` 与合并清单里。
+当前随包的 20 条来自 DevEco 26.0.1.450：插件 JAR 17 条，CLI 资源目录 3 条；每条摘要也记录在 `manifest.tsv`。
 
 ## 文件与摘要
 
