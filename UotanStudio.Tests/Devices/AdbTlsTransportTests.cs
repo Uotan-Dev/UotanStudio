@@ -3,7 +3,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Org.BouncyCastle.Tls;
+using Tls;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Transports.Tcp;
 using Xunit;
@@ -11,8 +11,8 @@ using CertificateRequest = System.Security.Cryptography.X509Certificates.Certifi
 
 namespace UotanStudio.Tests.Devices;
 
-/// <summary>Serialises the TLS transport tests: the managed TLS fallback performs blocking I/O on pool threads.
-/// <para>串行化 TLS 传输测试：托管 TLS 回退会在线程池线程上执行阻塞 I/O。</para></summary>
+/// <summary>Serialises the TLS transport tests because each case owns a loopback listener and certificate handshake.
+/// <para>串行化 TLS 传输测试，因为每个用例都拥有回环监听器与证书握手。</para></summary>
 [CollectionDefinition(AdbTlsTransportTests.CollectionName, DisableParallelization = true)]
 public sealed class AdbTlsTransportCollection
 {
@@ -43,14 +43,14 @@ public sealed class AdbTlsTransportTests
     }
 
     [Theory]
-    [InlineData(AlertDescription.bad_certificate)]
-    [InlineData(AlertDescription.certificate_unknown)]
-    [InlineData(AlertDescription.unknown_ca)]
-    [InlineData(AlertDescription.access_denied)]
-    public void IsClientKeyRejected_PeerRejectsClientCertificate_ReportsRejection(short alertDescription)
+    [InlineData(TlsAlertDescription.BadCertificate)]
+    [InlineData(TlsAlertDescription.CertificateUnknown)]
+    [InlineData(TlsAlertDescription.UnknownCa)]
+    [InlineData(TlsAlertDescription.AccessDenied)]
+    public void IsClientKeyRejected_PeerRejectsClientCertificate_ReportsRejection(TlsAlertDescription alertDescription)
     {
         var failure = new IOException("handshake failed",
-            new TlsFatalAlertReceived(alertDescription));
+            new TlsException(TlsError.AlertReceived, alertDescription, "peer rejected certificate", null));
 
         Assert.True(AdbTlsTransport.IsClientKeyRejected(failure));
     }
@@ -59,7 +59,8 @@ public sealed class AdbTlsTransportTests
     public void IsClientKeyRejected_UnrelatedHandshakeFailure_ReportsNoRejection()
     {
         var failure = new IOException("handshake failed",
-            new TlsFatalAlertReceived(AlertDescription.handshake_failure));
+            new TlsException(TlsError.AlertReceived, TlsAlertDescription.HandshakeFailure,
+                "peer reported a generic handshake failure", null));
 
         Assert.False(AdbTlsTransport.IsClientKeyRejected(failure));
     }

@@ -2020,7 +2020,7 @@ internal static class LocaleKeySets
         "About_Project_Jint",
         "About_Project_QrCoder",
         "About_Project_MakaretuDnsMulticast",
-        "About_Project_BouncyCastleCryptography",
+        "About_Project_Tls",
         "About_Project_SharpCompress",
         "About_Project_Lz4Managed",
         "About_Project_LzmaSdk",

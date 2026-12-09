@@ -213,14 +213,14 @@ public static class OpenSourceProjects
         },
         new OpenSourceProject
         {
-            Name = "BouncyCastle.Cryptography",
-            DescriptionKey = "About_Project_BouncyCastleCryptography",
-            RepositoryUrl = "https://github.com/bcgit/bc-csharp",
+            Name = "TLS",
+            DescriptionKey = "About_Project_Tls",
+            RepositoryUrl = "https://github.com/HMBSbige/TLS",
             LicenseName = "MIT",
-            LicenseUrl = "https://github.com/bcgit/bc-csharp/blob/master/LICENSE.md",
-            AuthorName = "The Legion of the Bouncy Castle",
-            AuthorGitHubUrl = "https://github.com/bcgit",
-            AuthorAvatarUrl = "https://github.com/bcgit.png"
+            LicenseUrl = "https://github.com/HMBSbige/TLS/blob/main/LICENSE",
+            AuthorName = "HMBSbige",
+            AuthorGitHubUrl = "https://github.com/HMBSbige",
+            AuthorAvatarUrl = "https://github.com/HMBSbige.png"
         },
         new OpenSourceProject
         {

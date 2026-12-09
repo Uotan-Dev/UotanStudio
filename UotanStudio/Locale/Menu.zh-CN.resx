@@ -919,8 +919,8 @@
   <data name="About_Project_MakaretuDnsMulticast" xml:space="preserve">
     <value>mDNS/DNS-SD 库（本地网络设备发现）</value>
   </data>
-  <data name="About_Project_BouncyCastleCryptography" xml:space="preserve">
-    <value>加密算法库（AVB RSASSA-PSS / PKCS#1 v1.5 签名校验）</value>
+  <data name="About_Project_Tls" xml:space="preserve">
+    <value>纯托管 TLS/DTLS 库（ADB TLS 1.3 传输与无线配对）</value>
   </data>
   <data name="About_Project_SharpCompress" xml:space="preserve">
     <value>压缩/归档库（zip 等格式读写；含 7-Zip/xz/bzip2/zlib/unRAR 等第三方代码）</value>

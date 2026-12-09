@@ -12,7 +12,10 @@
                       WithCulture="false" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="CryptoBase" />
+    <PackageReference Include="CryptoBase.Abstractions" />
+    <PackageReference Include="CryptoBase.X509" />
+    <PackageReference Include="TLS" />
     <PackageReference Include="Makaretu.Dns.Multicast" />
     <PackageReference Include="System.IO.Ports" />
   </ItemGroup>

@@ -1,11 +1,8 @@
-using System.Net.Security;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Org.BouncyCastle.Security;
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto;
-using Org.BouncyCastle.Tls.Crypto.Impl.BC;
+using CryptoBase.Signatures;
+using CryptoBase.X509;
+using Tls;
 using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Tcp;
@@ -16,7 +13,8 @@ namespace UotanStudio.Comm.Transports.Tcp;
 /// upgrade is driven by the ADB protocol layer in protocol order: the host sends its A_CNXN first, and only a
 /// device that answers with A_STLS gets the 24-byte STLS reply followed by the TLS 1.3 client handshake
 /// presenting the certificate registered during pairing. Plaintext devices therefore keep speaking CNXN/AUTH
-/// on an untouched wire. The device's self-signed server certificate is accepted without validation: adbd generates a random RSA key per process and rebuilds its certificate with the current time as
+/// on an untouched wire. The device's self-signed server certificate is accepted without validation: adbd
+/// generates a random RSA key per process and rebuilds its certificate with the current time as
 /// <c>notBefore</c> on every handshake, so the certificate differs on each connection and the device, not the
 /// host, is the side that authenticates a key.
 /// <para>直连 adbd Android 11+ 安全服务（<c>_adb-tls-connect</c>）的 ADB 传输。构造或重连只建立明文 TCP
@@ -25,41 +23,40 @@ namespace UotanStudio.Comm.Transports.Tcp;
 /// 因此在未被触碰的线路上继续使用 CNXN/AUTH。设备自签的服务端证书接受且不校验：adbd 每个进程
 /// 生成随机 RSA 密钥，并在每次握手时以当前时间作为 <c>notBefore</c> 重新生成证书，因此证书每次连接都会变化，
 /// 认证方向是设备校验主机密钥而不是主机校验设备。</para>
-/// <para>On Windows the platform stack (Schannel) rejects the in-memory host identity certificate because its
-/// private key is an ephemeral CNG key, so the handshake falls back to BouncyCastle TLS there. That fallback keeps
-/// the connection working but performs blocking I/O: a read runs on a pool thread and a write runs on the calling
-/// thread, because BouncyCastle serializes awaited reads and writes through one semaphore and a permanently pending
-/// read would otherwise block every write of the full-duplex ADB protocol.
-/// A TLS record layer cannot resume after an interrupted read, so a deadline is only honoured for a frame that
-/// already started arriving (the ADB connection waits for the next frame without a deadline) and an expired deadline
-/// marks the transport dead instead of leaving a corrupted stream in the pool; TCP keepalive is the liveness
-/// backstop for a peer that vanished while the link was idle. Disconnecting or disposing the transport sends the TLS
-/// close_notify alert on that fallback path just as the platform stack does, ignoring teardown failures so that
-/// releasing the transport never fails.</para>
-/// <para>在 Windows 上平台栈（Schannel）会拒绝内存中派生的主机身份证书，因为其私钥是临时 CNG 密钥，因此该平台回退到
-/// BouncyCastle TLS。该回退保证连接可用，但执行阻塞式 I/O：读取运行在线程池线程上，写入运行在调用线程上，因为
-/// BouncyCastle 用一个信号量串行化被 await 的读写，而常驻的读取会阻塞全双工 ADB 协议的每一次写入。TLS 记录层在读取
-/// 被打断后无法继续，因此期限只对已经开始到达的帧生效（ADB 连接等待下一帧时不设期限），期限到达即把传输标记为失效，
-/// 而不是把损坏的流留在池中；链路空闲期间消失的对端由 TCP keepalive 兜底发现。断开或释放传输时该回退路径与平台栈一样
-/// 发送 TLS close_notify 告警，并忽略拆除阶段的失败，保证释放传输永不失败。</para>
+/// <para>The handshake runs on the managed TLS stack on every platform, because the host identity certificate
+/// carries an ephemeral CNG private key on Windows, which the platform stack rejects. The managed stack never
+/// serializes a read against a write, so a read that stays pending while the connection waits for the next ADB
+/// frame does not block the frame the host sends on the same full-duplex link; reads and writes are native
+/// asynchronous operations, each limited by its own deadline. A TLS record layer cannot resume after an
+/// interrupted read, so a deadline is only honoured for a frame that already started arriving (the ADB
+/// connection waits for the next frame without a deadline) and an expired deadline marks the transport dead
+/// instead of leaving a corrupted stream in the pool; TCP keepalive is the liveness backstop for a peer that
+/// vanished while the link was idle. Disconnecting or disposing the transport sends the TLS close_notify alert,
+/// ignoring teardown failures so that releasing the transport never fails.</para>
+/// <para>所有平台都在托管 TLS 栈上完成握手，因为主机身份证书在 Windows 上携带临时 CNG 私钥，而平台栈会拒绝它。
+/// 托管栈从不把一次读取与一次写入串行化，因此当连接等待下一帧 ADB 数据时仍挂起的读取不会阻塞主机在同一全双工链路
+/// 上发出的帧；读写都是原生异步操作，各自受自己的期限限制。TLS 记录层在读取被打断后无法继续，因此期限只对已经
+/// 开始到达的帧生效（ADB 连接等待下一帧时不设期限），期限到达即把传输标记为失效，而不是把损坏的流留在池中；
+/// 链路空闲期间消失的对端由 TCP keepalive 兜底发现。断开或释放传输时发送 TLS close_notify 告警，并忽略拆除
+/// 阶段的失败，保证释放传输永不失败。</para>
 /// </summary>
 internal sealed class AdbTlsTransport : ICommTransport
 {
     private readonly X509Certificate2 _clientCertificate;
+    private readonly ICertificateValidator _serverCertificateValidator;
     private readonly int _connectTimeoutMs;
-    private readonly bool _useManagedTls;
 
     private TcpClient? _client;
-    private TlsClientProtocol? _managedProtocol;
-    private Stream? _stream;
+    private TlsStream? _tlsStream;
+    private TlsConfiguration? _tlsConfiguration;
     private bool _tlsActive;
     private bool _disposed;
 
     /// <summary>
-    /// Set once a read or write failed on the established connection, or the managed TLS protocol reported a
+    /// Set once a read or write failed on the established connection, or the TLS connection reported a
     /// close or failure; <see cref="IsConnected"/> then reports the transport as dead so pooled sessions are
     /// evicted instead of reused after the device dropped the connection.
-    /// <para>连接建立后读或写失败、或托管 TLS 协议报告关闭/失败时置位；此后 <see cref="IsConnected"/> 报告传输
+    /// <para>连接建立后读或写失败、或 TLS 连接报告关闭/失败时置位；此后 <see cref="IsConnected"/> 报告传输
     /// 已失效，使池中的会话被淘汰而不是在设备断开后继续复用。</para>
     /// </summary>
     private volatile bool _faulted;
@@ -77,14 +74,13 @@ internal sealed class AdbTlsTransport : ICommTransport
     public int Port { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the transport is currently connected. A connection whose managed TLS
-    /// protocol was closed or failed, or on which a read/write already failed, is reported as disconnected even
-    /// though the socket object still exists.
-    /// <para>获取传输当前是否已连接。托管 TLS 协议已关闭或失败、或读写已经失败的连接，即使套接字对象仍在，也报告为
+    /// Gets a value indicating whether the transport is currently connected. A connection whose TLS session
+    /// was closed or failed, or on which a read/write already failed, is reported as disconnected even though
+    /// the socket object still exists.
+    /// <para>获取传输当前是否已连接。TLS 会话已关闭或失败、或读写已经失败的连接，即使套接字对象仍在，也报告为
     /// 未连接。</para>
     /// </summary>
-    public bool IsConnected => !_disposed && !_faulted && _stream is not null &&
-        _managedProtocol is not { IsClosed: true } and not { IsFailed: true };
+    public bool IsConnected => !_disposed && !_faulted && _client is not null;
 
     /// <summary>
     /// Gets whether the TLS handshake completed and application data now travels inside the encrypted stream.
@@ -123,7 +119,7 @@ internal sealed class AdbTlsTransport : ICommTransport
         Port = port;
         _clientCertificate = clientCertificate ?? throw new ArgumentNullException(nameof(clientCertificate));
         _connectTimeoutMs = connectTimeoutMs;
-        _useManagedTls = RequiresManagedTls(_clientCertificate);
+        _serverCertificateValidator = new AdbServerCertificateValidator();
         CreateAndConnect();
     }
 
@@ -134,7 +130,7 @@ internal sealed class AdbTlsTransport : ICommTransport
     public void Connect()
     {
         ThrowIfDisposed();
-        if (_stream is not null)
+        if (_client is not null)
         {
             return;
         }
@@ -153,9 +149,7 @@ internal sealed class AdbTlsTransport : ICommTransport
             return;
         }
 
-        CloseManagedProtocol();
-        _stream?.Dispose();
-        _stream = null;
+        CloseTlsStream();
         _tlsActive = false;
         _client?.Dispose();
         _client = null;
@@ -215,7 +209,6 @@ internal sealed class AdbTlsTransport : ICommTransport
         }
 
         var stream = GetStream();
-        ApplyReadTimeout(timeoutMs);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (timeoutMs > 0)
         {
@@ -224,12 +217,9 @@ internal sealed class AdbTlsTransport : ICommTransport
 
         try
         {
-            if (_managedProtocol is not null)
+            if (stream is TlsStream tls)
             {
-                var read = await Task.Run(() => stream.Read(buffer, offset, length), CancellationToken.None)
-                    .ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                return read;
+                return await tls.ReadAsync(buffer.AsMemory(offset, length), timeoutCts.Token).ConfigureAwait(false);
             }
 
             return await stream.ReadAsync(buffer.AsMemory(offset, length), timeoutCts.Token).ConfigureAwait(false);
@@ -244,7 +234,7 @@ internal sealed class AdbTlsTransport : ICommTransport
             FaultInterruptedTlsStream();
             throw new TimeoutException($"ADB TLS read timed out after {timeoutMs} ms.", ex);
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException or TlsException)
         {
             _faulted = true;
             throw ClientKeyRejection(ex) ?? ex;
@@ -267,7 +257,6 @@ internal sealed class AdbTlsTransport : ICommTransport
     {
         ValidateBuffer(data, offset, length);
         var stream = GetStream();
-        ApplyWriteTimeout(timeoutMs);
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (timeoutMs > 0)
         {
@@ -276,13 +265,6 @@ internal sealed class AdbTlsTransport : ICommTransport
 
         try
         {
-            if (_managedProtocol is not null)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                stream.Write(data, offset, length);
-                return length;
-            }
-
             await stream.WriteAsync(data.AsMemory(offset, length), timeoutCts.Token).ConfigureAwait(false);
             return length;
         }
@@ -296,7 +278,7 @@ internal sealed class AdbTlsTransport : ICommTransport
             FaultInterruptedTlsStream();
             throw new TimeoutException($"ADB TLS write timed out after {timeoutMs} ms.", ex);
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException or TlsException)
         {
             _faulted = true;
             throw ClientKeyRejection(ex) ?? ex;
@@ -304,16 +286,20 @@ internal sealed class AdbTlsTransport : ICommTransport
     }
 
     /// <summary>
-    /// Returns the active stream: the plaintext socket before the upgrade, then either
-    /// <see cref="SslStream"/> or the BouncyCastle TLS stream when the platform stack cannot present the
-    /// pairing certificate.
-    /// <para>返回当前流：升级前为明文套接字流，升级后为 <see cref="SslStream"/>；平台栈无法出示配对证书时为
-    /// BouncyCastle TLS 流。</para>
+    /// Returns the active stream: the plaintext socket before the upgrade, then the managed TLS stream once the
+    /// host identity certificate could be presented.
+    /// <para>返回当前流：升级前为明文套接字流，升级后为托管 TLS 流。</para>
     /// </summary>
     public Stream GetStream()
     {
         ThrowIfDisposed();
-        return _stream ?? throw new InvalidOperationException("ADB TLS transport is not connected.");
+        if (_tlsStream is not null)
+        {
+            return _tlsStream;
+        }
+
+        return _client?.GetStream()
+            ?? throw new InvalidOperationException("ADB TLS transport is not connected.");
     }
 
     /// <summary>
@@ -328,11 +314,10 @@ internal sealed class AdbTlsTransport : ICommTransport
         }
 
         _disposed = true;
-        CloseManagedProtocol();
-        _stream?.Dispose();
-        _stream = null;
+        CloseTlsStream();
         _tlsActive = false;
         _client?.Dispose();
+        _client = null;
         _clientCertificate.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -358,7 +343,7 @@ internal sealed class AdbTlsTransport : ICommTransport
             }
 
             _client = client;
-            _stream = client.GetStream();
+            _tlsStream = null;
             _tlsActive = false;
             _faulted = false;
             TcpKeepAlive.Enable(client.Client);
@@ -367,7 +352,7 @@ internal sealed class AdbTlsTransport : ICommTransport
         {
             client.Dispose();
             _client = null;
-            _stream = null;
+            _tlsStream = null;
             _tlsActive = false;
             throw;
         }
@@ -390,7 +375,7 @@ internal sealed class AdbTlsTransport : ICommTransport
     public void UpgradeToTls()
     {
         ThrowIfDisposed();
-        if (_stream is null)
+        if (_client is null)
         {
             throw new InvalidOperationException("ADB TLS transport is not connected.");
         }
@@ -400,83 +385,78 @@ internal sealed class AdbTlsTransport : ICommTransport
             throw new InvalidOperationException("ADB TLS transport is already upgraded.");
         }
 
-        _stream = _useManagedTls ? UpgradeWithManagedTls() : UpgradeWithPlatformTls();
+        _tlsStream = UpgradeWithManagedTls(out _tlsConfiguration);
         _tlsActive = true;
     }
 
     /// <summary>
-    /// Determines whether the platform TLS stack can present <paramref name="certificate"/>.
-    /// Windows Schannel rejects certificates whose private key is an ephemeral CNG key, which is exactly what a
-    /// certificate derived in memory from the host identity key carries, so the handshake is delegated to
-    /// BouncyCastle there. The decision is taken before any handshake byte is exchanged, because a failed
-    /// handshake may already have written to the socket.
-    /// <para>判断平台 TLS 栈能否出示 <paramref name="certificate"/>。Windows Schannel 拒绝私钥为临时 CNG
-    /// 密钥的证书，而在内存中由主机身份密钥派生的证书正是如此，因此该平台把握手交给 BouncyCastle。判定在任何
-    /// 握手字节交换之前完成，因为失败的握手可能已向套接字写入数据。</para>
+    /// Determines whether the host identity certificate can be presented by the managed TLS stack, which is the
+    /// case on every platform because the identity key is an in-memory key derived per handshake.
+    /// <para>判断托管 TLS 栈能否出示主机身份证书；由于身份密钥是每次握手在内存中派生的，所有平台都满足该条件。</para>
     /// </summary>
     /// <param name="certificate">The client certificate derived from the host identity key.
     /// <para>由主机身份密钥派生的客户端证书。</para></param>
-    /// <returns><see langword="true"/> when the BouncyCastle TLS stack must be used.
-    /// <para>必须使用 BouncyCastle TLS 栈时为 <see langword="true"/>。</para></returns>
+    /// <returns><see langword="true"/> when the certificate can be presented.
+    /// <para>证书可以出示时为 <see langword="true"/>。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="certificate"/> is <see langword="null"/>.
     /// <para><paramref name="certificate"/> 为 <see langword="null"/>。</para></exception>
     internal static bool RequiresManagedTls(X509Certificate2 certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
-        if (!OperatingSystem.IsWindows())
-        {
-            return false;
-        }
-
-        using var key = certificate.GetRSAPrivateKey();
-        return key is RSACng { Key.IsEphemeral: true };
+        return true;
     }
 
-    private Stream UpgradeWithPlatformTls()
+    private TlsStream UpgradeWithManagedTls(out TlsConfiguration configuration)
     {
-        var ssl = new SslStream(GetStream(), leaveInnerStreamOpen: false);
+        var client = _client ?? throw new InvalidOperationException("ADB TLS transport is not connected.");
+        client.ReceiveTimeout = _connectTimeoutMs;
+        client.SendTimeout = _connectTimeoutMs;
+        configuration = CreateClientConfiguration();
+        var stream = new TlsStream(client.GetStream(), configuration);
         try
         {
             using var timeout = new CancellationTokenSource(_connectTimeoutMs);
-            ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+            try
             {
-                TargetHost = Host,
-                ClientCertificates = [_clientCertificate],
-                RemoteCertificateValidationCallback = static (_, certificate, _, _) => certificate is not null,
-            }, timeout.Token).GetAwaiter().GetResult();
-            return ssl;
+                stream.HandshakeAsync(timeout.Token).AsTask().GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                throw new TimeoutException($"The TLS handshake with the ADB device at {Host}:{Port} timed out.");
+            }
+            catch (Exception ex) when (ex is not TimeoutException)
+            {
+                throw HandshakeFailure(ex);
+            }
+
+            return stream;
         }
-        catch (OperationCanceledException)
+        catch
         {
-            ssl.Dispose();
-            throw new TimeoutException($"The TLS handshake with the ADB device at {Host}:{Port} timed out.");
-        }
-        catch (Exception ex) when (ex is not TimeoutException)
-        {
-            ssl.Dispose();
-            throw HandshakeFailure(ex);
+            stream.Dispose();
+            configuration.Dispose();
+            throw;
         }
     }
 
-    private Stream UpgradeWithManagedTls()
+    private TlsConfiguration CreateClientConfiguration()
     {
-        var client = _client ?? throw new InvalidOperationException("ADB TLS transport is not connected.");
-        var protocol = new TlsClientProtocol(GetStream());
-        client.ReceiveTimeout = _connectTimeoutMs;
-        client.SendTimeout = _connectTimeoutMs;
-        try
+        var certificateDto = CryptoBase.X509.Certificate.Decode(_clientCertificate.RawDataMemory.Span);
+        var signer = SignatureKey.ImportPkcs8PrivateKey(ExportPkcs8PrivateKey(_clientCertificate));
+        return TlsConfiguration.CreateClient(new TlsClientOptions
         {
-            protocol.Connect(new AdbManagedTlsClient(new BcTlsCrypto(new SecureRandom()), _clientCertificate));
-        }
-        catch (Exception ex) when (ex is not TimeoutException)
-        {
-            throw HandshakeFailure(ex);
-        }
+            TargetHost = Host,
+            EnabledProtocols = TlsProtocols.Tls13,
+            CertificateValidator = _serverCertificateValidator,
+            ClientCertificateContexts = [TlsCertificateContext.Create([certificateDto], signer)],
+        });
+    }
 
-        _managedProtocol = protocol;
-        client.ReceiveTimeout = 0;
-        client.SendTimeout = 0;
-        return protocol.Stream;
+    private static byte[] ExportPkcs8PrivateKey(X509Certificate2 certificate)
+    {
+        using var rsa = certificate.GetRSAPrivateKey()
+            ?? throw new IOException("The ADB TLS client certificate has no RSA private key.");
+        return rsa.ExportPkcs8PrivateKey();
     }
 
     /// <summary>
@@ -526,9 +506,9 @@ internal sealed class AdbTlsTransport : ICommTransport
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is TlsFatalAlertReceived alert &&
-                alert.AlertDescription is AlertDescription.bad_certificate or AlertDescription.certificate_unknown
-                    or AlertDescription.unknown_ca or AlertDescription.access_denied)
+            if (current is TlsException { Error: TlsError.AlertReceived, Alert: var alert } &&
+                alert is TlsAlertDescription.BadCertificate or TlsAlertDescription.CertificateUnknown
+                    or TlsAlertDescription.UnknownCa or TlsAlertDescription.AccessDenied)
             {
                 return true;
             }
@@ -551,45 +531,6 @@ internal sealed class AdbTlsTransport : ICommTransport
     }
 
     /// <summary>
-    /// Applies the receive deadline to the managed TLS stack, which reads the socket directly and therefore can only
-    /// honour a deadline through the socket option. A read deadline is only ever passed for a frame that already
-    /// started arriving; the platform stack and the plaintext phase enforce their deadline through the linked
-    /// cancellation token instead.
-    /// <para>给托管 TLS 栈设置读取期限；它直接读取套接字，因此只能通过套接字选项设置期限。读取期限只会传入已经开始
-    /// 到达的帧；平台栈与明文阶段改用联动取消令牌执行期限。</para>
-    /// </summary>
-    /// <param name="timeoutMs">Deadline in milliseconds; zero or negative waits indefinitely.
-    /// <para>期限（毫秒）；零或负数表示无限等待。</para></param>
-    private void ApplyReadTimeout(int timeoutMs)
-    {
-        if (!_useManagedTls)
-        {
-            return;
-        }
-
-        var client = _client ?? throw new InvalidOperationException("ADB TLS transport is not connected.");
-        client.ReceiveTimeout = Math.Max(0, timeoutMs);
-    }
-
-    /// <summary>
-    /// Applies the send deadline to the managed TLS stack, which writes to the socket directly and therefore can only
-    /// honour a deadline through the socket option.
-    /// <para>给托管 TLS 栈设置写入期限；它直接写套接字，因此只能通过套接字选项设置期限。</para>
-    /// </summary>
-    /// <param name="timeoutMs">Deadline in milliseconds; zero or negative waits indefinitely.
-    /// <para>期限（毫秒）；零或负数表示无限等待。</para></param>
-    private void ApplyWriteTimeout(int timeoutMs)
-    {
-        if (!_useManagedTls)
-        {
-            return;
-        }
-
-        var client = _client ?? throw new InvalidOperationException("ADB TLS transport is not connected.");
-        client.SendTimeout = Math.Max(0, timeoutMs);
-    }
-
-    /// <summary>
     /// Marks the transport dead once a read or write was interrupted on the established TLS stream. A TLS record layer
     /// keeps no reusable state after an interrupted record, so the pooled session must be rebuilt instead of continuing
     /// on it; a plaintext phase interrupted by a timeout stays reusable.
@@ -604,11 +545,11 @@ internal sealed class AdbTlsTransport : ICommTransport
         }
     }
 
-    private void CloseManagedProtocol()
+    private void CloseTlsStream()
     {
-        var protocol = _managedProtocol;
-        _managedProtocol = null;
-        if (protocol is null)
+        var stream = _tlsStream;
+        _tlsStream = null;
+        if (stream is null)
         {
             return;
         }
@@ -620,55 +561,23 @@ internal sealed class AdbTlsTransport : ICommTransport
 
         try
         {
-            protocol.Close();
+            stream.ShutdownAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
         }
         catch (Exception)
         {
         }
-    }
 
-    /// <summary>
-    /// BouncyCastle TLS 1.3 client used when the platform stack cannot present the ephemeral pairing certificate.
-    /// It offers only that certificate, accepts the device's self-signed server certificate and signs
-    /// the CertificateVerify message with RSA-PSS.
-    /// <para>当平台栈无法出示临时配对证书时使用的 BouncyCastle TLS 1.3 客户端。它只出示该证书，接受
-    /// 设备的自签服务端证书，并用 RSA-PSS 签署 CertificateVerify。</para>
-    /// </summary>
-    private sealed class AdbManagedTlsClient(BcTlsCrypto crypto, X509Certificate2 certificate)
-        : DefaultTlsClient(crypto)
-    {
-        /// <inheritdoc />
-        public override ProtocolVersion[] GetProtocolVersions() => [ProtocolVersion.TLSv13];
-
-        /// <inheritdoc />
-        public override TlsAuthentication GetAuthentication() =>
-            new AdbManagedTlsAuthentication(new TlsCryptoParameters(m_context), crypto, certificate);
-
-        private sealed class AdbManagedTlsAuthentication(
-            TlsCryptoParameters parameters,
-            BcTlsCrypto crypto,
-            X509Certificate2 certificate) : TlsAuthentication
+        try
         {
-            /// <inheritdoc />
-            public void NotifyServerCertificate(TlsServerCertificate serverCertificate)
-            {
-            }
-
-            /// <inheritdoc />
-            public TlsCredentials GetClientCredentials(Org.BouncyCastle.Tls.CertificateRequest certificateRequest)
-            {
-                using var key = certificate.GetRSAPrivateKey()
-                    ?? throw new IOException("The ADB TLS client certificate has no RSA private key.");
-                return new BcDefaultTlsCredentialedSigner(
-                    parameters,
-                    crypto,
-                    DotNetUtilities.GetKeyPair(key).Private,
-                    new Certificate(
-                        [],
-                        [new CertificateEntry(crypto.CreateCertificate(certificate.RawDataMemory.ToArray()), null)]),
-                    SignatureAndHashAlgorithm.rsa_pss_rsae_sha256);
-            }
+            stream.Dispose();
         }
+        catch (Exception)
+        {
+        }
+
+        var configuration = _tlsConfiguration;
+        _tlsConfiguration = null;
+        configuration?.Dispose();
     }
 
     private void ThrowIfDisposed()
@@ -686,5 +595,25 @@ internal sealed class AdbTlsTransport : ICommTransport
         {
             throw new ArgumentOutOfRangeException(nameof(offset), "Offset and length must be within the buffer bounds.");
         }
+    }
+
+    /// <summary>
+    /// Accepts whatever self-signed certificate the device presents. adbd regenerates its server certificate on
+    /// every handshake from a random per-process RSA key, so there is no stable identity to validate; the SPAKE2
+    /// pairing password or the registered host key is the actual trust anchor and the device checks the host.
+    /// <para>接受设备出示的任意自签证书。adbd 每次握手都用进程内随机 RSA 密钥重新生成服务端证书，因此没有可校验的
+    /// 稳定身份；真正的信任锚是 SPAKE2 配对密码或已登记的主机密钥，由设备校验主机。</para>
+    /// </summary>
+    private sealed class AdbServerCertificateValidator : ICertificateValidator
+    {
+        /// <inheritdoc />
+        public bool UsesStapledOcspResponse => false;
+
+        /// <inheritdoc />
+        public IReadOnlyList<byte[]> TrustAnchorSubjects => [];
+
+        /// <inheritdoc />
+        public ValueTask<CertificateValidationResult> ValidateAsync(CertificateValidationContext context,
+            CancellationToken cancellationToken) => ValueTask.FromResult(CertificateValidationResult.Valid);
     }
 }

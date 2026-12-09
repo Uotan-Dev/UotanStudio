@@ -919,8 +919,8 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="About_Project_MakaretuDnsMulticast" xml:space="preserve">
     <value>mDNS/DNS-SD library (local network device discovery).</value>
   </data>
-  <data name="About_Project_BouncyCastleCryptography" xml:space="preserve">
-    <value>Cryptography library (AVB RSASSA-PSS and PKCS#1 v1.5 signature verification).</value>
+  <data name="About_Project_Tls" xml:space="preserve">
+    <value>Fully managed TLS and DTLS library (ADB TLS 1.3 transport and wireless pairing).</value>
   </data>
   <data name="About_Project_SharpCompress" xml:space="preserve">
     <value>Compression and archive library (ZIP and other formats; bundles third-party 7-Zip, xz, bzip2, zlib and unRAR code).</value>

@@ -8,14 +8,14 @@ namespace UotanStudio.Comm.Protocols.Hdc;
 /// serving the legacy HDC <c>RsaEncrypt</c> handshake: that handshake makes the daemon recover
 /// <c>00 01 FF..FF 00 || payload</c> with the host public exponent, so neither a digest nor a
 /// DigestInfo prefix may be inserted. The BCL exposes no raw private-key operation, therefore the
-/// modular exponentiation is composed from <see cref="BigInteger.ModPow"/> and keeps the blinding of
-/// BouncyCastle's <c>RsaBlindedEngine</c>: the payload is multiplied by <c>r^e</c> before the private
-/// exponentiation and the result is multiplied by <c>r^-1</c> afterwards, so the exponentiation never
+/// modular exponentiation is composed from <see cref="BigInteger.ModPow"/> with RSA blinding: the payload
+/// is multiplied by <c>r^e</c> before the private exponentiation and the result is multiplied by <c>r^-1</c>
+/// afterwards, so the exponentiation never
 /// sees the caller-controlled payload directly.
 /// <para>对未加帧负载执行 PKCS#1 v1.5 type-1（签名）填充的裸 RSA 私钥运算，服务于旧版 HDC
 /// <c>RsaEncrypt</c> 握手：该握手要求守护进程用主机公钥指数还原出 <c>00 01 FF..FF 00 || 负载</c>，
 /// 因此既不能插入摘要也不能插入 DigestInfo 前缀。BCL 不提供裸私钥运算，故此处用
-/// <see cref="BigInteger.ModPow"/> 组合模幂，并保留 BouncyCastle <c>RsaBlindedEngine</c> 的盲化：
+/// <see cref="BigInteger.ModPow"/> 组合模幂，并保留 RSA 盲化：
 /// 私钥指数运算前把负载乘以 <c>r^e</c>，运算后再乘以 <c>r^-1</c>，使幂运算不会直接看到调用方可控的负载。</para>
 /// </summary>
 internal static class RsaTypeOneSignature

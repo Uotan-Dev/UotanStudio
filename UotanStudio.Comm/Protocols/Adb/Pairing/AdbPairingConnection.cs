@@ -1,11 +1,10 @@
 using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using Org.BouncyCastle.Crypto;
-using Org.BouncyCastle.Security;
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto;
-using Org.BouncyCastle.Tls.Crypto.Impl.BC;
+using System.Security.Cryptography.X509Certificates;
+using CryptoBase.Signatures;
+using CryptoBase.X509;
+using Tls;
 
 namespace UotanStudio.Comm.Protocols.Adb.Pairing;
 
@@ -77,7 +76,7 @@ internal static class AdbPairingConnection
         try
         {
             using var stream = client.GetStream();
-            return RunPairingProtocol(stream, password);
+            return RunPairingProtocol(stream, host, password);
         }
         catch (Exception ex) when (ex is IOException or SocketException && cancellationToken.IsCancellationRequested)
         {
@@ -89,75 +88,90 @@ internal static class AdbPairingConnection
         }
     }
 
-    private static string RunPairingProtocol(Stream stream, string password)
+    private static string RunPairingProtocol(Stream stream, string host, string password)
     {
         using var authentication = AdbAuthentication.LoadOrCreate();
-        var crypto = new BcTlsCrypto(new SecureRandom());
         using var certificate = AdbHostCertificate.Create(authentication.RsaKey);
-        var certificateDer = certificate.RawDataMemory.ToArray();
-        var privateKey = DotNetUtilities.GetKeyPair(authentication.RsaKey).Private;
+        using var configuration = CreatePairingConfiguration(host, certificate);
 
-        var protocol = new TlsClientProtocol(stream);
-        var tlsClient = new AdbPairingTlsClient(crypto, certificateDer, privateKey);
-        try
+        using var tls = new TlsStream(stream, configuration);
+        using (var timeout = new CancellationTokenSource(ConnectTimeoutMs))
         {
-            protocol.Connect(tlsClient);
-
-            var exported = tlsClient.ExportedKeyMaterial;
-            if (exported is not { Length: ExportedKeySize })
-            {
-                throw new IOException("The TLS stack did not export the expected pairing key material.");
-            }
-
-            var passwordBytes = System.Text.Encoding.ASCII.GetBytes(password);
-            var spakePassword = new byte[passwordBytes.Length + exported.Length];
-            passwordBytes.CopyTo(spakePassword, 0);
-            exported.CopyTo(spakePassword, passwordBytes.Length);
-
-            var spake = AdbSpake2.CreateClient();
-            var spakeMessage = spake.GenerateMessage(spakePassword);
-            WriteFrame(protocol.Stream, FrameTypeSpake2Message, spakeMessage);
-
-            var (peerType, peerPayload) = ReadFrame(protocol.Stream);
-            if (peerType != FrameTypeSpake2Message || peerPayload.Length != 32)
-            {
-                throw new IOException("The device sent an unexpected pairing handshake message.");
-            }
-            var keyMaterial = spake.ProcessMessage(peerPayload);
-
-            var aesKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, keyMaterial, 16,
-                salt: [], info: "adb pairing_auth aes-128-gcm key"u8.ToArray());
-            using var aes = new AesGcm(aesKey, 16);
-            ulong sendSequence = 0;
-            ulong receiveSequence = 0;
-
-            var publicKeyLine = AdbAuthentication.BuildPublicKeyPayload(authentication.RsaKey);
-            if (publicKeyLine.Length > PeerInfoSize - 2)
-            {
-                throw new IOException("The ADB public key line exceeds the pairing PeerInfo capacity.");
-            }
-            var peerInfo = new byte[PeerInfoSize];
-            peerInfo[0] = PeerInfoTypeAdbRsaPublicKey;
-            publicKeyLine.CopyTo(peerInfo, 1);
-            WriteFrame(protocol.Stream, FrameTypePeerInfo, Encrypt(aes, peerInfo, sendSequence++));
-
-            var (responseType, responsePayload) = ReadFrame(protocol.Stream);
-            if (responseType != FrameTypePeerInfo)
-            {
-                throw new IOException("The device sent an unexpected pairing confirmation message.");
-            }
-            var decrypted = Decrypt(aes, responsePayload, receiveSequence++);
-            if (decrypted.Length != PeerInfoSize || decrypted[0] != PeerInfoTypeAdbDeviceGuid)
-            {
-                throw new IOException("The device returned an unexpected pairing response.");
-            }
-
-            return ExtractGuid(decrypted);
+            tls.HandshakeAsync(timeout.Token).GetAwaiter().GetResult();
         }
-        finally
+
+        var exported = new byte[ExportedKeySize];
+        tls.ExportKeyingMaterial("adb-label\0"u8, exported);
+        tls.CompleteKeyingMaterialExport();
+
+        var passwordBytes = System.Text.Encoding.ASCII.GetBytes(password);
+        var spakePassword = new byte[passwordBytes.Length + exported.Length];
+        passwordBytes.CopyTo(spakePassword, 0);
+        exported.CopyTo(spakePassword, passwordBytes.Length);
+
+        var spake = AdbSpake2.CreateClient();
+        var spakeMessage = spake.GenerateMessage(spakePassword);
+        WriteFrame(tls, FrameTypeSpake2Message, spakeMessage);
+
+        var (peerType, peerPayload) = ReadFrame(tls);
+        if (peerType != FrameTypeSpake2Message || peerPayload.Length != 32)
         {
-            protocol.Close();
+            throw new IOException("The device sent an unexpected pairing handshake message.");
         }
+        var keyMaterial = spake.ProcessMessage(peerPayload);
+
+        var aesKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, keyMaterial, 16,
+            salt: [], info: "adb pairing_auth aes-128-gcm key"u8.ToArray());
+        using var aes = new AesGcm(aesKey, 16);
+        ulong sendSequence = 0;
+        ulong receiveSequence = 0;
+
+        var publicKeyLine = AdbAuthentication.BuildPublicKeyPayload(authentication.RsaKey);
+        if (publicKeyLine.Length > PeerInfoSize - 2)
+        {
+            throw new IOException("The ADB public key line exceeds the pairing PeerInfo capacity.");
+        }
+        var peerInfo = new byte[PeerInfoSize];
+        peerInfo[0] = PeerInfoTypeAdbRsaPublicKey;
+        publicKeyLine.CopyTo(peerInfo, 1);
+        WriteFrame(tls, FrameTypePeerInfo, Encrypt(aes, peerInfo, sendSequence++));
+
+        var (responseType, responsePayload) = ReadFrame(tls);
+        if (responseType != FrameTypePeerInfo)
+        {
+            throw new IOException("The device sent an unexpected pairing confirmation message.");
+        }
+        var decrypted = Decrypt(aes, responsePayload, receiveSequence++);
+        if (decrypted.Length != PeerInfoSize || decrypted[0] != PeerInfoTypeAdbDeviceGuid)
+        {
+            throw new IOException("The device returned an unexpected pairing response.");
+        }
+
+        return ExtractGuid(decrypted);
+    }
+
+    /// <summary>
+    /// Builds the pairing channel's TLS 1.3 client configuration: it presents the ADB certificate, accepts the
+    /// device's self-signed certificate because the SPAKE2 password is the trust anchor, and negotiates TLS 1.3 only.
+    /// <para>构建配对通道的 TLS 1.3 客户端配置：出示 ADB 证书，接受设备自签证书（因为 SPAKE2 密码即信任锚），
+    /// 并且只协商 TLS 1.3。</para>
+    /// </summary>
+    /// <param name="host">The device host name or IP literal. <para>设备主机名或 IP 字面量。</para></param>
+    /// <param name="certificate">The ADB host certificate. <para>ADB 主机证书。</para></param>
+    /// <returns>The client configuration. <para>客户端配置。</para></returns>
+    private static TlsConfiguration CreatePairingConfiguration(string host, System.Security.Cryptography.X509Certificates.X509Certificate2 certificate)
+    {
+        var certificateDto = CryptoBase.X509.Certificate.Decode(certificate.RawDataMemory.Span);
+        using var rsa = certificate.GetRSAPrivateKey()
+            ?? throw new IOException("The ADB TLS client certificate has no RSA private key.");
+        var signer = SignatureKey.ImportPkcs8PrivateKey(rsa.ExportPkcs8PrivateKey());
+        return TlsConfiguration.CreateClient(new TlsClientOptions
+        {
+            TargetHost = host,
+            EnabledProtocols = TlsProtocols.Tls13,
+            CertificateValidator = new AdbPairingServerCertificateValidator(),
+            ClientCertificateContexts = [TlsCertificateContext.Create([certificateDto], signer)],
+        });
     }
 
     private static byte[] Encrypt(AesGcm aes, byte[] plaintext, ulong sequence)
@@ -227,72 +241,23 @@ internal static class AdbPairingConnection
         }
         return System.Text.Encoding.ASCII.GetString(peerInfo, 1, end - 1);
     }
-}
-
-/// <summary>
-/// TLS 1.3 client for the pairing channel: presents the ADB certificate and accepts the
-/// device's self-signed certificate, since the SPAKE2 password is the trust anchor.
-/// <para>配对通道的 TLS 1.3 客户端：出示 ADB 证书并接受设备自签证书，因为 SPAKE2
-/// 密码即信任锚。</para>
-/// </summary>
-/// <param name="crypto">The TLS crypto provider. <para>TLS 密码学提供方。</para></param>
-/// <param name="certificateDer">The DER-encoded client certificate. <para>DER 编码的客户端证书。</para></param>
-/// <param name="privateKey">The private key paired with that certificate.
-/// <para>与该证书配对的私钥。</para></param>
-internal sealed class AdbPairingTlsClient(BcTlsCrypto crypto, byte[] certificateDer, AsymmetricKeyParameter privateKey)
-    : DefaultTlsClient(crypto)
-{
-    private const int ExportedKeySize = 64;
 
     /// <summary>
-    /// Gets the channel-bound keying material snapshotted during handshake completion,
-    /// because a TLS 1.3 export is only permitted from inside that callback.
-    /// <para>获取在握手完成回调期间快照保存的通道绑定密钥材料，因为只有该回调内才允许
-    /// TLS 1.3 导出。</para>
+    /// Accepts the pairing service's self-signed certificate. The device regenerates it per process and the
+    /// SPAKE2 password carried in the pairing code authenticates the exchange, so no certificate identity is checked.
+    /// <para>接受配对服务的自签证书。设备每个进程重新生成该证书，而配对码中的 SPAKE2 密码负责认证这次交互，
+    /// 因此不校验证书身份。</para>
     /// </summary>
-    /// <value>The 64-byte exporter output, or <c>null</c> while the handshake is unfinished.
-    /// <para>64 字节的 exporter 输出，握手未完成时为 <c>null</c>。</para></value>
-    internal byte[]? ExportedKeyMaterial { get; private set; }
-
-    /// <summary>
-    /// Exports and stores the channel-bound keying material, then finishes the base
-    /// handshake-completion work.
-    /// <para>导出并保存通道绑定密钥材料，随后完成基类的握手收尾处理。</para>
-    /// </summary>
-    public override void NotifyHandshakeComplete()
+    private sealed class AdbPairingServerCertificateValidator : ICertificateValidator
     {
-        ExportedKeyMaterial = m_context.ExportKeyingMaterial("adb-label\0", null, ExportedKeySize);
-        base.NotifyHandshakeComplete();
-    }
+        /// <inheritdoc />
+        public bool UsesStapledOcspResponse => false;
 
-    /// <summary>
-    /// Supplies the pairing channel's certificate authentication.
-    /// <para>提供配对通道的证书认证。</para>
-    /// </summary>
-    /// <returns>The authentication used for this handshake. <para>本次握手使用的认证对象。</para></returns>
-    public override TlsAuthentication GetAuthentication() =>
-        new AdbPairingTlsAuthentication(new TlsCryptoParameters(m_context), crypto, certificateDer, privateKey);
+        /// <inheritdoc />
+        public IReadOnlyList<byte[]> TrustAnchorSubjects => [];
 
-    /// <summary>
-    /// Restricts protocol negotiation to TLS 1.3.
-    /// <para>把协议协商限制为 TLS 1.3。</para>
-    /// </summary>
-    /// <returns>The array holding the one allowed protocol version. <para>仅含唯一允许协议版本的数组。</para></returns>
-    public override ProtocolVersion[] GetProtocolVersions() => [ProtocolVersion.TLSv13];
-
-    private sealed class AdbPairingTlsAuthentication(TlsCryptoParameters cryptoParameters, BcTlsCrypto crypto,
-        byte[] certificateDer, AsymmetricKeyParameter privateKey) : TlsAuthentication
-    {
-        public void NotifyServerCertificate(TlsServerCertificate serverCertificate)
-        {
-        }
-
-        public TlsCredentials GetClientCredentials(CertificateRequest certificateRequest)
-        {
-            var chain = new Certificate([],
-                [new CertificateEntry(crypto.CreateCertificate(certificateDer), null)]);
-            return new BcDefaultTlsCredentialedSigner(cryptoParameters, crypto, privateKey, chain,
-                SignatureAndHashAlgorithm.rsa_pss_rsae_sha256);
-        }
+        /// <inheritdoc />
+        public ValueTask<CertificateValidationResult> ValidateAsync(CertificateValidationContext context,
+            CancellationToken cancellationToken) => ValueTask.FromResult(CertificateValidationResult.Valid);
     }
 }
