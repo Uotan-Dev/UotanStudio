@@ -1,5 +1,7 @@
-using UotanStudio.Comm.Protocols.BootPort;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Knowledge.Ports;
+
+
 
 namespace UotanStudio.Comm.Protocols.Mtk.Discovery;
 

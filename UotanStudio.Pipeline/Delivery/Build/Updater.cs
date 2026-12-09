@@ -14,11 +14,11 @@ internal static class DeliveryRecoveryUpdater
 
     /// <summary>
     /// Resolves the native Edify updater for DAT flashing: an explicit path first, then META-INF/com/google/android/update-binary
-    /// discoverable alongside the DAT sources; multiple candidates fall back to the embedded arm64 updater, and none throws.
+    /// discoverable alongside the DAT sources; several candidates fall back to the downloaded arm64 updater, and none throws.
     /// <para>解析 DAT 卡刷要使用的原生 Edify 更新器：优先显式指定的路径，其次沿 DAT 来源目录寻找原包
-    /// META-INF/com/google/android/update-binary；多个候选时回退内嵌的 arm64 更新器，找不到则报错。</para>
+    /// META-INF/com/google/android/update-binary；多个候选时回退到下载所得的 arm64 更新器，找不到则报错。</para>
     /// </summary>
-    internal static string Resolve(DeliveryPlan plan)
+    internal static string Resolve(DeliveryPlan plan, IDeliveryTools tools, CancellationToken cancellationToken = default)
     {
         if (plan.Package.RecoveryUpdaterPath.Length > 0) return Validate(plan.Package.RecoveryUpdaterPath);
         var roots = plan.Files.Where(f => DeliveryPackageBuilder.IsDatArtifact(f.FileName) && f.SourcePath.Length > 0)
@@ -30,14 +30,10 @@ internal static class DeliveryRecoveryUpdater
         return candidates.Length switch
         {
             1 => Validate(candidates[0]),
-            > 1 => Embedded(),
+            > 1 => Validate(UpdaterAssets.AcquireAsync(tools, cancellationToken).GetAwaiter().GetResult()),
             _ => throw new InvalidDataException("A DAT card-flash package needs the original native update-binary. Keep META-INF/com/google/android/update-binary in the DAT directory or one level above it, or set RecoveryUpdaterPath explicitly."),
         };
     }
-
-    /// <summary><para>解开随程序内嵌的 arm64 原生更新器到工具缓存；返回磁盘路径。</para>
-    /// Extracts the embedded arm64 native updater into the tool cache; returns the disk path.</summary>
-    internal static string Embedded() => Validate(UpdaterAssets.Extract());
 
     /// <summary>
     /// Validates that the updater is a native ELF executable exposing the Edify functions needed for flashing; returns the absolute path on success.
@@ -62,4 +58,5 @@ internal static class DeliveryRecoveryUpdater
                 throw new InvalidDataException("The Recovery updater does not expose the required Edify functions: " + required);
         return file.SourcePath;
     }
+
 }

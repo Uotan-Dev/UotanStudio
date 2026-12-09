@@ -1,5 +1,3 @@
-using UotanStudio.Comm.Transports.Usb.Abstractions;
-
 namespace UotanStudio.Comm.Contracts;
 
 internal static class UsbInfoCopy

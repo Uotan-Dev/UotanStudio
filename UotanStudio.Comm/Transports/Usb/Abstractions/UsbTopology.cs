@@ -1,3 +1,7 @@
+using UotanStudio.Comm.Contracts;
+
+
+
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
 /// <summary>

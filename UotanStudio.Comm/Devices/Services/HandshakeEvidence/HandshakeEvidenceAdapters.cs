@@ -1,9 +1,12 @@
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Unisoc;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
+
+
 
 namespace UotanStudio.Comm.Devices.Services.HandshakeEvidence;
 

@@ -1,4 +1,10 @@
-using System.Collections.ObjectModel;using Avalonia.Controls;using CommunityToolkit.Mvvm.ComponentModel;using CommunityToolkit.Mvvm.Input;using UotanStudio.Services;using UotanStudio.Services.Devices;using UotanStudio.Services.Remote;
+using System.Collections.ObjectModel;
+using Avalonia.Controls;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using UotanStudio.Services;
+using UotanStudio.Services.Devices;
+using UotanStudio.Services.Remote;
 
 namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 

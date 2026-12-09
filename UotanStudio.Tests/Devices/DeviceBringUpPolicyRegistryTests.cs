@@ -2,8 +2,8 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Devices.Services.Sessions;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;
+
 
 namespace UotanStudio.Tests.Devices;
 

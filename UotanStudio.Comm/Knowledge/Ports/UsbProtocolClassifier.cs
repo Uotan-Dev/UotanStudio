@@ -1,8 +1,6 @@
 using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Protocols.BootPort;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 
-namespace UotanStudio.Comm.Devices.Discovery;
+namespace UotanStudio.Comm.Knowledge.Ports;
 
 /// <summary>
 /// Maps a USB device to its download or debug-bridge protocol from VID/PID bootrom signatures and

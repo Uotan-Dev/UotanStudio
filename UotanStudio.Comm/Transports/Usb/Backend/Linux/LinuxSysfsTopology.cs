@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Linux;
 

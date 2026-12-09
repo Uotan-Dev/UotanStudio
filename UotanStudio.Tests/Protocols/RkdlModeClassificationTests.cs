@@ -1,10 +1,13 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Hash.RockchipCrc32;
 using Xunit;
+
+
 
 namespace UotanStudio.Tests.Protocols;
 

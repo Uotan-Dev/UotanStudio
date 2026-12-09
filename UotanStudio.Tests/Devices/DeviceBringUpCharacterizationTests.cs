@@ -1,9 +1,13 @@
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using UotanStudio.Services.Devices;
 using Xunit;
+
+
+
+
 
 namespace UotanStudio.Tests.Devices;
 

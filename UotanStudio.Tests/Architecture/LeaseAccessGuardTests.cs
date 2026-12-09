@@ -38,11 +38,11 @@ public sealed partial class LeaseAccessGuardTests
     private static readonly IReadOnlyDictionary<string, string> FrozenLeaseAccessSites =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Arrivals.cs:114"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Arrivals.cs:118"] =
                 "Reads handshake identity from a freshly handshaken MTK lease during arrival registration.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.ControlledSessions.cs:469"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.ControlledSessions.cs:471"] =
                 "Validates the ADB session of an exclusive, short-lived lease from the host's controlled-session path.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Sessions.cs:197"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Sessions.cs:196"] =
                 "Validates the ADB session handed out by the host's own exclusive endpoint-open path.",
             ["UotanStudio/Services/Devices/DeviceMonitorService.SpacemiT.cs:75"] =
                 "Leases a Fastboot endpoint for a SpacemiT readback transaction outside the ADB/HDC stream capabilities.",
@@ -52,11 +52,11 @@ public sealed partial class LeaseAccessGuardTests
                 "Checks the FEL-mode gate on a leased Sunxi endpoint before the FES handoff reopens it.",
             ["UotanStudio/Services/Devices/DeviceMonitorService.Sunxi.cs:436"] =
                 "Probes a freshly reopened Sunxi endpoint to confirm FES mode before parking the lease.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:262"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:263"] =
                 "Leases a Fastboot endpoint for one bounded transaction; Fastboot has no Commands/Streams surface.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:545"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:546"] =
                 "Validates the RKDL session of the re-enumerated Rockchip lease before the loader flash phase.",
-            ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:586"] =
+            ["UotanStudio/Services/Devices/DeviceMonitorService.Transactions.cs:587"] =
                 "Leases an RKDL endpoint for one bounded transaction outside the ADB/HDC stream capabilities.",
             ["UotanStudio/Services/Devices/DeviceMonitorService.Unisoc.cs:70"] =
                 "Resolves the UNISOC session inside an Operations.RunAsync callback on a protocol with no Commands/Streams surface.",
@@ -72,13 +72,13 @@ public sealed partial class LeaseAccessGuardTests
                 "Reads the handshake identity of a parked MTK lease for a cache hit.",
             ["UotanStudio/Services/Devices/MtkConnectionCache.cs:597"] =
                 "Resolves the MTK session of a parked lease before disposing it.",
-            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:156"] =
+            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:155"] =
                 "Validates the ADB session of an exclusive lease opened for an async MCP ADB operation.",
-            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:196"] =
+            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:195"] =
                 "Validates the ADB session of an exclusive lease opened for a synchronous MCP ADB operation.",
-            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:424"] =
+            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:423"] =
                 "Leases a Fastboot endpoint for one bounded MCP transaction; Fastboot has no Commands/Streams surface.",
-            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:485"] =
+            ["UotanStudio.Mcp/Tools/HeadlessDeviceManagerGateway.cs:484"] =
                 "Leases an EDL or MTK endpoint for one bounded MCP transaction through the generic protocol-session path.",
         };
 

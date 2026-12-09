@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend.Android;
@@ -6,6 +7,8 @@ using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using UotanStudio.Comm.Transports.Usb.Providers;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 

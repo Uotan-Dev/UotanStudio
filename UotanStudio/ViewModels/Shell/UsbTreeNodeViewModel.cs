@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Models;
 using UotanStudio.Services;

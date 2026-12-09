@@ -1,7 +1,10 @@
 using System.Runtime.Versioning;
-using UotanStudio.Comm.Devices.Discovery;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
+
+
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 

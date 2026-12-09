@@ -1,8 +1,10 @@
 using System.Buffers;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Comm.Transports.Abstractions;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Protocols.Adb;
 

@@ -117,10 +117,20 @@ internal sealed record DeliveryStagedEquivalence(
 public interface IDeliveryTools
 {
     /// <summary>
-    /// Prepares the tools a delivery needs (platform-tools and zstd) into the bin layout under the staging directory.
-    /// <para>把交付所需工具（platform-tools 与 zstd）解压/下载到 staging 目录下的 bin 布局。</para>
+    /// Prepares the tools a delivery needs (platform-tools, zstd, and the native updater a Recovery package requires)
+    /// into the bin layout under the staging directory.
+    /// <para>把交付所需工具（platform-tools、zstd，以及卡刷包所需的原生更新器）准备到 staging 目录下的 bin 布局。</para>
     /// </summary>
     Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress, CancellationToken token);
+
+    /// <summary>
+    /// Returns the absolute path of the native arm64 Edify updater, downloading it into the tool cache when absent.
+    /// <para>返回原生 arm64 Edify 更新器的绝对路径；缺失时下载到工具缓存。</para>
+    /// </summary>
+    /// <param name="token">Cancels the download. <para>取消下载。</para></param>
+    /// <returns>The absolute path of the verified updater executable.
+    /// <para>已校验更新器可执行文件的绝对路径。</para></returns>
+    Task<string> ResolveUpdaterAsync(CancellationToken token);
 }
 
 /// <summary><para>先在暂存目录里逐个准备每个文件，再发布：覆盖调用方批准的目标，保留其余文件。</para>
@@ -184,7 +194,7 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
         IReadOnlySet<string>? overwrite = null)
     {
         plan = plan.ForOutput();
-        DeliveryValidation.Validate(plan);
+        DeliveryValidation.Validate(plan, sources: false);
         if (string.IsNullOrWhiteSpace(plan.OutputDirectory)) throw new InvalidDataException("Select an output directory.");
         var output = Path.GetFullPath(plan.OutputDirectory);
         CheckDirectory(output);
@@ -202,7 +212,7 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
         }
         foreach (var source in new[] { plan.Payload.DynamicPartitionsFile, plan.Payload.SignatureFile, plan.Payload.SigningKeyPath, plan.Payload.PostinstallFile, plan.Package.SigningKeyPath, plan.Package.CertificatePath }.Where(p => p.Length > 0))
             if (IsUnder(source, output)) throw new InvalidDataException("Output must not contain Payload configuration inputs.");
-        if (DeliveryPackageBuilder.HasDat(plan) && IsUnder(DeliveryRecoveryUpdater.Resolve(plan), output))
+        if (DeliveryPackageBuilder.HasDat(plan) && IsUnder(DeliveryRecoveryUpdater.Resolve(plan, tools, token), output))
             throw new InvalidDataException("Output must not contain the source Recovery updater.");
         if (plan.OrganizeDirectory && !plan.PackPayload && (plan.Windows || plan.Linux || plan.MacOS || plan.Txt || plan.Recovery && plan.Scripts.ContainsKey("update-binary"))
             && plan.ScriptFingerprint != DeliveryScriptGenerator.Fingerprint(plan))
@@ -307,7 +317,7 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
                     + (plan.PackSuper ? "The Super image is built with the Super size entered in the plan; the scripts compare it against the device reading before flashing super.\n" : "");
                 await File.WriteAllTextAsync(Path.Combine(stage, "README.txt"), readme, token).ConfigureAwait(false);
             }
-            await DeliveryPackageBuilder.BuildAsync(plan, stage, imageDirectory, token, progress, signingKeys).ConfigureAwait(false);
+            await DeliveryPackageBuilder.BuildAsync(plan, stage, imageDirectory, token, progress, signingKeys, tools).ConfigureAwait(false);
             if (plan.PackPayload && plan.OrganizeDirectory)
             {
                 File.Delete(Path.Combine(imageDirectory, "payload.bin"));

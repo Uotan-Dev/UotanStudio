@@ -1,7 +1,9 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Mtk;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
+
+
 
 namespace UotanStudio.Tests.Protocols;
 

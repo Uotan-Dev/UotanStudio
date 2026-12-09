@@ -67,7 +67,12 @@ public static class DeliveryValidation
     /// </summary>
     /// <param name="plan">The delivery plan to validate. <para>要校验的交付计划。</para></param>
     /// <param name="sources">Whether to check source files for existence and size. <para>是否校验源文件的存在与大小。</para></param>
-    public static void Validate(DeliveryPlan plan, bool sources = true)
+    /// <param name="tools">Tool service used to obtain the native updater a DAT card flash needs; <see langword="null"/>
+    /// skips that download and validates the plan without it.
+    /// <para>用于获取 DAT 卡刷所需原生更新器的工具服务；为 <see langword="null"/> 时跳过该下载并在没有它的情况下校验计划。</para></param>
+    /// <param name="cancellationToken">Cancels the updater download. <para>取消更新器下载。</para></param>
+    public static void Validate(DeliveryPlan plan, bool sources = true, IDeliveryTools? tools = null,
+        CancellationToken cancellationToken = default)
     {
         plan = plan.ForOutput();
         if (!plan.OrganizeDirectory && !plan.PackSuper && !plan.PackPayload) throw new InvalidDataException("请选择交付方式 / Select an output mode.");
@@ -103,7 +108,8 @@ public static class DeliveryValidation
             }
         if (plan.PackPayload) DeliveryPayloadBuilder.Validate(plan);
         DeliveryPackageBuilder.Validate(plan);
-        if (sources && DeliveryPackageBuilder.HasDat(plan)) DeliveryRecoveryUpdater.Resolve(plan);
+        if (sources && tools is not null && DeliveryPackageBuilder.HasDat(plan))
+            DeliveryRecoveryUpdater.Resolve(plan, tools, cancellationToken);
         if (plan.PackSuper) DeliverySuperCapacity.ValidateDeviceSize(plan.Super);
         if (plan.PackSuper && plan.Super.Empty && plan.Super.Zstd)
             throw new InvalidDataException("仅生成 Super_Empty 与压缩为 ZST 不能同时选择 / Super_Empty only excludes ZST compression.");

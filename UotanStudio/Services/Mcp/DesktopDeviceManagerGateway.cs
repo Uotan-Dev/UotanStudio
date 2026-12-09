@@ -1,6 +1,6 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Adb.Pairing;
 using UotanStudio.Comm.Protocols.Fastboot;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Mcp.Tools;
 using UotanStudio.Services.Devices;
 

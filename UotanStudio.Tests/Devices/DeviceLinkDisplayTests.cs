@@ -1,6 +1,5 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Edl;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Services.Devices;
 using UotanStudio.ViewModels.Shell.Devices;
 using Xunit;

@@ -1,4 +1,4 @@
-namespace UotanStudio.Comm.Transports.Usb.Abstractions;
+namespace UotanStudio.Comm.Contracts;
 
 /// <summary>
 /// Describes optional device matching criteria.

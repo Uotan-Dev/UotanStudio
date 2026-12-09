@@ -1,10 +1,12 @@
 using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.Sessions;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Sunxi;
 using UotanStudio.Services.Devices;
 using UotanStudio.ViewModels.Shell.Devices;
 using Xunit;
+
+
 
 namespace UotanStudio.Tests.Devices;
 

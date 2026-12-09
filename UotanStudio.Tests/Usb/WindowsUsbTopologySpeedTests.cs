@@ -1,7 +1,9 @@
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Transports.Usb.Backend;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using Xunit;
+
+
 
 namespace UotanStudio.Tests.Usb;
 

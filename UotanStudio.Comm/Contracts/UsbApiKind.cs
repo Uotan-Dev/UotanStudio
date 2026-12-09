@@ -1,4 +1,4 @@
-namespace UotanStudio.Comm.Transports.Usb.Abstractions;
+namespace UotanStudio.Comm.Contracts;
 
 /// <summary>
 /// Selects the USB backend family.

@@ -1,4 +1,6 @@
-using UotanStudio.Comm.Devices.Services.DriverArbitration;
+using UotanStudio.Comm.Knowledge.Drivers;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 

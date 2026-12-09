@@ -1,4 +1,6 @@
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Contracts;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend;
 

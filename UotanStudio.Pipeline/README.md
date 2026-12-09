@@ -68,7 +68,7 @@ await session.CloseAsync(cancellationToken: cancellationToken);
 
 - 交付策略与校验保留在本库：桌面视图只采集 `DeliveryPlan`、调用 `Delivery/Build/DeliveryService.cs` 并呈现进度；宿主通过 `UotanStudio/Services/Delivery/` 的小适配器提供界面与密钥关注点，签名私钥经 `IDeliverySigningKeyProvider` 加载。交付不依赖桌面应用、UI 或密钥库。
 - 源码分组：`Delivery/Models/` 计划、来源、分组与签名契约；`Delivery/Build/` 输出、打包、Payload、Super、Recovery、校验与容量估算；`Delivery/Scripts/` 脚本生成器及其 preflight/text 分部；`Delivery/Tools/` 交付工具准备与清理。
-- 固定版本的 arm64 原生 `update-binary` 回退作为 `UotanStudio.Assets` 的 `delivery` 资源包随包（`UotanStudio.Assets/Assets/delivery/`）。A/B `ota.zip` 含 `payload.bin`、`payload_properties.txt` 与 Android OTA 元数据，没有设备相关的 `update-binary`：TWRP 将其识别为 A/B OTA 并走自带的 update-engine 路径，安装要求 TWRP 构建支持 A/B OTA 且 payload 被目标设备接受；整包 ZIP 签名只有当公钥位于该 TWRP 构建的 `/res/keys` 时才被接受，`META-INF/com/android/otacert` 不为 TWRP 增加信任。
+- 固定版本的 arm64 原生 `update-binary` 回退**不随程序集分发**：程序集里没有这个文件，`AssetCatalog` 也不暴露 delivery 包；需要时经 `UotanStudio.Assets` 的 `AssetSyncService` 从远程资源仓库 `uotan-dev/uotanstudio.assets` 的 `delivery` bundle 在线同步到宿主可写目录后原子落盘，同步失败必须报错而不是静默沿用旧文件。A/B `ota.zip` 含 `payload.bin`、`payload_properties.txt` 与 Android OTA 元数据，没有设备相关的 `update-binary`：TWRP 将其识别为 A/B OTA 并走自带的 update-engine 路径，安装要求 TWRP 构建支持 A/B OTA 且 payload 被目标设备接受；整包 ZIP 签名只有当公钥位于该 TWRP 构建的 `/res/keys` 时才被接受，`META-INF/com/android/otacert` 不为 TWRP 增加信任。
 - 文件名刻意保持短：`UotanStudio.Pipeline.Delivery` 命名空间已提供 `Delivery` 语境。
 
 ## 验证

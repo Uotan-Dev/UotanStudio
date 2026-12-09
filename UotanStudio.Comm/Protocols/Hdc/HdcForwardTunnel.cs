@@ -1,8 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
-using UotanStudio.Comm.Protocols.Hdc;
-
-namespace UotanStudio.Comm.Transports.Tcp;
+namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
 /// Owns one loopback TCP forward into an HDC target and returns the connected stream to the caller.

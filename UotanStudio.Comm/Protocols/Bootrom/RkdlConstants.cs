@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using UotanStudio.Comm.Knowledge.Ports;
 
 namespace UotanStudio.Comm.Protocols.Bootrom;
 
@@ -12,7 +13,7 @@ public static class RkdlConstants
     /// Rockchip USB vendor ID.
     /// <para>Rockchip USB 供应商 ID。</para>
     /// </summary>
-    public const ushort RockchipVid = 0x2207;
+    public const ushort RockchipVid = RockchipBootromRule.RockchipVendorId;
 
     /// <summary>
     /// RKDL download boot vendor request (BRequest = 0x0C), paired with WIndex 0x0471 or
@@ -239,26 +240,7 @@ public static class RkdlConstants
     /// <para>本表同时包含 mask ROM 与 loader 的产品 ID，因此不表达阶段信息；阶段由
     /// <see cref="ClassifyMode"/> 依据 <c>bcdUSB</c> 判定。</para>
     /// </remarks>
-    public static readonly ushort[] KnownBootromProductIds =
-    [
-        0x281A,
-        0x290A,
-        0x292A,
-        0x300A,
-        0x300B,
-        0x301A,
-        0x310A,
-        0x310B,
-        0x310C,
-        0x320A,
-        0x320B,
-        0x320C,
-        0x330A,
-        0x330B,
-        0x330C,
-        0x350A,
-        0x350B,
-    ];
+    public static readonly ushort[] KnownBootromProductIds = RockchipBootromRule.KnownBootromProductIds;
 
     /// <summary>
     /// Reports whether a product ID belongs to the Rockchip boot ROM product range: a non-zero high byte, or an entry in
@@ -269,8 +251,7 @@ public static class RkdlConstants
     /// <param name="productId">The USB product ID to test. <para>待判定的 USB 产品 ID。</para></param>
     /// <returns><see langword="true"/> when the product ID can be a boot ROM port.
     /// <para>该产品 ID 可能是 boot ROM 端口时为 <see langword="true"/>。</para></returns>
-    public static bool IsBootromProduct(ushort productId)
-        => (productId >> 8) != 0 || KnownBootromProductIds.Contains(productId);
+    public static bool IsBootromProduct(ushort productId) => RockchipBootromRule.IsBootromProduct(productId);
 
     /// <summary>
     /// VID/PID pairs that the vendor tool excludes before it checks for a Rockchip port: USB mass-storage
@@ -279,13 +260,7 @@ public static class RkdlConstants
     /// 却不应答任何 RKDL 命令。</para>
     /// </summary>
     public static readonly (ushort VendorId, ushort ProductId)[] MscExcludedDevices =
-    [
-        (0x071B, 0x3203),
-        (0x071B, 0x3205),
-        (0x0BB4, 0x2910),
-        (0x2207, 0x0000),
-        (0x2207, 0x0010),
-    ];
+        RockchipBootromRule.MscExcludedDevices;
 
     /// <summary>
     /// Reports whether a VID/PID pair is one of the mass-storage ports excluded from Rockchip port detection.
@@ -295,8 +270,7 @@ public static class RkdlConstants
     /// <param name="productId">The USB product ID. <para>USB 产品 ID。</para></param>
     /// <returns><see langword="true"/> when the pair must not be treated as a Rockchip port.
     /// <para>该组合不得被视为瑞芯微端口时为 <see langword="true"/>。</para></returns>
-    public static bool IsMscExcluded(ushort vendorId, ushort productId)
-        => MscExcludedDevices.Contains((vendorId, productId));
+    public static bool IsMscExcluded(ushort vendorId, ushort productId) => RockchipBootromRule.IsMscExcluded(vendorId, productId);
 
     /// <summary>
     /// Classifies the stage a Rockchip boot ROM is in from its product ID and its device descriptor's <c>bcdUSB</c>

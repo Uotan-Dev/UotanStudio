@@ -2,8 +2,10 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.Sessions;
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Devices.Services;
 

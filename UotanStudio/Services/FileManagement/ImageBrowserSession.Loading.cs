@@ -8,7 +8,6 @@ using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Firmware.Formats.Sparse.IO;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Models;
 
 namespace UotanStudio.Services.FileManagement;

@@ -26,12 +26,12 @@ public sealed partial class SyncBoundaryGuardTests
 
     private static readonly string[] Whitelist =
     [
-        "UotanStudio.Comm/Devices/Operations/DeviceController.SpacemiTOperations.cs:242",
-        "UotanStudio.Comm/Devices/Operations/DeviceController.SpacemiTOperations.cs:306",
-        "UotanStudio.Comm/Devices/Operations/DeviceController.SpacemiTOperations.cs:322",
-        "UotanStudio.Comm/Devices/Services/DeviceController.cs:1171",
+        "UotanStudio.Comm/Devices/Services/DeviceController/DeviceController.SpacemiTOperations.cs:242",
+        "UotanStudio.Comm/Devices/Services/DeviceController/DeviceController.SpacemiTOperations.cs:306",
+        "UotanStudio.Comm/Devices/Services/DeviceController/DeviceController.SpacemiTOperations.cs:322",
+        "UotanStudio.Comm/Devices/Services/DeviceController/DeviceController.cs:1171",
         "UotanStudio.Comm/Devices/Services/DeviceLease.cs:321",
-        "UotanStudio.Comm/Devices/Settling/DeviceController.Operations.cs:212",
+        "UotanStudio.Comm/Devices/Services/DeviceController/DeviceController.Operations.cs:212",
         "UotanStudio.Comm/Protocols/Adb/AdbDeviceServices.cs:78",
         "UotanStudio.Comm/Protocols/Adb/AdbServerShellChannel.cs:221",
         "UotanStudio.Comm/Protocols/Adb/AdbServerServices.cs:742",
@@ -47,9 +47,9 @@ public sealed partial class SyncBoundaryGuardTests
         "UotanStudio.Comm/Protocols/Hdc/HdcServerTaskChannel.cs:222",
         "UotanStudio.Comm/Protocols/Hdc/HdcShellClient.cs:139",
         "UotanStudio.Comm/Protocols/Mtk/MtkLegacyFlashPlan.cs:517",
-        "UotanStudio.Comm/Routing/DebugBridgeRoute.cs:150",
-        "UotanStudio.Comm/Routing/DebugBridgeRoute.cs:191",
-        "UotanStudio.Comm/Routing/DebugBridgeRoute.cs:339",
+        "UotanStudio.Comm/Routing/DebugBridgeRoute.cs:149",
+        "UotanStudio.Comm/Routing/DebugBridgeRoute.cs:190",
+        "UotanStudio.Comm/Routing/DebugBridgeRoute.cs:338",
         "UotanStudio.Comm/Transports/Tcp/AdbTcpTransport.cs:87",
         "UotanStudio.Comm/Transports/Tcp/AdbTlsTransport.cs:190",
         "UotanStudio.Comm/Transports/Tcp/AdbTlsTransport.cs:259",
@@ -57,7 +57,7 @@ public sealed partial class SyncBoundaryGuardTests
         "UotanStudio.Comm/Transports/Tcp/AdbTlsTransport.cs:446",
         "UotanStudio.Comm/Transports/Usb/Backend/Linux/LinuxUsbDevice.cs:759",
         "UotanStudio.Comm/Transports/Usb/Backend/Linux/LinuxUsbDevice.cs:762",
-        "UotanStudio.Comm/Transports/Usb/Backend/Linux/UdevHotplugMonitor.cs:380",
+        "UotanStudio.Comm/Transports/Usb/Backend/Linux/UdevHotplugMonitor.cs:383",
     ];
 
     [Fact]

@@ -1,7 +1,7 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Transports.Serial;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Services.Devices;
 

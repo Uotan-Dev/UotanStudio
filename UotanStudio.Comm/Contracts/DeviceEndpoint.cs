@@ -1,6 +1,3 @@
-using UsbDeviceInfo = UotanStudio.Comm.Transports.Usb.Abstractions.UsbDeviceInfo;
-using UsbEndpointInfo = UotanStudio.Comm.Transports.Usb.Abstractions.UsbEndpointInfo;
-using UsbInterfaceInfo = UotanStudio.Comm.Transports.Usb.Abstractions.UsbInterfaceInfo;
 
 namespace UotanStudio.Comm.Contracts;
 

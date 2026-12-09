@@ -1,8 +1,12 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
 using UotanStudio.Comm.Protocols.Mtk;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
+
+
 
 namespace UotanStudio.Services.Devices;
 
@@ -279,7 +283,7 @@ public sealed partial class DeviceMonitorService
     {
         var observedAtUtc = DateTimeOffset.UtcNow;
         var observedTimestamp = DeviceArrival.CaptureTimestamp();
-        var token = UotanStudio.Comm.Devices.Discovery.UsbProtocolClassifier.ClassifyPath(devicePath);
+        var token = UotanStudio.Comm.Knowledge.Ports.UsbProtocolClassifier.ClassifyPath(devicePath);
         var protocol = ProtocolKindFromToken(token);
         if (protocol is null || !NeedsHandshake(protocol.Value))
         {

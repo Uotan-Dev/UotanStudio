@@ -68,7 +68,8 @@ public static partial class DeliveryPackageBuilder
     /// <para>构建并写出 ZIP 交付：A/B OTA（含元数据与 ranges）、Recovery 包（含 DAT/IMG 成员）或组织式 Super 的 Recovery 入口文件。</para>
     /// </summary>
     internal static async Task BuildAsync(DeliveryPlan plan, string stage, string images, CancellationToken token,
-        IProgress<DeliveryProgress>? progress = null, IDeliverySigningKeyProvider? signingKeys = null)
+        IProgress<DeliveryProgress>? progress = null, IDeliverySigningKeyProvider? signingKeys = null,
+        IDeliveryTools? tools = null)
     {
         Validate(plan);
         if (plan.PackPayload && plan.OrganizeDirectory)
@@ -177,7 +178,8 @@ public static partial class DeliveryPackageBuilder
                 {
                     if (dat)
                     {
-                        await using var engine = File.OpenRead(DeliveryRecoveryUpdater.Resolve(plan));
+                        if (tools is null) throw new InvalidOperationException("A DAT Recovery package requires a delivery tool provider to resolve the native updater.");
+                        await using var engine = File.OpenRead(DeliveryRecoveryUpdater.Resolve(plan, tools, token));
                         await engine.CopyToAsync(entry, 65536, token);
                     }
                     else

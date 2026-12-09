@@ -4,7 +4,6 @@ using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Comm.Transports.Serial;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
 namespace UotanStudio.Comm.Devices.Services;

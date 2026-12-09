@@ -1,6 +1,9 @@
 using System.Runtime.InteropServices;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 

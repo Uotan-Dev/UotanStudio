@@ -1,8 +1,11 @@
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Mtk.Discovery;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;
+
+
+
 
 namespace UotanStudio.Tests.Devices;
 

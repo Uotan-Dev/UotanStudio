@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Fastboot;
 using Path = System.IO.Path;
+
+
 
 namespace UotanStudio.Mcp.Tools;
 

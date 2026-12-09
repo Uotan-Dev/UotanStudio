@@ -1,8 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using K4os.Compression.LZ4;
-using K4os.Compression.LZ4.Streams;
+using LZ4.Managed;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Transports.Abstractions;
 using Xunit;
@@ -376,7 +375,7 @@ public sealed class AdbSyncV2Tests
 
                 break;
             case AdbSyncCompression.Lz4:
-                using (var lz4 = LZ4Stream.Encode(output, LZ4Level.L00_FAST, 0, leaveOpen: true))
+                using (var lz4 = new LZ4FrameEncoderStream(output, new LZ4FrameOptions { CompressionLevel = 0 }, contentSize: -1, leaveOpen: true))
                 {
                     lz4.Write(raw);
                 }
@@ -408,7 +407,7 @@ public sealed class AdbSyncV2Tests
 
                 break;
             case AdbSyncCompression.Lz4:
-                using (var lz4 = LZ4Stream.Decode(input, leaveOpen: true))
+                using (var lz4 = new LZ4FrameDecoderStream(input, leaveOpen: true))
                 {
                     lz4.CopyTo(output);
                 }

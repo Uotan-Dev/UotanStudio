@@ -1,7 +1,11 @@
 using System.Globalization;
 using Microsoft.Win32;
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 

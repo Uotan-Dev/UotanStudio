@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using static UotanStudio.Comm.Transports.Usb.Backend.Windows.Win32API;
-using static UotanStudio.Comm.Transports.Usb.Backend.Windows.WinUSBAPI;
+using static UotanStudio.Comm.Transports.Usb.Backend.Windows.WinUSBAPI;
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 

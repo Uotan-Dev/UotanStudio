@@ -9,7 +9,6 @@ using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Mcp.Tools;
 

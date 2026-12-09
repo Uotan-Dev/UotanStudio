@@ -5,7 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Firmware.Formats.Arsc;
-using UotanStudio.Firmware.Formats.AXml;
 using UotanStudio.Services;
 using UotanStudio.Services.Workspace;
 

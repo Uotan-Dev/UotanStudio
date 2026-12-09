@@ -56,11 +56,11 @@ public sealed partial class DeviceController
     /// <para>发现、等待与打开的取消令牌。</para></param>
     /// <param name="capturedLocationChain">
     /// The previous device node's hub chain captured while that node was alive (see
-    /// <see cref="CaptureUsbLocationChain(UotanStudio.Comm.Transports.Usb.Abstractions.UsbDeviceInfo)"/>);
+    /// <see cref="CaptureUsbLocationChain(UotanStudio.Comm.Contracts.UsbDeviceInfo)"/>);
     /// when supplied it replaces an in-method capture, which can no longer resolve after the node was
     /// replaced.
     /// <para>旧设备节点存活时捕获的集线器链（见
-    /// <see cref="CaptureUsbLocationChain(UotanStudio.Comm.Transports.Usb.Abstractions.UsbDeviceInfo)"/>）；
+    /// <see cref="CaptureUsbLocationChain(UotanStudio.Comm.Contracts.UsbDeviceInfo)"/>）；
     /// 提供后替代方法内捕获——节点被替换后方法内捕获无法再解析。</para></param>
     /// <returns>The caller-owned lease for the unique verified replacement.
     /// <para>由调用方持有的唯一经校验替代端点租约。</para></returns>

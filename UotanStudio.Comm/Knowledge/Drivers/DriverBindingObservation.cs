@@ -1,4 +1,4 @@
-namespace UotanStudio.Comm.Devices.Services.DriverArbitration;
+namespace UotanStudio.Comm.Knowledge.Drivers;
 
 /// <summary>
 /// A platform-neutral, read-only observation of the driver binding of one USB device instance.

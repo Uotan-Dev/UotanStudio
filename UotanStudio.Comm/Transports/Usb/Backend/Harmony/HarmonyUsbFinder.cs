@@ -1,6 +1,9 @@
-using UotanStudio.Comm.Devices.Discovery;
-using UotanStudio.Comm.Diagnostics;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Knowledge.Ports;
+
+
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 

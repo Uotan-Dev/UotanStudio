@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Diag;
@@ -16,6 +16,8 @@ using UotanStudio.Comm.Protocols.Unisoc;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Devices.Services.Sessions;
 

@@ -1,5 +1,8 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Providers;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 

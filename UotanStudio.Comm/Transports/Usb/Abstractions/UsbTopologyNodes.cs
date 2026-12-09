@@ -1,4 +1,6 @@
-using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Knowledge.Ports;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 

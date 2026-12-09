@@ -24,7 +24,6 @@ using UotanStudio.Firmware.Formats.Oppo.Models;
 using UotanStudio.Firmware.Formats.Patcher;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Sparse;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Services.Firmware;

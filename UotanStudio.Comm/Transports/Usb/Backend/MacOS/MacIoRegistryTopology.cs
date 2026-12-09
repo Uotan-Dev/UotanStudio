@@ -1,5 +1,8 @@
 using System.Globalization;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 

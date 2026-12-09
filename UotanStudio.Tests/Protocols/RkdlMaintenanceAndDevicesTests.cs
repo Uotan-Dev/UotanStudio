@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;
+
 
 namespace UotanStudio.Tests.Protocols;
 

@@ -1,4 +1,4 @@
-namespace UotanStudio.Comm.Transports.Usb.Abstractions;
+namespace UotanStudio.Comm.Contracts;
 
 /// <summary>
 /// Describes the USB transfer speed of a device.

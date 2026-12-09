@@ -3,7 +3,6 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Sunxi;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
 using Xunit;
 
 namespace UotanStudio.Tests.Devices;

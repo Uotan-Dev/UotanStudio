@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
 
 namespace UotanStudio.Comm.Devices.Discovery;
 

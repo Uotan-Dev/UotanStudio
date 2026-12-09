@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Devices.Services;
 
 namespace UotanStudio.Comm.Routing;
 
@@ -813,7 +812,7 @@ internal sealed class DebugBridgeRoutePolicy : IRoutePolicy
 
     private static bool RoutesConflict(DeviceEndpoint existing, DeviceEndpoint candidate)
     {
-        if (DeviceController.CorrelatePhysicalObservation(existing.UsbInfo, candidate.UsbInfo) is { } correlated)
+        if (PhysicalObservationCorrelation.Correlate(existing.UsbInfo, candidate.UsbInfo) is { } correlated)
         {
             return correlated;
         }

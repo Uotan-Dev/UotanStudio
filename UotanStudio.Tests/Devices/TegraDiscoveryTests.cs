@@ -1,8 +1,9 @@
 using UotanStudio.Comm.Contracts;
-using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.Sessions;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Services.Devices;
 using Xunit;
+
 
 namespace UotanStudio.Tests.Devices;
 

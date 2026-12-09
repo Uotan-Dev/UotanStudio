@@ -55,7 +55,7 @@ public sealed class DiscoveryLifecycleSurfaceTests
     {
         var method = typeof(DeviceController).GetMethod(
             "ResolveBoundSerialPort",
-            [typeof(UotanStudio.Comm.Transports.Usb.Abstractions.UsbDeviceInfo)]);
+            [typeof(UotanStudio.Comm.Contracts.UsbDeviceInfo)]);
 
         Assert.NotNull(method);
         Assert.Equal(typeof(string), method!.ReturnType);

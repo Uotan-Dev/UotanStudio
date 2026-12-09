@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Hdc;
@@ -7,7 +8,10 @@ using UotanStudio.Comm.Protocols.Mtk.Discovery;
 using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Comm.Protocols.Tegra;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Comm.Transports.Usb.Abstractions;
+
+
+
+
 
 namespace UotanStudio.Services.Devices;
 

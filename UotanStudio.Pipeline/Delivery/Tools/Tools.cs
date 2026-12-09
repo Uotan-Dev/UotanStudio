@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using UotanStudio.Assets;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
@@ -68,6 +69,111 @@ public sealed class DeliveryToolService(HttpClient client, string cacheDirectory
     internal static readonly DeliveryToolPackage ZstdMacAmd64 = new("zstd-1.5.6-darwin-amd64",
         "https://github.com/aspect-build/zstd-prebuilt/releases/download/v1.5.6-bcr2/zstd_darwin_amd64",
         "D81BE8618553D7D658E09DA669FFD68EC76D8095161A590C9B8A1A99FCE67CA8", "", Raw: true);
+
+
+    /// <summary>The environment variable that lets a caller point at a specific asset repository checkout instead of
+    /// the published one. <para>使调用方指向特定资源仓库工作副本而不是已发布仓库的环境变量。</para>
+    /// </summary>
+    internal const string AssetRepositoryVariable = "UOTANSTUDIO_ASSETS_DIR";
+
+    /// <summary>File name the native updater is stored under inside the delivery tool cache.
+    /// <para>原生更新器在交付工具缓存中的存储文件名。</para>
+    /// </summary>
+    internal const string UpdaterFileName = "update-binary-arm64";
+
+    /// <summary>Bundle key of the updater payload in the asset repository.
+    /// <para>更新器负载在资源仓库中的资源包键。</para>
+    /// </summary>
+    internal const string UpdaterBundle = "delivery";
+
+    /// <summary>Entry name of the updater inside the <c>delivery</c> bundle.
+    /// <para>更新器在 <c>delivery</c> 资源包内的条目名。</para>
+    /// </summary>
+    internal const string UpdaterEntry = UpdaterFileName;
+
+    /// <summary>Absolute path the native updater is downloaded to inside this service's tool cache.
+    /// <para>原生更新器下载到本服务工具缓存后的绝对路径。</para>
+    /// </summary>
+    internal string UpdaterCachePath => Path.Combine(cacheDirectory, UpdaterFileName);
+
+    /// <summary>
+    /// Downloads the native arm64 Edify updater into this service's tool cache and returns its absolute path.
+    /// <para>把原生 arm64 Edify 更新器下载到本服务的工具缓存并返回其绝对路径。</para>
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the synchronization. <para>取消同步。</para></param>
+    /// <returns>The verified absolute path of the updater in <see cref="UpdaterCachePath"/>.
+    /// <para>更新器在 <see cref="UpdaterCachePath"/> 中已校验的绝对路径。</para></returns>
+    /// <exception cref="AssetSyncException">The asset repository is unreachable, the bundle is missing, or a frame,
+    /// length or digest check failed. <para>资源仓库不可达、资源包缺失，或帧、长度、摘要校验失败。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
+    /// <para><paramref name="cancellationToken"/> 被触发。</para></exception>
+    internal async Task<string> DownloadUpdaterAsync(CancellationToken cancellationToken)
+    {
+        var staging = Path.Combine(cacheDirectory, "updater-staging");
+        Directory.CreateDirectory(staging);
+        var service = CreateUpdaterSyncService();
+        await service.SynchronizeAsync(staging, [UpdaterBundle], cancellationToken).ConfigureAwait(false);
+        var staged = Path.Combine(staging, UpdaterBundle, UpdaterEntry);
+        if (!File.Exists(staged))
+        {
+            throw new FileNotFoundException(
+                $"The asset repository delivered no '{UpdaterBundle}/{UpdaterEntry}'. "
+                + $"资源仓库没有交付 '{UpdaterBundle}/{UpdaterEntry}'。", staged);
+        }
+
+        var target = UpdaterCachePath;
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        AtomicPublish.Publish(staged, target);
+        DeliveryUnixPermissions.SetExecutable(target);
+        return target;
+    }
+
+    private static AssetSyncService CreateUpdaterSyncService()
+    {
+        var configured = Environment.GetEnvironmentVariable(AssetRepositoryVariable);
+        if (!string.IsNullOrWhiteSpace(configured) && Directory.Exists(configured)
+            && File.Exists(Path.Combine(configured, "index.json")))
+        {
+            return new AssetSyncService(new LocalAssetSourceTransport(configured), new AssetSourceOptions());
+        }
+
+        return new AssetSyncService(new HttpAssetSourceTransport(SharedClient.Value), new AssetSourceOptions());
+    }
+
+    private static readonly Lazy<HttpClient> SharedClient = new(static () => new HttpClient());
+
+    /// <summary>Downloads the native updater a Recovery package requires and returns its absolute path.
+    /// <para>下载卡刷包所需的原生更新器并返回其绝对路径。</para>
+    /// </summary>
+    /// <param name="token">Cancels the download. <para>取消下载。</para></param>
+    /// <returns>The absolute path of the verified updater in the tool cache.
+    /// <para>更新器在工具缓存中已校验的绝对路径。</para></returns>
+    /// <exception cref="AssetSyncException">The asset repository is unreachable or the payload failed verification.
+    /// <para>资源仓库不可达，或负载未通过校验。</para></exception>
+    public async Task<string> ResolveUpdaterAsync(CancellationToken token)
+    {
+        if (File.Exists(UpdaterCachePath))
+        {
+            return UpdaterCachePath;
+        }
+
+        var staging = Path.Combine(cacheDirectory, "updater-staging");
+        Directory.CreateDirectory(staging);
+        await CreateUpdaterSyncService().SynchronizeAsync(staging, [UpdaterBundle], token).ConfigureAwait(false);
+        var staged = Path.Combine(staging, UpdaterBundle, UpdaterEntry);
+        if (!File.Exists(staged))
+        {
+            throw new FileNotFoundException(
+                $"The asset repository delivered no '{UpdaterBundle}/{UpdaterEntry}'. "
+                + $"资源仓库没有交付 '{UpdaterBundle}/{UpdaterEntry}'。", staged);
+        }
+
+        var target = UpdaterCachePath;
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        AtomicPublish.Publish(staged, target);
+        DeliveryUnixPermissions.SetExecutable(target);
+        return target;
+    }
 
     /// <summary>Prepares the platform tools and zstd binaries for the enabled platforms.
     /// <para>为启用的平台准备平台工具与 zstd 二进制。</para></summary>

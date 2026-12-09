@@ -1,3 +1,5 @@
+using UotanStudio.Comm.Knowledge.Ports;
+
 namespace UotanStudio.Comm.Protocols.Tegra;
 
 /// <summary>
@@ -20,37 +22,37 @@ public static class TegraConstants
     /// NVIDIA USB vendor ID (<c>USB_VENID_NVIDIA</c>).
     /// <para>NVIDIA USB 厂商 ID（<c>USB_VENID_NVIDIA</c>）。</para>
     /// </summary>
-    public const ushort NvidiaVendorId = 0x0955;
+    public const ushort NvidiaVendorId = NvidiaRcmRule.NvidiaVendorId;
 
     /// <summary>
     /// Mask that reduces a product ID to the RCM device ID tegrarcm compares (<c>USB_DEVID_NVIDIA_*</c>).
     /// <para>把产品 ID 归约为 tegrarcm 比较的 RCM 设备 ID 的掩码（<c>USB_DEVID_NVIDIA_*</c>）。</para>
     /// </summary>
-    public const ushort ProductIdMask = 0x00FF;
+    public const ushort ProductIdMask = NvidiaRcmRule.ProductIdMask;
 
     /// <summary>
     /// RCM device ID of Tegra 2, the low byte of <see cref="Tegra20ProductId"/>.
     /// <para>Tegra 2 的 RCM 设备 ID，即 <see cref="Tegra20ProductId"/> 的低字节。</para>
     /// </summary>
-    public const byte Tegra20DeviceId = 0x20;
+    public const byte Tegra20DeviceId = NvidiaRcmRule.Tegra20RcmDeviceId;
 
     /// <summary>
     /// RCM device ID of Tegra 3, the low byte of <see cref="Tegra30ProductId"/>.
     /// <para>Tegra 3 的 RCM 设备 ID，即 <see cref="Tegra30ProductId"/> 的低字节。</para>
     /// </summary>
-    public const byte Tegra30DeviceId = 0x30;
+    public const byte Tegra30DeviceId = NvidiaRcmRule.Tegra30RcmDeviceId;
 
     /// <summary>
     /// RCM device ID of Tegra 4, the low byte of <see cref="Tegra114ProductId"/>.
     /// <para>Tegra 4 的 RCM 设备 ID，即 <see cref="Tegra114ProductId"/> 的低字节。</para>
     /// </summary>
-    public const byte Tegra114DeviceId = 0x35;
+    public const byte Tegra114DeviceId = NvidiaRcmRule.Tegra114RcmDeviceId;
 
     /// <summary>
     /// RCM device ID of Tegra K1, the low byte of <see cref="Tegra124ProductId"/>.
     /// <para>Tegra K1 的 RCM 设备 ID，即 <see cref="Tegra124ProductId"/> 的低字节。</para>
     /// </summary>
-    public const byte Tegra124DeviceId = 0x40;
+    public const byte Tegra124DeviceId = NvidiaRcmRule.Tegra124RcmDeviceId;
 
     /// <summary>
     /// Product ID of a Tegra 2 RCM port (<c>USB_DEVID_NVIDIA_TEGRA20</c> in full 16-bit form).
@@ -196,7 +198,7 @@ public static class TegraConstants
     /// <param name="productId">The USB product ID. <para>USB 产品 ID。</para></param>
     /// <returns><see langword="true"/> when the low byte is one of the four RCM device IDs.
     /// <para>低字节为四个 RCM 设备 ID 之一时为 <see langword="true"/>。</para></returns>
-    public static bool IsRcmProductId(ushort productId) => TryMapProductId(productId, out _);
+    public static bool IsRcmProductId(ushort productId) => NvidiaRcmRule.IsRcmProduct(productId);
 
     /// <summary>
     /// Reports whether a vendor/product pair is a Tegra RCM endpoint: NVIDIA's vendor ID plus an RCM product ID.
@@ -208,7 +210,7 @@ public static class TegraConstants
     /// fastboot port, are rejected. <para>仅当两部分都匹配时为 <see langword="true"/>；其它 NVIDIA 产品（例如
     /// Tegra fastboot 端口）会被拒绝。</para></returns>
     public static bool IsTegraRcmEndpoint(ushort vendorId, ushort productId)
-        => IsNvidiaVendor(vendorId) && IsRcmProductId(productId);
+        => NvidiaRcmRule.IsEndpoint(vendorId, productId);
 
     /// <summary>
     /// Reports whether an operating mode permits an RCM download, the same five modes tegrarcm accepts before

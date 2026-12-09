@@ -1,10 +1,14 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
-using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Diagnostics;
-using UotanStudio.Comm.Transports.Usb.Backend.Linux;
+using UotanStudio.Comm.Knowledge.Drivers;
+using UotanStudio.Comm.Knowledge.Ports;using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
+
+
+
+
 
 namespace UotanStudio.Comm.Devices.Services.DriverArbitration;
 
