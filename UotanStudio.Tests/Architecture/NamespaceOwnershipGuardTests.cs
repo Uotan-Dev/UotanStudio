@@ -24,7 +24,6 @@ public class NamespaceOwnershipGuardTests
         ["UotanStudio"] = "UotanStudio",
         ["UotanStudio.Desktop"] = "UotanStudio.Desktop",
         ["UotanStudio.Benchmarks"] = "UotanStudio.Benchmarks",
-        ["UotanStudio.FilesystemFixture"] = "UotanStudio.FilesystemFixture",
         ["UotanStudio.RegexInfer"] = "UotanStudio.RegexInfer",
     };
 
@@ -43,7 +42,6 @@ public class NamespaceOwnershipGuardTests
         "UotanStudio.Mcp",
         "UotanStudio.Desktop",
         "UotanStudio.Benchmarks",
-        "UotanStudio.FilesystemFixture",
         "UotanStudio.RegexInfer",
     ];
 

@@ -27,7 +27,6 @@ public partial class ProjectReferenceDirectionGuardTests
         ["UotanStudio.RegexInfer"] = new HashSet<string>(StringComparer.Ordinal),
         ["UotanStudio.Scripting"] = new HashSet<string>(StringComparer.Ordinal),
         ["UotanStudio.Firmware.MagicGen"] = Set("UotanStudio.Core"),
-        ["UotanStudio.FilesystemFixture"] = Set("UotanStudio.Firmware", "UotanStudio.Core", "UotanStudio.FileSystem", "UotanStudio.Hash"),
         ["UotanStudio.Benchmarks"] = Set("UotanStudio.Firmware", "UotanStudio.Hash", "UotanStudio.Compress", "UotanStudio.Comm", "UotanStudio"),
     };
 

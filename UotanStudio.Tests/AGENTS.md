@@ -5,12 +5,12 @@
 ## 宿主与命令
 
 - 本目录是唯一可执行的 xUnit v3 测试宿主，跑 Microsoft.Testing.Platform（由根 `global.json` 选定）。项目级与解决方案级入口分别是 `--project` 与 `--solution`；测试按目录分组，固件测试在 `Firmware/` 下，架构门在 `Architecture/` 下（`UotanStudio.Tests.Architecture` 命名空间）。
-- 架构门覆盖宿主分层、ZIP 容器、格式探测、命名空间归属、项目引用图与解决方案成员；新增项目或移动目录后必须同步 `HostLayeringGuardTests`、`ProjectReferenceDirectionGuardTests`、`SolutionMembershipGuardTests` 的清单。
+- 架构门只保留结构检查：项目引用方向、命名空间归属与解决方案成员；新增项目或移动目录后必须同步 `ProjectReferenceDirectionGuardTests`、`NamespaceOwnershipGuardTests`、`SolutionMembershipGuardTests` 的清单。
 - 定向跑优先用原生简单过滤器 `--filter-class`、`--filter-method`、`--filter-namespace`、`--filter-trait`，并且每条都带 `--minimum-expected-tests 1`，防止选择器失效时把"零测试"当成成功：
 
   ```text
-  dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Firmware.Architecture.HashBoundaryGuardTests --minimum-expected-tests 1
-  dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-method UotanStudio.Tests.Firmware.Architecture.HashBoundaryGuardTests.ProductionSources_NoHashComputationOutsideTheHashLibrary --minimum-expected-tests 1
+  dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Architecture.ProjectReferenceDirectionGuardTests --minimum-expected-tests 1
+  dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-method UotanStudio.Tests.Architecture.SolutionMembershipGuardTests.EveryRepositoryProject_IsDeclaredInTheSolution --minimum-expected-tests 1
   dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter "FullyQualifiedName~ErofsTests" --minimum-expected-tests 1
   dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build -c Debug --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
   dotnet test --solution UotanStudio.slnx --no-restore
@@ -19,7 +19,7 @@
 - 同一命令不得把原生 `--filter-*` 与 `--filter` 或 `--filter-query` 混用。传统 `--filter` 只为既有 VSTest 过滤表达式和 CI 脚本保留。过滤后返回零条时先检查选择器，不得归为测试代码失败。
 - `--no-build` 只对当前字节负责：改过生产代码后先重建再跑，否则跑的是旧 dll；共享工作树里并行会话重写 `bin/` 会伪造出大批失败，判定前先确认加载的字节与源码一致。
 - 全量单轮的上限与 CI Test 步骤一致，为 15 分钟：超过就按挂死处理，先定位阻塞的 collection，不靠抬高上限。本地跑整套用同一个上限。
-- 测试宿主的输出目录必须留在仓库内。重定向到仓库外会让 `FirmwareContextDependencyScannerTests.TryFindRepositoryRoot_CurrentTestHostOutput_FindsCheckedOutSolution` 找不到 `UotanStudio.slnx` 而失败，并额外产生环境跳过。
+- 测试宿主的输出目录必须留在仓库内。结构门从宿主输出目录向上定位 `UotanStudio.slnx`，重定向到仓库外会让根定位失败。
 - 测试用例的临时文件、临时镜像、解压目录与诊断产物必须创建在主机 `%TEMP%`（`Path.GetTempPath()`）下，并在用例或夹具释放时删除；不得写到仓库根、盘符根、测试输出目录或 `artifacts/`。上一条只约束测试宿主输出，不约束这些临时文件。
 
 ## 写法
