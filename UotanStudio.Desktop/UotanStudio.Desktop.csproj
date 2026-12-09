@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Sdk Name="PublishWithSatoriGC" Version="11.0.0-satori.42242472725.2" />
+  <Sdk Name="PublishWithSatoriGC" Version="11.0.2-satori.48063458648.1" />
   <PropertyGroup Condition="($(RuntimeIdentifier.Contains('riscv64')) or $(RuntimeIdentifier.Contains('loongarch64')) or $(RuntimeIdentifiers.Contains('riscv64')) or $(RuntimeIdentifiers.Contains('loongarch64')))">
     <UseSatoriGC>false</UseSatoriGC>
   </PropertyGroup>
@@ -52,5 +52,13 @@
     <Content Include="Assets\*.icns">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageVersion Update="PublishWithSatoriGC.AotSdk.win-x64" Version="11.0.2-satori.48063458648.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageVersion Update="PublishWithSatoriGC.AotTools.win-x64" Version="11.0.2-satori.48063458648.1" />
   </ItemGroup>
 </Project>
