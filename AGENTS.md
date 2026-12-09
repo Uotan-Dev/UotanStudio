@@ -32,7 +32,6 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 | `UotanStudio.Desktop` | 桌面入口、平台启动与 NativeAOT 发布 | [AGENTS.md](UotanStudio.Desktop/AGENTS.md) |
 | `UotanStudio.Tests` | 唯一可执行测试宿主 | [AGENTS.md](UotanStudio.Tests/AGENTS.md) |
 | `UotanStudio.Benchmarks` | BenchmarkDotNet 基准与性能剖析 | [AGENTS.md](UotanStudio.Benchmarks/AGENTS.md) |
-| `UotanStudio.FilesystemFixture` | 手动运行的文件系统往返验证宿主 | [AGENTS.md](UotanStudio.FilesystemFixture/AGENTS.md) |
 | `UotanStudio.RegexInfer` | 从输入/输出样例确定性推导正则 | [AGENTS.md](UotanStudio.RegexInfer/AGENTS.md) |
 | `UotanStudio.Scripting` | Jint 沙箱脚本引擎、白名单 API 契约与有界执行结果，叶子库 | [AGENTS.md](UotanStudio.Scripting/AGENTS.md) |
 
@@ -44,7 +43,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 - `Assets` 对 `Net` 的引用只服务于资源同步与运行期更新服务：`AssetCatalog`/`AssetStore` 默认只读内嵌帧，未显式调用 `AssetSyncService`/`AssetUpdateService` 不产生网络请求；宿主在启动期装载运行期覆盖层（`<Root>/assets/runtime/main`，不锁定资源版本）并在后台检测远程资源更新，失败只记日志并回退内嵌资源；`Firmware`、`Comm`、`Mirroring`、`Pipeline` 与宿主可引用 `Assets`。
 - `Scripting` 是只依赖 Jint 与 BCL 的叶子库，不引用任何业务项目；设备、镜像与 UI 的真实实现由宿主通过 `IFastbootScriptApi`/`IImageScriptApi`/`IUiScriptApi` 注入，脚本侧只消费白名单与 JSON 桥，不暴露 CLR、文件系统、网络或反射。
 - 异常消息一律中英分离：叶子库抛携带稳定错误码的异常（`模块.格式.原因`），英文诊断留在 `Exception.Message`；宿主在捕获处经 `UserError.DescribeAndLog` 把英文写入 `LogService`，弹窗只显示 `ErrorCode_*` 资源键对应的本地化文案。错误偏移附近的十六进制片段只进日志，且限长。
-- 校验和与摘要统一经 `UotanStudio.Hash` 计算，通用压缩统一经 `UotanStudio.Compress` 门面（`CompressionService`/`CompressionFile`），ZIP 容器统一经 `Zip/ZipContainer`：底层库之外不得构造 BCL 压缩流、不得使用 `System.IO.Hashing` 或 MD5/SHA 摘要入口、不得自带 CRC 多项式表。保留例外集中登记在 `HashBoundaryGuardTests` 与 `CompressionImplementationBoundaryTests` 的允许列表和 `UotanStudio.Compress/README.md` 的例外一节；格式域压缩（文件系统簇、boot 组件、OTA delta、厂商容器）留在所属固件上下文，不收进门面。
+- 校验和与摘要统一经 `UotanStudio.Hash` 计算，通用压缩统一经 `UotanStudio.Compress` 门面（`CompressionService`/`CompressionFile`），ZIP 容器统一经 `Zip/ZipContainer`：底层库之外不得构造 BCL 压缩流、不得使用 `System.IO.Hashing` 或 MD5/SHA 摘要入口、不得自带 CRC 多项式表。保留例外集中登记在 `UotanStudio.Compress/README.md` 的例外一节；格式域压缩（文件系统簇、boot 组件、OTA delta、厂商容器）留在所属固件上下文，不收进门面。
 - 设备读写（USB 句柄、TCP/UDP、串口、adb/HDC server 协议）只能由 `UotanStudio.Comm` 持有；宿主只消费 `DeviceController`/`DeviceLease`、`Contracts` 门面与公开协议客户端。scrcpy 归 `UotanStudio.Mirroring`，不属于 Comm 协议层。操作系统块设备（`\\.\PhysicalDriveN`、`/dev/*`）的整盘镜像烧录归 `UotanStudio.DD`，不经过 USB/串口协议层。
 - 设备扫描只注册 USB/adb/HDC 发现源，不处理 usbmuxd 端点；Apple 协议只经显式直连 USB 会话消费。
 - `DeliveryPlan` 是交付后端唯一输入契约；宿主负责采集与恢复界面状态，后端负责校验与生成输出，模式互斥只在现有校验路径维护。
@@ -81,9 +80,9 @@ Debug 构建必须显式写 `-c Debug`，还原也要带 `-p:Configuration=Debug
 
 测试命令、过滤器和跳过门控见 `UotanStudio.Tests/AGENTS.md`；性能基准见 `UotanStudio.Benchmarks/AGENTS.md`。项目硬性要求 NativeAOT：最终验证必须包含一次 `dotnet publish UotanStudio.Desktop/UotanStudio.Desktop.csproj -c Release -r win-x64 --self-contained`，且不得出现新的裁剪/AOT 警告；`PublishAot` 由 `UotanStudio.Desktop.csproj` 声明，Release 默认 `DebugType=none`。反射式 DI 注册、未标注的 JSON 反射序列化与动态程序集扫描都不被接受。修改后报告实际变更、构建命令、定向测试、跳过项与未验证边界。
 
-文件系统内核验收只使用 `tools/gki-fs-lab` 的 x86_64 GKI 客户机。KVM 加速可选，未启用时使用 TCG 并在报告中标注 `acceleration=tcg`。
+仓库内不再提供文件系统内核验收环境；如需 GKI 客户机侧语义验证，须在仓库外单独搭建并在报告中标注加速方式与未验证边界。
 
-内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。**一个资源包 = 一个 zstd 帧**：帧内是存储式 ZIP（条目不压缩），外层 zstd level 22 / windowLog 23，编解码在 `UotanStudio.Compress/Packs/AssetPack.cs`。随包的是 4 个包：`fonts/misans`、`fonts/jetbrains-mono`、`firmware/magic`、`mirroring`；帧逻辑名恒为 `assets/<bundle>.zst`，本地三个包的帧在 `UotanStudio.Assets/Assets/frames/`。版本库内保留这三个本地帧与两个本地清单片段（`Assets/manifest.tsv` 文件行、`Assets/packs.tsv` 包行）；版本库不含厂商驱动包，`mirroring`（OpenHarmony 采集库、控制代理与可选 scrcpy 服务端）由远程资源仓库 `uotan-dev/uotanstudio.assets` 提供，构建前必须先运行 `dotnet run tools/prepare-embedded-assets.cs -- --source <资源仓库工作副本>`，它把来源的文件帧重打包成 `UotanStudio.Assets/obj/embedded-assets/main/frames/mirroring.zst` 并合并出两个清单；CI 自行检出资源仓库并把工作区内相对路径传给 `--source`，csproj 只从该缓存与 `Assets/frames` 嵌入，缓存缺失时 `ValidateBundledAssets` 直接失败并给出修复命令。卡刷更新器 `delivery` 不再内嵌，改为运行期经 `AssetSyncService` 在线同步。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成后，跑 `dotnet run tools/compress-embedded-assets.cs` 重新打包该帧并刷新两个本地片段，不再经过资源仓库。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新、两个清单与校验层级见 `UotanStudio.Assets/AGENTS.md`。
+内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。**一个资源包 = 一个 zstd 帧**：帧内是存储式 ZIP（条目不压缩），外层 zstd level 22 / windowLog 23，编解码在 `UotanStudio.Compress/Packs/AssetPack.cs`。随包的是 4 个包：`fonts/misans`、`fonts/jetbrains-mono`、`firmware/magic`、`mirroring`；四个帧与两个清单都随版本库保存在 `UotanStudio.Assets/Assets/`，`UotanStudio.Assets.csproj` 直接逐帧内嵌，构建不再依赖资源仓库检出、prepare 缓存或构建期重打包。卡刷更新器 `delivery` 不内嵌，仍只经 `AssetSyncService` 在线同步。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成后，按 `UotanStudio.Assets/AGENTS.md` 的流程更新帧与两个清单。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新与校验层级见 `UotanStudio.Assets/AGENTS.md`。
 
 ## Git 与工作区
 

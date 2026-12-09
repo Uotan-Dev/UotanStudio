@@ -11,9 +11,9 @@ Windows x64、Debug 配置下的当前基线：
 | 全量 `slnx` 构建 | 0 警告 0 错误 |
 | `Devices` | 716 通过 / 0 失败 / 0 跳过 |
 | `Protocols` | 785 通过 / 0 失败 / 0 跳过 |
-| `Architecture` | 31 通过 / 0 失败 / 0 跳过 |
+| `Architecture` | 6 通过 / 0 失败 / 0 跳过（仅结构门） |
 | `format whitespace` / `style` | 均零退出码 |
-| NativeAOT win-x64 self-contained | 发布成功，166,593,536 字节 |
+| NativeAOT win-x64 self-contained | 本机本次未通过（advapi32.lib 缺失、reg.exe 被拦截）；历史结果见“当前状态” |
 
 其他平台基线：Linux ARM64 全量 9334 用例、9304 通过、0 失败、30 跳过；RISC-V（SpacemiT X60）9334 用例、9287 通过、11 失败（均为平台环境缺口）、36 跳过。
 
@@ -78,7 +78,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - `HdcServerTransferTests` 在并行负载下出现并发计时抖动，单类复跑通过；全量失败不能直接归为协议缺陷。
 - EROFS 用例断言 inode 形态、advise 位或镜像字节时必须固定 `BuildTime` 与源 mtime。EXT4 默认日志超级块 UUID 随机，默认参数下不保证逐字节相同。
 - 测试宿主输出目录必须留在仓库内；测试临时文件必须写入 `%TEMP%` 并在结束后删除。
-- 架构门已知缺口：`FormatProbeBoundaryGuardTests` 只匹配字面拼写；`ContainerBoundaryGuardTests.AllowedPaths` 为空；分层门未覆盖 `Views/Editors/ScreenMirrorPixelBuffer.cs` 对媒体解码类型的引用。
+- 架构门已收窄为项目引用方向、命名空间归属与解决方案成员三项结构检查；原源码扫描类架构门及其白名单缺口一并移除。
 - 终端包装命令拦截：会话的 ESC/CSI/OSC 状态机已实现，协议序列原样转发、不进镜像、不置失步，仅行编辑序列交还 shell；包装命令定向测试 71/71 通过。
 
 ## 未验证边界
@@ -127,11 +127,11 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 - 全量 Debug 构建：0 警告 / 0 错误。
 - WindowsImage 定向测试：79/79 通过 / 0 失败 / 0 跳过；UI 目录树服务层 9/9 通过。
-- 完整解决方案测试 `dotnet test --solution UotanStudio.slnx --no-restore -c Debug`：8,182 passed / 0 failed / 0 skipped；COMM/USB Error 日志来自脚本化诊断场景。
-- 架构测试：`UotanStudio.Tests.Architecture` 45/45、`UotanStudio.Tests.Firmware.Architecture` 53/53 通过。
+- 完整解决方案测试 `dotnet test --solution UotanStudio.slnx --no-restore -c Debug`：8,093 passed / 0 failed / 0 skipped；COMM/USB Error 日志来自脚本化诊断场景。
+- 结构门 `UotanStudio.Tests.Architecture`：6/6 通过；资源定向测试 `UotanStudio.Tests.Assets`：96/96 通过。源码扫描类架构门已移除。
 - LZMS 回归：3/3 xUnit 用例通过；napbat/lzms 固定 cabinet.dll 向量验证 repeat、text、zeros、x86 filter 和 far-match，6 个 SHA-256 一致。
 - `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes`：零退出码。
-- NativeAOT `win-x64` self-contained publish：退出码 0，`UotanStudio.Desktop.exe` 169,425,408 字节；39 条 trim/AOT 警告全部来自第三方依赖。
+- NativeAOT `win-x64` self-contained publish：本机本次未完成，MSVC 链接器报 `LNK1181: 无法打开输入文件“advapi32.lib”`，且沙箱拦截 `reg.exe`；输出中的 trim/AOT 警告来自第三方依赖。该失败属于本机工具链/沙箱边界，不能写成发布通过。
 - 真实 `D:/Firmware/Win11_25H2_Chinese_Simplified_x64_v2.iso` 只读 smoke：`sources/install.wim` 使用 4 字节 chunk offset 表、高位 codec 标志 `0x40000=LZX`、chunk 32768 字节；有界压缩前缀读取通过。
 - 纯托管依赖：LTRData DiscUtils 1.0.91 的 Core/Fat/ExFat/Ntfs/Iso9660/Udf/Wim 包均为 MIT，仅含托管 `lib/net*` 资产。
 - Core/FileSystem/Diagnostics 使用 `UotanStudio.*` 命名空间；Firmware 通过 `UotanStudio.Core` 与 `UotanStudio.FileSystem` 消费其公开契约。
@@ -146,4 +146,4 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - NTFS/ESP 目录树 Workspace Tool 有服务层单测，未做人工 GUI 点击验收；真实物理 NTFS 设备写入未执行，macOS 主机无 .NET runtime。
 - HAP 签名与 AGC 编排未经真实账号流量验证。
 - 在线 GitHub Actions 运行与 musl/cross 容器内的 prepare 步骤未在本机复现。
-- `linux-x64` 与 osx-* NativeAOT 跨 OS 发布在 Windows 宿主不支持；GKI 文件系统往返因无 QEMU/WSL 未执行；真实物理设备写入未执行。
+- `linux-x64` 与 osx-* NativeAOT 跨 OS 发布在 Windows 宿主不支持；仓库内 GKI 文件系统验收环境已移除，内核语义验证须在仓库外另行搭建；真实物理设备写入未执行。

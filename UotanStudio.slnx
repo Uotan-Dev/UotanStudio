@@ -30,7 +30,6 @@
   </Project>
   <Project Path="UotanStudio.Tests/UotanStudio.Tests.csproj" />
   <Project Path="UotanStudio.Benchmarks/UotanStudio.Benchmarks.csproj" />
-  <Project Path="UotanStudio.FilesystemFixture/UotanStudio.FilesystemFixture.csproj" />
 
 
 </Solution>
