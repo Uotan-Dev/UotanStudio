@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Brotli;
 using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Firmware.Formats.Sparse.IO;
@@ -245,7 +245,7 @@ internal partial class ImageViewModel
                 using var input = new FileStream(datPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
                 using var paced = new ProgressReadStream(input, datSize, brProgress);
                 using var output = File.Create(brPath);
-                BrotliCompressor.Compress(paced, output);
+                BrotliCompressor.Instance.Compress(paced, output);
             });
             File.Delete(datPath);
             succeeded = true;

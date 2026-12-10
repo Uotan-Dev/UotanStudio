@@ -532,7 +532,7 @@ public sealed class DeliveryTests : IDisposable
         }, token: TestContext.Current.CancellationToken);
         using var compressed = File.OpenRead(Path.Combine(output, "super.zst"));
         using var decoded = new MemoryStream();
-        UotanStudio.Compress.Compressors.ZstdCompressor.Decompress(compressed, decoded);
+        UotanStudio.Compress.Methods.Zstd.ZstdCompressor.Instance.Decompress(compressed, decoded);
         Assert.Equal(SHA256.HashData(File.ReadAllBytes(raw)), SHA256.HashData(decoded.ToArray()));
     }
 

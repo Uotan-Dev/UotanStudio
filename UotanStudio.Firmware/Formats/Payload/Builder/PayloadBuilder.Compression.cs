@@ -1,5 +1,5 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Codecs.Zstd;
+using UotanStudio.Compress.Methods.Zstd;
 
 namespace UotanStudio.Firmware.Formats.Payload.Builder;
 

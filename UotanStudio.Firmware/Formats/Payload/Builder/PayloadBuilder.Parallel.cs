@@ -1,7 +1,7 @@
 using System.Runtime.ExceptionServices;
 using Google.Protobuf;
-using UotanStudio.Compress.Codecs.Zstd;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Xz;
+using UotanStudio.Compress.Methods.Zstd;
 using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Hash.Digests;
@@ -393,7 +393,7 @@ public sealed partial class PayloadBuilder
             {
                 if (compression == CompressionType.Xz)
                 {
-                    XzCompressor.Compress(source, bounded, dictionarySize: 1u << 20, maxDegreeOfParallelism: 1);
+                    XzCompressor.Instance.Compress(source, bounded, dictionarySize: 1u << 20, maxDegreeOfParallelism: 1);
                 }
                 else
                 {

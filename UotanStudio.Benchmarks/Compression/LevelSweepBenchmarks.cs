@@ -72,7 +72,7 @@ public class LevelSweepBenchmarks
     /// </summary>
     /// <value>
     /// gzip, zlib and deflate, the three formats routed through
-    /// <c>CompressionLevelMapper.ToBclCompressionLevel</c> or <c>ToSharpCompressDeflate</c>, plus brotli,
+    /// <c>CompressionLevelMapper.ToBclCompressionLevel</c>, plus brotli,
     /// lz4 and zstd whose unified level is additionally swept over their native range below. lzma, xz, bzip2
     /// and lzop are absent because they ignore <see cref="CompressionOptions.Level"/> entirely, and lz4_legacy
     /// is absent because its level is exercised by the native lz4 sweep.

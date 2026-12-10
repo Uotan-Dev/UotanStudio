@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using UotanStudio.Compress.Codecs.Lzma;
-using UotanStudio.Compress.Codecs.Zstd;
-using ErofsLzmaDecoder = UotanStudio.Compress.Codecs.Lzma.LzmaDecoder;
-using ErofsLzmaEncoder = UotanStudio.Compress.Codecs.Lzma.LzmaEncoder;
+using UotanStudio.Compress.Methods.Lzma;
+using UotanStudio.Compress.Methods.Zstd;
+using ErofsLzmaDecoder = UotanStudio.Compress.Methods.Lzma.LzmaDecoder;
+using ErofsLzmaEncoder = UotanStudio.Compress.Methods.Lzma.LzmaEncoder;
 
 namespace UotanStudio.FileSystem.Erofs;
 

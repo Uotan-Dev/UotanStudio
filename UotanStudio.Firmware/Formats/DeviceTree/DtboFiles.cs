@@ -414,16 +414,17 @@ public static partial class DtboFormat
     /// The gzip branch goes through <see cref="CompressionService.CreateCompressionStream"/> with
     /// <see cref="CompressionOptions.Level"/> set to <see cref="SmallestSizeLevel"/>, because the codec mapper maps
     /// every level of nine and above onto <see cref="CompressionLevel.SmallestSize"/>; a mapper change outside that
-    /// band would rewrite every packed byte. The zlib branch stays on the built-in <see cref="ZLibStream"/> because the
-    /// library's zlib codec is a different deflate implementation whose level enum has no smallest-size member.
+    /// band would rewrite every packed byte. The zlib branch goes through <see cref="CompressionService.CreateCompressionStream"/> with
+    /// the same smallest-size level; the library zlib codec now uses the built-in engine.
     /// <para>gzip 分支经由 <see cref="CompressionService.CreateCompressionStream"/> 创建，并把
     /// <see cref="CompressionOptions.Level"/> 设为 <see cref="SmallestSizeLevel"/>：映射器把九级及以上统一转换为
-    /// <see cref="CompressionLevel.SmallestSize"/>，映射器一旦跳出该档位，所有打包字节都会随之改变。zlib 分支仍使用
-    /// 内置 <see cref="ZLibStream"/>，因为库中的 zlib 编解码器是另一套 deflate 实现，其等级枚举没有最小体积成员。</para>
+    /// <see cref="CompressionLevel.SmallestSize"/>，映射器一旦跳出该档位，所有打包字节都会随之改变。zlib 分支同样经由 <see cref="CompressionService.CreateCompressionStream"/> 并传入
+    /// 相同的最小体积等级：库中的 zlib 编解码器现已改用内置引擎。</para>
     /// </remarks>
     private static Stream? CreateEncoder(Stream output, uint compression) => compression switch
     {
-        CompressionZlib => new ZLibStream(output, CompressionLevel.SmallestSize, leaveOpen: true),
+        CompressionZlib => CompressionService.CreateCompressionStream(output, CompressionFormat.Zlib,
+            new CompressionOptions { Level = SmallestSizeLevel }),
         CompressionGzip => CompressionService.CreateCompressionStream(output, CompressionFormat.Gzip,
             new CompressionOptions { Level = SmallestSizeLevel }),
         _ => null
@@ -446,7 +447,7 @@ public static partial class DtboFormat
         var compression = CompressionOf(version, entry);
         using Stream? decoder = compression switch
         {
-            CompressionZlib => new ZLibStream(range, CompressionMode.Decompress, leaveOpen: true),
+            CompressionZlib => CompressionService.CreateDecompressionStream(range, CompressionFormat.Zlib),
             CompressionGzip => CompressionService.CreateDecompressionStream(range, CompressionFormat.Gzip),
             _ => null
         };

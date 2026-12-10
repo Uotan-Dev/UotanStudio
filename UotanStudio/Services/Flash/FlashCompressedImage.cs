@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Zstd;
 using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Services.Flash;
@@ -28,7 +28,7 @@ public static class FlashCompressedImage
                         throw new InvalidDataException("Invalid zstd image.");
                     }
                     input.Position = 0;
-                    ZstdCompressor.Decompress(input, bounded);
+                    ZstdCompressor.Instance.Decompress(input, bounded);
                     if (bounded.BytesWritten == 0)
                     {
                         throw new InvalidDataException("The decompressed image is empty.");

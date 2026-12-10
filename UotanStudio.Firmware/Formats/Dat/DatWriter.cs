@@ -1,6 +1,6 @@
 using System.Text;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Brotli;
 using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Dat;
@@ -306,7 +306,7 @@ public static partial class DatWriter
         using (var input = new FileStream(datPath, FileMode.Open, FileAccess.Read, FileShare.Read, StreamBufferSize, FileOptions.SequentialScan))
         using (var output = new FileStream(brPath, FileMode.Create, FileAccess.Write, FileShare.None, StreamBufferSize))
         {
-            BrotliCompressor.Compress(input, output, new CompressionOptions { Level = level });
+            BrotliCompressor.Instance.Compress(input, output, new CompressionOptions { Level = level });
         }
 
         File.Delete(datPath);

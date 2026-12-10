@@ -1,5 +1,5 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Lzma;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -33,16 +33,16 @@ public class LzmaContextReuseTests
     public void Compress_ArrayPathAroundStreamPath_ProducesIdenticalBytes()
     {
         var data = Pattern(64 * 1024, 5);
-        var first = LzmaCompressor.Compress(data);
+        var first = LzmaCompressor.Instance.Compress(data);
 
         using (var input = new MemoryStream(data))
         using (var output = new MemoryStream())
         {
-            LzmaCompressor.Compress(input, output);
+            LzmaCompressor.Instance.Compress(input, output);
             Assert.NotEmpty(output.ToArray());
         }
 
-        var second = LzmaCompressor.Compress(data);
+        var second = LzmaCompressor.Instance.Compress(data);
         Assert.Equal(first, second);
     }
 
@@ -55,12 +55,12 @@ public class LzmaContextReuseTests
         {
             using var input = new MemoryStream(data);
             using var output = new MemoryStream();
-            LzmaCompressor.Compress(input, output);
+            LzmaCompressor.Instance.Compress(input, output);
             return output.ToArray();
         }
 
         var first = StreamEncode();
-        _ = LzmaCompressor.Compress(data);
+        _ = LzmaCompressor.Instance.Compress(data);
         var second = StreamEncode();
         Assert.Equal(first, second);
     }
@@ -71,8 +71,8 @@ public class LzmaContextReuseTests
         var data = Pattern(100_000, 3);
         for (var iteration = 0; iteration < 6; iteration++)
         {
-            var encoded = LzmaCompressor.Compress(data);
-            Assert.Equal(data, LzmaCompressor.Decompress(encoded));
+            var encoded = LzmaCompressor.Instance.Compress(data);
+            Assert.Equal(data, LzmaCompressor.Instance.Decompress(encoded));
         }
     }
 
@@ -84,8 +84,8 @@ public class LzmaContextReuseTests
         {
             for (var repeat = 0; repeat < 3; repeat++)
             {
-                var encoded = LzmaCompressor.Compress(payloads[index]);
-                Assert.Equal(payloads[index], LzmaCompressor.Decompress(encoded));
+                var encoded = LzmaCompressor.Instance.Compress(payloads[index]);
+                Assert.Equal(payloads[index], LzmaCompressor.Instance.Decompress(encoded));
             }
         });
     }
@@ -94,11 +94,11 @@ public class LzmaContextReuseTests
     public void Decompress_TruncatedPayload_ThrowsThenPooledDecoderStillWorks()
     {
         var data = Pattern(8192, 11);
-        var encoded = LzmaCompressor.Compress(data);
+        var encoded = LzmaCompressor.Instance.Compress(data);
         var truncated = encoded.AsSpan(0, encoded.Length / 2).ToArray();
 
-        Assert.Throws<CompressionException>(() => LzmaCompressor.Decompress(truncated));
-        Assert.Equal(data, LzmaCompressor.Decompress(encoded));
+        Assert.Throws<CompressionException>(() => LzmaCompressor.Instance.Decompress(truncated));
+        Assert.Equal(data, LzmaCompressor.Instance.Decompress(encoded));
     }
 
     [Fact]

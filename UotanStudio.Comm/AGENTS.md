@@ -11,7 +11,7 @@
 - `UsbPhysicalIdentity.ServerPhysicalId` 只在精确序列号、实例 ID 尾部或仅大小写差异且唯一候选时返回物理标识；VID/PID、枚举顺序与列表位置绝不用于映射。
 - 设备发现只有一条生命周期：盘点 → 到达信号 → 驱动占用裁决 → 拉起 → 稳定持有。拉起只有一个公开入口 `DeviceController.BringUpAsync`，协议差异只允许出现在各协议自己的 `*BringUpPolicy` 里；**不得新增厂商命名的公开入口**（如 `HandshakeMtk*`、`HandshakeUnisoc*`、`OpenVcomLeaseAsync`、`ResolveMtkSerialPort`），串口能力不得写成通用组件内的协议白名单。`DiscoveryLifecycleSurfaceTests` 冻结公开面。
 - 设备稳定后由 Comm 持有：`SettleAsync`/`SettleByKeyAsync`/`SettleLease` 之后，`DeviceLease.DisposeAsync` 的语义是"归还借用"而不是拆机；只有 `SettledDeviceRegistry` 自身的释放走 `DisposeOwnedAsync` 真正拆除。宿主只经 `Commands`（单条指令）、`Operations`（多步操作的作用域借用）与 `Streams`（shell/logcat/文件传输/投屏，按 `DeviceStreamCapability` 仲裁并发）访问设备；不得对已稳定设备再次 `OpenAsync`，也不得长期持有租约。
-- 传输压缩统一经 `UotanStudio.Compress`：ADB sync v2 的 zstd/LZ4 走 `CompressionService` 增量流，HDC 传输的 LZ4 块走 `Codecs/Lz4` 的格式域原语，校验和走 `UotanStudio.Hash`。本项目 csproj 不声明压缩类包，也不自带压缩或校验和实现。
+- 传输压缩统一经 `UotanStudio.Compress`：ADB sync v2 的 zstd/LZ4 走 `CompressionService` 增量流，HDC 传输的 LZ4 块走 `Methods/Lz4/Lz4BlockCodec` 的格式域原语，校验和走 `UotanStudio.Hash`。本项目 csproj 不声明压缩类包，也不自带压缩或校验和实现。
 
 ## USB 与生命周期
 

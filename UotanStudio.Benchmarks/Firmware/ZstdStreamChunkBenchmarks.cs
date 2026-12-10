@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Zstd;
 
 namespace UotanStudio.Benchmarks.Firmware;
 
@@ -45,7 +45,7 @@ public class ZstdStreamChunkBenchmarks
     {
         using var input = new MemoryStream(_payload, writable: false);
         using var output = new MemoryStream(_payload.Length);
-        ZstdCompressor.Compress(input, output, Chunked ? _chunked : _sequential);
+        ZstdCompressor.Instance.Compress(input, output, Chunked ? _chunked : _sequential);
         return output.Length;
     }
 

@@ -3,7 +3,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Zstd;
 using UotanStudio.Compress.Zip;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Equivalence;
@@ -255,7 +255,7 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
                             using var tracked = new DeliveryWriteProgressStream(destination,
                                 _ => progress?.Report(new(45 + input.Position * 10.0 / Math.Max(1, input.Length), "Compressing Super",
                                     (input.Position, input.Length), "Delivery_ProgressCompress")), token);
-                            ZstdCompressor.Compress(input, tracked, new CompressionOptions
+                            ZstdCompressor.Instance.Compress(input, tracked, new CompressionOptions
                             {
                                 Level = DeliverySuperOptions.ResolveZstdLevel(plan.Super),
                                 MaxDegreeOfParallelism = plan.Super.ZstdChunkedParallel ? Math.Max(2, FirmwareParallelism.Workers) : null

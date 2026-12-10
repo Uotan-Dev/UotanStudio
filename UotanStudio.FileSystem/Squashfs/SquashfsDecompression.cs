@@ -1,9 +1,10 @@
 using System.Buffers;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Codecs.Lz4;
-using UotanStudio.Compress.Codecs.Lzo;
-using UotanStudio.Compress.Codecs.Zstd;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Lz4;
+using UotanStudio.Compress.Methods.Lzop;
+using UotanStudio.Compress.Methods.Xz;
+using UotanStudio.Compress.Methods.Zlib;
+using UotanStudio.Compress.Methods.Zstd;
 
 namespace UotanStudio.FileSystem.Squashfs;
 
@@ -113,7 +114,7 @@ internal sealed class SquashfsBlockDecoder : IDisposable
         var output = PrepareStreams(payload, payloadLength, destination, capacity);
         try
         {
-            ZlibCompressor.Decompress(_input!, output);
+            ZlibCompressor.Instance.Decompress(_input!, output);
         }
         catch (CompressionException ex)
         {
@@ -172,7 +173,7 @@ internal sealed class SquashfsBlockDecoder : IDisposable
         var output = PrepareStreams(payload, payloadLength, destination, capacity);
         try
         {
-            XzCompressor.Decompress(_input!, output);
+            XzCompressor.Instance.Decompress(_input!, output);
         }
         catch (CompressionException ex)
         {

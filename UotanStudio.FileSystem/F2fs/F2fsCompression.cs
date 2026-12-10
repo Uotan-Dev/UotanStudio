@@ -1,7 +1,7 @@
 using System.Buffers;
-using UotanStudio.Compress.Codecs.Lz4;
-using UotanStudio.Compress.Codecs.Lzo;
-using UotanStudio.Compress.Codecs.Zstd;
+using UotanStudio.Compress.Methods.Lz4;
+using UotanStudio.Compress.Methods.Lzop;
+using UotanStudio.Compress.Methods.Zstd;
 
 namespace UotanStudio.FileSystem.F2fs;
 

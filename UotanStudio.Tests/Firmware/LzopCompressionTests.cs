@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
 using UotanStudio.Compress.Detection;
+using UotanStudio.Compress.Methods.Lzop;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -18,7 +18,7 @@ public class LzopCompressionTests
     {
         byte[] input = [11, 22, 33];
 
-        var encoded = LzopCompressor.Compress(input);
+        var encoded = LzopCompressor.Instance.Compress(input);
 
         Assert.Equal((ushort)0x0940, BinaryPrimitives.ReadUInt16BigEndian(encoded.AsSpan(13)));
         Assert.Equal(3U, BinaryPrimitives.ReadUInt32BigEndian(encoded.AsSpan(38)));
@@ -31,10 +31,10 @@ public class LzopCompressionTests
     [Fact]
     public void RoundTrip_EmptyInput_ProducesValidLzopFile()
     {
-        var compressed = LzopCompressor.Compress([]);
+        var compressed = LzopCompressor.Instance.Compress([]);
 
         Assert.True(LzopCompressor.IsLzopFormat(compressed));
-        Assert.Empty(LzopCompressor.Decompress(compressed));
+        Assert.Empty(LzopCompressor.Instance.Decompress(compressed));
     }
 
     [Fact]
@@ -118,11 +118,11 @@ public class LzopCompressionTests
         using var input = new MemoryStream(payload);
         using var output = new MemoryStream();
 
-        LzopCompressor.Compress(input, output);
+        LzopCompressor.Instance.Compress(input, output);
 
         var compressed = output.ToArray();
         Assert.True(LzopCompressor.IsLzopFormat(compressed));
-        Assert.Equal(payload, LzopCompressor.Decompress(compressed));
+        Assert.Equal(payload, LzopCompressor.Instance.Decompress(compressed));
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class LzopCompressionTests
             data[i] = (byte)(i % 7);
         }
 
-        var compressed = LzopCompressor.Compress(data);
+        var compressed = LzopCompressor.Instance.Compress(data);
         Assert.True(compressed.Length < data.Length / 2, $"compressed length {compressed.Length}");
     }
 
@@ -147,9 +147,9 @@ public class LzopCompressionTests
 
     private static void AssertRoundTrip(byte[] data)
     {
-        var compressed = LzopCompressor.Compress(data);
+        var compressed = LzopCompressor.Instance.Compress(data);
         Assert.True(LzopCompressor.IsLzopFormat(compressed));
-        var decompressed = LzopCompressor.Decompress(compressed);
+        var decompressed = LzopCompressor.Instance.Decompress(compressed);
         Assert.Equal(data, decompressed);
     }
 }

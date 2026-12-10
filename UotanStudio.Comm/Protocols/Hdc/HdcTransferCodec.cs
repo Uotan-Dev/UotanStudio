@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Text;
-using UotanStudio.Compress.Codecs.Lz4;
+using UotanStudio.Compress.Methods.Lz4;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 

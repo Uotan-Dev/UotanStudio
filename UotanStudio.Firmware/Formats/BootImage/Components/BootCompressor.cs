@@ -1,5 +1,6 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Lzop;
+using UotanStudio.Compress.Methods.Zstd;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 
 namespace UotanStudio.Firmware.Formats.BootImage.Components;
@@ -117,7 +118,7 @@ public static class BootCompressor
                 case CompressionType.Xz:
                     return CompressionService.Decompress(data, CompressionFormat.Xz);
                 case CompressionType.Zstd:
-                    return ZstdCompressor.Decompress(data);
+                    return ZstdCompressor.Instance.Decompress(data);
                 case CompressionType.Brotli:
                     return CompressionService.Decompress(data, CompressionFormat.Brotli);
                 case CompressionType.Lz4:
@@ -131,7 +132,7 @@ public static class BootCompressor
                 case CompressionType.Lzma:
                     return CompressionService.Decompress(data, CompressionFormat.Lzma);
                 case CompressionType.Lzop:
-                    return LzopCompressor.Decompress(data);
+                    return LzopCompressor.Instance.Decompress(data);
 
                 default:
                     return null;

@@ -1,5 +1,5 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Lzop;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -31,29 +31,29 @@ public class LzopDecodeBufferReuseTests
     public void RoundTrip_MultiBlockCompressibleInput_MatchesOriginal(int length)
     {
         var data = Pattern(length, 13);
-        var encoded = LzopCompressor.Compress(data);
-        Assert.Equal(data, LzopCompressor.Decompress(encoded));
+        var encoded = LzopCompressor.Instance.Compress(data);
+        Assert.Equal(data, LzopCompressor.Instance.Decompress(encoded));
     }
 
     [Fact]
     public void Decompress_TruncatedBlocks_ThrowsAndKeepsLaterDecodesIntact()
     {
         var data = Pattern(3 * 256 * 1024, 29);
-        var encoded = LzopCompressor.Compress(data);
+        var encoded = LzopCompressor.Instance.Compress(data);
         var truncated = encoded.AsSpan(0, encoded.Length - 4096).ToArray();
 
-        Assert.Throws<CompressionException>(() => LzopCompressor.Decompress(truncated));
-        Assert.Equal(data, LzopCompressor.Decompress(encoded));
+        Assert.Throws<CompressionException>(() => LzopCompressor.Instance.Decompress(truncated));
+        Assert.Equal(data, LzopCompressor.Instance.Decompress(encoded));
     }
 
     [Fact]
     public void Decompress_RepeatedCalls_ProduceIdenticalOutput()
     {
         var data = Pattern(2 * 256 * 1024, 41);
-        var encoded = LzopCompressor.Compress(data);
+        var encoded = LzopCompressor.Instance.Compress(data);
         for (var iteration = 0; iteration < 8; iteration++)
         {
-            Assert.Equal(data, LzopCompressor.Decompress(encoded));
+            Assert.Equal(data, LzopCompressor.Instance.Decompress(encoded));
         }
     }
 
@@ -61,16 +61,16 @@ public class LzopDecodeBufferReuseTests
     public void RoundTrip_LargeMultiBlockInputBeyondOutputSoftLimit_MatchesOriginal()
     {
         var data = Pattern(8 * 1024 * 1024, 19);
-        var encoded = LzopCompressor.Compress(data);
-        Assert.Equal(data, LzopCompressor.Decompress(encoded));
+        var encoded = LzopCompressor.Instance.Compress(data);
+        Assert.Equal(data, LzopCompressor.Instance.Decompress(encoded));
     }
 
     [Fact]
     public void Decompress_OutputLimitBelowDecodedTotal_Throws()
     {
         var data = Pattern(512 * 1024, 23);
-        var encoded = LzopCompressor.Compress(data);
-        Assert.Throws<CompressionException>(() => LzopCompressor.Decompress(encoded, 1024));
+        var encoded = LzopCompressor.Instance.Compress(data);
+        Assert.Throws<CompressionException>(() => LzopCompressor.Instance.Decompress(encoded, 1024));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class LzopDecodeBufferReuseTests
         stored.CopyTo(mixed, 0);
         compressible.CopyTo(mixed, stored.Length);
 
-        var encoded = LzopCompressor.Compress(mixed);
-        Assert.Equal(mixed, LzopCompressor.Decompress(encoded));
+        var encoded = LzopCompressor.Instance.Compress(mixed);
+        Assert.Equal(mixed, LzopCompressor.Instance.Decompress(encoded));
     }
 }

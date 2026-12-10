@@ -1,7 +1,7 @@
 using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text;
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Methods.Xz;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive;
@@ -89,7 +89,7 @@ public sealed class CpioUnsupportedFeatureTests
         var token = TestContext.Current.CancellationToken;
         var source = Path.Combine(temp.Path, "ramdisk.cpio.xz");
         await File.WriteAllBytesAsync(source,
-            XzCompressor.Compress(Encoding.ASCII.GetBytes("not a cpio archive header at all, just filler bytes for the container.")),
+            XzCompressor.Instance.Compress(Encoding.ASCII.GetBytes("not a cpio archive header at all, just filler bytes for the container.")),
             token);
 
         var provider = (IRepackMetadataProvider)new CpioFormatHandler();

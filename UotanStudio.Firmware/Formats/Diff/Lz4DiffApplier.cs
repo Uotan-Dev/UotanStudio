@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Google.Protobuf;
-using UotanStudio.Compress.Codecs.Lz4;
+using UotanStudio.Compress.Methods.Lz4;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
 

@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Codecs.Deflate;
+using UotanStudio.Compress.Methods.Deflate;
 using UotanStudio.Firmware.Formats.Diff;
 using Xunit;
 

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Codecs.Zstd;
+using UotanStudio.Compress.Methods.Zstd;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.FileSystem.F2fs.Models;
 using Xunit;

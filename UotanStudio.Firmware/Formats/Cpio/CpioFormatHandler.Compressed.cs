@@ -1,9 +1,10 @@
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Codecs.Lzma;
-using UotanStudio.Compress.Compressors;
 using UotanStudio.Compress.Detection;
+using UotanStudio.Compress.Methods.Bzip2;
+using UotanStudio.Compress.Methods.Lzma;
+using UotanStudio.Compress.Methods.Xz;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Core.Streams;
@@ -421,11 +422,11 @@ public sealed partial class CpioFormatHandler
     /// 被重新计算。</para>
     /// </summary>
     /// <remarks>
-    /// Encoding is delegated to <see cref="Bzip2Compressor.Compress(Stream, Stream)"/>, which appends the encoded stream at the
+    /// Encoding is delegated to <c>Bzip2Compressor.Compress</c>, which appends the encoded stream at the
     /// current position of <paramref name="destination"/>, leaves that stream open for the caller's follow-up writes and never
     /// disposes <paramref name="source"/>. A read, encode or write failure surfaces as <see cref="CompressionException"/> instead
     /// of the compressor's own exception type.
-    /// <para>编码委托给 <see cref="Bzip2Compressor.Compress(Stream, Stream)"/>：它在 <paramref name="destination"/> 的当前位置追加写出编码流，
+    /// <para>编码委托给 <c>Bzip2Compressor.Compress</c>：它在 <paramref name="destination"/> 的当前位置追加写出编码流，
     /// 保持该流打开以供调用方继续写入，并且不会释放 <paramref name="source"/>。读取、编码或写入失败会以 <see cref="CompressionException"/>
     /// 抛出，而不再是压缩库自身的异常类型。</para>
     /// </remarks>
@@ -444,7 +445,7 @@ public sealed partial class CpioFormatHandler
             throw new ArchiveCorruptedException("Invalid stored bzip2 block level.");
         }
 
-        Bzip2Compressor.Compress(source, destination);
+        Bzip2Compressor.Instance.Compress(source, destination);
     }
 
     private static ArchiveFormat ResolveArchiveFormat(RepackMetadata? metadata)
@@ -679,7 +680,7 @@ public sealed partial class CpioFormatHandler
                     {
                         throw new ArchiveCorruptedException("Invalid stored XZ parameters.");
                     }
-                    XzCompressor.Compress(raw, bounded, dictionary, check);
+                    XzCompressor.Instance.Compress(raw, bounded, dictionary, check);
                 }
                 else if (compression == CompressionFormat.Bzip2 && metadata?.Configuration["cpio"] is JsonObject bzip2
                     && bzip2["blockLevel"] is not null)
