@@ -1,5 +1,15 @@
-using UotanStudio.Compress.Compressors;
+using UotanStudio.Compress.Contracts;
 using UotanStudio.Compress.Internal;
+using UotanStudio.Compress.Methods.Brotli;
+using UotanStudio.Compress.Methods.Bzip2;
+using UotanStudio.Compress.Methods.Deflate;
+using UotanStudio.Compress.Methods.Gzip;
+using UotanStudio.Compress.Methods.Lz4;
+using UotanStudio.Compress.Methods.Lzma;
+using UotanStudio.Compress.Methods.Lzop;
+using UotanStudio.Compress.Methods.Xz;
+using UotanStudio.Compress.Methods.Zlib;
+using UotanStudio.Compress.Methods.Zstd;
 
 namespace UotanStudio.Compress;
 
@@ -99,7 +109,7 @@ public static class CompressionService
         ArgumentOutOfRangeException.ThrowIfNegative(expectedLength);
         ValidateForDecompression(format);
         return format == CompressionFormat.Lz4
-            ? Lz4Compressor.Decompress(data, expectedLength)
+            ? Lz4Compressor.Instance.Decompress(data, expectedLength)
             : DecompressCore(data, format);
     }
 
@@ -148,21 +158,21 @@ public static class CompressionService
         switch (format)
         {
             case CompressionFormat.Xz:
-                XzCompressor.Compress(input, output,
+                XzCompressor.Instance.Compress(input, output,
                     options?.DictionarySize ?? XzCompressor.DefaultDictionarySize,
                     maxDegreeOfParallelism: options?.MaxDegreeOfParallelism);
                 return;
             case CompressionFormat.Lzma:
-                LzmaCompressor.Compress(input, output);
+                LzmaCompressor.Instance.Compress(input, output);
                 return;
             case CompressionFormat.Zstd:
-                ZstdCompressor.Compress(input, output, options);
+                ZstdCompressor.Instance.Compress(input, output, options);
                 return;
             case CompressionFormat.Lz4Legacy:
-                Lz4Compressor.CompressLegacy(input, output, options);
+                Lz4Compressor.Instance.CompressLegacy(input, output, options);
                 return;
             case CompressionFormat.Lzop:
-                LzopCompressor.Compress(input, output, options?.MaxDegreeOfParallelism);
+                LzopCompressor.Instance.Compress(input, output, options?.MaxDegreeOfParallelism);
                 return;
             case CompressionFormat.None:
                 break;
@@ -277,16 +287,16 @@ public static class CompressionService
         switch (format)
         {
             case CompressionFormat.Xz:
-                XzCompressor.Decompress(input, output);
+                XzCompressor.Instance.Decompress(input, output);
                 return;
             case CompressionFormat.Lzma:
-                LzmaCompressor.Decompress(input, output);
+                LzmaCompressor.Instance.Decompress(input, output);
                 return;
             case CompressionFormat.Zstd:
-                ZstdCompressor.Decompress(input, output);
+                ZstdCompressor.Instance.Decompress(input, output);
                 return;
             case CompressionFormat.Lz4Legacy:
-                Lz4Compressor.DecompressLegacy(input, output);
+                Lz4Compressor.Instance.DecompressLegacy(input, output);
                 return;
             case CompressionFormat.None:
                 break;
@@ -319,13 +329,13 @@ public static class CompressionService
 
         if (format == CompressionFormat.Zopfli)
         {
-            GzipCompressor.Decompress(input, output);
+            GzipCompressor.Instance.Decompress(input, output);
             return;
         }
 
         if (format == CompressionFormat.Lzop)
         {
-            LzopCompressor.Decompress(input, output, maximumOutputBytes, options?.MaxDegreeOfParallelism);
+            LzopCompressor.Instance.Decompress(input, output, maximumOutputBytes, options?.MaxDegreeOfParallelism);
             return;
         }
 
@@ -372,15 +382,15 @@ public static class CompressionService
             return format switch
             {
                 CompressionFormat.None => new NonDisposingStream(input),
-                CompressionFormat.Gzip => GzipCompressor.CreateDecompressionStream(input),
-                CompressionFormat.Zopfli => GzipCompressor.CreateDecompressionStream(input),
-                CompressionFormat.Zlib => ZlibCompressor.CreateDecompressionStream(input),
-                CompressionFormat.Deflate => DeflateCompressor.CreateDecompressionStream(input),
-                CompressionFormat.Brotli => BrotliCompressor.CreateDecompressionStream(input),
-                CompressionFormat.Lz4 => Lz4Compressor.CreateDecompressionStream(input),
-                CompressionFormat.Bzip2 => Bzip2Compressor.CreateDecompressionStream(input),
-                CompressionFormat.Xz => XzCompressor.CreateDecompressionStream(input),
-                CompressionFormat.Zstd => ZstdCompressor.CreateDecompressionStream(input),
+                CompressionFormat.Gzip => GzipCompressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Zopfli => GzipCompressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Zlib => ZlibCompressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Deflate => DeflateCompressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Brotli => BrotliCompressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Lz4 => Lz4Compressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Bzip2 => Bzip2Compressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Xz => XzCompressor.Instance.CreateDecompressionStream(input),
+                CompressionFormat.Zstd => ZstdCompressor.Instance.CreateDecompressionStream(input),
                 _ => throw new NotSupportedException($"Streaming decompression is not supported for format: {format}")
             };
         }
@@ -431,13 +441,13 @@ public static class CompressionService
             return format switch
             {
                 CompressionFormat.None => new NonDisposingStream(output),
-                CompressionFormat.Gzip => GzipCompressor.CreateCompressionStream(output, options),
-                CompressionFormat.Zlib => ZlibCompressor.CreateCompressionStream(output, options),
-                CompressionFormat.Deflate => DeflateCompressor.CreateCompressionStream(output, options),
-                CompressionFormat.Brotli => BrotliCompressor.CreateCompressionStream(output, options),
-                CompressionFormat.Lz4 => Lz4Compressor.CreateCompressionStream(output, options),
-                CompressionFormat.Bzip2 => Bzip2Compressor.CreateCompressionStream(output),
-                CompressionFormat.Zstd => ZstdCompressor.CreateCompressionStream(output, options),
+                CompressionFormat.Gzip => GzipCompressor.Instance.CreateCompressionStream(output, options),
+                CompressionFormat.Zlib => ZlibCompressor.Instance.CreateCompressionStream(output, options),
+                CompressionFormat.Deflate => DeflateCompressor.Instance.CreateCompressionStream(output, options),
+                CompressionFormat.Brotli => BrotliCompressor.Instance.CreateCompressionStream(output, options),
+                CompressionFormat.Lz4 => Lz4Compressor.Instance.CreateCompressionStream(output, options),
+                CompressionFormat.Bzip2 => Bzip2Compressor.Instance.CreateCompressionStream(output),
+                CompressionFormat.Zstd => ZstdCompressor.Instance.CreateCompressionStream(output, options),
                 _ => throw new NotSupportedException($"Streaming compression is not supported for format: {format}")
             };
         }
@@ -481,50 +491,49 @@ public static class CompressionService
 
     private static byte[] CompressCore(byte[] data, CompressionFormat format, CompressionOptions? options)
     {
-        return format switch
+        if (format == CompressionFormat.None)
         {
-            CompressionFormat.Gzip => GzipCompressor.Compress(data, options),
-            CompressionFormat.Zlib => ZlibCompressor.Compress(data, options),
-            CompressionFormat.Deflate => DeflateCompressor.Compress(data, options),
-            CompressionFormat.Brotli => BrotliCompressor.Compress(data, options),
-            CompressionFormat.Lz4 => Lz4Compressor.Compress(data, options),
-            CompressionFormat.Lz4Legacy => Lz4Compressor.CompressLegacy(data, options),
-            CompressionFormat.Lzma => LzmaCompressor.Compress(data),
-            CompressionFormat.Xz => XzCompressor.Compress(data, options?.DictionarySize ?? XzCompressor.DefaultDictionarySize, maxDegreeOfParallelism: options?.MaxDegreeOfParallelism),
-            CompressionFormat.Bzip2 => Bzip2Compressor.Compress(data, options),
-            CompressionFormat.Zstd => ZstdCompressor.Compress(data, options),
-            CompressionFormat.None => data,
+            return data;
+        }
 
+        if (format == CompressionFormat.Lz4Legacy)
+        {
+            return Lz4Compressor.Instance.CompressLegacy(data, options);
+        }
 
-            CompressionFormat.Lzop => LzopCompressor.Compress(data),
-            CompressionFormat.Zopfli => throw new NotSupportedException("Zopfli compression is not supported."),
-            _ => throw new ArgumentException($"Unsupported compression format: {format}", nameof(format))
-        };
+        if (format == CompressionFormat.Zopfli)
+        {
+            throw new NotSupportedException("Zopfli compression is not supported.");
+        }
+
+        var method = CompressionMethods.Get(format) as IByteArrayCompressor;
+        if (method is null)
+        {
+            throw new ArgumentException($"Unsupported compression format: {format}", nameof(format));
+        }
+
+        return method.Compress(data, options);
     }
 
     private static byte[] DecompressCore(byte[] data, CompressionFormat format)
     {
-        return format switch
+        if (format == CompressionFormat.None)
         {
-            CompressionFormat.Gzip => GzipCompressor.Decompress(data),
-            CompressionFormat.Zlib => ZlibCompressor.Decompress(data),
-            CompressionFormat.Deflate => DeflateCompressor.Decompress(data),
-            CompressionFormat.Brotli => BrotliCompressor.Decompress(data),
-            CompressionFormat.Lz4 => Lz4Compressor.Decompress(data),
-            CompressionFormat.Lz4Legacy => Lz4Compressor.DecompressLegacy(data),
-            CompressionFormat.Lzma => LzmaCompressor.Decompress(data),
-            CompressionFormat.Xz => XzCompressor.Decompress(data),
-            CompressionFormat.Bzip2 => Bzip2Compressor.Decompress(data),
-            CompressionFormat.Zstd => ZstdCompressor.Decompress(data),
-            CompressionFormat.None => data,
+            return data;
+        }
 
+        if (format == CompressionFormat.Lz4Legacy)
+        {
+            return Lz4Compressor.Instance.DecompressLegacy(data);
+        }
 
-            CompressionFormat.Lzop => LzopCompressor.Decompress(data),
+        var method = CompressionMethods.Get(format) as IByteArrayDecompressor;
+        if (method is null)
+        {
+            throw new ArgumentException($"Unsupported compression format: {format}", nameof(format));
+        }
 
-
-            CompressionFormat.Zopfli => GzipCompressor.Decompress(data),
-            _ => throw new ArgumentException($"Unsupported compression format: {format}", nameof(format))
-        };
+        return method.Decompress(data);
     }
 
     private static void CompressStreaming(Stream input, Stream output, CompressionFormat format, CompressionOptions? options)
@@ -532,22 +541,22 @@ public static class CompressionService
         switch (format)
         {
             case CompressionFormat.Gzip:
-                GzipCompressor.Compress(input, output, options);
+                GzipCompressor.Instance.Compress(input, output, options);
                 break;
             case CompressionFormat.Zlib:
-                ZlibCompressor.Compress(input, output, options);
+                ZlibCompressor.Instance.Compress(input, output, options);
                 break;
             case CompressionFormat.Deflate:
-                DeflateCompressor.Compress(input, output, options);
+                DeflateCompressor.Instance.Compress(input, output, options);
                 break;
             case CompressionFormat.Brotli:
-                BrotliCompressor.Compress(input, output, options);
+                BrotliCompressor.Instance.Compress(input, output, options);
                 break;
             case CompressionFormat.Bzip2:
-                Bzip2Compressor.Compress(input, output);
+                Bzip2Compressor.Instance.Compress(input, output);
                 break;
             case CompressionFormat.Lz4:
-                Lz4Compressor.Compress(input, output, options);
+                Lz4Compressor.Instance.Compress(input, output, options);
                 break;
             case CompressionFormat.None:
                 break;
@@ -573,22 +582,22 @@ public static class CompressionService
         switch (format)
         {
             case CompressionFormat.Gzip:
-                GzipCompressor.Decompress(input, output);
+                GzipCompressor.Instance.Decompress(input, output);
                 break;
             case CompressionFormat.Zlib:
-                ZlibCompressor.Decompress(input, output);
+                ZlibCompressor.Instance.Decompress(input, output);
                 break;
             case CompressionFormat.Deflate:
-                DeflateCompressor.Decompress(input, output);
+                DeflateCompressor.Instance.Decompress(input, output);
                 break;
             case CompressionFormat.Brotli:
-                BrotliCompressor.Decompress(input, output);
+                BrotliCompressor.Instance.Decompress(input, output);
                 break;
             case CompressionFormat.Bzip2:
-                Bzip2Compressor.Decompress(input, output);
+                Bzip2Compressor.Instance.Decompress(input, output);
                 break;
             case CompressionFormat.Lz4:
-                Lz4Compressor.Decompress(input, output);
+                Lz4Compressor.Instance.Decompress(input, output);
                 break;
             case CompressionFormat.None:
                 break;

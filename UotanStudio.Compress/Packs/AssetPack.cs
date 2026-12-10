@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Codecs.Zstd;
+using UotanStudio.Compress.Methods.Zstd;
 
 namespace UotanStudio.Compress.Packs;
 

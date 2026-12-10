@@ -49,27 +49,4 @@ internal static class CompressionLevelMapper
             _ => 5
         };
     }
-
-    /// <summary>
-    /// Maps to SharpCompress's SharpCompress.Compressors.Deflate.CompressionLevel (zlib).
-    /// <para>映射到 SharpCompress 的 SharpCompress.Compressors.Deflate.CompressionLevel（zlib）。</para>
-    /// </summary>
-    /// <param name="level">Unified level on the 0-9 scale, or <see langword="null"/> for the zlib default;
-    /// values at or below 0 map to no compression, 1 through 3 to the fastest setting, 9 and above to the
-    /// best compression, and 4 through 8 to the zlib default.
-    /// <para>统一的 0-9 等级，为 <see langword="null"/> 时取 zlib 默认值；不超过 0 映射为不压缩，1 至 3 映射为
-    /// 最快，9 及以上映射为最佳压缩，4 至 8 映射为 zlib 默认值。</para></param>
-    /// <returns>The equivalent SharpCompress deflate level.
-    /// <para>等价的 SharpCompress deflate 压缩等级。</para></returns>
-    public static SharpCompress.Compressors.Deflate.CompressionLevel ToSharpCompressDeflate(int? level)
-    {
-        return level switch
-        {
-            null => SharpCompress.Compressors.Deflate.CompressionLevel.Default,
-            <= 0 => SharpCompress.Compressors.Deflate.CompressionLevel.None,
-            <= 3 => SharpCompress.Compressors.Deflate.CompressionLevel.BestSpeed,
-            >= 9 => SharpCompress.Compressors.Deflate.CompressionLevel.BestCompression,
-            _ => SharpCompress.Compressors.Deflate.CompressionLevel.Default
-        };
-    }
 }
