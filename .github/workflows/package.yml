@@ -438,18 +438,6 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.linux_matrix) }}
     steps:
       - uses: actions/checkout@v5
-      - name: Prepare icons
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          src="$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png"
-          mkdir -p "$RUNNER_TEMP/hicolor"
-          for size in 16 24 32 48 64 128 256 512; do
-            convert "$src" -filter Lanczos -resize "${size}x${size}" \
-              "$RUNNER_TEMP/hicolor/uotanstudio-$size.png"
-          done
       - name: Fetch build artifact
         shell: bash
         env:
@@ -528,10 +516,8 @@ jobs:
           cp -R publish/. "$pkg/opt/$APP_NAME/"
           chmod +x "$pkg/opt/$APP_NAME/$EXE_NAME"
 
-          for size in 16 24 32 48 64 128 256 512; do
-            install -Dm 644 "$RUNNER_TEMP/hicolor/uotanstudio-$size.png" \
-              "$pkg/usr/share/icons/hicolor/${size}x${size}/apps/uotanstudio.png"
-          done
+          install -Dm 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" \
+            "$pkg/usr/share/pixmaps/uotanstudio.png"
 
           cat > "$pkg/usr/share/applications/uotanstudio.desktop" <<'DESKTOP'
           [Desktop Entry]
@@ -584,18 +570,6 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.linux_matrix) }}
     steps:
       - uses: actions/checkout@v5
-      - name: Prepare icons
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          src="$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png"
-          mkdir -p "$RUNNER_TEMP/hicolor"
-          for size in 16 24 32 48 64 128 256 512; do
-            convert "$src" -filter Lanczos -resize "${size}x${size}" \
-              "$RUNNER_TEMP/hicolor/uotanstudio-$size.png"
-          done
       - name: Fetch build artifact
         shell: bash
         env:
@@ -718,15 +692,13 @@ jobs:
           MimeType=application/x-uotanstudio-uotan;application/x-uotanstudio-uotanfw;application/x-uotanstudio-uotannode;application/x-uotanstudio-img;application/x-uotanstudio-bin;application/x-uotanstudio-dat;application/x-uotanstudio-lz4;application/x-uotanstudio-br;application/x-uotanstudio-dtb;application/x-uotanstudio-dtbo;application/x-uotanstudio-dts;application/x-uotanstudio-dtsi;application/x-uotanstudio-ext4;application/x-uotanstudio-erofs;application/x-uotanstudio-f2fs;application/x-uotanstudio-qcn;application/x-uotanstudio-pac;application/x-uotanstudio-ops;application/x-uotanstudio-ofp;application/x-uotanstudio-ozip;application/x-uotanstudio-nb0;application/x-uotanstudio-dz;application/x-uotanstudio-kdz;application/x-uotanstudio-app;application/x-uotanstudio-sin;application/x-uotanstudio-mpk;application/x-uotanstudio-cpb;application/x-uotanstudio-ntpi;application/x-uotanstudio-ruu;application/x-uotanstudio-ftf;application/x-uotanstudio-apk;application/x-uotanstudio-hap;application/x-uotanstudio-dex;application/x-uotanstudio-arsc;application/x-uotanstudio-prop;application/x-uotanstudio-rc;application/x-uotanstudio-logcat;
           DESKTOP
 
-          for size in 16 24 32 48 64 128 256 512; do
-            install -Dm 644 "$RUNNER_TEMP/hicolor/uotanstudio-\$size.png" %{buildroot}/usr/share/icons/hicolor/\${size}x\${size}/apps/uotanstudio.png
-          done
+          install -Dm 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" %{buildroot}/usr/share/pixmaps/uotanstudio.png
 
           %files
           /opt/$APP_NAME
           /usr/share/applications/uotanstudio.desktop
           /usr/share/mime/packages/uotanstudio.xml
-          /usr/share/icons/hicolor/*/apps/uotanstudio.png
+          /usr/share/pixmaps/uotanstudio.png
 
           %changelog
           SPEC
@@ -775,14 +747,6 @@ jobs:
           fi
           mkdir -p publish
           tar -xzf "$src" -C publish
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          src="$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png"
-          mkdir -p "$RUNNER_TEMP/hicolor"
-          for size in 16 24 32 48 64 128 256 512; do
-            convert "$src" -filter Lanczos -resize "${size}x${size}" \
-              "$RUNNER_TEMP/hicolor/uotanstudio-$size.png"
-          done
 
       - name: Build APK
         shell: bash
@@ -791,6 +755,7 @@ jobs:
           work="$RUNNER_TEMP/apkbuild"
           pkgver="${VER%%-*}"
           mkdir -p "$work/out" "$work/build"
+          install -m 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" "$work/build/uotanstudio.png"
           cat > "$work/build/uotanstudio.xml" <<'MIME'
           <?xml version="1.0" encoding="UTF-8"?>
           <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
@@ -834,8 +799,6 @@ jobs:
           </mime-info>
           MIME
           tar -czf "$work/build/uotanstudio.tar.gz" -C publish .
-          mkdir -p "$work/build/hicolor"
-          cp "$RUNNER_TEMP"/hicolor/*.png "$work/build/hicolor/"
           cat > "$work/build/uotanstudio.desktop" <<'DESKTOP'
           [Desktop Entry]
           Type=Application
@@ -864,10 +827,8 @@ jobs:
             cp -R "\$srcdir"/. "\$pkgdir"/opt/UotanStudio/
             find "\$pkgdir"/opt/UotanStudio -name '*.pdb' -delete
             chmod +x "\$pkgdir"/opt/UotanStudio/UotanStudio.Desktop
-            for size in 16 24 32 48 64 128 256 512; do
-              install -Dm 644 "\$startdir/hicolor/uotanstudio-\$size.png" \\
-                "\$pkgdir/usr/share/icons/hicolor/\${size}x\${size}/apps/uotanstudio.png"
-            done
+            install -Dm 644 "\$startdir"/uotanstudio.png \\
+              "\$pkgdir"/usr/share/pixmaps/uotanstudio.png
             install -Dm 644 "\$startdir"/uotanstudio.xml "\$pkgdir"/usr/share/mime/packages/uotanstudio.xml
             install -m 644 "\$startdir"/uotanstudio.desktop \\
               "\$pkgdir"/usr/share/applications/uotanstudio.desktop
@@ -937,14 +898,6 @@ jobs:
           fi
           mkdir -p publish
           tar -xzf "$src" -C publish
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          src="$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png"
-          mkdir -p "$RUNNER_TEMP/hicolor"
-          for size in 16 24 32 48 64 128 256 512; do
-            convert "$src" -filter Lanczos -resize "${size}x${size}" \
-              "$RUNNER_TEMP/hicolor/uotanstudio-$size.png"
-          done
 
       - name: Build pacman package
         shell: bash
@@ -953,9 +906,8 @@ jobs:
           work="$RUNNER_TEMP/archbuild"
           pkgver="${VER%%-*}"
           mkdir -p "$work/out" "$work/build"
+          install -m 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" "$work/build/uotanstudio.png"
           tar -czf "$work/build/uotanstudio.tar.gz" -C publish .
-          mkdir -p "$work/build/hicolor"
-          cp "$RUNNER_TEMP"/hicolor/*.png "$work/build/hicolor/"
           cat > "$work/build/uotanstudio.desktop" <<'DESKTOP'
           [Desktop Entry]
           Type=Application
@@ -991,10 +943,8 @@ jobs:
             cp -R "\$srcdir"/. "\$pkgdir"/opt/UotanStudio/
             find "\$pkgdir"/opt/UotanStudio -name '*.pdb' -delete
             chmod +x "\$pkgdir"/opt/UotanStudio/UotanStudio.Desktop
-            for size in 16 24 32 48 64 128 256 512; do
-              install -Dm 644 "\$startdir/hicolor/uotanstudio-\$size.png" \\
-                "\$pkgdir/usr/share/icons/hicolor/\${size}x\${size}/apps/uotanstudio.png"
-            done
+            install -Dm 644 "\$startdir"/uotanstudio.png \\
+              "\$pkgdir"/usr/share/pixmaps/uotanstudio.png
             install -Dm 644 "\$startdir"/uotanstudio.desktop \\
               "\$pkgdir"/usr/share/applications/uotanstudio.desktop
           }
@@ -1051,14 +1001,6 @@ jobs:
           fi
           mkdir -p publish
           tar -xzf "$src" -C publish
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq imagemagick >/dev/null
-          icon="$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png"
-          mkdir -p "$RUNNER_TEMP/hicolor"
-          for size in 16 24 32 48 64 128 256 512; do
-            convert "$icon" -filter Lanczos -resize "${size}x${size}" \
-              "$RUNNER_TEMP/hicolor/uotanstudio-$size.png"
-          done
 
       - name: Build AppImage
         shell: bash
@@ -1073,11 +1015,9 @@ jobs:
           cp -R publish/. "$appdir/opt/$APP_NAME/"
           chmod +x "$appdir/opt/$APP_NAME/$EXE_NAME"
 
-          for size in 16 24 32 48 64 128 256 512; do
-            install -Dm 644 "$RUNNER_TEMP/hicolor/uotanstudio-$size.png" \
-              "$appdir/usr/share/icons/hicolor/${size}x${size}/apps/uotanstudio.png"
-          done
-          install -Dm 644 "$RUNNER_TEMP/hicolor/uotanstudio-256.png" "$appdir/uotanstudio.png"
+          install -Dm 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" \
+            "$appdir/uotanstudio.png"
+          ln -sf uotanstudio.png "$appdir/.DirIcon"
           ln -sf "opt/$APP_NAME/$EXE_NAME" "$appdir/AppRun"
 
           cat > "$appdir/usr/share/mime/packages/uotanstudio.xml" <<'MIME'
