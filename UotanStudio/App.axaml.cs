@@ -394,6 +394,7 @@ public partial class App : Application
         finally
         {
             AssetOverlayCoordinator.Shared.Stop();
+            UotanStudio.Services.Terminal.TerminalCliBridgeServer.StopShared();
             _macApplicationMenu?.Dispose();
             _macApplicationMenu = null;
             _desktopServices = null;

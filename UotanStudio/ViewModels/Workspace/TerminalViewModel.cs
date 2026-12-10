@@ -158,23 +158,26 @@ internal partial class TerminalSessionViewModel(
         var token = _lifetime.Token;
         try
         {
-            IPtyConnection? connection = deviceShell is { } shell
-                ? DeviceShellService.CreateConnection(App.DeviceMonitor, shell)
-                : await Task.Run(() => PtyProvider.SpawnAsync(new PtyOptions
+            IPtyConnection? connection;
+            if (deviceShell is { } shell)
+            {
+                connection = DeviceShellService.CreateConnection(App.DeviceMonitor, shell);
+            }
+            else
+            {
+                var bridge = TerminalCliBridgeServer.GetOrStartShared();
+                var injection = TerminalCliShimInjector.PrepareForSpawn(Profile, bridge.PipeName, bridge.Token);
+                connection = await Task.Run(() => PtyProvider.SpawnAsync(new PtyOptions
                 {
                     Name = "UotanStudio",
                     App = Profile.Executable,
-                    CommandLine = Profile.Arguments,
+                    CommandLine = injection.Arguments,
                     Cwd = StartingDirectory,
                     Cols = Math.Max(2, columns),
                     Rows = Math.Max(1, rows),
-                    Environment = new Dictionary<string, string>
-                    {
-                        ["TERM"] = "xterm-256color",
-                        ["COLORTERM"] = "truecolor",
-                        ["TERM_PROGRAM"] = "UotanStudio"
-                    }
+                    Environment = injection.Environment
                 }, token), token);
+            }
             if (_disposed)
             {
                 connection.Dispose();

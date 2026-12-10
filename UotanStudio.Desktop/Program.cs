@@ -46,6 +46,11 @@ sealed class Program
             return global::UotanStudio.DD.Writing.FlashJobChild.Run(args);
         }
 
+        if (Services.Terminal.TerminalCliBridgeClient.IsRequested(args))
+        {
+            return Services.Terminal.TerminalCliBridgeClient.Run(args);
+        }
+
         var migrationWatch = Stopwatch.StartNew();
         Services.AppPaths.MigrateLegacyLocations();
         var migrationMilliseconds = migrationWatch.ElapsedMilliseconds;

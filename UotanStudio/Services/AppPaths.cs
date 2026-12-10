@@ -56,6 +56,11 @@ public static class AppPaths
     /// <value><c><see cref="Root"/>/Native</c>. <para><c><see cref="Root"/>/Native</c>。</para></value>
     public static string Native => Path.Combine(Root, "Native");
 
+    /// <summary>Lightweight script shims prepended to integrated terminal <c>PATH</c> for native ADB/Fastboot/HDC routing.
+    /// <para>前置到集成终端 <c>PATH</c> 的轻量脚本垫片目录，用于路由原生 ADB/Fastboot/HDC 通信。</para></summary>
+    /// <value><c><see cref="Root"/>/terminal-shims</c>. <para><c><see cref="Root"/>/terminal-shims</c>。</para></value>
+    public static string TerminalShims => Path.Combine(Root, "terminal-shims");
+
     /// <summary>Downloaded delivery tool cache (pinned platform-tools and zstd). <para>交付工具下载缓存（钉定的 platform-tools 与 zstd）。</para></summary>
     /// <value>The shared cache directory resolved by the delivery facade. <para>由交付门面解析的共享缓存目录。</para></value>
     public static string DeliveryTools => Pipeline.Delivery.DeliveryService.DefaultToolCacheDirectory;
