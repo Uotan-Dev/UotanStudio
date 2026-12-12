@@ -15,22 +15,19 @@ namespace UotanStudio.Workflow.Nodes;
 internal static partial class PatchNodePorts
 {
     private static readonly NodeInputDeclaration CheckOldValue =
-        new("Check Old Value", NodePortType.Boolean, false) { Advanced = true };
+        new("Check Old Value", NodePortType.Boolean, false) { };
 
     private static readonly NodeInputDeclaration ExpectedOldValue =
-        new("Expected Old Value", NodePortType.Text, string.Empty) { Advanced = true, VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
+        new("Expected Old Value", NodePortType.Text, string.Empty) { VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
 
     private static readonly NodeInputDeclaration ExpectedUid =
-        new("Expected UID", NodePortType.Text, "0") { Advanced = true, VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
+        new("Expected UID", NodePortType.Text, "0") { VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
 
     private static readonly NodeInputDeclaration ExpectedGid =
-        new("Expected GID", NodePortType.Text, "0") { Advanced = true, VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
+        new("Expected GID", NodePortType.Text, "0") { VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
 
     private static readonly NodeInputDeclaration ExpectedMode =
-        new("Expected Mode", NodePortType.Text, "0644") { Advanced = true, VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
-
-    private static readonly NodeInputDeclaration ExpectedExists =
-        new("Expected Exists", NodePortType.Boolean, true) { Advanced = true, VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
+        new("Expected Mode", NodePortType.Text, "0644") { VisibleWhen = NodePortVisibility.IsOn(CheckOldValue) };
 
     private static readonly NodeInputDeclaration EditDeleteOperation =
         PatchCommonPorts.Operation("Set", ["Query", "Set", "Delete"]);
@@ -46,16 +43,16 @@ internal static partial class PatchNodePorts
     private const string ModeTitle = "Mode";
 
     private static readonly NodeInputDeclaration TextEncoding =
-        new("Encoding", NodePortType.Text, "utf8") { Choices = PatchCommonPorts.TextEncodings, Advanced = true };
+        new("Encoding", NodePortType.Text, "utf8") { Choices = PatchCommonPorts.TextEncodings };
 
     private static readonly NodeInputDeclaration ExpectedHash =
-        new("Expected Hash", NodePortType.Text, string.Empty) { Advanced = true };
+        new("Expected Hash", NodePortType.Text, string.Empty) { };
 
     private static readonly NodeInputDeclaration ImageCapacity =
-        new("Image Capacity", NodePortType.Text, string.Empty) { Advanced = true, HintResourceKey = "Node_Patch_ImageCapacityHint" };
+        new("Image Capacity", NodePortType.Text, string.Empty) { HintResourceKey = "Node_Patch_ImageCapacityHint" };
 
     private static readonly NodeInputDeclaration ExtractionBudget =
-        new("Extraction Budget", NodePortType.Text, PatchCommonPorts.DefaultExtractionBudget) { Advanced = true };
+        new("Extraction Budget", NodePortType.Text, PatchCommonPorts.DefaultExtractionBudget) { };
 
     private static readonly NodeInputDeclaration ImageEditsInput =
         new("Image Edits", NodePortType.ImageEdits) { HintResourceKey = "Node_Patch_ImageBatchHint" };
@@ -64,16 +61,6 @@ internal static partial class PatchNodePorts
 
     private static readonly NodeInputDeclaration AssetInput =
         new("Asset", NodePortType.PatchAsset) { HintResourceKey = "Node_Patch_AssetHint", Required = true };
-
-    private static readonly NodeInputDeclaration AssetReadOperation =
-        PatchCommonPorts.Operation("Select", ["Select", "ReadText"]);
-
-    private static readonly NodeInputDeclaration AssetReadId =
-        new("Asset ID", NodePortType.Text, string.Empty)
-        {
-            HintResourceKey = "Node_Patch_AssetHint",
-            VisibleWhen = NodePortVisibility.MayEqualAny(AssetReadOperation, "Select")
-        };
 
     private static readonly NodeInputDeclaration XattrOperation =
         PatchCommonPorts.Operation("Read", ["Read", "Set", "Delete"]);
@@ -89,16 +76,15 @@ internal static partial class PatchNodePorts
         };
 
     private static readonly NodeInputDeclaration XattrCheckOldValue =
-        new("Check Old Value", NodePortType.Boolean, false) { Advanced = true, VisibleWhen = NodePortVisibility.MayEqualAny(XattrOperation, "Set", "Delete") };
+        new("Check Old Value", NodePortType.Boolean, false) { VisibleWhen = NodePortVisibility.MayEqualAny(XattrOperation, "Set", "Delete") };
 
     private static readonly NodeInputDeclaration XattrExpectedExists =
-        new("Expected Exists", NodePortType.Boolean, true) { Advanced = true, VisibleWhen = NodePortVisibility.NotEquals(XattrOperation, "Read") };
+        new("Expected Exists", NodePortType.Boolean, true) { VisibleWhen = NodePortVisibility.NotEquals(XattrOperation, "Read") };
 
     private static readonly NodeInputDeclaration XattrExpectedHexValue =
         new("Expected Hex Value", NodePortType.Text, string.Empty)
         {
             Multiline = true,
-            Advanced = true,
             VisibleWhen = node => NodePortVisibility.MayEqualAny(XattrOperation, "Set")(node)
                 && NodePortVisibility.IsOnAll(XattrCheckOldValue, XattrExpectedExists)(node)
         };
@@ -106,7 +92,6 @@ internal static partial class PatchNodePorts
     private static readonly NodeInputDeclaration XattrImageCapacity =
         new("Image Capacity", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
             HintResourceKey = "Node_Patch_ImageCapacityHint",
             VisibleWhen = NodePortVisibility.NotEquals(XattrOperation, "Read")
         };
@@ -114,7 +99,6 @@ internal static partial class PatchNodePorts
     private static readonly NodeInputDeclaration XattrExtractionBudget =
         new("Extraction Budget", NodePortType.Text, PatchCommonPorts.DefaultExtractionBudget)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.NotEquals(XattrOperation, "Read")
         };
 
@@ -128,25 +112,25 @@ internal static partial class PatchNodePorts
         new("Section Kind", NodePortType.Text, "Service") { Choices = ["Service", "Action"] };
 
     private static readonly NodeInputDeclaration ExternalServices =
-        new("External Services", NodePortType.Text, string.Empty) { Multiline = true, Advanced = true };
+        new("External Services", NodePortType.Text, string.Empty) { Multiline = true };
 
     private static readonly NodeInputDeclaration ExpectedSections =
-        new("Expected Sections", NodePortType.Number, 1d) { Advanced = true };
+        new("Expected Sections", NodePortType.Number, 1d) { };
 
     private static readonly NodeInputDeclaration ExpectedMatches =
-        new("Expected Matches", NodePortType.Number, 1d) { Advanced = true };
+        new("Expected Matches", NodePortType.Number, 1d) { };
 
     private static readonly NodeInputDeclaration IdentityArguments =
-        new("Identity Arguments", NodePortType.Number, 0d) { Advanced = true };
+        new("Identity Arguments", NodePortType.Number, 0d) { };
 
     private static readonly NodeInputDeclaration Namespaces =
-        new("Namespaces", NodePortType.Text, string.Empty) { Multiline = true, Advanced = true };
+        new("Namespaces", NodePortType.Text, string.Empty) { Multiline = true };
 
     private static readonly NodeInputDeclaration XPathInput = new("XPath", NodePortType.Text, string.Empty);
     private static readonly NodeInputDeclaration MountPoint = new("Mount Point", NodePortType.Text, "/system");
 
     private static readonly NodeInputDeclaration FileSystemFilter =
-        new("File System Filter", NodePortType.Text, string.Empty) { Advanced = true };
+        new("File System Filter", NodePortType.Text, string.Empty) { };
 
     private static readonly NodeInputDeclaration FstabField =
         new("Field", NodePortType.Text, "FsMgrFlags") { Choices = Enum.GetNames<FstabField>() };
@@ -251,7 +235,6 @@ internal static partial class PatchNodePorts
     private static readonly NodeInputDeclaration InitRcIdentityArguments =
         new("Identity Arguments", NodePortType.Number, 0d)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(InitRcEditOperation, "AddCommand")
         };
 
@@ -275,35 +258,30 @@ internal static partial class PatchNodePorts
         new("External Services", NodePortType.Text, string.Empty)
         {
             Multiline = true,
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(InitRcEditOperation, "FindReferences")
         };
 
     private static readonly NodeInputDeclaration InitRcSectionCount =
         new("Expected Sections", NodePortType.Number, 1d)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(InitRcEditOperation, "Query", "EditCommand", "EditArgument", "AddCommand")
         };
 
     private static readonly NodeInputDeclaration InitRcMatchCount =
         new("Expected Matches", NodePortType.Number, 1d)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(InitRcEditOperation, "Query", "EditCommand", "EditArgument")
         };
 
     private static readonly NodeInputDeclaration InitRcOldValueCheck =
         new("Check Old Value", NodePortType.Boolean, false)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(InitRcEditOperation, "EditCommand", "EditArgument", "EditHeader")
         };
 
     private static readonly NodeInputDeclaration InitRcOldValue =
         new("Expected Old Value", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
             VisibleWhen = node => NodePortVisibility.MayEqualAny(InitRcEditOperation, "EditCommand", "EditArgument", "EditHeader")(node)
                 && NodePortVisibility.IsOn(InitRcOldValueCheck)(node)
         };
@@ -321,6 +299,23 @@ internal static partial class PatchNodePorts
     private static readonly NodeOutputDeclaration InitRcAmbiguousServicesOutput = new("Ambiguous Services", NodePortType.Any);
 
     private static readonly string[] PatchFileModes = Enum.GetNames<PatchFileMode>();
+
+    /// <summary>
+    /// Formats the unified configuration editor understands; <c>auto</c> detects the format from the supplied text.
+    /// <para>统一配置编辑器支持的格式；<c>auto</c> 从给定文本探测格式。</para>
+    /// </summary>
+    private static readonly string[] ConfigFormats = ["auto", "initrc", "fstab", "xml", "json", "prop", "ini", "text"];
+
+    /// <summary>
+    /// Union of the operations the absorbed per-format editors exposed; each format accepts the subset it implements.
+    /// <para>被吸收的各格式编辑器所暴露操作的并集；每种格式只接受它自己实现的那部分。</para>
+    /// </summary>
+    private static readonly string[] ConfigOperations =
+    [
+        "Query", "Set", "Add", "Delete", "Replace", "InsertBefore", "InsertAfter",
+        "SetAttribute", "AppendElement", "SetFlag", "DeleteFlag", "DeleteEntry",
+        "EditArgument", "EditHeader", "AddSection", "AddCommand", "FindReferences"
+    ];
 
     private static readonly NodeOutputDeclaration WorkspaceOutput = new("Workspace", NodePortType.PatchWorkspace);
     private static readonly NodeOutputDeclaration PathOutput = new("Path", NodePortType.Path);
@@ -368,15 +363,7 @@ internal static partial class PatchNodePorts
 
     private static readonly IReadOnlyDictionary<string, NodePortSet> Sets = new Dictionary<string, NodePortSet>(StringComparer.Ordinal)
     {
-        ["Image.Text.Read"] = Set(
-            [RequiredPath("Node_Patch_ImageReadTextHint"), FileSystemChoice("EXT4"), ImagePath("/build.prop")],
-            [TextOutput, EncodingOutput, HashOutput]),
-        ["Image.Text.Stage"] = Set(
-            [RequiredPath("Node_Patch_ImageWriteTextHint"), FileSystemChoice("EXT4"), ImagePath("/build.prop"),
-                PatchCommonPorts.Text("Text", multiline: true),
-                TextEncoding, ExpectedHash, ImageCapacity, ExtractionBudget],
-            [ChangedOutput]),
-        ["Image.Text.Edit"] = ImageTextEdit(),
+        ["Image.Text"] = ImageText(),
         ["Image.Edit.CollectText"] = Set(
             [ImageEditsInput, ImagePath("/build.prop"),
                 PatchCommonPorts.Text("Text", multiline: true),
@@ -394,17 +381,7 @@ internal static partial class PatchNodePorts
                 ImageCapacity, ExtractionBudget],
             [ChangedOutput]),
         ["Image.File.Attributes"] = ImageFileAttributes(),
-        ["Image.Xattr.Read"] = Set(
-            [RequiredPath("Node_Patch_ImageReadXattrHint"), FileSystemChoice("EXT4"), ImagePath("/build.prop"),
-                new NodeInputDeclaration("Attribute Name", NodePortType.Text, "security.selinux")],
-            [DataOutput, ExistsOutput]),
-        ["Image.Xattr.Set"] = ImageXattrEdit(withHexValue: true),
-        ["Image.Xattr.Delete"] = ImageXattrEdit(withHexValue: false),
-        ["Image.Xattr.Edit"] = Set(
-            [RequiredPath("Node_Patch_ImageReadXattrHint"), FileSystemChoice("EXT4"), ImagePath("/build.prop"), XattrOperation,
-                XattrAttributeName, XattrHexValue, XattrCheckOldValue, XattrExpectedExists, XattrExpectedHexValue,
-                XattrImageCapacity, XattrExtractionBudget],
-            [DataOutput, ExistsOutput, ChangedOutput]),
+        ["Image.Xattr"] = ImageXattr(),
         ["Config.Edit"] = ConfigEdit(),
         ["Config.FileContexts.Edit"] = FileContexts(),
         ["Config.FsConfig.Edit"] = FsConfig(),
@@ -417,9 +394,7 @@ internal static partial class PatchNodePorts
         ["Config.InitRc.EditCommand"] = InitRc(typeKey: "Config.InitRc.EditCommand"),
         ["Config.InitRc.Edit"] = InitRcEdit(),
         ["Config.Fstab.Edit"] = Fstab(),
-        ["Binary.Pattern.Replace"] = BinaryPattern(isReplace: true),
         ["Binary.Search"] = BinarySearch(),
-        ["Binary.Pattern.Find"] = BinaryPattern(isReplace: false),
         ["Workspace.Partition.Resolve"] = Set(
             [PatchCommonPorts.Workspace(),
                 new NodeInputDeclaration("Partition", NodePortType.Text, "vendor")
@@ -440,16 +415,11 @@ internal static partial class PatchNodePorts
         ["Resource.Asset.ReadText"] = Set(
             [AssetInput],
             [TextOutput, EncodingOutput, HashOutput]),
-        ["Resource.Asset.Read"] = AssetRead(),
+        ["Resource.Asset"] = AssetNode(),
         ["Workspace.Asset.Stage"] = Set(
             [AssetInput, PatchCommonPorts.Workspace(), PatchCommonPorts.RelativePath(), PatchCommonPorts.Operation("Add", PatchFileModes)],
             [WorkspaceOutput]),
         ["Workspace.File"] = WorkspaceFile(),
-        ["Workspace.File.Find"] = Set(
-            [PatchCommonPorts.Workspace(),
-                new NodeInputDeclaration("Pattern", NodePortType.Text, "vendor/etc/*.xml"),
-                ExpectedMatches],
-            [WorkspaceOutput, PathOutput, FilesOutput, RelativePathOutput, RelativePathsOutput, ResultCount]),
         ["Config.Json.Edit"] = Structured(isJson: true),
         ["Config.Ini.Edit"] = Structured(isJson: false),
         ["Workspace.Directory.Open"] = Set(
@@ -461,19 +431,6 @@ internal static partial class PatchNodePorts
                 TextEncoding,
                 PatchCommonPorts.Operation("Replace", PatchFileModes)],
             [WorkspaceOutput]),
-        ["Workspace.File.Import"] = Set(
-            [PatchCommonPorts.Workspace(),
-                new NodeInputDeclaration("Source", NodePortType.Path, string.Empty),
-                PatchCommonPorts.RelativePath(),
-                PatchCommonPorts.Operation("Add", PatchFileModes),
-                ExpectedHash],
-            [WorkspaceOutput]),
-        ["Workspace.File.Delete"] = Set(
-            [PatchCommonPorts.Workspace(), PatchCommonPorts.RelativePath(), ExpectedHash],
-            [WorkspaceOutput]),
-        ["Workspace.File.Exists"] = Set(
-            [PatchCommonPorts.Workspace(), PatchCommonPorts.RelativePath()],
-            [WorkspaceOutput, ExistsOutput]),
         ["File.Text.Read"] = Set(
             [RequiredPath()],
             [TextOutput, EncodingOutput, HashOutput]),
@@ -490,7 +447,7 @@ internal static partial class PatchNodePorts
                 new NodeInputDeclaration("Key", NodePortType.Text, string.Empty),
                 new NodeInputDeclaration("Value", NodePortType.Text, string.Empty) { VisibleWhen = NodePortVisibility.NotEquals(EditDeleteOperation, "Delete") },
                 EditDeleteOperation,
-                new NodeInputDeclaration("Allow Create", NodePortType.Boolean, false) { Advanced = true, VisibleWhen = NodePortVisibility.NotEquals(EditDeleteOperation, "Delete") },
+                new NodeInputDeclaration("Allow Create", NodePortType.Boolean, false) { VisibleWhen = NodePortVisibility.NotEquals(EditDeleteOperation, "Delete") },
                 CheckOldValue, ExpectedOldValue],
             [QueryValueOutput, ExistsOutput, TextOutput, ResultCount, ChangedOutput]),
         ["Config.Xml.Edit"] = Set(
@@ -530,7 +487,6 @@ internal static partial class PatchNodePorts
                 continue;
             }
             port.IsRequired = declaration.Required;
-            port.IsAdvanced = declaration.Advanced;
             port.IsConfiguration = declaration.IsConfiguration;
             port.IsVisibleWhen = declaration.VisibleWhen;
         }
@@ -538,39 +494,30 @@ internal static partial class PatchNodePorts
 
     private static NodePortSet Set(IReadOnlyList<NodeInputDeclaration> inputs, IReadOnlyList<NodeOutputDeclaration> outputs) => new(inputs, outputs);
 
-    private static NodePortSet ImageXattrEdit(bool withHexValue)
+    /// <summary>
+    /// One resource asset node covering identity resolution, byte reads and text reads through <c>Operation</c>. Only
+    /// <c>Open</c> addresses an asset by identifier; the read operations consume the asset handle connected to the
+    /// <c>Asset</c> input, so the port that is not used by the selected operation stays hidden and unrequired.
+    /// <para>一个资源资产节点通过 <c>Operation</c> 覆盖身份解析、字节读取与文本读取。只有 <c>Open</c> 按标识寻址资源；
+    /// 读取操作消费 <c>Asset</c> 输入上连接的资源句柄，因此当前操作不使用的端口保持隐藏且非必填。</para>
+    /// </summary>
+    private static NodePortSet AssetNode()
     {
-        List<NodeInputDeclaration> inputs = [
-            RequiredPath("Node_Patch_ImageXattrEditHint"), FileSystemChoice("EXT4"), ImagePath("/build.prop"),
-            new NodeInputDeclaration("Attribute Name", NodePortType.Text, "user.patch")
-        ];
-        if (withHexValue)
+        var operation = PatchCommonPorts.Operation("Open", ["Read", "ReadText", "Open"]);
+        var assetId = new NodeInputDeclaration("Asset ID", NodePortType.Text, string.Empty)
         {
-            inputs.Add(new NodeInputDeclaration("Hex Value", NodePortType.Text, string.Empty) { Multiline = true });
-        }
-        inputs.Add(CheckOldValue);
-        inputs.Add(ExpectedExists);
-        inputs.Add(new NodeInputDeclaration("Expected Hex Value", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            Advanced = true,
-            VisibleWhen = NodePortVisibility.IsOnAll(CheckOldValue, ExpectedExists)
-        });
-        inputs.Add(ImageCapacity);
-        inputs.Add(ExtractionBudget);
-        return Set(inputs, [ChangedOutput]);
-    }
-
-    private static NodePortSet AssetRead()
-    {
+            HintResourceKey = "Node_Patch_AssetHint",
+            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Open")
+        };
         var asset = new NodeInputDeclaration("Asset", NodePortType.PatchAsset)
         {
             HintResourceKey = "Node_Patch_AssetHint",
-            VisibleWhen = NodePortVisibility.MayEqualAny(AssetReadOperation, "ReadText")
+            Required = true,
+            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Read", "ReadText")
         };
         return Set(
-            [AssetReadOperation, AssetReadId, asset],
-            [AssetOutput, NameOutput, LengthOutput, HashOutput, TextOutput, EncodingOutput]);
+            [operation, assetId, asset],
+            [AssetOutput, NameOutput, LengthOutput, DataOutput, TextOutput, EncodingOutput, HashOutput]);
     }
 
     private static NodePortSet ImageFileAttributes()
@@ -592,17 +539,38 @@ internal static partial class PatchNodePorts
             [UidOutput, GidOutput, ModeOutput, ChangedOutput]);
     }
 
-    private static NodePortSet ImageTextEdit()
+    /// <summary>
+    /// One image text node covering the whole-file read, edit and stage decisions through <c>Operation</c>. Only the
+    /// write-only fields (text, encoding, hash guard, capacity and extraction budget) stay hidden while the node reads.
+    /// <para>一个镜像文本节点通过 <c>Operation</c> 覆盖整文件读取、编辑与暂存三种决策。读取时隐藏仅写入相关的字段
+    /// （文本、编码、哈希校验、镜像容量与解压预算）。</para>
+    /// </summary>
+    private static NodePortSet ImageText()
     {
         var operation = PatchCommonPorts.Operation("Read", ["Read", "Write"]);
         return Set(
-            [RequiredPath(), operation, FileSystemChoice("EXT4"), ImagePath("/build.prop"),
+            [RequiredPath("Node_Patch_ImageWriteTextHint"), operation, FileSystemChoice("EXT4"), ImagePath("/build.prop"),
                 PatchCommonPorts.OperationText(operation, "Write"),
                 PatchCommonPorts.OperationEncoding(operation, "Write"),
                 PatchCommonPorts.OperationExpectedHash(operation, "Write"),
                 PatchCommonPorts.OperationImageCapacity(operation, "Write"),
                 PatchCommonPorts.OperationExtractionBudget(operation, "Write")],
             [TextOutput, EncodingOutput, HashOutput, ChangedOutput]);
+    }
+
+    /// <summary>
+    /// One extended-attribute node covering read, set and delete through <c>Operation</c>. The write-only fields follow
+    /// the operation, and the expected presence/value guard is only offered when the old-value check can consume it.
+    /// <para>一个扩展属性节点通过 <c>Operation</c> 覆盖读取、设置与删除。仅写入相关字段跟随操作显示，
+    /// 预期存在/预期值守卫只有在旧值校验能消费它时才提供。</para>
+    /// </summary>
+    private static NodePortSet ImageXattr()
+    {
+        return Set(
+            [RequiredPath("Node_Patch_ImageXattrEditHint"), FileSystemChoice("EXT4"), ImagePath("/build.prop"), XattrOperation,
+                XattrAttributeName, XattrHexValue, XattrCheckOldValue, XattrExpectedExists, XattrExpectedHexValue,
+                XattrImageCapacity, XattrExtractionBudget],
+            [DataOutput, ExistsOutput, ChangedOutput]);
     }
 
     private static NodePortSet FileContexts()
@@ -748,50 +716,36 @@ internal static partial class PatchNodePorts
             [QueryValueOutput, QueryValuesOutput, QueryCountOutput, TextOutput, ChangedOutput]);
     }
 
-    private static NodePortSet BinaryPattern(bool isReplace)
-    {
-        List<NodeInputDeclaration> inputs = [
-            RequiredPath(),
-            new NodeInputDeclaration("Find", NodePortType.Text, string.Empty)
-            {
-                HintResourceKey = isReplace ? "Node_Patch_BinaryReplaceHint" : "Node_Patch_BinaryFindHint"
-            },
-            new NodeInputDeclaration("Find Mask", NodePortType.Text, string.Empty) { Advanced = true }
-        ];
-        if (isReplace)
-        {
-            inputs.Add(new NodeInputDeclaration("Replacement", NodePortType.Text, string.Empty));
-            inputs.Add(new NodeInputDeclaration("Replace Mask", NodePortType.Text, string.Empty) { Advanced = true });
-        }
-        inputs.Add(new NodeInputDeclaration("Start Offset", NodePortType.Text, "0") { Advanced = true });
-        inputs.Add(new NodeInputDeclaration("Search Length", NodePortType.Text, "-1") { Advanced = true });
-        inputs.Add(new NodeInputDeclaration("Alignment", NodePortType.Text, "1") { Advanced = true });
-        inputs.Add(new NodeInputDeclaration("Skip Matches", NodePortType.Text, "0") { Advanced = true });
-        inputs.Add(ExpectedMatches);
-        return Set(inputs, [new NodeOutputDeclaration("Offsets", NodePortType.Any), ResultCount]);
-    }
 
+    /// <summary>
+    /// One binary node covering pattern lookup and pattern replacement through <c>Operation</c>. <c>Search</c> and
+    /// <c>Find</c> are the same read-only lookup under both historical names; only <c>Replace</c> adds the replacement
+    /// fields and stages the rewritten content.
+    /// <para>一个二进制节点通过 <c>Operation</c> 覆盖模式查找与模式替换。<c>Search</c> 与 <c>Find</c> 是同一只读查找的两个
+    /// 历史名称；只有 <c>Replace</c> 才追加替换字段并暂存改写后的内容。</para>
+    /// </summary>
     private static NodePortSet BinarySearch()
     {
-        var operation = PatchCommonPorts.Operation("Find", ["Find", PatchCommonPorts.ReplaceOperation]);
+        var operation = PatchCommonPorts.Operation(
+            "Search",
+            ["Search", "Find", PatchCommonPorts.ReplaceOperation]);
         var replacement = new NodeInputDeclaration("Replacement", NodePortType.Text, string.Empty)
         {
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, PatchCommonPorts.ReplaceOperation)
         };
         var replaceMask = new NodeInputDeclaration("Replace Mask", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, PatchCommonPorts.ReplaceOperation)
         };
         return Set(
             [RequiredPath("Node_Patch_BinaryFindHint"), operation,
                 new NodeInputDeclaration("Find", NodePortType.Text, string.Empty) { HintResourceKey = "Node_Patch_BinaryFindHint" },
-                new NodeInputDeclaration("Find Mask", NodePortType.Text, string.Empty) { Advanced = true },
+                new NodeInputDeclaration("Find Mask", NodePortType.Text, string.Empty) {},
                 replacement, replaceMask,
-                new NodeInputDeclaration("Start Offset", NodePortType.Text, "0") { Advanced = true },
-                new NodeInputDeclaration("Search Length", NodePortType.Text, "-1") { Advanced = true },
-                new NodeInputDeclaration("Alignment", NodePortType.Text, "1") { Advanced = true },
-                new NodeInputDeclaration("Skip Matches", NodePortType.Text, "0") { Advanced = true },
+                new NodeInputDeclaration("Start Offset", NodePortType.Text, "0") {},
+                new NodeInputDeclaration("Search Length", NodePortType.Text, "-1") {},
+                new NodeInputDeclaration("Alignment", NodePortType.Text, "1") {},
+                new NodeInputDeclaration("Skip Matches", NodePortType.Text, "0") {},
                 ExpectedMatches],
             [new NodeOutputDeclaration("Offsets", NodePortType.Any), ResultCount]);
     }
@@ -818,14 +772,12 @@ internal static partial class PatchNodePorts
         });
         inputs.Add(new NodeInputDeclaration("Allow Create", NodePortType.Boolean, false)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.NotEquals(EditDeleteOperation, "Delete")
         });
         inputs.Add(CheckOldValue);
         inputs.Add(new NodeInputDeclaration(isJson ? "Expected Old JSON" : "Expected Old Value", NodePortType.Text, isJson ? "null" : string.Empty)
         {
             Multiline = isJson,
-            Advanced = true,
             VisibleWhen = NodePortVisibility.IsOn(CheckOldValue)
         });
         return Set(inputs, isJson
@@ -856,70 +808,90 @@ internal static partial class PatchNodePorts
     }
 
     /// <summary>
-    /// Unified configuration editor: one node addresses every supported configuration format through the
-    /// <c>Format</c> selector and performs the requested operation through <c>Operation</c>. Address ports stay hidden
-    /// until the matching format is selected, so the panel shows only the fields the chosen format understands.
-    /// <para>统一配置编辑器：一个节点通过 <c>Format</c> 选择器覆盖全部受支持的配置格式，并通过 <c>Operation</c>
-    /// 执行所需操作。寻址端口在选中匹配格式前保持隐藏，面板只展示所选格式能理解的字段。</para>
+    /// One workspace file node covering path resolution, existence checks, lookup, external import and deletion through
+    /// <c>Operation</c>. The workspace stays confined: the address field is required only while an operation resolves a
+    /// path, and each operation's own fields (pattern, source, file mode, hash guard) appear only for that operation.
+    /// <para>一个工作区文件节点通过 <c>Operation</c> 覆盖路径解析、存在性检查、查找、外部导入与删除。工作区保持受限：
+    /// 地址字段仅在解析路径的操作下必填，各操作自己的字段（模式、来源、文件模式、哈希守卫）只在该操作下出现。</para>
     /// </summary>
     private static NodePortSet WorkspaceFile()
     {
         var operation = PatchCommonPorts.Operation(
             "Find",
-            ["Find", "Exists", "Import", "Delete", "Stage"]);
+            ["Open", "Exists", "Find", "Import", "Delete"]);
         var pattern = new NodeInputDeclaration("Pattern", NodePortType.Text, "vendor/etc/*.xml")
         {
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Find")
         };
-        var relativePath = new NodeInputDeclaration("Relative Path", NodePortType.Text, string.Empty) { Required = true };
+        var relativePath = new NodeInputDeclaration("Relative Path", NodePortType.Text, string.Empty)
+        {
+            Required = true,
+            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Open", "Exists", "Import", "Delete")
+        };
         var source = new NodeInputDeclaration("Source", NodePortType.Path, string.Empty)
         {
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Import")
         };
-        var text = new NodeInputDeclaration("Text", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Stage")
-        };
-        var encoding = new NodeInputDeclaration("Encoding", NodePortType.Text, "utf8")
-        {
-            Choices = ["utf8", "utf8-bom", "utf16-le", "utf16-be"],
-            Advanced = true,
-            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Stage")
-        };
         var fileMode = new NodeInputDeclaration("File Mode", NodePortType.Text, "Add")
         {
             Choices = PatchFileModes,
-            VisibleWhen = node => NodePortVisibility.MayEqualAny(operation, "Import", "Stage")(node)
+            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Import")
         };
-        var expectedHash = new NodeInputDeclaration("Expected Hash", NodePortType.Text, string.Empty) { Advanced = true };
+        var expectedHash = new NodeInputDeclaration("Expected Hash", NodePortType.Text, string.Empty)
+        {
+            VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Import", "Delete")
+        };
         var expectedMatches = new NodeInputDeclaration("Expected Matches", NodePortType.Number, 1d)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, "Find")
         };
         return Set(
-            [PatchCommonPorts.Workspace(), operation, pattern, relativePath, source, text, encoding, fileMode, expectedHash, expectedMatches],
+            [PatchCommonPorts.Workspace(), operation, pattern, relativePath, source, fileMode, expectedHash, expectedMatches],
             [WorkspaceOutput, ExistsOutput, PathOutput, RelativePathOutput, FilesOutput, RelativePathsOutput, ResultCount]);
     }
 
+    /// <summary>
+    /// Unified configuration editor: one node addresses every supported configuration format through the
+    /// <c>Format</c> selector and performs the requested operation through <c>Operation</c>. <c>auto</c> detects the
+    /// format from the text and demands an explicit format when nothing is recognised; the addressing ports of each
+    /// format stay hidden until that format is selected or detected, so the panel shows only the fields it understands.
+    /// <para>统一配置编辑器：一个节点通过 <c>Format</c> 选择器覆盖全部受支持的配置格式，并通过 <c>Operation</c> 执行所需操作。
+    /// <c>auto</c> 从文本探测格式，无法识别时要求显式指定格式；各格式的寻址端口在选中或探测到该格式前保持隐藏，
+    /// 面板只展示该格式能理解的字段。</para>
+    /// </summary>
     private static NodePortSet ConfigEdit()
     {
-        var format = new NodeInputDeclaration("Format", NodePortType.Text, "Text")
+        var format = new NodeInputDeclaration("Format", NodePortType.Text, PatchConfigFormat.Auto)
         {
-            Choices = ["Text", "Json", "Ini", "Xml", "Property", "Fstab", "InitRc", "FileContexts", "FsConfig"]
+            Choices = ConfigFormats,
+            HintResourceKey = "Node_Patch_ConfigFormatHint"
         };
-        var operation = PatchCommonPorts.Operation(
-            "Query",
-            ["Query", "Set", "Add", "Delete", "InsertBefore", "InsertAfter", "ReplaceHeader",
-                "AddStatement", "AddSection", "FindReferences"]);
+        var operation = PatchCommonPorts.Operation("Query", ConfigOperations);
         var text = PatchCommonPorts.Text("Text", multiline: true);
+        var memo = new PatchConfigFormat.DetectionMemo();
 
-        bool IsFormat(FlowNodeViewModel node, params ReadOnlySpan<string> formats)
+        static string TextOf(FlowNodeViewModel node, NodeInputDeclaration port)
+            => Convert.ToString(node.Input.First(input => input.Title == port.Title).Data
+                ?? node.Input.First(input => input.Title == port.Title).InitialValue, CultureInfo.InvariantCulture) ?? string.Empty;
+
+        string EffectiveFormat(FlowNodeViewModel node)
         {
-            foreach (var value in formats)
+            var configured = PatchConfigFormat.Normalize(TextOf(node, format));
+            return configured == PatchConfigFormat.Auto
+                ? memo.Resolve(node, TextOf(node, text)) ?? string.Empty
+                : configured;
+        }
+
+        bool ForFormat(FlowNodeViewModel node, params ReadOnlySpan<string> formats)
+        {
+            var current = EffectiveFormat(node);
+            if (current.Length == 0)
             {
-                if (NodePortVisibility.MayEqualAny(format, value)(node))
+                return false;
+            }
+            foreach (var candidate in formats)
+            {
+                if (string.Equals(current, candidate, StringComparison.Ordinal))
                 {
                     return true;
                 }
@@ -928,221 +900,163 @@ internal static partial class PatchNodePorts
             return false;
         }
 
-        static string TextOf(FlowNodeViewModel node, NodeInputDeclaration port)
-            => Convert.ToString(node.Input.First(input => input.Title == port.Title).Data
-                ?? node.Input.First(input => input.Title == port.Title).InitialValue, CultureInfo.InvariantCulture) ?? string.Empty;
+        bool ForOperation(FlowNodeViewModel node, params ReadOnlySpan<string> operations)
+            => NodePortVisibility.MayEqualAny(operation, operations.ToArray())(node);
 
         var target = new NodeInputDeclaration("Target", NodePortType.Text, string.Empty)
         {
             HintResourceKey = "Node_Patch_ConfigTargetHint",
-            VisibleWhen = node => IsFormat(node, "Json")
+            VisibleWhen = node => ForFormat(node, "json")
         };
-        var section = new NodeInputDeclaration("Section", NodePortType.Text, string.Empty)
+        var xpath = new NodeInputDeclaration("XPath", NodePortType.Text, string.Empty)
         {
-            VisibleWhen = node => IsFormat(node, "Ini", "InitRc")
-        };
-        var key = new NodeInputDeclaration("Key", NodePortType.Text, string.Empty)
-        {
-            VisibleWhen = node => IsFormat(node, "Ini", "Property")
+            VisibleWhen = node => ForFormat(node, "xml")
         };
         var namespaces = new NodeInputDeclaration("Namespaces", NodePortType.Text, string.Empty)
         {
             Multiline = true,
-            Advanced = true,
-            VisibleWhen = node => IsFormat(node, "Xml")
+            VisibleWhen = node => ForFormat(node, "xml")
         };
         var attributeName = new NodeInputDeclaration("Attribute Name", NodePortType.Text, string.Empty)
         {
-            VisibleWhen = node => IsFormat(node, "Xml")
+            VisibleWhen = node => ForFormat(node, "xml") && ForOperation(node, "SetAttribute")
+        };
+        var section = new NodeInputDeclaration("Section", NodePortType.Text, string.Empty)
+        {
+            VisibleWhen = node => ForFormat(node, "ini")
+        };
+        var key = new NodeInputDeclaration("Key", NodePortType.Text, string.Empty)
+        {
+            VisibleWhen = node => ForFormat(node, "ini", "prop")
         };
         var mountPoint = new NodeInputDeclaration("Mount Point", NodePortType.Text, "/system")
         {
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab")
         };
         var blockDevice = new NodeInputDeclaration("Block Device", NodePortType.Text, "system")
         {
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab") && ForOperation(node, "Add")
         };
         var fileSystem = new NodeInputDeclaration("File System Type", NodePortType.Text, "ext4")
         {
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab")
         };
         var mountOptions = new NodeInputDeclaration("Mount Options", NodePortType.Text, "ro")
         {
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab") && ForOperation(node, "Add")
         };
         var fsMgrFlags = new NodeInputDeclaration("Fs Mgr Flags", NodePortType.Text, "wait,logical")
         {
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab") && ForOperation(node, "Add")
         };
         var field = new NodeInputDeclaration("Field", NodePortType.Text, "FsMgrFlags")
         {
             Choices = Enum.GetNames<FstabField>(),
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab")
         };
         var flagName = new NodeInputDeclaration("Flag Name", NodePortType.Text, string.Empty)
         {
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "fstab") && ForOperation(node, "SetFlag", "DeleteFlag")
         };
         var sectionKind = new NodeInputDeclaration("Section Kind", NodePortType.Text, "Service")
         {
             Choices = Enum.GetNames<InitRcSection>(),
-            VisibleWhen = node => IsFormat(node, "InitRc")
+            VisibleWhen = node => ForFormat(node, "initrc")
         };
         var selector = new NodeInputDeclaration("Selector", NodePortType.Text, string.Empty)
         {
-            VisibleWhen = node => IsFormat(node, "InitRc")
+            VisibleWhen = node => ForFormat(node, "initrc")
         };
         var directive = new NodeInputDeclaration("Directive", NodePortType.Text, string.Empty)
         {
-            VisibleWhen = node => IsFormat(node, "InitRc")
-        };
-        var context = new NodeInputDeclaration("Context", NodePortType.Text, "u:object_r:vendor_file:s0")
-        {
-            VisibleWhen = node => IsFormat(node, "FileContexts")
-                && NodePortVisibility.MayEqualAny(operation, "Add", "Set")(node)
-        };
-        var pathExpression = new NodeInputDeclaration("Path Expression", NodePortType.Text, string.Empty)
-        {
-            VisibleWhen = node => IsFormat(node, "FileContexts")
-        };
-        var fileKind = new NodeInputDeclaration("File Kind", NodePortType.Text, "Any")
-        {
-            Choices = ["Any", "Regular", "Directory", "Symlink", "Block", "Character", "Pipe", "Socket"],
-            VisibleWhen = node => IsFormat(node, "FileContexts")
-        };
-        var imagePath = new NodeInputDeclaration("Image Path", NodePortType.Text, string.Empty)
-        {
-            VisibleWhen = node => IsFormat(node, "FsConfig")
-        };
-        var uid = new NodeInputDeclaration("UID", NodePortType.Text, "0")
-        {
-            VisibleWhen = node => IsFormat(node, "FsConfig")
-        };
-        var gid = new NodeInputDeclaration("GID", NodePortType.Text, "0")
-        {
-            VisibleWhen = node => IsFormat(node, "FsConfig")
-        };
-        var mode = new NodeInputDeclaration("Mode", NodePortType.Text, "0644")
-        {
-            VisibleWhen = node => IsFormat(node, "FsConfig")
-        };
-        var value = new NodeInputDeclaration("Value", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = node => IsFormat(node, "Json", "Ini", "Xml", "Property", "Fstab", "FsConfig", "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "Set", "Add", "AddStatement", "ReplaceHeader")(node)
-        };
-        var find = new NodeInputDeclaration("Find", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = node => IsFormat(node, "Text")
-                && NodePortVisibility.MayEqualAny(operation, "Set", "InsertBefore", "InsertAfter", "Delete")(node)
-        };
-        var replacement = new NodeInputDeclaration("Replacement", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = node => IsFormat(node, "Text")
-                && NodePortVisibility.MayEqualAny(operation, "Set", "InsertBefore", "InsertAfter")(node)
-        };
-        var sectionText = new NodeInputDeclaration("Section Text", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = node => IsFormat(node, "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "AddSection")(node)
-        };
-        var statement = new NodeInputDeclaration("Statement", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = node => IsFormat(node, "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "AddStatement")(node)
-        };
-        var identityArguments = new NodeInputDeclaration("Identity Arguments", NodePortType.Number, 0d)
-        {
-            Advanced = true,
-            VisibleWhen = node => IsFormat(node, "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "AddStatement")(node)
-        };
-        var placement = new NodeInputDeclaration("Placement", NodePortType.Text, "End")
-        {
-            Choices = Enum.GetNames<InitRcInsertion>(),
-            VisibleWhen = node => IsFormat(node, "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "AddStatement")(node)
-        };
-        var anchor = new NodeInputDeclaration("Anchor Statement", NodePortType.Text, string.Empty)
-        {
-            Multiline = true,
-            VisibleWhen = node => IsFormat(node, "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "AddStatement")(node)
-                && !string.Equals(TextOf(node, placement), "End", StringComparison.Ordinal)
-        };
-        var systemFilter = new NodeInputDeclaration("File System Filter", NodePortType.Text, string.Empty)
-        {
-            Advanced = true,
-            VisibleWhen = node => IsFormat(node, "Fstab")
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "Query", "Replace", "Delete")
         };
         var externalServices = new NodeInputDeclaration("External Services", NodePortType.Text, string.Empty)
         {
             Multiline = true,
-            Advanced = true,
-            VisibleWhen = node => IsFormat(node, "InitRc")
-                && NodePortVisibility.MayEqualAny(operation, "FindReferences")(node)
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "FindReferences")
         };
-        var fstabOperation = new NodeInputDeclaration("Fstab Operation", NodePortType.Text, "SetValue")
+        var sectionText = new NodeInputDeclaration("Section Text", NodePortType.Text, string.Empty)
         {
-            Choices = Enum.GetNames<FstabOperation>(),
-            VisibleWhen = node => IsFormat(node, "Fstab")
-                && NodePortVisibility.MayEqualAny(operation, "Set", "Delete")(node)
+            Multiline = true,
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "AddSection")
+        };
+        var statement = new NodeInputDeclaration("Statement", NodePortType.Text, string.Empty)
+        {
+            Multiline = true,
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "AddCommand")
+        };
+        var identityArguments = new NodeInputDeclaration("Identity Arguments", NodePortType.Number, 0d)
+        {
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "AddCommand")
+        };
+        var placement = new NodeInputDeclaration("Placement", NodePortType.Text, "End")
+        {
+            Choices = Enum.GetNames<InitRcInsertion>(),
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "AddCommand")
+        };
+        var anchor = new NodeInputDeclaration("Anchor Statement", NodePortType.Text, string.Empty)
+        {
+            Multiline = true,
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "AddCommand")
+                && !string.Equals(TextOf(node, placement), "End", StringComparison.Ordinal)
+        };
+        var argumentIndex = new NodeInputDeclaration("Argument Index", NodePortType.Number, 0d)
+        {
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "EditArgument")
+        };
+        var value = new NodeInputDeclaration("Value", NodePortType.Text, string.Empty)
+        {
+            Multiline = true,
+            VisibleWhen = node => ForFormat(node, "json", "ini", "prop", "xml", "fstab", "initrc")
+                && ForOperation(node, "Set", "SetAttribute", "AppendElement", "SetFlag", "EditHeader", "EditArgument", "Replace")
+        };
+        var find = new NodeInputDeclaration("Find", NodePortType.Text, string.Empty)
+        {
+            Multiline = true,
+            VisibleWhen = node => ForFormat(node, "text") && ForOperation(node, "Replace", "InsertBefore", "InsertAfter", "Delete")
+        };
+        var replacement = new NodeInputDeclaration("Replacement", NodePortType.Text, string.Empty)
+        {
+            Multiline = true,
+            VisibleWhen = node => ForFormat(node, "text") && ForOperation(node, "Replace", "InsertBefore", "InsertAfter")
         };
         var regex = new NodeInputDeclaration("Regex", NodePortType.Boolean, false)
         {
-            VisibleWhen = node => IsFormat(node, "Text")
-                && NodePortVisibility.MayEqualAny(operation, "Set", "InsertBefore", "InsertAfter", "Delete")(node)
+            VisibleWhen = node => ForFormat(node, "text") && ForOperation(node, "Replace", "InsertBefore", "InsertAfter", "Delete")
         };
+
+        bool ChecksOldValue(FlowNodeViewModel node)
+            => ForFormat(node, "json", "ini", "prop", "xml", "fstab", "initrc")
+                && ForOperation(node, "Set", "Delete", "Replace", "SetAttribute", "AppendElement", "SetFlag", "DeleteFlag", "DeleteEntry", "EditHeader", "EditArgument");
+
         var allowCreate = new NodeInputDeclaration("Allow Create", NodePortType.Boolean, false)
         {
-            Advanced = true,
-            VisibleWhen = node => IsFormat(node, "Json", "Ini", "Property")
-                && NodePortVisibility.MayEqualAny(operation, "Set")(node)
+            VisibleWhen = node => ForFormat(node, "json", "ini", "prop") && ForOperation(node, "Set")
         };
         var checkOldValue = new NodeInputDeclaration("Check Old Value", NodePortType.Boolean, false)
         {
-            Advanced = true,
-            VisibleWhen = node => NodePortVisibility.MayEqualAny(operation, "Set", "Delete")(node)
+            VisibleWhen = ChecksOldValue
         };
         var expectedOldValue = new NodeInputDeclaration("Expected Old Value", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
-            VisibleWhen = node => NodePortVisibility.IsOn(checkOldValue)(node)
-                && NodePortVisibility.MayEqualAny(operation, "Set", "Delete")(node)
-        };
-        var expectedUid = new NodeInputDeclaration("Expected UID", NodePortType.Text, "0")
-        {
-            Advanced = true,
-            VisibleWhen = node => NodePortVisibility.IsOn(checkOldValue)(node) && IsFormat(node, "FsConfig")
-        };
-        var expectedGid = new NodeInputDeclaration("Expected GID", NodePortType.Text, "0")
-        {
-            Advanced = true,
-            VisibleWhen = node => NodePortVisibility.IsOn(checkOldValue)(node) && IsFormat(node, "FsConfig")
-        };
-        var expectedMode = new NodeInputDeclaration("Expected Mode", NodePortType.Text, "0644")
-        {
-            Advanced = true,
-            VisibleWhen = node => NodePortVisibility.IsOn(checkOldValue)(node) && IsFormat(node, "FsConfig")
+            VisibleWhen = node => NodePortVisibility.IsOn(checkOldValue)(node) && ChecksOldValue(node)
         };
         var expectedMatches = new NodeInputDeclaration("Expected Matches", NodePortType.Number, 1d)
         {
-            Advanced = true
+            VisibleWhen = node => ForFormat(node, "text", "xml", "initrc", "fstab")
         };
+        var expectedSections = new NodeInputDeclaration("Expected Sections", NodePortType.Number, 1d)
+        {
+            VisibleWhen = node => ForFormat(node, "initrc") && ForOperation(node, "Query", "Replace", "Delete", "AddCommand", "EditArgument", "EditHeader")
+        };
+
         return Set(
-            [format, operation, text, target, section, key, namespaces, attributeName, mountPoint, blockDevice,
-                fileSystem, mountOptions, fsMgrFlags, field, flagName, sectionKind, selector, directive, context,
-                pathExpression, fileKind, imagePath, uid, gid, mode, value, find, replacement, regex, allowCreate,
-                checkOldValue, expectedOldValue, expectedUid, expectedGid, expectedMode, expectedMatches, sectionText,
-                statement, identityArguments, placement, anchor, systemFilter, externalServices, fstabOperation],
-            [TextOutput, ResultCount, ChangedOutput, QueryValueOutput, QueryValuesOutput,
-                ExistsOutput, ContextOutput, UidOutput, GidOutput, ModeOutput,
+            [format, operation, text, target, xpath, namespaces, attributeName, section, key, mountPoint, blockDevice,
+                fileSystem, mountOptions, fsMgrFlags, field, flagName, sectionKind, selector, directive, externalServices,
+                sectionText, statement, identityArguments, placement, anchor, argumentIndex, value, find, replacement,
+                regex, allowCreate, checkOldValue, expectedOldValue, expectedMatches, expectedSections],
+            [TextOutput, ResultCount, ChangedOutput, QueryValueOutput, QueryValuesOutput, ExistsOutput,
                 InitRcReferencesValidOutput, InitRcServicesOutput, InitRcMissingServicesOutput,
                 InitRcDynamicReferencesOutput, InitRcInvalidReferencesOutput, InitRcAmbiguousServicesOutput]);
     }

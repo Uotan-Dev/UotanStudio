@@ -3,7 +3,6 @@ using System.Security.Cryptography;
 using Avalonia;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Models.Definitions;
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;
 
@@ -175,9 +174,28 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
 
     private void ExecuteConcat(INodeExecutionContext context)
     {
+        var sourceA = ReadInput("Data A");
+        var sourceB = ReadInput("Data B");
+        if (StreamOutputPump.ShouldStream(sourceA) || StreamOutputPump.ShouldStream(sourceB))
+        {
+            if (sourceA is null || sourceB is null)
+            {
+                throw new InvalidOperationException("Missing Data A or Data B input.");
+            }
 
-        var a = NodeDataUtil.ToBytes(ReadInput("Data A"));
-        var b = NodeDataUtil.ToBytes(ReadInput("Data B"));
+            var streamed = StreamOutputPump.Publish(context, "concat", (target, token) =>
+            {
+                StreamOutputPump.CopyPayload(sourceA, target, "Missing Data A or Data B input.", token);
+                StreamOutputPump.CopyPayload(sourceB, target, "Missing Data A or Data B input.", token);
+            });
+            WriteOutput("Combined", streamed);
+            context.Log.Write(LogLevel.Info, Title,
+                $"Concatenated streamed inputs into {streamed.Length} bytes.  已流式拼接。");
+            return;
+        }
+
+        var a = NodeDataUtil.ToBytes(sourceA);
+        var b = NodeDataUtil.ToBytes(sourceB);
         if (a == null || b == null)
         {
             throw new InvalidOperationException("Missing Data A or Data B input.");
@@ -191,7 +209,14 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
 
     private void ExecuteSlice(INodeExecutionContext context)
     {
-        var data = NodeDataUtil.ToBytes(ReadInput("Data"));
+        var source = ReadInput("Data");
+        if (StreamOutputPump.ShouldStream(source))
+        {
+            ExecuteSliceStream(context, source);
+            return;
+        }
+
+        var data = NodeDataUtil.ToBytes(source);
         if (data == null)
         {
             throw new InvalidDataException("No data was provided for slicing.");
@@ -210,10 +235,37 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
         context.Log.Write(LogLevel.Info, Title, $"Sliced [{start}..{end}) of {data.Length} bytes.  已切片。");
     }
 
+    /// <summary>
+    /// Streams a byte range into a staging artifact: the offset is discarded, the requested length is copied block by
+    /// block, and a blank length input means the rest of the payload.
+    /// <para>把字节区间流式写入暂存工件：丢弃偏移、逐块复制请求的长度，长度输入为空表示载荷剩余部分。</para>
+    /// </summary>
+    /// <param name="context">The execution context. <para>执行上下文。</para></param>
+    /// <param name="source">The port value carrying the payload. <para>承载载荷的端口值。</para></param>
+    private void ExecuteSliceStream(INodeExecutionContext context, object? source)
+    {
+        var offset = Math.Max(0, NodeDataUtil.ToInt(ReadInput("Offset"), 0));
+        var lengthInput = ReadInput("Length");
+        var length = string.IsNullOrEmpty(Convert.ToString(lengthInput, System.Globalization.CultureInfo.InvariantCulture))
+            ? (long?)null
+            : Math.Max(0, NodeDataUtil.ToInt(lengthInput, 0));
+        var streamed = StreamOutputPump.Publish(context, "slice", (target, token) =>
+        {
+            using var input = NodeDataUtil.OpenRead(source)
+                ?? throw new InvalidDataException("No data was provided for slicing.");
+            NodeDataUtil.CopyRange(input, target, offset, length, token);
+        });
+        WriteOutput("Slice", streamed);
+        context.Log.Write(LogLevel.Info, Title,
+            $"Sliced a stream from offset {offset} into {streamed.Length} bytes.  已流式切片。");
+    }
+
     private void ExecuteEncrypt(INodeExecutionContext context)
     {
-        var data = NodeDataUtil.ToBytes(ReadInput("Data"));
-        if (data == null || data.Length == 0)
+        var source = ReadInput("Data");
+        var streaming = StreamOutputPump.ShouldStream(source);
+        var data = streaming ? null : NodeDataUtil.ToBytes(source);
+        if (!streaming && data is not { Length: > 0 })
         {
             throw new InvalidDataException("No data was provided for encryption.");
         }
@@ -224,15 +276,40 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
             throw new InvalidDataException("A nonempty encryption key is required.");
         }
         var algorithm = (Convert.ToString(ReadInput("Algorithm"), System.Globalization.CultureInfo.InvariantCulture) ?? "aes").Trim().ToLowerInvariant();
+        if (algorithm is not ("aes" or "aes-256" or "xor"))
+        {
+            throw new InvalidDataException($"Unsupported cipher algorithm '{algorithm}'.");
+        }
+
+        if (streaming)
+        {
+            var streamed = StreamOutputPump.Publish(context, "encrypt", (target, token) =>
+            {
+                using var input = NodeDataUtil.OpenRead(source)
+                    ?? throw new InvalidDataException("No data was provided for encryption.");
+                if (algorithm == "xor")
+                {
+                    DataCipherStream.Xor(input, target, key, token);
+                }
+                else
+                {
+                    DataCipherStream.AesEncrypt(input, target, key, token);
+                }
+            });
+            WriteOutput("Cipher", streamed);
+            context.Log.Write(LogLevel.Info, Title,
+                $"Encrypted a streamed payload into {streamed.Length} bytes with {algorithm}.  已流式加密。");
+            return;
+        }
 
         var cipher = algorithm switch
         {
-            "aes" or "aes-256" => AesEncrypt(data, key),
-            "xor" => XorCipher(data, key),
+            "aes" or "aes-256" => AesEncrypt(data!, key),
+            "xor" => XorCipher(data!, key),
             _ => throw new InvalidDataException($"Unsupported cipher algorithm '{algorithm}'.")
         };
         WriteOutput("Cipher", cipher);
-        context.Log.Write(LogLevel.Info, Title, $"Encrypted {data.Length} bytes with {algorithm}.  已加密。");
+        context.Log.Write(LogLevel.Info, Title, $"Encrypted {data!.Length} bytes with {algorithm}.  已加密。");
     }
 
     /// <summary>
@@ -249,17 +326,18 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
         var format = ResolveCompressionFormat(algorithm);
         var source = ReadInput("Data");
 
-        if (source is StreamArtifact artifact)
+        if (StreamOutputPump.ShouldStream(source))
         {
-            Func<Stream, Stream> factory = mode => CompressionService.CreateCompressionStream(mode, format);
-            var staged = CompressArtifact(artifact, factory, context.CancellationToken);
-            if (!TryTakeOwnership(context, staged))
+            var staged = StreamOutputPump.Publish(context, "compress", (target, token) =>
             {
-                return;
-            }
+                using var input = NodeDataUtil.OpenRead(source)
+                    ?? throw new InvalidDataException("No data was provided for compression.");
+                using var pipe = CompressionService.CreateCompressionStream(target, format);
+                NodeDataUtil.CopyChunked(input, pipe, token);
+            });
             WriteOutput("Compressed", staged);
             context.Log.Write(LogLevel.Info, Title,
-                $"Compressed a {artifact.Length?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} byte artifact ({algorithm}).  已压缩工件。");
+                $"Compressed a {NodeDataUtil.TryGetPayloadLength(source)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} byte stream into {staged.Length} bytes ({algorithm}).  已流式压缩。");
             return;
         }
 
@@ -300,7 +378,22 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
 
     private void ExecuteByteSwap(INodeExecutionContext context)
     {
-        var data = NodeDataUtil.ToBytes(ReadInput("Data"));
+        var source = ReadInput("Data");
+        if (StreamOutputPump.ShouldStream(source))
+        {
+            var streamed = StreamOutputPump.Publish(context, "swap", (target, token) =>
+            {
+                using var input = NodeDataUtil.OpenRead(source)
+                    ?? throw new InvalidDataException("No data was provided for byte swapping.");
+                SwapGroups(input, target, token);
+            });
+            WriteOutput("Swapped", streamed);
+            context.Log.Write(LogLevel.Info, Title,
+                $"Byte-swapped a streamed payload of {streamed.Length} bytes.  已流式字节序转换。");
+            return;
+        }
+
+        var data = NodeDataUtil.ToBytes(source);
         if (data == null)
         {
             throw new InvalidDataException("No data was provided for byte swapping.");
@@ -318,6 +411,36 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
 
         WriteOutput("Swapped", swapped);
         context.Log.Write(LogLevel.Info, Title, $"Byte-swapped {data.Length} bytes.  已进行字节序转换。");
+    }
+
+    /// <summary>
+    /// Reverses byte order inside each four-byte group over a forward-only stream. Every block read is either full or
+    /// the final block, so groups never straddle a block boundary and only the last partial group is reversed as a
+    /// shorter group, matching the in-memory result.
+    /// <para>在只进流上以四字节分组倒序。每次读到的块要么是整块、要么是最后一块，因此分组不会跨块，只有末尾不完整的分组
+    /// 按更短的分组倒序，与内存路径结果一致。</para>
+    /// </summary>
+    /// <param name="source">The readable payload stream. <para>可读载荷流。</para></param>
+    /// <param name="target">The writable staging stream. <para>可写暂存流。</para></param>
+    /// <param name="cancellationToken">Cancels the copy between blocks. <para>在块之间取消复制。</para></param>
+    private static void SwapGroups(Stream source, Stream target, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[NodeDataUtil.StreamingBlockBytes];
+        int read;
+        while ((read = NodeDataUtil.ReadBlock(source, buffer, cancellationToken)) != 0)
+        {
+            var full = read - (read % 4);
+            for (var i = 0; i < full; i += 4)
+            {
+                (buffer[i], buffer[i + 3]) = (buffer[i + 3], buffer[i]);
+                (buffer[i + 1], buffer[i + 2]) = (buffer[i + 2], buffer[i + 1]);
+            }
+            for (var j = 0; j < (read - full) / 2; j++)
+            {
+                (buffer[full + j], buffer[read - 1 - j]) = (buffer[read - 1 - j], buffer[full + j]);
+            }
+            target.Write(buffer, 0, read);
+        }
     }
 
     private static byte[] AesEncrypt(byte[] data, byte[] keyMaterial)
@@ -355,56 +478,4 @@ public class ExtendedDataNodeViewModel : FlowNodeViewModel
         return output.ToArray();
     }
 
-    private static bool TryTakeOwnership(INodeExecutionContext context, StreamArtifact artifact)
-    {
-        try
-        {
-            context.RegisterResource(artifact);
-            return true;
-        }
-        catch (NotSupportedException)
-        {
-            artifact.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(5));
-            throw new InvalidOperationException(
-                "A streamed node output requires an execution context that owns runtime resources.");
-        }
-    }
-
-    private static StreamArtifact CompressArtifact(StreamArtifact source, Func<Stream, Stream> factory,
-        CancellationToken cancellationToken)
-    {
-        var staging = Path.Combine(Path.GetTempPath(), $"uotan-node-{Guid.NewGuid():N}.bin");
-        FileStream target;
-        long length;
-        try
-        {
-            target = new FileStream(staging, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
-                128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        }
-        catch
-        {
-            throw new IOException("The staged node output could not be created.");
-        }
-
-        try
-        {
-            using (var input = source.OpenRead())
-            using (var pipe = factory(target))
-            {
-                input.CopyTo(pipe, 128 * 1024);
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-            target.Flush(true);
-            length = target.Length;
-        }
-        catch
-        {
-            target.Dispose();
-            File.Delete(staging);
-            throw;
-        }
-
-        target.Dispose();
-        return new StagedStreamArtifact(staging, length);
-    }
 }

@@ -21,8 +21,8 @@ public partial class FirmwareNodeViewModel : FlowNodeViewModel
     {
     }
 
-    /// <summary>Dispatches firmware logic by the node type key (TypeKey): Firmware.Container.Unpack unpacks any container the registered format handlers can read, Firmware.Container.Pack repacks a directory into the format named by its metadata, Boot.CommandLine.Edit rewrites a boot header command line, and Validation.Signature.Verify verifies an AVB signature.
-    /// <para>按节点类型键（TypeKey）分发对应的固件逻辑：Firmware.Container.Unpack 解包任意被注册格式处理器可读的容器，Firmware.Container.Pack 按元数据记录的格式把目录回打包，Boot.CommandLine.Edit 改写 boot 头部命令行，Validation.Signature.Verify 校验 AVB 签名。</para></summary>
+    /// <summary>Dispatches firmware logic by the node type key (TypeKey): Boot.CommandLine.Edit rewrites a boot header command line and Validation.Signature.Verify verifies an AVB signature; container unpacking and repacking live on the consolidated Container nodes.
+    /// <para>按节点类型键（TypeKey）分发对应的固件逻辑：Boot.CommandLine.Edit 改写 boot 头部命令行，Validation.Signature.Verify 校验 AVB 签名；容器解包与回打包由收敛后的 Container 节点承担。</para></summary>
     /// <param name="context">The execution context.<para>执行上下文。</para></param>
     /// <returns>A task representing the asynchronous execution.<para>表示异步执行的任务。</para></returns>
     public override async Task ExecuteAsync(INodeExecutionContext context)
@@ -31,12 +31,6 @@ public partial class FirmwareNodeViewModel : FlowNodeViewModel
         {
             switch (TypeKey)
             {
-                case "Firmware.Container.Unpack":
-                    await ExecuteUnpackAsync(context).ConfigureAwait(false);
-                    break;
-                case "Firmware.Container.Pack":
-                    await ExecutePackAsync(context).ConfigureAwait(false);
-                    break;
                 case "Boot.CommandLine.Edit":
                     await ExecuteCmdlineEditAsync(context).ConfigureAwait(false);
                     break;
@@ -60,11 +54,4 @@ public partial class FirmwareNodeViewModel : FlowNodeViewModel
     }
 
     private static string? PathText(object? value) => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
-
-    private static string DeriveOutputDir(string sourcePath)
-    {
-        var directory = Path.GetDirectoryName(sourcePath) ?? ".";
-        var name = Path.GetFileNameWithoutExtension(sourcePath);
-        return Path.Combine(directory, string.IsNullOrEmpty(name) ? "out" : name + "_out");
-    }
 }

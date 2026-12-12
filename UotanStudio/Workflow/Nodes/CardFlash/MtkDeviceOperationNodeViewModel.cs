@@ -56,7 +56,6 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
             Title = "Baud Rate",
             PortType = NodePortType.Number,
             InitialValue = MtkNodeSupport.DefaultBaudRate,
-            IsAdvanced = true
         });
         node.Input.Add(new NodeConnectorViewModel { Title = "Loader", PortType = NodePortType.Path });
         node.Input.Add(new NodeConnectorViewModel { Title = "EMI Path", PortType = NodePortType.Path });
@@ -77,7 +76,6 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
             Title = "Physical Partition",
             PortType = NodePortType.Text,
             InitialValue = "0",
-            IsAdvanced = true
         });
         node.Input.Add(new NodeConnectorViewModel
         {
@@ -94,14 +92,12 @@ public sealed class MtkDeviceOperationNodeViewModel : FlowNodeViewModel
             Title = "Timeout",
             PortType = NodePortType.Number,
             InitialValue = 0,
-            IsAdvanced = true
         });
         node.Input.Add(new NodeConnectorViewModel
         {
             Title = "Verify",
             PortType = NodePortType.Boolean,
             InitialValue = false,
-            IsAdvanced = true
         });
         node.Input.Add(new NodeConnectorViewModel
         {

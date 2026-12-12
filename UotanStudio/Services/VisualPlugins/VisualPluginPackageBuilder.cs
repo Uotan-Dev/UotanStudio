@@ -13,7 +13,7 @@ namespace UotanStudio.Services.VisualPlugins;
 /// </summary>
 public static class VisualPluginPackageBuilder
 {
-    private const string PatchAssetReadTypeKey = "Resource.Asset.Read";
+    private const string PatchAssetReadTypeKey = "Resource.Asset";
 
     private const string PatchAssetOperationTitle = "Operation";
 

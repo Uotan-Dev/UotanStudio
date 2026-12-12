@@ -33,9 +33,7 @@ public class NodeMetadataTests
         "Node_Data_Record_Collect",
         "Node_Desc_Flow_Execution_Retry",
         "Node_Desc_Data_Record_Collect",
-        "Node_Desc_Data_List_FromDirectory",
         "Node_Desc_Device_Match_Select",
-        "Node_Data_List_FromDirectory",
         "Node_Device_Match_Select",
         "Node_Device_File_Push",
         "Node_Device_File_Pull",
@@ -45,13 +43,18 @@ public class NodeMetadataTests
         "Node_Desc_Device_File_Pull",
         "Node_Desc_Device_Shell",
         "Node_Desc_Device_Command",
+        "Node_Data_Bytes_Transform",
+        "Node_Data_Cipher",
+        "Node_Data_Codec",
+        "Node_Data_List_Op",
+        "Node_Flow_Execution",
     ];
 
     [Theory]
-    [InlineData("Device.Partition.Flash", "Node_Risk_Destructive")]
-    [InlineData("Device.Partition.Read", "Node_Risk_None")]
-    [InlineData("Firmware.Container.Unpack", "Node_Risk_Caution")]
-    [InlineData("Firmware.Container.Pack", "Node_Risk_Caution")]
+    [InlineData("Device.Write", "Node_Risk_Destructive")]
+    [InlineData("Device.Read", "Node_Risk_None")]
+    [InlineData("Container.Open", "Node_Risk_Caution")]
+    [InlineData("Container.Close", "Node_Risk_Caution")]
     [InlineData("Validation.Data.Hash", "Node_Risk_None")]
     [InlineData("Validation.Signature.Verify", "Node_Risk_None")]
     [InlineData("Network.File.Download", "Node_Risk_Caution")]
@@ -61,12 +64,10 @@ public class NodeMetadataTests
     [InlineData("File.Artifact.Publish", "Node_Risk_Caution")]
     [InlineData("Config.Edit", "Node_Risk_Caution")]
     [InlineData("Resource.Project.Image", "Node_Risk_None")]
-    [InlineData("Device.Target.Select", "Node_Risk_None")]
-    [InlineData("Resource.Asset.Read", "Node_Risk_None")]
-    [InlineData("Device.File.Push", "Node_Risk_Destructive")]
-    [InlineData("Device.File.Pull", "Node_Risk_None")]
-    [InlineData("Device.Shell", "Node_Risk_Destructive")]
-    [InlineData("Device.Command", "Node_Risk_Destructive")]
+    [InlineData("Device.Source", "Node_Risk_None")]
+    [InlineData("Resource.Asset", "Node_Risk_None")]
+    [InlineData("Device.Power", "Node_Risk_Destructive")]
+    [InlineData("Device.Cmd", "Node_Risk_Destructive")]
     public void Descriptors_CriticalTypeKeys_DeclareDescriptionAndRiskKeys(string typeKey, string expectedRiskKey)
     {
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
@@ -135,9 +136,7 @@ public class NodeMetadataTests
     [InlineData("Node_Data_Record_Collect")]
     [InlineData("Node_Desc_Flow_Execution_Retry")]
     [InlineData("Node_Desc_Data_Record_Collect")]
-    [InlineData("Node_Desc_Data_List_FromDirectory")]
     [InlineData("Node_Desc_Device_Match_Select")]
-    [InlineData("Node_Data_List_FromDirectory")]
     [InlineData("Node_Device_Match_Select")]
     [InlineData("Node_Device_File_Push")]
     [InlineData("Node_Device_File_Pull")]
@@ -169,8 +168,8 @@ public class NodeMetadataTests
     [Theory]
     [InlineData("Flow.Execution.Retry", "Body", "Completed")]
     [InlineData("Data.Record.Collect", "Record", "Count")]
-    [InlineData("Data.List.FromDirectory", "List", "Count")]
-    [InlineData("Device.Match.Select", "Device", "Matched")]
+    [InlineData("Data.List.Op", "List", "Count")]
+    [InlineData("Device.Source", "Device", "Matched")]
     public void BridgeNode_IsRegisteredWithExpectedOutputs(string typeKey, string firstOutput, string secondOutput)
     {
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
@@ -199,7 +198,7 @@ public class NodeMetadataTests
     public void EffectfulNodes_ExposeFailedFlowBranch()
     {
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
-            item => item.TypeKey == "Device.Partition.Flash");
+            item => item.TypeKey == "Device.Write");
         var node = descriptor.Factory();
 
         var failed = Assert.Single(node.Output, port => port.PortType == NodePortType.Flow

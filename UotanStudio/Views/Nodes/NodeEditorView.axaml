@@ -471,10 +471,6 @@
                                       ToolTip.Tip="{DynamicResource Node_ToggleMinimap}">
                             <avalonia:Map Width="16" Height="16" />
                         </ToggleButton>
-                        <ToggleButton Width="28" Height="28" Padding="0" IsChecked="{Binding CompactNodes}"
-                                      ToolTip.Tip="{DynamicResource Node_CompactNodes}">
-                            <avalonia:ViewModule Width="16" Height="16" />
-                        </ToggleButton>
                     </StackPanel>
                     <StackPanel x:Name="NarrowPaneControls" IsVisible="False" Orientation="Horizontal"
                                 Spacing="4" VerticalAlignment="Center">
@@ -855,7 +851,6 @@
                             <TextBlock Text="{DynamicResource Node_Prop_Inputs}"
                                        FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <CheckBox Content="{DynamicResource Node_AdvancedParameters}" IsChecked="{Binding ShowAdvancedParameters}" />
                             <TextBlock Text="{Binding SelectedNode.ExecutionError}" TextWrapping="Wrap"
                                        Foreground="{DynamicResource LogErrorBrush}" />
                             <ItemsControl ItemsSource="{Binding SelectedParameterInputs}">

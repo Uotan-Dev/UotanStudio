@@ -717,7 +717,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         {
             AttachPropertyTracking(connector);
         }
-        node.RefreshCanvasInputs(CompactNodes);
+        node.RefreshCanvasInputs();
     }
 
     /// <summary>Gets the nodes currently selected on the canvas.

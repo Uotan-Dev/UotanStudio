@@ -64,10 +64,9 @@ public partial class FlowNodeViewModel : ViewModelBase, INodePosition
     /// </summary>
     public ObservableCollection<NodeConnectorViewModel> CanvasInputs { get; } = [];
 
-    internal void RefreshCanvasInputs(bool compact)
+    internal void RefreshCanvasInputs()
     {
-        var visible = Input.Where(port => !compact || port.HasConnectedSource
-            || !port.IsAdvanced && port.IsVisibleWhen?.Invoke(this) != false).ToArray();
+        var visible = Input.Where(port => port.IsVisibleWhen?.Invoke(this) != false).ToArray();
         if (CanvasInputs.SequenceEqual(visible))
         {
             return;

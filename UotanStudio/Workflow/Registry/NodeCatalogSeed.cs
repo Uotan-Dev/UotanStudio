@@ -13,66 +13,53 @@ internal static class NodeCatalogSeed
         D("Workspace.Document.Resolve", "Node_Workspace_Document_Resolve", "Workspace", () => WorkspaceDocumentNodeViewModel.Create("Workspace.Document.Resolve")),
         D("Workspace.Document.ReadText", "Node_Workspace_Document_ReadText", "Workspace", () => WorkspaceDocumentNodeViewModel.Create("Workspace.Document.ReadText")),
         D("Workspace.Document.ReplaceText", "Node_Workspace_Document_ReplaceText", "Workspace", () => WorkspaceDocumentNodeViewModel.Create("Workspace.Document.ReplaceText")),
-        P("Image.Text.Edit", "Node_Image_Text_Edit", "Configuration", () => PatchNodeViewModel.Create("Image.Text.Edit")),
+        P("Image.Text", "Node_Image_Text", "Configuration", () => PatchNodeViewModel.Create("Image.Text")),
         P("Image.Edit.CollectText", "Node_Image_Edit_CollectText", "Configuration", () => PatchNodeViewModel.Create("Image.Edit.CollectText")),
         P("Image.Edit.Apply", "Node_Image_Edit_Apply", "Configuration", () => PatchNodeViewModel.Create("Image.Edit.Apply")),
         P("Image.File.Attributes", "Node_Image_File_Attributes", "Configuration", () => PatchNodeViewModel.Create("Image.File.Attributes")),
-        P("Image.Xattr.Edit", "Node_Image_Xattr_Edit", "Configuration", () => PatchNodeViewModel.Create("Image.Xattr.Edit")),
+        P("Image.Xattr", "Node_Image_Xattr_Edit", "Configuration", () => PatchNodeViewModel.Create("Image.Xattr")),
         P("Config.Edit", "Node_Config_Edit", "Configuration", () => PatchNodeViewModel.Create("Config.Edit")),
         P("Binary.Search", "Node_Binary_Search", "Data", () => PatchNodeViewModel.Create("Binary.Search")),
         P("Workspace.Partition.Resolve", "Node_Workspace_Partition_Resolve", "Firmware", () => PatchNodeViewModel.Create("Workspace.Partition.Resolve")),
         P("Flow.Applicability.Gate", "Node_Flow_Applicability_Gate", "Flow", () => PatchNodeViewModel.Create("Flow.Applicability.Gate")),
-        P("Resource.Asset.Read", "Node_Resource_Asset_Read", "Inputs", () => PatchNodeViewModel.Create("Resource.Asset.Read")),
+        P("Resource.Asset", "Node_Resource_Asset", "Inputs", () => PatchNodeViewModel.Create("Resource.Asset")),
+        P("Config.FileContexts.Edit", "Node_Config_FileContexts_Edit", "Configuration", () => PatchNodeViewModel.Create("Config.FileContexts.Edit")),
+        P("Config.FsConfig.Edit", "Node_Config_FsConfig_Edit", "Configuration", () => PatchNodeViewModel.Create("Config.FsConfig.Edit")),
         P("Workspace.File", "Node_Workspace_File", "Workspace", () => PatchNodeViewModel.Create("Workspace.File")),
+        P("Workspace.Text.Stage", "Node_Workspace_Text_Stage", "Workspace", () => PatchNodeViewModel.Create("Workspace.Text.Stage")),
         P("Workspace.Asset.Stage", "Node_Workspace_Asset_Stage", "Workspace", () => PatchNodeViewModel.Create("Workspace.Asset.Stage")),
         P("Workspace.Directory.Open", "Node_Workspace_Directory_Open", "Workspace", () => PatchNodeViewModel.Create("Workspace.Directory.Open")),
         P("File.Text.Read", "Node_File_Text_Read", "Data", () => PatchNodeViewModel.Create("File.Text.Read")),
         P("File.Text.Publish", "Node_File_Text_Publish", "Data", () => PatchNodeViewModel.Create("File.Text.Publish")),
-        D("Firmware.Container.Unpack", "Node_Firmware_Container_Unpack", "Firmware", FirmwareNodeViewModel.CreateUnpackNode),
-        D("Firmware.Container.Pack", "Node_Firmware_Container_Pack", "Firmware", FirmwareNodeViewModel.CreatePackNode),
+        D(ContainerOpenNodeViewModel.OpenTypeKey, "Node_Container_Open", "Firmware", ContainerOpenNodeViewModel.CreateOpenNode),
+        D(ContainerCloseNodeViewModel.CloseTypeKey, "Node_Container_Close", "Firmware", ContainerCloseNodeViewModel.CreateCloseNode),
+        D(ContainerInspectNodeViewModel.InspectTypeKey, "Node_Container_Inspect", "Firmware", ContainerInspectNodeViewModel.CreateInspectNode),
         D("Validation.Signature.Verify", "Node_Validation_Signature_Verify", "Validation", FirmwareNodeViewModel.CreateVerifyNode),
         D("Validation.VBMeta.Sign", "Node_Validation_VBMeta_Sign", "Validation", VBMetaSignNodeViewModel.CreateSignNode),
         D("Boot.CommandLine.Edit", "Node_Boot_CommandLine_Edit", "Composite", FirmwareNodeViewModel.CreateCmdlineEditNode),
-        D("Image.Super.Pack", "Node_Image_Super_Pack", "Firmware", SuperNodeViewModel.CreateSuperPackNode),
-        D("Image.Super.Unpack", "Node_Image_Super_Unpack", "Firmware", SuperUnpackNodeViewModel.CreateUnpackNode),
-        D("Device.Target.Select", "Node_Device_Target_Select", "Device", SelectDeviceNodeViewModel.CreateSelectDeviceNode),
-        D("Device.Property.Read", "Node_Device_Property_Read", "Device", DevicePropertyNodeViewModel.CreateDevicePropertyNode),
-        D("Device.Partition.Flash", "Node_Device_Partition_Flash", "Device", FlashNodeViewModel.CreateFlashNode, true),
-        D("Device.Power.Reboot", "Node_Device_Power_Reboot", "Device", FlashNodeViewModel.CreateRebootNode, true),
-        D("Device.Table.Read", "Node_Device_Table_Read", "Device", DeviceServiceNodeViewModel.CreatePartitionTableReadNode),
-        D("Device.Partition.Read", "Node_Device_Partition_Read", "Device", DevicePartitionReadNodeViewModel.CreateReadNode),
-        D("Device.Partition.Erase", "Node_Device_Partition_Erase", "Device", DevicePartitionEraseNodeViewModel.CreateEraseNode, true),
-        D("Device.Slot.Query", "Node_Device_Slot_Query", "Device", DeviceSlotNodeViewModel.CreateQueryNode),
-        D("Device.Slot.Switch", "Node_Device_Slot_Switch", "Device", DeviceSlotNodeViewModel.CreateSwitchNode, true),
         .. DeviceProtocolNodeSpecs.CreateDescriptors().Select(PrepareDescriptor),
         .. MtkHdcNodeSpecs.CreateDescriptors().Select(PrepareDescriptor),
         D("File.Binary.Read", "Node_File_Binary_Read", "Data", DataNodeViewModel.CreateFileReadNode),
         D("File.Bytes.Write", "Node_File_Bytes_Write", "Data", FileBytesNodeViewModel.CreateWriteNode),
         D("File.Artifact.Open", "Node_File_Artifact_Open", "Data", () => new ArtifactNodeViewModel()),
+        D(FileObjectNodeViewModel.FileObjectTypeKey, "Node_Input_File", "Inputs",
+            FileObjectNodeViewModel.CreateFileObjectNode),
         D("Resource.Project.Image", "Node_Resource_Project_Image", "Inputs", ProjectImageNodeViewModel.CreateProjectImageNode),
-        D("Data.Cipher.Decrypt", "Node_Data_Cipher_Decrypt", "Data", DecryptNodeViewModel.CreateDecryptNode),
-        D("Data.Compression.Decompress", "Node_Data_Compression_Decompress", "Data", DecompressNodeViewModel.CreateDecompressNode),
+        D(DataCodecNodeViewModel.CodecTypeKey, "Node_Data_Codec", "Data", DataCodecNodeViewModel.CreateCodecNode),
+        D(DataCipherNodeViewModel.CipherTypeKey, "Node_Data_Cipher", "Data", DataCipherNodeViewModel.CreateCipherNode),
+        D(DataBytesTransformNodeViewModel.BytesTransformTypeKey, "Node_Data_Bytes_Transform", "Data",
+            DataBytesTransformNodeViewModel.CreateBytesTransformNode),
+        D(DataListOpNodeViewModel.ListOpTypeKey, "Node_Data_List_Op", "Data", DataListOpNodeViewModel.CreateListOpNode),
         D("Data.Value.Convert", "Node_Data_Value_Convert", "Data", DataNodeViewModel.CreateConvertNode),
         D("Validation.Data.Hash", "Node_Validation_Data_Hash", "Data", DataNodeViewModel.CreateChecksumNode),
         D("Data.Value.Compare", "Node_Data_Value_Compare", "Data", DataNodeViewModel.CreateCompareNode),
-        D("Data.Bytes.Concat", "Node_Data_Bytes_Concat", "Data", ExtendedDataNodeViewModel.CreateConcatNode),
-        D("Data.Bytes.Slice", "Node_Data_Bytes_Slice", "Data", ExtendedDataNodeViewModel.CreateSliceNode),
-        D("Data.Cipher.Encrypt", "Node_Data_Cipher_Encrypt", "Data", ExtendedDataNodeViewModel.CreateEncryptNode),
-        D("Data.Compression.Compress", "Node_Data_Compression_Compress", "Data", ExtendedDataNodeViewModel.CreateCompressNode),
-        D("Data.Bytes.Swap", "Node_Data_Bytes_Swap", "Data", ExtendedDataNodeViewModel.CreateByteSwapNode),
-        D("Data.List.FromText", "Node_Data_List_FromText", "Data", DataListNodeViewModel.CreateFromTextNode),
-        D("Data.List.ElementAt", "Node_Data_List_ElementAt", "Data", DataListNodeViewModel.CreateElementAtNode),
-        D("Data.List.Count", "Node_Data_List_Count", "Data", DataListNodeViewModel.CreateCountNode),
-        D("Data.List.Map", "Node_Data_List_Map", "Data", ListMapNodeViewModel.CreateMapNode),
         D("Data.Record.Collect", "Node_Data_Record_Collect", "Data", RecordCollectNodeViewModel.CreateCollectNode),
-        D("Data.List.FromDirectory", "Node_Data_List_FromDirectory", "Data", DirectoryListNodeViewModel.CreateDirectoryListNode),
-        D("Device.Match.Select", "Node_Device_Match_Select", "Device", DeviceMatchNodeViewModel.CreateMatchNode),
         D("Network.File.Download", "Node_Network_File_Download", "Inputs", () => NetworkNodeViewModel.CreateDownloadNode()),
         D("Flow.Condition.Branch", "Node_Flow_Condition_Branch", "Flow", FlowControlNodeViewModel.CreateBranchNode),
         D("Flow.Collection.Loop", "Node_Flow_Collection_Loop", "Flow", FlowControlNodeViewModel.CreateLoopNode),
-        D("Flow.Execution.Delay", "Node_Flow_Execution_Delay", "Flow", FlowControlNodeViewModel.CreateDelayNode),
+        D("Flow.Execution", "Node_Flow_Execution", "Flow", FlowControlNodeViewModel.CreateExecutionNode),
         D("Flow.Execution.Parallel", "Node_Flow_Execution_Parallel", "Flow", FlowControlNodeViewModel.CreateParallelNode),
-        D("Flow.Execution.Terminate", "Node_Flow_Execution_Terminate", "Flow", FlowControlNodeViewModel.CreateTerminateNode),
+
         D("Flow.Execution.Retry", "Node_Flow_Execution_Retry", "Flow", RetryNodeViewModel.CreateRetryNode),
         D("Feedback.Progress.Report", "Node_Feedback_Progress_Report", "Interaction", OutputNodeViewModel.CreateProgressNode),
         D("File.Artifact.Publish", "Node_File_Artifact_Publish", "Data", OutputNodeViewModel.CreateSaveNode),
@@ -146,7 +133,7 @@ internal static class NodeCatalogSeed
         }
         if (typeKey.StartsWith("Build.", StringComparison.Ordinal)
             || typeKey.StartsWith("Firmware.", StringComparison.Ordinal)
-            || typeKey is "Image.Super.Pack" or "Image.Super.Unpack")
+            || typeKey.StartsWith("Container.", StringComparison.Ordinal))
         {
             capabilities |= NodeCapability.ProducesArtifact;
         }
@@ -163,7 +150,7 @@ internal static class NodeCatalogSeed
         {
             capabilities |= NodeCapability.ProducesArtifact | NodeCapability.PublishesFile;
         }
-        if (typeKey is "Resource.Project.Image" or "Resource.Asset.Read" or "Feedback.Progress.Report"
+        if (typeKey is "Resource.Project.Image" or "Resource.Asset" or "Feedback.Progress.Report"
             or "Validation.Data.Hash" or "Data.Value.Compare" or "Data.Value.Convert")
         {
             capabilities |= NodeCapability.PatchSafe;
@@ -220,14 +207,14 @@ internal static class NodeCatalogSeed
         var capabilities = descriptor.Capabilities | NodeCapability.PatchOperation | NodeCapability.PatchSafe;
         if (typeKey.StartsWith("Config.", StringComparison.Ordinal)
             || typeKey is "Flow.Applicability.Gate" or "File.Text.Read"
-            or "Resource.Asset.Read" or "Workspace.Directory.Open")
+            or "Resource.Asset" or "Workspace.Directory.Open")
         {
             capabilities &= ~NodeCapability.PatchOperation;
         }
         if (typeKey is "File.Text.Publish" or "Workspace.File" or "Config.Edit"
             or "Workspace.Asset.Stage" or "Binary.Search"
             or "Image.Edit.Apply"
-            or "Image.Xattr.Edit" or "Image.Text.Edit" or "Image.File.Attributes")
+            or "Image.Xattr" or "Image.Text" or "Image.File.Attributes")
         {
             capabilities |= NodeCapability.StagedWrite;
         }

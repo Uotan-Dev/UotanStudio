@@ -77,8 +77,10 @@ public class DecryptNodeViewModel : FlowNodeViewModel
 
     private void ExecuteDecrypt(INodeExecutionContext context)
     {
-        var data = NodeDataUtil.ToBytes(ReadInput("Data"));
-        if (data == null || data.Length == 0)
+        var source = ReadInput("Data");
+        var streaming = StreamOutputPump.ShouldStream(source);
+        var data = streaming ? null : NodeDataUtil.ToBytes(source);
+        if (!streaming && data is not { Length: > 0 })
         {
             throw new InvalidDataException("No encrypted data was provided.");
         }
@@ -89,11 +91,36 @@ public class DecryptNodeViewModel : FlowNodeViewModel
             throw new InvalidDataException("A nonempty decryption key is required.");
         }
         var algorithm = (Convert.ToString(ReadInput("Algorithm"), CultureInfo.InvariantCulture) ?? "aes").Trim().ToLowerInvariant();
+        if (algorithm is not ("aes" or "aes-256" or "xor"))
+        {
+            throw new InvalidDataException($"Unsupported cipher algorithm '{algorithm}'.");
+        }
+
+        if (streaming)
+        {
+            var streamed = StreamOutputPump.Publish(context, "decrypt", (target, token) =>
+            {
+                using var input = NodeDataUtil.OpenRead(source)
+                    ?? throw new InvalidDataException("No encrypted data was provided.");
+                if (algorithm == "xor")
+                {
+                    DataCipherStream.Xor(input, target, key, token);
+                }
+                else
+                {
+                    DataCipherStream.AesDecrypt(input, target, key, algorithm, token);
+                }
+            });
+            WriteOutput("Data", streamed);
+            context.Log.Write(LogLevel.Info, Title,
+                $"Decrypted a streamed payload into {streamed.Length} bytes with {algorithm}.  已流式解密。");
+            return;
+        }
 
         var plain = algorithm switch
         {
-            "aes" or "aes-256" => AesDecrypt(data, key),
-            "xor" => XorDecrypt(data, key),
+            "aes" or "aes-256" => AesDecrypt(data!, key),
+            "xor" => XorDecrypt(data!, key),
             _ => throw new InvalidDataException($"Unsupported cipher algorithm '{algorithm}'.")
         };
         if (plain == null)
@@ -102,7 +129,7 @@ public class DecryptNodeViewModel : FlowNodeViewModel
         }
 
         WriteOutput("Data", plain);
-        context.Log.Write(LogLevel.Info, Title, $"Decrypted {data.Length} bytes with {algorithm} to {plain.Length} bytes.  已解密。");
+        context.Log.Write(LogLevel.Info, Title, $"Decrypted {data!.Length} bytes with {algorithm} to {plain.Length} bytes.  已解密。");
     }
 
     /// <summary>

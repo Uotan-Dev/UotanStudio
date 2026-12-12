@@ -16,22 +16,18 @@ internal static class NodeParameterSchema
         }
         string[] required = node.TypeKey switch
         {
-            "Firmware.Container.Unpack" => ["Firmware Path"],
-            "Firmware.Container.Pack" or "Firmware.Cpio.Pack" => ["Input Dir"],
+            "Firmware.Cpio.Pack" => ["Input Dir"],
             "Validation.Signature.Verify" => ["Firmware"],
             "Boot.CommandLine.Edit" => ["Image", "Parameter", "Output Path"],
             "Firmware.Cpio.Unpack" => ["Archive Path"],
-            "Image.Super.Pack" => ["Output Path", "Device Size", "Partitions"],
             "Device.Property.Read" => ["Device", "Name"],
             "Device.Partition.Flash" => ["Device", "Partition", "Image"],
             "Device.Power.Reboot" or "Device.Slot.Query" or "Device.Slot.Switch" => ["Device"],
             "Device.Partition.Erase" => ["Device", "Partition"],
             "File.Binary.Read" or "File.Artifact.Open" => ["Path"],
+            "Input.File" => ["Path"],
             "Data.Value.Convert" => ["Input"],
-            "Data.Bytes.Slice" or "Data.Bytes.Swap"
-                or "Data.Compression.Compress" or "Data.Compression.Decompress" => ["Data"],
-            "Data.Value.Compare" or "Data.Bytes.Concat" => ["Data A", "Data B"],
-            "Data.Cipher.Encrypt" or "Data.Cipher.Decrypt" => ["Data", "Key"],
+            "Data.Value.Compare" => ["Data A", "Data B"],
             "Network.File.Download" => ["URL", "Output Path"],
             "File.Artifact.Publish" => ["Path"],
             _ => []
@@ -43,27 +39,10 @@ internal static class NodeParameterSchema
 
         switch (node.TypeKey)
         {
-            case "Firmware.Container.Pack":
-                Advanced(node, "Config");
-                break;
             case "File.Artifact.Publish":
                 Configure(node, "Data", port => port.IsRequired = false);
                 Configure(node, "Artifact", port => port.IsRequired = false);
                 break;
-            case "Image.Super.Pack":
-                Advanced(node, "Metadata Size", "Slots", "Block Size", "Sparse", "Virtual AB");
-                break;
-            case "Network.File.Download":
-                Advanced(node, "Request Headers", "Expected SHA256", "Timeout Seconds");
-                break;
-        }
-    }
-
-    private static void Advanced(FlowNodeViewModel node, params ReadOnlySpan<string> titles)
-    {
-        foreach (var title in titles)
-        {
-            Configure(node, title, port => port.IsAdvanced = true);
         }
     }
 

@@ -41,5 +41,6 @@ public static class MtkHdcNodeSpecs
     /// </summary>
     /// <returns>The descriptors mirroring each spec's key, factory, capabilities and confirmation flag.<para>与各规格的类型键、工厂、能力与确认标志一致的描述符。</para></returns>
     public static IReadOnlyList<NodeDescriptor> CreateDescriptors() =>
-        [.. All.Select(static spec => spec.ToCatalogDescriptor())];
+        [.. All.Where(spec => !DeviceProtocolNodeSpecs.ConsolidatedTypeKeys.Contains(spec.TypeKey))
+            .Select(static spec => spec.ToCatalogDescriptor())];
 }

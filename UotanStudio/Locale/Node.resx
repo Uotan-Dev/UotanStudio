@@ -105,9 +105,6 @@
   <data name="Node_FocusSelection" xml:space="preserve">
     <value>Focus selection</value>
   </data>
-  <data name="Node_CompactNodes" xml:space="preserve">
-    <value>Compact node ports</value>
-  </data>
   <data name="Node_ValidateGraph" xml:space="preserve">
     <value>Validate workflow</value>
   </data>
@@ -219,12 +216,6 @@
   <data name="Node_ProjImg_Hint" xml:space="preserve">
     <value>Outputs the absolute path of the selected project image.</value>
   </data>
-  <data name="Node_Firmware_Container_Unpack" xml:space="preserve">
-    <value>Unpack Firmware</value>
-  </data>
-  <data name="Node_Firmware_Container_Pack" xml:space="preserve">
-    <value>Pack Firmware</value>
-  </data>
   <data name="Node_Validation_Signature_Verify" xml:space="preserve">
     <value>Assert AVB VBMeta signature</value>
   </data>
@@ -233,12 +224,6 @@
   </data>
   <data name="Node_Boot_CommandLine_Edit" xml:space="preserve">
     <value>Boot Cmdline Edit</value>
-  </data>
-  <data name="Node_Image_Super_Pack" xml:space="preserve">
-    <value>Super Pack</value>
-  </data>
-  <data name="Node_Image_Super_Unpack" xml:space="preserve">
-    <value>Unpack Super</value>
   </data>
   <data name="Node_Device_Target_Select" xml:space="preserve">
     <value>Select Device</value>
@@ -357,26 +342,8 @@
   <data name="Node_File_Bytes_Write" xml:space="preserve">
     <value>Write Bytes</value>
   </data>
-  <data name="Node_Data_List_FromText" xml:space="preserve">
-    <value>Text to List</value>
-  </data>
-  <data name="Node_Data_List_ElementAt" xml:space="preserve">
-    <value>List Element</value>
-  </data>
-  <data name="Node_Data_List_Count" xml:space="preserve">
-    <value>List Count</value>
-  </data>
-  <data name="Node_Data_List_Map" xml:space="preserve">
-    <value>Map List</value>
-  </data>
   <data name="Node_Resource_Project_Image" xml:space="preserve">
     <value>Project Image</value>
-  </data>
-  <data name="Node_Data_Cipher_Decrypt" xml:space="preserve">
-    <value>Decrypt</value>
-  </data>
-  <data name="Node_Data_Compression_Decompress" xml:space="preserve">
-    <value>Decompress</value>
   </data>
   <data name="Node_Data_Value_Convert" xml:space="preserve">
     <value>Format Convert</value>
@@ -387,21 +354,6 @@
   <data name="Node_Data_Value_Compare" xml:space="preserve">
     <value>Compare</value>
   </data>
-  <data name="Node_Data_Bytes_Concat" xml:space="preserve">
-    <value>Concat</value>
-  </data>
-  <data name="Node_Data_Bytes_Slice" xml:space="preserve">
-    <value>Slice</value>
-  </data>
-  <data name="Node_Data_Cipher_Encrypt" xml:space="preserve">
-    <value>Encrypt</value>
-  </data>
-  <data name="Node_Data_Compression_Compress" xml:space="preserve">
-    <value>Compress</value>
-  </data>
-  <data name="Node_Data_Bytes_Swap" xml:space="preserve">
-    <value>Byte Swap</value>
-  </data>
   <data name="Node_Network_File_Download" xml:space="preserve">
     <value>Download</value>
   </data>
@@ -411,14 +363,8 @@
   <data name="Node_Flow_Collection_Loop" xml:space="preserve">
     <value>Loop</value>
   </data>
-  <data name="Node_Flow_Execution_Delay" xml:space="preserve">
-    <value>Delay</value>
-  </data>
   <data name="Node_Flow_Execution_Parallel" xml:space="preserve">
     <value>Parallel</value>
-  </data>
-  <data name="Node_Flow_Execution_Terminate" xml:space="preserve">
-    <value>Terminate</value>
   </data>
   <data name="Node_Feedback_Progress_Report" xml:space="preserve">
     <value>Progress Report</value>
@@ -786,7 +732,7 @@
   <data name="Node_Conn_Values" xml:space="preserve">
     <value>Values</value>
   </data>
-  <data name="Node_Image_Text_Edit" xml:space="preserve">
+  <data name="Node_Image_Text" xml:space="preserve">
     <value>Image text</value>
   </data>
   <data name="Node_Image_File_Attributes" xml:space="preserve">
@@ -1992,9 +1938,6 @@
   <data name="Node_Family_Wait" xml:space="preserve">
     <value>Device wait</value>
   </data>
-  <data name="Node_AdvancedParameters" xml:space="preserve">
-    <value>Show advanced parameters</value>
-  </data>
   <data name="Node_Interaction_UnsupportedHost" xml:space="preserve">
     <value>This workflow requires an interactive host. No operations were started.</value>
   </data>
@@ -2133,7 +2076,94 @@
   <data name="Node_UI_Progress" xml:space="preserve">
     <value>Progress</value>
   </data>
-  <data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
+  <data name="Node_Input_File" xml:space="preserve">
+    <value>File object</value>
+  </data>
+  <data name="Node_Conn_DisplayName" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="Node_Conn_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Node_Drop_NoFiles" xml:space="preserve">
+    <value>The dropped content contained no files to open as file objects.</value>
+  </data>
+    <data name="Node_Container_Open" xml:space="preserve">
+    <value>Open Container</value>
+  </data>
+  <data name="Node_Container_Close" xml:space="preserve">
+    <value>Close Container</value>
+  </data>
+  <data name="Node_Device_Read" xml:space="preserve">
+    <value>Read from Device</value>
+  </data>
+  <data name="Node_Desc_Device_Read" xml:space="preserve">
+    <value>Read a property, table, image or file from the connected device.</value>
+  </data>
+  <data name="Node_Device_Write" xml:space="preserve">
+    <value>Write to Device</value>
+  </data>
+  <data name="Node_Desc_Device_Write" xml:space="preserve">
+    <value>Flash an image or push a file to the connected device; a run needs confirmation.</value>
+  </data>
+  <data name="Node_Device_Power" xml:space="preserve">
+    <value>Device Power and Transport</value>
+  </data>
+  <data name="Node_Desc_Device_Power" xml:space="preserve">
+    <value>Reboot, manage the A/B slot, wait for an endpoint or manage HDC mappings.</value>
+  </data>
+  <data name="Node_Desc_Container_Open" xml:space="preserve">
+    <value>Unpack a firmware container, super image or archive into a directory; the format is detected automatically.</value>
+  </data>
+  <data name="Node_Desc_Container_Close" xml:space="preserve">
+    <value>Repack a directory into the container format recorded by its metadata, or synthesize a super image.</value>
+  </data>
+  <data name="Node_Patch_MissingRelativePath" xml:space="preserve">
+    <value>A workspace file operation needs a relative path.</value>
+  </data>
+  <data name="Node_Desc_Device_Erase" xml:space="preserve">
+    <value>Erase a partition on the connected device; a run needs confirmation.</value>
+  </data>
+  <data name="Node_Device_Erase" xml:space="preserve">
+    <value>Device Erase</value>
+  </data>
+  <data name="Node_Desc_Device_Source" xml:space="preserve">
+    <value>Pick the target device by selection or by matching rule.</value>
+  </data>
+  <data name="Node_Container_Inspect" xml:space="preserve">
+    <value>Inspect Container</value>
+  </data>
+  <data name="Node_Desc_Container_Inspect" xml:space="preserve">
+    <value>Read a container or image structure without writing anything.</value>
+  </data>
+  <data name="Node_Device_Source" xml:space="preserve">
+    <value>Device Source</value>
+  </data>
+  <data name="Node_Device_Cmd" xml:space="preserve">
+    <value>Device Command</value>
+  </data>
+  <data name="Node_Desc_Device_Exec" xml:space="preserve">
+    <value>Back up an EDL partition, repair the GPT, provision UFS, or discard a pending UFS configuration.</value>
+  </data>
+  <data name="Node_Device_Exec" xml:space="preserve">
+    <value>Device Maintenance</value>
+  </data>
+  <data name="Node_Desc_Device_Cmd" xml:space="preserve">
+    <value>Run a shell command, a Fastboot query or an HDC package action, or drive the MediaTek maintenance agent.</value>
+  </data>
+  <data name="Node_Resource_Asset" xml:space="preserve">
+    <value>Package Asset</value>
+  </data>
+  <data name="Node_Patch_ConfigFormatUndetected" xml:space="preserve">
+    <value>The configuration format could not be detected. Set Format explicitly.</value>
+  </data>
+  <data name="Node_Patch_ConfigFormatHint" xml:space="preserve">
+    <value>The format is detected from the content; set it explicitly when detection fails.</value>
+  </data>
+  <data name="Node_Desc_Resource_Asset" xml:space="preserve">
+    <value>Resolve, read or decode one package asset by its identifier.</value>
+  </data>
+<data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
     <value>Writes a firmware image to the selected device partition.</value>
   </data>
   <data name="Node_Desc_Device_Partition_Read" xml:space="preserve">
@@ -2199,14 +2229,8 @@
   <data name="Node_Desc_Data_Record_Collect" xml:space="preserve">
     <value>Gathers named values into one record and reports the field count.</value>
   </data>
-  <data name="Node_Desc_Data_List_FromDirectory" xml:space="preserve">
-    <value>Lists files in a directory with an optional pattern.</value>
-  </data>
   <data name="Node_Desc_Device_Match_Select" xml:space="preserve">
     <value>Selects a connected device matching the given serial or protocol.</value>
-  </data>
-  <data name="Node_Data_List_FromDirectory" xml:space="preserve">
-    <value>List directory files</value>
   </data>
   <data name="Node_Device_Match_Select" xml:space="preserve">
     <value>Select matching device</value>
@@ -2234,5 +2258,20 @@
   </data>
   <data name="Node_Desc_Device_Command" xml:space="preserve">
     <value>Runs shell, variable-query, install or uninstall operations on a matching device endpoint.</value>
+  </data>
+  <data name="Node_Data_Bytes_Transform" xml:space="preserve">
+    <value>Byte Transform</value>
+  </data>
+  <data name="Node_Data_Cipher" xml:space="preserve">
+    <value>Cipher</value>
+  </data>
+  <data name="Node_Data_Codec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
+  <data name="Node_Data_List_Op" xml:space="preserve">
+    <value>List Operation</value>
+  </data>
+  <data name="Node_Flow_Execution" xml:space="preserve">
+    <value>Execution</value>
   </data>
 </root>

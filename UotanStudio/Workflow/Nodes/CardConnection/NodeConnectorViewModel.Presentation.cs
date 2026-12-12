@@ -2,10 +2,6 @@ namespace UotanStudio.Workflow.Nodes;
 
 public partial class NodeConnectorViewModel
 {
-    /// <summary>Whether this parameter is hidden until advanced options are requested.<para>该参数是否在请求高级选项前保持隐藏。</para></summary>
-    /// <value>The advanced-option flag.<para>高级选项标记。</para></value>
-    public bool IsAdvanced { get; set; }
-
     /// <summary>Whether this input configures an operation rather than carrying a resource.<para>该输入是配置操作而非承载资源。</para></summary>
     /// <value>The configuration-input flag.<para>配置型输入标记。</para></value>
     public bool IsConfiguration { get; set; }

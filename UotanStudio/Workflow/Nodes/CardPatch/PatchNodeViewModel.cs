@@ -52,7 +52,7 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
     /// </summary>
     private void ApplyAssetIdChoices()
     {
-        if (TypeKey is not "Resource.Asset.Read")
+        if (TypeKey is not "Resource.Asset")
         {
             return;
         }
@@ -77,18 +77,8 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
         token.ThrowIfCancellationRequested();
         switch (TypeKey)
         {
-            case "Image.Xattr.Set":
-            case "Image.Xattr.Delete":
-                await ExecuteImageXattrEditAsync(context).ConfigureAwait(false);
-                break;
-            case "Image.Xattr.Edit":
+            case "Image.Xattr":
                 await ExecuteImageXattrAsync(context).ConfigureAwait(false);
-                break;
-            case "Image.Xattr.Read":
-                var xattr = await GetRun(context).ReadImageXattrAsync(Text("Path"), Text("File System"), Text("Image Path"),
-                    Text("Attribute Name"), token).ConfigureAwait(false);
-                WriteOutput("Data", xattr ?? []);
-                WriteOutput("Exists", xattr is not null);
                 break;
             case "Image.File.ReadAttributes":
             case "Image.File.SetAttributes":
@@ -99,29 +89,8 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
             case "Image.Edit.Apply":
                 await ExecuteImageBatchAsync(context).ConfigureAwait(false);
                 break;
-            case "Image.Text.Stage":
-                WriteOutput("Changed", await GetRun(context).StageImageTextAsync(Text("Path"), Text("File System"),
-                    Text("Image Path"), Text("Text"), Text("Encoding"), Text("Expected Hash"),
-                    PositiveImageBytes("Image Capacity"), PositiveImageBytes("Extraction Budget"), token).ConfigureAwait(false));
-                break;
-            case "Image.Text.Read":
-                var imageText = await GetRun(context).ReadImageTextAsync(Text("Path"), Text("File System"), Text("Image Path"), token).ConfigureAwait(false);
-                WriteOutput("Text", imageText.Text);
-                WriteOutput("Encoding", imageText.Encoding);
-                WriteOutput("Hash", imageText.Sha256);
-                break;
-            case "Image.Text.Edit":
-                if (Text("Operation") == "Read")
-                {
-                    var readText = await GetRun(context).ReadImageTextAsync(Text("Path"), Text("File System"), Text("Image Path"), token).ConfigureAwait(false);
-                    WriteOutput("Text", readText.Text);
-                    WriteOutput("Encoding", readText.Encoding);
-                    WriteOutput("Hash", readText.Sha256);
-                    break;
-                }
-                WriteOutput("Changed", await GetRun(context).StageImageTextAsync(Text("Path"), Text("File System"),
-                    Text("Image Path"), Text("Text"), Text("Encoding"), Text("Expected Hash"),
-                    PositiveImageBytes("Image Capacity"), PositiveImageBytes("Extraction Budget"), token).ConfigureAwait(false));
+            case "Image.Text":
+                await ExecuteImageTextAsync(context).ConfigureAwait(false);
                 break;
             case "Config.Edit":
                 ExecuteConfigEdit(token);
@@ -148,8 +117,8 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
             case "Flow.Applicability.Gate":
                 ExecuteApplicabilityNode(context);
                 break;
+            case "Resource.Asset":
             case "Resource.Asset.ReadText":
-            case "Resource.Asset.Read":
             case "Workspace.Asset.Stage":
                 await ExecuteAssetNodeAsync(context).ConfigureAwait(false);
                 break;
@@ -168,7 +137,9 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
                 WriteOutput("Path", Path.GetFullPath(Text("Output Path")));
                 break;
             case "Binary.Search":
-                var binaryIsReplace = Text("Operation").Trim() == "Replace";
+                // "Search" and "Find" both select the read-only lookup; only "Replace" stages the rewritten content.
+                var binaryIsReplace = string.Equals(Text("Operation").Trim(), PatchCommonPorts.ReplaceOperation,
+                    StringComparison.OrdinalIgnoreCase);
                 var binaryOffsets = binaryIsReplace
                     ? await GetRun(context).StageBinaryAsync(Text("Path"), Text("Find"), Text("Find Mask"), Text("Replacement"), Text("Replace Mask"),
                         long.Parse(Text("Start Offset"), System.Globalization.CultureInfo.InvariantCulture),
@@ -279,7 +250,6 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
         AddInput(declaration.Title, declaration.PortType, declaration.InitialValue, declaration.Multiline,
             declaration.Directory, declaration.Choices?.ToArray(), declaration.HintResourceKey);
         var port = Input[^1];
-        port.IsAdvanced = declaration.Advanced;
         port.IsConfiguration = declaration.IsConfiguration;
         port.IsVisibleWhen = declaration.VisibleWhen
             ?? (declaration.Rule is { } rule ? rule.IsSatisfiedBy : null);

@@ -306,20 +306,34 @@ public sealed class DtboRepackTests : IDisposable
     }
 
     [Fact]
-    public async Task WorkflowNodes_UnpackThenPack_UsesDtboBackend()
+    public async Task ConsolidatedContainerNodes_UnpackThenClose_UsesDtboBackend()
     {
         CreateImage();
-        var unpack = FirmwareNodeViewModel.CreateUnpackNode();
-        unpack.Input.Single(p => p.Title == "Firmware Path").Data = Input;
         var context = new TestExecutionContext(Cancellation);
-        await unpack.ExecuteAsync(context);
-        var directory = Assert.IsType<string>(unpack.Output.Single(p => p.Title == "Output Dir").Data);
-        var pack = FirmwareNodeViewModel.CreatePackNode();
-        pack.Input.Single(p => p.Title == "Input Dir").Data = directory;
-        pack.Input.Single(p => p.Title == "Config").Data = Output;
-        await pack.ExecuteAsync(context);
-        Assert.Equal(Output, pack.Output.Single(p => p.Title == "Firmware").Data);
+        var open = ContainerOpenNodeViewModel.CreateOpenNode();
+        open.Input.Single(port => port.Title == "Source").Data = Input;
+        await open.ExecuteAsync(context);
+        var directory = Assert.IsType<string>(open.Output.Single(port => port.Title == "Output Dir").Data);
+        var close = ContainerCloseNodeViewModel.CreateCloseNode();
+        close.Input.Single(port => port.Title == "Input Dir").Data = directory;
+        close.Input.Single(port => port.Title == "Output Path").Data = Output;
+        await close.ExecuteAsync(context);
+        Assert.Equal(Output, close.Output.Single(port => port.Title == "Firmware").Data);
         Assert.Equal(File.ReadAllBytes(Input), File.ReadAllBytes(Output));
+    }
+
+    [Fact]
+    public async Task ConsolidatedInspectNode_ReadsDtboStructureWithoutWriting()
+    {
+        CreateImage();
+        var context = new TestExecutionContext(Cancellation);
+        var inspect = ContainerInspectNodeViewModel.CreateInspectNode();
+        inspect.Input.Single(port => port.Title == "Source").Data = Input;
+        await inspect.ExecuteAsync(context);
+        var format = Assert.IsType<string>(inspect.Output.Single(port => port.Title == "Format").Data);
+        Assert.False(string.IsNullOrWhiteSpace(format));
+        Assert.True(Convert.ToDouble(inspect.Output.Single(port => port.Title == "Size").Data) > 0d);
+        Assert.NotNull(inspect.Output.Single(port => port.Title == "Record").Data);
     }
 
     private sealed class TestExecutionContext(CancellationToken cancellationToken) : INodeExecutionContext, IUnifiedLog

@@ -30,25 +30,25 @@ public static class WorkflowTemplateCatalog
             ["image-repack"] =
             [
                 "Resource.Project.Image",
-                "Firmware.Container.Unpack",
-                "Firmware.Container.Pack",
+                "Container.Open",
+                "Container.Close",
                 "File.Artifact.Publish"
             ],
             ["boot-cmdline"] =
             [
                 "Resource.Project.Image",
-                "Firmware.Container.Unpack",
+                "Container.Open",
                 "Boot.CommandLine.Edit",
-                "Firmware.Container.Pack",
+                "Container.Close",
                 "Validation.Signature.Verify",
                 "File.Artifact.Publish"
             ],
             ["config-edit"] =
             [
                 "Resource.Project.Image",
-                "Firmware.Container.Unpack",
+                "Container.Open",
                 "Config.Edit",
-                "Firmware.Container.Pack",
+                "Container.Close",
                 "Validation.Data.Hash",
                 "File.Artifact.Publish"
             ],
@@ -71,7 +71,7 @@ public static class WorkflowTemplateCatalog
             [
                 "Network.File.Download",
                 "Validation.Data.Hash",
-                "Firmware.Container.Unpack",
+                "Container.Open",
                 "File.Artifact.Publish"
             ],
             ["wizard-boot-patch"] =
@@ -80,9 +80,9 @@ public static class WorkflowTemplateCatalog
                 "UI.Field.Create",
                 "UI.Dialog",
                 "Resource.Project.Image",
-                "Firmware.Container.Unpack",
+                "Container.Open",
                 "Config.Edit",
-                "Firmware.Container.Pack",
+                "Container.Close",
                 "Validation.Signature.Verify",
                 "UI.Result.Read"
             ]

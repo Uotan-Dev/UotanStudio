@@ -19,7 +19,50 @@ public static class DeviceProtocolNodeSpecs
         .. DeviceRkdlNodeViewModel.Specs,
         .. DeviceFileTransferNodeViewModel.Specs,
         .. DeviceShellNodeViewModel.Specs,
-        .. DeviceWaitNodeViewModel.Specs
+        .. DeviceWaitNodeViewModel.Specs,
+        .. DeviceConsolidatedNodeSpecs.All
+    ];
+
+    /// <summary>
+    /// Type keys absorbed by the consolidated device nodes. Their specs stay available to callers that still reason
+    /// about the original operations, but the catalog no longer registers them, so the toolbox shows one node per
+    /// decision instead of one node per protocol.
+    /// <para>已被收敛设备节点吸收的类型键。其规格仍可供仍按原操作推理的调用方使用，但目录不再注册它们，
+    /// 因此工具箱按每个决策提供一个节点，而不是按每个协议各提供一个。</para>
+    /// </summary>
+    internal static readonly HashSet<string> ConsolidatedTypeKeys =
+    [
+        "Device.Property.Read",
+        "Device.Table.Read",
+        "Device.Partition.Read",
+        "Device.File.Pull",
+        "Device.Hdc.Property",
+        "Device.Edl.ReadPartition",
+        "Device.Rkdl.ReadPartition",
+        "Device.Partition.Flash",
+        "Device.File.Push",
+        "Device.Edl.Flash",
+        "Device.Rkdl.Flash",
+        "Device.Power.Reboot",
+        "Device.Slot.Query",
+        "Device.Slot.Switch",
+        "Device.Wait.ForDevice",
+        "Device.Hdc.Disconnect",
+        "Device.Hdc.Remount",
+        "Device.Hdc.Forward",
+        "Device.Mtk.Wait",
+        "Device.Rkdl.Wait",
+        "Device.Target.Select",
+        "Device.Match.Select",
+        "Device.Partition.Erase",
+        "Device.Edl.Erase",
+        "Device.Shell",
+        "Device.Command",
+        "Device.Mtk.Operation",
+        "Device.Edl.Backup",
+        "Device.Edl.RepairGpt",
+        "Device.Edl.UfsProvision",
+        "Device.Edl.UfsReset"
     ];
 
     /// <summary>
@@ -29,5 +72,6 @@ public static class DeviceProtocolNodeSpecs
     /// <returns>The descriptors mirroring each spec's key, factory, capabilities and confirmation flag.
     /// <para>与各规格的类型键、工厂、能力与确认标志一致的描述符。</para></returns>
     public static IReadOnlyList<NodeDescriptor> CreateDescriptors() =>
-        [.. All.Select(static spec => spec.ToCatalogDescriptor())];
+        [.. All.Where(spec => !ConsolidatedTypeKeys.Contains(spec.TypeKey))
+            .Select(static spec => spec.ToCatalogDescriptor())];
 }

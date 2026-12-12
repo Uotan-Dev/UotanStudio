@@ -20,8 +20,6 @@ namespace UotanStudio.Workflow.Registry;
 /// <para>可选的本地化提示资源键。</para></param>
 /// <param name="Required">Whether preflight requires this input to carry a value.
 /// <para>执行前校验是否要求该输入有值。</para></param>
-/// <param name="Advanced">Whether the port stays hidden until advanced parameters are requested.
-/// <para>是否默认隐藏、仅在开启高级参数后显示。</para></param>
 /// <param name="IsConfiguration">Whether the port configures an operation rather than carrying a resource.
 /// <para>是否为配置操作而非资源承载端口。</para></param>
 /// <param name="VisibleWhen">Optional visibility predicate; when it returns false the port is hidden from the panel and canvas while persisted values remain intact.
@@ -37,7 +35,6 @@ public sealed record NodeInputDeclaration(
     IReadOnlyList<string>? Choices = null,
     string? HintResourceKey = null,
     bool Required = false,
-    bool Advanced = false,
     bool IsConfiguration = false,
     Func<FlowNodeViewModel, bool>? VisibleWhen = null,
     NodePortRule? Rule = null)

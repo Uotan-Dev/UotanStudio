@@ -51,16 +51,6 @@ public sealed partial class PatchNodeViewModel
             PositiveImageBytes("Image Capacity"), PositiveImageBytes("Extraction Budget"), context.CancellationToken);
     }
 
-    private async Task ExecuteImageXattrEditAsync(INodeExecutionContext context)
-    {
-        var check = Boolean("Check Old Value");
-        var edit = new FileSystemXattrEdit(Text("Image Path"), Text("Attribute Name"),
-            TypeKey == "Image.Xattr.Set" ? XattrHex("Hex Value") : null,
-            check, check && Boolean("Expected Exists") ? XattrHex("Expected Hex Value") : null);
-        WriteOutput("Changed", await GetRun(context).StageImageXattrAsync(Text("Path"), Text("File System"), edit,
-            PositiveImageBytes("Image Capacity"), PositiveImageBytes("Extraction Budget"), context.CancellationToken).ConfigureAwait(false));
-    }
-
     private byte[] XattrHex(string port)
     {
         var text = Text(port);

@@ -105,9 +105,6 @@
   <data name="Node_FocusSelection" xml:space="preserve">
     <value>聚焦选中节点</value>
   </data>
-  <data name="Node_CompactNodes" xml:space="preserve">
-    <value>紧凑端口显示</value>
-  </data>
   <data name="Node_ValidateGraph" xml:space="preserve">
     <value>校验工作流</value>
   </data>
@@ -219,12 +216,6 @@
   <data name="Node_ProjImg_Hint" xml:space="preserve">
     <value>输出所选工程镜像的绝对路径。</value>
   </data>
-  <data name="Node_Firmware_Container_Unpack" xml:space="preserve">
-    <value>解包固件</value>
-  </data>
-  <data name="Node_Firmware_Container_Pack" xml:space="preserve">
-    <value>打包固件</value>
-  </data>
   <data name="Node_Validation_Signature_Verify" xml:space="preserve">
     <value>断言 AVB VBMeta 签名有效</value>
   </data>
@@ -233,12 +224,6 @@
   </data>
   <data name="Node_Boot_CommandLine_Edit" xml:space="preserve">
     <value>编辑 boot 命令行</value>
-  </data>
-  <data name="Node_Image_Super_Pack" xml:space="preserve">
-    <value>合成 Super</value>
-  </data>
-  <data name="Node_Image_Super_Unpack" xml:space="preserve">
-    <value>解包 Super</value>
   </data>
   <data name="Node_Device_Target_Select" xml:space="preserve">
     <value>选择设备</value>
@@ -357,26 +342,8 @@
   <data name="Node_File_Bytes_Write" xml:space="preserve">
     <value>写出字节</value>
   </data>
-  <data name="Node_Data_List_FromText" xml:space="preserve">
-    <value>文本转列表</value>
-  </data>
-  <data name="Node_Data_List_ElementAt" xml:space="preserve">
-    <value>取列表元素</value>
-  </data>
-  <data name="Node_Data_List_Count" xml:space="preserve">
-    <value>列表计数</value>
-  </data>
-  <data name="Node_Data_List_Map" xml:space="preserve">
-    <value>列表映射</value>
-  </data>
   <data name="Node_Resource_Project_Image" xml:space="preserve">
     <value>工程镜像</value>
-  </data>
-  <data name="Node_Data_Cipher_Decrypt" xml:space="preserve">
-    <value>解密</value>
-  </data>
-  <data name="Node_Data_Compression_Decompress" xml:space="preserve">
-    <value>解压</value>
   </data>
   <data name="Node_Data_Value_Convert" xml:space="preserve">
     <value>格式转换</value>
@@ -387,21 +354,6 @@
   <data name="Node_Data_Value_Compare" xml:space="preserve">
     <value>比较</value>
   </data>
-  <data name="Node_Data_Bytes_Concat" xml:space="preserve">
-    <value>拼接</value>
-  </data>
-  <data name="Node_Data_Bytes_Slice" xml:space="preserve">
-    <value>切片</value>
-  </data>
-  <data name="Node_Data_Cipher_Encrypt" xml:space="preserve">
-    <value>加密</value>
-  </data>
-  <data name="Node_Data_Compression_Compress" xml:space="preserve">
-    <value>压缩</value>
-  </data>
-  <data name="Node_Data_Bytes_Swap" xml:space="preserve">
-    <value>字节序转换</value>
-  </data>
   <data name="Node_Network_File_Download" xml:space="preserve">
     <value>联网下载</value>
   </data>
@@ -411,14 +363,8 @@
   <data name="Node_Flow_Collection_Loop" xml:space="preserve">
     <value>循环</value>
   </data>
-  <data name="Node_Flow_Execution_Delay" xml:space="preserve">
-    <value>延迟</value>
-  </data>
   <data name="Node_Flow_Execution_Parallel" xml:space="preserve">
     <value>并行</value>
-  </data>
-  <data name="Node_Flow_Execution_Terminate" xml:space="preserve">
-    <value>终止</value>
   </data>
   <data name="Node_Feedback_Progress_Report" xml:space="preserve">
     <value>进度报告</value>
@@ -786,7 +732,7 @@
   <data name="Node_Conn_Values" xml:space="preserve">
     <value>值列表</value>
   </data>
-  <data name="Node_Image_Text_Edit" xml:space="preserve">
+  <data name="Node_Image_Text" xml:space="preserve">
     <value>镜像内文本</value>
   </data>
   <data name="Node_Image_File_Attributes" xml:space="preserve">
@@ -1992,9 +1938,6 @@
   <data name="Node_Family_Wait" xml:space="preserve">
     <value>设备等待</value>
   </data>
-  <data name="Node_AdvancedParameters" xml:space="preserve">
-    <value>显示高级参数</value>
-  </data>
   <data name="Node_Interaction_UnsupportedHost" xml:space="preserve">
     <value>此工作流需要支持用户交互的宿主，尚未执行任何操作。</value>
   </data>
@@ -2133,7 +2076,94 @@
   <data name="Node_UI_Progress" xml:space="preserve">
     <value>进度</value>
   </data>
-  <data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
+  <data name="Node_Input_File" xml:space="preserve">
+    <value>文件对象</value>
+  </data>
+  <data name="Node_Conn_DisplayName" xml:space="preserve">
+    <value>显示名</value>
+  </data>
+  <data name="Node_Conn_Size" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="Node_Drop_NoFiles" xml:space="preserve">
+    <value>拖入的内容中没有可以按文件对象打开的文件。</value>
+  </data>
+    <data name="Node_Container_Open" xml:space="preserve">
+    <value>打开容器</value>
+  </data>
+  <data name="Node_Container_Close" xml:space="preserve">
+    <value>关闭容器</value>
+  </data>
+  <data name="Node_Device_Read" xml:space="preserve">
+    <value>从设备读取</value>
+  </data>
+  <data name="Node_Desc_Device_Read" xml:space="preserve">
+    <value>从已连接设备读取属性、分区表、镜像或文件。</value>
+  </data>
+  <data name="Node_Device_Write" xml:space="preserve">
+    <value>写入设备</value>
+  </data>
+  <data name="Node_Desc_Device_Write" xml:space="preserve">
+    <value>向已连接设备刷写镜像或推送文件；运行前需要确认。</value>
+  </data>
+  <data name="Node_Device_Power" xml:space="preserve">
+    <value>设备电源与传输</value>
+  </data>
+  <data name="Node_Desc_Device_Power" xml:space="preserve">
+    <value>重启、管理 A/B 槽位、等待端点或管理 HDC 映射。</value>
+  </data>
+  <data name="Node_Desc_Container_Open" xml:space="preserve">
+    <value>把固件容器、super 镜像或归档解包到目录；格式自动探测。</value>
+  </data>
+  <data name="Node_Desc_Container_Close" xml:space="preserve">
+    <value>按元数据记录的格式把目录回打包为容器，或合成 super 镜像。</value>
+  </data>
+  <data name="Node_Patch_MissingRelativePath" xml:space="preserve">
+    <value>工作区文件操作需要填写相对路径。</value>
+  </data>
+  <data name="Node_Desc_Device_Erase" xml:space="preserve">
+    <value>擦除已连接设备上的分区；运行前需要确认。</value>
+  </data>
+  <data name="Node_Device_Erase" xml:space="preserve">
+    <value>设备擦除</value>
+  </data>
+  <data name="Node_Desc_Device_Source" xml:space="preserve">
+    <value>按选择或匹配规则确定目标设备。</value>
+  </data>
+  <data name="Node_Container_Inspect" xml:space="preserve">
+    <value>检查容器</value>
+  </data>
+  <data name="Node_Desc_Container_Inspect" xml:space="preserve">
+    <value>只读查看容器或镜像结构，不写出任何文件。</value>
+  </data>
+  <data name="Node_Device_Source" xml:space="preserve">
+    <value>设备来源</value>
+  </data>
+  <data name="Node_Device_Cmd" xml:space="preserve">
+    <value>设备命令</value>
+  </data>
+  <data name="Node_Desc_Device_Exec" xml:space="preserve">
+    <value>备份 EDL 分区、修复 GPT、配置 UFS，或丢弃待生效的 UFS 配置。</value>
+  </data>
+  <data name="Node_Device_Exec" xml:space="preserve">
+    <value>设备维护</value>
+  </data>
+  <data name="Node_Desc_Device_Cmd" xml:space="preserve">
+    <value>执行 shell 命令、Fastboot 查询或 HDC 包操作，或驱动联发科维护代理。</value>
+  </data>
+  <data name="Node_Resource_Asset" xml:space="preserve">
+    <value>包内资源</value>
+  </data>
+  <data name="Node_Patch_ConfigFormatUndetected" xml:space="preserve">
+    <value>无法探测配置格式，请显式指定 Format。</value>
+  </data>
+  <data name="Node_Patch_ConfigFormatHint" xml:space="preserve">
+    <value>格式由内容自动探测；探测失败时请显式指定。</value>
+  </data>
+  <data name="Node_Desc_Resource_Asset" xml:space="preserve">
+    <value>按标识解析、读取或解码一个包内资源。</value>
+  </data>
+<data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
     <value>将所选镜像刷入设备分区。</value>
   </data>
   <data name="Node_Desc_Device_Partition_Read" xml:space="preserve">
@@ -2199,14 +2229,8 @@
   <data name="Node_Desc_Data_Record_Collect" xml:space="preserve">
     <value>把多个命名值汇总为一条记录并输出字段数。</value>
   </data>
-  <data name="Node_Desc_Data_List_FromDirectory" xml:space="preserve">
-    <value>按可选模式列出目录中的文件。</value>
-  </data>
   <data name="Node_Desc_Device_Match_Select" xml:space="preserve">
     <value>按序列号或协议选择匹配的连接设备。</value>
-  </data>
-  <data name="Node_Data_List_FromDirectory" xml:space="preserve">
-    <value>列出目录文件</value>
   </data>
   <data name="Node_Device_Match_Select" xml:space="preserve">
     <value>选择匹配设备</value>
@@ -2234,5 +2258,20 @@
   </data>
   <data name="Node_Desc_Device_Command" xml:space="preserve">
     <value>在匹配的设备端点上执行 shell、变量查询、安装或卸载操作。</value>
+  </data>
+  <data name="Node_Data_Bytes_Transform" xml:space="preserve">
+    <value>字节变换</value>
+  </data>
+  <data name="Node_Data_Cipher" xml:space="preserve">
+    <value>加解密</value>
+  </data>
+  <data name="Node_Data_Codec" xml:space="preserve">
+    <value>编解码</value>
+  </data>
+  <data name="Node_Data_List_Op" xml:space="preserve">
+    <value>列表操作</value>
+  </data>
+  <data name="Node_Flow_Execution" xml:space="preserve">
+    <value>执行</value>
   </data>
 </root>

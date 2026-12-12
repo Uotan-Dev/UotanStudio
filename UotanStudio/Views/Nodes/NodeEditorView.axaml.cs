@@ -765,7 +765,7 @@ public partial class NodeEditorView : UserControl
         {
             _dropPreviewTypeKey = item.TypeKey;
             _dropPreviewNode = item.CreateNode();
-            _dropPreviewNode.RefreshCanvasInputs((DataContext as NodeEditorViewModel)?.CompactNodes == true);
+            _dropPreviewNode.RefreshCanvasInputs();
             NodeDropPreview.DataContext = _dropPreviewNode;
         }
 

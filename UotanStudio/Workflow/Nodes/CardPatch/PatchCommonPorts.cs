@@ -140,7 +140,6 @@ internal static class PatchCommonPorts
         => new("Encoding", NodePortType.Text, "utf8")
         {
             Choices = TextEncodings,
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, values)
         };
 
@@ -154,7 +153,6 @@ internal static class PatchCommonPorts
     internal static NodeInputDeclaration OperationExpectedHash(NodeInputDeclaration operation, params string[] values)
         => new("Expected Hash", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, values)
         };
 
@@ -168,7 +166,6 @@ internal static class PatchCommonPorts
     internal static NodeInputDeclaration OperationImageCapacity(NodeInputDeclaration operation, params string[] values)
         => new("Image Capacity", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
             HintResourceKey = "Node_Patch_ImageCapacityHint",
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, values)
         };
@@ -183,7 +180,6 @@ internal static class PatchCommonPorts
     internal static NodeInputDeclaration OperationExtractionBudget(NodeInputDeclaration operation, params string[] values)
         => new("Extraction Budget", NodePortType.Text, DefaultExtractionBudget)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, values)
         };
 
@@ -197,7 +193,6 @@ internal static class PatchCommonPorts
     internal static NodeInputDeclaration OperationAllowCreate(NodeInputDeclaration operation, params string[] values)
         => new("Allow Create", NodePortType.Boolean, false)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, values)
         };
 
@@ -211,7 +206,6 @@ internal static class PatchCommonPorts
     internal static NodeInputDeclaration OperationCheckOldValue(NodeInputDeclaration operation, params string[] values)
         => new("Check Old Value", NodePortType.Boolean, false)
         {
-            Advanced = true,
             VisibleWhen = NodePortVisibility.MayEqualAny(operation, values)
         };
 
@@ -230,7 +224,6 @@ internal static class PatchCommonPorts
         params string[] values)
         => new("Expected Old Value", NodePortType.Text, string.Empty)
         {
-            Advanced = true,
             VisibleWhen = node => NodePortVisibility.IsOn(guard)(node)
                 && NodePortVisibility.MayEqualAny(operation, values)(node)
         };
@@ -254,7 +247,6 @@ internal static class PatchCommonPorts
         params string[] values)
         => new(title, NodePortType.Text, initialValue)
         {
-            Advanced = true,
             VisibleWhen = node => NodePortVisibility.IsOn(guard)(node)
                 && NodePortVisibility.MayEqualAny(operation, values)(node)
         };

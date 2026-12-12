@@ -1,6 +1,7 @@
 using Avalonia;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;
+using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
@@ -21,6 +22,27 @@ public class FlowControlNodeViewModel : FlowNodeViewModel
     public FlowControlNodeViewModel(string title) : base(title, NodeCategory.Flow)
     {
     }
+
+    /// <summary>Operation selector of the consolidated execution node.<para>收敛执行节点的操作选择器。</para></summary>
+    private static readonly NodeInputDeclaration ExecutionOperation = new("Operation", NodePortType.Text, "Delay")
+    {
+        Choices = ["Delay", "Terminate"],
+        IsConfiguration = true
+    };
+
+    /// <summary>Delay duration, relevant only while the operation pauses the flow.
+    /// <para>延迟时长，仅在操作暂停流程时相关。</para></summary>
+    private static readonly NodeInputDeclaration ExecutionMilliseconds = new("Milliseconds", NodePortType.Number, 0d)
+    {
+        VisibleWhen = NodePortVisibility.MayEqualAny(ExecutionOperation, "Delay")
+    };
+
+    /// <summary>Termination reason, relevant only while the operation terminates the run.
+    /// <para>终止原因，仅在操作终止整次运行时相关。</para></summary>
+    private static readonly NodeInputDeclaration ExecutionReason = new("Reason", NodePortType.Text, string.Empty)
+    {
+        VisibleWhen = NodePortVisibility.MayEqualAny(ExecutionOperation, "Terminate")
+    };
 
     /// <inheritdoc />
     public override NodeFlowKind FlowKind => TypeKey switch
@@ -118,6 +140,37 @@ public class FlowControlNodeViewModel : FlowNodeViewModel
         return node;
     }
 
+
+    /// <summary>
+    /// Creates the consolidated execution node that pauses the flow or terminates the whole run, selected by the
+    /// operation port; the delay duration and the termination reason stay hidden unless their operation applies.
+    /// <para>创建收敛的执行节点：按操作端口暂停流程或终止整次运行；延迟时长与终止原因只在所属操作生效时可见。</para>
+    /// </summary>
+    /// <returns>The configured node.<para>配置完成的节点。</para></returns>
+    public static FlowControlNodeViewModel CreateExecutionNode()
+    {
+        var node = new FlowControlNodeViewModel("Execution")
+        {
+            Location = new Point(100, 100),
+            TypeKey = "Flow.Execution"
+        };
+        node.Input.Add(new NodeConnectorViewModel { Title = "Flow", PortType = NodePortType.Flow });
+        foreach (var declaration in new[] { ExecutionOperation, ExecutionMilliseconds, ExecutionReason })
+        {
+            node.Input.Add(new NodeConnectorViewModel
+            {
+                Title = declaration.Title,
+                PortType = declaration.PortType,
+                InitialValue = declaration.InitialValue,
+                Choices = declaration.Choices?.Select(value => new NodePortChoice(value)).ToArray() ?? [],
+                IsConfiguration = declaration.IsConfiguration,
+                IsVisibleWhen = declaration.VisibleWhen
+            });
+        }
+        node.Output.Add(new NodeConnectorViewModel { Title = "Flow", PortType = NodePortType.Flow });
+        return node;
+    }
+
     /// <summary>
     /// Executes the flow-control node according to its type key.
     /// <para>按节点类型键执行对应的流程控制节点。</para>
@@ -142,6 +195,8 @@ public class FlowControlNodeViewModel : FlowNodeViewModel
                 break;
             case "Flow.Execution.Delay":
                 return ExecuteDelayAsync(context);
+            case "Flow.Execution":
+                return ExecuteExecutionAsync(context);
             case "Flow.Execution.Parallel":
                 context.Log.Write(LogLevel.Info, Title, "Parallel branches dispatched.  分支并行分派。");
                 break;
@@ -171,6 +226,18 @@ public class FlowControlNodeViewModel : FlowNodeViewModel
     {
         var count = NodeDataUtil.ToInt(ReadInput("Count"), 0);
         context.Log.Write(LogLevel.Info, Title, $"Loop iterations planned: {count}.  计划循环 {count} 次。");
+    }
+
+    private Task ExecuteExecutionAsync(INodeExecutionContext context)
+    {
+        var operation = Convert.ToString(ReadInput("Operation"), System.Globalization.CultureInfo.InvariantCulture)?.Trim();
+        if (string.Equals(operation, "Terminate", StringComparison.OrdinalIgnoreCase))
+        {
+            var declared = Convert.ToString(ReadInput("Reason"), System.Globalization.CultureInfo.InvariantCulture);
+            context.Log.Write(LogLevel.Warn, Title, "Terminate requested.  请求终止工作流。");
+            throw new WorkflowTerminatedException(declared);
+        }
+        return ExecuteDelayAsync(context);
     }
 
     private async Task ExecuteDelayAsync(INodeExecutionContext context)

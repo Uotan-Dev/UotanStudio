@@ -33,7 +33,7 @@ public class RecordCollectNodeViewModel : FlowNodeViewModel
         };
         node.Input.Add(new NodeConnectorViewModel { Title = "First", PortType = NodePortType.Any });
         node.Input.Add(new NodeConnectorViewModel { Title = "Second", PortType = NodePortType.Any });
-        node.Input.Add(new NodeConnectorViewModel { Title = "Third", PortType = NodePortType.Any, IsAdvanced = true });
+        node.Input.Add(new NodeConnectorViewModel { Title = "Third", PortType = NodePortType.Any });
         node.Output.Add(new NodeConnectorViewModel { Title = "Record", PortType = NodePortType.Record });
         node.Output.Add(new NodeConnectorViewModel { Title = "Count", PortType = NodePortType.Number });
         return node;

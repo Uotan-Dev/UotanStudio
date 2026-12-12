@@ -84,14 +84,31 @@ public class DecompressNodeViewModel : FlowNodeViewModel
 
     private void ExecuteDecompress(INodeExecutionContext context)
     {
-        var data = NodeDataUtil.ToBytes(ReadInput("Data"), context.CancellationToken);
+        var algorithm = (Convert.ToString(ReadInput("Algorithm"), CultureInfo.InvariantCulture) ?? "gzip").Trim().ToLowerInvariant();
+        var format = ExtendedDataNodeViewModel.ResolveCompressionFormat(algorithm);
+        var source = ReadInput("Data");
+
+        if (StreamOutputPump.ShouldStream(source))
+        {
+            var staged = StreamOutputPump.Publish(context, "decompress", (target, token) =>
+            {
+                using var input = NodeDataUtil.OpenRead(source)
+                    ?? throw new InvalidDataException("No compressed data was provided.");
+                using var pipe = CompressionService.CreateDecompressionStream(input, format);
+                NodeDataUtil.CopyChunked(pipe, target, token, NodeDataUtil.MaxStagedBytes);
+            });
+            WriteOutput("Data", staged);
+            context.Log.Write(LogLevel.Info, Title,
+                $"Decompressed a streamed payload into {staged.Length} bytes ({algorithm}).  已流式解压。");
+            return;
+        }
+
+        var data = NodeDataUtil.ToBytes(source, context.CancellationToken);
         if (data == null || data.Length == 0)
         {
             throw new InvalidDataException("No compressed data was provided.");
         }
 
-        var algorithm = (Convert.ToString(ReadInput("Algorithm"), CultureInfo.InvariantCulture) ?? "gzip").Trim().ToLowerInvariant();
-        var format = ExtendedDataNodeViewModel.ResolveCompressionFormat(algorithm);
         var decompressed = DecompressWith(data, mode => CompressionService.CreateDecompressionStream(mode, format), context.CancellationToken);
         WriteOutput("Data", decompressed);
         context.Log.Write(LogLevel.Info, Title, $"Decompressed {data.Length} -> {decompressed.Length} bytes ({algorithm}).  已解压。");
@@ -100,22 +117,9 @@ public class DecompressNodeViewModel : FlowNodeViewModel
     private static byte[] DecompressWith(byte[] data, Func<Stream, Stream> factory, CancellationToken cancellationToken)
     {
         using var input = new MemoryStream(data);
-        using var output = new MemoryStream();
-        using (var stream = factory(input))
-        {
-            var buffer = new byte[64 * 1024];
-            int read;
-            while ((read = stream.Read(buffer)) != 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (output.Length + read > NodeDataUtil.MaxInMemoryBytes)
-                {
-                    throw new InvalidDataException("The decompressed data exceeds the in-memory node limit.");
-                }
-                output.Write(buffer, 0, read);
-            }
-        }
-
-        return output.ToArray();
+        using var stream = factory(input);
+        return NodeDataUtil.CopyToMemory(stream,
+            "The decompressed data exceeds the in-memory node limit. Use a file artifact for large payloads.",
+            cancellationToken);
     }
 }
