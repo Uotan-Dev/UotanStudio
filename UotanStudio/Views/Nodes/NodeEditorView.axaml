@@ -227,9 +227,6 @@
         <Style Selector="nodify|NodeOutput:connected">
             <Setter Property="BorderBrush" Value="{DynamicResource NodePortConnectedBrush}" />
         </Style>
-        <Style Selector="nodify|LargeGridLine">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
         <!-- 全局预览小地图主题色 -->
         <Style Selector="nodify|NodifyEditorMinimap">
             <Setter Property="ViewportBorderBrush" Value="{DynamicResource SemiColorPrimary}" />
@@ -948,14 +945,6 @@
               DragDrop.DragOver="OnCanvasDragOver"
               DragDrop.DragLeave="OnCanvasDragLeave"
               DragDrop.Drop="OnCanvasDrop">
-            <controls:CanvasGrid x:Name="BackdropGrid"
-                                 Zoom="{Binding #Editor.Zoom}"
-                                 OffsetX="{Binding #Editor.OffsetX}"
-                                 OffsetY="{Binding #Editor.OffsetY}"
-                                 Spacing="20"
-                                 LineThickness="1"
-                                 LineBrush="{DynamicResource NodeGridLineBrush}"
-                                 IsHitTestVisible="False" />
             <nodify:NodifyEditor ItemsSource="{Binding Nodes}"
                                  ClipToBounds="True"
                                  IsEnabled="{Binding CanEditGraph}"
@@ -969,6 +958,24 @@
                                  HorizontalAlignment="Stretch"
                                  VerticalAlignment="Stretch"
                                  x:Name="Editor">
+
+                <!-- 画布背景网格必须画在编辑器模板的网格槽位：该槽位位于编辑器的不透明底色之上、节点与连线之下。
+                     直接作为编辑器的兄弟控件时会被底色完全遮住，这也是此前网格不显示的原因。 -->
+                <!-- The backdrop grid fills the editor's grid-line slot: it paints above the editor's opaque background
+                     and below the nodes and connections. As a sibling behind the editor it was always hidden. -->
+                <nodify:NodifyEditor.GridLineTemplate>
+                    <DataTemplate>
+                        <controls:CanvasGrid Width="{Binding $parent[nodify:NodifyEditor].Bounds.Width}"
+                                             Height="{Binding $parent[nodify:NodifyEditor].Bounds.Height}"
+                                             Zoom="{Binding $parent[nodify:NodifyEditor].Zoom}"
+                                             OffsetX="{Binding $parent[nodify:NodifyEditor].OffsetX}"
+                                             OffsetY="{Binding $parent[nodify:NodifyEditor].OffsetY}"
+                                             Spacing="20"
+                                             LineThickness="1"
+                                             LineBrush="{DynamicResource NodeGridLineBrush}"
+                                             IsHitTestVisible="False" />
+                    </DataTemplate>
+                </nodify:NodifyEditor.GridLineTemplate>
 
                 <!-- 节点模板 -->
                 <nodify:NodifyEditor.ItemTemplate>

@@ -5,19 +5,23 @@ using Avalonia.Media;
 namespace UotanStudio.Views.Controls;
 
 /// <summary>
-/// Draws the node canvas background grid in screen space from the canvas pan offset and zoom.
-/// <para>按画布平移与缩放，在屏幕坐标中绘制节点画布背景网格。</para>
+/// Draws the node canvas background grid in canvas units inside the editor's grid-line slot.
+/// <para>在编辑器的网格槽位内，按画布单位绘制节点画布背景网格。</para>
 /// </summary>
 /// <remarks>
 /// <para>
-/// NodifyM's own grid line only repaints when <c>OffsetX</c>/<c>OffsetY</c> change: the class handlers that
-/// invalidate it are attached in <c>OnInitialized</c> and disposed in <c>OnUnloaded</c>, so after the page is
-/// detached and re-attached by the dock the grid keeps its last rendering, and a pure zoom change never
-/// invalidates it because <c>Zoom</c> has no handler at all. This control owns both inputs and repaints on either.
+/// NodifyM fills the whole editor template with an opaque canvas background, so a grid placed beside the editor is
+/// always hidden; the editor's <c>GridLineTemplate</c> is the only backdrop that paints above that fill and below the
+/// nodes and connections. That slot also sits inside the editor's zoom transform, so this control draws in canvas
+/// units and lets the editor scale it, which keeps the grid aligned with the nodes at every zoom level. NodifyM's own
+/// grid line only repaints when its <c>OffsetX</c>/<c>OffsetY</c> change and never on zoom; every input here is
+/// registered with <c>AffectsRender</c>, so pan and zoom both repaint it.
 /// </para>
 /// <para>
-/// NodifyM 自带的网格线只在 OffsetX/OffsetY 变化时刷新：失效回调在 OnInitialized 挂接、在 OnUnloaded 释放，
-/// 页面被停靠容器摘下再挂回后网格就停在上一次的画面，而纯缩放因 Zoom 没有回调从不触发刷新。本控件自行持有这两个输入并在任一变化时重绘。
+/// NodifyM 用不透明的画布底色铺满整个编辑器模板，因此放在编辑器旁边的网格总会被遮住；编辑器的
+/// <c>GridLineTemplate</c> 是唯一既能画在底色之上、又位于节点与连线之下的背景槽位。该槽位同时处在编辑器的缩放变换内，
+/// 所以本控件按画布单位绘制、由编辑器负责缩放，使网格在任何缩放级别都与节点对齐。NodifyM 自带的网格线只在
+/// OffsetX/OffsetY 变化时刷新、缩放时从不刷新；这里每个输入都登记到 AffectsRender，平移与缩放都会重绘。
 /// </para>
 /// </remarks>
 internal sealed class CanvasGrid : Control
@@ -127,8 +131,9 @@ internal sealed class CanvasGrid : Control
             return;
         }
 
-        var step = spacing * zoom;
-        if (step < 2)
+        // The editor scales this control by the zoom factor, so check the on-screen spacing before drawing.
+        // 编辑器会按缩放比例缩放本控件，因此先检查屏幕上的线间距。
+        if (spacing * zoom < 2)
         {
             return;
         }
@@ -153,35 +158,35 @@ internal sealed class CanvasGrid : Control
             offsetY = 0;
         }
 
-        var pen = new Pen(brush, Math.Max(LineThickness, 0.5));
+        // Convert the screen-pixel thickness back to canvas units so the editor's zoom keeps lines one pixel wide.
+        // 把屏幕像素粗细换算回画布单位，使编辑器缩放后线条仍是 1 像素宽。
+        var pen = new Pen(brush, Math.Max(LineThickness, 0.5) / zoom);
 
-        var panX = offsetX * zoom;
-        var firstIndexX = (long)Math.Floor(-panX / step);
+        var firstIndexX = (long)Math.Floor(-offsetX / spacing);
         for (var k = firstIndexX; ; k++)
         {
-            var x = (k * step) + panX;
+            var x = (k * spacing) + offsetX;
             if (x > width)
             {
                 break;
             }
 
-            if (x >= -step)
+            if (x >= -spacing)
             {
                 context.DrawLine(pen, new Point(x, 0), new Point(x, height));
             }
         }
 
-        var panY = offsetY * zoom;
-        var firstIndexY = (long)Math.Floor(-panY / step);
+        var firstIndexY = (long)Math.Floor(-offsetY / spacing);
         for (var k = firstIndexY; ; k++)
         {
-            var y = (k * step) + panY;
+            var y = (k * spacing) + offsetY;
             if (y > height)
             {
                 break;
             }
 
-            if (y >= -step)
+            if (y >= -spacing)
             {
                 context.DrawLine(pen, new Point(0, y), new Point(width, y));
             }
