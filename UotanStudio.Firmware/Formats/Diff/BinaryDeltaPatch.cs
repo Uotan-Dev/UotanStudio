@@ -1,5 +1,4 @@
-using SharpCompress.Compressors;
-using SharpCompress.Compressors.BZip2;
+using UotanStudio.Compress.Processor.Bzip2;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 
@@ -168,7 +167,7 @@ internal static class BinaryDeltaPatch
         using var diff = CreateTemporaryStream();
         using var extra = CreateTemporaryStream();
         var commonLength = Math.Min(source.Length, target.Length);
-        using (var encoder = BZip2Stream.Create(control, CompressionMode.Compress, decompressConcatenated: false, leaveOpen: true))
+        using (var encoder = Bzip2Compressor.Instance.CreateCompressionStream(control))
         {
             Span<byte> tuple = stackalloc byte[24];
             WriteNumber(tuple[..8], commonLength);
@@ -182,7 +181,7 @@ internal static class BinaryDeltaPatch
         var newBuffer = System.Buffers.ArrayPool<byte>.Shared.Rent(oldBuffer.Length);
         try
         {
-            using (var encoder = BZip2Stream.Create(diff, CompressionMode.Compress, decompressConcatenated: false, leaveOpen: true))
+            using (var encoder = Bzip2Compressor.Instance.CreateCompressionStream(diff))
             {
                 var remaining = commonLength;
                 while (remaining > 0)
@@ -196,7 +195,7 @@ internal static class BinaryDeltaPatch
                     remaining -= count;
                 }
             }
-            using (var encoder = BZip2Stream.Create(extra, CompressionMode.Compress, decompressConcatenated: false, leaveOpen: true))
+            using (var encoder = Bzip2Compressor.Instance.CreateCompressionStream(extra))
                 CopyExactly(target, encoder, target.Length - commonLength, ct);
             Span<byte> header = stackalloc byte[32];
             "BSDIFF40"u8.CopyTo(header);
@@ -256,7 +255,7 @@ internal static class BinaryDeltaPatch
 
     private static Stream Decoder(Stream stream, byte codec) => codec switch
     {
-        1 => BZip2Stream.Create(stream, CompressionMode.Decompress, decompressConcatenated: false, leaveOpen: true),
+        1 => Bzip2Compressor.CreateStrictDecompressionStream(stream),
         2 => new StrictBrotliReadStream(stream),
         _ => throw new InvalidDataException($"Unsupported BSDF2 stream codec: {codec}")
     };
