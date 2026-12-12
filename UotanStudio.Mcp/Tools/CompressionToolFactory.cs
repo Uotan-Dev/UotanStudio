@@ -1,8 +1,10 @@
 using System.ComponentModel;
+
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Files;
+using UotanStudio.Compress.Application.Files;
+using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Mcp.Tools;
 
@@ -41,13 +43,14 @@ internal static class CompressionToolFactory
         McpServerTool.Create(
             ([Description("Input file path inside the sandbox.")] string inputPath,
              [Description("Output file path inside the sandbox.")] string outputPath,
-             [Description("Algorithm name, e.g. zstd, brotli, lz4, lz4legacy, lzma, xz, lzop, gzip, deflate, zlib.")] string algorithm,
+             [Description("Algorithm name, e.g. zstd, brotli, lz4, lz4legacy, lzma, xz, lzop, zopfli, gzip, deflate, zlib.")] string algorithm,
              [Description("Optional compression level; algorithm-specific meaning.")] int? level = null,
              [Description("Optional dictionary size (lzma/xz family).")] uint? dictionarySize = null,
+             [Description("Optional Zopfli iteration count; defaults to 15 and is ignored by other algorithms.")] int? zopfliIterations = null,
              IProgress<ProgressNotificationValue>? progress = null,
              CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
                 token => CompressionToolHandlers.Compress(sandbox, inputPath, outputPath, algorithm, level,
-                    dictionarySize, progress, token),
+                    dictionarySize, zopfliIterations, progress, token),
                 cancellationToken),
             new McpServerToolCreateOptions
             {
@@ -108,7 +111,9 @@ internal static class CompressionToolHandlers
     /// 内部问题。</para>
     /// </summary>
     /// <param name="format">Format reported to the client. <para>向客户端报告的格式。</para></param>
-    /// <returns><see langword="true"/> when an incremental encoder or decoder can be created for the format.
+    /// <returns><see langword="true"/> when an incremental encoder or decoder can be created for the format; Zopfli
+    /// reports <see langword="false"/> because its encoder examines the whole payload before emitting anything, even
+    /// though decoding still works incrementally through the gzip reader.
     /// <para>该格式可以创建增量编码器或解码器时为 <see langword="true"/>。</para></returns>
     private static bool SupportsIncrementalEntryPoint(CompressionFormat format) => format switch
     {
@@ -120,8 +125,7 @@ internal static class CompressionToolHandlers
             or CompressionFormat.Lz4
             or CompressionFormat.Bzip2
             or CompressionFormat.Xz
-            or CompressionFormat.Zstd
-            or CompressionFormat.Zopfli => true,
+            or CompressionFormat.Zstd => true,
         _ => false,
     };
 
@@ -142,7 +146,8 @@ internal static class CompressionToolHandlers
 
     public static async Task<ToolResult> Compress(
         PathSandbox sandbox, string inputPath, string outputPath, string algorithm, int? level,
-        uint? dictionarySize, IProgress<ProgressNotificationValue>? progress, CancellationToken cancellationToken)
+        uint? dictionarySize, int? zopfliIterations, IProgress<ProgressNotificationValue>? progress,
+        CancellationToken cancellationToken)
         => await Task.Run(() =>
         {
             var resolvedInput = sandbox.Resolve(inputPath, mustExist: true);
@@ -152,7 +157,7 @@ internal static class CompressionToolHandlers
                 return new ToolResult(false, $"Unknown compression algorithm: {algorithm}");
             }
 
-            var options = new CompressionOptions { Level = level, DictionarySize = dictionarySize };
+            var options = new CompressionOptions { Level = level, DictionarySize = dictionarySize, ZopfliIterations = zopfliIterations };
             CompressionFile.CompressFile(resolvedInput, resolvedOutput, format, options,
                 ToTupleProgress(progress), cancellationToken);
             var outputInfo = new FileInfo(resolvedOutput);

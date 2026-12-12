@@ -1,6 +1,7 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Lzop;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Lzop;
+using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 
 namespace UotanStudio.Firmware.Formats.BootImage.Components;
@@ -164,10 +165,10 @@ public static class BootCompressor
     }
 
     /// <summary>
-    /// Maps a <see cref="CompressionType"/> to the boot-family encodings this component may produce: gzip and
-    /// lz4_legacy only, mirroring the decompression side where <c>Zopfli</c> decodes through gzip and <c>Lz4Lg</c>
+    /// Maps a <see cref="CompressionType"/> to the boot-family encodings this component may produce: gzip, zopfli
+    /// and lz4_legacy, mirroring the decompression side where <c>Zopfli</c> decodes through gzip and <c>Lz4Lg</c>
     /// through the legacy frame.
-    /// <para>将 <see cref="CompressionType"/> 映射到本组件可产出的 boot 家族合法编码：仅 gzip 与 lz4_legacy，
+    /// <para>将 <see cref="CompressionType"/> 映射到本组件可产出的 boot 家族合法编码：gzip、zopfli 与 lz4_legacy，
     /// 与解压侧对应——<c>Zopfli</c> 按 gzip 解码、<c>Lz4Lg</c> 按传统帧解码。</para>
     /// </summary>
     /// <param name="type">Label to encode under. <para>要按其编码的标签。</para></param>
@@ -180,8 +181,10 @@ public static class BootCompressor
         switch (type)
         {
             case CompressionType.Gzip:
-            case CompressionType.Zopfli:
                 format = CompressionFormat.Gzip;
+                return true;
+            case CompressionType.Zopfli:
+                format = CompressionFormat.Zopfli;
                 return true;
             case CompressionType.Lz4Legacy:
             case CompressionType.Lz4Lg:
@@ -205,7 +208,7 @@ public static class BootCompressor
     /// <param name="format">Resolved container format. <para>已解析的容器格式。</para></param>
     /// <returns>The encoded bytes. <para>编码后的字节。</para></returns>
     private static byte[] CompressBootFamilyPayload(byte[] data, CompressionFormat format)
-        => data.Length == 0 && format == CompressionFormat.Gzip
+        => data.Length == 0 && format is CompressionFormat.Gzip or CompressionFormat.Zopfli
             ? []
             : CompressionService.Compress(data, format);
 

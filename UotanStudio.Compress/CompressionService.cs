@@ -1,15 +1,18 @@
-using UotanStudio.Compress.Contracts;
-using UotanStudio.Compress.Internal;
-using UotanStudio.Compress.Methods.Brotli;
-using UotanStudio.Compress.Methods.Bzip2;
-using UotanStudio.Compress.Methods.Deflate;
-using UotanStudio.Compress.Methods.Gzip;
-using UotanStudio.Compress.Methods.Lz4;
-using UotanStudio.Compress.Methods.Lzma;
-using UotanStudio.Compress.Methods.Lzop;
-using UotanStudio.Compress.Methods.Xz;
-using UotanStudio.Compress.Methods.Zlib;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Abstractions;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Brotli;
+using UotanStudio.Compress.Processor.Bzip2;
+using UotanStudio.Compress.Processor.Deflate;
+using UotanStudio.Compress.Processor.Gzip;
+using UotanStudio.Compress.Processor.Lz4;
+using UotanStudio.Compress.Processor.Lzma;
+using UotanStudio.Compress.Processor.Lzop;
+using UotanStudio.Compress.Processor.Xz;
+using UotanStudio.Compress.Processor.Zlib;
+using UotanStudio.Compress.Processor.Zopfli;
+using UotanStudio.Compress.Processor.Zstd;
+using UotanStudio.Compress.Shared.IO;
+using UotanStudio.Compress.Shared.Streams;
 
 namespace UotanStudio.Compress;
 
@@ -37,8 +40,8 @@ public static class CompressionService
     /// <para>压缩后的字节；<see cref="CompressionFormat.None"/> 按引用原样返回输入数组。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
     /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot compress, for example <see cref="CompressionFormat.Zopfli"/>.
-    /// <para><paramref name="format"/> 未知或不支持压缩，例如 <see cref="CompressionFormat.Zopfli"/>。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot compress.
+    /// <para><paramref name="format"/> 未知或不支持压缩。</para></exception>
     /// <exception cref="CompressionException">The codec failed while compressing; the failure is kept as <see cref="Exception.InnerException"/>.
     /// <para>编解码器压缩失败；原始异常保留在 <see cref="Exception.InnerException"/> 中。</para></exception>
     public static byte[] Compress(byte[] data, CompressionFormat format, CompressionOptions? options = null)
@@ -118,16 +121,16 @@ public static class CompressionService
     /// <para>定位在明文起始处的可读源流，读取到流末尾且不会被本调用关闭。</para></param>
     /// <param name="output">Writable destination for the encoded bytes; it is flushed and finalized by the codec but left open for the caller.
     /// <para>编码字节的写入目标；由编解码器刷新并写出结尾结构，但保持打开交由调用方处理。</para></param>
-    /// <param name="format">Target container. <see cref="CompressionFormat.None"/> copies the input verbatim; gzip, zlib, deflate, Brotli, bzip2 and LZ4 frame go through their streaming encoders, while XZ, LZMA, Zstandard, LZ4 legacy and LZOP use their dedicated block-frame writers; the XZ writer writes in place when the destination is readable and positioned at its end, and spools its payload to a temporary file otherwise.
-    /// <para>目标容器格式。<see cref="CompressionFormat.None"/> 原样复制输入；gzip、zlib、deflate、Brotli、bzip2 与 LZ4 帧走各自的流式编码器，而 XZ、LZMA、Zstandard、LZ4 传统格式与 LZOP 使用专用的块帧写出路径；XZ 写出器在目标可读且定位在末尾时就地写出，否则把载荷暂存到临时文件。</para></param>
+    /// <param name="format">Target container. <see cref="CompressionFormat.None"/> copies the input verbatim; gzip, zlib, deflate, Brotli, bzip2 and LZ4 frame go through their streaming encoders, while XZ, LZMA, Zstandard, LZ4 legacy and LZOP use their dedicated block-frame writers. The XZ writer delegates straight to the Lzma.Net container stream and keeps no temporary file of its own.
+    /// <para>目标容器格式。<see cref="CompressionFormat.None"/> 原样复制输入；gzip、zlib、deflate、Brotli、bzip2 与 LZ4 帧走各自的流式编码器，而 XZ、LZMA、Zstandard、LZ4 传统格式与 LZOP 使用专用的块帧写出路径。XZ 写出器直接委派给 Lzma.Net 的容器流，自身不保留任何临时文件。</para></param>
     /// <param name="options">Optional tuning; <see langword="null"/> keeps every codec default.
     /// <para>可选调优参数；为 <see langword="null"/> 时全部采用编解码器默认值。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is <see langword="null"/>.
     /// <para><paramref name="input"/> 或 <paramref name="output"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot compress.
     /// <para><paramref name="format"/> 未知或不支持压缩。</para></exception>
-    /// <exception cref="CompressionException">The format has no streaming or dedicated encoder, or the codec failed; the XZ path also reports temporary-file, in-place move and I/O failures this way.
-    /// <para>该格式没有流式或专用编码器，或编解码器失败；XZ 路径的临时文件、就地移动与 I/O 故障也以此异常上报。</para></exception>
+    /// <exception cref="CompressionException">The format has no streaming or dedicated encoder, or the codec failed.
+    /// <para>该格式没有流式或专用编码器，或编解码器失败。</para></exception>
     public static void Compress(Stream input, Stream output, CompressionFormat format, CompressionOptions? options = null)
     {
         if (input == null)
@@ -174,6 +177,9 @@ public static class CompressionService
             case CompressionFormat.Lzop:
                 LzopCompressor.Instance.Compress(input, output, options?.MaxDegreeOfParallelism);
                 return;
+            case CompressionFormat.Zopfli:
+                ZopfliCompressor.Instance.Compress(input, output, options);
+                return;
             case CompressionFormat.None:
                 break;
             case CompressionFormat.Gzip:
@@ -187,8 +193,6 @@ public static class CompressionService
             case CompressionFormat.Lz4:
                 break;
             case CompressionFormat.Bzip2:
-                break;
-            case CompressionFormat.Zopfli:
                 break;
             default:
                 throw new CompressionException(CompressErrorCodes.UnsupportedFormat, $"Streaming compression is not supported for format: {format}");
@@ -348,16 +352,16 @@ public static class CompressionService
     /// <para>定位在首字节处的可读数据；所有权归调用方，释放返回的流不会关闭它。</para></param>
     /// <param name="format">Container the payload is decoded with. An incremental reader exists for <see cref="CompressionFormat.None"/>, <see cref="CompressionFormat.Gzip"/>, <see cref="CompressionFormat.Zlib"/>, <see cref="CompressionFormat.Deflate"/>, <see cref="CompressionFormat.Brotli"/>, <see cref="CompressionFormat.Lz4"/>, <see cref="CompressionFormat.Bzip2"/>, <see cref="CompressionFormat.Xz"/>, <see cref="CompressionFormat.Zstd"/> and <see cref="CompressionFormat.Zopfli"/>, where <see cref="CompressionFormat.None"/> reads <paramref name="input"/> unchanged.
     /// <para>用于解码的容器格式。具备增量读取器的格式为 <see cref="CompressionFormat.None"/>、<see cref="CompressionFormat.Gzip"/>、<see cref="CompressionFormat.Zlib"/>、<see cref="CompressionFormat.Deflate"/>、<see cref="CompressionFormat.Brotli"/>、<see cref="CompressionFormat.Lz4"/>、<see cref="CompressionFormat.Bzip2"/>、<see cref="CompressionFormat.Xz"/>、<see cref="CompressionFormat.Zstd"/> 与 <see cref="CompressionFormat.Zopfli"/>，其中 <see cref="CompressionFormat.None"/> 原样读取 <paramref name="input"/>。</para></param>
-    /// <returns>A readable stream of decoded bytes that enforces no size limit; the caller stops or bounds its own reads. Use <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/> when one bounded copy describes the work instead.
-    /// <para>解码字节的可读流，不强制任何大小上限，需要限额时由调用方自行停止或界定读取。若一次带上限的拷贝即可描述该工作，请改用 <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/>。</para></returns>
+    /// <returns>A readable stream of decoded bytes that enforces no size limit; the caller stops or bounds its own reads. Use <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.Models.Definitions.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/> when one bounded copy describes the work instead.
+    /// <para>解码字节的可读流，不强制任何大小上限，需要限额时由调用方自行停止或界定读取。若一次带上限的拷贝即可描述该工作，请改用 <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.Models.Definitions.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/>。</para></returns>
     /// <remarks>The returned stream is the codec reader itself, so a malformed payload surfaces from the reader on the next read rather than from this call. Where the codec reader stops at the end of the first member or frame, a concatenated payload needs the copy entry, which walks every member.
     /// <para>返回的流就是编解码读取器本身，因此损坏的数据会在下一次读取时由读取器抛出，而不是在本调用抛出。读取器只覆盖首个成员或帧的格式，串联数据仍需会遍历全部成员的拷贝入口。</para></remarks>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> is <see langword="null"/>.
     /// <para><paramref name="input"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot decompress.
     /// <para><paramref name="format"/> 未知或不支持解压。</para></exception>
-    /// <exception cref="NotSupportedException"><paramref name="format"/> decodes through a push-style block loop rather than a lazy reader: LZMA, LZ4 legacy and LZOP. Their bytes are produced by <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/>, which already reads block by block under its own limit.
-    /// <para><paramref name="format"/> 通过推式块循环而非惰性读取器解码，即 LZMA、LZ4 传统格式与 LZOP。其字节请交由 <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/> 产出，该入口已按自带上限逐块读取。</para></exception>
+    /// <exception cref="NotSupportedException"><paramref name="format"/> decodes through a push-style block loop rather than a lazy reader: LZMA, LZ4 legacy and LZOP. Their bytes are produced by <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.Models.Definitions.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/>, which already reads block by block under its own limit.
+    /// <para><paramref name="format"/> 通过推式块循环而非惰性读取器解码，即 LZMA、LZ4 传统格式与 LZOP。其字节请交由 <see cref="M:UotanStudio.Compress.CompressionService.Decompress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.Models.Definitions.CompressionFormat,System.Int64,System.Threading.CancellationToken)"/> 产出，该入口已按自带上限逐块读取。</para></exception>
     /// <exception cref="CompressionException">The codec reader could not be constructed, for example because the container metadata read during construction is malformed; the original error is kept as <see cref="Exception.InnerException"/>.
     /// <para>无法构造解码读取器，例如构造期间读取的容器元数据非法；原始异常保留在 <see cref="Exception.InnerException"/> 中。</para></exception>
     /// <example>
@@ -408,18 +412,18 @@ public static class CompressionService
     /// <para>创建写入调用方目标流的增量编码器，本身不对编码字节施加大小上限。</para></summary>
     /// <param name="output">Writable destination for the encoded bytes starting at its current position; ownership stays with the caller, and disposing the returned stream leaves it open.
     /// <para>从其当前位置开始接收编码字节的可写目标流；所有权归调用方，释放返回的流不会关闭它。</para></param>
-    /// <param name="format">Target container. An incremental writer exists for <see cref="CompressionFormat.None"/>, <see cref="CompressionFormat.Gzip"/>, <see cref="CompressionFormat.Zlib"/>, <see cref="CompressionFormat.Deflate"/>, <see cref="CompressionFormat.Brotli"/>, <see cref="CompressionFormat.Lz4"/>, <see cref="CompressionFormat.Bzip2"/> and <see cref="CompressionFormat.Zstd"/>, where <see cref="CompressionFormat.None"/> writes the bytes it receives unchanged.
-    /// <para>目标容器格式。具备增量写出器的格式为 <see cref="CompressionFormat.None"/>、<see cref="CompressionFormat.Gzip"/>、<see cref="CompressionFormat.Zlib"/>、<see cref="CompressionFormat.Deflate"/>、<see cref="CompressionFormat.Brotli"/>、<see cref="CompressionFormat.Lz4"/>、<see cref="CompressionFormat.Bzip2"/> 与 <see cref="CompressionFormat.Zstd"/>，其中 <see cref="CompressionFormat.None"/> 原样写出收到的字节。</para></param>
+    /// <param name="format">Target container. An incremental writer exists for <see cref="CompressionFormat.None"/>, <see cref="CompressionFormat.Gzip"/>, <see cref="CompressionFormat.Zlib"/>, <see cref="CompressionFormat.Deflate"/>, <see cref="CompressionFormat.Brotli"/>, <see cref="CompressionFormat.Lz4"/>, <see cref="CompressionFormat.Bzip2"/> and <see cref="CompressionFormat.Zstd"/>, where <see cref="CompressionFormat.None"/> writes the bytes it receives unchanged. <see cref="CompressionFormat.Zopfli"/> has none: the encoder re-packs blocks across the whole payload and cannot emit a correct prefix.
+    /// <para>目标容器格式。具备增量写出器的格式为 <see cref="CompressionFormat.None"/>、<see cref="CompressionFormat.Gzip"/>、<see cref="CompressionFormat.Zlib"/>、<see cref="CompressionFormat.Deflate"/>、<see cref="CompressionFormat.Brotli"/>、<see cref="CompressionFormat.Lz4"/>、<see cref="CompressionFormat.Bzip2"/> 与 <see cref="CompressionFormat.Zstd"/>，其中 <see cref="CompressionFormat.None"/> 原样写出收到的字节。<see cref="CompressionFormat.Zopfli"/> 没有增量写出器：其编码器在整段载荷上重排块，无法产出正确的前缀。</para></param>
     /// <param name="options">Optional level tuning; <see langword="null"/> keeps every codec default. Chunking has no effect because one incremental stream is produced, and bzip2 ignores the level entirely because its block size is fixed.
     /// <para>可选的等级调优；为 <see langword="null"/> 时全部采用编解码器默认值。增量写出只生成单个流，因此并行分块不生效；bzip2 的块大小固定，其等级也被忽略。</para></param>
     /// <returns>A writable stream of the encoded container. Disposing it writes the codec trailer and flushes it into <paramref name="output"/>, so the caller must dispose the returned stream before consuming <paramref name="output"/>.
     /// <para>编码容器字节的可写流。释放它会写出编解码器尾部结构并刷入 <paramref name="output"/>，因此调用方必须先释放返回的流，再消费 <paramref name="output"/>。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="output"/> is <see langword="null"/>.
     /// <para><paramref name="output"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot compress, for example <see cref="CompressionFormat.Zopfli"/>.
-    /// <para><paramref name="format"/> 未知或不支持压缩，例如 <see cref="CompressionFormat.Zopfli"/>。</para></exception>
-    /// <exception cref="NotSupportedException"><paramref name="format"/> has no incremental writer because its container needs sizes known only after the whole payload: XZ, LZMA, LZ4 legacy and LZOP. Those bytes are produced by <see cref="M:UotanStudio.Compress.CompressionService.Compress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,UotanStudio.Compress.CompressionOptions)"/>, which writes in place, spools or blocks internally.
-    /// <para><paramref name="format"/> 没有增量写出器，因为其容器需要在整段载荷完成后才能确定的尺寸，即 XZ、LZMA、LZ4 传统格式与 LZOP。其字节请交由 <see cref="M:UotanStudio.Compress.CompressionService.Compress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.CompressionFormat,UotanStudio.Compress.CompressionOptions)"/> 产出，该入口内部已做就地写出、暂存或分块。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="format"/> is unknown or cannot compress.
+    /// <para><paramref name="format"/> 未知或不支持压缩。</para></exception>
+    /// <exception cref="NotSupportedException"><paramref name="format"/> has no incremental writer because its container needs sizes known only after the whole payload: XZ, LZMA, LZ4 legacy, LZOP and Zopfli. Those bytes are produced by <see cref="M:UotanStudio.Compress.CompressionService.Compress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.Models.Definitions.CompressionFormat,UotanStudio.Compress.Models.Definitions.CompressionOptions)"/>, which writes in place, spools or blocks internally.
+    /// <para><paramref name="format"/> 没有增量写出器，因为其容器需要在整段载荷完成后才能确定的尺寸，即 XZ、LZMA、LZ4 传统格式、LZOP 与 Zopfli。其字节请交由 <see cref="M:UotanStudio.Compress.CompressionService.Compress(System.IO.Stream,System.IO.Stream,UotanStudio.Compress.Models.Definitions.CompressionFormat,UotanStudio.Compress.Models.Definitions.CompressionOptions)"/> 产出，该入口内部已做就地写出、暂存或分块。</para></exception>
     /// <exception cref="CompressionException">The codec writer could not be constructed for <paramref name="output"/>, for example because the stream rejects writes; the original error is kept as <see cref="Exception.InnerException"/>.
     /// <para>无法基于 <paramref name="output"/> 构造编码写出器，例如该流拒绝写入；原始异常保留在 <see cref="Exception.InnerException"/> 中。</para></exception>
     /// <example>
@@ -447,6 +451,7 @@ public static class CompressionService
                 CompressionFormat.Brotli => BrotliCompressor.Instance.CreateCompressionStream(output, options),
                 CompressionFormat.Lz4 => Lz4Compressor.Instance.CreateCompressionStream(output, options),
                 CompressionFormat.Bzip2 => Bzip2Compressor.Instance.CreateCompressionStream(output),
+                CompressionFormat.Zopfli => throw new NotSupportedException("Zopfli has no incremental writer because it examines the whole payload before emitting anything."),
                 CompressionFormat.Zstd => ZstdCompressor.Instance.CreateCompressionStream(output, options),
                 _ => throw new NotSupportedException($"Streaming compression is not supported for format: {format}")
             };
@@ -501,11 +506,6 @@ public static class CompressionService
             return Lz4Compressor.Instance.CompressLegacy(data, options);
         }
 
-        if (format == CompressionFormat.Zopfli)
-        {
-            throw new NotSupportedException("Zopfli compression is not supported.");
-        }
-
         var method = CompressionMethods.Get(format) as IByteArrayCompressor;
         if (method is null)
         {
@@ -525,6 +525,11 @@ public static class CompressionService
         if (format == CompressionFormat.Lz4Legacy)
         {
             return Lz4Compressor.Instance.DecompressLegacy(data);
+        }
+
+        if (format == CompressionFormat.Zopfli)
+        {
+            return GzipCompressor.Instance.Decompress(data);
         }
 
         var method = CompressionMethods.Get(format) as IByteArrayDecompressor;

@@ -1,5 +1,7 @@
 using System.Text;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using Xunit;
 
 namespace UotanStudio.Tests.Compress;
