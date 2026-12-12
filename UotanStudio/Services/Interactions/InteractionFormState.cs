@@ -28,6 +28,10 @@ public sealed class InteractionFormState
                     throw new InvalidDataException("A form condition references a missing field.");
                 }
             }
+            if (element.Kind == InteractionElementKind.Items && !IsSourceListField(element.Label))
+            {
+                throw new InvalidDataException("A repeating container must name an existing multi-choice field as its source.");
+            }
         }
     }
 
@@ -45,6 +49,9 @@ public sealed class InteractionFormState
         _values[id] = value;
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private bool IsSourceListField(string id) => _elements.TryGetValue(id, out var element)
+        && element.Kind == InteractionElementKind.MultiChoiceField;
 
     public bool IsVisible(InteractionElement element) => Matches(element.VisibleWhen) && ParentAllows(element, false);
     public bool IsEnabled(InteractionElement element) => IsVisible(element) && Matches(element.EnabledWhen) && ParentAllows(element, true);
@@ -87,7 +94,8 @@ public sealed class InteractionFormState
             throw new InvalidDataException("The form exceeds its limits or contains duplicate element IDs.");
         }
         _imageBytes += element.ImageData?.Length ?? 0;
-        var container = element.Kind is InteractionElementKind.Row or InteractionElementKind.Column or InteractionElementKind.Group or InteractionElementKind.Pages;
+        var container = element.Kind is InteractionElementKind.Row or InteractionElementKind.Column or InteractionElementKind.Group
+            or InteractionElementKind.Pages or InteractionElementKind.Items;
         if (!Enum.IsDefined(element.Kind) || element.MaxLength is < 1 or > 1_048_576 || element.Options.Length > 1000 || element.Options.Any(option => option.Length > 4096)
             || element.Options.Distinct(StringComparer.Ordinal).Count() != element.Options.Length
             || element.Label.Length > 16_384 || element.Description.Length > 65_536 || element.Minimum > element.Maximum

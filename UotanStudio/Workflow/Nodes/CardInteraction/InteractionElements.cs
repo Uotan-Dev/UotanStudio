@@ -95,6 +95,8 @@ internal static class InteractionElements
                 Execute = ExecuteContentAsync
             },
             ["UI.Field.Create"] = Field(),
+            ["UI.Field.Collect"] = Collect(),
+            ["UI.Items.Create"] = Items(),
             ["UI.Layout.Create"] = Layout(),
             ["UI.Condition.Equals"] = new()
             {
@@ -170,9 +172,9 @@ internal static class InteractionElements
 
     internal static IReadOnlyList<string> TypeKeys { get; } =
     [
-        "UI.Content.Create", "UI.Field.Create", "UI.Layout.Create",
-        "UI.Condition.Equals", "UI.Form.Create", "UI.Dialog", "UI.Result.Read",
-        "UI.Notification.Show", "UI.Progress"
+        "UI.Content.Create", "UI.Field.Create", "UI.Field.Collect", "UI.Items.Create",
+        "UI.Layout.Create", "UI.Condition.Equals", "UI.Form.Create", "UI.Dialog",
+        "UI.Result.Read", "UI.Notification.Show", "UI.Progress"
     ];
 
     internal static bool TryGetDescriptor(string typeKey, out InteractionElementDescriptor descriptor)
@@ -208,11 +210,11 @@ internal static class InteractionElements
         DeclarePorts = node =>
         {
             node.In(Kind);
-            node.In(new NodeInputDeclaration("Field ID", NodePortType.Text, Guid.NewGuid().ToString("N")) { IsConfiguration = true, Advanced = true });
+            node.In(new NodeInputDeclaration("Field ID", NodePortType.Text, Guid.NewGuid().ToString("N")) { IsConfiguration = true });
             node.In(new NodeInputDeclaration("Label", NodePortType.Text, string.Empty));
-            node.In(new NodeInputDeclaration("Description", NodePortType.Text, string.Empty) { Advanced = true });
+            node.In(new NodeInputDeclaration("Description", NodePortType.Text, string.Empty) { });
             node.In(new NodeInputDeclaration("Required", NodePortType.Boolean, false));
-            node.In(new NodeInputDeclaration("Max Length", NodePortType.Number, 4096d) { Advanced = true });
+            node.In(new NodeInputDeclaration("Max Length", NodePortType.Number, 4096d) { });
             node.In(new NodeInputDeclaration("Default", NodePortType.Text, string.Empty));
             node.In(new NodeInputDeclaration("Options", NodePortType.Text, string.Empty)
             {
@@ -221,18 +223,16 @@ internal static class InteractionElements
             });
             node.In(new NodeInputDeclaration("Minimum", NodePortType.Text, string.Empty)
             {
-                Advanced = true,
                 VisibleWhen = NodePortVisibility.MayEqualAny(Kind, "NumberField")
             });
             node.In(new NodeInputDeclaration("Maximum", NodePortType.Text, string.Empty)
             {
-                Advanced = true,
                 VisibleWhen = NodePortVisibility.MayEqualAny(Kind, "NumberField")
             });
-            node.In(new NodeInputDeclaration("Sensitive", NodePortType.Boolean, false) { Advanced = true });
-            node.In(new NodeInputDeclaration("Visible When", NodePortType.Record) { Advanced = true });
-            node.In(new NodeInputDeclaration("Enabled When", NodePortType.Record) { Advanced = true });
-            node.In(new NodeInputDeclaration("Required When", NodePortType.Record) { Advanced = true });
+            node.In(new NodeInputDeclaration("Sensitive", NodePortType.Boolean, false) { });
+            node.In(new NodeInputDeclaration("Visible When", NodePortType.Record) { });
+            node.In(new NodeInputDeclaration("Enabled When", NodePortType.Record) { });
+            node.In(new NodeInputDeclaration("Required When", NodePortType.Record) { });
             node.Out(new NodeOutputDeclaration("Component", NodePortType.UiComponent));
 
             var kindPort = node.Input.Single(port => port.Title == "Kind");
@@ -257,6 +257,30 @@ internal static class InteractionElements
             };
         },
         Execute = ExecuteFieldAsync
+    };
+
+    private static InteractionElementDescriptor Collect() => new()
+    {
+        TypeKey = "UI.Field.Collect",
+        DeclarePorts = node =>
+        {
+            node.In(new NodeInputDeclaration("Template", NodePortType.UiComponent) { Required = true });
+            node.In(new NodeInputDeclaration("Duplicate", NodePortType.Number, 1d));
+            node.Out(new NodeOutputDeclaration("Component", NodePortType.UiComponent));
+        },
+        Execute = ExecuteCollectAsync
+    };
+
+    private static InteractionElementDescriptor Items() => new()
+    {
+        TypeKey = "UI.Items.Create",
+        DeclarePorts = node =>
+        {
+            node.In(new NodeInputDeclaration("Source Field", NodePortType.Text, string.Empty) { Required = true });
+            node.In(new NodeInputDeclaration("Content", NodePortType.UiComponent) { Required = true });
+            node.Out(new NodeOutputDeclaration("Component", NodePortType.UiComponent));
+        },
+        Execute = ExecuteItemsAsync
     };
 
     private static InteractionElementDescriptor Layout() => new()
@@ -296,7 +320,7 @@ internal static class InteractionElements
                 Multiline = true,
                 VisibleWhen = NodePortVisibility.MayEqualAny(DialogMode, "Confirm")
             });
-            node.In(new NodeInputDeclaration("Timeout Seconds", NodePortType.Number, 0d) { Advanced = true });
+            node.In(new NodeInputDeclaration("Timeout Seconds", NodePortType.Number, 0d) { });
             node.Out(new NodeOutputDeclaration("Submitted", NodePortType.Flow));
             node.Out(new NodeOutputDeclaration("Cancelled", NodePortType.Flow));
             node.Out(new NodeOutputDeclaration("TimedOut", NodePortType.Flow));
@@ -347,6 +371,53 @@ internal static class InteractionElements
         });
         return Task.CompletedTask;
     }
+
+    private static Task ExecuteCollectAsync(InteractionNodeViewModel node, INodeExecutionContext context)
+    {
+        _ = context;
+        var template = node.ReadInput("Template") as InteractionElement
+            ?? throw new InvalidDataException("The collect node needs a template component.");
+        var duplicate = (int)Math.Clamp(Math.Truncate(Convert.ToDouble(node.ReadInput("Duplicate"), CultureInfo.InvariantCulture)), 1d, 256d);
+        List<InteractionElement> children = [];
+        for (var index = 0; index < duplicate; index++)
+        {
+            children.Add(index == 0 ? template : WithSuffix(template, index.ToString(CultureInfo.InvariantCulture)));
+        }
+        node.WriteOutput("Component", new InteractionElement
+        {
+            Id = node.InstanceId,
+            Kind = InteractionElementKind.Column,
+            Children = [.. children]
+        });
+        return Task.CompletedTask;
+    }
+
+    private static Task ExecuteItemsAsync(InteractionNodeViewModel node, INodeExecutionContext context)
+    {
+        _ = context;
+        var content = node.ReadInput("Content") as InteractionElement
+            ?? throw new InvalidDataException("The items node needs a content component.");
+        node.WriteOutput("Component", new InteractionElement
+        {
+            Id = node.InstanceId,
+            Kind = InteractionElementKind.Items,
+            Label = node.Text("Source Field"),
+            Children = [content]
+        });
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Clones an element tree while appending a stable occurrence suffix to every derived id.
+    /// <para>克隆元素树，并为每个派生 id 追加稳定的出现序号后缀。</para>
+    /// </summary>
+    /// <param name="element">The element to clone. <para>要克隆的元素。</para></param>
+    /// <param name="suffix">Occurrence suffix appended to ids. <para>追加到 id 的出现序号后缀。</para></param>
+    /// <returns>The cloned element with suffixed ids. <para>带后缀 id 的克隆元素。</para></returns>
+    private static InteractionElement WithSuffix(InteractionElement element, string suffix) => element with
+    {
+        Id = element.Id + "#" + suffix,
+        Children = [.. element.Children.Select(child => WithSuffix(child, suffix))]
+    };
 
     private static Task ExecuteLayoutAsync(InteractionNodeViewModel node, INodeExecutionContext context)
     {

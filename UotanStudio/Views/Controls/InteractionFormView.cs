@@ -144,6 +144,10 @@ public sealed class InteractionFormView : UserControl
                 ItemsSource = element.Children.Select(child => new TabItem { Header = child.Label, Content = Build(child) }).ToArray()
             };
         }
+        else if (element.Kind == InteractionElementKind.Items)
+        {
+            control = BuildItems(element);
+        }
         else
         {
             var panel = new StackPanel { Spacing = 12, Orientation = element.Kind == InteractionElementKind.Row ? Orientation.Horizontal : Orientation.Vertical };
@@ -155,6 +159,27 @@ public sealed class InteractionFormView : UserControl
         }
         _controls[element.Id] = control;
         return control;
+    }
+
+    /// <summary>Renders a repeating container: one child occurrence per entry of its source list field.
+    /// <para>渲染重复容器：按其来源列表字段的条目，为子元素各生成一次出现。</para>
+    /// </summary>
+    /// <param name="element">The <c>Items</c> container. <para><c>Items</c> 容器。</para></param>
+    /// <returns>The panel hosting every repeated occurrence. <para>承载全部重复出现的面板。</para></returns>
+    private Control BuildItems(InteractionElement element)
+    {
+        var entries = _state.GetValue(element.Label).Selection ?? [];
+        var panel = new StackPanel { Spacing = 12, Orientation = Orientation.Vertical };
+        for (var index = 0; index < entries.Length && index < 256; index++)
+        {
+            var suffix = index.ToString(CultureInfo.InvariantCulture);
+            panel.Children.Add(new TextBlock { Text = entries[index], FontWeight = FontWeight.SemiBold });
+            foreach (var child in element.Children)
+            {
+                panel.Children.Add(Build(child));
+            }
+        }
+        return panel;
     }
 
     private Control BuildField(InteractionElement field)

@@ -46,6 +46,13 @@ public enum InteractionElementKind
     Group,
     /// <summary>Tabbed container placing each child on its own page. <para>选项式容器，每个子元素独占一页。</para></summary>
     Pages,
+    /// <summary>
+    /// Repeating container that renders its child list once per entry of a sibling list field, suffixing each
+    /// repeated element's id with the entry index so submitted values stay distinct and stable.
+    /// <para>重复容器：对同级列表字段的每个条目各渲染一次子元素列表，并把每个被重复元素的 id 追加条目序号，
+    /// 使提交值互不覆盖且保持稳定。</para>
+    /// </summary>
+    Items,
 }
 
 /// <summary>

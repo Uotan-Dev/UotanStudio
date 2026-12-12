@@ -138,7 +138,6 @@ public sealed class InteractionNodeViewModel : FlowNodeViewModel
     {
         In(declaration.Title, declaration.PortType, declaration.InitialValue, declaration.Multiline, declaration.Choices?.ToArray(), declaration.Required);
         var port = Input[^1];
-        port.IsAdvanced = declaration.Advanced;
         port.IsConfiguration = declaration.IsConfiguration;
         port.IsVisibleWhen = declaration.VisibleWhen
             ?? (declaration.Rule is { } rule ? rule.IsSatisfiedBy : null);

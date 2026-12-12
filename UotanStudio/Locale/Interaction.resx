@@ -198,6 +198,12 @@
   <data name="Node_UI_Field_Create" xml:space="preserve">
     <value>Form Field</value>
   </data>
+  <data name="Node_UI_Field_Collect" xml:space="preserve">
+    <value>Repeat Fields</value>
+  </data>
+  <data name="Node_UI_Items_Create" xml:space="preserve">
+    <value>Repeating List</value>
+  </data>
   <data name="Node_UI_Layout_Create" xml:space="preserve">
     <value>Layout Container</value>
   </data>

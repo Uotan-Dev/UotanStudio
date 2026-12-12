@@ -198,6 +198,12 @@
   <data name="Node_UI_Field_Create" xml:space="preserve">
     <value>表单字段</value>
   </data>
+  <data name="Node_UI_Field_Collect" xml:space="preserve">
+    <value>重复字段</value>
+  </data>
+  <data name="Node_UI_Items_Create" xml:space="preserve">
+    <value>重复列表</value>
+  </data>
   <data name="Node_UI_Layout_Create" xml:space="preserve">
     <value>布局容器</value>
   </data>
