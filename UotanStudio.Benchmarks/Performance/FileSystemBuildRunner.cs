@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using UotanStudio.Benchmarks.Firmware;
 using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Core;
@@ -38,6 +39,9 @@ internal static class FileSystemBuildRunner
     private const int LargeFileMebibytes = 64;
     private const string CsvFileName = "fs-build.csv";
     private const string MachineFileName = "machine.txt";
+    private const string ManifestFileName = "manifest.json";
+    private const string ImageExtension = ".img";
+    private const string ManifestTsvSuffix = ".manifest.tsv";
 
     private static readonly DateTime PinnedTimeUtc = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime;
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -88,6 +92,13 @@ internal static class FileSystemBuildRunner
                 }
 
                 return corpus;
+            }
+
+            var emitDirectory = Value(args, "--emit-images");
+            if (emitDirectory is not null)
+            {
+                return EmitImages(selectedCases, corpora, emitDirectory, Value(args, "--emit-prefix"),
+                    workers[^1], Math.Max(1, ParseInt(Value(args, "--passes"), 1)), GetCorpus);
             }
 
             if (single is not null)
@@ -154,9 +165,13 @@ internal static class FileSystemBuildRunner
         }
     }
 
-    private sealed record BuildCase(string Name, Action<string, string> Build);
+    private sealed record BuildCase(string Name, string FileSystem, string Options, Action<string, string> Build);
 
     private sealed record Corpus(string Name, string Path, long PayloadBytes, int FileCount);
+
+    private sealed record ImageEntry(string Name, string Path, string FileSystem, string Mode, string Builder,
+        string Options, string ManifestTsv, double PayloadMib, int FileCount, long Bytes, string Sha256, int Passes,
+        bool Stable);
 
     private sealed record Sample(double WallMedianMs, double WallMinMs, double CpuMedianMs, long AllocatedBytes,
         int Gen2, long ImageBytes, string Sha256);
@@ -187,28 +202,62 @@ internal static class FileSystemBuildRunner
 
     private static IReadOnlyList<BuildCase> CreateCases() =>
     [
-        new("erofs-lz4", (source, output) => new ErofsBuilder().Build(source, output,
-            CreateErofsOptions(ErofsCompressionAlgorithm.Lz4, highCompression: false, level: 1))),
-        new("erofs-lz4-64k", (source, output) => new ErofsBuilder().Build(source, output,
-            CreateErofsOptions(ErofsCompressionAlgorithm.Lz4, highCompression: false, level: 1,
-                maxPclusterSize: 64 * 1024))),
-        new("erofs-lz4hc", (source, output) => new ErofsBuilder().Build(source, output,
-            CreateErofsOptions(ErofsCompressionAlgorithm.Lz4, highCompression: true, level: 9))),
-        new("erofs-zstd", (source, output) => new ErofsBuilder().Build(source, output,
-            CreateErofsOptions(ErofsCompressionAlgorithm.Zstd, highCompression: false, level: 3))),
-        new("erofs-lzma", (source, output) => new ErofsBuilder().Build(source, output,
-            CreateErofsOptions(ErofsCompressionAlgorithm.Lzma, highCompression: false, level: 1))),
-        new("erofs-plain", (source, output) => new ErofsBuilder().Build(source, output, CreatePlainErofsOptions())),
-        new("ext4", (source, output) => Ext4Builder.Build(source, output, CreateExt4Options(sparse: false))),
-        new("ext4-sparse", (source, output) => Ext4Builder.Build(source, output, CreateExt4Options(sparse: true))),
-        new("f2fs", (source, output) => F2fsBuilder.Build(source, output, CreateF2fsOptions(compress: false))),
-        new("f2fs-lz4", (source, output) => F2fsBuilder.Build(source, output, CreateF2fsOptions(compress: true))),
-        new("fat", (source, output) => FatBuilder.Build(source, output, new FatBuildOptions
-        {
-            VolumeLabel = "UOTAN",
-            OemName = "UOTAN",
-        })),
+        new("erofs-lz4", "erofs", ErofsOptionsText("lz4", highCompression: false, level: 1),
+            (source, output) => new ErofsBuilder().Build(source, output,
+                CreateErofsOptions(ErofsCompressionAlgorithm.Lz4, highCompression: false, level: 1))),
+        new("erofs-lz4-64k", "erofs", ErofsOptionsText("lz4", highCompression: false, level: 1, maxPclusterSize: 64 * 1024),
+            (source, output) => new ErofsBuilder().Build(source, output,
+                CreateErofsOptions(ErofsCompressionAlgorithm.Lz4, highCompression: false, level: 1,
+                    maxPclusterSize: 64 * 1024))),
+        new("erofs-lz4hc", "erofs", ErofsOptionsText("lz4", highCompression: true, level: 9),
+            (source, output) => new ErofsBuilder().Build(source, output,
+                CreateErofsOptions(ErofsCompressionAlgorithm.Lz4, highCompression: true, level: 9))),
+        new("erofs-zstd", "erofs", ErofsOptionsText("zstd", highCompression: false, level: 3),
+            (source, output) => new ErofsBuilder().Build(source, output,
+                CreateErofsOptions(ErofsCompressionAlgorithm.Zstd, highCompression: false, level: 3))),
+        new("erofs-lzma", "erofs", ErofsOptionsText("lzma", highCompression: false, level: 1),
+            (source, output) => new ErofsBuilder().Build(source, output,
+                CreateErofsOptions(ErofsCompressionAlgorithm.Lzma, highCompression: false, level: 1))),
+        new("erofs-plain", "erofs", "compress=false;blockSize=4096;uuid=zeros;buildTime=1700000000;volumeName=uotan-bench",
+            (source, output) => new ErofsBuilder().Build(source, output, CreatePlainErofsOptions())),
+        new("ext4", "ext4", Ext4OptionsText(sparse: false),
+            (source, output) => Ext4Builder.Build(source, output, CreateExt4Options(sparse: false))),
+        new("ext4-sparse", "ext4", Ext4OptionsText(sparse: true),
+            (source, output) => Ext4Builder.Build(source, output, CreateExt4Options(sparse: true))),
+        new("f2fs", "f2fs", F2fsOptionsText(compress: false),
+            (source, output) => F2fsBuilder.Build(source, output, CreateF2fsOptions(compress: false))),
+        new("f2fs-lz4", "f2fs", F2fsOptionsText(compress: true),
+            (source, output) => F2fsBuilder.Build(source, output, CreateF2fsOptions(compress: true))),
+        new("fat", "fat", "variant=Auto;volumeLabel=UOTAN;oemName=UOTAN",
+            (source, output) => FatBuilder.Build(source, output, CreateFatOptions(FatVariant.Auto))),
+        new("fat16", "fat", "variant=Fat16;volumeLabel=UOTAN;oemName=UOTAN",
+            (source, output) => FatBuilder.Build(source, output, CreateFatOptions(FatVariant.Fat16))),
+        new("fat32", "fat", "variant=Fat32;volumeLabel=UOTAN;oemName=UOTAN",
+            (source, output) => FatBuilder.Build(source, output, CreateFatOptions(FatVariant.Fat32))),
     ];
+
+    private static string ErofsOptionsText(string algorithm, bool highCompression, int level, int maxPclusterSize = 0)
+        => "algorithm=" + algorithm
+            + ";blockSize=4096;compressionLevel=" + level.ToString(CultureInfo.InvariantCulture)
+            + ";lz4HighCompression=" + (highCompression ? "true" : "false")
+            + ";maxPclusterSize=" + maxPclusterSize.ToString(CultureInfo.InvariantCulture)
+            + ";useCompactedIndexes=false;useCompacted2BIndexes=false;extentIndexes=disabled"
+            + ";uuid=zeros;buildTime=1700000000;volumeName=uotan-bench";
+
+    private static string Ext4OptionsText(bool sparse)
+        => "sparse=" + (sparse ? "true" : "false") + ";journal=false;uuid=zeros;volumeName=UOTAN-BENCH";
+
+    private static string F2fsOptionsText(bool compress)
+        => "compress=" + (compress ? "true" : "false")
+            + ";compressionAlgorithm=lz4;compressionLevel=1"
+            + ";uuid=00000000-0000-0000-0000-000000000001;volumeName=uotan-test";
+
+    private static FatBuildOptions CreateFatOptions(FatVariant variant) => new()
+    {
+        Variant = variant,
+        VolumeLabel = "UOTAN",
+        OemName = "UOTAN",
+    };
 
     private static IReadOnlyList<BuildCase> FilterCases(IReadOnlyList<BuildCase> cases, string? filter)
     {
@@ -371,6 +420,161 @@ internal static class FileSystemBuildRunner
         }
     }
 
+    /// <summary>
+    /// Builds one retained image per selected case and writes <c>manifest.json</c> beside them. Every image is
+    /// rebuilt <c>--passes</c> times so a pass that changes bytes or the digest makes the run fail instead of
+    /// publishing an unstable matrix image.
+    /// <para>为每个选中的用例构建一张保留镜像并在旁边写出 <c>manifest.json</c>。每张镜像按 <c>--passes</c> 重建，
+    /// 因此字节或摘要发生变化的那一遍会让运行失败，而不是发布不稳定的矩阵镜像。</para>
+    /// </summary>
+    /// <param name="cases">Cases to emit. <para>要写出的用例。</para></param>
+    /// <param name="corpora">Requested corpus names; exactly one is accepted. <para>请求的语料名；只接受一个。</para></param>
+    /// <param name="emitDirectory">Directory that receives the images and the manifest. <para>接收镜像与清单的目录。</para></param>
+    /// <param name="emitPrefix">Directory recorded in the manifest; <see langword="null"/> records
+    /// <paramref name="emitDirectory"/>. <para>清单中记录的目录；为 <see langword="null"/> 时记录 <paramref name="emitDirectory"/>。</para></param>
+    /// <param name="workerCount">Build worker count applied to every case. <para>应用到每个用例的构建工作者数量。</para></param>
+    /// <param name="passes">Builds per image, at least one. <para>每张镜像的构建遍数，至少为一。</para></param>
+    /// <param name="getCorpus">Materializes or returns a named corpus. <para>物化或返回具名语料。</para></param>
+    /// <returns>Zero when every image was byte-stable. <para>每张镜像都字节稳定时为零。</para></returns>
+    private static int EmitImages(IReadOnlyList<BuildCase> cases, string[] corpora, string emitDirectory,
+        string? emitPrefix, int workerCount, int passes, Func<string, Corpus> getCorpus)
+    {
+        if (corpora.Length != 1)
+        {
+            throw new InvalidOperationException(
+                "--emit-images writes one image per case and therefore accepts exactly one --corpora name.");
+        }
+
+        if (string.IsNullOrWhiteSpace(emitDirectory))
+        {
+            throw new InvalidOperationException("--emit-images needs a destination directory.");
+        }
+
+        Directory.CreateDirectory(emitDirectory);
+        var corpus = getCorpus(corpora[0]);
+        var corpusManifest = CreateCorpusManifest(corpus);
+        var prefix = (emitPrefix ?? emitDirectory).Replace('\\', '/').TrimEnd('/');
+        var entries = new List<ImageEntry>(cases.Count);
+        var stable = true;
+        foreach (var buildCase in cases)
+        {
+            var imagePath = Path.Combine(emitDirectory, buildCase.Name + ImageExtension);
+            var digest = string.Empty;
+            var bytes = 0L;
+            var caseStable = true;
+            for (var pass = 0; pass < passes; pass++)
+            {
+                var sample = Measure(corpus.Path, imagePath, buildCase.Build, workerCount, 0, 1);
+                if (pass == 0)
+                {
+                    digest = sample.Sha256;
+                    bytes = sample.ImageBytes;
+                }
+                else if (bytes != sample.ImageBytes || !string.Equals(digest, sample.Sha256, StringComparison.Ordinal))
+                {
+                    caseStable = false;
+                }
+
+                Console.WriteLine(FormattableString.Invariant(
+                    $"emit case={buildCase.Name,-12} pass={pass + 1} bytes={sample.ImageBytes} sha256={sample.Sha256} stable={caseStable}"));
+            }
+
+            stable &= caseStable;
+            var manifestTsvPath = Path.Combine(emitDirectory, buildCase.Name + ManifestTsvSuffix);
+            File.WriteAllText(manifestTsvPath, corpusManifest, Utf8NoBom);
+            entries.Add(new ImageEntry(buildCase.Name, prefix + "/" + buildCase.Name + ImageExtension,
+                buildCase.FileSystem, ModeFor(buildCase.FileSystem), BuilderFor(buildCase.FileSystem),
+                buildCase.Options, prefix + "/" + buildCase.Name + ManifestTsvSuffix,
+                corpus.PayloadBytes / (double)Mebibyte, corpus.FileCount, bytes, digest, passes, caseStable));
+        }
+
+        var manifestPath = WriteManifest(emitDirectory, corpus, workerCount, passes, entries);
+        Console.WriteLine($"manifest {manifestPath} images={entries.Count} stable={stable}");
+        return stable ? 0 : 1;
+    }
+
+    private static string CreateCorpusManifest(Corpus corpus)
+    {
+        var builder = new StringBuilder();
+        var files = Directory.EnumerateFiles(corpus.Path, "*", SearchOption.AllDirectories)
+            .Where(static path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+            .Select(path => (Path: path, Relative: RelativeSlash(corpus.Path, path)))
+            .OrderBy(static file => file.Relative, StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            using var stream = File.OpenRead(file.Path);
+            builder.Append(Convert.ToHexString(Sha256.ComputeHash(stream)).ToLowerInvariant());
+            builder.Append('\t');
+            builder.Append(file.Relative);
+            builder.Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
+    private static string RelativeSlash(string root, string path)
+        => Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    private static string ModeFor(string fileSystem) => fileSystem == "erofs" ? "ro" : "rw";
+
+    private static string BuilderFor(string fileSystem) => fileSystem switch
+    {
+        "erofs" => "ErofsBuilder.Build",
+        "ext4" => "Ext4Builder.Build",
+        "f2fs" => "F2fsBuilder.Build",
+        _ => "FatBuilder.Build",
+    };
+
+    private static string WriteManifest(string directory, Corpus corpus, int workerCount, int passes,
+        IReadOnlyList<ImageEntry> entries)
+    {
+        var path = Path.Combine(directory, ManifestFileName);
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("generator", "UotanStudio.Benchmarks --fs-build --emit-images");
+            writer.WriteString("generatedAtUtc",
+                DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+            writer.WriteStartObject("corpus");
+            writer.WriteString("name", corpus.Name);
+            writer.WriteNumber("payloadBytes", corpus.PayloadBytes);
+            writer.WriteNumber("payloadMib", Math.Round(corpus.PayloadBytes / (double)Mebibyte, 3));
+            writer.WriteNumber("fileCount", corpus.FileCount);
+            writer.WriteEndObject();
+            writer.WriteNumber("workerCount", workerCount);
+            writer.WriteNumber("passes", passes);
+            writer.WriteStartArray("images");
+            foreach (var entry in entries)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("name", entry.Name);
+                writer.WriteString("path", entry.Path);
+                writer.WriteString("fstype", entry.FileSystem);
+                writer.WriteString("mode", entry.Mode);
+                writer.WriteString("builder", entry.Builder);
+                writer.WriteString("options", entry.Options);
+                writer.WriteString("manifestTsv", entry.ManifestTsv);
+                writer.WriteNumber("payloadMib", Math.Round(entry.PayloadMib, 3));
+                writer.WriteNumber("fileCount", entry.FileCount);
+                writer.WriteNumber("bytes", entry.Bytes);
+                writer.WriteString("sha256", entry.Sha256);
+                writer.WriteNumber("passes", entry.Passes);
+                writer.WriteBoolean("stable", entry.Stable);
+                writer.WriteNull("fsckExit");
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        var temp = path + ".tmp";
+        File.WriteAllBytes(temp, buffer.ToArray());
+        File.Move(temp, path, overwrite: true);
+        return path;
+    }
+
     private static void PrintTable(IReadOnlyList<Row> rows)
     {
         var baselines = rows
@@ -433,6 +637,7 @@ internal static class FileSystemBuildRunner
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             File.SetLastWriteTimeUtc(file, PinnedTimeUtc);
+            File.SetCreationTimeUtc(file, PinnedTimeUtc);
         }
 
         foreach (var directory in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories)
@@ -440,6 +645,7 @@ internal static class FileSystemBuildRunner
                      .Append(root))
         {
             Directory.SetLastWriteTimeUtc(directory, PinnedTimeUtc);
+            Directory.SetCreationTimeUtc(directory, PinnedTimeUtc);
         }
     }
 
