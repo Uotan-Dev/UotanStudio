@@ -395,6 +395,77 @@ public sealed class WinUsbDriverInstaller
     }
 
     /// <summary>
+    /// Pre-installs a signed WinUSB package for a device interface without needing a device present. The
+    /// package is staged in the driver store through <c>SetupCopyOEMInf</c>, so Windows can bind it the next
+    /// time one of the interface's short-lived download ports appears. No PnP devnode is touched and no
+    /// device binding is attempted. Requires an administrator token and never throws.
+    /// <para>在没有设备接入的情况下为某设备接口预装签名 WinUSB 包。包经 <c>SetupCopyOEMInf</c> 暂存到驱动仓库，
+    /// 使 Windows 在该接口的短暂下载端口下次出现时即可绑定。不触碰任何 PnP 设备节点，也不尝试设备绑定。
+    /// 需要管理员令牌且绝不抛出。</para>
+    /// </summary>
+    /// <param name="deviceName">The description published by the INF.<para>INF 发布的设备描述。</para></param>
+    /// <param name="hardwareIds">The USB hardware ids the package matches.<para>包匹配的 USB 硬件 ID。</para></param>
+    /// <returns>The operation result.<para>操作结果。</para></returns>
+    public WinUsbDriverOperationResult InstallInterfaceSignature(string deviceName,
+        IReadOnlyList<string> hardwareIds)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
+                "Pre-installing a WinUSB signature is only supported on Windows.");
+        }
+
+        if (!IsElevated)
+        {
+            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.ElevationRequired,
+                "Pre-installing a WinUSB signature requires an administrator token.");
+        }
+
+        if (hardwareIds is null || hardwareIds.Count == 0 ||
+            hardwareIds.Any(string.IsNullOrWhiteSpace))
+        {
+            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
+                "At least one non-empty hardware id is required.");
+        }
+
+        var workDirectory = Path.Combine(Path.GetTempPath(), "UotanStudio.WinUsbSignature",
+            Path.GetRandomFileName());
+        try
+        {
+            if (!WinUsbDriverNativeMethods.WaitForNoPendingInstallation(PendingInstallWaitTimeout))
+            {
+                return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
+                    "Another device installation is pending; the signature staging does not queue onto a busy PnP queue.");
+            }
+
+            WinUsbSelfSignedDriverPackage.PurgeLegacyCertificates();
+            Directory.CreateDirectory(workDirectory);
+            var package = WinUsbSelfSignedDriverPackage.Create(workDirectory, hardwareIds, deviceName,
+                deviceName);
+            if (!WinUsbDriverNativeMethods.SetupCopyOEMInfW(package.InfPath, IntPtr.Zero,
+                    WinUsbDriverNativeMethods.SpOemSourcePath, 0, IntPtr.Zero, 0, out _, IntPtr.Zero))
+            {
+                return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
+                    WinUsbDriverNativeMethods.DescribeLastWin32Error("SetupCopyOEMInf failed"));
+            }
+
+            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Succeeded,
+                $"Staged the signed WinUSB package for '{deviceName}' ({hardwareIds.Count} hardware id(s)); " +
+                "Windows will bind it when the port next appears.");
+        }
+        catch (Exception ex)
+        {
+            return new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
+                $"The WinUSB signature package could not be staged: {Describe(ex)}");
+        }
+        finally
+        {
+            UsbCommunicationLayer.ResetUsbEnumerationInventory();
+            TryDeleteDirectory(workDirectory);
+        }
+    }
+
+    /// <summary>
     /// Ends the takeover of a device: uninstalls the self-signed package from the devices using it so PnP
     /// installs another matching driver in place, removes the takeover certificate, and reads the binding
     /// back before reporting success. Requires an administrator token and only acts on a binding this

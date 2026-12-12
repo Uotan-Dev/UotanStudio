@@ -73,13 +73,38 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
     /// <para>某个原生步骤失败；消息携带 Win32 错误。</para></exception>
     internal static WinUsbSelfSignedPackage Create(string directory, string hardwareId, string instanceId,
         string? deviceName = null)
+        => CreateCore(directory, BuildSuffix(hardwareId), [hardwareId], instanceId, deviceName);
+
+    /// <summary>
+    /// Materializes and signs one package matching every hardware id of a device interface, so a single
+    /// staging operation covers a protocol whose download ports span several vendor/product pairs.
+    /// <para>物化并签署一个匹配某设备接口全部硬件 ID 的包，使一次暂存操作即可覆盖下载端口横跨多个厂商/产品组合的协议。</para>
+    /// </summary>
+    /// <param name="directory">The existing package directory.<para>已存在的包目录。</para></param>
+    /// <param name="hardwareIds">The hardware ids the INF matches; the first names the device.<para>INF 匹配的硬件 ID；第一个用于命名设备。</para></param>
+    /// <param name="interfaceKey">A stable key used for the package suffix and interface GUID.<para>用于包名后缀与接口 GUID 的稳定键。</para></param>
+    /// <param name="deviceName">The device description the INF publishes.<para>INF 发布的设备描述。</para></param>
+    /// <returns>The materialized package.<para>物化后的包。</para></returns>
+    internal static WinUsbSelfSignedPackage Create(string directory, IReadOnlyList<string> hardwareIds,
+        string interfaceKey, string? deviceName = null)
     {
-        var suffix = BuildSuffix(hardwareId);
+        ArgumentNullException.ThrowIfNull(hardwareIds);
+        if (hardwareIds.Count == 0)
+        {
+            throw new ArgumentException("At least one hardware id is required.", nameof(hardwareIds));
+        }
+
+        return CreateCore(directory, BuildSuffix(interfaceKey), hardwareIds, interfaceKey, deviceName);
+    }
+
+    private static WinUsbSelfSignedPackage CreateCore(string directory, string suffix,
+        IReadOnlyList<string> hardwareIds, string instanceId, string? deviceName)
+    {
         var infPath = Path.Combine(directory, $"uotanstudio-{suffix}.inf");
         var catalogPath = Path.Combine(directory, $"uotanstudio-{suffix}.cat");
         var infFileName = Path.GetFileName(infPath);
         var catalogFileName = Path.GetFileName(catalogPath);
-        File.WriteAllText(infPath, BuildInf(hardwareId, deviceName, infFileName, catalogFileName,
+        File.WriteAllText(infPath, BuildInf(hardwareIds, deviceName, infFileName, catalogFileName,
             DeriveInterfaceGuid(instanceId)), new UTF8Encoding(false));
 
         var containerName = $"UotanStudioWinUsb{suffix}";
@@ -87,7 +112,7 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
         var signed = false;
         try
         {
-            CreateCatalog(catalogPath, hardwareId, infPath, infFileName);
+            CreateCatalog(catalogPath, hardwareIds, infPath, infFileName);
             SignCatalog(certificate, catalogPath);
             signed = true;
         }
@@ -213,14 +238,14 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
     /// <c>WINUSB.NT.Services</c> 与 <c>WINUSB.NT.HW</c> 段而不是重述 WinUSB 服务，从而保留系统既有的服务
     /// 定义并让设备正常启动。</para>
     /// </summary>
-    /// <param name="hardwareId">The hardware id to match.<para>要匹配的硬件 ID。</para></param>
-    /// <param name="deviceName">The device description to publish, or <see langword="null"/> for the hardware id.
-    /// <para>要发布的设备描述；为 <see langword="null"/> 时使用硬件 ID。</para></param>
+    /// <param name="hardwareIds">The hardware ids to match.<para>要匹配的硬件 ID 列表。</para></param>
+    /// <param name="deviceName">The device description to publish, or <see langword="null"/> for the first hardware id.
+    /// <para>要发布的设备描述；为 <see langword="null"/> 时使用首个硬件 ID。</para></param>
     /// <param name="infFileName">The INF file name the catalog is declared in it.<para>其中声明的 INF 文件名。</para></param>
     /// <param name="catalogFileName">The catalog file name.<para>编录文件名。</para></param>
     /// <param name="interfaceGuid">The device interface GUID to register.<para>要注册的设备接口 GUID。</para></param>
     /// <returns>The INF text.<para>INF 文本。</para></returns>
-    private static string BuildInf(string hardwareId, string? deviceName, string infFileName,
+    private static string BuildInf(IReadOnlyList<string> hardwareIds, string? deviceName, string infFileName,
         string catalogFileName, Guid interfaceGuid)
     {
         var version = DateTime.UtcNow.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture);
@@ -241,7 +266,11 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
         foreach (var decoration in (string[])["NTx86", "NTamd64", "NTarm64"])
         {
             builder.AppendLine($"[UotanStudioWinUsb.{decoration}]");
-            builder.AppendLine($"%UotanStudioDeviceName% = UotanStudioWinUsb_Install, \"{hardwareId}\"");
+            foreach (var hardwareId in hardwareIds)
+            {
+                builder.AppendLine($"%UotanStudioDeviceName% = UotanStudioWinUsb_Install, \"{hardwareId}\"");
+            }
+
             builder.AppendLine();
         }
 
@@ -263,7 +292,7 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
         builder.AppendLine();
         builder.AppendLine("[Strings]");
         builder.AppendLine($"UotanStudioManufacturer = \"{ProviderName}\"");
-        builder.AppendLine($"UotanStudioDeviceName = \"{BuildDeviceName(deviceName, hardwareId)}\"");
+        builder.AppendLine($"UotanStudioDeviceName = \"{BuildDeviceName(deviceName, hardwareIds[0])}\"");
         builder.AppendLine($"UotanStudioDeviceInterfaceGuid = \"{{{interfaceGuid:D}}}\"");
         builder.AppendLine($"; {infFileName}");
         return builder.ToString();
@@ -437,14 +466,20 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
         }
     }
 
-    private static void CreateCatalog(string catalogPath, string hardwareId, string infPath, string infFileName)
+    private static void CreateCatalog(string catalogPath, IReadOnlyList<string> hardwareIds, string infPath,
+        string infFileName)
     {
         var provider = IntPtr.Zero;
         var catalogPathPointer = Marshal.StringToHGlobalUni(catalogPath);
-        var hardwareIdPointer = Marshal.StringToHGlobalUni(hardwareId.ToLowerInvariant());
+        var hardwareIdPointers = new List<IntPtr>();
+        var hardwareIdTags = new List<IntPtr>();
         var operatingSystemPointer = Marshal.StringToHGlobalUni(WinUsbTakeoverNativeMethods
             .CatOperatingSystemAttribute);
-        var hardwareIdTag = Marshal.StringToHGlobalUni("HWID1");
+        for (var index = 0; index < hardwareIds.Count; index++)
+        {
+            hardwareIdTags.Add(Marshal.StringToHGlobalUni($"HWID{index + 1}"));
+            hardwareIdPointers.Add(Marshal.StringToHGlobalUni(hardwareIds[index].ToLowerInvariant()));
+        }
         var operatingSystemTag = Marshal.StringToHGlobalUni("OS");
         var fileNameTag = Marshal.StringToHGlobalUni("File");
         var operatingSystemAttributeTag = Marshal.StringToHGlobalUni("OSAttr");
@@ -473,12 +508,15 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
             var attributeFlags = WinUsbTakeoverNativeMethods.CryptCatAttrAuthenticated |
                 WinUsbTakeoverNativeMethods.CryptCatAttrNameAscii |
                 WinUsbTakeoverNativeMethods.CryptCatAttrDataAscii;
-            var hardwareIdBytes = (uint)((hardwareId.Length + 1) * 2);
-            if (WinUsbTakeoverNativeMethods.CryptCatPutCatAttribute(catalog, hardwareIdTag, attributeFlags,
-                    hardwareIdBytes, (byte*)hardwareIdPointer) == IntPtr.Zero)
+            for (var index = 0; index < hardwareIds.Count; index++)
             {
-                throw new InvalidOperationException(
-                    WinUsbTakeoverNativeMethods.DescribeLastError("Catalog HWID attribute creation failed"));
+                var hardwareIdBytes = (uint)((hardwareIds[index].Length + 1) * 2);
+                if (WinUsbTakeoverNativeMethods.CryptCatPutCatAttribute(catalog, hardwareIdTags[index],
+                        attributeFlags, hardwareIdBytes, (byte*)hardwareIdPointers[index]) == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException(
+                        WinUsbTakeoverNativeMethods.DescribeLastError("Catalog HWID attribute creation failed"));
+                }
             }
 
             var operatingSystemBytes = (uint)((WinUsbTakeoverNativeMethods.CatOperatingSystemAttribute.Length + 1)
@@ -608,9 +646,17 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
             }
 
             Marshal.FreeHGlobal(catalogPathPointer);
-            Marshal.FreeHGlobal(hardwareIdPointer);
+            foreach (var pointer in hardwareIdPointers)
+            {
+                Marshal.FreeHGlobal(pointer);
+            }
+
+            foreach (var tag in hardwareIdTags)
+            {
+                Marshal.FreeHGlobal(tag);
+            }
+
             Marshal.FreeHGlobal(operatingSystemPointer);
-            Marshal.FreeHGlobal(hardwareIdTag);
             Marshal.FreeHGlobal(operatingSystemTag);
             Marshal.FreeHGlobal(fileNameTag);
             Marshal.FreeHGlobal(operatingSystemAttributeTag);

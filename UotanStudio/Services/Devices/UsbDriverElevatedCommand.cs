@@ -20,6 +20,13 @@ public static class UsbDriverElevatedCommand
     public const string TakeoverSwitch = "--usb-driver-takeover";
 
     /// <summary>
+    /// The switch selecting a signature pre-install; followed by the device description and one or more
+    /// hardware ids. No device needs to be present.
+    /// <para>选择签名预装的开关；后接设备描述与一个或多个硬件 ID，无需设备在位。</para>
+    /// </summary>
+    public const string InstallSignatureSwitch = "--usb-driver-install-signature";
+
+    /// <summary>
     /// The switch selecting the end of a device takeover; followed by the instance id.
     /// <para>选择结束设备接管的开关；后接实例 ID。</para>
     /// </summary>
@@ -41,7 +48,7 @@ public static class UsbDriverElevatedCommand
     /// <para>首个参数选择接管或解除接管时为 <see langword="true"/>。</para>
     /// </returns>
     public static bool IsRequested(string[] args) =>
-        args is [TakeoverSwitch or ReleaseSwitch, ..];
+        args is [TakeoverSwitch or ReleaseSwitch or InstallSignatureSwitch, ..];
 
     /// <summary>
     /// Runs the requested driver operation in this process and writes its outcome to the result file.
@@ -109,6 +116,14 @@ public static class UsbDriverElevatedCommand
                 HardwareId = values[1],
                 DeviceName = values.Count > 2 ? values[2] : null
             });
+        }
+
+        if (args[0] == InstallSignatureSwitch)
+        {
+            return values.Count < 2
+                ? new WinUsbDriverOperationResult(WinUsbDriverOperationStatus.Failed,
+                    "Pre-installing a signature requires a device description and at least one hardware id.")
+                : installer.InstallInterfaceSignature(values[0], values[1..]);
         }
 
         if (args[0] == ReleaseSwitch)

@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:UotanStudio.ViewModels.Shell"
+        xmlns:controls="using:UotanStudio.Views.Controls"
         Title="{DynamicResource Menu_UsbTreeWindow}"
         Width="1040" Height="640"
         MinWidth="760" MinHeight="420"
@@ -91,17 +92,34 @@
     <!-- 工具栏：过滤、展开折叠、文本导出与刷新 -->
     <Border Grid.Row="0" Padding="8,5" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <WrapPanel Grid.IsSharedSizeScope="True" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
+        <!-- 未接入设备时按接口类型预装驱动签名；Windows 与 Linux 提供，macOS 隐藏。 -->
+        <!-- Pre-install a driver signature by interface type with no device attached; Windows and Linux only. -->
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                    IsVisible="{Binding IsSignatureInstallSupported}">
+          <TextBlock Classes="toolbar-label" Text="{DynamicResource UsbTree_SignatureInterface}" />
+          <ComboBox ItemsSource="{Binding InterfaceProfiles}"
+                    SelectedItem="{Binding SelectedInterface, Mode=TwoWay}"
+                    MinWidth="120" Height="26" VerticalAlignment="Center">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding DisplayName}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Button Classes="toolbar-action" Name="InstallSignatureButton"
+                  Command="{Binding InstallSignatureCommand}"
+                  IsEnabled="{Binding !IsDriverOperationRunning}"
+                  Content="{DynamicResource UsbTree_SignatureInstall}" />
+        </StackPanel>
         <CheckBox Classes="toolbar-action" Name="OnlyAndroidCheckBox" MinWidth="92"
                   Content="{DynamicResource UsbTree_OnlyAndroid}"
-                  IsChecked="{Binding OnlyAndroid, Mode=TwoWay}"
-                  IsEnabled="{Binding !IsDriverOperationRunning}" />
+                  IsChecked="{Binding OnlyAndroid, Mode=TwoWay}" />
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" SharedSizeGroup="ToolbarActionButton" />
           </Grid.ColumnDefinitions>
           <Button Classes="toolbar-action" Name="ExpandAllButton" HorizontalAlignment="Stretch"
                   Command="{Binding ExpandAllCommand}"
-                  IsEnabled="{Binding !IsDriverOperationRunning}"
                   Content="{DynamicResource UsbTree_ExpandAll}" />
         </Grid>
         <Grid>
@@ -110,7 +128,6 @@
           </Grid.ColumnDefinitions>
           <Button Classes="toolbar-action" Name="CollapseAllButton" HorizontalAlignment="Stretch"
                   Command="{Binding CollapseAllCommand}"
-                  IsEnabled="{Binding !IsDriverOperationRunning}"
                   Content="{DynamicResource UsbTree_CollapseAll}" />
         </Grid>
         <Grid>
@@ -127,7 +144,6 @@
           </Grid.ColumnDefinitions>
           <Button Classes="toolbar-action" Name="RefreshUsbTreeButton" HorizontalAlignment="Stretch"
                   Command="{Binding RefreshCommand}"
-                  IsEnabled="{Binding !IsDriverOperationRunning}"
                   Content="{DynamicResource UsbTree_Refresh}" />
         </Grid>
       </WrapPanel>
@@ -145,16 +161,13 @@
           <TreeView.ItemTemplate>
             <TreeDataTemplate x:DataType="vm:UsbTreeNodeViewModel" ItemsSource="{Binding Children}">
               <StackPanel Orientation="Vertical" Spacing="1">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                   <TextBlock Classes="node-title" Text="{Binding DisplayText}" />
                   <TextBlock Grid.Column="1" Classes="node-meta" Text="{Binding MetaText}"
                              IsVisible="{Binding HasMeta}" />
                   <Border Grid.Column="2" Classes="protocol-badge" IsVisible="{Binding HasProtocol}">
                     <TextBlock Classes="protocol-badge" Text="{Binding ProtocolText}" />
                   </Border>
-                  <Button Grid.Column="3" Classes="node-action" Click="OnConfigureDeviceClick"
-                          Content="{DynamicResource UsbTree_ConfigureDevice}"
-                          IsVisible="{Binding CanConfigureDevice}" IsEnabled="{Binding !IsDriverBusy}" />
                 </Grid>
                 <TextBlock Classes="node-meta" Text="{Binding DiagnosticsText}"
                            IsVisible="{Binding HasDiagnostics}" />
@@ -167,36 +180,38 @@
                    Text="{Binding UnsupportedMessage}" />
       </Grid>
       <Border Grid.Column="1" Padding="10,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Spacing="5">
-          <TextBlock Classes="detail-title" Text="{DynamicResource UsbTree_DetailTitle}" />
-          <TextBlock FontSize="11" Opacity="0.72" TextWrapping="Wrap"
-                     IsVisible="{Binding !HasSelection}" Text="{DynamicResource UsbTree_NoSelection}" />
-          <StackPanel IsVisible="{Binding HasSelection}" Spacing="5">
-            <ItemsControl ItemsSource="{Binding SelectedNode.DetailRows}">
-              <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Spacing="4" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:UsbTreeDetailRow">
-                    <Grid ColumnDefinitions="110,*" ColumnSpacing="6">
-                      <TextBlock Classes="detail-label" Text="{Binding Label}" />
-                      <TextBlock Grid.Column="1" Classes="detail-value" Text="{Binding Value}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Classes="detail-warning" IsVisible="{Binding SelectedNode.HasAdbWarning}"
-                         Text="{Binding SelectedNode.AdbWarningText}" />
-            </StackPanel>
+        <Panel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="5">
+              <TextBlock Classes="detail-title" Text="{DynamicResource UsbTree_DetailTitle}" />
+              <TextBlock FontSize="11" Opacity="0.72" TextWrapping="Wrap"
+                         IsVisible="{Binding !HasSelection}" Text="{DynamicResource UsbTree_NoSelection}" />
+              <StackPanel IsVisible="{Binding HasSelection}" Spacing="5">
+                <ItemsControl ItemsSource="{Binding SelectedNode.DetailRows}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="4" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:UsbTreeDetailRow">
+                      <Grid ColumnDefinitions="110,*" ColumnSpacing="6">
+                        <TextBlock Classes="detail-label" Text="{Binding Label}" />
+                        <TextBlock Grid.Column="1" Classes="detail-value" Text="{Binding Value}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="detail-warning" IsVisible="{Binding SelectedNode.HasAdbWarning}"
+                           Text="{Binding SelectedNode.AdbWarningText}" />
+              </StackPanel>
             </StackPanel>
           </ScrollViewer>
-        </Border>
-      </Grid>
-      <Border Grid.Row="2" Padding="8,4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-        <TextBlock Name="UsbTreeStatusText" FontSize="11" Opacity="0.85"
+        </Panel>
+      </Border>
+    </Grid>
+    <Border Grid.Row="2" Padding="8,4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+      <TextBlock Name="UsbTreeStatusText" FontSize="11" Opacity="0.85"
                  TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                  Text="{Binding StatusText}" />
     </Border>

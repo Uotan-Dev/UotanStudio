@@ -6,6 +6,26 @@ using UotanStudio.Comm.Transports.Usb.Drivers;
 
 namespace UotanStudio.Services.Devices;
 
+/// <summary>The outcome of a driver-access pre-install that works without an attached device.
+/// <para>无需设备接入即可完成的驱动访问预装结果。</para></summary>
+public enum UsbSignatureInstallStatus
+{
+    /// <summary>The package or rule was staged successfully. <para>包或规则已成功暂存。</para></summary>
+    Succeeded,
+
+    /// <summary>The operation needs an administrator or elevation prompt. <para>操作需要管理员或提权确认。</para></summary>
+    ElevationRequired,
+
+    /// <summary>The operation failed; see the message. <para>操作失败；详见消息。</para></summary>
+    Failed
+}
+
+/// <summary>The result of a signature pre-install: a status plus an optional message.
+/// <para>签名预装结果：状态加可选消息。</para></summary>
+/// <param name="Status">The outcome. <para>结果状态。</para></param>
+/// <param name="Message">Optional detail. <para>可选细节。</para></param>
+public sealed record UsbSignatureInstallResult(UsbSignatureInstallStatus Status, string? Message = null);
+
 /// <summary>
 /// Platform-neutral facade over the WinUSB driver installer used by the USB tree view. Every method is
 /// safe to call on any platform: on non-Windows systems queries report an absent device and mutating
@@ -59,6 +79,20 @@ public interface IUsbDriverConfigService
     /// <returns>The operation result; never throws and fails outside Windows.
     /// <para>操作结果；绝不抛出，非 Windows 下返回失败。</para></returns>
     WinUsbDriverOperationResult InstallTakeover(WinUsbTakeoverRequest request);
+
+    /// <summary>
+    /// Pre-installs driver access for a device interface before any device is attached. On Windows this
+    /// stages a signed WinUSB package matching the interface's hardware ids in an elevated helper; on Linux
+    /// it installs the shipped udev rule that covers every supported download port. Both paths make a
+    /// short-lived boot/download port bind on its next appearance. Other platforms report a failure.
+    /// <para>在设备尚未接入时为某设备接口预装驱动访问。Windows 上经提权助手暂存匹配该接口硬件 ID 的签名 WinUSB 包；
+    /// Linux 上安装覆盖所有受支持下载端口的随包 udev 规则。两条路径都让短暂出现的启动/下载端口在下次出现时即可绑定。
+    /// 其它平台返回失败。</para>
+    /// </summary>
+    /// <param name="deviceName">The description the staged package publishes. <para>暂存包发布的设备描述。</para></param>
+    /// <param name="hardwareIds">The USB hardware ids to match; ignored on Linux. <para>要匹配的 USB 硬件 ID；Linux 上忽略。</para></param>
+    /// <returns>The operation result; never throws. <para>操作结果；绝不抛出。</para></returns>
+    UsbSignatureInstallResult InstallInterfaceSignature(string deviceName, IReadOnlyList<string> hardwareIds);
 
     /// <summary>
     /// Ends the takeover of a device: uninstalls the self-signed package from the devices using it, deletes
@@ -175,6 +209,40 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
         }
 
         return RunElevated(arguments);
+    }
+
+    /// <inheritdoc cref="IUsbDriverConfigService.InstallInterfaceSignature" />
+    public UsbSignatureInstallResult InstallInterfaceSignature(string deviceName,
+        IReadOnlyList<string> hardwareIds)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            List<string> arguments = [UsbDriverElevatedCommand.InstallSignatureSwitch, deviceName];
+            arguments.AddRange(hardwareIds);
+            var result = RunElevated(arguments);
+            var status = result.Status switch
+            {
+                WinUsbDriverOperationStatus.Succeeded => UsbSignatureInstallStatus.Succeeded,
+                WinUsbDriverOperationStatus.ElevationRequired => UsbSignatureInstallStatus.ElevationRequired,
+                _ => UsbSignatureInstallStatus.Failed
+            };
+            return new UsbSignatureInstallResult(status, result.Message);
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            var result = InstallUdevRule();
+            var status = result.Status switch
+            {
+                LinuxDeviceAccessStatus.Succeeded => UsbSignatureInstallStatus.Succeeded,
+                LinuxDeviceAccessStatus.ElevationRequired => UsbSignatureInstallStatus.ElevationRequired,
+                _ => UsbSignatureInstallStatus.Failed
+            };
+            return new UsbSignatureInstallResult(status, result.Message);
+        }
+
+        return new UsbSignatureInstallResult(UsbSignatureInstallStatus.Failed,
+            "Pre-installing driver access is only supported on Windows and Linux.");
     }
 
     /// <inheritdoc cref="IUsbDriverConfigService.UninstallTakeover" />
