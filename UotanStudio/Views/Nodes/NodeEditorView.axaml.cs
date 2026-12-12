@@ -714,6 +714,12 @@ public partial class NodeEditorView : UserControl
 
     private void OnCanvasDragOver(object? sender, DragEventArgs e)
     {
+        if (IsFileDropPayload(e.DataTransfer))
+        {
+            AcceptFileDragOver(e);
+            return;
+        }
+
         if (DataContext is not NodeEditorViewModel vm
             || !vm.CanEditGraph
             || ReadNodeDragPayload(e.DataTransfer) is not { } typeKey
@@ -734,9 +740,15 @@ public partial class NodeEditorView : UserControl
         HideNodeDropPreview();
     }
 
-    private void OnCanvasDrop(object? sender, DragEventArgs e)
+    private async void OnCanvasDrop(object? sender, DragEventArgs e)
     {
         HideNodeDropPreview();
+        if (IsFileDropPayload(e.DataTransfer))
+        {
+            await HandleFileDropAsync(e);
+            return;
+        }
+
         if (DataContext is not NodeEditorViewModel vm
             || !vm.CanEditGraph
             || ReadNodeDragPayload(e.DataTransfer) is not { } typeKey)
