@@ -1,5 +1,6 @@
 using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Core.Streams;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -15,7 +16,7 @@ public static class FlashCompressedImage
     public static Task<string> PrepareAsync(string source, CancellationToken ct)
         => Task.Run(() =>
         {
-            var temp = Path.Combine(Path.GetTempPath(), "uotan-flash-" + Guid.NewGuid().ToString("N") + ".img");
+            var temp = Path.Combine(PathRoots.TempRoot, "uotan-flash-" + Guid.NewGuid().ToString("N") + ".img");
             try
             {
                 using (var input = File.OpenRead(source))

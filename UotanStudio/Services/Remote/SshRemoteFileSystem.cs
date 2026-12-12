@@ -2,6 +2,8 @@ using SshSharp;
 using SshSharp.Config;
 using SshSharp.Sftp;
 
+using UotanStudio.Paths;
+
 namespace UotanStudio.Services.Remote;
 
 /// <summary>
@@ -133,7 +135,7 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
             fileName = "downloaded_file";
         }
 
-        var tempDirectory = Path.Combine(Path.GetTempPath(), "UotanStudio", "RemoteTemp", Guid.NewGuid().ToString("N"));
+        var tempDirectory = Path.Combine(PathRoots.TempRoot, "UotanStudio", "RemoteTemp", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDirectory);
         var localPath = Path.Combine(tempDirectory, fileName);
         await DownloadFileAsync(remoteFilePath, localPath, cancellationToken).ConfigureAwait(false);

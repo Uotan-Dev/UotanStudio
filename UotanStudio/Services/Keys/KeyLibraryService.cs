@@ -9,6 +9,7 @@ using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Avb.Signing;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 using UotanStudio.Pipeline.Projects;
 
 namespace UotanStudio.Services.Keys;
@@ -155,7 +156,7 @@ public sealed class KeyLibraryService
             KeyPassword = string.IsNullOrEmpty(keyPassword) ? null : keyPassword,
             ValidityYears = validityYears,
         };
-        var staging = Path.Combine(Path.GetTempPath(), "uotan-apk-cert-" + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(PathRoots.TempRoot, "uotan-apk-cert-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {

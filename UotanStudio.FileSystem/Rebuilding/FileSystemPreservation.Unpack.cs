@@ -1,6 +1,7 @@
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Core.Streams;
+using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.Rebuilding;
 
@@ -57,7 +58,7 @@ public static partial class FileSystemPreservation
         CapturedPaths.Value = new(StringComparer.Ordinal);
         var notes = new ExtractionFallbackNotes();
         ExtractionNotes.Value = notes;
-        var temporary = Path.Combine(Path.GetTempPath(), "uotan-filesystem-" + Guid.NewGuid().ToString("N"));
+        var temporary = Path.Combine(PathRoots.TempRoot, "uotan-filesystem-" + Guid.NewGuid().ToString("N"));
         FileStream? sourceGuard = null;
         var rejectedInPlace = false;
         try

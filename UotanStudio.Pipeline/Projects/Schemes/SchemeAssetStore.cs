@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Pipeline.Projects.Schemes;
 
@@ -150,14 +151,15 @@ public sealed class SchemeAssetStore : IDisposable
     /// Creates a unique run asset directory below the supplied parent or the host temp directory.
     /// <para>在给定父目录或主机临时目录下创建唯一的运行资产目录。</para>
     /// </summary>
-    /// <param name="parentDirectory">Parent directory, or <see langword="null"/> to use the host temp directory.
-    /// <para>父目录；为 <see langword="null"/> 时使用主机临时目录。</para></param>
+    /// <param name="parentDirectory">Parent directory, or <see langword="null"/> to use the scratch root the host
+    /// publishes through <see cref="PathRoots"/>.
+    /// <para>父目录；为 <see langword="null"/> 时使用宿主经 <see cref="PathRoots"/> 公布的刮擦根目录。</para></param>
     /// <param name="schemeId">Scheme identifier embedded in the directory name. <para>嵌入目录名的 Scheme 标识符。</para></param>
     /// <returns>The created absolute directory path. <para>已创建的绝对目录路径。</para></returns>
     public static string CreateRunDirectory(string? parentDirectory, string schemeId)
     {
         var parent = string.IsNullOrWhiteSpace(parentDirectory)
-            ? Path.Combine(Path.GetTempPath(), "UotanStudio", "scheme-assets")
+            ? Path.Combine(PathRoots.TempRoot, "UotanStudio", "scheme-assets")
             : Path.GetFullPath(parentDirectory);
         var directory = Path.Combine(parent,
             SanitizeSegment(schemeId) + "-run-" + Guid.NewGuid().ToString("N"));

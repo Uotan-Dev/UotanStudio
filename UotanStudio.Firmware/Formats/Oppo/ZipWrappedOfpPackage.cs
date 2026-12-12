@@ -5,6 +5,7 @@ using UotanStudio.Firmware.Formats.Oppo.Crypto;
 using UotanStudio.Firmware.Formats.Oppo.Exceptions;
 using UotanStudio.Firmware.Formats.Oppo.Models;
 using UotanStudio.Firmware.Formats.Oppo.Parsers;
+using UotanStudio.Paths;
 using FileExtraction = UotanStudio.Core.FileExtraction;
 using OppFormatDetector = UotanStudio.Firmware.Formats.Oppo.Parsers.OppFormatDetector;
 
@@ -258,7 +259,7 @@ internal sealed class ZipWrappedOfpPackage
     /// </returns>
     internal static string CreateTemporaryDirectory()
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"UotanStudio.Oppo.Ofp.{Guid.NewGuid():N}");
+        var tempDir = Path.Combine(PathRoots.TempRoot, $"UotanStudio.Oppo.Ofp.{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
         return tempDir;
     }

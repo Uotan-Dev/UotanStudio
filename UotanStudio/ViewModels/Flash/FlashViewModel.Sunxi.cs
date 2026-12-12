@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Comm.Protocols.Sunxi;
 using UotanStudio.Firmware.Formats.AllwinnerCardImage;
 using UotanStudio.Firmware.Formats.AllwinnerImageWty;
+using UotanStudio.Paths;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Ui;
 using UotanStudio.UiAbstractions;
@@ -440,7 +441,7 @@ public sealed partial class FlashViewModel
             if (Directory.Exists(imagePath))
             {
                 SunxiStatusText = language.GetString("Flash_SunxiAssembling");
-                assembledImage = Path.Combine(Path.GetTempPath(),
+                assembledImage = Path.Combine(PathRoots.TempRoot,
                     $"uotan-sunxi-flash-{Guid.NewGuid():N}.img");
                 var assemblyProgress = new Progress<SunxiCardAssemblyProgress>(report =>
                 {

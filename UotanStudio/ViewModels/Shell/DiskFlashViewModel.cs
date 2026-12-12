@@ -8,6 +8,7 @@ using UotanStudio.DD.Drives;
 using UotanStudio.DD.Images;
 using UotanStudio.DD.Writing;
 using UotanStudio.Firmware.Formats.AllwinnerCardImage;
+using UotanStudio.Paths;
 using UotanStudio.Services;
 using UotanStudio.Services.Flash;
 using UotanStudio.UiAbstractions;
@@ -845,7 +846,7 @@ public sealed partial class DiskFlashViewModel : ObservableObject
     }
 
     private static string CreateTemporaryImagePath() =>
-        Path.Combine(Path.GetTempPath(), $"uotan-spacemit-card-{Guid.NewGuid():N}.img");
+        Path.Combine(PathRoots.TempRoot, $"uotan-spacemit-card-{Guid.NewGuid():N}.img");
 
     private static void DeleteTemporaryImage(string? path)
     {

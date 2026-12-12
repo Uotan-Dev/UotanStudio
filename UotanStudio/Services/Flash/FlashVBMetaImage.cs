@@ -1,4 +1,5 @@
 using UotanStudio.Firmware.Formats.Avb.Signing;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -13,7 +14,7 @@ public static class FlashVBMetaImage
     /// <returns>Path of the new temporary image file. <para>新临时镜像文件的路径。</para></returns>
     public static async Task<string> PrepareAsync(string source, CancellationToken ct)
     {
-        var output = Path.Combine(Path.GetTempPath(), "uotan-vbmeta-" + Guid.NewGuid().ToString("N") + ".img");
+        var output = Path.Combine(PathRoots.TempRoot, "uotan-vbmeta-" + Guid.NewGuid().ToString("N") + ".img");
         try
         {
             var result = await AvbSigner.DisableVBMetaVerificationAsync(source, output, ct).ConfigureAwait(false);

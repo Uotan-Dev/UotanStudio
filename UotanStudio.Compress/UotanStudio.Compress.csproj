@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\UotanStudio.Paths\UotanStudio.Paths.csproj" />
     <ProjectReference Include="..\UotanStudio.Diagnostics\UotanStudio.Diagnostics.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
   </ItemGroup>

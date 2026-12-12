@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services;
 
@@ -414,7 +415,7 @@ public static partial class FileAssociationService
 
     private static string ReleaseWindowsIcons(IReadOnlyList<AssociationSpec> specs, string sourceDirectory)
     {
-        var targetDirectory = Path.Combine(Path.GetTempPath(), WindowsIconCacheDirectory);
+        var targetDirectory = Path.Combine(PathRoots.TempRoot, WindowsIconCacheDirectory);
         Directory.CreateDirectory(targetDirectory);
 
         foreach (var iconFile in specs.Select(static spec => spec.IconFile).Distinct(StringComparer.OrdinalIgnoreCase))

@@ -1,12 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-
 using UotanStudio.Comm.Routing;
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Agc;
+using UotanStudio.Paths;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Network;
@@ -221,7 +221,7 @@ internal sealed class HapSigningService
     private async Task<HapSigningOutcome> EnsureAppSignedAsync(string appPath, DetectedDevice device,
         IProgress<string>? progress, CancellationToken cancellationToken)
     {
-        var staging = Path.Combine(Path.GetTempPath(), "uotan-app-sign-" + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(PathRoots.TempRoot, "uotan-app-sign-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {

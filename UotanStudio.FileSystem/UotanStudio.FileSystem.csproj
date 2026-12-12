@@ -12,6 +12,7 @@
     <PackageReference Include="ZLinq" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\UotanStudio.Paths\UotanStudio.Paths.csproj" />
     <ProjectReference Include="..\UotanStudio.Core\UotanStudio.Core.csproj" />
     <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />
     <ProjectReference Include="..\UotanStudio.Diagnostics\UotanStudio.Diagnostics.csproj" />

@@ -3,12 +3,12 @@ using System.Collections.Frozen;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-
 using UotanStudio.Compress;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Net.Http;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Firmware;
 
@@ -351,7 +351,7 @@ public sealed class RemoteRomService(HttpClient client)
 
     private async Task<string> DownloadToTempAsync(Uri uri, string fileName, CancellationToken cancellationToken)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"uotan-remote-{Guid.NewGuid():N}-{fileName}");
+        var path = Path.Combine(PathRoots.TempRoot, $"uotan-remote-{Guid.NewGuid():N}-{fileName}");
         try { return await DownloadAsync(uri, path, cancellationToken: cancellationToken).ConfigureAwait(false); }
         catch { TryDelete(path); throw; }
     }

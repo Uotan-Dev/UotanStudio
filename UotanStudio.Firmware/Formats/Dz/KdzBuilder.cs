@@ -5,6 +5,7 @@ using UotanStudio.Core;
 using UotanStudio.Core.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Dz;
 
@@ -102,7 +103,7 @@ internal static class KdzBuilder
             }
 
             ValidateNameField(source.Name);
-            FileExtraction.ResolvePath(Path.GetTempPath(), source.Name);
+            FileExtraction.ResolvePath(PathRoots.TempRoot, source.Name);
 
             if (string.Equals(Path.GetFullPath(source.FilePath), output, StringComparison.OrdinalIgnoreCase))
             {

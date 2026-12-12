@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using UotanStudio.Firmware.Formats.Payload.Builder;
 using UotanStudio.Firmware.Formats.Payload.Models;
 using UotanStudio.Firmware.Formats.Payload.Proto;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Payload;
 
@@ -76,7 +77,7 @@ internal static class PayloadPartitionPatcher
         var added = new HashSet<string>(patch.AddedPartitions.Select(entry => entry.PartitionName), StringComparer.Ordinal);
         ValidateNoConflictingNames(deletes, replacements, added, metadata);
 
-        var temporary = Path.Combine(Path.GetTempPath(), "uotan-payload-patch-" + Guid.NewGuid().ToString("N"));
+        var temporary = Path.Combine(PathRoots.TempRoot, "uotan-payload-patch-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporary);
         using var builder = new PayloadBuilder()
             .WithBlockSize(metadata.BlockSize)

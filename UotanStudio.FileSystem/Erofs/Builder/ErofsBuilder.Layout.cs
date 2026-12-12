@@ -6,6 +6,7 @@ using UotanStudio.Diagnostics;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 using ErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
 namespace UotanStudio.FileSystem.Erofs.Builder;
@@ -1372,7 +1373,7 @@ public sealed partial class ErofsBuilder
                     : Options;
             var body = BuildMetaboxContainerBody(BlockSize, Now, MetaboxResident!, MetaboxBodyLength,
                 SharedXattrMetaboxOffset, SharedXattrs, containerOptions, staging);
-            var path = Path.Combine(Path.GetTempPath(), $"uotan-metabox-{Guid.NewGuid():N}.tmp");
+            var path = Path.Combine(PathRoots.TempRoot, $"uotan-metabox-{Guid.NewGuid():N}.tmp");
             try
             {
                 using (var scratch = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -1589,7 +1590,7 @@ public sealed partial class ErofsBuilder
                 logicalClusterSize = clusterRecord.LogicalClusterSize;
             }
 
-            var path = Path.Combine(Path.GetTempPath(), $"uotan-packed-{Guid.NewGuid():N}.tmp");
+            var path = Path.Combine(PathRoots.TempRoot, $"uotan-packed-{Guid.NewGuid():N}.tmp");
             SetPackedBodyPath(path);
             try
             {

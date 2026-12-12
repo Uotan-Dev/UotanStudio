@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Microsoft.Win32.SafeHandles;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.Ext4.Builder;
 
@@ -201,7 +202,7 @@ public sealed partial class Ext4Builder
                 throw ErrorCodeTag.Tag(new NotSupportedException("EXT4 shared-block planning supports at most 2,147,483,647 data blocks."), FirmwareErrorCodes.FileSystemCorrupted);
             }
 
-            var stagingPath = Path.Combine(options.BlockIndexDirectory ?? Path.GetTempPath(),
+            var stagingPath = Path.Combine(options.BlockIndexDirectory ?? PathRoots.TempRoot,
                 $"uotan-ext4-block-data-{Guid.NewGuid():N}.tmp");
             var staging = CreateStorage(stagingPath, 0);
             try
@@ -347,7 +348,7 @@ public sealed partial class Ext4Builder
             }
 
             _slotMask = slotCount - 1;
-            var path = Path.Combine(options.BlockIndexDirectory ?? Path.GetTempPath(),
+            var path = Path.Combine(options.BlockIndexDirectory ?? PathRoots.TempRoot,
                 $"uotan-ext4-block-index-{Guid.NewGuid():N}.tmp");
             _storage = CreateStorage(path, checked(slotCount * RecordSize));
             _handle = _storage.SafeFileHandle;

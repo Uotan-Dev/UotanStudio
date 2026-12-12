@@ -5,6 +5,7 @@ using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.Hash.Crc32c;
+using UotanStudio.Paths;
 using UnifiedDataLayout = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
 using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
@@ -1101,7 +1102,7 @@ public sealed partial class ErofsParser : IDisposable
     private static FileStream StageToTemporaryFile(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        var path = Path.Combine(Path.GetTempPath(), $"uotan-erofs-parser-{Guid.NewGuid():N}.tmp");
+        var path = Path.Combine(PathRoots.TempRoot, $"uotan-erofs-parser-{Guid.NewGuid():N}.tmp");
         FileStream? staging = null;
         try
         {

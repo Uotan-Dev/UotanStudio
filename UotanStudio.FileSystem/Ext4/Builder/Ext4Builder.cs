@@ -8,6 +8,7 @@ using UotanStudio.FileSystem.Ext4.Models;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.Crc32c;
+using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.Ext4.Builder;
 
@@ -358,7 +359,7 @@ public sealed partial class Ext4Builder
 
         var effective = Validate(sourceDirectory, options);
         string[] excludedFiles = output is FileStream fileStream ? [Path.GetFullPath(fileStream.Name)] : [];
-        var temporaryPath = Path.Combine(Path.GetTempPath(), $"uotan-ext4-{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(PathRoots.TempRoot, $"uotan-ext4-{Guid.NewGuid():N}.tmp");
 
         var stagingExclusions = excludedFiles.Append(Path.GetFullPath(temporaryPath)).ToArray();
         var plannedRoot = BuildTree(Path.GetFullPath(sourceDirectory), stagingExclusions);

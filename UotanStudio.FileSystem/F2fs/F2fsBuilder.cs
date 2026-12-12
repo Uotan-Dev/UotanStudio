@@ -8,6 +8,7 @@ using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Native;
 using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.F2fsDentryHash;
+using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.F2fs;
 
@@ -94,7 +95,7 @@ public sealed partial class F2fsBuilder
     public static byte[] Build(string sourceDirectory, F2fsOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(sourceDirectory);
-        var temporaryPath = Path.Combine(Path.GetTempPath(), $"uotan-f2fs-{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(PathRoots.TempRoot, $"uotan-f2fs-{Guid.NewGuid():N}.tmp");
         try
         {
             Build(sourceDirectory, temporaryPath, options);
@@ -272,7 +273,7 @@ public sealed partial class F2fsBuilder
         string[] excludedPaths = output is FileStream fileStream
             ? [Path.GetFullPath(fileStream.Name)]
             : [];
-        var temporaryPath = Path.Combine(Path.GetTempPath(), $"uotan-f2fs-{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(PathRoots.TempRoot, $"uotan-f2fs-{Guid.NewGuid():N}.tmp");
         var stagingExclusions = excludedPaths.Append(Path.GetFullPath(temporaryPath)).ToArray();
         var cancellationToken = options?.CancellationToken ?? default;
         cancellationToken.ThrowIfCancellationRequested();

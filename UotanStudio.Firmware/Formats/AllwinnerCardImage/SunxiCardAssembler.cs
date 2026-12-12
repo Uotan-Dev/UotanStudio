@@ -1,4 +1,5 @@
 using UotanStudio.Firmware.Formats.AllwinnerImageWty;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerCardImage;
 
@@ -88,7 +89,7 @@ public static class SunxiCardAssembler
             ? SunxiCardMaterialReader.ReadFexDirectory(sourcePath, cancellationToken)
             : SunxiCardMaterialReader.ReadImageWty(sourcePath, cancellationToken);
 
-        var temporaryRoot = Path.Combine(Path.GetTempPath(), $"uotan-sunxi-card-{Guid.NewGuid():N}");
+        var temporaryRoot = Path.Combine(PathRoots.TempRoot, $"uotan-sunxi-card-{Guid.NewGuid():N}");
         try
         {
             var table = LoadTable(material, temporaryRoot, progress, cancellationToken);

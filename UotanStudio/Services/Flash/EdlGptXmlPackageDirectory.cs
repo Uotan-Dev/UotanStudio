@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -32,7 +33,7 @@ internal static class EdlGptXmlPackageDirectory
     internal static string Create(string deviceKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceKey);
-        var root = Path.Combine(Path.GetTempPath(), "UotanStudio", "gpt");
+        var root = Path.Combine(PathRoots.TempRoot, "UotanStudio", "gpt");
         var name = SafeStem(deviceKey) + "-" +
             DateTimeOffset.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
         lock (Gate)

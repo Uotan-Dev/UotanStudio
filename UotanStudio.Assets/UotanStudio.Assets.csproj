@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\UotanStudio.Paths\UotanStudio.Paths.csproj" />
     <ProjectReference Include="..\UotanStudio.Compress\UotanStudio.Compress.csproj" />
     <ProjectReference Include="..\UotanStudio.Hash\UotanStudio.Hash.csproj" />
     <ProjectReference Include="..\UotanStudio.Net\UotanStudio.Net.csproj" />

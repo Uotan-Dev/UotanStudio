@@ -8,6 +8,7 @@ using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Extraction;
 using UotanStudio.FileSystem.Rebuilding;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Shared.Patching;
 
@@ -134,7 +135,7 @@ public static class ImageConfigurationEditor
             _ => throw new PatchingUnsupportedFeatureException("Only raw EXT4 and EROFS configuration edits are supported.")
         };
         token.ThrowIfCancellationRequested();
-        var temporary = Path.Combine(Path.GetTempPath(), "uotan-image-edit-" + Guid.NewGuid().ToString("N"));
+        var temporary = Path.Combine(PathRoots.TempRoot, "uotan-image-edit-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporary);
         try
         {

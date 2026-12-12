@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Payload.Models;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Payload;
 
@@ -108,7 +108,7 @@ public static class PayloadTool
             return null;
         }
 
-        var tempPath = Path.Combine(Path.GetTempPath(), $"uotan_payload_{Guid.NewGuid():N}.bin");
+        var tempPath = Path.Combine(PathRoots.TempRoot, $"uotan_payload_{Guid.NewGuid():N}.bin");
         try
         {
             File.WriteAllBytes(tempPath, data);
@@ -175,7 +175,7 @@ public static class PayloadTool
             return null;
         }
 
-        var tempDir = Path.Combine(Path.GetTempPath(), $"uotan_payload_{Guid.NewGuid():N}");
+        var tempDir = Path.Combine(PathRoots.TempRoot, $"uotan_payload_{Guid.NewGuid():N}");
         try
         {
             Directory.CreateDirectory(tempDir);

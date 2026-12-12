@@ -1,9 +1,9 @@
 using System.Text;
-
 using UotanStudio.Compress.Processor.Lzma;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.NTPi.Models;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.NTPi;
 
@@ -553,7 +553,7 @@ internal sealed class Lzma2Compressor : ILzma2Compressor
             throw new ArgumentOutOfRangeException(nameof(originalSize));
         }
 
-        var spoolPath = Path.Combine(Path.GetTempPath(), $"ntpi-lzma-{Guid.NewGuid():N}.tmp");
+        var spoolPath = Path.Combine(PathRoots.TempRoot, $"ntpi-lzma-{Guid.NewGuid():N}.tmp");
         try
         {
             byte[] properties;

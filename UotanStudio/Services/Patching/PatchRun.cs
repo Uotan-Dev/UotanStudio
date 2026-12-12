@@ -1,4 +1,5 @@
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Patching;
 
@@ -13,7 +14,7 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
     private int _stagingAttributions;
     private readonly Dictionary<string, FileIdentity> _reads = new(PatchPath.Comparer);
     private readonly List<HashSet<string>> _expectedChanges = [];
-    private readonly string _staging = Path.Combine(Path.GetTempPath(), "uotan-patch-" + Guid.NewGuid().ToString("N"));
+    private readonly string _staging = Path.Combine(PathRoots.TempRoot, "uotan-patch-" + Guid.NewGuid().ToString("N"));
     private bool _finished;
     private bool _disposed;
     private bool _hadConflict;

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Xml.Linq;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Remote;
 
@@ -134,7 +135,7 @@ internal sealed class WebDavRemoteFileSystem : IRemoteFileSystem
             fileName = "downloaded_file";
         }
 
-        var tempDirectory = Path.Combine(Path.GetTempPath(), "UotanStudio", "RemoteTemp", Guid.NewGuid().ToString("N"));
+        var tempDirectory = Path.Combine(PathRoots.TempRoot, "UotanStudio", "RemoteTemp", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDirectory);
         var localPath = Path.Combine(tempDirectory, fileName);
         await DownloadFileAsync(remoteFilePath, localPath, cancellationToken).ConfigureAwait(false);

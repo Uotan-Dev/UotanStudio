@@ -5,6 +5,7 @@ using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Metadata;
+using UotanStudio.Paths;
 using ErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
 namespace UotanStudio.FileSystem.Erofs.Builder;
@@ -65,7 +66,7 @@ public sealed partial class ErofsBuilder
     [Obsolete("Loads the entire image into memory. Use Build(directoryPath, outputPath) instead.")]
     public byte[] Build(string directoryPath, ErofsOptions? options = null)
     {
-        var temporaryPath = Path.Combine(Path.GetTempPath(), $"uotan-erofs-{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(PathRoots.TempRoot, $"uotan-erofs-{Guid.NewGuid():N}.tmp");
         try
         {
             Build(directoryPath, temporaryPath, options);
@@ -168,7 +169,7 @@ public sealed partial class ErofsBuilder
         string[] excludedPaths = output is FileStream fileStream
             ? [Path.GetFullPath(fileStream.Name)]
             : [];
-        var temporaryPath = Path.Combine(Path.GetTempPath(), $"uotan-erofs-{Guid.NewGuid():N}.tmp");
+        var temporaryPath = Path.Combine(PathRoots.TempRoot, $"uotan-erofs-{Guid.NewGuid():N}.tmp");
         var stagingExclusions = excludedPaths.Append(Path.GetFullPath(temporaryPath)).ToArray();
         var effective = ValidateAndCollect(directoryPath, out var root, options, stagingExclusions);
         if (output.CanSeek && StreamResize.SupportsResizeWithoutMutation(output))

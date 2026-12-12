@@ -2,6 +2,7 @@ using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Formats.Oppo.Crypto;
 using UotanStudio.Firmware.Formats.Oppo.Models;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Oppo;
 
@@ -113,7 +114,7 @@ public sealed partial class OppReader
         }
 
         var tempPath = Path.Combine(
-            outputDirectory ?? Path.GetTempPath(),
+            outputDirectory ?? PathRoots.TempRoot,
             $".uotan-ozip-{Guid.NewGuid():N}.tmp");
 
         try

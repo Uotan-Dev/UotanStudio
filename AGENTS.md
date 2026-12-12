@@ -13,6 +13,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 | 项目 | 职责 | 项目指令 |
 | --- | --- | --- |
 | `UotanStudio.Diagnostics` | 稳定错误码 `模块.格式.原因` 与携带英文诊断的异常契约，叶子库 | — |
+| `UotanStudio.Paths` | 可写位置根契约（`IPathRoots`/`PathRoots`）与平台默认值，叶子库 | [AGENTS.md](UotanStudio.Paths/AGENTS.md) |
 | `UotanStudio.Hash` | 校验和与摘要的唯一公共入口，叶子库 | [AGENTS.md](UotanStudio.Hash/AGENTS.md) |
 | `UotanStudio.Core` | 跨上下文流/IO、重打包元数据与通用格式契约；统一使用 `UotanStudio.Core.*` 命名空间 | [AGENTS.md](UotanStudio.Core/AGENTS.md) |
 | `UotanStudio.Net` | HTTP 下载、GitHub 镜像、Release/版本查询与 AGC 签名材料客户端，叶子库 | [AGENTS.md](UotanStudio.Net/AGENTS.md) |
@@ -39,7 +40,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 
 ## 全局不变量
 
-- 依赖只向下：`Hash`、`Diagnostics` 与 `Net` 是最底层叶子（`Net` 不引用任何项目；`Diagnostics` 只放稳定错误码与异常契约，不引用任何业务项目，也不做本地化或日志写入）；`Core` 引用 `Assets`、`Diagnostics` 与 `Hash`；`Compress` 引用 `Diagnostics` 与 `Hash`；`FileSystem` 引用 `Core`、`Compress`、`Diagnostics` 与 `Hash`；`WindowsImage` 引用 `Core`、`FileSystem`、`Compress`、`Diagnostics` 与 `Hash`；`DD` 只引用 `Compress` 与 `Hash`；`Assets` 引用 `Compress`、`Hash` 与 `Net`；`Firmware` 引用 `Assets`、`Compress`、`Core`、`Diagnostics`、`FileSystem` 与 `Hash`；`Comm` 引用 `Assets`、`Firmware` 与 `Hash`；`Mirroring` 引用 `Assets` 与 `Comm`；`Media` 不引用 `Comm`；`Pipeline` 引用 `Assets`、`Compress`、`Firmware`、`Hash` 与 `Net`，不引用宿主 UI 或 `KeyLibraryService`。新增 `ProjectReference` 前先确认方向，项目文件是最终事实。
+- 依赖只向下：`Paths`、`Hash`、`Diagnostics` 与 `Net` 是最底层叶子（`Net` 不引用任何项目；`Diagnostics` 只放稳定错误码与异常契约，不引用任何业务项目，也不做本地化或日志写入；`Paths` 只放可写位置根契约与平台默认值，不引用任何项目）；可写位置根一律经 `UotanStudio.Paths` 的 `PathRoots` 解析，不得在别处复刻根目录推导，也不得把根快照进 `static` 初始化器；`Core` 引用 `Assets`、`Diagnostics` 与 `Hash`；`Compress` 引用 `Diagnostics` 与 `Hash`；`FileSystem` 引用 `Core`、`Compress`、`Diagnostics` 与 `Hash`；`WindowsImage` 引用 `Core`、`FileSystem`、`Compress`、`Diagnostics` 与 `Hash`；`DD` 只引用 `Compress` 与 `Hash`；`Assets` 引用 `Compress`、`Hash` 与 `Net`；`Firmware` 引用 `Assets`、`Compress`、`Core`、`Diagnostics`、`FileSystem` 与 `Hash`；`Comm` 引用 `Assets`、`Firmware` 与 `Hash`；`Mirroring` 引用 `Assets` 与 `Comm`；`Media` 不引用 `Comm`；`Pipeline` 引用 `Assets`、`Compress`、`Firmware`、`Hash` 与 `Net`，不引用宿主 UI 或 `KeyLibraryService`。新增 `ProjectReference` 前先确认方向，项目文件是最终事实。
 - `Assets` 对 `Net` 的引用只服务于资源同步与运行期更新服务：`AssetCatalog`/`AssetStore` 默认只读内嵌帧，未显式调用 `AssetSyncService`/`AssetUpdateService` 不产生网络请求；宿主在启动期装载运行期覆盖层（`<Root>/assets/runtime/main`，不锁定资源版本）并在后台检测远程资源更新，失败只记日志并回退内嵌资源；`Firmware`、`Comm`、`Mirroring`、`Pipeline` 与宿主可引用 `Assets`。
 - `Scripting` 是只依赖 Jint 与 BCL 的叶子库，不引用任何业务项目；设备、镜像与 UI 的真实实现由宿主通过 `IFastbootScriptApi`/`IImageScriptApi`/`IUiScriptApi` 注入，脚本侧只消费白名单与 JSON 桥，不暴露 CLR、文件系统、网络或反射。
 - 异常消息一律中英分离：叶子库抛携带稳定错误码的异常（`模块.格式.原因`），英文诊断留在 `Exception.Message`；宿主在捕获处经 `UserError.DescribeAndLog` 把英文写入 `LogService`，弹窗只显示 `ErrorCode_*` 资源键对应的本地化文案。错误偏移附近的十六进制片段只进日志，且限长。

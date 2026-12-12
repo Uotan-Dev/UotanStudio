@@ -1,6 +1,7 @@
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.Sparse.IO;
+using UotanStudio.Paths;
 using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Services.Projects;
@@ -77,6 +78,10 @@ internal static class ProjectCreationSpaceEstimator
     /// <param name="estimate">The demand estimate to check.<para>要核对的需求估算。</para></param>
     /// <param name="availableBytes">Optional override returning free bytes for a path.<para>可选的按路径返回可用字数的覆盖实现。</para></param>
     /// <param name="volumePath">Optional override resolving the volume root for a path.<para>可选的按路径解析卷根的覆盖实现。</para></param>
+    /// <remarks>The scratch root is read through <see cref="PathRoots.Current"/> rather than
+    /// <see cref="PathRoots.TempRoot"/>: this method only measures and must not create a directory as a side effect.
+    /// <para>刮擦根经 <see cref="PathRoots.Current"/> 读取而非 <see cref="PathRoots.TempRoot"/>：
+    /// 本方法只做度量，不得以创建目录作为副作用。</para></remarks>
     /// <returns>Destinations whose free space is below the combined demand.<para>可用空间低于合并需求的目录。</para></returns>
     internal static IReadOnlyList<CreationSpaceShortage> FindShortages(string targetDirectory,
         CreationSpaceEstimate estimate, Func<string, long>? availableBytes = null,
@@ -87,7 +92,7 @@ internal static class ProjectCreationSpaceEstimator
         var demands = new Dictionary<string, (string Path, long Required)>(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         AddDemand(targetDirectory, estimate.TargetBytes);
-        if (estimate.TemporaryBytes > 0) AddDemand(Path.GetTempPath(), estimate.TemporaryBytes);
+        if (estimate.TemporaryBytes > 0) AddDemand(PathRoots.Current.TempRoot, estimate.TemporaryBytes);
         List<CreationSpaceShortage> shortages = [];
         foreach (var (_, (path, required)) in demands)
         {

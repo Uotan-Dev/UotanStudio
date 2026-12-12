@@ -1,6 +1,7 @@
 using UotanStudio.Compress.Processor.Bzip2;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Diff;
 
@@ -217,7 +218,7 @@ internal static class BinaryDeltaPatch
     }
 
     internal static FileStream CreateTemporaryStream() => new(
-        Path.Combine(Path.GetTempPath(), $"uotan-delta-{Guid.NewGuid():N}.tmp"),
+        Path.Combine(PathRoots.TempRoot, $"uotan-delta-{Guid.NewGuid():N}.tmp"),
         FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 64 * 1024, FileOptions.DeleteOnClose);
 
     internal static void CopyExactly(Stream source, Stream target, long length, CancellationToken ct = default)

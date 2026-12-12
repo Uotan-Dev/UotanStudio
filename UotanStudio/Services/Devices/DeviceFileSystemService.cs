@@ -3,6 +3,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Commands;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Devices.Settling;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Devices;
 
@@ -450,7 +451,7 @@ public sealed class DeviceFileSystemService
             fileName = "downloaded_file";
         }
 
-        var tempDir = Path.Combine(Path.GetTempPath(), "UotanStudio", "DeviceTemp", Guid.NewGuid().ToString("N"));
+        var tempDir = Path.Combine(PathRoots.TempRoot, "UotanStudio", "DeviceTemp", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         var localPath = Path.Combine(tempDir, fileName);
         await PullFileAsync(device, remotePath, localPath, cancellationToken).ConfigureAwait(false);

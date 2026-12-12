@@ -46,8 +46,12 @@ public static class TempFileHelper
     /// <c>.tmp</c>. <para>追加在 GUID 之后的文件名后缀，例如 <c>.dat</c>；默认为 <c>.tmp</c>。</para></param>
     /// <returns>A path inside the system temporary directory built from <paramref name="prefix"/>, a fresh
     /// GUID and <paramref name="extension"/>; no file is created. <para>系统临时目录内由前缀、新 GUID 与扩展名组成的路径，不会创建文件。</para></returns>
+    /// <remarks>The directory comes from <see cref="UotanStudio.Paths.PathRoots.TempRoot"/> rather than
+    /// the ambient system temporary directory, so a host that redirects scratch storage is honoured.
+    /// <para>目录取自 <see cref="UotanStudio.Paths.PathRoots.TempRoot"/> 而不是进程的系统临时目录，
+    /// 以遵循重定向刮擦存储的宿主。</para></remarks>
     public static string CreateScratchPath(string prefix, string extension = ".tmp")
-        => CreateScratchPathIn(Path.GetTempPath(), prefix, extension);
+        => CreateScratchPathIn(UotanStudio.Paths.PathRoots.TempRoot, prefix, extension);
 
     /// <summary>
     /// Builds a unique scratch path inside <paramref name="directory"/> with the given prefix and extension.

@@ -17,6 +17,7 @@ using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Messages;
+using UotanStudio.Paths;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
@@ -4458,7 +4459,7 @@ public sealed partial class FlashViewModel
                     entry.FilePath.Length == 0).ToArray();
                 if (missingImages.Length > 0)
                 {
-                    extractionRoot = Path.Combine(Path.GetTempPath(), "uotan-flash-" + Guid.NewGuid().ToString("N"));
+                    extractionRoot = Path.Combine(PathRoots.TempRoot, "uotan-flash-" + Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(extractionRoot);
                     var names = missingImages.Select(entry => entry.Name).ToArray();
                     var output = _payloadPath is { } payload

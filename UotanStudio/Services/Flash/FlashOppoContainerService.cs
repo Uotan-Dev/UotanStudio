@@ -1,6 +1,7 @@
 using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Firmware.Formats.Oppo;
 using UotanStudio.Firmware.Formats.Oppo.Models;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -123,7 +124,7 @@ public static class FlashOppoContainerService
             return [];
         }
 
-        var staging = Path.Combine(Path.GetTempPath(), "ofp-scatter-" + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(PathRoots.TempRoot, "ofp-scatter-" + Guid.NewGuid().ToString("N"));
         try
         {
             _ = await new OppReader().ExtractAsync(path, staging,

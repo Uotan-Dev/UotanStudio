@@ -2,6 +2,7 @@ using System.Text;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Processor.Brotli;
 using UotanStudio.Diagnostics;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Dat;
 
@@ -166,7 +167,7 @@ public static partial class DatWriter
     /// </summary>
     private static void SelfVerify(string transferListPath, string newDataPath, string? patchDataPath, string? sourceImagePath, string referenceImagePath, CancellationToken ct)
     {
-        var rebuiltPath = Path.Combine(Path.GetTempPath(), "uotan-dat-verify-" + Guid.NewGuid().ToString("N") + ".img");
+        var rebuiltPath = Path.Combine(PathRoots.TempRoot, "uotan-dat-verify-" + Guid.NewGuid().ToString("N") + ".img");
         try
         {
             DatReader.Unpack(transferListPath, newDataPath, patchDataPath, sourceImagePath, rebuiltPath, false, null, ct);

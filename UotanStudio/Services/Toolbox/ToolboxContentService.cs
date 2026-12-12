@@ -1,5 +1,6 @@
 using UotanStudio.Assets;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
+using UotanStudio.Paths;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.PatchPackages;
 
@@ -278,7 +279,7 @@ internal static class ToolboxContentService
 
         digestPrefix = digest[..16];
         var relative = bundle.Key.Replace('/', Path.DirectorySeparatorChar);
-        return Path.Combine(Path.GetTempPath(), "UotanStudio", "assets", relative, digestPrefix);
+        return Path.Combine(PathRoots.TempRoot, "UotanStudio", "assets", relative, digestPrefix);
     }
 
     /// <summary>
@@ -421,7 +422,7 @@ internal static class ToolboxContentService
         ("delivery-tools", "Toolbox_CacheDeliveryTools", "Toolbox_CacheDeliveryToolsHint",
             DeliveryService.DefaultToolCacheDirectory),
         ("asset-cache", "Toolbox_CacheAsset", "Toolbox_CacheAssetHint",
-            Path.Combine(Path.GetTempPath(), "UotanStudio", "assets")),
+            Path.Combine(PathRoots.TempRoot, "UotanStudio", "assets")),
     ];
 
     private static IEnumerable<ToolboxContentRow> EnumerateCaches()

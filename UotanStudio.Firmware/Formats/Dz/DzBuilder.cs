@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Text;
-
 using UotanStudio.Compress;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
@@ -9,6 +8,7 @@ using UotanStudio.Core.Text;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
 using UotanStudio.Hash.Digests;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Dz;
 
@@ -84,7 +84,7 @@ public static class DzBuilder
         {
             throw ErrorCodeTag.Tag(new InvalidDataException("Invalid DZ slice name."), FirmwareErrorCodes.UnsupportedFormat);
         }
-        _ = FileExtraction.ResolvePath(Path.GetTempPath(), name);
+        _ = FileExtraction.ResolvePath(PathRoots.TempRoot, name);
         return name;
     }
 

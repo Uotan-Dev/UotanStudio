@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services;
 
@@ -43,7 +44,7 @@ public static class FileAssociationElevationRunner
                 "The application cannot relaunch itself with administrator rights; start it as administrator and retry.");
         }
 
-        var resultPath = Path.Combine(Path.GetTempPath(), "UotanStudio.FileAssociation",
+        var resultPath = Path.Combine(PathRoots.TempRoot, "UotanStudio.FileAssociation",
             Path.GetRandomFileName() + ".result");
         try
         {

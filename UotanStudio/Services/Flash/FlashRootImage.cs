@@ -1,4 +1,5 @@
 using UotanStudio.Firmware.Formats.Patcher;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -31,7 +32,7 @@ public static class FlashRootImage
     public static async Task<string> PrepareAsync(string packagePath, string bootPath, string? superKey,
         CancellationToken ct)
     {
-        var output = Path.Combine(Path.GetTempPath(), "uotan-root-" + Guid.NewGuid().ToString("N") + ".img");
+        var output = Path.Combine(PathRoots.TempRoot, "uotan-root-" + Guid.NewGuid().ToString("N") + ".img");
         try
         {
             var patcher = new BootPatchService();

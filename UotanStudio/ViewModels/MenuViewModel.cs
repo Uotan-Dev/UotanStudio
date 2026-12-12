@@ -9,6 +9,7 @@ using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.VendorWorkflow;
 using UotanStudio.Messages;
+using UotanStudio.Paths;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
@@ -269,7 +270,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         if (string.IsNullOrWhiteSpace(fileName)) fileName = "remote-rom.bin";
         fileName = string.Concat(fileName.Select(ch => PathSearchValues.IsInvalidFileNameChar(ch) ? '_' : ch));
 
-        var temp = Path.Combine(Path.GetTempPath(), $"uotan-remote-{Guid.NewGuid():N}-{fileName}");
+        var temp = Path.Combine(PathRoots.TempRoot, $"uotan-remote-{Guid.NewGuid():N}-{fileName}");
         try
         {
             window.ResetProgressStats();

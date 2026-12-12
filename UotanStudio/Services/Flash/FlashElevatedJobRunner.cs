@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using UotanStudio.DD;
 using UotanStudio.DD.Writing;
+using UotanStudio.Paths;
 using DiskFlashProgress = UotanStudio.DD.FlashProgress;
 
 namespace UotanStudio.Services.Flash;
@@ -126,7 +127,7 @@ public static class FlashElevatedJobRunner
             };
         }
 
-        var directory = Path.Combine(Path.GetTempPath(), "UotanStudio.FlashJob");
+        var directory = Path.Combine(PathRoots.TempRoot, "UotanStudio.FlashJob");
         var jobPath = Path.Combine(directory, Path.GetRandomFileName() + ".job");
         var reportPath = Path.Combine(directory, Path.GetRandomFileName() + ".report");
         try

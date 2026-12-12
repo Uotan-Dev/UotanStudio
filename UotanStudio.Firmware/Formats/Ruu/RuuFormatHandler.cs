@@ -1,5 +1,6 @@
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Ruu;
 
@@ -99,7 +100,7 @@ internal sealed class RuuFormatHandler : IReadonlyFormatHandler
         var written = new List<string>();
         var components = new List<FirmwareComponent>();
         long totalBytes = 0;
-        var stage = Path.Combine(Path.GetTempPath(), $"uotan-ruu-{Guid.NewGuid():N}");
+        var stage = Path.Combine(PathRoots.TempRoot, $"uotan-ruu-{Guid.NewGuid():N}");
         Directory.CreateDirectory(stage);
 
         try

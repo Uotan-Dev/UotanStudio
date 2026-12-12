@@ -8,6 +8,7 @@ using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Fat;
 using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -282,7 +283,7 @@ public sealed class LoongHongFlashPackage
         progress?.Report(new LoongHongProgress("layout", null, 0, plan.ImageSizeBytes));
 
         var staging = destinationPath + ".uotan-tmp";
-        var temporaryRoot = Path.Combine(Path.GetTempPath(),
+        var temporaryRoot = Path.Combine(PathRoots.TempRoot,
             $"uotan-loonghong-{Guid.NewGuid():N}");
         try
         {

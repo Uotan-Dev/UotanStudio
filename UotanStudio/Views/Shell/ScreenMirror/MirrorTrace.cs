@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Views.Shell.ScreenMirror;
 
@@ -114,7 +115,7 @@ internal static class MirrorTrace
         return value.Trim().ToLowerInvariant() switch
         {
             "1" or "true" or "yes" or "on" or "all" =>
-                Path.Combine(Path.GetTempPath(), "uotan-mirror-trace.log"),
+                Path.Combine(PathRoots.TempRoot, "uotan-mirror-trace.log"),
             "0" or "false" or "no" or "off" or "none" => null,
             _ => Path.GetFullPath(value),
         };

@@ -2,13 +2,13 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Avb.Signing;
 using UotanStudio.Firmware.Formats.Avb.Verification;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Payload.Verification;
+using UotanStudio.Paths;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services.Delivery;
 
@@ -247,9 +247,9 @@ public sealed record AvbOtaVerifyResult(
 /// <para>宿主机侧的 A/B OTA 安装包 AVB 分区重签编排，以及既有载荷或 OTA ZIP 的离线校验。</para>
 /// </summary>
 /// <remarks>
-/// The service is stateless and safe to construct per caller. Intermediates are created under <c>Path.GetTempPath()</c> with GUID names and deleted on every path; inputs are never modified.
+/// The service is stateless and safe to construct per caller. Intermediates are created under <c>PathRoots.TempRoot</c> with GUID names and deleted on every path; inputs are never modified.
 /// Every payload may come from a raw <c>payload.bin</c> or from the <c>payload.bin</c> member of an A/B OTA ZIP, which is capped at 16 GiB.
-/// <para>该服务无状态，可由调用方随时构造。中间产物以 GUID 名称创建在 <c>Path.GetTempPath()</c> 下并在任何路径上删除；输入文件不会被修改。
+/// <para>该服务无状态，可由调用方随时构造。中间产物以 GUID 名称创建在 <c>PathRoots.TempRoot</c> 下并在任何路径上删除；输入文件不会被修改。
 /// 载荷可以来自原始 <c>payload.bin</c>，也可以来自 A/B OTA ZIP 中的 <c>payload.bin</c> 成员，后者上限为 16 GiB。</para>
 /// </remarks>
 public sealed class AvbOtaService
@@ -1194,7 +1194,7 @@ public sealed class AvbOtaService
     {
         internal ScratchSpace()
         {
-            Root = Path.Combine(Path.GetTempPath(), $"uotan-avb-ota-{Guid.NewGuid():N}");
+            Root = Path.Combine(PathRoots.TempRoot, $"uotan-avb-ota-{Guid.NewGuid():N}");
             Directory.CreateDirectory(Root);
         }
 

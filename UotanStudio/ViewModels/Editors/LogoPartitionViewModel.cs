@@ -9,6 +9,7 @@ using Dock.Model.Mvvm.Controls;
 using UotanStudio.Core.Magic;
 using UotanStudio.Firmware.Formats.LogoPartition;
 using UotanStudio.Messages;
+using UotanStudio.Paths;
 using UotanStudio.Services;
 using UotanStudio.UiAbstractions;
 
@@ -392,7 +393,7 @@ public partial class LogoPartitionViewModel : Document
 
         try
         {
-            var directory = Path.Combine(Path.GetTempPath(), "UotanStudio-Logo-" + Guid.NewGuid().ToString("N"));
+            var directory = Path.Combine(PathRoots.TempRoot, "UotanStudio-Logo-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var target = Path.Combine(directory, SelectedEntry.Entry.FileName);
             using (var input = File.OpenRead(FilePath))

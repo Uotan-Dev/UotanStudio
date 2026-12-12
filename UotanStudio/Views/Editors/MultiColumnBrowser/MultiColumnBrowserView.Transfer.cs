@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using UotanStudio.Paths;
 using UotanStudio.Services;
 using UotanStudio.Services.Projects;
 using UotanStudio.Services.Ui;
@@ -1699,7 +1700,7 @@ public partial class MultiColumnBrowserView
                 {
                     ct.ThrowIfCancellationRequested();
                     var stagingDir = Path.Combine(
-                        Path.GetTempPath(),
+                        PathRoots.TempRoot,
                         "UotanStudio",
                         "CompareRelay",
                         Guid.NewGuid().ToString("N"));

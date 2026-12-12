@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Drivers;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Devices;
 
@@ -302,7 +303,7 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
                 "start the application as administrator.");
         }
 
-        var resultPath = Path.Combine(Path.GetTempPath(), "UotanStudio.DriverInstall",
+        var resultPath = Path.Combine(PathRoots.TempRoot, "UotanStudio.DriverInstall",
             Path.GetRandomFileName() + ".result");
         try
         {

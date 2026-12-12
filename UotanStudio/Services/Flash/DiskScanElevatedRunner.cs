@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using UotanStudio.DD.Drives;
 using UotanStudio.DD.Writing;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
@@ -111,7 +112,7 @@ public static class DiskScanElevatedRunner
             });
         }
 
-        var directory = Path.Combine(Path.GetTempPath(), "UotanStudio.DiskScan");
+        var directory = Path.Combine(PathRoots.TempRoot, "UotanStudio.DiskScan");
         var reportPath = Path.Combine(directory, Path.GetRandomFileName() + ".scan");
         try
         {

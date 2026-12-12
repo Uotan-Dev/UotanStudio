@@ -1,3 +1,5 @@
+using UotanStudio.Paths;
+
 namespace UotanStudio.Services;
 
 /// <summary>
@@ -30,7 +32,14 @@ public static class AppPaths
     /// <para>Windows 为 <c>%APPDATA%\UotanStudio</c>，macOS 为 <c>~/Library/Application Support/UotanStudio</c>，
     /// Linux 为 <c>~/.local/share/UotanStudio</c>。</para>
     /// </value>
-    public static string Root { get; } = ComputeRoot();
+    /// <remarks>
+    /// The value is read from <see cref="PathRoots"/> on every access rather than captured in a static field, so a
+    /// host that publishes its own roots (a runtime-granted directory on a mobile target) is observed by every
+    /// consumer without a restart.
+    /// <para>该值在每次访问时从 <see cref="PathRoots"/> 读取，而不是捕获进静态字段，因此公布自有根目录的宿主
+    /// （移动目标上经运行时授权的目录）会被每个消费方立即观察到，无需重启。</para>
+    /// </remarks>
+    public static string Root => PathRoots.Root;
 
     /// <summary>Application log directory. <para>应用日志目录。</para></summary>
     /// <value><c><see cref="Root"/>/logs</c>. <para><c><see cref="Root"/>/logs</c>。</para></value>
@@ -76,7 +85,9 @@ public static class AppPaths
     /// </summary>
     /// <value><c>Documents/UotanStudio</c>, with profile and temporary fallbacks.
     /// <para><c>文档/UotanStudio</c>，带回退到用户主目录与临时目录。</para></value>
-    public static string DefaultProjectsRoot { get; } = ComputeDefaultProjectsRoot();
+    /// <remarks>Read from <see cref="PathRoots"/> on every access, like <see cref="Root"/>.
+    /// <para>与 <see cref="Root"/> 一样每次访问时从 <see cref="PathRoots"/> 读取。</para></remarks>
+    public static string DefaultProjectsRoot => PathRoots.DefaultProjectsRoot;
 
     /// <summary>
     /// Moves legacy scattered data locations into <see cref="Root"/>. The operation is idempotent: a child
@@ -200,26 +211,4 @@ public static class AppPaths
         }
     }
 
-    private static string ComputeRoot()
-    {
-        if (OperatingSystem.IsMacOS())
-        {
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                "Library", "Application Support", "UotanStudio");
-        }
-
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UotanStudio");
-    }
-
-    private static string ComputeDefaultProjectsRoot()
-    {
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        if (string.IsNullOrWhiteSpace(documents))
-        {
-            documents = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        }
-        return string.IsNullOrWhiteSpace(documents)
-            ? Path.Combine(Path.GetTempPath(), "UotanStudio-projects")
-            : Path.Combine(documents, "UotanStudio");
-    }
 }

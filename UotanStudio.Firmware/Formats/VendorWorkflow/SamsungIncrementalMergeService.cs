@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.IO.Compression;
-
 using UotanStudio.Compress;
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Compress.Models.Definitions;
@@ -11,6 +10,7 @@ using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Payload.Models;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.VendorWorkflow;
 
@@ -850,7 +850,7 @@ internal sealed class SamsungIncrementalMergeService
     {
         public SamsungMergeScratch()
         {
-            Root = Path.Combine(Path.GetTempPath(), "uotan-samsung-merge-" + Guid.NewGuid().ToString("N"));
+            Root = Path.Combine(PathRoots.TempRoot, "uotan-samsung-merge-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Root);
         }
 

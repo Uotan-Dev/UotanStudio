@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Pipeline.Projects;
 
@@ -76,10 +77,11 @@ public sealed class PublisherTrustStore
     /// Creates a store over an explicit file path or the default per-user location.
     /// <para>基于显式文件路径或默认按用户位置创建信任库。</para>
     /// </summary>
-    /// <param name="path">Trust file path; when omitted, the per-user application data directory is used.
-    /// <para>信任文件路径；省略时使用按用户的应用数据目录。</para></param>
+    /// <param name="path">Trust file path; when omitted, the data root the host publishes through
+    /// <see cref="PathRoots"/> is used.
+    /// <para>信任文件路径；省略时使用宿主经 <see cref="PathRoots"/> 公布的数据根目录。</para></param>
     public PublisherTrustStore(string? path = null) => Path = System.IO.Path.GetFullPath(path ?? System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UotanStudio", "publishers", "trust.json"));
+        PathRoots.Root, "publishers", "trust.json"));
 
     /// <summary>Absolute trust file path used by this store. <para>本信任库使用的信任文件绝对路径。</para></summary>
     /// <value>The file read on first access and replaced on every change.
