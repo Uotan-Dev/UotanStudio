@@ -4,7 +4,8 @@
 
 ## 所有权与路由
 
-- 本项目是全部设备读写的唯一持有者：USB 句柄、TCP/UDP、串口、adb/HDC server 协议都在这里。宿主不得自行打开 socket、串口或 USB 句柄，只能消费 `DeviceController`/`DeviceLease`、`Contracts` 门面与公开协议客户端。`Transports/Usb/Backend` 是内部互操作，不是宿主 API。
+- 本项目是全部设备读写的唯一持有者：USB 句柄、TCP/UDP、串口、adb/HDC server 协议都在这里。宿主不得自行打开 socket、串口或 USB 句柄，只能消费 `DeviceController`/`DeviceLease`、`Contracts` 门面与公开协议客户端。
+- `Devices/Hosting/` 是本库对协议层（内嵌 MCP）暴露的设备网关契约与无头实现：`IDeviceManagerGateway`（枚举/单次事务）、`IBootProtocolGateway`（EDL/MTK 借用一次会话）与 `DeviceSessionGateway`。桌面宿主实现同两个契约并转发到活动 `DeviceMonitorService`，因此两侧共用同一份会话语义；新增能力扩契约在这两处实现，不要在协议层另建一套设备访问。`Transports/Usb/Backend` 是内部互操作，不是宿主 API。
 - scrcpy 与其它呈现协议不在 Comm；`UotanStudio.Mirroring` 只引用 Comm，`UotanStudio.Media` 不引用 Comm。不要在 `Protocols/` 下新增呈现协议。
 - `Routing/DebugBridgeRoute` 只以普通 TCP 探测 adb/HDC server 是否存在；只有连接被拒绝表示 server 不存在，超时/协议失败保持上次状态。正值缓存 2 秒，拒绝不缓存。控制器在首次探测前按 `DeviceCommunicationConfiguration.RouteMode` 固定 `Auto`/`ServerOnly`/`DirectOnly`/`StartupFrozen` 模式，并把启动探测结果写成一份不可变快照；发现、开启、宿主决策都读这一份快照，快照变化推进 epoch 并盖在端点上，打开时 epoch 不符即拒绝而不是静默改路。`StartupFrozen` 不刷新快照。
 - server 的 serial/connect key 是权威身份。目标存在、离线或未授权时仍属于 server 管理的目标；协议错误不得自动回退 USB。HDC 只服务其列表实际包含的 connect key，未注册键才允许直连。`ServerOnly` 一律拒绝直连，`DirectOnly`/`StartupFrozen` 在 server 监听时拒绝直写而不是切换；跨路由打开同一物理设备会被拒绝，旧 server 租约在 server 消失时由监视循环释放。`DeviceEndpointId(Source,Transport,Address)` 区分发现来源。

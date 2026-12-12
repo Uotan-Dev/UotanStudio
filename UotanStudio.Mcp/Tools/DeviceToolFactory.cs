@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using UotanStudio.Comm.Knowledge.Ports;
@@ -87,14 +88,25 @@ internal static class DeviceToolFactory
                 Destructive = false
             });
 
-    internal static McpServerTool CreateAdbPull(PathSandbox sandbox, IDeviceManagerGateway manager) =>
+    internal static McpServerTool CreateAdbPull(PluginToolContext context) =>
         McpServerTool.Create(
             ([Description("Target serial from adb_devices.")] string serial,
              [Description("Remote path on the device.")] string remotePath,
              [Description("Local file path inside the sandbox.")] string localPath,
-             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
-                token => DeviceToolHandlers.AdbPullAsync(manager, sandbox, serial, remotePath, localPath, token),
-                cancellationToken),
+             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(async token =>
+             {
+                 var result = await DeviceToolHandlers.AdbPullAsync(
+                     context.DeviceManager, context.Sandbox, serial, remotePath, localPath, token).ConfigureAwait(false);
+                 if (result.Success
+                     && result.Data is { } data
+                     && JsonSerializer.Deserialize(data, ToolJson.TypeInfo<AdbFileSyncPayload>()) is { } pulled)
+                 {
+                     McpUiReactions.OpenDocument(context, "adb_pull", pulled.Local);
+                 }
+
+                 return result;
+             },
+             cancellationToken),
             new McpServerToolCreateOptions
             {
                 Name = "adb_pull",
@@ -107,14 +119,23 @@ internal static class DeviceToolFactory
                 Destructive = false
             });
 
-    internal static McpServerTool CreateAdbPush(PathSandbox sandbox, IDeviceManagerGateway manager) =>
+    internal static McpServerTool CreateAdbPush(PluginToolContext context) =>
         McpServerTool.Create(
             ([Description("Target serial from adb_devices.")] string serial,
              [Description("Local file path inside the sandbox.")] string localPath,
              [Description("Remote path on the device.")] string remotePath,
-             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
-                token => DeviceToolHandlers.AdbPushAsync(manager, sandbox, serial, localPath, remotePath, token),
-                cancellationToken),
+             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(async token =>
+             {
+                 var result = await DeviceToolHandlers.AdbPushAsync(
+                     context.DeviceManager, context.Sandbox, serial, localPath, remotePath, token).ConfigureAwait(false);
+                 if (result.Success)
+                 {
+                     McpUiReactions.Notify(context, "adb_push", result.Summary);
+                 }
+
+                 return result;
+             },
+             cancellationToken),
             new McpServerToolCreateOptions
             {
                 Name = "adb_push",

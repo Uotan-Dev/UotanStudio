@@ -291,6 +291,7 @@ internal sealed record MacroInvocationPayload(string Name, string SkillPath, IRe
 [JsonSerializable(typeof(QrPairingCodePayload))]
 [JsonSerializable(typeof(QrPairingResultPayload))]
 [JsonSerializable(typeof(FlashPayload))]
+[JsonSerializable(typeof(ProjectSessionPayload))]
 [JsonSerializable(typeof(PartitionPayload))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(FormatListEntryPayload))]

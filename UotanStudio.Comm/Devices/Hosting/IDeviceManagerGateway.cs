@@ -1,7 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Fastboot;
 
-namespace UotanStudio.Mcp.Tools;
+namespace UotanStudio.Comm.Devices.Hosting;
 
 /// <summary>Device enumeration and transaction ownership for MCP hosts.
 /// <para>MCP 宿主的设备枚举与事务所有权。</para>
@@ -81,8 +81,8 @@ public interface IDeviceManagerGateway
     /// </summary>
     /// <param name="serial">Exact target identity as reported by <see cref="ListAdbTargets"/>.
     /// <para>由 <see cref="ListAdbTargets"/> 报出的确切目标标识。</para></param>
-    /// <param name="localPath">Absolute path of the file to upload, already confined by the caller's <see cref="PathSandbox"/>.
-    /// <para>待上传文件的绝对路径，已由调用方的 <see cref="PathSandbox"/> 限制。</para></param>
+    /// <param name="localPath">Absolute path of the file to upload, already confined by the caller's 路径沙箱.
+    /// <para>待上传文件的绝对路径，已由调用方的路径沙箱限制。</para></param>
     /// <param name="remotePath">Device-side destination path. <para>设备侧目标路径。</para></param>
     /// <param name="cancellationToken">Token checked before the endpoint is leased and before the sync
     /// client is created; <c>push</c> itself is a synchronous protocol call without its own token.

@@ -36,8 +36,8 @@ public static class McpLauncher
     /// <para>由 <see cref="McpServerConfig.Parse"/> 读取的启动参数，含 <c>--mcp-root</c> 与 <c>--allow-flash</c>。</para></param>
     /// <param name="cancellationToken">Stops the stdio loop; defaults to no cancellation.
     /// <para>停止 stdio 循环；默认不取消。</para></param>
-    /// <param name="audit">Sink observing every served tool call; <see langword="null"/> records nothing.
-    /// <para>观察每次工具调用的接收端；为 <see langword="null"/> 时不记录。</para></param>
+    /// <param name="audit">Sink observing every served tool call; <see langword="null"/> installs the process fallback sink.
+    /// <para>观察每次工具调用的接收端；为 <see langword="null"/> 时安装进程兜底接收端。</para></param>
     /// <returns>A task that completes when the transport closes or cancellation is observed.
     /// <para>在传输关闭或观察到取消时完成的任务。</para></returns>
     public static async Task RunHeadlessAsync(string[] args, CancellationToken cancellationToken = default,
@@ -58,8 +58,8 @@ public static class McpLauncher
     /// <para>宿主提供的签名密钥供应器，供 <c>delivery_build</c> 使用；为 <see langword="null"/> 时签名计划如实失败。</para></param>
     /// <param name="cancellationToken">Stops the stdio loop; defaults to no cancellation.
     /// <para>停止 stdio 循环；默认不取消。</para></param>
-    /// <param name="audit">Sink observing every served tool call; <see langword="null"/> records nothing.
-    /// <para>观察每次工具调用的接收端；为 <see langword="null"/> 时不记录。</para></param>
+    /// <param name="audit">Sink observing every served tool call; <see langword="null"/> installs the process fallback sink.
+    /// <para>观察每次工具调用的接收端；为 <see langword="null"/> 时安装进程兜底接收端。</para></param>
     /// <param name="sandboxRoot">
     /// Explicit sandbox root supplied by the desktop host, overriding the argument-derived root;
     /// <see langword="null"/> keeps the argument behavior (defaulting to the process working directory),
@@ -68,21 +68,38 @@ public static class McpLauncher
     /// <para>由桌面宿主提供的显式沙箱根目录，覆盖来自启动参数的根；为 <see langword="null"/> 时保持参数行为
     /// （默认取进程工作目录），空白表示不受限沙箱并关闭刷写门控，路径非法时同样回退。</para>
     /// </param>
+    /// <param name="projects">Live project-session port the project actions borrow; <see langword="null"/> keeps them on snapshots.
+    /// <para>工程动作借用的活动工程会话端口；为 <see langword="null"/> 时仍走快照。</para></param>
+    /// <param name="flashExecution">Device writer executed flash plans use; <see langword="null"/> makes execution fail honestly.
+    /// <para>已执行刷写计划使用的设备写入器；为 <see langword="null"/> 时执行如实失败。</para></param>
+    /// <param name="ui">Desktop UI bridge reflecting tool calls in the shell; <see langword="null"/> in headless runs.
+    /// <para>在界面中反映工具调用的桌面桥；无头运行时为 <see langword="null"/>。</para></param>
     /// <returns>A task that completes when the transport closes or cancellation is observed.
     /// <para>在传输关闭或观察到取消时完成的任务。</para></returns>
-    public static async Task RunCompanionAsync(string[] args, Tools.IDeviceManagerGateway deviceManager,
+    public static async Task RunCompanionAsync(string[] args, UotanStudio.Comm.Devices.Hosting.IDeviceManagerGateway deviceManager,
         Func<UotanStudio.Pipeline.Delivery.IDeliverySigningKeyProvider?>? signingKeys = null,
         CancellationToken cancellationToken = default,
         Tools.IMcpToolCallAudit? audit = null,
-        string? sandboxRoot = null)
+        string? sandboxRoot = null,
+        Tools.IProjectSessionGateway? projects = null,
+        Tools.IFlashExecutionGateway? flashExecution = null,
+        Tools.IMcpUiBridge? ui = null)
     {
         var config = McpServerConfig.Parse(args);
         var (sandbox, allowFlash) = sandboxRoot is null
             ? (new PathSandbox(config.RootDirectory), config.AllowFlash)
             : BuildSandbox(sandboxRoot, config.AllowFlash);
-        var host = new McpServerHost(
-            sandbox, allowFlash, deviceManager,
-            CreateDesktopDeliveryTools(), signingKeys);
+        var host = new McpServerHost(new McpServerComposition
+        {
+            Sandbox = sandbox,
+            AllowFlash = allowFlash,
+            DeviceManager = deviceManager,
+            DeliveryTools = CreateDesktopDeliveryTools(),
+            SigningKeys = () => signingKeys?.Invoke(),
+            Projects = projects,
+            FlashExecution = flashExecution,
+            Ui = ui
+        });
         await host.RunAsync(cancellationToken, audit).ConfigureAwait(false);
     }
 

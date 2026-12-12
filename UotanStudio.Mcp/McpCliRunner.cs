@@ -32,7 +32,7 @@ public static class McpCliRunner
             {
                 Sandbox = sandbox,
                 AllowFlash = config.AllowFlash,
-                DeviceManager = new HeadlessDeviceManagerGateway(),
+                DeviceManager = new DeviceSessionGateway(),
                 DeliveryTools = McpLauncher.CreateDesktopDeliveryTools()
             });
             var registry = host.BuildActionRegistry();

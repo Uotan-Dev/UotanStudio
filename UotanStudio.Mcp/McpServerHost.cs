@@ -91,9 +91,12 @@ public sealed class McpServerHost
         ArgumentNullException.ThrowIfNull(composition);
         Sandbox = composition.Sandbox;
         AllowFlash = composition.AllowFlash;
-        DeviceManager = composition.DeviceManager ?? new HeadlessDeviceManagerGateway();
+        DeviceManager = composition.DeviceManager ?? new DeviceSessionGateway();
         DeliveryTools = composition.DeliveryTools;
         SigningKeys = composition.SigningKeys;
+        Projects = composition.Projects;
+        FlashExecution = composition.FlashExecution;
+        Ui = composition.Ui;
     }
 
     private IDeviceManagerGateway DeviceManager { get; }
@@ -139,6 +142,18 @@ public sealed class McpServerHost
     /// <value>The provider supplied at construction, or <see langword="null"/>. <para>构造时给出的供应器，或 <see langword="null"/>。</para></value>
     internal Func<UotanStudio.Pipeline.Delivery.IDeliverySigningKeyProvider?>? SigningKeys { get; private set; }
 
+    /// <summary>This host's open project session port; <see langword="null"/> keeps project actions on snapshots.
+    /// <para>本宿主的活动工程会话端口；为 <see langword="null"/> 时工程动作仍走快照。</para></summary>
+    internal IProjectSessionGateway? Projects { get; private set; }
+
+    /// <summary>This host's real device writer for executed flash plans; <see langword="null"/> keeps execution honest-failing.
+    /// <para>本宿主已执行刷写计划所用的真实设备写入器；为 <see langword="null"/> 时执行如实失败。</para></summary>
+    internal IFlashExecutionGateway? FlashExecution { get; private set; }
+
+    /// <summary>This host's desktop UI bridge; <see langword="null"/> in headless runs.
+    /// <para>本宿主的桌面界面桥；无头运行时为 <see langword="null"/>。</para></summary>
+    internal IMcpUiBridge? Ui { get; private set; }
+
     /// <summary>Gets the sandbox all file-touching tools share. <para>所有文件工具共享的沙箱。</para></summary>
     /// <value>The instance built for this run, used to resolve and confine every client-supplied path.
     /// <para>本次运行所构建的实例，用于解析并限制客户端给出的所有路径。</para></value>
@@ -166,7 +181,8 @@ public sealed class McpServerHost
     internal McpActionRegistry BuildActionRegistry()
     {
         var artifacts = new McpArtifactStore(Sandbox);
-        var context = new PluginToolContext(Sandbox, DeviceManager, DeliveryTools, SigningKeys, AllowFlash, artifacts);
+        var context = new PluginToolContext(Sandbox, DeviceManager, DeliveryTools, SigningKeys, AllowFlash, artifacts,
+            Projects, FlashExecution, Ui);
         return new McpActionRegistry(context);
     }
 
@@ -188,10 +204,37 @@ public sealed class McpServerHost
     /// <returns>Resources and resource templates confined to <see cref="Sandbox"/>. <para>限制在 <see cref="Sandbox"/> 内的资源与资源模板。</para></returns>
     public IReadOnlyList<McpServerResource> BuildResources() => ContainerResourceFactory.CreateResources(Sandbox);
 
-    /// <summary>Builds the server options every transport (stdio, HTTP) shares.
-    /// <para>构建各传输（stdio、HTTP）共用的服务器选项。</para></summary>
-    internal static McpServerOptions CreateOptions(IReadOnlyList<McpServerTool> tools) => CreateOptions(tools, null, audit: null);
+    /// <summary>
+    /// Gets the sink installed when a transport injects none: every call, including its request and
+    /// response payload, reaches the process trace writer, so observation is on by default.
+    /// <para>传输未注入时安装的接收端：每次调用连同入报文与出报文都写入进程追踪写入器，因此观察默认开启。</para>
+    /// </summary>
+    /// <value>The process-wide fallback sink. <para>进程级兜底接收端。</para></value>
+    internal static IMcpToolCallAudit DefaultAudit { get; } =
+        new DelegateMcpToolCallAudit(static (line, success) => McpServerHost.Trace(line, success));
 
+    /// <summary>
+    /// Writes one audit line to standard error, which is the only sink available to a stdio server without
+    /// corrupting its protocol channel; standard output carries MCP traffic and must stay clean.
+    /// <para>把一条审计行写入标准错误，这是 stdio 服务器唯一可用且不污染协议通道的接收端；
+    /// 标准输出承载 MCP 流量，必须保持干净。</para>
+    /// </summary>
+    /// <param name="line">The formatted audit line. <para>格式化后的审计行。</para></param>
+    /// <param name="success">Whether the call reported success. <para>调用是否报告成功。</para></param>
+    internal static void Trace(string line, bool success)
+    {
+        try
+        {
+            Console.Error.WriteLine(success ? "[mcp] " + line : "[mcp] ! " + line);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    /// <summary>Builds the server options every transport (stdio, HTTP) shares, with the process fallback sink.
+    /// <para>构建各传输（stdio、HTTP）共用的服务器选项，并使用进程兜底接收端。</para></summary>
+    internal static McpServerOptions CreateOptions(IReadOnlyList<McpServerTool> tools) => CreateOptions(tools, null, audit: null);
     /// <summary>
     /// Builds the shared server options, declaring the resources capability when resources are supplied.
     /// <para>构建各传输共用的服务器选项，并在给出资源时同时声明 Resources 能力。</para>
@@ -199,13 +242,14 @@ public sealed class McpServerHost
     /// <param name="tools">Tool set for this host. <para>本次宿主的工具集合。</para></param>
     /// <param name="resources">Resource collection for this host; <see langword="null"/> keeps the server tools-only.
     /// <para>本次宿主的资源集合；为 <see langword="null"/> 时服务器仍只暴露工具。</para></param>
-    /// <param name="audit">Sink observing every served tool call; <see langword="null"/> leaves the call-tool pipeline
-    /// unfiltered so nothing is recorded. <para>观察每次工具调用的接收端；为 <see langword="null"/> 时不加过滤器，不记录任何调用。</para></param>
+    /// <param name="audit">Sink observing every served tool call; <see langword="null"/> installs the process fallback sink,
+    /// so tool traffic is traced by default. <para>观察每次工具调用的接收端；为 <see langword="null"/> 时安装进程兜底接收端，
+    /// 因此默认会记录工具流量。</para></param>
     /// <returns>The options passed to <see cref="McpServer.Create"/>. <para>传给 <see cref="McpServer.Create"/> 的选项。</para></returns>
     internal static McpServerOptions CreateOptions(
         IReadOnlyList<McpServerTool> tools,
         IReadOnlyList<McpServerResource>? resources,
-        IMcpToolCallAudit? audit) => CreateOptions(tools, resources, audit is null ? null : McpToolCallAuditFilter.Create(audit));
+        IMcpToolCallAudit? audit) => CreateOptions(tools, resources, McpToolCallAuditFilter.Create(audit ?? DefaultAudit));
 
     /// <summary>
     /// Builds the shared server options around an already built call-tool filter, so a transport that must apply the
@@ -266,9 +310,9 @@ public sealed class McpServerHost
     /// </summary>
     /// <param name="cancellationToken">Stops the message loop; the transport and registered tools are left to unwind.
     /// <para>停止消息循环；传输与已注册工具由其自行收敛。</para></param>
-    /// <param name="audit">Sink observing every tool call the stdio server serves; <see langword="null"/> leaves the
-    /// call-tool pipeline unfiltered so nothing is recorded.
-    /// <para>观察 stdio 服务器所处理工具调用的接收端；为 <see langword="null"/> 时不加过滤器，不记录任何调用。</para></param>
+    /// <param name="audit">Sink observing every tool call the stdio server serves; <see langword="null"/> installs the
+    /// process fallback sink, so calls are still traced.
+    /// <para>观察 stdio 服务器所处理工具调用的接收端；为 <see langword="null"/> 时安装进程兜底接收端，调用仍会被记录。</para></param>
     /// <returns>A task that completes when the stdio session ends. <para>stdio 会话结束时完成的任务。</para></returns>
     public async Task RunAsync(CancellationToken cancellationToken, IMcpToolCallAudit? audit = null)
     {

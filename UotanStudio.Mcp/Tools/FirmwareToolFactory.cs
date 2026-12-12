@@ -87,14 +87,23 @@ internal static class FirmwareToolFactory
                 Destructive = false
             });
 
-    internal static McpServerTool CreateUnpackFirmware(PathSandbox sandbox) =>
+    internal static McpServerTool CreateUnpackFirmware(PluginToolContext context) =>
         McpServerTool.Create(
             ([Description("Absolute path inside the sandbox, or sandbox-relative path.")] string inputPath,
              [Description("Output directory; created when missing. Must stay inside the sandbox.")] string outputDirectory,
              [Description("Per-file decompression budget in bytes for formats without a trusted output size.")] long maximumOutputBytes = 64L * 1024 * 1024 * 1024,
-             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
-                token => FirmwareToolHandlers.UnpackAsync(sandbox, inputPath, outputDirectory, maximumOutputBytes, token),
-                cancellationToken),
+             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(async token =>
+             {
+                 var result = await FirmwareToolHandlers.UnpackAsync(
+                     context.Sandbox, inputPath, outputDirectory, maximumOutputBytes, token).ConfigureAwait(false);
+                 if (result.Success)
+                 {
+                     McpUiReactions.Notify(context, "unpack_firmware", result.Summary);
+                 }
+
+                 return result;
+             },
+             cancellationToken),
             new McpServerToolCreateOptions
             {
                 Name = "unpack_firmware",
@@ -107,14 +116,23 @@ internal static class FirmwareToolFactory
                 Destructive = false
             });
 
-    internal static McpServerTool CreatePackFirmware(PathSandbox sandbox) =>
+    internal static McpServerTool CreatePackFirmware(PluginToolContext context) =>
         McpServerTool.Create(
             ([Description("Input directory or file, depending on the detected format.")] string inputPath,
              [Description("Target file path for the packed image. Must stay inside the sandbox.")] string outputPath,
              IProgress<ProgressNotificationValue>? progress = null,
-             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
-                token => FirmwareToolHandlers.PackAsync(sandbox, inputPath, outputPath, progress, token),
-                cancellationToken),
+             CancellationToken cancellationToken = default) => ToolGuard.RunAsync(async token =>
+             {
+                 var result = await FirmwareToolHandlers.PackAsync(
+                     context.Sandbox, inputPath, outputPath, progress, token).ConfigureAwait(false);
+                 if (result.Success)
+                 {
+                     McpUiReactions.Notify(context, "pack_firmware", result.Summary);
+                 }
+
+                 return result;
+             },
+             cancellationToken),
             new McpServerToolCreateOptions
             {
                 Name = "pack_firmware",

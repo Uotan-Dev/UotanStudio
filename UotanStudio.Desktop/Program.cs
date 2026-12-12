@@ -149,7 +149,10 @@ sealed class Program
                 args, new Services.Mcp.DesktopDeviceManagerGateway(),
                 () => new Services.Delivery.DeliveryKeyProvider(),
                 audit: Services.Mcp.McpToolCallLog.Instance,
-                sandboxRoot: companionRoot));
+                sandboxRoot: companionRoot,
+                projects: new Services.Mcp.DesktopProjectSessionGateway(),
+                flashExecution: new Services.Mcp.DesktopFlashExecutionGateway(),
+                ui: new Services.Ui.Mcp.DesktopMcpUiBridge()));
         }
 
         var mirrorFlag = Array.IndexOf(args, "--open-screen-mirror");

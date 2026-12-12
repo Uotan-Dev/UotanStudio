@@ -123,7 +123,7 @@ public sealed class McpHttpServerHost : IAsyncDisposable
 
             var cancellation = new CancellationTokenSource();
             var transport = new StreamableHttpServerTransport(_loggerFactory);
-            var callToolFilter = _audit is null ? null : McpToolCallAuditFilter.Create(_audit);
+            var callToolFilter = McpToolCallAuditFilter.Create(_audit ?? McpServerHost.DefaultAudit);
             var options = McpServerHost.CreateOptions(_tools, _resources, callToolFilter);
             var session = new Session(listener, transport, McpServer.Create(transport, options, _loggerFactory), cancellation);
 

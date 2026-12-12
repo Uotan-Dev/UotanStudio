@@ -1,11 +1,15 @@
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Mtk;
 
-namespace UotanStudio.Mcp.Tools;
+namespace UotanStudio.Comm.Devices.Hosting;
 
 /// <summary>
-/// Borrow-one-transaction access to the Qualcomm EDL and MediaTek boot protocols for MCP tools.
-/// <para>为 MCP 工具提供高通 EDL 与联发科 boot 协议的单次事务访问。</para>
+/// Borrow-one-transaction access to the Qualcomm EDL and MediaTek boot protocols.
+/// <para>为 MCP 工具与桌面伴随宿主提供高通 EDL 与联发科 boot 协议的单次事务访问。</para>
+/// Implemented by whichever host owns raw device access: the desktop adapter forwards to the live
+/// <c>DeviceMonitorService</c> sessions, and the communication-layer host serves headless runs.
+/// <para>由真正持有裸设备访问的一侧实现：桌面适配层转发到活动的 <c>DeviceMonitorService</c> 会话，
+/// 通信层的宿主实现服务无头运行。</para>
 /// The gateway is still the only device accessor: it selects a directly routable endpoint by the
 /// protocol its descriptors identify, leases it for one operation, and releases the lease before the
 /// call returns, so a tool never holds a USB handle and never reopens an endpoint another host owns.
@@ -15,7 +19,7 @@ namespace UotanStudio.Mcp.Tools;
 /// the boot-protocol tools then report that limitation instead of touching the bus.
 /// <para>未自行持有裸设备访问的宿主网关不会实现本接口，此时 boot 协议工具只上报该限制，绝不触碰总线。</para>
 /// </summary>
-internal interface IBootProtocolGateway
+public interface IBootProtocolGateway
 {
     /// <summary>
     /// Runs one read transaction against an EDL endpoint.

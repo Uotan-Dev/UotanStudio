@@ -24,13 +24,28 @@ public sealed record McpServerComposition
     /// <para>获取设备网关；为 <see langword="null"/> 时使用独立网关。</para></summary>
     /// <value>The gateway serving device tools, or <see langword="null"/> for the headless default.
     /// <para>为设备工具服务的网关；为 <see langword="null"/> 时使用无头默认实现。</para></value>
-    public Tools.IDeviceManagerGateway? DeviceManager { get; init; }
+    public UotanStudio.Comm.Devices.Hosting.IDeviceManagerGateway? DeviceManager { get; init; }
 
     /// <summary>Gets the delivery tool-preparation provider enabling <c>delivery_build</c>.
     /// <para>获取启用 <c>delivery_build</c> 的交付工具准备提供器。</para></summary>
     /// <value>The provider, or <see langword="null"/> to keep the delivery tool unavailable.
     /// <para>提供器；为 <see langword="null"/> 时交付工具不可用。</para></value>
     public Func<UotanStudio.Pipeline.Delivery.IDeliveryTools?>? DeliveryTools { get; init; }
+
+    /// <summary>Gets the host's open project session; <see langword="null"/> keeps project actions on snapshots.
+    /// <para>获取宿主打开的工程会话；为 <see langword="null"/> 时工程动作仍走快照。</para></summary>
+    /// <value>The live session port, or <see langword="null"/>. <para>活动会话端口，或 <see langword="null"/>。</para></value>
+    public Tools.IProjectSessionGateway? Projects { get; init; }
+
+    /// <summary>Gets the host's real device writer for executed flash plans; <see langword="null"/> keeps execution honest-failing.
+    /// <para>获取已执行刷写计划使用的宿主真实设备写入器；为 <see langword="null"/> 时执行如实失败。</para></summary>
+    /// <value>The execution port, or <see langword="null"/>. <para>执行端口，或 <see langword="null"/>。</para></value>
+    public Tools.IFlashExecutionGateway? FlashExecution { get; init; }
+
+    /// <summary>Gets the desktop UI bridge reflecting tool calls in the shell; <see langword="null"/> in headless runs.
+    /// <para>获取在界面中反映工具调用的桌面桥；无头运行时为 <see langword="null"/>。</para></summary>
+    /// <value>The UI bridge, or <see langword="null"/>. <para>界面桥，或 <see langword="null"/>。</para></value>
+    public Tools.IMcpUiBridge? Ui { get; init; }
 
     /// <summary>Gets the signing key provider used by signed delivery plans.
     /// <para>获取签名交付计划使用的签名密钥供应器。</para></summary>

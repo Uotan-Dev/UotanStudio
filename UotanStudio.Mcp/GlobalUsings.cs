@@ -1,0 +1,1 @@
+global using UotanStudio.Comm.Devices.Hosting;

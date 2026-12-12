@@ -292,4 +292,13 @@ public sealed class ProjectOperationsService
     internal bool CanUndo => _session.History.CanUndo;
     internal bool CanRedo => _session.History.CanRedo;
     public Task ExportAsync(string output, CancellationToken cancellationToken = default) => _session.ExportAsync(output, cancellationToken);
+
+    /// <summary>
+    /// Gets the live session this facade wraps, so an in-process adapter (such as the embedded MCP
+    /// server) can borrow it under the same operation gate instead of re-parsing the solution file.
+    /// <para>获取本门面包裹的活动会话，使进程内的适配层（例如内嵌 MCP 服务器）能在同一操作门下借用它，
+    /// 而不必重新解析解决方案文件。</para>
+    /// </summary>
+    /// <value>The single session bound to this facade. <para>绑定到本门面的唯一会话。</para></value>
+    internal ProjectSession Session => _session;
 }

@@ -41,6 +41,7 @@
 - 设置写入 `%AppData%/UotanStudio/settings.json`，使用临时文件 + 原子替换；新设置项同时加 `AppSettings` 与 `AppSettingsJsonContext`。未知或归档键留在 `AdditionalSettings`，损坏文件回退默认值。主窗口尺寸、位置与状态存为 `mainWindowPlacement`（`MainWindowPlacement`），烧录页面侧边分类（`edl`/`mtk`/`rockchip`/`spacemit`/`sunxi`/`image`）的展开状态存为 `expandedFlashSections`；`SettingsViewModel.SaveSettings` 保存前必须从磁盘最新设置合并这两个键，窗口几何只存 `settings.json` 的 `mainWindowPlacement`。
 - 渲染后端与合成模式是启动期设置：设置页只写 `renderingBackend`/`renderingCompositionMode` 并提示重启，桌面入口在下一次启动时转换平台选项；"自动"项展示当前进程实际使用的后端与合成宿主（`RenderingRuntimeProbe`，经保留的解析器反射读取），Wayland 下不提供可选项。
 - MCP 暴露由 `McpExposureService` 启动：只监听 `127.0.0.1`；沙箱根为空或无法规范化时回退不受限沙箱，并强制关闭刷写门控；签名经 `DeliveryKeyProvider`。
+- MCP 能力一律经宿主真实对象注入，不在协议层复制实现：`DesktopDeviceManagerGateway`（含 `IBootProtocolGateway` 的 EDL/MTK 转发）、`DesktopProjectSessionGateway`（活动 `ProjectSession`）、`DesktopFlashExecutionGateway`（`FlashService` 真写入）、`Services/Ui/Mcp/DesktopMcpUiBridge`（`Dispatcher.UIThread.Post` 到外壳）。新增 MCP 能力时扩展 `McpServerComposition` 并在此注入，端口为 null 时工具必须如实失败。
 - `KeyLibraryService`（`%AppData%/UotanStudio/keys`）是密钥生成/导入/导出的唯一路径；发布与导出使用不覆盖语义，不得覆盖已有密钥或证书。
 - 节点身份与工厂只来自 `NodeFactoryRegistrar`；内置节点数当前**没有**测试冻结，增删节点须人工核对 `NodeFactoryRegistrar.BuiltInTypeKeys` 与插件注册的一致性。
 

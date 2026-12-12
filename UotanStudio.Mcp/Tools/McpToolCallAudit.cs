@@ -17,19 +17,25 @@ namespace UotanStudio.Mcp.Tools;
 /// <param name="Summary">The envelope summary text for a tool result, or the plain content text for a result the tool pipeline did not produce.
 /// <para>工具结果取信封摘要；非工具流水线产生的结果取纯文本内容。</para></param>
 /// <param name="Duration">Elapsed time between entering and leaving the tool pipeline. <para>进入与离开工具流水线之间的耗时。</para></param>
+/// <param name="Response">The response payload the call returned, truncated at the recorded limit.
+/// <para>调用返回的响应正文，按记录上限截断。</para></param>
+/// <param name="ResponseTruncated">Whether the response was cut at the limit.
+/// <para>响应是否在上限处被截断。</para></param>
 public sealed record McpToolCallRecord(
     string ToolName,
     string Arguments,
     bool Success,
     string Summary,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    string Response = "",
+    bool ResponseTruncated = false);
 
 /// <summary>
-/// Sink for every MCP tool call the server serves. The desktop host installs an implementation so
-/// tool calls leave a trace in the application log; a transport built without a sink records nothing, so
-/// observation is opt-in per server instance rather than process-wide.
-/// <para>MCP 工具调用的接收端。桌面宿主提供实现，使工具调用在应用日志中留下痕迹；未给出接收端的传输不记录任何内容，
-/// 因此观察按服务器实例启用，而不是进程级默认开启。</para>
+/// Sink for every MCP tool call the server serves. Observation is on by default: a transport that is given
+/// no sink installs the process fallback sink, and the desktop host replaces it so calls land in the unified
+/// application log with both the request and the response payload.
+/// <para>MCP 工具调用的接收端。观察默认开启：未注入接收端的传输会安装进程兜底接收端，桌面宿主则替换它，
+/// 使调用连同入报文与出报文进入统一应用日志。</para>
 /// </summary>
 public interface IMcpToolCallAudit
 {
@@ -65,12 +71,15 @@ internal static class McpToolCallAuditFilter
     {
         var started = Stopwatch.GetTimestamp();
         var result = await next(request, cancellationToken).ConfigureAwait(false);
+        var (response, truncated) = ReadResponse(result);
         var record = new McpToolCallRecord(
             request.Params?.Name ?? string.Empty,
             FormatArguments(request.Params?.Arguments),
             result.IsError is not true,
             ReadSummary(result),
-            Stopwatch.GetElapsedTime(started));
+            Stopwatch.GetElapsedTime(started),
+            response,
+            truncated);
         try
         {
             audit.RecordToolCall(record);
@@ -112,6 +121,40 @@ internal static class McpToolCallAuditFilter
         }
 
         return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    /// <summary>
+    /// Largest response body recorded for one call, keeping the trace bounded when a tool returns a
+    /// multi-megabyte payload.
+    /// <para>单次调用记录的响应正文上限，使工具返回数兆负载时追踪仍有界。</para>
+    /// </summary>
+    internal const int ResponseLimitBytes = 8 * 1024;
+
+    /// <summary>
+    /// Reads the response text a call returned, truncating it at <see cref="ResponseLimitBytes"/> so the
+    /// record carries the outgoing payload without letting one call flood the log.
+    /// <para>读取调用返回的响应文本，并按 <see cref="ResponseLimitBytes"/> 截断，使记录携带出报文，
+    /// 又不会让单次调用淹没日志。</para>
+    /// </summary>
+    /// <param name="result">The result returned to the client. <para>返回给客户端的结果。</para></param>
+    /// <returns>The response text and whether it was truncated. <para>响应文本以及是否被截断。</para></returns>
+    private static (string Text, bool Truncated) ReadResponse(CallToolResult result)
+    {
+        var text = result.Content is { } blocks
+            ? string.Concat(blocks.OfType<TextContentBlock>().Select(block => block.Text))
+            : string.Empty;
+        if (Encoding.UTF8.GetByteCount(text) <= ResponseLimitBytes)
+        {
+            return (text, false);
+        }
+
+        var cut = text.Length;
+        while (cut > 0 && Encoding.UTF8.GetByteCount(text.AsSpan(0, cut)) > ResponseLimitBytes)
+        {
+            cut -= Math.Max(1, cut / 8);
+        }
+
+        return (text[..cut], true);
     }
 
     /// <summary>

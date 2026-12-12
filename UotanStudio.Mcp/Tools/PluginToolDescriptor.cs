@@ -38,10 +38,19 @@ internal sealed record PluginToolDescriptor(
 /// <param name="SigningKeys">This host's delivery signing key provider, possibly <see langword="null"/>. <para>本宿主的交付签名密钥供应器；可能为 <see langword="null"/>。</para></param>
 /// <param name="AllowFlash">Whether this host authorises flashing tools. <para>本宿主是否已授权刷写类工具。</para></param>
 /// <param name="Artifacts">Sandbox-persisted artifact store. <para>沙箱持久化工件存储。</para></param>
+/// <param name="Projects">The host's open project session, or <see langword="null"/> when none is exposed.
+/// <para>宿主打开的工程会话；未暴露时为 <see langword="null"/>。</para></param>
+/// <param name="FlashExecution">The host's real device writer used by executed flash plans, or <see langword="null"/>.
+/// <para>已执行刷写计划使用的宿主真实设备写入器；未提供时为 <see langword="null"/>。</para></param>
+/// <param name="Ui">The desktop UI bridge reflecting tool calls in the shell, or <see langword="null"/> in headless runs.
+/// <para>在界面中反映工具调用的桌面桥；无头运行时为 <see langword="null"/>。</para></param>
 internal sealed record PluginToolContext(
     PathSandbox Sandbox,
     IDeviceManagerGateway DeviceManager,
     Func<UotanStudio.Pipeline.Delivery.IDeliveryTools?>? DeliveryTools,
     Func<UotanStudio.Pipeline.Delivery.IDeliverySigningKeyProvider?>? SigningKeys,
     bool AllowFlash,
-    McpArtifactStore Artifacts);
+    McpArtifactStore Artifacts,
+    IProjectSessionGateway? Projects = null,
+    IFlashExecutionGateway? FlashExecution = null,
+    IMcpUiBridge? Ui = null);

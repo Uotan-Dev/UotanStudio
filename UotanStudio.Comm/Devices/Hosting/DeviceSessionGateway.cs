@@ -10,7 +10,7 @@ using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Routing;
 
-namespace UotanStudio.Mcp.Tools;
+namespace UotanStudio.Comm.Devices.Hosting;
 
 /// <summary>Owns device access when MCP runs without the desktop host.
 /// <para>在 MCP 不依赖桌面宿主运行时持有设备访问权。</para>
@@ -23,7 +23,7 @@ namespace UotanStudio.Mcp.Tools;
 /// <para>一次性 shell 与属性读取绝不持有会话：设备由 Comm 持有，网关只提交一条 <see cref="DeviceCommandRequest"/>
 /// 并接收捕获结果。只有通信层操作服务尚未接管的多次事务，才仍在自己执行期间租用会话。</para>
 /// </summary>
-internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBootProtocolGateway
+public sealed class DeviceSessionGateway : IDeviceManagerGateway, IBootProtocolGateway
 {
     private readonly DeviceController _controller;
     private readonly Func<bool> _hdcServerAvailable;
@@ -33,23 +33,24 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
     /// </summary>
     private readonly SemaphoreSlim _settleGate = new(1, 1);
 
-    public HeadlessDeviceManagerGateway()
+    /// <summary>
+    /// Builds the gateway over the communication layer's default controller, so discovery, leasing and
+    /// protocol sessions need no host state.
+    /// <para>基于通信层的默认控制器构建网关，使发现、租用与协议会话都不依赖宿主状态。</para>
+    /// </summary>
+    public DeviceSessionGateway()
     {
         _controller = DeviceControllerFactory.CreateDefault();
         _hdcServerAvailable = () => DebugBridgeRoute.UseHdcServer();
     }
 
-    internal HeadlessDeviceManagerGateway(DeviceController controller, Func<bool> hdcServerAvailable)
-    {
-        _controller = controller;
-        _hdcServerAvailable = hdcServerAvailable;
-    }
 
     private static T Complete<T>(Task<T> task) => task.ConfigureAwait(false).GetAwaiter().GetResult();
     private static void Close(DeviceLease lease) => lease.DisposeAsync().AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
     private DeviceSnapshot Refresh(CancellationToken cancellationToken = default) =>
         Complete(_controller.RefreshAsync(cancellationToken));
 
+    /// <inheritdoc/>
     public IReadOnlyList<UsbDeviceInfo> ListUsbDevices()
     {
         var snapshot = Refresh();
@@ -58,6 +59,7 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
                 throw new InvalidDataException("USB endpoint has no inventory details."))];
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<(string Serial, string State)> ListAdbTargets()
     {
         var snapshot = Refresh();
@@ -115,6 +117,7 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         }, cancellationToken);
     }
 
+    /// <inheritdoc/>
     public void PushAdbFile(string serial, string localPath, string remotePath,
         CancellationToken cancellationToken = default)
     {
@@ -127,6 +130,7 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         }, cancellationToken));
     }
 
+    /// <inheritdoc/>
     public void PullAdbFile(string serial, string remotePath, string localPath,
         CancellationToken cancellationToken = default)
     {
@@ -382,6 +386,7 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         return captured;
     }
 
+    /// <inheritdoc/>
     public TResult RunFastboot<TResult>(string? target, Func<FastbootSession, TResult> operation,
         CancellationToken cancellationToken = default)
     {
@@ -435,27 +440,30 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
     }
 
     /// <summary>
-    /// <para>租用清单识别出的 EDL 端点，把单次只读事务交给回调，并在返回前释放租约。</para>
     /// Leases the EDL endpoint the inventory identified, hands one read transaction to the callback, and
-    /// releases the lease before returning.</summary>
-    /// <typeparam name="TResult"><para>回调产出的值类型。</para>Value the callback produces.</typeparam>
-    /// <param name="target"><para>EDL serial 或 USB 设备键；为空时要求恰好存在一个候选端点。</para>
-    /// EDL serial or USB device key; a blank value requires exactly one candidate endpoint.</param>
-    /// <param name="operation"><para>借用会话执行的读取回调。</para>The read callback using the borrowed session.</param>
-    /// <param name="cancellationToken"><para>贯穿发现、租用与回调的令牌。</para>Token threaded through discovery,
-    /// leasing and the callback.</param>
-    /// <returns><para>回调返回的值。</para>The value returned by <paramref name="operation"/>.</returns>
+    /// releases the lease before returning.
+    /// <para>租用清单识别出的 EDL 端点，把单次只读事务交给回调，并在返回前释放租约。</para>
+    /// </summary>
+    /// <typeparam name="TResult">Value the callback produces. <para>回调产出的值类型。</para></typeparam>
+    /// <param name="target">EDL serial or USB device key; a blank value requires exactly one candidate endpoint.
+    /// <para>EDL serial 或 USB 设备键；为空时要求恰好存在一个候选端点。</para></param>
+    /// <param name="operation">The read callback using the borrowed session.
+    /// <para>借用会话执行的读取回调。</para></param>
+    /// <param name="cancellationToken">Token threaded through discovery, leasing and the callback.
+    /// <para>贯穿发现、租用与回调的令牌。</para></param>
+    /// <returns>The value returned by <paramref name="operation"/>.
+    /// <para>回调返回的值。</para></returns>
     public Task<TResult> RunEdlAsync<TResult>(string? target,
         Func<EdlSession, CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken)
         => RunProtocolSessionAsync("edl", DeviceSessionKind.Edl, target, operation, cancellationToken);
 
     /// <summary>
-    /// <para>租用清单识别出的 MTK 端点，把单次只读事务交给回调，并在返回前释放租约；仅有日志接口的端点会被拒绝。</para>
     /// Leases the MTK endpoint the inventory identified, hands one read transaction to the callback, and
-    /// releases the lease before returning; a logging-only endpoint is refused.</summary>
-    /// <typeparam name="TResult"><para>回调产出的值类型。</para>Value the callback produces.</typeparam>
-    /// <param name="target"><para>MTK serial 或 USB 设备键；为空时要求恰好存在一个候选端点。</para>
-    /// MTK serial or USB device key; a blank value requires exactly one candidate endpoint.</param>
+    /// releases the lease before returning; a logging-only endpoint is refused.
+    /// <para>租用清单识别出的 MTK 端点，把单次只读事务交给回调，并在返回前释放租约；仅有日志接口的端点会被拒绝。</para>
+    /// </summary>
+    /// <param name="target">MTK serial or USB device key; a blank value requires exactly one candidate endpoint.
+    /// <para>MTK serial 或 USB 设备键；为空时要求恰好存在一个候选端点。</para></param>
     /// <param name="operation"><para>借用会话执行的读取回调。</para>The read callback using the borrowed session.</param>
     /// <param name="cancellationToken"><para>贯穿发现、租用与回调的令牌。</para>Token threaded through discovery,
     /// leasing and the callback.</param>
@@ -477,8 +485,10 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         where TSession : class
     {
         ArgumentNullException.ThrowIfNull(operation);
+        cancellationToken.ThrowIfCancellationRequested();
         var snapshot = Refresh(cancellationToken);
         var endpoint = SelectRoutableEndpoint(snapshot, protocol, target);
+        ReleaseIfSettled(endpoint.Id, cancellationToken);
         await using var lease = await _controller.OpenAsync(snapshot, endpoint.Id, kind, cancellationToken)
             .ConfigureAwait(false);
         if (!lease.TryGetSession<TSession>(out var session))
@@ -528,12 +538,14 @@ internal sealed class HeadlessDeviceManagerGateway : IDeviceManagerGateway, IBoo
         return matches[0];
     }
 
+    /// <inheritdoc/>
     public (string ServiceName, string Password, string Payload) CreateQrPairingSession()
     {
         var credentials = AdbQrPairing.GenerateCredentials();
         return (credentials.ServiceName, credentials.Password, AdbQrPairing.BuildPayload(credentials));
     }
 
+    /// <inheritdoc/>
     public async Task<(string Route, string Address)> PairQrWirelessAsync(string serviceName, string password,
         int timeoutSeconds = 180, CancellationToken cancellationToken = default)
     {
