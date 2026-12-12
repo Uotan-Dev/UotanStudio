@@ -60,6 +60,7 @@
             <SolidColorBrush x:Key="NodeBadgeBackgroundBrush" Color="#FCE7E5" />
             <SolidColorBrush x:Key="NodeBadgeBorderBrush" Color="#E8A09A" />
             <SolidColorBrush x:Key="NodeBadgeForegroundBrush" Color="#7A241E" />
+            <SolidColorBrush x:Key="NodeGridLineBrush" Color="#E8DCDA" />
 
             <!-- 控件状态键：按钮文字使用普通文本色，悬浮/选中使用主色底。 -->
             <!-- Control-state keys: button text uses the normal text colour, hover/selected fills use the accent. -->
@@ -128,6 +129,7 @@
             <SolidColorBrush x:Key="NodePendingBorderBrush" Color="#DE6A5D" />
             <SolidColorBrush x:Key="NodePendingStrokeBrush" Color="#E36A60" />
             <SolidColorBrush x:Key="NodeBadgeBackgroundBrush" Color="#55241E" />
+            <SolidColorBrush x:Key="NodeGridLineBrush" Color="#3E3230" />
             <SolidColorBrush x:Key="NodeBadgeBorderBrush" Color="#B85C52" />
             <SolidColorBrush x:Key="NodeBadgeForegroundBrush" Color="#FFE4E0" />
 

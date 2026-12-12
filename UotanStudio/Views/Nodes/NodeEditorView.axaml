@@ -227,6 +227,9 @@
         <Style Selector="nodify|NodeOutput:connected">
             <Setter Property="BorderBrush" Value="{DynamicResource NodePortConnectedBrush}" />
         </Style>
+        <Style Selector="nodify|LargeGridLine">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
         <!-- 全局预览小地图主题色 -->
         <Style Selector="nodify|NodifyEditorMinimap">
             <Setter Property="ViewportBorderBrush" Value="{DynamicResource SemiColorPrimary}" />
@@ -950,6 +953,14 @@
               DragDrop.DragOver="OnCanvasDragOver"
               DragDrop.DragLeave="OnCanvasDragLeave"
               DragDrop.Drop="OnCanvasDrop">
+            <controls:CanvasGrid x:Name="BackdropGrid"
+                                 Zoom="{Binding #Editor.Zoom}"
+                                 OffsetX="{Binding #Editor.OffsetX}"
+                                 OffsetY="{Binding #Editor.OffsetY}"
+                                 Spacing="20"
+                                 LineThickness="1"
+                                 LineBrush="{DynamicResource NodeGridLineBrush}"
+                                 IsHitTestVisible="False" />
             <nodify:NodifyEditor ItemsSource="{Binding Nodes}"
                                  ClipToBounds="True"
                                  IsEnabled="{Binding CanEditGraph}"
