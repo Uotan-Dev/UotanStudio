@@ -75,7 +75,7 @@ public partial class DeviceViewModel
     /// <returns>A task completing after the query or its bounded failure. <para>查询或其受限失败后完成的任务。</para></returns>
     private async Task EnrichSunxiInfoAsync(DeviceInfo device)
     {
-        if (device.HasSunxiMode)
+        if (device.HasSunxiMode && device.Model.Length > 0)
         {
             return;
         }
@@ -89,6 +89,7 @@ public partial class DeviceViewModel
             if (ReferenceEquals(device.Device, endpoint))
             {
                 device.SunxiMode = status.IsFes ? "FES" : "FEL";
+                device.SetSunxiIdentity(status.ChipName);
             }
         }
         catch (Exception exception)
@@ -321,10 +322,6 @@ public partial class DeviceViewModel
 
         device.HasSu = hasSu;
         MarkSelectedEndpointEnriched(device);
-        if (SelectedDevice == device)
-        {
-            OnPropertyChanged(nameof(DeviceDetail));
-        }
     }
 
     /// <summary>
@@ -453,10 +450,6 @@ public partial class DeviceViewModel
 
         ApplyFastbootProperties(device, info);
         MarkSelectedEndpointEnriched(device);
-        if (SelectedDevice == device)
-        {
-            OnPropertyChanged(nameof(DeviceDetail));
-        }
     }
 
     /// <summary>

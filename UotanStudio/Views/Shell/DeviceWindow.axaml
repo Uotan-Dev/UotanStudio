@@ -9,6 +9,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:avalonia="https://irihi.tech/iconica/tdesign"
         xmlns:vm="using:UotanStudio.ViewModels.Shell.Devices"
+        xmlns:vm2="using:UotanStudio.ViewModels.Shell"
+        xmlns:controls="using:UotanStudio.Views.Controls"
         xmlns:ursa="using:Ursa.Controls"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="640"
         Title="{DynamicResource Menu_DeviceManager}"
@@ -382,19 +384,7 @@
 
                             <!-- 设备详情（绑定 SelectedDevice） -->
                             <StackPanel Spacing="12" DataContext="{Binding SelectedDevice}">
-                            <ComboBox ItemsSource="{Binding Connections}"
-                                      SelectedItem="{Binding SelectedConnection, Mode=TwoWay}"
-                                      IsVisible="{Binding HasMultipleConnections}"
-                                      HorizontalAlignment="Left" MinWidth="180">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding ConnectionLabel}" TextTrimming="CharacterEllipsis"
-                                                   ToolTip.Tip="{Binding ConnectionLabel}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <!-- 头部：名称 + 徽标 -->
+                            <!-- 头部：名称 + 徽标 + 连接选择 -->
                             <Border Classes="InfoCard">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="8">
@@ -436,10 +426,25 @@
                                                        VerticalAlignment="Center" />
                                         </StackPanel>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
-                                                VerticalAlignment="Center" IsVisible="{Binding IsAdb}">
-                                        <TextBlock Classes="CardLabel" Text="{DynamicResource Device_SuAccess}" VerticalAlignment="Center" />
-                                        <CheckBox IsChecked="{Binding HasSu}" IsEnabled="False" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                                                VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <ComboBox ItemsSource="{Binding Connections}"
+                                                  SelectedItem="{Binding SelectedConnection, Mode=TwoWay}"
+                                                  IsVisible="{Binding HasMultipleConnections}"
+                                                  MinWidth="220" MaxWidth="280" Height="32"
+                                                  HorizontalAlignment="Right">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding ConnectionLabel}" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding ConnectionLabel}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <StackPanel Orientation="Horizontal" Spacing="6"
+                                                    VerticalAlignment="Center" IsVisible="{Binding IsAdb}">
+                                            <TextBlock Classes="CardLabel" Text="{DynamicResource Device_SuAccess}" VerticalAlignment="Center" />
+                                            <CheckBox IsChecked="{Binding HasSu}" IsEnabled="False" VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -455,15 +460,19 @@
                                         <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
                                                              Text="{Binding SerialDisplay}" />
 
+                                        <!-- 品牌始终由 USB 厂商 ID 兜底；型号仅在设备或协议确实上报时显示。 -->
+                                        <!-- Brand always has a USB-vendor fallback; model appears only when a device or protocol reports one. -->
                                         <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_Brand}" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
                                                    Text="{Binding Brand}" />
 
                                         <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_Model}" />
+                                                   Text="{DynamicResource Device_Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                         <TextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding Model}" />
+                                                   Text="{Binding Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
 
                                         <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_State}" />
@@ -491,13 +500,32 @@
 
                                         <TextBlock Grid.Row="7" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_Vendor}"
-                                                   IsVisible="{Binding VendorName, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                                   IsVisible="{Binding HasDistinctVendorName}" />
                                         <TextBlock Grid.Row="7" Grid.Column="1" Classes="CardValue"
                                                    Text="{Binding VendorName}"
-                                                   IsVisible="{Binding VendorName, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                                   IsVisible="{Binding HasDistinctVendorName}" />
                                     </Grid>
                                 </StackPanel>
                             </Border>
+
+                            <!-- FTDI 桥接芯片：独立换行卡片，样式与 ADB 信息卡片区分开。 -->
+                            <!-- FTDI bridges: standalone wrapped cards, visually distinct from the ADB
+                                 information cards. -->
+                            <StackPanel Spacing="8" IsVisible="{Binding IsFtdiBridge}">
+                                <TextBlock Text="{DynamicResource UsbTree_SectionEeprom}"
+                                           FontWeight="SemiBold" />
+                                <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                           IsVisible="{Binding !HasFtdiConfiguration}"
+                                           Text="{DynamicResource Device_FtdiCardLoading}" />
+                                <ContentControl IsVisible="{Binding HasFtdiConfiguration}"
+                                                Content="{Binding Eeprom}">
+                                    <ContentControl.ContentTemplate>
+                                        <DataTemplate x:DataType="vm2:UsbTreeEepromViewModel">
+                                            <controls:FtdiInfoCardsView UseResponsiveGrid="True" />
+                                        </DataTemplate>
+                                    </ContentControl.ContentTemplate>
+                                </ContentControl>
+                            </StackPanel>
 
                             <!-- 系统信息（ADB/HDC 共用） -->
                             <Border Classes="InfoCard" IsVisible="{Binding HasSystemInfo}">
@@ -616,9 +644,11 @@
                                     <Grid ColumnDefinitions="150,*"
                                           RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_Model}" />
+                                                   Text="{DynamicResource Device_Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                         <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding Model}" />
+                                                   Text="{Binding Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
 
                                         <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_Codename}" />
@@ -679,9 +709,11 @@
                                                    Text="{Binding State}" />
 
                                         <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_Model}" />
+                                                   Text="{DynamicResource Device_Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                         <TextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding Model}" />
+                                                   Text="{Binding Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                     </Grid>
                                     <StackPanel Spacing="8" Margin="0,8,0,0">
                                         <Grid ColumnDefinitions="150,*"
@@ -771,9 +803,11 @@
                                                    Text="{Binding Brand}" />
 
                                         <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_Model}" />
+                                                   Text="{DynamicResource Device_Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                         <TextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding Model}" />
+                                                   Text="{Binding Model}"
+                                                   IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
 
                                         <!-- READ_CHIP_INFO 读到的 SoC 名称；未读到时整行隐藏。 -->
                                         <!-- The SoC name read by READ_CHIP_INFO; the row hides when nothing was read. -->

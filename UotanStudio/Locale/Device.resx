@@ -618,55 +618,241 @@
   <data name="UsbTree_Detail_InterfaceGuids" xml:space="preserve">
     <value>Device-interface GUIDs</value>
   </data>
-  <data name="UsbTree_ConfigureDevice" xml:space="preserve">
-    <value>Configure device</value>
+  <data name="UsbTree_SignatureInterface" xml:space="preserve">
+    <value>Device interface</value>
   </data>
-  <data name="UsbTree_ConfigureConfirmTitle" xml:space="preserve">
-    <value>Configure device access</value>
+  <data name="UsbTree_SignatureInstall" xml:space="preserve">
+    <value>Pre-install signature</value>
   </data>
-  <data name="UsbTree_ConfigureDetailMacCapture" xml:space="preserve">
-    <value>Terminate other drivers and exclusively capture this USB device for UotanStudio. The device resets when the application exits.</value>
+  <data name="UsbTree_SignatureInstalling" xml:space="preserve">
+    <value>Pre-installing driver signature for {0}…</value>
   </data>
-  <data name="UsbTree_ConfigureDetailWinUsb" xml:space="preserve">
-    <value>This replaces the current driver of {0} with a self-signed WinUSB package so the device can be opened through WinUSB, and adds the signing certificate to the local machine trusted stores. Administrator rights are required.</value>
+  <data name="UsbTree_SignatureInstalled" xml:space="preserve">
+    <value>Driver signature for {0} is pre-installed; it will bind when the port appears.</value>
   </data>
-  <data name="UsbTree_ConfigureDetailUdev" xml:space="preserve">
-    <value>This installs an udev rule for {0} that grants every user read/write access to the device node and keeps claiming serial-driver modules away from it, then unbinds the driver currently holding the device and applies the rules. Authorization is requested in a separate prompt.</value>
+  <data name="UsbTree_SignatureInstallFailed" xml:space="preserve">
+    <value>Driver signature pre-install failed: {0}</value>
   </data>
-  <data name="UsbTree_Configuring" xml:space="preserve">
-    <value>Configuring device access for {0}...</value>
+  <data name="UsbTree_SectionEeprom" xml:space="preserve">
+    <value>EEPROM configuration</value>
   </data>
-  <data name="UsbTree_ConfiguringUdev" xml:space="preserve">
-    <value>Installing the bundled udev rule for {0}.</value>
+  <data name="UsbTree_EepromNoSelection" xml:space="preserve">
+    <value>Select an FTDI chip to edit its EEPROM.</value>
   </data>
-  <data name="UsbTree_ConfiguredUdev" xml:space="preserve">
-    <value>udev access rule installed for {0}.</value>
+  <data name="UsbTree_EepromChip" xml:space="preserve">
+    <value>Chip</value>
   </data>
-  <data name="UsbTree_UdevElevationRequired" xml:space="preserve">
-    <value>The udev rule could not be installed because elevation was declined or unavailable.</value>
+  <data name="UsbTree_EepromAccessPath" xml:space="preserve">
+    <value>Access path</value>
   </data>
-  <data name="UsbTree_UdevConfigurationFailed" xml:space="preserve">
-    <value>udev access configuration failed: {0}</value>
+  <data name="UsbTree_EepromAreaSize" xml:space="preserve">
+    <value>Area size</value>
   </data>
-  <data name="UsbTree_Configured" xml:space="preserve">
-    <value>Device access configured for {0}</value>
+  <data name="UsbTree_EepromChecksumValid" xml:space="preserve">
+    <value>Checksum valid</value>
   </data>
-  <data name="UsbTree_ConfigurationElevationRequired" xml:space="preserve">
-    <value>Configuring a device requires administrator rights</value>
+  <data name="UsbTree_EepromChecksumInvalid" xml:space="preserve">
+    <value>Checksum mismatch</value>
   </data>
-  <data name="UsbTree_ConfigurationFailed" xml:space="preserve">
-    <value>Device configuration failed: {0}</value>
+  <data name="UsbTree_EepromSectionIdentity" xml:space="preserve">
+    <value>Identity</value>
   </data>
-  <data name="UsbTree_RestartRequiredTitle" xml:space="preserve">
-    <value>Restart required</value>
+  <data name="UsbTree_EepromSectionStrings" xml:space="preserve">
+    <value>String descriptors</value>
   </data>
-  <data name="UsbTree_RestartRequiredMessage" xml:space="preserve">
-    <value>The driver change is not finished yet. Restart the computer or unplug and plug the device again to complete it.</value>
+  <data name="UsbTree_EepromSectionPower" xml:space="preserve">
+    <value>Power and version</value>
   </data>
-  <data name="UsbTree_RestartRequiredStatus" xml:space="preserve">
-    <value>{0} still needs a restart or a replug to finish the driver change</value>
+  <data name="UsbTree_EepromSectionHardware" xml:space="preserve">
+    <value>Chip hardware</value>
   </data>
-  <data name="UsbTree_DriverStateRefreshFailed" xml:space="preserve">
-    <value>Driver state query failed: {0}</value>
+  <data name="UsbTree_EepromSectionRaw" xml:space="preserve">
+    <value>Raw bytes</value>
+  </data>
+  <data name="UsbTree_EepromVendorId" xml:space="preserve">
+    <value>Vendor id</value>
+  </data>
+  <data name="UsbTree_EepromProductId" xml:space="preserve">
+    <value>Product id</value>
+  </data>
+  <data name="UsbTree_EepromBcdDevice" xml:space="preserve">
+    <value>Device release</value>
+  </data>
+  <data name="UsbTree_EepromBcdUsb" xml:space="preserve">
+    <value>USB version</value>
+  </data>
+  <data name="UsbTree_EepromManufacturer" xml:space="preserve">
+    <value>Manufacturer</value>
+  </data>
+  <data name="UsbTree_EepromProduct" xml:space="preserve">
+    <value>Product</value>
+  </data>
+  <data name="UsbTree_EepromSerialNumber" xml:space="preserve">
+    <value>Serial number</value>
+  </data>
+  <data name="UsbTree_EepromUseSerialNumber" xml:space="preserve">
+    <value>Present the serial number to the host</value>
+  </data>
+  <data name="UsbTree_EepromSelfPowered" xml:space="preserve">
+    <value>Self powered</value>
+  </data>
+  <data name="UsbTree_EepromRemoteWakeup" xml:space="preserve">
+    <value>Remote wakeup</value>
+  </data>
+  <data name="UsbTree_EepromMaxPower" xml:space="preserve">
+    <value>Max bus current (mA)</value>
+  </data>
+  <data name="UsbTree_EepromSuspendPullDowns" xml:space="preserve">
+    <value>Pull IO pins low during suspend</value>
+  </data>
+  <data name="UsbTree_EepromSuspendOnDbus7" xml:space="preserve">
+    <value>Suspend on DBUS7 low</value>
+  </data>
+  <data name="UsbTree_EepromUseExplicitUsbVersion" xml:space="preserve">
+    <value>Program the USB version explicitly</value>
+  </data>
+  <data name="UsbTree_EepromChannel" xml:space="preserve">
+    <value>Channel {0}</value>
+  </data>
+  <data name="UsbTree_EepromChannelMode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="UsbTree_EepromChannelDriver" xml:space="preserve">
+    <value>Driver</value>
+  </data>
+  <data name="UsbTree_EepromChannelRs485" xml:space="preserve">
+    <value>RS485</value>
+  </data>
+  <data name="UsbTree_EepromPinGroup" xml:space="preserve">
+    <value>Pin group {0}</value>
+  </data>
+  <data name="UsbTree_EepromPinDrive" xml:space="preserve">
+    <value>Drive</value>
+  </data>
+  <data name="UsbTree_EepromPinSchmitt" xml:space="preserve">
+    <value>Schmitt trigger</value>
+  </data>
+  <data name="UsbTree_EepromPinSlowSlew" xml:space="preserve">
+    <value>Slow slew</value>
+  </data>
+  <data name="UsbTree_EepromMode_Uart" xml:space="preserve">
+    <value>UART</value>
+  </data>
+  <data name="UsbTree_EepromMode_Fifo" xml:space="preserve">
+    <value>245 FIFO</value>
+  </data>
+  <data name="UsbTree_EepromMode_Opto" xml:space="preserve">
+    <value>OPTO isolated</value>
+  </data>
+  <data name="UsbTree_EepromMode_CpuFifo" xml:space="preserve">
+    <value>CPU FIFO</value>
+  </data>
+  <data name="UsbTree_EepromMode_Ft1284" xml:space="preserve">
+    <value>FT1284</value>
+  </data>
+  <data name="UsbTree_EepromDriver_D2xx" xml:space="preserve">
+    <value>D2XX</value>
+  </data>
+  <data name="UsbTree_EepromDriver_Vcp" xml:space="preserve">
+    <value>VCP</value>
+  </data>
+  <data name="UsbTree_EepromDrive_4mA" xml:space="preserve">
+    <value>4 mA</value>
+  </data>
+  <data name="UsbTree_EepromDrive_8mA" xml:space="preserve">
+    <value>8 mA</value>
+  </data>
+  <data name="UsbTree_EepromDrive_12mA" xml:space="preserve">
+    <value>12 mA</value>
+  </data>
+  <data name="UsbTree_EepromDrive_16mA" xml:space="preserve">
+    <value>16 mA</value>
+  </data>
+  <data name="UsbTree_EepromRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="UsbTree_EepromWrite" xml:space="preserve">
+    <value>Write EEPROM</value>
+  </data>
+  <data name="UsbTree_EepromRevert" xml:space="preserve">
+    <value>Revert</value>
+  </data>
+  <data name="UsbTree_EepromImportTemplate" xml:space="preserve">
+    <value>Import template</value>
+  </data>
+  <data name="UsbTree_EepromExportTemplate" xml:space="preserve">
+    <value>Export template</value>
+  </data>
+  <data name="UsbTree_EepromReading" xml:space="preserve">
+    <value>Reading the configuration area...</value>
+  </data>
+  <data name="UsbTree_EepromReadFailed" xml:space="preserve">
+    <value>The configuration area could not be read: {0}</value>
+  </data>
+  <data name="UsbTree_EepromReadSucceeded" xml:space="preserve">
+    <value>Read {0} bytes ({1}).</value>
+  </data>
+  <data name="UsbTree_EepromWriting" xml:space="preserve">
+    <value>Writing the configuration area...</value>
+  </data>
+  <data name="UsbTree_EepromWriteSucceeded" xml:space="preserve">
+    <value>Wrote and verified {0} bytes. Replug the device for the new descriptors to take effect.</value>
+  </data>
+  <data name="UsbTree_EepromWriteMismatch" xml:space="preserve">
+    <value>Write verification failed at offset 0x{0}: wrote 0x{1}, read back 0x{2}.</value>
+  </data>
+  <data name="UsbTree_EepromWriteFailed" xml:space="preserve">
+    <value>The configuration area could not be written: {0}</value>
+  </data>
+  <data name="UsbTree_EepromWriteConfirmTitle" xml:space="preserve">
+    <value>Write the FTDI configuration area</value>
+  </data>
+  <data name="UsbTree_EepromWriteConfirmDetail" xml:space="preserve">
+    <value>This rewrites the EEPROM of {0}. Changing the vendor id, product id or serial number makes the existing drivers stop matching, and the device stays unconfigured until it is replugged. Take a full backup first.</value>
+  </data>
+  <data name="UsbTree_EepromSectionUserArea" xml:space="preserve">
+    <value>User area</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaSize" xml:space="preserve">
+    <value>Offset {0} · {1} bytes</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWrite" xml:space="preserve">
+    <value>Write user area</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriting" xml:space="preserve">
+    <value>Writing the user area...</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteSucceeded" xml:space="preserve">
+    <value>Wrote and verified {0} user-area bytes.</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteFailed" xml:space="preserve">
+    <value>The user area could not be written: {0}</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaInvalidHex" xml:space="preserve">
+    <value>The user area is not valid hexadecimal: {0}</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaInvalidSize" xml:space="preserve">
+    <value>The user area holds {0} bytes, but {1} were entered.</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteConfirmTitle" xml:space="preserve">
+    <value>Write the FTDI user area</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteConfirmDetail" xml:space="preserve">
+    <value>This writes user data to the free EEPROM space of {0}. The configuration fields are left unchanged, but the whole area — including its checksum — is rewritten and verified. Replug the device afterwards.</value>
+  </data>
+  <data name="UsbTree_EepromImportFailed" xml:space="preserve">
+    <value>The template could not be imported: {0}</value>
+  </data>
+  <data name="UsbTree_EepromImportSucceeded" xml:space="preserve">
+    <value>Template imported. Review the values before writing.</value>
+  </data>
+  <data name="UsbTree_EepromExportFailed" xml:space="preserve">
+    <value>The template could not be exported: {0}</value>
+  </data>
+  <data name="UsbTree_EepromExportSucceeded" xml:space="preserve">
+    <value>Template exported to {0}.</value>
+  </data>
+  <data name="Device_FtdiCardLoading" xml:space="preserve">
+    <value>Loading the EEPROM configuration...</value>
   </data>
 </root>

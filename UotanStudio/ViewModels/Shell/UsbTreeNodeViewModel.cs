@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Models;
@@ -22,37 +21,10 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
 
     private readonly UsbTopologyCapabilities _capabilities;
     private readonly IReadOnlyList<string> _protocols;
-    private readonly Func<UsbTreeNodeViewModel, Task>? _configureDevice;
 
     /// <summary><para>节点是否展开，与 <c>TreeViewItem.IsExpanded</c> 双向绑定。</para>
     /// Whether the node is expanded, bound two-way to <c>TreeViewItem.IsExpanded</c>.</summary>
     [ObservableProperty] private bool _isExpanded;
-
-    /// <summary>
-    /// Whether the row offers the device access configuration action; set for Windows PnP device or
-    /// function nodes carrying their own hardware ids and a protocol, and for Linux device nodes with an
-    /// identified vendor and product id, so the button appears on exactly the rows the "filter mode"
-    /// switch keeps.
-    /// <para>该行是否提供设备访问配置操作；Windows 上为携带自身硬件 ID 与已识别协议的 PnP 设备/接口节点置位，
-    /// Linux 上为带已识别厂商与产品 ID 的设备节点置位，使按钮只出现在「过滤显示」开关保留的行上。</para>
-    /// </summary>
-    [ObservableProperty] private bool _showDriverAction;
-
-    /// <summary>
-    /// Whether the device access is currently configured by this application: on Windows bound to the
-    /// self-signed WinUSB package, on Linux covered by the installed udev access rule. Once configured,
-    /// the configuration button is hidden.
-    /// <para>设备访问当前是否已由本应用配置：Windows 上为绑定自签名 WinUSB 包，Linux 上为已安装 udev
-    /// 访问规则。配置生效后隐藏配置按钮。</para>
-    /// </summary>
-    [ObservableProperty] private bool _isConfigured;
-
-    /// <summary>
-    /// Whether a driver operation is running on this node; the row buttons stay disabled until it
-    /// completes.
-    /// <para>该节点的驱动操作是否进行中；完成前行内按钮保持禁用。</para>
-    /// </summary>
-    [ObservableProperty] private bool _isDriverBusy;
 
     /// <summary>Creates a topology node view model.<para>创建拓扑节点视图模型。</para></summary>
     /// <param name="node">The underlying flat node.<para>底层扁平节点。</para></param>
@@ -61,48 +33,14 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     /// <param name="children">The already-built child view models.<para>已构建的子节点视图模型。</para></param>
     /// <param name="depth">The node depth with the root at 0, used by the default expansion policy.
     /// <para>节点深度，根为 0；用于默认展开策略。</para></param>
-    /// <param name="configureDevice">
-    /// The optional callback invoked by <c>ConfigureDeviceCommand</c> to configure the node's device
-    /// access: on Linux through the udev access configuration, on Windows through a self-signed WinUSB
-    /// package.
-    /// <para><c>ConfigureDeviceCommand</c> 调用的可选回调，配置该节点的设备访问：Linux 上经 udev 访问配置，
-    /// Windows 上经自签名 WinUSB 包。</para>
-    /// </param>
     public UsbTreeNodeViewModel(UsbTopologyNode node, UsbTopologyCapabilities capabilities,
-        IReadOnlyList<UsbTreeNodeViewModel> children, int depth,
-        Func<UsbTreeNodeViewModel, Task>? configureDevice = null)
+        IReadOnlyList<UsbTreeNodeViewModel> children, int depth)
     {
         Node = node;
         _capabilities = capabilities;
         Children = children;
         _protocols = CollectProtocols(node, children);
-        _configureDevice = configureDevice;
         IsExpanded = depth <= 1 || _protocols.Count > 0;
-    }
-
-    /// <summary>
-    /// Whether the row may offer the configuration action: the action is shown and the device access is
-    /// not configured by this application yet.
-    /// <para>该行是否可提供配置操作：显示该操作且设备访问尚未由本应用配置。</para>
-    /// </summary>
-    public bool CanConfigureDevice => ShowDriverAction && !IsConfigured;
-
-    /// <summary>
-    /// Forwards to the injected configuration callback; without one the command completes without doing
-    /// anything.
-    /// <para>转发到注入的配置回调；未注入时命令直接完成，不做任何事。</para>
-    /// </summary>
-    [RelayCommand]
-    private Task ConfigureDeviceAsync() => _configureDevice?.Invoke(this) ?? Task.CompletedTask;
-
-    partial void OnShowDriverActionChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanConfigureDevice));
-    }
-
-    partial void OnIsConfiguredChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanConfigureDevice));
     }
 
     /// <summary><para>底层扁平节点，供详情面板与文本导出读取原始字段。</para>

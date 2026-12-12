@@ -618,55 +618,241 @@
   <data name="UsbTree_Detail_InterfaceGuids" xml:space="preserve">
     <value>设备接口 GUID</value>
   </data>
-  <data name="UsbTree_ConfigureDevice" xml:space="preserve">
-    <value>配置设备</value>
+  <data name="UsbTree_SignatureInterface" xml:space="preserve">
+    <value>设备接口</value>
   </data>
-  <data name="UsbTree_ConfigureConfirmTitle" xml:space="preserve">
-    <value>配置设备访问</value>
+  <data name="UsbTree_SignatureInstall" xml:space="preserve">
+    <value>预装驱动签名</value>
   </data>
-  <data name="UsbTree_ConfigureDetailMacCapture" xml:space="preserve">
-    <value>终止该 USB 设备的其它驱动并由 UotanStudio 独占；应用退出时设备会复位。</value>
+  <data name="UsbTree_SignatureInstalling" xml:space="preserve">
+    <value>正在为 {0} 预装驱动签名…</value>
   </data>
-  <data name="UsbTree_ConfigureDetailWinUsb" xml:space="preserve">
-    <value>将把 {0} 当前的驱动替换为本应用生成的自签名 WinUSB 驱动包，使设备可通过 WinUSB 打开，并把签名证书加入本机受信任存储。需要管理员权限。</value>
+  <data name="UsbTree_SignatureInstalled" xml:space="preserve">
+    <value>已为 {0} 预装驱动签名，端口出现时将自动绑定。</value>
   </data>
-  <data name="UsbTree_ConfigureDetailUdev" xml:space="preserve">
-    <value>将为 {0} 写入 udev 规则，向所有用户授予设备节点读写权限并阻止抢占型串口驱动模块加载，同时解绑当前占用该设备的驱动并重新应用规则。授权将在单独的提示中请求。</value>
+  <data name="UsbTree_SignatureInstallFailed" xml:space="preserve">
+    <value>预装驱动签名失败：{0}</value>
   </data>
-  <data name="UsbTree_Configuring" xml:space="preserve">
-    <value>正在配置 {0} 的设备访问...</value>
+  <data name="UsbTree_SectionEeprom" xml:space="preserve">
+    <value>EEPROM 配置</value>
   </data>
-  <data name="UsbTree_ConfiguringUdev" xml:space="preserve">
-    <value>正在为 {0} 安装随包 udev 规则。</value>
+  <data name="UsbTree_EepromNoSelection" xml:space="preserve">
+    <value>选择一个 FTDI 芯片以编辑其 EEPROM。</value>
   </data>
-  <data name="UsbTree_ConfiguredUdev" xml:space="preserve">
-    <value>已为 {0} 安装 udev 访问规则。</value>
+  <data name="UsbTree_EepromChip" xml:space="preserve">
+    <value>芯片</value>
   </data>
-  <data name="UsbTree_UdevElevationRequired" xml:space="preserve">
-    <value>提权被拒绝或不可用，无法安装 udev 规则。</value>
+  <data name="UsbTree_EepromAccessPath" xml:space="preserve">
+    <value>访问路径</value>
   </data>
-  <data name="UsbTree_UdevConfigurationFailed" xml:space="preserve">
-    <value>udev 访问配置失败：{0}</value>
+  <data name="UsbTree_EepromAreaSize" xml:space="preserve">
+    <value>区域大小</value>
   </data>
-  <data name="UsbTree_Configured" xml:space="preserve">
-    <value>已配置 {0} 的设备访问</value>
+  <data name="UsbTree_EepromChecksumValid" xml:space="preserve">
+    <value>校验和有效</value>
   </data>
-  <data name="UsbTree_ConfigurationElevationRequired" xml:space="preserve">
-    <value>配置设备需要管理员权限</value>
+  <data name="UsbTree_EepromChecksumInvalid" xml:space="preserve">
+    <value>校验和不匹配</value>
   </data>
-  <data name="UsbTree_ConfigurationFailed" xml:space="preserve">
-    <value>设备配置失败：{0}</value>
+  <data name="UsbTree_EepromSectionIdentity" xml:space="preserve">
+    <value>标识</value>
   </data>
-  <data name="UsbTree_RestartRequiredTitle" xml:space="preserve">
-    <value>需要重新启动计算机</value>
+  <data name="UsbTree_EepromSectionStrings" xml:space="preserve">
+    <value>字符串描述符</value>
   </data>
-  <data name="UsbTree_RestartRequiredMessage" xml:space="preserve">
-    <value>驱动变更尚未完成。请重新启动计算机，或拔下并重新插入设备以使其生效。</value>
+  <data name="UsbTree_EepromSectionPower" xml:space="preserve">
+    <value>供电与版本</value>
   </data>
-  <data name="UsbTree_RestartRequiredStatus" xml:space="preserve">
-    <value>{0} 仍需重启计算机或重新插拔设备才能完成驱动变更</value>
+  <data name="UsbTree_EepromSectionHardware" xml:space="preserve">
+    <value>芯片硬件</value>
   </data>
-  <data name="UsbTree_DriverStateRefreshFailed" xml:space="preserve">
-    <value>驱动状态查询失败：{0}</value>
+  <data name="UsbTree_EepromSectionRaw" xml:space="preserve">
+    <value>原始字节</value>
+  </data>
+  <data name="UsbTree_EepromVendorId" xml:space="preserve">
+    <value>厂商 ID</value>
+  </data>
+  <data name="UsbTree_EepromProductId" xml:space="preserve">
+    <value>产品 ID</value>
+  </data>
+  <data name="UsbTree_EepromBcdDevice" xml:space="preserve">
+    <value>设备版本</value>
+  </data>
+  <data name="UsbTree_EepromBcdUsb" xml:space="preserve">
+    <value>USB 版本</value>
+  </data>
+  <data name="UsbTree_EepromManufacturer" xml:space="preserve">
+    <value>厂商</value>
+  </data>
+  <data name="UsbTree_EepromProduct" xml:space="preserve">
+    <value>产品</value>
+  </data>
+  <data name="UsbTree_EepromSerialNumber" xml:space="preserve">
+    <value>序列号</value>
+  </data>
+  <data name="UsbTree_EepromUseSerialNumber" xml:space="preserve">
+    <value>向主机提供序列号</value>
+  </data>
+  <data name="UsbTree_EepromSelfPowered" xml:space="preserve">
+    <value>自供电</value>
+  </data>
+  <data name="UsbTree_EepromRemoteWakeup" xml:space="preserve">
+    <value>远程唤醒</value>
+  </data>
+  <data name="UsbTree_EepromMaxPower" xml:space="preserve">
+    <value>最大总线电流（毫安）</value>
+  </data>
+  <data name="UsbTree_EepromSuspendPullDowns" xml:space="preserve">
+    <value>挂起时拉低 IO 引脚</value>
+  </data>
+  <data name="UsbTree_EepromSuspendOnDbus7" xml:space="preserve">
+    <value>DBUS7 低电平时挂起</value>
+  </data>
+  <data name="UsbTree_EepromUseExplicitUsbVersion" xml:space="preserve">
+    <value>显式写入 USB 版本</value>
+  </data>
+  <data name="UsbTree_EepromChannel" xml:space="preserve">
+    <value>通道 {0}</value>
+  </data>
+  <data name="UsbTree_EepromChannelMode" xml:space="preserve">
+    <value>模式</value>
+  </data>
+  <data name="UsbTree_EepromChannelDriver" xml:space="preserve">
+    <value>驱动</value>
+  </data>
+  <data name="UsbTree_EepromChannelRs485" xml:space="preserve">
+    <value>RS485</value>
+  </data>
+  <data name="UsbTree_EepromPinGroup" xml:space="preserve">
+    <value>引脚组 {0}</value>
+  </data>
+  <data name="UsbTree_EepromPinDrive" xml:space="preserve">
+    <value>驱动强度</value>
+  </data>
+  <data name="UsbTree_EepromPinSchmitt" xml:space="preserve">
+    <value>施密特触发</value>
+  </data>
+  <data name="UsbTree_EepromPinSlowSlew" xml:space="preserve">
+    <value>慢压摆率</value>
+  </data>
+  <data name="UsbTree_EepromMode_Uart" xml:space="preserve">
+    <value>UART</value>
+  </data>
+  <data name="UsbTree_EepromMode_Fifo" xml:space="preserve">
+    <value>245 FIFO</value>
+  </data>
+  <data name="UsbTree_EepromMode_Opto" xml:space="preserve">
+    <value>OPTO 隔离</value>
+  </data>
+  <data name="UsbTree_EepromMode_CpuFifo" xml:space="preserve">
+    <value>CPU FIFO</value>
+  </data>
+  <data name="UsbTree_EepromMode_Ft1284" xml:space="preserve">
+    <value>FT1284</value>
+  </data>
+  <data name="UsbTree_EepromDriver_D2xx" xml:space="preserve">
+    <value>D2XX</value>
+  </data>
+  <data name="UsbTree_EepromDriver_Vcp" xml:space="preserve">
+    <value>VCP</value>
+  </data>
+  <data name="UsbTree_EepromDrive_4mA" xml:space="preserve">
+    <value>4 毫安</value>
+  </data>
+  <data name="UsbTree_EepromDrive_8mA" xml:space="preserve">
+    <value>8 毫安</value>
+  </data>
+  <data name="UsbTree_EepromDrive_12mA" xml:space="preserve">
+    <value>12 毫安</value>
+  </data>
+  <data name="UsbTree_EepromDrive_16mA" xml:space="preserve">
+    <value>16 毫安</value>
+  </data>
+  <data name="UsbTree_EepromRead" xml:space="preserve">
+    <value>读取</value>
+  </data>
+  <data name="UsbTree_EepromWrite" xml:space="preserve">
+    <value>写入 EEPROM</value>
+  </data>
+  <data name="UsbTree_EepromRevert" xml:space="preserve">
+    <value>还原</value>
+  </data>
+  <data name="UsbTree_EepromImportTemplate" xml:space="preserve">
+    <value>导入模板</value>
+  </data>
+  <data name="UsbTree_EepromExportTemplate" xml:space="preserve">
+    <value>导出模板</value>
+  </data>
+  <data name="UsbTree_EepromReading" xml:space="preserve">
+    <value>正在读取配置区…</value>
+  </data>
+  <data name="UsbTree_EepromReadFailed" xml:space="preserve">
+    <value>配置区读取失败：{0}</value>
+  </data>
+  <data name="UsbTree_EepromReadSucceeded" xml:space="preserve">
+    <value>已读取 {0} 字节（{1}）。</value>
+  </data>
+  <data name="UsbTree_EepromWriting" xml:space="preserve">
+    <value>正在写入配置区…</value>
+  </data>
+  <data name="UsbTree_EepromWriteSucceeded" xml:space="preserve">
+    <value>已写入并校验 {0} 字节。重新插拔设备后新描述符才会生效。</value>
+  </data>
+  <data name="UsbTree_EepromWriteMismatch" xml:space="preserve">
+    <value>写入校验在偏移 0x{0} 处失败：写入 0x{1}，读回 0x{2}。</value>
+  </data>
+  <data name="UsbTree_EepromWriteFailed" xml:space="preserve">
+    <value>配置区写入失败：{0}</value>
+  </data>
+  <data name="UsbTree_EepromWriteConfirmTitle" xml:space="preserve">
+    <value>写入 FTDI 配置区</value>
+  </data>
+  <data name="UsbTree_EepromWriteConfirmDetail" xml:space="preserve">
+    <value>这会重写 {0} 的 EEPROM。修改厂商 ID、产品 ID 或序列号会使现有驱动不再匹配，且设备在重新插拔前处于未配置状态。请先做完整备份。</value>
+  </data>
+  <data name="UsbTree_EepromSectionUserArea" xml:space="preserve">
+    <value>用户区</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaSize" xml:space="preserve">
+    <value>偏移 {0} · {1} 字节</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWrite" xml:space="preserve">
+    <value>写入用户区</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriting" xml:space="preserve">
+    <value>正在写入用户区…</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteSucceeded" xml:space="preserve">
+    <value>已写入并校验 {0} 字节用户区数据。</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteFailed" xml:space="preserve">
+    <value>用户区写入失败：{0}</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaInvalidHex" xml:space="preserve">
+    <value>用户区不是合法的十六进制：{0}</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaInvalidSize" xml:space="preserve">
+    <value>用户区应包含 {0} 字节，实际输入 {1} 字节。</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteConfirmTitle" xml:space="preserve">
+    <value>写入 FTDI 用户区</value>
+  </data>
+  <data name="UsbTree_EepromUserAreaWriteConfirmDetail" xml:space="preserve">
+    <value>这会把用户数据写入 {0} 的 EEPROM 空闲区。配置字段保持不变，但整块区域（含校验和）会被重写并校验，之后请重新插拔设备。</value>
+  </data>
+  <data name="UsbTree_EepromImportFailed" xml:space="preserve">
+    <value>模板导入失败：{0}</value>
+  </data>
+  <data name="UsbTree_EepromImportSucceeded" xml:space="preserve">
+    <value>模板已导入。写入前请确认各字段。</value>
+  </data>
+  <data name="UsbTree_EepromExportFailed" xml:space="preserve">
+    <value>模板导出失败：{0}</value>
+  </data>
+  <data name="UsbTree_EepromExportSucceeded" xml:space="preserve">
+    <value>模板已导出到 {0}。</value>
+  </data>
+  <data name="Device_FtdiCardLoading" xml:space="preserve">
+    <value>正在载入 EEPROM 配置……</value>
   </data>
 </root>

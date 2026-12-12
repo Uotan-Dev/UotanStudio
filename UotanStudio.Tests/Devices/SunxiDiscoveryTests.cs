@@ -48,6 +48,26 @@ public class SunxiDiscoveryTests
     }
 
     [Fact]
+    public void SunxiIdentityQuery_FillsBrandAndModelOnGenericCard()
+    {
+        var device = new DeviceInfo(new DetectedDevice
+        {
+            Key = "usb:1F3A:EFE8",
+            Serial = "1F3A:EFE8",
+            Protocol = DeviceProtocolKind.Sunxi,
+            Transport = DeviceTransportKind.Usb,
+            VendorId = 0x1F3A,
+            ProductId = 0xEFE8,
+            State = "sunxi"
+        });
+
+        device.SetSunxiIdentity("H616");
+
+        Assert.Equal("全志/Allwinner", device.Brand);
+        Assert.Equal("H616", device.Model);
+    }
+
+    [Fact]
     public void DefaultSessionFactories_RegisterTheSunxiFactory()
         => Assert.Contains(DefaultDeviceSessionFactories.All, factory => factory.Kind == DeviceSessionKind.Sunxi);
 

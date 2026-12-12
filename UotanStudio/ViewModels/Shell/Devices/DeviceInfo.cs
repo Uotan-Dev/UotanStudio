@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Edl;
+using UotanStudio.Comm.Protocols.Ftdi;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Models;
@@ -105,7 +106,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(Device), nameof(SelectedConnection), nameof(Serial), nameof(SerialDisplay), nameof(State), nameof(StateLabel),
                 nameof(Mode), nameof(Protocol), nameof(Transport), nameof(DisplayName),
                 nameof(ListTitle), nameof(ListSubtitle), nameof(LinkPort), nameof(UsbIds),
-                nameof(VendorName), nameof(IsAdb), nameof(IsHdc), nameof(HasSystemInfo),
+                nameof(VendorName), nameof(HasDistinctVendorName), nameof(IsAdb), nameof(IsHdc), nameof(HasSystemInfo),
                 nameof(IsFastboot), nameof(SupportsFastbootd), nameof(FastbootStage), nameof(FastbootBadge),
                 nameof(IsEdl), nameof(IsRkdl), nameof(RkdlBadge),
                 nameof(IsDiagnostic), nameof(HasDiagnosticConnection), nameof(DiagnosticBadge), nameof(DiagPortPath),
@@ -316,8 +317,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// 仍会显示上一协议读到的型号、版本与资源数据，而详情面板此时已不适用于该端点。</para></summary>
     internal void ResetSystemDetails()
     {
-        Model = string.Empty;
-        Brand = string.Empty;
+        Model = IsFtdiBridge ? FtdiFallbackModel(Device.VendorId, Device.ProductId) : string.Empty;
+        Brand = FallbackVendorBrand(Device);
         SystemVersion = string.Empty;
         SdkVersion = string.Empty;
         CodeName = string.Empty;
@@ -468,8 +469,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     };
 
     /// <summary>
-    /// Device model.
-    /// <para>设备型号（ro.product.model 或 fastboot product）。</para>
+    /// Device model (ro.product.model or fastboot product); an FTDI bridge shows its chip family until
+    /// the configuration area supplies the exact name.
+    /// <para>设备型号（ro.product.model 或 fastboot product）；FTDI 桥接芯片先显示芯片系列，配置区读取到后换成准确型号。</para>
     /// </summary>
     public string Model
     {
@@ -482,7 +484,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 OnPropertyChanged(nameof(DisplayName));
             }
         }
-    } = string.Empty;
+    } = FtdiFallbackModel(endpoints);
 
     /// <summary>
     /// System version (Android release or HarmonyOS full name).
@@ -698,6 +700,14 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>USB 厂商名（按 VendorId 查内置表，未知返回空）。</para>
     /// </summary>
     public string VendorName => UsbVendorTable.TryGetVendor(Device.VendorId);
+
+    /// <summary>
+    /// Whether the separate vendor row adds information beyond the brand row. When the brand was seeded
+    /// from the USB id, both would otherwise show the same name.
+    /// <para>单独的厂商行是否比品牌行提供更多说明。品牌取自 USB ID 时两行会重复，此时隐藏厂商行。</para>
+    /// </summary>
+    public bool HasDistinctVendorName
+        => VendorName.Length > 0 && !string.Equals(VendorName, Brand, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether the device is in ADB mode.
@@ -1076,6 +1086,80 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public bool IsMtk => Device.Protocol == DeviceProtocolKind.Mtk;
 
     /// <summary>
+    /// Whether this entry belongs to an FTDI bridge whose per-channel behaviour is configurable. Such a
+    /// bridge exposes no download protocol, so its card carries the channel configuration instead of a
+    /// protocol page.
+    /// <para>本条目是否为各通道行为可配置的 FTDI 桥接芯片。这类芯片不提供下载协议，因此其卡片以通道配置取代
+    /// 协议页。</para>
+    /// </summary>
+    public bool IsFtdiBridge
+    {
+        get
+        {
+            var usb = Device.Endpoint?.Usb;
+            return usb is not null &&
+                UotanStudio.Comm.Protocols.Ftdi.FtdiDeviceRecognizer.IsEepromBridge(usb.VendorId, usb.ProductId);
+        }
+    }
+
+    /// <summary>
+    /// The USB identity this card matches an FTDI descriptor against: the endpoint's serial number when it
+    /// reports one, otherwise nothing, so a card never claims another chip's configuration.
+    /// <para>本卡片据以匹配 FTDI 描述的 USB 身份：端点上报序列号时即该序列号，否则为空，使卡片绝不认领另一颗
+    /// 芯片的配置。</para>
+    /// </summary>
+    public string FtdiSerial => Device.Serial;
+
+    /// <summary>The channel and pin configuration shown on this entry's card, loaded on demand.
+    /// <para>本条目卡片上显示的通道与引脚配置，按需载入。</para></summary>
+    public UsbTreeEepromViewModel? Eeprom { get; private set; }
+
+    /// <summary>Whether this card already carries a loaded FTDI configuration.
+    /// <para>本卡片是否已带有载入的 FTDI 配置。</para></summary>
+    public bool HasFtdiConfiguration => Eeprom is not null;
+
+    /// <summary>
+    /// Raised when a selected entry first needs its FTDI configuration, so the area is read once rather
+    /// than on every selection change.
+    /// <para>被选中的条目首次需要其 FTDI 配置时触发，使配置区只读一次，而不是每次选中变化都读取。</para>
+    /// </summary>
+    public event EventHandler<DeviceInfo>? FtdiConfigurationRequested;
+
+    /// <summary>Attaches the loaded FTDI configuration to this card.
+    /// <para>把已载入的 FTDI 配置挂到本卡片。</para></summary>
+    /// <param name="eeprom">The loaded editor state. <para>已载入的编辑状态。</para></param>
+    public void AttachFtdiConfiguration(UsbTreeEepromViewModel eeprom)
+    {
+        Eeprom = eeprom;
+        OnPropertyChanged(nameof(Eeprom));
+        OnPropertyChanged(nameof(HasFtdiConfiguration));
+
+        if (!IsFtdiBridge || !eeprom.HasImage)
+        {
+            return;
+        }
+
+        Brand = FtdiBrandName;
+        if (eeprom.ChipName.Length > 0)
+        {
+            Model = eeprom.ChipName;
+        }
+    }
+
+    /// <summary>
+    /// Asks for the configuration to be loaded when this entry is selected. It is idempotent: an entry
+    /// that already has one keeps it.
+    /// <para>本条目被选中时请求载入配置。该请求是幂等的：已有配置的条目保持原样。</para>
+    /// </summary>
+    public void EnsureFtdiConfiguration()
+    {
+        if (IsFtdiBridge && Eeprom is null)
+        {
+            FtdiConfigurationRequested?.Invoke(this, this);
+        }
+    }
+
+    /// <summary>
     /// Whether the device is an Allwinner FEL or FES target.
     /// <para>是否为全志 FEL 或 FES 设备。</para>
     /// </summary>
@@ -1110,6 +1194,22 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>身份握手是否已上报全志模式；为 <see langword="false"/> 时下次扫描会重试身份查询。</para>
     /// </summary>
     public bool HasSunxiMode => SunxiMode.Length > 0;
+
+    /// <summary>
+    /// Records the Allwinner SoC name obtained with the same identity handshake that reports the mode, so
+    /// the generic information card can show a model for download-mode endpoints.
+    /// <para>记录与模式同一次身份握手读到的全志 SoC 名，使下载模式端点也能在通用信息卡片里显示型号。</para>
+    /// </summary>
+    internal void SetSunxiIdentity(string chipName)
+    {
+        if (string.IsNullOrWhiteSpace(chipName))
+        {
+            return;
+        }
+
+        Brand = "全志/Allwinner";
+        Model = chipName.Trim();
+    }
 
     /// <summary>
     /// Whether the device is a UNISOC (Spreadtrum) download target.
@@ -1336,10 +1436,84 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public bool IsSerial => Device.Transport == DeviceTransportKind.Serial;
 
     /// <summary>
-    /// Device brand (ro.product.brand).
-    /// <para>设备品牌（ro.product.brand）。</para>
+    /// The brand shown for an FTDI bridge. These chips expose no download protocol, so the brand cannot
+    /// come from a protocol handshake and the card supplies the vendor name itself.
+    /// <para>FTDI 桥接芯片显示的品牌。这类芯片不提供下载协议，品牌无法由协议握手上报，因此由卡片自行给出厂商名。</para>
     /// </summary>
-    public string Brand { get; set => SetProperty(ref field, value); } = string.Empty;
+    private const string FtdiBrandName = "FTDI";
+
+    /// <summary>
+    /// Reports whether the discovered endpoint is an FTDI bridge, using the endpoint directly so the
+    /// property initializers below do not depend on declaration order.
+    /// <para>直接从发现端点判断是否为 FTDI 桥接芯片，使下面的属性初始化器不依赖声明顺序。</para>
+    /// </summary>
+    private static bool IsFtdiEndpoint(IReadOnlyList<DetectedDevice> endpoints)
+    {
+        var usb = endpoints.Count > 0 ? endpoints[0].Endpoint?.Usb : null;
+        return usb is not null && FtdiDeviceRecognizer.IsEepromBridge(usb.VendorId, usb.ProductId);
+    }
+
+    /// <summary>
+    /// The vendor name from the USB id, used as the brand until a protocol reports a more specific one.
+    /// Download-mode endpoints never answer a "brand" query, so showing nothing would leave every such card
+    /// with an empty row even though the USB identity is already known.
+    /// <para>按 USB ID 查到的厂商名，在协议给出更具体品牌之前作为品牌显示。下载模式端点从不回答品牌查询，
+    /// 若直接留空，即使 USB 身份已知，每张卡片也会出现空行。</para>
+    /// </summary>
+    private static string FallbackVendorBrand(IReadOnlyList<DetectedDevice> endpoints)
+        => endpoints.Count > 0 ? UsbVendorTable.TryGetVendor(endpoints[0].VendorId) : string.Empty;
+
+    private static string FallbackVendorBrand(DetectedDevice device)
+        => UsbVendorTable.TryGetVendor(device.VendorId);
+
+    /// <summary>
+    /// A conservative model name shown before the configuration area has been read. Product ids shared
+    /// by several generations (for example 0x6010 covers FT2232C and FT2232H) get the generation-free
+    /// family name; the exact name read from the EEPROM replaces it once the area is loaded.
+    /// <para>配置区尚未读取时显示的保守型号名。跨代共用的产品 ID（例如 0x6010 同时对应 FT2232C 与 FT2232H）
+    /// 使用不带代次的系列名；区域读取完成后由 EEPROM 中的准确型号替换。</para>
+    /// </summary>
+    private static string FtdiFallbackModel(IReadOnlyList<DetectedDevice> endpoints)
+    {
+        var usb = endpoints.Count > 0 ? endpoints[0].Endpoint?.Usb : null;
+        return usb is null ? string.Empty : FtdiFallbackModel(usb.VendorId, usb.ProductId);
+    }
+
+    private static string FtdiFallbackModel(ushort vendorId, ushort productId)
+    {
+        if (vendorId != FtdiConstants.VendorId)
+        {
+            return string.Empty;
+        }
+
+        return productId switch
+        {
+            0x6001 or 0x6002 or 0x6003 => "FT232",
+            0x6010 => "FT2232",
+            0x6011 => "FT4232H",
+            0x6014 or 0x6044 or 0x6045 => "FT232H",
+            0x6030 or 0x6040 => "FT2232H",
+            0x6041 or 0x6050 => "FT4232H",
+            _ => string.Empty
+        };
+    }
+
+    /// <summary>
+    /// Device brand (ro.product.brand), seeded from the USB vendor id and replaced by a protocol-reported
+    /// value when one becomes available.
+    /// <para>设备品牌（ro.product.brand），先按 USB 厂商 ID 给出，协议上报更具体的值后再替换。</para>
+    /// </summary>
+    public string Brand
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(HasDistinctVendorName));
+            }
+        }
+    } = FallbackVendorBrand(endpoints);
 
     /// <summary>
     /// System SDK version (ro.build.version.sdk).

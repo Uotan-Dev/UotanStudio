@@ -19,6 +19,7 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 public partial class DeviceViewModel : ViewModelBase, IDisposable
 {
     private readonly bool _monitorDevices;
+    private readonly IFtdiEepromHostService _ftdiEeprom;
     private readonly Func<DeviceProtocolKind, string, DetectedDevice?, DeviceTransportKind, CancellationToken, Task> _changeNetworkConnection;
     private readonly Func<string, string, IProgress<WirelessPairingProgress>?, CancellationToken, Task<string>> _pairWithCode;
     private readonly Func<string, Task> _showDeviceError;
@@ -123,6 +124,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
                 }
                 OnPropertyChanged(nameof(HasSelectedDevice));
                 NotifySelectedDeviceProperties();
+                field?.EnsureFtdiConfiguration();
                 foreach (var device in Devices)
                 {
                     device.NotifySelectionChanged();
@@ -145,7 +147,6 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private void OnSelectedDevicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         OnPropertyChanged(nameof(SelectedDeviceName));
-        OnPropertyChanged(nameof(DeviceDetail));
     }
 
     internal void NotifyConnectionChanged(DeviceInfo device)
@@ -176,7 +177,6 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     {
         OnPropertyChanged(nameof(ShowSelectPlaceholder));
         OnPropertyChanged(nameof(SelectedDeviceName));
-        OnPropertyChanged(nameof(DeviceDetail));
         OnPropertyChanged(nameof(CanOpenAdbShell));
         OnPropertyChanged(nameof(CanFastbootReadInfo));
         OnPropertyChanged(nameof(CanRebootToFastbootd));
@@ -272,14 +272,6 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Gets the detail text of the selected device.
-    /// <para>获取选中设备的详情文本。</para>
-    /// </summary>
-    public string DeviceDetail => SelectedDevice is null
-        ? string.Empty
-        : $"Serial: {SelectedDevice.SerialDisplay}\nMode: {SelectedDevice.Mode}\nState: {SelectedDevice.State}\nTransport: {SelectedDevice.Transport}\nModel: {SelectedDevice.Model}\nSystem: {SelectedDevice.SystemVersion}";
-
-    /// <summary>
     /// Last backup/restore progress percent forwarded to the unified log per partition,
     /// used to deduplicate repeated values and avoid flooding the log.
     /// <para>各分区最近一次转发到统一日志的备份/还原进度百分比，用于去重避免刷屏。</para>
@@ -299,6 +291,21 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     /// <para>初始化设备视图模型：启动设备监视服务（含启动全量 USB 扫描与热插拔监听），
     /// 订阅设备变更事件并执行首次刷新。</para>
     /// </summary>
+    /// <param name="monitorDevices">Whether the shared monitor is started by this instance.
+    /// <para>是否由本实例启动共享监视器。</para></param>
+    /// <param name="changeNetworkConnection">The network connect/disconnect callback.
+    /// <para>网络连接与断开回调。</para></param>
+    /// <param name="localizer">The localized string lookup. <para>本地化字符串查询。</para></param>
+    /// <param name="log">The unified log sink. <para>统一日志接收端。</para></param>
+    /// <param name="clock">The clock used for selection holds. <para>用于选择保持的时钟。</para></param>
+    /// <param name="pairWithCode">The wireless pairing callback. <para>无线配对回调。</para></param>
+    /// <param name="showDeviceError">The device error presenter. <para>设备错误提示。</para></param>
+    /// <param name="ftdiEeprom">
+    /// The FTDI configuration-area facade a bridge card loads its channel configuration through;
+    /// <see langword="null"/> uses <see cref="FtdiEepromHostService.Default"/>.
+    /// <para>桥接芯片卡片据以载入通道配置的 FTDI 配置区门面；为 <see langword="null"/> 时使用
+    /// <see cref="FtdiEepromHostService.Default"/>。</para>
+    /// </param>
     public DeviceViewModel() : this(monitorDevices: true)
     {
     }
@@ -309,9 +316,11 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         IUnifiedLog? log = null,
         TimeProvider? clock = null,
         Func<string, string, IProgress<WirelessPairingProgress>?, CancellationToken, Task<string>>? pairWithCode = null,
-        Func<string, Task>? showDeviceError = null)
+        Func<string, Task>? showDeviceError = null,
+        IFtdiEepromHostService? ftdiEeprom = null)
     {
         _monitorDevices = monitorDevices;
+        _ftdiEeprom = ftdiEeprom ?? FtdiEepromHostService.Default;
         _changeNetworkConnection = changeNetworkConnection ?? ExecuteNetworkConnectionAsync;
         _pairWithCode = pairWithCode ?? DefaultPairWithCodeAsync;
         _showDeviceError = showDeviceError ?? ShowDeviceErrorAsync;
@@ -590,6 +599,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             }
 
             var replacement = new DeviceInfo(group, this);
+            AttachFtdiConfigurationLoader(replacement);
             if (match is not null)
             {
                 replacement.AdoptCollectedDetails(match);
@@ -622,6 +632,45 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         {
             Devices.RemoveAt(i);
         }
+    }
+
+    /// <summary>
+    /// Hooks a card's first display to the FTDI facade, so a qualifying bridge loads its channel
+    /// configuration once and keeps it. A card for any other protocol never asks, so the loading cost is
+    /// paid only by the entries that show the configuration.
+    /// <para>把卡片的首次显示接到 FTDI 门面，使符合条件桥接芯片只载入一次通道配置并保留。其它协议的卡片从不请求，
+    /// 因此只有真正展示配置的条目承担载入成本。</para>
+    /// </summary>
+    /// <param name="card">The card to hook. <para>要挂接的卡片。</para></param>
+    private void AttachFtdiConfigurationLoader(DeviceInfo card)
+    {
+        if (!card.IsFtdiBridge || !_ftdiEeprom.IsSupported)
+        {
+            return;
+        }
+
+        card.FtdiConfigurationRequested += (_, requested) => _ = LoadFtdiConfigurationAsync(requested);
+    }
+
+    private async Task LoadFtdiConfigurationAsync(DeviceInfo card)
+    {
+        if (card.HasFtdiConfiguration || _disposed)
+        {
+            return;
+        }
+
+        var descriptor = FtdiDeviceMatcher.Match(_ftdiEeprom.Enumerate(),
+            card.Device.VendorId == 0 ? null : card.Device.VendorId,
+            card.Device.ProductId == 0 ? null : card.Device.ProductId,
+            card.FtdiSerial, null);
+        if (descriptor is null)
+        {
+            return;
+        }
+
+        var editor = new UsbTreeEepromViewModel(_ftdiEeprom);
+        await editor.LoadAsync(descriptor).ConfigureAwait(true);
+        card.AttachFtdiConfiguration(editor);
     }
 
     private async Task RefreshDevicesCoreAsync()

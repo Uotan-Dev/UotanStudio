@@ -1,0 +1,291 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:UotanStudio.ViewModels.Shell"
+             xmlns:avalonia="https://irihi.tech/iconica/tdesign"
+             xmlns:local="using:UotanStudio.Views.Controls"
+             x:Class="UotanStudio.Views.Controls.FtdiInfoCardsView"
+             x:DataType="vm:UsbTreeEepromViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.ftdi-card">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="Background" Value="{DynamicResource CardBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="MinWidth" Value="210" />
+      <Setter Property="MaxWidth" Value="320" />
+    </Style>
+    <Style Selector="local|FtdiInfoCardsView[UseResponsiveGrid=True] local|FtdiCardPanel.ftdi-card-panel">
+      <Setter Property="UseGridColumns" Value="True" />
+    </Style>
+    <Style Selector="local|FtdiInfoCardsView[UseResponsiveGrid=True] Border.ftdi-card">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MaxWidth" Value="100000" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="TextBlock.ftdi-card-caption">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="TextBlock.ftdi-field-label">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="TextBlock.ftdi-field-value">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFontFamily}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBox.ftdi-field">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFamily" Value="{StaticResource MonospaceFontFamily}" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ComboBox.ftdi-field">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="CheckBox.ftdi-field">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.ftdi-note">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="10">
+    <TextBlock Classes="ftdi-note" Text="{Binding StatusText}" />
+    <TextBlock Classes="ftdi-note" IsVisible="{Binding !HasImage}"
+               Text="{DynamicResource UsbTree_EepromNoSelection}" />
+
+    <local:FtdiCardPanel Classes="ftdi-card-panel" ItemSpacing="10" LineSpacing="10" IsVisible="{Binding HasImage}">
+      <Border Classes="ftdi-card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="ftdi-card-caption" Text="{DynamicResource UsbTree_EepromChip}" />
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromChip}" />
+            <TextBlock Classes="ftdi-field-value" Text="{Binding ChipName}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromAccessPath}" />
+            <TextBlock Classes="ftdi-field-value" Text="{Binding AccessPathText}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromAreaSize}" />
+            <TextBlock Classes="ftdi-field-value" Text="{Binding AreaSizeText}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromChecksumValid}" />
+            <TextBlock Classes="ftdi-field-value" Text="{Binding ChecksumText}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="ftdi-card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="ftdi-card-caption" Text="{DynamicResource UsbTree_EepromSectionIdentity}" />
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromVendorId}" />
+            <TextBox Classes="ftdi-field" Text="{Binding VendorIdText, Mode=TwoWay}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromProductId}" />
+            <TextBox Classes="ftdi-field" Text="{Binding ProductIdText, Mode=TwoWay}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromBcdDevice}" />
+            <TextBox Classes="ftdi-field" Text="{Binding BcdDeviceText, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="ftdi-card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="ftdi-card-caption"
+                       Text="{DynamicResource UsbTree_EepromSectionStrings}"
+                       VerticalAlignment="Center" Margin="0" />
+            <CheckBox Grid.Column="1" Classes="ftdi-field"
+                      Content="{DynamicResource UsbTree_EepromUseSerialNumber}"
+                      IsChecked="{Binding UseSerialNumber, Mode=TwoWay}"
+                      VerticalAlignment="Center" Margin="8,0,0,0" />
+          </Grid>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromManufacturer}" />
+            <TextBox Classes="ftdi-field" Text="{Binding Manufacturer, Mode=TwoWay}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromProduct}" />
+            <TextBox Classes="ftdi-field" Text="{Binding Product, Mode=TwoWay}" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromSerialNumber}" />
+            <TextBox Classes="ftdi-field" Text="{Binding SerialNumber, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="ftdi-card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="ftdi-card-caption" Text="{DynamicResource UsbTree_EepromSectionPower}" />
+          <WrapPanel ItemSpacing="12" LineSpacing="4">
+            <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromSelfPowered}"
+                      IsChecked="{Binding SelfPowered, Mode=TwoWay}" />
+            <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromRemoteWakeup}"
+                      IsChecked="{Binding RemoteWakeup, Mode=TwoWay}" />
+            <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromUseExplicitUsbVersion}"
+                      IsVisible="{Binding HasExplicitUsbVersion}"
+                      IsChecked="{Binding UseExplicitUsbVersion, Mode=TwoWay}" />
+            <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromSuspendPullDowns}"
+                      IsChecked="{Binding SuspendPullDowns, Mode=TwoWay}" />
+            <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromSuspendOnDbus7}"
+                      IsVisible="{Binding HasSuspendOnDbus7}"
+                      IsChecked="{Binding SuspendOnDbus7, Mode=TwoWay}" />
+          </WrapPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromMaxPower}" />
+            <NumericUpDown Minimum="0" Maximum="500" Increment="10" FormatString="0"
+                           Value="{Binding MaxPowerMilliamps, Mode=TwoWay}" />
+          </StackPanel>
+          <StackPanel Spacing="2" IsVisible="{Binding HasExplicitUsbVersion}">
+            <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromBcdUsb}" />
+            <TextBox Classes="ftdi-field" Text="{Binding BcdUsbText, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Channels}" IsVisible="{Binding HasChannels}"
+                    local:FtdiCardPanel.SpansFullRow="True">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <local:FtdiCardPanel Classes="ftdi-card-panel" ItemSpacing="10" LineSpacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FtdiChannelEntry">
+            <Border Classes="ftdi-card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="ftdi-card-caption" Text="{Binding Title}" />
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromChannelMode}" />
+                  <ComboBox Classes="ftdi-field"
+                            ItemsSource="{Binding $parent[UserControl].((vm:UsbTreeEepromViewModel)DataContext).ModeOptions}"
+                            SelectedValue="{Binding Mode, Mode=TwoWay}"
+                            SelectedValueBinding="{Binding Mode}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FtdiModeOption">
+                        <TextBlock Text="{Binding Label}" FontSize="12" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromChannelDriver}" />
+                  <ComboBox Classes="ftdi-field"
+                            ItemsSource="{Binding $parent[UserControl].((vm:UsbTreeEepromViewModel)DataContext).DriverOptions}"
+                            SelectedValue="{Binding Driver, Mode=TwoWay}"
+                            SelectedValueBinding="{Binding Driver}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FtdiDriverOption">
+                        <TextBlock Text="{Binding Label}" FontSize="12" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromChannelRs485}"
+                          IsVisible="{Binding ShowsRs485}"
+                          IsChecked="{Binding Rs485Enabled, Mode=TwoWay}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <ItemsControl ItemsSource="{Binding PinGroups}" IsVisible="{Binding HasPinGroups}"
+                    local:FtdiCardPanel.SpansFullRow="True">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <local:FtdiCardPanel Classes="ftdi-card-panel" ItemSpacing="10" LineSpacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FtdiPinGroupEntry">
+            <Border Classes="ftdi-card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="ftdi-card-caption" Text="{Binding Title}" />
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="ftdi-field-label" Text="{DynamicResource UsbTree_EepromPinDrive}" />
+                  <ComboBox Classes="ftdi-field"
+                            ItemsSource="{Binding $parent[UserControl].((vm:UsbTreeEepromViewModel)DataContext).DriveOptions}"
+                            SelectedValue="{Binding Drive, Mode=TwoWay}"
+                            SelectedValueBinding="{Binding Drive}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FtdiDriveOption">
+                        <TextBlock Text="{Binding Label}" FontSize="12" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <WrapPanel ItemSpacing="12" LineSpacing="4">
+                  <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromPinSchmitt}"
+                            IsChecked="{Binding SchmittTrigger, Mode=TwoWay}" />
+                  <CheckBox Classes="ftdi-field" Content="{DynamicResource UsbTree_EepromPinSlowSlew}"
+                            IsChecked="{Binding SlowSlew, Mode=TwoWay}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Classes="ftdi-card" local:FtdiCardPanel.SpansFullRow="True"
+              IsVisible="{Binding HasUserArea}">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Classes="ftdi-card-caption"
+                       Text="{DynamicResource UsbTree_EepromSectionUserArea}"
+                       VerticalAlignment="Center" Margin="0" />
+            <TextBlock Grid.Column="1" Classes="ftdi-field-label" VerticalAlignment="Center"
+                       Margin="8,0,0,0" Text="{Binding UserAreaSizeText}" />
+          </Grid>
+          <TextBox IsReadOnly="False" AcceptsReturn="True" TextWrapping="NoWrap" MaxHeight="180"
+                   FontFamily="{StaticResource MonospaceFontFamily}" FontSize="11"
+                   Text="{Binding UserAreaHex, Mode=TwoWay}" />
+          <Button HorizontalAlignment="Right" Classes="DeviceActionButton"
+                  Content="{DynamicResource UsbTree_EepromUserAreaWrite}"
+                  IsEnabled="{Binding CanWriteUserArea}" Click="OnUserAreaWriteClick" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="ftdi-card" local:FtdiCardPanel.SpansFullRow="True">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="ftdi-card-caption" Text="{DynamicResource UsbTree_EepromSectionRaw}" />
+          <TextBox IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" MaxHeight="180"
+                   FontFamily="{StaticResource MonospaceFontFamily}" FontSize="11"
+                   Text="{Binding RawHex}" />
+        </StackPanel>
+      </Border>
+    </local:FtdiCardPanel>
+
+    <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4" IsVisible="{Binding HasImage}">
+      <Button Classes="DeviceActionButton" Content="{DynamicResource UsbTree_EepromRead}"
+              Click="OnEepromReadClick" />
+      <Button Classes="DeviceActionButton" Content="{DynamicResource UsbTree_EepromWrite}"
+              IsEnabled="{Binding CanWrite}" Click="OnEepromWriteClick" />
+      <Button Classes="DeviceActionButton" Content="{DynamicResource UsbTree_EepromRevert}"
+              IsEnabled="{Binding CanRevert}" Click="OnEepromRevertClick" />
+      <Button Classes="DeviceActionButton" Content="{DynamicResource UsbTree_EepromImportTemplate}"
+              Click="OnEepromImportClick" />
+      <Button Classes="DeviceActionButton" Content="{DynamicResource UsbTree_EepromExportTemplate}"
+              Click="OnEepromExportClick" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>
