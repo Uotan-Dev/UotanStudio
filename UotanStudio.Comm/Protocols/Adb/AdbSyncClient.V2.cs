@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading.Channels;
+
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 

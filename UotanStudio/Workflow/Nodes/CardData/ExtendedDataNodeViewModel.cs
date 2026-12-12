@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
+
 using Avalonia;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;

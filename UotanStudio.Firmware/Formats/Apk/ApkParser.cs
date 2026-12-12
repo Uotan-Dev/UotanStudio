@@ -1,5 +1,6 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Firmware.Formats.Arsc;
 using UotanStudio.Firmware.Formats.AXml;

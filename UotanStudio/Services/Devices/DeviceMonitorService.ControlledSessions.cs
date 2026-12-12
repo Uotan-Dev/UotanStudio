@@ -443,6 +443,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Sunxi => "sunxi",
         DeviceProtocolKind.Unisoc => "unisoc",
         DeviceProtocolKind.Tegra => "tegra",
+        DeviceProtocolKind.Ftdi => "ftdi",
         _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unexpected protocol kind.")
     };
 

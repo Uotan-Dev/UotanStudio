@@ -2,7 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using Xunit;

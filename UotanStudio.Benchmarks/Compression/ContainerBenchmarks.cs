@@ -1,6 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive.Extraction;
 using UotanStudio.Firmware.Shared.Archive.Models;

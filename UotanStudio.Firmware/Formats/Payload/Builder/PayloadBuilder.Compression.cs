@@ -1,5 +1,6 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.Firmware.Formats.Payload.Builder;
 
@@ -9,14 +10,14 @@ public sealed partial class PayloadBuilder
     {
         var format = compressionType switch
         {
-            CompressionType.None => Compress.CompressionFormat.None,
-            CompressionType.BZip2 => Compress.CompressionFormat.Bzip2,
-            CompressionType.Xz => Compress.CompressionFormat.Xz,
+            CompressionType.None => CompressionFormat.None,
+            CompressionType.BZip2 => CompressionFormat.Bzip2,
+            CompressionType.Xz => CompressionFormat.Xz,
             CompressionType.Zstd => throw new ArgumentException("Zstd REPLACE compression requires the dictionary-aware overload.", nameof(compressionType)),
             _ => throw new PayloadGenerationException("Unsupported payload REPLACE compression.")
         };
-        Compress.CompressionService.Compress(inputStream, outputStream, format,
-            new Compress.CompressionOptions
+        CompressionService.Compress(inputStream, outputStream, format,
+            new CompressionOptions
             {
                 MaxDegreeOfParallelism = 1,
                 DictionarySize = 1u << 20

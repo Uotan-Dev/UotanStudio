@@ -1,4 +1,5 @@
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;

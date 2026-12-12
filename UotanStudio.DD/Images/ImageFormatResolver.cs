@@ -1,5 +1,5 @@
 using System.Collections.Frozen;
-using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.DD.Images;
 

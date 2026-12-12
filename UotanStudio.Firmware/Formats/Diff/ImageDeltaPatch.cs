@@ -1,5 +1,6 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Internal;
+
+using UotanStudio.Compress.Shared.Streams;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 

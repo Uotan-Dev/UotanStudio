@@ -5,7 +5,9 @@ using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Hash.Digests;

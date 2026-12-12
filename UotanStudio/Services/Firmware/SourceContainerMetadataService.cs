@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
 using Google.Protobuf;
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.Lp;

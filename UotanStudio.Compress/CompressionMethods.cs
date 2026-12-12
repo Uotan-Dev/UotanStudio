@@ -1,4 +1,6 @@
-using UotanStudio.Compress.Contracts;
+using UotanStudio.Compress.Models.Abstractions;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor;
 
 namespace UotanStudio.Compress;
 
@@ -12,5 +14,5 @@ public static class CompressionMethods
     /// <para>获取格式对应的方法；格式没有对应方法时返回 <see langword="null"/>。</para></summary>
     /// <param name="format">The format to resolve.<para>要解析的格式。</para></param>
     /// <returns>The implementing method, or <see langword="null"/>.<para>实现该格式的方法，或 <see langword="null"/>。</para></returns>
-    public static ICompressionMethod? Get(CompressionFormat format) => Methods.Registry.Get(format);
+    public static ICompressionMethod? Get(CompressionFormat format) => Registry.Get(format);
 }

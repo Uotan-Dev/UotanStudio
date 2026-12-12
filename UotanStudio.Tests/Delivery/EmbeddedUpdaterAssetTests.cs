@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+
 using UotanStudio.Assets;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Pipeline.Delivery;
 using Xunit;
 

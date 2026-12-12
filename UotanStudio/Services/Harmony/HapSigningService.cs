@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+
 using UotanStudio.Comm.Routing;
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Agc;

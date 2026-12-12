@@ -1,7 +1,9 @@
 using System.Text;
+
 using UotanStudio.Assets;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Packs;
+using UotanStudio.Compress.Application.Packs;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Tests.Assets;

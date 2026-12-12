@@ -1,4 +1,5 @@
-using UotanStudio.Compress.Files;
+using UotanStudio.Compress.Application.Files;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Firmware.Formats.Sparse;
@@ -75,7 +76,7 @@ internal static class ImageOutputService
             {
                 var compressed = dat + ".br";
                 CompressionFile.CompressFile(dat, compressed,
-                    Compress.CompressionFormat.Brotli,
+                    CompressionFormat.Brotli,
                     new() { Level = brotliLevel },
                     FileSystemByteProgress.ForStage(progress, FileSystemWorkStage.Compressing));
                 dat = compressed;

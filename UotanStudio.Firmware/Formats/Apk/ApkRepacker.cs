@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Crc32Ieee;
@@ -371,8 +373,8 @@ internal static class ApkRepacker
     /// </summary>
     /// <param name="level">Level requested through <see cref="ApkRepackOptions.CompressionLevel"/>; all four members are mapped.
     /// <para>通过 <see cref="ApkRepackOptions.CompressionLevel"/> 请求的等级；四个成员均有对应结果。</para></param>
-    /// <returns>A level that <c>UotanStudio.Compress.Internal.CompressionLevelMapper</c> maps back to the same BCL band: 0 for <see cref="CompressionLevel.NoCompression"/>, 1 for <see cref="CompressionLevel.Fastest"/>, 6 for <see cref="CompressionLevel.Optimal"/> and 9 for <see cref="CompressionLevel.SmallestSize"/>.
-    /// <para>可被 <c>UotanStudio.Compress.Internal.CompressionLevelMapper</c> 映回同一 BCL 等级的等级值：<see cref="CompressionLevel.NoCompression"/> 为 0，<see cref="CompressionLevel.Fastest"/> 为 1，<see cref="CompressionLevel.Optimal"/> 为 6，<see cref="CompressionLevel.SmallestSize"/> 为 9。</para></returns>
+    /// <returns>A level that <c>UotanStudio.Compress.Shared.Streams.CompressionLevelMapper</c> maps back to the same BCL band: 0 for <see cref="CompressionLevel.NoCompression"/>, 1 for <see cref="CompressionLevel.Fastest"/>, 6 for <see cref="CompressionLevel.Optimal"/> and 9 for <see cref="CompressionLevel.SmallestSize"/>.
+    /// <para>可被 <c>UotanStudio.Compress.Shared.Streams.CompressionLevelMapper</c> 映回同一 BCL 等级的等级值：<see cref="CompressionLevel.NoCompression"/> 为 0，<see cref="CompressionLevel.Fastest"/> 为 1，<see cref="CompressionLevel.Optimal"/> 为 6，<see cref="CompressionLevel.SmallestSize"/> 为 9。</para></returns>
     private static int ToUnifiedLevel(CompressionLevel level)
     {
         return level switch

@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+
 using UotanStudio.Comm.Protocols.SpacemiT;
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
 
 namespace UotanStudio.Services.Flash;
 

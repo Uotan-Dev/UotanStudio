@@ -1,7 +1,8 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;

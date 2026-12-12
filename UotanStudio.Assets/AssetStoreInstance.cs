@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
-using UotanStudio.Compress.Packs;
+
+using UotanStudio.Compress.Application.Packs;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Assets;

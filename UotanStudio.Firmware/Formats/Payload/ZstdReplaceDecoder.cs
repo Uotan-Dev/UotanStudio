@@ -1,6 +1,6 @@
 using System.Buffers;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.Firmware.Formats.Payload;
 

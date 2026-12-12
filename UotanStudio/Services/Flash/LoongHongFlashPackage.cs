@@ -2,7 +2,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Fat;

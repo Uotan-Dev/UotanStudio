@@ -1,7 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Benchmarks.Inputs;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Files;
+using UotanStudio.Compress.Application.Files;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Firmware.Formats.Sparse.IO;

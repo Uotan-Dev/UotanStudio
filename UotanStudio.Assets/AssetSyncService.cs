@@ -1,5 +1,7 @@
 using System.Diagnostics;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Assets;

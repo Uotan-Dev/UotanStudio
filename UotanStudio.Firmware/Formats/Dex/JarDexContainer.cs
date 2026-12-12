@@ -1,5 +1,6 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 

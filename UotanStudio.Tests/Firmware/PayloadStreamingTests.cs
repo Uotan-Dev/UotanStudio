@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
+
 using Google.Protobuf;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Payload.Proto;
 using Xunit;

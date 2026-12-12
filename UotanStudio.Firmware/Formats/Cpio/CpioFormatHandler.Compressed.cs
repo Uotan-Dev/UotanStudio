@@ -1,10 +1,11 @@
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Detection;
-using UotanStudio.Compress.Methods.Bzip2;
-using UotanStudio.Compress.Methods.Lzma;
-using UotanStudio.Compress.Methods.Xz;
+using UotanStudio.Compress.Formats.Detection;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Bzip2;
+using UotanStudio.Compress.Processor.Lzma;
+using UotanStudio.Compress.Processor.Xz;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Core.Streams;

@@ -2,7 +2,9 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Cpio;

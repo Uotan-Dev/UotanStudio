@@ -1,10 +1,10 @@
 using System.Buffers;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Lz4;
-using UotanStudio.Compress.Methods.Lzop;
-using UotanStudio.Compress.Methods.Xz;
-using UotanStudio.Compress.Methods.Zlib;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Lz4;
+using UotanStudio.Compress.Processor.Lzop;
+using UotanStudio.Compress.Processor.Xz;
+using UotanStudio.Compress.Processor.Zlib;
+using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.FileSystem.Squashfs;
 

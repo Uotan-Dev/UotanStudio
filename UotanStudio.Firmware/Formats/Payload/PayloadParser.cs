@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Payload.IO;

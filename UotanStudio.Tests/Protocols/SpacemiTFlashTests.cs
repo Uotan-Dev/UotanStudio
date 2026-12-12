@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+
 using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using Xunit;
 
 namespace UotanStudio.Tests.Protocols;

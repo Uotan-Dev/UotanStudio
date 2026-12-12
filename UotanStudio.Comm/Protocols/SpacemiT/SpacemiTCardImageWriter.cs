@@ -1,5 +1,7 @@
 using System.Text;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Hash.Digests;
 

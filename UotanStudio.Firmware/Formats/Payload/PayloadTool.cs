@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Payload.Models;
 
 namespace UotanStudio.Firmware.Formats.Payload;

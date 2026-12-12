@@ -1,7 +1,9 @@
 using System.IO.Compression;
 using System.Text;
+
 using UotanStudio.Compress;
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.BootImage;

@@ -49,6 +49,8 @@ public enum DeviceProtocolKind
     Unisoc,
     /// <summary>NVIDIA Tegra RCM/APX download mode.<para>NVIDIA Tegra RCM/APX 下载模式。</para></summary>
     Tegra,
+    /// <summary>FTDI EEPROM-backed bridge chip; it carries no download protocol but exposes an editable configuration area.<para>FTDI EEPROM 型桥接芯片；不承载下载协议，但提供可编辑的配置区。</para></summary>
+    Ftdi,
 }
 
 /// <summary>
@@ -157,6 +159,7 @@ public sealed class DetectedDevice
         DeviceProtocolKind.Sunxi => "Sunxi",
         DeviceProtocolKind.Unisoc => "Unisoc",
         DeviceProtocolKind.Tegra => "Tegra",
+        DeviceProtocolKind.Ftdi => "FTDI",
         _ => throw new ArgumentOutOfRangeException(nameof(Protocol), Protocol, "Unexpected protocol kind.")
     };
 }

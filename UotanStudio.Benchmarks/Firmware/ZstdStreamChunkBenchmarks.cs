@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.Benchmarks.Firmware;
 

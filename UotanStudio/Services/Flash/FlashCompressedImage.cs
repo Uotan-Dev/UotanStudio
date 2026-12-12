@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Services.Flash;

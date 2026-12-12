@@ -1,5 +1,6 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.DD.Images;
 

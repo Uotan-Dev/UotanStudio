@@ -1,6 +1,8 @@
 using System.Formats.Tar;
 using System.Globalization;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;

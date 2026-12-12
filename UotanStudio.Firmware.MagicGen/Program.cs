@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Core.Magic;
 using UotanStudio.Firmware.MagicGen;
 using UotanStudio.Hash.Digests;

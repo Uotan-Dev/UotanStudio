@@ -1,5 +1,7 @@
 using System.Buffers;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.Diff;

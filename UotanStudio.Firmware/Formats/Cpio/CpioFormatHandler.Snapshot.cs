@@ -1,4 +1,4 @@
-using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Shared.Archive.Models;
 
 namespace UotanStudio.Firmware.Formats.Cpio;

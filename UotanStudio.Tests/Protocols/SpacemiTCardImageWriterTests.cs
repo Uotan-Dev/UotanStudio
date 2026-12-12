@@ -1,6 +1,8 @@
 using System.Text;
+
 using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;

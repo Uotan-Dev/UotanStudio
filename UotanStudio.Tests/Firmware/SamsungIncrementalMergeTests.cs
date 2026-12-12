@@ -1,5 +1,7 @@
 using System.IO.Compression;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Payload.Builder;

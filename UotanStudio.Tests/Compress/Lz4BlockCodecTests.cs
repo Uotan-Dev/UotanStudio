@@ -1,5 +1,5 @@
 using LZ4.Managed;
-using UotanStudio.Compress.Methods.Lz4;
+using UotanStudio.Compress.Processor.Lz4;
 using Xunit;
 
 namespace UotanStudio.Tests.Compress;

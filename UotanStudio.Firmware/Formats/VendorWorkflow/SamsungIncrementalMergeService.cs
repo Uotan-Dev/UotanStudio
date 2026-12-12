@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.IO.Compression;
+
 using UotanStudio.Compress;
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;

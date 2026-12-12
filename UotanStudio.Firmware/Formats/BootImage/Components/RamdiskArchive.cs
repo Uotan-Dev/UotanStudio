@@ -1,5 +1,6 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Detection;
+using UotanStudio.Compress.Formats.Detection;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive;

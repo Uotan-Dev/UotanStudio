@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
+
 using ModelContextProtocol.Server;
-using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
 

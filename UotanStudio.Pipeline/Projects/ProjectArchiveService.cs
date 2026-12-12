@@ -1,5 +1,6 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 
 namespace UotanStudio.Pipeline.Projects;
 

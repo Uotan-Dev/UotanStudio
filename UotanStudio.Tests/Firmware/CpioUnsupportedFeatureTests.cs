@@ -1,7 +1,8 @@
 using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text;
-using UotanStudio.Compress.Methods.Xz;
+
+using UotanStudio.Compress.Processor.Xz;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive;

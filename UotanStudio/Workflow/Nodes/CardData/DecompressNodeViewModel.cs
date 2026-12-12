@@ -1,4 +1,5 @@
 using System.Globalization;
+
 using Avalonia;
 using UotanStudio.Compress;
 using UotanStudio.Services;

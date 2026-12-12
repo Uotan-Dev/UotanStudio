@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.Oppo.Crypto;

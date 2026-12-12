@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
 

@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using UotanStudio.Compress.Methods.Lzop;
+using UotanStudio.Compress.Processor.Lzop;
 
 namespace UotanStudio.Benchmarks.Compression;
 

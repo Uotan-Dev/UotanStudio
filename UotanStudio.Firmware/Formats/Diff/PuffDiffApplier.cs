@@ -1,7 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
+
 using Google.Protobuf;
-using UotanStudio.Compress.Methods.Deflate;
+using UotanStudio.Compress.Processor.Deflate;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.Payload;
 

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Formats.Oppo.Crypto;
 using UotanStudio.Firmware.Formats.Oppo.Exceptions;

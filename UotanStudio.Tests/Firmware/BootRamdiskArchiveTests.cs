@@ -1,5 +1,7 @@
 using System.Text;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.BootImage;
 using UotanStudio.Firmware.Formats.BootImage.Models;

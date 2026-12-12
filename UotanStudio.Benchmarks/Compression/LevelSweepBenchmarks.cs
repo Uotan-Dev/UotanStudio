@@ -1,6 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Benchmarks.Compression;
 

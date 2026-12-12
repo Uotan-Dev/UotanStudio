@@ -3,6 +3,7 @@ using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
+using UotanStudio.Comm.Protocols.Ftdi;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Protocols.Mtk.Discovery;
 using UotanStudio.Comm.Protocols.SpacemiT;
@@ -287,7 +288,7 @@ public sealed partial class DeviceMonitorService
             {
                 Key = info.DeviceKey,
                 Serial = serial ?? $"{info.VendorId:X4}:{info.ProductId:X4}",
-                PhysicalId = PhysicalUsbId(info, IsUsableSerial(info.SerialNumber) ? info.SerialNumber : serial),
+                PhysicalId = PhysicalIdFor(info, serial),
                 Endpoint = usbEndpoint,
                 Protocol = protocol.Value,
                 Transport = DeviceTransportKind.Usb,
@@ -302,6 +303,7 @@ public sealed partial class DeviceMonitorService
                     DeviceProtocolKind.Diagnostic => "diag",
                     DeviceProtocolKind.Sunxi => "sunxi",
                     DeviceProtocolKind.Unisoc => "connected",
+                    DeviceProtocolKind.Ftdi => "bridge",
                     _ => string.Empty,
                 },
                 VendorId = info.VendorId,
@@ -485,6 +487,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Unisoc => "unisoc",
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Diagnostic => "diag",
+        DeviceProtocolKind.Ftdi => "ftdi",
         _ => string.Empty
     };
 
@@ -505,11 +508,27 @@ public sealed partial class DeviceMonitorService
         "unisoc" => DeviceProtocolKind.Unisoc,
         "tegra" => DeviceProtocolKind.Tegra,
         "diag" => DeviceProtocolKind.Diagnostic,
+        "ftdi" => DeviceProtocolKind.Ftdi,
         _ => null
     };
 
     internal static string? PhysicalUsbId(UsbDeviceInfo info, string? serial)
         => UsbPhysicalIdentity.Of(info, serial);
+
+    /// <summary>
+    /// Physical identity for one discovered row. FTDI bridges enumerate as several interfaces (composite
+    /// parent, vendor-driver interfaces and two serial ports) whose container ids and reported serials
+    /// differ or are missing, so the generic identity would scatter one chip across several rows. All
+    /// interfaces of one bridge therefore share a VID/PID-based identity; the per-channel serial and
+    /// configuration are supplied by the D2XX enumeration behind the device card.
+    /// <para>单条发现行的物理身份。FTDI 桥接芯片会枚举为多个接口（复合父节点、厂商驱动接口与两个串口），其容器 ID
+    /// 与上报序列号各不相同或缺失，通用身份会把一颗芯片拆成多行。因此同一桥接芯片的所有接口共用基于 VID/PID 的
+    /// 身份；逐通道的序列号与配置由设备卡片背后的 D2XX 枚举提供。</para>
+    /// </summary>
+    private static string? PhysicalIdFor(UsbDeviceInfo info, string? serial)
+        => FtdiDeviceRecognizer.IsEepromBridge(info.VendorId, info.ProductId)
+            ? $"usb-ftdi:{info.VendorId:X4}:{info.ProductId:X4}"
+            : PhysicalUsbId(info, IsUsableSerial(info.SerialNumber) ? info.SerialNumber : serial);
 
     internal static string? FindServerUsbIdentity(IReadOnlyList<UsbDeviceInfo> infos, string serial,
         DeviceProtocolKind protocol)
@@ -727,6 +746,7 @@ public sealed partial class DeviceMonitorService
             "sunxi" => DeviceProtocolKind.Sunxi,
             "unisoc" => DeviceProtocolKind.Unisoc,
             "tegra" => DeviceProtocolKind.Tegra,
+            "ftdi" => DeviceProtocolKind.Ftdi,
             _ => null
         };
 

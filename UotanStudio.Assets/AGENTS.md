@@ -13,7 +13,7 @@
 
 ## 一个资源包 = 一个 zstd 帧
 
-- bundle 是内嵌与发布的单位：每个资源包恰好对应**一个** `.zst` 帧。帧解出的内容是**存储式 ZIP**（条目一律 `CompressionLevel.NoCompression`，保留逐条目 CRC 与中央目录），整个 ZIP 再包进**一个** zstd 帧，编码 `level 22`、`windowLog 23`（8 MiB 长窗口）。实现是 `UotanStudio.Compress/Packs/AssetPack.cs`（命名空间 `UotanStudio.Compress.Packs`），公共入口 `AssetPack.CreateFrame`/`OpenFrame`/`ReadFile`/`ExtractFrame`。
+- bundle 是内嵌与发布的单位：每个资源包恰好对应**一个** `.zst` 帧。帧解出的内容是**存储式 ZIP**（条目一律 `CompressionLevel.NoCompression`，保留逐条目 CRC 与中央目录），整个 ZIP 再包进**一个** zstd 帧，编码 `level 22`、`windowLog 23`（8 MiB 长窗口）。实现是 `UotanStudio.Compress/Application/Packs/AssetPack.cs`（命名空间 `UotanStudio.Compress.Application.Packs`），公共入口 `AssetPack.CreateFrame`/`OpenFrame`/`ReadFile`/`ExtractFrame`。
 - 整包一个会话的目的，是让编码器一次看到包内全部文件：ZIP 自身的 deflate 会把跨文件冗余对 zstd 藏起来，所以条目只存储不压缩；ZIP 层只负责 CRC、长度与中央目录，压缩全部交给外层 zstd。`AssetPack` 接受相对的 `/` 分段条目名；当前四个包的条目名都是扁平文件名、不含 `/`。
 - 帧逻辑资源名恒为 `assets/<bundle>.zst`；bundle 键含 `/` 时帧名也含 `/`。四个包与各自的条目：
 

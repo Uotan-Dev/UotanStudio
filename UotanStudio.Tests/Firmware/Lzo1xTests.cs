@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Methods.Lzop;
+using UotanStudio.Compress.Processor.Lzop;
 using UotanStudio.FileSystem.F2fs;
 using Xunit;
 

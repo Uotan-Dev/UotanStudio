@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Firmware.Shared.AndroidMeta;
 

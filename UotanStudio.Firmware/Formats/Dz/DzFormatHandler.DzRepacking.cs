@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Diagnostics;

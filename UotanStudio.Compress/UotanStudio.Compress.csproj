@@ -9,9 +9,9 @@
 
   <ItemGroup>
     <PackageReference Include="LZ4.Managed" />
-    <PackageReference Include="Altemiq.IO.Compression.Lzma" />
     <PackageReference Include="Lzma.Net" />
     <PackageReference Include="SharpCompress" />
+    <PackageReference Include="ZopfliSharp" />
   </ItemGroup>
 
   <ItemGroup>

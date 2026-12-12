@@ -1,6 +1,6 @@
 using System.Text;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Brotli;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Brotli;
 using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Dat;

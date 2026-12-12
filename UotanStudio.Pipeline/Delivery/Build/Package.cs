@@ -5,7 +5,8 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using UotanStudio.Compress.Zip;
+
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Formats.Avb;
 using UotanStudio.Firmware.Formats.CareMap;

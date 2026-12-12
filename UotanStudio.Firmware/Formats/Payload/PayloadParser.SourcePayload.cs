@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Zip;
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Payload.IO;
 using UotanStudio.Firmware.Formats.Payload.Models;

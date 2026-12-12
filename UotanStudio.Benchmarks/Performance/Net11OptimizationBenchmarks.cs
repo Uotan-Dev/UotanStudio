@@ -1,5 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Hash.Adler32;
 using UotanStudio.Services;

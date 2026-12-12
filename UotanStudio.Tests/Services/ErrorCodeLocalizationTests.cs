@@ -1,4 +1,4 @@
-using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Diagnostics;
 using UotanStudio.Services;
 using Xunit;

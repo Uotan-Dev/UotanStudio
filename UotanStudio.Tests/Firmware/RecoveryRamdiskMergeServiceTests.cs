@@ -1,4 +1,5 @@
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.BootImage;
 using UotanStudio.Firmware.Formats.BootImage.Components;
 using UotanStudio.Firmware.Formats.BootImage.Models;

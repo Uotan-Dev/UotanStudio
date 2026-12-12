@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Methods.Brotli;
+using UotanStudio.Compress.Processor.Brotli;
 using UotanStudio.Firmware.Formats.Dat;
 using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Firmware.Formats.Sparse.IO;

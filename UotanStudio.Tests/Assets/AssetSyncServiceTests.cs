@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.Json;
+
 using UotanStudio.Assets;
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Hash.Digests;
 using Xunit;
 
