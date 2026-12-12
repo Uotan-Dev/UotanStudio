@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Protocols.Ftdi;
 
 namespace UotanStudio.Comm.Knowledge.Ports;
 
@@ -70,6 +71,10 @@ public static class UsbProtocolClassifier
         if (bootrom is not null)
             return bootrom;
 
+        var bridge = ClassifyFtdiBridge(device.VendorId, device.ProductId);
+        if (bridge is not null)
+            return bridge;
+
         foreach (var iface in device.Interfaces)
         {
             var protocol = ClassifyInterface(iface.Class, iface.SubClass, iface.Protocol);
@@ -95,8 +100,8 @@ public static class UsbProtocolClassifier
     /// <para>协议名；没有任何已知协议特征时返回 <see langword="null"/>。</para></returns>
     public static string? Classify(ushort vendorId, ushort? productId, byte? interfaceClass,
         byte? interfaceSubClass, byte? interfaceProtocol)
-        => ClassifyBootrom(vendorId, productId) ?? ClassifyInterface(interfaceClass, interfaceSubClass,
-            interfaceProtocol);
+        => ClassifyBootrom(vendorId, productId) ?? ClassifyFtdiBridge(vendorId, productId)
+            ?? ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol);
 
     /// <summary>Maps one interface triple to a debug-bridge protocol name.
     /// <para>把单个接口三元组映射到调试桥协议名。</para></summary>
@@ -114,6 +119,23 @@ public static class UsbProtocolClassifier
             (0xff, 0x42, 3) => "fastboot",
             _ => null
         };
+
+    /// <summary>
+    /// Classifies an FTDI bridge chip, whose configuration area this application can read and write. These
+    /// chips run no download protocol, so they are recognized separately and keep the tree's protocol
+    /// filter from hiding them.
+    /// <para>识别 FTDI 桥接芯片，其配置区可被本应用读写。这类芯片不运行下载协议，因此单独识别，并避免被树的
+    /// 协议过滤器隐藏。</para>
+    /// </summary>
+    /// <param name="vendorId">USB vendor id. <para>USB 厂商 ID。</para></param>
+    /// <param name="productId">USB product id, or null when the node carries none.
+    /// <para>USB 产品 ID；节点未携带时为 null。</para></param>
+    /// <returns>The FTDI badge, or <see langword="null"/> when the pair is not an EEPROM-backed bridge.
+    /// <para>FTDI 标记；该组合不是 EEPROM 型桥接芯片时为 <see langword="null"/>。</para></returns>
+    public static string? ClassifyFtdiBridge(ushort vendorId, ushort? productId)
+        => FtdiDeviceRecognizer.IsEepromBridge(vendorId, productId)
+            ? FtdiDeviceRecognizer.ProtocolBadge
+            : null;
 
     /// <summary>
     /// Classifies a bootrom VID/PID pair into a canonical protocol identity, the strongly typed counterpart of
