@@ -1,5 +1,6 @@
 using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Lzma;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Lzma;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

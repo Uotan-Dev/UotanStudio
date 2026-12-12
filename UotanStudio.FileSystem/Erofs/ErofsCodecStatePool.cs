@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using UotanStudio.Compress.Methods.Lzma;
-using UotanStudio.Compress.Methods.Zstd;
-using ErofsLzmaDecoder = UotanStudio.Compress.Methods.Lzma.LzmaDecoder;
-using ErofsLzmaEncoder = UotanStudio.Compress.Methods.Lzma.LzmaEncoder;
+using UotanStudio.Compress.Processor.Lzma;
+using UotanStudio.Compress.Processor.Zstd;
+using ErofsLzmaDecoder = UotanStudio.Compress.Processor.Lzma.LzmaDecoder;
+using ErofsLzmaEncoder = UotanStudio.Compress.Processor.Lzma.LzmaEncoder;
 
 namespace UotanStudio.FileSystem.Erofs;
 
@@ -31,9 +31,9 @@ internal sealed class ErofsEncoderContext : IDisposable
     private const int LzmaOutputRetentionLimit = 256 * 1024;
 
     /// <summary>Dictionary size above which the retained MicroLZMA encoder is dropped on return. The
-    /// LZMA-SDK match finder keeps structures proportional to the dictionary (roughly an order of magnitude
+    /// Lzma.Net match finder keeps structures proportional to the dictionary (roughly an order of magnitude
     /// larger than the window), so a dictionary this large would pin tens of megabytes per pooled worker.
-    /// <para>归还时丢弃保留 MicroLZMA 编码器的字典大小阈值。LZMA-SDK 的匹配查找器持有与字典成正比的结构
+    /// <para>归还时丢弃保留 MicroLZMA 编码器的字典大小阈值。Lzma.Net 的匹配查找器持有与字典成正比的结构
     /// （约为窗口的一个数量级），如此大的字典会让每个池化工作者占住数十兆字节。</para></summary>
     private const int LargeLzmaDictionarySize = 256 * 1024;
 
@@ -84,13 +84,13 @@ internal sealed class ErofsEncoderContext : IDisposable
     /// Returns the retained MicroLZMA encoder configured for the requested level and frame-capped dictionary
     /// size. The coder properties are re-applied only when that pair changes, because the planning loop
     /// probes spans that often share a dictionary size; re-applying unchanged values is equivalent to
-    /// skipping the call, so this does not alter the emitted bytes. The LZMA-SDK match finder still rebuilds
+    /// skipping the call, so this does not alter the emitted bytes. The Lzma.Net match finder still rebuilds
     /// its dictionary-sized structures when the pair does change (the planner caps the dictionary to each
     /// frame, so alternating frame lengths do), which is the setup cost this reuse cannot remove without a
     /// native encoder.
     /// <para>返回按请求等级与按帧长封顶的字典大小配置的保留 MicroLZMA 编码器。仅当该组合变化时才重新应用编码属性，
     /// 因为规划循环探测的跨度往往共享同一字典大小；应用相同取值等价于跳过调用，因此不会改变输出字节。组合确实变化时
-    /// LZMA-SDK 的匹配查找器仍会重建与字典等大的结构（规划器按每个帧封顶字典，因此帧长交替时就会发生），这是不留用
+    /// Lzma.Net 的匹配查找器仍会重建与字典等大的结构（规划器按每个帧封顶字典，因此帧长交替时就会发生），这是不留用
     /// 原生编码器时无法消除的准备成本。</para>
     /// </summary>
     /// <param name="compressionLevel">Level selecting the LZMA algorithm and fast-byte count.

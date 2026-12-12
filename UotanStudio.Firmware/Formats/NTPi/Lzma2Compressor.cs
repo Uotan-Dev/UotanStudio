@@ -1,5 +1,6 @@
 using System.Text;
-using UotanStudio.Compress.Methods.Lzma;
+
+using UotanStudio.Compress.Processor.Lzma;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.NTPi.Models;

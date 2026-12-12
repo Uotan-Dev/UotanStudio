@@ -2,13 +2,13 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Numerics;
-using UotanStudio.Compress;
-using UotanStudio.Compress.Methods.Lz4;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Lz4;
+using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Diagnostics;
 using UotanStudio.FileSystem.Erofs.Models;
-using ErofsLzmaDecoder = UotanStudio.Compress.Methods.Lzma.LzmaDecoder;
-using ErofsLzmaEncoder = UotanStudio.Compress.Methods.Lzma.LzmaEncoder;
+using ErofsLzmaDecoder = UotanStudio.Compress.Processor.Lzma.LzmaDecoder;
+using ErofsLzmaEncoder = UotanStudio.Compress.Processor.Lzma.LzmaEncoder;
 
 namespace UotanStudio.FileSystem.Erofs;
 

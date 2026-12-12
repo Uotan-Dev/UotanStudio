@@ -1,7 +1,8 @@
 using System.Runtime.ExceptionServices;
+
 using Google.Protobuf;
-using UotanStudio.Compress.Methods.Xz;
-using UotanStudio.Compress.Methods.Zstd;
+using UotanStudio.Compress.Processor.Xz;
+using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Formats.Payload.Proto;
 using UotanStudio.Hash.Digests;
