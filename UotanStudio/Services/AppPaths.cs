@@ -61,6 +61,10 @@ public static class AppPaths
     /// <value><c><see cref="Root"/>/terminal-shims</c>. <para><c><see cref="Root"/>/terminal-shims</c>。</para></value>
     public static string TerminalShims => Path.Combine(Root, "terminal-shims");
 
+    /// <summary>SSH <c>known_hosts</c> file for remote file sessions. <para>远程文件会话使用的 SSH <c>known_hosts</c> 文件。</para></summary>
+    /// <value><c><see cref="Root"/>/ssh/known_hosts</c>. <para><c><see cref="Root"/>/ssh/known_hosts</c>。</para></value>
+    public static string SshKnownHosts => Path.Combine(Root, "ssh", "known_hosts");
+
     /// <summary>Downloaded delivery tool cache (pinned platform-tools and zstd). <para>交付工具下载缓存（钉定的 platform-tools 与 zstd）。</para></summary>
     /// <value>The shared cache directory resolved by the delivery facade. <para>由交付门面解析的共享缓存目录。</para></value>
     public static string DeliveryTools => Pipeline.Delivery.DeliveryService.DefaultToolCacheDirectory;

@@ -62,7 +62,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="QRCoder" />
     <PackageReference Include="DiffPlex" />
-    <PackageReference Include="SSH.NET" />
+    <PackageReference Include="SshSharp" />
     <PackageReference Include="FluentFTP" />
     <PackageReference Include="Sdcb.SimdCodecs" />
     <PackageReference Include="Sdcb.SimdCodecs.Heif" />

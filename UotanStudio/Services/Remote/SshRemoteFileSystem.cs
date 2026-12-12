@@ -1,4 +1,6 @@
-using Renci.SshNet;
+using SshSharp;
+using SshSharp.Config;
+using SshSharp.Sftp;
 
 namespace UotanStudio.Services.Remote;
 
@@ -6,8 +8,8 @@ namespace UotanStudio.Services.Remote;
 /// SSH-backed remote file system for SFTP and SCP profiles. Browsing and transfer go through the SSH
 /// SFTP subsystem, which OpenSSH servers provide alongside the SCP command; operations are serialized
 /// because one <see cref="SftpClient"/> serves one session at a time.
-/// <para>基于 SSH 的远程文件系统，服务 SFTP 与 SCP 档案。浏览与传输经由 SSH SFTP 子系统完成（OpenSSH 服务器在提供 SCP 命令的同时也提供该子系统）；"
-/// "由于一个 <see cref="SftpClient"/> 同一时间只服务一个会话，操作会串行执行。</para>
+/// <para>基于 SSH 的远程文件系统，服务 SFTP 与 SCP 档案。浏览与传输经由 SSH SFTP 子系统完成（OpenSSH 服务器在提供 SCP 命令的同时也提供该子系统）；
+/// 由于一个 <see cref="SftpClient"/> 同一时间只服务一个会话，操作会串行执行。</para>
 /// </summary>
 internal sealed class SshRemoteFileSystem : IRemoteFileSystem
 {
@@ -17,6 +19,7 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
     /// <para>串行化连接与数据操作；<see cref="SftpClient"/> 不支持并发使用。</para>
     private readonly SemaphoreSlim _operationLock = new(1, 1);
 
+    private SshClient? _ssh;
     private SftpClient? _client;
     private bool _disposed;
 
@@ -53,9 +56,9 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
                 {
                     Name = item.Name,
                     FullPath = RemoteFileSystemService.CombinePath(directoryPath, item.Name),
-                    IsDirectory = item.IsDirectory,
-                    Size = item.IsDirectory ? -1 : item.Length,
-                    ModificationTime = new DateTimeOffset(item.LastWriteTimeUtc, TimeSpan.Zero),
+                    IsDirectory = item.Attributes.IsDirectory,
+                    Size = item.Attributes.IsDirectory ? -1 : item.Attributes.Size ?? 0,
+                    ModificationTime = item.Attributes.LastWriteTime,
                 });
             }
 
@@ -79,14 +82,14 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
                 return null;
             }
 
-            var attributes = await client.GetAttributesAsync(remotePath, cancellationToken).ConfigureAwait(false);
+            var attributes = await client.GetAttributesAsync(remotePath, true, cancellationToken).ConfigureAwait(false);
             return new RemoteFileEntry
             {
                 Name = RemoteFileSystemService.GetEntryName(remotePath),
                 FullPath = remotePath,
                 IsDirectory = attributes.IsDirectory,
-                Size = attributes.IsDirectory ? -1 : attributes.Size,
-                ModificationTime = new DateTimeOffset(attributes.LastWriteTimeUtc, TimeSpan.Zero),
+                Size = attributes.IsDirectory ? -1 : attributes.Size ?? 0,
+                ModificationTime = attributes.LastWriteTime,
             };
         }
         finally
@@ -160,7 +163,7 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
         try
         {
             await using var localStream = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await using var remoteStream = client.OpenWrite(remoteFile);
+            await using var remoteStream = await client.OpenWriteAsync(remoteFile, cancellationToken).ConfigureAwait(false);
             await localStream.CopyToAsync(remoteStream, cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -178,11 +181,11 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
         {
             if (isDirectory)
             {
-                await DeleteRemoteDirectoryAsync(client, remotePath, cancellationToken).ConfigureAwait(false);
+                await client.DeleteDirectoryAsync(remotePath, true, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                client.DeleteFile(remotePath);
+                await client.DeleteFileAsync(remotePath, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -199,7 +202,7 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
         await _operationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            client.RenameFile(remotePath, destination);
+            await client.RenameAsync(remotePath, destination, true, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -214,7 +217,7 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
         await _operationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            client.CreateDirectory(directoryPath);
+            await client.CreateDirectoryAsync(directoryPath, true, null, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -232,8 +235,10 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
 
         _disposed = true;
         _operationLock.Dispose();
-        _client?.Dispose();
+        _client?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _client = null;
+        _ssh?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _ssh = null;
     }
 
     /// <summary>Connects lazily and reuses the established client across operations.<para>惰性连接，并在多个操作间复用已建立的客户端。</para></summary>
@@ -255,25 +260,48 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
 
             var username = _profile.IsAnonymous || string.IsNullOrWhiteSpace(_profile.Username) ? "anonymous" : _profile.Username;
             var password = _profile.IsAnonymous ? string.Empty : _profile.Password;
-            var client = new SftpClient(_profile.Host, _profile.Port, username, password)
+            var options = new SshClientOptions
             {
+                UserName = username,
+                Password = password,
                 KeepAliveInterval = TimeSpan.FromSeconds(30),
-                OperationTimeout = TimeSpan.FromSeconds(30),
+                HostKeyVerifier = CreateHostKeyVerifier(),
             };
-            await client.ConnectAsync(cancellationToken).ConfigureAwait(false);
-            if (!client.IsConnected)
+
+            var ssh = await SshClient.ConnectAsync(_profile.Host, _profile.Port, options, cancellationToken).ConfigureAwait(false);
+            if (!ssh.IsConnected)
             {
-                client.Dispose();
+                await ssh.DisposeAsync().ConfigureAwait(false);
                 throw new InvalidOperationException($"SSH connection to {_profile.Host}:{_profile.Port} was not established.");
             }
 
-            _client = client;
-            return client;
+            var sftp = await ssh.OpenSftpAsync(cancellationToken).ConfigureAwait(false);
+            sftp.OperationTimeout = TimeSpan.FromSeconds(30);
+
+            _ssh = ssh;
+            _client = sftp;
+            return sftp;
         }
         finally
         {
             _operationLock.Release();
         }
+    }
+
+    /// <summary>
+    /// Builds the host key verifier backed by the application's own <c>known_hosts</c>. Unknown hosts are
+    /// recorded on first contact; a host whose key later changes is rejected.
+    /// <para>构建由应用自有 <c>known_hosts</c> 支撑的主机密钥校验器：未知主机在首次连接时记录，之后密钥变化会被拒绝。</para>
+    /// </summary>
+    private static SshHostKeyVerifier CreateHostKeyVerifier()
+    {
+        var path = AppPaths.SshKnownHosts;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return new KnownHostsVerifier([path])
+        {
+            Policy = StrictHostKeyChecking.AcceptNew,
+            HashNewEntries = true,
+        };
     }
 
     /// <summary>Downloads one remote file, creating its local parent directories on the way.<para>下载一个远程文件，并按需创建本地父目录。</para></summary>
@@ -286,35 +314,12 @@ internal sealed class SshRemoteFileSystem : IRemoteFileSystem
             var fileInfo = new FileInfo(localFilePath);
             fileInfo.Directory?.Create();
             await using var localStream = fileInfo.Open(FileMode.Create, FileAccess.Write, FileShare.None);
-            await using var remoteStream = client.OpenRead(remoteFilePath);
+            await using var remoteStream = await client.OpenReadAsync(remoteFilePath, cancellationToken).ConfigureAwait(false);
             await remoteStream.CopyToAsync(localStream, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _operationLock.Release();
         }
-    }
-
-    /// <summary>Deletes a remote directory recursively; SFTP has no recursive delete of its own.<para>递归删除远程目录；SFTP 自身没有递归删除。</para></summary>
-    private static async Task DeleteRemoteDirectoryAsync(SftpClient client, string directoryPath, CancellationToken cancellationToken)
-    {
-        await foreach (var child in client.ListDirectoryAsync(directoryPath, cancellationToken).ConfigureAwait(false))
-        {
-            if (child.Name is "." or "..")
-            {
-                continue;
-            }
-
-            if (child.IsDirectory)
-            {
-                await DeleteRemoteDirectoryAsync(client, child.FullName, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                client.DeleteFile(child.FullName);
-            }
-        }
-
-        client.DeleteDirectory(directoryPath);
     }
 }
