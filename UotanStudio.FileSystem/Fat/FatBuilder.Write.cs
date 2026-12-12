@@ -291,7 +291,7 @@ public static partial class FatBuilder
         {
             var self = directory.Clusters.Count > 0 ? directory.Clusters[0] : 0;
             var parent = directory.Parent.Clusters.Count > 0 ? directory.Parent.Clusters[0] : 0;
-            if (layout.Variant != FatVariant.Fat32 && directory.Parent.Parent is null)
+            if (directory.Parent.Parent is null)
             {
                 parent = 0;
             }
