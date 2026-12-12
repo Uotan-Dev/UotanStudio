@@ -14,6 +14,7 @@ using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Settings;
 using UotanStudio.ViewModels.Workspace;
 using UotanStudio.Views.Controls;
+using UotanStudio.Views.Shell;
 
 namespace UotanStudio.Views.Workspace;
 
@@ -470,13 +471,15 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
             }
         };
 
+        var hostWindow = DockSingleRootStrategy.SelectHostWindowCreator(DockSingleRootStrategy.ResolveMode(), CreateHostWindow);
+
         HostWindowLocator = new Dictionary<string, Func<IHostWindow?>>
         {
-            [nameof(IDockWindow)] = CreateHostWindow,
+            [nameof(IDockWindow)] = hostWindow,
             ["ManagedHostWindow"] = CreateManagedHostWindow
         };
 
-        DefaultHostWindowLocator = () => CreateHostWindow();
+        DefaultHostWindowLocator = hostWindow;
 
         base.InitLayout(layout);
     }
@@ -486,6 +489,13 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
     /// <para>创建承载浮动停靠窗口的原生窗口。</para>
     /// </summary>
     /// <returns>The host window for a floating layout. <para>浮动布局的宿主窗口。</para></returns>
+    /// <remarks>
+    /// Always a native window: the single-root mode replaces this creator through
+    /// <see cref="DockSingleRootStrategy.SelectHostWindowCreator"/> rather than changing what this method returns, so
+    /// desktop behaviour and every <c>override</c> of this method stay exactly as they were.
+    /// <para>始终返回原生窗口：单根模式经 <see cref="DockSingleRootStrategy.SelectHostWindowCreator"/> 替换创建器，
+    /// 而不是改变本方法的返回值，因此桌面行为与本方法的每个 <c>override</c> 都保持原样。</para>
+    /// </remarks>
     protected virtual IHostWindow CreateHostWindow()
     {
         var options = new DockManagerOptions { IsDockingEnabled = true };
@@ -957,6 +967,69 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
         WorkspacePanelService.Instance.OnDockContentsChanged();
     }
 
+    /// <summary>
+    /// Moves a dockable back into the main container instead of floating it, which is how the single-root mode
+    /// absorbs requests that would otherwise open a native window.
+    /// <para>把停靠项移回主容器而不是浮动；单根模式以此吸收那些本会打开原生窗口的请求。</para>
+    /// </summary>
+    /// <param name="sourceDock">The dock that currently owns <paramref name="dockable"/>.
+    /// <para>当前拥有 <paramref name="dockable"/> 的停靠区。</para></param>
+    /// <param name="dockable">The dockable being re-docked. <para>要重新停靠的停靠项。</para></param>
+    /// <returns>
+    /// <see langword="true"/> when the dockable was moved into a main-container target; <see langword="false"/> when
+    /// no usable target exists and the caller must leave the item where it is.
+    /// <para>停靠项已移入主容器目标时返回 <see langword="true"/>；没有可用目标、调用方必须保持原状时返回
+    /// <see langword="false"/>。</para>
+    /// </returns>
+    /// <remarks>
+    /// The target mirrors <see cref="DockToMainWindow"/>: a registered panel host wins, then a tool pane keeps a tool
+    /// dock and a document keeps the document dock. The moved item becomes active and focused so the single window
+    /// visibly shows the pane the user asked to float.
+    /// <para>目标与 <see cref="DockToMainWindow"/> 一致：优先已注册的面板宿主，其次工具面板进入工具停靠区、文档进入
+    /// 文档停靠区。移动后的项被激活并聚焦，使唯一窗口直接显示用户请求浮动的面板。</para>
+    /// </remarks>
+    private bool DockIntoMainWindow(IDock sourceDock, IDockable dockable)
+    {
+        var sourceRoot = FindRoot(sourceDock, static _ => true);
+        var mainRoot = sourceRoot?.Window is { } floatingWindow ? ResolveMainRoot(floatingWindow) : sourceRoot;
+        if (mainRoot is null)
+        {
+            return false;
+        }
+
+        var keepAsTool = dockable is ITool && (dockable is not IDocument || sourceDock is IToolDock);
+        IDock? targetDock = WorkspacePanelService.Instance.FindRegisteredToolHost(dockable);
+        if (targetDock is not null && !ContainsInDockTree(mainRoot, targetDock))
+        {
+            targetDock = null;
+        }
+
+        if (targetDock is not null && ReferenceEquals(sourceDock, targetDock))
+        {
+            return true;
+        }
+
+        targetDock ??= keepAsTool
+            ? ResolveTargetToolDock(dockable, mainRoot) ?? FindOwnedBottomToolHost()
+            : FindInDockTree<IDocumentDock>(mainRoot);
+
+        if (targetDock is null || ReferenceEquals(sourceDock, targetDock))
+        {
+            return false;
+        }
+
+        MoveDockable(sourceDock, targetDock, dockable, targetDock.ActiveDockable);
+        if (targetDock is IToolDock)
+        {
+            WorkspacePanelService.Instance.EnsureHostMounted(this, mainRoot, targetDock);
+        }
+
+        SetActiveDockable(dockable);
+        SetFocusedDockable(mainRoot, dockable);
+        SyncDocumentDocks(mainRoot);
+        return true;
+    }
+
     private IDock? FindOwnedBottomToolHost()
         => WorkspacePanelService.Instance.FindBottomToolHost() is { } host
             && ReferenceEquals(host.Factory, this)
@@ -1049,6 +1122,40 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Floating every dockable of a pane is already a no-op in the single-root mode: the pane is part of the single
+    /// window, so there is nothing to tear off. The desktop mode keeps the base implementation unchanged.
+    /// <para>在单根模式下，「浮动整块面板的全部停靠项」已是空操作：面板本就属于唯一窗口，没有可撕下的内容。
+    /// 桌面模式保持基类实现不变。</para>
+    /// </remarks>
+    public override void FloatAllDockables(IDockable dockable)
+    {
+        if (DockSingleRootStrategy.IsSingleRootRequired())
+        {
+            return;
+        }
+
+        base.FloatAllDockables(dockable);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// See <see cref="FloatAllDockables(IDockable)"/>: the overload taking options is equally a no-op in the
+    /// single-root mode, so no floating window model can be built from a pane that must stay in the single window.
+    /// <para>参见 <see cref="FloatAllDockables(IDockable)"/>：接收选项的重载在单根模式下同样是空操作，
+    /// 因此不会从必须留在唯一窗口内的面板构建浮动窗口模型。</para>
+    /// </remarks>
+    public override void FloatAllDockables(IDockable dockable, DockWindowOptions? options)
+    {
+        if (DockSingleRootStrategy.IsSingleRootRequired())
+        {
+            return;
+        }
+
+        base.FloatAllDockables(dockable, options);
+    }
+
+    /// <inheritdoc/>
     public override IDockWindow? CreateWindowFrom(IDockable dockable)
     {
         if (dockable is IDocument && !_floatingFromToolDock && dockable.Owner is not IToolDock)
@@ -1088,12 +1195,33 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// In the single-root mode the floating request is downgraded to a dock-into-main-container move: teardown of a
+    /// floating window and re-docking happen through the model, so no native window is ever shown. The desktop mode
+    /// keeps the original <c>base.SplitToWindow</c> path unchanged.
+    /// <para>单根模式下，浮动请求降级为停靠回主容器的移动：浮动窗口的拆解与重新停靠完全经模型完成，绝不显示原生窗口。
+    /// 桌面模式保持原有 <c>base.SplitToWindow</c> 路径不变。</para>
+    /// </remarks>
     public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y, double width, double height, DockWindowOptions? options)
     {
         var root = FindRoot(dock, _ => true);
         if (dock is IDocumentDock)
         {
             UpdateDocumentDockCollapsibility(root);
+        }
+
+        if (DockSingleRootStrategy.IsSingleRootRequired())
+        {
+            ReleaseDockablePresentations(dockable);
+            if (dockable.Owner is IDock sourceDock)
+            {
+                DockIntoMainWindow(sourceDock, dockable);
+            }
+
+            SyncDocumentDocks(root);
+            CloseFloatingWindowIfEmpty(root);
+            WorkspacePanelService.Instance.OnDockContentsChanged();
+            return;
         }
 
         ReleaseDockablePresentations(dockable);

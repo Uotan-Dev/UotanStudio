@@ -1,7 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 
+using UotanStudio.Services.Ui;
 namespace UotanStudio.ViewModels;
 
 /// <summary>
@@ -16,8 +15,7 @@ public static class TopLevelExtensions
     /// </summary>
     public static TopLevel? GetTopLevel()
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            && desktop.MainWindow is { } window)
+        if (HostLifetimeProvider.Current?.MainWindow is { } window)
         {
             return TopLevel.GetTopLevel(window);
         }

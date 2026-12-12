@@ -989,14 +989,11 @@ public partial class MultiColumnBrowserView : UserControl
 
         var owner = TopLevel.GetTopLevel(this) as Window ?? DialogService.GetOwnerWindow();
         var window = new RemoteConnectionWindow();
-        if (owner is not null)
+        await ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions
         {
-            await window.ShowDialog(owner);
-        }
-        else
-        {
-            window.Show();
-        }
+            Owner = owner,
+            Modal = owner is not null
+        });
 
         if (window.ViewModel.ConnectedProfile is not { } profile)
         {

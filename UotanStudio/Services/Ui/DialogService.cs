@@ -65,9 +65,22 @@ internal enum CloseFailureChoice
 }
 
 /// <summary>
-/// Shows localized message windows without an overlay or owner mask.
-/// <para>显示本地化的消息窗口，不使用遮罩或所有者遮挡。</para>
+/// Shows localized message windows through the modal overlay, so a desktop host keeps opening native
+/// dialog windows while a single-window host can present the same content in process.
+/// <para>经模态叠加层显示本地化的消息窗口：桌面宿主继续打开原生对话框窗口，单窗口宿主则可以在进程内呈现
+/// 同样的内容。</para>
 /// </summary>
+/// <remarks>
+/// Every surface is presented through <see cref="ModalOverlayProvider.Current"/> with the caller supplied
+/// owner. On a desktop host that is still <see cref="Window.ShowDialog{TResult}(Window)"/> on a native window
+/// with the exact window the caller configured, so the observable behaviour is unchanged. When the caller has
+/// no owner window to parent to, the overlay completes with the default result instead of raising
+/// <see cref="ArgumentNullException"/>, which keeps the dialog chain usable on a single-view host.
+/// <para>每个表面都连同调用方提供的所有者一起经 <see cref="ModalOverlayProvider.Current"/> 呈现。桌面宿主上
+/// 仍是对调用方配置好的原生窗口调用 <see cref="Window.ShowDialog{TResult}(Window)"/>，因此可观察行为不变。
+/// 调用方没有可挂靠的所有者窗口时，叠加层以默认结果完成而不是抛出 <see cref="ArgumentNullException"/>，
+/// 使对话框链路在单视图宿主上依然可用。</para>
+/// </remarks>
 internal static class DialogService
 {
     /// <summary>
@@ -78,8 +91,8 @@ internal static class DialogService
     internal const string UnsavedChangesDialogClass = "unsaved-changes-dialog";
 
     internal static Window? GetOwnerWindow() =>
-        Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
-            ? desktop.Windows.FirstOrDefault(window => window.IsActive) ?? desktop.MainWindow
+        HostLifetimeProvider.Current is { } host
+            ? host.Windows.FirstOrDefault(window => window.IsActive) ?? host.MainWindow
             : null;
 
     internal static Task<MessageBoxResult> SaveChangesAsync(Window owner, string name)
@@ -91,7 +104,7 @@ internal static class DialogService
         dialog.Resources["STRING_MENU_DIALOG_YES"] = language.GetString("Menu_Save");
         dialog.Resources["STRING_MENU_DIALOG_NO"] = language.GetString("Dialog_DiscardChanges");
         dialog.Classes.Add(UnsavedChangesDialogClass);
-        return dialog.ShowDialog<MessageBoxResult>(owner);
+        return ShowModalAsync<MessageBoxResult>(dialog, owner);
     }
 
     /// <summary>
@@ -112,7 +125,7 @@ internal static class DialogService
         dialog.Resources["STRING_MENU_DIALOG_YES"] = language.GetString("Dialog_CloseSaveRetry");
         dialog.Resources["STRING_MENU_DIALOG_NO"] = language.GetString("Dialog_CloseSaveAnyway");
         dialog.Classes.Add(UnsavedChangesDialogClass);
-        var result = await dialog.ShowDialog<MessageBoxResult>(owner);
+        var result = await ShowModalAsync<MessageBoxResult>(dialog, owner);
         return result switch
         {
             MessageBoxResult.Yes => CloseFailureChoice.Retry,
@@ -123,20 +136,19 @@ internal static class DialogService
 
     internal static Task<MessageBoxResult> ShowAsync(
         Window owner, string title, string message, MessageBoxIcon icon) =>
-        CreateWindow(title, message, icon, MessageBoxButton.OK)
-            .ShowDialog<MessageBoxResult>(owner);
+        ShowModalAsync<MessageBoxResult>(CreateWindow(title, message, icon, MessageBoxButton.OK), owner);
 
     internal static async Task<bool> ConfirmAsync(
         Window owner, string title, string message, string? confirmText = null, string? cancelText = null)
     {
         var dialog = CreateWindow(title, message, MessageBoxIcon.Warning,
             MessageBoxButton.OKCancel, confirmText, cancelText);
-        return await dialog.ShowDialog<MessageBoxResult>(owner) == MessageBoxResult.OK;
+        return await ShowModalAsync<MessageBoxResult>(dialog, owner) == MessageBoxResult.OK;
     }
 
     /// <summary>
-    /// Shows a localized yes/no confirmation window without an overlay or owner mask.
-    /// <para>显示本地化的是/否确认窗口，无遮罩与所有者遮挡。</para>
+    /// Shows a localized yes/no confirmation window through the modal overlay.
+    /// <para>经模态叠加层显示本地化的是/否确认窗口。</para>
     /// </summary>
     /// <param name="owner">The owner window.<para>所有者窗口。</para></param>
     /// <param name="title">The window title.<para>窗口标题。</para></param>
@@ -151,7 +163,7 @@ internal static class DialogService
         var dialog = CreateWindow(title, message, MessageBoxIcon.Warning, MessageBoxButton.YesNo);
         dialog.Resources["STRING_MENU_DIALOG_YES"] = yesText ?? language.GetString("Editor_Yes");
         dialog.Resources["STRING_MENU_DIALOG_NO"] = noText ?? language.GetString("Editor_Cancel");
-        return await dialog.ShowDialog<MessageBoxResult>(owner) == MessageBoxResult.Yes;
+        return await ShowModalAsync<MessageBoxResult>(dialog, owner) == MessageBoxResult.Yes;
     }
 
     internal static async Task<string?> InputAsync(
@@ -172,7 +184,7 @@ internal static class DialogService
             e.Handled = true;
         };
 
-        var result = await dialog.ShowDialog<MessageBoxResult>(owner);
+        var result = await ShowModalAsync<MessageBoxResult>(dialog, owner);
         return result == MessageBoxResult.OK && !string.IsNullOrWhiteSpace(input.Text) ? input.Text : null;
     }
 
@@ -190,7 +202,7 @@ internal static class DialogService
         ArgumentNullException.ThrowIfNull(request);
         var dialog = new DangerousConfirmDialog();
         dialog.Configure(request);
-        await dialog.ShowDialog(owner);
+        await ShowModalAsync<object>(dialog, owner);
         return dialog.Confirmed;
     }
 
@@ -215,6 +227,9 @@ internal static class DialogService
     /// <returns>The localized hint naming <paramref name="word"/>.<para>包含 <paramref name="word"/> 的本地化提示。</para></returns>
     internal static string FormatConfirmHint(string word) =>
         LanguageService.Instance.GetString("DangerousConfirm_EnterHint", word);
+
+    private static Task<TResult> ShowModalAsync<TResult>(Window surface, Window? owner) =>
+        ModalOverlayProvider.Current.ShowAsync<TResult>(surface, new ModalOverlayOptions { Owner = owner });
 
     private static MessageBoxWindow CreateWindow(
         string title, object content, MessageBoxIcon icon, MessageBoxButton buttons,

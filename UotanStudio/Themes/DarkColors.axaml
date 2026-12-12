@@ -3,6 +3,9 @@
                     x:Class="UotanStudio.Themes.DarkColors">
     <Color x:Key="PageBackground">#1c1c1e</Color>
     <Color x:Key="CardBackground">#2c2c2e</Color>
+    <SolidColorBrush x:Key="MdiCardBackgroundBrush" Color="#FF2C2C2E" />
+    <SolidColorBrush x:Key="MdiChildBackgroundBrush" Color="#F22C2C2E" />
+    <SolidColorBrush x:Key="MdiChildBorderBrush" Color="#40FFFFFF" />
     <Color x:Key="TextForeground">#fefefe</Color>
     <Color x:Key="SecondaryTextForeground">#999999</Color>
     <Color x:Key="BorderForegroundColor">#3a3a3c</Color>

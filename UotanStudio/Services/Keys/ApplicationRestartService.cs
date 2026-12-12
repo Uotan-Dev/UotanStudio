@@ -1,7 +1,6 @@
 using System.Diagnostics;
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
 using UotanStudio.Services.Projects;
+using UotanStudio.Services.Ui;
 
 namespace UotanStudio.Services.Keys;
 
@@ -22,8 +21,7 @@ internal static class ApplicationRestartService
     /// <para>是否已发起重启请求；主窗口不存在时为 false。</para></returns>
     internal static bool RestartWithSolution()
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop
-            || desktop.MainWindow is not { } mainWindow)
+        if (HostLifetimeProvider.Current?.MainWindow is not { } mainWindow)
         {
             return false;
         }

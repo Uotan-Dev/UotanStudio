@@ -2,9 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Platform;
 using Avalonia.Platform;
+using UotanStudio.Services.Ui;
 
 namespace UotanStudio.Services;
 
@@ -130,20 +130,18 @@ internal static class RenderingRuntimeProbe
     };
 
     private static IEnumerable<Window> Windows() =>
-        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            ? desktop.Windows
-            : [];
+        HostLifetimeProvider.Current is { } host ? host.Windows : [];
 
     private static ITopLevelImpl? FindWindowImpl()
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        if (HostLifetimeProvider.Current is not { } host)
         {
             return null;
         }
 
-        var window = desktop.Windows.FirstOrDefault(candidate => candidate.IsActive)
-            ?? desktop.MainWindow
-            ?? desktop.Windows.FirstOrDefault();
+        var window = host.Windows.FirstOrDefault(candidate => candidate.IsActive)
+            ?? host.MainWindow
+            ?? host.Windows.FirstOrDefault();
         return window?.PlatformImpl;
     }
 

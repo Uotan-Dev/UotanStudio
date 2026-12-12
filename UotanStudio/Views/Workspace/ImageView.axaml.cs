@@ -323,7 +323,7 @@ public partial class ImageView : UserControl
         }
 
         var window = new BootPatchWindow(imagePath);
-        await window.ShowDialog(owner);
+        await ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
     }
 
     private void OnPackRomClick(object? sender, RoutedEventArgs e)

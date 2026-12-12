@@ -57,7 +57,8 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     /// <para>相对活动所有者窗口以模态方式显示表单；没有所有者窗口时不做任何操作。</para>
     /// </summary>
     /// <returns>A task that completes when the modal form closes. <para>模态表单关闭后完成的任务。</para></returns>
-    public Task ShowDialogAsync() => DialogService.GetOwnerWindow() is { } owner ? ShowDialog(owner) : Task.CompletedTask;
+    public Task ShowDialogAsync() => ModalOverlayProvider.Current.ShowAsync<object>(
+        this, new ModalOverlayOptions { Owner = DialogService.GetOwnerWindow() });
 
     /// <inheritdoc />
     public void SetInitialImages(IReadOnlyList<string> paths)

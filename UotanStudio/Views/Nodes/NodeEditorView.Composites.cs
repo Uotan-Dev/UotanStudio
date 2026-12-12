@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using UotanStudio.Services;
+using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Views.Shell;
 
@@ -18,7 +19,8 @@ public partial class NodeEditorView
         try
         {
             var preview = new CompositeInterfaceWindow(vm.AnalyzeSelection());
-            if (await preview.ShowDialog<bool>(owner))
+            if (await ModalOverlayProvider.Current.ShowAsync<bool>(
+                    preview, new ModalOverlayOptions { Owner = owner }))
             {
                 vm.EncapsulateSelection(preview.CompositeName, preview.GetBoundary());
             }

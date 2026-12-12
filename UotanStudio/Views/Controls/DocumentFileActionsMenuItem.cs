@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -116,7 +115,7 @@ public sealed class DocumentFileActionsMenuItem : MenuItem
             return placementWindow;
         }
 
-        return (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        return HostLifetimeProvider.Current?.MainWindow;
     }
 
     private async Task ConvertAsync(string direction)
@@ -157,7 +156,7 @@ public sealed class DocumentFileActionsMenuItem : MenuItem
         }
 
         var window = new AvbToolWindow(_path);
-        await window.ShowDialog(owner);
+        await ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
     }
 
     private void OnChecksum(object? sender, RoutedEventArgs e)

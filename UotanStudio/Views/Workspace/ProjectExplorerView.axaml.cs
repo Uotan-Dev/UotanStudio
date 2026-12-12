@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -312,7 +311,7 @@ public partial class ProjectExplorerView : UserControl
         }
 
         var window = new BootPatchWindow(node.Path);
-        await window.ShowDialog(owner);
+        await ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
     }
 
     /// <summary>
@@ -328,7 +327,7 @@ public partial class ProjectExplorerView : UserControl
         }
 
         var window = new AvbToolWindow(node.Path);
-        await window.ShowDialog(owner);
+        await ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
     }
 
     private void OnNewEmptySubProject(object? sender, RoutedEventArgs e)
@@ -346,8 +345,7 @@ public partial class ProjectExplorerView : UserControl
     }
 
     private Window? GetOwnerWindow() =>
-        TopLevel.GetTopLevel(this) as Window ??
-        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        TopLevel.GetTopLevel(this) as Window ?? HostLifetimeProvider.Current?.MainWindow;
 
     private async void OnCopyFullPath(object? sender, RoutedEventArgs e)
     {

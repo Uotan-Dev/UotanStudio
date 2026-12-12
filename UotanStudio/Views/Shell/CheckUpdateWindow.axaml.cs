@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using UotanStudio.Composition;
 using UotanStudio.Services;
+using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels.Shell;
 
 namespace UotanStudio.Views.Shell;
@@ -87,10 +88,9 @@ public partial class CheckUpdateWindow : Window
     /// <returns>A completed task once shutdown was requested. <para>请求关闭后完成的任务。</para></returns>
     private Task ExitApplicationAsync()
     {
-        if (Avalonia.Application.Current?.ApplicationLifetime
-            is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+        if (HostLifetimeProvider.Current is { } host)
         {
-            desktop.Shutdown();
+            host.Shutdown(0);
         }
         else
         {

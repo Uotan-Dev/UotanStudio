@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using UotanStudio.Services.Ui;
 using UotanStudio.UiAbstractions;
 using UotanStudio.Views.Shell;
@@ -54,7 +52,8 @@ public sealed class UiWindowService : IWindowService
             return;
         }
 
-        await new QrPairingWindow().ShowDialog(owner);
+        await ModalOverlayProvider.Current.ShowAsync<object>(
+            new QrPairingWindow(), new ModalOverlayOptions { Owner = owner });
     }
 
     /// <inheritdoc />
@@ -143,10 +142,10 @@ public sealed class UiWindowService : IWindowService
     /// <inheritdoc />
     public void ShowAboutDialog()
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            && desktop.MainWindow is { } window)
+        if (HostLifetimeProvider.Current?.MainWindow is { } window)
         {
-            new AboutDialog().ShowDialog(window);
+            _ = ModalOverlayProvider.Current.ShowAsync<object>(
+                new AboutDialog(), new ModalOverlayOptions { Owner = window });
         }
     }
 

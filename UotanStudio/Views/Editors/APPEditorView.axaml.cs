@@ -125,7 +125,7 @@ public partial class APPEditorView : UserControl
         }
 
         var window = new Shell.APPSigningWindow(vm);
-        await window.ShowDialog(owner);
+        await ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
     }
 
     private async void OnHapSignClick(object? sender, RoutedEventArgs e)

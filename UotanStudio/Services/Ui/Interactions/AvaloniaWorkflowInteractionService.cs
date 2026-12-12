@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using UotanStudio.Pipeline.Projects.Interactions;
 using UotanStudio.Services.Interactions;
@@ -18,13 +16,13 @@ public sealed class AvaloniaWorkflowInteractionService : IWorkflowInteractionSer
 
     public AvaloniaWorkflowInteractionService(Func<Window?>? owner = null, ContentControl? embeddedHost = null)
     {
-        _owner = owner ?? (() => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
+        _owner = owner ?? (() => HostLifetimeProvider.Current?.MainWindow);
         _embeddedHost = embeddedHost;
         _hasOwnerProvider = owner is not null;
     }
 
-    public bool IsSupported => _embeddedHost is not null || _hasOwnerProvider || Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
-    public bool SupportsFeedback => _hasOwnerProvider || Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
+    public bool IsSupported => _embeddedHost is not null || _hasOwnerProvider || HostLifetimeProvider.Current is not null;
+    public bool SupportsFeedback => _hasOwnerProvider || HostLifetimeProvider.Current is not null;
 
     public async Task NotifyAsync(string title, string message, CancellationToken cancellationToken)
     {
@@ -73,7 +71,7 @@ public sealed class AvaloniaWorkflowInteractionService : IWorkflowInteractionSer
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             window.Closed += (_, _) => completion.TrySetResult(new InteractionResult { Outcome = InteractionOutcome.Cancelled });
-            _ = window.ShowDialog(owner);
+            _ = ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
         }
         else
         {

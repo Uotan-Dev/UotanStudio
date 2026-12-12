@@ -21,6 +21,7 @@ using UotanStudio.Services.Launch;
 using UotanStudio.Services.Logging;
 using UotanStudio.Services.Mcp;
 using UotanStudio.Services.Plugins;
+using UotanStudio.Services.Ui;
 using UotanStudio.Services.Ui.Launch;
 using UotanStudio.Services.Update;
 using UotanStudio.Themes;
@@ -40,6 +41,7 @@ public partial class App : Application
     private readonly List<DesktopLaunchRequest> _pendingLaunches = [];
     private DesktopInstanceRelay? _instanceRelay;
     private MainViewModel? _preparedMainViewModel;
+    private Views.Shell.SingleViewShellHost? _singleViewShell;
     /// <summary>Existing files passed by desktop file associations, opened after window creation.<para>桌面文件关联传入的已存在文件，在窗口创建后打开。</para></summary>
     /// <value>The file paths collected before the window exists.<para>在窗口存在之前收集到的文件路径。</para></value>
     public static string[] StartupFiles { get; set; } = [];
@@ -132,7 +134,7 @@ public partial class App : Application
             new global::UotanStudio.Services.Ui.FlashElevationPrompt(
                 () => Views.UiWindowService.Shared.OwnerWindow as Avalonia.Controls.Window));
 
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (HostLifetimeProvider.Current is DesktopHostLifetime host && host.Lifetime is { } desktop)
         {
             AttachInstanceRelay();
             if (OperatingSystem.IsMacOS())
@@ -152,6 +154,17 @@ public partial class App : Application
             LogStartupMark("Splash shown");
             splash.StartupTask = RunStartupSequenceAsync(splash, (SplashViewModel)splash.DataContext);
             splash.Close();
+        }
+        else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
+        {
+            AssetOverlayCoordinator.Shared.Start();
+            LogStartupMark("Asset overlay installed");
+            RegisterBundledFonts();
+            var shell = new Views.Shell.SingleViewShellHost();
+            _singleViewShell = shell;
+            singleView.MainView = shell;
+            LogStartupMark("Single-view shell installed");
+            _ = RunSingleViewStartupAsync(shell);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -220,6 +233,55 @@ public partial class App : Application
     /// </summary>
     /// <param name="splashWindow">The splash window receiving the pre-built main window. <para>接收预构建主窗口的启动窗。</para></param>
     /// <param name="splash">The splash status target receiving stage updates. <para>接收阶段状态更新的启动提示目标。</para></param>
+    /// <summary>
+    /// Startup sequence for a single-view host: applies the same persisted settings as the desktop path and fills
+    /// the shell content instead of pre-building a main window.
+    /// <para>单视图宿主的启动序列：应用与桌面路径相同的持久化设置，并填充 Shell 内容而不是预构建主窗口。</para>
+    /// </summary>
+    /// <param name="shell">The root visual installed as the single view's main content.
+    /// <para>作为单视图主内容安装的根视觉。</para></param>
+    /// <returns>A task that completes once the shell content is filled or the sequence failed.
+    /// <para>Shell 内容填充完成或序列失败时完成的任务。</para></returns>
+    /// <remarks>
+    /// Splash-driven stage reporting, startup files and the screen-mirror pre-open stay on the desktop path: a
+    /// single-view host has no splash window and presents its shell directly. Failures are logged and never
+    /// propagate, so a broken setting cannot leave the process without a root visual.
+    /// <para>启动窗驱动的阶段上报、启动文件与投屏预开留在桌面路径：单视图宿主没有启动窗，直接呈现其 Shell。失败只记录
+    /// 日志且绝不上抛，因此损坏的设置不会让进程失去根视觉。</para>
+    /// </remarks>
+    private async Task RunSingleViewStartupAsync(Views.Shell.SingleViewShellHost shell)
+    {
+        var stageTimer = Stopwatch.StartNew();
+        try
+        {
+            var settings = await Task.Run(() => SettingsPersistenceService.Instance.LoadSettings()).ConfigureAwait(true);
+
+            Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
+            _ = PluginHost.Current.Capability;
+
+            Comm.DeviceCommunicationConfiguration.Current = settings.DeviceCommunication;
+            _ = RefreshFileAssociationsAsync([.. settings.AssociatedFileExtensions]);
+            Core.FirmwareParallelism.Workers = settings.FirmwareParallelism;
+            _desktopServices = new DesktopApplicationServices();
+
+            ApplyTheme(settings.ThemeMode);
+            ApplyLanguage(settings.CultureName);
+            ServiceHub.GetRequired<McpExposureService>().Apply(settings.McpExposeEnabled, settings.McpExposePort);
+            ServiceHub.GetRequired<McpClientConnectionService>().Apply();
+
+            var model = new MainViewModel(await ShellComposition.CreateAsync(
+                _ => Task.CompletedTask, settings.CultureName));
+            _preparedMainViewModel = model;
+            shell.SetContent(new Views.MainView { DataContext = model });
+            LogService.Instance.Write(LogLevel.Info, "Startup",
+                $"Single-view shell content ready in {stageTimer.ElapsedMilliseconds} ms.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Instance.Write(LogLevel.Error, "Startup", $"Single-view startup failed: {ex.Message}");
+        }
+    }
+
     private async Task RunStartupSequenceAsync(MainSplashWindow splashWindow, SplashViewModel splash)
     {
         var stageTimer = Stopwatch.StartNew();
@@ -385,7 +447,7 @@ public partial class App : Application
     /// <param name="e">The exit arguments describing the accepted shutdown.<para>描述已接受关闭操作的退出参数。</para></param>
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
-        if (sender is IClassicDesktopStyleApplicationLifetime desktop) desktop.Exit -= OnDesktopExit;
+        if (HostLifetimeProvider.Current is DesktopHostLifetime { Lifetime: { } desktop }) desktop.Exit -= OnDesktopExit;
         ServiceHub.GetRequired<McpExposureService>().Stop();
         try { GetDesktopMainViewModel()?.Dispose(); }
         catch (Exception ex) { LogService.Instance.Write(LogLevel.Error, "Lifecycle", $"Closing views during shutdown failed: {ex.GetType().Name}: {ex.Message}"); }
@@ -587,14 +649,15 @@ public partial class App : Application
     /// <param name="message">The request asking the application to exit.<para>请求退出应用程序的消息。</para></param>
     private void OnExitApplication(object recipient, ExitApplicationMessage message)
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+        if (HostLifetimeProvider.Current is { } host)
         {
-            window.Close();
-            return;
-        }
-        if (ApplicationLifetime is IControlledApplicationLifetime controlled)
-        {
-            controlled.Shutdown();
+            if (host.MainWindow is { } window)
+            {
+                window.Close();
+                return;
+            }
+
+            host.Shutdown(0);
         }
     }
 
@@ -685,7 +748,7 @@ public partial class App : Application
     /// </summary>
     private void ActivateMainWindow()
     {
-        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } window })
+        if (HostLifetimeProvider.Current?.MainWindow is not { } window)
         {
             return;
         }
@@ -712,8 +775,7 @@ public partial class App : Application
     /// <para>解析绑定为主窗口数据上下文的桌面主模型。</para>
     /// </summary>
     /// <returns>The main model, or null when no desktop lifetime or bound window exists.<para>桌面主模型；没有桌面生命周期或已绑定窗口时为 null。</para></returns>
-    private MainViewModel? GetDesktopMainViewModel() => ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-        ? desktop.MainWindow?.DataContext as MainViewModel : null;
+    private MainViewModel? GetDesktopMainViewModel() => HostLifetimeProvider.Current?.MainWindow?.DataContext as MainViewModel;
 
     private async Task RunMainRequestAsync(string error, Func<MainViewModel, Task> operation)
     {

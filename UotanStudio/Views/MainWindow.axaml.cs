@@ -3,10 +3,10 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
+using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Shell.Devices;
 
@@ -95,9 +95,9 @@ public partial class MainWindow : Window
 
     private void CloseChildWindows()
     {
-        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        if (HostLifetimeProvider.Current is not { } host)
             return;
-        foreach (var window in desktop.Windows.ToArray())
+        foreach (var window in host.Windows.ToArray())
         {
             if (ReferenceEquals(window, this) || !window.IsVisible) continue;
             try
