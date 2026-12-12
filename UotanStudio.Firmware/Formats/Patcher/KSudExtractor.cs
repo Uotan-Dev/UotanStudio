@@ -1,8 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.RegularExpressions;
 using UotanStudio.Compress;
-using ScDeflateStream = SharpCompress.Compressors.Deflate.DeflateStream;
-using ZlibException = SharpCompress.Compressors.Deflate.ZlibException;
+using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Firmware.Formats.Patcher;
 
@@ -445,10 +444,7 @@ public static partial class Extractor
         var output = ReadCapped(ds, cap + 1);
         if (output.Length > cap)
             return null;
-        var consumed = ds is ScDeflateStream inflater
-            ? checked((int)inflater.TotalIn)
-            : checked((int)ms.Position);
-        return (output, consumed);
+        return (output, checked((int)ms.Position));
     }
 
     /// <summary>Attempts to decompress data at <paramref name="off" /> as a raw RFC 1951 DEFLATE stream through the compression facade and returns the consumed bytes and output.
@@ -459,8 +455,8 @@ public static partial class Extractor
     /// <para><paramref name="data"/> 中该流可能的起始位置。</para></param>
     /// <param name="cap">Maximum decompressed output size in bytes; streams producing more are rejected.
     /// <para>解压输出的最大字节数；超过上限的流会被拒绝。</para></param>
-    /// <returns>The input bytes consumed and the decompressed output, or <see langword="null"/> when the region is empty, the stream is malformed, the output is empty or exceeds <paramref name="cap"/>, or no input bytes are consumed. A malformed region is reported as <see langword="null"/> rather than propagating: the codec raised by the facade surfaces either as <see cref="InvalidDataException"/> or as <see cref="ZlibException"/>, and both mean the region carries no usable deflate stream.
-    /// <para>消耗的输入字节数与解压输出；当区域为空、流格式错误、输出为空或超过 <paramref name="cap"/>、或未消耗任何输入字节时返回 <see langword="null"/>。格式错误的区域以 <see langword="null"/> 上报而不向上抛出：门面编解码器抛出的异常会呈现为 <see cref="InvalidDataException"/> 或 <see cref="ZlibException"/>，两者都说明该区域没有可用的 deflate 流。</para></returns>
+    /// <returns>The input bytes consumed and the decompressed output, or <see langword="null"/> when the region is empty, the stream is malformed, the output is empty or exceeds <paramref name="cap"/>, or no input bytes are consumed. A malformed region is reported as <see langword="null"/> rather than propagating: the facade hands back the in-box reader, whose only failure mode for a region that carries no usable deflate stream is <see cref="InvalidDataException"/>.
+    /// <para>消耗的输入字节数与解压输出；当区域为空、流格式错误、输出为空或超过 <paramref name="cap"/>、或未消耗任何输入字节时返回 <see langword="null"/>。格式错误的区域以 <see langword="null"/> 上报而不向上抛出：门面返回的是运行时内置读取器，而区域不含可用 deflate 流时它唯一的失败形态就是 <see cref="InvalidDataException"/>。</para></returns>
     public static (int Consumed, byte[] Output)? TryDeflate(byte[] data, int off, int cap = 32 * 1024 * 1024)
     {
         var chunkLen = Math.Min(cap, data.Length - off);
@@ -474,7 +470,7 @@ public static partial class Extractor
                 return null;
             decoded = attempt.Value;
         }
-        catch (Exception ex) when (ex is InvalidDataException or ZlibException)
+        catch (InvalidDataException)
         {
             return null;
         }

@@ -56,7 +56,7 @@
 
 CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身不等同于压缩算法。`.cpio.gz`、`.tar.xz` 等输入由归档与压缩能力组合处理。
 
-- `Formats/Cpio/ArchiveBrowser.cs`：统一浏览和选择性提取入口，包括第三方归档读取路径及单文件压缩浏览。
+- `Formats/Cpio/ArchiveBrowser.cs`：统一浏览和选择性提取入口，包括第三方归档读取路径及单文件压缩浏览。第三方容器经 `RecursiveAI.OneArchive` 读取，覆盖 ZIP（含 APK/HAP/HSP/APP 这类基于 ZIP 的包）、RAR（含 RAR5）、7z、TAR、CPIO、AR、CAB 与 ISO；ARJ、ACE、ARC、LZW 与 compress (.Z) 没有后端读取器，不在 `SupportsPath` 声明的扩展名内。
 - `Shared/Archive/Models`、`Shared/Archive/Extraction`、`Shared/Archive/Writing`：归档条目、提取策略和写入选项。
 - `Formats/Cpio/`、`Formats/Tar/`：分别实现 CPIO 与 TAR 读写，两个格式目录彼此独立，TAR 不嵌套在 CPIO 目录下。
 - `Formats/Cpio/CpioArchive.cs` 承载 CPIO/TAR 读写行为，`Formats/Cpio/CpioArchiveEditor.cs` 负责编辑，`Formats/Cpio/CpioFormatHandler.cs` 负责格式接入。

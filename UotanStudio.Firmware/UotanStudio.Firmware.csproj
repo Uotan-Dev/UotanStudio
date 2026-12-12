@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="RecursiveAI.OneArchive" />
     <PackageReference Include="Sdcb.SimdCodecs" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="YamlDotNet" />

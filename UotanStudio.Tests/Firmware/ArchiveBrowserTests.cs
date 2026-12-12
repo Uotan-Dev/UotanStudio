@@ -1,6 +1,8 @@
 using System.Formats.Tar;
 using System.IO.Compression;
+
 using UotanStudio.Compress;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Models;
@@ -19,13 +21,24 @@ public sealed class ArchiveBrowserTests
     [InlineData(".zip")]
     [InlineData(".rar")]
     [InlineData(".7z")]
-    [InlineData(".arj")]
-    public void SharpCompressArchiveExtensions_RouteToFileManager(string extension)
+    [InlineData(".hap")]
+    public void BackendArchiveExtensions_RouteToFileManager(string extension)
     {
         using var temp = new TempDirectory();
         var path = Path.Combine(temp.Path, "archive" + extension);
         File.WriteAllBytes(path, []);
         Assert.Equal(EditorOpenMode.FileSystem, DocumentFormatPolicy.ResolveMode(path));
+    }
+
+    [Theory]
+    [InlineData(".arj")]
+    [InlineData(".ace")]
+    [InlineData(".arc")]
+    [InlineData(".lzw")]
+    [InlineData(".z")]
+    public void LegacyArchiveExtensions_WithoutBackendReader_AreNotClaimed(string extension)
+    {
+        Assert.False(ArchiveBrowser.SupportsPath("archive" + extension));
     }
 
     [Fact]

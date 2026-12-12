@@ -1,12 +1,16 @@
-using SharpCompress.Archives;
-using SharpCompress.Readers;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Detection;
+using UotanStudio.Compress.Formats.Detection;
+using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Firmware.Shared.Archive.Extraction;
 using UotanStudio.Firmware.Shared.Archive.Models;
+using BackendArchive = RecursiveAI.OneArchive.Archive;
+using BackendArchiveFormat = RecursiveAI.OneArchive.ArchiveFormat;
+using BackendArchiveLimits = RecursiveAI.OneArchive.ArchiveLimits;
+using BackendArchiveOpenOptions = RecursiveAI.OneArchive.ArchiveOpenOptions;
+using BackendEntryKind = RecursiveAI.OneArchive.ArchiveEntryKind;
 
 namespace UotanStudio.Firmware.Formats.Cpio;
 
@@ -18,7 +22,7 @@ public sealed class ArchiveBrowser : IDisposable
 {
     private readonly FileStream _source;
     private readonly ArchiveFormat? _archiveFormat;
-    private readonly IArchive? _sharpArchive;
+    private readonly BackendArchive? _backendArchive;
     private readonly string _memberName;
     private readonly List<IndexedCpioEntry>? _cpioIndex;
 
@@ -60,12 +64,12 @@ public sealed class ArchiveBrowser : IDisposable
     /// <para>构造浏览器期间枚举出的全部条目；归档无条目时为空列表。</para></value>
     public IReadOnlyList<Member> Members { get; }
 
-    private ArchiveBrowser(FileStream source, ArchiveFormat? archiveFormat, IArchive? sharpArchive,
+    private ArchiveBrowser(FileStream source, ArchiveFormat? archiveFormat, BackendArchive? backendArchive,
         string memberName, string formatName, CancellationToken cancellationToken, long maximumMemberBytes)
     {
         _source = source;
         _archiveFormat = archiveFormat;
-        _sharpArchive = sharpArchive;
+        _backendArchive = backendArchive;
         _memberName = memberName;
         FormatName = formatName;
         var members = new List<Member>();
@@ -116,7 +120,7 @@ public sealed class ArchiveBrowser : IDisposable
     /// </summary>
     private IEnumerable<(ArchiveEntry Entry, long PayloadOffset)> ReadMembers(CancellationToken cancellationToken)
     {
-        if (_sharpArchive is null && IsCpioFormat(_archiveFormat))
+        if (_backendArchive is null && IsCpioFormat(_archiveFormat))
         {
             foreach (var item in new CpioArchiveReader().ReadEntriesWithOffsetsStreaming(
                 _source, _archiveFormat, MaximumExpandedBytes, cancellationToken))
@@ -143,15 +147,14 @@ public sealed class ArchiveBrowser : IDisposable
         LinkName = entry.LinkName,
     };
 
-    /// <summary>Recognizes archive extensions and compression extensions supported by the backend. Extensions not claimed fall back to a bounded container-magic sniff (ZIP/RAR/7z), so renamed or extension-less archives still open.
-    /// <para>识别后端支持的归档扩展名与压缩扩展名。未被声明的扩展名回退到有界的容器魔数嗅探 （ZIP/RAR/7z），因此被改名或无扩展名的归档仍可打开。</para></summary>
+    /// <summary>Recognizes archive extensions and compression extensions supported by the backend. Extensions not claimed fall back to a bounded container-magic sniff (ZIP/RAR/7z), so renamed or extension-less archives still open. The legacy ARJ, ACE, ARC, LZW and compress (.Z) containers have no backend reader and are deliberately not claimed.
+    /// <para>识别后端支持的归档扩展名与压缩扩展名。未被声明的扩展名回退到有界的容器魔数嗅探（ZIP/RAR/7z），因此被改名或无扩展名的归档仍可打开。ARJ、ACE、ARC、LZW 与 compress (.Z) 没有后端读取器，不在声明范围内。</para></summary>
     /// <param name="path">File path to test; only its extension and first bytes are consulted, and an unreadable file simply fails the magic check.
     /// <para>待检测的文件路径；只读取其扩展名与起始字节，不可读的文件直接判定为魔数不匹配。</para></param>
     /// <returns><see langword="true"/> when the extension claims a supported archive or compression format, or the container magic matches; otherwise <see langword="false"/>.
     /// <para>扩展名声明了受支持的归档或压缩格式、或容器魔数匹配时返回 <see langword="true"/>， 否则返回 <see langword="false"/>。</para></returns>
     public static bool SupportsPath(string path) => Path.GetExtension(path).ToLowerInvariant() is ".cpio" or ".tar"
-        or ".zip" or ".apk" or ".hap" or ".hsp" or ".app" or ".rar" or ".7z" or ".arj" or ".ace" or ".arc"
-        or ".lzw" or ".z"
+        or ".zip" or ".apk" or ".hap" or ".hsp" or ".app" or ".rar" or ".7z"
         || CompressionForPath(path) != CompressionFormat.None
         || HasContainerMagic(path);
 
@@ -243,21 +246,29 @@ public sealed class ArchiveBrowser : IDisposable
                 if (string.IsNullOrWhiteSpace(memberName)) memberName = "content";
             }
 
-            IArchive? sharpArchive = null;
-            if (IsSharpArchivePath(memberName))
+            BackendArchive? backendArchive = null;
+            if (IsBackendArchivePath(memberName))
             {
                 source.Position = 0;
-                try { sharpArchive = ArchiveFactory.OpenArchive(source, new ReaderOptions { LeaveStreamOpen = true }); }
-                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or ArgumentException)
+                try
+                {
+                    backendArchive = BackendArchive.Open(source, new BackendArchiveOpenOptions
+                    {
+                        LeaveOpen = true,
+                        FileName = memberName,
+                        Limits = new BackendArchiveLimits { MaxExpansionRatio = 0, MaxWindowSize = 0 }
+                    });
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 { throw new ArchiveCorruptedException("The archive is malformed or unsupported.", ex); }
                 try
                 {
-                    return new(source, archiveFormat: null, sharpArchive, memberName,
-                        sharpArchive.Type.ToString().ToUpperInvariant(), cancellationToken, maximumExpandedBytes);
+                    return new(source, archiveFormat: null, backendArchive, memberName,
+                        DescribeBackendFormat(backendArchive), cancellationToken, maximumExpandedBytes);
                 }
                 catch
                 {
-                    sharpArchive.Dispose();
+                    backendArchive.Dispose();
                     throw;
                 }
             }
@@ -272,7 +283,7 @@ public sealed class ArchiveBrowser : IDisposable
                     throw;
             }
             var container = format is ArchiveFormat.Tar or ArchiveFormat.Ustar ? "TAR" : format is not null ? "CPIO" : "File";
-            return new(source, format, sharpArchive: null, memberName,
+            return new(source, format, backendArchive: null, memberName,
                 compression == CompressionFormat.None ? container : $"{container} ({compression})",
                 cancellationToken, maximumExpandedBytes);
         }
@@ -326,27 +337,27 @@ public sealed class ArchiveBrowser : IDisposable
 
     private IEnumerable<ArchiveEntry> ReadEntries(CancellationToken cancellationToken)
     {
-        if (_sharpArchive is not null)
+        if (_backendArchive is not null)
         {
-            foreach (var entry in _sharpArchive.Entries)
+            foreach (var entry in _backendArchive.Entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrEmpty(entry.Key)) continue;
-                var name = Normalize(entry.Key);
+                if (string.IsNullOrEmpty(entry.Name)) continue;
+                var name = Normalize(entry.Name);
                 if (name.Length == 0) continue;
-                var isDirectory = entry.IsDirectory;
+                var isDirectory = entry.Kind != BackendEntryKind.File;
                 yield return new ArchiveEntry
                 {
                     Name = name,
                     Data = [],
-                    DataStreamFactory = isDirectory ? null : entry.OpenEntryStream,
+                    DataStreamFactory = isDirectory ? null : () => _backendArchive.OpenEntry(entry),
                     DeclaredDataLength = isDirectory ? 0 : entry.Size,
                     Metadata = new ArchiveEntryMetadata
                     {
                         FileType = isDirectory ? CpioFileType.Directory : CpioFileType.Regular,
                         Mode = isDirectory ? 0x41EDu : 0x81A4u,
-                        ModificationTimeUnixSeconds = entry.LastModifiedTime is { } modified
-                            ? new DateTimeOffset(modified.ToUniversalTime()).ToUnixTimeSeconds() : 0
+                        ModificationTimeUnixSeconds = entry.ModifiedTime is { } modified
+                            ? modified.ToUnixTimeSeconds() : 0
                     }
                 };
             }
@@ -401,14 +412,27 @@ public sealed class ArchiveBrowser : IDisposable
     /// </summary>
     public void Dispose()
     {
-        _sharpArchive?.Dispose();
+        _backendArchive?.Dispose();
         _source.Dispose();
     }
 
-    private static bool IsSharpArchivePath(string path)
+    private static bool IsBackendArchivePath(string path)
     {
-        return Path.GetExtension(path).ToLowerInvariant() is
-            ".zip" or ".apk" or ".hap" or ".hsp" or ".app" or ".rar" or ".7z" or ".arj" or ".ace" or ".arc"
-            or ".lzw" or ".z";
+        return Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".apk" or ".hap" or ".hsp" or ".app" or ".rar" or ".7z";
     }
+
+    private static string DescribeBackendFormat(BackendArchive archive) => archive.Format switch
+    {
+        BackendArchiveFormat.Zip => "ZIP",
+        BackendArchiveFormat.Rar => "RAR",
+        BackendArchiveFormat.SevenZip => "7Z",
+        BackendArchiveFormat.Tar => "TAR",
+        BackendArchiveFormat.Cpio => "CPIO",
+        BackendArchiveFormat.Ar => "AR",
+        BackendArchiveFormat.Cab => "CAB",
+        BackendArchiveFormat.Iso => "ISO",
+        BackendArchiveFormat.CompoundFile => "CFB",
+        BackendArchiveFormat.SingleStream => "STREAM",
+        _ => "ARCHIVE"
+    };
 }
