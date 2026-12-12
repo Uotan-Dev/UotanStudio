@@ -14,6 +14,8 @@
 - 普通基准：`dotnet run -c Release --project UotanStudio.Benchmarks -- --filter <BenchmarkName>`。
 - 运行时剖析：`--profile --workload <name> [--repeats N] [--files N] [--megabytes N] [--out <path>]`。当前工作负载包括 `erofs-zstd-pack`、`erofs-zstd-unpack`、`erofs-lz4-pack`、`erofs-lz4-unpack`、`erofs-lzma-pack`、`erofs-lzma-unpack` 与 `ext4-*`。
 - 真实镜像：`--image-run <facts|read|read-parallel|extract|pack|compare|all> --image <path> [--work <dir>] [--worker-counts 1,8] [--no-compress]`；`pack` 依赖先前的 `extract` 目录，`compare` 需要 `--rebuilt`。
+- 文件系统构建器：`--fs-build [--builders a,b] [--corpora mixed,many,large] [--worker-counts 1,2,4,8,16] [--repeats N] [--warmup N] [--out <dir>]`；按 `FirmwareParallelism.Workers` 扫描并发度，记录墙钟/CPU/分配/Gen2/镜像大小与 SHA-256，并向 `<out>/fs-build.csv` 追加行。`--single <builder> --corpora <name> --worker-counts N` 只跑一次构建，供 `dotnet-trace` 采样。默认包含 `erofs-lzma`；该配置在 44 MiB 混合语料上单次构建可达十分钟级，常规扫描请用 `--builders` 排除。
+- `--fs-build` 的语料在 `%TEMP%` 生成并固定时间戳：`mixed` 44 MiB/33 文件、`many` 2000×8 KiB、`large` 单个 64 MiB；结束或失败时删除，`artifacts/fs-build/` 只保留 CSV、`machine.txt`、报告与 trace。不同 worker 数必须产出相同 SHA-256，出现不一致要按失败处理。
 - 两种运行器都会输出镜像 SHA-256。涉及构建输出的改动要与改动前逐字节比较，不能只看耗时。
 
 ## 测量纪律
