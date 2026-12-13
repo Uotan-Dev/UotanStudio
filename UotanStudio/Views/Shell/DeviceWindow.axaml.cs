@@ -143,7 +143,12 @@ public partial class DeviceWindow : Window
 
         try
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+            {
+                return;
+            }
+
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 AllowMultiple = false,
                 Title = LanguageService.Instance.GetString("Device_AmlogicBootPackage"),
@@ -155,7 +160,7 @@ public partial class DeviceWindow : Window
                     },
                 ],
             });
-            if (files.Count > 0 && files[0].TryGetLocalPath() is { Length: > 0 } path)
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { Length: > 0 } path)
             {
                 viewModel.SetAmlogicBootPackagePath(path);
             }
