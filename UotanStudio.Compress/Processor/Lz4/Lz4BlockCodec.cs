@@ -13,9 +13,8 @@ namespace UotanStudio.Compress.Processor.Lz4;
 /// nothing never reaches disk, while the F2FS and SquashFS readers reject only a negative count and treat a short but
 /// valid decode as recoverable data whose length they still have to read. Folding both cases into a single
 /// <see langword="false"/> would throw that length away, so the negative-return contract is preserved deliberately.</para>
-/// <para>The encoder is the single LZ4 implementation this repository ships. The former vendored liblz4 port with its
-/// destination-size limits is gone, so there is no second codec whose bytes a format could have been written with;
-/// every caller now shares these spans.</para>
+/// <para>The encoder is the single LZ4 implementation this repository ships; every caller shares these spans, and no
+/// second codec exists whose bytes a format could have been written with.</para>
 /// <para>Lengths and capacities are assumed already bounded by the format reader that calls in — this class adds no
 /// ceiling of its own, it only forwards spans, so oversized or negative lengths are the caller's check.</para>
 /// </remarks>

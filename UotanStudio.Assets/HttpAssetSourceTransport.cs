@@ -48,10 +48,17 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
         _client = client;
     }
 
-    /// <summary><inheritdoc/></summary>
+    /// <summary>Host of the last catalog or frame request; <see langword="null"/> when no request ran.
+    /// <para>最近一次目录或帧请求使用的主机；没有请求时为 <see langword="null"/>。</para></summary>
     public string? UsedHost => Volatile.Read(ref _usedHost);
 
-    /// <summary><inheritdoc/></summary>
+    /// <summary>Downloads and validates the catalog for the given options.
+    /// <para>为给定选项下载并校验目录。</para></summary>
+    /// <param name="options">Source options that select the host and bounds.
+    /// <para>选择主机与上限的源选项。</para></param>
+    /// <param name="cancellationToken">Cancels the request.
+    /// <para>取消请求。</para></param>
+    /// <returns>The catalog bytes. <para>目录字节。</para></returns>
     public Task<byte[]> GetCatalogAsync(AssetSourceOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -62,7 +69,15 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
             frameMayBeAbsent: false, cancellationToken);
     }
 
-    /// <summary><inheritdoc/></summary>
+    /// <summary>Downloads the frame named by a catalog entry.
+    /// <para>下载目录条目指定的帧。</para></summary>
+    /// <param name="options">Source options that select the host and bounds.
+    /// <para>选择主机与上限的源选项。</para></param>
+    /// <param name="entry">Catalog entry whose frame is downloaded.
+    /// <para>要下载帧的目录条目。</para></param>
+    /// <param name="cancellationToken">Cancels the request.
+    /// <para>取消请求。</para></param>
+    /// <returns>The frame bytes. <para>帧字节。</para></returns>
     public Task<byte[]> GetFrameAsync(AssetSourceOptions options, AssetSourceEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);

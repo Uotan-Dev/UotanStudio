@@ -189,12 +189,12 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
     internal ValueTask DisposeOwnedAsync() => new(GetOrStartTeardown());
 
     /// <summary>
-    /// Makes disposal mean "return to the owner" instead of "tear down". A settled device belongs to Comm, so the
-    /// code that used to dispose a lease keeps working unchanged while ownership stays in Comm. Every attached owner is
-    /// kept and run exactly once, in the order it was attached: a settled device hands the same lease to every borrower,
-    /// so keeping only the first owner would silently drop the claims of every later borrow.
-    /// <para>使"释放"表示归还给拥有者而不是拆除。已稳定设备属于 Comm，因此此前直接释放租约的代码无需改动即可继续工作，
-    /// 而所有权仍留在 Comm。每个挂接的拥有者都会被保留并按挂接顺序恰好执行一次：已稳定设备把同一份租约交给每个借用方，
+    /// Makes disposal mean "return to the owner" instead of "tear down". A settled device belongs to Comm, so disposal
+    /// only returns the claim while ownership stays in Comm. Every attached owner is kept and run exactly once, in the
+    /// order it was attached: a settled device hands the same lease to every borrower, so keeping only the first owner
+    /// would silently drop the claims of every later borrow.
+    /// <para>使"释放"表示归还给拥有者而不是拆除。已稳定设备属于 Comm，释放只归还认领，所有权仍留在 Comm。
+    /// 每个挂接的拥有者都会被保留并按挂接顺序恰好执行一次：已稳定设备把同一份租约交给每个借用方，
     /// 只保留第一个拥有者会静默丢弃之后每次借用的认领。</para>
     /// </summary>
     /// <param name="returnToOwner">Returns the claim to whoever handed it out. <para>把认领归还给发放方。</para></param>

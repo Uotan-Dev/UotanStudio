@@ -106,7 +106,7 @@ bzip2 编解码由本库内的 vendored 实现承担，源码位于 `Processor/B
 - 多线程：`CompressionOptions.MaxDegreeOfParallelism` 大于 1 且输入至少含两个 1 MiB 块时，按 `ParallelCompression.DefaultChunkSize` 切块，每块在线程池上编码为独立 bzip2 流并按块序拼接；8 物理核实测约为串行的 4.3 至 6.3 倍，输出约大 1%，每块独立解码已验证无损。
 - 串接解码：`CreateDecompressionStream` 与 `Decompress` 自动遍历拼接后的多个流；`Bzip2Compressor.CreateStrictDecompressionStream` 则只解首个流并在其尾部停止，把尾随字节留给调用方校验——不可信补丁流必须用后者，否则段尾的多余数据会被当成第二个流静默解码。
 
-`BinaryDeltaPatch` 的 BSDIFF40/BSDF2 三流已经改走上述入口：写入经 `CreateCompressionStream`，读取经 `CreateStrictDecompressionStream`，因此段尾存在剩余数据时仍会失败，对不可信补丁的防护未被放宽。
+`BinaryDeltaPatch` 的 BSDIFF40/BSDF2 三流经上述入口处理：写入经 `CreateCompressionStream`，读取经 `CreateStrictDecompressionStream`，因此段尾存在剩余数据时会失败，不可信补丁的防护保持严格。
 
 ## 许可证
 

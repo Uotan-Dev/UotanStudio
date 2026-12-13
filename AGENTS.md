@@ -81,7 +81,7 @@ Debug 构建必须显式写 `-c Debug`，还原也要带 `-p:Configuration=Debug
 
 测试命令、过滤器和跳过门控见 `UotanStudio.Tests/AGENTS.md`；性能基准见 `UotanStudio.Benchmarks/AGENTS.md`。项目硬性要求 NativeAOT：最终验证必须包含一次 `dotnet publish UotanStudio.Desktop/UotanStudio.Desktop.csproj -c Release -r win-x64 --self-contained`，且不得出现新的裁剪/AOT 警告；`PublishAot` 由 `UotanStudio.Desktop.csproj` 声明，Release 默认 `DebugType=none`。反射式 DI 注册、未标注的 JSON 反射序列化与动态程序集扫描都不被接受。修改后报告实际变更、构建命令、定向测试、跳过项与未验证边界。
 
-仓库内不再提供文件系统内核验收环境；如需 GKI 客户机侧语义验证，须在仓库外单独搭建并在报告中标注加速方式与未验证边界。
+文件系统内核验收环境位于仓库外；如需 GKI 客户机侧语义验证，须在仓库外单独搭建并在报告中标注加速方式与未验证边界。
 
 内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。**一个资源包 = 一个 zstd 帧**：帧内是存储式 ZIP（条目不压缩），外层 zstd level 22 / windowLog 23，编解码在 `UotanStudio.Compress/Application/Packs/AssetPack.cs`。随包的是 4 个包：`fonts/misans`、`fonts/jetbrains-mono`、`firmware/magic`、`mirroring`；四个帧与两个清单都随版本库保存在 `UotanStudio.Assets/Assets/`，`UotanStudio.Assets.csproj` 直接逐帧内嵌。卡刷更新器 `delivery` 不内嵌，仍只经 `AssetSyncService` 在线同步。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成后，按 `UotanStudio.Assets/AGENTS.md` 的流程更新帧与两个清单。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新与校验层级见 `UotanStudio.Assets/AGENTS.md`。
 

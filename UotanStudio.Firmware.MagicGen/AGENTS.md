@@ -5,7 +5,7 @@
 ## 边界与产物
 
 - 生成物为版本库里的 `UotanStudio.Assets/Assets/firmware/magic/CompiledMagicData.zst` 与 `UotanStudio.Core/Core/Magic/Generated/CompiledMagicData.g.cs`，两者都随主仓库提交。默认输出目录是版本库内的 `Assets/firmware/magic`，`--output <dir>` 可整体覆盖，`--dry-run` 只打印解析结果而不写盘。固件库经 `AssetCatalog`/`AssetStore` 读取规则帧，不得反向引用本工程。
-- 重生成后必须把 `UotanStudio.Assets/Assets/firmware/magic/CompiledMagicData.zst` 解出的负载用 `AssetPack` 重打成 `UotanStudio.Assets/Assets/frames/firmware/magic.zst`，并同步更新 `manifest.tsv` 与 `packs.tsv` 中 `firmware/magic` 的行；帧或清单不符会让 `UotanStudio.Assets` 运行期校验失败。仓库内不再有构建期打包工具，magic 也不发布到资源仓库。
+- 重生成后必须把 `UotanStudio.Assets/Assets/firmware/magic/CompiledMagicData.zst` 解出的负载用 `AssetPack` 重打成 `UotanStudio.Assets/Assets/frames/firmware/magic.zst`，并同步更新 `manifest.tsv` 与 `packs.tsv` 中 `firmware/magic` 的行；帧或清单不符会让 `UotanStudio.Assets` 运行期校验失败。仓库内没有构建期打包工具，magic 也不发布到资源仓库。
 - 不要手改 `CompiledMagicData.g.cs`；改解析器、发射器或语料后重新生成，并把生成物的差异一起审查。
 - `corpus/LOAD_ORDER.txt` 决定规则优先级，不得重排语料或清单；语料的来源与许可信息维护在 `corpus/README.md`。
 

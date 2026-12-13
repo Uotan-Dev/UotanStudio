@@ -9,7 +9,7 @@
 - 远程目录与文件帧仍经 `AssetSourceCatalog` 与 `IAssetSourceTransport` 消费，用于运行期同步与覆盖层更新：`index.json` 是**逐文件帧**索引，程序集内嵌的是**逐包帧**，两者布局不同；运行期同步不生成内嵌帧，构建期也不做重打包。
 - 运行期覆盖层只由宿主显式装载（`AssetStore.SetOverlay`）：未装载时读内嵌资源；装载后覆盖层条目优先、未覆盖的 `(bundle, path)` 回落内嵌，覆盖文件缺失或长度/摘要不符抛 `InvalidDataException`，不得静默回落。`AssetUpdateService` 只经 `AssetSyncService` 同步，成功后才提交 `state.json` 与 `index.json` 快照，失败保留旧状态与旧负载。
 - 不内嵌驱动包或 WinUSB coinstaller：`AssetNames.Bundles`/`AssetCatalog` 不暴露驱动键，csproj 不嵌入 `drivers/**`。`delivery` 不随包分发，只经 `AssetSyncService` 在线同步。
-- 四个帧与两个清单是版本库事实；csproj 逐条写完整 `LogicalName`，不按 `RuntimeIdentifier` 分叉，也不再需要 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或缓存校验目标。
+- 四个帧与两个清单是版本库事实；csproj 逐条写完整 `LogicalName`，不按 `RuntimeIdentifier` 分叉，不使用 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或缓存校验目标。
 
 ## 一个资源包 = 一个 zstd 帧
 
@@ -46,7 +46,7 @@
 
 ## 更新帧与清单
 
-仓库内不再保留构建期资源打包工具，CI 也不检出资源仓库。更新负载时在仓库外用 `AssetPack.CreateFrame` 生成帧、用 BCL 计算摘要，校验后把帧与两份清单一起写回本目录，并审查差异：
+构建期资源打包工具位于仓库外，CI 不检出资源仓库。更新负载时在仓库外用 `AssetPack.CreateFrame` 生成帧、用 BCL 计算摘要，校验后把帧与两份清单一起写回本目录，并审查差异：
 
 1. 字体：替换 `reference/resource/fonts-source/` 下的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
 2. `firmware/magic`：`UotanStudio.Firmware.MagicGen` 把规则表写进 `Assets/firmware/magic/CompiledMagicData.zst`；再解出该负载、用 `AssetPack` 重打 `Assets/frames/firmware/magic.zst`，并刷新两份清单里 `firmware/magic` 的行。

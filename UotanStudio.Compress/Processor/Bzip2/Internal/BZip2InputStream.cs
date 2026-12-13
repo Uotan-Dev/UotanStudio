@@ -28,21 +28,13 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
         #region Instance Fields
 
-        /*--
-        index of the last char in the block, so
-        the block size == last + 1.
-        --*/
+
         private int last;
 
-        /*--
-        index in zptr[] of original string after sorting.
-        --*/
+
         private int origPtr;
 
-        /*--
-        always: in the range 0 .. 9.
-        The current block size is 100000 * this number.
-        --*/
+
         private int blockSize100k;
 
         private bool blockRandomised;
@@ -63,10 +55,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         private int[] tt = null!;
         private byte[] ll8 = null!;
 
-        /*--
-        freq table collected to save a pass over the data
-        during decompression.
-        --*/
+
         private int[] unzftab = new int[256];
 
         private int[][] limit = new int[BZip2Constants.GroupCount][];
@@ -102,7 +91,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         {
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
-            // init arrays
+
             for (int i = 0; i < BZip2Constants.GroupCount; ++i)
             {
                 limit[i] = new int[BZip2Constants.MaximumAlphaSize];
@@ -291,7 +280,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         {
             if (streamEnd)
             {
-                return -1; // ok
+                return -1;
             }
 
             int retChar = currentChar;
@@ -391,13 +380,13 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         {
             computedBlockCRC = (int)mCrc.Value;
 
-            // -- A bad CRC is considered a fatal error. --
+
             if (storedBlockCRC != computedBlockCRC)
             {
                 CrcError();
             }
 
-            // 1528150659
+
             computedCombinedCRC = ((computedCombinedCRC << 1) & 0xFFFFFFFF) | (computedCombinedCRC >> 31);
             computedCombinedCRC = computedCombinedCRC ^ (uint)computedBlockCRC;
         }
@@ -476,7 +465,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
             bool[] inUse16 = new bool[16];
 
-            //--- Receive the mapping table ---
+
             for (int i = 0; i < 16; i++)
             {
                 inUse16[i] = (BsR(1) == 1);
@@ -503,7 +492,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             MakeMaps();
             int alphaSize = nInUse + 2;
 
-            //--- Now the selectors ---
+
             int nGroups = BsR(3);
             int nSelectors = BsR(15);
 
@@ -517,7 +506,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 selectorMtf[i] = (byte)j;
             }
 
-            //--- Undo the MTF values for the selectors. ---
+
             byte[] pos = new byte[BZip2Constants.GroupCount];
             for (int v = 0; v < nGroups; v++)
             {
@@ -537,7 +526,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 selector[i] = tmp;
             }
 
-            //--- Now the coding tables ---
+
             for (int t = 0; t < nGroups; t++)
             {
                 int curr = BsR(5);
@@ -558,7 +547,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 }
             }
 
-            //--- Create the Huffman decoding tables ---
+
             for (int t = 0; t < nGroups; t++)
             {
                 int minLen = 32;
@@ -586,12 +575,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             int groupNo = -1;
             int groupPos = 0;
 
-            /*--
-            Setting up the unzftab entries here is not strictly
-            necessary, but it does save having to do it later
-            in a separate pass, and so saves a block's worth of
-            cache misses.
-            --*/
+
             for (int i = 0; i <= 255; i++)
             {
                 unzftab[i] = 0;
@@ -619,7 +603,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             while (zvec > limit[zt][zn])
             {
                 if (zn > 20)
-                { // the longest code
+                {
                     throw new BZip2Exception("Bzip data error");
                 }
                 zn++;
@@ -719,11 +703,6 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     var j = nextSym - 1;
 
 #if VECTORIZE_MEMORY_MOVE
-                    // This is vectorized memory move. Going from the back, we're taking chunks of array
-                    // and write them at the new location shifted by one. Since chunks are VectorSize long,
-                    // at the end we have to move "tail" (or head actually) of the array using a plain loop.
-                    // If System.Numerics.Vector API is not available, the plain loop is used to do the whole copying.
-
                     while (j >= VectorSize)
                     {
                         var arrayPart = new System.Numerics.Vector<byte>(yy, j - VectorSize);
@@ -789,7 +768,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
             count = 0;
             i2 = 0;
-            ch2 = 256;   /*-- not a char and not EOF --*/
+            ch2 = 256;
 
             if (blockRandomised)
             {

@@ -69,9 +69,9 @@ public class ConsolidatedNodeTests
             item => string.Equals(item.TypeKey, typeKey, StringComparison.Ordinal));
     }
 
-    /// <summary>Every absorbed data-domain key is gone from the catalog and replaced by one consolidated key.
-    /// <para>被吸收的数据域键已从目录消失，并由一个收敛键取代。</para></summary>
-    /// <param name="absorbed">A type key that must no longer be registered.<para>不应再被注册的类型键。</para></param>
+    /// <summary>Every data-domain key resolves through the consolidated key and is not registered individually.
+    /// <para>每个数据域键都经该收敛键解析，且不单独注册。</para></summary>
+    /// <param name="absorbed">A type key that is not registered on its own.<para>不单独注册的类型键。</para></param>
     [Theory]
     [InlineData("Data.Compression.Compress")]
     [InlineData("Data.Compression.Decompress")]

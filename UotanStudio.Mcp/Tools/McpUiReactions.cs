@@ -72,7 +72,7 @@ internal static class McpUiReactions
         }
         catch (Exception)
         {
-            // A reaction is an observation: a failing bridge must never change the tool result.
+
         }
     }
 }

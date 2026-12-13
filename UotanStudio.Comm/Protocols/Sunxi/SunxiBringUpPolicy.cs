@@ -15,11 +15,9 @@ namespace UotanStudio.Comm.Protocols.Sunxi;
 /// （<c>usbUDisc</c>）功能驱动承载，并由该策略自行打开该回退。</para>
 /// </summary>
 /// <remarks>
-/// The fallback used to be a <c>protocol == "sunxi"</c> branch inside the shared transport opener, which is the one
-/// place the project forbids protocol differences. Owning it here keeps the opener free of vendor knowledge and
-/// keeps the driver dialect beside the wire code that depends on it.
-/// <para>该回退过去是共享传输开启器内部的 <c>protocol == "sunxi"</c> 分支，而那里正是项目禁止出现协议差异的位置。
-/// 把它放在此处使开启器不再含厂商知识，也让该驱动方言与依赖它的线路代码相邻。</para>
+/// The shared transport opener carries no protocol branch. This policy owns the vendor fallback and keeps the
+/// driver dialect beside the wire code that depends on it.
+/// <para>共享传输开启器不含协议分支；该回退由本策略持有，驱动方言与依赖它的线路代码相邻。</para>
 /// </remarks>
 internal sealed class SunxiBringUpPolicy : IDeviceBringUpPolicy
 {

@@ -19,7 +19,7 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 ## 打包与运行时布局
 
 这些文件随 `UotanStudio.Assets/Assets/frames/mirroring.zst` 提交：一个 zstd 帧解出存储式 ZIP，
-由 csproj 直接内嵌为 `assets/mirroring.zst`。构建不再依赖资源仓库或 prepare 缓存；运行期同步只用于覆盖层与
+由 csproj 直接内嵌为 `assets/mirroring.zst`。构建不依赖资源仓库或 prepare 缓存；运行期同步只用于覆盖层与
 `delivery`，不参与内嵌帧。
 
 运行时由 `AssetStore.Materialize(AssetCatalog.Mirroring, cancellationToken)` 把 `mirroring` 包物化到

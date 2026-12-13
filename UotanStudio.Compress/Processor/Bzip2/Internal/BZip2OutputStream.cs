@@ -15,22 +15,10 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         private const int SMALL_THRESH = 20;
         private const int DEPTH_THRESH = 10;
 
-        /*--
-        If you are ever unlucky/improbable enough
-        to get a stack overflow whilst sorting,
-        increase the following constant and try
-        again.  In practice I have never seen the
-        stack go above 27 elems, so the following
-        limit seems very generous.
-        --*/
+
         private const int QSORT_STACK_SIZE = 1000;
 
-        /*--
-        Knuth's increments seem to work better
-        than Incerpi-Sedgewick here.  Possibly
-        because the number of elems to sort is
-        usually small, typically <= 20.
-        --*/
+
 
         private readonly int[] increments = {
                                                   1, 4, 13, 40, 121, 364, 1093, 3280,
@@ -42,21 +30,13 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
         #region Instance Fields
 
-        /*--
-        index of the last char in the block, so
-        the block size == last + 1.
-        --*/
+
         private int last;
 
-        /*--
-        index in zptr[] of original string after sorting.
-        --*/
+
         private int origPtr;
 
-        /*--
-        always: in the range 0 .. 9.
-        The current block size is 100000 * this number.
-        --*/
+
         private int blockSize100k;
 
         private bool blockRandomised;
@@ -85,11 +65,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
         private int[] mtfFreq = new int[BZip2Constants.MaximumAlphaSize];
 
-        /*
-        * Used when sorting.  If too many long comparisons
-        * happen, we stop sorting, randomise the block
-        * slightly, and try again.
-        */
+
         private int workFactor;
         private int workDone;
         private int workLimit;
@@ -470,9 +446,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             bytesOut = 0;
             nBlocksRandomised = 0;
 
-            /*--- Write header `magic' bytes indicating file-format == huffmanised,
-            followed by a digit indicating blockSize100k.
-            ---*/
+
 
             BsPutUChar('B');
             BsPutUChar('Z');
@@ -493,14 +467,14 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 inUse[i] = false;
             }
 
-            /*--- 20 is just a paranoia constant ---*/
+
             allowableBlockSize = BZip2Constants.BaseBlockSize * blockSize100k - 20;
         }
 
         private void EndBlock()
         {
             if (last < 0)
-            {       // dont do anything for empty files, (makes empty files compatible with original Bzip)
+            {
                 return;
             }
 
@@ -508,22 +482,10 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             combinedCRC = (combinedCRC << 1) | (combinedCRC >> 31);
             combinedCRC ^= blockCRC;
 
-            /*-- sort the block and establish position of original string --*/
+
             DoReversibleTransformation();
 
-            /*--
-            A 6-byte block header, the value chosen arbitrarily
-            as 0x314159265359 :-).  A 32 bit value does not really
-            give a strong enough guarantee that the value will not
-            appear by chance in the compressed datastream.  Worst-case
-            probability of this event, for a 900k block, is about
-            2.0e-3 for 32 bits, 1.0e-5 for 40 bits and 4.0e-8 for 48 bits.
-            For a compressed file of size 100Gb -- about 100000 blocks --
-            only a 48-bit marker will do.  NB: normal compression/
-            decompression do *not* rely on these statistical properties.
-            They are only important when trying to recover blocks from
-            damaged files.
-            --*/
+
             BsPutUChar(0x31);
             BsPutUChar(0x41);
             BsPutUChar(0x59);
@@ -531,13 +493,13 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             BsPutUChar(0x53);
             BsPutUChar(0x59);
 
-            /*-- Now the block's CRC, so it is in a known place. --*/
+
             unchecked
             {
                 BsPutint((int)blockCRC);
             }
 
-            /*-- Now a single bit indicating randomisation. --*/
+
             if (blockRandomised)
             {
                 BsW(1, 1);
@@ -548,19 +510,13 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 BsW(1, 0);
             }
 
-            /*-- Finally, block's contents proper. --*/
+
             MoveToFrontCodeAndSend();
         }
 
         private void EndCompression()
         {
-            /*--
-            Now another magic 48-bit number, 0x177245385090, to
-            indicate the end of the last block.  (sqrt(pi), if
-            you want to know.  I did want to use e, but it contains
-            too much repetition -- 27 18 28 18 28 46 -- for me
-            to feel statistically comfortable.  Call me paranoid.)
-            --*/
+
             BsPutUChar(0x17);
             BsPutUChar(0x72);
             BsPutUChar(0x45);
@@ -581,7 +537,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             while (bsLive > 0)
             {
                 int ch = (bsBuff >> 24);
-                baseStream.WriteByte((byte)ch); // write 8-bit
+                baseStream.WriteByte((byte)ch);
                 bsBuff <<= 8;
                 bsLive -= 8;
                 bytesOut++;
@@ -593,7 +549,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             while (bsLive >= 8)
             {
                 int ch = (bsBuff >> 24);
-                unchecked { baseStream.WriteByte((byte)ch); } // write 8-bit
+                unchecked { baseStream.WriteByte((byte)ch); }
                 bsBuff <<= 8;
                 bsLive -= 8;
                 ++bytesOut;
@@ -641,7 +597,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 }
             }
 
-            /*--- Decide how many coding tables to use ---*/
+
             if (nMTF <= 0)
             {
                 Panic();
@@ -668,7 +624,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 nGroups = 6;
             }
 
-            /*--- Generate an initial set of coding tables ---*/
+
             int nPart = nGroups;
             int remF = nMTF;
             gs = 0;
@@ -714,9 +670,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
             int[] fave = new int[BZip2Constants.GroupCount];
             short[] cost = new short[BZip2Constants.GroupCount];
-            /*---
-            Iterate up to N_ITERS times to improve the tables.
-            ---*/
+
             for (iter = 0; iter < BZip2Constants.NumberOfIterations; ++iter)
             {
                 for (int t = 0; t < nGroups; ++t)
@@ -737,7 +691,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 gs = 0;
                 while (true)
                 {
-                    /*--- Set group start & end marks. --*/
+
                     if (gs >= nMTF)
                     {
                         break;
@@ -748,10 +702,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                         ge = nMTF - 1;
                     }
 
-                    /*--
-                    Calculate the cost of this group as coded
-                    by each of the coding tables.
-                    --*/
+
                     for (int t = 0; t < nGroups; t++)
                     {
                         cost[t] = 0;
@@ -790,10 +741,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                         }
                     }
 
-                    /*--
-                    Find the coding table which is best for this group,
-                    and record its identity in the selector table.
-                    --*/
+
                     bc = 999999999;
                     bt = -1;
                     for (int t = 0; t < nGroups; ++t)
@@ -809,9 +757,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     selector[nSelectors] = (char)bt;
                     nSelectors++;
 
-                    /*--
-                    Increment the symbol frequencies for the selected table.
-                    --*/
+
                     for (int i = gs; i <= ge; ++i)
                     {
                         ++rfreq[bt][szptr[i]];
@@ -820,9 +766,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     gs = ge + 1;
                 }
 
-                /*--
-                Recompute the tables based on the accumulated frequencies.
-                --*/
+
                 for (int t = 0; t < nGroups; ++t)
                 {
                     HbMakeCodeLengths(len[t], rfreq[t], alphaSize, 20);
@@ -840,7 +784,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 Panic();
             }
 
-            /*--- Compute MTF values for the selectors. ---*/
+
             char[] pos = new char[BZip2Constants.GroupCount];
             char ll_i, tmp2, tmp;
 
@@ -872,7 +816,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 code[i] = new int[BZip2Constants.MaximumAlphaSize];
             }
 
-            /*--- Assign actual codes for the tables. --*/
+
             for (int t = 0; t < nGroups; t++)
             {
                 minLen = 32;
@@ -899,7 +843,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 HbAssignCodes(code[t], len[t], minLen, maxLen, alphaSize);
             }
 
-            /*--- Transmit the mapping table. ---*/
+
             bool[] inUse16 = new bool[16];
             for (int i = 0; i < 16; ++i)
             {
@@ -943,7 +887,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 }
             }
 
-            /*--- Now the selectors. ---*/
+
             BsW(3, nGroups);
             BsW(15, nSelectors);
             for (int i = 0; i < nSelectors; ++i)
@@ -955,7 +899,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 BsW(1, 0);
             }
 
-            /*--- Now the coding tables. ---*/
+
             for (int t = 0; t < nGroups; ++t)
             {
                 int curr = len[t][0];
@@ -965,18 +909,18 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     while (curr < len[t][i])
                     {
                         BsW(2, 2);
-                        curr++; /* 10 */
+                        curr++;
                     }
                     while (curr > len[t][i])
                     {
                         BsW(2, 3);
-                        curr--; /* 11 */
+                        curr--;
                     }
                     BsW(1, 0);
                 }
             }
 
-            /*--- And finally, the block data proper ---*/
+
             selCtr = 0;
             gs = 0;
             while (true)
@@ -1037,7 +981,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 i = lo + h;
                 while (true)
                 {
-                    /*-- copy 1 --*/
+
                     if (i > hi)
                         break;
                     v = zptr[i];
@@ -1052,7 +996,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     zptr[j] = v;
                     i++;
 
-                    /*-- copy 2 --*/
+
                     if (i > hi)
                     {
                         break;
@@ -1071,7 +1015,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     zptr[j] = v;
                     i++;
 
-                    /*-- copy 3 --*/
+
                     if (i > hi)
                     {
                         break;
@@ -1260,13 +1204,9 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             int c1, c2;
             int numQSorted;
 
-            /*--
-            In the various block-sized structures, live data runs
-            from 0 to last+NUM_OVERSHOOT_BYTES inclusive.  First,
-            set up the overshoot area for block.
-            --*/
 
-            //   if (verbosity >= 4) fprintf ( stderr, "        sort initialise ...\n" );
+
+
             for (i = 0; i < BZip2Constants.OvershootBytes; i++)
             {
                 block[last + i + 2] = block[(i % (last + 1)) + 1];
@@ -1280,10 +1220,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
             if (last < 4000)
             {
-                /*--
-                Use simpleSort(), since the full sorting mechanism
-                has quite a large constant overhead.
-                --*/
+
                 for (i = 0; i <= last; i++)
                 {
                     zptr[i] = i;
@@ -1331,11 +1268,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 ftab[j]--;
                 zptr[ftab[j]] = last;
 
-                /*--
-                Now ftab contains the first loc of every small bucket.
-                Calculate the running order, from smallest to largest
-                big bucket.
-                --*/
+
 
                 for (i = 0; i <= 255; i++)
                 {
@@ -1368,23 +1301,13 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                     }
                 } while (h != 1);
 
-                /*--
-                The main sorting loop.
-                --*/
+
                 for (i = 0; i <= 255; i++)
                 {
-                    /*--
-                    Process big buckets, starting with the least full.
-                    --*/
+
                     ss = runningOrder[i];
 
-                    /*--
-                    Complete the big bucket [ss] by quicksorting
-                    any unsorted small buckets [ss, j].  Hopefully
-                    previous pointer-scanning phases have already
-                    completed many of the small buckets [ss, j], so
-                    we don't have to sort them at all.
-                    --*/
+
                     for (j = 0; j <= 255; j++)
                     {
                         sb = (ss << 8) + j;
@@ -1405,14 +1328,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                         }
                     }
 
-                    /*--
-                    The ss big bucket is now done.  Record this fact,
-                    and update the quadrant descriptors.  Remember to
-                    update quadrants in the overshoot area too, if
-                    necessary.  The "if (i < 255)" test merely skips
-                    this updating for the last bucket processed, since
-                    updating for the last bucket is pointless.
-                    --*/
+
                     bigDone[ss] = true;
 
                     if (i < 255)
@@ -1443,10 +1359,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                         }
                     }
 
-                    /*--
-                    Now scan this big bucket so as to synthesise the
-                    sorted order for small buckets [t, ss] for all t != ss.
-                    --*/
+
                     for (j = 0; j <= 255; j++)
                     {
                         copy[j] = ftab[(j << 8) + ss] & CLEARMASK;
@@ -1493,7 +1406,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                 }
                 rNToGo--;
                 block[i + 1] ^= (byte)((rNToGo == 1) ? 1 : 0);
-                // handle 16 bit signed numbers
+
                 block[i + 1] &= 0xFF;
 
                 inUse[block[i + 1]] = true;
@@ -1686,21 +1599,12 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
             if (block == null || quadrant == null || zptr == null || ftab == null)
             {
-                //        int totalDraw = (n + 1 + NUM_OVERSHOOT_BYTES) + (n + NUM_OVERSHOOT_BYTES) + n + 65537;
-                //        compressOutOfMemory ( totalDraw, n );
+
+
             }
 
-            /*
-            The back end needs a place to store the MTF values
-            whilst it calculates the coding tables.  We could
-            put them in the zptr array.  However, these values
-            will fit in a short, so we overlay szptr at the
-            start of zptr, in the hope of reducing the number
-            of cache misses induced by the multiple traversals
-            of the MTF values when calculating coding tables.
-            Seems to improve compression speed by about 1%.
-            */
-            //    szptr = zptr;
+
+
 
             szptr = new short[2 * n];
         }
@@ -1827,10 +1731,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
         private static void HbMakeCodeLengths(char[] len, int[] freq, int alphaSize, int maxLen)
         {
-            /*--
-            Nodes and heap entries run from 1.  Entry 0
-            for both the heap and nodes is a sentinel.
-            --*/
+
             int nNodes, nHeap, n1, n2, j, k;
             bool tooLong;
 

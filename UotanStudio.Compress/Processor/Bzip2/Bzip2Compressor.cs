@@ -15,7 +15,7 @@ namespace UotanStudio.Compress.Processor.Bzip2;
 /// 以最大 900 kB 块设置写出；读取时支持独立流的串接。</para>
 /// </summary>
 /// <remarks>
-/// The vendored tree replaces the previous <c>SharpCompress</c> dependency for bzip2 so compression can run one
+/// The vendored tree is the bzip2 implementation, so compression can run one
 /// independent stream per 1 MiB chunk on the thread pool. Every chunk is a self-contained bzip2 stream appended in
 /// chunk order, which keeps the decode path unchanged: the reader already walks concatenated streams.
 /// <para>vendored 实现使压缩可以在线程池上按 1 MiB 块各写一个独立流。

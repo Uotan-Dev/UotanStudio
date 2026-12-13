@@ -10,16 +10,16 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Tools.UnisocProbe;
 
-// Standalone, read-only diagnostic and backup host for Unisoc (SPRD) BSL download devices.
-// This tool is deliberately outside the product solution; it never writes to the device.
+
+
 internal static class Program
 {
     private static readonly TimeSpan DefaultProbeBudget = TimeSpan.FromSeconds(10);
 
     private static async Task<int> Main(string[] args)
     {
-        // Unisoc handshake diagnostics use UsbTrace.LogErrorFormatted, which is always emitted. Keep the
-        // general USB/Comm verbose traces off so the arrival window is not spent formatting enumerations.
+        
+        
         UotanStudio.Comm.Diagnostics.CommTrace.Level = UotanStudio.Comm.Diagnostics.CommLogLevel.Error;
         UotanStudio.Comm.Diagnostics.UsbTrace.IsEnabled = false;
         try
@@ -135,13 +135,13 @@ internal static class Program
     }
 
 
-    // The official spd_dump auto-enables 921600 when FDL1 loads at 0x5500 (the iPlay40's address).
-    // BootROM CHECK_BAUD always stays at 115200; this only affects post-FDL1 transfers.
+    
+    
     private static int TransferBaudRate(string[] args)
         => HasFlag(args, "--high-speed") ? 921600 : 0;
 
 
-    // Restricts the run to an explicit partition allow-list; empty means "every resolved partition".
+    
     private static HashSet<string> OnlyPartitions(string[] args)
     {
         var values = GetOption(args, "--only", string.Empty);
@@ -203,8 +203,8 @@ internal static class Program
         var nvConfirmed = GetOption(args, "--nv", string.Empty)
             .Equals("include-with-confirm", StringComparison.OrdinalIgnoreCase);
         var explicitNv = GetOption(args, "--include-nv-names", string.Empty);
-        // No timeout by default: the watcher waits for the device indefinitely. Pass --timeout-ms only when
-        // a bounded wait is genuinely wanted.
+        
+        
         var budgetText = GetOption(args, "--timeout-ms", string.Empty);
         int? budget = null;
         if (!string.IsNullOrWhiteSpace(budgetText))
@@ -218,8 +218,8 @@ internal static class Program
         }
 
         Console.WriteLine("WATCH mode: edge-triggered on a NEW USB\\VID_1782&PID_4D00 COM port.");
-        // Validate the PAC's CRC and loaders BEFORE arming: the 4.5 GB check takes ~20 s, far too long to
-        // run inside the device's arrival window.
+        
+        
         Console.WriteLine("Validating PAC before arming the watcher...");
         var plan = UnisocFlashPlan.Load(pac, CancellationToken.None);
         plan.Dispose();
@@ -252,12 +252,12 @@ internal static class Program
         }
 
         Console.WriteLine("Building controller...");
-        // Build the controller BEFORE the device arrives: its constructor probes adb/HDC servers and
-        // takes seconds. Doing this at arrival time would consume the whole 2-second U2S window.
+        
+        
         using var controller = DeviceControllerFactory.CreateForDirectSerial();
 
-        // Baseline of currently-live SPRD ports. An already-connected BootROM answers CHECK_BAUD once,
-        // then stays enumerated but deaf; firing on a port in this baseline can only get silence.
+        
+        
         var previous = LiveUnisocPorts();
         if (previous.Count > 0)
         {
@@ -278,16 +278,16 @@ internal static class Program
             {
                 var port = appeared[0];
                 Console.WriteLine($"EDGE: SPRD port {port} just appeared; handshaking now.");
-                // Do NOT probe the port before the handshake: the BootROM answers CHECK_BAUD once, and a
-                // diagnostic open would consume the only answer before the session can read it. The session's
-                // own CHECK_BAUD is the single probe. Raw capture stays available as a standalone command.
-                // The BootROM answers CHECK_BAUD only once and only for ~2 s; roughly half of insertions
-                // miss that window. A failed attempt must NOT end the watcher: keep the baseline updated and
-                // wait for the next 0->1 edge (the user simply replugs).
+                
+                
+                
+                
+                
+                
                 try
                 {
-                    // The watch budget must not bound the backup: a full 64 GB read takes far longer. Hand the
-                    // work a fresh token so only Ctrl+C / the caller can stop a transfer in progress.
+                    
+                    
                     return await HandleArrivalAsync(controller, port, pac, outDir, doBackup, nvConfirmed, explicitNv,
                         CancellationToken.None, ExcludedPartitions(args), OnlyPartitions(args)).ConfigureAwait(false);
                 }
@@ -395,9 +395,9 @@ internal static class Program
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Console.WriteLine($"Triggering IMMEDIATE handshake on {com} inside the 2-second window.");
-        // Handshake uses only the caller's token: FDL uploads and a full backup legitimately run for minutes.
-        // Open the exact named COM port directly: no discovery walk, no PnP-path resolution.
-        // This is the only path fast enough for the ~2-second U2S window.
+        
+        
+        
         var lease = await controller.BringUpAsync(new UotanStudio.Comm.Devices.BringUp.DeviceBringUpSignal
         {
             ProtocolToken = "unisoc",
@@ -658,8 +658,8 @@ internal static class Program
     {
         excluded ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         only ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // Both callers (backup and watch --backup) rely on this: a validated, writable destination must exist
-        // before the manifest is opened, otherwise the whole FDL2 session is wasted on a path error.
+        
+        
         Directory.CreateDirectory(outDir);
         var session = RequireSession(lease);
         Console.WriteLine($"Stage: {session.Stage}");
@@ -688,10 +688,10 @@ internal static class Program
 
         var storage = session.OpenStorage();
         var allTargets = await new UnisocFlasher(session).ResolvePartitionsAsync(cancellationToken).ConfigureAwait(false);
-        // Back up small partitions first: a fault on one huge partition kills the FDL2 session, so the
-        // remaining small partitions must never sit behind it in the queue.
-        // fixnv-family reads are known to hang FDL2, and one faulted session fails everything after it, so
-        // they go last: the other partitions are already on disk before the risky read starts.
+        
+        
+        
+        
         var targets = allTargets
             .Where(t => only.Count == 0 || only.Contains(t.Name))
             .OrderBy(t => IsFixNvPartition(t.Name) ? 2 : 0)
@@ -729,9 +729,9 @@ internal static class Program
             }
             else
             {
-                // The device returned a native table (name + device-defined size value, no byte extent).
-                // Prefer the byte size declared by the PAC scheme; fall back to the vendor-style probe only when
-                // the package has no entry for this partition.
+                
+                
+                
                 offset = 0;
                 if (pacSizes.TryGetValue(target.Name, out var declared) && declared > 0)
                 {
@@ -752,13 +752,13 @@ internal static class Program
             }
 
             var destination = Path.Combine(outDir, Sanitize(target.Name) + ".img");
-            // Resume a partial temp from an interrupted run instead of restarting a 4 GB read from zero.
+            
             var existingTemp = Directory.EnumerateFiles(outDir, $".{Sanitize(target.Name)}.*.tmp")
                 .OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault();
             var temporary = existingTemp ?? Path.Combine(outDir, $".{Sanitize(target.Name)}.{Guid.NewGuid():N}.tmp");
             var alreadyRead = existingTemp is null ? 0 : new FileInfo(existingTemp).Length;
-            // Resume: a completed image with the exact declared size was already SHA-256 verified when
-            // written, so do not spend the fragile FDL2 session re-reading it.
+            
+            
             if (File.Exists(destination) && new FileInfo(destination).Length == length)
             {
                 Console.WriteLine($"SKIP {target.Name}: already backed up ({length} bytes).");
@@ -792,7 +792,7 @@ internal static class Program
                     var at = offset + alreadyRead;
                     while (remaining > 0)
                     {
-                        // A single BSL read session covers at most the 32-bit range; split large partitions.
+                        
                         var chunkLength = (int)Math.Min(remaining, 0x7FFF_F000L);
                         await using var tee = new DigestSink(output, digest);
                         var read = await storage.ReadPartitionAsync(target.Name, at, chunkLength,
@@ -816,7 +816,7 @@ internal static class Program
             }
             catch (Exception error)
             {
-                // Keep any partial temp so a later run resumes instead of re-reading gigabytes from zero.
+                
                 var kept = File.Exists(temporary) ? new FileInfo(temporary).Length : 0;
                 await manifest.WriteLineAsync($"{target.Name}	{kept}	-	failed:{error.GetType().Name}:{Escape(error.Message)}")
                     .ConfigureAwait(false);
@@ -836,8 +836,8 @@ internal static class Program
             throw new ArgumentException("--com is required.");
         }
 
-        // No background USB monitor: an incremental WinUSB probe on the same node disturbs the download
-        // gadget. Open the named port directly instead, which also avoids a slow inventory walk.
+        
+        
         var controller = DeviceControllerFactory.CreateForDirectSerial();
         var lease = await controller.BringUpAsync(new UotanStudio.Comm.Devices.BringUp.DeviceBringUpSignal
         {
@@ -890,9 +890,9 @@ internal static class Program
         }
         }
 
-        // The reference notes require an explicit disable_transcode at the start of every new FDL2
-        // session: transcode state survives process exits, and reading binary partitions while the host
-        // still escapes 0x7E causes "unexpected escaped byte" / malformed-frame faults.
+        
+        
+        
         Console.WriteLine("Disabling transcode before partition reads...");
         await session.DisableTranscodeAsync(cancellationToken).ConfigureAwait(false);
         Console.WriteLine("Transcode disabled.");
@@ -922,7 +922,7 @@ internal static class Program
 
 
 
-    // Reports cumulative bytes with live speed and ETA at a bounded cadence, so a long read has visible progress.
+    
 
     private sealed class OffsetProgress(long baseOffset, IProgress<long> inner) : IProgress<long>
     {
@@ -956,8 +956,8 @@ internal static class Program
         }
     }
 
-    // Wraps the destination stream to feed a running SHA-256 without reopening (which would lock the file).
-    // Disposal deliberately leaves the wrapped stream open so the caller can continue chunked writes.
+    
+    
     private sealed class DigestSink(Stream target, UotanStudio.Hash.Digests.DigestAccumulator digest) : Stream
     {
         public override bool CanRead => false;
@@ -984,7 +984,7 @@ internal static class Program
 
         protected override void Dispose(bool disposing)
         {
-            // Do not dispose the wrapped target: chunked writes reuse it across sink instances.
+            
             base.Dispose(disposing);
         }
     }
@@ -1008,7 +1008,7 @@ internal static class Program
         }
         catch
         {
-            // Best-effort cleanup; the manifest records the failure.
+            
         }
     }
 }

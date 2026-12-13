@@ -115,7 +115,7 @@ var written = AssetStore.Extract(AssetCatalog.Mirroring, staging);
 
 `AssetSyncService` 把远程资源仓库的目录与帧同步到调用方目录。它不会被 `AssetCatalog`/`AssetStore` 隐式调用；只有构造服务并调用 `FetchCatalogAsync`/`SynchronizeAsync` 才会联网。资源仓库里的帧是**逐文件**的（`frames/<bundle>/<path>.zst`），程序集内嵌的是**逐包**帧；两者布局不同，运行期同步只取逐文件帧，不生成内嵌包帧。
 
-`delivery` bundle 只走这条在线路径：程序集不内嵌 `update-binary-arm64`，`AssetCatalog` 也不再暴露 delivery 包，消费方按 `SynchronizeAsync(targetDirectory, ["delivery"], ct)` 同步后自行落盘。
+`delivery` bundle 只走这条在线路径：程序集不内嵌 `update-binary-arm64`，`AssetCatalog` 不暴露 delivery 包，消费方按 `SynchronizeAsync(targetDirectory, ["delivery"], ct)` 同步后自行落盘。
 
 ### 目录契约
 

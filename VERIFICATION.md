@@ -128,7 +128,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - 全量 Debug 构建：0 警告 / 0 错误。
 - WindowsImage 定向测试：79/79 通过 / 0 失败 / 0 跳过；UI 目录树服务层 9/9 通过。
 - 完整解决方案测试 `dotnet test --solution UotanStudio.slnx --no-restore -c Debug`：8,093 passed / 0 failed / 0 skipped；COMM/USB Error 日志来自脚本化诊断场景。
-- 结构门 `UotanStudio.Tests.Architecture`：6/6 通过；资源定向测试 `UotanStudio.Tests.Assets`：96/96 通过。源码扫描类架构门已移除。
+- 结构门 `UotanStudio.Tests.Architecture`：6/6 通过；资源定向测试 `UotanStudio.Tests.Assets`：96/96 通过。
 - LZMS 回归：3/3 xUnit 用例通过；napbat/lzms 固定 cabinet.dll 向量验证 repeat、text、zeros、x86 filter 和 far-match，6 个 SHA-256 一致。
 - `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes`：零退出码。
 - NativeAOT `win-x64` self-contained publish：本机本次未完成，MSVC 链接器报 `LNK1181: 无法打开输入文件“advapi32.lib”`，且沙箱拦截 `reg.exe`；输出中的 trim/AOT 警告来自第三方依赖。该失败属于本机工具链/沙箱边界，不能写成发布通过。
@@ -139,11 +139,11 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 ### 未验证边界
 
-- 未实现许可兼容的 LZMS 编码器；LGPL wimlib 与 LGPL-3.0 CompressionWorkbench 不在依赖内，napbat/lzms 只提供解码。
+- 未实现许可兼容的 LZMS 编码器；LGPL wimlib 不在依赖内，napbat/lzms 只提供解码。
 - 编码侧与 `cabinet.dll` 固定向量、真实 ESD、真实 BCD hive 的二进制互操作未验证；ESD solid chunk 显式不支持。
 - Authenticode 签名链、CBS registry database 完整语义、BCD 全 schema 未实现或未验证。
 - 压缩 WIM 输出、分片 WIM、solid 资源 repack 均 fail-loud。
 - NTFS/ESP 目录树 Workspace Tool 有服务层单测，未做人工 GUI 点击验收；真实物理 NTFS 设备写入未执行，macOS 主机无 .NET runtime。
 - HAP 签名与 AGC 编排未经真实账号流量验证。
 - 在线 GitHub Actions 运行与 musl/cross 容器内的 prepare 步骤未在本机复现。
-- `linux-x64` 与 osx-* NativeAOT 跨 OS 发布在 Windows 宿主不支持；仓库内 GKI 文件系统验收环境已移除，内核语义验证须在仓库外另行搭建；真实物理设备写入未执行。
+- `linux-x64` 与 osx-* NativeAOT 跨 OS 发布在 Windows 宿主不支持；GKI 文件系统内核语义验证在仓库外另行搭建；真实物理设备写入未执行。

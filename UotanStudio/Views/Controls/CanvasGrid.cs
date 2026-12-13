@@ -131,8 +131,8 @@ internal sealed class CanvasGrid : Control
             return;
         }
 
-        // The editor scales this control by the zoom factor, so check the on-screen spacing before drawing.
-        // 编辑器会按缩放比例缩放本控件，因此先检查屏幕上的线间距。
+
+
         if (spacing * zoom < 2)
         {
             return;
@@ -158,8 +158,8 @@ internal sealed class CanvasGrid : Control
             offsetY = 0;
         }
 
-        // Convert the screen-pixel thickness back to canvas units so the editor's zoom keeps lines one pixel wide.
-        // 把屏幕像素粗细换算回画布单位，使编辑器缩放后线条仍是 1 像素宽。
+
+
         var pen = new Pen(brush, Math.Max(LineThickness, 0.5) / zoom);
 
         var firstIndexX = (long)Math.Floor(-offsetX / spacing);

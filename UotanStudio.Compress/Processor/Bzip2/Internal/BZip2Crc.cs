@@ -44,7 +44,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         #region Instance Fields
 
         private const uint crcInit = 0xFFFFFFFF;
-        //const uint crcXor = 0x00000000;
+
 
         private static readonly uint[] crcTable = CrcUtilities.GenerateSlicingLookupTable(0x04C11DB7, isReversed: false);
 
@@ -79,10 +79,10 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
         {
             get
             {
-                // Technically, the output should be:
-                //return (long)(~checkValue ^ crcXor);
-                // but x ^ 0 = x, so there is no point in adding
-                // the XOR operation
+
+
+
+
                 return (long)(~checkValue);
             }
         }

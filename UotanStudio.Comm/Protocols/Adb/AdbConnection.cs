@@ -1300,12 +1300,11 @@ internal sealed class AdbConnection : IDisposable
     /// </summary>
     /// <remarks>
     /// A USB bulk pipe has no message boundary of its own, so a device reboot, an endpoint reset, or a second reader on
-    /// the same interface can leave the next read starting inside a payload. Every such event used to reach
-    /// <see cref="ProbeForeignStreamAsync"/> and fault the whole session, which tears the transport down and re-enumerates
-    /// the device; resuming on the next header costs one frame of the affected stream instead.
+    /// the same interface can leave the next read starting inside a payload. Routing such an event to
+    /// <see cref="ProbeForeignStreamAsync"/> faults the whole session and tears the transport down; resuming on the next
+    /// header costs one frame of the affected stream instead.
     /// <para>USB 批量管道本身没有消息边界，因此设备重启、端点复位或同一接口上的第二个读取者都会让下一次读取从某个负载中间开始。
-    /// 这类事件此前一律进入 <see cref="ProbeForeignStreamAsync"/> 并让整条会话失败，进而拆除传输并重新枚举设备；
-    /// 改为从下一个帧头继续，只损失受影响流的一帧。</para>
+    /// 把这类事件交给 <see cref="ProbeForeignStreamAsync"/> 会让整条会话失败并拆除传输；从下一个帧头继续只损失受影响流的一帧。</para>
     /// </remarks>
     /// <param name="detail">What the rejected framing looked like, for the trace. <para>被拒帧的描述，用于日志。</para></param>
     /// <param name="cancellationToken">Stops the scan when the connection shuts down. <para>连接关停时停止扫描。</para></param>

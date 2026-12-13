@@ -40,6 +40,7 @@ public sealed class ExecutableCorruptedException : ExecutableException
 {
     /// <summary>
     /// Initializes a new instance of the ExecutableCorruptedException class with a specified error message.
+    /// <para>使用给定的错误消息初始化 ExecutableCorruptedException。</para>
     /// </summary>
     /// <param name="message">Error message describing the failure.</param>
     public ExecutableCorruptedException(string message)
@@ -49,6 +50,7 @@ public sealed class ExecutableCorruptedException : ExecutableException
 
     /// <summary>
     /// Initializes a new instance of the ExecutableCorruptedException class with a specified error message and a reference to the inner exception that is the cause of this exception.
+    /// <para>使用给定的错误消息与内部异常初始化 ExecutableCorruptedException。</para>
     /// </summary>
     /// <param name="message">Error message describing the failure.</param>
     /// <param name="innerException">The exception that caused this failure.</param>
@@ -66,6 +68,7 @@ public sealed class ExecutableUnsupportedFeatureException : ExecutableException
 {
     /// <summary>
     /// Initializes a new instance of the ExecutableUnsupportedFeatureException class with a specified error message.
+    /// <para>使用给定的错误消息初始化 ExecutableUnsupportedFeatureException。</para>
     /// </summary>
     /// <param name="message">Error message describing the failure.</param>
     public ExecutableUnsupportedFeatureException(string message)
@@ -75,6 +78,7 @@ public sealed class ExecutableUnsupportedFeatureException : ExecutableException
 
     /// <summary>
     /// Initializes a new instance of the ExecutableUnsupportedFeatureException class with a specified error message and a reference to the inner exception that is the cause of this exception.
+    /// <para>使用给定的错误消息与内部异常初始化 ExecutableUnsupportedFeatureException。</para>
     /// </summary>
     /// <param name="message">Error message describing the failure.</param>
     /// <param name="innerException">The exception that caused this failure.</param>

@@ -7,7 +7,7 @@
 - Do not invoke DISM, CBS services, wimlib, cabinet.dll, Windows APIs, P/Invoke, or external binaries.
 - Keep third-party types behind UotanStudio-owned adapters.
 - LZMS decoder sources use the Apache-2.0/MIT napbat/lzms reference. Keep both license files and attribution.
-- Do not copy LGPL wimlib or LGPL CompressionWorkbench code.
+- Do not copy LGPL wimlib code.
 - LZMS compression must be an independent managed implementation unless a compatible license is verified.
 
 ## Safety

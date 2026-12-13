@@ -137,7 +137,7 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
                 WriteOutput("Path", Path.GetFullPath(Text("Output Path")));
                 break;
             case "Binary.Search":
-                // "Search" and "Find" both select the read-only lookup; only "Replace" stages the rewritten content.
+
                 var binaryIsReplace = string.Equals(Text("Operation").Trim(), PatchCommonPorts.ReplaceOperation,
                     StringComparison.OrdinalIgnoreCase);
                 var binaryOffsets = binaryIsReplace

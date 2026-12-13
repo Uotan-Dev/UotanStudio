@@ -144,7 +144,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <param name="SystemVersion">System or Android release version. <para>系统或 Android 发行版本。</para></param>
     /// <param name="SdkVersion">SDK level. <para>SDK 级别。</para></param>
     /// <param name="CodeName">Build code name. <para>编译代号。</para></param>
-    /// <param name="CpuAbi">CPU ABI. <para>CPU ABI。</para></param>
+    /// <param name="CpuAbi">CPU ABI. <para>CPU ABI 标识。</para></param>
     /// <param name="CpuCode">CPU part name. <para>CPU 型号。</para></param>
     /// <param name="Kernel">Kernel version. <para>内核版本。</para></param>
     /// <param name="Resolution">Screen resolution. <para>屏幕分辨率。</para></param>
@@ -1529,7 +1529,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
     /// <summary>
     /// CPU ABI (ro.product.cpu.abi).
-    /// <para>CPU ABI（ro.product.cpu.abi）。</para>
+    /// <para>CPU ABI 标识（ro.product.cpu.abi）。</para>
     /// </summary>
     public string CpuAbi { get; set => SetProperty(ref field, value); } = string.Empty;
 

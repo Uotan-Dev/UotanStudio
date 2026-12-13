@@ -18,7 +18,7 @@
 
 - `CommKit` 静态构造把 `UsbAccessPolicy` 配到 `DebugBridgeSessionOpener.RequireDirectUsb`。策略未配置时，debug 接口（class `0xff`、protocol `1`、subclass `0x42`/`0x50`）必须 fail-closed，不得先开句柄再检查。
 - `UsbApiKind.Auto` 与 `UsbApiKind.Native` 都解析为平台原生后端（Windows WinUSB、Linux usbfs、macOS IOKit）。原生 USB 会话按精确设备/接口路径打开，Linux 在打开后额外核对物理端口链；接口申请失败要立即释放本会话已申请的资源。
-- 每设备 `DeviceCommandDispatcher` 是 FIFO、严格串行，且它就在真实命令路径上：`DeviceController.Commands`（`IDeviceCommandPort`）全部经 `borrow.Lease.Commands.EnqueueAsync(name, work, ct)` 入队，因此同一已稳定设备的两条并发提交按提交顺序逐条执行，不再由裸 `Task.Run` 直接打协议会话。取消只影响该次提交；一条命令失败或抛异常不会卡住排在它后面的队列。结果与异常通过提交的 `Task` 返回。流式工作（logcat、shell streaming、投屏）不得走命令池。`DeviceLease` 按命令池 → 会话 → 传输 → 端点占用的顺序释放且只释放一次。
+- 每设备 `DeviceCommandDispatcher` 是 FIFO、严格串行，且它就在真实命令路径上：`DeviceController.Commands`（`IDeviceCommandPort`）全部经 `borrow.Lease.Commands.EnqueueAsync(name, work, ct)` 入队，因此同一已稳定设备的两条并发提交按提交顺序逐条执行，不以裸 `Task.Run` 打协议会话。取消只影响该次提交；一条命令失败或抛异常不会卡住排在它后面的队列。结果与异常通过提交的 `Task` 返回。流式工作（logcat、shell streaming、投屏）不得走命令池。`DeviceLease` 按命令池 → 会话 → 传输 → 端点占用的顺序释放且只释放一次。
 - 取消只影响该次提交；Dispose 取消队列并等待正在执行的命令真正结束。取消原生传输时不得提前复用缓冲区。
 - Sahara 首包一次读取不超过 64 字节的前缀；传输读取宽度使用 `PacketBurstBufferBytes`=1 KiB，`EdlProbeTransport` 同样读取 1 KiB，避免窄请求触发 URB overflow。多读字节进入待分类缓冲。链路静默只表示 HELLO 已被消费或目标正在运行 Firehose。`SaharaProtocol.LinkReportsSahara` 为真时跳过 Firehose NOP 探测并直接写 `RESET_STATE_MACHINE`，不得向 bootrom 发送 Firehose XML；预算耗尽按 `ReadPortTimeout` 上报。
 - Comm 不启动或调用 adb/hdc 可执行文件；server 存活只做 TCP 探测。HDC 关闭优先走 `HdcServerClient.KillAsync` 的 host-channel `kill`；仅当 greeting 未宣告 `CMD_SERVER_KILL` 时，允许读取 pid 文件并在校验进程名与可执行路径后终止该单个进程。

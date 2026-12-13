@@ -13,7 +13,7 @@ license: MIT
 
 本 skill 定义随程序集分发二进制负载的流程：负载 → 包内条目 → 帧 → 两个清单 → `AssetCatalog`/`AssetStore`。资源统一由 `UotanStudio.Assets` 管理，四个帧与两个清单全部随版本库保存，构建期不联网、不重打包。
 
-**一个资源包 = 一个 zstd 帧**：帧解出的内容是存储式 ZIP（条目一律不压缩，保留逐条目 CRC 与中央目录），整个 ZIP 再包进一个 zstd 帧（level 22、windowLog 23）。编解码在 `UotanStudio.Compress.Packs.AssetPack`。仓库内不再保留构建期资源打包工具，CI 也不检出资源仓库。
+**一个资源包 = 一个 zstd 帧**：帧解出的内容是存储式 ZIP（条目一律不压缩，保留逐条目 CRC 与中央目录），整个 ZIP 再包进一个 zstd 帧（level 22、windowLog 23）。编解码在 `UotanStudio.Compress.Packs.AssetPack`。仓库内不保留构建期资源打包工具，CI 也不检出资源仓库。
 
 ## 何时使用
 
@@ -79,4 +79,4 @@ dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 - 运行时找不到资源：csproj 漏了该帧的 `EmbeddedResource`，或 `LogicalName` 没有写成 `assets/<bundle>.zst` 的完整字面量。
 - `InvalidOperationException`（bundle 未随包）：csproj 没有内嵌该包，或清单里没有该 bundle 的行。
 - 清单差异出现整批重排：`origin` 或 `path` 变了；排序是序数的，按字节比较重排，不要手改回去。
-- 构建不再需要 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或 `obj/embedded-assets` 缓存；若仍看到这些提示，说明有旧文档或旧脚本残留。
+- 构建不需要 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或 `obj/embedded-assets` 缓存；这些提示表示旧文档或旧脚本残留。

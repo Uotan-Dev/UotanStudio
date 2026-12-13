@@ -5,15 +5,15 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Consolidated device read node. One type key covers the property, partition-table, partition-image and remote-file
-/// reads that used to be separate nodes, and the execution path delegates to the original node that owned the selected
-/// target so the behaviour, status codes and log lines stay unchanged.
-/// <para>收敛的设备读取节点。一个类型键覆盖过去分开的属性、分区表、分区镜像与远端文件读取，执行路径委托给原本拥有所选目标的节点，
+/// reads, and the execution path delegates to the node that owns the selected target so the behaviour, status codes
+/// and log lines stay unchanged.
+/// <para>收敛的设备读取节点。一个类型键覆盖属性、分区表、分区镜像与远端文件读取，执行路径委托给拥有所选目标的节点，
 /// 因此行为、状态码与日志文本保持不变。</para>
 /// </summary>
 /// <remarks>
-/// The partition target dispatches on the connected device protocol (EDL, Rockchip loader or Fastboot), which is how a
-/// workflow reached the same operation before the merge.
-/// <para>分区目标按已连接设备的协议（EDL、瑞芯微 loader 或 Fastboot）分派，与合并前工作流抵达同一操作的方式一致。</para>
+/// The partition target dispatches on the connected device protocol (EDL, Rockchip loader or Fastboot), so the
+/// workflow reaches the same operation through one type key.
+/// <para>分区目标按已连接设备的协议（EDL、瑞芯微 loader 或 Fastboot）分派，工作流经同一类型键抵达该操作。</para>
 /// </remarks>
 public sealed class DeviceReadNodeViewModel : ConsolidatedDeviceNodeViewModel
 {

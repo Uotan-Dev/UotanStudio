@@ -2,7 +2,8 @@ using System.Collections.Frozen;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary>Validation shared by preview, script generation, and file publication.</summary>
+/// <summary>Validation shared by preview, script generation, and file publication.
+/// <para>预览、脚本生成与文件发布共用的校验。</para></summary>
 public static class DeliveryValidation
 {
     /// <summary>Windows reserved device names, frozen with an OrdinalIgnoreCase comparer so repeated validation
