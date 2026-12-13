@@ -395,6 +395,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Sunxi => DeviceSessionKind.Sunxi,
         DeviceProtocolKind.Unisoc => DeviceSessionKind.Unisoc,
         DeviceProtocolKind.Tegra => DeviceSessionKind.Tegra,
+        DeviceProtocolKind.Amlogic => DeviceSessionKind.Amlogic,
         _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unknown device protocol.")
     };
 
@@ -444,6 +445,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Unisoc => "unisoc",
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Ftdi => "ftdi",
+        DeviceProtocolKind.Amlogic => "amlogic",
         _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unexpected protocol kind.")
     };
 

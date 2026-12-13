@@ -74,6 +74,9 @@ internal enum ImageFormatKind
     /// <summary>OTA payload identified by the CrAU magic.<para>以 CrAU 魔数识别的 OTA payload。</para></summary>
     Payload,
 
+    /// <summary>AMLogic ampack USB burning image.<para>AMLogic ampack USB 烧录镜像。</para></summary>
+    Amlogic,
+
     /// <summary>CPIO archive.<para>CPIO 归档。</para></summary>
     Cpio,
 
@@ -217,6 +220,8 @@ internal sealed class ImageInputService
             return ImageFormatKind.UpdateBin;
         if (registered is not null && registered.FormatName == CoolpadCpbFormatName)
             return ImageFormatKind.Cpb;
+        if (registered is not null && registered.FormatName == AmlogicFormatName)
+            return ImageFormatKind.Amlogic;
         var extension = Path.GetExtension(filePath).ToLowerInvariant();
         switch (extension)
         {
@@ -330,6 +335,7 @@ internal sealed class ImageInputService
         ImageFormatKind.Cpio => "cpio",
         ImageFormatKind.Oppo => "oppo",
         ImageFormatKind.Cpb => "cpb",
+        ImageFormatKind.Amlogic => "ampack",
         ImageFormatKind.Ext4 => "ext4",
         ImageFormatKind.Erofs => "erofs",
         ImageFormatKind.F2fs => "f2fs",
@@ -373,6 +379,7 @@ internal sealed class ImageInputService
         "cpio" => ImageFormatKind.Cpio,
         "oppo" => ImageFormatKind.Oppo,
         "cpb" => ImageFormatKind.Cpb,
+        "ampack" => ImageFormatKind.Amlogic,
         "ext4" => ImageFormatKind.Ext4,
         "erofs" => ImageFormatKind.Erofs,
         "f2fs" => ImageFormatKind.F2fs,
@@ -408,6 +415,11 @@ internal sealed class ImageInputService
     /// <para>酷派 CPB 处理器发布的格式名。</para>
     /// </summary>
     private const string CoolpadCpbFormatName = "Coolpad CPB Package";
+
+    /// <summary>Format name published by the AMLogic ampack handler.
+    /// <para>AMLogic ampack 处理器发布的格式名。</para>
+    /// </summary>
+    private const string AmlogicFormatName = "AMLogic ampack";
 
     /// <summary>
     /// Runs the registered format detector once, registering the built-in handlers first.
@@ -453,9 +465,10 @@ internal sealed class ImageInputService
 
     /// <summary>
     /// Decides whether an image is accepted by the unpack-mode image list: a recognizable format that either
-    /// carries a filesystem, belongs to the boot family, or is a HarmonyOS update.bin / Coolpad container.
+    /// carries a filesystem, belongs to the boot family, or is a HarmonyOS update.bin, Coolpad or AMLogic
+    /// ampack container.
     /// <para>判断镜像是否可进入解包模式镜像列表：格式可识别，且携带文件系统、属于 boot 系列，
-    /// 或为 HarmonyOS update.bin / 酷派容器。</para>
+    /// 或为 HarmonyOS update.bin、酷派或 AMLogic ampack 容器。</para>
     /// </summary>
     /// <param name="path">Absolute path of the image to classify. <para>待分类镜像的绝对路径。</para></param>
     /// <param name="format">Already-probed format identity. <para>已探测出的格式标识。</para></param>
@@ -464,7 +477,7 @@ internal sealed class ImageInputService
         && (format is ImageFormatKind.WindowsIso or ImageFormatKind.WindowsWim or ImageFormatKind.WindowsEsd
             || ContainsFileSystem(path)
             || IsBootFamilyFormat(format)
-            || format is ImageFormatKind.UpdateBin or ImageFormatKind.Cpb);
+            || format is ImageFormatKind.UpdateBin or ImageFormatKind.Cpb or ImageFormatKind.Amlogic);
 
     /// <summary>
     /// Decides whether an established label string names a boot-family format after it is parsed back

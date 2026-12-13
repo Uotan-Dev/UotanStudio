@@ -72,6 +72,7 @@ public sealed partial class DeviceMonitorService
         "sunxi" => DeviceSessionKind.Sunxi,
         "unisoc" => DeviceSessionKind.Unisoc,
         "tegra" => DeviceSessionKind.Tegra,
+        "amlogic" => DeviceSessionKind.Amlogic,
         _ => throw new NotSupportedException("The endpoint protocol '" + (token ?? "null") + "' has no session kind.")
     };
 

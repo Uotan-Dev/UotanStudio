@@ -304,6 +304,7 @@ public sealed partial class DeviceMonitorService
                     DeviceProtocolKind.Sunxi => "sunxi",
                     DeviceProtocolKind.Unisoc => "connected",
                     DeviceProtocolKind.Ftdi => "bridge",
+                    DeviceProtocolKind.Amlogic => "connected",
                     _ => string.Empty,
                 },
                 VendorId = info.VendorId,
@@ -488,6 +489,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Diagnostic => "diag",
         DeviceProtocolKind.Ftdi => "ftdi",
+        DeviceProtocolKind.Amlogic => "amlogic",
         _ => string.Empty
     };
 
@@ -509,6 +511,7 @@ public sealed partial class DeviceMonitorService
         "tegra" => DeviceProtocolKind.Tegra,
         "diag" => DeviceProtocolKind.Diagnostic,
         "ftdi" => DeviceProtocolKind.Ftdi,
+        "amlogic" => DeviceProtocolKind.Amlogic,
         _ => null
     };
 
@@ -747,6 +750,7 @@ public sealed partial class DeviceMonitorService
             "unisoc" => DeviceProtocolKind.Unisoc,
             "tegra" => DeviceProtocolKind.Tegra,
             "ftdi" => DeviceProtocolKind.Ftdi,
+            "amlogic" => DeviceProtocolKind.Amlogic,
             _ => null
         };
 

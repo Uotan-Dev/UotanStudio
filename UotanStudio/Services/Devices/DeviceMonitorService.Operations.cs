@@ -565,6 +565,19 @@ public sealed partial class DeviceMonitorService
             return true;
         }
 
+        if (device.Protocol == DeviceProtocolKind.Amlogic)
+        {
+            // The burning protocol only leaves its stage by booting the installed system; every other destination
+            // would silently restart the device into the same stage, so those requests report "not handled".
+            if (mode != "system")
+            {
+                return false;
+            }
+
+            await RebootAmlogicAsync(device, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
         if (device.Protocol == DeviceProtocolKind.Edl)
         {
             var acknowledged = await RebootEdlAsync(device, mode, cancellationToken).ConfigureAwait(false);

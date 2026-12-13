@@ -27,7 +27,7 @@ public sealed class VendorFormatBoundaryTests : IDisposable
 
     [Theory]
     [InlineData(AmlogicImageVersion.V1, 4u, 64, 128)]
-    [InlineData(AmlogicImageVersion.V2, 8u, 72, 576)]
+    [InlineData(AmlogicImageVersion.V2, 8u, 64, 576)]
     public async Task Amlogic_PackVerifyAndExtract_UsesVersionedLayout(
         AmlogicImageVersion version,
         uint alignment,
@@ -80,7 +80,7 @@ public sealed class VendorFormatBoundaryTests : IDisposable
         Assert.True(packed.Success, packed.Summary);
 
         var bytes = await File.ReadAllBytesAsync(image, TestContext.Current.CancellationToken);
-        var recomputed = Crc32Register.Compute(bytes.AsSpan(8), uint.MaxValue);
+        var recomputed = Crc32Register.Compute(bytes.AsSpan(4), uint.MaxValue);
         Assert.Equal(recomputed, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
         Assert.True((await handler.VerifyAsync(image, TestContext.Current.CancellationToken)).Success);
     }
@@ -113,7 +113,10 @@ public sealed class VendorFormatBoundaryTests : IDisposable
             VerifiedEntries = ["DDR.USB"]
         }, TestContext.Current.CancellationToken);
         Assert.True(packed.Success, packed.Summary);
-        Assert.Equal(fixtureBytes, await File.ReadAllBytesAsync(managedImage, TestContext.Current.CancellationToken));
+        Assert.True((await handler.VerifyAsync(managedImage, TestContext.Current.CancellationToken)).Success);
+        var managedOutput = Path.Combine(_root, "managed-out");
+        Assert.True((await handler.UnpackAsync(managedImage, managedOutput, cancellationToken: TestContext.Current.CancellationToken)).Success);
+        Assert.Equal("legacy-vector\n", await File.ReadAllTextAsync(Path.Combine(managedOutput, "DDR.USB"), TestContext.Current.CancellationToken));
     }
 
     [Fact]

@@ -188,6 +188,9 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CanBackupRestore));
         OnPropertyChanged(nameof(CanScreenMirror));
         OnPropertyChanged(nameof(CanOpenDeviceFiles));
+        OnPropertyChanged(nameof(CanRunAmlogicActions));
+        OnPropertyChanged(nameof(CanReadAmlogicStatus));
+        OnPropertyChanged(nameof(CanRebootAmlogic));
         OnPropertyChanged(nameof(CanManageSelectedConnection));
         ConnectCommand.NotifyCanExecuteChanged();
         DisconnectCommand.NotifyCanExecuteChanged();
@@ -199,6 +202,8 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         RestorePartitionCommand.NotifyCanExecuteChanged();
         ScreenMirrorCommand.NotifyCanExecuteChanged();
         OpenDeviceFilesCommand.NotifyCanExecuteChanged();
+        ReadAmlogicStatusCommand.NotifyCanExecuteChanged();
+        RebootAmlogicCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>

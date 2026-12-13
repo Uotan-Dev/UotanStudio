@@ -4,8 +4,10 @@ using System.Text;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 
@@ -124,6 +126,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
 
         StatusText = Localized(IsTopologySupported ? "UsbTree_Ready" : "UsbTree_NoBackend");
         LanguageService.Instance.LanguageChanged += OnLanguageChanged;
+        WeakReferenceMessenger.Default.Register<AmlogicStatusMessage>(this, OnAmlogicStatus);
         if (_monitorsDevices)
         {
             App.DeviceMonitor.DevicesChanged += OnDevicesChanged;
@@ -287,6 +290,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
 
         _disposed = true;
         LanguageService.Instance.LanguageChanged -= OnLanguageChanged;
+        WeakReferenceMessenger.Default.Unregister<AmlogicStatusMessage>(this);
         if (_monitorsDevices)
         {
             App.DeviceMonitor.DevicesChanged -= OnDevicesChanged;
@@ -335,6 +339,62 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     }
 
     private void OnDevicesChanged(object? sender, EventArgs e) => NotifyDeviceChanged();
+
+    /// <summary>
+    /// Decorates the Amlogic node a device surface just read with the reported stage, version tuple and chip id. The
+    /// tree shows what was already read instead of opening the exclusive burning pipe itself, so a device that another
+    /// window is working with is never disturbed from here.
+    /// <para>用设备界面刚读取到的阶段、版本元组与芯片 ID 装饰对应的 Amlogic 节点。树显示已经读取过的事实，
+    /// 而不是自己打开独占烧录管道，因此其它窗口正在使用的设备不会因此被打扰。</para>
+    /// </summary>
+    /// <param name="recipient">The view model receiving the message. <para>接收该消息的视图模型。</para></param>
+    /// <param name="message">The status one endpoint answered. <para>某个端点应答的状态。</para></param>
+    private void OnAmlogicStatus(object recipient, AmlogicStatusMessage message)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                ApplyAmlogicStatus(Roots, message);
+            }
+        });
+    }
+
+    private static void ApplyAmlogicStatus(IReadOnlyList<UsbTreeNodeViewModel> nodes, AmlogicStatusMessage message)
+    {
+        foreach (var node in nodes)
+        {
+            if (MatchesAmlogicEndpoint(node, message))
+            {
+                node.SetAmlogicStatus(message.Describe());
+            }
+
+            ApplyAmlogicStatus(node.Children, message);
+        }
+    }
+
+    private static bool MatchesAmlogicEndpoint(UsbTreeNodeViewModel node, AmlogicStatusMessage message)
+    {
+        if (!node.HasAmlogicProtocol)
+        {
+            return false;
+        }
+
+        if (message.Serial is { Length: > 0 } serial &&
+            string.Equals(node.SerialText, serial, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // A node without a descriptor serial is matched by its VID:PID, which is the only identity both sides share.
+        return message.UsbIds is { Length: > 0 } ids &&
+            string.Equals(node.IdentityText, ids, StringComparison.OrdinalIgnoreCase);
+    }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
@@ -459,9 +519,15 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// The criterion the "filter mode" switch applies: the backend recognized a protocol on the node.
-    /// <para>「过滤显示」开关所用的判定：后端在该节点上识别出了协议。</para>
+    /// The criterion the "filter mode" switch applies: the backend recognized a protocol on the node. The test is
+    /// token-agnostic, so every protocol the backend classifies is admitted — including the Amlogic worldcup or
+    /// boot ROM endpoint — without a second host-side protocol list to keep in sync with the backend.
+    /// <para>「过滤显示」开关所用的判定：后端在该节点上识别出了协议。该判定与具体协议无关，因此后端分类出的每种协议
+    /// （含 Amlogic worldcup 或 boot ROM 端点）都会被纳入，宿主侧无需再维护第二份与后端同步的协议清单。</para>
     /// </summary>
+    /// <param name="node">The topology node to test. <para>要判定的拓扑节点。</para></param>
+    /// <returns><see langword="true"/> when the node carries a recognized protocol.
+    /// <para>节点带有已识别协议时为 <see langword="true"/>。</para></returns>
     private static bool IsFilteredIn(UsbTopologyNode node) => node.Protocol is { Length: > 0 };
 
     private void RememberExpansion(IReadOnlyList<UsbTreeNodeViewModel> nodes)

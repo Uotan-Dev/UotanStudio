@@ -27,6 +27,8 @@ public class AppSettings : IJsonOnDeserialized
         AdditionalSettings?.Remove("RecentNodeTypes");
         AdditionalSettings?.Remove("autoBackupBeforeFlash");
         DeviceCommunication ??= new();
+        AmlogicBootPackagePath ??= string.Empty;
+        AmlogicPostFlashAction ??= string.Empty;
         FavoriteNodeTypes ??= [];
         ExpandedNodeCategories ??= [];
         PairedNetworkTargets ??= [];
@@ -165,6 +167,37 @@ public class AppSettings : IJsonOnDeserialized
     /// <para>文件路径；未配置签名时为空字符串。</para></value>
     [JsonPropertyName("edlSignaturePath")]
     public string EdlSignaturePath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the default Amlogic boot (worldcup) package path the burning page pre-fills for a new device,
+    /// so choosing a vendor package once does not have to be repeated for every flash.
+    /// <para>获取或设置烧录页为新设备预填的 Amlogic 默认引导（worldcup）包路径，使选择一次厂商包后不必每次烧录重复选择。</para>
+    /// </summary>
+    /// <value>The file path, or an empty string when no package is configured.
+    /// <para>文件路径；未配置包时为空字符串。</para></value>
+    [JsonPropertyName("amlogicBootPackagePath")]
+    public string AmlogicBootPackagePath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets what an Amlogic flash does after the last block landed: <c>none</c> leaves the device running,
+    /// <c>reboot</c> restarts it into the system and <c>poweroff</c> switches it off. The token, not a list index,
+    /// is persisted so inserting another choice later cannot change an existing preference.
+    /// <para>获取或设置 Amlogic 烧录在最后一块写入之后的动作：<c>none</c> 保持运行、<c>reboot</c> 重启到系统、
+    /// <c>poweroff</c> 关机。持久化的是标记而不是序号，因此后续插入新选项不会改变已有偏好。</para>
+    /// </summary>
+    /// <value>The stored action token; an empty string means <c>none</c>.
+    /// <para>已存的动作标记；空字符串表示 <c>none</c>。</para></value>
+    [JsonPropertyName("amlogicPostFlashAction")]
+    public string AmlogicPostFlashAction { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets whether an Amlogic flash reads every written block back before it reports success.
+    /// <para>获取或设置 Amlogic 烧录是否在报告成功之前回读校验每个已写入的块。</para>
+    /// </summary>
+    /// <value><see langword="true"/> when the flash verifies written blocks.
+    /// <para>烧录校验已写入块时为 <see langword="true"/>。</para></value>
+    [JsonPropertyName("amlogicVerifyAfterFlash")]
+    public bool AmlogicVerifyAfterFlash { get; set; }
 
     /// <summary>
     /// Gets or sets whether to auto-verify after unpacking.

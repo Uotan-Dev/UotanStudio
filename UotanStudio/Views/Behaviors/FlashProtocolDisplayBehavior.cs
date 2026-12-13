@@ -58,6 +58,7 @@ public static partial class FlashProtocolDisplayBehavior
         "RkExpander" => FlashProtocolCatalog.Rockchip,
         "SunxiExpander" => FlashProtocolCatalog.Sunxi,
         "UnisocExpander" => FlashProtocolCatalog.Unisoc,
+        "AmlogicExpander" => FlashProtocolCatalog.Amlogic,
         _ => null
     };
 }

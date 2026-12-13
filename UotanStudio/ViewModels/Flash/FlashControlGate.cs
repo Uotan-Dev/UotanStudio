@@ -17,7 +17,8 @@ internal readonly record struct FlashGateContext(
     bool IsSunxiFes = false,
     bool HasSunxiPackage = false,
     bool IsUnisocFdl2 = false,
-    bool HasUnisocPackage = false);
+    bool HasUnisocPackage = false,
+    bool HasAmlogicPackage = false);
 
 /// <summary>
 /// One control's own availability condition: the control holds this object, and the page asks that control whether
@@ -53,15 +54,18 @@ internal sealed class FlashControlGate
     internal bool BusyDisabled { get; }
 
     /// <summary>
-    /// The shared flash action: every selected device offers it except HDC; ADB additionally waits for a confirmed
-    /// noninteractive root shell, a Rockchip endpoint proven to be in mask ROM cannot receive a write, and an
-    /// Allwinner endpoint offers it only once an IMAGEWTY package is loaded and the endpoint answers as FES.
-    /// <para>通用烧录动作：除 HDC 外任何已选设备都提供；ADB 还要等待已确认的非交互 root shell，被证实处于
-    /// mask ROM 的瑞芯微端点不能接收写入，全志端点只在已加载 IMAGEWTY 包且端点以 FES 应答时提供。</para>
+    /// The shared flash action: every selected device offers it except HDC and the protocols whose own section drives
+    /// the package write (Allwinner, UNISOC and AMLogic); ADB additionally waits for a confirmed noninteractive root
+    /// shell, a Rockchip endpoint proven to be in mask ROM cannot receive a write, and an Allwinner endpoint offers it
+    /// only once an IMAGEWTY package is loaded and the endpoint answers as FES.
+    /// <para>通用烧录动作：除 HDC 与由各自分类驱动整包写入的协议（全志、紫光展锐与晶晨）外，任何已选设备都提供；ADB 还要
+    /// 等待已确认的非交互 root shell，被证实处于 mask ROM 的瑞芯微端点不能接收写入，全志端点只在已加载 IMAGEWTY 包且端点以
+    /// FES 应答时提供。</para>
     /// </summary>
     internal static FlashControlGate SharedFlash(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode != FlashDeviceMode.None &&
-            (context.Kind is not (FlashDeviceKind.Hdc or FlashDeviceKind.Sunxi or FlashDeviceKind.Unisoc) ||
+            (context.Kind is not (FlashDeviceKind.Hdc or FlashDeviceKind.Sunxi or FlashDeviceKind.Unisoc or
+                FlashDeviceKind.Amlogic) ||
                 (context.Mode == FlashDeviceMode.Sunxi && context.IsSunxiFes && context.HasSunxiPackage) ||
                 (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2 && context.HasUnisocPackage)) &&
             !(context.Mode == FlashDeviceMode.Rkdl && context.Stage == RockchipStage.Maskrom) &&
@@ -208,7 +212,8 @@ internal sealed class FlashControlGate
             (context.Kind == FlashDeviceKind.Unknown ||
                 (owner == FlashDeviceMode.Sunxi && context.Kind == FlashDeviceKind.Sunxi) ||
                 (owner == FlashDeviceMode.Unisoc && context.Kind == FlashDeviceKind.Unisoc) ||
-                (owner == FlashDeviceMode.Tegra && context.Kind == FlashDeviceKind.Tegra)) &&
+                (owner == FlashDeviceMode.Tegra && context.Kind == FlashDeviceKind.Tegra) ||
+                (owner == FlashDeviceMode.Amlogic && context.Kind == FlashDeviceKind.Amlogic)) &&
             (owner != FlashDeviceMode.Rkdl || context.Stage != RockchipStage.Maskrom),
             busyDisabled);
 
@@ -241,6 +246,27 @@ internal sealed class FlashControlGate
     internal static FlashControlGate Tegra(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode == FlashDeviceMode.Tegra &&
             context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Tegra,
+        busyDisabled);
+
+    /// <summary>
+    /// The AMLogic section and its controls: offered only to an AMLogic endpoint, which owns the only action set that
+    /// endpoint currently has, because its ampack write path is protocol-specific.
+    /// <para>晶晨分类及其控件：只提供给晶晨端点，该端点当前拥有的动作集合仅此一处，因为其 ampack 写入路径由该协议专用。</para>
+    /// </summary>
+    internal static FlashControlGate Amlogic(string name, bool busyDisabled = false) => new(name,
+        static context => context.Mode == FlashDeviceMode.Amlogic &&
+            context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Amlogic,
+        busyDisabled);
+
+    /// <summary>
+    /// The AMLogic package write: offered only while an AMLogic endpoint is selected and a container plan is loaded,
+    /// because the run reads the plan the pane published.
+    /// <para>晶晨整包写入：只在选中晶晨端点且已加载容器计划时提供，因为运行读取的正是面板发布的计划。</para>
+    /// </summary>
+    internal static FlashControlGate AmlogicPlan(string name, bool busyDisabled = false) => new(name,
+        static context => context.Mode == FlashDeviceMode.Amlogic &&
+            context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Amlogic &&
+            context.HasAmlogicPackage,
         busyDisabled);
 
     /// <summary>

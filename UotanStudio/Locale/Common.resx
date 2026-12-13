@@ -4176,6 +4176,156 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_SpacemiTConfirmDetail" xml:space="preserve">
     <value>This firmware rewrites the partition table and every image it references on the selected SpacemiT device. This cannot be undone.</value>
   </data>
+  <data name="Flash_Amlogic" xml:space="preserve">
+    <value>Amlogic</value>
+  </data>
+  <data name="Flash_AmlogicHint" xml:space="preserve">
+    <value>Amlogic USB burning: load an ampack container, tick the entries to write and start the burn. The plan lists the container's own entries.</value>
+  </data>
+  <data name="Flash_AmlogicStatus" xml:space="preserve">
+    <value>Device status</value>
+  </data>
+  <data name="Flash_AmlogicStatusTimeout" xml:space="preserve">
+    <value>Reading the device status timed out.</value>
+  </data>
+  <data name="Flash_AmlogicStatusFailed" xml:space="preserve">
+    <value>Reading the device status failed:</value>
+  </data>
+  <data name="Flash_AmlogicRefreshStatus" xml:space="preserve">
+    <value>Read device status</value>
+  </data>
+  <data name="Flash_AmlogicStageBootRom" xml:space="preserve">
+    <value>Boot ROM</value>
+  </data>
+  <data name="Flash_AmlogicStageSpl" xml:space="preserve">
+    <value>SPL</value>
+  </data>
+  <data name="Flash_AmlogicStageBurning" xml:space="preserve">
+    <value>u-boot v2_burning</value>
+  </data>
+  <data name="Flash_AmlogicStageUnknown" xml:space="preserve">
+    <value>Unknown stage</value>
+  </data>
+  <data name="Flash_AmlogicUsbWorldCup" xml:space="preserve">
+    <value>WorldCup</value>
+  </data>
+  <data name="Flash_AmlogicUsbAdnl" xml:space="preserve">
+    <value>ADNL</value>
+  </data>
+  <data name="Flash_AmlogicPasswordProtected" xml:space="preserve">
+    <value>password protected</value>
+  </data>
+  <data name="Flash_AmlogicPasswordYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Flash_AmlogicInfo_Stage" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="Flash_AmlogicInfo_UsbMode" xml:space="preserve">
+    <value>USB mode</value>
+  </data>
+  <data name="Flash_AmlogicInfo_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Flash_AmlogicInfo_Chip" xml:space="preserve">
+    <value>Chip id</value>
+  </data>
+  <data name="Flash_AmlogicInfo_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Flash_AmlogicPackage" xml:space="preserve">
+    <value>ampack container</value>
+  </data>
+  <data name="Flash_AmlogicChoosePackage" xml:space="preserve">
+    <value>Choose ampack</value>
+  </data>
+  <data name="Flash_AmlogicPackageSummary" xml:space="preserve">
+    <value>{0} payload entries &#183; ampack v{1} &#183; {2}-byte alignment &#183; {3}</value>
+  </data>
+  <data name="Flash_AmlogicPackageLoaded" xml:space="preserve">
+    <value>{0} entries loaded into the flash-package plan.</value>
+  </data>
+  <data name="Flash_AmlogicPackageInvalid" xml:space="preserve">
+    <value>{0} is not a usable ampack container: {1}</value>
+  </data>
+  <data name="Flash_AmlogicPlan" xml:space="preserve">
+    <value>Flash-package plan</value>
+  </data>
+  <data name="Flash_AmlogicPlanEntry" xml:space="preserve">
+    <value>Entry</value>
+  </data>
+  <data name="Flash_AmlogicPlanSummary" xml:space="preserve">
+    <value>{0} of {1} entries &#183; about {2}</value>
+  </data>
+  <data name="Flash_AmlogicPlanEmpty" xml:space="preserve">
+    <value>No container is loaded.</value>
+  </data>
+  <data name="Flash_AmlogicVerifyRecord" xml:space="preserve">
+    <value>VERIFY</value>
+  </data>
+  <data name="Flash_AmlogicBackupRecord" xml:space="preserve">
+    <value>BACKUP</value>
+  </data>
+  <data name="Flash_AmlogicErase" xml:space="preserve">
+    <value>Erase before writing</value>
+  </data>
+  <data name="Flash_AmlogicVerify" xml:space="preserve">
+    <value>Verify after writing</value>
+  </data>
+  <data name="Flash_AmlogicReboot" xml:space="preserve">
+    <value>Reboot when done</value>
+  </data>
+  <data name="Flash_AmlogicEraseOn" xml:space="preserve">
+    <value>yes</value>
+  </data>
+  <data name="Flash_AmlogicEraseOff" xml:space="preserve">
+    <value>no</value>
+  </data>
+  <data name="Flash_AmlogicStartFlash" xml:space="preserve">
+    <value>Start burning</value>
+  </data>
+  <data name="Flash_AmlogicStartNeedsPackage" xml:space="preserve">
+    <value>Load an ampack container first.</value>
+  </data>
+  <data name="Flash_AmlogicStartNeedsSelection" xml:space="preserve">
+    <value>Tick at least one entry to write.</value>
+  </data>
+  <data name="Flash_AmlogicStartScope" xml:space="preserve">
+    <value>Writing {0} entries to the device (erase: {1}).</value>
+  </data>
+  <data name="Flash_AmlogicFlashDone" xml:space="preserve">
+    <value>Burning finished: {0} entries written.</value>
+  </data>
+  <data name="Flash_AmlogicProgress" xml:space="preserve">
+    <value>{0} &#183; {1}%</value>
+  </data>
+  <data name="Flash_AmlogicPhaseIdentify" xml:space="preserve">
+    <value>Identifying</value>
+  </data>
+  <data name="Flash_AmlogicPhaseRomboot" xml:space="preserve">
+    <value>Loading boot</value>
+  </data>
+  <data name="Flash_AmlogicPhaseLoad" xml:space="preserve">
+    <value>Loading image</value>
+  </data>
+  <data name="Flash_AmlogicPhaseErase" xml:space="preserve">
+    <value>Erasing</value>
+  </data>
+  <data name="Flash_AmlogicPhaseDownload" xml:space="preserve">
+    <value>Writing</value>
+  </data>
+  <data name="Flash_AmlogicPhaseVerify" xml:space="preserve">
+    <value>Verifying</value>
+  </data>
+  <data name="Flash_AmlogicPhaseComplete" xml:space="preserve">
+    <value>Completing</value>
+  </data>
+  <data name="Flash_AmlogicPhaseSkip" xml:space="preserve">
+    <value>Skipping</value>
+  </data>
+  <data name="Flash_AmlogicPhaseDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
   <data name="Flash_Sunxi" xml:space="preserve">
     <value>Allwinner</value>
   </data>

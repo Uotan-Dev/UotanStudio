@@ -61,5 +61,12 @@ public enum DeviceSessionKind
     /// NVIDIA Tegra RCM session on a direct USB transport; the nv3p download uses a separate session transport.
     /// <para>运行在直连 USB 传输上的 NVIDIA Tegra RCM 会话；nv3p 下载使用独立的会话传输。</para>
     /// </summary>
-    Tegra
+    Tegra,
+    /// <summary>
+    /// Amlogic WorldCup USB burning session on the vendor request pipe; the burning stage (boot ROM, SPL or
+    /// <c>v2_burning</c> u-boot) is resolved from the identify exchange.
+    /// <para>运行在厂商请求管道上的 Amlogic WorldCup USB 烧录会话；烧录阶段（boot ROM、SPL 或 <c>v2_burning</c> u-boot）
+    /// 由身份交互确定。</para>
+    /// </summary>
+    Amlogic
 }

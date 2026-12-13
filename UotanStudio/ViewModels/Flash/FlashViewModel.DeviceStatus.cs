@@ -80,6 +80,12 @@ public static class FlashDeviceStatusRowKeys
     /// <para>一次紫光展锐阶段读取上报的字段，合并为同一分组。</para>
     /// </summary>
     public const string UnisocInfo = "unisoc-info";
+
+    /// <summary>
+    /// The fields one AMLogic identify read reported, folded into one group.
+    /// <para>一次晶晨身份读取上报的字段，合并为同一分组。</para>
+    /// </summary>
+    public const string AmlogicInfo = "amlogic-info";
 }
 
 public sealed partial class FlashViewModel

@@ -342,6 +342,10 @@
                                                             IsVisible="{Binding IsSunxi}">
                                                         <TextBlock Text="{Binding SunxiBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
+                                                    <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                            IsVisible="{Binding IsAmlogic}">
+                                                        <TextBlock Text="{Binding AmlogicBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                    </Border>
                                                     <!-- 链接端口/传输类型 -->
                                                     <Border Classes="ModeChip"
                                                             Background="{DynamicResource SemiColorPrimaryLight}"
@@ -414,6 +418,10 @@
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                     IsVisible="{Binding IsSunxi}">
                                                 <TextBlock Text="{Binding SunxiBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
+                                            </Border>
+                                            <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                    IsVisible="{Binding IsAmlogic}">
+                                                <TextBlock Text="{Binding AmlogicBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
                                             </Border>
                                             <Border Classes="ModeChip"
                                                     Background="{DynamicResource SemiColorPrimaryLight}"
@@ -881,6 +889,117 @@
                                                IsVisible="{Binding !HasMtkInfo}" />
                                 </StackPanel>
                             </Border>
+                            </StackPanel>
+
+                            <!-- Amlogic 面板：阶段、三个会话型快捷动作与持久化配置。整段只在选中 Amlogic 端点时出现；
+                                 动作在宿主持有 Amlogic 会话之前按能力置灰，而不是隐藏。
+                                 卡片放在设备绑定面板之外，配置项因此直接绑定窗口视图模型。 -->
+                            <!-- Amlogic panel: the boot stage, three session-backed quick actions and the persisted
+                                 preferences. The section exists only for an Amlogic endpoint, and the actions stay
+                                 disabled by capability until the host owns an Amlogic session instead of disappearing. -->
+                            <StackPanel Spacing="12" IsVisible="{Binding SelectedDevice.IsAmlogic}">
+                                <Border Classes="InfoCard">
+                                    <StackPanel>
+                                        <TextBlock Classes="CardCaption" Text="{DynamicResource Device_AmlogicInfo}" />
+                                        <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_AmlogicStage}" />
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.AmlogicBadge}" />
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_AmlogicVersion}"
+                                                       IsVisible="{Binding SelectedDevice.HasAmlogicStatus}" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.AmlogicVersion}"
+                                                       IsVisible="{Binding SelectedDevice.HasAmlogicStatus}" />
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_AmlogicUsbMode}"
+                                                       IsVisible="{Binding SelectedDevice.HasAmlogicStatus}" />
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.AmlogicUsbMode}"
+                                                       IsVisible="{Binding SelectedDevice.HasAmlogicStatus}" />
+
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_AmlogicChipId}"
+                                                       IsVisible="{Binding SelectedDevice.HasAmlogicChipId}" />
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.AmlogicChipId}"
+                                                       IsVisible="{Binding SelectedDevice.HasAmlogicChipId}" />
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_UsbIds}"
+                                                       IsVisible="{Binding SelectedDevice.UsbIds, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                            <TextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.UsbIds}"
+                                                       IsVisible="{Binding SelectedDevice.UsbIds, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_State}" />
+                                            <TextBlock Grid.Row="5" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.StateLabel}" />
+
+                                            <TextBlock Grid.Row="6" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_Transport}" />
+                                            <TextBlock Grid.Row="6" Grid.Column="1" Classes="CardValue"
+                                                       Text="{Binding SelectedDevice.Transport}" />
+                                        </Grid>
+
+                                        <!-- 厂商工具无法把已经在运行的系统切进烧录模式：该阶段只能由设备自身的复位/UBOOT
+                                             组合进入，因此这里说明如何进入，而不是提供一个做不到的按钮。 -->
+                                        <!-- The vendor protocol cannot push an already running system into the burning
+                                             stage; only the device's own reset/UBOOT key combination enters it, so the
+                                             panel explains that instead of offering a button it could not carry out. -->
+                                        <TextBlock Classes="CardValue" Margin="0,10,0,0" Opacity="0.75"
+                                                   Text="{DynamicResource Device_AmlogicBurningHint}" />
+
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,10,0,0">
+                                            <Button Classes="DeviceActionButton"
+                                                    Command="{Binding ReadAmlogicStatusCommand}"
+                                                    IsEnabled="{Binding CanReadAmlogicStatus}"
+                                                    Content="{DynamicResource Device_AmlogicReadStatus}" />
+                                            <Button Classes="DeviceActionButton"
+                                                    Command="{Binding RebootAmlogicCommand}"
+                                                    IsEnabled="{Binding CanRebootAmlogic}"
+                                                    Content="{DynamicResource Device_AmlogicReboot}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 配置项写入 settings.json：默认引导包、烧录后动作与校验开关。 -->
+                                <!-- Preferences persisted to settings.json: the default boot package, the post-flash
+                                     action and the verify switch. -->
+                                <Border Classes="InfoCard">
+                                    <StackPanel>
+                                        <TextBlock Classes="CardCaption" Text="{DynamicResource Device_AmlogicConfig}" />
+                                        <Grid ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_AmlogicBootPackage}" />
+                                            <TextBox Grid.Row="0" Grid.Column="1" Height="32"
+                                                     Text="{Binding AmlogicBootPackagePath, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                     PlaceholderText="{DynamicResource Device_AmlogicBootPackageHint}"
+                                                     ToolTip.Tip="{DynamicResource Device_AmlogicBootPackageHint}" />
+                                            <Button Grid.Row="0" Grid.Column="2" Classes="DeviceActionButton" Margin="6,0,0,0"
+                                                    Click="OnSelectAmlogicBootPackageClick"
+                                                    Content="{DynamicResource Device_AmlogicBrowse}" />
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
+                                                       Text="{DynamicResource Device_AmlogicPostFlashAction}" />
+                                            <ComboBox Grid.Row="1" Grid.Column="1" Height="32" MinWidth="240"
+                                                      HorizontalAlignment="Left"
+                                                      SelectedIndex="{Binding AmlogicPostFlashActionIndex, Mode=TwoWay}">
+                                                <ComboBoxItem Content="{DynamicResource Device_AmlogicPostFlashNone}" />
+                                                <ComboBoxItem Content="{DynamicResource Device_AmlogicPostFlashReboot}" />
+                                                <ComboBoxItem Content="{DynamicResource Device_AmlogicPostFlashPowerOff}" />
+                                            </ComboBox>
+
+                                            <CheckBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                                      Content="{DynamicResource Device_AmlogicVerifyAfterFlash}"
+                                                      IsChecked="{Binding AmlogicVerifyAfterFlash, Mode=TwoWay}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
 
                         </StackPanel>

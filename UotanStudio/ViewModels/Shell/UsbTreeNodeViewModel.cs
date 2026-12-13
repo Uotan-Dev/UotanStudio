@@ -17,6 +17,10 @@ namespace UotanStudio.ViewModels.Shell;
 public sealed partial class UsbTreeNodeViewModel : ObservableObject
 {
     private const string AdbProtocol = "adb";
+
+    /// <summary>The token the backend classifier emits for an Amlogic USB Burning endpoint.
+    /// <para>后端分类器为晶晨 Amlogic USB 烧录端点输出的协议标记。</para></summary>
+    private const string AmlogicProtocolToken = "amlogic";
     private const string TextSeparator = " · ";
 
     private readonly UsbTopologyCapabilities _capabilities;
@@ -84,9 +88,56 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     /// Whether a protocol badge has anything to show.</summary>
     public bool HasProtocol => _protocols.Count > 0;
 
+    /// <summary>
+    /// Whether this node or any descendant was classified as an Amlogic USB Burning endpoint (<c>amlogic</c>).
+    /// The tree paints that badge with its own accent so a worldcup or boot ROM port is told apart from the
+    /// debug-bridge and other boot-protocol rows at a glance.
+    /// <para>本节点或其任一后代是否被分类为晶晨 Amlogic USB 烧录端点（<c>amlogic</c>）。树用专属强调色绘制该徽章，
+    /// 使 worldcup 或 boot ROM 端口与调试桥及其它启动协议行一眼可辨。</para>
+    /// </summary>
+    public bool HasAmlogicProtocol => _protocols.Contains(AmlogicProtocolToken, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Burning status another surface read for this endpoint (stage, version tuple and chip id), or empty when nobody
+    /// read it yet. The tree only displays what a device surface already reported; it never opens the exclusive
+    /// burning pipe on its own.
+    /// <para>其它界面为该端点读取到的烧录状态（阶段、版本元组与芯片 ID）；尚无人读取时为空。树只显示设备界面已经
+    /// 上报过的事实，绝不自行打开独占烧录管道。</para>
+    /// </summary>
+    public string AmlogicStatusText => _amlogicStatusText;
+
+    /// <summary>Whether a burning status line is available for this node.
+    /// <para>本节点是否有可显示的烧录状态行。</para></summary>
+    public bool HasAmlogicStatus => _amlogicStatusText.Length > 0;
+
+    private string _amlogicStatusText = string.Empty;
+
+    /// <summary>
+    /// Records the burning status a device surface reported for this endpoint, so the row and the detail panel show the
+    /// stage and chip id without the tree reading the device.
+    /// <para>记录设备界面为该端点上报告过的烧录状态，使行与详情面板显示阶段与芯片 ID，而无需树去读取设备。</para>
+    /// </summary>
+    /// <param name="statusText">The status text, or an empty string to clear it.
+    /// <para>状态文本；空字符串表示清除。</para></param>
+    internal void SetAmlogicStatus(string statusText)
+    {
+        var normalized = statusText ?? string.Empty;
+        if (string.Equals(_amlogicStatusText, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _amlogicStatusText = normalized;
+        OnPropertyChanged(nameof(AmlogicStatusText));
+        OnPropertyChanged(nameof(HasAmlogicStatus));
+        OnPropertyChanged(nameof(MetaText));
+        OnPropertyChanged(nameof(HasMeta));
+        OnPropertyChanged(nameof(DetailRows));
+    }
+
     /// <summary><para>行内标识信息：VID:PID、序列号与速度。</para>
     /// The row identity line: VID:PID, serial number and speed.</summary>
-    public string MetaText => JoinNonEmpty(IdentityText, SerialText, SpeedText);
+    public string MetaText => JoinNonEmpty(IdentityText, SerialText, SpeedText, _amlogicStatusText);
 
     /// <summary>Whether the row identity line has anything to show. <para>行内是否存在标识信息。</para></summary>
     public bool HasMeta => MetaText.Length > 0;
@@ -326,6 +377,7 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(InterfaceDetailText));
         OnPropertyChanged(nameof(AdbWarningText));
         OnPropertyChanged(nameof(HasAdbWarning));
+        OnPropertyChanged(nameof(HasAmlogicProtocol));
         OnPropertyChanged(nameof(DetailRows));
     }
 

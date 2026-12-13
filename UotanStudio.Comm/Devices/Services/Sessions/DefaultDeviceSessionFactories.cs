@@ -3,6 +3,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Adb;
+using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Diag;
 using UotanStudio.Comm.Protocols.Edl;
@@ -35,6 +36,7 @@ internal static class DefaultDeviceSessionFactories
         new DiagnosticDeviceSessionFactory(),
         new SunxiDeviceSessionFactory(new SunxiBringUpPolicy()),
         new UnisocDeviceSessionFactory(new UnisocBringUpPolicy()),
+        new AmlogicDeviceSessionFactory(new AmlogicBringUpPolicy()),
         new TegraDeviceSessionFactory()
     ];
 }
@@ -294,6 +296,27 @@ internal sealed class UnisocDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPo
 
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         return await UnisocDeviceSession.OpenAsync(new UnisocUsbTransport(usb), options, cancellationToken)
+            .ConfigureAwait(false);
+    }
+}
+
+/// <summary>
+/// Completes the Amlogic identify exchange over the leased USB vendor interface and returns the burning session.
+/// <para>在已租用的 USB 厂商接口之上完成 Amlogic 身份交互，并返回烧录会话。</para>
+/// </summary>
+internal sealed class AmlogicDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
+{
+    public DeviceSessionKind Kind => DeviceSessionKind.Amlogic;
+
+    internal IDeviceBringUpPolicy? BringUpPolicy { get; } = bringUpPolicy;
+
+    public async Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        LeasedTransport.RequireProtocol(endpoint, ProtocolId.Amlogic);
+        var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
+        return await AmlogicDeviceSession.OpenAsync(new AmlogicUsbTransport(usb), cancellationToken)
             .ConfigureAwait(false);
     }
 }

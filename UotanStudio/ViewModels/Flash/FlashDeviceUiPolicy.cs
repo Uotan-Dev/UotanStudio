@@ -43,7 +43,12 @@ internal enum FlashDeviceMode
 
     /// <summary>NVIDIA Tegra recovery mode (APX) boot ROM, the only Tegra stage that accepts a download.
     /// <para>NVIDIA Tegra 恢复模式（APX）boot ROM，唯一接受下载的 Tegra 阶段。</para></summary>
-    Tegra
+    Tegra,
+
+    /// <summary>AMLogic Amlogic USB burning mode, whose package flash path the Amlogic section owns.
+    /// <para>晶晨 Amlogic USB 烧录模式，其整包烧录路径由晶晨分类拥有。</para>
+    /// </summary>
+    Amlogic
 }
 
 /// <summary>
@@ -90,7 +95,12 @@ internal enum FlashDeviceKind
     /// protocol-specific and no shared action can run against a boot ROM.
     /// <para>NVIDIA Tegra 端点；其下载链由该协议专用，且没有任何通用动作能作用于 boot ROM，因此只提供 NVIDIA 分类。</para>
     /// </summary>
-    Tegra
+    Tegra,
+
+    /// <summary>An AMLogic endpoint; only the Amlogic section is offered because the package flash path it owns is
+    /// protocol-specific. <para>晶晨端点；其拥有的整包烧录路径由该协议专用，因此只提供晶晨分类。</para>
+    /// </summary>
+    Amlogic
 }
 
 /// <summary>
@@ -156,14 +166,16 @@ internal static class FlashDeviceUiPolicy
         DeviceProtocolKind.Sunxi => FlashDeviceMode.Sunxi,
         DeviceProtocolKind.Unisoc => FlashDeviceMode.Unisoc,
         DeviceProtocolKind.Tegra => FlashDeviceMode.Tegra,
+        DeviceProtocolKind.Amlogic => FlashDeviceMode.Amlogic,
         _ => FlashDeviceMode.Shared
     };
 
     /// <summary>
     /// Maps the selected device's protocol to the restricted-kind dimension: ADB and fastboot narrow the shared set
-    /// to the flash action, HDC narrows it to nothing, and every other protocol stays unrestricted.
-    /// <para>把所选设备协议映射到受限种类维度：ADB 与 fastboot 把通用集合收窄为烧录动作，HDC 收窄为空，
-    /// 其余协议不受限。</para>
+    /// to the flash action, HDC narrows it to nothing, Allwinner, UNISOC, NVIDIA Tegra and AMLogic keep only what
+    /// their own section offers, and every other protocol stays unrestricted.
+    /// <para>把所选设备协议映射到受限种类维度：ADB 与 fastboot 把通用集合收窄为烧录动作，HDC 收窄为空，全志、紫光展锐、
+    /// NVIDIA Tegra 与晶晨只保留各自分类提供的内容，其余协议不受限。</para>
     /// </summary>
     /// <param name="protocol">Protocol of the selected device; <see langword="null"/> means nothing is selected.
     /// <para>所选设备的协议；<see langword="null"/> 表示未选中设备。</para>
@@ -177,6 +189,7 @@ internal static class FlashDeviceUiPolicy
         DeviceProtocolKind.Sunxi => FlashDeviceKind.Sunxi,
         DeviceProtocolKind.Unisoc => FlashDeviceKind.Unisoc,
         DeviceProtocolKind.Tegra => FlashDeviceKind.Tegra,
+        DeviceProtocolKind.Amlogic => FlashDeviceKind.Amlogic,
         _ => FlashDeviceKind.Unknown,
     };
 

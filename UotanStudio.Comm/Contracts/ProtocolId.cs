@@ -31,6 +31,8 @@ public readonly record struct ProtocolId
     public static ProtocolId Unisoc { get; } = new("unisoc");
     /// <summary>Gets the NVIDIA Tegra protocol identity.<para>获取 NVIDIA Tegra 协议身份。</para></summary>
     public static ProtocolId Tegra { get; } = new("tegra");
+    /// <summary>Gets the Amlogic USB burning protocol identity.<para>获取 Amlogic USB 烧录协议身份。</para></summary>
+    public static ProtocolId Amlogic { get; } = new("amlogic");
 
     /// <summary>
     /// Creates a protocol identity from a canonical token.
@@ -80,6 +82,7 @@ public readonly record struct ProtocolId
         DeviceSessionKind.Sunxi => Sunxi,
         DeviceSessionKind.Unisoc => Unisoc,
         DeviceSessionKind.Tegra => Tegra,
+        DeviceSessionKind.Amlogic => Amlogic,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported device session kind.")
     };
 
@@ -87,5 +90,6 @@ public readonly record struct ProtocolId
     public override string ToString() => Value;
 
     private static bool IsKnown(string value) => value is
-        "adb" or "hdc" or "fastboot" or "edl" or "mtk" or "rkdl" or "diag" or "sunxi" or "unisoc" or "tegra";
+        "adb" or "hdc" or "fastboot" or "edl" or "mtk" or "rkdl" or "diag" or "sunxi" or "unisoc" or "tegra"
+            or "amlogic";
 }

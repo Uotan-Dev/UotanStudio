@@ -63,6 +63,12 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- Amlogic 烧录端点用主色强调徽章，使其与调试桥及其它启动协议行区分开。 -->
+    <!-- An Amlogic burning endpoint gets the primary accent so it stands apart from the debug-bridge and other boot-protocol rows. -->
+    <Style Selector="Border.protocol-badge.amlogic">
+      <Setter Property="Background" Value="{DynamicResource SemiColorPrimaryLight}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SemiColorPrimaryPointerover}" />
+    </Style>
     <Style Selector="TextBlock.protocol-badge">
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontFamily" Value="{StaticResource MonospaceFontFamily}" />
@@ -165,7 +171,8 @@
                   <TextBlock Classes="node-title" Text="{Binding DisplayText}" />
                   <TextBlock Grid.Column="1" Classes="node-meta" Text="{Binding MetaText}"
                              IsVisible="{Binding HasMeta}" />
-                  <Border Grid.Column="2" Classes="protocol-badge" IsVisible="{Binding HasProtocol}">
+                  <Border Grid.Column="2" Classes="protocol-badge" Classes.amlogic="{Binding HasAmlogicProtocol}"
+                          IsVisible="{Binding HasProtocol}">
                     <TextBlock Classes="protocol-badge" Text="{Binding ProtocolText}" />
                   </Border>
                 </Grid>

@@ -369,7 +369,7 @@ public partial class DeviceViewModel
     private async Task RebootAsync(string? mode)
     {
         var device = SelectedDevice;
-        if (device == null || string.IsNullOrEmpty(mode))
+        if (device == null || string.IsNullOrEmpty(mode) || !CanRebootTo(mode))
         {
             return;
         }

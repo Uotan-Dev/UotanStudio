@@ -49,6 +49,13 @@ public enum DeviceProtocolKind
     Unisoc,
     /// <summary>NVIDIA Tegra RCM/APX download mode.<para>NVIDIA Tegra RCM/APX 下载模式。</para></summary>
     Tegra,
+    /// <summary>
+    /// Amlogic USB Burning Tool endpoint (worldcup burning service or the chip boot ROM stage); the two
+    /// stages share the vendor id and are told apart by the session handshake.
+    /// <para>晶晨 Amlogic USB 烧录工具端点（worldcup 烧录服务或芯片 boot ROM 阶段）；两个阶段共用厂商 ID，
+    /// 由会话握手区分。</para>
+    /// </summary>
+    Amlogic,
     /// <summary>FTDI EEPROM-backed bridge chip; it carries no download protocol but exposes an editable configuration area.<para>FTDI EEPROM 型桥接芯片；不承载下载协议，但提供可编辑的配置区。</para></summary>
     Ftdi,
 }
@@ -159,6 +166,7 @@ public sealed class DetectedDevice
         DeviceProtocolKind.Sunxi => "Sunxi",
         DeviceProtocolKind.Unisoc => "Unisoc",
         DeviceProtocolKind.Tegra => "Tegra",
+        DeviceProtocolKind.Amlogic => "Amlogic",
         DeviceProtocolKind.Ftdi => "FTDI",
         _ => throw new ArgumentOutOfRangeException(nameof(Protocol), Protocol, "Unexpected protocol kind.")
     };

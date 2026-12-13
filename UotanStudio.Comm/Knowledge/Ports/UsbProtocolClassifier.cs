@@ -56,9 +56,10 @@ public static class UsbProtocolClassifier
     }
 
     /// <summary>
-    /// Classifies the device as <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c> or <c>tegra</c> from
-    /// its bootrom VID/PID pair, otherwise from the first interface matching a known debug-bridge triple.
-    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c> 或 <c>tegra</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
+    /// Classifies the device as <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c> or
+    /// <c>tegra</c> from its bootrom VID/PID pair, otherwise from the first interface matching a known
+    /// debug-bridge triple.
+    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或 <c>tegra</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
     /// </summary>
     /// <param name="device">
     /// The enumerated USB device. <para>已枚举的 USB 设备。</para>
@@ -152,13 +153,14 @@ public static class UsbProtocolClassifier
         => BootPortTable.ProtocolIdFor(vendorId, productId);
 
     /// <summary>
-    /// Maps a bootrom VID/PID pair to <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c> or
-    /// <c>tegra</c>, covering Qualcomm, MediaTek and NVIDIA bootrom and download ports, Rockchip loader ports,
-    /// the Allwinner FEL/FES pair and the UNISOC download port. The decision itself is
+    /// Maps a bootrom VID/PID pair to <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c>
+    /// or <c>tegra</c>, covering Qualcomm, MediaTek and NVIDIA bootrom and download ports, Rockchip loader ports,
+    /// the Allwinner FEL/FES pair, the UNISOC download port and the Amlogic burning ports. The decision itself is
     /// <see cref="BootPortTable.ProtocolFor"/>; this method exists only so the two public classifiers share one
     /// private call site.
-    /// <para>把 bootrom 的 VID/PID 对映射到 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c> 或 <c>tegra</c>，
-    /// 覆盖高通、联发科与 NVIDIA 的 bootrom/下载端口、瑞芯微 loader 端口、全志 FEL/FES 组合与紫光展锐下载端口。判定本身由
+    /// <para>把 bootrom 的 VID/PID 对映射到 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或
+    /// <c>tegra</c>，覆盖高通、联发科与 NVIDIA 的 bootrom/下载端口、瑞芯微 loader 端口、全志 FEL/FES 组合、紫光展锐下载端口与
+    /// Amlogic 烧录端口。判定本身由
     /// <see cref="BootPortTable.ProtocolFor"/> 完成；本方法只让两个公共分类器共用一处私有调用点。</para>
     /// </summary>
     /// <param name="vendorId">

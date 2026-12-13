@@ -1205,6 +1205,120 @@
                                         Margin="0,2" />
                             </StackPanel>
                         </Expander>
+                        <!-- 晶晨 Amlogic 分类 -->
+                        <Expander Name="AmlogicExpander" Classes="protocol-expander"
+                                  Header="{DynamicResource Flash_Amlogic}" IsExpanded="{Binding IsAmlogicSectionExpanded, Mode=TwoWay}">
+                            <StackPanel Name="AmlogicPane" Spacing="8">
+                                <TextBlock Text="{DynamicResource Flash_AmlogicHint}" FontSize="12" Opacity="0.8"
+                                           TextWrapping="Wrap" />
+                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
+                                        Margin="0,2" />
+                                <TextBlock Text="{DynamicResource Flash_AmlogicStatus}" FontSize="12" Opacity="0.8" />
+                                <TextBlock Name="AmlogicStatusBox" Text="{Binding AmlogicStatusText}" FontSize="12"
+                                           TextWrapping="Wrap" MinHeight="18" />
+                                <Button Name="AmlogicRefreshStatusButton" Classes="pane-action" MinHeight="32"
+                                        Click="OnAmlogicRefreshStatusClick"
+                                        ToolTip.Tip="{DynamicResource Flash_AmlogicRefreshStatus}"
+                                        AutomationProperties.Name="{DynamicResource Flash_AmlogicRefreshStatus}">
+                                    <TextBlock Text="{DynamicResource Flash_AmlogicRefreshStatus}" FontSize="12"
+                                               TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
+                                               MaxLines="2" />
+                                </Button>
+                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
+                                        Margin="0,2" />
+                                <TextBlock Text="{DynamicResource Flash_AmlogicPackage}" FontSize="12" Opacity="0.8" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBox Grid.Column="0" Name="AmlogicPackageBox" Height="32"
+                                             VerticalContentAlignment="Center" IsReadOnly="True"
+                                             Text="{Binding AmlogicPackagePath}"
+                                             PlaceholderText="{DynamicResource Flash_AmlogicChoosePackage}"
+                                             AutomationProperties.Name="{DynamicResource Flash_AmlogicPackage}" />
+                                    <Button Grid.Column="1" Name="AmlogicChoosePackageButton" Classes="pane-action"
+                                            MinWidth="110" Click="OnAmlogicChoosePackageClick"
+                                            Content="{DynamicResource Flash_AmlogicChoosePackage}"
+                                            AutomationProperties.Name="{DynamicResource Flash_AmlogicChoosePackage}" />
+                                </Grid>
+                                <TextBlock Text="{Binding AmlogicPackageSummary}" FontSize="12" Opacity="0.8"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding AmlogicPackageSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Text="{DynamicResource Flash_AmlogicPlan}" FontSize="12" Opacity="0.8" />
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="6,0,6,2">
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource Flash_Select}" FontSize="11"
+                                               Opacity="0.7" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Flash_AmlogicPlanEntry}"
+                                               FontSize="11" Opacity="0.7" />
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource Flash_Size}" FontSize="11"
+                                               Opacity="0.7" />
+                                </Grid>
+                                <Border Name="AmlogicPlanBox" CornerRadius="4" BorderThickness="1" MaxHeight="190"
+                                        Background="{DynamicResource TextBoxDefaultBackground}"
+                                        BorderBrush="{DynamicResource BorderBrush}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl Name="AmlogicPlanList" ItemsSource="{Binding AmlogicPlanEntries}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:FlashPartitionEntry">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6"
+                                                          Margin="6,2">
+                                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                  IsEnabled="{Binding !IsScriptStep}"
+                                                                  VerticalAlignment="Center" MinWidth="0"
+                                                                  Padding="0"
+                                                                  AutomationProperties.Name="{Binding FileName}" />
+                                                        <StackPanel Grid.Column="1" Spacing="0"
+                                                                    VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding FileName}" FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding FilePath}" />
+                                                            <WrapPanel ItemSpacing="8" LineSpacing="0">
+                                                                <TextBlock Text="{Binding Command}" FontSize="11"
+                                                                           Opacity="0.7" />
+                                                                <TextBlock Text="{Binding Offset}" FontSize="11"
+                                                                           Opacity="0.7" />
+                                                                <TextBlock Text="{Binding StatusText}" FontSize="11"
+                                                                           Opacity="0.7" />
+                                                            </WrapPanel>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Size}" FontSize="12"
+                                                                   Opacity="0.8" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <CheckBox Name="AmlogicSelectAllBox"
+                                              Content="{DynamicResource Flash_SelectAll}"
+                                              IsChecked="{Binding IsAmlogicSelectAllChecked, Mode=TwoWay}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding AmlogicPlanSummary}" FontSize="12"
+                                               Opacity="0.8" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </Grid>
+                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
+                                        Margin="0,2" />
+                                <WrapPanel ItemSpacing="12" LineSpacing="4">
+                                    <CheckBox Name="AmlogicEraseBox"
+                                              Content="{DynamicResource Flash_AmlogicErase}"
+                                              IsChecked="{Binding AmlogicEraseBeforeFlash, Mode=TwoWay}" />
+                                    <CheckBox Name="AmlogicVerifyBox"
+                                              Content="{DynamicResource Flash_AmlogicVerify}"
+                                              IsChecked="{Binding AmlogicVerifyAfterFlash, Mode=TwoWay}" />
+                                    <CheckBox Name="AmlogicRebootBox"
+                                              Content="{DynamicResource Flash_AmlogicReboot}"
+                                              IsChecked="{Binding AmlogicRebootAfterFlash, Mode=TwoWay}" />
+                                </WrapPanel>
+                                <Button Name="AmlogicStartFlashButton" Classes="pane-action" IsEnabled="False"
+                                        MinHeight="36" Click="OnAmlogicStartFlashClick"
+                                        ToolTip.Tip="{DynamicResource Flash_AmlogicStartFlash}"
+                                        AutomationProperties.Name="{DynamicResource Flash_AmlogicStartFlash}">
+                                    <TextBlock Text="{DynamicResource Flash_AmlogicStartFlash}" FontSize="12"
+                                               TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" MaxLines="2" />
+                                </Button>
+                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
+                                        Margin="0,2" />
+                            </StackPanel>
+                        </Expander>
                         <!-- 紫光展锐 Unisoc 分类 -->
                         <Expander Name="UnisocExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Unisoc}" IsExpanded="{Binding IsUnisocSectionExpanded, Mode=TwoWay}">

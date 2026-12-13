@@ -377,6 +377,7 @@ public sealed partial class FlashViewModel
         _flatBinPackage = false;
         _edlBundleReady = false;
         _sunxiPackage = false;
+        ClearAmlogicPlan();
         _mtkResolution = null;
         _mtkRows.Clear();
         _mtkPartitions.Clear();
@@ -427,6 +428,13 @@ public sealed partial class FlashViewModel
                 await IsUnisocPackageFileAsync(path, cancellation.Token).ConfigureAwait(true))
             {
                 await ApplyUnisocPackageAsync(path, cancellation.Token).ConfigureAwait(true);
+                return;
+            }
+
+            if (File.Exists(path) &&
+                await IsAmlogicPackageFileAsync(path, cancellation.Token).ConfigureAwait(true))
+            {
+                await ApplyAmlogicPackageAsync(path, cancellation.Token).ConfigureAwait(true);
                 return;
             }
 
@@ -2166,6 +2174,7 @@ public sealed partial class FlashViewModel
         Field<Expander>("MtkExpander").IsExpanded = false;
         Field<Expander>("RkExpander").IsExpanded = false;
         Field<Expander>("SunxiExpander").IsExpanded = false;
+        Field<Expander>("AmlogicExpander").IsExpanded = false;
         Field<Expander>("UnisocExpander").IsExpanded = false;
         Field<Expander>("ImageExpander").IsExpanded = false;
     }
@@ -2202,6 +2211,10 @@ public sealed partial class FlashViewModel
         {
             Field<Expander>("UnisocExpander").IsExpanded = true;
         }
+        else if (protocol is DeviceProtocolKind.Amlogic)
+        {
+            Field<Expander>("AmlogicExpander").IsExpanded = true;
+        }
     }
 
     private void OnGlobalDeviceChanged(object? sender, PropertyChangedEventArgs e)
@@ -2218,6 +2231,7 @@ public sealed partial class FlashViewModel
                 RestoreDeviceStatus(currentDevice?.Key);
                 RefreshSunxiDeviceStatus();
                 RefreshUnisocDeviceStatus();
+                RefreshAmlogicDeviceStatus();
             }
 
             UpdateObservedDeviceInfo();
@@ -3408,6 +3422,7 @@ public sealed partial class FlashViewModel
         _flatBinPackage = false;
         _edlBundleReady = false;
         _sunxiPackage = false;
+        ClearAmlogicPlan();
         UpdateModeVisibility();
         SetControlEnabled("ExtractSelectedButton", false);
         SetControlEnabled("BuildWiredPackageButton", false);
@@ -3500,10 +3515,11 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Dispatches the flash request to the protocol that owns it: MediaTek runs its own plan, an EDL target (or a
-    /// package loaded while no device is picked) runs the EDL bundle, and every other transport flashes the selected
-    /// rows so a fastboot device can take an after-sales package partition by partition.
-    /// <para>把刷写请求分发给所属协议：联发科走自己的计划；EDL 目标（或未选设备时加载的包）走 EDL 完整包；
-    /// 其他传输按勾选逐行刷写，使 fastboot 设备可以逐个分区刷入售后包。</para>
+    /// package loaded while no device is picked) runs the EDL bundle, an AMLogic target runs the package write its own
+    /// section owns, and every other transport flashes the selected rows so a fastboot device can take an after-sales
+    /// package partition by partition.
+    /// <para>把刷写请求分发给所属协议：联发科走自己的计划；EDL 目标（或未选设备时加载的包）走 EDL 完整包；晶晨目标走其
+    /// 分类拥有的整包写入；其他传输按勾选逐行刷写，使 fastboot 设备可以逐个分区刷入售后包。</para>
     /// </summary>
     internal async void OnFlashSelectedClick(object? sender, RoutedEventArgs e)
     {
@@ -3527,6 +3543,10 @@ public sealed partial class FlashViewModel
         else if (SelectedDevice?.Protocol == DeviceProtocolKind.Unisoc)
         {
             await RunUnisocFlashAsync();
+        }
+        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Amlogic)
+        {
+            OnAmlogicStartFlashClick(sender, e);
         }
         else
         {
@@ -4134,12 +4154,12 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Whether the run that is about to start reads none of the option check boxes: an erase ignores every option, and
-    /// the ADB, EDL, MTK, Rockchip and Allwinner flash paths each write their own row plan without consulting them. The
-    /// option check boxes stay selectable on every connected device, so only a path with options to honour reports the
-    /// mismatch when one is ticked.
-    /// <para>即将执行的操作是否完全不读取任何选项复选框：擦除忽略全部选项，ADB、EDL、联发科、瑞芯微与全志的烧录路径各自
-    /// 写入自己的行计划而不查询它们。选项复选框在任何已连接设备上都可勾选，因此只有真正能作用于选项的路径才在勾选时报告
-    /// 不匹配。</para>
+    /// the ADB, EDL, MTK, Rockchip, Allwinner and AMLogic flash paths each write their own row plan without consulting
+    /// them. The option check boxes stay selectable on every connected device, so only a path with options to honour
+    /// reports the mismatch when one is ticked.
+    /// <para>即将执行的操作是否完全不读取任何选项复选框：擦除忽略全部选项，ADB、EDL、联发科、瑞芯微、全志与晶晨的烧录路径
+    /// 各自写入自己的行计划而不查询它们。选项复选框在任何已连接设备上都可勾选，因此只有真正能作用于选项的路径才在勾选时
+    /// 报告不匹配。</para>
     /// </summary>
     /// <param name="protocol">Protocol of the selected device. <para>所选设备的协议。</para></param>
     /// <param name="erase">Whether the run erases instead of flashing. <para>本次操作是否为擦除而非烧录。</para></param>
@@ -4147,7 +4167,8 @@ public sealed partial class FlashViewModel
     /// <para>勾选任何选项都无法改变本次操作时为 <see langword="true"/>。</para></returns>
     private static bool IsOptionlessRun(DeviceProtocolKind protocol, bool erase) =>
         erase || protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Edl or DeviceProtocolKind.Mtk or
-            DeviceProtocolKind.Rkdl or DeviceProtocolKind.Sunxi or DeviceProtocolKind.Unisoc;
+            DeviceProtocolKind.Rkdl or DeviceProtocolKind.Sunxi or DeviceProtocolKind.Unisoc or
+            DeviceProtocolKind.Amlogic;
 
     /// <remarks>
     /// A Rockchip flash needs an addressing source, never a loader: rows resolve through the parameter table,

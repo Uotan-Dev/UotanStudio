@@ -26,6 +26,7 @@ internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
                 MtkDeviceSessionFactory mtk => mtk.BringUpPolicy,
                 SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
                 UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
+                AmlogicDeviceSessionFactory amlogic => amlogic.BringUpPolicy,
                 _ => null
             })
             .Where(static policy => policy is not null)

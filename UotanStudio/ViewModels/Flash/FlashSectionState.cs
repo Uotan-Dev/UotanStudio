@@ -25,6 +25,9 @@ internal static class FlashSectionState
     /// <summary>Identifier of the NVIDIA Tegra section. <para>NVIDIA Tegra 分类的标识。</para></summary>
     internal const string Nvidia = "nvidia";
 
+    /// <summary>Identifier of the AMLogic Amlogic section. <para>晶晨 Amlogic 分类的标识。</para></summary>
+    internal const string Amlogic = "amlogic";
+
     /// <summary>Identifier of the image operations section. <para>镜像操作分类的标识。</para></summary>
     internal const string Image = "image";
 
@@ -40,10 +43,12 @@ internal static class FlashSectionState
     /// <param name="image">Whether the image operations section is expanded. <para>镜像操作分类是否展开。</para></param>
     /// <param name="nvidia">Whether the NVIDIA Tegra section is expanded.
     /// <para>NVIDIA Tegra 分类是否展开。</para></param>
+    /// <param name="amlogic">Whether the AMLogic Amlogic section is expanded.
+    /// <para>晶晨 Amlogic 分类是否展开。</para></param>
     /// <returns>The expanded identifiers; empty when every section is collapsed.
     /// <para>已展开的标识；全部折叠时为空列表。</para></returns>
     internal static List<string> Capture(bool edl, bool mtk, bool rockchip, bool image, bool sunxi = false,
-        bool unisoc = false, bool nvidia = false)
+        bool unisoc = false, bool nvidia = false, bool amlogic = false)
     {
         List<string> expanded = [];
         if (edl) expanded.Add(Edl);
@@ -52,6 +57,7 @@ internal static class FlashSectionState
         if (sunxi) expanded.Add(Sunxi);
         if (unisoc) expanded.Add(Unisoc);
         if (nvidia) expanded.Add(Nvidia);
+        if (amlogic) expanded.Add(Amlogic);
         if (image) expanded.Add(Image);
         return expanded;
     }

@@ -101,6 +101,7 @@ internal sealed class DeviceSessionLifecycleAdapter : IDeviceSession
             "sunxi" => DeviceSessionKind.Sunxi,
             "unisoc" => DeviceSessionKind.Unisoc,
             "tegra" => DeviceSessionKind.Tegra,
+            "amlogic" => DeviceSessionKind.Amlogic,
             _ => DeviceSessionKind.Adb
         };
     }

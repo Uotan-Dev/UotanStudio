@@ -36,6 +36,10 @@ public sealed partial class FlashViewModel
     [ObservableProperty]
     private bool _isNvidiaSectionExpanded;
 
+    /// <summary>Whether the AMLogic Amlogic section is expanded. <para>晶晨 Amlogic 分类是否展开。</para></summary>
+    [ObservableProperty]
+    private bool _isAmlogicSectionExpanded;
+
     /// <summary>Whether the image operations section is expanded. <para>镜像操作分类是否展开。</para></summary>
     [ObservableProperty]
     private bool _isImageSectionExpanded;
@@ -52,6 +56,8 @@ public sealed partial class FlashViewModel
 
     partial void OnIsNvidiaSectionExpandedChanged(bool value) => PersistSectionExpansion();
 
+    partial void OnIsAmlogicSectionExpandedChanged(bool value) => PersistSectionExpansion();
+
     partial void OnIsImageSectionExpandedChanged(bool value) => PersistSectionExpansion();
 
 
@@ -67,6 +73,7 @@ public sealed partial class FlashViewModel
             IsSunxiSectionExpanded = FlashSectionState.IsExpanded(sections, FlashSectionState.Sunxi);
             IsUnisocSectionExpanded = FlashSectionState.IsExpanded(sections, FlashSectionState.Unisoc);
             IsNvidiaSectionExpanded = FlashSectionState.IsExpanded(sections, FlashSectionState.Nvidia);
+            IsAmlogicSectionExpanded = FlashSectionState.IsExpanded(sections, FlashSectionState.Amlogic);
             IsImageSectionExpanded = FlashSectionState.IsExpanded(sections, FlashSectionState.Image);
         }
         finally
@@ -89,6 +96,7 @@ public sealed partial class FlashViewModel
             IsImageSectionExpanded,
             IsSunxiSectionExpanded,
             IsUnisocSectionExpanded,
-            IsNvidiaSectionExpanded));
+            IsNvidiaSectionExpanded,
+            IsAmlogicSectionExpanded));
     }
 }

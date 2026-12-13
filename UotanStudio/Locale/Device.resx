@@ -285,6 +285,60 @@
   <data name="Device_MtkInfoUnknown" xml:space="preserve">
     <value>Boot ROM identity not available yet.</value>
   </data>
+  <data name="Device_AmlogicInfo" xml:space="preserve">
+    <value>Amlogic Mode Information</value>
+  </data>
+  <data name="Device_AmlogicStage" xml:space="preserve">
+    <value>Boot stage</value>
+  </data>
+  <data name="Device_AmlogicReadStatus" xml:space="preserve">
+    <value>Read status</value>
+  </data>
+  <data name="Device_AmlogicReboot" xml:space="preserve">
+    <value>Reboot device</value>
+  </data>
+  <data name="Device_AmlogicVersion" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Device_AmlogicUsbMode" xml:space="preserve">
+    <value>USB mode</value>
+  </data>
+  <data name="Device_AmlogicChipId" xml:space="preserve">
+    <value>Chip ID</value>
+  </data>
+  <data name="Device_AmlogicPasswordProtected" xml:space="preserve">
+    <value>password protected</value>
+  </data>
+  <data name="Device_AmlogicBurningHint" xml:space="preserve">
+    <value>A device enters the burning stage only through its own reset/UBOOT key combination; this panel reports the stage it is already in and cannot switch a running system into it.</value>
+  </data>
+  <data name="Device_AmlogicConfig" xml:space="preserve">
+    <value>Amlogic Configuration</value>
+  </data>
+  <data name="Device_AmlogicBootPackage" xml:space="preserve">
+    <value>Default boot package</value>
+  </data>
+  <data name="Device_AmlogicBootPackageHint" xml:space="preserve">
+    <value>Worldcup boot package pre-filled for a new flash</value>
+  </data>
+  <data name="Device_AmlogicBrowse" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="Device_AmlogicPostFlashAction" xml:space="preserve">
+    <value>After flashing</value>
+  </data>
+  <data name="Device_AmlogicPostFlashNone" xml:space="preserve">
+    <value>Leave the device running</value>
+  </data>
+  <data name="Device_AmlogicPostFlashReboot" xml:space="preserve">
+    <value>Reboot to the system</value>
+  </data>
+  <data name="Device_AmlogicPostFlashPowerOff" xml:space="preserve">
+    <value>Power the device off</value>
+  </data>
+  <data name="Device_AmlogicVerifyAfterFlash" xml:space="preserve">
+    <value>Verify written blocks after flashing</value>
+  </data>
   <data name="Device_Serial" xml:space="preserve">
     <value>Serial</value>
   </data>

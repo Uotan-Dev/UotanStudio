@@ -117,7 +117,7 @@ public sealed partial class FlashViewModel
     /// </summary>
     private FlashGateContext GateContext =>
         new(DeviceMode, DeviceKind, RkStage, IsSpacemiTSelected, HasConfirmedAdbSu, HasSelectedPartitions,
-            SelectedFastbootStage, _sunxiIsFes, _sunxiPackage, _unisocIsFdl2, _unisocPackage);
+            SelectedFastbootStage, _sunxiIsFes, _sunxiPackage, _unisocIsFdl2, _unisocPackage, HasAmlogicPlan);
 
     /// <summary>
     /// Registers every control's own gate; called once when the page is attached, before any enable decision reads it.
@@ -133,6 +133,7 @@ public sealed partial class FlashViewModel
         RegisterSunxiControlGates();
         RegisterUnisocControlGates();
         RegisterTegraControlGates();
+        RegisterAmlogicControlGates();
         RegisterImageControlGates();
     }
 

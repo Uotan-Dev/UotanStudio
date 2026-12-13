@@ -285,6 +285,60 @@
   <data name="Device_MtkInfoUnknown" xml:space="preserve">
     <value>尚未取得 Boot ROM 身份信息。</value>
   </data>
+  <data name="Device_AmlogicInfo" xml:space="preserve">
+    <value>Amlogic 模式信息</value>
+  </data>
+  <data name="Device_AmlogicStage" xml:space="preserve">
+    <value>启动阶段</value>
+  </data>
+  <data name="Device_AmlogicReadStatus" xml:space="preserve">
+    <value>读取状态</value>
+  </data>
+  <data name="Device_AmlogicReboot" xml:space="preserve">
+    <value>重启设备</value>
+  </data>
+  <data name="Device_AmlogicVersion" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="Device_AmlogicUsbMode" xml:space="preserve">
+    <value>USB 形态</value>
+  </data>
+  <data name="Device_AmlogicChipId" xml:space="preserve">
+    <value>芯片 ID</value>
+  </data>
+  <data name="Device_AmlogicPasswordProtected" xml:space="preserve">
+    <value>受密码保护</value>
+  </data>
+  <data name="Device_AmlogicBurningHint" xml:space="preserve">
+    <value>设备只能通过自身的复位/UBOOT 组合进入烧录阶段；本面板只报告设备当前所处阶段，无法把正在运行的系统切换进去。</value>
+  </data>
+  <data name="Device_AmlogicConfig" xml:space="preserve">
+    <value>Amlogic 配置</value>
+  </data>
+  <data name="Device_AmlogicBootPackage" xml:space="preserve">
+    <value>默认引导包</value>
+  </data>
+  <data name="Device_AmlogicBootPackageHint" xml:space="preserve">
+    <value>新烧录时预填的 worldcup 引导包</value>
+  </data>
+  <data name="Device_AmlogicBrowse" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="Device_AmlogicPostFlashAction" xml:space="preserve">
+    <value>烧录后动作</value>
+  </data>
+  <data name="Device_AmlogicPostFlashNone" xml:space="preserve">
+    <value>保持设备运行</value>
+  </data>
+  <data name="Device_AmlogicPostFlashReboot" xml:space="preserve">
+    <value>重启到系统</value>
+  </data>
+  <data name="Device_AmlogicPostFlashPowerOff" xml:space="preserve">
+    <value>设备关机</value>
+  </data>
+  <data name="Device_AmlogicVerifyAfterFlash" xml:space="preserve">
+    <value>烧录后校验已写入块</value>
+  </data>
   <data name="Device_Serial" xml:space="preserve">
     <value>序列号</value>
   </data>

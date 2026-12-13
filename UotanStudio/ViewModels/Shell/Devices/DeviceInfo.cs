@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Comm.Protocols.Adb;
+using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Ftdi;
 using UotanStudio.Comm.Protocols.Mtk;
@@ -88,6 +89,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             MtkSocidHex = string.Empty;
             SunxiMode = string.Empty;
             UnisocStage = string.Empty;
+            AmlogicStage = string.Empty;
+            AmlogicVersion = string.Empty;
+            AmlogicChipId = string.Empty;
+            AmlogicUsbMode = string.Empty;
+            AmlogicRequiresPassword = false;
             EdlSerialPort = string.Empty;
             EdlSaharaVersion = string.Empty;
             EdlMaxCommandLength = string.Empty;
@@ -112,6 +118,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(IsDiagnostic), nameof(HasDiagnosticConnection), nameof(DiagnosticBadge), nameof(DiagPortPath),
                 nameof(IsSunxi), nameof(SunxiMode), nameof(SunxiBadge),
                 nameof(IsUnisoc), nameof(UnisocStage), nameof(UnisocBadge),
+                nameof(IsAmlogic), nameof(AmlogicStage), nameof(HasAmlogicStage), nameof(AmlogicBadge),
+                nameof(AmlogicVersion), nameof(AmlogicChipId), nameof(HasAmlogicChipId), nameof(AmlogicUsbMode),
+                nameof(AmlogicRequiresPassword), nameof(HasAmlogicStatus),
                 nameof(IsUsb), nameof(IsNetwork), nameof(IsSerial), nameof(CanManageConnection),
                 nameof(EdlProtocol), nameof(HasEdlProtocol), nameof(EdlBadge),
                 nameof(EdlSaharaVersion), nameof(EdlMaxCommandLength), nameof(EdlFirehoseVersion),
@@ -548,6 +557,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 : IsHdc && IsReadyState(State) ? "HarmonyOS"
                 : IsRkdl ? RkdlStageLabel(State)
                 : IsUnisoc ? UnisocStateLabel(State)
+                : IsAmlogic ? AmlogicStateLabel(State)
                 : State;
             return HasDetectedSlot && IsReadyState(State) ? $"{label} {Slot}" : label;
         }
@@ -1293,6 +1303,203 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// </summary>
     /// <param name="secure">Whether the Boot ROM is protected. <para>Boot ROM 是否受保护。</para></param>
     internal void SetUnisocSecureBoot(bool secure) => IsUnisocSecureBoot = secure;
+
+    /// <summary>
+    /// Whether the device is an Amlogic USB Burning Tool endpoint (worldcup burning service or the chip boot ROM).
+    /// <para>是否为晶晨 Amlogic USB 烧录工具端点（worldcup 烧录服务或芯片 boot ROM 阶段）。</para>
+    /// </summary>
+    public bool IsAmlogic => Device.Protocol == DeviceProtocolKind.Amlogic;
+
+    /// <summary>
+    /// Boot stage an Amlogic session reported (<c>BootROM</c>, <c>SPL</c> or <c>V2 Burning</c>); empty until a
+    /// session connected, because discovery cannot tell the stages apart — they share the vendor id and differ only
+    /// in the identity the device answers with.
+    /// <para>Amlogic 会话上报的启动阶段（<c>BootROM</c>、<c>SPL</c> 或 <c>V2 Burning</c>）；会话连接之前为空，因为
+    /// 发现阶段无法区分这些阶段——它们共用同一厂商 ID，只靠设备应答的身份区分。</para>
+    /// </summary>
+    public string AmlogicStage
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(HasAmlogicStage));
+                OnPropertyChanged(nameof(AmlogicBadge));
+                OnPropertyChanged(nameof(StateLabel));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>
+    /// Whether the Amlogic boot stage is known, either from the session handshake or from a discovered state that
+    /// names it.
+    /// <para>Amlogic 启动阶段是否已知：来自会话握手，或来自明确写出阶段名的发现状态。</para>
+    /// </summary>
+    public bool HasAmlogicStage => AmlogicStageText.Length > 0;
+
+    /// <summary>
+    /// Amlogic badge text: appends the boot stage once known, so a device running the worldcup burning service
+    /// reads as <c>Amlogic · WorldCup</c> and one still in the chip boot ROM as <c>Amlogic · BootROM</c>; the two
+    /// stages take different entry steps, so the badge must not hide them behind one label.
+    /// <para>Amlogic 徽章文本：阶段已知后追加启动阶段，因此运行 worldcup 烧录服务的设备显示
+    /// <c>Amlogic · WorldCup</c>，仍在芯片 boot ROM 的显示 <c>Amlogic · BootROM</c>；两个阶段的进入步骤不同，
+    /// 徽章不能用一个标签把两者混为一谈。</para>
+    /// </summary>
+    public string AmlogicBadge
+    {
+        get
+        {
+            if (!IsAmlogic)
+            {
+                return "Amlogic";
+            }
+
+            List<string> parts = ["Amlogic"];
+            if (AmlogicUsbMode.Length > 0)
+            {
+                parts.Add(AmlogicUsbMode);
+            }
+
+            if (AmlogicStageText is { Length: > 0 } stage)
+            {
+                parts.Add(stage);
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>
+    /// The boot stage shown for this endpoint: the one the session reported, otherwise the one a discovered state
+    /// token names, otherwise empty.
+    /// <para>该端点显示用的启动阶段：优先会话上报的阶段，其次发现状态标记所命名的阶段，都没有时为空。</para>
+    /// </summary>
+    private string AmlogicStageText => AmlogicStage.Length > 0 ? AmlogicStage : DescribeAmlogicState(State);
+
+    /// <summary>
+    /// Maps a discovered Amlogic state token to its display stage. The vendor enumerates two USB identities —
+    /// <c>worldcup</c> (product id <c>0xC003</c>) and <c>adnl</c> (<c>0xC004</c>) — and the identity handshake
+    /// reports the running stage as <c>bootrom</c>, <c>spl</c> or <c>v2burning</c>; any other token names no stage.
+    /// <para>把发现的 Amlogic 状态标记映射为显示阶段。厂商枚举两种 USB 身份——<c>worldcup</c>（产品 ID <c>0xC003</c>）与
+    /// <c>adnl</c>（<c>0xC004</c>）——身份握手则上报运行阶段 <c>bootrom</c>、<c>spl</c> 或 <c>v2burning</c>；
+    /// 其它标记不命名任何阶段。</para>
+    /// </summary>
+    /// <param name="state">The discovered link state. <para>发现得到的链路状态。</para></param>
+    /// <returns>The display stage, or an empty string when the token names none.
+    /// <para>显示阶段；标记未命名任何阶段时为空字符串。</para></returns>
+    private static string DescribeAmlogicState(string state) => state.ToLowerInvariant() switch
+    {
+        "worldcup" => "WorldCup",
+        "adnl" => "ADNL",
+        "bootrom" or "brom" => "BootROM",
+        "spl" => "SPL",
+        "v2burning" or "v2_burning" => "V2 Burning",
+        _ => string.Empty,
+    };
+
+    /// <summary>
+    /// Version tuple the identify exchange reported (<c>major-minor-stageMajor-stageMinor</c>); empty until read.
+    /// <para>身份交互上报的版本元组（<c>major-minor-stageMajor-stageMinor</c>）；读取之前为空。</para>
+    /// </summary>
+    public string AmlogicVersion { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>
+    /// Chip id the boot-ROM stage reported, or empty when the stage does not expose one; read before the media
+    /// channel exists, so it is the only hardware identity a boot-ROM endpoint can offer.
+    /// <para>boot ROM 阶段上报的芯片 ID；阶段不提供该信息时为空。它在媒体通道存在之前读取，因此是 boot ROM 端点
+    /// 唯一能给出的硬件身份。</para>
+    /// </summary>
+    public string AmlogicChipId
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(HasAmlogicChipId));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>Whether the endpoint reported a chip id. <para>端点是否上报了芯片 ID。</para></summary>
+    public bool HasAmlogicChipId => AmlogicChipId.Length > 0;
+
+    /// <summary>
+    /// USB identity shape the endpoint enumerated as (<c>WorldCup</c> or <c>ADNL</c>); empty until read. The two
+    /// shapes answer different vendor protocols, so the row must not merge them into one label.
+    /// <para>端点枚举时的 USB 身份形态（<c>WorldCup</c> 或 <c>ADNL</c>）；读取之前为空。两种形态应答不同的厂商协议，
+    /// 因此该行不能把它们合并成一个标签。</para>
+    /// </summary>
+    public string AmlogicUsbMode
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(AmlogicBadge));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>
+    /// Whether the identify answer marked a password-protected chip, which the vendor tool refuses to write without
+    /// the chip password. <para>身份应答是否标记了受密码保护的芯片——厂商工具在没有芯片密码时拒绝写入。</para>
+    /// </summary>
+    public bool AmlogicRequiresPassword
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>
+    /// Whether any Amlogic status was read for this endpoint, so the panel can tell "not read yet" from "read and
+    /// empty". <para>该端点是否已读取过 Amlogic 状态，使面板能区分「尚未读取」与「读取后为空」。</para>
+    /// </summary>
+    public bool HasAmlogicStatus => AmlogicVersion.Length > 0 || AmlogicStage.Length > 0;
+
+    /// <summary>
+    /// Publishes the status one Amlogic identify exchange reported: the burning stage, the version tuple, the USB
+    /// identity shape, the chip id the boot-ROM stage exposes and the password flag, and fixes the brand to
+    /// 晶晨/Amlogic so the generic information card names the vendor instead of the USB id table.
+    /// <para>发布一次 Amlogic 身份交互上报的状态：烧录阶段、版本元组、USB 身份形态、boot ROM 阶段暴露的芯片 ID 与
+    /// 密码标记，并把品牌固定为晶晨/Amlogic，使通用信息卡片直接给出厂商名而不是依赖 USB ID 表。</para>
+    /// </summary>
+    /// <param name="status">The status the session reported. <para>会话上报的状态。</para></param>
+    internal void SetAmlogicStatus(AmlogicDeviceStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        AmlogicStage = status.Stage switch
+        {
+            AmlogicBootStage.BootRom => "BootROM",
+            AmlogicBootStage.Spl => "SPL",
+            AmlogicBootStage.V2Burning => "V2 Burning",
+            _ => string.Empty,
+        };
+        AmlogicVersion = status.VersionText;
+        AmlogicChipId = status.ChipId ?? string.Empty;
+        AmlogicUsbMode = status.IsWorldCup ? "WorldCup" : "ADNL";
+        AmlogicRequiresPassword = status.RequiresPassword;
+        Brand = "晶晨/Amlogic";
+        OnPropertyChanged(nameof(HasAmlogicStatus));
+    }
+
+    /// <summary>
+    /// State text for an Amlogic endpoint: the link state, then the boot stage once it is known, so the state column
+    /// never reads the protocol name back as if it were a device state.
+    /// <para>Amlogic 端点的状态文本：链路状态，阶段已知时再追加启动阶段，使状态列绝不把协议名当作设备状态回显。</para>
+    /// </summary>
+    /// <param name="state">The enumerated link state. <para>枚举得到的链路状态。</para></param>
+    /// <returns>The state text with the boot stage appended. <para>追加了启动阶段的状态文本。</para></returns>
+    private string AmlogicStateLabel(string state)
+    {
+        var link = string.IsNullOrEmpty(state) || string.Equals(state, "connected", StringComparison.OrdinalIgnoreCase)
+            ? "Connected"
+            : state;
+        return AmlogicStageText is { Length: > 0 } stage ? $"{link} · {stage}" : link;
+    }
+
 
     /// <summary>
     /// The MediaTek hardware code and subcode (<c>0x8A00 / 0x0001</c>); empty until queried.

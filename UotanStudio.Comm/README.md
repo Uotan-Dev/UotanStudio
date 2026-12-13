@@ -65,7 +65,7 @@ zero-dependency leaves that every upper layer may reference.
 | --- | --- | --- |
 | OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`, and `UsbBackendLayoutGuardTests` enforces both rules. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
-| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,SpacemiT,Tegra,Diag,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
+| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,SpacemiT,Tegra,Diag,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
 | Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds) plus the immutable observed-USB value types they expose (`UsbDeviceInfo`, `UsbEndpointDetails`, `UsbApiKind`, `PhysicalDeviceIdentity`). No internal dependencies. |
 | Routing | `Routing/` | TCP server liveness probes (`DebugBridgeRoute`), server endpoint facts (`DebugBridgeEndpoints`), the route epoch (`RouteEpoch`) and route-local identity correlation (`PhysicalObservationCorrelation`). Routed session opening stays in `Devices/Services/DebugBridgeSessionOpener`, which consumes this leaf. |
 | Knowledge | `Knowledge/` | Vendor, port and stage facts that upper layers read: the boot-port table (`BootPortTable`), its range rules (`RockchipBootromRule`, `NvidiaRcmRule`), the descriptor classifier (`UsbProtocolClassifier`) and the driver-binding observation (`DriverBindingObservation`). Data lives here once and consumers delegate to it; `KnowledgeLayerGuardTests` keeps the layer a leaf. |
@@ -85,7 +85,7 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
 A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
-(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`); the registry composes them as an explicit array, so
+(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`); the registry composes them as an explicit array, so
 trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
 serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
 `ISerialArrivalPolicy` instead of teaching the controller about those bytes.
@@ -383,6 +383,63 @@ boot variant the package carries (preboot, TOC, normal/package boot1 and NAND/SD
 mode, switches flash access around the partition writes, writes partitions under the flash tag, verifies table,
 partition and boot writes, and requests the completion tool mode. The page exposes the package picker, erase mode,
 partition scope and post-flash action behind a typed confirmation. No real device has been exercised.
+
+## Amlogic notes
+
+The WorldCup burning gadget enumerates as `1B8E:C003` and the newer ADNL gadget as `1B8E:C004`
+(`reference/protocol/amlogic/README.md:11-13`, `protocol/amlogic/amlogic-update/AmlUsbScanX3.h:7-8`).
+`Protocols/Amlogic` implements the WorldCup vendor request set: an ADNL endpoint speaks a bulk text command
+protocol instead (`OKAY`/`FAIL`/`INFO`/`DATA` frames, `protocol/amlogic/pyamlboot/ADNL.md:3-7`), so the session
+refuses it by name before any exchange rather than sending WorldCup requests to a device this build cannot drive.
+
+`AmlogicSession` performs vendor control transfers (`bmRequestType` `0x40` OUT / `0xC0` IN) and bulk transfers on
+`0x02`/`0x81`. `IDENTIFY_HOST` `0x20` decides the stage: boot ROM `0-7-0-16`, SPL `2-4-0-0`, `v2_burning` u-boot
+`2-x-x-x` (`x96-revival/docs/PROTOCOL.md:96-105`); byte 4 of the answer marks a password-protected chip and byte 5
+reports whether the password check passed (`amlogic-update/update.cpp:1017-1019`). `WR_LARGE_MEM` `0x11` sends a
+16-byte header (`addr`, `size`,
+per-piece 16-bit one's-complement checksum, sequence) and then streams `0x1000` bulk blocks, checksumming each
+`<= 64 KiB` piece (`AmlLibusb.cpp:148-176`, `checksum.h:5-23`). `RUN_IN_ADDR` `0x05` ORs `KEEP_POWER_ON` into the
+jump address (`AmlLibusb.cpp:132-145`). `TPL_CMD` `0x30` sends a 64-byte text command whose `wValue`/`wIndex` live in
+the last four bytes of a 68-byte buffer, `TPL_STAT` `0x31` answers `success` or `failed:…`, and `BULK_CMD` `0x34`
+reads its reply from bulk IN while polling `Continue:34` (`AmlLibusb.cpp:199-243,299-319`, `UsbRomDrv.cpp:701-751`).
+`DOWNLOAD` `0x32` carries the 32-byte `CmdData_WriteMedia` packet: retry counter, chunk length, media sequence
+`16 * chunkIndex` at offset 8, the 32-bit word-sum checksum at offset 12, algorithm `0x00EF` and acknowledgement
+length `0x0200`, followed by the chunk and a `Continue:32`/`OK!!` poll (`UsbRomDrv.cpp:59-73,566-649`;
+`x96-revival/docs/PROTOCOL.md:190-203` writes offsets 8 and 12 the other way round, the implementations do not).
+The AMLC handshake (`0x50`/`0x60`) streams the DDR+U-Boot FIP through an 18-byte CBW, 64 KiB `0x60` chunks and a
+512-byte `AMLS` trailer (`AmlLibusb.cpp:679-790`).
+
+The measured stage matrix is enforced before every request. The SPL runs `aml_tiny_usbtool`: it answers identify,
+large-memory writes, jumps and the textual command, but wedges on raw reads, the media channel, the password
+request and AMLC, recovering only by a power cycle (`x96-revival/docs/GOTCHAS.md:62-81`). Those requests therefore
+fail closed, and the PTY-style guard lives in `AmlogicStagePolicy` so a wrong stage costs an exception rather than
+a dead device. `AmlogicFlasher` follows the stage: the boot ROM runs the AMLC handoff and then raises
+`AmlogicStageTransitionException` because the handoff re-enumerates the USB device; the SPL only allows a single
+boot-image memory load with an explicit load address; and a `v2_burning` u-boot runs `disk_initial`, one
+`download <media> <name> <type> <size>` per partition with the media channel behind it, `download get_status`, the
+`verify` records, `save_setting`, and finally `burn_complete` plus the stage exit (`update.cpp:482-562`,
+`x96-revival/docs/PROTOCOL.md:228-255`).
+
+`AmlogicFlashPlan` classifies an ampack image by main type: `USB` entries are the boot and memory stages,
+`PARTITION` entries are storage partitions, `VERIFY` entries are 48-byte `sha1sum …` records that belong to one
+partition and are never written on their own, and the SD-card helper entries (`UBOOT`/`ini`/`dtb`/`conf`) are
+reported as ignored instead of being guessed at. A record flagged as a backup is a real target: it is written like
+any other partition over the range it reuses, so a partition and its backup each receive their `download` command
+(`format/amlogic/android_hardware_amlogic_tools_imagepacker/amlImage.cpp:1150-1171`,
+`format/amlogic/ampack/src/image.rs:786-795`). Payload reads are bounded by the entry range and the plan keeps no
+open handle (`reference/protocol/amlogic/README.md:177,192-199`); alignment accepts any non-zero multiple of four,
+and before a run touches the device the whole-image CRC-32 is verified through
+`AmlogicImageReader.VerifyAsync`, so a corrupted image is refused with no write at all. Sparse payloads are written
+as-is because the device command declares the `sparse` type. Writing storage is destructive: a plan must be armed
+with `AmlogicFlashPlan.ConfirmWrites("FLASH")`, or the options overload must carry the same phrase, before a single
+byte reaches the wire. The FIP the AMLC handshake loads is one blob when the boot entries share a byte range (a
+U-Boot record that reuses the DDR range), and otherwise the distinct DDR and U-Boot blobs concatenated with the DDR
+stage first; either way the blobs are told apart by their content (`@AML` inside the DDR blob, `AMLC` at the start
+of the U-Boot blob), never by a file name.
+
+No real Amlogic device has been exercised. The wire facts come from the reference sources cited above and the
+implementation is covered by scripted-transport tests; hardware behaviour, timing and the SPL one-shot
+large-memory limit remain unverified here.
 
 ## GPT observation options
 

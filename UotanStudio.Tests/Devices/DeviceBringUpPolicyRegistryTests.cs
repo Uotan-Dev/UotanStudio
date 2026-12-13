@@ -22,7 +22,7 @@ public sealed class DeviceBringUpPolicyRegistryTests
     {
         var registry = DeviceBringUpPolicyRegistry.Default;
 
-        Assert.Equal(["edl", "mtk", "sunxi", "unisoc"],
+        Assert.Equal(["amlogic", "edl", "mtk", "sunxi", "unisoc"],
             registry.All.Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
     }
 
@@ -37,6 +37,7 @@ public sealed class DeviceBringUpPolicyRegistryTests
                 UotanStudio.Comm.Devices.Services.Sessions.MtkDeviceSessionFactory mtk => mtk.BringUpPolicy,
                 UotanStudio.Comm.Devices.Services.Sessions.SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
                 UotanStudio.Comm.Devices.Services.Sessions.UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
+                UotanStudio.Comm.Devices.Services.Sessions.AmlogicDeviceSessionFactory amlogic => amlogic.BringUpPolicy,
                 _ => null,
             })
             .Where(policy => policy is not null)
@@ -74,6 +75,18 @@ public sealed class DeviceBringUpPolicyRegistryTests
             ["edl", "mtk", "unisoc"],
             registry.All.Where(policy => policy.SupportsSerialTransport)
                 .Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Default_AmlogicIsRegisteredForItsVendorRequestPipeOnly()
+    {
+        var registry = DeviceBringUpPolicyRegistry.Default;
+        var amlogic = registry.Find(ProtocolId.Amlogic);
+
+        Assert.NotNull(amlogic);
+        Assert.False(amlogic.SupportsSerialTransport);
+        Assert.False(registry.SupportsSerialTransport(ProtocolId.Amlogic));
+        Assert.Equal(DeviceSessionKind.Amlogic, amlogic.SessionKind);
     }
 
     [Theory]

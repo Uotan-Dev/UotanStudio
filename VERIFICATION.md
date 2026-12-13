@@ -9,11 +9,13 @@ Windows x64、Debug 配置下的当前基线：
 | 项 | 结果 |
 | --- | --- |
 | 全量 `slnx` 构建 | 0 警告 0 错误 |
-| `Devices` | 716 通过 / 0 失败 / 0 跳过 |
-| `Protocols` | 785 通过 / 0 失败 / 0 跳过 |
-| `Architecture` | 6 通过 / 0 失败 / 0 跳过（仅结构门） |
+| `Devices` | 912 通过 / 1 环境失败（`AdbTlsTransportTests` 的 PKCS#12 导入被拒）/ 0 跳过 |
+| `Protocols` | 1035 通过 / 0 失败 / 0 跳过（Amlogic 三类 75/75） |
+| `Architecture` | 15 通过 / 0 失败 / 0 跳过（仅结构门） |
+| `Firmware`（含 Amlogic） | 4871 通过 / 48 环境失败（写 `C:\` 根目录、keystore、symlink 特权）/ 0 跳过 |
+| 全量测试程序集 | 8389 项 / 51 失败（48 环境 + 1 PKCS#12 + 2 并行抖动，单独复跑通过）/ 0 跳过 |
 | `format whitespace` / `style` | 均零退出码 |
-| NativeAOT win-x64 self-contained | 本机本次未通过（advapi32.lib 缺失、reg.exe 被拦截）；历史结果见“当前状态” |
+| NativeAOT win-x64 self-contained | 通过（publish 退出码 0；仅 SATORI002 实验性 GC 与既有 Avalonia/Dock IL2026，无 Amlogic 相关警告） |
 
 其他平台基线：Linux ARM64 全量 9334 用例、9304 通过、0 失败、30 跳过；RISC-V（SpacemiT X60）9334 用例、9287 通过、11 失败（均为平台环境缺口）、36 跳过。
 
@@ -42,6 +44,30 @@ Windows x64、Debug 配置下的当前基线：
 - SpacemiT 整包烧录在 OrangePi RV2/K1 完成。
 - 设备链路实测：eMMC 整盘写入 8,791,261,184 B 耗时 5 min 28 s（约 27 MB/s）；SPINOR 4 MiB loader 全量回读一致；HDC 详情查询合并会话后约 1215 ms，ADB 详情完整读取约 650 ms；Windows USB 全量扫描 32–34 ms、增量 13–18 ms。
 - 紫光展锐刷写计划的选取范围与主网格列数据已用真实 PAC 包核对：`Flag` 第 0 位判断是否需要负载，`CheckFlag` 暴露为 `SprdPacSchemeStep.IsMandatory`，偏移量列按官方行为取分区名而非字节偏移。
+
+## Amlogic 固件与烧录协议（2026-12-13）
+
+**参考源码与协议事实**
+
+- 13 个上游项目（合计约 36.8 MB）入库：`reference/format/amlogic`（官方 `android_hardware_amlogic_tools_imagepacker`、`mkamlimage`、`ampack`、`AmlImg`、`aml-imgpack` 等）、`reference/flash/amlogic`（Khadas utils、aml-flash-tool、aml-linux-usb-burn）、`reference/protocol/amlogic`（pyamlboot、amlogic-update、x96-revival）。来源、提交与许可证见 `reference/protocol/amlogic/SOURCES.md`。
+- WorldCup 线路事实：VID `0x1B8E`、PID `0xC003`（WorldCup）/`0xC004`（ADNL），EP `0x81` IN / `0x02` OUT，请求 `0x01`–`0x60`，阶段 `0-7-0-16`（BootROM）/`2-4-0-0`（SPL）/`v2_burning`；`WR_LARGE_MEM` 按 ≤64 KiB 分片做 16 位反码和，媒体通道用 32 位小端字和。
+- ampack 事实：头部固定 64 字节，条目 v1 128 / v2 576，CRC 覆盖 `[4, EOF)`、寄存器初值 `0xFFFFFFFF` 且无最终异或，VERIFY 记录 `sha1sum <40hex>` 48 字节且不参与对齐。
+
+**真实厂商固件（D:\Firmware\amlogic，清单见 D:\Firmware\MANIFEST.md）**
+
+| 样本 | 大小（字节） | 条目 | CRC-32 |
+| --- | --- | --- | --- |
+| Khadas VIM1 / S905X / Android 9 Pie V211022 | 1,518,060,572 | 28 | `0xDF591BCB` |
+| Khadas VIM3 / S922X / Android 9 v251202 | 2,022,737,740 | 28 | `0x78A38004` |
+| Khadas VIM4 / A311D2 / Android 11 v241211 | 2,162,561,312 | 33（A/B、含 super） | `0x2CC8B0FD` |
+
+- 三份镜像均被仓库处理器识别为 `AMLogic ampack` v2，整镜像 CRC 与全部 SHA-1 VERIFY 记录通过；VIM1/VIM3 选择性解包写出 `vbmeta`/`dtbo`/`_aml_dtb` 与重打包 `metadata.json`，VIM4 解出 `platform.conf`。
+- 仓库内测试：Firmware Amlogic 28 项（含真实 VIM3 16 KB 前缀夹具与 Go 参考工具 v1/v2 夹具）、Protocols Amlogic 75 项、Architecture 15 项，全部通过；全量 `slnx` 构建 0 警告 0 错误；NativeAOT win-x64 publish 退出码 0，未出现 Amlogic 相关裁剪/AOT 警告。
+
+**测试环境限制**
+
+- 本会话 `dotnet test` 的 Microsoft.Testing.Platform 命名管道被沙箱拒绝，测试改用 `UotanStudio.Tests.exe` 独立运行，并把 `TEMP`/`TMP` 重定向到工作区临时目录。
+- 既有测试直接写 `C:\` 根目录（`RepackMetadataTests` 等 48 项）与 PKCS#12 私钥导入（`AdbTlsTransportTests`）在沙箱内被拒，属环境限制，不计为代码失败。
 
 ## 性能
 
@@ -86,6 +112,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 **固件与文件系统**
 
 - 仓库内没有真实 IMAGEWTY 镜像；夹具按参考结构合成。真实 V1 镜像占比、`original_length` 语义与加密容器密钥未实测。`checksum` 只报告不校验，Twofish 解密未实现。
+- Amlogic：没有真实 v1 厂商固件；真实镜像重打包、备份额条目结构保留与 UBI/UBIFS `fileType` 保留未实现或未实测；Linux/macOS 的解包命名安全只经平台无关字符检查。
 - 多片 NAND/NOR 整片擦除、eMMC `ERASE_LBA` 分支、SD/UFS/PCIE/SATA 按地址写入与擦除未上机；eMMC 整盘写入后的启动未验证。
 - `prm` 命令没有实现，无法执行格式对照。
 
@@ -106,6 +133,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - Windows 未覆盖 alt setting 切换与 Legacy/Rockusb 分支；Linux、macOS、HarmonyOS 后端只有编译与静态核对；macOS IOKit 与 HarmonyOS DDK 路径未上机。
 - HDC 文件收发、ADB 通道逐帧 trace 与调试模式未用真实设备执行；HDC 缓存复用未在 HarmonyOS 真机验证；运行中拔插设备只经代码路径验证。
 - Windows 串口 `COMn` 回退未验证；`adb-tcp:` 网络直连路径的 `Endpoint.Id` 匹配未验证。
+- Amlogic：无真机，IDENTIFY、AMLC 交接、媒体通道、分区写入、校验与重启只由参考源码与脚本化传输覆盖；ADNL（`0xC004`）只识别不驱动，`UPLOAD 0x33` 未实现；BootROM→v2 的两阶段重枚举、AMLS 尾部 16..511 字节、`disk_initial`/`save_setting`/`burn_complete` 的 TPL 与 BULK 通道选择、`meson1.dtb` 内存加载、m8 擦除变体与 `upgrade_step` 未上机；烧录前整镜像校验已接入，但未在硬件上演练。
 - 各协议的握手与刷写在硬件上的行为未实测。
 
 **内嵌资源与字体源**
@@ -116,6 +144,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 **界面与平台**
 
 - 日志窗口、比较窗、设备信息表、烧录页行状态与文件选择热区的视觉布局未逐项目视；桌面键鼠交互、弹层与设置页 GC 区块未人工实测。
+- Amlogic 设备管理器面板、USB 树徽章、烧录页分类与烧录包计划只经编译、门控注册检查与数据链路测试，未人工点验界面。
 - 设置页「硬件加速」列表与「内嵌资源」列表只经编译、静态核对与单元测试覆盖：真实点击、提权 `runas` 暂存/移除的完整往返、以及非 Windows 平台的不支持提示都未在界面上走过。
 - 长会话下的 64 Mi 字符日志预算、单文件磁盘占用与磁盘写满路径未压测。
 - MSIX 打包、macOS .app 打包与打包态安装冒烟未验证；`AppPaths` 首跑迁移仅经单元测试覆盖。HAP 签名与 AGC 编排未经真实账号流量验证。

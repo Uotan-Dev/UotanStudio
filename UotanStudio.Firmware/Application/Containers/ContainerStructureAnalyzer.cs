@@ -1,6 +1,7 @@
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core;
 using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Formats.Amlogic;
 using UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 using UotanStudio.Firmware.Formats.Lp;
 
@@ -248,6 +249,11 @@ public static class ContainerStructureAnalyzer
             return AnalyzeArchive(filePath, archiveHandler);
         }
 
+        if (handler is AmlogicFormatHandler)
+        {
+            return AnalyzeAmlogic(filePath);
+        }
+
         var entries = ReadVendorEntries(handler, filePath);
         if (entries.Count == 0)
         {
@@ -387,6 +393,104 @@ public static class ContainerStructureAnalyzer
         }
 
         return entries;
+    }
+
+    /// <summary>
+    /// Analyzes an AMLogic ampack image: lists every payload item with its recorded size and a bounded probe
+    /// of its first bytes, so the new-project list shows both the identity and the real content type of each
+    /// entry. VERIFY records are omitted because they are 48-byte checksum texts rather than extractable
+    /// images, and the format handler never extracts them.
+    /// <para>分析 AMLogic ampack 镜像：列出每个负载条目的记录大小，并对其起始字节做有界探测，使新建项目列表
+    /// 同时显示每个条目的身份与实际内容类型。VERIFY 记录被省略，因为它们是 48 字节校验文本而非可解包镜像，
+    /// 格式处理器也从不提取它们。</para>
+    /// </summary>
+    /// <param name="filePath">The ampack image path. <para>ampack 镜像路径。</para></param>
+    /// <returns>A <see cref="ContainerKind.Vendor"/> structure with the <c>ampack</c> label, or an empty
+    /// structure when the image cannot be read or carries no payload item.
+    /// <para>带 <c>ampack</c> 标签的 <see cref="ContainerKind.Vendor"/> 结构；镜像不可读或不含负载条目时为空结构。</para></returns>
+    private static ContainerStructure AnalyzeAmlogic(string filePath)
+    {
+        AmlogicImageDescriptor descriptor;
+        try
+        {
+            descriptor = AmlogicImageReader.ReadAsync(filePath).GetAwaiter().GetResult();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ContainerStructure.Empty;
+        }
+
+        using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.RandomAccess);
+        var entries = new List<ContainerEntry>();
+        foreach (var item in descriptor.Entries)
+        {
+            if (item.IsVerify)
+            {
+                continue;
+            }
+
+            if (entries.Count >= MaximumVendorEntries)
+            {
+                return ContainerStructure.Empty;
+            }
+
+            entries.Add(new ContainerEntry(item.Name, item.MainType.ToLowerInvariant(), item.SizeBytes, FromPayload: false)
+            {
+                InnerFormat = ProbeAmlogicEntry(stream, item)
+            });
+        }
+
+        return entries.Count == 0
+            ? ContainerStructure.Empty
+            : new ContainerStructure(ContainerKind.Vendor, entries) { VendorLabel = "ampack" };
+    }
+
+    /// <summary>
+    /// Probes the leading bytes of one ampack item without extracting it; an item that lies beyond the
+    /// available file bytes or cannot be read yields <see langword="null"/> and never fails the listing.
+    /// <para>探测单个 ampack 条目的起始字节而不提取它；条目超出可用文件字节或无法读取时返回 <see langword="null"/>，
+    /// 绝不让整个列表失败。</para>
+    /// </summary>
+    /// <param name="stream">The image stream positioned by this method. <para>由本方法定位的镜像流。</para></param>
+    /// <param name="item">The payload item to probe. <para>待探测的负载条目。</para></param>
+    /// <returns>The probed type label, or <see langword="null"/>. <para>探测到的类型标签；可能为 <see langword="null"/>。</para></returns>
+    private static string? ProbeAmlogicEntry(Stream stream, AmlogicImageEntry item)
+    {
+        if (item.SizeBytes <= 0 || item.Offset < 0)
+        {
+            return null;
+        }
+
+        var available = Math.Min(item.SizeBytes, ContainerEntryFormatProbe.ProbeLength);
+        if (item.Offset > stream.Length || available > stream.Length - item.Offset)
+        {
+            return null;
+        }
+
+        try
+        {
+            var buffer = new byte[(int)available];
+            stream.Position = item.Offset;
+            var read = 0;
+            while (read < buffer.Length)
+            {
+                var count = stream.Read(buffer, read, buffer.Length - read);
+                if (count <= 0)
+                {
+                    break;
+                }
+
+                read += count;
+            }
+
+            return ContainerEntryFormatProbe.Identify(buffer.AsSpan(0, read), item.Name);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException
+            or UnauthorizedAccessException or ObjectDisposedException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

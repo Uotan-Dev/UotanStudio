@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Devices.Operations;
+using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Comm.Protocols.Unisoc;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -58,6 +59,7 @@ public partial class DeviceViewModel
         DeviceProtocolKind.Rkdl => EnrichRkdlInfoAsync(device),
         DeviceProtocolKind.Sunxi => EnrichSunxiInfoAsync(device),
         DeviceProtocolKind.Unisoc => EnrichUnisocInfoAsync(device),
+        DeviceProtocolKind.Amlogic => EnrichAmlogicInfoAsync(device),
         _ => Task.CompletedTask,
     };
 
@@ -96,6 +98,49 @@ public partial class DeviceViewModel
         {
             _log.Write(LogLevel.Debug, "DeviceManager",
                 $"Sunxi identity query for {endpoint.Key} failed: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Cooperative bound for one Amlogic identity read, so selecting a silent endpoint never holds the panel.
+    /// <para>单次 Amlogic 身份读取的协作式时限，使选中无应答端点时不会拖住面板。</para>
+    /// </summary>
+    private const int AmlogicStatusTimeoutMs = 8000;
+
+    /// <summary>
+    /// Reads the burning stage, version tuple, USB identity shape and chip id of an Amlogic endpoint once, so the
+    /// badge and the card show the stage the device is really in instead of a plain protocol label. The read only
+    /// runs the identify exchange (plus the raw chip-id read the boot-ROM stage allows); it writes nothing and leaves
+    /// the stage unchanged. A failure or timeout leaves a debug log and keeps the plain badge until the next scan.
+    /// <para>对 Amlogic 端点读取一次烧录阶段、版本元组、USB 身份形态与芯片 ID，使徽章与卡片显示设备真正所处的阶段，
+    /// 而不是纯协议标签。读取只执行身份交互（boot ROM 阶段再附加允许的裸芯片 ID 读），不写入任何内容、不改变阶段。
+    /// 失败或超时只留下调试日志，徽章保持纯协议标签直到下一轮扫描。</para>
+    /// </summary>
+    /// <param name="device">The device entry to enrich. <para>待丰富的设备条目。</para></param>
+    /// <returns>A task completing after the query or its bounded failure. <para>查询或其受限失败后完成的任务。</para></returns>
+    private async Task EnrichAmlogicInfoAsync(DeviceInfo device)
+    {
+        if (device.HasAmlogicStatus)
+        {
+            return;
+        }
+
+        var endpoint = device.Device;
+        try
+        {
+            using var timeout = new CancellationTokenSource(AmlogicStatusTimeoutMs);
+            var status = await Task.Run(() => App.DeviceMonitor.QueryAmlogicStatusAsync(endpoint,
+                timeout.Token).GetAwaiter().GetResult(), timeout.Token).ConfigureAwait(true);
+            if (ReferenceEquals(device.Device, endpoint))
+            {
+                device.SetAmlogicStatus(status);
+                PublishAmlogicStatus(device);
+            }
+        }
+        catch (Exception exception)
+        {
+            _log.Write(LogLevel.Debug, "DeviceManager",
+                $"Amlogic status query for {endpoint.Key} failed: {exception.Message}");
         }
     }
 
