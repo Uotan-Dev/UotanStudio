@@ -165,6 +165,11 @@ public sealed class AndroidUsbOthBridge : IAndroidUsbPermissionRequester, IDispo
     /// Re-enumerates the attached devices, publishes the new snapshot and raises <see cref="DevicesChanged"/>.
     /// <para>重新枚举接入设备，发布新快照并触发 <see cref="DevicesChanged"/>。</para>
     /// </summary>
+    /// <remarks>
+    /// A device can leave between the enumeration and the descriptor read; such an entry is skipped instead of
+    /// failing the whole pass.
+    /// <para>设备可能在枚举与读取描述符之间离开；这类条目被跳过，而不是让整轮枚举失败。</para>
+    /// </remarks>
     /// <returns>The devices now attached; empty when the platform cannot be queried.
     /// <para>当前接入的设备；平台无法查询时为空。</para></returns>
     public IReadOnlyList<AndroidUsbDeviceInfo> RefreshDevices()
@@ -191,7 +196,6 @@ public sealed class AndroidUsbOthBridge : IAndroidUsbPermissionRequester, IDispo
                 }
                 catch (Exception)
                 {
-                    // A device can leave between the enumeration and the descriptor read; skip it instead of failing the pass.
                 }
             }
         }
@@ -263,6 +267,10 @@ public sealed class AndroidUsbOthBridge : IAndroidUsbPermissionRequester, IDispo
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The platform throws when the receiver is already unregistered; teardown does not depend on that call succeeding.
+    /// <para>接收器已注销时平台会抛异常；清理流程不依赖该调用成功。</para>
+    /// </remarks>
     public void Dispose()
     {
         TaskCompletionSource<bool>[] waiting;
@@ -293,7 +301,6 @@ public sealed class AndroidUsbOthBridge : IAndroidUsbPermissionRequester, IDispo
             }
             catch (Exception)
             {
-                // The platform throws when the receiver is no longer registered; teardown does not care.
             }
         }
 

@@ -510,6 +510,11 @@ public sealed partial class DeviceMonitorService
         return ForceRefreshAsync();
     }
     /// <summary>Reboots through the routed debug bridge session or the Fastboot transport.<para>经路由的调试桥会话或 Fastboot 传输执行重启。</para></summary>
+    /// <remarks>
+    /// The Amlogic burning protocol only leaves its stage by booting the installed system; every other destination
+    /// would silently restart the device into the same stage, so those requests report not handled.
+    /// <para>Amlogic 烧录协议只能通过启动已安装的系统离开当前阶段；其它目的地会让设备静默重启回同一阶段，因此这些请求按未处理上报。</para>
+    /// </remarks>
     /// <param name="device">The device to reboot.<para>要重启的设备。</para></param>
     /// <param name="mode">The requested boot destination, such as recovery or bootloader.<para>请求的启动目的地，例如 recovery 或 bootloader。</para></param>
     /// <param name="cancellationToken">Cancels the reboot request.<para>取消重启请求。</para></param>
@@ -567,8 +572,6 @@ public sealed partial class DeviceMonitorService
 
         if (device.Protocol == DeviceProtocolKind.Amlogic)
         {
-            // The burning protocol only leaves its stage by booting the installed system; every other destination
-            // would silently restart the device into the same stage, so those requests report "not handled".
             if (mode != "system")
             {
                 return false;

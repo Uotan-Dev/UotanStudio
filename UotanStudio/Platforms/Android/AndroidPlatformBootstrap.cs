@@ -84,6 +84,13 @@ internal static class AndroidPlatformBootstrap
     /// Attaches the platform services to <paramref name="activity"/>; repeated calls replace the previous attachment.
     /// <para>把平台服务挂接到 <paramref name="activity"/>；重复调用会替换此前挂接。</para>
     /// </summary>
+    /// <remarks>
+    /// A grant persisted by an earlier process is restored here, before any service creates its storage paths.
+    /// The USB transport keeps its application context for the process lifetime and never releases it, so the host
+    /// publishes a global JNI reference it owns and deletes it when the transport rejects it.
+    /// <para>更早进程持久化的授权在这里恢复，早于任何服务创建存储路径。USB 传输层在整个进程生命周期内保留应用上下文
+    /// 且从不释放，因此宿主发布一个自己持有的 JNI 全局引用，传输层拒绝时立即删除。</para>
+    /// </remarks>
     /// <param name="activity">The activity hosting the single view. <para>承载单视图的 Activity。</para></param>
     internal static void Attach(Activity activity)
     {
@@ -93,15 +100,12 @@ internal static class AndroidPlatformBootstrap
         Roots = new AndroidPathRoots(activity);
         UotanStudio.Paths.PathRoots.Register(Roots);
 
-        // A grant persisted by an earlier process is recovered here, before any service creates its storage paths.
         _storage = new SafWorkDirectory(activity);
         if (_storage.Restore() is { } granted)
         {
             Roots.SetProjectsRoot(granted);
         }
 
-        // The transport keeps the reference for the process lifetime and never deletes it; a reference it did not
-        // create would be released while still in use, so publish a global reference this host owns.
         var global = JNIEnv.NewGlobalRef(activity.Handle);
         if (!AndroidUsbHost.PublishContext(global))
         {

@@ -378,6 +378,10 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Matches an Amlogic status message by descriptor serial, falling back to the shared VID:PID identity.
+    /// <para>按描述符序列号匹配 Amlogic 状态消息，缺失序列号时回落到双方共享的 VID:PID 身份。</para>
+    /// </summary>
     private static bool MatchesAmlogicEndpoint(UsbTreeNodeViewModel node, AmlogicStatusMessage message)
     {
         if (!node.HasAmlogicProtocol)
@@ -391,7 +395,6 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
             return true;
         }
 
-        // A node without a descriptor serial is matched by its VID:PID, which is the only identity both sides share.
         return message.UsbIds is { Length: > 0 } ids &&
             string.Equals(node.IdentityText, ids, StringComparison.OrdinalIgnoreCase);
     }
