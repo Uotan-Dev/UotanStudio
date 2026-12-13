@@ -5,6 +5,7 @@
 ## 边界与组合
 
 - 本目录只做 Avalonia 宿主；桌面入口、`[STAThread]` 与进程启动在 `UotanStudio.Desktop`，不要在这里新增 `Main`/`Program`。设备读写只经 Comm，宿主不开 USB/套接字/串口。
+- `Platforms/Android/` 保存 Android 平台适配源码（`SafWorkDirectory` 的 SAF 存储、`AndroidUsbOthBridge` 的 USB OTG 桥、`AndroidPathRoots` 与 `AndroidPlatformBootstrap` 的契约接线）：`UotanStudio.csproj` 默认把它们从 `Compile` 移除，只有宿主以 `net11.0-android` 为目标时才纳入。桌面构建不编译这些文件，它们也不得被桌面启动路径引用；仓库不提供 Android 发布目标或 CI 作业。
 - 只允许一个桌面 Shell：`ShellComposition` 在已附着工作区时抛 `InvalidOperationException`；`ProjectOperationsService.Instance` 与 `ProjectContextService.Instance` 是全局单例，不要建第二套。
 - 新增 ViewModel 必须登记到 `ViewModelViewRegistry`（AOT 安全、无反射）；新增编辑器还要登记 `DocumentOpenRegistry`，它同时是打开派发、会话恢复、清理与“打开方式”菜单的唯一来源。
 - 新增 XAML 使用当前 Avalonia API 与编译绑定（`AvaloniaUseCompiledBindingsByDefault=true`），避免已标记 obsolete 的属性，不要退回反射绑定。`IsRidAgnostic=false` 用于保留 Comm 原生资产的 RID，`AllowUnsafeBlocks` 用于 `FileAssociationService` 的源生成 `LibraryImport`，都不要顺手删。
