@@ -840,7 +840,7 @@ jobs:
           docker run --rm --platform linux/amd64 \
             -v "$native:/native" \
             -v "$GITHUB_WORKSPACE:/work/src:ro" \
-            "$CROSS_IMAGE" bash /work/src/tools/cross-natives/build-porta-pty.sh \
+            "$CROSS_IMAGE" bash /work/src/build/cross-natives/build-porta-pty.sh \
               ${{ matrix.arch }} /native/src /native/out
           cp "$native/out/libporta_pty.so" "$RUNNER_TEMP/publish/"
 

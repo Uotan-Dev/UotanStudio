@@ -9,7 +9,7 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 - 本机 DevEco Studio：`26.0.1.450`（build `261.23567.138.36.2601450`）
 - 插件：`plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar`
 - JAR SHA-256：`1cddd72380d6f8aad26f89dda16695bc842026ff5717b77056f9994b5e137dd3`
-- 提取方式：`tools/deveco-mirroring/extract.ps1`（默认读取 `C:\Program Files\Huawei\DevEco Studio`；按正则收集全部 `libscrcpy/*.so` 与 `uitest_agent*.so`，插件 17 条）
+- 提取方式：仓库外的 DevEco 提取脚本（默认读取 `C:\Program Files\Huawei\DevEco Studio`；按正则收集全部 `libscrcpy/*.so` 与 `uitest_agent*.so`，插件 17 条）
 - UI Test 代理：另 3 条来自 DevEco CLI 资源目录 `%LOCALAPPDATA%\Huawei\DevEcoStudio26.0\@deveco\vendor\deveco-cli\node_modules\@deveco\deveco-cli-common\src\resources\uitest`（文件名 `uitest_agent_v1.1.9.so`、`uitest_agent_v1.1.9.x86_64.so`、`uitest_agent_v1.2.2.so`），合计 20 条
 
 权威来源是 DevEco Studio 安装包本身；主仓库 `reference/protocol/harmonyos/HdcMirror/tools/runtime/device/` 是另一份独立副本。

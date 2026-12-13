@@ -50,7 +50,7 @@
 
 1. 字体：替换 `reference/resource/fonts-source/` 下的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
 2. `firmware/magic`：`UotanStudio.Firmware.MagicGen` 把规则表写进 `Assets/firmware/magic/CompiledMagicData.zst`；再解出该负载、用 `AssetPack` 重打 `Assets/frames/firmware/magic.zst`，并刷新两份清单里 `firmware/magic` 的行。
-3. `mirroring`：设备端原生文件来自 DevEco Studio（见 `Assets/ohos/README.md` 与 `tools/deveco-mirroring/`），重打 `Assets/frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。`delivery` 仍只走运行期同步，不进这两个清单。
+3. `mirroring`：设备端原生文件来自 DevEco Studio（见 `Assets/ohos/README.md`；提取脚本在仓库外），重打 `Assets/frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。`delivery` 仍只走运行期同步，不进这两个清单。
 4. 每个包都要核对：帧文件 SHA-256 等于 `packs.tsv` 的 `frameSha256`；帧解码长度等于 `zipLength`；每个条目解码长度与 SHA-256 等于 `manifest.tsv` 对应行。
 
 ## 失败语义与上限

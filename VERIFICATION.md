@@ -27,7 +27,7 @@ Windows x64、Debug 配置下的当前基线：
 
 - 探针报告 `Avx512F`/`Avx512BW`/`Avx512DQ`/`Avx512VBMI`/`Avx512VBMI2`、`Pclmulqdq` 的 V256/V512 形态、`Gfni`/`Gfni.V256`/`Gfni.V512`、`AvxVnni` 均可用；`Avx10v1.IsSupported=false`。
 - 三个强制回退开关在本机生效：`DOTNET_EnableAVX2=0` 令 `Avx2`/`Avx512F`/`Avx512BW` 同时不可用；`DOTNET_EnableAVX512=0` 只令 AVX-512 族不可用；`DOTNET_EnableHWIntrinsic=0` 令全部 x86 intrinsic 与 `Vector128.IsHardwareAccelerated` 不可用。
-- `tools/simd/Invoke-SimdIsaFallback.ps1 -NoBuild` 在四个独立 `dotnet test` 进程中跑 baseline 与三种回退场景，结果与基线一致。该结论只证明回退后结果等价，不证明各场景实际选中了哪条内核，也未测吞吐。
+- 进程级强制回退在四个独立 `dotnet test` 进程中跑 baseline 与三种回退场景，结果与基线一致；驱动脚本不随仓库分发。该结论只证明回退后结果等价，不证明各场景实际选中了哪条内核，也未测吞吐。
 
 **静态审查**
 
@@ -98,7 +98,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 ## 已知不稳定项与门控
 
 - 测试集不含环境变量门控或 `Assert.Skip`；外部样本、原生工具与真机验证在仓库外完成。
-- SIMD 进程级强制回退由 `tools/simd/` 脚本在独立 `dotnet test` 进程设置 `DOTNET_Enable*`，不在测试内做环境门控。
+- SIMD 进程级强制回退由仓库外的驱动在独立 `dotnet test` 进程设置 `DOTNET_Enable*`，不在测试内做环境门控。
 - `RealSampleIndex` 在样本变量缺失时抛错，`SelinuxPolicyParserTests` 以异常文案断言该路径；`FileMagicDifferentialTests` 依赖 GNU `file`，`PATH` 指向 WinuxCmd 等替代实现时会误报 4 例。
 - `ErofsRebuildOptimizerTests` 与 `ErofsCaptureFidelityTests` 共用进程级 `ErofsBuildDefaults.RebuildOptimization`，必须在 `[Collection("Workspace state")]` 中串行。
 - `HdcServerTransferTests` 在并行负载下出现并发计时抖动，单类复跑通过；全量失败不能直接归为协议缺陷。
@@ -121,7 +121,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - LoongArch `crcc.w.*.w` 指令族与 crc32c_le 寄存器约定不匹配（32 种假设均不符），LoongArch64 上 CRC32C 维持查表路径。
 - RiscV64 的 CRC32C Zbc clmul 折叠未实现，维持 slice-by-8。
 - Windows x64 的 AVX10 不可用，AVX10 路径与 `Vector512<T>` 的 JIT 降级未实测。
-- NV12 转换已由 `UotanStudio.Tests/Media/Nv12ConversionTests.cs` 覆盖，但 `tools/simd/` 脚本默认类清单尚未纳入该测试类，进程级强制回退未覆盖媒体路径。
+- NV12 转换已由 `UotanStudio.Tests/Media/Nv12ConversionTests.cs` 覆盖，但进程级强制回退的默认类清单尚未纳入该测试类，媒体路径未经强制回退验证。
 - `CommTrace.Write` 的零分配只在类型层面成立，未做分配量基准。
 
 **设备与协议**

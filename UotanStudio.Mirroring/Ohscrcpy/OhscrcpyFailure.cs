@@ -192,7 +192,7 @@ internal static class OhscrcpyFailure
             $"没有任何推送的采集库能在 UI Test {device.UiTestVersion}（{device.Architecture}）下启动，且设备对已尝试的 "
             + $"{candidateCount} 个候选都没有产生采集日志；随包的最新库为 {newestLibrary ?? "(未知)"}。随包的 ohos/device "
             + "运行时只面向较早的 UI Test 版本，重试启动无法修复。请更新 DevEco Studio 随带的设备运行时"
-            + "（tools/deveco-mirroring/extract.ps1），或改用随包运行时支持的 UI Test 版本的设备投屏。",
+            + "（提取步骤见 Assets/ohos/README.md），或改用随包运行时支持的 UI Test 版本的设备投屏。",
             inner);
     }
 

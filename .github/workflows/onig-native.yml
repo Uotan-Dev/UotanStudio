@@ -63,7 +63,7 @@ jobs:
             docker run --rm --platform linux/amd64 \
               -v "$src:/natives-src" \
               -v "$GITHUB_WORKSPACE:/work/src:ro" \
-              "$CROSS_IMAGE" bash /work/src/tools/cross-natives/build.sh \
+              "$CROSS_IMAGE" bash /work/src/build/cross-natives/build.sh \
                 ${{ matrix.arch }} /natives-src /natives-src/out
           fi
           for lib in "${libs[@]}"; do

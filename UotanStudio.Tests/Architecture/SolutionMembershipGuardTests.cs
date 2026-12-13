@@ -24,7 +24,6 @@ public class SolutionMembershipGuardTests
     private static bool IsBuildOrReferencePath(string path)
     {
         return path.StartsWith("reference/", StringComparison.Ordinal)
-            || path.StartsWith("tools/", StringComparison.Ordinal)
             || path.Contains("/bin/", StringComparison.Ordinal)
             || path.Contains("/obj/", StringComparison.Ordinal)
             || path.Contains("/artifacts/", StringComparison.Ordinal);

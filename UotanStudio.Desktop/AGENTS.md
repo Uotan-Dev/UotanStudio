@@ -26,6 +26,7 @@
 
 ## 发布与验证
 
+- 交叉原生脚本在 `build/cross-natives/`：`build.sh` 构建 onigwrap 与 Porta.Pty，`build-porta-pty.sh` 只构建 Porta.Pty，两者都由 `onig-native.yml` 与 `ci.yml` 在交叉镜像内以 `bash /work/src/build/cross-natives/...` 调用。
 - 发布以 `.github/workflows/release.yml` 为准：八个 RID（`win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`linux-musl-arm64`、`osx-x64`、`osx-arm64`），`dotnet publish ... -c Release -r <rid> --self-contained`。musl 两个 RID 在官方 `dotnet/sdk:11.0-alpine` 容器内发布（glibc runner 缺 musl 工具链）。`PublishAot` 由 csproj 声明，不要再用命令行 `-p:PublishAot=true` 传入：那会把属性变成全局属性传给所有被引用项目。Release 默认 `DebugType=none`（不产 PDB），与 CI 一致。`Properties/PublishProfiles/FolderProfile.pubxml` 是本机 win-x64/单文件配置，不代表 CI。
 - `workflow_dispatch` 的 `rid` 输入可指定单个 RID 或逗号分隔的多个 RID，留空与 tag 推送都全量发布六个 RID；`prepare` job 校验 RID、去重并生成 `include` 矩阵交给 `build`，非法 RID 直接失败。
 - 两个交叉工作流的资产选择必须按“前缀 + RID 后缀”匹配，不能拼 SDK 版本：`Private.SourceBuilt.Artifacts` 资产带的是 source-build 版本（`11.0.100-rtm.26561.199`），拼 `Artifacts.<sdk 版本>.` 会得到 `null`，随后 `curl` 把字面量 `null` 当主机名（`Could not resolve host: null`）。官方 x64 SDK 版本同样要从社区 tag 取前三段，不能直接用 tag。交叉镜像以 `--skipemulation` 构建、不带 qemu，且不设 `WORKDIR`：容器脚本必须先 `cd /work/src`。riscv64 用 cross JIT，不需要模拟器；`loongarch-publish.yml` 仍用 qemu，需 `tdnf install qemu-user-static-loongarch64`（二进制名带 `-static` 后缀）。
@@ -35,6 +36,6 @@
 - 文件关联只能人工验证：Windows 首次启动后检查 `HKCU\Software\Classes\.uotan` 指向 `UotanStudio.uotan`，图标来自输出目录 `Assets/`；Linux 检查 `~/.local/share/icons/hicolor/<size>x<size>/mimetypes/` 下生成对应 `<name>.png`；macOS 检查应用包 `Contents/Info.plist` 的 `CFBundleTypeIconFile` 及随包 `.icns`。
 
 ```text
-dotnet restore UotanStudio.slnx -p:Configuration=Debug
+dotnet restore UotanStudio.slnx
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 ```

@@ -11,7 +11,7 @@
 | `fonts/misans` | `MiSansVF.ttf` | MiSans 可变字形（`wght` 轴 150–700），许可见 `fonts/NOTICE.md`；原始文件取自 `reference/resource/fonts-source/MiSans/可变字体/` |
 | `fonts/jetbrains-mono` | `JetBrainsMonoVF.ttf`、`JetBrainsMonoItalicVF.ttf` | JetBrains Mono v2.304 正/斜体可变字形（`wght` 轴 100–800，SIL OFL 1.1），许可见 `fonts/NOTICE.md`；原始文件取自 `reference/resource/fonts-source/JetBrainsMono/fonts/variable/` |
 | `firmware/magic` | `CompiledMagicData` | 由 `UotanStudio.Firmware.MagicGen` 从 vendored magic(5) 语料生成，语料来源与 BSD-4-Clause 许可见 `UotanStudio.Firmware.MagicGen/corpus/README.md` |
-| `mirroring` | `libscrcpy_server*.z.so`、`uitest_agent*.so` | DevEco Studio 随附的设备端原生文件，来源、版本与许可见 `ohos/README.md`；提取脚本 `tools/deveco-mirroring/extract.ps1` |
+| `mirroring` | `libscrcpy_server*.z.so`、`uitest_agent*.so` | DevEco Studio 随附的设备端原生文件，来源、版本与许可见 `ohos/README.md`；提取脚本在仓库外（DevEco 提取脚本，步骤见 `ohos/README.md`） |
 
 ## 原始负载与压缩帧
 
