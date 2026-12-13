@@ -69,7 +69,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 ## 构建与验证
 
 ```text
-dotnet restore UotanStudio.slnx -p:Configuration=Debug
+dotnet restore UotanStudio.slnx
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 dotnet format UotanStudio.slnx whitespace --no-restore --verify-no-changes
 dotnet format UotanStudio.slnx style --no-restore --verify-no-changes
@@ -77,7 +77,7 @@ dotnet format UotanStudio.slnx style --no-restore --verify-no-changes
 
 日常修改可用项目级构建：Desktop 项目覆盖宿主与库，Firmware 项目只覆盖固件层。最终验证必须执行全量 slnx 构建、`dotnet format` 与测试。
 
-Debug 构建必须显式写 `-c Debug`，还原也要带 `-p:Configuration=Debug`：`UotanStudio.csproj` 中 `Dock.Avalonia.Diagnostics` 的 `IncludeAssets` 条件按 `$(Configuration)` 求值，还原阶段该属性为空会剔除编译资产，使 `#if DEBUG` 里的 `AttachDockDebugOverlay` 调用以 `CS1061` 失败。CI 的 Release 配置不受影响。
+Debug 构建必须显式写 `-c Debug`；`dotnet restore UotanStudio.slnx` 不带配置属性。仓库里没有按 `$(Configuration)` 求值的还原期资产条件，`UotanStudio.Desktop.csproj` 的 Release `DebugType`/`DebugSymbols` 只影响编译，不影响还原。CI 使用同一套命令。
 
 测试命令、过滤器和跳过门控见 `UotanStudio.Tests/AGENTS.md`；性能基准见 `UotanStudio.Benchmarks/AGENTS.md`。项目硬性要求 NativeAOT：最终验证必须包含一次 `dotnet publish UotanStudio.Desktop/UotanStudio.Desktop.csproj -c Release -r win-x64 --self-contained`，且不得出现新的裁剪/AOT 警告；`PublishAot` 由 `UotanStudio.Desktop.csproj` 声明，Release 默认 `DebugType=none`。反射式 DI 注册、未标注的 JSON 反射序列化与动态程序集扫描都不被接受。修改后报告实际变更、构建命令、定向测试、跳过项与未验证边界。
 

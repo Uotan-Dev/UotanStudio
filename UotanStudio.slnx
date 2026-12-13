@@ -25,12 +25,8 @@
   <Project Path="UotanStudio.Scripting/UotanStudio.Scripting.csproj" />
   <Project Path="UotanStudio.Mcp/UotanStudio.Mcp.csproj" />
   <Project Path="UotanStudio/UotanStudio.csproj">
-    <BuildDependency Project="UotanStudio.Comm/UotanStudio.Comm.csproj" />
-    <BuildDependency Project="UotanStudio.Firmware/UotanStudio.Firmware.csproj" />
-    <BuildDependency Project="UotanStudio.Pipeline/UotanStudio.Pipeline.csproj" />
   </Project>
   <Project Path="UotanStudio.Tests/UotanStudio.Tests.csproj" />
   <Project Path="UotanStudio.Benchmarks/UotanStudio.Benchmarks.csproj" />
-
 
 </Solution>

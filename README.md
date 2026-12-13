@@ -143,7 +143,7 @@ flowchart TD
 构建、运行与验证：
 
 ```bash
-dotnet restore UotanStudio.slnx -p:Configuration=Debug
+dotnet restore UotanStudio.slnx
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 dotnet format UotanStudio.slnx whitespace --no-restore --verify-no-changes
 dotnet format UotanStudio.slnx style --no-restore --verify-no-changes
