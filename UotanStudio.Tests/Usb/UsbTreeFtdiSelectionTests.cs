@@ -83,7 +83,7 @@ public sealed class UsbTreeFtdiSelectionTests
     }
 
     [Fact]
-    public void InstallSignature_ForwardsSelectedInterfaceHardwareIds()
+    public async Task InstallSignature_ForwardsSelectedInterfaceHardwareIds()
     {
         var driverConfig = new StubDriverConfig();
         using var viewModel = new UsbTreeViewModel(
@@ -92,7 +92,7 @@ public sealed class UsbTreeFtdiSelectionTests
             driverConfig: driverConfig);
         viewModel.SelectedInterface = UsbInterfaceCatalog.All[1];
 
-        viewModel.InstallSignatureCommand.Execute(null);
+        await viewModel.InstallSignatureCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsSignatureInstallSupported
             ? driverConfig.SignatureCalls == 1
