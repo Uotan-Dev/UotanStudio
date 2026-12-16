@@ -23,9 +23,9 @@ public sealed class ErofsPclusterDedupeTests
 
     private const ulong PinnedBuildTime = 1_700_000_000UL;
 
-    /// <summary>SHA-256 of the official <c>mkfs.erofs 1.9.4</c> image for the whole-file dedupe fixture,
-    /// built with <c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>. <para>整文件去重夹具的
-    /// 官方 <c>mkfs.erofs 1.9.4</c> 镜像 SHA-256（<c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>）。</para></summary>
+    /// <summary>SHA-256 of the reference image for the whole-file dedupe fixture, built with
+    /// <c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>.
+    /// <para>整文件去重夹具的基准镜像 SHA-256（<c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>）。</para></summary>
     private const string OfficialDedupeImageHash = "054D80B9BC6F80CBFF95FDF24ED05952F8F2437645CB6C94F57106948775983D";
 
     [Fact]
@@ -87,14 +87,12 @@ public sealed class ErofsPclusterDedupeTests
         Assert.NotNull(dedupeOptions.SavedByDeduplication);
     }
 
-    /// <summary>Pins the planner's whole-file dedupe output to the official <c>mkfs.erofs 1.9.4</c> image.
-    /// <para>把规划器的整文件去重产出钉到官方 <c>mkfs.erofs 1.9.4</c> 镜像。</para></summary>
-    /// <remarks><para>The read back of a deduplicated inode is limited by a known parser defect (the reused inode
-    /// publishes <c>i_blocks = 0</c> and an all-zero map header, which <c>ErofsParser</c> cannot decode yet; the defect
-    /// is recorded in <c>VERIFICATION.md</c>), so this case asserts the byte identity of the produced image and never
-    /// reads the payload back. <para>去重 inode 的读回受解析器已知缺陷限制（复用的 inode 发布 <c>i_blocks = 0</c> 与全零
-    /// map header，<c>ErofsParser</c> 目前无法解码；缺陷记在 <c>VERIFICATION.md</c>），因此本用例断言产出镜像的字节一致
-    /// 性，绝不读回负载。</para></remarks>
+    /// <summary>Pins the planner's whole-file dedupe output to the recorded reference image.
+    /// <para>把规划器的整文件去重产出钉到记录的基准镜像。</para></summary>
+    /// <remarks><para>Besides the byte identity, the case reads both files back: the reused inode's head lcluster
+    /// marks its pcluster as partially referenced, so its 8192-byte extent decodes the first 8192 bytes of the 12288-byte
+    /// plaintext that <c>a.bin</c> owns. <para>除字节一致性外，本用例还读回两个文件：复用 inode 的 head lcluster 把其
+    /// pcluster 标记为部分引用，因此其 8192 字节 extent 只解出 <c>a.bin</c> 所拥有的 12288 字节明文的前 8192 字节。</para></remarks>
     [Fact]
     public void Build_WholeFileDedupeFixture_MatchesTheOfficialImageHash()
     {
@@ -109,6 +107,65 @@ public sealed class ErofsPclusterDedupeTests
 
         Assert.NotNull(options.SavedByDeduplication);
         Assert.Equal(OfficialDedupeImageHash, Convert.ToHexString(SHA256.HashData(image)));
+        using var parser = new ErofsParser(image);
+        var a = parser.ReadFileBytes("a.bin");
+        var b = parser.ReadFileBytes("b.bin");
+        Assert.Equal(first, a);
+        Assert.Equal(first.AsSpan(0, 2 * BlockSize).ToArray(), b);
+        Assert.Equal(a.AsSpan(0, b.Length).ToArray(), b);
+    }
+
+    /// <summary>Reads the whole-file dedupe fixture back for every compression algorithm the planner can
+    /// reuse a pcluster with: each build writes a partially referenced extent, so the read path has to decode
+    /// the shared pcluster as a prefix for LZ4, MicroLZMA, DEFLATE and Zstandard alike.
+    /// <para>对规划器能够复用 pcluster 的每种压缩算法读回整文件去重夹具：每次构建都写出一个部分引用的 extent，
+    /// 因此读路径必须对 LZ4、MicroLZMA、DEFLATE 与 Zstandard 一样按前缀解码共享 pcluster。</para></summary>
+    /// <param name="algorithm">Codec whose dedupe image is built and read back.
+    /// <para>其去重镜像被构建并读回的编解码器。</para></param>
+    [Theory]
+    [InlineData(ErofsCompressionAlgorithm.Lz4)]
+    [InlineData(ErofsCompressionAlgorithm.Lzma)]
+    [InlineData(ErofsCompressionAlgorithm.Deflate)]
+    [InlineData(ErofsCompressionAlgorithm.Zstd)]
+    public void Build_WholeFileDedupeFixture_ReadsBackWithEveryAlgorithm(ErofsCompressionAlgorithm algorithm)
+    {
+        var first = Compressible(3 * BlockSize);
+        using var source = new TempDirectory();
+        source.WriteBytes("a.bin", first);
+        source.WriteBytes("b.bin", first.AsSpan(0, 2 * BlockSize).ToArray());
+        var options = PinnedOptions();
+        options.Algorithm = algorithm;
+        options.Dedup = true;
+
+        var image = InMemoryImage.Erofs(source.Path, options);
+
+        using var parser = new ErofsParser(image);
+        var a = parser.ReadFileBytes("a.bin");
+        var b = parser.ReadFileBytes("b.bin");
+        Assert.Equal(first, a);
+        Assert.Equal(first.AsSpan(0, 2 * BlockSize).ToArray(), b);
+        Assert.Equal(a.AsSpan(0, b.Length).ToArray(), b);
+    }
+
+    /// <summary>Reads the embedded dedupe reference image, so the partial-reference rule stays guarded by bytes
+    /// the repository planner did not produce.
+    /// <para>读取内嵌的去重基准镜像，使部分引用规则由并非本仓库规划器产出的字节守护。</para></summary>
+    [Fact]
+    public void Read_OfficialDedupeImageFixture_DecodesPartiallyReferencedPcluster()
+    {
+        var image = ErofsOfficialDedupeImageFixture.ImageBytes;
+
+        Assert.Equal(ErofsOfficialDedupeImageFixture.ImageSha256, Convert.ToHexString(SHA256.HashData(image)));
+
+        using var parser = new ErofsParser(image);
+        var a = parser.ReadFileBytes("a.bin");
+        var b = parser.ReadFileBytes("b.bin");
+
+        Assert.Equal(ErofsOfficialDedupeImageFixture.FileASize, a.Length);
+        Assert.Equal(ErofsOfficialDedupeImageFixture.FileBSize, b.Length);
+        Assert.Equal(ErofsOfficialDedupeImageFixture.FileASha256, Convert.ToHexString(SHA256.HashData(a)));
+        Assert.Equal(ErofsOfficialDedupeImageFixture.FileBSha256, Convert.ToHexString(SHA256.HashData(b)));
+        Assert.Equal(a.AsSpan(0, b.Length).ToArray(), b);
     }
 
     [Fact]

@@ -1,6 +1,10 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
+using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Deflate;
+using UotanStudio.Compress.Processor.Lz4;
+using UotanStudio.Compress.Processor.Lzma;
 using UotanStudio.Core.Streams;
 using UotanStudio.FileSystem.Erofs.Models;
 using UnifiedDataLayout = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsDataLayout;
@@ -776,7 +780,8 @@ public sealed partial class ErofsParser
             (int)llen - iteration.SemiRawLength,
             iteration.SemiRawLength,
             iteration.KernelExpectedOutputSize,
-            lc.ClusterOfs);
+            lc.ClusterOfs,
+            iteration.Head.PartialReference);
     }
 
     /// <summary>
@@ -790,10 +795,13 @@ public sealed partial class ErofsParser
         int decodedLen;
         try
         {
-            decodedLen = DecompressPcluster(staged.Algorithm, staged.Compressed, staged.InputMargin,
-                staged.CompressedByteLen - staged.InputMargin, staged.Decoded, staged.DecodedTarget);
+            decodedLen = staged.PartialReference
+                ? DecompressPartialPcluster(staged)
+                : DecompressPcluster(staged.Algorithm, staged.Compressed, staged.InputMargin,
+                    staged.CompressedByteLen - staged.InputMargin, staged.Decoded, staged.DecodedTarget);
         }
-        catch (Exception ex) when (ex is InvalidDataException or FileSystemException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is InvalidDataException or FileSystemException or InvalidOperationException
+            or ArgumentException or CompressionException)
         {
             throw new FileSystemCorruptedException(
                 $"Pcluster {staged.Lcn} of nid {nid} failed to decompress ({staged.Algorithm}): {ex.Message}");
@@ -803,6 +811,119 @@ public sealed partial class ErofsParser
         {
             throw new FileSystemCorruptedException(
                 $"Pcluster {staged.Lcn} of nid {nid} decoded to {decodedLen} bytes, expected {staged.DecodedTarget}.");
+        }
+    }
+
+    /// <summary>
+    /// Decodes a pcluster whose index head marks the extent as a partial reference: the pcluster's plaintext
+    /// continues past this extent, so the codec produces only the leading <see cref="EncodedPcluster.DecodedTarget"/>
+    /// bytes and accepts a frame that does not end there (<c>lib/decompress.c</c> <c>partial_decoding</c>).
+    /// Whole-file dedupe reuses another inode's pcluster this way.
+    /// <para>解码索引 head 把该 extent 标记为部分引用的 pcluster：其明文在本 extent 之后仍有剩余，因此编解码器只产出
+    /// 前 <see cref="EncodedPcluster.DecodedTarget"/> 字节，并接受不在此结束的帧
+    /// （<c>lib/decompress.c</c> 的 <c>partial_decoding</c>）。整文件去重正是以此复用另一 inode 的 pcluster。</para>
+    /// </summary>
+    /// <param name="staged">Frame staged with its reference form. <para>已按其引用形态暂存的帧。</para></param>
+    /// <returns>Bytes produced, which the caller compares against the staged target length.
+    /// <para>产出的字节数，由调用方与暂存的目标长度比较。</para></returns>
+    private int DecompressPartialPcluster(in EncodedPcluster staged)
+    {
+        var sourceLength = staged.CompressedByteLen - staged.InputMargin;
+        switch (staged.Algorithm)
+        {
+            case ErofsAlgorithm.Lz4:
+                return Lz4BlockCodec.PartialDecode(
+                    staged.Compressed.AsSpan(staged.InputMargin, sourceLength),
+                    staged.Decoded.AsSpan(0, staged.DecodedTarget));
+            case ErofsAlgorithm.Lzma:
+                return MicroLzmaCodec.DecodePrefix(
+                    staged.Compressed.AsSpan(staged.InputMargin, sourceLength),
+                    staged.Decoded.AsSpan(0, staged.DecodedTarget), MicroLzmaCodec.MaximumDictionarySize);
+            case ErofsAlgorithm.Deflate:
+                return DecompressDeflatePrefix(staged.Compressed, staged.InputMargin, sourceLength,
+                    staged.Decoded, staged.DecodedTarget);
+            case ErofsAlgorithm.Zstd:
+                return DecompressZstdPrefix(staged.Compressed, staged.InputMargin, sourceLength,
+                    staged.Decoded, staged.DecodedTarget);
+            default:
+                throw new FileSystemUnsupportedFeatureException(
+                    $"Partial-reference decoding is not implemented for algorithm {staged.Algorithm}.");
+        }
+    }
+
+    /// <summary>
+    /// Reads the leading bytes of one raw DEFLATE pcluster: the reader stops as soon as the requested prefix is
+    /// filled, so the rest of the frame stays undecoded instead of being rejected as trailing data.
+    /// <para>读取一个原始 DEFLATE pcluster 的前导字节：读流在请求的前缀填满时即停止，因此帧的其余部分不会被解码，
+    /// 也不会被当作尾随数据拒绝。</para>
+    /// </summary>
+    /// <param name="source">Buffer holding the encoded frame. <para>存放编码帧的缓冲区。</para></param>
+    /// <param name="sourceIndex">Offset in <paramref name="source"/> where the frame starts.
+    /// <para><paramref name="source"/> 中帧的起始偏移。</para></param>
+    /// <param name="sourceLength">Encoded bytes offered to the reader.
+    /// <para>交给读流的编码字节数。</para></param>
+    /// <param name="target">Buffer receiving the plaintext prefix. <para>接收明文前缀的缓冲区。</para></param>
+    /// <param name="targetLength">Exact plaintext prefix length. <para>精确的明文前缀长度。</para></param>
+    /// <returns>Plaintext bytes produced, always at most <paramref name="targetLength"/>.
+    /// <para>产出的明文字节数，总是不超过 <paramref name="targetLength"/>。</para></returns>
+    /// <exception cref="InvalidDataException">The stored stream is corrupt or ends before the prefix is filled.
+    /// <para>存储流损坏，或在前缀填满之前结束。</para></exception>
+    private static int DecompressDeflatePrefix(byte[] source, int sourceIndex, int sourceLength,
+        byte[] target, int targetLength)
+    {
+        using var input = new MemoryStream(source, sourceIndex, sourceLength, writable: false);
+        using var inflater = RawDeflateCodec.CreateDecompressionStream(input);
+        var written = 0;
+        while (written < targetLength)
+        {
+            var read = inflater.Read(target, written, targetLength - written);
+            if (read == 0)
+            {
+                break;
+            }
+
+            written += read;
+        }
+
+        return written;
+    }
+
+    /// <summary>
+    /// Fills the requested prefix of one ZSTD pcluster frame: the decoder stops when the destination is full,
+    /// which it reports as <see cref="OperationStatus.DestinationTooSmall"/> for a frame longer than the extent.
+    /// <para>填满一个 ZSTD pcluster 帧所请求的前缀：目标填满时解码器停止，帧长于 extent 时以
+    /// <see cref="OperationStatus.DestinationTooSmall"/> 报告。</para>
+    /// </summary>
+    /// <param name="source">Buffer holding the encoded frame. <para>存放编码帧的缓冲区。</para></param>
+    /// <param name="sourceIndex">Offset in <paramref name="source"/> where the frame starts.
+    /// <para><paramref name="source"/> 中帧的起始偏移。</para></param>
+    /// <param name="sourceLength">Encoded bytes offered to the decoder.
+    /// <para>交给解码器的编码字节数。</para></param>
+    /// <param name="target">Buffer receiving the plaintext prefix. <para>接收明文前缀的缓冲区。</para></param>
+    /// <param name="targetLength">Exact plaintext prefix length. <para>精确的明文前缀长度。</para></param>
+    /// <returns>Plaintext bytes produced. <para>产出的明文字节数。</para></returns>
+    /// <exception cref="CompressionException">The frame is corrupt, truncated or stops before the prefix is filled.
+    /// <para>帧损坏、被截断，或在前缀填满之前停止。</para></exception>
+    private int DecompressZstdPrefix(byte[] source, int sourceIndex, int sourceLength,
+        byte[] target, int targetLength)
+    {
+        var context = _decoderStates.Rent();
+        try
+        {
+            var decoder = context.RentZstd(0);
+            decoder.Reset();
+            var status = decoder.Decompress(source.AsSpan(sourceIndex, sourceLength),
+                target.AsSpan(0, targetLength), out _, out var written);
+            if (status is not (OperationStatus.Done or OperationStatus.DestinationTooSmall))
+            {
+                throw new CompressionException($"ZSTD partial pcluster decode stopped with status {status}.");
+            }
+
+            return written;
+        }
+        finally
+        {
+            _decoderStates.Return(context);
         }
     }
 
@@ -1051,7 +1172,8 @@ public sealed partial class ErofsParser
         int DecodedTarget,
         int SemiRawLength,
         int KernelExpectedOutputSize,
-        int ClusterOfs);
+        int ClusterOfs,
+        bool PartialReference);
 
     /// <summary>
     /// Per-call state shared by the compressed write loop and its branch writers: inode identity,
