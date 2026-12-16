@@ -282,11 +282,11 @@ public sealed partial class RkdlSession
     /// <summary>
     /// Reads the storage medium bitmask through a READ_STORAGE (0x2B) CBW/CSW transaction. The device
     /// returns a 4-byte little-endian mask whose single set bit names the active medium through
-    /// <see cref="RkdlStorage.WireBits"/>; the official tool matches the whole mask against one
+    /// <see cref="RkdlStorage.WireBits"/>; the whole mask is matched against one
     /// <c>1 &lt;&lt; wireBit</c> instead of reading the first set bit.
     /// <para>通过 READ_STORAGE（0x2B）CBW/CSW 事务读取存储介质位掩码。设备返回 4 字节小端掩码，
-    /// 唯一置位经 <see cref="RkdlStorage.WireBits"/> 命名当前介质；官方工具用整个掩码与单个
-    /// <c>1 &lt;&lt; 线上位</c> 精确匹配，而不是取首个置位。</para>
+    /// 唯一置位经 <see cref="RkdlStorage.WireBits"/> 命名当前介质；整个掩码与单个
+    /// <c>1 &lt;&lt; 线上位</c> 精确匹配，而不取首个置位。</para>
     /// </summary>
     /// <returns>The raw storage bitmask exactly as the device reported it.
     /// <para>设备原样回报的存储位掩码。</para></returns>

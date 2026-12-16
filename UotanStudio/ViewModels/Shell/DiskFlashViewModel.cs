@@ -470,7 +470,7 @@ public sealed partial class DiskFlashViewModel : ObservableObject
 
     /// <summary>
     /// Scans the machine and repopulates the drive list, preserving the previous selection.
-    /// <para>扫描本机并重新填充驱动器列表，保留此前的选择。</para>
+    /// <para>扫描本机并重新填充驱动器列表，保留原有选择。</para>
     /// </summary>
     [RelayCommand]
     public async Task RefreshDrivesAsync()

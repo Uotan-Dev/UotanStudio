@@ -288,8 +288,8 @@ public partial class LogViewModel : ViewModelBase, IDisposable
     partial void OnSelectedChannelChanged(LogChannelOption? value) => ReapplyFilter();
 
     /// <summary>
-    /// Constructs the log panel view model, subscribing to the unified log service and language changes and backfilling the historical buffer.
-    /// <para>构造日志面板视图模型，订阅统一日志服务与语言变更并回填历史缓冲。</para>
+    /// Constructs the log panel view model, subscribing to the unified log service and language changes and backfilling the existing log buffer.
+    /// <para>构造日志面板视图模型，订阅统一日志服务与语言变更并回填已有日志缓冲。</para>
     /// </summary>
     public LogViewModel() : this(LogService.Instance)
     {

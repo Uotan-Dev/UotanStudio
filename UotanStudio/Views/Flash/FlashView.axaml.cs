@@ -63,8 +63,8 @@ public partial class FlashView : UserControl
     /// <para>窄屏时列表区域与日志区域的高度比例：优先保证列表能显示的行数，日志只占下方较小一段。</para>
     /// </summary>
     /// <summary>
-    /// Fixed height of the partition table area in the stacked layout (increased by 100px from 600px).
-    /// <para>堆叠布局中分区表格区域的固定高度（在原先 600px 基础上增加 100px）。</para>
+    /// Fixed height of the partition table area in the stacked layout: 700 px.
+    /// <para>堆叠布局中分区表格区域的固定高度：700 px。</para>
     /// </summary>
     private const double StackedListHeight = 700;
     private const double StackedLogMinimumHeight = 400;

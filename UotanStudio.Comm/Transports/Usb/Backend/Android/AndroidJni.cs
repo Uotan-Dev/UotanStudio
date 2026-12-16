@@ -74,7 +74,7 @@ internal static partial class AndroidJni
 
     /// <summary>
     /// Resolves the environment of the calling thread and reports whether the thread was already attached.
-    /// <para>解析调用线程的环境，并报告该线程此前是否已经附加。</para>
+    /// <para>解析调用线程的环境，并报告该线程是否已经附加。</para>
     /// </summary>
     /// <param name="env">Receives the JNI environment. <para>接收 JNI 环境。</para></param>
     /// <returns><see langword="true"/> when the environment is usable.

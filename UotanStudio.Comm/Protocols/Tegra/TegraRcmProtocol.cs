@@ -70,10 +70,10 @@ public static class TegraRcmProtocol
     /// <returns>
     /// First the bytes needed to reach <see cref="TegraConstants.RcmMinimumMessageLength"/>, then 1 to 16 bytes that
     /// round the payload region (everything after the header) up to a whole AES block. The result is therefore
-    /// always at least 1: the reference never leaves the payload region unpadded, which keeps the trailing
+    /// always at least 1: the payload region is never left unpadded, which keeps the trailing
     /// <see cref="TegraConstants.PaddingFillByte"/> marker in place even for an already aligned message.
     /// <para>先补足到 <see cref="TegraConstants.RcmMinimumMessageLength"/> 所需的字节，再用 1 到 16 字节把负载区
-    /// （头部之后的全部内容）对齐到整块 AES。因此结果至少为 1：参考实现对负载区始终填充，即使消息本就对齐也保
+    /// （头部之后的全部内容）对齐到整块 AES。因此结果至少为 1：负载区始终填充，即使消息本就对齐也保
     /// 留末尾的 <see cref="TegraConstants.PaddingFillByte"/> 标记。</para>
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="headerLength"/> or
@@ -291,9 +291,9 @@ public static class TegraRcmProtocol
     }
 
     /// <summary>
-    /// Reports whether the trailing bytes of a received frame carry the reference padding marker: a
+    /// Reports whether the trailing bytes of a received frame carry the padding marker: a
     /// <see cref="TegraConstants.PaddingFillByte"/> followed only by zeros.
-    /// <para>报告收到的帧尾字节是否带有参考实现的填充标记：一个
+    /// <para>报告收到的帧尾字节是否带有填充标记：一个
     /// <see cref="TegraConstants.PaddingFillByte"/> 其后全为零。</para>
     /// </summary>
     /// <param name="padding">The padding bytes to check. <para>待检查的填充字节。</para></param>

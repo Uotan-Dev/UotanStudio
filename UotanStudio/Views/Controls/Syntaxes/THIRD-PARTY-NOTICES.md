@@ -8,11 +8,11 @@ TOML 与 x86 汇编，因此这三份语法在此单独维护。
 
 设备树语法（scope `source.dts`），取自 VS Code 扩展 **plorefice.devicetree**，按 MIT 许可再分发。
 
-- 上游：https://github.com/plorefice/vscode-devicetree
+- 来源项目：https://github.com/plorefice/vscode-devicetree
 - 版权：Copyright (c) 2017 Pietro Lorefice
 - 许可：MIT
 
-相对上游的改动：`fileTypes` 增加 `dtso`；新增预处理指令匹配（`#define`/`#if*` 等）与属性名匹配；
+相对来源项目的改动：`fileTypes` 增加 `dtso`；新增预处理指令匹配（`#define`/`#if*` 等）与属性名匹配；
 仓库内括号类作用域由 `*.go` 更正为 `*.dts`。
 
 ~~~text
@@ -41,9 +41,9 @@ SOFTWARE.
 
 ## toml.tmLanguage.json
 
-TOML 1.0 语法（scope `source.toml`），为本项目编写，未再分发任何上游语法。
+TOML 1.0 语法（scope `source.toml`），为本项目编写，未再分发任何第三方语法。
 
 ## asm-x86.tmLanguage.json
 
 x86/x86-64 汇编语法（scope `source.asm.x86`），覆盖 GAS、Intel 与 NASM 写法，为本项目编写，
-未再分发任何上游语法。
+未再分发任何第三方语法。

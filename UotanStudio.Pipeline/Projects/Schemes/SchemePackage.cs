@@ -2,7 +2,7 @@ namespace UotanStudio.Pipeline.Projects.Schemes;
 
 /// <summary>
 /// Portable scheme package that embeds ordered execution stages and optional project-workflow references.
-/// <para>可移植的 Scheme 软件包，内嵌有序执行阶段以及可选的项目工作流引用。</para>
+/// <para>可携带的 Scheme 软件包，内嵌有序执行阶段以及可选的项目工作流引用。</para>
 /// </summary>
 public sealed class SchemePackage
 {

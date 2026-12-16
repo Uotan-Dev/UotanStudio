@@ -25,10 +25,10 @@ public sealed record HapSigningOptions
 
     /// <summary>Gets a value indicating whether an fs-verity code-sign property block is generated and emitted.
     /// When enabled the signer builds the block from the aligned container via <see cref="HapCodeSigner"/> and folds
-    /// it into the content digest, producing the property + profile + signature block set the official tool emits
-    /// with <c>-signCode 1</c>. <para>是否生成并输出 fs-verity code-sign property 块。启用时签名器经
-    /// <see cref="HapCodeSigner"/> 从对齐后的容器构建该块并折入内容摘要，产出与官方工具 <c>-signCode 1</c>
-    /// 一致的 property + profile + signature 块集。</para></summary>
+    /// it into the content digest, producing the property + profile + signature block set.
+    /// <para>是否生成并输出 fs-verity code-sign property 块。启用时签名器经
+    /// <see cref="HapCodeSigner"/> 从对齐后的容器构建该块并折入内容摘要，产出 property + profile + signature
+    /// 块集。</para></summary>
     /// <remarks>Disabled by default so existing callers keep the two-block signature-only output.
     /// <para>默认关闭，既有调用方继续得到只含两块的无 code-sign 输出。</para></remarks>
     public bool IncludeCodeSign { get; init; }
@@ -58,9 +58,9 @@ public sealed record HapSigningResult(string OutputPath, uint SchemeVersion, IRe
 
 /// <summary>
 /// Signs a HAP/HSP container with the OpenHarmony application signature scheme: the archive is aligned per the
-/// official policy, the content digest is computed over the entries, central directory and a pre-block EOCD, the
+/// HAP alignment policy, the content digest is computed over the entries, central directory and a pre-block EOCD, the
 /// digest message is signed as attached CMS data, and the signing block is inserted before the central directory.
-/// <para>以 OpenHarmony 应用签名方案签署 HAP/HSP 容器：档案按官方策略对齐，内容摘要跨条目、中央目录与
+/// <para>以 OpenHarmony 应用签名方案签署 HAP/HSP 容器：档案按 HAP 对齐策略对齐，内容摘要跨条目、中央目录与
 /// 前置块 EOCD 计算，摘要消息以 attached CMS 签名，签名块插入中央目录之前。</para>
 /// </summary>
 /// <remarks>

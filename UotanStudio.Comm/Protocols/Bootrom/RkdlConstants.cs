@@ -84,9 +84,8 @@ public static class RkdlConstants
     public const int LoaderChunkSize = 4096;
 
     /// <summary>
-    /// Pause before every 0x0471/0x0472 control-transfer chunk, matching the official download
-    /// tool's 50 ms inter-chunk sleep.
-    /// <para>每条 0x0471/0x0472 控制传输分块前的停顿，与官方下载工具 50 毫秒的分块间隔一致。</para>
+    /// Pause before every 0x0471/0x0472 control-transfer chunk: 50 ms.
+    /// <para>每条 0x0471/0x0472 控制传输分块前的停顿：50 毫秒。</para>
     /// </summary>
     public const int LoaderChunkGapMs = 50;
 
@@ -125,20 +124,20 @@ public static class RkdlConstants
     public const int MaxTestBlocksPerCommand = 512;
 
     /// <summary>
-    /// Response payload length of TEST_BAD_BLOCK, which the official tool requests as its 64-byte transfer length.
-    /// <para>TEST_BAD_BLOCK 的响应负载长度；官方工具按 64 字节传输长度请求。</para>
+    /// Response payload length of TEST_BAD_BLOCK, which is requested as a 64-byte transfer length.
+    /// <para>TEST_BAD_BLOCK 的响应负载长度；按 64 字节传输长度请求。</para>
     /// </summary>
     public const int TestBadBlockResultLength = 64;
 
     /// <summary>
-    /// Maximum sectors one READ_SECTOR command carries; the official tool refuses more than 0x14.
-    /// <para>一条 READ_SECTOR 命令携带的最大扇区数；官方工具拒绝超过 0x14 的取值。</para>
+    /// Maximum sectors one READ_SECTOR command carries: 0x14; larger values are refused.
+    /// <para>一条 READ_SECTOR 命令携带的最大扇区数：0x14；超过的取值被拒绝。</para>
     /// </summary>
     public const int MaxReadSectorsPerCommand = 0x14;
 
     /// <summary>
-    /// Vendor sub code the official tool always places in WRITE_SDRAM and EXECUTE_SDRAM.
-    /// <para>官方工具在 WRITE_SDRAM 与 EXECUTE_SDRAM 中始终使用的厂商子码。</para>
+    /// Vendor sub code WRITE_SDRAM and EXECUTE_SDRAM always carry.
+    /// <para>WRITE_SDRAM 与 EXECUTE_SDRAM 始终携带的厂商子码。</para>
     /// </summary>
     public const byte SdramVendorSubCode = 0xAA;
 
@@ -799,10 +798,10 @@ public sealed class RkFlashInfo
 /// </summary>
 /// <remarks>
 /// The two bits <c>CRKDevice::ReadCapability</c> consumes are decoded into properties: bit 0 selects
-/// direct-LBA addressing and bit 2 marks first-4M access. <see cref="Describe"/> reports every bit the
-/// official tool names; unnamed bits stay verbatim in <see cref="Raw"/>.
+/// direct-LBA addressing and bit 2 marks first-4M access. <see cref="Describe"/> reports every named
+/// bit; unnamed bits stay verbatim in <see cref="Raw"/>.
 /// <para><c>CRKDevice::ReadCapability</c> 使用的两个位解码为属性：位 0 表示直接 LBA 寻址，位 2 表示
-/// 前 4M 访问。<see cref="Describe"/> 报告官方工具命名的全部位；未命名位原样保留在 <see cref="Raw"/> 中。</para>
+/// 前 4M 访问。<see cref="Describe"/> 报告全部已命名的位；未命名位原样保留在 <see cref="Raw"/> 中。</para>
 /// </remarks>
 public sealed class RkCapability
 {
@@ -840,14 +839,14 @@ public sealed class RkCapability
     public bool First4MAccess => (Raw[0] & 0x04) != 0;
 
     /// <summary>
-    /// Describes every capability bit the official tool reports, as <c>name=Enable/Disable</c> lines in the
-    /// official order: DirectLBA, VendorStorage, First4M, ReadLBA, ReadComLog, ReadIDBConfig,
+    /// Describes every named capability bit, as <c>name=Enable/Disable</c> lines in bit order:
+    /// DirectLBA, VendorStorage, First4M, ReadLBA, ReadComLog, ReadIDBConfig,
     /// ReadSecureMode on the first byte; NewIDB, SwitchStorage, LBAparity, ReadOTPchip, SwitchUsb3 on the
-    /// second. Bits the official tool does not name stay in <see cref="Raw"/> and are reported as
+    /// second. Bits without a name stay in <see cref="Raw"/> and are reported as
     /// <c>BitN</c>.
-    /// <para>按官方顺序以 <c>名称=Enable/Disable</c> 行描述官方工具报告的每个能力位：首字节为
+    /// <para>按位序以 <c>名称=Enable/Disable</c> 行描述每个已命名的能力位：首字节为
     /// DirectLBA、VendorStorage、First4M、ReadLBA、ReadComLog、ReadIDBConfig、ReadSecureMode；
-    /// 次字节为 NewIDB、SwitchStorage、LBAparity、ReadOTPchip、SwitchUsb3。官方未命名的位保留在
+    /// 次字节为 NewIDB、SwitchStorage、LBAparity、ReadOTPchip、SwitchUsb3。未命名的位保留在
     /// <see cref="Raw"/> 中并报告为 <c>BitN</c>。</para>
     /// </summary>
     /// <returns>One line per named bit. <para>每个已命名位一行。</para></returns>
@@ -916,29 +915,29 @@ public sealed class RkCapability
 }
 
 /// <summary>
-/// The storage mediums the official tool offers, with the wire identifier CHANGE_STORAGE sends for each
-/// entry and the READ_STORAGE mask bit that names it. The selector order matches the official tool:
+/// The storage mediums, with the wire identifier CHANGE_STORAGE sends for each entry and the READ_STORAGE
+/// mask bit that names it. The selector order is:
 /// FLASH, EMMC, SD, SD1, SPINOR, SPINAND, RAM, USB, SATA, PCIE, UFS, RVD. The wire number is the medium's
 /// bit position, not the selector ordinal: SPI NOR answers on bit 9 while SPINAND sits on bit 8, so
 /// sending the list index selects the wrong medium or nothing at all.
-/// <para>官方工具提供的存储介质列表，含 CHANGE_STORAGE 为每个条目发送的线上标识与 READ_STORAGE 掩码中
-/// 命名该介质的位。选择框顺序与官方工具一致：FLASH、EMMC、SD、SD1、SPINOR、SPINAND、RAM、USB、SATA、
+/// <para>存储介质列表，含 CHANGE_STORAGE 为每个条目发送的线上标识与 READ_STORAGE 掩码中
+/// 命名该介质的位。选择框顺序：FLASH、EMMC、SD、SD1、SPINOR、SPINAND、RAM、USB、SATA、
 /// PCIE、UFS、RVD。线上编号是介质的位位置而不是选择框序号：SPI NOR 应答在第 9 位而 SPINAND 在第 8 位，
 /// 因此发送列表下标会选错介质或什么也选不到。</para>
 /// </summary>
 public static class RkdlStorage
 {
-    /// <summary>The medium names in the official selector order.
-    /// <para>按官方选择框顺序排列的介质名。</para></summary>
+    /// <summary>The medium names in selector order.
+    /// <para>按选择框顺序排列的介质名。</para></summary>
     public static readonly string[] Names =
     [
         "FLASH", "EMMC", "SD", "SD1", "SPINOR", "SPINAND",
         "RAM", "USB", "SATA", "PCIE", "UFS", "RVD"
     ];
 
-    /// <summary>The wire identifiers the official tool sends per selector entry; the array index is the
-    /// selector ordinal. Recovered from the official CHANGE_STORAGE table.
-    /// <para>官方工具按选择框条目发送的线上标识；数组下标即选择框序号。取自官方 CHANGE_STORAGE 表。</para></summary>
+    /// <summary>The wire identifiers sent per selector entry; the array index is the
+    /// selector ordinal. Derived from the CHANGE_STORAGE table.
+    /// <para>按选择框条目发送的线上标识；数组下标即选择框序号。取自 CHANGE_STORAGE 表。</para></summary>
     public static readonly byte[] WireBits =
     [
         0, 1, 2, 3, 9, 8,
@@ -947,10 +946,10 @@ public static class RkdlStorage
 
     /// <summary>
     /// Returns the selector ordinal whose wire bit is the only bit set in <paramref name="mask"/>, or
-    /// <c>-1</c> when the mask does not exactly match one medium, mirroring the official equality check
+    /// <c>-1</c> when the mask does not exactly match one medium, using the exact equality check
     /// against <c>1 &lt;&lt; wireBit</c>.
     /// <para>返回线上位为 <paramref name="mask"/> 中唯一置位的条目序号；掩码不与单个介质精确匹配时为
-    /// <c>-1</c>，与官方对 <c>1 &lt;&lt; 线上位</c> 的相等判断一致。</para>
+    /// <c>-1</c>，按 <c>1 &lt;&lt; 线上位</c> 的精确相等判断。</para>
     /// </summary>
     /// <param name="mask">The READ_STORAGE bitmask.<para>READ_STORAGE 位掩码。</para></param>
     /// <returns>The selector ordinal, or <c>-1</c> when unmatched.

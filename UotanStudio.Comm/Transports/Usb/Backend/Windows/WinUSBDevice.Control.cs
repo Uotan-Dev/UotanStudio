@@ -80,7 +80,7 @@ internal partial class WinUSBDevice
     /// uses) is kept instead.
     /// <para>设备描述符中 <c>iSerialNumber == 0</c> 表示根本没有序列号字符串，此时请求描述符索引 0 返回的是支持语言表，
     /// 其负载 <c>0x0409</c> 会被解码成一个西里尔字符。把它当作序列号会改写每个没有序列号的 gadget 的身份——包括
-    /// 进迭时空 U-Boot 的 fastboot 阶段——因此这里改为保留已解析的序列号（Windows 设备实例后缀，与 adb 一致）。</para>
+    /// 进迭时空 U-Boot 的 fastboot 阶段——因此这里保留已解析的序列号（Windows 设备实例后缀，与 adb 一致）。</para>
     /// </remarks>
     /// <returns>Zero on success, or the native error / -1 when the device has no serial string.
     /// <para>成功返回 0；设备没有序列号字符串时返回原生错误或 -1。</para></returns>

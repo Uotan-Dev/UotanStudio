@@ -9,8 +9,8 @@ namespace UotanStudio.Comm.Protocols.Hdc;
 internal static class HdcServerRemoteCommand
 {
     /// <summary>
-    /// Upstream marker that tells the server the client performs the local file I/O; the server strips it and echoes
-    /// the task back to the client. <para>告知 server 由客户端执行本地文件 IO 的上游标记；server 会移除该标记并把任务回送给客户端。</para>
+    /// Protocol marker that tells the server the client performs the local file I/O; the server strips it and echoes
+    /// the task back to the client. <para>告知 server 由客户端执行本地文件 IO 的协议标记；server 会移除该标记并把任务回送给客户端。</para>
     /// </summary>
     private const string RemoteMarker = "remote";
 

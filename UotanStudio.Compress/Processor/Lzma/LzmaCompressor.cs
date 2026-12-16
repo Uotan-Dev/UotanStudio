@@ -227,9 +227,9 @@ public sealed class LzmaCompressor : ICompressionMethod, IByteArrayCompressor, I
         }
     }
 
-    /// <summary>Streaming LZMA decompression over the Lzma.Net managed decoder, which presents the payload as a legacy
+    /// <summary>Streaming LZMA decompression over the Lzma.Net managed decoder, which presents the payload as a
     /// LZMA-alone frame without copying it.
-    /// <para>基于 Lzma.Net 托管解码器的流式 LZMA 解压，它把载荷呈现为 legacy LZMA-alone 封装而不复制载荷。</para></summary>
+    /// <para>基于 Lzma.Net 托管解码器的流式 LZMA 解压，它把载荷呈现为 LZMA-alone 封装而不复制载荷。</para></summary>
     /// <param name="input">Readable payload positioned at its first properties byte; thirteen header bytes are consumed up front and the decoder then reads only as far as the declared size or the end marker requires. The stream is not closed.
     /// <para>定位在首个属性字节处的可读数据；先消费 13 字节的头，随后解码器只读到声明大小或结束标记为止，不会关闭该流。</para></param>
     /// <param name="output">Writable destination fed as blocks are decoded, with no cap on the total size; a failure partway leaves the bytes already written in place. It is not closed.

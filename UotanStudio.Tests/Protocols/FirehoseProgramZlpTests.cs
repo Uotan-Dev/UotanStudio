@@ -15,7 +15,7 @@ public sealed class FirehoseProgramZlpTests
     [InlineData(true, 1024, 4096, false)]
     [InlineData(true, 512, 0, false)]
     [InlineData(false, 512, 512, false)]
-    public void ShouldTerminateBlockWithZlp_FollowsUpstreamCondition(
+    public void ShouldTerminateBlockWithZlp_FollowsProtocolCondition(
         bool zlpAwareHost, int blockBytes, int sectorSizeBytes, bool expected)
     {
         Assert.Equal(expected, UotanStudio.Comm.Protocols.Edl.FirehoseProtocol.ShouldTerminateBlockWithZlp(

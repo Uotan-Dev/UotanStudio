@@ -7,12 +7,12 @@ using UotanStudio.Workflow.Execution;
 namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
-/// Behaviour-preserving dispatch base for the consolidated device nodes. A merged node builds its ports from
-/// <see cref="DeviceNodePorts"/> and, when executed, runs the original node that owned the selected target or operation:
-/// the delegate reads the same input titles and writes the same output titles, so the merged node exposes historical
+/// Dispatch base for the consolidated device nodes. A merged node builds its ports from
+/// <see cref="DeviceNodePorts"/> and, when executed, runs the inner node that owns the selected target or operation:
+/// the delegate reads the same input titles and writes the same output titles, so the merged node provides that
 /// behaviour behind one type key instead of re-implementing it.
-/// <para>收敛后设备节点的行为保持型分派基类。合并节点从 <see cref="DeviceNodePorts"/> 构建端口，执行时运行原本拥有所选目标或操作的节点：
-/// 被委托节点读取同样的输入标题、写出同样的输出标题，因此合并节点在一个类型键之后保留既有行为，而不是重新实现它。</para>
+/// <para>收敛后设备节点的分派基类。合并节点从 <see cref="DeviceNodePorts"/> 构建端口，执行时运行负责所选目标或操作的内部节点：
+/// 被委托节点读取同样的输入标题、写出同样的输出标题，因此合并节点在一个类型键之后提供该行为，而不是重新实现它。</para>
 /// </summary>
 /// <remarks>
 /// The delegate reads <see cref="NodeConnectorViewModel.Data"/> rather than the initial value, so the base copies the
@@ -34,11 +34,11 @@ public abstract class ConsolidatedDeviceNodeViewModel : FlowNodeViewModel
     }
 
     /// <summary>
-    /// Runs one original device node and republishes its non-null outputs on this node.
-    /// <para>运行一个原始设备节点，并把它的非空输出重新发布到本节点。</para>
+    /// Runs one inner device node and republishes its non-null outputs on this node.
+    /// <para>运行一个内部设备节点，并把它的非空输出重新发布到本节点。</para>
     /// </summary>
     /// <param name="context">The execution context handed to the delegate.<para>传递给被委托节点的执行上下文。</para></param>
-    /// <param name="delegateNode">The original node owning the selected target or operation.<para>拥有所选目标或操作的原始节点。</para></param>
+    /// <param name="delegateNode">The inner node owning the selected target or operation.<para>拥有所选目标或操作的内部节点。</para></param>
     /// <param name="configure">Optional callback applied after the input copy, for values the outer node does not expose.<para>可选回调，在输入复制之后应用，用于外层节点未暴露的取值。</para></param>
     /// <returns>A task representing the delegated execution.<para>表示委托执行的任务。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="delegateNode"/> is <see langword="null"/>.<para><paramref name="delegateNode"/> 为 <see langword="null"/>。</para></exception>

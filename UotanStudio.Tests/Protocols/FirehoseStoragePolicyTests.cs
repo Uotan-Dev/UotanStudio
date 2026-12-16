@@ -180,10 +180,9 @@ public sealed class FirehoseStoragePolicyTests
     }
 
     /// <summary>
-    /// Pins the automatic order the removed UFS-to-eMMC row used to expose: with no policy the session asks for UFS,
-    /// falls back to the paired eMMC, and only then follows a third medium the refusal actually names.
-    /// <para>固定被移除的 UFS 到 eMMC 条目原本表达的自动顺序：无策略时会话先请求 UFS，回退到成对的 eMMC，
-    /// 之后才跟随拒绝语真正指明的第三种介质。</para>
+    /// Pins the automatic media order: with no policy the session asks for UFS, falls back to the paired eMMC, and only
+    /// then follows a third medium the refusal actually names.
+    /// <para>固定自动介质顺序：无策略时会话先请求 UFS，回退到成对的 eMMC，之后才跟随拒绝语真正指明的第三种介质。</para>
     /// </summary>
     [Fact]
     public async Task Configure_AutoPath_FollowsUfsThenEmmcThenNamedMedium()

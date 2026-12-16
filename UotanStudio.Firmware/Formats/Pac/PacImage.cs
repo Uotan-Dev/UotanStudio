@@ -31,8 +31,8 @@ public sealed class PacImage : IDisposable
     }
 
     /// <summary>Gets the product name recorded in the package header, or an empty string when every code unit is NUL;
-    /// this is the value the official tool matches against <c>BMAConfig</c> <c>ProductList</c> entries.
-    /// <para>获取包头记录的产品名；全部码元为 NUL 时为空字符串。官方工具用它匹配 <c>BMAConfig</c> 的
+    /// this is the value matched against <c>BMAConfig</c> <c>ProductList</c> entries.
+    /// <para>获取包头记录的产品名；全部码元为 NUL 时为空字符串。它匹配 <c>BMAConfig</c> 的
     /// <c>ProductList</c> 条目。</para></summary>
     public string ProductName { get; }
 

@@ -105,9 +105,8 @@ public enum AmlogicFlashMode
 /// </summary>
 /// <remarks>
 /// The numbers are the <c>bRequest</c> bytes of vendor control transfers (<c>bmRequestType</c> <c>0x40</c> OUT or
-/// <c>0xC0</c> IN). They are byte-exact against the official tool's request table.
-/// <para>这些值是厂商控制传输的 <c>bRequest</c> 字节（<c>bmRequestType</c> 为 OUT 的 <c>0x40</c> 或 IN 的 <c>0xC0</c>）。
-/// 与官方工具的请求表逐字节一致。</para>
+/// <c>0xC0</c> IN).
+/// <para>这些值是厂商控制传输的 <c>bRequest</c> 字节（<c>bmRequestType</c> 为 OUT 的 <c>0x40</c> 或 IN 的 <c>0xC0</c>）。</para>
 /// </remarks>
 internal enum AmlogicRequest : byte
 {

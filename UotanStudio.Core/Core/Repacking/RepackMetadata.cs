@@ -530,8 +530,8 @@ public sealed class RepackMetadata
 
     /// <summary>Writes source and packing metadata using an explicit context.
     /// <para>以显式上下文写入来源和打包元数据。</para></summary>
-    /// <remarks>When <paramref name="context"/> is unspecified (default), <paramref name="metadataRoot"/> keeps its historical meaning and the ambient <see cref="DefaultMetadataRoot"/> applies; an explicit context supersedes <paramref name="metadataRoot"/> (mutually exclusive).
-    /// <para><paramref name="context"/> 未指定（默认）时 <paramref name="metadataRoot"/> 保持原有 语义并应用环境 <see cref="DefaultMetadataRoot"/>；显式上下文优先于 <paramref name="metadataRoot"/>（两者互斥）。</para></remarks>
+    /// <remarks>When <paramref name="context"/> is unspecified (default), <paramref name="metadataRoot"/> keeps its existing meaning and the ambient <see cref="DefaultMetadataRoot"/> applies; an explicit context supersedes <paramref name="metadataRoot"/> (mutually exclusive).
+    /// <para><paramref name="context"/> 未指定（默认）时 <paramref name="metadataRoot"/> 保持既有语义并应用环境 <see cref="DefaultMetadataRoot"/>；显式上下文优先于 <paramref name="metadataRoot"/>（两者互斥）。</para></remarks>
     /// <param name="handler">Format handler whose name and source metadata are published with the record.
     /// <para>其格式名与来源元数据会随记录一起发布的格式处理器。</para></param>
     /// <param name="sourcePath">Source image path recorded in the metadata.

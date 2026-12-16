@@ -8,9 +8,9 @@ using ZopfliEncoder = global::ZopfliSharp.Zopfli;
 namespace UotanStudio.Compress.Processor.Zopfli;
 
 /// <summary>
-/// Zopfli codec: DEFLATE, zlib and gzip output produced by the managed Zopfli port, which re-examines block splits
+/// Zopfli codec: DEFLATE, zlib and gzip output produced by the managed Zopfli encoder, which re-examines block splits
 /// to emit a stream a few percent smaller than the in-box encoder at its smallest setting.
-/// <para>Zopfli 编解码器：由托管 Zopfli 移植产出 DEFLATE、zlib 与 gzip 流；它反复重试块切分，因此比运行时内置编码器
+/// <para>Zopfli 编解码器：由托管 Zopfli 编码器产出 DEFLATE、zlib 与 gzip 流；它反复重试块切分，因此比运行时内置编码器
 /// 的最小体积档还要小几个百分点。</para>
 /// </summary>
 /// <remarks>
@@ -29,8 +29,8 @@ public sealed class ZopfliCompressor : ICompressionMethod, IByteArrayCompressor,
     /// <summary>Singleton instance of this compression method.<para>该压缩方法的单例实例。</para></summary>
     public static readonly ZopfliCompressor Instance = new();
 
-    /// <summary>Iteration count the encoder applies when the caller names none, matching the reference implementation.
-    /// <para>调用方未指定时编码器采用的迭代次数，与参考实现一致。</para></summary>
+    /// <summary>Iteration count the encoder applies when the caller names none.
+    /// <para>调用方未指定时编码器采用的迭代次数。</para></summary>
     public const int DefaultIterations = 15;
 
     /// <summary>Lowest iteration count this codec accepts; a request below it is raised to it.
@@ -56,8 +56,8 @@ public sealed class ZopfliCompressor : ICompressionMethod, IByteArrayCompressor,
     /// parallelism knobs are ignored because Zopfli has neither a level scale nor chunked output.
     /// <para>仅读取 <see cref="CompressionOptions.ZopfliIterations"/>；等级与并行度参数被忽略，因为 Zopfli 既没有等级
     /// 刻度也不产出分块结果。</para></param>
-    /// <returns>The gzip stream, byte-identical to the reference C implementation for the same input and iteration count.
-    /// <para>gzip 流；对于相同输入与迭代次数，与参考 C 实现逐字节一致。</para></returns>
+    /// <returns>The gzip stream.
+    /// <para>gzip 流。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
     /// <para><paramref name="data"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="CompressionException">The encoder failed.<para>编码器执行失败。</para></exception>

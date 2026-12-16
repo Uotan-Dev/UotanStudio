@@ -6,13 +6,13 @@ using Xunit;
 namespace UotanStudio.Tests.Protocols;
 
 /// <summary>
-/// Regression tests for the ADB AUTH token signing construction: upstream adb and adbd both pass the
-/// 20-byte challenge to <c>RSA_sign(NID_sha1, token, 20)</c>, which places the challenge bytes verbatim
-/// inside the PKCS#1 v1.5 DigestInfo. Hashing the token first produced signatures adbd rejected, so
-/// devices re-challenged forever and the USB authorization prompt appeared on every connection.
-/// <para>ADB AUTH 令牌签名构造的回归测试：上游 adb 与 adbd 都把 20 字节挑战直接传入
+/// Regression tests for the ADB AUTH token signing construction: adb and adbd both pass the 20-byte challenge to
+/// <c>RSA_sign(NID_sha1, token, 20)</c>, which places the challenge bytes verbatim inside the PKCS#1 v1.5 DigestInfo.
+/// Hashing the token first yields signatures adbd rejects; the device then re-challenges and the USB authorization
+/// prompt appears on each connection.
+/// <para>ADB AUTH 令牌签名构造的回归测试：adb 与 adbd 都把 20 字节挑战直接传入
 /// <c>RSA_sign(NID_sha1, token, 20)</c>，挑战字节原样进入 PKCS#1 v1.5 的 DigestInfo。若先对令牌
-/// 再算一次哈希，adbd 会拒绝签名并无限重新挑战，导致每次连接都弹出 USB 授权提示。</para>
+/// 再算一次哈希，adbd 会拒绝签名并重新挑战，导致每次连接都弹出 USB 授权提示。</para>
 /// </summary>
 public sealed class AdbTokenSigningTests
 {

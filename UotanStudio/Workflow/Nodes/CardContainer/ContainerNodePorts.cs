@@ -6,14 +6,14 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Declarative port table for the consolidated container-domain nodes. Each merged node publishes one dispatch
-/// selector plus the union of the ports its original nodes declared, so a port keeps the title, type and required
-/// flag it had before the merge. The format selector is generated from
+/// selector plus the union of the ports of the individual nodes it consolidates, so a port keeps its title, type and
+/// required flag. The format selector is generated from
 /// <see cref="FormatDetector.RegisteredHandlers"/>, therefore a newly registered format can never be missing from
 /// the offered choices. Ports whose relevance depends on the selector carry a
 /// <see cref="NodeInputDeclaration.VisibleWhen"/> rule composed from <see cref="NodePortVisibility"/>; ports
 /// carrying a value stay visible and are evaluated at execution time.
-/// <para>收敛后的容器域节点声明式端口表。每个合并节点只发布一个分派选择器，以及其原始节点所声明端口的并集，
-/// 使端口在合并后保留原有的标题、类型与必填标记。格式选择器由 <see cref="FormatDetector.RegisteredHandlers"/>
+/// <para>收敛后的容器域节点声明式端口表。每个合并节点只发布一个分派选择器，以及所合并的各节点已声明端口的并集，
+/// 使端口保留其标题、类型与必填标记。格式选择器由 <see cref="FormatDetector.RegisteredHandlers"/>
 /// 生成，因此新注册的格式不会从候选项中缺失。相关性取决于选择器的端口携带由 <see cref="NodePortVisibility"/>
 /// 组合出的 <see cref="NodeInputDeclaration.VisibleWhen"/> 规则；承载取值的端口保持可见，并在执行期求值。</para>
 /// </summary>

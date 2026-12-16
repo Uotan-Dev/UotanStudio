@@ -36,12 +36,12 @@ public sealed class CompressionOptions
     /// <para>Zopfli 编码器对输入的迭代次数：迭代越多，可探索的块切分越多，通常产出更小的流，代价按比例上升。</para>
     /// </summary>
     /// <value>
-    /// <see langword="null"/> keeps the encoder default of 15, which is also the value the reference implementation
-    /// uses; <c>0</c> and below are raised to <c>1</c>, the cheapest pass that still emits a valid stream. Only
+    /// <see langword="null"/> keeps the encoder default of 15; <c>0</c> and below are raised to <c>1</c>, the cheapest
+    /// pass that still emits a valid stream. Only
     /// <see cref="CompressionFormat.Zopfli"/> reads this member. Zopfli is roughly two orders of magnitude slower
     /// than the in-box gzip encoder, so a caller that writes while a user waits should pass a value near <c>1</c>,
     /// or use the asynchronous overloads.
-    /// <para>为 <see langword="null"/> 时采用编码器默认的 15，也正是参考实现使用的取值；<c>0</c> 及以下提升为
+    /// <para>为 <see langword="null"/> 时采用编码器默认的 15；<c>0</c> 及以下提升为
     /// <c>1</c>，即仍能产出合法流的最低成本档。只有 <see cref="CompressionFormat.Zopfli"/> 读取该成员。Zopfli 比
     /// 运行时内置的 gzip 编码器慢约两个数量级，因此会在用户等待时写入的调用方应传入接近 <c>1</c> 的值，或改用异步重载。</para></value>
     public int? ZopfliIterations { get; set; }

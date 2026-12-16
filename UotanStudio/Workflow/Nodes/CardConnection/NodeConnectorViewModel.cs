@@ -13,7 +13,7 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
 {
     internal bool IsEditingLocked { get; set; }
 
-    /// <summary>Whether the current invocation obtains this input from an upstream connection.</summary>
+    /// <summary>Whether the current invocation obtains this input from a connection.</summary>
     internal bool HasRuntimeSource { get; set; }
 
     internal bool IsRuntimeSensitive
@@ -50,9 +50,9 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
     }
 
     /// <summary>
-    /// Gets or sets the data value carried by this port. The execution engine copies upstream outputs into
+    /// Gets or sets the data value carried by this port. The execution engine copies output values into
     /// connected downstream inputs; nodes read input values and write results to output values during execution.
-    /// <para>获取或设置该端口承载的数据值。执行引擎将上游输出写入连接的下游输入，节点可在执行时读取输入值并把结果写入输出值。</para>
+    /// <para>获取或设置该端口承载的数据值。执行引擎将输出值写入连接的下游输入，节点可在执行时读取输入值并把结果写入输出值。</para>
     /// </summary>
     public object? Data
     {
@@ -83,10 +83,10 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
 
     /// <summary>
     /// Gets or sets the user-edited initial value of this port. The engine fills <see cref="Data"/> with this
-    /// value when the port has no upstream connection; a connected upstream value takes precedence. Used to
+    /// value when the port has no connection; a connected value takes precedence. Used to
     /// provide a constant directly on an unconnected input port via the properties panel.
-    /// <para>获取或设置该端口的用户编辑初始值。执行引擎在端口未连接上游时，用此值填充 <see cref="Data"/>；
-    /// 连接上游时，初始值被忽略（上游值优先）。用于在属性面板为未连接输入端口直接填写常量。</para>
+    /// <para>获取或设置该端口的用户编辑初始值。执行引擎在端口未连接时，用此值填充 <see cref="Data"/>；
+    /// 连接时，初始值被忽略（连接值优先）。用于在属性面板为未连接输入端口直接填写常量。</para>
     /// </summary>
     public object? InitialValue
     {
@@ -380,7 +380,7 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
     }
 
     /// <summary>Stable non-localized identifier used by portable workflows and visual plugins.
-    /// <para>可移植工作流与可视化插件使用的稳定非本地化标识。</para>
+    /// <para>可携带工作流与可视化插件使用的稳定非本地化标识。</para>
     /// </summary>
     public string PortId
     {

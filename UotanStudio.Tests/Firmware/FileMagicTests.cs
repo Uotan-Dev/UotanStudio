@@ -6,12 +6,12 @@ namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
 /// Identification tests for the compiled magic engine; the rule tables are generated from a magic(5)
-/// corpus by UotanStudio.Firmware.MagicGen. Every expected description below was captured from the
-/// engine and cross-checked against the installed <c>file(1)</c> 5.48. A few trailing description
-/// clauses require a full-file read (ELF "no section header", gzip ISIZE) or classify plain text, so
-/// they are out of scope for a header-probe identifier and are asserted only on their stable prefix.
+/// corpus by UotanStudio.Firmware.MagicGen. Every expected description below is the engine's own classification
+/// result; the differential class compares these results with the system <c>file(1)</c>. A few trailing description
+/// clauses require a full-file read (ELF "no section header", gzip ISIZE) or classify plain text, so they are out
+/// of scope for a header-probe identifier and are asserted only on their stable prefix.
 /// <para>编译型魔数引擎 FileMagic 的识别测试；规则表由 UotanStudio.Firmware.MagicGen 从 magic(5) 语料生成。
-/// 以下每条期望描述都取自该引擎，并与已安装的 <c>file(1)</c> 5.48 对照。少数尾部描述子句需要整文件读取
+/// 以下每条期望描述都是引擎自身的分类结果；差分测试类把结果与系统 <c>file(1)</c> 比较。少数尾部描述子句需要整文件读取
 /// （ELF 的 “no section header”、gzip 的 ISIZE）或对纯文本分类，因此不在头部探测识别器的范围内，
 /// 只断言其稳定前缀。</para>
 /// </summary>
@@ -318,22 +318,23 @@ public class FileMagicTests
 }
 
 /// <summary>
-/// Differential parity checks against the system <c>file(1)</c>. These exercise the same fixtures
-/// through both the compiled engine and the reference oracle and assert both classify the file into the same
-/// family (matched on a shared keyword rather than the full description, because the vendored corpus can drift
-/// in trailing clauses). Tests skip when no <c>file</c> executable is available on <c>PATH</c>.
-/// <para>与系统 <c>file(1)</c> 的差分一致性对照测试：同一批夹具分别交给编译引擎与参考 oracle，断言两者把文件归入同一族（按共享关键字匹配而非完整描述，因为随附语料的尾部子句可能漂移）；<c>PATH</c> 上没有 <c>file</c> 可执行文件时跳过。</para>
+/// Differential classification checks against the system <c>file(1)</c>. The same fixtures run through both the
+/// compiled engine and the system executable, and both must classify the file into the same family (matched on a
+/// shared keyword rather than the full description, because the magic corpus can drift in trailing clauses). Tests
+/// skip when no <c>file</c> executable is available on <c>PATH</c>.
+/// <para>与系统 <c>file(1)</c> 的差分分类测试：同一批夹具分别交给编译引擎与系统可执行文件，两者必须把文件归入同一族
+/// （按共享关键字匹配而非完整描述，因为魔数语料的尾部子句可能漂移）；<c>PATH</c> 上没有 <c>file</c> 可执行文件时跳过。</para>
 /// </summary>
 public class FileMagicDifferentialTests
 {
     /// <summary>
-    /// Reports whether the oracle answered with one of the descriptions it falls back to when its magic
+    /// Reports whether the system executable answered with one of the descriptions it falls back to when its magic
     /// database holds no rule for the bytes, which is the only case where the comparison has no evidence.
-    /// <para>报告 oracle 是否以“magic 数据库没有该字节规则”时的兜底描述作答，这是对照唯一没有证据的情形。</para>
+    /// <para>报告系统可执行文件是否以“magic 数据库没有该字节规则”时的兜底描述作答，这是比较中唯一没有证据的情形。</para>
     /// </summary>
-    /// <param name="description">The description returned by the oracle. <para>oracle 返回的描述。</para></param>
+    /// <param name="description">The description returned by the system executable. <para>系统可执行文件返回的描述。</para></param>
     /// <returns><c>true</c> for a generic fallback description. <para>属于通用兜底描述时为 <c>true</c>。</para></returns>
-    private static bool IsGenericOracleDescription(string description)
+    private static bool IsGenericFileDescription(string description)
     {
         var trimmed = description.Trim().TrimEnd('.');
         return trimmed.Length == 0
@@ -345,20 +346,20 @@ public class FileMagicDifferentialTests
     }
 
     /// <summary>
-    /// Builds the skip reason used when the oracle on <c>PATH</c> answers with a generic description
-    /// such as <c>ASCII text</c> or <c>data</c>, which proves its magic database lacks this signature
-    /// rather than that the engine disagrees with a complete oracle.
-    /// <para>构造 PATH 上的 oracle 以 <c>ASCII text</c>、<c>data</c> 这类通用描述作答时的跳过原因；
-    /// 这证明它的 magic 数据库缺少该签名，而不是引擎与完整 oracle 不一致。</para>
+    /// Builds the skip reason used when the <c>file</c> executable on <c>PATH</c> answers with a generic description
+    /// such as <c>ASCII text</c> or <c>data</c>, which proves its magic database lacks this signature rather than that
+    /// the engine disagrees with a complete database.
+    /// <para>构造 PATH 上的 <c>file</c> 可执行文件以 <c>ASCII text</c>、<c>data</c> 这类通用描述作答时的跳过原因；
+    /// 这证明它的 magic 数据库缺少该签名，而不是引擎与完整数据库不一致。</para>
     /// </summary>
-    /// <param name="token">The family keyword the oracle did not report. <para>oracle 未报告出的族关键字。</para></param>
-    /// <param name="oracle">The description the oracle returned. <para>oracle 返回的描述。</para></param>
+    /// <param name="token">The family keyword the system executable did not report. <para>系统可执行文件未报告出的族关键字。</para></param>
+    /// <param name="reported">The description the system executable returned. <para>系统可执行文件返回的描述。</para></param>
     /// <returns>The skip reason naming the reported description. <para>写明所报描述的跳过原因。</para></returns>
-    private static string DescribeMissingOracleEvidence(string token, string oracle) =>
-        $"The 'file' executable on PATH reported '{oracle}' instead of '{token}', so its magic database lacks " +
+    private static string DescribeMissingFileEvidence(string token, string reported) =>
+        $"The 'file' executable on PATH reported '{reported}' instead of '{token}', so its magic database lacks " +
         "this signature (some PATH shims cover only a subset of magic(5)); differential parity needs a " +
-        "complete file(1) oracle.";
-    private static string? RunFileOracle(byte[] data)
+        "complete file(1) database.";
+    private static string? RunSystemFile(byte[] data)
     {
         var path = Path.Combine(Path.GetTempPath(), "uotan-magicdiff-" + Guid.NewGuid().ToString("N")[..8] + ".bin");
         try

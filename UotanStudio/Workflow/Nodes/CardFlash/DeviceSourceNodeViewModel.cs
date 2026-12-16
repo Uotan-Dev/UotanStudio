@@ -3,11 +3,11 @@ using UotanStudio.Workflow.Execution;
 namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
-/// Consolidated device source node. One type key covers the two ways a workflow used to obtain a device target —
-/// resolving the first scanned device or a serial, and matching a serial together with a protocol — and the execution
-/// path delegates to the original node so status codes and log lines stay unchanged.
-/// <para>收敛的设备来源节点。一个类型键覆盖工作流过去获取设备目标的两种方式——解析首台扫描设备或按序列号解析，
-/// 以及按序列号与协议匹配——执行路径委托给原始节点，因此状态码与日志文本保持不变。</para>
+/// Device source node. One type key covers obtaining a device target either by resolving the first scanned device or a
+/// serial, or by matching a serial together with a protocol; the execution path delegates to the mode-specific node
+/// implementation so status codes and log lines stay unchanged.
+/// <para>设备来源节点。一个类型键覆盖获取设备目标的两种方式——解析首台扫描设备或按序列号解析，
+/// 以及按序列号与协议匹配——执行路径委托给各模式的节点实现，因此状态码与日志文本保持不变。</para>
 /// </summary>
 /// <remarks>
 /// The node resolves its device through the shared device monitor and never opens a USB or socket session itself. The

@@ -2661,8 +2661,6 @@
 >0x1000		use		bcachefs
 
 # EROFS
-# https://kernel.googlesource.com/pub/scm/linux/kernel/git/xiang/erofs-utils/\
-# +/refs/heads/experimental/include/erofs_fs.h#12
 1024		lelong		0xE0F5E1E2	EROFS filesystem
 #>1028		lelong		x		\b, checksum=%#x
 >1032		lelong		>0		\b, compat:

@@ -29,7 +29,7 @@ public sealed partial class FlashViewModel
     /// file. Both overall bars scroll for the whole run instead of jumping, and the caption keeps the section's own
     /// wording rather than the transport's diagnostic lines.
     /// <para>本次运行的段落是否没有可度量的整体比例：引导链段落只把两个文件暂存进内存并移交，各次传输没有共同的分母，
-    /// 百分比会在每个暂存文件上从零重新开始。运行时两条总进度条改为持续滚动而不是来回跳动，说明文本保持该段落自己的措辞，
+    /// 百分比会在每个暂存文件上从零重新开始。运行时两条总进度条持续滚动而不是来回跳动，说明文本保持该段落自己的措辞，
     /// 而不是传输层的诊断行。</para>
     /// </summary>
     private bool _overallScrolls;

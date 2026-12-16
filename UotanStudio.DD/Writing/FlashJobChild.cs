@@ -117,7 +117,7 @@ public static class FlashJobChild
 
     /// <summary>
     /// Appends the failure to the report the host already started reading, so progress lines stay in place.
-    /// <para>把失败追加到宿主已开始读取的报告末尾，保留此前的进度行。</para>
+    /// <para>把失败追加到宿主已开始读取的报告末尾，保留已有的进度行。</para>
     /// </summary>
     /// <param name="outputPath">Report file path.<para>报告文件路径。</para></param>
     /// <param name="error">Failure to report.<para>待上报的失败。</para></param>

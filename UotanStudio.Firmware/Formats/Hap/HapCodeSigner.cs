@@ -25,15 +25,14 @@ public sealed record HapCodeSignerOptions
     public HapDigestAlgorithm Algorithm { get; init; } = HapDigestAlgorithm.EcdsaSha256;
 
     /// <summary>Gets the number of TLV entries the final signing block will carry, counting the property block and
-    /// the main signature block; the official tool places the code-sign payload at
+    /// the main signature block; the code-sign payload is placed at
     /// <c>entriesEnd + 12 × count + 12</c>. <para>最终签名块将携带的 TLV 条目数（含 property 块与主签名块）；
-    /// 官方工具把 code-sign 载荷放在 <c>entriesEnd + 12 × count + 12</c> 处。</para></summary>
+    /// code-sign 载荷放在 <c>entriesEnd + 12 × count + 12</c> 处。</para></summary>
     public int FinalBlockCount { get; init; } = 3;
 
     /// <summary>Gets a value indicating whether the <c>0x30000002</c> permission-signing sub-block is appended to the
-    /// property value when <c>module.json</c> exists, matching <c>-permSign enable</c> of the official tool.
-    /// <para>当 <c>module.json</c> 存在时是否向 property 值追加 <c>0x30000002</c> 权限签名子块，等价于官方工具的
-    /// <c>-permSign enable</c>。</para></summary>
+    /// property value when <c>module.json</c> exists.
+    /// <para>当 <c>module.json</c> 存在时是否向 property 值追加 <c>0x30000002</c> 权限签名子块。</para></summary>
     public bool IncludePermissionBlock { get; init; } = true;
 }
 
@@ -41,20 +40,20 @@ public sealed record HapCodeSignerOptions
 /// Builds the OpenHarmony fs-verity code-sign payload carried as the value of the property block
 /// (<c>0x20000003</c>): an fs-verity superblock with three segments (fs-verity info, HAP info, native library
 /// info), Merkle trees over the aligned container prefix and native entries, one detached CMS per fs-verity
-/// digest, and the optional permission-signing sub-block. The layout reproduces the official
-/// <c>hap-sign-tool</c> byte for byte except for the inherently random CMS signatures and signing times.
+/// digest, and the optional permission-signing sub-block. The layout is fixed byte for byte except for the
+/// inherently random CMS signatures and signing times.
 /// <para>构建 OpenHarmony fs-verity code-sign 载荷（property 块 <c>0x20000003</c> 的值）：fs-verity
 /// 超级块含三段（fs-verity 信息、HAP 信息、native 库信息），Merkle 树覆盖对齐后的容器前缀与 native 条目，
 /// 每个 fs-verity 摘要各对应一个分离式 CMS，并可选附带权限签名子块。除 CMS 签名与签名时间的固有随机性外，
-/// 布局与官方 <c>hap-sign-tool</c> 逐字节一致。</para>
+/// 布局逐字节固定。</para>
 /// </summary>
 /// <remarks>
-/// The container prefix digest follows the official quirk: the prefix ends at the data start of the first entry
+/// The container prefix digest follows the prefix rule: the prefix ends at the data start of the first entry
 /// that is neither a stored runnable artifact nor the page bitmap, so a HAP whose first such entry sits at offset
-/// zero (the usual case after official alignment) digests zero bytes. Every hash goes through
+/// zero (the usual case after alignment) digests zero bytes. Every hash goes through
 /// <see cref="Sha256"/> per the repository digest boundary.
-/// <para>容器前缀摘要沿用官方特性：前缀结束于第一个既非 stored 可运行产物也非页位图的条目的数据起点，
-/// 因此首个此类条目位于偏移零的 HAP（官方对齐后的常见形态）摘要为零字节。按仓库摘要边界，全部哈希经
+/// <para>容器前缀摘要遵循前缀规则：前缀结束于第一个既非 stored 可运行产物也非页位图的条目的数据起点，
+/// 因此首个此类条目位于偏移零的 HAP（对齐后的常见形态）摘要为零字节。按仓库摘要边界，全部哈希经
 /// <see cref="Sha256"/> 计算。</para>
 /// </remarks>
 public static class HapCodeSigner
@@ -101,8 +100,8 @@ public static class HapCodeSigner
     /// <para>从容器路径与已解析的签名材料构建 property 块值。</para>
     /// </summary>
     /// <param name="containerPath">Unsigned (or block-replaced) container path; the code-sign payload digests the
-    /// container after the official alignment is applied. <para>未签（或按替换语义处理既有块）的容器路径；
-    /// code-sign 载荷对应用官方对齐策略后的容器做摘要。</para></param>
+    /// container after alignment is applied. <para>未签（或按替换语义处理既有块）的容器路径；
+    /// code-sign 载荷对应用对齐策略后的容器做摘要。</para></param>
     /// <param name="material">Resolved signing material. <para>已解析的签名材料。</para></param>
     /// <param name="options">Build options. <para>构建选项。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
@@ -285,9 +284,9 @@ public static class HapCodeSigner
     }
 
     /// <summary>
-    /// Replicates the official prefix rule over the aligned layout: stored runnable entries and the page bitmap are
+    /// Applies the prefix rule over the aligned layout: stored runnable entries and the page bitmap are
     /// skipped, and the prefix ends at the data start of the first remaining entry, or zero when that entry is the
-    /// first one in the file. <para>复刻官方前缀规则（按对齐后布局）：跳过 stored 可运行条目与页位图，前缀结束于
+    /// first one in the file. <para>应用前缀规则（按对齐后布局）：跳过 stored 可运行条目与页位图，前缀结束于
     /// 第一个其余条目的数据起点；该条目是文件首条目时前缀为零。</para>
     /// </summary>
     private static long ComputeCodeSignDataSize(IReadOnlyList<HapZipEntry> entries, out PageInfoFacts? pageInfo)
@@ -380,8 +379,8 @@ public static class HapCodeSigner
     private sealed record PageInfoFacts(long MapOffset, long MapSize);
 
     /// <summary>Streaming fs-verity Merkle tree builder: page digests feed higher levels, the last page is
-    /// zero-padded, and the tree bytes order levels top-down like the official generator.
-    /// <para>流式 fs-verity Merkle 树构建器：页摘要喂入上层，末页补零，树字节按官方生成器的自顶向下顺序排列。</para></summary>
+    /// zero-padded, and the tree bytes order levels top-down.
+    /// <para>流式 fs-verity Merkle 树构建器：页摘要喂入上层，末页补零，树字节按自顶向下顺序排列。</para></summary>
     private sealed class MerkleAccumulator
     {
         private readonly List<byte> _leaves = new();
@@ -1286,8 +1285,8 @@ public static class HapCodeSigner
     }
 
     /// <summary>Minimal DER primitives used by the code-sign CMS builder; SET OF values are DER-sorted while the
-    /// certificate set preserves the official insertion order. <para>code-sign CMS 构建器使用的最小 DER 原语集；
-    /// SET OF 按 DER 排序，而证书集合保持官方的插入顺序。</para></summary>
+    /// certificate set preserves insertion order. <para>code-sign CMS 构建器使用的最小 DER 原语集；
+    /// SET OF 按 DER 排序，而证书集合保持插入顺序。</para></summary>
     internal static class Der
     {
         internal static byte[] Combine(params byte[][] parts)

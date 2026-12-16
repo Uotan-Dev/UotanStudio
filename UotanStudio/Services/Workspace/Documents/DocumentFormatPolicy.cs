@@ -712,9 +712,9 @@ public static class DocumentFormatPolicy
 
     /// <summary>
     /// Whether the header contains a populated MBR partition table rather than a FAT boot record.
-    /// Amlogic vendor tables also carry MBR slots, so they keep the historical MBR routing.
+    /// Amlogic vendor tables also carry MBR slots, so they use MBR routing.
     /// <para>判断头部是否包含有效的非空 MBR 分区表，排除 FAT 卷引导扇区。Amlogic 厂商分区表同样携带 MBR
-    /// 槽位，因此沿用既有的 MBR 路由。</para>
+    /// 槽位，因此采用 MBR 路由。</para>
     /// </summary>
     /// <param name="header">Leading file bytes.<para>文件起始字节。</para></param>
     /// <returns><see langword="true"/> when the MBR or Amlogic layout is detected.<para>识别出 MBR 或 Amlogic 布局时为 <see langword="true"/>。</para></returns>

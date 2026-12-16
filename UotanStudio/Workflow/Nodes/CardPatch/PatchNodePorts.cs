@@ -719,10 +719,10 @@ internal static partial class PatchNodePorts
 
     /// <summary>
     /// One binary node covering pattern lookup and pattern replacement through <c>Operation</c>. <c>Search</c> and
-    /// <c>Find</c> are the same read-only lookup under both historical names; only <c>Replace</c> adds the replacement
+    /// <c>Find</c> are the same read-only lookup under two accepted names; only <c>Replace</c> adds the replacement
     /// fields and stages the rewritten content.
     /// <para>一个二进制节点通过 <c>Operation</c> 覆盖模式查找与模式替换。<c>Search</c> 与 <c>Find</c> 是同一只读查找的两个
-    /// 历史名称；只有 <c>Replace</c> 才追加替换字段并暂存改写后的内容。</para>
+    /// 可接受名称；只有 <c>Replace</c> 才追加替换字段并暂存改写后的内容。</para>
     /// </summary>
     private static NodePortSet BinarySearch()
     {

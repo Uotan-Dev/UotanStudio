@@ -24,7 +24,7 @@ public enum AppUpdatePackageKind
     /// <summary>An RPM package installed by the system package manager. <para>由系统包管理器安装的 RPM 包。</para></summary>
     Rpm,
 
-    /// <summary>An Alpine apk package installed by the system package manager. <para>由系统包管理器安装的 Alpine apk 包。</para></summary>
+    /// <summary>An apk package installed by the system package manager. <para>由系统包管理器安装的 apk 包。</para></summary>
     Apk,
 
     /// <summary>An Arch pacman package installed by the system package manager. <para>由系统包管理器安装的 Arch pacman 包。</para></summary>

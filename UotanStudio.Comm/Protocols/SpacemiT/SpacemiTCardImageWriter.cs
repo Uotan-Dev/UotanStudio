@@ -107,11 +107,11 @@ public static class SpacemiTCardImageWriter
 
     /// <summary>
     /// The partition type GUIDs copied from the vendor card layout definition
-    /// (<c>gadget.yaml</c>, the official K3 Ubuntu card image): each firmware slot carries a
+    /// (<c>gadget.yaml</c>, the K3 Ubuntu card image): each firmware slot carries a
     /// vendor-chosen type GUID keyed by its partition name, and the system-boot partition carries
     /// the standard EFI type. A name the vendor layout does not list falls back to the Linux
     /// filesystem data type the same layout uses for its data partitions.
-    /// <para>仿照厂商卡布局定义（<c>gadget.yaml</c>，官方 K3 Ubuntu 卡镜像）复制的分区类型 GUID：
+    /// <para>仿照厂商卡布局定义（<c>gadget.yaml</c>，K3 Ubuntu 卡镜像）复制的分区类型 GUID：
     /// 每个固件槽位按分区名携带厂商选定的类型 GUID，system-boot 分区携带标准 EFI 类型。厂商布局未
     /// 列出的名称回退到同一布局中数据分区使用的 Linux 文件系统数据类型。</para>
     /// </summary>

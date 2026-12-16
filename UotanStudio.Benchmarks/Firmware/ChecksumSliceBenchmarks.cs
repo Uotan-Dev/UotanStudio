@@ -5,10 +5,9 @@ using UotanStudio.Hash.Crc32Register;
 namespace UotanStudio.Benchmarks.Firmware;
 
 /// <summary>
-/// Measures the produced slice-by-8 CRC implementations against the original byte-at-a-time reference, which is
-/// what decides whether the checksum fast path keeps paying for itself after later changes.
-/// <para>度量改造后的 slice-by-8 CRC 实现与原始逐字节参考实现的差异，该成本决定了校验和快路径在后续改动后
-/// 是否仍然划算。</para>
+/// Measures the slice-by-8 CRC implementations against the byte-at-a-time implementation to decide whether the
+/// checksum fast path pays for itself.
+/// <para>度量 slice-by-8 CRC 实现与逐字节实现的差异，用于判断校验和快路径是否划算。</para>
 /// </summary>
 [MemoryDiagnoser]
 [SimpleJob(warmupCount: 1, iterationCount: 3)]
@@ -35,8 +34,8 @@ public class ChecksumSliceBenchmarks
     public uint Crc32cCurrent() => Crc32c.Compute(_data);
 
     /// <summary>
-    /// Measures the byte-at-a-time reference <see cref="Crc32c"/> over the whole buffer.
-    /// <para>度量逐字节参考实现 <see cref="Crc32c"/> 在整个缓冲上的表现。</para>
+    /// Measures the byte-at-a-time <see cref="Crc32c"/> implementation over the whole buffer.
+    /// <para>度量逐字节实现 <see cref="Crc32c"/> 在整个缓冲上的表现。</para>
     /// </summary>
     /// <returns>The checksum register value. <para>校验和寄存器值。</para></returns>
     [Benchmark]
@@ -51,8 +50,8 @@ public class ChecksumSliceBenchmarks
     public uint Crc32Current() => Crc32Register.Compute(_data, 0xFFFF_FFFFu);
 
     /// <summary>
-    /// Measures the byte-at-a-time reference <see cref="Crc32Register"/> over the whole buffer.
-    /// <para>度量逐字节参考实现 <see cref="Crc32Register"/> 在整个缓冲上的表现。</para>
+    /// Measures the byte-at-a-time <see cref="Crc32Register"/> implementation over the whole buffer.
+    /// <para>度量逐字节实现 <see cref="Crc32Register"/> 在整个缓冲上的表现。</para>
     /// </summary>
     /// <returns>The checksum register value. <para>校验和寄存器值。</para></returns>
     [Benchmark]

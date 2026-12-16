@@ -5,10 +5,8 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// 托管 LZO1X 实现的回环与格式测试：压缩 → 解压逐字节一致（对齐内核 lzo1x_1_compress /
-/// lzo1x_decompress_safe 语义），f2fs 压缩簇经 LZO 算法可读回，LZO-RLE 零游程位流可解压。
-/// <para>Managed LZO1X round-trip and format tests: compress → decompress is byte-exact
-/// (matching kernel lzo1x_1_compress / lzo1x_decompress_safe semantics), f2fs compressed
+/// 托管 LZO1X 实现的回环与格式测试：压缩 → 解压逐字节一致，f2fs 压缩簇经 LZO 算法可读回，LZO-RLE 零游程位流可解压。
+/// <para>Managed LZO1X round-trip and format tests: compress → decompress is byte-exact, f2fs compressed
 /// clusters round-trip through the LZO algorithm, and LZO-RLE zero-run bitstreams decompress.</para>
 /// </summary>
 public class Lzo1xTests

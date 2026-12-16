@@ -45,7 +45,6 @@
 !:mime	application/x-java-image
 
 # JAR Manifest & Signature File
-# Reference: https://docs.oracle.com/javase/8/docs/technotes/guides/jar/jar.html
 0	string/t	Manifest-Version:\x201.0	JAR Manifest
 !:ext	MF
 0	string/t	Signature-Version:\x201.0	JAR Signature File

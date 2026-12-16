@@ -122,7 +122,7 @@ public sealed class CareMapTests : IDisposable
     }
 
     [Fact]
-    public void SupportedPartitions_UpstreamVeritySet_MatchesNamesAndCount()
+    public void SupportedPartitions_VeritySet_MatchesNamesAndCount()
     {
         Assert.Equal(
             ["system", "vendor", "product", "system_ext", "odm", "vendor_dlkm", "odm_dlkm", "system_dlkm"],

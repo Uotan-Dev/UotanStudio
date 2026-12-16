@@ -5,7 +5,7 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>Node that executes a portable visual-plugin graph.<para>执行可移植可视化插件图的节点。</para></summary>
+/// <summary>Node that executes a portable visual-plugin graph.<para>执行可携带可视化插件图的节点。</para></summary>
 public sealed class CompositeNodeViewModel : FlowNodeViewModel
 {
     private static readonly AsyncLocal<IReadOnlyList<string>?> InvocationChain = new();

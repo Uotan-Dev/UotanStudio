@@ -15,7 +15,7 @@ public sealed class HdcDeviceServiceTests
     [Theory]
     [InlineData("[Info]App install path:a.hap msg:install bundle successfully. AppMod finish", false)]
     [InlineData("[Info]App uninstall path: msg:uninstall bundle successfully. AppMod finish", true)]
-    public void ApplicationResult_MatchesUpstreamFixtures(string output, bool uninstall)
+    public void ApplicationResult_MatchesReferenceFixtures(string output, bool uninstall)
         => HdcDeviceService.RequireApplicationSuccess(output, uninstall);
 
     [Fact]

@@ -5,13 +5,12 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Golden vectors and official-oracle cross-checks of the UNISOC FDL ones-complement checksum. The oracle is a
-/// direct transcription of the flash tool's <c>CBMPkg::Assemble</c>/<c>frm_chk</c> path, including its high-byte
-/// placement of an odd trailing byte and the final wire swap, so the assertions pin vendor semantics instead of
-/// the implementation's own algebra.
-/// <para>紫光展锐 FDL 一补数校验的黄金向量与官方 oracle 交叉校验。oracle 直接照搬刷机工具的
-/// <c>CBMPkg::Assemble</c>/<c>frm_chk</c> 路径，包括奇数尾字节的高字节放置与最终线上交换，因此断言固定的是
-/// 厂商语义，而不是实现自身的代数。</para>
+/// Golden vectors and reference cross-checks of the UNISOC FDL ones-complement checksum. The reference computation
+/// below implements the FDL frame rule directly (even pairs summed big-endian, the odd trailing byte placed in the
+/// high byte of a pending word, the carry folded twice, the result complemented and byte-swapped), so the assertions
+/// pin the vendor wire semantics instead of the implementation's own algebra.
+/// <para>紫光展锐 FDL 一补数校验的黄金向量与参考交叉校验。下面的参考计算直接实现 FDL 组帧规则（偶数对按大端累加、
+/// 奇数尾字节放入待累加字的高字节、进位折叠两次、结果取反并交换字节），因此断言固定的是厂商线上语义，而不是实现自身的代数。</para>
 /// </summary>
 public class SprdChecksum16Tests
 {
@@ -46,7 +45,7 @@ public class SprdChecksum16Tests
     [InlineData("00408000000000", 0x7FBF)]
     [InlineData("380000004000000000", 0x87FF)]
     [InlineData("0040000040000000000000400000000000", 0xBF7F)]
-    public void Compute_OfficialToolOddTailRule_ProducesTheWireValue(string body, ushort expected)
+    public void Compute_OddTailRule_ProducesTheWireValue(string body, ushort expected)
     {
         Assert.Equal(expected, SprdChecksum16.Compute(Convert.FromHexString(body)));
     }
@@ -60,7 +59,7 @@ public class SprdChecksum16Tests
         "Spreadtrum Boot Block version 1.2\0"u8.CopyTo(region.AsSpan(4));
 
         Assert.Equal((ushort)0xA9E9, SprdChecksum16.Compute(region));
-        Assert.Equal((ushort)0xA9E9, OfficialToolChecksum(region));
+        Assert.Equal((ushort)0xA9E9, ReferenceChecksum(region));
     }
 
     [Theory]
@@ -76,11 +75,11 @@ public class SprdChecksum16Tests
     [InlineData(256)]
     [InlineData(1000)]
     [InlineData(4096)]
-    public void Compute_MatchesOfficialToolOverEveryPrefixLength(int length)
+    public void Compute_MatchesReferenceOverEveryPrefixLength(int length)
     {
         var data = LongPayload.AsSpan(0, length);
 
-        Assert.Equal(OfficialToolChecksum(data), SprdChecksum16.Compute(data));
+        Assert.Equal(ReferenceChecksum(data), SprdChecksum16.Compute(data));
     }
 
     [Theory]
@@ -94,7 +93,7 @@ public class SprdChecksum16Tests
     [InlineData(63)]
     [InlineData(255)]
     [InlineData(4096)]
-    public void TransmittedField_MatchesTheOfficialRecomputationOverTheRegion(int length)
+    public void TransmittedField_MatchesTheReferenceRecomputationOverTheRegion(int length)
     {
         var region = LongPayload.AsSpan(0, length);
         var frame = new byte[region.Length + 2];
@@ -102,7 +101,7 @@ public class SprdChecksum16Tests
         var checksum = SprdChecksum16.Compute(region);
         BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(region.Length), checksum);
 
-        Assert.Equal(OfficialToolChecksum(region), BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(region.Length)));
+        Assert.Equal(ReferenceChecksum(region), BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(region.Length)));
     }
 
     [Theory]
@@ -123,7 +122,7 @@ public class SprdChecksum16Tests
         Assert.Equal((ushort)0xFFFF, DeviceFrameAccumulator(frame));
     }
 
-    private static ushort OfficialToolChecksum(ReadOnlySpan<byte> data)
+    private static ushort ReferenceChecksum(ReadOnlySpan<byte> data)
     {
         uint crc = 0;
         var offset = 0;

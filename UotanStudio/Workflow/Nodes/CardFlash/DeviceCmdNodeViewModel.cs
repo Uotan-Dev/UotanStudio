@@ -4,19 +4,19 @@ using UotanStudio.Workflow.Execution;
 namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
-/// Consolidated device command node. One type key covers the three command paths a workflow used to reach — the ADB/HDC
-/// shell, the operation-discriminated command node and the MediaTek maintenance agent — and dispatches on the selected
+/// Device command node. One type key covers the three command operations — the ADB/HDC shell, the
+/// operation-discriminated command node and the MediaTek maintenance agent — and dispatches on the selected
 /// operation, so each path keeps its own implementation, validation and failure reporting.
-/// <para>收敛的设备命令节点。一个类型键覆盖工作流过去抵达的三条命令路径——ADB/HDC shell、带操作判别的命令节点与
+/// <para>设备命令节点。一个类型键覆盖三条命令操作——ADB/HDC shell、带操作判别的命令节点与
 /// 联发科维护代理——并按所选操作分派，因此每条路径保留自身实现、校验与失败报告。</para>
 /// </summary>
 /// <remarks>
-/// The node frames no shell request, Fastboot query or MediaTek agent command itself: every arm delegates to the retired
-/// node that owned the operation, so the confirmation gates of the destructive MediaTek operations stay as they were. A
+/// The node frames no shell request, Fastboot query or MediaTek agent command itself: every arm delegates to the
+/// operation-specific node, so the confirmation gates of the destructive MediaTek operations stay enforced. A
 /// session handle produced by the independent <c>Mtk.Session</c> node still feeds the <c>Session</c> port, which is why
 /// that node keeps its own type key instead of being folded into this one.
-/// <para>本节点自身不成帧 shell 请求、Fastboot 查询或联发科代理命令：每个分支都委托给原本拥有该操作的节点，
-/// 因此破坏性联发科操作的确认门保持原样。独立的 <c>Mtk.Session</c> 节点产生的会话句柄仍可接入 <c>Session</c> 端口，
+/// <para>本节点自身不成帧 shell 请求、Fastboot 查询或联发科代理命令：每个分支都委托给对应操作的节点，
+/// 因此破坏性联发科操作的确认门继续生效。独立的 <c>Mtk.Session</c> 节点产生的会话句柄仍可接入 <c>Session</c> 端口，
 /// 这也是该节点保留自身类型键、不被并入本节点的原因。</para>
 /// </remarks>
 public sealed class DeviceCmdNodeViewModel : ConsolidatedDeviceNodeViewModel

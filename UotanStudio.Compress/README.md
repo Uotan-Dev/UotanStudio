@@ -47,7 +47,7 @@
 
 `Processor/Lz4/Lz4BlockCodec`、`Processor/Zstd/ZstdBlockCodec`、`Processor/Lzop/Lzo1x`、`Processor/Deflate/PuffDeflateCodec` 与 `Processor/KiteDeflate/KiteDeflateCodec` 是给文件系统/Payload/差分用的格式域裸原语，因 `UotanStudio.Firmware` 与 `UotanStudio.FileSystem` 直接调用而保持 public；它们不属于宿主的通用压缩门面：`Lz4BlockCodec` 保持负值返回约定（目标容量不足与数据损坏是两个不同的谓词，调用方分别处理），`ZstdBlockCodec` 的簇读取由调用方声明解码长度，因此不依赖尺寸提示；它压/解两个方向都运行在运行时内置的托管 zstd 引擎（`System.IO.Compression` 的 `ZstandardEncoder`/`ZstandardDecoder`）之上，写帧前重置会话并声明源长度，使引擎收窄窗口并记录内容尺寸，而托管引擎在解码过程中不查看任何窗口上限，所以窗口上限仍由 `Processor/Zstd/ZstdFrameHeader` 的帧头读取在本库内执行。
 
-`KiteDeflateCodec` 按 erofs-utils `kite_deflate` 的定长输出语义工作：`Compress` 返回写入字节数并给出本次吃掉的 `consumed`，目标预算不足时 `consumed` 小于源长度，调用方必须把 `consumed != source.Length` 当作「帧放不下」而不是成功；`MaximumOutputSize` 给出保证整段被编码的保守上界。它只产出原始 DEFLATE 流，没有解压入口，解压仍由 `DeflateStream` 或格式自身承担。
+`KiteDeflateCodec` 按定长输出语义工作：`Compress` 返回写入字节数并给出本次吃掉的 `consumed`，目标预算不足时 `consumed` 小于源长度，调用方必须把 `consumed != source.Length` 当作「帧放不下」而不是成功；`MaximumOutputSize` 给出保证整段被编码的保守上界。它只产出原始 DEFLATE 流，没有解压入口，解压仍由 `DeflateStream` 或格式自身承担。
 
 `Application/Files/CompressionFile` 提供 `CompressFile`、`CompressFileAsync`、`DecompressFile`、`DecompressFileAuto`、`DetectFile`，负责文件生命周期、取消、解压大小上限、进度上报和输出的原子发布；`CompressFileAsync` 把同步的纯 CPU 编码放到线程池，语义与同步重载完全一致。
 
@@ -65,20 +65,20 @@
 | Zstandard | `Processor/Zstd/ZstdCompressor.cs` | 压缩、解压 |
 | DEFLATE | `Processor/Deflate/DeflateCompressor.cs` | 原始 DEFLATE 流；不能依赖固定魔数自动识别 |
 | gzip / zlib | `Processor/Gzip/GzipCompressor.cs`、`ZlibCompressor.cs` | 各自封装 DEFLATE，头部与校验语义不同 |
-| LZMA / XZ | `Processor/Lzma/LzmaCompressor.cs`、`Processor/Xz/XzCompressor.cs` | 两种容器统一由 `Lzma.Net` 提供：`LzmaCompressor` 产出并读取 `.lzma`（LZMA-alone）帧，`XzCompressor` 产出并读取 `.xz` 容器（含 LZMA2 分块），`Processor/Lzma/` 下的裸编码器/解码器同样基于 `Lzma.Net`（代码内导入别名 `XZ`）。`XzCompressor` 写出的 `.xz` 通过 `xz -t` 校验；解码要求流在容器声明的边界处结束，容器之后跟有无关字节会按损坏拒绝 |
+| LZMA / XZ | `Processor/Lzma/LzmaCompressor.cs`、`Processor/Xz/XzCompressor.cs` | 两种容器统一由 `Lzma.Net` 提供：`LzmaCompressor` 产出并读取 `.lzma`（LZMA-alone）帧，`XzCompressor` 产出并读取 `.xz` 容器（含 LZMA2 分块），`Processor/Lzma/` 下的裸编码器/解码器同样基于 `Lzma.Net`（代码内导入别名 `XZ`）。解码要求流在容器声明的边界处结束，容器之后跟有无关字节会按损坏拒绝 |
 | bzip2 | `Processor/Bzip2/Bzip2Compressor.cs` | 压缩、解压 |
 | lzop / LZO | `Processor/Lzop/LzopCompressor.cs`、`Lzo1x.cs` | lzop 容器与 LZO 块编码分层 |
-| Zopfli | `Processor/Zopfli/ZopfliCompressor.cs` | 压缩走托管 `ZopfliSharp` 移植（反复重试块切分，输出为普通 gzip 流），解压仍经 gzip 读取器；没有增量写出器，`CompressionOptions.ZopfliIterations` 默认 15 |
+| Zopfli | `Processor/Zopfli/ZopfliCompressor.cs` | 压缩走托管 `ZopfliSharp` 编码器（反复重试块切分，输出为普通 gzip 流），解压仍经 gzip 读取器；没有增量写出器，`CompressionOptions.ZopfliIterations` 默认 15 |
 
 各格式压缩方法均为 `Processor/<Format>/` 下实现能力接口的实例类（以 `Instance` 单例 / `CompressionMethods` 注册表消费），调用方统一经 `CompressionService` 与 `CompressionFile` 使用。`XzCompressor` 与 `Processor/Lzma` 只表达各自的容器/编码器契约，不解析归档成员，也不决定固件格式的块语义。
 
 ## 依赖方向
 
-本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics` 项目，以及 `SharpCompress`、`Lzma.Net`、`ZopfliSharp` 三个第三方包；LZ4 块、标准帧与 legacy 帧编解码已 vendored 在 `Processor/Lz4`（BSD-2，见同目录 `LICENSE.txt`/`VENDOR.md`）；zlib、zstd 与 gzip/deflate/Brotli 均由运行时内置的托管引擎提供，不占用包引用。`SharpCompress` 现在只剩一个用途：`UotanStudio.Firmware` 的 IMGDIFF2 应用端需要逐字节复现补丁记录的 DEFLATE 输出（实测在记录夹具上 SharpCompress level 6 产出 86 字节，而内置 `DeflateStream` 产出 160 字节，会撑破目标缓冲区），该位点经传递依赖使用本库的包引用。
+本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics` 项目，以及 `SharpCompress`、`Lzma.Net`、`ZopfliSharp` 三个第三方包；LZ4 块、标准帧与 legacy 帧编解码已 vendored 在 `Processor/Lz4`（BSD-2，见同目录 `LICENSE.txt`/`VENDOR.md`）；zlib、zstd 与 gzip/deflate/Brotli 均由运行时内置的托管引擎提供，不占用包引用。`SharpCompress` 仅用于 `UotanStudio.Firmware` 的 IMGDIFF2 应用端逐字节复现补丁记录的 DEFLATE 输出（内置 `DeflateStream` 在记录夹具上的产出会超过补丁记录的目标缓冲区），该位点经传递依赖使用本库的包引用。
 
 本库不得引用 `UotanStudio.Firmware`：Firmware 反过来调用本库的压缩能力，反向引用会形成程序集环。该边界由 `UotanStudio.Tests/Architecture/ProjectReferenceDirectionGuardTests.cs` 守护。
 
-`UotanStudio.Core` 与本库是独立的低层项目。本库不引用 Core，以保持压缩边界稳定。因此本库保留最小的内部流/文件实现（现位于 `Shared/IO` 与 `Shared/Streams`）：`ScratchFile` 提供临时刮擦路径、`ExactCopy` 提供精确字节复制、`AtomicFilePublish` 提供原子发布暂存、`ByteCountingReadStream` 与 `BoundedWriteStream` 提供计数与有界流包装。Core 中的通用实现服务于其上层消费者，不构成 Compress 的反向依赖。
+`UotanStudio.Core` 与本库是独立的低层项目。本库不引用 Core，以保持压缩边界稳定。因此本库保留最小的内部流/文件实现（位于 `Shared/IO` 与 `Shared/Streams`）：`ScratchFile` 提供临时刮擦路径、`ExactCopy` 提供精确字节复制、`AtomicFilePublish` 提供原子发布暂存、`ByteCountingReadStream` 与 `BoundedWriteStream` 提供计数与有界流包装。Core 中的通用实现服务于其上层消费者，不构成 Compress 的反向依赖。
 
 ## 不在此项目内
 
@@ -104,7 +104,7 @@
 
 bzip2 编解码由本库内的 vendored 实现承担，源码位于 `Processor/Bzip2/Internal/`（取自 SharpZipLib v1.4.2 的 BZip2 与 Checksum 子集，MIT，许可证见该目录的 `LICENSE.txt`）。`Bzip2Compressor` 在其上提供三项能力：
 
-- 单流：消费方不传并行度时写出一个标准 `BZh9` 流，输出与上游 SharpZipLib 及参考 bzip2 工具逐字节一致。
+- 单流：消费方不传并行度时写出一个标准 `BZh9` 流。
 - 多线程：`CompressionOptions.MaxDegreeOfParallelism` 大于 1 且输入至少含两个 1 MiB 块时，按 `ParallelCompression.DefaultChunkSize` 切块，每块在线程池上编码为独立 bzip2 流并按块序拼接；8 物理核实测约为串行的 4.3 至 6.3 倍，输出约大 1%，每块独立解码已验证无损。
 - 串接解码：`CreateDecompressionStream` 与 `Decompress` 自动遍历拼接后的多个流；`Bzip2Compressor.CreateStrictDecompressionStream` 则只解首个流并在其尾部停止，把尾随字节留给调用方校验——不可信补丁流必须用后者，否则段尾的多余数据会被当成第二个流静默解码。
 
@@ -114,6 +114,6 @@ bzip2 编解码由本库内的 vendored 实现承担，源码位于 `Processor/B
 
 bzip2 的实现是本库内的 vendored 源码（SharpZipLib v1.4.2，MIT），许可证见 `Processor/Bzip2/Internal/LICENSE.txt`。
 
-LZMA 编解码器全部由 `Lzma.Net`（0BSD，XZ Utils 5.8.5 的纯托管移植，无原生依赖、无 P/Invoke）提供，覆盖 `.lzma`（LZMA-alone）、MicroLZMA、XZ 容器与 LZMA2 分块；`ZopfliSharp`（Apache-2.0，Google Zopfli 的纯 C# 移植）提供 Zopfli 编码，采取与参考 C 实现逐字节一致的重新打包策略。两者都是纯托管实现，不引入原生依赖，符合 NativeAOT 发布要求。
+LZMA 编解码器全部由 `Lzma.Net`（0BSD，纯托管，无原生依赖、无 P/Invoke）提供，覆盖 `.lzma`（LZMA-alone）、MicroLZMA、XZ 容器与 LZMA2 分块；`ZopfliSharp`（Apache-2.0）提供 Zopfli 编码，采用反复重试块切分的重新打包策略。两者都是纯托管实现，不引入原生依赖，符合 NativeAOT 发布要求。
 
-`Processor/KiteDeflate` 是 erofs-utils `lib/kite_deflate.c`（GPL-2.0+ OR MIT，Copyright (C) 2023 Alibaba Cloud / Gao Xiang）的 C# 移植，按上游双许可选择 MIT，文件头保留出处。移植目标是相同输入、等级、字典与输出预算下与上游逐字节一致；夹具由 hash 固定的 C 参考实现生成（`UotanStudio.Tests/TestData/KiteDeflate/vectors.json`）。
+`Processor/KiteDeflate` 实现裸 DEFLATE 定长输出编码器（SPDX 许可标识 MIT；Copyright (C) 2023 Alibaba Cloud / Gao Xiang；GPL-2.0+ OR MIT 双许可，本仓库按 MIT 分发，文件头保留版权与许可声明）。编码器在相同输入、等级、字典与输出预算下产出确定的字节流；夹具位于 `UotanStudio.Tests/TestData/KiteDeflate/vectors.json`。

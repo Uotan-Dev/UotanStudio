@@ -1177,8 +1177,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Asynchronously executes the node workflow. Nodes are executed in topological order; upstream outputs are injected into downstream inputs.
-    /// <para>异步执行节点工作流。基于拓扑排序依次执行节点，并将上游输出注入下游输入。</para>
+    /// Asynchronously executes the node workflow. Nodes are executed in topological order; output values are injected into the inputs they are connected to.
+    /// <para>异步执行节点工作流。基于拓扑排序依次执行节点，并将输出值注入其连接的输入端口。</para>
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanRun))]
     private Task RunAsync() => ExecuteGraphAsync(false);
@@ -1593,7 +1593,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Appends a portable workflow template as one undoable canvas edit.
-    /// <para>以一次可撤销的画布编辑追加可移植工作流模板。</para>
+    /// <para>以一次可撤销的画布编辑追加可携带工作流模板。</para>
     /// </summary>
     public void ImportTemplate(VisualPluginPackage package)
     {
@@ -1656,7 +1656,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Captures the current canvas as a portable visual-plugin package.
-    /// <para>把当前画布捕获为可移植的可视化插件包。</para>
+    /// <para>把当前画布捕获为可携带的可视化插件包。</para>
     /// </summary>
     public VisualPluginPackage CreateVisualPluginPackage(
         string name, string id, VisualPluginKind kind, string author = "")

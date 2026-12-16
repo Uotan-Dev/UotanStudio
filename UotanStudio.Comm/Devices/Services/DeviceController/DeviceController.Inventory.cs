@@ -163,12 +163,11 @@ public sealed partial class DeviceController
 
     /// <summary>
     /// Opens a direct session to adbd's secure service (Android 11+ TLS) at host:port. The client presents the
-    /// certificate derived from its host identity key for this handshake, the same identity an adb host derives
-    /// from <c>~/.android/adbkey</c>, and the device's self-signed server certificate is accepted without
-    /// validation because adbd rebuilds it on every handshake; adbd authenticates this host's key instead. The
-    /// caller must connect and dispose on failure.
+    /// certificate derived from its host identity key for this handshake, kept at <c>~/.android/adbkey</c>, and
+    /// the device's self-signed server certificate is accepted without validation because adbd rebuilds it on every
+    /// handshake; adbd authenticates this host's key instead. The caller must connect and dispose on failure.
     /// <para>在 host:port 上直接打开到 adbd 安全服务（Android 11+ TLS）的会话。客户端出示本次握手由主机身份
-    /// 密钥派生的证书，与上游 adb 每次用 <c>~/.android/adbkey</c> 重新生成一致；设备的自签服务端证书因 adbd
+    /// 密钥派生的证书，该密钥位于 <c>~/.android/adbkey</c>；设备的自签服务端证书因 adbd
     /// 每次握手都会重建而直接接受不校验，改由 adbd 校验本机密钥。调用方须自行连接，并在失败时释放。</para>
     /// </summary>
     /// <param name="host">Device hostname or IP literal. <para>设备主机名或 IP 字面量。</para></param>

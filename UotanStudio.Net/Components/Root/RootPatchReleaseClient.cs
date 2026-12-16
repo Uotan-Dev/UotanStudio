@@ -2,8 +2,8 @@ using UotanStudio.Net.GitHub;
 
 namespace UotanStudio.Net.Components.Root;
 
-/// <summary>One upstream root project whose published packages patch an Android boot image.
-/// <para>一个上游 root 项目，其发布包用于修补 Android boot 镜像。</para></summary>
+/// <summary>One root project whose published packages patch an Android boot image.
+/// <para>一个 root 项目，其发布包用于修补 Android boot 镜像。</para></summary>
 /// <param name="Key">Stable key the host uses for display, storage and settings.
 /// <para>宿主用于显示、存储与设置的稳定键。</para></param>
 /// <param name="Owner">GitHub repository owner.<para>GitHub 仓库拥有者。</para></param>
@@ -11,31 +11,31 @@ namespace UotanStudio.Net.Components.Root;
 public sealed record RootPatchVendor(string Key, string Owner, string Repository);
 
 /// <summary>
-/// Upstream projects the boot patcher can provision packages from.
-/// <para>引导修补器可从中供给补丁包的上游项目。</para>
+/// Root projects the boot patcher can provision packages from.
+/// <para>引导修补器可从中供给补丁包的 root 项目。</para>
 /// </summary>
 /// <remarks>
-/// Every entry names the official repository of that project, so release metadata and downloads
-/// always resolve to the origin the community ships from. Magisk Alpha is Magisk repackaged by its
-/// own maintainer and is therefore a separate key over a different repository.
-/// <para>每个条目都指向该项目的官方仓库，因此版本元数据与下载始终解析到社区实际发布所用的源站。
+/// Every entry names the repository where that project publishes its releases, so release metadata
+/// and downloads resolve to that origin. Magisk Alpha is Magisk repackaged by its own maintainer
+/// and is therefore a separate key over a different repository.
+/// <para>每个条目都指向该项目发布 Release 的仓库，因此版本元数据与下载始终解析到该源站。
 /// Magisk Alpha 是 Magisk 由其自有维护者重新打包的产物，因此使用独立键与独立仓库。</para>
 /// </remarks>
 public static class RootPatchCatalog
 {
-    /// <summary>Key of the official Magisk project.<para>官方 Magisk 项目的键。</para></summary>
+    /// <summary>Key of the Magisk project.<para>Magisk 项目的键。</para></summary>
     public const string MagiskKey = "magisk";
 
     /// <summary>Key of the Magisk Alpha fork.<para>Magisk Alpha 分支的键。</para></summary>
     public const string MagiskAlphaKey = "magisk-alpha";
 
-    /// <summary>Key of the official KernelSU project.<para>官方 KernelSU 项目的键。</para></summary>
+    /// <summary>Key of the KernelSU project.<para>KernelSU 项目的键。</para></summary>
     public const string KernelSuKey = "kernelsu";
 
     /// <summary>Key of the SukiSU project.<para>SukiSU 项目的键。</para></summary>
     public const string SukiSuKey = "sukisu";
 
-    /// <summary>Key of the official APatch project.<para>官方 APatch 项目的键。</para></summary>
+    /// <summary>Key of the APatch project.<para>APatch 项目的键。</para></summary>
     public const string APatchKey = "apatch";
 
     /// <summary>Every supported vendor, in the order the host presents them.
@@ -103,8 +103,8 @@ public sealed record RootPatchRelease(
 /// <para>某个 root 项目发布的一页可安装补丁包。</para></summary>
 /// <param name="Releases">Installable packages on this page, in release order.
 /// <para>该页的可安装补丁包，按发布顺序排列。</para></param>
-/// <param name="HasMore">Whether the upstream page was full, so another page may contain older releases.
-/// <para>上游该页是否已满，即后续页可能还有更早的 Release。</para></param>
+/// <param name="HasMore">Whether the page was full, so another page may contain older releases.
+/// <para>该页是否已满，即后续页可能还有更早的 Release。</para></param>
 public sealed record RootPatchReleasePage(IReadOnlyList<RootPatchRelease> Releases, bool HasMore);
 
 /// <summary>
@@ -164,8 +164,8 @@ public static class RootPatchReleaseClient
     /// first; each is tried in order until one succeeds, and <see langword="null"/> keeps the origin-only request.
     /// <para>可选的同一清单请求的候选地址列表（已按测速排序）；按顺序逐个尝试直到某个源成功，为
     /// <see langword="null"/> 时保持仅源站请求。</para></param>
-    /// <returns>The installable packages on that page together with whether the upstream page was full.
-    /// <para>该页的可安装补丁包，以及上游该页是否已满。</para></returns>
+    /// <returns>The installable packages on that page together with whether the page was full.
+    /// <para>该页的可安装补丁包，以及该页是否已满。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is less than 1.
     /// <para><paramref name="page"/> 小于 1。</para></exception>
     /// <exception cref="ArgumentException"><paramref name="key"/> is not a known root project.

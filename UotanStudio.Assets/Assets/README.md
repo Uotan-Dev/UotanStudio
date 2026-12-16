@@ -8,14 +8,14 @@
 
 | bundle | 条目 | 来源与许可 |
 | --- | --- | --- |
-| `fonts/misans` | `MiSansVF.ttf` | MiSans 可变字形（`wght` 轴 150–700），许可见 `fonts/NOTICE.md`；原始文件取自 `reference/resource/fonts-source/MiSans/可变字体/` |
-| `fonts/jetbrains-mono` | `JetBrainsMonoVF.ttf`、`JetBrainsMonoItalicVF.ttf` | JetBrains Mono v2.304 正/斜体可变字形（`wght` 轴 100–800，SIL OFL 1.1），许可见 `fonts/NOTICE.md`；原始文件取自 `reference/resource/fonts-source/JetBrainsMono/fonts/variable/` |
-| `firmware/magic` | `CompiledMagicData` | 由 `UotanStudio.Firmware.MagicGen` 从 vendored magic(5) 语料生成，语料来源与 BSD-4-Clause 许可见 `UotanStudio.Firmware.MagicGen/corpus/README.md` |
+| `fonts/misans` | `MiSansVF.ttf` | MiSans 可变字形（`wght` 轴 150–700），许可见 `fonts/NOTICE.md` |
+| `fonts/jetbrains-mono` | `JetBrainsMonoVF.ttf`、`JetBrainsMonoItalicVF.ttf` | JetBrains Mono v2.304 正/斜体可变字形（`wght` 轴 100–800，SIL OFL 1.1），许可见 `fonts/NOTICE.md` |
+| `firmware/magic` | `CompiledMagicData` | 由 `UotanStudio.Firmware.MagicGen` 从 vendored magic(5) 语料生成，语料来源与 BSD-2-Clause 许可见 `UotanStudio.Firmware.MagicGen/corpus/README.md` |
 | `mirroring` | `libscrcpy_server*.z.so`、`uitest_agent*.so` | DevEco Studio 随附的设备端原生文件，来源、版本与许可见 `ohos/README.md`；提取脚本在仓库外（DevEco 提取脚本，步骤见 `ohos/README.md`） |
 
 ## 原始负载与压缩帧
 
-- 字体：帧 `frames/fonts/misans.zst` 与 `frames/fonts/jetbrains-mono.zst` 随版本库提交，原始 `.ttf` 留在 `reference/resource/fonts-source/`；JetBrains Mono 的两份可变字形上游源文件不在当前工作副本里，换字体前要先补齐源文件再重压缩。
+- 字体：帧 `frames/fonts/misans.zst` 与 `frames/fonts/jetbrains-mono.zst` 随版本库提交；换字体前先备齐对应字形的源文件，再重新压缩并刷新两份清单。
 - `firmware/magic`：MagicGen 把负载写成 `firmware/magic/CompiledMagicData.zst`，再解出负载并用 `AssetPack` 打成 `frames/firmware/magic.zst` 随版本库提交。
 - `mirroring`：设备端原生文件来自 DevEco Studio；帧 `frames/mirroring.zst` 随版本库提交，运行期同步仍可从资源仓库获取覆盖层或 `delivery`，但那不参与内嵌。
 - 帧由 `AssetPack.CreateFrame` 以 zstd level 22 / windowLog 23 产出。`origin=generated` 的 `firmware/magic` 只重新打包、不重新生成负载。

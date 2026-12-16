@@ -70,8 +70,8 @@ public sealed class DatWriteOptions
     /// <summary>Command style used for differing non-zero runs in <see cref="DatWriter.WriteIncremental"/>.
     /// <para><see cref="DatWriter.WriteIncremental"/> 中差异非零区段使用的命令风格。</para></summary>
     /// <value>
-    /// Defaults to <see cref="DatIncrementalCommandStyle.Imgdiff"/>, the historical behavior.
-    /// <para>默认 <see cref="DatIncrementalCommandStyle.Imgdiff"/>，即历史行为。</para>
+    /// Defaults to <see cref="DatIncrementalCommandStyle.Imgdiff"/>.
+    /// <para>默认 <see cref="DatIncrementalCommandStyle.Imgdiff"/>。</para>
     /// </value>
     public DatIncrementalCommandStyle IncrementalCommandStyle { get; set; } = DatIncrementalCommandStyle.Imgdiff;
 

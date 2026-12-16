@@ -12,8 +12,8 @@ namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
 /// Detection, metadata and extraction cases for RKBOOT/RKLOADER loader images, built as synthetic images with the
-/// upstream header layout so every field is derived from the geometry rather than from a fixture.
-/// <para>RKBOOT/RKLOADER loader 镜像的识别、元数据与解包用例；镜像按上游头部布局合成，每个字段都由几何推导而不是取自固定夹具。</para>
+/// RKBOOT/RKLOADER header layout so every field is derived from the geometry rather than from a fixture.
+/// <para>RKBOOT/RKLOADER loader 镜像的识别、元数据与解包用例；镜像按 RKBOOT/RKLOADER 头部布局合成，每个字段都由几何推导而不是取自固定夹具。</para>
 /// </summary>
 [Collection("Workspace state")]
 public sealed class RockchipLoaderTests : IDisposable

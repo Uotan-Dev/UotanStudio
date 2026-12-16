@@ -11,12 +11,12 @@ namespace UotanStudio.Compress.Processor.Lzma;
 /// 除调用方声明的大小之外不做任何封装。</para>
 /// </summary>
 /// <remarks>
-/// Lzma.Net keeps its raw LZMA1 coder internal and exposes the legacy <c>.lzma</c> framing instead, whose payload is
+/// Lzma.Net keeps its raw LZMA1 coder internal and exposes the <c>.lzma</c> LZMA-alone framing instead, whose payload is
 /// exactly a plain LZMA1 range-coded stream preceded by five property bytes and an eight-byte size. This type therefore
 /// decodes by presenting that framing to <c>LzmaAloneDecompressStream</c>: the recorded property bytes, the size the
 /// caller declares, then the payload. Nothing is copied; a replaying prefix stream supplies the header in front of the
 /// caller's own source.
-/// <para>Lzma.Net 把裸 LZMA1 coder 保持为 internal，转而公开 legacy <c>.lzma</c> 封装：其载荷正是普通 LZMA1 区间编码流，
+/// <para>Lzma.Net 把裸 LZMA1 coder 保持为 internal，转而公开 <c>.lzma</c> LZMA-alone 封装：其载荷正是普通 LZMA1 区间编码流，
 /// 前面是 5 字节属性与 8 字节大小。因此本类型把该封装呈现给 <c>LzmaAloneDecompressStream</c>：已记录属性、调用方声明的
 /// 大小，随后是载荷。整个过程不复制字节；由一条重放前缀流在调用方自己的源之前补出该头部。</para>
 /// </remarks>

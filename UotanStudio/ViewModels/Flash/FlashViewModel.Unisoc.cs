@@ -345,9 +345,9 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Names the storage medium the package declares: the scheme's <c>FlashTypeID</c> is <c>1</c> for Nand flash and
-    /// <c>0</c> for Nor flash per the official XML header, and any other value is reported verbatim so an unknown
+    /// <c>0</c> for Nor flash per the package's XML header, and any other value is reported verbatim so an unknown
     /// medium is never mislabelled as one of the two known ones.
-    /// <para>给出包声明的存储介质：按官方 XML 头注释，scheme 的 <c>FlashTypeID</c> 为 <c>1</c> 表示 Nand flash、
+    /// <para>给出包声明的存储介质：按包内 XML 头注释，scheme 的 <c>FlashTypeID</c> 为 <c>1</c> 表示 Nand flash、
     /// <c>0</c> 表示 Nor flash，其它取值按原样上报，绝不把未知介质错标为这两种之一。</para>
     /// </summary>
     /// <param name="flashType">The declared <c>FlashTypeID</c>. <para>声明的 <c>FlashTypeID</c>。</param>
@@ -361,12 +361,12 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Describes the offset cell of one PAC row from the partition table the package declares. The package states only
-    /// partition names and sizes, so the position of each partition is what the official tool's rebuilt table would use:
+    /// partition names and sizes, so the position of each partition is what the rebuilt table would use:
     /// the accumulated sizes of the partitions declared before it. A row whose partition appears in that table therefore
     /// shows the derived byte offset; a row outside it falls back to the scheme <c>Block/Base</c>, and the two loader rows
     /// keep their main-RAM addresses because they are loaded into RAM rather than written to a partition. Nothing here
     /// forces a position at flash time — the flash pass still addresses partitions by name.
-    /// <para>从包声明的分区表描述一个 PAC 行的偏移列。包只给出分区名与大小，因此每个分区的位次就是官方工具重建表时使用的
+    /// <para>从包声明的分区表描述一个 PAC 行的偏移列。包只给出分区名与大小，因此每个分区的位次就是重建表时使用的
     /// 值：在它之前声明的分区大小之和。分区出现在该表中的行因此显示推导出的字节偏移；不在表中的行回退到 scheme 的
     /// <c>Block/Base</c>，而两个加载器行保留其主存地址，因为它们被载入 RAM 而不是写入分区。此处的结果在烧录时不强制
     /// 任何位置——烧录流程仍按分区名寻址。</para>
@@ -404,8 +404,8 @@ public sealed partial class FlashViewModel
         _localizer.GetString("Flash_UnisocRemainingSpace");
 
     /// <summary>
-    /// Formats the scheme <c>Block/Base</c> the way the official product list shows it, as a hexadecimal literal.
-    /// <para>按官方产品列表的呈现方式把 scheme 的 <c>Block/Base</c> 格式化为十六进制字面量。</para>
+    /// Formats the scheme <c>Block/Base</c> as the product list shows it, as a hexadecimal literal.
+    /// <para>按产品列表的呈现方式把 scheme 的 <c>Block/Base</c> 格式化为十六进制字面量。</para>
     /// </summary>
     /// <param name="offset">The declared base. <para>声明的基址。</para></param>
     /// <returns>The hexadecimal text. <para>十六进制文本。</returns>
@@ -415,9 +415,9 @@ public sealed partial class FlashViewModel
     /// <summary>
     /// Describes the size cell of one PAC row: the payload length when the entry carries one, otherwise the
     /// <c>Block/Size</c> the scheme declares, so an erase operation still shows the extent it addresses while an
-    /// undeclared (<c>0x0</c>) extent stays blank exactly as the official list renders it.
+    /// undeclared (<c>0x0</c>) extent stays blank as the list renders it.
     /// <para>描述一个 PAC 行的大小列：条目携带负载时用负载长度，否则用 scheme 声明的 <c>Block/Size</c>，使擦除操作
-    /// 仍显示其寻址范围，而未声明（<c>0x0</c>）的范围保持空白，与官方列表的渲染一致。</para>
+    /// 仍显示其寻址范围，而未声明（<c>0x0</c>）的范围保持空白，与列表的渲染一致。</para>
     /// </summary>
     /// <param name="image">The plan entry. <para>计划条目。</param>
     /// <returns>The size text, or an empty string when no extent is known. <para>大小文本；范围未知时为空字符串。</returns>

@@ -12,11 +12,11 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Verifies the HAP fs-verity code-sign property block against the calibrated OpenHarmony layout, and when the
-/// official <c>hap-sign-tool</c> is available cross-checks our property value field-by-field with the tool's output
-/// (CMS signatures and signing times are inherently random and excluded from the comparison).
-/// <para>验证 HAP fs-verity code-sign property 块是否符合标定的 OpenHarmony 布局，并在官方
-/// <c>hap-sign-tool</c> 可用时与工具产物逐字段互验（CMS 签名与签名时间具有固有随机性，比较时排除）。</para>
+/// Verifies the HAP fs-verity code-sign property block against the OpenHarmony layout. When <c>hap-sign-tool</c> is
+/// available, the property value is compared field by field with the tool's output (CMS signatures and signing times
+/// are inherently random and excluded from the comparison).
+/// <para>验证 HAP fs-verity code-sign property 块是否符合 OpenHarmony 布局。<c>hap-sign-tool</c> 可用时与工具产物逐字段比较
+/// （CMS 签名与签名时间具有固有随机性，比较时排除）。</para>
 /// </summary>
 public sealed class HapCodeSignerTests : IDisposable
 {
@@ -658,8 +658,8 @@ public sealed class HapCodeSignerTests : IDisposable
         }
     }
 
-    /// <summary>Minimal DER reader for cross-checking CMS structures against the official output.
-    /// <para>用于与官方产物互验 CMS 结构的最小 DER 读取器。</para></summary>
+    /// <summary>Minimal DER reader used to inspect CMS structures.
+    /// <para>用于检查 CMS 结构的最小 DER 读取器。</para></summary>
     private static class DerReader
     {
         public readonly record struct Node(int Tag, int ContentStart, int ContentLength)

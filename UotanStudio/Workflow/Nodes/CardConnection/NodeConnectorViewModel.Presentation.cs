@@ -10,8 +10,8 @@ public partial class NodeConnectorViewModel
     /// <value>The visibility predicate, or null when always relevant.<para>可见性谓词，始终相关时为空。</para></value>
     public Func<FlowNodeViewModel, bool>? IsVisibleWhen { get; set; }
 
-    /// <summary>Description of the connected upstream source.<para>已连接上游来源的描述。</para></summary>
-    /// <value>The upstream source text, empty when unconnected.<para>上游来源文本，未连接时为空。</para></value>
+    /// <summary>Description of the connected source.<para>已连接来源的描述。</para></summary>
+    /// <value>The source text, empty when unconnected.<para>来源文本，未连接时为空。</para></value>
     public string SourceDescription
     {
         get;

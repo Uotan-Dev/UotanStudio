@@ -10,12 +10,12 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Consolidated container close node. One type key covers both container rebuilds: <c>Repack</c> re-encodes a
-/// directory into the format its repack metadata names (the historical pack node), while <c>Synthesize</c> builds an
-/// Android super image from a partition list (the historical super pack node). Every geometry input is optional: the
+/// directory into the format its repack metadata names, while <c>Synthesize</c> builds an
+/// Android super image from a partition list. Every geometry input is optional: the
 /// directory packer derives its own layout, and the synthesize path reuses the geometry of a supplied source super
 /// image, so only an unsupported combination asks the author for a value.
-/// <para>收敛的容器关闭节点。一个类型键同时覆盖两种容器重建：<c>Repack</c> 按重打包元数据记录的格式把目录重新编码
-/// （原回打包节点），<c>Synthesize</c> 由分区清单构建 Android super 镜像（原 super 合成节点）。全部几何输入均为可选：
+/// <para>收敛的容器关闭节点。一个类型键同时覆盖两种容器重建：<c>Repack</c> 按重打包元数据记录的格式把目录重新编码，
+/// <c>Synthesize</c> 由分区清单构建 Android super 镜像。全部几何输入均为可选：
 /// 目录打包器自行推导布局，合成路径复用所给源 super 镜像的几何，只有无法推断的组合才要求作者填写。</para>
 /// </summary>
 public sealed class ContainerCloseNodeViewModel : ContainerNodeViewModel

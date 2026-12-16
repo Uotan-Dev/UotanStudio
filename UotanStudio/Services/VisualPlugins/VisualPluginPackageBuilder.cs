@@ -9,7 +9,7 @@ namespace UotanStudio.Services.VisualPlugins;
 
 /// <summary>
 /// Builds portable workflow-template and composite-node packages from a canvas graph.
-/// <para>从画布图构建可移植的工作流模板与复合节点包。</para>
+/// <para>从画布图构建可携带的工作流模板与复合节点包。</para>
 /// </summary>
 public static class VisualPluginPackageBuilder
 {
@@ -177,7 +177,7 @@ public static class VisualPluginPackageBuilder
     }
 
     /// <summary>Gathers the portable resources referenced by asset-reading nodes so the exported bundle carries them.
-    /// <para>收集资源读取节点所引用的可移植资源，使导出的 bundle 一并携带。</para>
+    /// <para>收集资源读取节点所引用的可携带资源，使导出的 bundle 一并携带。</para>
     /// </summary>
     /// <param name="nodes">The graph nodes to scan for resource references. <para>待扫描资源引用的图节点。</para></param>
     /// <param name="resourceSource">The package supplying the resources, or <see langword="null"/>. <para>提供资源的包，或 <see langword="null"/>。</para></param>

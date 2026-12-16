@@ -379,7 +379,7 @@ internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = nu
             : ["fport", $"tcp:{localPort}", $"tcp:{remotePort}"], ct);
     }
 
-    /// <summary>Lists the selected device's native or official forward mappings.<para>列出选定设备的原生或官方转发映射。</para></summary>
+    /// <summary>Lists the selected device's native or HDC forward mappings.<para>列出选定设备的原生或 HDC 转发映射。</para></summary>
     /// <param name="device">Target device.<para>目标设备。</para></param>
     /// <param name="ct">Cancellation token.<para>取消令牌。</para></param>
     /// <returns>The forward listing text.<para>转发列表文本。</para></returns>

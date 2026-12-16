@@ -555,8 +555,8 @@ public static class ScrcpyServerSettingsStore
     /// <value><see langword="true"/> unless persisted otherwise. <para>除非持久化设置了其他值，否则为 <see langword="true"/>。</para></value>
     public static bool AutoUpdate => ReadFlag("scrcpyServer.autoUpdate", true);
 
-    /// <summary>Whether non-official GitHub mirrors may deliver the payload.
-    /// <para>是否允许非官方 GitHub 镜像交付载荷。</para></summary>
+    /// <summary>Whether third-party GitHub mirrors may deliver the payload.
+    /// <para>是否允许第三方 GitHub 镜像交付载荷。</para></summary>
     /// <value><see langword="true"/> unless persisted otherwise. <para>除非持久化设置了其他值，否则为 <see langword="true"/>。</para></value>
     public static bool UseMirrorList => ReadFlag("scrcpyServer.useMirrorList", true);
 

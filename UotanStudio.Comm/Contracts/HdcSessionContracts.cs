@@ -225,8 +225,8 @@ public interface IHdcForwardManager
     /// <para>主机回环监听端口，范围从 1 到 65535。</para>
     /// </param>
     /// <param name="remotePort">
-    /// Upstream TCP port, sent as <c>tcp:</c> plus the port number.
-    /// <para>上游 TCP 端口，以 <c>tcp:</c> 加端口号的形式发送。</para>
+    /// Remote device TCP port, sent as <c>tcp:</c> plus the port number.
+    /// <para>远端设备 TCP 端口，以 <c>tcp:</c> 加端口号的形式发送。</para>
     /// </param>
     /// <param name="reverse">
     /// <see langword="true"/> to set up a reverse (device-initiated) mapping, <see langword="false"/>
@@ -243,17 +243,17 @@ public interface IHdcForwardManager
     /// <para>该监听键已存在另一个不同的打开映射。</para></exception>
     void Add(int localPort, int remotePort, bool reverse = false, CancellationToken cancellationToken = default);
 
-    /// <summary>Adds a forward rule whose upstream is a virtual socket or TCP endpoint.
-    /// <para>添加一条上游为虚拟套接字或 TCP 端点的转发规则。</para>
+    /// <summary>Adds a forward rule whose remote side is a virtual socket or TCP endpoint.
+    /// <para>添加一条远端为虚拟套接字或 TCP 端点的转发规则。</para>
     /// </summary>
     /// <param name="localPort">
     /// Host loopback listening port between 1 and 65535.
     /// <para>主机回环监听端口，范围从 1 到 65535。</para>
     /// </param>
     /// <param name="remoteEndpoint">
-    /// Upstream endpoint in <c>schema:content</c> form, for example <c>tcp:5000</c> or
+    /// Remote endpoint in <c>schema:content</c> form, for example <c>tcp:5000</c> or
     /// <c>localabstract:uitest_socket</c>.
-    /// <para>采用 <c>schema:content</c> 形式的上游端点，例如 <c>tcp:5000</c> 或
+    /// <para>采用 <c>schema:content</c> 形式的远端端点，例如 <c>tcp:5000</c> 或
     /// <c>localabstract:uitest_socket</c>。</para>
     /// </param>
     /// <param name="reverse">

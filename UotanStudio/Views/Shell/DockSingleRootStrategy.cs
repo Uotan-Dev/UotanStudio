@@ -9,10 +9,10 @@ namespace UotanStudio.Views.Shell;
 /// <para>选择浮动停靠面板的承载方式：桌面下作为原生窗口，移动端单视图宿主下重新停靠回唯一主窗口。</para>
 /// </summary>
 /// <remarks>
-/// <see cref="Desktop"/> is the default and keeps every historical code path; <see cref="SingleRoot"/> is only
+/// <see cref="Desktop"/> is the default and hosts floating panes in native windows; <see cref="SingleRoot"/> is only
 /// reported when the Avalonia application lifetime is a single-view one, where presenting a <c>HostWindow</c> would
 /// open a second top level the platform cannot show.
-/// <para><see cref="Desktop"/> 是默认值并保留全部历史路径；只有 Avalonia 应用生命周期为单视图时才会报告
+/// <para><see cref="Desktop"/> 是默认值，浮动面板使用原生窗口；只有 Avalonia 应用生命周期为单视图时才会报告
 /// <see cref="SingleRoot"/>，因为此时呈现 <c>HostWindow</c> 会打开平台无法显示的第二顶层。</para>
 /// </remarks>
 public enum DockHostingMode
@@ -44,8 +44,8 @@ public enum DockHostingMode
 public static class DockSingleRootStrategy
 {
     /// <summary>
-    /// The mode used when no application lifetime is available, which is the historical desktop behaviour.
-    /// <para>没有可用应用生命周期时采用的模式，即历史桌面行为。</para>
+    /// The mode used when no application lifetime is available: the desktop behaviour.
+    /// <para>没有可用应用生命周期时采用的模式，即桌面行为。</para>
     /// </summary>
     public const DockHostingMode DefaultMode = DockHostingMode.Desktop;
 
@@ -60,9 +60,9 @@ public static class DockSingleRootStrategy
     /// <param name="singleRoot">The single-root branch, absorbing floating panes. <para>单根分支，吸收浮动面板。</para></param>
     /// <returns>The value produced by the selected branch. <para>所选分支产生的值。</para></returns>
     /// <remarks>
-    /// Callers pass the historical implementation as <paramref name="desktop"/>, so no mode can change desktop
+    /// Callers pass the desktop implementation as <paramref name="desktop"/>, so no mode can change desktop
     /// behaviour by accident.
-    /// <para>调用方把历史实现作为 <paramref name="desktop"/> 传入，因此任何模式都不会意外改变桌面行为。</para>
+    /// <para>调用方把桌面实现作为 <paramref name="desktop"/> 传入，因此任何模式都不会意外改变桌面行为。</para>
     /// </remarks>
     public static TResult Select<TResult>(DockHostingMode mode, Func<TResult> desktop, Func<TResult> singleRoot)
         => mode == DockHostingMode.SingleRoot ? singleRoot() : desktop();
@@ -106,8 +106,8 @@ public static class DockSingleRootStrategy
     /// <para>为 <paramref name="mode"/> 选择停靠工厂必须发布的宿主窗口创建器。</para>
     /// </summary>
     /// <param name="mode">The hosting mode to apply. <para>要应用的承载模式。</para></param>
-    /// <param name="desktop">The historical factory method returning the native floating host.
-    /// <para>返回原生浮动宿主的历史工厂方法。</para></param>
+    /// <param name="desktop">The desktop factory method returning the native floating host.
+    /// <para>返回原生浮动宿主的桌面工厂方法。</para></param>
     /// <returns>
     /// <paramref name="desktop"/> unchanged for the desktop mode, because returning <see langword="null"/> would
     /// suppress native floating windows; the absorbing host creator otherwise.

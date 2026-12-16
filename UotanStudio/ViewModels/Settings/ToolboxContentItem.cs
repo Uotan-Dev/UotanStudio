@@ -44,8 +44,8 @@ public sealed partial class ToolboxContentItem : ObservableObject
     /// </summary>
     internal string Id => _row.Id;
 
-    /// <summary>Gets the localized display name, or the literal upstream project name for root patch rows.
-    /// <para>获取本地化的显示名称；补丁包行为上游项目字面名。</para>
+    /// <summary>Gets the localized display name, or the literal source project name for root patch rows.
+    /// <para>获取本地化的显示名称；补丁包行为来源项目字面名。</para>
     /// </summary>
     public string DisplayName => _row.LiteralTitle is { Length: > 0 } literal
         ? literal

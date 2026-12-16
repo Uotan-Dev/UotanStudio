@@ -1,8 +1,8 @@
 namespace UotanStudio.Firmware.Formats.Apk.Signing;
 
 /// <summary>
-/// Constants of the APK Signature Scheme (v1/v2/v3) per the Android platform documentation.
-/// <para>APK 签名方案（v1/v2/v3）常量，依据 Android 平台官方文档定义。</para>
+/// Constants of the APK Signature Scheme (v1/v2/v3).
+/// <para>APK 签名方案（v1/v2/v3）常量。</para>
 /// </summary>
 public static class ApkSignatureConstants
 {

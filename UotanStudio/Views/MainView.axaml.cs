@@ -35,8 +35,8 @@ public partial class MainView : UserControl
     /// Installs pages created earlier on the UI thread (during the splash sequence) so the first switch to any
     /// bottom tab only has to realize an existing control instead of parsing XAML and constructing it. Safe to
     /// call more than once; later calls are ignored.
-    /// <para>装上此前在 UI 线程（启动窗阶段）预先创建的页面，使首次切换到任意底栏页签只需呈现已有控件，
-    /// 不再解析 XAML 与构造控件。可重复调用，后续调用会被忽略。</para>
+    /// <para>装上已在 UI 线程（启动窗阶段）预先创建的页面，使首次切换到任意底栏页签只需呈现已有控件，
+    /// 无需解析 XAML 与构造控件。可重复调用，后续调用会被忽略。</para>
     /// </summary>
     /// <param name="pages">The pre-created controls keyed by tab. <para>按页签索引的预创建控件。</para></param>
     internal void InstallPrebuiltPages(IReadOnlyDictionary<ViewModelViewRegistry.TopLevelPage, Control> pages)

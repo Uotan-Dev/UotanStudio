@@ -53,9 +53,9 @@ internal static partial class WinUsbDriverNativeMethods
     internal const uint InstallFlagNonInteractive = 0x00000004;
 
     /// <summary>The <c>CM_REENUMERATE_RETRY_INSTALLATION</c> flag for <c>CM_Reenumerate_DevNode</c>: retry driver
-    /// installation for devnodes whose install previously failed. Combine it with
+    /// installation for devnodes whose last install failed. Combine it with
     /// <see cref="CmReenumerateAsynchronous"/>, otherwise the call waits for the install to finish.
-    /// <para><c>CM_Reenumerate_DevNode</c> 的 <c>CM_REENUMERATE_RETRY_INSTALLATION</c> 标志：对此前安装失败的
+    /// <para><c>CM_Reenumerate_DevNode</c> 的 <c>CM_REENUMERATE_RETRY_INSTALLATION</c> 标志：对上次安装失败的
     /// 设备节点重试驱动安装。必须与 <see cref="CmReenumerateAsynchronous"/> 组合，否则调用会等待安装完成。</para></summary>
     internal const uint CmReenumerateRetryInstallation = 0x00000002;
 
@@ -225,7 +225,7 @@ internal static partial class WinUsbDriverNativeMethods
     /// <param name="rebootRequired">Non-zero when a system restart is needed to finish the removal.
     /// <para>非零表示需要重启系统才能完成移除。</para></param>
     /// <returns><see langword="true"/> when the device node was removed.
-    /// <para>设备节点已移除时为 <see langword="true"/>。</para></returns>
+    /// <para>设备节点已被删除时为 <see langword="true"/>。</para></returns>
     [LibraryImport("newdev.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool DiUninstallDevice(IntPtr hwndParent, IntPtr deviceInfoSet,

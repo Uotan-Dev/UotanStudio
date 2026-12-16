@@ -10,8 +10,8 @@ public sealed partial class PayloadBuilder
 {
     /// <summary>Adds an incremental partition whose changed runs are emitted as SOURCE_IMAGEDIFF operations carrying IMGDIFF2 containers produced by <see cref="ImageDeltaBuilder"/>. Unchanged runs remain SOURCE_COPY.
     /// <para>添加增量分区：变更区段以 SOURCE_IMAGEDIFF 操作发射，数据块为 <see cref="ImageDeltaBuilder"/> 生成的 IMGDIFF2 容器；未变更区段仍为 SOURCE_COPY。</para></summary>
-    /// <remarks>SOURCE_IMAGEDIFF (value 15) is this repository's payload extension, mirroring the block-OTA imgdiff encoding; the parallel extractor path reports it as an unsupported operation. LZ4DIFF generation is deliberately not attempted: the container's inner streams are computed over LZ4-compressed partition representations that no local oracle produces, so its exact framing cannot be pinned from the applier alone.
-    /// <para>SOURCE_IMAGEDIFF（值 15）是本仓库的载荷扩展，对应块 OTA 的 imgdiff 编码； 并行提取路径会将其报告为不支持的操作。LZ4DIFF 生成被刻意放弃：其内部流建立在 LZ4 压缩分区表示之上， 本地没有能生成该表示的 oracle，仅凭 applier 无法钉死其精确封装。</para></remarks>
+    /// <remarks>SOURCE_IMAGEDIFF (value 15) is this repository's payload extension, mirroring the block-OTA imgdiff encoding; the parallel extractor path reports it as an unsupported operation. LZ4DIFF generation is deliberately not attempted: the container's inner streams are computed over LZ4-compressed partition representations that no local producer emits, so its exact framing cannot be pinned from the applier alone.
+    /// <para>SOURCE_IMAGEDIFF（值 15）是本仓库的载荷扩展，对应块 OTA 的 imgdiff 编码； 并行提取路径会将其报告为不支持的操作。LZ4DIFF 生成被刻意放弃：其内部流建立在 LZ4 压缩分区表示之上， 本地没有能生成该表示的产出方，仅凭 applier 无法钉死其精确封装。</para></remarks>
     /// <param name="partitionName">Partition written by this update; duplicate names across the builder are rejected at build time.
     /// <para>本次更新写入的分区名；构建时拒绝构建器内重复的分区名。</para></param>
     /// <param name="targetImagePath">Desired image file, which must exist and be block-aligned; it is opened by the build, not by this call.

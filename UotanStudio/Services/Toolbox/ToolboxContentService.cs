@@ -56,12 +56,12 @@ internal enum ToolboxBundleRole
 /// </summary>
 /// <param name="Kind">The content category.<para>内容类别。</para></param>
 /// <param name="Id">Stable identifier; bundle rows carry the asset bundle key, cache rows the directory role and
-/// root patch rows the upstream project key.<para>稳定标识；资源包行携带资源包键，缓存行携带目录角色，补丁包行携带上游项目键。</para></param>
+/// root patch rows the source project key.<para>稳定标识；资源包行携带资源包键，缓存行携带目录角色，补丁包行携带来源项目键。</para></param>
 /// <param name="TitleKey">Locale key of the display name; <see langword="null"/> when the row supplies
 /// <paramref name="LiteralTitle"/> instead.<para>显示名称的语言资源键；该行改用 <paramref name="LiteralTitle"/> 时为
 /// <see langword="null"/>。</para></param>
-/// <param name="LiteralTitle">A display name that is not translated, such as an upstream project name.
-/// <para>不参与翻译的显示名称，例如上游项目名。</para></param>
+/// <param name="LiteralTitle">A display name that is not translated, such as a source project name.
+/// <para>不参与翻译的显示名称，例如来源项目名。</para></param>
 /// <param name="DescriptionKey">Locale key of the description.<para>说明的语言资源键。</para></param>
 /// <param name="DeclaredBytes">Size declared by the manifest.<para>清单声明的体积。</para></param>
 /// <param name="PresentBytes">Size currently on disk; <c>0</c> when nothing is cached.

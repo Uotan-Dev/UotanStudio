@@ -331,7 +331,7 @@ public sealed class NodeExecutionEngine
                 RecordSkippedComposite(node, CompositeSkipReason.UpstreamFailure);
                 node.ExecutionStatus = NodeExecutionStatus.Skipped;
                 NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
-                _log.Write(LogLevel.Debug, "Engine", $"Node '{node.InstanceId}' skipped because an upstream node failed");
+                _log.Write(LogLevel.Debug, "Engine", $"Node '{node.InstanceId}' skipped because a predecessor node failed");
                 completed++;
                 continue;
             }
@@ -1134,9 +1134,9 @@ public sealed class NodeExecutionEngine
     }
 
     /// <summary>
-    /// Copies the upstream output port values connected to the target node's inputs into the corresponding input ports,
+    /// Copies the output port values connected to the target node's inputs into the corresponding input ports,
     /// establishing data flow between nodes.
-    /// <para>把连接到 <paramref name="target"/> 节点输入端口的上游输出端口值复制到对应输入端口，建立节点间数据流。</para>
+    /// <para>把连接到 <paramref name="target"/> 节点输入端口的输出端口值复制到对应输入端口，建立节点间数据流。</para>
     /// </summary>
     /// <param name="target">The target node about to execute.<para>将要执行的目标节点。</para></param>
     /// <param name="byId">Mapping from node instance ID to the node it identifies.<para>节点实例 ID 到对应节点的映射。</para></param>

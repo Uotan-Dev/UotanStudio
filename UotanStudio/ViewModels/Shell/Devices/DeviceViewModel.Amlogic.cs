@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Messages;
 using UotanStudio.Services;
-using UotanStudio.Services.Devices;
 
 namespace UotanStudio.ViewModels.Shell.Devices;
 

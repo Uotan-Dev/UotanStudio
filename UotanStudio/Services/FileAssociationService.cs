@@ -181,7 +181,7 @@ public static partial class FileAssociationService
     /// Keeps an existing registration pointing at the running executable: when the user applied associations
     /// before and the registered command or extension mapping no longer matches this process, the persisted
     /// selection is registered again. A no-op when nothing was ever registered; failures only reach the log.
-    /// <para>让已存在的关联始终指向正在运行的可执行文件：用户此前应用过关联、而登记的命令或扩展名映射已与
+    /// <para>让已存在的关联始终指向正在运行的可执行文件：用户已应用过关联、而登记的命令或扩展名映射已与
     /// 本进程不符时，按持久化选择重新注册。从未注册时为空操作；失败只记录日志。</para>
     /// </summary>
     /// <param name="selectedExtensions">The persisted extension selection; null registers only the built-in formats.

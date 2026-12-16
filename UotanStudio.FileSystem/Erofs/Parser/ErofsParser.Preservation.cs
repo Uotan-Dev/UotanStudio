@@ -78,7 +78,7 @@ public sealed partial class ErofsParser
     /// <summary>
     /// Reads one symlink target the way preservation capture records it: through the parser's own file reader and
     /// the portable name encoding, not through the walk's display text.
-    /// <para>按保留采集记录的方式读取一个符号链接目标：经解析器自身的文件读取与可移植名称编码，而不是遍历的展示文本。</para>
+    /// <para>按保留采集记录的方式读取一个符号链接目标：经解析器自身的文件读取与跨平台名称编码，而不是遍历的展示文本。</para>
     /// </summary>
     /// <param name="path">Exact image path of the symlink entry. <para>符号链接条目的精确镜像路径。</para></param>
     /// <returns>The decoded target text; empty when the target carries no bytes.

@@ -13,9 +13,10 @@ namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
 /// Verifies the HAP signing block assembly, content digest, profile parsing and end-to-end signing against the
-/// calibrated OpenHarmony scheme, plus an environment-gated differential against the official <c>hap-sign-tool</c>.
-/// <para>验证 HAP 签名块组装、内容摘要、Profile 解析与端到端签名是否符合标定的 OpenHarmony 方案，
-/// 并在与官方 <c>hap-sign-tool</c> 可用时做环境变量门控的差分互验。</para>
+/// OpenHarmony scheme. When <c>hap-sign-tool</c> is available, an environment-gated differential also compares the
+/// generated output with the tool.
+/// <para>验证 HAP 签名块组装、内容摘要、Profile 解析与端到端签名是否符合 OpenHarmony 方案。
+/// <c>hap-sign-tool</c> 可用时，另在环境变量门控下与工具输出做差分比较。</para>
 /// </summary>
 public sealed class HapSigningTests : IDisposable
 {

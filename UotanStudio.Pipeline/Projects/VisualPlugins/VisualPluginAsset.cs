@@ -5,13 +5,13 @@ namespace UotanStudio.Pipeline.Projects;
 /// <summary>
 /// Identity of one portable patch resource carried by two complementary path forms: an absolute local
 /// authoring source that is never written to JSON, and a portable project anchor that survives moving the project.
-/// <para>单个可移植补丁资源的身份信息，由两种互补的路径形式共同表达：从不写入 JSON 的本地绝对编辑源，以及在项目移动后依然有效的可移植项目锚点。</para>
+/// <para>单个可携带补丁资源的身份信息，由两种互补的路径形式共同表达：从不写入 JSON 的本地绝对编辑源，以及在项目移动后依然有效的跨项目锚点。</para>
 /// </summary>
 public sealed class VisualPluginAsset
 {
     /// <summary>
     /// Stable portable resource identifier.
-    /// <para>稳定的可移植资源标识符。</para>
+    /// <para>稳定的可携带资源标识符。</para>
     /// </summary>
     /// <value>
     /// Manifest string matched ordinally and case-sensitively when a resource is looked up.
@@ -62,7 +62,7 @@ public sealed class VisualPluginAsset
 
     /// <summary>
     /// Portable project anchor: the resource path relative to the project root directory.
-    /// <para>可移植项目锚点：资源相对项目根目录的路径。</para>
+    /// <para>跨项目锚点：资源相对项目根目录的路径。</para>
     /// </summary>
     /// <value>
     /// Root-relative path with <c>/</c> separators that is serialized with the resource and re-resolved against
@@ -112,7 +112,7 @@ public sealed class VisualPluginAsset
     /// <para>针对给定的项目根目录解析该资源的读取位置。</para></summary>
     /// <param name="projectRoot">Root directory of the open project; the portable <see cref="RelativePath"/> is
     /// resolved against it, and it is ignored when the resource has no anchor.
-    /// <para>当前打开项目的根目录；可移植的 <see cref="RelativePath"/> 以其为基准解析，资源没有锚点时该参数被忽略。</para></param>
+    /// <para>当前打开项目的根目录；可携带的 <see cref="RelativePath"/> 以其为基准解析，资源没有锚点时该参数被忽略。</para></param>
     /// <returns>The normalized full path formed by combining <paramref name="projectRoot"/> with <see cref="RelativePath"/>
     /// when an anchor exists, so a moved project resolves to its own copy; otherwise the recorded <see cref="SourcePath"/>
     /// as-is, which is <see langword="null"/> for resources that only live inside a bundle. An anchor that escapes its
@@ -154,7 +154,7 @@ public sealed class VisualPluginAsset
     /// <param name="sourcePath">Full path of the copy inside <paramref name="projectRoot"/>; it must lie under that root on the same volume.
     /// <para>位于 <paramref name="projectRoot"/> 内的副本完整路径；必须在同一卷内处于该根目录之下。</para></param>
     /// <param name="projectRoot">Project root directory the portable anchor is expressed against.
-    /// <para>可移植锚点所相对的项目根目录。</para></param>
+    /// <para>可携带锚点所相对的项目根目录。</para></param>
     /// <returns>A new asset whose <see cref="SourcePath"/> is the normalized copy path and whose <see cref="RelativePath"/>
     /// is that path relative to the root with <c>/</c> separators.
     /// <para>一个新资源：<see cref="SourcePath"/> 为规范化的副本路径，<see cref="RelativePath"/> 为该路径相对根目录且使用
@@ -205,7 +205,7 @@ public sealed class VisualPluginAsset
     /// <summary>Captures a selected file's identity without loading its contents into memory.
     /// <para>捕获所选文件的身份信息，而不把其内容整体读入内存。</para></summary>
     /// <param name="id">Portable resource identifier stored on the returned asset as-is.
-    /// <para>存入返回资源的可移植资源标识符，原样保存。</para></param>
+    /// <para>存入返回资源的可携带资源标识符，原样保存。</para></param>
     /// <param name="path">File to hash; it is opened read-shared, streamed through SHA-256 in bounded chunks, and closed before returning.
     /// <para>待计算哈希的文件；以共享读方式打开，用有界分块经 SHA-256 流式处理，返回前即关闭。</para></param>
     /// <param name="cancellationToken">Cancels the incremental hash; cancellation propagates and no asset is returned.

@@ -6,10 +6,9 @@ public sealed partial class RkdlSession
 {
     /// <summary>
     /// Waits for a maintenance TEST_UNIT_READY sub code to finish, polling until the CSW reports
-    /// success or the timeout elapses, like the official tool's progress prompt for the erase and
-    /// format operations.
-    /// <para>等待维护类 TEST_UNIT_READY 子码完成：持续轮询直到 CSW 报告成功或超时，与官方工具为擦除与
-    /// 格式化操作提供的进度提示一致。</para>
+    /// success or the timeout elapses and reporting progress for the erase and format operations.
+    /// <para>等待维护类 TEST_UNIT_READY 子码完成：持续轮询直到 CSW 报告成功或超时，并为擦除与
+    /// 格式化操作报告进度。</para>
     /// </summary>
     /// <remarks>
     /// The sub-code operations complete asynchronously inside the device, so the first CSW reports

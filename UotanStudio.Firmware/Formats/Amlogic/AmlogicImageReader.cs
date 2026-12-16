@@ -89,8 +89,8 @@ public sealed class AmlogicImageDescriptor
     public required AmlogicImageVersion Version { get; init; }
 
     /// <summary>Item data alignment declared by the header.<para>头部声明的条目数据对齐。</para></summary>
-    /// <value>A non-zero multiple of four; Amlogic's own packer uses <c>4</c> for v1 and <c>8</c> for v2.
-    /// <para>非零的 4 的倍数；Amlogic 官方打包器对 v1 使用 <c>4</c>，对 v2 使用 <c>8</c>。</para></value>
+    /// <value>A non-zero multiple of four; v1 uses <c>4</c> and v2 uses <c>8</c>.
+    /// <para>非零的 4 的倍数；v1 使用 <c>4</c>，v2 使用 <c>8</c>。</para></value>
     public required uint Alignment { get; init; }
 
     /// <summary>CRC-32 stored in the header, covering bytes <c>[4, EOF)</c> with register seed

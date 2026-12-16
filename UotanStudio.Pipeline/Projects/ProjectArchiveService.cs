@@ -40,7 +40,7 @@ public static class ProjectArchiveService
     /// <param name="cancellationToken">Cancels reading and writing; the partial temporary archive is deleted.
     /// <para>取消读取与写入；未完成的临时归档会被删除。</para></param>
     /// <returns>A task that completes once the portable package ZIP has been written to <paramref name="outputPath"/>.
-    /// <para>可移植包 ZIP 已写入 <paramref name="outputPath"/> 后返回的任务。</para></returns>
+    /// <para>可携带包 ZIP 已写入 <paramref name="outputPath"/> 后返回的任务。</para></returns>
     /// <exception cref="DirectoryNotFoundException">The solution directory does not exist.
     /// <para>解决方案目录不存在。</para></exception>
     /// <exception cref="InvalidDataException">The solution cannot be read, or it is larger than 32 MiB.

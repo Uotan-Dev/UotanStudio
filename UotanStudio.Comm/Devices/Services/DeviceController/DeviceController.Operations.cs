@@ -86,11 +86,10 @@ public sealed partial class DeviceController
     }
 
     /// <summary>Returns one loan. The host's lease primitives call this instead of disposing the transport, because the
-    /// device belongs to Comm. A lease the registry does not own keeps its old disposal semantics, so the migration can
-    /// proceed path by path. <para>归还一次借用。宿主的租约原语调用它而不是拆除传输，因为设备属于 Comm。注册表不拥有
-    /// 的租约保持原有释放语义，使迁移可以逐条路径推进。</para>
+    /// device belongs to Comm. A lease the registry does not own keeps its own disposal semantics.
+    /// <para>归还一次借用。宿主的租约原语调用它而不是拆除传输，因为设备属于 Comm。注册表不拥有的租约保持其自身的释放语义。</para>
     /// </summary>
-    /// <param name="lease">The lease handed out by an earlier loan. <para>此前借用交出的租约。</para></param>
+    /// <param name="lease">The lease handed out by an earlier loan. <para>上次借用交出的租约。</para></param>
     public void ReturnLoan(DeviceLease lease)
     {
         if (lease is null)

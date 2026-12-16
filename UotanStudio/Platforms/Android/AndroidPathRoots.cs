@@ -12,7 +12,7 @@ namespace UotanStudio.Android;
 /// Values are read on every access, so a directory granted later replaces the previous answer without restarting the
 /// process. <see cref="Root"/> and <see cref="TempRoot"/> stay app-private: they must exist before any grant, and moving
 /// them would strand persisted settings, keys and caches.
-/// <para>取值在每次访问时读取，因此稍后授权的目录会替换此前的答案而无需重启进程。<see cref="Root"/> 与
+/// <para>取值在每次访问时读取，因此稍后授权的目录会替换已有答案而无需重启进程。<see cref="Root"/> 与
 /// <see cref="TempRoot"/> 保持应用私有：它们必须在任何授权之前就存在，移动它们会让已持久化的设置、密钥与缓存失联。</para>
 /// </remarks>
 public sealed class AndroidPathRoots : IPathRoots

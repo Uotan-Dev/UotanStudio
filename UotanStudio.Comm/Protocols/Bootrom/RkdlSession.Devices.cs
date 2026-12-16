@@ -11,10 +11,10 @@ public sealed partial class RkdlSession
     /// 第一步。</para>
     /// </summary>
     /// <remarks>
-    /// The official tool always sends this command with the vendor's fixed 0xAA sub code and caps the
-    /// transfer at one command; callers chunk larger images themselves. Mask ROM answers this command,
-    /// so it is the only write path that works before a loader is running.
-    /// <para>官方工具发送该命令时始终携带厂商固定的 0xAA 子码，且一条命令一次传输；更大的镜像由调用方自行
+    /// The command always carries the vendor's fixed 0xAA sub code and is capped at one transfer; callers
+    /// chunk larger images themselves. Mask ROM answers this command, so it is the only write path that works
+    /// before a loader is running.
+    /// <para>该命令始终携带厂商固定的 0xAA 子码，且一条命令一次传输；更大的镜像由调用方自行
     /// 分块。Mask ROM 会应答该命令，因此它是在 loader 运行前唯一可用的写入路径。</para>
     /// </remarks>
     /// <param name="data">The bytes to place in SDRAM; at most one command's worth.
@@ -102,11 +102,11 @@ public sealed partial class RkdlSession
     /// <para>通过 EXECUTE_SDRAM（0x19）事务让设备跳转并执行先前放入 SDRAM 的代码。</para>
     /// </summary>
     /// <remarks>
-    /// The official tool sends this command with the vendor's fixed 0xAA sub code. The device normally
+    /// The command carries the vendor's fixed 0xAA sub code. The device normally
     /// re-enumerates as a new USB device instead of answering a CSW, so the transaction failure of the
-    /// final CSW read is tolerated the way <c>CRKDevice::ResetDevice</c> tolerates its shutdown resets.
-    /// <para>官方工具发送该命令时携带厂商固定的 0xAA 子码。设备通常会作为新的 USB 设备重新枚举而不回 CSW，
-    /// 因此最终 CSW 读取的事务失败按 <c>CRKDevice::ResetDevice</c> 容忍其关机复位的方式容忍。</para>
+    /// final CSW read is tolerated as a shutdown reset.
+    /// <para>该命令携带厂商固定的 0xAA 子码。设备通常会作为新的 USB 设备重新枚举而不回 CSW，
+    /// 因此最终 CSW 读取的事务失败按关机复位容忍。</para>
     /// </remarks>
     /// <exception cref="RkdlException">The device rejected the command with a CSW status other than the
     /// accepted re-enumeration failures. <para>设备以非重枚举失败的 CSW 状态拒绝该命令。</para></exception>
@@ -403,11 +403,11 @@ public sealed partial class RkdlSession
     /// <para>通过 TEST_BAD_BLOCK（0x03）CBW/CSW 事务测试 NAND 块范围中的坏块，读回厂商定义的 64 字节坏块位图。</para>
     /// </summary>
     /// <remarks>
-    /// The official tool caps the tested range at 512 blocks per command and selects the flash chip
+    /// Each command tests at most 512 blocks and selects the flash chip
     /// through the CBW LUN byte; the 64-byte payload is the vendor bad-block bitmap and a CSW status of
     /// 1 is a plain failure, not a bad-block indicator. An empty range is rejected here because a
     /// zero-block test cannot report anything.
-    /// <para>官方工具把每条命令的测试范围限制在 512 块以内，并通过 CBW LUN 字节选择 flash 芯片；64 字节负载
+    /// <para>每条命令测试至多 512 块，并通过 CBW LUN 字节选择 flash 芯片；64 字节负载
     /// 是厂商的坏块位图，CSW 状态为 1 是普通失败而不是坏块标记。这里拒绝空范围，因为零块的测试没有可报告的
     /// 内容。</para>
     /// </remarks>
@@ -415,8 +415,8 @@ public sealed partial class RkdlSession
     /// <param name="blockAddress">The first block to test. <para>要测试的首个块。</para></param>
     /// <param name="blockCount">The number of blocks to test, 1–512. <para>要测试的块数，1–512。</para></param>
     /// <returns>The raw 64-byte result the device returned. <para>设备返回的原始 64 字节结果。</para></returns>
-    /// <exception cref="RkdlException">An argument is outside the official bounds or the transaction failed.
-    /// <para>参数超出官方边界或事务失败。</para></exception>
+    /// <exception cref="RkdlException">An argument is outside the supported bounds or the transaction failed.
+    /// <para>参数超出支持的边界或事务失败。</para></exception>
     public byte[] TestBadBlock(byte flashChip, uint blockAddress, ushort blockCount)
     {
         ThrowIfDisposed();
@@ -471,10 +471,10 @@ public sealed partial class RkdlSession
     /// </summary>
     /// <remarks>
     /// READ_SECTOR addresses raw NAND sectors rather than LBAs, so the spare area is part of the
-    /// payload. One command carries at most 20 sectors, the official transfer bound; an empty range is
+    /// payload. One command carries at most 20 sectors; an empty range is
     /// rejected here because a zero-sector read cannot return anything.
-    /// <para>READ_SECTOR 寻址的是原始 NAND 扇区而非 LBA，因此备用区属于负载。一条命令最多携带 20 个扇区，
-    /// 即官方的传输上限；这里拒绝空范围，因为零扇区的读取没有可返回的内容。</para>
+    /// <para>READ_SECTOR 寻址的是原始 NAND 扇区而非 LBA，因此备用区属于负载。一条命令最多携带 20 个扇区；
+    /// 这里拒绝空范围，因为零扇区的读取没有可返回的内容。</para>
     /// </remarks>
     /// <param name="sectorPosition">The first 528-byte sector to read. <para>要读取的首个 528 字节扇区。</para></param>
     /// <param name="sectorCount">The number of sectors to read, 1–20. <para>要读取的扇区数，1–20。</para></param>

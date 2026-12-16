@@ -140,8 +140,8 @@ public sealed partial class FlashViewModel
         if (changed && box.SelectedIndex != selected) box.SelectedIndex = selected;
     }
 
-    /// <summary>Starts the one-time catalog warm-up so version switching never re-queries the upstreams.
-    /// <para>启动一次性的清单预热，使切换版本不再重复查询上游。</para>
+    /// <summary>Starts the one-time catalog warm-up so version switching never re-queries the sources.
+    /// <para>启动一次性的清单预热，使切换版本无需重复查询来源。</para>
     /// </summary>
     internal void WarmRootCatalogs() => _ = WarmRootCatalogsAsync();
 

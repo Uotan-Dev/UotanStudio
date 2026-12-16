@@ -166,7 +166,7 @@ public static class FlashOppoContainerService
     /// <summary>
     /// Whether an archive member is a Qualcomm-style partition image: an <c>.img</c> name whose stem is a
     /// partition name and whose path segments are flat and portable.
-    /// <para>判断包内成员是否为高通风格分区镜像：<c>.img</c> 名且主干是分区名、路径段扁平可移植。</para>
+    /// <para>判断包内成员是否为高通风格分区镜像：<c>.img</c> 名且主干是分区名、路径段扁平通用。</para>
     /// </summary>
     /// <param name="entry">Archive member name. <para>包内成员名。</para></param>
     private static bool IsImageEntry(string entry)
@@ -182,7 +182,7 @@ public static class FlashOppoContainerService
 
     /// <summary>
     /// Whether an archive member name is a flat portable name without directory traversal.
-    /// <para>判断包内成员名是否为不含目录穿越的扁平可移植名。</para>
+    /// <para>判断包内成员名是否为不含目录穿越的扁平通用名。</para>
     /// </summary>
     /// <param name="entry">Archive member name. <para>包内成员名。</para></param>
     private static bool IsFlatEntryName(string entry)

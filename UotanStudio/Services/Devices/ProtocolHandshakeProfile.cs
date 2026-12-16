@@ -68,7 +68,7 @@ public enum ProtocolHandshakeCriterion
     LeaseHeld,
 
     /// <summary>A HELLO fact from a previous or cached EDL exchange is available.
-    /// <para>此前或缓存的 EDL HELLO 事实可用。</para>
+    /// <para>既有或缓存的 EDL HELLO 事实可用。</para>
     /// </summary>
     CachedHello,
 

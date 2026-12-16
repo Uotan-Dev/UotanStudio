@@ -1,17 +1,17 @@
 namespace UotanStudio.Firmware.Formats.Ruu;
 
 /// <summary>
-/// Keymap permutation table published by the HTC RUU reference implementation (32 bytes per index).
-/// <para>HTC RUU 参考实现公布的密钥映射置换表（每个索引 32 字节）。</para>
+/// Keymap permutation table for HTC RUU images (32 bytes per index).
+/// <para>HTC RUU 镜像的密钥映射置换表（每个索引 32 字节）。</para>
 /// </summary>
 internal static class RuuKeymap
 {
-    /// <summary>Byte count of the published table.
-    /// <para>已发布表的字节数。</para></summary>
+    /// <summary>Byte count of the table.
+    /// <para>表的字节数。</para></summary>
     internal const int Length = 6400;
 
-    /// <summary>Table bytes in upstream order.
-    /// <para>按上游顺序排列的表字节。</para></summary>
+    /// <summary>Table bytes in image order.
+    /// <para>按镜像顺序排列的表字节。</para></summary>
     internal static ReadOnlySpan<byte> Bytes =>
     [
         0x2D, 0x1A, 0x37, 0x4C, 0x5C, 0x52, 0x03, 0x49, 0x57, 0x22, 0x50, 0x4F,

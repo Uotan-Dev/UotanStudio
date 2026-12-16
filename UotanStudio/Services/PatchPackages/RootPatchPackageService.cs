@@ -58,10 +58,10 @@ public sealed record RootPatchPackageValidation(string Path, BootPatchDetection?
 /// the trust anchor of the payload. The source probe ranks mirrors for the payload transfer, and every candidate
 /// source is verified against the length and digest before the next one is tried; a release that publishes no
 /// digest is fetched from the origin alone. Downloads land in the shared download resource directory, one folder
-/// per upstream command, one subfolder per version, and are published atomically after verification.
+/// per source command, one subfolder per version, and are published atomically after verification.
 /// <para>Release 元数据（含公布的长度与摘要）只从源站读取，使这些值保持为载荷的信任锚点。源测速只对载荷传输的镜像排序，
 /// 每个候选源都要先通过长度与摘要校验，才会尝试下一个；未公布摘要的 Release 只从源站获取。
-/// 下载产物落在共享下载资源目录下，每个上游命令一个文件夹、每个版本一个子目录，并在校验通过后原子发布。</para>
+/// 下载产物落在共享下载资源目录下，每个来源命令一个文件夹、每个版本一个子目录，并在校验通过后原子发布。</para>
 /// </remarks>
 public sealed class RootPatchPackageService
 {
@@ -353,8 +353,8 @@ public sealed class RootPatchPackageService
         }
     }
 
-    /// <summary>Reports whether the upstream feed may hold releases older than the cached page.
-    /// <para>报告上游是否可能还有比已缓存页更早的 Release。</para></summary>
+    /// <summary>Reports whether the feed may hold releases older than the cached page.
+    /// <para>报告该清单是否可能还有比已缓存页更早的 Release。</para></summary>
     /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
     /// <returns><see langword="true"/> when the last loaded page was full; <see langword="false"/> before any read.
     /// <para>最后加载的一页已满时为 <see langword="true"/>；尚未读取时为 <see langword="false"/>。</para></returns>
@@ -644,8 +644,8 @@ public sealed class RootPatchPackageService
         return ordered;
     }
 
-    /// <summary>Whether non-official mirrors may deliver payloads and catalog documents.
-    /// <para>非官方镜像是否可以交付载荷与清单文档。</para></summary>
+    /// <summary>Whether third-party mirrors may deliver payloads and catalog documents.
+    /// <para>第三方镜像是否可以交付载荷与清单文档。</para></summary>
     private bool UseMirrorSources() => _useMirrorListOverride ?? RootPatchPackageSettingsStore.UseMirrorList;
 
     /// <summary>
@@ -757,8 +757,8 @@ public sealed class RootPatchPackageService
 /// </summary>
 public static class RootPatchPackageSettingsStore
 {
-    /// <summary>Whether non-official GitHub mirrors may deliver payloads that publish a digest.
-    /// <para>是否允许非官方 GitHub 镜像交付已公布摘要的载荷。</para></summary>
+    /// <summary>Whether third-party GitHub mirrors may deliver payloads that publish a digest.
+    /// <para>是否允许第三方 GitHub 镜像交付已公布摘要的载荷。</para></summary>
     /// <value><see langword="true"/> unless persisted otherwise. <para>除非持久化设置了其他值，否则为 <see langword="true"/>。</para></value>
     public static bool UseMirrorList => ReadFlag("patchPackage.useMirrorList", true);
 

@@ -4,8 +4,8 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// DTS source parse → write round-trip tests via the ported DtsFormat.
-/// <para>借助移植的 DtsFormat 做 DTS 源解析 → 写入往返测试。</para>
+/// DTS source parse → write round-trip tests via the managed DtsFormat.
+/// <para>借助托管的 DtsFormat 做 DTS 源解析 → 写入往返测试。</para>
 /// </summary>
 public class DtsRoundTripTests
 {

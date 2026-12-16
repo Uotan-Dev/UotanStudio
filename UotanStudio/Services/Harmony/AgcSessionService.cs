@@ -22,9 +22,9 @@ public sealed record AgcSessionState(string AccessToken, string UserId, string U
 /// </summary>
 /// <remarks>
 /// The listener accepts a single callback whose query must carry <c>tempToken</c> and <c>siteId=1</c> (mainland
-/// site), mirroring the official flow. The session file holds only the JWT and identity — no account password is
+/// site). The session file holds only the JWT and identity — no account password is
 /// ever stored, and the token can be revoked from the Huawei account page.
-/// <para>监听器只接受一次回调，查询串必须携带 <c>tempToken</c> 与 <c>siteId=1</c>（大陆站点），与官方流程一致。
+/// <para>监听器只接受一次回调，查询串必须携带 <c>tempToken</c> 与 <c>siteId=1</c>（大陆站点）。
 /// 会话文件只存 JWT 与身份——从不保存账号密码，令牌可在华为账号页注销。</para>
 /// </remarks>
 internal sealed class AgcSessionService

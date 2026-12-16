@@ -880,8 +880,8 @@
                                         Content="{DynamicResource Flash_MtkKeyDir}"
                                         AutomationProperties.Name="{DynamicResource Flash_MtkKeyDir}" />
                                 <TextBlock Name="MtkKeyDirText" IsVisible="False" />
-                                <!-- 显式认证文件可选；选择后按上游 auth 文件约定随 E2 原样发送，优先于密钥目录。 -->
-                                <!-- The explicit auth file is optional; when selected it is sent verbatim with E2 per the upstream auth-file convention and wins over the key directory. -->
+                                <!-- 显式认证文件可选；选择后按 auth 文件约定随 E2 原样发送，优先于密钥目录。 -->
+                                <!-- The explicit auth file is optional; when selected it is sent verbatim with E2 per the auth-file convention and wins over the key directory. -->
                                 <TextBox Name="MtkAuthFileBox" Height="32" VerticalContentAlignment="Center"
                                          IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkAuthFileHint}"
                                          Text="{Binding #MtkAuthFileText.Text}"

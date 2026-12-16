@@ -60,7 +60,7 @@
             <SolidColorBrush x:Key="NodeBadgeBackgroundBrush" Color="#FCE7E5" />
             <SolidColorBrush x:Key="NodeBadgeBorderBrush" Color="#E8A09A" />
             <SolidColorBrush x:Key="NodeBadgeForegroundBrush" Color="#7A241E" />
-            <!-- 网格线取 NodifyM 官方浅色网格色 GridLinesColor（#CBCCDF），与画布底色 White 配对。 -->
+            <!-- 网格线取 NodifyM 的浅色网格色 GridLinesColor（#CBCCDF），与画布底色 White 配对。 -->
             <!-- Grid lines use NodifyM's official light grid colour, GridLinesColor (#CBCCDF), paired with the White canvas. -->
             <SolidColorBrush x:Key="NodeGridLineBrush" Color="#CBCCDF" />
 
@@ -74,7 +74,7 @@
             <SolidColorBrush x:Key="RadioButtonButtonCheckedForeground" Color="#FCE7E5" />
             <SolidColorBrush x:Key="RadioButtonButtonUncheckedPointeroverBackground" Color="{StaticResource AccentColor}" />
 
-            <!-- 列表 / 表格行：悬浮用主色浅调，选中悬浮用主色浅调按下色（原来用的是中性填充，观感与主题不符）。 -->
+            <!-- 列表 / 表格行：悬浮用主色浅调，选中悬浮用主色浅调按下色。 -->
             <!-- List / grid rows: hover uses the light accent tint and selected-hover the pressed tint
                  (Semi's neutral fill looked wrong next to the accent theme). -->
             <StaticResource x:Key="ListBoxItemPointeroverBackground" ResourceKey="SemiColorPrimaryLight" />
@@ -131,7 +131,7 @@
             <SolidColorBrush x:Key="NodePendingBorderBrush" Color="#DE6A5D" />
             <SolidColorBrush x:Key="NodePendingStrokeBrush" Color="#E36A60" />
             <SolidColorBrush x:Key="NodeBadgeBackgroundBrush" Color="#55241E" />
-            <!-- 网格线取 NodifyM 官方深色网格色 GridLinesColor（#333337），与画布底色 #484848 配对。 -->
+            <!-- 网格线取 NodifyM 的深色网格色 GridLinesColor（#333337），与画布底色 #484848 配对。 -->
             <!-- Grid lines use NodifyM's official dark grid colour, GridLinesColor (#333337), paired with the #484848 canvas. -->
             <SolidColorBrush x:Key="NodeGridLineBrush" Color="#333337" />
             <SolidColorBrush x:Key="NodeBadgeBorderBrush" Color="#B85C52" />

@@ -71,37 +71,13 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj \
 这些测试用 fake session 覆盖托管侧调用序列、句柄释放顺序与错误返回，不驱动 `/dev/dri`
 渲染节点，因此不证明 VA 硬件解码。
 
-硬件验收需在具备 H.264/HEVC 硬件、已安装 `libuotan_media_va.so` 与 `ffmpeg`/`ffprobe`
-（参考解码与夹具生成仅供测试使用）的主机上实测，并把渲染节点显式指向目标卡。缺少硬件、
-桥接或驱动时按失败处理，不能用跳过凑通过；硬件输出需与软件参考逐帧比较，而不是只看是否
-出帧。未在该类主机上实测前，任何「硬件解码通过」的结论都不成立。
+硬件验收需在具备 H.264/HEVC 硬件、已安装 `libuotan_media_va.so` 的主机上实测，并把渲染
+节点显式指向目标卡。缺少硬件、桥接或驱动时按失败处理，不能用跳过凑通过；硬件输出需与软件
+解码结果逐帧比较，而不是只看是否出帧。未在该类主机上实测前，任何「硬件解码通过」的结论
+都不成立。
 
 本仓库当前的自动化测试只覆盖托管侧契约与 CPU-only 原生桥接口；真实 VA 硬件解码路径没有
 可执行的自动化验收用例，需在具备渲染节点的主机上按上述边界单独实测。
 
-截至 2026-09-10，本机 Debian WSL 无 `/dev/dri`，Linux 桥接构建与 CPU-only 原生测试
-已覆盖，**真实 VA GPU 验收需要在具备渲染节点的主机执行**。不得把代码路径完整或
-软件参考解码通过写成硬件验证通过。
-
-验证记录（本机 2026-09-10）：
-
-| 检查 | 结果及边界 |
-|---|---|
-| Windows Media 命名空间回归 | 89 项，75 通过、14 平台/工具条件跳过、0 失败；包含 H.264/HEVC/AV1 的 D3D11 输出测试 |
-| Debian 独立 MediaValidation | 28 项，22 通过、6 VA 硬件条件跳过、0 失败；包含 4 个真实软件参考工作流测试 |
-| Linux CTest | 原生 ABI、裁剪/平面复制、奇数尺寸、边界、真实软件帧拒绝等断言通过；UBSan 下也通过 |
-| Linux NativeAOT | 最小调用宿主发布成功，实际加载桥接并验证缺失设备明确失败；不代表 GPU 解码已执行 |
-| 强制硬件验收模式 | 本机 3 个固定夹具项均因无 VA 设备失败、0 跳过；证明验收门不会把环境缺失记成成功 |
-| Windows 测试项目构建 | 成功；ContainerStructureTests 的 5 条 xUnit 分析警告与本后端无关 |
-
 Windows 厂商异步 MFT 的 Poll 路径没有异步硬件运行证据；本机 GPU 测试使用可用的
 D3D11 后端。macOS 没有硬件运行环境，本文件不为该平台声明可用性。
-
-## 上游依据
-
-- [FFmpeg hw_decode.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1/doc/examples/hw_decode.c)：
-  `avcodec_get_hw_config`、硬件 get_format、硬件设备引用、send/receive、帧传输。
-- [FFmpeg hwcontext_vaapi.c](https://github.com/FFmpeg/FFmpeg/blob/n7.1/libavutil/hwcontext_vaapi.c)：
-  VA 同步、映射与图像传输的驱动适配。
-- [libva 2.22 va.h](https://github.com/intel/libva/blob/2.22.0/va/va.h)：
-  VLD=1；H.264 profiles=5/6/7/13、HEVC Main=17、AV1 Profile0=32。

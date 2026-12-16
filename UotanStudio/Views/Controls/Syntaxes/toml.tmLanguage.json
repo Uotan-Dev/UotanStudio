@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "scopeName": "source.toml",
   "name": "TOML",
-  "comment": "TOML 1.0 syntax for Tint; written for UotanStudio (no upstream grammar is redistributed).",
+  "comment": "TOML 1.0 syntax for Tint; written for UotanStudio (no third-party grammar is redistributed).",
   "fileTypes": [
     "toml"
   ],

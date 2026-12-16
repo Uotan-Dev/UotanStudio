@@ -4,7 +4,7 @@ using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
 
-public class PuffDiffUpstreamTests
+public class PuffDiffVectorTests
 {
     [Fact]
     public void DynamicHuffmanPuffAndHuff_MatchPinnedPuffinVectors()

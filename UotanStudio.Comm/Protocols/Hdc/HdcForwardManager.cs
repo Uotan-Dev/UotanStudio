@@ -15,7 +15,7 @@ public sealed class HdcForwardManager(HdcConnection connection) : IDisposable, C
     private readonly Dictionary<(bool Reverse, string Listen), Mapping> _mappings = [];
     private bool _disposed;
 
-    /// <summary>Creates a loopback TCP mapping, awaiting the upstream endpoint check.<para>创建回环 TCP 映射，并等待上游端点校验。</para></summary>
+    /// <summary>Creates a loopback TCP mapping, awaiting the remote endpoint check.<para>创建回环 TCP 映射，并等待远端端点校验。</para></summary>
     /// <param name="localPort">Host loopback port to listen on (1..65535).<para>主机回环监听端口（1..65535）。</para></param>
     /// <param name="remotePort">Remote device TCP port to map to (1..65535).<para>要映射到的远端设备 TCP 端口（1..65535）。</para></param>
     /// <param name="reverse"><see langword="true"/> to set up a reverse (device-initiated) mapping; <see langword="false"/> for host-initiated forwarding.<para><see langword="true"/> 建立反向（设备发起）映射；<see langword="false"/> 为主机发起转发。</para></param>
@@ -26,7 +26,7 @@ public sealed class HdcForwardManager(HdcConnection connection) : IDisposable, C
     public void Add(int localPort, int remotePort, bool reverse = false, CancellationToken cancellationToken = default)
         => Add(localPort, $"tcp:{remotePort}", reverse, cancellationToken);
 
-    /// <summary>Maps a host TCP port to an upstream TCP, Unix socket, device, JDWP or Ark endpoint.<para>将主机 TCP 端口映射到上游 TCP、Unix 套接字、设备、JDWP 或 Ark 端点。</para></summary>
+    /// <summary>Maps a host TCP port to a remote TCP, Unix socket, device, JDWP or Ark endpoint.<para>将主机 TCP 端口映射到远端 TCP、Unix 套接字、设备、JDWP 或 Ark 端点。</para></summary>
     /// <param name="localPort">Host loopback port to listen on (1..65535).<para>主机回环监听端口（1..65535）。</para></param>
     /// <param name="remoteEndpoint">Remote endpoint in <c>schema:content</c> form validated against the supported schemas.<para>采用 <c>schema:content</c> 形式、并按受支持模式校验的远端端点。</para></param>
     /// <param name="reverse"><see langword="true"/> to set up a reverse (device-initiated) mapping; <see langword="false"/> for host-initiated forwarding.<para><see langword="true"/> 建立反向（设备发起）映射；<see langword="false"/> 为主机发起转发。</para></param>

@@ -98,7 +98,7 @@ public enum WinUsbDriverOperationStatus
     /// <summary>
     /// The package was removed but the running driver stack still needs a restart or a replug before the
     /// device stops using the takeover driver.
-    /// <para>驱动包已移除，但运行中的驱动栈仍需重启计算机或重新插拔设备，设备才会停止使用接管驱动。</para>
+    /// <para>驱动包已被删除，但运行中的驱动栈仍需重启计算机或重新插拔设备，设备才会停止使用接管驱动。</para>
     /// </summary>
     RestartRequired,
 
@@ -259,7 +259,7 @@ public sealed class WinUsbDriverInstaller
     /// <para>通过暂存新生成的自签名 WinUSB 驱动包并请求 PnP 绑定来接管设备。需要管理员令牌；该包把系统内置
     /// <c>WinUSB</c> 服务绑定到 <paramref name="request"/> 中的单个硬件 ID，使设备可由 MediaTek 预加载器
     /// 与下载模式访问所用的 WinUSB 路径打开。证书会被加入本机 <c>Root</c> 与 <c>TrustedPublisher</c>
-    /// 存储，并在发布前销毁私钥。此前安装失败的设备节点经异步重试安装完成绑定，其余在位节点必须经 PnP 在本次
+    /// 存储，并在发布前销毁私钥。上次安装失败的设备节点经异步重试安装完成绑定，其余在位节点必须经 PnP 在本次
     /// 调用内完成的强制安装，两条路径都最多等待 <see cref="BindingWaitTimeout"/> 观测绑定是否变为接管包。
     /// 绑定后还要求该实例存在可由 WinUSB 打开的设备接口：仅注册表层面的绑定不能证明运行中的驱动栈已切换；
     /// 接口缺失时触发一次异步重枚举，仍缺失则如实上报需要拔插或重启，而不报成功。
@@ -649,7 +649,7 @@ public sealed class WinUsbDriverInstaller
     /// <para>非零表示 Windows 需要重启才能完成移除。</para></param>
     /// <param name="error">The native failure description. <para>原生失败描述。</para></param>
     /// <returns><see langword="true"/> when the devnode was removed.
-    /// <para>设备节点已移除时为 <see langword="true"/>。</para></returns>
+    /// <para>设备节点已被删除时为 <see langword="true"/>。</para></returns>
     private static bool RemoveDeviceNode(string instanceId, out int rebootRequired, out string error)
     {
         rebootRequired = 0;

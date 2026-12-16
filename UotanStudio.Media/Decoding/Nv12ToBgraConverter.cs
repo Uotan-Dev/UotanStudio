@@ -58,7 +58,7 @@ public static unsafe class Nv12ToBgraConverter
         public static bool AllowSse2 { get; set; } = true;
 
         /// <summary>Whether the portable 128-bit pixel kernel may run.
-        /// <para>是否允许运行可移植 128 位像素内核。</para></summary>
+        /// <para>是否允许运行通用 128 位像素内核。</para></summary>
         public static bool AllowVector128 { get; set; } = true;
 
         /// <summary>Gets whether the AVX2 kernel is currently permitted, including its SSSE3 dependency.

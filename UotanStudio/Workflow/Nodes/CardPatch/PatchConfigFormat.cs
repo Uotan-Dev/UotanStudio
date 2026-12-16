@@ -23,9 +23,9 @@ internal static class PatchConfigFormat
     internal const string Text = "text";
 
     /// <summary>
-    /// Normalizes a configured format value: empty means <c>auto</c>, and the historical capitalised names of the
-    /// absorbed per-format nodes map onto their current lower-case name so saved workflows keep running.
-    /// <para>规范化配置的格式值：空值表示 <c>auto</c>，被吸收的各格式节点用过的历史大写名称映射到当前全小写名称，
+    /// Normalizes a configured format value: empty means <c>auto</c>, and the capitalised names of the
+    /// per-format nodes map onto their lower-case name so saved workflows keep running.
+    /// <para>规范化配置的格式值：空值表示 <c>auto</c>，各格式节点的大写名称映射到当前全小写名称，
     /// 使已保存的工作流继续运行。</para>
     /// </summary>
     /// <param name="value">The configured value. <para>配置的值。</para></param>

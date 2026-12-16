@@ -1,4 +1,4 @@
-﻿using UotanStudio.Mirroring;
+using UotanStudio.Mirroring;
 using Xunit;
 
 namespace UotanStudio.Tests.Mirroring;
@@ -35,7 +35,7 @@ public class ScrcpyVideoMetadataTests
     }
 
     [Fact]
-    public void VideoCodec_UsesUpstreamLowercaseFourCc()
+    public void VideoCodec_UsesLowercaseFourCc()
     {
         Assert.Equal("h264", new ScrcpyVideoMetadata(0x68323634, 1080, 1920).CodecName);
         Assert.Equal("h265", new ScrcpyVideoMetadata(0x68323635, 1080, 1920).CodecName);

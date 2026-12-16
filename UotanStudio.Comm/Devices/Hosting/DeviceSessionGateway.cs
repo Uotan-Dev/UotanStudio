@@ -286,7 +286,7 @@ public sealed class DeviceSessionGateway : IDeviceManagerGateway, IBootProtocolG
     /// <summary>
     /// Gives up a settled device before a transaction that needs the endpoint exclusively, so a command submitted
     /// earlier never blocks a multi-step path the communication layer's operation service has not taken over yet.
-    /// <para>在需要独占端点的多次事务之前放弃已稳定设备，使此前提交的指令绝不阻塞通信层操作服务尚未接管的多次路径。</para>
+    /// <para>在需要独占端点的多次事务之前放弃已稳定设备，使已提交的指令绝不阻塞通信层操作服务尚未接管的多次路径。</para>
     /// </summary>
     private void ReleaseIfSettled(DeviceEndpointId device, CancellationToken cancellationToken)
     {

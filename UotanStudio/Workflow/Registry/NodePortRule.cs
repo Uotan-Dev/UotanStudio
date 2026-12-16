@@ -36,8 +36,8 @@ public sealed record NodePortRule(
     /// <para>获取该规则在给定节点上是否让被守护端口保持可见。</para>
     /// </summary>
     /// <param name="node">The node whose ports are inspected. <para>待检查端口的节点。</para></param>
-    /// <returns><see langword="true"/> when the port stays visible; a connection upstream always keeps it visible because the value is only decided at execution time.
-    /// <para>端口保持可见时为 <see langword="true"/>；已连接上游时总是可见，因为取值要到执行期才确定。</para></returns>
+    /// <returns><see langword="true"/> when the port stays visible; a connection always keeps it visible because the value is only decided at execution time.
+    /// <para>端口保持可见时为 <see langword="true"/>；已连接时总是可见，因为取值要到执行期才确定。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="node"/> is <see langword="null"/>.
     /// <para><paramref name="node"/> 为 <see langword="null"/>。</para></exception>
     public bool IsSatisfiedBy(FlowNodeViewModel node)
@@ -158,8 +158,8 @@ public enum NodePortComparison
     NotEquals,
 
     /// <summary>
-    /// Visible while the port may equal any given value, treating an upstream connection as "may equal".
-    /// <para>端口可能等于任一给定值时可见，已连接上游视为"可能等于"。</para>
+    /// Visible while the port may equal any given value, treating a connection as "may equal".
+    /// <para>端口可能等于任一给定值时可见，已连接视为"可能等于"。</para>
     /// </summary>
     MayEqualAny
 }

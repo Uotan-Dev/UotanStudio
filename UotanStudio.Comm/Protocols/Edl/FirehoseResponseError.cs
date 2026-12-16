@@ -5,10 +5,10 @@ namespace UotanStudio.Comm.Protocols.Edl;
 /// <summary>
 /// Classification of a rejected Firehose response.
 /// <para>对被拒绝的 Firehose 响应所作的分类。</para>
-/// No oracle assigns a meaning to a numeric Firehose <c>value</c> attribute, so numeric and
+/// No published mapping assigns a meaning to a numeric Firehose <c>value</c> attribute, so numeric and
 /// otherwise unknown values are reported as <see cref="Unrecognized"/> with the
 /// raw text preserved instead of being mapped onto an invented table.
-/// <para>没有任何本地权威实现为 Firehose 的数值 <c>value</c> 属性赋予含义，因此数值与未知取值一律
+/// <para>Firehose 的数值 <c>value</c> 属性没有已知的语义映射，因此数值与未知取值一律
 /// 报告为 <see cref="Unrecognized"/> 并原样保留文本，而不是套用臆造的对照表。</para>
 /// </summary>
 public enum FirehoseErrorKind
@@ -138,10 +138,10 @@ public sealed class FirehoseResponseError
     /// </summary>
     /// <value><see langword="true"/> only for <see cref="FirehoseErrorKind.Validation"/>, the one
     /// shape declared as having "no recovery". Every other kind keeps the existing
-    /// session behaviour, because no oracle marks a plain NAK as fatal; a session even continues
+    /// session behaviour, because a plain NAK is not fatal; a session even continues
     /// after a NAK that only renegotiates attributes.
     /// <para>仅当种类为 <see cref="FirehoseErrorKind.Validation"/> 时为 <see langword="true"/>，这是
-    /// 唯一写明“无法恢复”的形态。其他种类均保持既有会话行为：没有任何权威把普通 NAK 定为致命，
+    /// 唯一写明“无法恢复”的形态。其他种类均保持既有会话行为：普通 NAK 不是致命错误，
     /// 仅重新协商属性的 NAK 之后会话甚至直接继续运行。</para></value>
     public bool IsFatal { get; init; }
 

@@ -11,14 +11,14 @@ using Xunit;
 namespace UotanStudio.Tests.Delivery;
 
 /// <summary>
-/// Guards the downloaded native updater contract now that it is no longer embedded: the delivery tool service resolves
-/// the <c>delivery</c> bundle through <see cref="AssetSyncService"/> from a local asset repository into its tool cache,
-/// the published file is byte-identical to the catalog record, its SHA-256 matches, it passes the same Edify validation
-/// the package builder applies, and a second call reuses the cached file without downloading again. No test performs
-/// network I/O: the repository is a synthetic working copy created under the temporary directory.
-/// <para>守护已不再内嵌的原生更新器下载契约：交付工具服务经 <see cref="AssetSyncService"/> 把 <c>delivery</c> 资源包从本地
+/// Guards the downloaded native updater contract: the delivery tool service resolves the <c>delivery</c> bundle through
+/// <see cref="AssetSyncService"/> from a local asset repository into its tool cache, the published file matches the
+/// catalog record byte for byte, its SHA-256 matches, it passes the same Edify validation the package builder applies,
+/// and a second call reuses the cached file without downloading again. No test performs network I/O: the repository is
+/// a synthetic working copy created under the temporary directory.
+/// <para>守护原生更新器的下载契约：交付工具服务经 <see cref="AssetSyncService"/> 把 <c>delivery</c> 资源包从本地
 /// 资源仓库解析到工具缓存，发布出的文件与目录记录逐字节一致、SHA-256 吻合，并通过打包器使用的同一套 Edify 校验，
-/// 二次调用复用缓存不再下载。全部用例不产生网络 I/O：仓库是在临时目录下创建的合成工作副本。</para>
+/// 二次调用复用缓存而不再下载。全部用例不产生网络 I/O：仓库是在临时目录下创建的合成工作副本。</para>
 /// </summary>
 public sealed class EmbeddedUpdaterAssetTests : IDisposable
 {

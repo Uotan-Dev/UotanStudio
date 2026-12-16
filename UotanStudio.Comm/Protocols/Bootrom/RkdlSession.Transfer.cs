@@ -498,10 +498,9 @@ public sealed partial class RkdlSession
     /// Rejects a bulk command that mask ROM cannot answer. Mask ROM implements the device-information and
     /// SDRAM commands only, so a storage command sent there waits for a CSW until the transfer times out or
     /// the device stalls the pipe. A device whose descriptor carried no <c>bcdUSB</c> value is not refused:
-    /// the official download tool sends the same commands in both stages, so the device's answers stay the
-    /// only gate.
+    /// the same commands are sent in both stages, so the device's answers stay the only gate.
     /// <para>拒绝 Mask ROM 无法应答的批量命令。Mask ROM 只实现设备信息与 SDRAM 命令，因此向它发送存储命令会一直
-    /// 等待 CSW 直到传输超时或设备停顿管道。描述符未携带 <c>bcdUSB</c> 取值的设备不会被拒绝：官方下载工具在两个
+    /// 等待 CSW 直到传输超时或设备停顿管道。描述符未携带 <c>bcdUSB</c> 取值的设备不会被拒绝：两个
     /// 阶段发送同样的命令，设备的应答本身就是唯一的门。</para>
     /// </summary>
     /// <param name="cbw">The CBW about to be written. <para>即将写入的 CBW。</para></param>

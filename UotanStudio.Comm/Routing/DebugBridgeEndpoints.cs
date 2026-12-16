@@ -13,8 +13,8 @@ public static class DebugBridgeEndpoints
     /// <summary>Local debug bridge server host. <para>本机调试桥 server 主机。</para></summary>
     public const string ServerHost = "127.0.0.1";
 
-    /// <summary>Upstream ANDROID_ADB_SERVER_PORT or a loopback ADB_SERVER_SOCKET override, otherwise 5037.
-    /// <para>遵循上游 ANDROID_ADB_SERVER_PORT 或回环 ADB_SERVER_SOCKET 覆盖，否则使用 5037。</para></summary>
+    /// <summary>ANDROID_ADB_SERVER_PORT or a loopback ADB_SERVER_SOCKET override, otherwise 5037.
+    /// <para>遵循 ANDROID_ADB_SERVER_PORT 或回环 ADB_SERVER_SOCKET 覆盖，否则使用 5037。</para></summary>
     /// <remarks>
     /// ADB_SERVER_SOCKET wins over ANDROID_ADB_SERVER_PORT, exactly like the adb client: <c>tcp:host:port</c>
     /// is honored only when the host is absent or loopback, because this process serves a local adb server;
@@ -50,9 +50,9 @@ public static class DebugBridgeEndpoints
     private static int? _adbServerPort;
 
     /// <summary>
-    /// Resolves the local adb server port from the upstream overrides so the precedence is testable without
+    /// Resolves the local adb server port from the environment overrides so the precedence is testable without
     /// mutating process-wide environment variables.
-    /// <para>按上游覆盖解析本机 adb server 端口，使优先级无需修改进程级环境变量即可测试。</para>
+    /// <para>按环境覆盖解析本机 adb server 端口，使优先级无需修改进程级环境变量即可测试。</para>
     /// </summary>
     /// <param name="socketSpec">The <c>ADB_SERVER_SOCKET</c> value, or <see langword="null"/>.
     /// <para><c>ADB_SERVER_SOCKET</c> 的取值；可为 <see langword="null"/>。</para></param>
@@ -130,8 +130,8 @@ public static class DebugBridgeEndpoints
             ? value
             : null;
 
-    /// <summary>Upstream OHOS_HDC_SERVER_PORT override, otherwise 8710.
-    /// <para>遵循上游 OHOS_HDC_SERVER_PORT 环境变量，否则使用 8710。</para></summary>
+    /// <summary>OHOS_HDC_SERVER_PORT override, otherwise 8710.
+    /// <para>遵循 OHOS_HDC_SERVER_PORT 环境变量，否则使用 8710。</para></summary>
     /// <remarks>
     /// The environment variable is read once per process and the result is cached, so implicit
     /// callers cannot observe a value change mid-scan and a malformed override cannot throw from

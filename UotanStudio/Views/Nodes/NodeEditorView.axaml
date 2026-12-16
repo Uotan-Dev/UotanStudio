@@ -603,7 +603,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Node_Toolbox}"
                            FontWeight="SemiBold" FontSize="13"
                            Margin="8,8,8,4" />
-                <!-- 官方工作流模板入口：折叠时仅占一行标题，展开后在有界滚动区内显示模板名称与说明。 -->
+                <!-- 内置工作流模板入口：折叠时仅占一行标题，展开后在有界滚动区内显示模板名称与说明。 -->
                 <!-- Official workflow templates: one collapsed header, expanding to a bounded scrollable list of names and summaries. -->
                 <Expander DockPanel.Dock="Top" Header="{DynamicResource Node_DefaultTemplateName}"
                           IsExpanded="False" Margin="4,0,4,4" Padding="4,2">
@@ -960,9 +960,9 @@
                                  x:Name="Editor">
 
                 <!-- 画布背景网格必须画在编辑器模板的网格槽位：该槽位位于编辑器的不透明底色之上、节点与连线之下。
-                     直接作为编辑器的兄弟控件时会被底色完全遮住，这也是此前网格不显示的原因。 -->
+                     直接作为编辑器的兄弟控件时会被底色完全遮住。 -->
                 <!-- The backdrop grid fills the editor's grid-line slot: it paints above the editor's opaque background
-                     and below the nodes and connections. As a sibling behind the editor it was always hidden. -->
+                     and below the nodes and connections. As a sibling behind the editor it is always hidden. -->
                 <nodify:NodifyEditor.GridLineTemplate>
                     <DataTemplate>
                         <controls:CanvasGrid Width="{Binding $parent[nodify:NodifyEditor].Bounds.Width}"

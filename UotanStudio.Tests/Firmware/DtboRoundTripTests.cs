@@ -79,10 +79,10 @@ public class DtboRoundTripTests
     /// <para>按往返断言所针对的磁盘布局手工编码 DTBO：'>8I' 大端表头、带非零
     /// id/rev/custom 的条目描述符、连续数据块。</para>
     /// </summary>
-    private static byte[] BuildUpstreamEncodedImage(out byte[] blob0, out byte[] blob1)
+    private static byte[] BuildEncodedImage(out byte[] blob0, out byte[] blob1)
     {
-        blob0 = BuildDtb("upstream-a");
-        blob1 = BuildDtb("upstream-b");
+        blob0 = BuildDtb("slot-a");
+        blob1 = BuildDtb("slot-b");
 
         var headerSize = 32;
         var entrySize = 32;
@@ -116,9 +116,9 @@ public class DtboRoundTripTests
     }
 
     [Fact]
-    public void Read_UpstreamEncodedLayout_ExtractsBlobsAndMetadata()
+    public void Read_EncodedLayout_ExtractsBlobsAndMetadata()
     {
-        var image = BuildUpstreamEncodedImage(out var blob0, out var blob1);
+        var image = BuildEncodedImage(out var blob0, out var blob1);
 
         var (header, entries, dtbs) = DtboFormat.Read(image);
 

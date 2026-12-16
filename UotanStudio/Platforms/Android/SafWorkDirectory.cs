@@ -87,7 +87,7 @@ public sealed class SafWorkDirectory
 
     /// <summary>
     /// Recovers the previously granted tree, re-asserting the persisted permission.
-    /// <para>恢复此前授权的目录树，并重新声明持久化权限。</para>
+    /// <para>恢复已授权的目录树，并重新声明持久化权限。</para>
     /// </summary>
     /// <returns>The resolved directory, or <see langword="null"/> when nothing usable was persisted.
     /// <para>解析出的目录；没有可用持久化记录时为 <see langword="null"/>。</para></returns>

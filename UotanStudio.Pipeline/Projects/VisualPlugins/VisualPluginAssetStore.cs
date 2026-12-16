@@ -6,7 +6,7 @@ namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
 /// Copies portable patch resources into the open project and anchors them to a project-relative path.
-/// <para>把可移植补丁资源复制进当前工程，并锚定到工程相对路径。</para>
+/// <para>把可携带补丁资源复制进当前工程，并锚定到工程相对路径。</para>
 /// </summary>
 /// <remarks>Copies are bounded by <see cref="VisualPluginBundle.MaximumAssetSize"/>, stream through SHA-256,
 /// publish through a sibling temporary file, and never overwrite an existing file whose content differs.
@@ -55,7 +55,7 @@ public static class VisualPluginAssetStore
     /// <para>把一个资源复制进工程、计算其 SHA-256，并锚定到该副本。</para>
     /// </summary>
     /// <param name="id">Portable resource identifier stored on the returned asset as-is.
-    /// <para>存入返回资源的可移植资源标识符，原样保存。</para></param>
+    /// <para>存入返回资源的可携带资源标识符，原样保存。</para></param>
     /// <param name="sourcePath">File to copy; it is opened read-shared and streamed with bounded memory.
     /// <para>要复制的文件；以共享读打开并使用有界内存流式处理。</para></param>
     /// <param name="projectRoot">Project root directory receiving the copy.

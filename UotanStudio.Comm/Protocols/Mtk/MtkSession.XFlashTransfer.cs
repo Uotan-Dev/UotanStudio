@@ -243,11 +243,11 @@ public sealed partial class MtkSession
     }
 
     /// <summary>
-    /// Sends the optional-download action after a fully acknowledged write. The reference agent issues this
-    /// device-control command only once the write-completion status is zero; a refusal here fails the transfer
-    /// instead of silently leaving the agent in an uncommitted state.
-    /// <para>在一次写入被完整确认之后发送 optional-download 动作。参考实现只在写入完成状态为零时下发该器件控制
-    /// 命令；此处若被拒绝即让传输失败，而不是静默把代理留在未提交状态。</para>
+    /// Sends the optional-download action after a fully acknowledged write. This device-control command is issued
+    /// only once the write-completion status is zero; a refusal here fails the transfer instead of silently
+    /// leaving the agent in an uncommitted state.
+    /// <para>在一次写入被完整确认之后发送 optional-download 动作。该器件控制命令只在写入完成状态为零时下发；
+    /// 此处若被拒绝即让传输失败，而不是静默把代理留在未提交状态。</para>
     /// </summary>
     private async Task NotifyXFlashOptionalDownloadActAsync(MtkXFlashChannel channel, CancellationToken cancellationToken)
     {

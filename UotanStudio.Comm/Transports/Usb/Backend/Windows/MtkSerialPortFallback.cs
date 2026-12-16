@@ -16,11 +16,10 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 /// preloader 可以经由该管道驱动，因此被平台绑定到串口驱动的设备依然可用；拒绝它会把一个健康的设备报成不可打开。</para>
 /// </summary>
 /// <remarks>
-/// The name is historical: the resolution was first introduced for MediaTek preloaders, but the port identity rules
-/// below are vendor-neutral and every caller in the client uses them for any download endpoint. Nothing in this type
-/// inspects a vendor or product id.
-/// <para>本名称属于历史遗留：该解析最初为联发科 preloader 引入，但下面的端口身份规则与厂商无关，本客户端中每个调用方都用它处理
-/// 任意下载端点。本类型不检查任何厂商或产品 ID。</para>
+/// The port identity rules below are vendor-neutral and every caller in the client uses them for any download
+/// endpoint. Nothing in this type inspects a vendor or product id.
+/// <para>下面的端口身份规则与厂商无关，本客户端中每个调用方都用它们处理任意下载端点。
+/// 本类型不检查任何厂商或产品 ID。</para>
 /// </remarks>
 /// <remarks>
 /// Every branch is fail-closed and resolves identity from the platform's own topology rather than from a port name

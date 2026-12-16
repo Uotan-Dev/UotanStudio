@@ -6,7 +6,7 @@ namespace UotanStudio.Comm.Devices.Settling;
 /// </summary>
 public enum DeviceReleaseReason
 {
-    /// <summary>The physical device was removed. <para>物理设备已移除。</para></summary>
+    /// <summary>The physical device was removed. <para>物理设备已被移除。</para></summary>
     Removed,
 
     /// <summary>The device changed mode, so the old interface's session is stale.

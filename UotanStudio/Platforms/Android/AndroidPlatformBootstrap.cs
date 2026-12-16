@@ -82,7 +82,7 @@ internal static class AndroidPlatformBootstrap
 
     /// <summary>
     /// Attaches the platform services to <paramref name="activity"/>; repeated calls replace the previous attachment.
-    /// <para>把平台服务挂接到 <paramref name="activity"/>；重复调用会替换此前挂接。</para>
+    /// <para>把平台服务挂接到 <paramref name="activity"/>；重复调用会替换已有挂接。</para>
     /// </summary>
     /// <remarks>
     /// A grant persisted by an earlier process is restored here, before any service creates its storage paths.

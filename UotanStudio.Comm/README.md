@@ -197,60 +197,53 @@ must not silently become a direct USB target.
 
 A server route performs no host-side signing: the running `adb`/`hdc` server owns
 the identity and the serial is authoritative. Only the direct USB/TCP routes sign
-the peer challenge, and both use the same upstream host identity the official
-clients use, so authorizing one authorizes all of them:
+the peer challenge, and both use the same host signing identity, so authorizing
+one authorizes all of them:
 
 | Protocol | Private key | Public sidecar | Signing |
 | --- | --- | --- | --- |
 | ADB | `~/.android/adbkey`, RSA-2048, PKCS#8 PEM | `adbkey.pub`: base64 `RSAPublicKey` + `" "` + `login@host`, no trailing newline | RSA PKCS#1 + SHA-1 over the 20-byte token |
 | HDC | `~/.harmony/hdckey`, RSA-3072, PKCS#8 PEM | `hdckey.pub`: PEM `SubjectPublicKeyInfo` with one trailing newline | RSA-PSS + SHA-512 over the daemon token, or the legacy private-key encryption |
 
-Paths and widths follow upstream, per platform. Generation follows the same split as
-upstream: only the **user identity** is created when its file is absent
-(`LoadOrCreate()`, mirroring `load_userkey()`/`LoadHostUserKey()`), while an
-`ADB_VENDOR_KEYS` entry is read-only (`Load()`, mirroring `load_keys()`) and a key
-file that exists but cannot be parsed fails instead of being replaced. The one
-deliberate addition is sidecar repair: a missing or stale `.pub` is rewritten from
-the private key, because the HDC handshake reads `hdckey.pub` and upstream aborts
-with `E000005` when it is unusable.
+Key paths and widths are platform-specific. Only the **user identity** is created
+when its file is absent (`LoadOrCreate()`); an `ADB_VENDOR_KEYS` entry is read-only
+(`Load()`) and a key file that exists but cannot be parsed fails instead of being
+replaced. Sidecar repair is the one addition: a missing or stale `.pub` is
+rewritten from the private key, because the HDC handshake reads `hdckey.pub` and
+the daemon rejects the handshake with `E000005` when it is unusable.
 
-Upstream `adb_get_homedir_path()`
-resolves `SHGetFolderPathW(CSIDL_PROFILE)` on Windows and `$HOME`, then the passwd
-entry, on Linux and macOS; `uv_os_homedir()` in HDC's `GetUserKeyPath` follows the
-same shape. Both key directories are created with mode `0750` and key files with
-mode `0600` on Unix; on Windows the files inherit the parent directory ACL. The
-ADB public-key label reads `USERNAME`/`COMPUTERNAME` first on Windows and
-`LOGNAME`/`HOSTNAME` first on the other platforms, matching
-`sysdeps::GetLoginNameUTF8()`/`GetHostNameUTF8()`; adbd compares only the base64
-material before the first space, so the label is informational. HDC's handshake
-`buf` is `hostname` + `0x0C` + PEM, exactly as upstream `GetPublicKeyinfo` builds
-it, because `GetHostPubkeyInfo` splits on the first `0x0C` and stores the remainder
-verbatim as the daemon's known-hosts record.
+The home directory resolves to `SHGetFolderPathW(CSIDL_PROFILE)` on Windows and to
+`$HOME`, then the passwd entry, on Linux and macOS. Both key directories are
+created with mode `0750` and key files with mode `0600` on Unix; on Windows the
+files inherit the parent directory ACL. The ADB public-key label reads
+`USERNAME`/`COMPUTERNAME` first on Windows and `LOGNAME`/`HOSTNAME` first on the
+other platforms; adbd compares only the base64 material before the first space, so
+the label is informational. HDC's handshake `buf` is `hostname` + `0x0C` + PEM,
+because the daemon splits the payload on the first `0x0C` and stores the remainder
+verbatim as its known-hosts record.
 
-ADB offers more than one identity, like upstream: `AdbAuthentication.LoadIdentityChain()`
-loads the user identity first and then every identity named by `ADB_VENDOR_KEYS`,
-split on `;` on Windows and `:` elsewhere, where a directory entry contributes only
-files named `*.adb_key` and duplicates collapse by the SHA-256 fingerprint of the
-DER `SubjectPublicKeyInfo`. Each AUTH token is answered with the next identity, and
+ADB offers more than one identity: `AdbAuthentication.LoadIdentityChain()` loads
+the user identity first and then every identity named by `ADB_VENDOR_KEYS`, split
+on `;` on Windows and `:` elsewhere, where a directory entry contributes only files
+named `*.adb_key` and duplicates collapse by the SHA-256 fingerprint of the DER
+`SubjectPublicKeyInfo`. Each AUTH token is answered with the next identity, and
 once the chain is exhausted the `RSAPUBLICKEY` announcement carries the public half
-of the **user** identity, the same key upstream `adb_auth_get_userkey()` reads.
+of the **user** identity.
 
 There is no separate host certificate identity. The TLS client certificate that
 secure (Android 11+) sessions present is regenerated for each handshake by
-`AdbHostCertificate` from the same RSA key that signs AUTH tokens, in the shape
-upstream `GenerateX509Certificate()` emits: subject and issuer
-`C=US, O=Android, CN=Adb`, ten-year validity, critical `basicConstraints CA:TRUE`,
-critical `keyCertSign, cRLSign, digitalSignature`, a subject key identifier, and a
-SHA-256 self-signature. adbd authenticates the SHA-256 fingerprint of the public key
-inside that certificate (`adbd_tls_verify_cert`), never its subject, serial or
-storage location, so nothing certificate-shaped is persisted.
+`AdbHostCertificate` from the same RSA key that signs AUTH tokens, with the fields
+the device expects: subject and issuer `C=US, O=Android, CN=Adb`, ten-year validity,
+critical `basicConstraints CA:TRUE`, critical `keyCertSign, cRLSign,
+digitalSignature`, a subject key identifier, and a SHA-256 self-signature. adbd
+authenticates the SHA-256 fingerprint of the public key inside that certificate,
+never its subject, serial or storage location, so nothing certificate-shaped is
+persisted.
 
 The device side of that handshake has no pinnable identity: adbd creates a random
-RSA key per process (`adbd_auth_tls_handshake`) and calls `GenerateX509Certificate()`
-for every handshake with the current time as `notBefore`, so its self-signed server
-certificate changes on each connection. The host therefore accepts any server
-certificate, matching upstream's `SetCertVerifyCallback([](X509_STORE_CTX*) { return 1; })`,
-and never records a fingerprint.
+RSA key per process and self-signs a server certificate for every handshake with
+the current time as `notBefore`, so that certificate changes on each connection.
+The host therefore accepts any server certificate and never records a fingerprint.
 
 Legacy HDC `RsaEncrypt` uses `Protocols/Hdc/RsaTypeOneSignature` (PKCS#1 v1.5
 type-1 over an unframed payload). That helper is deliberately not a digesting
@@ -260,15 +253,15 @@ HDC-only; MTK SLA/DAA authentication is unrelated and uses
 `IMtkBootResourceProvider` (implemented by `MtkFileBootResourceProvider` and
 `MtkDirectoryKeyStore`).
 
-Not surfaced from upstream, and deliberately not implemented here:
+Deliberately not implemented:
 
 - HDC `AuthVerifyType.PskTlsAes128GcmSha256` (`AUTH_SSL_TLS_PSK`, where the daemon
   RSA-OAEP-encrypts a session PSK to the host public key). It is negotiated only in
   builds with `HDC_SUPPORT_ENCRYPT_TCP`, and `SignToken` fails closed on it. Such a
   daemon also rejects a plaintext `AUTH_SIGNATURE`, which this client cannot answer.
-- ADB's client-certificate selection against the device's `AdbKey-0` CA-issuer list
-  (`adb_tls_set_certificate`), which matters only when a device authorizes several
-  host keys and the TLS session must pick the matching one.
+- ADB's client-certificate selection against the device's `AdbKey-0` CA-issuer list,
+  which matters only when a device authorizes several host keys and the TLS session
+  must pick the matching one.
 
 ## Automatic server routing
 
@@ -386,48 +379,41 @@ partition scope and post-flash action behind a typed confirmation. No real devic
 
 ## Amlogic notes
 
-The WorldCup burning gadget enumerates as `1B8E:C003` and the newer ADNL gadget as `1B8E:C004`
-(`reference/protocol/amlogic/README.md:11-13`, `protocol/amlogic/amlogic-update/AmlUsbScanX3.h:7-8`).
+The WorldCup burning gadget enumerates as `1B8E:C003` and the newer ADNL gadget as `1B8E:C004`.
 `Protocols/Amlogic` implements the WorldCup vendor request set: an ADNL endpoint speaks a bulk text command
-protocol instead (`OKAY`/`FAIL`/`INFO`/`DATA` frames, `protocol/amlogic/pyamlboot/ADNL.md:3-7`), so the session
-refuses it by name before any exchange rather than sending WorldCup requests to a device this build cannot drive.
+protocol instead (`OKAY`/`FAIL`/`INFO`/`DATA` frames), so the session refuses it by name before any exchange
+rather than sending WorldCup requests to a device this build cannot drive.
 
 `AmlogicSession` performs vendor control transfers (`bmRequestType` `0x40` OUT / `0xC0` IN) and bulk transfers on
 `0x02`/`0x81`. `IDENTIFY_HOST` `0x20` decides the stage: boot ROM `0-7-0-16`, SPL `2-4-0-0`, `v2_burning` u-boot
-`2-x-x-x` (`x96-revival/docs/PROTOCOL.md:96-105`); byte 4 of the answer marks a password-protected chip and byte 5
-reports whether the password check passed (`amlogic-update/update.cpp:1017-1019`). `WR_LARGE_MEM` `0x11` sends a
-16-byte header (`addr`, `size`,
-per-piece 16-bit one's-complement checksum, sequence) and then streams `0x1000` bulk blocks, checksumming each
-`<= 64 KiB` piece (`AmlLibusb.cpp:148-176`, `checksum.h:5-23`). `RUN_IN_ADDR` `0x05` ORs `KEEP_POWER_ON` into the
-jump address (`AmlLibusb.cpp:132-145`). `TPL_CMD` `0x30` sends a 64-byte text command whose `wValue`/`wIndex` live in
-the last four bytes of a 68-byte buffer, `TPL_STAT` `0x31` answers `success` or `failed:…`, and `BULK_CMD` `0x34`
-reads its reply from bulk IN while polling `Continue:34` (`AmlLibusb.cpp:199-243,299-319`, `UsbRomDrv.cpp:701-751`).
-`DOWNLOAD` `0x32` carries the 32-byte `CmdData_WriteMedia` packet: retry counter, chunk length, media sequence
-`16 * chunkIndex` at offset 8, the 32-bit word-sum checksum at offset 12, algorithm `0x00EF` and acknowledgement
-length `0x0200`, followed by the chunk and a `Continue:32`/`OK!!` poll (`UsbRomDrv.cpp:59-73,566-649`;
-`x96-revival/docs/PROTOCOL.md:190-203` writes offsets 8 and 12 the other way round, the implementations do not).
-The AMLC handshake (`0x50`/`0x60`) streams the DDR+U-Boot FIP through an 18-byte CBW, 64 KiB `0x60` chunks and a
-512-byte `AMLS` trailer (`AmlLibusb.cpp:679-790`).
+`2-x-x-x`; byte 4 of the answer marks a password-protected chip and byte 5 reports whether the password check
+passed. `WR_LARGE_MEM` `0x11` sends a 16-byte header (`addr`, `size`, per-piece 16-bit one's-complement
+checksum, sequence) and then streams `0x1000` bulk blocks, checksumming each `<= 64 KiB` piece.
+`RUN_IN_ADDR` `0x05` ORs `KEEP_POWER_ON` into the jump address. `TPL_CMD` `0x30` sends a 64-byte text command
+whose `wValue`/`wIndex` live in the last four bytes of a 68-byte buffer, `TPL_STAT` `0x31` answers `success` or
+`failed:…`, and `BULK_CMD` `0x34` reads its reply from bulk IN while polling `Continue:34`. `DOWNLOAD` `0x32`
+carries the 32-byte `CmdData_WriteMedia` packet: retry counter, chunk length, media sequence `16 * chunkIndex` at
+offset 8, the 32-bit word-sum checksum at offset 12, algorithm `0x00EF` and acknowledgement length `0x0200`,
+followed by the chunk and a `Continue:32`/`OK!!` poll. The AMLC handshake (`0x50`/`0x60`) streams the DDR+U-Boot
+FIP through an 18-byte CBW, 64 KiB `0x60` chunks and a 512-byte `AMLS` trailer.
 
-The measured stage matrix is enforced before every request. The SPL runs `aml_tiny_usbtool`: it answers identify,
+The stage matrix is enforced before every request. The SPL runs `aml_tiny_usbtool`: it answers identify,
 large-memory writes, jumps and the textual command, but wedges on raw reads, the media channel, the password
-request and AMLC, recovering only by a power cycle (`x96-revival/docs/GOTCHAS.md:62-81`). Those requests therefore
-fail closed, and the PTY-style guard lives in `AmlogicStagePolicy` so a wrong stage costs an exception rather than
-a dead device. `AmlogicFlasher` follows the stage: the boot ROM runs the AMLC handoff and then raises
-`AmlogicStageTransitionException` because the handoff re-enumerates the USB device; the SPL only allows a single
-boot-image memory load with an explicit load address; and a `v2_burning` u-boot runs `disk_initial`, one
+request and AMLC, recovering only by a power cycle. Those requests therefore fail closed, and the PTY-style guard
+lives in `AmlogicStagePolicy` so a wrong stage costs an exception rather than a dead device. `AmlogicFlasher`
+follows the stage: the boot ROM runs the AMLC handoff and then raises `AmlogicStageTransitionException` because
+the handoff re-enumerates the USB device; the SPL only allows a single boot-image memory load with an explicit
+load address; and a `v2_burning` u-boot runs `disk_initial`, one
 `download <media> <name> <type> <size>` per partition with the media channel behind it, `download get_status`, the
-`verify` records, `save_setting`, and finally `burn_complete` plus the stage exit (`update.cpp:482-562`,
-`x96-revival/docs/PROTOCOL.md:228-255`).
+`verify` records, `save_setting`, and finally `burn_complete` plus the stage exit.
 
 `AmlogicFlashPlan` classifies an ampack image by main type: `USB` entries are the boot and memory stages,
 `PARTITION` entries are storage partitions, `VERIFY` entries are 48-byte `sha1sum …` records that belong to one
 partition and are never written on their own, and the SD-card helper entries (`UBOOT`/`ini`/`dtb`/`conf`) are
 reported as ignored instead of being guessed at. A record flagged as a backup is a real target: it is written like
-any other partition over the range it reuses, so a partition and its backup each receive their `download` command
-(`format/amlogic/android_hardware_amlogic_tools_imagepacker/amlImage.cpp:1150-1171`,
-`format/amlogic/ampack/src/image.rs:786-795`). Payload reads are bounded by the entry range and the plan keeps no
-open handle (`reference/protocol/amlogic/README.md:177,192-199`); alignment accepts any non-zero multiple of four,
+any other partition over the range it reuses, so a partition and its backup each receive their `download` command.
+Payload reads are bounded by the entry range and the plan keeps no open handle; alignment accepts any non-zero
+multiple of four,
 and before a run touches the device the whole-image CRC-32 is verified through
 `AmlogicImageReader.VerifyAsync`, so a corrupted image is refused with no write at all. Sparse payloads are written
 as-is because the device command declares the `sparse` type. Writing storage is destructive: a plan must be armed
@@ -437,16 +423,14 @@ U-Boot record that reuses the DDR range), and otherwise the distinct DDR and U-B
 stage first; either way the blobs are told apart by their content (`@AML` inside the DDR blob, `AMLC` at the start
 of the U-Boot blob), never by a file name.
 
-No real Amlogic device has been exercised. The wire facts come from the reference sources cited above and the
-implementation is covered by scripted-transport tests; hardware behaviour, timing and the SPL one-shot
-large-memory limit remain unverified here.
+No real Amlogic device has been exercised. The implementation is covered by scripted-transport tests; hardware
+behaviour, timing and the SPL one-shot large-memory limit remain unverified here.
 
 ## GPT observation options
 
-`FirehoseProtocol.ReadGptWithPartitionEntryOverridesAsync` is the read-side counterpart of the reference
-downloader's `--gpt-part-entry-start-lba`, `--gpt-num-part-entries` and `--gpt-part-entry-size` switches
-(`edlclient/Library/firehose_client.py:483-485`, consumed at `edlclient/Library/gpt.py:360-362`). The LBA value
-replaces only the location that names the *primary* partition-entry array; every other primary header field still
+`FirehoseProtocol.ReadGptWithPartitionEntryOverridesAsync` reads the GPT with explicit primary partition-entry
+array overrides for start LBA, entry count and entry size. The LBA value replaces only the location that names the
+*primary* partition-entry array; every other primary header field still
 has to validate, and the array read there must still match the header-declared entry-array CRC and be
 byte-identical to the backup copy read from the backup header's own location. A number that points inside the
 reported capacity but at the wrong place therefore ends in `InvalidDataException`, while a number that cannot
@@ -455,24 +439,20 @@ exceeding the supported entry-array limit — is refused earlier with `ArgumentO
 offending override. Neither path can yield a partially trusted table. The entry count and entry size are
 array-wide dimensions, so they apply to both copies and the declared CRC keeps gating the result. The backup
 header is always parsed without an LBA override, and all three values are recorded on the returned snapshot so
-named partition operations revalidate the observation with the same dimensions. Upstream hands the same LBA to
-`get_backup_gpt` as well (`firehose.py:852-860`); this implementation deliberately keeps the backup anchored to
-its own header so the primary-vs-backup byte identity stays a real cross-check rather than a self-comparison.
-The read method itself issues no write
-command. A snapshot taken through an override is consumable by the flash page's name-based program, erase and
-readback paths, which matches the reference tool feeding one parsed GPT to both its read and write lists; the
-multi-LUN erase-all preview and the GPT repair path deliberately keep reading the header's own value, because a
-single operator-typed LBA cannot describe eight storage units.
+named partition operations revalidate the observation with the same dimensions. The backup anchor stays at the
+location its own header names, so the primary-vs-backup byte identity stays a real cross-check rather than a
+self-comparison. The read method itself issues no write command. A snapshot taken through an override is
+consumable by the flash page's name-based program, erase and readback paths; the multi-LUN erase-all preview and
+the GPT repair path deliberately keep reading the header's own value, because a single operator-typed LBA cannot
+describe eight storage units.
 
 ## Manifest wipe requests
 
 `Protocols/Edl/FlashBundle/WipeManifestParser.cs` accepts a `<wipe>` element in a rawprogram document and
-`FirehoseXmlBuilder.BuildWipe` sends it as a `<program>` of zeros over the requested range, which is what the
-Qualcomm loader tool means by `--wipefirst` (`fh_loader/fh_loader.cpp:2814`: "erasefirst and wipefirst are
-flags that affect the `<program>` tag by adding erase/wipe prior to programming"). The *element name* is this
-repository's own: no upstream tool parses a `<wipe>` tag, so a document written for another downloader will not
-carry one, and nothing here should be changed to make `<wipe>` look like upstream syntax. Because a wipe
-overwrites data with zeros and cannot be undone, `FlashBundleOptions.WipeConfirmation` must carry exactly the
+`FirehoseXmlBuilder.BuildWipe` sends it as a `<program>` of zeros over the requested range. The *element name*
+is this repository's own; other rawprogram consumers do not define a `<wipe>` tag, so documents written for them
+do not carry one. Because a wipe overwrites data with zeros and cannot be undone,
+`FlashBundleOptions.WipeConfirmation` must carry exactly the
 phrase `WIPE` (public on `WipeConfirmation.RequiredPhrase`, which the host reads) before any wipe byte is
 prepared, and a request spanning the whole reported storage additionally needs
 `FlashBundleOptions.AllowEntireStorageWipe`; both gates are refused with no command document built, so the
@@ -485,13 +465,10 @@ device sees nothing. `SkipWipe` drops the manifest's `<wipe>` entries before the
 `FirehoseConfiguration.NandPagesPerBlock` is the operator-supplied pages-per-block count. The `<program>`, `<read>`
 and `<erase>` frames take it through `FirehoseProtocol.NandPagesPerBlockHint`, and `<configure>` applies the same
 two conditions on its own inside `FirehoseXmlBuilder.BuildConfigure` — all four emit `PAGES_PER_BLOCK` only for a
-NAND storage type with a positive count. The reference client gates the same attribute on
-`MemoryName == "nand"` and a non-zero count (`edlclient/Library/firehose.py:468-470`) and appends it from
-`cmd_program` (`:496`), `cmd_program_buffer` (`:552`), `cmd_erase` (`:606`, `:621`), `cmd_read` (`:671`),
-`cmd_read_buffer` (`:732`) and the connect command (`:906-907`). A non-NAND storage type or a
-value of zero emits no attribute at all, so an eMMC or UFS target never sees a NAND-only field, and a value above
-the 32-bit range is written out verbatim instead of truncated. The attribute is a hint about the target's own
-geometry: it is never derived from a probe, and it authorizes no write.
+NAND storage type with a positive count. A non-NAND storage type or a value of zero emits no attribute at all, so
+an eMMC or UFS target never sees a NAND-only field, and a value above the 32-bit range is written out verbatim
+instead of truncated. The attribute is a hint about the target's own geometry: it is never derived from a probe,
+and it authorizes no write.
 
 ## Session ownership
 
@@ -575,9 +552,9 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 Real-input tests are opt-in through an environment variable each, and skip with that variable named in the
 reason when it is unset: `UOTAN_SELINUX_POLICY_SAMPLE`, `UOTAN_ELF_FIREHOSE_SAMPLE`,
 `UOTAN_SAMSUNG_DAT_MERGE_ORACLE`, `UOTAN_SAMSUNG_PAYLOAD_MERGE_ORACLE`, `UOTAN_HOS_UPDATE_APP_SAMPLE`,
-`UOTAN_MAGISKBOOT_ORACLE` (the upstream reference binary), `UOTAN_EROFS_CORPUS` and
-`UOTAN_SAHARA_MANIFEST_SAMPLE` (a vendor `qsahara_device_programmer.xml`) — the index and the oracle
-resolver live in `UotanStudio.Tests/TestInfrastructure/`. There is no environment switch that selects a live
+`UOTAN_MAGISKBOOT_ORACLE`, `UOTAN_EROFS_CORPUS` and
+`UOTAN_SAHARA_MANIFEST_SAMPLE` (a vendor `qsahara_device_programmer.xml`); the sample index and resolver live
+in `UotanStudio.Tests/TestInfrastructure/`. There is no environment switch that selects a live
 ADB or HDC target: a device test that finds no target skips, and hardware-side behaviour is therefore not part of
 the solution gate. Do not stop a server, claim its USB interface, deploy scrcpy, flash, install or reboot a
 connected device as part of routine validation.

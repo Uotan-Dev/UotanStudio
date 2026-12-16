@@ -540,7 +540,7 @@ public sealed partial class DeviceMonitorService
             .RunShellAsync(command).GetAwaiter().GetResult();
     }
 
-    /// <summary>Checks whether an official adb server is running and reachable.<para>检查官方 adb server 是否正在运行且可达。</para></summary>
+    /// <summary>Checks whether an adb server is running and reachable.<para>检查 adb server 是否正在运行且可达。</para></summary>
     /// <value><see langword="true"/> when an adb server responds.<para>有 adb server 应答时为 <see langword="true"/>。</para></value>
     public bool HasAdbServer => DebugBridgeRoute.UseAdbServer();
 

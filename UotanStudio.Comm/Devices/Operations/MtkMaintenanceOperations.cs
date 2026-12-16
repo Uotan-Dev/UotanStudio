@@ -2252,7 +2252,7 @@ public static class MtkMaintenanceOperations
     /// file; the table is read once for the whole batch, so no row re-reads the GPT. Each file is replaced only after
     /// its whole range arrived, and a failure stops the batch while leaving the images published before it in place.
     /// <para>基于一次分区表观测读取请求的分区，并把每份镜像发布到各自的文件；整批只读取一次分区表，因此没有任何一行
-    /// 会重读 GPT。每个文件仅在其整段字节到达后才被替换；失败会中止整批，并保留此前已发布的镜像。</para>
+    /// 会重读 GPT。每个文件仅在其整段字节到达后才被替换；失败会中止整批，并保留已发布的镜像。</para>
     /// </summary>
     /// <param name="session">A leased session whose storage geometry the named family discovered.
     /// <para>已由该命名家族发现存储几何信息的已租用会话。</para></param>

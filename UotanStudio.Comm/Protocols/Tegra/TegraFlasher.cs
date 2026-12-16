@@ -101,8 +101,8 @@ public sealed class TegraFlasher
     }
 
     /// <summary>
-    /// Runs the RCM handshake: the three version queries and the synchronisation the reference performs before it
-    /// downloads anything. <para>执行 RCM 握手：参考实现在下载任何内容之前所做的三次版本查询与同步。</para>
+    /// Runs the RCM handshake: the three version queries and the synchronisation performed before downloading
+    /// anything. <para>执行 RCM 握手：下载任何内容之前的三次版本查询与同步。</para>
     /// </summary>
     private async Task RunRcmHandshakeAsync(ICommTransport transport, TegraChip chip,
         IProgress<TegraFlashProgress>? progress, CancellationToken cancellationToken)

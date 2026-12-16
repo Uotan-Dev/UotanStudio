@@ -5,8 +5,8 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Consolidated device write node. One type key covers partition flashing and ADB/HDC file push, and the execution path
-/// delegates to the original node that owned the selected target.
-/// <para>收敛的设备写入节点。一个类型键覆盖分区刷写与 ADB/HDC 文件推送，执行路径委托给原本拥有所选目标的节点。</para>
+/// delegates to the inner node that owns the selected target.
+/// <para>收敛的设备写入节点。一个类型键覆盖分区刷写与 ADB/HDC 文件推送，执行路径委托给负责所选目标的内部节点。</para>
 /// </summary>
 /// <remarks>
 /// The node declares <c>MutatesDevice</c>, so a run still requires explicit confirmation; the partition target dispatches

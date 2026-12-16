@@ -4,7 +4,7 @@ namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
 /// Portable JSON package containing either a workflow template or a composite node graph.
-/// <para>可移植的 JSON 包，内容为工作流模板或复合节点图二者之一。</para>
+/// <para>可携带的 JSON 包，内容为工作流模板或复合节点图二者之一。</para>
 /// </summary>
 public sealed class VisualPluginPackage
 {
@@ -58,7 +58,7 @@ public sealed class VisualPluginPackage
     /// </value>
     public List<VisualPluginPortDefinition> Outputs { get; set; } = [];
 
-    /// <summary>Portable resources carried by the binary bundle, never embedded as JSON data. <para>由二进制 bundle 承载的可移植资源，绝不以 JSON 数据内嵌。</para></summary>
+    /// <summary>Portable resources carried by the binary bundle, never embedded as JSON data. <para>由二进制 bundle 承载的可携带资源，绝不以 JSON 数据内嵌。</para></summary>
     /// <value>
     /// Asset descriptors resolved from the enclosing <c>.uotanplugin</c> archive; a non-empty list makes plain JSON persistence invalid.
     /// <para>从同包 <c>.uotanplugin</c> 归档解析出的资源描述符；列表非空时纯 JSON 持久化无效。</para>
@@ -98,7 +98,7 @@ public sealed class VisualPluginPackage
 
 /// <summary>
 /// Portable package role.
-/// <para>可移植包的角色。</para>
+/// <para>可携带包的角色。</para>
 /// </summary>
 public enum VisualPluginKind
 {

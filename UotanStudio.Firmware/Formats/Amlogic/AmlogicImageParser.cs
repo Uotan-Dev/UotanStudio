@@ -10,10 +10,9 @@ using UotanStudio.Hash.Digests;
 namespace UotanStudio.Firmware.Formats.Amlogic;
 
 /// <summary>
-/// On-disk field offsets and size limits of the AMLogic ampack container, taken from Amlogic's own
-/// <c>image_packer</c> sources. Both header generations share one field order; only the item type-name
-/// width differs (32 bytes for v1, 256 bytes for v2).
-/// <para>AMLogic ampack 容器的落盘字段偏移与大小限制，取自 Amlogic 官方 <c>image_packer</c> 源码。
+/// On-disk field offsets and size limits of the AMLogic ampack container. Both header generations share one
+/// field order; only the item type-name width differs (32 bytes for v1, 256 bytes for v2).
+/// <para>AMLogic ampack 容器的落盘字段偏移与大小限制。
 /// 两代头部共用同一字段顺序，只有条目类型名宽度不同（v1 为 32 字节，v2 为 256 字节）。</para>
 /// </summary>
 internal static class AmlogicImageLayout
@@ -478,8 +477,8 @@ internal static class AmlogicImageParser
         }
     }
 
-    /// <summary>Computes the CRC-32 of bytes <c>[4, EOF)</c> with the reference register semantics.
-    /// <para>以参考实现的寄存器语义计算 <c>[4, EOF)</c> 字节的 CRC-32。</para></summary>
+    /// <summary>Computes the CRC-32 of bytes <c>[4, EOF)</c> with the container's register semantics.
+    /// <para>按该容器的寄存器语义计算 <c>[4, EOF)</c> 字节的 CRC-32。</para></summary>
     /// <param name="stream">Readable, seekable image stream.<para>可读、可定位的镜像流。</para></param>
     /// <param name="cancellationToken">Cancels the calculation.<para>取消计算。</para></param>
     /// <returns>The computed register value, without a final XOR.<para>计算出的寄存器值，无最终异或。</para></returns>

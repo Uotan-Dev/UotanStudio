@@ -1,17 +1,17 @@
 namespace UotanStudio.Firmware.Formats.Ruu;
 
 /// <summary>
-/// Per-device AES key material published by the HTC RUU reference implementation (0x60 bytes per device).
-/// <para>HTC RUU 参考实现公布的按设备 AES 密钥材料（每台设备 0x60 字节）。</para>
+/// Per-device AES key material for HTC RUU images (0x60 bytes per device).
+/// <para>HTC RUU 镜像的按设备 AES 密钥材料（每台设备 0x60 字节）。</para>
 /// </summary>
 internal static class RuuKeydata
 {
-    /// <summary>Byte count of the published table.
-    /// <para>已发布表的字节数。</para></summary>
+    /// <summary>Byte count of the table.
+    /// <para>表的字节数。</para></summary>
     internal const int Length = 5952;
 
-    /// <summary>Table bytes in upstream order.
-    /// <para>按上游顺序排列的表字节。</para></summary>
+    /// <summary>Table bytes in image order.
+    /// <para>按镜像顺序排列的表字节。</para></summary>
     internal static ReadOnlySpan<byte> Bytes =>
     [
         0x06, 0xD8, 0x31, 0x25, 0xFE, 0x48, 0x18, 0x10, 0x9D, 0x86, 0x51, 0xCF,

@@ -8,7 +8,7 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.FileSystem.Extraction;
 
-/// <summary>Maps image paths to portable host names without merging case aliases or treating Linux backslashes as separators. <para>把镜像路径映射为可移植的主机名，不合并大小写别名，也不把 Linux 中的反斜杠当作分隔符。</para></summary>
+/// <summary>Maps image paths to cross-platform host names without merging case aliases or treating Linux backslashes as separators. <para>把镜像路径映射为跨平台的主机名，不合并大小写别名，也不把 Linux 中的反斜杠当作分隔符。</para></summary>
 internal sealed class PortableExtractionPaths
 {
     private static readonly SearchValues<char> UnsafeNameChars = SearchValues.Create("\\:*?\"<>|");

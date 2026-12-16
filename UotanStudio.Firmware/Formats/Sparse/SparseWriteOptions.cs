@@ -48,9 +48,8 @@ public sealed record SparseWriteOptions
     /// <para>获取是否追加覆盖完整展开镜像的 CRC32 尾块。</para>
     /// </summary>
     /// <value>
-    /// <see langword="true"/> appends the chunk; the default <see langword="false"/> keeps byte output
-    /// identical to the historical writer. The reader tolerates both shapes.
-    /// <para>为 <see langword="true"/> 时追加该块；默认 <see langword="false"/> 使字节输出与历史写入器完全一致。读取器两种形态都能接受。</para>
+    /// <see langword="true"/> appends the chunk; <see langword="false"/> omits it. The reader tolerates both shapes.
+    /// <para>为 <see langword="true"/> 时追加该块；<see langword="false"/> 时省略该块。读取器两种形态都能接受。</para>
     /// </value>
     public bool EmitCrc { get; init; }
 

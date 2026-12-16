@@ -250,7 +250,7 @@ internal sealed class AmlogicFormatHandler : IFormatHandler, IRepackMetadataProv
     }
 
     /// <summary>Creates an AMLogic image from a directory, honoring the packing options recorded by a previous unpack.
-    /// <para>从目录创建 AMLogic 镜像，并沿用此前解包记录下来的打包选项。</para></summary>
+    /// <para>从目录创建 AMLogic 镜像，并沿用上次解包记录的打包选项。</para></summary>
     /// <param name="inputPath">Directory whose files become image items. <para>其内文件将成为镜像条目的目录。</para></param>
     /// <param name="outputPath">Image file to write; an existing file is replaced atomically. <para>要写出的镜像文件；已有文件会被原子替换。</para></param>
     /// <param name="cancellationToken">Cancellation token forwarded to the options overload. <para>传递给带选项重载的取消令牌。</para></param>

@@ -1,5 +1,4 @@
 using UotanStudio.Comm.Devices.Operations;
-using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Comm.Protocols.Unisoc;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -291,11 +290,11 @@ public partial class DeviceViewModel
     /// <summary>
     /// Retrieves extended ADB device info (getprop / system-level / battery / memory / storage) and the root
     /// probe, both on a worker thread so the UI thread never waits for an endpoint open.
-    /// The official adb server enumerates both USB and network devices, so regardless of transport
+    /// An adb server enumerates both USB and network devices, so regardless of transport
     /// the shell runs via Comm's adb server service first; only when the server
     /// connection is refused does the shared session route resolve direct USB.
     /// <para>在工作线程上拉取 ADB 设备扩展信息（getprop / 系统级 / 电池 / 内存 / 存储）与 root 探测，使界面线程
-    /// 绝不等待端点打开。官方 adb server 会枚举 USB 与网络设备，因此无论传输类型都优先经 Comm 的 adb server
+    /// 绝不等待端点打开。adb server 会枚举 USB 与网络设备，因此无论传输类型都优先经 Comm 的 adb server
     /// 服务执行 shell；仅在 server 连接被拒绝时使用共享会话入口解析 USB 直连。</para>
     /// </summary>
     /// <remarks>
@@ -370,11 +369,11 @@ public partial class DeviceViewModel
     }
 
     /// <summary>
-    /// Queries device properties via Comm's adb server service against the official adb server
+    /// Queries device properties via Comm's adb server service against the local adb server
     /// (127.0.0.1:5037), matching the device by serial; returns null only when the server connection is refused.
     /// Stable properties cached from an earlier pass replace the <c>getprop</c> query and the static bundle
     /// sections, so a repeat pass only runs the live queries.
-    /// <para>经 Comm 的 adb server 服务通过官方 adb server（127.0.0.1:5037）按序列号匹配设备并拉取属性；
+    /// <para>经 Comm 的 adb server 服务通过本机 adb server（127.0.0.1:5037）按序列号匹配设备并拉取属性；
     /// 仅 server 连接被拒绝时返回 null；缺失目标必须报错。较早一次拉取缓存下来的稳定属性会替代
     /// <c>getprop</c> 查询与静态批量段，使重复拉取只执行实时查询。</para>
     /// </summary>

@@ -350,7 +350,7 @@ internal static class LinuxSysfsTopology
     /// how a portable temp-directory fixture expresses driver binding.
     /// <para>读取目录的已绑定模块名。sysfs 的 <c>driver</c> 是指向模块目录的符号链接，目标基名即模块
     /// （例如 <c>usb</c>、<c>hub</c>、<c>uas</c>、<c>cdc_acm</c>），因此优先解析目标；同时容忍“普通文件里写着
-    /// 模块名”的形式，因为可移植的临时目录夹具只能用普通文件表达驱动绑定。</para>
+    /// 模块名”的形式，因为跨平台的临时目录夹具只能用普通文件表达驱动绑定。</para>
     /// </summary>
     /// <param name="directory">
     /// The sysfs directory holding the <c>driver</c> entry. <para>含有 <c>driver</c> 条目的 sysfs 目录。</para>

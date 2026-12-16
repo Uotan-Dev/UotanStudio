@@ -5,7 +5,7 @@
 ## 边界
 
 - 本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics`，不得引用 `UotanStudio.Firmware` 或任何上层项目；反向引用会形成程序集环。该方向由 `UotanStudio.Tests/Architecture/ProjectReferenceDirectionGuardTests.cs` 校验。
-- 根层只放工厂门面：`CompressionService` 与 `CompressionMethods`。不要在根层新增实现、容器或工具类；`Zip/`、`Packs/`、`Methods/`、`Internal/` 这类目录不得再直接出现在根层。
+- 根层只放工厂门面：`CompressionService` 与 `CompressionMethods`。不要在根层新增实现、容器或工具类；`Zip/`、`Packs/`、`Methods/`、`Internal/` 这类目录不得直接出现在根层。
 - 每个源文件的命名空间必须由目录推导，`Properties/` 除外：
   - `Models/Definitions/` → `UotanStudio.Compress.Models.Definitions`
   - `Models/Abstractions/` → `UotanStudio.Compress.Models.Abstractions`
@@ -15,8 +15,8 @@
   - `Shared/<Area>/` → `UotanStudio.Compress.Shared.<Area>`
   不要移动目录后留下旧命名空间。
 - 本库只拥有通用算法选择、压缩参数、流与文件编排、容器编解码；归档成员、文件系统簇、OTA、启动镜像、厂商容器语义留在 `UotanStudio.Firmware`，不要在这里复制。
-- 通用压缩只在 `UotanStudio.Compress` 内实现：其他生产工程不得直接 `new GZipStream`、`DeflateStream`、`ZLibStream` 或 `BrotliStream`，必须经本库门面。保留的 BCL 例外与理由集中登记在本文件与 `README.md` 的例外一节——原登记处 `CompressionImplementationBoundaryTests.cs` 在仓库中已不存在，当前没有针对该边界允许列表的守卫测试，新增例外只能靠评审与文档同步。第三方编解码库（`LZ4.Managed`、`SharpCompress`、`Lzma.Net`）是本库的实现细节，生产工程不得直连其类型；固件格式域直接使用第三方编码器的路径与理由登记在 `README.md` 的例外一节。`SharpCompress` 目前唯一的存留理由是 IMGDIFF2 应用端要逐字节复现补丁记录的 DEFLATE 输出（`UotanStudio.Firmware/Formats/Diff/ImageDeltaPatch.cs`，实测内置 `DeflateStream` 在记录夹具上产出 160 字节而补丁记录 87/86 字节）；除此之外的归档浏览已改由 `RecursiveAI.OneArchive` 承担。
-- ZIP 容器的构造与打开统一经 `Formats/Zip/ZipContainer`；其他生产工程不得直接 `new ZipArchive` 或调用 `ZipFile.Open*`，条目路径规范化与可选上限由该门面提供；该边界目前没有守卫测试（`ContainerBoundaryGuardTests` 在仓库中不存在），`UotanStudio.Tests/Compress/ZipContainerTests.cs` 只覆盖门面自身行为。
+- 通用压缩只在 `UotanStudio.Compress` 内实现：其他生产工程不得直接 `new GZipStream`、`DeflateStream`、`ZLibStream` 或 `BrotliStream`，必须经本库门面。保留的 BCL 例外与理由集中登记在本文件与 `README.md` 的例外一节；该边界允许列表当前没有守卫测试，新增例外需经评审并同步文档。第三方编解码库（`LZ4.Managed`、`SharpCompress`、`Lzma.Net`）是本库的实现细节，生产工程不得直连其类型；固件格式域直接使用第三方编码器的路径与理由登记在 `README.md` 的例外一节。`SharpCompress` 仅用于 IMGDIFF2 应用端逐字节复现补丁记录的 DEFLATE 输出（`UotanStudio.Firmware/Formats/Diff/ImageDeltaPatch.cs`：内置 `DeflateStream` 在记录夹具上产出 160 字节，补丁记录为 87/86 字节）；归档浏览由 `RecursiveAI.OneArchive` 承担。
+- ZIP 容器的构造与打开统一经 `Formats/Zip/ZipContainer`；其他生产工程不得直接 `new ZipArchive` 或调用 `ZipFile.Open*`，条目路径规范化与可选上限由该门面提供；该边界当前没有守卫测试，`UotanStudio.Tests/Compress/ZipContainerTests.cs` 只覆盖门面自身行为。
 
 ## 分层
 

@@ -8,8 +8,8 @@ namespace UotanStudio.Firmware.Formats.Apk.Signing;
 
 /// <summary>
 /// Computes the two-level chunked content digests protecting the ZIP entries, central directory
-/// and EOCD sections of an APK (official v2/v3 digest algorithm).
-/// <para>按官方 v2/v3 摘要算法计算保护 ZIP 条目、中央目录与 EOCD 的两级分块内容摘要。</para>
+/// and EOCD sections of an APK (APK v2/v3 digest algorithm).
+/// <para>按 APK v2/v3 摘要算法计算保护 ZIP 条目、中央目录与 EOCD 的两级分块内容摘要。</para>
 /// </summary>
 internal static class ApkContentDigest
 {

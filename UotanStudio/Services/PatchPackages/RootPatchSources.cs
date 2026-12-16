@@ -9,21 +9,21 @@ namespace UotanStudio.Services.PatchPackages;
 /// directly onto this enum. <para>声明顺序与窗口呈现的列表顺序一致，因此下拉框索引可直接映射到本枚举。</para></remarks>
 public enum RootPatchPackageSource
 {
-    /// <summary>Official Magisk release.<para>官方 Magisk 发布版。</para></summary>
+    /// <summary>Magisk release.<para>Magisk 发布版。</para></summary>
     Magisk,
-    /// <summary>Magisk Alpha fork maintained by its own upstream.<para>由各自上游维护的 Magisk Alpha 分支。</para></summary>
+    /// <summary>Magisk Alpha fork maintained by its own project.<para>由各自项目维护的 Magisk Alpha 分支。</para></summary>
     MagiskAlpha,
-    /// <summary>Official KernelSU release.<para>官方 KernelSU 发布版。</para></summary>
+    /// <summary>KernelSU release.<para>KernelSU 发布版。</para></summary>
     KernelSu,
     /// <summary>SukiSU release, patched through the KernelSU path.<para>SukiSU 发布版，按 KernelSU 路径修补。</para></summary>
     SukiSu,
-    /// <summary>Official APatch release.<para>官方 APatch 发布版。</para></summary>
+    /// <summary>APatch release.<para>APatch 发布版。</para></summary>
     APatch,
 }
 
 /// <summary>
-/// Maps <see cref="RootPatchPackageSource"/> onto the upstream vendor key, storage folder and expected package family.
-/// <para>把 <see cref="RootPatchPackageSource"/> 映射到上游供应方键、存储文件夹与期望的包类型族。</para>
+/// Maps <see cref="RootPatchPackageSource"/> onto the source key, storage folder and expected package family.
+/// <para>把 <see cref="RootPatchPackageSource"/> 映射到来源供应方键、存储文件夹与期望的包类型族。</para>
 /// </summary>
 public static class RootPatchSources
 {
@@ -51,8 +51,8 @@ public static class RootPatchSources
 
     extension(RootPatchPackageSource source)
     {
-        /// <summary>Returns the upstream catalog key of a source.
-        /// <para>返回来源对应的上游清单键。</para></summary>
+        /// <summary>Returns the catalog key of a source.
+        /// <para>返回来源对应的清单键。</para></summary>
         /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
         /// <returns>The key from <see cref="RootPatchCatalog"/>, which is also the storage folder name.
         /// <para><see cref="RootPatchCatalog"/> 中的键，同时作为存储文件夹名。</para></returns>
@@ -71,8 +71,8 @@ public static class RootPatchSources
         /// <summary>Returns the folder name that holds this source's downloaded packages.
         /// <para>返回存放该来源已下载补丁包的文件夹名。</para></summary>
         /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
-        /// <returns>The lower-case upstream key, which is a stable on-disk name.
-        /// <para>小写的上游键，即稳定的磁盘目录名。</para></returns>
+        /// <returns>The lower-case source key, which is a stable on-disk name.
+        /// <para>小写的来源键，即稳定的磁盘目录名。</para></returns>
         public string CommandFolderName() => source.Key();
 
         /// <summary>Returns the human-readable project name with canonical casing.

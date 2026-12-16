@@ -9,12 +9,11 @@ namespace UotanStudio.Comm.Transports.Udp;
 /// <summary>
 /// Discovers ADB devices on the local network via mDNS, implemented on the NuGet
 /// package <c>Makaretu.Dns.Multicast</c> (pure managed .NET multicast DNS) — no
-/// external adb binary, no adb server, no proxy. This mirrors the official
-/// `adb mdns services` behavior, covering the Android 11+ TLS pairing/connect
-/// services and the legacy adb service.
+/// external adb binary, no adb server, no proxy. It covers the Android 11+ TLS
+/// pairing/connect services and the legacy adb service.
 /// <para>通过 mDNS 在本地网络发现 ADB 设备：基于 NuGet 包
 /// <c>Makaretu.Dns.Multicast</c>（纯托管 .NET 组播 DNS）实现，不依赖外部 adb
-/// 二进制、adb server 或代理，对应官方 `adb mdns services` 的行为，覆盖
+/// 二进制、adb server 或代理，覆盖
 /// Android 11+ 的 TLS 配对/连接服务与较早的 adb 服务。</para>
 /// </summary>
 /// <remarks>

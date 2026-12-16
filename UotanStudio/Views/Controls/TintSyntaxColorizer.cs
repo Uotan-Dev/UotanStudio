@@ -184,7 +184,7 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
     /// <summary>
     /// Installs the grammar for a language id, dropping any previous grammar and tokenization. Returns
     /// <c>false</c> when the id has no bundled grammar, in which case highlighting is turned off.
-    /// <para>为语言标识安装语法，并丢弃此前的语法与分词结果。该标识没有内置语法时返回 <c>false</c>，
+    /// <para>为语言标识安装语法，并丢弃已有的语法与分词结果。该标识没有内置语法时返回 <c>false</c>，
     /// 此时关闭高亮。</para>
     /// </summary>
     /// <param name="languageId">The language id from <see cref="UiAbstractions.SyntaxLanguageRegistry"/>.

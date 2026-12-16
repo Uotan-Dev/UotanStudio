@@ -4,7 +4,6 @@
 # mmdf:  file(1) magic for MMDF mail files
 # Update:	Joerg Jenderek Feb 2024
 # URL:		https://en.wikipedia.org/wiki/MMDF
-# Reference:	https://docs.oracle.com/cd/E88353_01/html/E37852/mmdf-5.html
 # Note:		Multi-channel Memorandum Distribution Facility (MMDF) mailbox format is a legacy variant of mbox format
 #		(handled by ./mail.news); each message is surrounded by lines containing 4 control-A
 #

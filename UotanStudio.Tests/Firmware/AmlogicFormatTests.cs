@@ -13,11 +13,11 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Covers the AMLogic ampack byte conventions against the official packer layout: the real Khadas VIM3
-/// v2 header/item table, both header generations produced by this writer, VERIFY placement, CRC range,
-/// metadata facts, safe unpacking, repack metadata and the public reader.
-/// <para>以官方打包器布局核对 AMLogic ampack 字节约定：真实 Khadas VIM3 v2 头部/条目表、本写入器生成的
-/// 两代头部、VERIFY 位置、CRC 覆盖范围、元数据事实、安全解包、重打包元数据与公共读取器。</para>
+/// Covers the AMLogic ampack byte conventions: the real Khadas VIM3 v2 header/item table, both header generations
+/// produced by this writer, VERIFY placement, CRC range, metadata facts, safe unpacking, repack metadata and the
+/// public reader.
+/// <para>覆盖 AMLogic ampack 字节约定：真实 Khadas VIM3 v2 头部/条目表、本写入器生成的两代头部、VERIFY 位置、
+/// CRC 覆盖范围、元数据事实、安全解包、重打包元数据与公共读取器。</para>
 /// </summary>
 [Collection("Workspace state")]
 public sealed class AmlogicFormatTests : IDisposable

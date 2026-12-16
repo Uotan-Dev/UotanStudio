@@ -9,10 +9,10 @@ namespace UotanStudio.Tests.Devices;
 
 /// <summary>
 /// Pins Comm's loan accounting: every borrow of a settled device is registered on its own and returned on its own, even
-/// though all borrows of one device share the same lease instance. A lease-keyed single slot used to let a later borrow
-/// overwrite an earlier one, leaving claims that never came back and making a release wait out its whole drain budget.
+/// though all borrows of one device share the same lease instance. Each borrow therefore holds its own claim, and a
+/// release drains only claims that are still outstanding.
 /// <para>钉住 Comm 的借书记账：已稳定设备的每次借用各自登记、各自归还，即使同一设备的所有借用共享同一个租约实例。
-/// 此前“每租约一个槽位”会让后一次借用覆盖前一次，留下永不归还的认领，使释放白等满整个排空预算。</para>
+/// 每次借用因此各自持有认领，释放只排空仍未归还的认领。</para>
 /// </summary>
 public sealed class LoanAccountingTests
 {

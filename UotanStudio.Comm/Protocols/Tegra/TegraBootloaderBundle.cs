@@ -4,18 +4,18 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 
 /// <summary>
 /// The miniloader and boot configuration table a Tegra run needs for one chip generation, resolved from a directory
-/// that carries upstream- or vendor-named files.
-/// <para>一次 Tegra 运行针对某个芯片代际所需的 miniloader 与引导配置表，从存放上游或厂商命名文件的目录中解析。</para>
+/// that carries generation- or vendor-named files.
+/// <para>一次 Tegra 运行针对某个芯片代际所需的 miniloader 与引导配置表，从存放按代际或厂商命名文件的目录中解析。</para>
 /// </summary>
 /// <remarks>
-/// The upstream project names its embedded miniloaders after the generation — <c>tegra20-miniloader.h</c>,
-/// <c>tegra30-miniloader.h</c>, <c>tegra114-miniloader.h</c> and <c>tegra124-miniloader.h</c> — and ships the
-/// matching BCTs as <c>tegra&lt;generation&gt;-*.bct</c>. This type resolves the same names case-insensitively, accepts
+/// The embedded miniloaders are named after the generation — <c>tegra20-miniloader.h</c>,
+/// <c>tegra30-miniloader.h</c>, <c>tegra114-miniloader.h</c> and <c>tegra124-miniloader.h</c> — and the
+/// matching BCTs are named <c>tegra&lt;generation&gt;-*.bct</c>. This type resolves the same names case-insensitively, accepts
 /// the plain binary forms the headers are generated from, and never guesses across generations: a directory that
 /// carries only Tegra 4 files does not satisfy a Tegra K1 request.
-/// <para>上游项目按代际为其内嵌 miniloader 命名——<c>tegra20-miniloader.h</c>、<c>tegra30-miniloader.h</c>、
-/// <c>tegra114-miniloader.h</c> 与 <c>tegra124-miniloader.h</c>——并把对应的 BCT 作为 <c>tegra&lt;代际&gt;-*.bct</c>
-/// 发布。本类型以大小写不敏感的方式解析同样的名称，接受由这些头文件生成的原始二进制形式，并且绝不跨代际猜测：
+/// <para>内嵌 miniloader 按代际命名——<c>tegra20-miniloader.h</c>、<c>tegra30-miniloader.h</c>、
+/// <c>tegra114-miniloader.h</c> 与 <c>tegra124-miniloader.h</c>——对应的 BCT 命名为 <c>tegra&lt;代际&gt;-*.bct</c>。
+/// 本类型以大小写不敏感的方式解析同样的名称，接受由这些头文件生成的原始二进制形式，并且绝不跨代际猜测：
 /// 只带 Tegra 4 文件的目录无法满足 Tegra K1 的请求。</para>
 /// </remarks>
 public sealed class TegraBootloaderBundle
@@ -40,9 +40,9 @@ public sealed class TegraBootloaderBundle
     public string BctPath { get; }
 
     /// <summary>
-    /// Gets the token the reference names a generation with, which is also the middle segment of every file this type
+    /// Gets the token that names a generation, which is also the middle segment of every file this type
     /// resolves: <c>tegra20</c>, <c>tegra30</c>, <c>tegra114</c> or <c>tegra124</c>.
-    /// <para>获取参考实现用于命名代际的标记，它也是本类型解析的每个文件的中间片段：<c>tegra20</c>、<c>tegra30</c>、
+    /// <para>获取用于命名代际的标记，它也是本类型解析的每个文件的中间片段：<c>tegra20</c>、<c>tegra30</c>、
     /// <c>tegra114</c> 或 <c>tegra124</c>。</para>
     /// </summary>
     /// <param name="chip">The chip generation. <para>芯片代际。</para></param>

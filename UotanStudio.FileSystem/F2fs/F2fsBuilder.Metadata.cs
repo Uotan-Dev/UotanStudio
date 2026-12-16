@@ -550,9 +550,9 @@ public sealed partial class F2fsBuilder
     /// Second-pass data write for a compressed file: copies the cluster payloads staged during the
     /// parallel planning pass and re-streams the source only to serve clusters stored uncompressed,
     /// so no cluster is ever compressed twice. The staged bytes are exactly the planned payloads, so
-    /// the previous re-compression length check against the source is unnecessary by construction.
+    /// no separate re-compression length check against the source is needed.
     /// <para>压缩文件的第二遍数据写出：复制并行规划阶段暂存的簇负载，仅为按原样存储的簇重读源文件，
-    /// 因此任何簇都不会被压缩两次。暂存字节即规划时的负载，原来源重压缩长度校验在构造上已不再需要。</para>
+    /// 因此任何簇都不会被压缩两次。暂存字节即规划时的负载，因此不需要额外的来源重压缩长度校验。</para>
     /// </summary>
     private static void WriteCompressedFileDataBlocks(
         Stream output,

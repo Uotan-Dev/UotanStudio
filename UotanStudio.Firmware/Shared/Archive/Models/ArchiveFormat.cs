@@ -11,7 +11,7 @@ public enum ArchiveFormat
 
     /// <summary>
     /// Portable binary CPIO with the 0x71C7 magic and a 26-byte header of 16-bit fields, accepted in
-    /// either byte order. <para>可移植二进制 CPIO：0x71C7 魔数、26 字节头部、16 位字段，两种字节序均可接受。</para>
+    /// either byte order. <para>通用二进制 CPIO：0x71C7 魔数、26 字节头部、16 位字段，两种字节序均可接受。</para>
     /// </summary>
     Binary,
 

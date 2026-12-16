@@ -12,16 +12,15 @@ namespace UotanStudio.Compress.Processor.Xz;
 /// </summary>
 /// <remarks>
 /// The container framing comes from the XZ container implementation: the stream header, the block header, the dictionary property
-/// encoding, the block check, the index and the footer come from the container implementation, so a stream this type
-/// writes is accepted by the reference xz tool and a stream that tool writes is accepted back. Decoding is intentionally
+/// encoding, the block check, the index and the footer come from the container implementation. Decoding is intentionally
 /// stricter than a plain read-until-end loop: a container followed by unrelated bytes is rejected instead of being
 /// silently accepted, because a reader that stops exactly at the declared container boundary (a squashfs xz block) is the
 /// shape the format-domain callers pass in. This type remains the only source of the <c>.xz</c> container in the
 /// repository.
-/// The whole repository now takes its LZMA from one package, Lzma.Net, on two different container forms: this type drives
+/// The repository takes its LZMA from one package, Lzma.Net, on two different container forms: this type drives
 /// the public <c>LzmaNet.Xz*</c> container, while <see cref="UotanStudio.Compress.Processor.Lzma.LzmaCompressor"/> drives
 /// the plain LZMA1 stream and assembles the <c>.lzma</c> LZMA-alone frame itself, because Lzma.Net keeps
-/// <c>LzmaNet.Lzma.*</c> internal and exposes only the MicroLZMA frame form and the legacy <c>LzmaAlone*</c> streams
+/// <c>LzmaNet.Lzma.*</c> internal and exposes only the MicroLZMA frame form and the <c>LzmaAlone*</c> streams
 /// publicly.
 /// Sharing a package does not make the two interchangeable. An <c>.xz</c> container carries a stream header, block
 /// headers, padding, an index and a footer, plus a CRC-32 or CRC-64 check over the uncompressed data and LZMA2 chunk
@@ -32,13 +31,12 @@ namespace UotanStudio.Compress.Processor.Xz;
 /// entry points therefore split by product: this one produces and reads the <c>.xz</c> container, and
 /// <see cref="UotanStudio.Compress.Processor.Lzma.LzmaCompressor"/> produces and reads the <c>.lzma</c> LZMA-alone frame.
 /// Neither can replace the other.
-/// <para>容器框架由 XZ 容器实现提供：流头、块头、字典属性编码、块校验、索引与尾部都来自容器实现，因此本类型写出的流能被
-/// 参考 xz 工具接受，该工具写出的流也能被读回。解码比「读到末尾为止」的朴素循环更严格：容器之后跟有无关字节会按损坏拒绝，
+/// <para>容器框架由 XZ 容器实现提供：流头、块头、字典属性编码、块校验、索引与尾部都来自容器实现。解码比「读到末尾为止」的朴素循环更严格：容器之后跟有无关字节会按损坏拒绝，
 /// 而不是静默接受，因为恰好停在容器声明边界（squashfs 的 xz 块）结束的读取器正是格式域调用方传入的形态。本类型仍是仓库内
 /// <c>.xz</c> 容器的唯一来源。</para>
-/// <para>全仓 LZMA 现已统一到同一个包 Lzma.Net，但落在两种不同的容器形态上：本类型驱动公开的 <c>LzmaNet.Xz*</c> 容器，
+/// <para>全仓 LZMA 由同一个包 Lzma.Net 提供，但落在两种不同的容器形态上：本类型驱动公开的 <c>LzmaNet.Xz*</c> 容器，
 /// 而 <see cref="UotanStudio.Compress.Processor.Lzma.LzmaCompressor"/> 驱动普通 LZMA1 流并自行拼装 <c>.lzma</c> LZMA-alone
-/// 帧，因为 Lzma.Net 把 <c>LzmaNet.Lzma.*</c> 保持为 internal，只公开 MicroLZMA 帧形态与 legacy <c>LzmaAlone*</c> 流。</para>
+/// 帧，因为 Lzma.Net 把 <c>LzmaNet.Lzma.*</c> 保持为 internal，只公开 MicroLZMA 帧形态与 <c>LzmaAlone*</c> 流。</para>
 /// <para>同一个包并不代表两者可以互换。<c>.xz</c> 容器带流头、块头、填充、索引与尾部，并对未压缩数据计算 CRC-32 或
 /// CRC-64 校验，外加 LZMA2 分块框架；本库其余部分使用的 MicroLZMA 形态则是前面带一个取反属性字节的区间编码流：没有块结构、
 /// 没有索引、没有尾部，也没有容器校验。要在这种形态上重建容器，就得在这里自己写 v1.0 流头与块头、LZMA2 属性编码、块校验、

@@ -5,10 +5,10 @@ using Xunit;
 namespace UotanStudio.Tests.Devices;
 
 /// <summary>
-/// Covers the device identity the official adb chain uses after pairing: the instance name adbd registers
+/// Covers the device identity the adb chain uses after pairing: the instance name adbd registers
 /// (`persist.adb.wifi.guid`) identifies the secure connect service, and an instance carrying it is matched without an
 /// address match while it outranks instances only identified by address.
-/// <para>覆盖官方 adb 链路在配对后使用的设备身份：adbd 注册的实例名（`persist.adb.wifi.guid`）标识安全连接服务，
+/// <para>覆盖 adb 链路在配对后使用的设备身份：adbd 注册的实例名（`persist.adb.wifi.guid`）标识安全连接服务，
 /// 携带它的实例无需地址匹配即命中，且优先于只能靠地址识别的实例。</para>
 /// </summary>
 public sealed class AdbConnectIdentityTests

@@ -21,7 +21,7 @@
 | `GitHub/GitHubReleaseClient.cs` | Release 元数据读取、版本归一化与纯 JSON 解析 |
 | `GitHub/GitHubRelease.cs` | 公共 Release/Asset 记录与源生成 JSON 上下文 |
 | `Components/Scrcpy/` | scrcpy 服务端的 Release 记录及其资产投影 |
-| `Components/Root/` | Magisk/Alpha/KernelSU/SukiSU/APatch 官方仓库清单、Release 列表读取与补丁包资产投影 |
+| `Components/Root/` | Magisk/Alpha/KernelSU/SukiSU/APatch 发布仓库清单、Release 列表读取与补丁包资产投影 |
 | `Agc/AgcClient.cs` | AGC 签名材料 REST 客户端：团队/设备/调试证书/Profile 与签名 URL 交换，容忍解析与 SSRF 护栏 |
 | `Agc/AgcModels.cs` | AGC 调用上下文、信封与实体记录 |
 | `Agc/AgcJsonContext.cs` | AGC 请求负载的源生成 JSON 上下文 |

@@ -86,24 +86,24 @@ public sealed class VendorFormatBoundaryTests : IDisposable
     }
 
     [Fact]
-    public async Task Amlogic_UpstreamV1Fixture_VerifiesAndExtracts()
+    public async Task Amlogic_V1Fixture_VerifiesAndExtracts()
     {
         const string fixture =
             "+vwz3wEAAABWGbUngAEAAAAAAAAEAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAQAAAAAAAA4AAAAAAAAAVVNCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABERFIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAFABAAAAAAAAMAAAAAAAAABWRVJJRlkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEREUgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABsZWdhY3ktdmVjdG9yCgAAc2hhMXN1bSBjMzJhOGI3ODcxY2EwMWE5MzY1OGUyZTRjOWI1Yzk1ODEzYWRlNDk3";
-        var image = Path.Combine(_root, "upstream-v1.img");
+        var image = Path.Combine(_root, "vendor-v1.img");
         var fixtureBytes = Convert.FromBase64String(fixture);
         await File.WriteAllBytesAsync(image, fixtureBytes, TestContext.Current.CancellationToken);
         var handler = new AmlogicFormatHandler();
 
         var verified = await handler.VerifyAsync(image, TestContext.Current.CancellationToken);
-        var output = Path.Combine(_root, "upstream-out");
+        var output = Path.Combine(_root, "vendor-out");
         var unpacked = await handler.UnpackAsync(image, output, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(verified.Success, verified.Summary);
         Assert.True(unpacked.Success, unpacked.Summary);
         Assert.Equal("legacy-vector\n", await File.ReadAllTextAsync(Path.Combine(output, "DDR.USB"), TestContext.Current.CancellationToken));
 
-        var source = Path.Combine(_root, "upstream-source");
+        var source = Path.Combine(_root, "vendor-source");
         Directory.CreateDirectory(source);
         await File.WriteAllBytesAsync(Path.Combine(source, "DDR.USB"), "legacy-vector\n"u8.ToArray(), TestContext.Current.CancellationToken);
         var managedImage = Path.Combine(_root, "managed-v1.img");

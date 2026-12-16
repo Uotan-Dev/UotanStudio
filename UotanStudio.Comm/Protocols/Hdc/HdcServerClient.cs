@@ -29,9 +29,9 @@ public sealed class HdcServerClient(string host = "127.0.0.1", int? port = null)
     /// <summary>Server port.<para>服务端端口。</para></summary>
     /// <value>Effective TCP port, either the constructor value or <see cref="DefaultServerPort"/>.<para>生效的 TCP 端口，取自构造参数或 <see cref="DefaultServerPort"/>。</para></value>
     public int ServerPort { get; } = port ?? DefaultServerPort;
-    /// <summary>Upstream OHOS_HDC_SERVER_PORT override, otherwise 8710; the single definition
+    /// <summary>OHOS_HDC_SERVER_PORT override, otherwise 8710; the single definition
     /// lives in <c>Routing.DebugBridgeEndpoints</c>.
-    /// <para>遵循上游 OHOS_HDC_SERVER_PORT 环境变量，否则使用 8710；唯一定义在
+    /// <para>遵循 OHOS_HDC_SERVER_PORT 环境变量，否则使用 8710；唯一定义在
     /// <c>Routing.DebugBridgeEndpoints</c>。</para></summary>
     /// <value>The default host-channel port used when no explicit port is supplied.<para>未显式提供端口时使用的默认宿主通道端口。</para></value>
     public static int DefaultServerPort => DebugBridgeEndpoints.HdcServerPort;
@@ -94,7 +94,7 @@ public sealed class HdcServerClient(string host = "127.0.0.1", int? port = null)
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(connectKey);
         if (connectKey.Contains('\0') || Encoding.UTF8.GetByteCount(connectKey) >= 32)
-            throw new ArgumentException("HDC connect key must fit the upstream 32-byte NUL-terminated field.", nameof(connectKey));
+            throw new ArgumentException("HDC connect key must fit the 32-byte NUL-terminated field.", nameof(connectKey));
         var client = new TcpClient { NoDelay = true };
         try
         {

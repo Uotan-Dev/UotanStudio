@@ -80,10 +80,9 @@ public sealed class SunxiFlashFacade : IDisposable
     }
 
     /// <summary>Uploads the FES first-stage loader and U-Boot service over FEL, then waits for the
-    /// re-enumerated endpoint to answer the FES handshake. Ports the GUI's reconnect loop into this
-    /// headless facade.
-    /// <para>经 FEL 上传 FES 一级加载器与 U-Boot 服务，然后等待重新枚举的端点应答 FES 握手。把 GUI 的重连循环
-    /// 移植到这个无界面门面中。</para></summary>
+    /// re-enumerated endpoint to answer the FES handshake. Owns the reconnect loop for this headless facade.
+    /// <para>经 FEL 上传 FES 一级加载器与 U-Boot 服务，然后等待重新枚举的端点应答 FES 握手。重连循环由这个无界面
+    /// 门面自行持有。</para></summary>
     public async Task<SunxiFesSession> BootFesAsync(ReadOnlyMemory<byte> fes1Image, SunxiServiceImages images,
         CancellationToken cancellationToken = default)
     {

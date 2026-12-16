@@ -1120,8 +1120,8 @@ public sealed class FlashService : IFlashService
         };
 
     /// <summary>
-    /// Turns a refusal Comm reported into the localized exception the page has always shown for that failure.
-    /// <para>把 Comm 上报的拒绝转成页面此前一直展示的本地化异常。</para>
+    /// Turns a refusal Comm reported into the localized exception shown for that failure.
+    /// <para>把 Comm 上报的拒绝转成页面一直展示的本地化异常。</para>
     /// </summary>
     /// <param name="failure">The refusal Comm reported. <para>Comm 上报的拒绝。</para></param>
     /// <param name="displayName">Partition or entry name the message renders, when the failure names one.
@@ -1643,10 +1643,10 @@ public sealed class FlashService : IFlashService
     }
 
     /// <summary>
-    /// Decodes the vendor private <c>RKFP</c> GPT variant the official tool lists as <c>rk_gpt</c>: the header
+    /// Decodes the vendor private <c>RKFP</c> GPT variant listed as <c>rk_gpt</c>: the header
     /// begins with the little-endian magic and declares the entry-array start sector, entry size and entry
     /// count; each entry carries a UTF-16 name, a start sector and a sector count.
-    /// <para>解码官方工具以 <c>rk_gpt</c> 列出的厂商私有 <c>RKFP</c> GPT 变体：头部以小端魔数开始，声明条目
+    /// <para>解码以 <c>rk_gpt</c> 列出的厂商私有 <c>RKFP</c> GPT 变体：头部以小端魔数开始，声明条目
     /// 数组起始扇区、条目大小与条目数量；每个条目携带 UTF-16 名称、起始扇区与扇区数。</para>
     /// </summary>
     /// <param name="block">The leading sectors read from LBA 0, large enough to cover the header and the entry

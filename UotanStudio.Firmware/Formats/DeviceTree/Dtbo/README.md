@@ -37,7 +37,7 @@ The entry model stores the four words after `id` and `rev` as `custom0..3`:
 | Version | `custom0` | `custom1..3` |
 | --- | --- | --- |
 | 0 | First custom word | Remaining three custom words |
-| 1 | Flags; low nibble: 0 = raw, 1 = zlib, 2 = gzip | Upstream v1 custom words 0..2 |
+| 1 | Flags; low nibble: 0 = raw, 1 = zlib, 2 = gzip | v1 custom words 0..2 |
 
 All bits are preserved. For v1, change only the low nibble of `custom0` to select
 compression. Numeric JSON values are decimal, not hexadecimal literals.

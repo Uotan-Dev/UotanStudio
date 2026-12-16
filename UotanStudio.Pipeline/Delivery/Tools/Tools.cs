@@ -12,10 +12,10 @@ namespace UotanStudio.Pipeline.Delivery;
 internal sealed record DeliveryToolPackage(string Name, string Url, string Sha256, string Prefix, bool Raw = false, string? Member = null);
 
 /// <summary><para>把钉住的工具发布产物下载到可校验的归档缓存，并把选中的平台物化到 staging 目录。
-/// 关键工具的来源与 SHA-256 在下方静态字段逐一钉住；Windows 使用官方 win64 包，
+/// 关键工具的来源与 SHA-256 在下方静态字段逐一钉住；Windows 使用 win64 包，
 /// Linux/macOS 部分二进制使用 aspect-build 的 musl 静态链接单文件发布。</para>
 /// Downloads pinned tool releases into a verified archive cache and materializes the selected platforms into staging.
-/// Pinned sources and SHA-256 checksums are declared per package below; Windows uses the official win64 bundle, while
+/// Pinned sources and SHA-256 checksums are declared per package below; Windows uses the win64 bundle, while
 /// some Linux/macOS binaries use aspect-build's musl static single-file releases.</summary>
 public sealed class DeliveryToolService(HttpClient client, string cacheDirectory) : IDeliveryTools
 {

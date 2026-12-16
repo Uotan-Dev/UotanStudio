@@ -164,7 +164,7 @@ internal sealed class LeaseRegistry
     /// Takes every active lease and clears the table, used when the controller itself is disposed.
     /// <para>取走全部活动租约并清空表，供控制器自身释放时使用。</para>
     /// </summary>
-    /// <returns>The leases that were active. <para>此前处于活动状态的租约。</para></returns>
+    /// <returns>The leases that were active. <para>调用时处于活动状态的租约。</para></returns>
     internal List<DeviceLease> TakeAllOpenLeases()
     {
         var leases = new List<DeviceLease>(_openLeases.Values);

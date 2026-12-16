@@ -17,9 +17,9 @@ public readonly record struct HapBlockEntry(uint TypeId, byte[] Value);
 /// 含 28 字节固定尾部（长度字段自身+魔数+版本）的 <c>u64</c> 总长、16 字节魔数与末尾 <c>u32</c> 方案版本。</para>
 /// </summary>
 /// <remarks>
-/// Value offsets are measured from the start of the block payload, matching the official signer; install-time
-/// profile parsing reads the same absolute offsets.
-/// <para>值偏移自块负载起点计，与官方签名器一致；装机侧 Profile 解析使用同样的绝对偏移。</para>
+/// Value offsets are measured from the start of the block payload; install-time profile parsing reads the same
+/// absolute offsets.
+/// <para>值偏移自块负载起点计；装机侧 Profile 解析使用同样的绝对偏移。</para>
 /// </remarks>
 public static class HapSigningBlock
 {

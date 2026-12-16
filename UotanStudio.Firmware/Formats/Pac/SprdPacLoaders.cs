@@ -60,19 +60,18 @@ public static class SprdPacLoaders
     }
 
     /// <summary>
-    /// Resolves the official flashing sequence of the package from the same <c>BMAConfig</c> scheme that carries the
-    /// loader addresses: every scheme <c>File</c> whose <c>Flag</c> has bit 0 set names a partition the official
-    /// tool writes, in declaration order, and is matched to its payload entry by <c>ID</c>.
-    /// <para>从携带加载器地址的同一份 <c>BMAConfig</c> scheme 中解析包的官方刷写序列：<c>Flag</c> 第 0 位被置位的每个
-    /// scheme <c>File</c> 按声明顺序给出官方工具写入的分区，并按 <c>ID</c> 匹配其负载条目。</para>
+    /// Resolves the flashing sequence of the package from the same <c>BMAConfig</c> scheme that carries the
+    /// loader addresses: every scheme <c>File</c> whose <c>Flag</c> has bit 0 set names a partition to write,
+    /// in declaration order, and is matched to its payload entry by <c>ID</c>.
+    /// <para>从携带加载器地址的同一份 <c>BMAConfig</c> scheme 中解析包的刷写序列：<c>Flag</c> 第 0 位被置位的每个
+    /// scheme <c>File</c> 按声明顺序给出要写入的分区，并按 <c>ID</c> 匹配其负载条目。</para>
     /// </summary>
     /// <remarks>
-    /// The flag is read the way the official tool reads it: the reference masks the scheme flag with
-    /// <c>DI_IS_NEED_FILE</c> (<c>0x1</c>), so bit 0 alone decides whether a step needs a file. A step without that
-    /// bit is an operation performed without a payload (for example <c>EraseMisc</c>); those steps are reported with
-    /// a null entry so callers can keep the sequence intact. The two loader roles are reported separately by
-    /// <see cref="Resolve"/> and are therefore excluded here.
-    /// <para>标志按官方工具的方式读取：参考实现用 <c>DI_IS_NEED_FILE</c>（<c>0x1</c>）掩码 scheme 标志，因此仅由
+    /// The scheme flag is masked with <c>DI_IS_NEED_FILE</c> (<c>0x1</c>), so bit 0 alone decides whether a step
+    /// needs a file. A step without that bit is an operation performed without a payload (for example
+    /// <c>EraseMisc</c>); those steps are reported with a null entry so callers can keep the sequence intact. The two
+    /// loader roles are reported separately by <see cref="Resolve"/> and are therefore excluded here.
+    /// <para>scheme 标志以 <c>DI_IS_NEED_FILE</c>（<c>0x1</c>）掩码，因此仅由
     /// 第 0 位决定某个步骤是否需要文件。未置该位的步骤是不携带负载的操作（例如 <c>EraseMisc</c>）；这类步骤以
     /// <see langword="null"/> 条目上报，好让调用方保持序列完整。两级加载器角色由 <see cref="Resolve"/> 单独给出，
     /// 因此在此排除。</para>
@@ -92,14 +91,14 @@ public static class SprdPacLoaders
     }
 
     /// <summary>
-    /// Resolves the official flashing sequence together with the storage medium the package declares, from the same
+    /// Resolves the flashing sequence together with the storage medium the package declares, from the same
     /// single parse of the <c>BMAConfig</c> document.
-    /// <para>从对 <c>BMAConfig</c> 文档的同一次解析中，同时解析官方刷写序列与包声明的存储介质。</para>
+    /// <para>从对 <c>BMAConfig</c> 文档的同一次解析中，同时解析刷写序列与包声明的存储介质。</para>
     /// </summary>
     /// <param name="image">The opened PAC package. <para>已打开的 PAC 包。</para></param>
     /// <returns>The steps in declaration order and the <c>Product/FlashTypeID</c> value the scheme declares, or
-    /// <c>0</c> when it declares none, which the official XML header documents as Nor flash.
-    /// <para>按声明顺序的步骤，以及 scheme 声明的 <c>Product/FlashTypeID</c> 值；未声明时为 <c>0</c>，官方 XML 头注释
+    /// <c>0</c> when it declares none, which the package's XML header documents as Nor flash.
+    /// <para>按声明顺序的步骤，以及 scheme 声明的 <c>Product/FlashTypeID</c> 值；未声明时为 <c>0</c>，包内 XML 头注释
     /// 将其记为 Nor flash。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is <see langword="null"/>.
     /// <para><paramref name="image"/> 为 <see langword="null"/>。</para></exception>
@@ -280,11 +279,11 @@ public static class SprdPacLoaders
 
     /// <summary>
     /// Reads the partition table the product declares and derives each partition's offset by accumulating the declared
-    /// sizes in declaration order, which is the layout the official tool rebuilds from this table. The table carries no
+    /// sizes in declaration order, which is the layout rebuilt from this table. The table carries no
     /// offset field — <c>Partition</c> has only <c>id</c> and <c>size</c> — so the accumulation is the only way to
     /// express a position from package data alone; a size of <c>0xFFFFFFFF</c> or <c>-1</c> means "the rest of the
     /// device", whose end only the device itself knows, so that partition and everything after it get no derivable end.
-    /// <para>读取产品声明的分区表，并按声明顺序累加声明大小推导每个分区的偏移，这正是官方工具据以重建的布局。该表没有
+    /// <para>读取产品声明的分区表，并按声明顺序累加声明大小推导每个分区的偏移，这就是据以重建的布局。该表没有
     /// 偏移字段——<c>Partition</c> 只有 <c>id</c> 与 <c>size</c>——因此累加是仅凭包内数据表达位置的唯一方式；
     /// <c>0xFFFFFFFF</c> 或 <c>-1</c> 表示「设备剩余空间」，其终点只有设备自己知道，因此该分区及其之后的分区没有可
     /// 推导的终点。</para>
@@ -744,8 +743,8 @@ public sealed class SprdPacLoaderSet(
 }
 
 /// <summary>
-/// One step of the official flashing sequence declared by the package scheme.
-/// <para>包内 scheme 声明的官方刷写序列中的一个步骤。</para>
+/// One step of the flashing sequence declared by the package scheme.
+/// <para>包内 scheme 声明的刷写序列中的一个步骤。</para>
 /// </summary>
 /// <param name="identifier">The scheme <c>ID</c> of the step. <para>该步骤的 scheme <c>ID</c>。</para></param>
 /// <param name="partition">The block identifier the step targets, as declared by the scheme <c>Block</c>.
@@ -757,8 +756,8 @@ public sealed class SprdPacLoaderSet(
 /// <param name="operation">The scheme <c>Type</c> of the step, such as <c>EraseFlash2</c> or <c>CODE2</c>, or an empty
 /// string when the scheme declares none. <para>该步骤的 scheme <c>Type</c>，例如 <c>EraseFlash2</c> 或 <c>CODE2</c>；
 /// scheme 未声明时为<see cref="string.Empty"/>。</para></param>
-/// <param name="alias">The scheme <c>IDAlias</c>, which is the label the official product list shows, or an empty
-/// string when the scheme declares none. <para>scheme 的 <c>IDAlias</c>，即官方产品列表显示的标签；scheme 未声明时
+/// <param name="alias">The scheme <c>IDAlias</c>, which is the label the product list shows, or an empty
+/// string when the scheme declares none. <para>scheme 的 <c>IDAlias</c>，即产品列表显示的标签；scheme 未声明时
 /// 为空字符串。</para></param>
 /// <param name="blockBase">The <c>Block/Base</c> offset the scheme declares, or <c>0</c> when it declares none.
 /// <para>scheme 声明的 <c>Block/Base</c> 偏移；未声明时为 <c>0</c>。</para></param>
@@ -774,8 +773,8 @@ public sealed class SprdPacSchemeStep(
     long blockBase = 0,
     long blockSize = 0)
 {
-    /// <summary>Gets the scheme <c>IDAlias</c> of the step, which is the label the official product list shows, or an
-    /// empty string when the scheme declares none. <para>获取该步骤的 scheme <c>IDAlias</c>，即官方产品列表显示的标签；
+    /// <summary>Gets the scheme <c>IDAlias</c> of the step, which is the label the product list shows, or an
+    /// empty string when the scheme declares none. <para>获取该步骤的 scheme <c>IDAlias</c>，即产品列表显示的标签；
     /// scheme 未声明时为空字符串。</para></summary>
     public string Alias { get; } = alias;
 
@@ -801,10 +800,10 @@ public sealed class SprdPacSchemeStep(
     /// <para>获取该步骤是否写入负载，而不是执行无负载操作。</para></summary>
     public bool CarriesPayload => Entry is not null;
 
-    /// <summary>Gets whether the scheme marks this step as mandatory. The official tool ticks every row in the product
-    /// list and treats <c>CheckFlag</c> of <c>1</c> as "must stay selected", so a mandatory step cannot be cleared by
-    /// the select-all action while <c>0</c> and <c>2</c> can.
-    /// <para>获取 scheme 是否把该步骤标记为必须执行。官方工具会勾选产品列表的每一行，并把 <c>CheckFlag</c> 为 <c>1</c> 视为
+    /// <summary>Gets whether the scheme marks this step as mandatory. The product list is selected by default, and
+    /// <c>CheckFlag</c> of <c>1</c> means "must stay selected", so a mandatory step cannot be cleared by the
+    /// select-all action while <c>0</c> and <c>2</c> can.
+    /// <para>获取 scheme 是否把该步骤标记为必须执行。产品列表默认全选，<c>CheckFlag</c> 为 <c>1</c> 表示
     /// “必须保持勾选”，因此必须执行的步骤不会被全选动作取消，而 <c>0</c> 与 <c>2</c> 可以。</para></summary>
     public bool IsMandatory { get; } = mandatory;
 
@@ -812,19 +811,19 @@ public sealed class SprdPacSchemeStep(
     /// <para>获取该步骤的 scheme <c>Type</c>；scheme 未声明时为<see cref="string.Empty"/>。</para></summary>
     public string Operation { get; } = operation;
 
-    /// <summary>Gets whether the step erases storage instead of writing a payload. The official tool dispatches the
-    /// scheme <c>Type</c> through its <c>EraseFlash</c>/<c>EraseFlash2</c>/<c>EraseFlashByID</c> handlers, which destroy
+    /// <summary>Gets whether the step erases storage instead of writing a payload. The
+    /// <c>EraseFlash</c>/<c>EraseFlash2</c>/<c>EraseFlashByID</c> handlers destroy
     /// partition contents, so a payload-free step of any other type is an inspection or bookkeeping operation rather
-    /// than an erase. <para>获取该步骤是否擦除存储而不是写入负载。官方工具把 scheme <c>Type</c> 分派到
-    /// <c>EraseFlash</c>/<c>EraseFlash2</c>/<c>EraseFlashByID</c> 处理器，这些处理器会销毁分区内容，因此其它类型的
+    /// than an erase. <para>获取该步骤是否擦除存储而不是写入负载。
+    /// <c>EraseFlash</c>/<c>EraseFlash2</c>/<c>EraseFlashByID</c> 处理器会销毁分区内容，因此其它类型的
     /// 无负载步骤属于检查或记录操作而非擦除。</para></summary>
     public bool IsErase => Operation.StartsWith("EraseFlash", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
-/// The parsed scheme of one PAC package: the two loader addresses and the official flashing sequence, produced from a
+/// The parsed scheme of one PAC package: the two loader addresses and the flashing sequence, produced from a
 /// single pass over the <c>BMAConfig</c> document so the loaders and the sequence can never disagree.
-/// <para>一个 PAC 包解析出的 scheme：两级加载器地址与官方刷写序列，由对 <c>BMAConfig</c> 文档的单次解析产出，
+/// <para>一个 PAC 包解析出的 scheme：两级加载器地址与刷写序列，由对 <c>BMAConfig</c> 文档的单次解析产出，
 /// 因此加载器与该序列不可能互相矛盾。</para>
 /// </summary>
 internal sealed class SprdPacScheme(
@@ -848,15 +847,15 @@ internal sealed class SprdPacScheme(
     internal byte[]? ExtTable { get; } = extTable;
 }
 /// <summary>
-/// The layout one PAC scheme declares for the main grid: the official flashing sequence plus the storage medium the
+/// The layout one PAC scheme declares for the main grid: the flashing sequence plus the storage medium the
 /// product entry names.
-/// <para>一份 PAC scheme 为主网格声明的布局：官方刷写序列，以及产品条目给出的存储介质。</para>
+/// <para>一份 PAC scheme 为主网格声明的布局：刷写序列，以及产品条目给出的存储介质。</para>
 /// </summary>
 /// <param name="steps">The scheme steps in declaration order, excluding the two loader roles.
 /// <para>按声明顺序的 scheme 步骤，不含两级加载器角色。</para></param>
 /// <param name="flashType">The declared <c>FlashTypeID</c>; <c>0</c> is Nor flash and <c>1</c> is Nand flash per the
-/// official XML header, and any other value is reported as declared without interpretation.
-/// <para>声明的 <c>FlashTypeID</c>；按官方 XML 头注释 <c>0</c> 为 Nor flash、<c>1</c> 为 Nand flash，其它取值按原样上报
+/// package's XML header, and any other value is reported as declared without interpretation.
+/// <para>声明的 <c>FlashTypeID</c>；按包内 XML 头注释 <c>0</c> 为 Nor flash、<c>1</c> 为 Nand flash，其它取值按原样上报
 /// 而不作解释。</para></param>
 /// <param name="partitions">The partitions the product declares in order, each with the offset derived from the
 /// declared sizes, or <see langword="null"/> when the package declares no table.
@@ -882,16 +881,16 @@ public sealed class SprdPacSchemeLayout(
     public int FlashType { get; } = flashType;
 
     /// <summary>Gets the serialized ExtTable from the product's <c>ExtTable/PartitionType</c> declaration, or
-    /// <see langword="null"/> when the package declares none. The bytes follow the official layout: a 32-bit
+    /// <see langword="null"/> when the package declares none. The bytes follow this layout: a 32-bit
     /// table count, one 12-byte header per table, then the partition records.
     /// <para>获取产品 <c>ExtTable/PartitionType</c> 声明序列化后的 ExtTable；包未声明时为 <see langword="null"/>。字节
-    /// 采用官方布局：32 位表计数、每表一个 12 字节头、随后是分区记录。</para></summary>
+    /// 采用以下布局：32 位表计数、每表一个 12 字节头、随后是分区记录。</para></summary>
     public byte[]? ExtTable { get; } = extTable;
 }
 /// <summary>
 /// One partition of the table a PAC product declares: its identifier, the size the package states, and the offset
 /// derived by accumulating the sizes declared before it.
-/// <para>PAC 产品声明的一个分区：标识、包声明的大小，以及累加此前声明大小得到的偏移。</para>
+/// <para>PAC 产品声明的一个分区：标识、包声明的大小，以及由前面各分区声明大小累加得到的偏移。</para>
 /// </summary>
 /// <param name="id">The partition identifier. <para>分区标识。</para></param>
 /// <param name="offset">The derived byte offset, or <see langword="null"/> when a preceding partition declared

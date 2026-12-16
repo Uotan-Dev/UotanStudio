@@ -11,7 +11,7 @@ namespace UotanStudio.Tests.Firmware;
 public class RockchipCrc32Tests
 {
     [Fact]
-    public void Compute_UpstreamGoldenVectors_MatchReferenceTableImplementation()
+    public void Compute_GoldenVectors_MatchReferenceTableImplementation()
     {
         Assert.Equal(0x889A9615u, RockchipCrc32.Compute("123456789"u8));
         Assert.Equal(0xA862DB20u, RockchipCrc32.Compute("a"u8));

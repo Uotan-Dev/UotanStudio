@@ -12,13 +12,13 @@ internal partial class WinUSBDevice
     /// <summary>Asynchronously reads one bulk IN chunk through overlapped I/O.
     /// <para>通过重叠 I/O 异步读取一个批量 IN 分块。</para></summary>
     /// <remarks>A disconnection, an aborted overlapped transfer and every other native failure are all fatal: none of them can
-    /// be resumed on the same pipe, and reporting any of them as a short transfer collapsed the failure into a zero-byte idle
-    /// read that a protocol loop kept waiting on, spinning hundreds of failed bulk transfers per second until the device
-    /// re-enumerated. The synchronous <c>ReadChunk</c> already raises <c>UsbChunkStatus.FatalError</c> for the same errors, so
-    /// both paths now agree and the session is rebuilt instead. The native error is logged before that report.
-    /// <para>断连、重叠传输被中止以及其它所有原生失败都按致命错误上报：它们都无法在同一管道上继续；此前把其中任何一种
+    /// be resumed on the same pipe, and reporting any of them as a short transfer would collapse the failure into a zero-byte
+    /// idle read that a protocol loop would keep waiting on, spinning hundreds of failed bulk transfers per second until the
+    /// device re-enumerated. The synchronous <c>ReadChunk</c> raises <c>UsbChunkStatus.FatalError</c> for the same errors, so
+    /// both paths agree and the session is rebuilt instead. The native error is logged before that report.
+    /// <para>断连、重叠传输被中止以及其它所有原生失败都按致命错误上报：它们都无法在同一管道上继续；把其中任何一种
     /// 报成短传输，会让失败折叠成零字节的空闲读取，协议循环因此持续等待，并在每秒内空转数百次失败的批量传输，直到设备
-    /// 重新枚举。同步 <c>ReadChunk</c> 对同样的错误已经上报 <c>UsbChunkStatus.FatalError</c>，两条路径现在一致，改为重建
+    /// 重新枚举。同步 <c>ReadChunk</c> 对同样的错误上报 <c>UsbChunkStatus.FatalError</c>，两条路径一致，并重建
     /// 会话。上报前记录原生错误码。</para></remarks>
     protected override async Task<UsbChunkResult> ReadChunkAsync(IntPtr buffer, int length, int timeoutMs, CancellationToken cancellationToken)
     {
@@ -63,10 +63,10 @@ internal partial class WinUSBDevice
     /// <summary>Asynchronously writes one bulk OUT chunk through overlapped I/O.
     /// <para>通过重叠 I/O 异步写入一个批量 OUT 分块。</para></summary>
     /// <remarks>A disconnection, an aborted overlapped transfer and every other native failure are all fatal, matching the
-    /// synchronous <c>WriteChunk</c>: reporting one as a short write made it indistinguishable from a device-side short
+    /// synchronous <c>WriteChunk</c>: reporting one as a short write would make it indistinguishable from a device-side short
     /// completion, so the caller could neither retry deliberately nor rebuild the session. The native error is logged before
     /// that report.
-    /// <para>断连、重叠传输被中止以及其它所有原生失败都按致命失败上报，与同步 <c>WriteChunk</c> 一致：此前报成短写会使其与
+    /// <para>断连、重叠传输被中止以及其它所有原生失败都按致命失败上报，与同步 <c>WriteChunk</c> 一致：报成短写会使其与
     /// 设备侧短完成无法区分，调用方既无法有意识地重试，也无法重建会话。上报前记录原生错误码。</para></remarks>
     protected override async Task<UsbChunkResult> WriteChunkAsync(IntPtr buffer, int length, int timeoutMs, CancellationToken cancellationToken)
     {
@@ -322,7 +322,7 @@ internal partial class WinUSBDevice
     /// abandoned instead, which costs one pinned block per stalled abort and lets the owning session fault so the
     /// exclusive device endpoint returns to the pool.
     /// <para>把完成信号始终未到达的中止传输保留到进程结束。内核仍可能引用固定的 <c>OVERLAPPED</c> 及其事件，
-    /// 释放它们会造成释放后使用；因此改为放弃该传输，每次卡住的中止只占一块固定内存，并使所属会话失败，
+    /// 释放它们会造成释放后使用；因此放弃该传输，每次卡住的中止只占一块固定内存，并使所属会话失败，
     /// 让独占设备端点回到可用状态。</para>
     /// </summary>
     private static class QuarantinedTransfers

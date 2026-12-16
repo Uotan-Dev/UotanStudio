@@ -43,7 +43,7 @@ public sealed class AssetSyncReport
     public IReadOnlyList<string> RequestedBundles => _requestedBundles;
 
     /// <summary>Entries written to a path that did not exist before.
-    /// <para>写入到此前不存在路径的条目数。</para>
+    /// <para>写入到尚不存在路径的条目数。</para>
     /// </summary>
     public int Added { get; }
 

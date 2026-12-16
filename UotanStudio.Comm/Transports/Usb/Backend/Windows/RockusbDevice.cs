@@ -21,7 +21,7 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 /// </summary>
 /// <remarks>
 /// The driver decides which pipe a handle talks to from the trailing digits of the file name the caller opens against
-/// the interface symbolic link, in the <c>\PIPEnn</c> form the official <c>RKDevTool</c> uses:
+/// the interface symbolic link, in the <c>\PIPEnn</c> form:
 /// <c>\PIPE00</c> selects the interface's first device-to-host (IN) endpoint, <c>\PIPE01</c> its first
 /// host-to-device (OUT) endpoint, and <c>\PIPE02</c> through <c>\PIPE05</c> the pipe with that index in configuration
 /// descriptor order. A handle opened without such a suffix carries no pipe, so <c>ReadFile</c> and
@@ -29,8 +29,8 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 /// separate handle per bulk direction, and why one handle can never serve both directions. Each pipe handle asks only
 /// for the access right of its own direction, because the driver's per-direction read and write paths reject a handle
 /// that does not carry it.
-/// <para>驱动依据调用方针对接口符号链接打开时所用文件名末尾的数字决定句柄对应哪条管道，形式是与官方
-/// <c>RKDevTool</c> 一致的 <c>\PIPEnn</c>：<c>\PIPE00</c> 选取接口的第一条设备到主机（IN）端点，
+/// <para>驱动依据调用方针对接口符号链接打开时所用文件名末尾的数字决定句柄对应哪条管道，形式为
+/// <c>\PIPEnn</c>：<c>\PIPE00</c> 选取接口的第一条设备到主机（IN）端点，
 /// <c>\PIPE01</c> 选取其第一条主机到设备（OUT）端点，<c>\PIPE02</c> 至 <c>\PIPE05</c> 则按配置描述符顺序选取该序号的
 /// 管道。不带该后缀打开的句柄不携带管道，其上的 <c>ReadFile</c> 与 <c>WriteFile</c> 会被拒绝；因此本后端保留一个用于
 /// IOCTL 的控制句柄，再为每个批量方向各持一个句柄，同一个句柄绝不能同时服务两个方向。每条管道句柄只申请自身方向所需的
@@ -63,13 +63,13 @@ internal sealed unsafe class RockusbDevice : UsbDevice
     /// </summary>
     private const uint IoResetPipeCode = 0x00220008;
 
-    /// <summary>Rockchip's <c>IOCTL_BULKUSB_RESET_ALL_PIPES</c>, the reset the official <c>RKDevTool</c> issues before it
-    /// retries a bulk command: the driver aborts and resets every pipe of the interface in one call, so a pipe left halted
-    /// by the previous owner of the port cannot poison the next transfer. It takes a one-byte input buffer that the driver
-    /// ignores and requires write access.
-    /// <para>瑞芯微的 <c>IOCTL_BULKUSB_RESET_ALL_PIPES</c>，即官方 <c>RKDevTool</c> 在重试批量命令之前发出的复位：驱动在
-    /// 一次调用中中止并复位该接口的全部管道，因此前一占用者留下的已停住管道不会影响下一次传输。它接受一个驱动并不读取的
-    /// 单字节输入缓冲区，并要求写权限。</para>
+    /// <summary>Rockchip's <c>IOCTL_BULKUSB_RESET_ALL_PIPES</c>, issued before retrying a bulk command: the driver
+    /// aborts and resets every pipe of the interface in one call, so a pipe left halted by the previous owner of the
+    /// port cannot poison the next transfer. It takes a one-byte input buffer that the driver ignores and requires
+    /// write access.
+    /// <para>瑞芯微的 <c>IOCTL_BULKUSB_RESET_ALL_PIPES</c>，在重试批量命令前发出：驱动在一次调用中中止并复位该接口的
+    /// 全部管道，所以前一占用者留下的已停住管道不会影响下一次传输。它接受一个驱动并不读取的单字节输入缓冲区，
+    /// 并要求写权限。</para>
     /// </summary>
     private const uint IoResetAllPipesCode = 0x8000A008;
 
@@ -139,11 +139,11 @@ internal sealed unsafe class RockusbDevice : UsbDevice
 
     /// <summary>
     /// Opens the control handle, reads the configuration descriptor the driver caches, then opens one handle for each
-    /// bulk direction because the driver binds a single pipe per handle. No pipe reset runs here: the official tool
-    /// issues the reset-all IOCTL before it retries a failed command, not when it opens the port, and on a live
+    /// bulk direction because the driver binds a single pipe per handle. No pipe reset runs here: the reset-all
+    /// IOCTL is issued before retrying a failed command, not when the port is opened, and on a live
     /// maskrom port an unconditional open-time reset can stall the interface and poison the first command.
     /// <para>打开控制句柄、读取驱动缓存的配置描述符，然后为每个批量方向各打开一个句柄，因为驱动为每个句柄只绑定一条管道。
-    /// 打开时不做管道复位：官方工具只在重试失败的命令前发出复位全部管道 IOCTL，而不是在打开端口时；对在位的
+    /// 打开时不做管道复位：复位全部管道 IOCTL 只在重试失败的命令前发出，而不是在打开端口时；对在位的
     /// maskrom 端口，无条件的打开期复位可能停住接口并破坏第一条命令。</para>
     /// </summary>
     /// <returns><c>0</c> on success, otherwise the <see cref="Marshal.GetLastWin32Error"/> value of the failing step.
@@ -492,12 +492,12 @@ internal sealed unsafe class RockusbDevice : UsbDevice
 
     /// <summary>
     /// Resets both bulk pipes so a transfer the previous owner of the port left pending cannot poison the next one. The
-    /// driver's reset-all IOCTL aborts and resets every pipe of the interface in one call, which is what the official tool
-    /// issues before it retries a command; the per-pipe IOCTL is the fallback when the driver rejects that call. Both run
+    /// driver's reset-all IOCTL aborts and resets every pipe of the interface in one call, and is issued before retrying a
+    /// command; the per-pipe IOCTL is the fallback when the driver rejects that call. Both run
     /// under a budget because the driver's internal cancel wait has no bound, and a reset that does not return leaves the
     /// device reported as unusable instead of freezing the caller.
     /// <para>复位两条批量管道，避免端口上一任占用者留下的悬停传输影响下一次传输。驱动的复位全部管道 IOCTL 会在一次调用中
-    /// 中止并复位该接口的所有管道，官方工具即在重试命令之前发出该调用；驱动拒绝该调用时回退到按管道复位的 IOCTL。两者都在
+    /// 中止并复位该接口的所有管道，该调用在重试命令之前发出；驱动拒绝该调用时回退到按管道复位的 IOCTL。两者都在
     /// 预算内执行，因为驱动内部的取消等待没有上限，未返回的复位会把设备上报为不可用，而不是让调用方一直挂住。</para>
     /// </summary>
     public override void Reset()

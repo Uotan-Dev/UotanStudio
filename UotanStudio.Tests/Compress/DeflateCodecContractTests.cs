@@ -5,13 +5,11 @@ using Xunit;
 namespace UotanStudio.Tests.Compress;
 
 /// <summary>
-/// Pins the DEFLATE contract after the decoder moved to the BCL: one member is written, one member is read back, the
-/// output never depends on whether a caller asked for parallel chunking, and both the array and stream entry points
-/// agree. The previous SharpCompress decoder walked concatenated members, which the BCL decoder cannot do, so the
-/// writer had to stop emitting them; these cases are what keeps the two sides from drifting apart again.
-/// <para>固定解码器改用 BCL 之后的 DEFLATE 契约：只写一个成员、只读回一个成员、输出不因调用方是否要求并行分块而改变，
-/// 且数组与流入口一致。此前的 SharpCompress 解码器会遍历串接成员，而 BCL 解码器无法做到，因此写入端必须停止产出多成员；
-/// 这些用例正是防止两侧再次漂移的约束。</para>
+/// Pins the DEFLATE contract: one member is written, one member is read back, the output never depends on whether a
+/// caller asked for parallel chunking, and both the array and stream entry points agree. The BCL decoder does not
+/// concatenate members, so the writer emits a single member; these cases keep the two sides from drifting apart.
+/// <para>固定 DEFLATE 契约：只写一个成员、只读回一个成员、输出不因调用方是否要求并行分块而改变，
+/// 且数组与流入口一致。BCL 解码器不会遍历串接成员，因此写入端只产出单个成员；这些用例防止两侧漂移。</para>
 /// </summary>
 public sealed class DeflateCodecContractTests
 {

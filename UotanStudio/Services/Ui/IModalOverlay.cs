@@ -138,13 +138,13 @@ public sealed record ModalOverlayOptions
 /// <para>呈现事务型表面，并在其关闭时以关闭结果完成；从调用方视角看不会重入 UI 消息循环。</para>
 /// </summary>
 /// <remarks>
-/// The overlay is the single entry point for surfaces that used to call <c>ShowDialog</c> directly. A
+/// The overlay is the single entry point for surfaces that present modal dialogs. A
 /// desktop implementation keeps opening native modal windows, so the observable desktop behaviour is
 /// unchanged; a single-window host can compose the same surface inside its own visual tree instead. No
 /// member throws because the host cannot present a surface: when no owner window exists on a desktop host,
 /// or no composed layer exists on a single-view host, the returned task completes with
 /// <see langword="default"/> for its result type. Every member is called on the UI thread only.
-/// <para>叠加层是原先直接调用 <c>ShowDialog</c> 的表面的唯一入口。桌面实现仍打开原生模态窗口，因此桌面可观察
+/// <para>叠加层是呈现模态表面的唯一入口。桌面实现仍打开原生模态窗口，因此桌面可观察
 /// 行为不变；单窗口宿主则可以在自身可视树内合成同一个表面。任何成员都不会因为宿主无法呈现表面而抛出异常：
 /// 当桌面宿主没有所有者窗口、或单视图宿主没有合成层时，返回的任务以其结果类型的 <see langword="default"/>
 /// 完成。所有成员只在 UI 线程上调用。</para>

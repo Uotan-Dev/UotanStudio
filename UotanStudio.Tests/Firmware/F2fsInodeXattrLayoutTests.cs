@@ -7,59 +7,49 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Gates the F2FS inode xattr layout on raw image bytes and a native reference rather than on this
+/// Gates the F2FS inode xattr layout on raw image bytes and an independent reference rather than on this
 /// repository's own parser, because the parser mirrors the writer and can never observe an inline
 /// xattr anchored at the wrong address word.
-/// <para>按原始镜像字节与原生参照校验 F2FS 的 inode xattr 布局，不依赖本仓库自身的解析器；
+/// <para>按原始镜像字节与独立参考校验 F2FS 的 inode xattr 布局，不依赖本仓库自身的解析器；
 /// 解析器与写入器互为镜像，永远观察不到内联 xattr 锚定在错误的地址字上。</para>
 /// </summary>
 /// <remarks>
-/// Provenance of the native constants: captured on this machine from f2fs images written by the
-/// running kernel (Linux 6.18.40.1-microsoft-standard-WSL2, with <c>mkfs.f2fs</c>,
-/// <c>dump.f2fs</c>, <c>setfacl</c> and <c>f2fs-tools 1.16.0</c>) by formatting with
-/// <c>mkfs.f2fs -O extra_attr,flexible_inline_xattr,inode_crtime,project_quota</c>, mounting,
-/// creating a tree, unmounting and reading node pages by their footer (<c>nid == ino</c> marks an
-/// inode node). The Alpine <c>sload.f2fs</c> prints <c>Not support selinux opts</c> and this kernel
-/// has <c>CONFIG_F2FS_FS_SECURITY</c> disabled, so kernel-written <c>system.posix_acl_access</c>
-/// attributes stand in for <c>security.selinux</c>: both travel through the same
+/// Provenance of the constants: raw node pages from kernel-written f2fs images formatted with
+/// <c>mkfs.f2fs -O extra_attr,flexible_inline_xattr,inode_crtime,project_quota</c>. The captured volume lacks
+/// <c>CONFIG_F2FS_FS_SECURITY</c>, so kernel-written <c>system.posix_acl_access</c> attributes stand in for
+/// <c>security.selinux</c>: both travel through the same
 /// <c>f2fs_xattr_header</c>, the same <c>f2fs_xattr_entry</c> encoding and the same
 /// <c>i_addr[923 - i_inline_xattr_size]</c> placement.
-/// The observed native values are, for an inode that owns an inline xattr region,
+/// For an inode that owns an inline xattr region, the layout values are:
 /// <c>i_extra_isize = 36</c> (<c>F2FS_TOTAL_EXTRA_ATTR_SIZE</c>, which the 5.10 Android common kernel
 /// also writes unconditionally once the extra-attribute feature is on),
 /// <c>i_inline = 0x2b</c> and the header word at <c>i_addr[873]</c> holding magic <c>0xF2F52011</c>,
 /// reference count <c>1</c> and sixteen zero bytes — there is no entry count, total size, block
 /// address or version field in this header; the first entry follows immediately with
-/// <c>e_name_index = 2, e_name_len = 0, e_value_size = 36</c>. For a root directory the same kernel
-/// keeps the dentry block address at <c>i_addr[i_extra_isize / 4]</c> (native
-/// <c>i_extra_isize = 24</c> therefore put it in <c>i_addr[6] = 5635</c>) and moved the attribute into
-/// an external xattr node whose footer flag is <c>0xFFFFFFF8</c> and whose payload starts at block
-/// offset 0 with the same 24-byte header. Inline data uses <c>i_addr[i_extra_isize / 4 + 1]</c>, the
-/// native inline-dentry inode showing its dentry word at <c>i_addr[10]</c> under
-/// <c>i_extra_isize = 36</c>. The full 4096-byte node pages live outside the repository at
-/// <c>E:\GkiFsLab\corpus\native-f2fs\</c>; the base64 fields below are byte copies of the windows
-/// these tests compare, and each assertion names the ranges it masks (the three timestamps with their
-/// nanoseconds, the birth time with its nanoseconds, and the block numbers). Kernel acceptance on a
-/// device is not proven by this suite.
-/// <para>原生常量的来源：在本机由运行中的内核写入的 f2fs 镜像采集（Linux 6.18.40.1-microsoft-standard-WSL2，
-/// 工具为 <c>mkfs.f2fs</c>、<c>dump.f2fs</c>、<c>setfacl</c> 与 <c>f2fs-tools 1.16.0</c>）：先用
-/// <c>mkfs.f2fs -O extra_attr,flexible_inline_xattr,inode_crtime,project_quota</c> 格式化，再挂载、生成目录树、
-/// 卸载，然后按页脚读取节点页（<c>nid == ino</c> 即 inode 节点）。本机的 Alpine 版 <c>sload.f2fs</c> 会打印
-/// <c>Not support selinux opts</c>，且该内核关闭了 <c>CONFIG_F2FS_FS_SECURITY</c>，因此改由内核写入的
-/// <c>system.posix_acl_access</c> 属性代替 <c>security.selinux</c>：两者共用同一个
-/// <c>f2fs_xattr_header</c>、同一套 <c>f2fs_xattr_entry</c> 编码，以及同一个
-/// <c>i_addr[923 - i_inline_xattr_size]</c> 位置。
-/// 观察到的原生值是：拥有内联 xattr 区的 inode 的 <c>i_extra_isize = 36</c>
+/// <c>e_name_index = 2, e_name_len = 0, e_value_size = 36</c>. For a root directory the kernel keeps
+/// the dentry block address at <c>i_addr[i_extra_isize / 4]</c> (with <c>i_extra_isize = 24</c>, in
+/// <c>i_addr[6] = 5635</c>) and moves the attribute into an external xattr node whose footer flag is
+/// <c>0xFFFFFFF8</c> and whose payload starts at block offset 0 with the same 24-byte header. Inline data uses
+/// <c>i_addr[i_extra_isize / 4 + 1]</c>; with <c>i_extra_isize = 36</c> the inline-dentry inode keeps its
+/// dentry word at <c>i_addr[10]</c>. The full 4096-byte node pages are not stored in the repository; the base64
+/// fields below are byte copies of the windows these tests compare, and each assertion names the ranges it masks
+/// (the three timestamps with their nanoseconds, the birth time with its nanoseconds, and the block numbers).
+/// Kernel acceptance on a device is not proven by this suite.
+/// <para>常量来源：来自内核写出的 f2fs 镜像节点页原始字节（以
+/// <c>mkfs.f2fs -O extra_attr,flexible_inline_xattr,inode_crtime,project_quota</c> 格式化）。采集卷未开启
+/// <c>CONFIG_F2FS_FS_SECURITY</c>，因此改由内核写入的 <c>system.posix_acl_access</c> 属性代替
+/// <c>security.selinux</c>：两者共用同一个 <c>f2fs_xattr_header</c>、同一套 <c>f2fs_xattr_entry</c> 编码，
+/// 以及同一个 <c>i_addr[923 - i_inline_xattr_size]</c> 位置。
+/// 拥有内联 xattr 区的 inode 的布局值为：<c>i_extra_isize = 36</c>
 /// （即 <c>F2FS_TOTAL_EXTRA_ATTR_SIZE</c>，5.10 Android 通用内核在开启扩展属性特性后也无条件写入该值），
 /// <c>i_inline = 0x2b</c>，头部字位于 <c>i_addr[873]</c>，内容是幻数 <c>0xF2F52011</c>、引用计数 <c>1</c>
 /// 与 16 个零字节——该头部没有条目计数、总大小、块地址或版本字段；首个条目紧随其后，为
-/// <c>e_name_index = 2, e_name_len = 0, e_value_size = 36</c>。根目录的 dentry 块地址仍留在
-/// <c>i_addr[i_extra_isize / 4]</c>（原生 <c>i_extra_isize = 24</c>，故落在 <c>i_addr[6] = 5635</c>），
+/// <c>e_name_index = 2, e_name_len = 0, e_value_size = 36</c>。根目录的 dentry 块地址留在
+/// <c>i_addr[i_extra_isize / 4]</c>（<c>i_extra_isize = 24</c>，故落在 <c>i_addr[6] = 5635</c>），
 /// 而属性被移到外部 xattr 节点，其页脚 flag 为 <c>0xFFFFFFF8</c>，载荷从块偏移 0 开始并以同一个 24 字节头
-/// 起始。内联数据使用 <c>i_addr[i_extra_isize / 4 + 1]</c>：原生内联 dentry inode 在
-/// <c>i_extra_isize = 36</c> 下把 dentry 字放在 <c>i_addr[10]</c>。完整的 4096 字节节点页保存在仓库之外的
-/// <c>E:\GkiFsLab\corpus\native-f2fs\</c>，下面的 base64 字段就是本测试所比较窗口的字节副本；每条断言都点名列出
-/// 屏蔽范围（三个时间戳及其纳秒、创建时间及其纳秒、块号）。本测试集不能证明设备可挂载。</para>
+/// 起始。内联数据使用 <c>i_addr[i_extra_isize / 4 + 1]</c>：<c>i_extra_isize = 36</c> 下内联 dentry inode
+/// 把 dentry 字放在 <c>i_addr[10]</c>。完整的 4096 字节节点页不随仓库分发；下面的 base64 字段就是本测试所比较窗口的
+/// 字节副本；每条断言都点名列出屏蔽范围（三个时间戳及其纳秒、创建时间及其纳秒、块号）。本测试集不能证明设备可挂载。</para>
 /// </remarks>
 public class F2fsInodeXattrLayoutTests
 {

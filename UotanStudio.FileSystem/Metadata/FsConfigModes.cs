@@ -14,10 +14,10 @@ internal static class FsConfigModes
     /// Parses a permission token made only of digits <c>0</c>-<c>7</c>, with or without a leading <c>0</c>,
     /// keeping the twelve low bits of the octal value. Tokens containing <c>8</c>, <c>9</c>, a sign,
     /// whitespace or any other character are rejected; a token of only <c>0</c>-<c>7</c> is therefore always
-    /// read as octal, never as the decimal spelling the repo used to emit.
+    /// read as octal.
     /// <para>解析仅由数字 <c>0</c>-<c>7</c> 组成的权限记号（可带前导 <c>0</c>），保留其八进制值的低十二位。
     /// 含 <c>8</c>、<c>9</c>、正负号、空白或其它字符的记号会被拒绝；因此仅由 <c>0</c>-<c>7</c> 组成的记号
-    /// 永远按八进制解释，而不是按本仓库曾输出的十进制写法解释。</para>
+    /// 永远按八进制解释。</para>
     /// </summary>
     /// <param name="token">One whitespace-delimited mode field, never <see langword="null"/>.
     /// <para>一个以空白分隔的模式字段，永不为 <see langword="null"/>。</para></param>

@@ -299,12 +299,11 @@ public sealed class AdbAuthentication : IDisposable
     public byte[] PublicKeyFingerprint => Sha256.ComputeHash(_rsa.ExportSubjectPublicKeyInfo());
 
     /// <summary>Signs the token the ADB wire protocol requires: the 20-byte challenge is used
-    /// verbatim as the SHA-1 "digest" inside the RSASSA-PKCS1-v1_5 DigestInfo — upstream adbd and
-    /// adb both treat the challenge itself as the pre-computed hash, so hashing the token first
-    /// produces a signature adbd rejects and re-challenges forever, which is the repeated
-    /// authorization prompt.</summary>
+    /// verbatim as the SHA-1 "digest" inside the RSASSA-PKCS1-v1_5 DigestInfo — adbd treats the
+    /// challenge itself as the pre-computed hash, so hashing the token first produces a signature
+    /// adbd rejects and re-challenges forever, which is the repeated authorization prompt.</summary>
     /// <summary>以 ADB 线协议要求的方式签名：20 字节挑战被原样作为 RSASSA-PKCS1-v1_5 DigestInfo 中的
-    /// SHA-1 "摘要"使用——上游 adbd 与 adb 都把挑战本身视为已算好的哈希，若先对令牌再算一次 SHA-1，
+    /// SHA-1 "摘要"使用——adbd 把挑战本身视为已算好的哈希，若先对令牌再算一次 SHA-1，
     /// 产生的签名会被 adbd 拒绝并无限重新挑战，这正是反复弹出授权提示的根因。</summary>
     /// <param name="token">The token to sign; must be exactly <see cref="TokenSize"/> bytes.
     /// <para>待签名的令牌；必须恰为 <see cref="TokenSize"/> 字节。</para></param>

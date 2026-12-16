@@ -42,7 +42,7 @@ public sealed partial class FirehoseProtocol
     /// protocol violations are never exempted.
     /// <para>计划提交时，部分 programmer 会在写入 UFS 配置描述符后立即复位目标，在其确认最后一条结语命令
     /// 之前断开链路。因此仅当最后一条命令出现传输失败、读取超时或断开时，以合成确认完成该次 provisioning
-    /// 而不是判定失败：此前的描述符均已被无 NAK 接受，真正的拒绝会更早产生。取消与协议违规绝不豁免。</para></remarks>
+    /// 而不是判定失败：先前的描述符均已被无 NAK 接受，真正的拒绝会更早产生。取消与协议违规绝不豁免。</para></remarks>
     internal async Task<FirehoseResponse> ProvisionUfsOwnedAsync(UfsProvisionPlan plan, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();

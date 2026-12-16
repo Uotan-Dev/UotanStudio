@@ -25,9 +25,9 @@ public static class DeviceProtocolNodeSpecs
 
     /// <summary>
     /// Type keys absorbed by the consolidated device nodes. Their specs stay available to callers that still reason
-    /// about the original operations, but the catalog no longer registers them, so the toolbox shows one node per
-    /// decision instead of one node per protocol.
-    /// <para>已被收敛设备节点吸收的类型键。其规格仍可供仍按原操作推理的调用方使用，但目录不再注册它们，
+    /// about the individual operations, but the catalog registers only the consolidated nodes, so the toolbox shows one
+    /// node per decision instead of one node per protocol.
+    /// <para>已被收敛设备节点吸收的类型键。其规格仍可供仍按单个操作推理的调用方使用，但目录只注册收敛后的节点，
     /// 因此工具箱按每个决策提供一个节点，而不是按每个协议各提供一个。</para>
     /// </summary>
     internal static readonly HashSet<string> ConsolidatedTypeKeys =

@@ -893,7 +893,7 @@ internal static partial class OhscrcpyServerManager
         {
             logSink?.Invoke(
                 $"Removed the UI Test control agent at {RemoteControlAgentPath}. "
-                + $"已移除 UI Test 控制代理 {RemoteControlAgentPath}。");
+                + $"UI Test 控制代理 {RemoteControlAgentPath} 已停用。");
             return;
         }
 

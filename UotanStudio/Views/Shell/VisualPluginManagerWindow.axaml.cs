@@ -16,7 +16,7 @@ namespace UotanStudio.Views.Shell;
 
 /// <summary>
 /// Independent manager for portable JSON workflow templates and composite nodes.
-/// <para>面向可移植 JSON 工作流模板与复合节点的独立管理窗口。</para>
+/// <para>面向可携带 JSON 工作流模板与复合节点的独立管理窗口。</para>
 /// </summary>
 public partial class VisualPluginManagerWindow : Window
 {

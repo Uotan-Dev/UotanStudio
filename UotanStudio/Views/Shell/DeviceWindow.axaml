@@ -1,8 +1,8 @@
 <!-- 最小宽度取工具栏最宽状态：9 个 32 宽动作按钮 + 两处分隔线 + 16 间距 + 500 宽的远程连接面板
-     + 工具栏左右各 20 内边距，合计 922；配合下面的隐藏横向滚动条，缩窄时不会再出现按钮与远程面板互相压盖。 -->
+     + 工具栏左右各 20 内边距，合计 922；配合下面的隐藏横向滚动条，缩窄时不会出现按钮与远程面板互相压盖。 -->
 <!-- The minimum width follows the widest toolbar state: nine 32-wide action buttons, two dividers, the 16 column
      spacing, the 500-wide remote panel and the toolbar's 20-per-side padding, 922 in total; together with the hidden
-     horizontal scrollbar below, narrowing can no longer overlap the actions with the remote panel. -->
+     horizontal scrollbar below, narrowing cannot overlap the actions with the remote panel. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"

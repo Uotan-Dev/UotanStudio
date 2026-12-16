@@ -11,8 +11,8 @@ namespace UotanStudio.Workflow.Registry;
 public static class NodePortVisibility
 {
     /// <summary>
-    /// Visible while the referenced port is on: either connected upstream or its initial value parses as true.
-    /// <para>引用端口处于"开启"状态时可见：端口已连接上游，或其初始值被解析为真。</para>
+    /// Visible while the referenced port is on: either connected from another node or its initial value parses as true.
+    /// <para>引用端口处于"开启"状态时可见：端口已连接到其它节点，或其初始值被解析为真。</para>
     /// </summary>
     /// <param name="source">The referenced Boolean input declaration. <para>被引用的布尔输入端口声明。</para></param>
     /// <returns>A predicate assignable to <see cref="NodeInputDeclaration.VisibleWhen"/>. <para>可挂到 <see cref="NodeInputDeclaration.VisibleWhen"/> 的可见性谓词。</para></returns>
@@ -29,9 +29,9 @@ public static class NodePortVisibility
         => node => ReadBoolean(node, first) && ReadBoolean(node, second);
 
     /// <summary>
-    /// Visible while the referenced initial value does not equal the given value (or the port is connected upstream);
+    /// Visible while the referenced initial value does not equal the given value (or the port is connected);
     /// a connection defers the value to execution time, so the rule must not hide the port.
-    /// <para>引用端口的初值不等于给定值（或已连接上游）时可见；连接上游意味着执行期才确定取值，规则不能据此隐藏端口。</para>
+    /// <para>引用端口的初值不等于给定值（或已连接）时可见；有连接意味着执行期才确定取值，规则不能据此隐藏端口。</para>
     /// </summary>
     /// <param name="source">The referenced input declaration. <para>被引用的输入端口声明。</para></param>
     /// <param name="value">The value that hides the port. <para>触发隐藏的取值。</para></param>
@@ -40,9 +40,9 @@ public static class NodePortVisibility
         => node => !EqualsValue(node, source, value);
 
     /// <summary>
-    /// Visible while the referenced port may equal any given value: connected upstream or the initial value matches one
+    /// Visible while the referenced port may equal any given value: connected or the initial value matches one
     /// of the values, because a connection defers the value to execution time.
-    /// <para>引用端口可能等于任一给定值时可见：已连接上游，或初值命中给定值之一；连接上游意味着取值要到执行期才确定。</para>
+    /// <para>引用端口可能等于任一给定值时可见：已连接，或初值命中给定值之一；有连接意味着取值要到执行期才确定。</para>
     /// </summary>
     /// <param name="source">The referenced input declaration. <para>被引用的输入端口声明。</para></param>
     /// <param name="values">The values that keep the port visible. <para>保持可见的取值列表。</para></param>

@@ -15,8 +15,8 @@ namespace UotanStudio.Tests.Firmware;
 /// </summary>
 public class F2fsTimestampPreservationTests
 {
-    private const uint UpstreamInodeCrtimeFeatureBit = 0x100;
-    private const uint UpstreamPackedSsaFeatureBit = 0x1_0000;
+    private const uint InodeCrtimeFeatureBit = 0x100;
+    private const uint PackedSsaFeatureBit = 0x1_0000;
     private const uint PreservedSourceFeatureWord = 0x919;
 
     [Fact]
@@ -147,8 +147,8 @@ public class F2fsTimestampPreservationTests
 
         var features = parser.Superblock.Feature;
         Assert.Equal(PreservedSourceFeatureWord, features & PreservedSourceFeatureWord);
-        Assert.NotEqual(0u, features & UpstreamInodeCrtimeFeatureBit);
-        Assert.Equal(0u, features & UpstreamPackedSsaFeatureBit);
+        Assert.NotEqual(0u, features & InodeCrtimeFeatureBit);
+        Assert.Equal(0u, features & PackedSsaFeatureBit);
     }
 
     [Fact]
@@ -187,8 +187,8 @@ public class F2fsTimestampPreservationTests
         }
 
         using var parser = new F2fsParser(imagePath);
-        Assert.NotEqual(0u, parser.Superblock.Feature & UpstreamInodeCrtimeFeatureBit);
-        Assert.Equal(0u, parser.Superblock.Feature & UpstreamPackedSsaFeatureBit);
+        Assert.NotEqual(0u, parser.Superblock.Feature & InodeCrtimeFeatureBit);
+        Assert.Equal(0u, parser.Superblock.Feature & PackedSsaFeatureBit);
         var entry = Assert.Single(parser.ListEntriesWithRoot(), e => e.Path == "btime.txt");
         Assert.Equal(birthTime, entry.Metadata!.BirthTime);
     }

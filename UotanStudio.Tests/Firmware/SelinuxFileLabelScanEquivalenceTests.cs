@@ -75,29 +75,29 @@ public sealed class SelinuxFileLabelScanEquivalenceTests : IDisposable
     public void IndexedLookup_PrefersLastLiteralRuleOverLaterRegexRule()
     {
         WritePolicy(RuleCorpus);
-        var oracle = BuildOracle(RuleCorpus);
+        var reference = BuildReference(RuleCorpus);
         var inference = new SelinuxFileLabelInference(root, originals, projection, "system");
-        Assert.Equal(OracleMatch(oracle, ByteText("/system/bin/new"), 0x8000), Decode(inference.Infer("bin/new", false)));
-        Assert.Equal(OracleMatch(oracle, ByteText("/system/bin/new"), 0x4000), Decode(inference.Infer("bin/new", true)));
-        Assert.Equal(OracleMatch(oracle, ByteText("/system/bin/ord"), 0x4000), Decode(inference.Infer("bin/ord", true)));
-        Assert.Equal(OracleMatch(oracle, ByteText("/system/bin/é"), 0x8000), Decode(inference.Infer("bin/é", false)));
-        Assert.Equal(OracleMatch(oracle, ByteText("/system/escaped.dot"), 0x8000), Decode(inference.Infer("escaped.dot", false)));
+        Assert.Equal(ReferenceMatch(reference, ByteText("/system/bin/new"), 0x8000), Decode(inference.Infer("bin/new", false)));
+        Assert.Equal(ReferenceMatch(reference, ByteText("/system/bin/new"), 0x4000), Decode(inference.Infer("bin/new", true)));
+        Assert.Equal(ReferenceMatch(reference, ByteText("/system/bin/ord"), 0x4000), Decode(inference.Infer("bin/ord", true)));
+        Assert.Equal(ReferenceMatch(reference, ByteText("/system/bin/é"), 0x8000), Decode(inference.Infer("bin/é", false)));
+        Assert.Equal(ReferenceMatch(reference, ByteText("/system/escaped.dot"), 0x8000), Decode(inference.Infer("escaped.dot", false)));
     }
 
     [Fact]
     public void IndexedLookup_FallsBackToInheritanceWhenNoRuleMatches()
     {
         WritePolicy(RuleCorpus);
-        var oracle = BuildOracle(RuleCorpus);
+        var reference = BuildReference(RuleCorpus);
         var inference = new SelinuxFileLabelInference(root, originals, projection, "system");
-        Assert.Null(OracleMatch(oracle, ByteText("/system/unmatched/deep/path"), 0x8000));
+        Assert.Null(ReferenceMatch(reference, ByteText("/system/unmatched/deep/path"), 0x8000));
         Assert.Equal(FallbackLabel, Decode(inference.Infer("unmatched/deep/path", false)));
     }
 
     private void AssertNoDivergence(string[] corpus, string[] paths)
     {
         WritePolicy(corpus);
-        var oracle = BuildOracle(corpus);
+        var reference = BuildReference(corpus);
         var inference = new SelinuxFileLabelInference(root, originals, projection, "system");
         var policyLabels = corpus.Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[^1]).ToHashSet(StringComparer.Ordinal);
         var divergences = new List<string>();
@@ -105,7 +105,7 @@ public sealed class SelinuxFileLabelScanEquivalenceTests : IDisposable
         {
             foreach (var directory in new[] { false, true })
             {
-                var expected = OracleMatch(oracle, ByteText("/system/" + path), directory ? 0x4000 : 0x8000);
+                var expected = ReferenceMatch(reference, ByteText("/system/" + path), directory ? 0x4000 : 0x8000);
                 var actual = Decode(inference.Infer(path, directory));
                 if (expected is not null && actual != expected)
                 {
@@ -129,9 +129,9 @@ public sealed class SelinuxFileLabelScanEquivalenceTests : IDisposable
         projection[relative] = "file:policy";
     }
 
-    private static List<OracleRule> BuildOracle(IEnumerable<string> lines)
+    private static List<ReferenceRule> BuildReference(IEnumerable<string> lines)
     {
-        var result = new List<OracleRule>();
+        var result = new List<ReferenceRule>();
         var order = 0;
         foreach (var raw in lines)
         {
@@ -147,13 +147,13 @@ public sealed class SelinuxFileLabelScanEquivalenceTests : IDisposable
             var bytes = Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(translated));
             var pattern = new Regex("\\A(?:" + bytes + ")\\z", RegexOptions.NonBacktracking | RegexOptions.Singleline
                 | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-            result.Add(new OracleRule(pattern, literal, kind, parts[^1], order));
+            result.Add(new ReferenceRule(pattern, literal, kind, parts[^1], order));
             order++;
         }
         return result;
     }
 
-    private static string? OracleMatch(List<OracleRule> rules, string key, int kind)
+    private static string? ReferenceMatch(List<ReferenceRule> rules, string key, int kind)
     {
         var match = rules.LastOrDefault(r => r.Literal && (r.Kind == 0 || r.Kind == kind) && r.Pattern.IsMatch(key))
             ?? rules.LastOrDefault(r => !r.Literal && (r.Kind == 0 || r.Kind == kind) && r.Pattern.IsMatch(key));
@@ -179,5 +179,5 @@ public sealed class SelinuxFileLabelScanEquivalenceTests : IDisposable
         }
     }
 
-    private sealed record OracleRule(Regex Pattern, bool Literal, int Kind, string Label, int Order);
+    private sealed record ReferenceRule(Regex Pattern, bool Literal, int Kind, string Label, int Order);
 }

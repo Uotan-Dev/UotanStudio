@@ -24,8 +24,8 @@ public sealed class UnisocFlashImage
         IsMandatory = mandatory;
     }
 
-    /// <summary>Gets the scheme <c>IDAlias</c> the official product list shows, or an empty string when the scheme
-    /// declares none. <para>获取官方产品列表显示的 scheme <c>IDAlias</c>；scheme 未声明时为空字符串。</para></summary>
+    /// <summary>Gets the scheme <c>IDAlias</c>, or an empty string when the scheme
+    /// declares none. <para>获取 scheme 的 <c>IDAlias</c>；scheme 未声明时为空字符串。</para></summary>
     public string Alias { get; }
 
     /// <summary>Gets the scheme <c>Type</c>, such as <c>CODE2</c> or <c>EraseFlash2</c>, or an empty string when the
@@ -42,7 +42,7 @@ public sealed class UnisocFlashImage
     public long DeclaredSize { get; }
 
     /// <summary>Gets the declared <c>FlashTypeID</c> of the package: <c>0</c> is Nor flash and <c>1</c> is Nand flash
-    /// per the official XML header. <para>获取包声明的 <c>FlashTypeID</c>：按官方 XML 头注释 <c>0</c> 为 Nor flash、
+    /// per the package's XML header. <para>获取包声明的 <c>FlashTypeID</c>：按包内 XML 头注释 <c>0</c> 为 Nor flash、
     /// <c>1</c> 为 Nand flash。</para></summary>
     public int FlashType { get; }
 
@@ -55,15 +55,15 @@ public sealed class UnisocFlashImage
     public string Name { get; }
 
     /// <summary>Gets the block identifier the scheme targets for this image, which is the partition name the
-    /// official tool writes to. <para>获取 scheme 为该镜像指定的块标识，也就是官方工具写入的分区名。</para></summary>
+    /// image is written to. <para>获取 scheme 为该镜像指定的块标识，也就是该镜像写入的分区名。</para></summary>
     public string Partition { get; }
 
     /// <summary>Gets the image length in bytes. <para>获取镜像长度（字节）。</para></summary>
     public long Length { get; }
 
-    /// <summary>Gets whether the scheme marks this image as mandatory (<c>CheckFlag=1</c>): the official tool forces
-    /// it selected and refuses the download when it is missing.
-    /// <para>获取 scheme 是否把该镜像标为必须执行（<c>CheckFlag=1</c>）：官方工具强制勾选它，缺失时拒绝下载。</para></summary>
+    /// <summary>Gets whether the scheme marks this image as mandatory (<c>CheckFlag=1</c>): a mandatory image is
+    /// selected and the download is refused when it is missing.
+    /// <para>获取 scheme 是否把该镜像标为必须执行（<c>CheckFlag=1</c>）：必须执行的镜像强制选中，缺失时拒绝下载。</para></summary>
     public bool IsMandatory { get; }
 
     /// <summary>Gets whether the entry erases its partition instead of writing a payload; such an entry carries no
@@ -84,11 +84,11 @@ public sealed class UnisocFlashImage
 /// <remarks>
 /// The image list follows the <c>BMAConfig</c> scheme rather than the package directory: an image is listed when the
 /// scheme declares a <c>File</c> step that carries a payload, and a payload-free step whose <c>Type</c> is an
-/// <c>EraseFlash</c> variant is listed as an erase-only entry with no bytes. The order and the scope therefore match
-/// what the official tool executes. A package may carry payload entries the scheme never references, and those are
+/// <c>EraseFlash</c> variant is listed as an erase-only entry with no bytes. The order and the scope are therefore
+/// fixed by the scheme. A package may carry payload entries the scheme never references, and those are
 /// deliberately not listed. Loader roles (<c>FDL</c>/<c>FDL1</c>/<c>FDL2</c>) are reported separately and never appear.
 /// <para>镜像列表以 <c>BMAConfig</c> scheme 为准而不是包目录：scheme 声明了携带负载的 <c>File</c> 步骤时该镜像被列出，
-/// 而 <c>Type</c> 为 <c>EraseFlash</c> 变体的无负载步骤被列为不含字节的仅擦除条目，因此顺序与范围都与官方工具执行的一致。
+/// 而 <c>Type</c> 为 <c>EraseFlash</c> 变体的无负载步骤被列为不含字节的仅擦除条目，因此顺序与范围都由 scheme 决定。
 /// 包内可能带有 scheme 从未引用的负载条目，它们被有意排除。加载器角色（<c>FDL</c>/<c>FDL1</c>/<c>FDL2</c>）单独上报，
 /// 绝不作为镜像出现。</para>
 /// </remarks>
@@ -112,10 +112,10 @@ public sealed class UnisocFlashPlan : IDisposable, IOfflineFlashPlan
     }
 
     /// <summary>Gets the partition table the package declares, in declaration order, each entry carrying the offset
-    /// derived by accumulating the declared sizes. The table describes the layout the official tool rebuilds on the
-    /// device, so these offsets are what the rebuilt table would use; the flash pass itself still addresses partitions
-    /// by name and never forces a position. <para>获取包声明的分区表，按声明顺序排列，每条带按声明大小累加推导出的偏移。
-    /// 该表描述官方工具在设备上重建的布局，因此这些偏移就是重建后使用的值；烧录流程本身仍按分区名寻址，绝不强制位置。</para></summary>
+    /// derived by accumulating the declared sizes. The table describes the layout rebuilt on the device, so these
+    /// offsets are what the rebuilt table uses; the flash pass itself still addresses partitions by name and never
+    /// forces a position. <para>获取包声明的分区表，按声明顺序排列，每条带按声明大小累加推导出的偏移。
+    /// 该表描述在设备上重建的布局，因此这些偏移就是重建后使用的值；烧录流程本身仍按分区名寻址，绝不强制位置。</para></summary>
     public IReadOnlyList<SprdPacPartition> Partitions { get; }
 
     /// <summary>Gets the package path the plan was built from. <para>获取计划来源的包路径。</para></summary>

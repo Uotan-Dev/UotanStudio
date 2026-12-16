@@ -29,9 +29,9 @@
 
 ## Hap
 
-- `Formats/Hap` 实现 OpenHarmony/HarmonyOS HAP 签名方案：签名块（V2 `HAP Sig Block 42`/V3 `<hap sign block>`）、1 MiB 分块内容摘要（`0x5a`/`0xa5` 前缀、区段 [entries][空块段][CD][EOCD(cd_off=块偏移)]、可选块值按序拼入）、attached CMS 摘要消息与 Profile（`.p7b`）内嵌。全部常量经官方 `hap-sign-tool` 产物字节级标定，改动前先跑 `HapSigningTests` 的差分用例（环境变量 `UOTAN_HAP_SIGN_TOOL_JAR`）。
-- 摘要一律经 `UotanStudio.Hash.Digests`；签名块插入前对首条目做 4096 对齐（零填充 extra，局部与中央同步），后续 stored 条目 4 对齐，遇第一条 deflated 条目即停（官方策略）。ZIP64 容器直接拒绝。
-- fs-verity code-sign（property 块 0x20000003 内嵌 0x30000001）由 `HapCodeSigner` 实现，经 `HapSigningOptions.IncludeCodeSign` 启用（默认关闭，保持既有只含 profile+signature 的输出）。四处已标定的字节约定不可凭记忆改动：ECDSA 签名用 RFC 3279 DER、证书集顺序 root→sub→leaf（叶子最后）、fs-verity 段字段在偏移 4/5/6、signInfo +52 为扩展计数。改动后必须跑 `HapCodeSignerTests` 的差分用例（`UOTAN_HAP_SIGN_TOOL_JAR` + 真实 `UOTAN_HAP_JAVA`）。
+- `Formats/Hap` 实现 OpenHarmony/HarmonyOS HAP 签名方案：签名块（V2 `HAP Sig Block 42`/V3 `<hap sign block>`）、1 MiB 分块内容摘要（`0x5a`/`0xa5` 前缀、区段 [entries][空块段][CD][EOCD(cd_off=块偏移)]、可选块值按序拼入）、attached CMS 摘要消息与 Profile（`.p7b`）内嵌。全部常量由 `HapSigningTests` 的字节级断言固定，改动前先跑该测试类。
+- 摘要一律经 `UotanStudio.Hash.Digests`；签名块插入前对首条目做 4096 对齐（零填充 extra，局部与中央同步），后续 stored 条目 4 对齐，遇第一条 deflated 条目即停。ZIP64 容器直接拒绝。
+- fs-verity code-sign（property 块 0x20000003 内嵌 0x30000001）由 `HapCodeSigner` 实现，经 `HapSigningOptions.IncludeCodeSign` 启用（默认关闭，保持既有只含 profile+signature 的输出）。四处已标定的字节约定不可凭记忆改动：ECDSA 签名用 RFC 3279 DER、证书集顺序 root→sub→leaf（叶子最后）、fs-verity 段字段在偏移 4/5/6、signInfo +52 为扩展计数。改动后必须跑 `HapCodeSignerTests` 的差分用例。
 
 ## 文档与验证
 

@@ -10,9 +10,9 @@ namespace UotanStudio.Workflow.Nodes;
 /// <remarks>
 /// Reboot, slot switch, disconnect and remount declare <c>MutatesDevice</c>, so a run still requires explicit confirmation.
 /// The MediaTek wait delegate receives a fixed <c>Mtk</c> protocol because the merged node does not expose that transport
-/// filter, and an unset <c>Timeout</c> stays unset so each wait keeps its own historical default.
+/// filter, and an unset <c>Timeout</c> stays unset so each wait keeps its own default.
 /// <para>重启、槽位切换、断开与重新挂载声明 <c>MutatesDevice</c>，因此运行仍需明确确认。联发科等待的被委托节点收到固定的
-/// <c>Mtk</c> 协议，因为合并节点不暴露该传输过滤项；未填写的 <c>Timeout</c> 保持未设置，使每种等待沿用各自的历史默认值。</para>
+/// <c>Mtk</c> 协议，因为合并节点不暴露该传输过滤项；未填写的 <c>Timeout</c> 保持未设置，使每种等待沿用各自的默认值。</para>
 /// </remarks>
 public sealed class DevicePowerNodeViewModel : ConsolidatedDeviceNodeViewModel
 {

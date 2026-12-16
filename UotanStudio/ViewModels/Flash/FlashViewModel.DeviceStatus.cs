@@ -422,7 +422,7 @@ public sealed partial class FlashViewModel
     /// <remarks>
     /// The current medium goes first: candidates the vendor table lists before it must not push its geometry
     /// into the lower half of the table.
-    /// <para>当前介质先行：官方表里排在它前面的候选介质不会把它的几何挤到表格下半部分。</para>
+    /// <para>当前介质先行：厂商表里排在它前面的候选介质不会把它的几何挤到表格下半部分。</para>
     /// A medium that cannot be served produces no row; the notes the probe recorded for it belong to the
     /// read-device-info action's log, not to this table.
     /// <para>无法服务的介质不产生行：探测为它记录的条目属于读取设备信息动作的日志，而不写进本表格。</para>

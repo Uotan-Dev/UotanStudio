@@ -111,10 +111,10 @@
             <Setter Property="Margin" Value="34,0,136,0" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
-        <!-- 自绘标题栏的应用图标：所有 Window 与 HostWindow 共用，窗口不再各自声明一份。
+        <!-- 自绘标题栏的应用图标：所有 Window 与 HostWindow 共用，各窗口不单独声明。
              右侧留白按窗口能力区分：可最大化时留三个按钮（136），只有关闭按钮时留 48。
              各窗口如确有特殊排布，仍可在自己的 Window.Styles 里覆盖同名选择器。 -->
-        <!-- Drawn-titlebar app icon shared by every Window and HostWindow; windows no longer declare it locally.
+        <!-- Drawn-titlebar app icon shared by every Window and HostWindow; individual windows do not declare it locally.
              The right inset follows the window capabilities: 136 for windows with all three buttons, 48 when only
              close is available. A window may still override the same selector in its own Window.Styles. -->
         <Style Selector="Window WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">

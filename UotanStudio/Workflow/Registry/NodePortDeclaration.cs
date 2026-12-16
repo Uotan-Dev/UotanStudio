@@ -8,8 +8,8 @@ namespace UotanStudio.Workflow.Registry;
 /// <para>端口标题，同时是执行代码读取输入与序列化持久化的稳定标识。</para></param>
 /// <param name="PortType">Port type constraining connection compatibility and the panel editor.
 /// <para>端口类型，约束连接兼容性与面板编辑器。</para></param>
-/// <param name="InitialValue">Constant initial value used while no upstream source is connected.
-/// <para>未连接上游时使用的常量初值。</para></param>
+/// <param name="InitialValue">Constant initial value used while no source is connected.
+/// <para>未接入连接时使用的常量初值。</para></param>
 /// <param name="Multiline">Whether the text editor accepts line breaks.
 /// <para>是否使用多行文本编辑器。</para></param>
 /// <param name="Directory">Whether path browsing must select a directory.

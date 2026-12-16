@@ -5,7 +5,7 @@ namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
 /// AOT-safe and bounded persistence for portable visual-plugin JSON files.
-/// <para>面向可移植可视化插件 JSON 文件的 AOT 安全、有界持久化入口。</para>
+/// <para>面向可携带可视化插件 JSON 文件的 AOT 安全、有界持久化入口。</para>
 /// </summary>
 public static class VisualPluginFile
 {

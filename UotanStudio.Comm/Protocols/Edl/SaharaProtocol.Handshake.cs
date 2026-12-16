@@ -490,10 +490,9 @@ public sealed partial class SaharaProtocol
 
     /// <summary>
     /// Builds the unsolicited HELLO_RESPONSE sent when the QUD serial driver consumed the bootrom HELLO:
-    /// it advertises the host version and the mode the pending handshake needs, exactly like the
-    /// speculative response the reference implementations send.
+    /// it advertises the host version and the mode the pending handshake needs as a speculative response.
     /// <para>构造 QUD 串口驱动消费掉 bootrom HELLO 时主动发送的 HELLO_RESPONSE：它宣告主机版本与本次握手
-    /// 所需模式，与参考实现发送的推测性应答一致。</para>
+    /// 所需模式，作为推测性应答发送。</para>
     /// </summary>
     /// <param name="imageTransfer">Whether the pending handshake expects image transfer; <see langword="false"/>
     /// selects command mode.<para>本次握手是否期望镜像传输；<see langword="false"/> 选择命令模式。</para></param>

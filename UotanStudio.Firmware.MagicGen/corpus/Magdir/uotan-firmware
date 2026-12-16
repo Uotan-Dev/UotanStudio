@@ -1,12 +1,13 @@
 # UotanStudio local firmware magic.
 #
-# 这些是上游 file(1) Magdir 未覆盖（或刻意不识别）的 Android / 引导 / 固件魔数。
-# 作为本地片段汇入同一编译流程，运行时不再解析文本；描述保持与旧内置规则一致。
-# These are Android / boot / firmware magics the upstream file(1) Magdir omits or
-# deliberately does not identify. They are folded into the same compile-to-C# pipeline.
+# 这些是通用 magic(5) 片段未覆盖（或刻意不识别）的 Android / 引导 / 固件魔数。
+# 作为本地片段汇入同一编译流程，运行时不经文本解析。
+# These are Android / boot / firmware magic numbers outside the generic magic(5)
+# fragments (or deliberately left unidentified there). They are folded into the
+# same compile-to-C# pipeline; the text is not parsed at runtime.
 #
-# 强度：本地条目高于上游兜底规则，确保专有固件优先于普通 ASCII/八位组匹配。
-# Strength: local entries outrank generic upstream fallbacks (ASCII/octet-stream).
+# 强度：本地条目高于通用兜底规则，确保专有固件优先于普通 ASCII/八位组匹配。
+# Strength: local entries outrank generic fallbacks (ASCII/octet-stream).
 
 # Android vendor boot image header.
 0	string		VNDRBOOT	Android vendor boot image
@@ -40,7 +41,7 @@
 !:strength +60
 
 # Android sparse image superblock magic (little-endian 0xed26ff3a). The +80 strength
-# deliberately beats the upstream "GLS_BINARY_LSB_FIRST" false positive on the same bytes.
+# deliberately beats the generic "GLS_BINARY_LSB_FIRST" false positive on the same bytes.
 0	lelong		0xed26ff3a	Android sparse image
 !:mime		application/octet-stream
 !:strength +80
@@ -51,7 +52,7 @@
 !:mime		application/octet-stream
 !:strength +60
 
-# Flattened Device Tree blob (big-endian magic 0xd00dfeed). Upstream 5.48 leaves these as `data`.
+# Flattened Device Tree blob (big-endian magic 0xd00dfeed).
 0	belong		0xd00dfeed	Flattened device tree blob
 !:mime		application/octet-stream
 !:strength +40

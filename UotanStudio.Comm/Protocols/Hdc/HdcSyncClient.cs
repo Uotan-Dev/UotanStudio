@@ -35,8 +35,8 @@ public sealed class TransferConfig
     public long Mtime { get; set; }
 
     /// <summary>
-    /// Upstream command option string.
-    /// <para>上游命令选项字符串。</para>
+    /// Command option string.
+    /// <para>命令选项字符串。</para>
     /// </summary>
     /// <value>Daemon-side option switches carried verbatim; transfers started by this library send an empty string.
     /// <para>原样携带的守护进程侧选项开关；本库发起的传输发送空字符串。</para></value>
@@ -85,7 +85,7 @@ public sealed class TransferConfig
     /// Function name for remote dispatch.
     /// <para>远程分派的函数名。</para>
     /// </summary>
-    /// <value>Upstream function-dispatch slot; file transfers send an empty string. <para>上游函数分派保留位；文件传输发送空字符串。</para></value>
+    /// <value>Function-dispatch slot; file transfers send an empty string. <para>函数分派保留位；文件传输发送空字符串。</para></value>
     public string FunctionName { get; set; } = "";
 
     /// <summary>
@@ -165,8 +165,8 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
         SendStream(input, remotePath, input.Length, holdTimestamp, cancellationToken);
     }
 
-    /// <summary>Sends a bounded regular-file tree using one daemon task. Like official HDC, empty trees are rejected and empty directories are omitted.
-    /// <para>使用单个守护进程任务发送有界的常规文件树。与官方 HDC 一致：拒绝空树，省略空目录。</para></summary>
+    /// <summary>Sends a bounded regular-file tree using one daemon task. Empty trees are rejected and empty directories are omitted.
+    /// <para>使用单个守护进程任务发送有界的常规文件树：拒绝空树，省略空目录。</para></summary>
     /// <param name="localPath">Root directory to enumerate; reparse points under it abort the walk.
     /// <para>要枚举的根目录；其下的重新解析点会中止遍历。</para></param>
     /// <param name="remotePath">Absolute device path without quotes or control characters.
@@ -375,7 +375,7 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
 
     /// <summary>
     /// Serializes the <c>TransferConfig</c> protobuf schema.
-    /// <para>按上游 TransferConfig 的 protobuf 模式序列化。</para>
+    /// <para>按 <c>TransferConfig</c> 的 protobuf 模式序列化。</para>
     /// </summary>
     /// <param name="config">Configuration to encode; fields become tagged protobuf numbers and UTF-8 strings.<para>待编码的配置；各字段编码为带标签的 protobuf 数值与 UTF-8 字符串。</para></param>
     /// <returns>The encoded configuration blob sent alongside file commands.<para>随文件命令一起发送的编码配置数据。</para></returns>
@@ -385,7 +385,7 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
 
     /// <summary>
     /// Parses the <c>TransferConfig</c> protobuf schema.
-    /// <para>解析上游 TransferConfig 的 protobuf 模式。</para>
+    /// <para>解析 <c>TransferConfig</c> 的 protobuf 模式。</para>
     /// </summary>
     /// <param name="data">Raw envelope payload produced by the daemon.<para>由守护进程产生的原始信封负载。</para></param>
     /// <returns>The decoded configuration with every required field populated.<para>已填充全部必需字段的解码配置。</para></returns>

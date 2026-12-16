@@ -4,10 +4,10 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Pins the equality of the two <see cref="WordSum32LittleEndian"/> forms: the portable little-endian reader and the
-/// little-endian form that reinterprets doublewords and accumulates whole vector lanes. A divergence would change a
-/// preloader XFlash command checksum depending on the processor that computed it.
-/// <para>固定 <see cref="WordSum32LittleEndian"/> 两种形态的相等性：可移植的小端读取形态，与把双字重组并按整条向量通道
+/// Pins the equality of the two <see cref="WordSum32LittleEndian"/> forms: the platform-independent little-endian reader
+/// and the little-endian form that reinterprets doublewords and accumulates whole vector lanes. A divergence would
+/// change a preloader XFlash command checksum depending on the processor that computed it.
+/// <para>固定 <see cref="WordSum32LittleEndian"/> 两种形态的相等性：平台无关的小端读取形态，与把双字重组并按整条向量通道
 /// 累加的小端形态。一旦分歧，同一个 preloader XFlash 命令校验和会随计算它的处理器而改变。</para>
 /// </summary>
 /// <remarks>

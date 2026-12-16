@@ -105,9 +105,9 @@ public class FirehoseConfiguration
     /// <para>获取或设置单个编程写入块（字节）的显式上限。实际块大小取本上限与协商后的
     /// <see cref="MaxPayloadSizeToTarget"/> 的较小值，因此上调只会暴露目标已同意的更多容量。</para>
     /// </summary>
-    /// <value>The write-chunk bound in bytes; defaults to 1048576, the historical hard cap. Values must
+    /// <value>The write-chunk bound in bytes; defaults to 1048576, the hard cap. Values must
     /// be a multiple of 512 between 512 and 16777216 inclusive.
-    /// <para>写入块上限（字节）；默认 1048576，即历史硬上限。取值须为 512 的倍数且介于 512 与
+    /// <para>写入块上限（字节）；默认 1048576，即硬上限。取值须为 512 的倍数且介于 512 与
     /// 16777216（含）之间。</para></value>
     public long MaxProgramChunkBytes { get; set; } = 1048576;
 

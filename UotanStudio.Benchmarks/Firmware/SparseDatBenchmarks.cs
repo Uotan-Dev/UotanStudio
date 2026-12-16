@@ -200,7 +200,7 @@ public class SparseImageBenchmarks
 /// directly would require the assembly's existing <c>InternalsVisibleTo("UotanStudio.Benchmarks")</c>
 /// grant, which is deliberately not relied on here.
 /// <para><see cref="DatReader"/> 与 <see cref="UotanStudio.Firmware.Formats.Dat.DatFormatHandler"/> 对
-/// <c>UotanStudio.Firmware</c> 是 internal，因此解包基准改为驱动公开的
+/// <c>UotanStudio.Firmware</c> 是 internal，因此解包基准驱动公开的
 /// <see cref="DatSplitImporter.ReconstructDatImageAsync"/> 路径：它拼接带编号的新数据卷，并经同一份
 /// <c>DatReader.Unpack</c> 实现回放。直接访问 <c>DatReader</c> 需要该程序集已有的
 /// <c>InternalsVisibleTo("UotanStudio.Benchmarks")</c> 授权，此处刻意不依赖它。</para>

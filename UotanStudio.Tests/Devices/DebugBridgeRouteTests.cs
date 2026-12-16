@@ -6,7 +6,7 @@ using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Services;
-using Xunit;
+using Xunit;
 
 
 namespace UotanStudio.Tests.Devices;
@@ -335,7 +335,7 @@ public sealed class DebugBridgeRouteTests : IDisposable
     [InlineData("localabstract:adb", "5038", 5038)]
     [InlineData("tcp:localhost:notaport", "5038", 5038)]
     [InlineData("tcp:", null, 5037)]
-    public void ResolveAdbServerPort_HonorsUpstreamOverrides(string? socketSpec, string? portOverride, int expected)
+    public void ResolveAdbServerPort_HonorsServerOverrides(string? socketSpec, string? portOverride, int expected)
         => Assert.Equal(expected, DebugBridgeEndpoints.ResolveAdbServerPort(socketSpec, portOverride));
 
     [Theory]

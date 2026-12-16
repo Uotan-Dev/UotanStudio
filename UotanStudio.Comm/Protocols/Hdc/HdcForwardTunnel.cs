@@ -4,11 +4,11 @@ namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
 /// Owns one loopback TCP forward into an HDC target and returns the connected stream to the caller.
-/// The upstream may be a TCP port or a virtual socket schema such as <c>localabstract</c>; the forward is
+/// The target may be a TCP port or a virtual socket schema such as <c>localabstract</c>; the forward is
 /// registered on a direct HDC session through its channel manager, or through the hdc server's
 /// <c>fport</c> command when the session is server-backed. The loopback socket, the free-port choice and
 /// the teardown all stay inside Comm.
-/// <para>持有一条指向 HDC 目标的回环 TCP 转发，并把连接后的流返回给调用方。上游可以是 TCP 端口，也可以是
+/// <para>持有一条指向 HDC 目标的回环 TCP 转发，并把连接后的流返回给调用方。目标可以是 TCP 端口，也可以是
 /// <c>localabstract</c> 等虚拟套接字模式；直连 HDC 会话经其通道管理器登记转发，server 会话则经 hdc server
 /// 的 <c>fport</c> 命令登记。回环套接字、空闲端口选择与清理全部留在 Comm 内。</para>
 /// </summary>
@@ -61,17 +61,17 @@ public sealed class HdcForwardTunnel : IDisposable
     }
 
     /// <summary>
-    /// Creates a tunnel whose upstream is any endpoint schema the HDC daemon supports, such as a virtual
+    /// Creates a tunnel whose remote endpoint is any endpoint schema the HDC daemon supports, such as a virtual
     /// Unix socket or a TCP port.
-    /// <para>创建上游可为 HDC 守护进程支持的任意端点模式（例如虚拟 Unix 套接字或 TCP 端口）的通道。</para>
+    /// <para>创建远端可为 HDC 守护进程支持的任意端点模式（例如虚拟 Unix 套接字或 TCP 端口）的通道。</para>
     /// </summary>
     /// <param name="session">Connected HDC session owning the forward or the host channel.
     /// <para>持有转发或主机通道的已连接 HDC 会话。</para></param>
     /// <param name="connectKey">Target connect key used by the server-backed route.
     /// <para>server 路由使用的目标连接键。</para></param>
-    /// <param name="remoteEndpoint">Upstream endpoint in <c>schema:content</c> form, for example
+    /// <param name="remoteEndpoint">Remote endpoint in <c>schema:content</c> form, for example
     /// <c>tcp:5000</c> or <c>localabstract:uitest_socket</c>.
-    /// <para>采用 <c>schema:content</c> 形式的上游端点，例如 <c>tcp:5000</c> 或
+    /// <para>采用 <c>schema:content</c> 形式的远端端点，例如 <c>tcp:5000</c> 或
     /// <c>localabstract:uitest_socket</c>。</para></param>
     /// <param name="requestedLocalPort">Preferred loopback port; zero picks a free port.
     /// <para>首选回环端口；为零时自动选择空闲端口。</para></param>
@@ -104,8 +104,8 @@ public sealed class HdcForwardTunnel : IDisposable
     /// 连接该映射端口。</para>
     /// </summary>
     /// <param name="cancellationToken">Cancels the forward setup. <para>取消转发建立。</para></param>
-    /// <returns>The loopback port that now forwards to the upstream endpoint.
-    /// <para>当前转发到上游端点的回环端口。</para></returns>
+    /// <returns>The loopback port that now forwards to the remote endpoint.
+    /// <para>当前转发到远端端点的回环端口。</para></returns>
     /// <exception cref="ObjectDisposedException">The tunnel is disposed. <para>通道已释放。</para></exception>
     /// <exception cref="IOException">The forward registration failed. <para>转发登记失败。</para></exception>
     public int Map(CancellationToken cancellationToken = default)
@@ -119,8 +119,8 @@ public sealed class HdcForwardTunnel : IDisposable
     }
 
     /// <summary>
-    /// Registers the forward when needed and returns one connected loopback stream to the upstream endpoint.
-    /// <para>按需登记转发并返回一条连到上游端点的回环流。</para>
+    /// Registers the forward when needed and returns one connected loopback stream to the remote endpoint.
+    /// <para>按需登记转发并返回一条连到远端端点的回环流。</para>
     /// </summary>
     /// <param name="cancellationToken">Cancels the forward setup and the connect retries.
     /// <para>取消转发建立与连接重试。</para></param>

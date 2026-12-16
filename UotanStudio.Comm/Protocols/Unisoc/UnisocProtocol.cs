@@ -77,11 +77,9 @@ internal static class UnisocConstants
     /// <para>boot ROM 执行应答之后、开始第一级 FDL 握手前的默认等待。</para></summary>
     public const int Fdl1StartDelayMs = 500;
 
-    /// <summary>Default probe budget of one CHECK_BAUD exchange on an unidentified link. The official tool's
-    /// BMTimeout.ini default is 1000 ms; a 500 ms window is too short for a Boot ROM that is still settling after
-    /// enumeration.
-    /// <para>未识别链路上单次 CHECK_BAUD 交互的默认探测预算。官方 BMTimeout.ini 默认 1000 ms；500 ms 对刚完成枚举、
-    /// 尚未稳定的 Boot ROM 过短。</para></summary>
+    /// <summary>Default probe budget of one CHECK_BAUD exchange on an unidentified link: 1000 ms. A 500 ms window is
+    /// too short for a Boot ROM that is still settling after enumeration.
+    /// <para>未识别链路上单次 CHECK_BAUD 交互的默认探测预算：1000 ms。500 ms 对刚完成枚举、尚未稳定的 Boot ROM 过短。</para></summary>
     public const int EntryProbeTimeoutMs = 1000;
 
     /// <summary>How many times the FDL handshake repeats CHECK_BAUD before giving up.

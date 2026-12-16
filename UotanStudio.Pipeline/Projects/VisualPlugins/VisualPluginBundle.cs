@@ -7,7 +7,7 @@ namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
 /// Bounded ZIP transport for portable patch graphs and lazily read resources.
-/// <para>用于可移植补丁图与按需读取资源的有界 ZIP 传输容器。</para>
+/// <para>用于可携带补丁图与按需读取资源的有界 ZIP 传输容器。</para>
 /// </summary>
 public static class VisualPluginBundle
 {

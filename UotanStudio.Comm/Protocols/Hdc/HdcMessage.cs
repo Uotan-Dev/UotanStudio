@@ -3,7 +3,7 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>Upstream packed USBHead: UB, option, BE32 session ID and BE32 block length.</summary>
+/// <summary>Packed USBHead: UB, option, BE32 session ID and BE32 block length.</summary>
 internal readonly struct HdcUsbHead
 {
     /// <summary>USB flag byte 0 ('U'). USB 标识字节 0（'U'）。</summary>
@@ -94,7 +94,7 @@ public sealed record HdcMessage(
 /// <summary>Device message helpers. Host-channel framing belongs to HdcServerClient.</summary>
 internal static class HdcMessaging
 {
-    /// <summary>Serializes an upstream daemon packet; the session identity is carried by the USB head. <para>序列化上行守护进程数据包；会话身份由 USB 头部承载。</para></summary>
+    /// <summary>Serializes a packet for the daemon; the session identity is carried by the USB head. <para>序列化发往守护进程的数据包；会话身份由 USB 头部承载。</para></summary>
     public static byte[] Serialize(HdcMessage message, uint sessionId) => HdcDaemonCodec.Encode(message);
 
     /// <summary>Constructs a native command. <para>构造原生命令。</para></summary>

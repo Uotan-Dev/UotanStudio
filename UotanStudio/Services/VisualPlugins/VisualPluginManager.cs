@@ -361,7 +361,7 @@ public sealed class VisualPluginManager
     }
 
     /// <summary>Enables or disables an installed node package without modifying its portable content.
-    /// <para>启用或禁用一个已安装的节点包，不修改其可移植内容。</para></summary>
+    /// <para>启用或禁用一个已安装的节点包，不修改其可携带内容。</para></summary>
     /// <param name="pluginId">Identifier of the installed package.<para>已安装包的标识。</para></param>
     /// <param name="enabled">Whether the package becomes active.<para>该包是否转为活动。</para></param>
     /// <param name="cancellationToken">Token cancelling the pending state write.

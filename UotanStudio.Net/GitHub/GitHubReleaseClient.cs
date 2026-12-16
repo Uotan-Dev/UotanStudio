@@ -114,7 +114,7 @@ public static class GitHubReleaseClient
     /// <param name="cancellationToken">Cancels the request and the parse.
     /// <para>取消请求与解析。</para></param>
     /// <returns>Published releases in API order, drafts removed; pre-releases stay listed.
-    /// <para>按 API 顺序的已发布 Release，草稿已移除；预发布仍保留在列表中。</para></returns>
+    /// <para>按 API 顺序的已发布 Release，不含草稿；预发布仍保留在列表中。</para></returns>
     /// <exception cref="ArgumentException"><paramref name="owner"/> or <paramref name="repo"/> is empty or contains a path separator.
     /// <para><paramref name="owner"/> 或 <paramref name="repo"/> 为空或包含路径分隔符。</para></exception>
     /// <exception cref="HttpRequestException">The origin returned a non-success status; the exception carries the status code.
@@ -149,7 +149,7 @@ public static class GitHubReleaseClient
     /// origin-only request. <para>可选的同一清单请求的候选地址列表（已按测速排序）；按顺序逐个尝试直到某个源返回可用
     /// 文档，为 <see langword="null"/> 时保持仅源站请求。</para></param>
     /// <returns>Published releases on that page in API order, drafts removed; pre-releases stay listed.
-    /// <para>该页按 API 顺序的已发布 Release，草稿已移除；预发布仍保留在列表中。</para></returns>
+    /// <para>该页按 API 顺序的已发布 Release，不含草稿；预发布仍保留在列表中。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is less than 1.
     /// <para><paramref name="page"/> 小于 1。</para></exception>
     /// <exception cref="GitHubResponseTooLargeException">Even a single release exceeds the size cap.
@@ -230,7 +230,7 @@ public static class GitHubReleaseClient
     /// <param name="json">Release list API document text.
     /// <para>Release 列表 API 文档文本。</para></param>
     /// <returns>Published releases in document order with drafts removed, so pre-releases stay listed.
-    /// <para>按文档顺序的已发布 Release（草稿已移除），预发布仍保留在列表中。</para></returns>
+    /// <para>按文档顺序的已发布 Release（不含草稿），预发布仍保留在列表中。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="json"/> is <see langword="null"/>.
     /// <para><paramref name="json"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="InvalidOperationException">A listed release carries no tag or describes an asset without a name or download URL.

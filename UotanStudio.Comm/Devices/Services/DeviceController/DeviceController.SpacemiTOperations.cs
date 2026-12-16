@@ -132,7 +132,7 @@ public sealed partial class DeviceController
     /// <summary>
     /// Borrows the gadget from Comm's settled devices after making sure the key is settled, so a run that follows an
     /// earlier borrow reuses the same handle, and a device Comm does not hold is opened and settled exactly once.
-    /// <para>在确认该键已稳定后从 Comm 的已稳定设备借用 gadget，使紧随此前借用的运行复用同一个句柄，而 Comm 未持有的
+    /// <para>在确认该键已稳定后从 Comm 的已稳定设备借用 gadget，使紧随该次借用的运行复用同一个句柄，而 Comm 未持有的
     /// 设备恰好被打开并稳定一次。</para>
     /// </summary>
     /// <param name="deviceKey">Stable key of the SpacemiT fastboot gadget.

@@ -68,7 +68,7 @@ public sealed class AndroidJniException : Exception
 /// cannot build a portable <c>va_list</c>.
 /// <para>下标是 <c>jni.h</c> 中 <c>JNINativeInterface</c> 的位置（四个保留槽位，随后是 <c>GetVersion</c>，依此类推），
 /// 且已对照头文件核实而非假定。每次调用都使用 <c>jvalue</c> 数组变体（<c>...A</c>）而不是 <c>va_list</c> 变体，
-/// 因为托管调用方无法构造可移植的 <c>va_list</c>。</para>
+/// 因为托管调用方无法构造跨平台的 <c>va_list</c>。</para>
 /// </remarks>
 internal static class AndroidJniEnv
 {

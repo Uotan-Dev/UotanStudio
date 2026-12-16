@@ -114,10 +114,10 @@ internal sealed class HapZipEntry
     }
 
     /// <summary>
-    /// Applies the official alignment policy to an entry list in order: the first entry's data is page aligned,
+    /// Applies the HAP alignment policy to an entry list in order: the first entry's data is page aligned,
     /// stored runnable/bitmap entries are page aligned, subsequent stored entries take 4-byte alignment, and the
     /// pass stops at the first deflated entry after the first one. Padding appends zero bytes to both the local and
-    /// central extra fields. <para>按顺序对条目列表应用官方对齐策略：首条目数据页对齐，stored 的 runnable/bitmap
+    /// central extra fields. <para>按顺序对条目列表应用 HAP 对齐策略：首条目数据页对齐，stored 的 runnable/bitmap
     /// 条目页对齐，后续 stored 条目 4 字节对齐，首条 deflated 条目之后即停止。填充以零字节追加到局部与中央 extra。</para>
     /// </summary>
     /// <param name="entries">Entries in output order. <para>按输出顺序的条目。</para></param>

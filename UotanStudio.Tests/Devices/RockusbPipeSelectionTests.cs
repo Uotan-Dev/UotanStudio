@@ -8,10 +8,10 @@ namespace UotanStudio.Tests.Devices;
 
 /// <summary>
 /// Locks in the file-name suffixes the Win32 Rockchip boot ROM backend hands to <c>rockusb.sys</c>: the driver binds
-/// exactly one pipe per opened handle and derives it from the number trailing the name, which the official
-/// <c>RKDevTool</c> writes as <c>\PIPEnn</c>, so a wrong suffix silently binds the wrong endpoint (or none at all).
+/// exactly one pipe per opened handle and derives it from the number trailing the name, written as <c>\PIPEnn</c>, so a
+/// wrong suffix silently binds the wrong endpoint (or none at all).
 /// <para>锁定 Win32 瑞芯微 boot ROM 后端交给 <c>rockusb.sys</c> 的文件名后缀：驱动为每个已打开句柄只绑定一条管道，且按
-/// 名字末尾的数字推导（官方 <c>RKDevTool</c> 写作 <c>\PIPEnn</c>），后缀写错就会静默绑定到错误的端点（或绑不上端点）。</para>
+/// 名字末尾的数字推导（写作 <c>\PIPEnn</c>），后缀写错就会静默绑定到错误的端点（或绑不上端点）。</para>
 /// </summary>
 public sealed class RockusbPipeSelectionTests
 {

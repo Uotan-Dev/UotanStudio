@@ -4,12 +4,12 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Declarative port table for the consolidated device-domain nodes. Each merged node publishes one dispatch selector
-/// (a <c>Target</c> or <c>Operation</c> text port) plus the union of the ports its original nodes declared, so a merged
-/// port keeps the title, type and required flag it had before the merge. Ports whose relevance depends on the selector
+/// (a <c>Target</c> or <c>Operation</c> text port) plus the union of the ports of the individual nodes it consolidates,
+/// so a merged port keeps its title, type and required flag. Ports whose relevance depends on the selector
 /// carry a <see cref="NodeInputDeclaration.VisibleWhen"/> rule composed from <see cref="NodePortVisibility"/>; ports
 /// carrying a value stay visible and are evaluated at execution time.
 /// <para>收敛后的设备域节点声明式端口表。每个合并节点只发布一个分派选择器（<c>Target</c> 或 <c>Operation</c> 文本端口），
-/// 以及其原始节点所声明端口的并集，使合并后的端口保留原有的标题、类型与必填标记。相关性取决于选择器的端口携带由
+/// 以及所合并的各节点已声明端口的并集，使合并后的端口保留其标题、类型与必填标记。相关性取决于选择器的端口携带由
 /// <see cref="NodePortVisibility"/> 组合出的 <see cref="NodeInputDeclaration.VisibleWhen"/> 规则；承载取值的端口保持可见，
 /// 并在执行期求值。</para>
 /// </summary>

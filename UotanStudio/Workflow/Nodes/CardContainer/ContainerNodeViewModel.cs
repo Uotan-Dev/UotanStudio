@@ -9,9 +9,9 @@ namespace UotanStudio.Workflow.Nodes;
 /// <summary>
 /// Behaviour-preserving base for the consolidated container nodes. A merged node builds its ports from
 /// <see cref="ContainerNodePorts"/> and resolves the source format by detection unless the format selector names a
-/// registered format, so the historical unpack and repack behaviour stays reachable behind one type key.
-/// <para>收敛容器节点的行为保持型基类。合并节点从 <see cref="ContainerNodePorts"/> 构建端口，并在格式选择器未指定
-/// 已注册格式时按探测解析源格式，使既有的解包与回打包行为集中在一个类型键之后。</para>
+/// registered format, so unpack and repack remain reachable behind one type key.
+/// <para>收敛容器节点的基类。合并节点从 <see cref="ContainerNodePorts"/> 构建端口，并在格式选择器未指定
+/// 已注册格式时按探测解析源格式，使解包与回打包行为集中在一个类型键之后。</para>
 /// </summary>
 public abstract class ContainerNodeViewModel : FlowNodeViewModel
 {

@@ -68,7 +68,7 @@ public class SparseFillCrcBatchingTests
         sparse.AddFillChunk(pastWidthPattern, pastWidthLength);
 
         Assert.True(belowWidthLength < CrcTableWidth,
-            $"The {belowWidthLength}-byte run is no longer shorter than the {CrcTableWidth}-byte batching table.");
+            $"The {belowWidthLength}-byte run is not shorter than the {CrcTableWidth}-byte batching table.");
         Assert.True(pastWidthLength > CrcTableWidth && pastWidthLength % CrcTableWidth != 0,
             $"The {pastWidthLength}-byte run leaves no remainder against the {CrcTableWidth}-byte batching table.");
 
@@ -115,7 +115,7 @@ public class SparseFillCrcBatchingTests
     }
 
     [Fact]
-    public void WriteToStream_ZeroChunks_StillMatchOracle()
+    public void WriteToStream_ZeroChunks_StillMatchReference()
     {
         const uint fillPattern = 0xDEADBEEF;
         var totalBlocks = 12u;

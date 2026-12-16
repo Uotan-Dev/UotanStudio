@@ -261,8 +261,8 @@ public static class SparseImageConverter
     /// <para>稀疏块大小；须为 Android 稀疏格式要求的 4 的正整数倍。</para></param>
     /// <param name="length">Explicit source length; when omitted uses <paramref name="input"/>.Length.
     /// <para>显式源长度；省略时使用 <paramref name="input"/> 的 Length。</para></param>
-    /// <param name="options">Optional write geometry; <see langword="null"/> reproduces the historical byte output. The classification block size remains <paramref name="blockSize"/>; options add RAW chunk caps, the trailing CRC32 chunk and total-block alignment padding.
-    /// <para>可选写出几何；<see langword="null"/> 复现历史字节输出。分类块大小仍为 <paramref name="blockSize"/>； 选项额外提供 RAW 块上限、CRC32 尾块与总块数对齐填充。</para></param>
+    /// <param name="options">Optional write geometry; <see langword="null"/> writes the default byte output. The classification block size remains <paramref name="blockSize"/>; options add RAW chunk caps, the trailing CRC32 chunk and total-block alignment padding.
+    /// <para>可选写出几何；<see langword="null"/> 写出默认字节输出。分类块大小仍为 <paramref name="blockSize"/>； 选项额外提供 RAW 块上限、CRC32 尾块与总块数对齐填充。</para></param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="blockSize"/> is not a positive multiple of 4, which would make the sparse stream unparseable.
     /// <para>当 <paramref name="blockSize"/> 不是 4 的正整数倍时抛出，此时稀疏流会无法被正确解析。</para></exception>
     /// <exception cref="EndOfStreamException"><paramref name="input"/> holds fewer bytes than the length it is asked to convert.

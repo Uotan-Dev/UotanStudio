@@ -7,13 +7,13 @@ namespace UotanStudio.Compress.Processor.Lzma;
 /// 编码与解码长度由调用方给出。</para>
 /// </summary>
 /// <remarks>
-/// The managed LZMA1 coder is internal to Lzma.Net, which exposes the legacy LZMA-alone framing instead. This type
+/// The managed LZMA1 coder is internal to Lzma.Net, which exposes the LZMA-alone framing instead. This type
 /// therefore replays a synthetic eight-byte size field in front of the caller's bounded payload, so the managed reader
 /// sees exactly the framing it accepts without copying those bytes.
 /// The caller keeps its own validation: it declares the encoded and decoded lengths, bounds the input itself and checks
 /// afterwards that the payload was consumed to its last byte. This type reports a decode failure from the reader rather
 /// than deciding what a short read means.
-/// <para>托管 LZMA1 编码器在 Lzma.Net 中是 internal，对外公开的是 legacy LZMA-alone 封装。因此本类型在调用方的有界载荷
+/// <para>托管 LZMA1 编码器在 Lzma.Net 中是 internal，对外公开的是 LZMA-alone 封装。因此本类型在调用方的有界载荷
 /// 之前重放一个合成的 8 字节大小字段，使托管读取器看到它确实接受的封装，且不复制这些字节。
 /// 校验仍由调用方掌握：它声明编码与解码长度、自行界定输入，并在事后检查载荷是否被读到最后一个字节。本类型只把读取器的
 /// 解码失败上报出去，不判定读取不足意味着什么。</para>

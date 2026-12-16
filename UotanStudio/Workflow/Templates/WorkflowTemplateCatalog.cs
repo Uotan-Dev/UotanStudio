@@ -98,9 +98,9 @@ public static class WorkflowTemplateCatalog
     /// <summary>
     /// Creates a workflow-template package for one built-in key. Registers all node factories first, instantiates the
     /// template's type keys in order at horizontally increasing positions, and connects adjacent nodes only when the
-    /// upstream node exposes a <c>Completed</c> flow output and the downstream node a <c>Flow</c> flow input.
-    /// <para>按内置键创建工作流模板包。先注册全部节点工厂，再按模板的类型键顺序在水平递增的位置创建节点；仅当上游节点有
-    /// <c>Completed</c> 流输出且下游节点有 <c>Flow</c> 流输入时才连接相邻节点。</para>
+    /// first node exposes a <c>Completed</c> flow output and the second node a <c>Flow</c> flow input.
+    /// <para>按内置键创建工作流模板包。先注册全部节点工厂，再按模板的类型键顺序在水平递增的位置创建节点；仅当前一个节点有
+    /// <c>Completed</c> 流输出且后一个节点有 <c>Flow</c> 流输入时才连接相邻节点。</para>
     /// </summary>
     /// <param name="templateKey">Exact, case-sensitive template key. <para>区分大小写的模板键。</para></param>
     /// <returns>A validated <see cref="VisualPluginKind.WorkflowTemplate"/> package whose description is the template summary.
