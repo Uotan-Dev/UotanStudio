@@ -10,6 +10,7 @@ using UotanStudio.Comm.Protocols.Mtk.Upload;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Hash.Sums;
 
 
 
@@ -526,10 +527,10 @@ public sealed partial class MtkSession : IProtocolSession
     /// <remarks>
     /// A preloader that has just enumerated prints <c>READY</c> (sometimes fragmented, sometimes twice) and only
     /// then answers the handshake. Treating those banner bytes as handshake echoes would desynchronize the
-    /// exchange, so they are consumed as noise up to a bounded count, exactly like the reference implementation
-    /// does. The bound keeps a chatty or hostile port from spinning the handshake forever.
+    /// exchange, so they are consumed as noise up to a bounded count. The bound keeps a chatty or hostile port
+    /// from spinning the handshake forever.
     /// <para>刚枚举完成的 preloader 会先打印 <c>READY</c>（有时分片、有时重复），之后才应答握手。把这些横幅字节当作
-    /// 握手回显会让交换失步，因此按参考实现的做法把它们当作噪声消费，并有界计数。该上界防止话多的或恶意的端口让握手
+    /// 握手回显会让交换失步，因此把它们当作噪声消费，并有界计数。该上界防止话多的或恶意的端口让握手
     /// 无限空转。</para>
     /// </remarks>
     private static readonly byte[] PreloaderReadyBanner = [0x52, 0x45, 0x41, 0x44, 0x59];
@@ -781,10 +782,7 @@ public sealed partial class MtkSession : IProtocolSession
                             Array.Clear(buffer, fromStream, count - fromStream);
                         }
 
-                        for (var offset = 0; offset < count; offset += 2)
-                        {
-                            checksum ^= BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(offset, 2));
-                        }
+                        checksum = WordXor16LittleEndian.Compute(buffer.AsSpan(0, count), checksum);
 
                         await WriteAsync(buffer, count, _timeoutMs, cancellationToken).ConfigureAwait(false);
                         uploaded += count;

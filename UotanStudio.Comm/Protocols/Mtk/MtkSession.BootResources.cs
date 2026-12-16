@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using UotanStudio.Comm.Protocols.Common.Evidence;
 using UotanStudio.Comm.Protocols.Mtk.Sla;
+using UotanStudio.Hash.Sums;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
@@ -128,10 +129,7 @@ public sealed partial class MtkSession
                     cancellationToken.ThrowIfCancellationRequested();
                     var count = Math.Min(buffer.Length, remaining);
                     await resource.ReadExactlyAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
-                    for (var offset = 0; offset < count; offset += 2)
-                    {
-                        checksum ^= BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(offset, 2));
-                    }
+                    checksum = WordXor16LittleEndian.Compute(buffer.AsSpan(0, count), checksum);
                     await WriteAsync(buffer, count, _timeoutMs, cancellationToken).ConfigureAwait(false);
                     remaining -= count;
                 }
