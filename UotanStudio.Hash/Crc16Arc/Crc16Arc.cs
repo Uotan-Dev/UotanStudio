@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using UotanStudio.Hash.Simd;
+
 namespace UotanStudio.Hash.Crc16Arc;
 
 /// <summary>
@@ -10,7 +13,10 @@ namespace UotanStudio.Hash.Crc16Arc;
 /// The name is deliberately parameter-shaped rather than a catalog alias: sources disagree on what "CRC-16" means,
 /// so this type pins only the polynomial, the seed convention and the absence of a final XOR.
 /// <para>类型名刻意按参数描述而非目录别名：不同资料对 “CRC-16” 的含义并不一致，因此本类型只固定多项式、seed 约定
-/// 以及“不做末异或”这一点。</para>
+/// 以及“不做末异或”这一点。输入达到 8 KiB 时拆成四条等长的 slice-by-8 通道，在同一个交错循环里处理，再用 16 位
+/// GF(2) 零字节算子合并；任意长度与 seed 下结果都与单流一致。</para>
+/// <para>Inputs of at least 8 KiB are split into four equal slice-by-8 lanes processed in one interleaved loop and
+/// recombined with the 16-bit GF(2) zero-byte operator, so every length and seed matches the single-lane form.</para>
 /// </remarks>
 public static class Crc16Arc
 {
@@ -18,8 +24,11 @@ public static class Crc16Arc
     private const int SliceSize = 8;
     private const int TableEntries = 256;
     private const int SliceTableEntries = TableEntries * SliceSize;
+    private const int ParallelThreshold = 8 * 1024;
 
     private static readonly ushort[] SliceTable = BuildSliceTable();
+
+    private static readonly CrcMatrix16 Matrix = new(ZeroByteStep);
 
     /// <summary>
     /// Computes the CRC-16 register value of the data starting from <paramref name="seed"/>.
@@ -49,29 +58,77 @@ public static class Crc16Arc
     /// 起做八次低位优先移位后到达的部分寄存器；调用方给定的 seed 仍照旧从低字节进入。</para>
     /// </remarks>
     public static ushort Compute(ReadOnlySpan<byte> data, ushort seed)
+        => data.Length >= ParallelThreshold
+            ? ComputeParallel(data, seed)
+            : ComputeScalar(data, seed);
+
+    /// <summary>
+    /// The slice-by-8 scalar form; also the path for inputs below the parallel threshold and for the tail after the
+    /// interleaved lanes.
+    /// <para>slice-by-8 标量形态；也是低于并行阈值输入与交错通道之后尾部的路径。</para>
+    /// </summary>
+    /// <param name="data">Bytes to fold.<para>参与折叠的字节。</para></param>
+    /// <param name="seed">Starting register value.<para>起始寄存器值。</para></param>
+    /// <returns>The updated register.<para>更新后的寄存器。</para></returns>
+    internal static ushort ComputeScalar(ReadOnlySpan<byte> data, ushort seed) => Append(seed, data);
+
+    private static ushort Append(ushort state, ReadOnlySpan<byte> data)
     {
-        var crc = seed;
-        var table = SliceTable;
+        var crc = state;
         while (data.Length >= SliceSize)
         {
-            crc = (ushort)(table[0x700 + ((crc ^ data[0]) & 0xFF)]
-                ^ table[0x600 + (((crc >> 8) ^ data[1]) & 0xFF)]
-                ^ table[0x500 + data[2]]
-                ^ table[0x400 + data[3]]
-                ^ table[0x300 + data[4]]
-                ^ table[0x200 + data[5]]
-                ^ table[0x100 + data[6]]
-                ^ table[data[7]]);
+            crc = Step8(crc, data);
             data = data[SliceSize..];
         }
 
         foreach (var value in data)
         {
-            crc = (ushort)((crc >> 8) ^ table[(byte)crc ^ value]);
+            crc = Step(crc, value);
         }
 
         return crc;
     }
+
+    private static ushort ComputeParallel(ReadOnlySpan<byte> data, ushort seed)
+    {
+        var laneLength = data.Length / 4 / SliceSize * SliceSize;
+        var second = laneLength;
+        var third = laneLength * 2;
+        var fourth = laneLength * 3;
+        var s0 = seed;
+        ushort s1 = 0;
+        ushort s2 = 0;
+        ushort s3 = 0;
+        for (var offset = 0; offset < laneLength; offset += SliceSize)
+        {
+            s0 = Step8(s0, data[offset..]);
+            s1 = Step8(s1, data[(second + offset)..]);
+            s2 = Step8(s2, data[(third + offset)..]);
+            s3 = Step8(s3, data[(fourth + offset)..]);
+        }
+
+        var state = (ushort)(Matrix.Advance(s0, laneLength) ^ s1);
+        state = (ushort)(Matrix.Advance(state, laneLength) ^ s2);
+        state = (ushort)(Matrix.Advance(state, laneLength) ^ s3);
+        return Append(state, data[(laneLength * 4)..]);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ushort Step8(ushort crc, ReadOnlySpan<byte> data)
+        => (ushort)(SliceTable[0x700 + ((crc ^ data[0]) & 0xFF)]
+            ^ SliceTable[0x600 + (((crc >> 8) ^ data[1]) & 0xFF)]
+            ^ SliceTable[0x500 + data[2]]
+            ^ SliceTable[0x400 + data[3]]
+            ^ SliceTable[0x300 + data[4]]
+            ^ SliceTable[0x200 + data[5]]
+            ^ SliceTable[0x100 + data[6]]
+            ^ SliceTable[data[7]]);
+
+    private static ushort Step(ushort crc, byte value)
+        => (ushort)((crc >> 8) ^ SliceTable[(byte)crc ^ value]);
+
+    private static ushort ZeroByteStep(ushort crc)
+        => (ushort)((crc >> 8) ^ SliceTable[crc & 0xFF]);
 
     /// <summary>
     /// Builds the reflected byte-at-a-time table and derives the seven additional slice tables from it, keeping the

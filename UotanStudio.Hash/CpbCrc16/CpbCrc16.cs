@@ -1,3 +1,5 @@
+using UotanStudio.Hash.Simd;
+
 namespace UotanStudio.Hash.CpbCrc16;
 
 /// <summary>
@@ -11,15 +13,20 @@ namespace UotanStudio.Hash.CpbCrc16;
 /// The table walk keeps the 32-bit accumulator untruncated, so the bits above 16 accumulate a deterministic residue
 /// of the byte history and the container stores that whole value. The low 16 bits coincide with a 16-bit CCITT
 /// register walk seeded from the accumulator's low half, which is what the bitwise reference loops in the tests
-/// cross-check against.
+/// cross-check against. Inputs of at least 16 KiB are split into four equal byte lanes processed in one interleaved
+/// loop and recombined with the 32-bit GF(2) zero-byte operator.
 /// <para>查表循环保持 32 位累加器不截断，因此第 16 位以上的部分会累积出字节历史的确定性残差，容器原样存储整个
-/// 值。低 16 位与以累加器低半部为初值的 16 位 CCITT 寄存器步进一致，测试中的逐位参考循环正是对照这一恒等关系。</para>
+/// 值。低 16 位与以累加器低半部为初值的 16 位 CCITT 寄存器步进一致，测试中的逐位参考循环正是对照这一恒等关系。
+/// 输入达到 16 KiB 时拆成四条等长字节通道，在同一个交错循环里处理，再用 32 位 GF(2) 零字节算子合并。</para>
 /// </remarks>
 public static class CpbCrc16
 {
     private const int TableEntries = 256;
+    private const int ParallelThreshold = 16 * 1024;
 
     private static readonly ushort[] Table = BuildTable();
+
+    private static readonly CrcMatrix32 Matrix = new(ZeroByteStep);
 
     /// <summary>
     /// Accumulates the CPB container CRC-16 over the data, starting a fresh accumulation from zero.
@@ -40,19 +47,61 @@ public static class CpbCrc16
     /// <para>容器落盘的更新后 32 位累加值。</para>
     /// </returns>
     public static uint Compute(ReadOnlySpan<byte> data, uint previousAccumulation)
+        => data.Length >= ParallelThreshold
+            ? ComputeParallel(data, previousAccumulation)
+            : ComputeScalar(data, previousAccumulation);
+
+    /// <summary>
+    /// The byte-at-a-time reference form; also the path for inputs below the parallel threshold.
+    /// <para>逐字节参考形态；也是低于并行阈值输入的路径。</para>
+    /// </summary>
+    /// <param name="data">Bytes to fold.<para>参与折叠的字节。</para></param>
+    /// <param name="previousAccumulation">Running 32-bit accumulation.
+    /// <para>运行中的 32 位累加值。</para></param>
+    /// <returns>The updated accumulation.<para>更新后的累加值。</para></returns>
+    internal static uint ComputeScalar(ReadOnlySpan<byte> data, uint previousAccumulation)
     {
         unchecked
         {
             var crc = previousAccumulation;
-            var table = Table;
             foreach (var value in data)
             {
-                crc = (crc << 8) ^ table[(byte)(crc >> 8) ^ value];
+                crc = Step(crc, value);
             }
 
             return crc;
         }
     }
+
+    private static uint ComputeParallel(ReadOnlySpan<byte> data, uint seed)
+    {
+        var laneLength = data.Length / 4;
+        var second = laneLength;
+        var third = laneLength * 2;
+        var fourth = laneLength * 3;
+        var s0 = seed;
+        var s1 = 0u;
+        var s2 = 0u;
+        var s3 = 0u;
+        for (var index = 0; index < laneLength; index++)
+        {
+            s0 = Step(s0, data[index]);
+            s1 = Step(s1, data[second + index]);
+            s2 = Step(s2, data[third + index]);
+            s3 = Step(s3, data[fourth + index]);
+        }
+
+        var state = Matrix.Advance(s0, laneLength) ^ s1;
+        state = Matrix.Advance(state, laneLength) ^ s2;
+        state = Matrix.Advance(state, laneLength) ^ s3;
+        return ComputeScalar(data[(laneLength * 4)..], state);
+    }
+
+    private static uint ZeroByteStep(uint crc)
+        => unchecked((crc << 8) ^ Table[(byte)(crc >> 8)]);
+
+    private static uint Step(uint crc, byte value)
+        => unchecked((crc << 8) ^ Table[(byte)(crc >> 8) ^ value]);
 
     private static ushort[] BuildTable()
     {

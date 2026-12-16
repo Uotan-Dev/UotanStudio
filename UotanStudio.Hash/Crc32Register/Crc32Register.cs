@@ -25,9 +25,9 @@ namespace UotanStudio.Hash.Crc32Register;
 /// where the zero-run term advances the complemented seed through a 32×32 GF(2) matrix power cached by length.
 /// That matrix-vector product, and the matrix composition used to build the cached power, use PCLMULQDQ
 /// carry-less multiplication when the processor reports it and <see cref="SimdOps.IsFamilyAllowed"/> permits the
-/// SSE4.2 family; otherwise the identical scalar parity loop runs. Every hardware path is gated by
+/// AVX2 baseline; otherwise the identical scalar parity loop runs. Every hardware path is gated by
 /// <see cref="SimdOps.IsFamilyAllowed"/>: a ceiling below <see cref="SimdIsa.ArmCrc"/> or
-/// <see cref="SimdIsa.Sse42"/>, or either software fallback switch, selects the slice-by-8 table walk.
+/// <see cref="SimdIsa.Avx2"/>, or either software fallback switch, selects the slice-by-8 table walk.
 /// Everything else keeps the eight-table loop that consumes eight bytes per iteration (slice-by-8) and falls back to
 /// the byte-at-a-time table for the trailing remainder, so the register semantics stay identical for every length
 /// and seed.
@@ -36,9 +36,9 @@ namespace UotanStudio.Hash.Crc32Register;
 /// <c>System.IO.Hashing.Crc32</c>；其余 seed 的续算只要达到 128 KiB 也经 CRC 更新的线性性到达同一硬件路径：
 /// <c>C(seed, data) == ~Crc32(data) ^ C(~seed, zeros^len)</c>，其中零串项把取反后的 seed 经 32×32 GF(2)
 /// 矩阵幂推进（按长度缓存）。该矩阵向量乘以及构造缓存幂所用的矩阵复合，在处理器支持 PCLMULQDQ 且
-/// <see cref="SimdOps.IsFamilyAllowed"/> 允许 SSE4.2 族时使用无进位乘法；否则运行逐位等价的标量奇偶循环。
+/// <see cref="SimdOps.IsFamilyAllowed"/> 允许 AVX2 基线时使用无进位乘法；否则运行逐位等价的标量奇偶循环。
 /// 所有硬件路径都受 <see cref="SimdOps.IsFamilyAllowed"/> 约束：上限低于 <see cref="SimdIsa.ArmCrc"/> 或
-/// <see cref="SimdIsa.Sse42"/>，或任一软件回退开关打开时改走 slice-by-8 查表路径。其余情况仍走 8 张 256 项表的
+/// <see cref="SimdIsa.Avx2"/>，或任一软件回退开关打开时改走 slice-by-8 查表路径。其余情况仍走 8 张 256 项表的
 /// 热循环（每轮消费 8 字节，slice-by-8），尾部余数字节回退到逐字节查表，因此任意长度与初值下的寄存器语义完全一致。</para>
 /// </remarks>
 public static class Crc32Register
@@ -99,7 +99,7 @@ public static class Crc32Register
         }
 
         var hardwareCrcAllowed = (!Crc32.IsSupported || SimdOps.IsFamilyAllowed(SimdIsa.ArmCrc))
-            && (!Sse42.IsSupported || SimdOps.IsFamilyAllowed(SimdIsa.Sse42));
+            && (!Sse42.IsSupported || SimdOps.IsFamilyAllowed(SimdIsa.Avx2));
         if (!hardwareCrcAllowed)
         {
             return ComputeSoftware(data, seed);
@@ -154,9 +154,9 @@ public static class Crc32Register
     }
 
     /// <summary>
-    /// The portable slice-by-8 table walk used whenever no hardware path applies; it produces the same register
-    /// values as the hardware paths for every length and seed.
-    /// <para>无可用硬件路径时使用的可移植 slice-by-8 查表实现；对任意长度与 seed 都产出与硬件路径相同的寄存器值。</para>
+    /// The platform-independent slice-by-8 table walk used whenever no hardware path applies; it produces the same
+    /// register values as the hardware paths for every length and seed.
+    /// <para>无可用硬件路径时使用的平台无关 slice-by-8 查表实现；对任意长度与 seed 都产出与硬件路径相同的寄存器值。</para>
     /// </summary>
     /// <param name="data">Bytes to consume. <para>要消费的字节。</para></param>
     /// <param name="seed">Register initial value. <para>寄存器初值。</para></param>
@@ -232,7 +232,7 @@ public static class Crc32Register
     /// <returns>The transformed 32-bit vector. <para>变换后的 32 位向量。</para></returns>
     private static uint ApplyLinear(ZeroMatrix matrix, uint value)
     {
-        if (Pclmulqdq.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Sse42))
+        if (Pclmulqdq.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2))
         {
             var vector = Vector128.Create((ulong)value);
             var result = 0u;

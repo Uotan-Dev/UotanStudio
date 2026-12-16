@@ -92,12 +92,12 @@ internal static class HardwareAccelerationService
 
         UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.SoftwareFallback = softwareFallback;
         UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowAvx2 = Allowed(SimdIsa.Avx2, ceiling, softwareFallback);
-        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowSsse3 = Allowed(SimdIsa.Ssse3, ceiling, softwareFallback);
-        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowSse2 = Allowed(SimdIsa.Sse2, ceiling, softwareFallback);
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowSsse3 = Allowed(SimdIsa.Avx2, ceiling, softwareFallback);
+        UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowSse2 = Allowed(SimdIsa.Avx2, ceiling, softwareFallback);
         UotanStudio.Media.Decoding.Nv12ToBgraConverter.SimdGate.AllowVector128 =
             RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64
                 ? Allowed(SimdIsa.AdvSimd, ceiling, softwareFallback)
-                : Allowed(SimdIsa.Sse2, ceiling, softwareFallback);
+                : Allowed(SimdIsa.Avx2, ceiling, softwareFallback);
     }
 
     private static bool Allowed(SimdIsa family, SimdIsa ceiling, bool softwareFallback)
@@ -160,8 +160,7 @@ internal static class HardwareAccelerationService
     internal static int WidthOf(SimdIsa isa) => isa switch
     {
         SimdIsa.Scalar => 1,
-        SimdIsa.Sse2 or SimdIsa.Ssse3 or SimdIsa.Sse41 or SimdIsa.Sse42 or SimdIsa.AdvSimd
-            or SimdIsa.LoongArchLsx => 16,
+        SimdIsa.AdvSimd or SimdIsa.ArmCrc or SimdIsa.ArmCrypto or SimdIsa.LoongArchLsx => 16,
         SimdIsa.Avx2 or SimdIsa.LoongArchLasx => 32,
         SimdIsa.Avx512 or SimdIsa.Avx10 => 64,
         _ => SimdCapabilities.ActiveVectorWidthBytes,
@@ -243,10 +242,6 @@ internal static class HardwareAccelerationService
         SimdIsa.Avx10 => "Settings_HardwareAccelerationPathAvx10",
         SimdIsa.Avx512 => "Settings_HardwareAccelerationPathAvx512",
         SimdIsa.Avx2 => "Settings_HardwareAccelerationPathAvx2",
-        SimdIsa.Ssse3 => "Settings_HardwareAccelerationPathSsse3",
-        SimdIsa.Sse42 => "Settings_HardwareAccelerationPathSse42",
-        SimdIsa.Sse41 => "Settings_HardwareAccelerationPathSse41",
-        SimdIsa.Sse2 => "Settings_HardwareAccelerationPathSse2",
         SimdIsa.Sve2 => "Settings_HardwareAccelerationPathSve2",
         SimdIsa.Sve => "Settings_HardwareAccelerationPathSve",
         SimdIsa.AdvSimd => "Settings_HardwareAccelerationPathAdvSimd",
@@ -270,10 +265,6 @@ internal static class HardwareAccelerationService
         SimdIsa.Avx10 => "Settings_HardwareAccelerationPathAvx10Hint",
         SimdIsa.Avx512 => "Settings_HardwareAccelerationPathAvx512Hint",
         SimdIsa.Avx2 => "Settings_HardwareAccelerationPathAvx2Hint",
-        SimdIsa.Ssse3 => "Settings_HardwareAccelerationPathSsse3Hint",
-        SimdIsa.Sse42 => "Settings_HardwareAccelerationPathSse42Hint",
-        SimdIsa.Sse41 => "Settings_HardwareAccelerationPathSse41Hint",
-        SimdIsa.Sse2 => "Settings_HardwareAccelerationPathSse2Hint",
         SimdIsa.Sve2 => "Settings_HardwareAccelerationPathSve2Hint",
         SimdIsa.Sve => "Settings_HardwareAccelerationPathSveHint",
         SimdIsa.AdvSimd => "Settings_HardwareAccelerationPathAdvSimdHint",

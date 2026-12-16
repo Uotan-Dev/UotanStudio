@@ -54,8 +54,7 @@ public sealed class SimdOpsProcessCeilingTests
                 var expectedWidth = isa switch
                 {
                     SimdIsa.Scalar => 1,
-                    SimdIsa.Sse2 or SimdIsa.Ssse3 or SimdIsa.Sse41 or SimdIsa.Sse42
-                        or SimdIsa.AdvSimd or SimdIsa.ArmCrc or SimdIsa.ArmCrypto
+                    SimdIsa.AdvSimd or SimdIsa.ArmCrc or SimdIsa.ArmCrypto
                         or SimdIsa.LoongArchLsx => 16,
                     SimdIsa.Avx2 or SimdIsa.LoongArchLasx => 32,
                     SimdIsa.Avx512 or SimdIsa.Avx10 => 64,

@@ -7,9 +7,9 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Pins every byte-block kernel, including the forced scalar software fallback, to one byte-wise oracle across the
-/// 16/32/64-byte vector boundaries and large buffers.
-/// <para>把每个字节块内核（含强制标量软件回退）在 16/32/64 字节向量边界与大缓冲上都钉到同一个逐字节预言。</para>
+/// Pins every byte-block kernel, including the forced scalar software fallback, to one byte-wise reference
+/// implementation across the 16/32/64-byte vector boundaries and large buffers.
+/// <para>把每个字节块内核（含强制标量软件回退）在 16/32/64 字节向量边界与大缓冲上都钉到同一个逐字节参考实现。</para>
 /// </summary>
 /// <remarks>
 /// A single machine only executes its preferred kernel in production, so each kernel is invoked explicitly here.
@@ -29,7 +29,7 @@ public class SimdOpsEquivalenceTests
 
     [Theory]
     [MemberData(nameof(LengthCases))]
-    public void XorInPlace_EveryKernelAndFallback_MatchesByteWiseOracle(int length)
+    public void XorInPlace_EveryKernelAndFallback_MatchesByteWiseReference(int length)
     {
         var left = Pattern(length, 37, 11);
         var right = Pattern(length, 91, 203);
@@ -66,7 +66,7 @@ public class SimdOpsEquivalenceTests
 
     [Theory]
     [MemberData(nameof(LengthCases))]
-    public void XorConstantInPlace_EveryKernelAndFallback_MatchesByteWiseOracle(int length)
+    public void XorConstantInPlace_EveryKernelAndFallback_MatchesByteWiseReference(int length)
     {
         var data = Pattern(length, 37, 11);
         const byte value = 0xA5;
@@ -103,23 +103,23 @@ public class SimdOpsEquivalenceTests
 
     [Theory]
     [MemberData(nameof(LengthCases))]
-    public void SumBytes_EveryKernelAndFallback_MatchesByteWiseOracle(int length)
+    public void SumBytes_EveryKernelAndFallback_MatchesByteWiseReference(int length)
     {
         var data = Pattern(length, 37, 11);
-        var oracle = ByteWiseSum(data);
+        var reference = ByteWiseSum(data);
 
         foreach (var kernel in Enum.GetValues<SimdOps.SimdKernel>())
         {
-            Assert.Equal(oracle, SimdOps.SumBytesKernel(data, kernel));
+            Assert.Equal(reference, SimdOps.SumBytesKernel(data, kernel));
         }
 
-        Assert.Equal(oracle, SimdOps.SumBytes(data));
+        Assert.Equal(reference, SimdOps.SumBytes(data));
 
         var previous = SimdOps.ForceSoftwareFallback;
         try
         {
             SimdOps.ForceSoftwareFallback = true;
-            Assert.Equal(oracle, SimdOps.SumBytes(data));
+            Assert.Equal(reference, SimdOps.SumBytes(data));
         }
         finally
         {
@@ -141,28 +141,28 @@ public class SimdOpsEquivalenceTests
 
     [Theory]
     [MemberData(nameof(LengthCases))]
-    public void XorFoldWords_EveryKernelAndFallback_MatchesWordWiseOracle(int length)
+    public void XorFoldWords_EveryKernelAndFallback_MatchesWordWiseReference(int length)
     {
         var data = Pattern(length, 37, 11);
         var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(data);
-        ushort oracle = 0;
+        ushort reference = 0;
         foreach (var word in words)
         {
-            oracle ^= word;
+            reference ^= word;
         }
 
         foreach (var kernel in Enum.GetValues<SimdOps.SimdKernel>())
         {
-            Assert.Equal(oracle, SimdOps.XorFoldWordsKernel(words, kernel));
+            Assert.Equal(reference, SimdOps.XorFoldWordsKernel(words, kernel));
         }
 
-        Assert.Equal(oracle, SimdOps.XorFoldWords(words));
+        Assert.Equal(reference, SimdOps.XorFoldWords(words));
 
         var previous = SimdOps.ForceSoftwareFallback;
         try
         {
             SimdOps.ForceSoftwareFallback = true;
-            Assert.Equal(oracle, SimdOps.XorFoldWords(words));
+            Assert.Equal(reference, SimdOps.XorFoldWords(words));
         }
         finally
         {
@@ -220,7 +220,7 @@ public class SimdOpsEquivalenceTests
     [InlineData(32)]
     [InlineData(33)]
     [InlineData(1024)]
-    public void X86IntrinsicKernels_AllPrimitives_MatchScalarOracle(int length)
+    public void Avx2Kernel_AllPrimitives_MatchScalarReference(int length)
     {
         var left = Pattern(length, 37, 11);
         var right = Pattern(length, 91, 203);
@@ -242,9 +242,6 @@ public class SimdOpsEquivalenceTests
 
         SimdOps.SimdKernel[] kernels =
         [
-            SimdOps.SimdKernel.Sse2,
-            SimdOps.SimdKernel.Sse41,
-            SimdOps.SimdKernel.Sse42,
             SimdOps.SimdKernel.Avx2,
         ];
 
@@ -264,43 +261,30 @@ public class SimdOpsEquivalenceTests
     }
 
     [Fact]
-    public void SimdCapabilities_SupportedIsas_TrackX86IntrinsicSupport()
+    public void SimdCapabilities_SupportedIsas_TrackAvx2Support()
     {
-        Assert.Equal(Sse2.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Sse2) != 0);
-        Assert.Equal(Sse41.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Sse41) != 0);
-        Assert.Equal(Sse42.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Sse42) != 0);
         Assert.Equal(Avx2.IsSupported, (SimdCapabilities.SupportedIsas & SimdIsa.Avx2) != 0);
     }
 
     [Fact]
-    public void SimdCapabilities_X86Kernels_MapToTheirIsaAndWidth()
+    public void SimdCapabilities_Avx2Kernel_MapsToItsIsaAndWidth()
     {
-        Assert.Equal(SimdIsa.Sse2, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Sse2));
-        Assert.Equal(SimdIsa.Sse41, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Sse41));
-        Assert.Equal(SimdIsa.Sse42, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Sse42));
         Assert.Equal(SimdIsa.Avx2, SimdCapabilities.ToIsa(SimdOps.SimdKernel.Avx2));
-
-        Assert.Equal(Vector128<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Sse2));
-        Assert.Equal(Vector128<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Sse41));
-        Assert.Equal(Vector128<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Sse42));
         Assert.Equal(Vector256<byte>.Count, SimdCapabilities.WidthOf(SimdOps.SimdKernel.Avx2));
     }
 
     [Fact]
-    public void SimdOps_DispatchOrder_PlacesX86FamiliesWidestFirst()
+    public void SimdOps_DispatchOrder_PlacesAvx2BelowAvx512AndAbovePortable()
     {
         var order = System.Linq.Enumerable.ToArray(SimdOps.DispatchOrder);
         var avx2 = Array.IndexOf(order, SimdIsa.Avx2);
-        var sse42 = Array.IndexOf(order, SimdIsa.Sse42);
-        var sse41 = Array.IndexOf(order, SimdIsa.Sse41);
-        var sse3 = Array.IndexOf(order, SimdIsa.Ssse3);
-        var sse2 = Array.IndexOf(order, SimdIsa.Sse2);
+        var avx512 = Array.IndexOf(order, SimdIsa.Avx512);
+        var portable = Array.IndexOf(order, SimdIsa.PortableVectors);
+        var scalar = Array.IndexOf(order, SimdIsa.Scalar);
 
-        Assert.True(avx2 >= 0 && sse42 > avx2 && sse41 > sse42 && sse3 > sse41 && sse2 > sse3);
-        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Ssse3) == Ssse3.IsSupported);
-        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Sse41) == Sse41.IsSupported);
-        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Sse42) == Sse42.IsSupported);
-        Assert.True(SimdOps.IsIsaUsable(SimdIsa.Avx2) == Avx2.IsSupported);
+        Assert.True(avx2 >= 0 && avx512 >= 0 && avx512 < avx2);
+        Assert.True(portable > avx2 && scalar > portable);
+        Assert.Equal(Avx2.IsSupported, SimdOps.IsIsaUsable(SimdIsa.Avx2));
     }
 
     public static TheoryData<int> LengthCases()

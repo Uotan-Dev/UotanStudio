@@ -8,12 +8,13 @@ using ArmSve = System.Runtime.Intrinsics.Arm.Sve;
 namespace UotanStudio.Hash.Simd;
 
 /// <summary>
-/// Byte-block XOR and additive-sum primitives dispatched across explicit x86 SSE2, SSE4.1, SSE4.2 and AVX2
-/// intrinsic kernels, AVX-512 and AVX10 fixed-width vectors, ARM SVE, AdvSIMD, runtime-emitted LoongArch LSX/LASX
-/// and RISC-V RVV native kernels, and portable vectors, with a scalar software fallback on every processor.
-/// <para>在显式 x86 SSE2、SSE4.1、SSE4.2 与 AVX2 intrinsic 内核、AVX-512 与 AVX10 定宽向量、ARM SVE、AdvSIMD、
-/// 运行时发射的 LoongArch LSX/LASX 与 RISC-V RVV 原生内核以及可移植向量之间分派的字节块异或及累加原语，
-/// 并在所有处理器上提供标量软件回退。</para>
+/// Byte-block XOR and additive-sum primitives dispatched across an explicit x86 AVX2 intrinsic kernel, AVX-512 and
+/// AVX10 fixed-width vectors, ARM SVE, AdvSIMD, runtime-emitted LoongArch LSX/LASX and RISC-V RVV native kernels,
+/// and cross-platform vectors, with a scalar software fallback on every processor. The x86 baseline is x86-64-v3, so
+/// AVX2 is the minimum x86 kernel.
+/// <para>在显式 x86 AVX2 intrinsic 内核、AVX-512 与 AVX10 定宽向量、ARM SVE、AdvSIMD、运行时发射的 LoongArch
+/// LSX/LASX 与 RISC-V RVV 原生内核以及跨平台向量之间分派的字节块异或及累加原语，并在所有处理器上提供标量软件回退。
+/// x86 基线为 x86-64-v3，因此 AVX2 是最低的 x86 内核。</para>
 /// </summary>
 /// <remarks>
 /// The widest kernel the processor and runtime can execute is selected once. Every kernel consumes whole fixed-width
@@ -37,7 +38,7 @@ public static class SimdOps
     /// </summary>
     internal enum SimdKernel
     {
-        /// <summary>Portable byte-at-a-time loop.<para>可移植的逐字节循环。</para></summary>
+        /// <summary>Cross-platform byte-at-a-time loop.<para>跨平台的逐字节循环。</para></summary>
         Software,
 
         /// <summary>Runtime-sized <see cref="Vector{T}"/> loop.<para>运行时定宽的 <see cref="Vector{T}"/> 循环。</para></summary>
@@ -51,17 +52,6 @@ public static class SimdOps
 
         /// <summary>Fixed 512-bit register loop.<para>固定 512 位寄存器循环。</para></summary>
         Vector512,
-
-        /// <summary>Explicit x86 SSE2 128-bit intrinsic loop.<para>显式 x86 SSE2 128 位 intrinsic 循环。</para></summary>
-        Sse2,
-
-        /// <summary>Explicit x86 SSE4.1 128-bit intrinsic loop, using <c>pmovzxbd</c> to widen bytes for sums.
-        /// <para>显式 x86 SSE4.1 128 位 intrinsic 循环，用 <c>pmovzxbd</c> 扩宽字节后累加。</para></summary>
-        Sse41,
-
-        /// <summary>Explicit x86 SSE4.2 128-bit intrinsic loop, a superset of SSE4.1.
-        /// <para>显式 x86 SSE4.2 128 位 intrinsic 循环，为 SSE4.1 的超集。</para></summary>
-        Sse42,
 
         /// <summary>Explicit x86 AVX2 256-bit intrinsic loop.<para>显式 x86 AVX2 256 位 intrinsic 循环。</para></summary>
         Avx2,
@@ -170,8 +160,8 @@ public static class SimdOps
     /// </summary>
     /// <value>The stable presentation and ceiling order.<para>稳定的呈现与上限顺序。</para></value>
     /// <summary>
-    /// Lists every kernel family widest first, ending with the portable vector and scalar kernels.
-    /// <para>按从宽到窄列出所有内核指令族，最后是可移植向量与标量内核。</para>
+    /// Lists every kernel family widest first, ending with the cross-platform vector and scalar kernels.
+    /// <para>按从宽到窄列出所有内核指令族，最后是跨平台向量与标量内核。</para>
     /// </summary>
     /// <remarks>
     /// Dispatch walks this order and picks the first family the processor can execute. Exposed so a caller can
@@ -189,10 +179,6 @@ public static class SimdOps
         SimdIsa.Avx10,
         SimdIsa.Avx512,
         SimdIsa.Avx2,
-        SimdIsa.Sse42,
-        SimdIsa.Sse41,
-        SimdIsa.Ssse3,
-        SimdIsa.Sse2,
         SimdIsa.AdvSimd,
         SimdIsa.ArmCrc,
         SimdIsa.ArmCrypto,
@@ -262,8 +248,8 @@ public static class SimdOps
 
     /// <summary>
     /// Reports whether one instruction family is detected on the running processor and maps to a byte-block kernel
-    /// that can execute here. A family that merely shares a portable kernel with an unavailable ISA is not usable.
-    /// <para>报告某个指令族是否被当前处理器检测到，且映射到可在本机执行的字节块内核。仅与不可用 ISA 共用可移植内核
+    /// that can execute here. A family that merely shares a cross-platform kernel with an unavailable ISA is not usable.
+    /// <para>报告某个指令族是否被当前处理器检测到，且映射到可在本机执行的字节块内核。仅与不可用 ISA 共用跨平台内核
     /// 的指令族不算可用。</para>
     /// </summary>
     /// <param name="isa">The instruction family to test.<para>待检测的指令族。</para></param>
@@ -288,9 +274,6 @@ public static class SimdOps
         SimdIsa.Sve or SimdIsa.Sve2 => SimdKernel.Sve,
         SimdIsa.Avx10 or SimdIsa.Avx512 => SimdKernel.Vector512,
         SimdIsa.Avx2 => SimdKernel.Avx2,
-        SimdIsa.Sse42 => SimdKernel.Sse42,
-        SimdIsa.Sse41 => SimdKernel.Sse41,
-        SimdIsa.Ssse3 or SimdIsa.Sse2 => SimdKernel.Sse2,
         SimdIsa.AdvSimd or SimdIsa.ArmCrc or SimdIsa.ArmCrypto => SimdKernel.Vector128,
         SimdIsa.PortableVectors => SimdKernel.PortableVectors,
         SimdIsa.Scalar => SimdKernel.Software,
@@ -309,9 +292,6 @@ public static class SimdOps
     {
         SimdKernel.Software => true,
         SimdKernel.PortableVectors => Vector.IsHardwareAccelerated,
-        SimdKernel.Sse2 => Sse2.IsSupported,
-        SimdKernel.Sse41 => Sse41.IsSupported,
-        SimdKernel.Sse42 => Sse42.IsSupported,
         SimdKernel.Avx2 => Avx2.IsSupported,
         SimdKernel.Vector128 => Vector128.IsHardwareAccelerated,
         SimdKernel.Vector256 => Vector256.IsHardwareAccelerated,
@@ -377,6 +357,411 @@ public static class SimdOps
         => XorFoldWordsKernel(words, CurrentKernel());
 
     /// <summary>
+    /// Gets whether the emitted LoongArch or RISC-V kernels are the active dispatch target for the byte-block
+    /// primitives, so an algorithm with its own emitted kernel can skip building fallback tables first.
+    /// <para>获取字节块原语当前是否分派到发射的 LoongArch 或 RISC-V 内核，使拥有自有发射内核的算法可以先跳过回退表构造。</para>
+    /// </summary>
+    public static bool NativeBlockDispatchActive
+        => DispatchingKernel is SimdKernel.LoongArchVector or SimdKernel.RiscVVector;
+
+    /// <summary>
+    /// Adds <paramref name="source"/> into <paramref name="destination"/> byte by byte modulo 256, using the emitted
+    /// LoongArch or RISC-V kernels when they are active and cross-platform vectors otherwise.
+    /// <para>以模 256 逐字节把 <paramref name="source"/> 加进 <paramref name="destination"/>；发射内核生效时使用它，
+    /// 否则使用跨平台向量。</para>
+    /// </summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="source">Bytes to add; must have the same length as <paramref name="destination"/>.
+    /// <para>参与相加的字节；长度必须与 <paramref name="destination"/> 相同。</para></param>
+    /// <exception cref="ArgumentException">The two spans have different lengths.<para>两个区间长度不同。</para></exception>
+    public static void AddInPlace(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (destination.Length != source.Length)
+        {
+            throw new ArgumentException("The source and destination must have equal lengths.", nameof(source));
+        }
+
+        if (!TryByteCombineNative(destination, source, subtract: false))
+        {
+            ByteCombinePortable(destination, source, subtract: false);
+        }
+    }
+
+    /// <summary>
+    /// Subtracts <paramref name="source"/> from <paramref name="destination"/> byte by byte modulo 256, using the
+    /// emitted LoongArch or RISC-V kernels when they are active and cross-platform vectors otherwise.
+    /// <para>以模 256 逐字节从 <paramref name="destination"/> 减去 <paramref name="source"/>；发射内核生效时使用它，
+    /// 否则使用跨平台向量。</para>
+    /// </summary>
+    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
+    /// <param name="source">Bytes to subtract; must have the same length as <paramref name="destination"/>.
+    /// <para>参与相减的字节；长度必须与 <paramref name="destination"/> 相同。</para></param>
+    /// <exception cref="ArgumentException">The two spans have different lengths.<para>两个区间长度不同。</para></exception>
+    public static void SubtractInPlace(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (destination.Length != source.Length)
+        {
+            throw new ArgumentException("The source and destination must have equal lengths.", nameof(source));
+        }
+
+        if (!TryByteCombineNative(destination, source, subtract: true))
+        {
+            ByteCombinePortable(destination, source, subtract: true);
+        }
+    }
+
+    /// <summary>
+    /// Sums 32-bit words modulo 2^32 through the emitted RISC-V kernel when it is active, otherwise through
+    /// cross-platform vectors, and reports whether the emitted kernel handled the whole span.
+    /// <para>发射的 RISC-V 内核生效时按模 2^32 累加 32 位字，否则用跨平台向量；并报告发射内核是否处理了整段。</para>
+    /// </summary>
+    /// <param name="words">Words to sum; an empty span yields <c>0</c>.<para>待累加的 32 位字；空区间返回
+    /// <c>0</c>。</para></param>
+    /// <param name="sum">Receives the sum modulo 2^32.<para>接收按模 2^32 的和。</para></param>
+    /// <returns><see langword="true"/> when the emitted kernel consumed every word.
+    /// <para>发射内核消费了全部字时为 <see langword="true"/>。</para></returns>
+    internal static unsafe bool TrySumWords32(ReadOnlySpan<uint> words, out uint sum)
+    {
+        sum = 0;
+        if (words.IsEmpty)
+        {
+            return false;
+        }
+
+        if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
+        {
+            var chunk = NativeVectorKernels.LoongArchWide ? 8 : 4;
+            fixed (uint* pointer = words)
+            {
+                if (((nuint)pointer & (nuint)(sizeof(uint) - 1)) != 0)
+                {
+                    return false;
+                }
+
+                var main = words.Length - (words.Length % chunk);
+                var total = main == 0
+                    ? 0u
+                    : NativeVectorKernels.LoongArchWide
+                        ? NativeVectorKernels.LoongArchSumWords32Wide(pointer, (nuint)main)
+                        : NativeVectorKernels.LoongArchSumWords32Narrow(pointer, (nuint)main);
+                for (var index = main; index < words.Length; index++)
+                {
+                    total += words[index];
+                }
+
+                sum = total;
+                return true;
+            }
+        }
+
+        if (DispatchingKernel != SimdKernel.RiscVVector || !NativeVectorKernels.RiscVReady)
+        {
+            return false;
+        }
+
+        fixed (uint* pointer = words)
+        {
+            if (((nuint)pointer & (nuint)(sizeof(uint) - 1)) != 0)
+            {
+                return false;
+            }
+
+            sum = NativeVectorKernels.RiscVSumWords32(pointer, (nuint)words.Length);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Advances a packed Adler-32 pair over a whole number of 32-byte blocks through the emitted kernel, and reports
+    /// whether the emitted kernel handled the span.
+    /// <para>经发射内核对整数个 32 字节块推进 Adler-32 的打包累加对，并报告发射内核是否处理了该区间。</para>
+    /// </summary>
+    /// <param name="data">Bytes to fold; its length must be a multiple of 32.<para>待折叠的字节；长度必须是 32 的倍数。</para></param>
+    /// <param name="a">Low accumulator, updated in place.<para>低半部累加值，就地更新。</para></param>
+    /// <param name="b">High accumulator, updated in place.<para>高半部累加值，就地更新。</para></param>
+    /// <returns><see langword="true"/> when the emitted kernel consumed the span.
+    /// <para>发射内核消费了该区间时为 <see langword="true"/>。</para></returns>
+    internal static unsafe bool TryAdler32Blocks(ReadOnlySpan<byte> data, ref uint a, ref uint b)
+    {
+        if (data.IsEmpty)
+        {
+            return true;
+        }
+
+        if ((data.Length & 31) != 0)
+        {
+            return false;
+        }
+
+        if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
+        {
+            var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+            fixed (byte* pointer = data)
+            {
+                if (((nuint)pointer & (nuint)(width - 1)) != 0)
+                {
+                    return false;
+                }
+
+                Span<byte> weights = stackalloc byte[96];
+                fixed (byte* weightBase = weights)
+                {
+                    var align = (int)(((nuint)0 - (nuint)weightBase) & (nuint)(width - 1));
+                    var weightPointer = weightBase + align;
+                    for (var index = 0; index < 32; index++)
+                    {
+                        weightPointer[index] = (byte)(32 - index);
+                    }
+
+                    uint* adlerOutput = stackalloc uint[2];
+                    adlerOutput[0] = a;
+                    adlerOutput[1] = b;
+                    if (NativeVectorKernels.LoongArchWide)
+                    {
+                        NativeVectorKernels.LoongArchAdler32Wide(pointer, (nuint)data.Length, a, b, weightPointer, adlerOutput);
+                    }
+                    else
+                    {
+                        NativeVectorKernels.LoongArchAdler32Narrow(pointer, (nuint)data.Length, a, b, weightPointer, adlerOutput);
+                    }
+
+                    a = adlerOutput[0];
+                    b = adlerOutput[1];
+                }
+            }
+
+            return true;
+        }
+
+        if (DispatchingKernel != SimdKernel.RiscVVector || !NativeVectorKernels.RiscVReady)
+        {
+            return false;
+        }
+
+        uint* output = stackalloc uint[2];
+        output[0] = a;
+        output[1] = b;
+        fixed (byte* pointer = data)
+        {
+            NativeVectorKernels.RiscVAdler32(pointer, (nuint)data.Length, a, b, output);
+        }
+
+        a = output[0];
+        b = output[1];
+        return true;
+    }
+
+    /// <summary>
+    /// XORs <paramref name="source"/> scaled by a GF(2^8) coefficient into <paramref name="destination"/> through the
+    /// emitted RISC-V kernel, using the caller-supplied 16-entry nibble tables, and reports whether it ran.
+    /// <para>经发射的 RISC-V 内核，用调用方提供的 16 项半字节表把按 GF(2^8) 系数缩放后的 <paramref name="source"/>
+    /// 异或进 <paramref name="destination"/>，并报告是否执行。</para>
+    /// </summary>
+    /// <param name="destination">Row the scaled source is XORed into.<para>被异或的目标行。</para></param>
+    /// <param name="source">Row of field elements to scale; same length as <paramref name="destination"/>.
+    /// <para>要缩放的域元素行；长度与 <paramref name="destination"/> 相同。</para></param>
+    /// <param name="lowTable">Sixteen products of the coefficient with the low nibble.<para>系数与低半字节的十六个积。</para></param>
+    /// <param name="highTable">Sixteen products of the coefficient with the high nibble.<para>系数与高半字节的十六个积。</para></param>
+    /// <returns><see langword="true"/> when the emitted kernel consumed the span.
+    /// <para>发射内核消费了该区间时为 <see langword="true"/>。</para></returns>
+    /// <exception cref="ArgumentException">The spans differ in length or a table is not sixteen bytes.
+    /// <para>区间长度不同，或某张表不是十六字节。</para></exception>
+    public static unsafe bool TryXorMultiplyConstant(
+        Span<byte> destination,
+        ReadOnlySpan<byte> source,
+        ReadOnlySpan<byte> lowTable,
+        ReadOnlySpan<byte> highTable)
+    {
+        if (destination.Length != source.Length)
+        {
+            throw new ArgumentException("The source and destination must have equal lengths.", nameof(source));
+        }
+
+        if (lowTable.Length != 16 || highTable.Length != 16)
+        {
+            throw new ArgumentException("Both nibble tables must contain sixteen bytes.", nameof(lowTable));
+        }
+
+        if (source.IsEmpty)
+        {
+            return true;
+        }
+
+        if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
+        {
+            var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+            if ((source.Length & (width - 1)) != 0)
+            {
+                return false;
+            }
+
+            fixed (byte* destinationPointer = destination)
+            fixed (byte* sourcePointer = source)
+            {
+                if ((((nuint)destinationPointer | (nuint)sourcePointer) & (nuint)(width - 1)) != 0)
+                {
+                    return false;
+                }
+
+                Span<byte> tables = stackalloc byte[96];
+                fixed (byte* tableBase = tables)
+                {
+                    var align = (int)(((nuint)0 - (nuint)tableBase) & (nuint)(width - 1));
+                    var lowPointer = tableBase + align;
+                    var highPointer = lowPointer + 32;
+                    for (var index = 0; index < 16; index++)
+                    {
+                        lowPointer[index] = lowTable[index];
+                        lowPointer[index + 16] = lowTable[index];
+                        highPointer[index] = highTable[index];
+                        highPointer[index + 16] = highTable[index];
+                    }
+
+                    if (NativeVectorKernels.LoongArchWide)
+                    {
+                        NativeVectorKernels.LoongArchGfMulXorWide(destinationPointer, sourcePointer, lowPointer, highPointer, (nuint)source.Length);
+                    }
+                    else
+                    {
+                        NativeVectorKernels.LoongArchGfMulXorNarrow(destinationPointer, sourcePointer, lowPointer, highPointer, (nuint)source.Length);
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        if (DispatchingKernel != SimdKernel.RiscVVector || !NativeVectorKernels.RiscVReady)
+        {
+            return false;
+        }
+
+        fixed (byte* destinationPointer = destination)
+        fixed (byte* sourcePointer = source)
+        fixed (byte* lowPointer = lowTable)
+        fixed (byte* highPointer = highTable)
+        {
+            NativeVectorKernels.RiscVGfMulXor(
+                destinationPointer, sourcePointer, lowPointer, highPointer, (nuint)source.Length);
+        }
+
+        return true;
+    }
+
+    private static unsafe bool TryByteCombineNative(Span<byte> destination, ReadOnlySpan<byte> source, bool subtract)
+    {
+        if (destination.IsEmpty)
+        {
+            return true;
+        }
+
+        if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
+        {
+            var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+            fixed (byte* destinationPointer = destination)
+            fixed (byte* sourcePointer = source)
+            {
+                if ((((nuint)destinationPointer ^ (nuint)sourcePointer) & (nuint)(width - 1)) != 0)
+                {
+                    return false;
+                }
+
+                var head = (int)(((nuint)0 - (nuint)destinationPointer) & (nuint)(width - 1));
+                if (head > destination.Length)
+                {
+                    return false;
+                }
+
+                for (var index = 0; index < head; index++)
+                {
+                    destination[index] = subtract
+                        ? (byte)(destination[index] - source[index])
+                        : (byte)(destination[index] + source[index]);
+                }
+
+                var middle = (destination.Length - head) & ~(width - 1);
+                if (middle != 0)
+                {
+                    if (NativeVectorKernels.LoongArchWide)
+                    {
+                        if (subtract)
+                        {
+                            NativeVectorKernels.LoongArchSubBytesWide(destinationPointer + head, sourcePointer + head, (nuint)middle);
+                        }
+                        else
+                        {
+                            NativeVectorKernels.LoongArchAddBytesWide(destinationPointer + head, sourcePointer + head, (nuint)middle);
+                        }
+                    }
+                    else
+                    {
+                        if (subtract)
+                        {
+                            NativeVectorKernels.LoongArchSubBytesNarrow(destinationPointer + head, sourcePointer + head, (nuint)middle);
+                        }
+                        else
+                        {
+                            NativeVectorKernels.LoongArchAddBytesNarrow(destinationPointer + head, sourcePointer + head, (nuint)middle);
+                        }
+                    }
+                }
+
+                for (var index = head + middle; index < destination.Length; index++)
+                {
+                    destination[index] = subtract
+                        ? (byte)(destination[index] - source[index])
+                        : (byte)(destination[index] + source[index]);
+                }
+            }
+
+            return true;
+        }
+
+        if (DispatchingKernel != SimdKernel.RiscVVector || !NativeVectorKernels.RiscVReady)
+        {
+            return false;
+        }
+
+        fixed (byte* destinationPointer = destination)
+        fixed (byte* sourcePointer = source)
+        {
+            if (subtract)
+            {
+                NativeVectorKernels.RiscVSubBytes(destinationPointer, sourcePointer, (nuint)destination.Length);
+            }
+            else
+            {
+                NativeVectorKernels.RiscVAddBytes(destinationPointer, sourcePointer, (nuint)destination.Length);
+            }
+        }
+
+        return true;
+    }
+
+    private static void ByteCombinePortable(Span<byte> destination, ReadOnlySpan<byte> source, bool subtract)
+    {
+        var offset = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            var width = Vector<byte>.Count;
+            for (; offset + width <= destination.Length; offset += width)
+            {
+                var left = new Vector<byte>(destination.Slice(offset, width));
+                var right = new Vector<byte>(source.Slice(offset, width));
+                var result = subtract ? Vector.Subtract(left, right) : Vector.Add(left, right);
+                result.CopyTo(destination.Slice(offset, width));
+            }
+        }
+
+        for (; offset < destination.Length; offset++)
+        {
+            destination[offset] = subtract
+                ? (byte)(destination[offset] - source[offset])
+                : (byte)(destination[offset] + source[offset]);
+        }
+    }
+
+    /// <summary>
     /// XORs two equal-length spans through one specific kernel, falling back to the scalar loop when that kernel is
     /// unavailable on the running processor.
     /// <para>用指定内核异或两个等长区间；该内核在本机不可用时回退到标量循环。</para>
@@ -391,15 +776,6 @@ public static class SimdOps
         {
             case SimdKernel.Avx2:
                 XorAvx2(destination, source);
-                break;
-            case SimdKernel.Sse42:
-                XorSse42(destination, source);
-                break;
-            case SimdKernel.Sse41:
-                XorSse41(destination, source);
-                break;
-            case SimdKernel.Sse2:
-                XorSse2(destination, source);
                 break;
             case SimdKernel.Sve:
                 XorSve(destination, source);
@@ -443,15 +819,6 @@ public static class SimdOps
             case SimdKernel.Avx2:
                 XorConstantAvx2(destination, value);
                 break;
-            case SimdKernel.Sse42:
-                XorConstantSse42(destination, value);
-                break;
-            case SimdKernel.Sse41:
-                XorConstantSse41(destination, value);
-                break;
-            case SimdKernel.Sse2:
-                XorConstantSse2(destination, value);
-                break;
             case SimdKernel.Sve:
                 XorConstantSve(destination, value);
                 break;
@@ -489,9 +856,6 @@ public static class SimdOps
     internal static uint SumBytesKernel(ReadOnlySpan<byte> data, SimdKernel kernel) => kernel switch
     {
         SimdKernel.Avx2 => SumBytesAvx2(data),
-        SimdKernel.Sse42 => SumBytesSse42(data),
-        SimdKernel.Sse41 => SumBytesSse41(data),
-        SimdKernel.Sse2 => SumBytesSse2(data),
         SimdKernel.Vector512 => SumBytesVector512(data),
         SimdKernel.Vector256 => SumBytesVector256(data),
         SimdKernel.Vector128 => SumBytesVector128(data),
@@ -512,9 +876,6 @@ public static class SimdOps
     internal static ushort XorFoldWordsKernel(ReadOnlySpan<ushort> words, SimdKernel kernel) => kernel switch
     {
         SimdKernel.Avx2 => XorFoldWordsAvx2(words),
-        SimdKernel.Sse42 => XorFoldWordsSse42(words),
-        SimdKernel.Sse41 => XorFoldWordsSse41(words),
-        SimdKernel.Sse2 => XorFoldWordsSse2(words),
         SimdKernel.Vector512 => XorFoldWordsVector512(words),
         SimdKernel.Vector256 => XorFoldWordsVector256(words),
         SimdKernel.Vector128 => XorFoldWordsVector128(words),
@@ -570,10 +931,10 @@ public static class SimdOps
     private static SimdKernel CurrentKernel() => DispatchingKernel;
 
     /// <summary>Selects the widest kernel the processor and runtime can execute. On LoongArch64 and RiscV64 the JIT
-    /// has no vector backend, so the runtime-emitted native kernels are probed first and the portable chain below
+    /// has no vector backend, so the runtime-emitted native kernels are probed first and the cross-platform chain below
     /// stays on the scalar loop there.
     /// <para>选择处理器与运行时能执行的最宽内核。LoongArch64 与 RiscV64 上 JIT 没有向量后端，因此先探测运行时
-    /// 发射的原生内核，下方的可移植链条在这些平台上保持在标量循环。</para></summary>
+    /// 发射的原生内核，下方的跨平台链条在这些平台上保持在标量循环。</para></summary>
     /// <returns>The selected kernel.<para>选定的内核。</para></returns>
     private static SimdKernel SelectKernel()
     {
@@ -603,21 +964,6 @@ public static class SimdOps
             return SimdKernel.Avx2;
         }
 
-        if (Sse42.IsSupported)
-        {
-            return SimdKernel.Sse42;
-        }
-
-        if (Sse41.IsSupported)
-        {
-            return SimdKernel.Sse41;
-        }
-
-        if (Sse2.IsSupported)
-        {
-            return SimdKernel.Sse2;
-        }
-
         if (Vector256.IsHardwareAccelerated)
         {
             return SimdKernel.Vector256;
@@ -643,8 +989,8 @@ public static class SimdOps
         }
     }
 
-    /// <summary>XORs one repeated byte into every position with a portable loop.
-    /// <para>用可移植循环把重复字节异或到每个位置。</para></summary>
+    /// <summary>XORs one repeated byte into every position with a platform-independent loop.
+    /// <para>用平台无关循环把重复字节异或到每个位置。</para></summary>
     /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
     /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
     private static void XorConstantSoftware(Span<byte> destination, byte value)
@@ -655,8 +1001,8 @@ public static class SimdOps
         }
     }
 
-    /// <summary>Adds every byte with a portable loop, wrapping modulo 2^32.
-    /// <para>用可移植循环按模 2^32 累加每个字节。</para></summary>
+    /// <summary>Adds every byte with a platform-independent loop, wrapping modulo 2^32.
+    /// <para>用平台无关循环按模 2^32 累加每个字节。</para></summary>
     /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
     /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
     private static uint SumBytesSoftware(ReadOnlySpan<byte> data)
@@ -1268,8 +1614,8 @@ public static class SimdOps
         return sum + SumBytesSoftware(data[offset..]);
     }
 
-    /// <summary>XOR-folds words with a portable loop, the software fallback used by every kernel for its remainder.
-    /// <para>用可移植循环折叠字；所有内核的尾部余数与软件回退都走这里。</para></summary>
+    /// <summary>XOR-folds words with a platform-independent loop, the software fallback used by every kernel for its remainder.
+    /// <para>用平台无关循环折叠字；所有内核的尾部余数与软件回退都走这里。</para></summary>
     /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
     /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
     private static ushort XorFoldWordsSoftware(ReadOnlySpan<ushort> words)
@@ -1467,80 +1813,11 @@ public static class SimdOps
         return sum + SumBytesSoftware(tail);
     }
 
-    /// <summary>XORs whole 128-bit blocks through SSE2 intrinsics, then the scalar tail.
-    /// <para>用 SSE2 intrinsic 异或完整的 128 位块，再处理标量尾部。</para></summary>
-    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
-    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
-    private static void XorSse2(Span<byte> destination, ReadOnlySpan<byte> source)
-    {
-        if (!Sse2.IsSupported)
-        {
-            XorSoftware(destination, source);
-            return;
-        }
 
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= destination.Length; offset += width)
-        {
-            var block = Sse2.Xor(
-                Vector128.Create(destination.Slice(offset, width)),
-                Vector128.Create(source.Slice(offset, width)));
-            block.CopyTo(destination.Slice(offset, width));
-        }
 
-        XorSoftware(destination[offset..], source[offset..]);
-    }
 
-    /// <summary>XORs whole 128-bit blocks through SSE4.1 intrinsics, then the scalar tail.
-    /// <para>用 SSE4.1 intrinsic 异或完整的 128 位块，再处理标量尾部。</para></summary>
-    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
-    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
-    private static void XorSse41(Span<byte> destination, ReadOnlySpan<byte> source)
-    {
-        if (!Sse41.IsSupported)
-        {
-            XorSoftware(destination, source);
-            return;
-        }
 
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= destination.Length; offset += width)
-        {
-            var block = Sse41.Xor(
-                Vector128.Create(destination.Slice(offset, width)),
-                Vector128.Create(source.Slice(offset, width)));
-            block.CopyTo(destination.Slice(offset, width));
-        }
 
-        XorSoftware(destination[offset..], source[offset..]);
-    }
-
-    /// <summary>XORs whole 128-bit blocks through SSE4.2 intrinsics, then the scalar tail.
-    /// <para>用 SSE4.2 intrinsic 异或完整的 128 位块，再处理标量尾部。</para></summary>
-    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
-    /// <param name="source">Bytes to XOR in.<para>参与异或的字节。</para></param>
-    private static void XorSse42(Span<byte> destination, ReadOnlySpan<byte> source)
-    {
-        if (!Sse42.IsSupported)
-        {
-            XorSoftware(destination, source);
-            return;
-        }
-
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= destination.Length; offset += width)
-        {
-            var block = Sse42.Xor(
-                Vector128.Create(destination.Slice(offset, width)),
-                Vector128.Create(source.Slice(offset, width)));
-            block.CopyTo(destination.Slice(offset, width));
-        }
-
-        XorSoftware(destination[offset..], source[offset..]);
-    }
 
     /// <summary>XORs whole 256-bit blocks through AVX2 intrinsics, then the scalar tail.
     /// <para>用 AVX2 intrinsic 异或完整的 256 位块，再处理标量尾部。</para></summary>
@@ -1567,77 +1844,11 @@ public static class SimdOps
         XorSoftware(destination[offset..], source[offset..]);
     }
 
-    /// <summary>XORs a repeated 128-bit SSE2 constant into whole blocks, then the scalar tail.
-    /// <para>把重复的 128 位 SSE2 常量异或进完整块，再处理标量尾部。</para></summary>
-    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
-    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
-    private static void XorConstantSse2(Span<byte> destination, byte value)
-    {
-        if (!Sse2.IsSupported)
-        {
-            XorConstantSoftware(destination, value);
-            return;
-        }
 
-        var constant = Vector128.Create(value);
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= destination.Length; offset += width)
-        {
-            var block = Sse2.Xor(Vector128.Create(destination.Slice(offset, width)), constant);
-            block.CopyTo(destination.Slice(offset, width));
-        }
 
-        XorConstantSoftware(destination[offset..], value);
-    }
 
-    /// <summary>XORs a repeated 128-bit SSE4.1 constant into whole blocks, then the scalar tail.
-    /// <para>把重复的 128 位 SSE4.1 常量异或进完整块，再处理标量尾部。</para></summary>
-    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
-    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
-    private static void XorConstantSse41(Span<byte> destination, byte value)
-    {
-        if (!Sse41.IsSupported)
-        {
-            XorConstantSoftware(destination, value);
-            return;
-        }
 
-        var constant = Vector128.Create(value);
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= destination.Length; offset += width)
-        {
-            var block = Sse41.Xor(Vector128.Create(destination.Slice(offset, width)), constant);
-            block.CopyTo(destination.Slice(offset, width));
-        }
 
-        XorConstantSoftware(destination[offset..], value);
-    }
-
-    /// <summary>XORs a repeated 128-bit SSE4.2 constant into whole blocks, then the scalar tail.
-    /// <para>把重复的 128 位 SSE4.2 常量异或进完整块，再处理标量尾部。</para></summary>
-    /// <param name="destination">Buffer to update in place.<para>就地更新的缓冲区。</para></param>
-    /// <param name="value">Byte XORed into every position.<para>异或到每个位置的字节。</para></param>
-    private static void XorConstantSse42(Span<byte> destination, byte value)
-    {
-        if (!Sse42.IsSupported)
-        {
-            XorConstantSoftware(destination, value);
-            return;
-        }
-
-        var constant = Vector128.Create(value);
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= destination.Length; offset += width)
-        {
-            var block = Sse42.Xor(Vector128.Create(destination.Slice(offset, width)), constant);
-            block.CopyTo(destination.Slice(offset, width));
-        }
-
-        XorConstantSoftware(destination[offset..], value);
-    }
 
     /// <summary>XORs a repeated 256-bit AVX2 constant into whole blocks, then the scalar tail.
     /// <para>把重复的 256 位 AVX2 常量异或进完整块，再处理标量尾部。</para></summary>
@@ -1663,88 +1874,11 @@ public static class SimdOps
         XorConstantSoftware(destination[offset..], value);
     }
 
-    /// <summary>Sums bytes widened into 32-bit lanes with SSE2 unpack instructions.
-    /// <para>用 SSE2 解包指令把字节扩宽到 32 位通道后累加。</para></summary>
-    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
-    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
-    private static uint SumBytesSse2(ReadOnlySpan<byte> data)
-    {
-        if (!Sse2.IsSupported)
-        {
-            return SumBytesSoftware(data);
-        }
 
-        var accumulator = Vector128<uint>.Zero;
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= data.Length; offset += width)
-        {
-            var bytes = Vector128.Create(data.Slice(offset, width));
-            (var lower, var upper) = Vector128.Widen(bytes);
-            (var first, var second) = Vector128.Widen(lower);
-            (var third, var fourth) = Vector128.Widen(upper);
-            accumulator = Sse2.Add(accumulator,
-                Sse2.Add(Sse2.Add(first, second), Sse2.Add(third, fourth)));
-        }
 
-        return ReduceVector128(accumulator, data[offset..]);
-    }
 
-    /// <summary>Sums bytes widened into 32-bit lanes with the SSE4.1 <c>pmovzxbd</c> instruction.
-    /// <para>用 SSE4.1 的 <c>pmovzxbd</c> 指令把字节扩宽到 32 位通道后累加。</para></summary>
-    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
-    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
-    private static uint SumBytesSse41(ReadOnlySpan<byte> data)
-    {
-        if (!Sse41.IsSupported)
-        {
-            return SumBytesSoftware(data);
-        }
 
-        var accumulator = Vector128<uint>.Zero;
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= data.Length; offset += width)
-        {
-            var bytes = Vector128.Create(data.Slice(offset, width));
-            var first = Sse41.ConvertToVector128Int32(bytes).AsUInt32();
-            var second = Sse41.ConvertToVector128Int32(Sse41.ShiftRightLogical128BitLane(bytes, 4)).AsUInt32();
-            var third = Sse41.ConvertToVector128Int32(Sse41.ShiftRightLogical128BitLane(bytes, 8)).AsUInt32();
-            var fourth = Sse41.ConvertToVector128Int32(Sse41.ShiftRightLogical128BitLane(bytes, 12)).AsUInt32();
-            accumulator = Sse41.Add(accumulator,
-                Sse41.Add(Sse41.Add(first, second), Sse41.Add(third, fourth)));
-        }
 
-        return ReduceVector128(accumulator, data[offset..]);
-    }
-
-    /// <summary>Sums bytes widened into 32-bit lanes with the SSE4.2 <c>pmovzxbd</c> instruction.
-    /// <para>用 SSE4.2 的 <c>pmovzxbd</c> 指令把字节扩宽到 32 位通道后累加。</para></summary>
-    /// <param name="data">Bytes to sum.<para>待累加的字节。</para></param>
-    /// <returns>The sum modulo 2^32.<para>按模 2^32 得到的和。</para></returns>
-    private static uint SumBytesSse42(ReadOnlySpan<byte> data)
-    {
-        if (!Sse42.IsSupported)
-        {
-            return SumBytesSoftware(data);
-        }
-
-        var accumulator = Vector128<uint>.Zero;
-        var width = Vector128<byte>.Count;
-        var offset = 0;
-        for (; offset + width <= data.Length; offset += width)
-        {
-            var bytes = Vector128.Create(data.Slice(offset, width));
-            var first = Sse42.ConvertToVector128Int32(bytes).AsUInt32();
-            var second = Sse42.ConvertToVector128Int32(Sse42.ShiftRightLogical128BitLane(bytes, 4)).AsUInt32();
-            var third = Sse42.ConvertToVector128Int32(Sse42.ShiftRightLogical128BitLane(bytes, 8)).AsUInt32();
-            var fourth = Sse42.ConvertToVector128Int32(Sse42.ShiftRightLogical128BitLane(bytes, 12)).AsUInt32();
-            accumulator = Sse42.Add(accumulator,
-                Sse42.Add(Sse42.Add(first, second), Sse42.Add(third, fourth)));
-        }
-
-        return ReduceVector128(accumulator, data[offset..]);
-    }
 
     /// <summary>Sums bytes widened into 32-bit lanes with the AVX2 <c>vpmovzxbd</c> instruction.
     /// <para>用 AVX2 的 <c>vpmovzxbd</c> 指令把字节扩宽到 32 位通道后累加。</para></summary>
@@ -1775,71 +1909,11 @@ public static class SimdOps
         return ReduceVector256(accumulator, data[offset..]);
     }
 
-    /// <summary>XOR-folds whole 128-bit word blocks through SSE2 intrinsics, then the scalar tail.
-    /// <para>用 SSE2 intrinsic 折叠完整 128 位字块，再以标量收尾。</para></summary>
-    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
-    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
-    private static ushort XorFoldWordsSse2(ReadOnlySpan<ushort> words)
-    {
-        if (!Sse2.IsSupported)
-        {
-            return XorFoldWordsSoftware(words);
-        }
 
-        var width = Vector128<ushort>.Count;
-        var accumulator = Vector128<ushort>.Zero;
-        var index = 0;
-        for (; index + width <= words.Length; index += width)
-        {
-            accumulator = Sse2.Xor(accumulator, Vector128.Create(words.Slice(index, width)));
-        }
 
-        return (ushort)(ReduceWords128(accumulator) ^ XorFoldWordsSoftware(words[index..]));
-    }
 
-    /// <summary>XOR-folds whole 128-bit word blocks through SSE4.1 intrinsics, then the scalar tail.
-    /// <para>用 SSE4.1 intrinsic 折叠完整 128 位字块，再以标量收尾。</para></summary>
-    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
-    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
-    private static ushort XorFoldWordsSse41(ReadOnlySpan<ushort> words)
-    {
-        if (!Sse41.IsSupported)
-        {
-            return XorFoldWordsSoftware(words);
-        }
 
-        var width = Vector128<ushort>.Count;
-        var accumulator = Vector128<ushort>.Zero;
-        var index = 0;
-        for (; index + width <= words.Length; index += width)
-        {
-            accumulator = Sse41.Xor(accumulator, Vector128.Create(words.Slice(index, width)));
-        }
 
-        return (ushort)(ReduceWords128(accumulator) ^ XorFoldWordsSoftware(words[index..]));
-    }
-
-    /// <summary>XOR-folds whole 128-bit word blocks through SSE4.2 intrinsics, then the scalar tail.
-    /// <para>用 SSE4.2 intrinsic 折叠完整 128 位字块，再以标量收尾。</para></summary>
-    /// <param name="words">Native 16-bit words to fold.<para>待折叠的本机 16 位字。</para></param>
-    /// <returns>The XOR reduction of all words.<para>全部字的异或归约值。</para></returns>
-    private static ushort XorFoldWordsSse42(ReadOnlySpan<ushort> words)
-    {
-        if (!Sse42.IsSupported)
-        {
-            return XorFoldWordsSoftware(words);
-        }
-
-        var width = Vector128<ushort>.Count;
-        var accumulator = Vector128<ushort>.Zero;
-        var index = 0;
-        for (; index + width <= words.Length; index += width)
-        {
-            accumulator = Sse42.Xor(accumulator, Vector128.Create(words.Slice(index, width)));
-        }
-
-        return (ushort)(ReduceWords128(accumulator) ^ XorFoldWordsSoftware(words[index..]));
-    }
 
     /// <summary>XOR-folds whole 256-bit word blocks through AVX2 intrinsics, then the scalar tail.
     /// <para>用 AVX2 intrinsic 折叠完整 256 位字块，再以标量收尾。</para></summary>

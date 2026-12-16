@@ -13,17 +13,17 @@ namespace UotanStudio.Hash.Crc32c;
 /// </summary>
 /// <remarks>
 /// The small lengths are always consumed byte-at-a-time so the register semantics stay identical for every
-/// length and seed. When the processor supports SSE4.2 (x86) or the ARM64 CRC extension, the full words go through
-/// the matching <c>crc32</c> instruction, which follows the same crc32c_le register convention and evaluates
-/// bit-identically to the table walk; on other processors the loop consumes eight bytes per iteration through eight
-/// 256-entry tables (slice-by-8) and falls back to the byte-at-a-time table for the trailing remainder. Both hardware
-/// paths honour <see cref="SimdOps.IsFamilyAllowed"/>: a process ceiling below <see cref="SimdIsa.Sse42"/> or
+/// length and seed. On x86-64-v3 the SSE4.2 <c>crc32</c> instruction is part of the baseline, and on ARM64 the CRC
+/// extension provides the same crc32c_le register convention, so full words go through the matching instruction and
+/// evaluate bit-identically to the table walk. Other processors keep the eight-table loop that consumes eight bytes
+/// per iteration (slice-by-8) and the byte-at-a-time table for the trailing remainder. Both hardware paths honour
+/// <see cref="SimdOps.IsFamilyAllowed"/>: a process ceiling below <see cref="SimdIsa.Avx2"/> or
 /// <see cref="SimdIsa.ArmCrc"/> (or either software fallback switch) routes the same data through the table walk.
-/// <para>尾部不足一个字的字节始终逐字节消费，保证任意长度与 seed 下的寄存器语义一致。处理器支持 SSE4.2（x86）或
-/// ARM64 CRC 扩展时整字经对应的 <c>crc32</c> 指令处理，该指令遵循同一 crc32c_le 寄存器约定，结果与查表法逐位相同；
-/// 其他处理器上热循环借助 8 张 256 项表每轮消费 8 字节（slice-by-8），尾部余数回退到逐字节查表。两条硬件路径都遵守
-/// <see cref="SimdOps.IsFamilyAllowed"/>：进程上限低于 <see cref="SimdIsa.Sse42"/> 或 <see cref="SimdIsa.ArmCrc"/>，
-/// 或任一软件回退开关打开时，同一数据改走查表路径。</para>
+/// <para>尾部不足一个字的字节始终逐字节消费，保证任意长度与 seed 下的寄存器语义一致。x86-64-v3 的 SSE4.2
+/// <c>crc32</c> 指令属于基线，ARM64 的 CRC 扩展提供同一 crc32c_le 寄存器约定，因此整字经对应指令处理，结果与查表法
+/// 逐位相同。其他处理器保留 8 张 256 项表每轮消费 8 字节（slice-by-8）的热循环，尾部余数回退到逐字节查表。两条硬件
+/// 路径都遵守 <see cref="SimdOps.IsFamilyAllowed"/>：进程上限低于 <see cref="SimdIsa.Avx2"/> 或
+/// <see cref="SimdIsa.ArmCrc"/>，或任一软件回退开关打开时，同一数据改走查表路径。</para>
 /// </remarks>
 public static class Crc32c
 {
@@ -50,7 +50,7 @@ public static class Crc32c
     /// <returns>The CRC32c register value after consuming the data.
     /// <para>消费完数据后的 CRC32c 寄存器值。</para></returns>
     public static uint Compute(ReadOnlySpan<byte> data, uint seed = InitialSeed)
-        => Sse42.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Sse42)
+        => Sse42.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2)
             ? ComputeHardware(data, seed)
             : Crc32.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.ArmCrc)
                 ? ComputeArm(data, seed)
@@ -127,9 +127,9 @@ public static class Crc32c
     }
 
     /// <summary>
-    /// Portable slice-by-8 table walk used whenever no hardware CRC extension is available; it produces the
+    /// Platform-independent slice-by-8 table walk used whenever no hardware CRC extension is available; it produces the
     /// same register values as the hardware paths for every length and seed.
-    /// <para>无可用硬件 CRC 扩展时使用的可移植 slice-by-8 查表实现；对任意长度与 seed 都产出与硬件路径相同的寄存器值。</para>
+    /// <para>无可用硬件 CRC 扩展时使用的平台无关 slice-by-8 查表实现；对任意长度与 seed 都产出与硬件路径相同的寄存器值。</para>
     /// </summary>
     /// <param name="data">Bytes to consume. <para>要消费的字节。</para></param>
     /// <param name="seed">Register initial value. <para>寄存器初值。</para></param>

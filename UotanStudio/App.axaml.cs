@@ -123,6 +123,13 @@ public partial class App : Application
         AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
         LogService.Instance.Write(LogLevel.Info, "App", "UotanStudio framework initialization completed.");
         LogService.Instance.Write(LogLevel.Info, "Simd", UotanStudio.Hash.Simd.SimdCapabilities.Describe());
+        if (!UotanStudio.Hash.Simd.SimdCapabilities.X86BaselineSatisfied)
+        {
+            LogService.Instance.Write(
+                LogLevel.Warn,
+                "Simd",
+                "x86-64-v3 baseline unavailable: AVX2 is not reported, so byte-block dispatch falls back to portable or scalar kernels.");
+        }
 
         _ = UotanStudio.Services.Scrcpy.ScrcpyServerService.Shared.RunBackgroundCheckAsync(TimeSpan.FromSeconds(8));
         _ = RunAutomaticUpdateCheckAsync();

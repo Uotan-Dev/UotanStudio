@@ -76,14 +76,33 @@ public static class SimdCapabilities
     public static bool HardwareAccelerated => SimdOps.ActiveKernel != SimdOps.SimdKernel.Software;
 
     /// <summary>
-    /// Returns a compact diagnostic line naming the architecture, every supported family, the active family and its
-    /// block width.
-    /// <para>返回一行紧凑的诊断信息，列出架构、全部可用指令族、当前指令族、块宽度与原生内核发射状态。</para>
+    /// Gets whether this process meets the x86-64-v3 baseline, which requires AVX2 on x86/x64 and is always
+    /// satisfied on every other architecture. A non-conforming x86 process keeps running through cross-platform or
+    /// scalar kernels instead of failing.
+    /// <para>获取当前进程是否满足 x86-64-v3 基线：x86/x64 上要求 AVX2，其他架构上始终满足。不满足的 x86
+    /// 进程仍通过跨平台或标量内核继续运行，而不是失败。</para>
     /// </summary>
-    /// <returns>A semicolon-separated report such as <c>arch=X64;supported=Scalar|...;active=Avx512;width=64;native=unused</c>.
-    /// <para>以分号分隔的报告，例如 <c>arch=X64;supported=Scalar|...;active=Avx512;width=64;native=unused</c>。</para></returns>
+    public static bool X86BaselineSatisfied
+        => RuntimeInformation.ProcessArchitecture is not (System.Runtime.InteropServices.Architecture.X86
+            or System.Runtime.InteropServices.Architecture.X64)
+            || Avx2.IsSupported;
+
+    /// <summary>
+    /// Returns a compact diagnostic line naming the architecture, every supported family, the active family, its
+    /// block width, the native-kernel state and the x86-64-v3 baseline state.
+    /// <para>返回一行紧凑的诊断信息，列出架构、全部可用指令族、当前指令族、块宽度、原生内核发射状态与
+    /// x86-64-v3 基线状态。</para>
+    /// </summary>
+    /// <returns>A semicolon-separated report such as <c>arch=X64;supported=Scalar|Avx2|Avx512;active=Avx512;width=64;native=unused;baseline=x86-64-v3</c>.
+    /// <para>以分号分隔的报告，例如 <c>arch=X64;supported=Scalar|Avx2|Avx512;active=Avx512;width=64;native=unused;baseline=x86-64-v3</c>。</para></returns>
     public static string Describe()
-        => $"arch={RuntimeInformation.OSArchitecture};supported={Names(SupportedValue)};active={ActiveIsa};width={ActiveVectorWidthBytes};native={NativeState()}";
+        => $"arch={RuntimeInformation.OSArchitecture};supported={Names(SupportedValue)};active={ActiveIsa};width={ActiveVectorWidthBytes};native={NativeState()};baseline={BaselineState()}";
+
+    private static string BaselineState()
+        => RuntimeInformation.ProcessArchitecture is System.Runtime.InteropServices.Architecture.X86
+            or System.Runtime.InteropServices.Architecture.X64
+            ? Avx2.IsSupported ? "x86-64-v3" : "missing"
+            : "n/a";
 
     /// <summary>
     /// Describes the runtime-emitted native kernel state for diagnostics: <c>ready</c>, a failure code, or
@@ -111,11 +130,10 @@ public static class SimdCapabilities
             ? SimdIsa.Avx10
             : SimdIsa.Avx512,
         SimdOps.SimdKernel.Avx2 => SimdIsa.Avx2,
-        SimdOps.SimdKernel.Sse42 => SimdIsa.Sse42,
-        SimdOps.SimdKernel.Sse41 => SimdIsa.Sse41,
-        SimdOps.SimdKernel.Sse2 => SimdIsa.Sse2,
         SimdOps.SimdKernel.Vector256 => SimdIsa.Avx2,
-        SimdOps.SimdKernel.Vector128 => Sse2.IsSupported ? SimdIsa.Sse2 : SimdIsa.AdvSimd,
+        SimdOps.SimdKernel.Vector128 => System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported
+            ? SimdIsa.AdvSimd
+            : SimdIsa.PortableVectors,
         SimdOps.SimdKernel.LoongArchVector => NativeVectorKernels.LoongArchWide ? SimdIsa.LoongArchLasx : SimdIsa.LoongArchLsx,
         SimdOps.SimdKernel.RiscVVector => SimdIsa.RiscVVector,
         SimdOps.SimdKernel.PortableVectors => SimdIsa.PortableVectors,
@@ -134,8 +152,7 @@ public static class SimdCapabilities
         SimdOps.SimdKernel.Vector512 => Vector512<byte>.Count,
         SimdOps.SimdKernel.Avx2 => Vector256<byte>.Count,
         SimdOps.SimdKernel.Vector256 => Vector256<byte>.Count,
-        SimdOps.SimdKernel.Sse2 or SimdOps.SimdKernel.Sse41 or SimdOps.SimdKernel.Sse42
-            or SimdOps.SimdKernel.Vector128 => Vector128<byte>.Count,
+        SimdOps.SimdKernel.Vector128 => Vector128<byte>.Count,
         SimdOps.SimdKernel.LoongArchVector => NativeVectorKernels.LoongArchWide ? 32 : 16,
         SimdOps.SimdKernel.RiscVVector => NativeVectorKernels.RiscVBlockBytes,
         _ => 1,
@@ -147,26 +164,6 @@ public static class SimdCapabilities
         if (System.Numerics.Vector.IsHardwareAccelerated)
         {
             isas |= SimdIsa.PortableVectors;
-        }
-
-        if (Sse2.IsSupported)
-        {
-            isas |= SimdIsa.Sse2;
-        }
-
-        if (Ssse3.IsSupported)
-        {
-            isas |= SimdIsa.Ssse3;
-        }
-
-        if (Sse41.IsSupported)
-        {
-            isas |= SimdIsa.Sse41;
-        }
-
-        if (Sse42.IsSupported)
-        {
-            isas |= SimdIsa.Sse42;
         }
 
         if (Avx2.IsSupported)
@@ -237,11 +234,7 @@ public static class SimdCapabilities
         var names = new System.Text.StringBuilder();
         AppendName(names, isas, SimdIsa.Scalar);
         AppendName(names, isas, SimdIsa.PortableVectors);
-        AppendName(names, isas, SimdIsa.Sse2);
-        AppendName(names, isas, SimdIsa.Ssse3);
         AppendName(names, isas, SimdIsa.Avx2);
-        AppendName(names, isas, SimdIsa.Sse42);
-        AppendName(names, isas, SimdIsa.Sse41);
         AppendName(names, isas, SimdIsa.Avx512);
         AppendName(names, isas, SimdIsa.Avx10);
         AppendName(names, isas, SimdIsa.AdvSimd);

@@ -67,7 +67,6 @@ public sealed class AvbFecGfniTests
     [Theory]
     [InlineData(SimdIsa.None)]
     [InlineData(SimdIsa.Avx2)]
-    [InlineData(SimdIsa.Ssse3)]
     [InlineData(SimdIsa.Scalar)]
     public void XorMultiplyConstant_AllCoefficientsAndBytesUnderCeiling_MatchesScalarReference(SimdIsa ceiling)
     {
@@ -164,7 +163,7 @@ public sealed class AvbFecGfniTests
 
     public static TheoryData<SimdIsa, int, byte> CeilingCases()
     {
-        var ceilings = new[] { SimdIsa.None, SimdIsa.Avx512, SimdIsa.Avx2, SimdIsa.Ssse3, SimdIsa.Scalar };
+        var ceilings = new[] { SimdIsa.None, SimdIsa.Avx512, SimdIsa.Avx2, SimdIsa.Scalar };
         var cases = new TheoryData<SimdIsa, int, byte>();
         foreach (var ceiling in ceilings)
         {

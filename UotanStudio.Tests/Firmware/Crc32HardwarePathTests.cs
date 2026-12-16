@@ -25,9 +25,6 @@ public sealed class Crc32HardwarePathTests
     [
         SimdIsa.None,
         SimdIsa.Scalar,
-        SimdIsa.Sse2,
-        SimdIsa.Sse41,
-        SimdIsa.Sse42,
         SimdIsa.Avx2,
         SimdIsa.Avx512,
         SimdIsa.ArmCrc,
@@ -120,7 +117,7 @@ public sealed class Crc32HardwarePathTests
         try
         {
             SimdOps.ProcessSoftwareFallback = false;
-            foreach (var ceiling in new[] { SimdIsa.None, SimdIsa.Sse42, SimdIsa.Scalar })
+            foreach (var ceiling in new[] { SimdIsa.None, SimdIsa.Avx2, SimdIsa.Scalar })
             {
                 SimdOps.ProcessIsaCeiling = ceiling;
                 Assert.Equal(expected, Crc32Register.Compute(data, seed));
@@ -169,16 +166,16 @@ public sealed class Crc32HardwarePathTests
         try
         {
             SimdOps.ProcessSoftwareFallback = false;
-            foreach (var ceiling in new SimdIsa[] { SimdIsa.None, SimdIsa.Avx2, SimdIsa.Sse42 })
+            foreach (var ceiling in new SimdIsa[] { SimdIsa.None, SimdIsa.Avx512, SimdIsa.Avx2 })
             {
                 SimdOps.ProcessIsaCeiling = ceiling;
-                Assert.True(SimdOps.IsFamilyAllowed(SimdIsa.Sse42));
+                Assert.True(SimdOps.IsFamilyAllowed(SimdIsa.Avx2));
             }
 
-            foreach (var ceiling in new[] { SimdIsa.Sse41, SimdIsa.Scalar })
+            foreach (var ceiling in new[] { SimdIsa.PortableVectors, SimdIsa.Scalar })
             {
                 SimdOps.ProcessIsaCeiling = ceiling;
-                Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.Sse42));
+                Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.Avx2));
             }
 
             foreach (var ceiling in new SimdIsa[] { SimdIsa.None, SimdIsa.AdvSimd, SimdIsa.ArmCrc })
@@ -210,12 +207,12 @@ public sealed class Crc32HardwarePathTests
         {
             SimdOps.ProcessIsaCeiling = SimdIsa.None;
             SimdOps.ProcessSoftwareFallback = true;
-            Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.Sse42));
+            Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.Avx2));
             Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.ArmCrc));
 
             SimdOps.ProcessSoftwareFallback = false;
             SimdOps.ForceSoftwareFallback = true;
-            Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.Sse42));
+            Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.Avx2));
             Assert.False(SimdOps.IsFamilyAllowed(SimdIsa.ArmCrc));
         }
         finally

@@ -103,64 +103,20 @@ internal static class BinaryDeltaPatch
     }
 
     /// <summary>
-    /// Adds two byte spans with wraparound semantics, vectorized via <see cref="System.Numerics.Vector{T}"/>.
-    /// <para>按字节回绕语义相加两个 Span，经 <see cref="System.Numerics.Vector{T}"/> 向量化。</para>
+    /// Adds two byte spans with wraparound semantics through the shared block facade, which uses the emitted
+    /// LoongArch or RISC-V kernels when they are active and portable vectors otherwise.
+    /// <para>经共享块门面按字节回绕语义相加两个 Span；发射的 LoongArch 或 RISC-V 内核生效时使用它，否则使用通用向量。</para>
     /// </summary>
     private static void AddBytesUnchecked(Span<byte> target, ReadOnlySpan<byte> addend)
-    {
-        if (System.Numerics.Vector.IsHardwareAccelerated && target.Length >= System.Numerics.Vector<byte>.Count)
-        {
-            var width = System.Numerics.Vector<byte>.Count;
-            var i = 0;
-            for (; i <= target.Length - width; i += width)
-            {
-                System.Numerics.Vector.Add(
-                    new System.Numerics.Vector<byte>(target.Slice(i, width)),
-                    new System.Numerics.Vector<byte>(addend.Slice(i, width)))
-                    .CopyTo(target.Slice(i, width));
-            }
-            for (; i < target.Length; i++)
-            {
-                target[i] = unchecked((byte)(target[i] + addend[i]));
-            }
-            return;
-        }
-
-        for (var i = 0; i < target.Length; i++)
-        {
-            target[i] = unchecked((byte)(target[i] + addend[i]));
-        }
-    }
+        => UotanStudio.Hash.Simd.SimdOps.AddInPlace(target, addend);
 
     /// <summary>
-    /// Subtracts the addend span from the target with wraparound semantics, vectorized via <see cref="System.Numerics.Vector{T}"/>.
-    /// <para>按字节回绕语义从 Span 减去另一个 Span，经 <see cref="System.Numerics.Vector{T}"/> 向量化。</para>
+    /// Subtracts the addend span from the target with wraparound semantics through the shared block facade, which uses
+    /// the emitted LoongArch or RISC-V kernels when they are active and portable vectors otherwise.
+    /// <para>经共享块门面按字节回绕语义从 Span 减去另一个 Span；发射的 LoongArch 或 RISC-V 内核生效时使用它，否则使用通用向量。</para>
     /// </summary>
     private static void SubBytesUnchecked(Span<byte> target, ReadOnlySpan<byte> subtrahend)
-    {
-        if (System.Numerics.Vector.IsHardwareAccelerated && target.Length >= System.Numerics.Vector<byte>.Count)
-        {
-            var width = System.Numerics.Vector<byte>.Count;
-            var i = 0;
-            for (; i <= target.Length - width; i += width)
-            {
-                System.Numerics.Vector.Subtract(
-                    new System.Numerics.Vector<byte>(target.Slice(i, width)),
-                    new System.Numerics.Vector<byte>(subtrahend.Slice(i, width)))
-                    .CopyTo(target.Slice(i, width));
-            }
-            for (; i < target.Length; i++)
-            {
-                target[i] = unchecked((byte)(target[i] - subtrahend[i]));
-            }
-            return;
-        }
-
-        for (var i = 0; i < target.Length; i++)
-        {
-            target[i] = unchecked((byte)(target[i] - subtrahend[i]));
-        }
-    }
+        => UotanStudio.Hash.Simd.SimdOps.SubtractInPlace(target, subtrahend);
 
     internal static void Create(Stream source, Stream target, Stream output, CancellationToken ct = default)
     {

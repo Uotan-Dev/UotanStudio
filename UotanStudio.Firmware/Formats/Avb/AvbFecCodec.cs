@@ -40,20 +40,19 @@ internal static class AvbFecCodec
 
     /// <summary>
     /// Whether the process instruction-set ceiling still permits a vector field-multiply kernel on this processor.
-    /// The nibble-split multiply needs a single-instruction 16-byte lane permute: <c>pshufb</c> under SSSE3 on x86 and
-    /// <c>tbl</c> under AdvSIMD on ARM; GFNI provides an equivalent single-instruction affine transform on x86. Without
-    /// either, the portable permute degrades into software emulation slower than the scalar table walk, so the scalar
-    /// path is kept. Every candidate is gated by <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> so the settings page's
-    /// downgrade choices are honoured by this algorithm-level dispatch.
-    /// <para>进程级指令族上限是否仍允许本处理器执行向量域乘法内核。nibble-split 乘法依赖单条指令完成 16 字节通道置换：
-    /// x86 上是 SSSE3 的 <c>pshufb</c>，ARM 上是 AdvSIMD 的 <c>tbl</c>；x86 的 GFNI 用单条仿射变换指令提供等价能力。
-    /// 两者皆无时，可移植置换会退化为比标量查表更慢的软件模拟，因此保留标量路径。每个候选内核都经
+    /// The x86 baseline is x86-64-v3, so AVX2 provides the narrowest x86 kernel: <c>vpshufb</c> at 32 bytes and
+    /// <c>vpermb</c> at 64 bytes under AVX-512BW. ARM64 uses <c>tbl</c> under AdvSIMD. GFNI is not part of the baseline
+    /// and stays an optional affine transform guarded by its own <c>IsSupported</c> check. Every candidate is gated by
+    /// <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> so the settings page's downgrade choices are honoured by this
+    /// algorithm-level dispatch.
+    /// <para>进程级指令族上限是否仍允许本处理器执行向量域乘法内核。x86 基线为 x86-64-v3，因此 AVX2 提供最窄的 x86
+    /// 内核：32 字节的 <c>vpshufb</c>，AVX-512BW 下是 64 字节的 <c>vpermb</c>；ARM64 使用 AdvSIMD 的 <c>tbl</c>。
+    /// GFNI 不属于基线，保留为由自身 <c>IsSupported</c> 保护的可选仿射变换。每个候选内核都经
     /// <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> 门控，使设置页的降级选择对这种算法级分派同样生效。</para>
     /// </summary>
     private static bool CanVectorizeMultiply
-        => (Ssse3.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Ssse3))
-           || (AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd))
-           || (Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Ssse3))
+        => (AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd))
+           || (Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2))
            || (Avx2.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2))
            || (Avx512BW.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx512));
 
@@ -196,6 +195,22 @@ internal static class AvbFecCodec
             return;
         }
 
+        if (SimdOps.NativeBlockDispatchActive)
+        {
+            Span<byte> lowTable = stackalloc byte[VectorLane];
+            Span<byte> highTable = stackalloc byte[VectorLane];
+            for (var nibble = 0; nibble < VectorLane; nibble++)
+            {
+                lowTable[nibble] = Multiply(coefficient, (byte)nibble);
+                highTable[nibble] = Multiply(coefficient, (byte)(nibble << 4));
+            }
+
+            if (SimdOps.TryXorMultiplyConstant(destination, source, lowTable, highTable))
+            {
+                return;
+            }
+        }
+
         if (!CanVectorizeMultiply || source.Length < VectorLane)
         {
             XorMultiplyConstantScalar(destination, source, coefficient);
@@ -204,12 +219,10 @@ internal static class AvbFecCodec
 
         var gfni512 = Gfni.V512.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx512);
         var gfni256 = Gfni.V256.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2);
-        var gfni128 = Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Ssse3);
+        var gfni128 = Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2);
         var nibble512 = Avx512BW.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx512);
         var nibble256 = Avx2.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2);
-        var nibble128 = Ssse3.IsSupported
-            ? SimdOps.IsFamilyAllowed(SimdIsa.Ssse3)
-            : AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd);
+        var nibble128 = AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd);
 
         var (low, high) = BuildMultiplyTables(coefficient);
         Span<byte> matrix = stackalloc byte[Vector512Lane];

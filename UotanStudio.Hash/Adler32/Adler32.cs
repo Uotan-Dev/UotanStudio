@@ -28,12 +28,12 @@ public static class Adler32
     private const int MinimumVectorizedBytes = 64;
 
     /// <summary>
-    /// Whether the processor offers a supported vector ISA for the block form: AVX512BW or AVX2 or SSSE3 on x86, or
+    /// Whether the processor offers a supported vector ISA for the block form: AVX512BW or AVX2 on x86-64-v3, or
     /// AdvSIMD on ARM64.
-    /// <para>处理器是否提供分块形态所需的向量 ISA：x86 上为 AVX512BW、AVX2 或 SSSE3，ARM64 上为 AdvSIMD。</para>
+    /// <para>处理器是否提供分块形态所需的向量 ISA：x86-64-v3 上为 AVX512BW 或 AVX2，ARM64 上为 AdvSIMD。</para>
     /// </summary>
-    private static bool CanVectorize =>
-        Avx512BW.IsSupported || Avx2.IsSupported || (Sse2.IsSupported && Ssse3.IsSupported) || AdvSimd.IsSupported;
+    private static bool CanVectorize
+        => Avx512BW.IsSupported || Avx2.IsSupported || AdvSimd.IsSupported || Simd.SimdOps.NativeBlockDispatchActive;
 
     /// <summary>
     /// Reports whether at least one vector family the algorithm can use is permitted by the current process ceiling.
@@ -41,36 +41,10 @@ public static class Adler32
     /// </summary>
     /// <returns><see langword="true"/> when a vector path may run. <para>可以运行向量路径时为 <see langword="true"/>。</para></returns>
     private static bool ComputeVectorizedIsAllowed()
-        => (Avx512BW.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx512))
+        => Simd.SimdOps.NativeBlockDispatchActive
+        || (Avx512BW.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx512))
         || (Avx2.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx2))
-        || (Sse2.IsSupported && Ssse3.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Ssse3))
         || (AdvSimd.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.AdvSimd));
-
-    /// <summary>
-    /// The signed byte weights for the low 16 bytes of a 32-byte block, <c>32</c> down to <c>17</c>.
-    /// <para>32 字节块低 16 字节的有符号权重，从 <c>32</c> 递减到 <c>17</c>。</para>
-    /// </summary>
-    private static readonly Vector128<sbyte> WeightLow =
-        Vector128.Create((sbyte)32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17);
-
-    /// <summary>
-    /// The signed byte weights for the high 16 bytes of a 32-byte block, <c>16</c> down to <c>1</c>.
-    /// <para>32 字节块高 16 字节的有符号权重，从 <c>16</c> 递减到 <c>1</c>。</para>
-    /// </summary>
-    private static readonly Vector128<sbyte> WeightHigh =
-        Vector128.Create((sbyte)16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
-
-    /// <summary>
-    /// The <c>1</c> multiplier that turns <c>pmaddubsw</c> into pairwise byte sums.
-    /// <para>把 <c>pmaddubsw</c> 变为成对字节求和的 <c>1</c> 乘数。</para>
-    /// </summary>
-    private static readonly Vector128<sbyte> Ones8 = Vector128.Create((sbyte)1);
-
-    /// <summary>
-    /// The <c>1</c> multiplier that widens pairwise 16-bit sums into 32-bit lanes.
-    /// <para>把成对 16 位和加宽为 32 位通道的 <c>1</c> 乘数。</para>
-    /// </summary>
-    private static readonly Vector128<short> Ones16 = Vector128.Create((short)1);
 
     /// <summary>
     /// The unsigned lane weights for block byte positions <c>0</c> to <c>7</c>, <c>32</c> down to <c>25</c>.
@@ -111,9 +85,11 @@ public static class Adler32
     /// The <c>1</c> multipliers that turn <c>pmaddubsw</c> and <c>pmaddwd</c> into pairwise sums on 256-bit lanes.
     /// <para>把 256 位通道上的 <c>pmaddubsw</c> 与 <c>pmaddwd</c> 变为成对求和的 <c>1</c> 乘数。</para>
     /// </summary>
-    private static readonly Vector256<sbyte> Ones8_256 = Vector256.Create(Ones8, Ones8);
+    private static readonly Vector256<sbyte> Ones8_256 =
+        Vector256.Create(Vector128.Create((sbyte)1), Vector128.Create((sbyte)1));
 
-    private static readonly Vector256<short> Ones16_256 = Vector256.Create(Ones16, Ones16);
+    private static readonly Vector256<short> Ones16_256 =
+        Vector256.Create(Vector128.Create((short)1), Vector128.Create((short)1));
 
     /// <summary>
     /// The signed byte weights for one 64-byte AVX512BW block, <c>64</c> down to <c>1</c>; the largest pair sum
@@ -200,8 +176,8 @@ public static class Adler32
     }
 
     /// <summary>
-    /// The portable byte-at-a-time reference implementation, also the fallback when no vector ISA is available.
-    /// <para>可移植的逐字节参考实现，同时是所有向量 ISA 不可用时的回退路径。</para>
+    /// The platform-independent byte-at-a-time reference implementation, also the fallback when no vector ISA is available.
+    /// <para>平台无关的逐字节参考实现，同时是所有向量 ISA 不可用时的回退路径。</para>
     /// </summary>
     /// <param name="data">Bytes to hash. <para>参与计算的字节。</para></param>
     /// <returns>The Adler-32 value of the data. <para>数据的 Adler-32 值。</para></returns>
@@ -227,9 +203,9 @@ public static class Adler32
     }
 
     /// <summary>
-    /// The vectorized form: AVX512BW 64-byte blocks, AVX2 32-byte blocks, SSSE3 32-byte blocks on x86, AdvSIMD blocks
-    /// on ARM64, and the scalar reference result when no vector ISA is present.
-    /// <para>向量化形态：x86 上依次走 AVX512BW 64 字节块、AVX2 32 字节块、SSSE3 32 字节块，ARM64 上走 AdvSIMD 分块，
+    /// The vectorized form: AVX512BW 64-byte blocks, AVX2 32-byte blocks on x86-64-v3, AdvSIMD blocks on ARM64, and
+    /// the scalar reference result when no vector ISA is present.
+    /// <para>向量化形态：x86-64-v3 上依次走 AVX512BW 64 字节块与 AVX2 32 字节块，ARM64 上走 AdvSIMD 分块，
     /// 无向量 ISA 时返回标量参考结果。</para>
     /// </summary>
     /// <param name="data">Bytes to hash; any length, short inputs fall through to the byte loop.
@@ -238,6 +214,11 @@ public static class Adler32
     /// <para>数据的 Adler-32 值，任意长度下都与 <see cref="ComputeScalar"/> 相同。</para></returns>
     internal static uint ComputeVectorized(ReadOnlySpan<byte> data)
     {
+        if (Simd.SimdOps.NativeBlockDispatchActive)
+        {
+            return ComputeEmitted(data);
+        }
+
         if (Avx512BW.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx512))
         {
             return ComputeAvx512Bw(data);
@@ -248,17 +229,57 @@ public static class Adler32
             return ComputeAvx2(data);
         }
 
-        if (Sse2.IsSupported && Ssse3.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Ssse3))
-        {
-            return ComputeSsse3(data);
-        }
-
         if (AdvSimd.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.AdvSimd))
         {
             return ComputeAdvSimd(data);
         }
 
         return ComputeScalar(data);
+    }
+
+    /// <summary>
+    /// The emitted-kernel form used on LoongArch64 and RiscV64: the kernel folds whole 32-byte blocks and the same
+    /// scalar loop finishes the remainder of each reduction window.
+    /// <para>LoongArch64 与 RiscV64 上使用的发射内核形态：内核折叠完整的 32 字节块，每个取余窗口的剩余字节由同一个
+    /// 标量循环收尾。</para>
+    /// </summary>
+    /// <param name="data">Bytes to hash. <para>参与计算的字节。</para></param>
+    /// <returns>The Adler-32 value of the data. <para>数据的 Adler-32 值。</para></returns>
+    private static uint ComputeEmitted(ReadOnlySpan<byte> data)
+    {
+        var a = 1u;
+        var b = 0u;
+        var i = 0;
+        while (i < data.Length)
+        {
+            var end = Math.Min(i + Nmax, data.Length);
+            var blocks = (end - i) & ~(VectorBlockBytes - 1);
+            if (blocks > 0)
+            {
+                var chunk = data.Slice(i, blocks);
+                if (!Simd.SimdOps.TryAdler32Blocks(chunk, ref a, ref b))
+                {
+                    for (var index = 0; index < chunk.Length; index++)
+                    {
+                        a += chunk[index];
+                        b += a;
+                    }
+                }
+
+                i += blocks;
+            }
+
+            while (i < end)
+            {
+                a += data[i++];
+                b += a;
+            }
+
+            a %= Mod;
+            b %= Mod;
+        }
+
+        return (b << 16) | a;
     }
 
     /// <summary>
@@ -309,9 +330,9 @@ public static class Adler32
 
     /// <summary>
     /// The AVX2 implementation: <c>pmaddubsw</c>/<c>pmaddwd</c> over 32-byte blocks with the descending weights
-    /// <c>32</c> to <c>1</c>, the same recurrence and window the SSSE3 form uses.
+    /// <c>32</c> to <c>1</c>, the same recurrence and window the AVX2 form uses.
     /// <para>AVX2 实现：按权重 <c>32</c> 递减到 <c>1</c> 对 32 字节块执行 <c>pmaddubsw</c>/<c>pmaddwd</c>，
-    /// 递推与取余窗口和 SSSE3 形态一致。</para>
+    /// 递推与取余窗口和 AVX2 形态一致。</para>
     /// </summary>
     /// <param name="data">Bytes to hash. <para>参与计算的字节。</para></param>
     /// <returns>The Adler-32 value of the data. <para>数据的 Adler-32 值。</para></returns>
@@ -352,68 +373,14 @@ public static class Adler32
         return (b << 16) | a;
     }
 
-    /// <summary>
-    /// The SSSE3 implementation: <c>pmaddubsw</c> with the <c>1</c> multiplier yields pairwise byte sums,
-    /// <c>pmaddwd</c> widens them into 32-bit lanes, and the same two steps with the descending weight vector yield the
-    /// weighted sum the <c>b</c> accumulator needs.
-    /// <para>SSSE3 实现：<c>pmaddubsw</c> 配合 <c>1</c> 乘数得到成对字节和，<c>pmaddwd</c> 将其加宽为 32 位通道；同样两步再配
-    /// 递减权重向量，得到 <c>b</c> 累加所需的加权和。</para>
-    /// </summary>
-    /// <remarks>
-    /// <c>pmaddubsw</c> saturates at 16 bits, so the weights must keep every pair sum inside <see cref="short.MaxValue"/>:
-    /// the largest pair is <c>32 * 255 + 31 * 255 = 16065</c>, which is why a block is 32 bytes with weights bounded by 32.
-    /// <para><c>pmaddubsw</c> 在 16 位处饱和，因此权重必须让每对之和留在 <see cref="short.MaxValue"/> 内：最大的一对是
-    /// <c>32 * 255 + 31 * 255 = 16065</c>，这也是块取 32 字节、权重上界取 32 的原因。</para>
-    /// </remarks>
-    /// <param name="data">Bytes to hash. <para>参与计算的字节。</para></param>
-    /// <returns>The Adler-32 value of the data. <para>数据的 Adler-32 值。</para></returns>
-    private static uint ComputeSsse3(ReadOnlySpan<byte> data)
-    {
-        var a = 1u;
-        var b = 0u;
-        var i = 0;
-        while (i < data.Length)
-        {
-            var end = Math.Min(i + Nmax, data.Length);
-            while (end - i >= VectorBlockBytes)
-            {
-                var low = Vector128.Create(data.Slice(i, 16));
-                var high = Vector128.Create(data.Slice(i + 16, 16));
 
-                var byteSums = Sse2.Add(
-                    Sse2.MultiplyAddAdjacent(Ssse3.MultiplyAddAdjacent(low, Ones8), Ones16),
-                    Sse2.MultiplyAddAdjacent(Ssse3.MultiplyAddAdjacent(high, Ones8), Ones16));
-                var weightedSums = Sse2.Add(
-                    Sse2.MultiplyAddAdjacent(Ssse3.MultiplyAddAdjacent(low, WeightLow), Ones16),
-                    Sse2.MultiplyAddAdjacent(Ssse3.MultiplyAddAdjacent(high, WeightHigh), Ones16));
-
-                var weighted = (uint)Vector128.Sum(weightedSums);
-                var bytes = (uint)Vector128.Sum(byteSums);
-
-                b += (uint)VectorBlockBytes * a + weighted;
-                a += bytes;
-                i += VectorBlockBytes;
-            }
-
-            while (i < end)
-            {
-                a += data[i++];
-                b += a;
-            }
-
-            a %= Mod;
-            b %= Mod;
-        }
-
-        return (b << 16) | a;
-    }
 
     /// <summary>
     /// The AdvSIMD implementation for ARM64: <c>Vector128.Widen</c> splits each 16-byte half into two 16-bit lane
     /// vectors, adds and lane multiplies build the plain byte sum and the sum weighted by the descending block weights,
-    /// and the same 32-byte block recurrence as the SSSE3 form updates both accumulators.
+    /// and the same 32-byte block recurrence as the AVX2 form updates both accumulators.
     /// <para>ARM64 的 AdvSIMD 实现：<c>Vector128.Widen</c> 把每个 16 字节半块拆成两个 16 位通道向量，加法与通道乘法得到
-    /// 字节总和与按块内递减权重加权的加权和，并用与 SSSE3 形态相同的 32 字节块递推更新两个累加器。</para>
+    /// 字节总和与按块内递减权重加权的加权和，并用与 AVX2 形态相同的 32 字节块递推更新两个累加器。</para>
     /// </summary>
     /// <remarks>
     /// Widening a byte vector is exact, every lane product stays inside 16 bits because the largest product is

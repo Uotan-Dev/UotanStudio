@@ -27,10 +27,10 @@ namespace UotanStudio.Hash.Sums;
 /// <c>Compute(second, firstResult)</c> 才等于对拼接区间一次性调用，因为奇数长度的前缀会自行补齐尾部。上传分帧保证
 /// 每块长度为偶数，因此该值可以跨数据包携带续算。</para>
 /// Spans on little-endian processors fold whole words per lane through the shared block kernel (AVX-512, AVX10,
-/// AVX2, SSE2/AdvSIMD and ARM SVE, with a scalar fallback); other byte orders keep the portable path because a
-/// native word read there would not be a little-endian read.
-/// <para>小端处理器上的区间经共享块内核（AVX-512、AVX10、AVX2、SSE2/AdvSIMD 与 ARM SVE，含标量回退）按整字
-/// 通道异或累加；其他字节序保留可移植路径，因为在那些平台上按本机字节序读字不等于按小端读。</para>
+/// AVX2/AdvSIMD and ARM SVE, with a scalar fallback); other byte orders keep the platform-independent path because
+/// a native word read there would not be a little-endian read.
+/// <para>小端处理器上的区间经共享块内核（AVX-512、AVX10、AVX2/AdvSIMD 与 ARM SVE，含标量回退）按整字
+/// 通道异或累加；其他字节序保留平台无关路径，因为在那些平台上按本机字节序读字不等于按小端读。</para>
 /// </remarks>
 public static class WordXor16LittleEndian
 {
@@ -60,9 +60,9 @@ public static class WordXor16LittleEndian
             : ComputePortable(data, previousResult);
 
     /// <summary>
-    /// The portable form, which reads every word explicitly as little-endian and is therefore correct on any
-    /// processor byte order.
-    /// <para>可移植形态：显式按小端读取每个字，因此在任意处理器字节序上都正确。</para>
+    /// The platform-independent form, which reads every word explicitly as little-endian and is therefore correct on
+    /// any processor byte order.
+    /// <para>平台无关形态：显式按小端读取每个字，因此在任意处理器字节序上都正确。</para>
     /// </summary>
     /// <param name="data">Bytes to reduce. <para>待归约的字节。</para></param>
     /// <param name="previousResult">Running value. <para>当前累加值。</para></param>
