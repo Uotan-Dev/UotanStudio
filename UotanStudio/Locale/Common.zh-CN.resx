@@ -2013,8 +2013,14 @@
   <data name="Dock_Dex_Deobfuscate" xml:space="preserve">
     <value>混淆对抗</value>
   </data>
+  <data name="Dock_Dex_Decompile" xml:space="preserve">
+    <value>反编译为 Java</value>
+  </data>
   <data name="UserError_RepartitionFailed" xml:space="preserve">
     <value>DEX 重新分配失败</value>
+  </data>
+  <data name="UserError_DecompileFailed" xml:space="preserve">
+    <value>DEX 反编译失败</value>
   </data>
   <data name="Dock_Manifest_Save" xml:space="preserve">
     <value>重建并保存</value>

@@ -1,12 +1,48 @@
+using System.Globalization;
 using System.Text;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Firmware.Formats.Dex;
 using UotanStudio.Firmware.Formats.Dex.Decompile;
+using UotanStudio.Firmware.Formats.Dex.Models;
 using UotanStudio.Firmware.Formats.Dex.Obfuscation;
 using UotanStudio.Firmware.Formats.Dex.Smali;
 
 namespace UotanStudio.Services.Firmware;
+
+/// <summary>
+/// Stage of a per-class DEX decompilation report.
+/// <para>按类 DEX 反编译报告的阶段。</para>
+/// </summary>
+public enum DexDecompilePhase
+{
+    /// <summary>
+    /// A DEX entry (or a plain DEX file) started; <see cref="DexDecompileProgress.Completed"/> is zero.
+    /// <para>一个 DEX 条目（或普通 DEX 文件）开始处理；<see cref="DexDecompileProgress.Completed"/> 为零。</para>
+    /// </summary>
+    EntryStarted,
+
+    /// <summary>
+    /// One class was processed, either written or recorded as failed.
+    /// <para>已处理一个类，已写出或已记录为失败。</para>
+    /// </summary>
+    ClassCompleted,
+}
+
+/// <summary>
+/// One progress frame of a per-class DEX decompilation export; the frame is reported for the classes of one
+/// container entry (or of a plain DEX file).
+/// <para>按类 DEX 反编译导出的一帧进度；一帧对应一个容器条目（或普通 DEX 文件）的类处理情况。</para>
+/// </summary>
+/// <param name="Entry">The container DEX entry name the frame belongs to; <see langword="null"/> for a plain DEX file.
+/// <para>该帧所属的容器 DEX 条目名；普通 DEX 文件为 <see langword="null"/>。</para></param>
+/// <param name="Completed">Classes processed so far in the entry, including classes recorded as failed.
+/// <para>该条目已处理的类数，包含被记录为失败的类。</para></param>
+/// <param name="Total">Classes in the entry; zero while the entry cannot be loaded.
+/// <para>该条目的类总数；条目无法加载时为零。</para></param>
+/// <param name="Phase">The export stage this frame reports.
+/// <para>该帧所报告的导出阶段。</para></param>
+public readonly record struct DexDecompileProgress(string? Entry, int Completed, int Total, DexDecompilePhase Phase);
 
 /// <summary>
 /// Parses, disassembles, decompiles and rebuilds DEX files and DEX entries inside JAR/APK containers.
@@ -14,7 +50,13 @@ namespace UotanStudio.Services.Firmware;
 /// </summary>
 public sealed class DexService
 {
+    private const int MaxClassFileStemLength = 160;
+
     private static readonly Lazy<DexService> LazyInstance = new(() => new DexService());
+
+    private static readonly StringComparer FileNameComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>
     /// Gets the DexService singleton instance.
@@ -138,7 +180,11 @@ public sealed class DexService
     /// <para>将 DEX 文件反编译为伪 Java 源码，写入给定路径或 DEX 同目录的默认路径。</para>
     /// </summary>
     /// <param name="path">The DEX or container file path. <para>DEX 或容器文件路径。</para></param>
-    /// <param name="outputPath">The output source file path; empty derives a path beside the DEX file. <para>输出源码文件路径；为空时在 DEX 同目录推导。</para></param>
+    /// <param name="outputPath">The output source file path; empty derives a path beside the input
+    /// (<c>&lt;name&gt;.java</c> for a plain DEX, <c>&lt;container&gt;-&lt;entry&gt;.java</c> for a container entry)
+    /// and must not name the input file.
+    /// <para>输出源码文件路径；为空时在输入同目录推导（普通 DEX 为 <c>&lt;名称&gt;.java</c>，容器条目为
+    /// <c>&lt;容器名&gt;-&lt;条目名&gt;.java</c>），且不得等于输入文件。</para></param>
     /// <param name="entryName">The container DEX entry name; empty picks the first DEX entry, ignored for plain files. <para>容器内 DEX 条目名；为空时取第一个 DEX 条目，非容器路径忽略。</para></param>
     /// <param name="options">Decompilation options; <see langword="null"/> uses the defaults. <para>反编译选项；空值使用默认设置。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
@@ -148,19 +194,21 @@ public sealed class DexService
         try
         {
             ct.ThrowIfCancellationRequested();
-            var dex = LoadDex(path, entryName);
-            var java = LightweightDecompiler.DecompileAll(dex, options ?? DecompileOptions.Default);
+            if (!string.IsNullOrWhiteSpace(outputPath)
+                && string.Equals(Path.GetFullPath(outputPath), Path.GetFullPath(path), PathComparison))
+            {
+                return UotanStudio.Core.FirmwareOpResult.Fail(
+                    "Decompile output must be a path different from the input. 反编译输出必须不同于输入路径。");
+            }
 
-            var name = Path.GetFileNameWithoutExtension(path);
-            var safeName = string.IsNullOrEmpty(name) ? "dex" : name;
+            var containerEntry = JarDexContainer.IsContainerPath(path) ? ResolveEntryName(path, entryName) : null;
+            var dex = await Task.Run(() => LoadDex(path, containerEntry), ct).ConfigureAwait(false);
+            var java = await Task.Run(() => LightweightDecompiler.DecompileAll(dex, options ?? DecompileOptions.Default), ct).ConfigureAwait(false);
+
             outputPath ??= Path.Combine(
-                Path.GetDirectoryName(path) ?? ".",
-                safeName + ".java");
-
-            var directory = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-
-            await File.WriteAllTextAsync(outputPath, java, Encoding.UTF8, ct).ConfigureAwait(false);
+                Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".",
+                DefaultDecompileFileName(path, containerEntry));
+            await WriteTextAtomicAsync(outputPath, java, ct).ConfigureAwait(false);
 
             var summary = $"Decompiled DEX to {outputPath} ({Encoding.UTF8.GetByteCount(java)} bytes)";
             return UotanStudio.Core.FirmwareOpResult.Ok(summary, [outputPath]);
@@ -171,9 +219,371 @@ public sealed class DexService
         }
         catch (Exception ex)
         {
-            return UotanStudio.Core.FirmwareOpResult.Fail(ex.Message);
+            return UotanStudio.Core.FirmwareOpResult.Fail($"DEX decompilation failed. 反编译失败。 {ex.Message}");
         }
     }
+
+    /// <summary>
+    /// Decompiles every class of a DEX file (or of one container DEX entry) into its own
+    /// <c>&lt;fully.qualified.Class&gt;.java</c> file inside a directory. Inner-class names keep their <c>$</c>
+    /// separator, colliding file names get a numeric suffix, and every file is published through a same-directory
+    /// temporary file.
+    /// <para>把 DEX 文件（或容器内单个 DEX 条目）的每个类分别反编译为目录下的 <c>&lt;类全名&gt;.java</c> 文件；
+    /// 内部类名保留 <c>$</c> 分隔符，文件名冲突时追加数字后缀，每个文件都经同目录临时文件发布。</para>
+    /// </summary>
+    /// <param name="path">The DEX or container file path. <para>DEX 或容器文件路径。</para></param>
+    /// <param name="outputDirectory">The output directory; empty derives <c>&lt;name&gt;_dexout</c> beside the input.
+    /// <para>输出目录；为空时在输入同目录推导 <c>&lt;名称&gt;_dexout</c>。</para></param>
+    /// <param name="entryName">The container DEX entry name; empty picks the first DEX entry, ignored for plain files.
+    /// <para>容器内 DEX 条目名；为空时取第一个 DEX 条目，非容器路径忽略。</para></param>
+    /// <param name="options">Decompilation options; <see langword="null"/> uses the defaults.
+    /// <para>反编译选项；空值使用默认设置。</para></param>
+    /// <param name="progress">Optional progress sink: one frame starts the entry, one frame follows each processed class.
+    /// <para>可选进度接收端：条目开始时一帧，每个类处理完成后一帧。</para></param>
+    /// <param name="ct">Cancellation token, checked before each class. <para>取消令牌，每个类开始前检查。</para></param>
+    /// <returns>Operation result whose entry list names every written file; classes whose rendering or write fails are
+    /// recorded in the <c>failedClasses</c> metadata entry and do not stop the export. When no class can be written the
+    /// result fails with a bilingual summary.
+    /// <para>操作结果，条目列表列出全部写出文件；渲染或写入失败的类记录在 <c>failedClasses</c> 元数据中且不会中断导出。
+    /// 没有任何类写出时返回双语摘要的失败结果。</para></returns>
+    public async Task<UotanStudio.Core.FirmwareOpResult> DecompileClassesAsync(
+        string path,
+        string? outputDirectory = null,
+        string? entryName = null,
+        DecompileOptions? options = null,
+        IProgress<DexDecompileProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            var containerEntry = JarDexContainer.IsContainerPath(path) ? ResolveEntryName(path, entryName) : null;
+            var dex = await Task.Run(() => LoadDex(path, containerEntry), ct).ConfigureAwait(false);
+            outputDirectory ??= Path.Combine(
+                Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".",
+                GetFileStem(path) + "_dexout");
+
+            var written = new List<string>();
+            var failedClasses = new List<string>();
+            var classCount = await ExportClassesCoreAsync(
+                    dex, outputDirectory, options, containerEntry, progress, written, failedClasses, ct)
+                .ConfigureAwait(false);
+
+            if (written.Count == 0 && classCount > 0)
+            {
+                var failures = DescribeFailures(failedClasses);
+                return UotanStudio.Core.FirmwareOpResult.Fail(
+                    $"Decompiled no class into {outputDirectory}; {classCount} class(es) failed: {failures}"
+                    + $" 没有类被成功反编译到 {outputDirectory}；{classCount} 个类全部失败：{failures}");
+            }
+
+            var failedCount = failedClasses.Count;
+            var summary = $"Decompiled {written.Count} of {classCount} class(es) into {outputDirectory}."
+                + (failedCount > 0 ? $" {failedCount} class(es) failed and were skipped." : string.Empty)
+                + $" 已将 {written.Count}/{classCount} 个类反编译到 {outputDirectory}"
+                + (failedCount > 0 ? $"，{failedCount} 个类失败并已跳过。" : "。");
+            return UotanStudio.Core.FirmwareOpResult.Ok(
+                summary, written, BuildFailureMetadata(failedClasses, []));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return UotanStudio.Core.FirmwareOpResult.Fail($"Per-class DEX decompilation failed. 按类反编译失败。 {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Decompiles the <c>classes*.dex</c> entries of a JAR/APK container into per-entry subdirectories named after
+    /// the entry without its extension, each holding one <c>&lt;fully.qualified.Class&gt;.java</c> file per class. A plain
+    /// DEX file is exported into the output directory itself. A failing entry is recorded and the remaining entries
+    /// are still exported.
+    /// <para>把 JAR/APK 容器的 <c>classes*.dex</c> 条目反编译到按条目名（去扩展名）命名的子目录，每个类一个
+    /// <c>&lt;类全名&gt;.java</c> 文件；普通 DEX 文件直接导出到输出目录。单个条目失败会被记录，其余条目继续导出。</para>
+    /// </summary>
+    /// <param name="path">The container or plain DEX file path. <para>容器或普通 DEX 文件路径。</para></param>
+    /// <param name="outputDirectory">The output root directory; empty derives <c>&lt;name&gt;_dexout</c> beside the input.
+    /// <para>输出根目录；为空时在输入同目录推导 <c>&lt;名称&gt;_dexout</c>。</para></param>
+    /// <param name="options">Decompilation options; <see langword="null"/> uses the defaults.
+    /// <para>反编译选项；空值使用默认设置。</para></param>
+    /// <param name="progress">Optional progress sink; frames carry the entry name they belong to.
+    /// <para>可选进度接收端；每帧携带所属条目名。</para></param>
+    /// <param name="ct">Cancellation token, checked before each entry and class. <para>取消令牌，每个条目与类开始前检查。</para></param>
+    /// <returns>Operation result whose entry list names every written file; class failures are recorded in
+    /// <c>failedClasses</c> and entry failures in <c>failedEntries</c>. When nothing can be written the result fails with a
+    /// bilingual summary.
+    /// <para>操作结果，条目列表列出全部写出文件；类失败记录在 <c>failedClasses</c>，条目失败记录在
+    /// <c>failedEntries</c>。没有任何文件写出时返回双语摘要的失败结果。</para></returns>
+    public async Task<UotanStudio.Core.FirmwareOpResult> DecompileContainerClassesAsync(
+        string path,
+        string? outputDirectory = null,
+        DecompileOptions? options = null,
+        IProgress<DexDecompileProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            outputDirectory ??= Path.Combine(
+                Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".",
+                GetFileStem(path) + "_dexout");
+
+            var written = new List<string>();
+            var failedClasses = new List<string>();
+            var failedEntries = new List<string>();
+            var classCount = 0;
+            if (JarDexContainer.IsContainerPath(path))
+            {
+                var entries = JarDexContainer.ListDexEntries(path);
+                if (entries.Count == 0)
+                {
+                    return UotanStudio.Core.FirmwareOpResult.Fail(
+                        "The container has no classes*.dex entry. 容器内没有 classes*.dex 条目。");
+                }
+
+                foreach (var entry in entries)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var dex = await Task.Run(() => LoadDex(path, entry), ct).ConfigureAwait(false);
+                        classCount += await ExportClassesCoreAsync(
+                                dex,
+                                Path.Combine(outputDirectory, Path.GetFileNameWithoutExtension(entry)),
+                                options,
+                                entry,
+                                progress,
+                                written,
+                                failedClasses,
+                                ct)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        failedEntries.Add($"{entry}: {ex.GetType().Name}: {ex.Message.ReplaceLineEndings(" ")}");
+                    }
+                }
+            }
+            else
+            {
+                var dex = await Task.Run(() => LoadDex(path, null), ct).ConfigureAwait(false);
+                classCount = await ExportClassesCoreAsync(
+                        dex, outputDirectory, options, null, progress, written, failedClasses, ct)
+                    .ConfigureAwait(false);
+            }
+
+            if (written.Count == 0 && (classCount > 0 || failedEntries.Count > 0))
+            {
+                var failures = DescribeFailures([.. failedEntries, .. failedClasses]);
+                return UotanStudio.Core.FirmwareOpResult.Fail(
+                    $"Decompiled no class from {path}; {failedEntries.Count} entry(ies) and {failedClasses.Count} class(es) failed: {failures}"
+                    + $" 没有类被成功反编译（{path}）；失败条目 {failedEntries.Count} 个、失败类 {failedClasses.Count} 个：{failures}");
+            }
+
+            var summary = $"Decompiled {written.Count} of {classCount} class(es) from {path} into {outputDirectory}"
+                + (failedEntries.Count > 0 ? $" ({failedEntries.Count} entry(ies) failed)" : string.Empty)
+                + (failedClasses.Count > 0 ? $"; {failedClasses.Count} class(es) failed" : string.Empty)
+                + "."
+                + $" 已将 {path} 的 {written.Count}/{classCount} 个类反编译到 {outputDirectory}"
+                + (failedEntries.Count > 0 ? $"（{failedEntries.Count} 个条目失败）" : string.Empty)
+                + (failedClasses.Count > 0 ? $"，{failedClasses.Count} 个类失败" : string.Empty)
+                + "。";
+            return UotanStudio.Core.FirmwareOpResult.Ok(
+                summary, written, BuildFailureMetadata(failedClasses, failedEntries));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return UotanStudio.Core.FirmwareOpResult.Fail($"Container DEX batch decompilation failed. 容器批量反编译失败。 {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Writes one file per class of the loaded DEX into the directory, appending every published path to
+    /// <paramref name="written"/> and every failure description to <paramref name="failedClasses"/>.
+    /// <para>把已加载 DEX 的每个类分别写入目录，把已发布路径追加到 <paramref name="written"/>，把失败说明追加到
+    /// <paramref name="failedClasses"/>。</para>
+    /// </summary>
+    /// <returns>The number of classes in the DEX. <para>DEX 中的类数量。</para></returns>
+    private static async Task<int> ExportClassesCoreAsync(
+        DexFile dex,
+        string directory,
+        DecompileOptions? options,
+        string? entry,
+        IProgress<DexDecompileProgress>? progress,
+        List<string> written,
+        List<string> failedClasses,
+        CancellationToken ct)
+    {
+        Directory.CreateDirectory(directory);
+        var usedFileNames = new HashSet<string>(FileNameComparer);
+        progress?.Report(new DexDecompileProgress(entry, 0, dex.Classes.Count, DexDecompilePhase.EntryStarted));
+        var completed = 0;
+        for (var i = 0; i < dex.Classes.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var cls = dex.Classes[i];
+            var className = dex.FormatType(cls.TypeIndex);
+            try
+            {
+                var stem = BuildClassFileStem(dex, cls, i, usedFileNames);
+                var filePath = Path.Combine(directory, stem + ".java");
+                var source = await Task.Run(() => LightweightDecompiler.DecompileClass(dex, cls, options), ct).ConfigureAwait(false);
+                await WriteTextAtomicAsync(filePath, source, ct).ConfigureAwait(false);
+                written.Add(filePath);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failedClasses.Add(
+                    (entry is null ? string.Empty : entry + ": ")
+                    + className + ": " + ex.GetType().Name + ": " + ex.Message.ReplaceLineEndings(" "));
+            }
+
+            completed++;
+            progress?.Report(new DexDecompileProgress(entry, completed, dex.Classes.Count, DexDecompilePhase.ClassCompleted));
+        }
+
+        return dex.Classes.Count;
+    }
+
+    /// <summary>
+    /// Builds a unique <c>.java</c> file stem from a class descriptor: the formatted full name with path-invalid
+    /// characters replaced, <c>$</c> kept for inner classes, a numeric suffix on collision, and a bounded length.
+    /// <para>由类描述符生成唯一的 <c>.java</c> 文件名主干：格式化全名替换路径非法字符、内部类保留 <c>$</c>、
+    /// 重名时追加数字后缀并限制长度。</para>
+    /// </summary>
+    private static string BuildClassFileStem(
+        DexFile dex, ClassDefinition cls, int ordinal, HashSet<string> usedFileNames)
+    {
+        var stem = SanitizeFileName(dex.FormatType(cls.TypeIndex));
+        if (stem.Length == 0)
+        {
+            stem = "class_" + ordinal.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (stem.Length > MaxClassFileStemLength)
+        {
+            stem = stem[..MaxClassFileStemLength] + "_" + ordinal.ToString(CultureInfo.InvariantCulture);
+        }
+
+        var candidate = stem;
+        for (var suffix = 2; !usedFileNames.Add(candidate); suffix++)
+        {
+            candidate = stem + "_" + suffix.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return candidate;
+    }
+
+    /// <summary>
+    /// Replaces characters that are invalid in file names on any supported platform with <c>_</c> and trims the
+    /// trailing dots and spaces Windows rejects.
+    /// <para>把所有受支持平台上非法的文件名字符替换为 <c>_</c>，并去掉 Windows 拒绝的尾部点与空格。</para>
+    /// </summary>
+    private static string SanitizeFileName(string name)
+    {
+        var builder = new StringBuilder(name.Length);
+        foreach (var c in name)
+        {
+            builder.Append(char.IsControl(c) || c is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*' ? '_' : c);
+        }
+
+        return builder.ToString().TrimEnd('.', ' ');
+    }
+
+    /// <summary>
+    /// Derives the default whole-file source name: <c>&lt;name&gt;.java</c> for a plain DEX and
+    /// <c>&lt;container&gt;-&lt;entry&gt;.java</c> for a container entry so that two entries of one container never
+    /// overwrite each other.
+    /// <para>推导整文件默认源码名：普通 DEX 为 <c>&lt;名称&gt;.java</c>，容器条目为
+    /// <c>&lt;容器名&gt;-&lt;条目名&gt;.java</c>，避免同一容器的两个条目互相覆盖。</para>
+    /// </summary>
+    private static string DefaultDecompileFileName(string path, string? containerEntry)
+    {
+        var stem = GetFileStem(path);
+        if (containerEntry is null)
+        {
+            return stem + ".java";
+        }
+
+        var entryStem = Path.GetFileNameWithoutExtension(containerEntry);
+        return stem + "-" + (string.IsNullOrEmpty(entryStem) ? "dex" : entryStem) + ".java";
+    }
+
+    /// <summary>
+    /// Gets the file name stem of a path, falling back to <c>dex</c> when the name has no usable part.
+    /// <para>获取路径的文件名主干；名称没有可用部分时回退为 <c>dex</c>。</para>
+    /// </summary>
+    private static string GetFileStem(string path)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        return string.IsNullOrEmpty(name) ? "dex" : name;
+    }
+
+    /// <summary>
+    /// Writes text to a same-directory temporary file and publishes it with one atomic replace, so a failure never
+    /// leaves a half-written output and an existing file keeps its previous content.
+    /// <para>把文本写入同目录临时文件并以一次原子替换发布，失败时不会留下半写文件，既有文件保留原内容。</para>
+    /// </summary>
+    private static async Task WriteTextAtomicAsync(string outputPath, string content, CancellationToken ct)
+    {
+        var fullPath = Path.GetFullPath(outputPath);
+        var directory = Path.GetDirectoryName(fullPath)!;
+        Directory.CreateDirectory(directory);
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        try
+        {
+            await File.WriteAllTextAsync(temporary, content, Encoding.UTF8, ct).ConfigureAwait(false);
+            File.Move(temporary, fullPath, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(temporary); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// Packs the failed class and entry descriptions into the result metadata, omitting empty lists.
+    /// <para>把失败的类与条目说明写入结果元数据，空列表省略。</para>
+    /// </summary>
+    private static IReadOnlyDictionary<string, string> BuildFailureMetadata(
+        IReadOnlyList<string> failedClasses, IReadOnlyList<string> failedEntries)
+    {
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (failedClasses.Count > 0)
+        {
+            metadata["failedClasses"] = string.Join(" | ", failedClasses);
+        }
+
+        if (failedEntries.Count > 0)
+        {
+            metadata["failedEntries"] = string.Join(" | ", failedEntries);
+        }
+
+        return metadata;
+    }
+
+    /// <summary>
+    /// Describes at most three failures followed by a remaining count, keeping result summaries bounded.
+    /// <para>最多描述三个失败项并在其后给出剩余数量，使结果摘要保持有界。</para>
+    /// </summary>
+    private static string DescribeFailures(IReadOnlyList<string> failures)
+        => failures.Count <= 3
+            ? string.Join("; ", failures)
+            : string.Join("; ", failures.Take(3)) + "; +" + (failures.Count - 3).ToString(CultureInfo.InvariantCulture) + " more";
 
     /// <summary>
     /// Repartitions the classes of a container's <c>classes*.dex</c> entries (or a plain DEX file) into

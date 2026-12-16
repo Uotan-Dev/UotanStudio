@@ -81,6 +81,7 @@ internal sealed class MethodResolver
     private readonly Dictionary<(string Owner, string Name, int Arity), List<MethodCandidate>> _candidates = new();
     private readonly Dictionary<string, int> _typeIndices = new(StringComparer.Ordinal);
     private readonly Dictionary<int, ClassDefinition> _classes = [];
+    private readonly Lock _candidateGate = new();
 
     /// <summary>
     /// Creates an overload resolver and builds the whole-DEX method index.
@@ -223,33 +224,36 @@ internal sealed class MethodResolver
     private List<MethodCandidate> CollectCandidates(string owner, string name, int arity)
     {
         var key = (owner, name, arity);
-        if (_candidates.TryGetValue(key, out var cached))
+        lock (_candidateGate)
         {
-            return cached;
+            if (_candidates.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var result = new List<MethodCandidate>();
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+
+            var current = owner;
+            for (var depth = 0; depth < 8 && current is not null; depth++)
+            {
+                if (!visited.Add(current)) break;
+                AddFromClass(result, current, name, arity);
+
+                var cls = FindClass(current);
+                if (cls is null || cls.SuperclassIndex < 0 || cls.SuperclassIndex >= _dex.Types.Count) break;
+                current = _dex.FormatType(cls.SuperclassIndex);
+            }
+
+
+            foreach (var iface in InterfacesOf(owner))
+            {
+                AddFromClass(result, iface, name, arity);
+            }
+
+            _candidates[key] = result;
+            return result;
         }
-
-        var result = new List<MethodCandidate>();
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-
-        var current = owner;
-        for (var depth = 0; depth < 8 && current is not null; depth++)
-        {
-            if (!visited.Add(current)) break;
-            AddFromClass(result, current, name, arity);
-
-            var cls = FindClass(current);
-            if (cls is null || cls.SuperclassIndex < 0 || cls.SuperclassIndex >= _dex.Types.Count) break;
-            current = _dex.FormatType(cls.SuperclassIndex);
-        }
-
-
-        foreach (var iface in InterfacesOf(owner))
-        {
-            AddFromClass(result, iface, name, arity);
-        }
-
-        _candidates.Add(key, result);
-        return result;
     }
 
     private void AddFromClass(List<MethodCandidate> result, string className, string name, int arity)

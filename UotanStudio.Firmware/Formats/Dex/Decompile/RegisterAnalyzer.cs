@@ -220,6 +220,13 @@ internal sealed class LinearAnalysis
     /// <para>每条指令对应一个 <see cref="LinearItem"/>；分析过程中会追加。</para></value>
     public List<LinearItem> Items { get; } = [];
 
+    /// <summary>Number of register writes degraded because the expression exceeded the complexity budget.
+    /// <para>因表达式超出复杂度预算而被降级的寄存器写入次数。</para></summary>
+    /// <value>Zero when every expression stayed within budget; otherwise the number of register hits that
+    /// were replaced by an unknown-register expression.
+    /// <para>所有表达式都在预算内时为零；否则为被替换为未知寄存器表达式的寄存器写入次数。</para></value>
+    public int TruncatedExpressions { get; set; }
+
     /// <summary>Method the items belong to. <para>这些条目所属的方法上下文。</para></summary>
     /// <value>Read-only; assigned by the constructor. <para>只读；由构造函数赋值。</para></value>
     public MethodContext Context { get; }
@@ -245,24 +252,246 @@ internal static class RegisterAnalyzer
     /// <para>用于插入实参转型的重载解析器；为 <see langword="null"/> 时不做重载解析。</para></param>
     /// <param name="options">Emission options; <see langword="null"/> uses <c>DecompileOptions.Default</c>.
     /// <para>输出选项；为 <see langword="null"/> 时使用 <c>DecompileOptions.Default</c>。</para></param>
+    /// <param name="cfg">Optional control-flow graph. When supplied, block entry register states are
+    /// computed to a fixed point and joined at merge points by reference equality; <see langword="null"/>
+    /// keeps the linear pass. A failed or over-budget block analysis falls back to the linear pass.
+    /// <para>可选的控制流图。提供时按不动点计算块入口寄存器状态，并在汇合点按引用相等取交集；
+    /// 为 <see langword="null"/> 时保持线性遍历。分块分析失败或超出预算时回退到线性遍历。</para></param>
     /// <returns>Linear analysis whose items mirror the input order, one per instruction.
     /// <para>结果条目顺序与输入一致，每条指令一项。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="ctx"/> or <paramref name="instructions"/> is null.
     /// <para><paramref name="ctx"/> 或 <paramref name="instructions"/> 为 null。</para></exception>
-    public static LinearAnalysis Analyze(MethodContext ctx, List<Instruction> instructions, MethodResolver? resolver = null, DecompileOptions? options = null)
+    public static LinearAnalysis Analyze(
+        MethodContext ctx, List<Instruction> instructions, MethodResolver? resolver = null,
+        DecompileOptions? options = null, Cfg? cfg = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(instructions);
         options ??= DecompileOptions.Default;
 
+        var payloads = BuildPayloadMap(instructions);
+        var handlerNames = BuildHandlerNames(ctx, instructions);
+        if (cfg is { HasInstructions: true, Entry: not null })
+        {
+            try
+            {
+                if (AnalyzeBlocks(ctx, instructions, cfg, resolver, options, payloads, handlerNames) is { } blockAnalysis)
+                {
+                    return blockAnalysis;
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+            }
+        }
+
+        return AnalyzeLinear(ctx, instructions, resolver, options, payloads, handlerNames);
+    }
+
+    private static Dictionary<int, Instruction> BuildPayloadMap(IReadOnlyList<Instruction> instructions)
+    {
+        var payloads = new Dictionary<int, Instruction>();
+        foreach (var insn in instructions)
+        {
+            if (insn.Mnemonic.EndsWith("-payload", StringComparison.Ordinal))
+            {
+                payloads[insn.Offset] = insn;
+            }
+        }
+
+        return payloads;
+    }
+
+    private static Dictionary<int, string> BuildHandlerNames(MethodContext ctx, IReadOnlyList<Instruction> instructions)
+    {
+        if (ctx.Method.Code is not { Tries.Count: > 0 } code)
+        {
+            return [];
+        }
+
+        var regions = CfgBuilder.ResolveExceptionRegions(code, ctx.Dex, instructions, out _);
+        return ExceptionHandlerNames.Build(regions);
+    }
+
+    private static LinearAnalysis AnalyzeLinear(
+        MethodContext ctx, List<Instruction> instructions, MethodResolver? resolver,
+        DecompileOptions options, IReadOnlyDictionary<int, Instruction> payloads, Dictionary<int, string> handlerNames)
+    {
         var analysis = new LinearAnalysis(ctx);
-        var state = new State();
+        var state = NewState(ctx, payloads, handlerNames, regs: null);
+        SeedParameters(state, ctx);
         foreach (var insn in instructions)
         {
             analysis.Items.Add(Process(insn, ctx, state, resolver, options));
         }
 
+        FlushPendingResult(state);
+        analysis.TruncatedExpressions = state.TruncatedExpressions;
         return analysis;
+    }
+
+    /// <summary>
+    /// Runs the block-scoped symbolic pass to a fixed point and materializes one item per instruction.
+    /// <para>把按块作用域符号遍历运行到不动点，并为每条指令生成一个条目。</para>
+    /// </summary>
+    /// <param name="ctx">Method context supplying names and register geometry.
+    /// <para>提供名称与寄存器几何信息的方法上下文。</para></param>
+    /// <param name="instructions">Decoded instructions in stream order.
+    /// <para>按指令流顺序排列的已解码指令。</para></param>
+    /// <param name="cfg">Control-flow graph built from the same instructions.
+    /// <para>由同一批指令构建的控制流图。</para></param>
+    /// <param name="resolver">Optional overload resolver. <para>可选的重载解析器。</para></param>
+    /// <param name="options">Emission options. <para>输出选项。</para></param>
+    /// <param name="payloads">Payload pseudo instructions keyed by offset.
+    /// <para>按偏移索引的负载伪指令。</para></param>
+    /// <param name="handlerNames">Handler variable names for exception regions.
+    /// <para>异常区域的处理程序变量名。</para></param>
+    /// <returns>The block analysis, or <see langword="null"/> when the iteration budget is exhausted and
+    /// the caller must fall back to the linear pass.
+    /// <para>分块分析结果；迭代预算耗尽、调用方必须回退到线性遍历时为 <see langword="null"/>。</para></returns>
+    private static LinearAnalysis? AnalyzeBlocks(
+        MethodContext ctx, List<Instruction> instructions, Cfg cfg, MethodResolver? resolver,
+        DecompileOptions options, IReadOnlyDictionary<int, Instruction> payloads, Dictionary<int, string> handlerNames)
+    {
+        var indexByInstruction = new Dictionary<Instruction, int>(instructions.Count);
+        for (var i = 0; i < instructions.Count; i++)
+        {
+            indexByInstruction[instructions[i]] = i;
+        }
+
+        var items = new LinearItem?[instructions.Count];
+        var truncations = new Dictionary<BasicBlock, int>();
+
+        var seedState = NewState(ctx, payloads, handlerNames, regs: null);
+        SeedParameters(seedState, ctx);
+        var entries = new Dictionary<BasicBlock, Dictionary<int, JavaExpr>> { [cfg.Entry!] = new(seedState.Regs) };
+        var pending = new Queue<BasicBlock>();
+        pending.Enqueue(cfg.Entry!);
+        var queued = new HashSet<BasicBlock> { cfg.Entry! };
+        var processCount = 0;
+        var limit = Math.Max(32, Math.Min(200_000, cfg.Blocks.Count * 4));
+
+        while (pending.Count > 0)
+        {
+            var block = pending.Dequeue();
+            queued.Remove(block);
+            if (!entries.TryGetValue(block, out var entry))
+            {
+                continue;
+            }
+
+            if (++processCount > limit)
+            {
+                return null;
+            }
+
+            var state = NewState(ctx, payloads, handlerNames, entry);
+            foreach (var insn in block.Instructions)
+            {
+                items[indexByInstruction[insn]] = Process(insn, ctx, state, resolver, options);
+            }
+
+            FlushPendingResult(state);
+            truncations[block] = state.TruncatedExpressions;
+            foreach (var successor in block.Successors)
+            {
+                if (Propagate(successor, state.Regs, entries) && queued.Add(successor))
+                {
+                    pending.Enqueue(successor);
+                }
+            }
+        }
+
+        foreach (var block in cfg.Blocks)
+        {
+            if (truncations.ContainsKey(block))
+            {
+                continue;
+            }
+
+            var state = NewState(ctx, payloads, handlerNames, regs: null);
+            foreach (var insn in block.Instructions)
+            {
+                items[indexByInstruction[insn]] = Process(insn, ctx, state, resolver, options);
+            }
+
+            FlushPendingResult(state);
+            truncations[block] = state.TruncatedExpressions;
+        }
+
+        var analysis = new LinearAnalysis(ctx);
+        for (var i = 0; i < items.Length; i++)
+        {
+            analysis.Items.Add(items[i] ?? new LinearItem(instructions[i]));
+        }
+
+        var truncated = 0;
+        foreach (var count in truncations.Values)
+        {
+            truncated += count;
+        }
+
+        analysis.TruncatedExpressions = truncated;
+        return analysis;
+    }
+
+    private static State NewState(
+        MethodContext ctx, IReadOnlyDictionary<int, Instruction> payloads,
+        Dictionary<int, string> handlerNames, IReadOnlyDictionary<int, JavaExpr>? regs)
+    {
+        var state = new State(ctx, payloads) { HandlerNames = handlerNames };
+        if (regs is not null)
+        {
+            foreach (var pair in regs)
+            {
+                state.Regs[pair.Key] = pair.Value;
+            }
+        }
+
+        return state;
+    }
+
+    /// <summary>
+    /// Propagates a block's output register state into one successor and joins it by reference equality:
+    /// a register survives only when both incoming states hold the same expression object.
+    /// <para>把块输出寄存器状态传播到单个后继并按引用相等汇合：仅当两个入状态持有同一表达式对象时
+    /// 保留该寄存器。</para>
+    /// </summary>
+    /// <param name="successor">Successor block receiving the state. <para>接收状态的后继块。</para></param>
+    /// <param name="output">Register state produced by the current block. <para>当前块产出的寄存器状态。</para></param>
+    /// <param name="entries">Known block entry states. <para>已知的块入口状态。</para></param>
+    /// <returns><see langword="true"/> when the successor's entry state changed.
+    /// <para>后继块入口状态发生变化时为 <see langword="true"/>。</para></returns>
+    private static bool Propagate(
+        BasicBlock successor, Dictionary<int, JavaExpr> output,
+        Dictionary<BasicBlock, Dictionary<int, JavaExpr>> entries)
+    {
+        if (!entries.TryGetValue(successor, out var existing))
+        {
+            entries[successor] = new Dictionary<int, JavaExpr>(output);
+            return true;
+        }
+
+        List<int>? drops = null;
+        foreach (var pair in existing)
+        {
+            if (!output.TryGetValue(pair.Key, out var value) || !ReferenceEquals(value, pair.Value))
+            {
+                (drops ??= []).Add(pair.Key);
+            }
+        }
+
+        if (drops is null)
+        {
+            return false;
+        }
+
+        foreach (var register in drops)
+        {
+            existing.Remove(register);
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -282,6 +511,76 @@ internal static class RegisterAnalyzer
     }
 
     /// <summary>
+    /// Seeds every argument register with a typed local expression so later instructions can recognise
+    /// <c>this</c>, superclass calls and constructor chains instead of reading unknown registers.
+    /// <para>为每个参数寄存器预置带类型的局部表达式，使后续指令能识别 <c>this</c>、父类调用与构造器链，
+    /// 而不是读到未知寄存器。</para>
+    /// </summary>
+    /// <param name="state">Register state receiving the seeded expressions.
+    /// <para>接收预置表达式的寄存器状态。</para></param>
+    /// <param name="ctx">Method context supplying the argument geometry, class name and parameter types.
+    /// <para>提供参数几何、类名与参数类型的方法上下文。</para></param>
+    /// <remarks>The lowest argument slot of an instance method becomes <c>this</c> typed with the declaring
+    /// class; remaining slots follow the prototype in order, and <c>long</c>/<c>double</c> consume two
+    /// registers. Corrupted code items with more argument registers than declared registers stop at the
+    /// register boundary instead of overrunning the table.
+    /// <para>实例方法最低的参数槽位成为带声明类类型的 <c>this</c>；其余槽位按原型顺序分配，
+    /// <c>long</c>/<c>double</c> 占用两个寄存器。参数寄存器多于声明寄存器数量的损坏代码项会在寄存器
+    /// 边界停止，不会越界写入表。</para></remarks>
+    private static void SeedParameters(State state, MethodContext ctx)
+    {
+        var argStart = ctx.RegistersSize - ctx.InsSize;
+        var register = Math.Max(argStart, 0);
+        if (!ctx.IsStatic && argStart >= 0)
+        {
+            state.Regs[register] = new LocalExpr(RegisterName(ctx, register), ctx.ClassName);
+            register++;
+        }
+
+        var index = 0;
+        while (index < ctx.ParameterTypes.Length && register < ctx.RegistersSize)
+        {
+            var type = ctx.ParameterTypes[index++];
+            state.Regs[register] = new LocalExpr(RegisterName(ctx, register), type);
+            register++;
+            if (type is "long" or "double")
+            {
+                if (register < ctx.RegistersSize)
+                {
+                    state.Regs[register] = new LocalExpr(RegisterName(ctx, register), type);
+                }
+
+                register++;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Emits a parked invoke result as a bare expression statement when the next instruction did not
+    /// consume it, so a call with an unused return value still appears exactly once.
+    /// <para>当后续指令没有消费暂存的调用结果时，把它作为独立的表达式语句输出，使返回值未被使用的调用
+    /// 仍然恰好出现一次。</para>
+    /// </summary>
+    /// <param name="state">Register state holding the parked result and its originating item.
+    /// <para>保存暂存结果及其来源条目的寄存器状态。</para></param>
+    private static void FlushPendingResult(State state)
+    {
+        if (state.PendingResult is null)
+        {
+            return;
+        }
+
+        var item = state.PendingItem;
+        if (item is not null && item.Stmt is null)
+        {
+            item.Stmt = new ExprStmt(state.PendingResult) { Offset = item.Insn.Offset };
+        }
+
+        state.PendingResult = null;
+        state.PendingItem = null;
+    }
+
+    /// <summary>
     /// Infers a static type hint (readable form) for an expression; null when unknown.
     /// <para>推断表达式的静态类型提示（可读形式）；无法推断为 null。</para>
     /// </summary>
@@ -292,7 +591,7 @@ internal static class RegisterAnalyzer
     public static string? InferType(JavaExpr? expr) => expr switch
     {
         null => null,
-        LiteralExpr l => l.Value is < int.MinValue or > int.MaxValue ? "long" : "int",
+        LiteralExpr l => l.TypeHint ?? (l.Value is < int.MinValue or > int.MaxValue ? "long" : "int"),
         StringExpr => "java.lang.String",
         ClassLiteralExpr => "java.lang.Class",
         NullExpr => null,
@@ -312,15 +611,31 @@ internal static class RegisterAnalyzer
 
     private sealed class State
     {
+        public State(MethodContext context, IReadOnlyDictionary<int, Instruction> payloads)
+        {
+            Context = context;
+            Payloads = payloads;
+        }
+
+        public MethodContext Context { get; }
+        public IReadOnlyDictionary<int, Instruction> Payloads { get; }
         public Dictionary<int, JavaExpr> Regs { get; } = [];
+        public Dictionary<int, string> HandlerNames { get; set; } = [];
         public JavaExpr? PendingResult;
+        public LinearItem? PendingItem;
         public NewInstanceExpr? PendingNew;
+        public int TruncatedExpressions;
     }
 
     private static LinearItem Process(Instruction insn, MethodContext ctx, State state, MethodResolver? resolver, DecompileOptions options)
     {
         var item = new LinearItem(insn);
         var mnemonic = insn.Mnemonic;
+
+        if (mnemonic is not "move-result" and not "move-result-wide" and not "move-result-object")
+        {
+            FlushPendingResult(state);
+        }
 
         if (mnemonic is "const/4" or "const/16" or "const" or "const/high16"
             or "const-wide/16" or "const-wide/32" or "const-wide" or "const-wide/high16")
@@ -372,7 +687,7 @@ internal static class RegisterAnalyzer
 
         if (mnemonic.StartsWith("aput", StringComparison.Ordinal))
         {
-            return ProcessArrayPut(insn, ctx, state, item);
+            return ProcessArrayPut(insn, ctx, state, options, item);
         }
 
         if (mnemonic == "array-length")
@@ -397,7 +712,7 @@ internal static class RegisterAnalyzer
 
         if (mnemonic == "fill-array-data")
         {
-            return ProcessFillArrayData(insn, item);
+            return ProcessFillArrayData(insn, ctx, state, options, item);
         }
 
         if (mnemonic.StartsWith("invoke-", StringComparison.Ordinal)
@@ -487,7 +802,8 @@ internal static class RegisterAnalyzer
         var literal = LiteralAt(operands, 1);
         if (dest is int targetRegister && literal is not null)
         {
-            SetReg(state, targetRegister, new LiteralExpr(literal.Value));
+            var typeHint = insn.Mnemonic.StartsWith("const-wide", StringComparison.Ordinal) ? "long" : "int";
+            SetReg(state, targetRegister, new LiteralExpr(literal.Value, typeHint));
         }
 
         item.Stmt = GuideComment(insn, options);
@@ -526,32 +842,60 @@ internal static class RegisterAnalyzer
         return item;
     }
 
-    /// <summary>Consumes the pending invoke result into the destination register of a move-result instruction.
-    /// <para>把待用的调用结果消费到 move-result 指令的目标寄存器。</para></summary>
+    /// <summary>Consumes the pending invoke result into a typed temporary declaration bound to the
+    /// destination register of a move-result instruction.
+    /// <para>把待用的调用结果消费为绑定到 move-result 目标寄存器的带类型临时变量声明。</para></summary>
+    /// <remarks>Only a reconstructed method call becomes a declaration; a parked array expression such as
+    /// the pending <c>new-array</c> value is bound without a statement, preserving its previous form.
+    /// <para>只有重建的方法调用会生成声明；<c>new-array</c> 这类暂存数组表达式只绑定寄存器而不产生语句，
+    /// 保持原有形态。</para></remarks>
     private static LinearItem ProcessMoveResult(Instruction insn, State state, LinearItem item)
     {
         var dest = IntAt(insn.Operands, 0);
         if (dest is int targetRegister && state.PendingResult is not null)
         {
-            SetReg(state, targetRegister, state.PendingResult);
+            if (state.PendingResult is MethodCallExpr call)
+            {
+                var name = RegisterName(state.Context, targetRegister);
+                item.Stmt = new DeclStmt(call.ReturnType, name, call) { Offset = insn.Offset };
+                SetReg(state, targetRegister, new LocalExpr(name, call.ReturnType));
+            }
+            else
+            {
+                SetReg(state, targetRegister, state.PendingResult);
+            }
+
             if (insn.Mnemonic == "move-result-wide")
             {
                 state.Regs.Remove(targetRegister + 1);
             }
 
             state.PendingResult = null;
+            state.PendingItem = null;
         }
 
         return item;
     }
 
-    /// <summary>Binds the caught throwable to the destination register of move-exception.
-    /// <para>把捕获的异常对象绑定到 move-exception 的目标寄存器。</para></summary>
+    /// <summary>Binds the caught throwable to the destination register of move-exception, reusing the catch parameter name shared with the structured output.
+    /// <para>把捕获的异常对象绑定到 move-exception 的目标寄存器，并复用与结构化输出共享的 catch 参数名。</para></summary>
+    /// <remarks>A handler target resolved by the exception table binds the register to the shared <c>eN</c> parameter and emits no statement, so no raw comment reaches the output. A move-exception outside any resolved handler keeps its register name and the previous comment form.
+    /// <para>由异常表解析出的处理目标会把寄存器绑定到共享的 <c>eN</c> 参数且不产生语句，因此原始注释不会进入输出。落在任何已解析处理程序之外的 move-exception 保留寄存器名与原注释形态。</para></remarks>
+    /// <param name="insn">move-exception instruction. <para>move-exception 指令。</para></param>
+    /// <param name="ctx">Method context supplying register names. <para>提供寄存器名的方法上下文。</para></param>
+    /// <param name="state">Register state receiving the throwable binding. <para>接收异常对象绑定的寄存器状态。</para></param>
+    /// <param name="item">Analysis item for the instruction. <para>该指令的分析条目。</para></param>
     private static LinearItem ProcessMoveException(Instruction insn, MethodContext ctx, State state, LinearItem item)
     {
         var dest = IntAt(insn.Operands, 0);
         if (dest is int targetRegister)
         {
+            if (state.HandlerNames.TryGetValue(insn.Offset, out var handlerName))
+            {
+                SetReg(state, targetRegister, new LocalExpr(handlerName, "java.lang.Throwable"));
+                return item;
+            }
+
             SetReg(state, targetRegister, new LocalExpr(RegisterName(ctx, targetRegister), "java.lang.Throwable"));
         }
 
@@ -626,7 +970,7 @@ internal static class RegisterAnalyzer
         if (value is int valueRegister)
         {
             var target = new FieldExpr(isStatic ? null : RegValue(state, ctx, objectRegister ?? 0), fieldRef.OwnerClass, fieldRef.Name, fieldRef.Type, isStatic);
-            item.Stmt = new AssignStmt(target, RegValue(state, ctx, valueRegister)) { Offset = insn.Offset };
+            item.Stmt = new AssignStmt(target, WithLiteralType(RegValue(state, ctx, valueRegister), fieldRef.Type)) { Offset = insn.Offset };
         }
 
         return item;
@@ -651,7 +995,7 @@ internal static class RegisterAnalyzer
 
     /// <summary>Stores a register value into an array element for the aput family.
     /// <para>对 aput 族指令把寄存器值存入数组元素。</para></summary>
-    private static LinearItem ProcessArrayPut(Instruction insn, MethodContext ctx, State state, LinearItem item)
+    private static LinearItem ProcessArrayPut(Instruction insn, MethodContext ctx, State state, DecompileOptions options, LinearItem item)
     {
         var operands = insn.Operands;
         var value = IntAt(operands, 0);
@@ -659,9 +1003,23 @@ internal static class RegisterAnalyzer
         var index = IntAt(operands, 2);
         if (value is int valueRegister && array is int arrayRegister && index is int indexRegister)
         {
+            var arrayValue = RegValue(state, ctx, arrayRegister);
+            var elementType = ArrayElementType(arrayValue, insn.Mnemonic);
+            var valueExpr = WithLiteralType(RegValue(state, ctx, valueRegister), elementType);
+            var indexValue = RegValue(state, ctx, indexRegister);
+            if (arrayValue is NewArrayExpr created
+                && indexValue is LiteralExpr { Value: >= 0 and <= 65536 } indexLiteral
+                && !ContainsArrayAccessOrSelf(valueExpr, created)
+                && created.TrySetElement((int)indexLiteral.Value, valueExpr))
+            {
+                item.Stmt = GuideComment(insn, options);
+                return item;
+            }
+
+            var targetArray = arrayValue is NewArrayExpr ? new LocalExpr(RegisterName(ctx, arrayRegister)) : arrayValue;
             item.Stmt = new AssignStmt(
-                new ArrayAccessExpr(ElementTypeOf(insn.Mnemonic), RegValue(state, ctx, arrayRegister), RegValue(state, ctx, indexRegister)),
-                RegValue(state, ctx, valueRegister))
+                new ArrayAccessExpr(elementType, targetArray, indexValue),
+                valueExpr)
             { Offset = insn.Offset };
         }
 
@@ -702,16 +1060,18 @@ internal static class RegisterAnalyzer
         return item;
     }
 
-    /// <summary>Parks a new-array expression as the pending result.
-    /// <para>把 new-array 表达式暂存为待用结果。</para></summary>
+    /// <summary>Records a new-array construction into its destination register using the size register.
+    /// <para>用长度寄存器把 new-array 构造记录到目标寄存器。</para></summary>
     private static LinearItem ProcessNewArray(Instruction insn, MethodContext ctx, State state, DecompileOptions options, LinearItem item)
     {
         var operands = insn.Operands;
         var dest = IntAt(operands, 0);
-        var typeRef = TypeRefAt(operands, 1);
-        if (dest is int targetRegister && typeRef is not null)
+        var size = IntAt(operands, 1);
+        var typeRef = TypeRefAt(operands, 2);
+        if (dest is int targetRegister && size is int sizeRegister && typeRef is not null)
         {
-            state.PendingResult = new NewArrayExpr(DexFile.FormatDescriptor(typeRef.Descriptor), RegValue(state, ctx, targetRegister));
+            var elementType = ElementTypeOfFormatted(DexFile.FormatDescriptor(typeRef.Descriptor));
+            SetReg(state, targetRegister, new NewArrayExpr(elementType, RegValue(state, ctx, sizeRegister)));
         }
 
         item.Stmt = GuideComment(insn, options);
@@ -728,11 +1088,11 @@ internal static class RegisterAnalyzer
         if (registers is not null && typeRef is not null)
         {
             var formatted = DexFile.FormatDescriptor(typeRef.Descriptor);
-            var elementType = formatted.EndsWith("[]", StringComparison.Ordinal) ? formatted[..^2] : formatted;
+            var elementType = ElementTypeOfFormatted(formatted);
             var created = new NewArrayExpr(elementType, size: null);
             foreach (var register in registers)
             {
-                created.Initializers.Add(RegValue(state, ctx, register));
+                created.Initializers.Add(WithLiteralType(RegValue(state, ctx, register), elementType));
             }
 
             state.PendingResult = created;
@@ -742,16 +1102,47 @@ internal static class RegisterAnalyzer
         return item;
     }
 
-    /// <summary>Emits fill-array-data as a raw smali comment.
-    /// <para>把 fill-array-data 输出为原始 smali 注释。</para></summary>
-    private static LinearItem ProcessFillArrayData(Instruction insn, LinearItem item)
+    /// <summary>
+    /// Rebuilds fill-array-data into an initializer list decoded from the payload at its branch target;
+    /// a missing, truncated or unsupported payload stays a raw smali comment.
+    /// <para>根据分支目标处的负载把 fill-array-data 重建为初始化列表；负载缺失、截断或不受支持时保留原始
+    /// smali 注释。</para>
+    /// </summary>
+    /// <param name="insn">fill-array-data instruction carrying the array register and payload target.
+    /// <para>携带数组寄存器与负载目标的 fill-array-data 指令。</para></param>
+    /// <param name="ctx">Method context used for register naming. <para>用于寄存器命名的方法上下文。</para></param>
+    /// <param name="state">Register state and payload lookup table. <para>寄存器状态与负载查找表。</para></param>
+    /// <param name="options">Emission options controlling the guide comment. <para>控制指导注释的输出选项。</para></param>
+    /// <param name="item">Item receiving the reconstructed or fallback statement.
+    /// <para>接收重建结果或回退语句的条目。</para></param>
+    /// <returns>The same item with its statement assigned. <para>已赋语句的同一条目。</para></returns>
+    private static LinearItem ProcessFillArrayData(Instruction insn, MethodContext ctx, State state, DecompileOptions options, LinearItem item)
     {
+        var operands = insn.Operands;
+        var dest = IntAt(operands, 0);
+        var payloadRef = operands.Count > 1 ? operands[1] as BranchTargetOperand : null;
+        if (dest is int arrayRegister
+            && payloadRef is not null
+            && state.Regs.TryGetValue(arrayRegister, out var arrayValue)
+            && arrayValue is NewArrayExpr array
+            && state.Payloads.TryGetValue(payloadRef.Offset, out var payload)
+            && TryBuildArrayInitializers(payload, array.ElementType, out var initializers))
+        {
+            var filled = new NewArrayExpr(array.ElementType, size: null);
+            filled.Initializers.AddRange(initializers);
+            SetReg(state, arrayRegister, filled);
+            item.Stmt = GuideComment(insn, options);
+            return item;
+        }
+
         item.Stmt = new RawCommentStmt(FormatRaw(insn)) { Offset = insn.Offset };
         return item;
     }
 
-    /// <summary>Rebuilds an invoke instruction into a method or constructor call and parks non-void results.
-    /// <para>把 invoke 指令重建为方法或构造器调用，并把非 void 结果暂存。</para></summary>
+    /// <summary>Rebuilds an invoke instruction into a method or constructor call; non-void results are
+    /// parked until a following move-result binds them to a temporary variable.
+    /// <para>把 invoke 指令重建为方法或构造器调用；非 void 结果会暂存，直到后续 move-result 将其绑定为
+    /// 临时变量。</para></summary>
     private static LinearItem ProcessInvoke(Instruction insn, MethodContext ctx, State state, MethodResolver? resolver, LinearItem item)
     {
         var operands = insn.Operands;
@@ -801,10 +1192,14 @@ internal static class RegisterAnalyzer
             ResolveArgs(argRegisters, argStart, methodRef, state, ctx, resolver),
             isStatic,
             isSuperCall: isSuper && receiver is LocalExpr { Name: "this" });
-        item.Stmt = new ExprStmt(call) { Offset = insn.Offset };
         if (methodRef.ReturnType != "void")
         {
             state.PendingResult = call;
+            state.PendingItem = item;
+        }
+        else
+        {
+            item.Stmt = new ExprStmt(call) { Offset = insn.Offset };
         }
 
         return item;
@@ -823,7 +1218,10 @@ internal static class RegisterAnalyzer
     private static LinearItem ProcessReturn(Instruction insn, MethodContext ctx, State state, LinearItem item)
     {
         var source = IntAt(insn.Operands, 0);
-        item.Stmt = new ReturnStmt(source is int sourceRegister ? RegValue(state, ctx, sourceRegister) : null) { Offset = insn.Offset };
+        var value = source is int sourceRegister
+            ? WithLiteralType(RegValue(state, ctx, sourceRegister), ctx.ReturnType)
+            : null;
+        item.Stmt = new ReturnStmt(value) { Offset = insn.Offset };
         return item;
     }
 
@@ -906,6 +1304,11 @@ internal static class RegisterAnalyzer
 
         if (dest is int destRegister)
         {
+            var literalType = mnemonic.Contains("-float", StringComparison.Ordinal) ? "float"
+                : mnemonic.Contains("-double", StringComparison.Ordinal) ? "double"
+                : null;
+            left = WithLiteralType(left, literalType);
+            right = WithLiteralType(right, literalType);
             SetReg(state, destRegister, new BinaryExpr(operatorSymbol, left, right));
         }
 
@@ -940,7 +1343,10 @@ internal static class RegisterAnalyzer
         if (dest is int targetRegister && source is int sourceRegister)
         {
             var operatorSymbol = insn.Mnemonic.StartsWith("not", StringComparison.Ordinal) ? "~" : "-";
-            SetReg(state, targetRegister, new UnaryExpr(operatorSymbol, RegValue(state, ctx, sourceRegister)));
+            var operandType = insn.Mnemonic.EndsWith("-float", StringComparison.Ordinal) ? "float"
+                : insn.Mnemonic.EndsWith("-double", StringComparison.Ordinal) ? "double"
+                : null;
+            SetReg(state, targetRegister, new UnaryExpr(operatorSymbol, WithLiteralType(RegValue(state, ctx, sourceRegister), operandType)));
         }
 
         item.Stmt = GuideComment(insn, options);
@@ -979,8 +1385,14 @@ internal static class RegisterAnalyzer
             var owner = mnemonic.Contains("long", StringComparison.Ordinal) ? "java.lang.Long"
                 : mnemonic.Contains("float", StringComparison.Ordinal) ? "java.lang.Float"
                 : "java.lang.Double";
+            var argumentType = mnemonic.Contains("float", StringComparison.Ordinal) ? "float"
+                : mnemonic.Contains("double", StringComparison.Ordinal) ? "double"
+                : "long";
             var compare = new MethodCallExpr(null, owner, "compare", "int",
-                [RegValue(state, ctx, firstRegister), RegValue(state, ctx, secondRegister)], isStatic: true);
+                [
+                    WithLiteralType(RegValue(state, ctx, firstRegister), argumentType),
+                    WithLiteralType(RegValue(state, ctx, secondRegister), argumentType)
+                ], isStatic: true);
             SetReg(state, targetRegister, compare);
         }
 
@@ -1030,7 +1442,9 @@ internal static class RegisterAnalyzer
         var raw = new List<JavaExpr>(regs.Length - argStart);
         for (var i = argStart; i < regs.Length; i++)
         {
-            raw.Add(RegValue(state, ctx, regs[i]));
+            var parameterIndex = raw.Count;
+            var parameterType = parameterIndex < methodRef.Parameters.Length ? methodRef.Parameters[parameterIndex] : null;
+            raw.Add(WithLiteralType(RegValue(state, ctx, regs[i]), parameterType));
         }
 
         if (resolver is null || raw.Count == 0) return raw;
@@ -1063,6 +1477,12 @@ internal static class RegisterAnalyzer
 
     private static void SetReg(State state, int reg, JavaExpr value)
     {
+        if (value.NodeCount > JavaExpr.NodeCountLimit || value.Depth > JavaExpr.DepthLimit)
+        {
+            state.TruncatedExpressions++;
+            value = new UnknownExpr(RegisterName(state.Context, reg));
+        }
+
         state.Regs[reg] = value;
         state.Regs.Remove(reg + 1);
     }
@@ -1103,6 +1523,202 @@ internal static class RegisterAnalyzer
         "aget-short" or "aput-short" => "short",
         _ => "int"
     };
+
+    /// <summary>Strips one array suffix from a readable type name.
+    /// <para>从可读类型名中去掉一个数组后缀。</para></summary>
+    /// <param name="formatted">Readable type name, possibly ending in <c>[]</c>.
+    /// <para>可读类型名，可能以 <c>[]</c> 结尾。</para></param>
+    /// <returns>The element type name. <para>元素类型名。</para></returns>
+    private static string ElementTypeOfFormatted(string formatted)
+        => formatted.EndsWith("[]", StringComparison.Ordinal) ? formatted[..^2] : formatted;
+
+    /// <summary>
+    /// Decodes a <c>fill-array-data</c> payload into Java literal initializers for the given element type.
+    /// <para>按给定元素类型把 <c>fill-array-data</c> 负载解码为 Java 字面量初始化器。</para>
+    /// </summary>
+    /// <param name="payloadInstruction">Payload pseudo instruction at the branch target.
+    /// <para>分支目标处的负载伪指令。</para></param>
+    /// <param name="elementType">Readable element type of the target array.
+    /// <para>目标数组的可读元素类型。</para></param>
+    /// <param name="initializers">Decoded initializer expressions when decoding succeeds.
+    /// <para>解码成功时的初始化表达式。</para></param>
+    /// <returns><see langword="true"/> when the payload was decoded; otherwise <see langword="false"/>.
+    /// <para>负载成功解码时返回 <see langword="true"/>；否则返回 <see langword="false"/>。</para></returns>
+    private static bool TryBuildArrayInitializers(Instruction payloadInstruction, string elementType, out List<JavaExpr> initializers)
+    {
+        initializers = [];
+        PayloadOperand? data = null;
+        foreach (var operand in payloadInstruction.Operands)
+        {
+            if (operand is PayloadOperand { Kind: "fill-array-data" } candidate)
+            {
+                data = candidate;
+                break;
+            }
+        }
+
+        if (data is null)
+        {
+            return false;
+        }
+
+        var width = (int)data.FirstKey;
+        if (width is not (1 or 2 or 4 or 8))
+        {
+            return false;
+        }
+
+        var units = data.Values;
+        var totalBytes = (long)units.Length * 2;
+        var count = data.ElementCount is uint declared ? declared : (uint)(totalBytes / width);
+        if ((long)count * width > totalBytes || count > 1_048_576)
+        {
+            return false;
+        }
+
+        var result = new List<JavaExpr>((int)count);
+        for (var i = 0; i < (int)count; i++)
+        {
+            ulong raw = 0;
+            for (var b = 0; b < width; b++)
+            {
+                var byteIndex = (long)i * width + b;
+                var unit = units[(int)(byteIndex / 2)];
+                var shift = (int)(byteIndex % 2) * 8;
+                raw |= (ulong)((unit >> shift) & 0xFF) << (b * 8);
+            }
+
+            result.Add(ElementLiteral(elementType, raw));
+        }
+
+        initializers = result;
+        return true;
+    }
+
+    /// <summary>Creates one literal expression for a decoded array element.
+    /// <para>为已解码的数组元素创建一个字面量表达式。</para></summary>
+    /// <param name="elementType">Readable element type. <para>可读元素类型。</para></param>
+    /// <param name="raw">Element bytes assembled little-endian. <para>按小端拼装后的元素字节。</para></param>
+    /// <returns>The element literal rendered in the element's Java type context.
+    /// <para>按元素 Java 类型语境渲染的字面量。</para></returns>
+    private static JavaExpr ElementLiteral(string elementType, ulong raw) => elementType switch
+    {
+        "boolean" => new LiteralExpr(raw != 0 ? 1 : 0, "boolean"),
+        "char" => new LiteralExpr((long)(raw & 0xFFFF), "char"),
+        "float" => new LiteralExpr(unchecked((long)(uint)raw), "float"),
+        "double" => new LiteralExpr(unchecked((long)raw), "double"),
+        "long" => new LiteralExpr(unchecked((long)raw), "long"),
+        "byte" => new LiteralExpr(unchecked((sbyte)(byte)raw)),
+        "short" => new LiteralExpr(unchecked((short)(ushort)raw)),
+        _ => new LiteralExpr(unchecked((int)(uint)raw))
+    };
+
+    /// <summary>
+    /// Returns the element type of an array expression when the register carries a reconstructed array
+    /// construction, otherwise the mnemonic-derived hint.
+    /// <para>当寄存器携带已重建的数组构造时返回其元素类型，否则返回由助记符推导的提示类型。</para>
+    /// </summary>
+    /// <param name="array">Expression producing the array. <para>产生数组的表达式。</para></param>
+    /// <param name="mnemonic">Array-access instruction mnemonic used as the fallback hint.
+    /// <para>作为回退提示的数组访问指令助记符。</para></param>
+    /// <returns>The element type used to render element literals.
+    /// <para>用于渲染元素字面量的元素类型。</para></returns>
+    private static string ArrayElementType(JavaExpr array, string mnemonic)
+        => array is NewArrayExpr created ? created.ElementType : ElementTypeOf(mnemonic);
+
+    /// <summary>
+    /// Re-labels an integer literal for a readable type context so the same register value can render as
+    /// a <c>float</c>, <c>double</c>, <c>char</c> or <c>boolean</c> depending on its use.
+    /// <para>按可读类型语境重新标注整数字面量，使同一寄存器值可依用途渲染为 <c>float</c>、<c>double</c>、
+    /// <c>char</c> 或 <c>boolean</c>。</para>
+    /// </summary>
+    /// <param name="value">Expression read from the register. <para>从寄存器读出的表达式。</para></param>
+    /// <param name="type">Readable type constraint, or <see langword="null"/> to keep the expression.
+    /// <para>可读类型约束；为 <see langword="null"/> 时保持表达式不变。</para></param>
+    /// <returns>A typed literal for literal expressions; every other expression is returned unchanged.
+    /// <para>字面量表达式返回带类型的字面量；其他表达式原样返回。</para></returns>
+    private static JavaExpr WithLiteralType(JavaExpr value, string? type)
+    {
+        if (type is null || value is not LiteralExpr literal)
+        {
+            return value;
+        }
+
+        return new LiteralExpr(literal.Value, type);
+    }
+
+    /// <summary>
+    /// Determines whether an expression graph can refer back to a freshly created array, either directly,
+    /// through an element access or through another array construction. Folding such a value into the
+    /// array's initializer list would create a rendering cycle.
+    /// <para>判断表达式图是否可能直接、经元素访问或经另一个数组构造指回新建数组。把这样的值折入数组
+    /// 初始化列表会产生渲染环。</para>
+    /// </summary>
+    /// <param name="expr">Candidate element expression. <para>候选元素表达式。</para></param>
+    /// <param name="array">Array construction receiving the element. <para>接收该元素的数组构造。</para></param>
+    /// <returns><see langword="true"/> when folding must be refused; otherwise <see langword="false"/>.
+    /// <para>必须拒绝折叠时返回 <see langword="true"/>；否则返回 <see langword="false"/>。</para></returns>
+    private static bool ContainsArrayAccessOrSelf(JavaExpr expr, JavaExpr array)
+        => ContainsArrayAccessOrSelf(expr, array, new HashSet<JavaExpr>());
+
+    private static bool ContainsArrayAccessOrSelf(JavaExpr expr, JavaExpr array, HashSet<JavaExpr> visited)
+    {
+        if (ReferenceEquals(expr, array))
+        {
+            return true;
+        }
+
+        if (!visited.Add(expr))
+        {
+            return false;
+        }
+
+        switch (expr)
+        {
+            case ArrayAccessExpr:
+            case NewArrayExpr:
+                return true;
+            case CastExpr cast:
+                return ContainsArrayAccessOrSelf(cast.Inner, array, visited);
+            case UnaryExpr unary:
+                return ContainsArrayAccessOrSelf(unary.Inner, array, visited);
+            case InstanceOfExpr instanceOf:
+                return ContainsArrayAccessOrSelf(instanceOf.Inner, array, visited);
+            case BinaryExpr binary:
+                return ContainsArrayAccessOrSelf(binary.Left, array, visited)
+                    || ContainsArrayAccessOrSelf(binary.Right, array, visited);
+            case TernaryExpr ternary:
+                return ContainsArrayAccessOrSelf(ternary.Cond, array, visited)
+                    || ContainsArrayAccessOrSelf(ternary.Then, array, visited)
+                    || ContainsArrayAccessOrSelf(ternary.Else, array, visited);
+            case FieldExpr field:
+                return field.Target is not null && ContainsArrayAccessOrSelf(field.Target, array, visited);
+            case MethodCallExpr call:
+                return ContainsChild(call.Target, array, visited) || ContainsAny(call.Args, array, visited);
+            case ConstructorCallExpr constructorCall:
+                return ContainsAny(constructorCall.Args, array, visited);
+            case NewInstanceExpr instance:
+                return instance.Args is not null && ContainsAny(instance.Args, array, visited);
+            default:
+                return false;
+        }
+    }
+
+    private static bool ContainsChild(JavaExpr? child, JavaExpr array, HashSet<JavaExpr> visited)
+        => child is not null && ContainsArrayAccessOrSelf(child, array, visited);
+
+    private static bool ContainsAny(IReadOnlyList<JavaExpr> children, JavaExpr array, HashSet<JavaExpr> visited)
+    {
+        foreach (var child in children)
+        {
+            if (ContainsArrayAccessOrSelf(child, array, visited))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static string IfOp(string m) => m switch
     {

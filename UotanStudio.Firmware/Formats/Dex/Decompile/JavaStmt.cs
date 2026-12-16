@@ -108,6 +108,67 @@ internal sealed class AssignStmt : JavaStmt
 }
 
 /// <summary>
+/// Typed local variable declaration that initializes a decompiled temporary from an expression, rendered
+/// as <c>Type name = Value;</c>.
+/// <para>用表达式初始化反编译临时变量的带类型局部变量声明，渲染为 <c>Type name = Value;</c>。</para>
+/// </summary>
+internal sealed class DeclStmt : JavaStmt
+{
+    /// <summary>
+    /// Declared type written before the variable name.
+    /// <para>写在变量名之前的声明类型。</para>
+    /// </summary>
+    /// <value>Readable Java type name supplied by the caller; it is written verbatim without validation.
+    /// <para>由调用方提供的可读 Java 类型名；原样写出且不做校验。</para></value>
+    public string Type { get; }
+
+    /// <summary>
+    /// Name of the declared variable, usually the register name of the move-result destination.
+    /// <para>被声明变量的名称，通常是 move-result 目标寄存器的名称。</para>
+    /// </summary>
+    /// <value>Written verbatim after <see cref="Type"/>; it is not escaped or sanitized.
+    /// <para>原样写在 <see cref="Type"/> 之后；不做转义或清洗。</para></value>
+    public string Name { get; }
+
+    /// <summary>
+    /// Initializer expression assigned to the declared variable.
+    /// <para>赋给被声明变量的初始化表达式。</para>
+    /// </summary>
+    /// <value>Rendered through its own <see cref="JavaExpr.WriteTo"/>; never <see langword="null"/>.
+    /// <para>通过自身的 <see cref="JavaExpr.WriteTo"/> 渲染；从不为 <see langword="null"/>。</para></value>
+    public JavaExpr Value { get; }
+
+    /// <summary>
+    /// Creates a typed local variable declaration.
+    /// <para>创建带类型的局部变量声明。</para>
+    /// </summary>
+    /// <param name="type">Declared type of the variable. <para>变量的声明类型。</para></param>
+    /// <param name="name">Variable name. <para>变量名。</para></param>
+    /// <param name="value">Initializer expression. <para>初始化表达式。</para></param>
+    public DeclStmt(string type, string name, JavaExpr value)
+    {
+        Type = type;
+        Name = name;
+        Value = value;
+    }
+
+    /// <summary>
+    /// Writes the Java representation to the output.
+    /// <para>向输出写入 Java 表示。</para>
+    /// </summary>
+    /// <param name="sb">Builder appended to with the indented <c>Type name = Value;</c> text and no trailing newline. <para>承接缩进的 <c>Type name = Value;</c> 文本且不追加结尾换行的构建器。</para></param>
+    /// <param name="indent">Indentation level counted in four-space blocks. <para>以四个空格为一级的缩进层级。</para></param>
+    /// <param name="options">Formatting options this override does not read; the initializer renders through its own expression writer. <para>本重写不读取的格式化选项；初始化表达式由其自身的渲染器写出。</para></param>
+    public override void WriteTo(StringBuilder sb, int indent, DecompileOptions options)
+    {
+        WriteIndent(sb, indent);
+        sb.Append(Type).Append(' ').Append(Name).Append(" = ");
+        Value.WriteTo(sb);
+        sb.Append(';');
+    }
+}
+
+/// <summary>
 /// Expression statement rendering a bare expression followed by a semicolon, typically a call.
 /// <para>表达式语句，将一个独立表达式与分号一起渲染，通常为方法调用。</para>
 /// </summary>
@@ -533,8 +594,39 @@ internal sealed class InfiniteLoopStmt : JavaStmt
 }
 
 /// <summary>
-/// Switch statement rendered as <c>switch (Value) { case …: default: … }</c>; every case body is wrapped in its own braces and terminated with an explicit <c>break;</c>, so no fallthrough is emitted.
-/// <para>switch 语句，渲染为 <c>switch (Value) { case …: default: … }</c>；每个 case 分支都用独立花括号包裹并以显式 <c>break;</c> 结束，不会输出贯穿执行。</para>
+/// One rendered switch arm: one or more case labels sharing a statement body, optionally falling through into the next arm.
+/// <para>一个已渲染的 switch 分支：一个或多个共享语句体的 case 标签，可选择贯穿到下一个分支。</para>
+/// </summary>
+internal sealed class SwitchCase
+{
+    /// <summary>
+    /// Case labels sharing this arm's body, rendered in list order.
+    /// <para>共享本分支语句体的 case 标签，按列表顺序渲染。</para>
+    /// </summary>
+    /// <value>A mutable list starting empty; every label except the last is written as a bare <c>case N:</c> and the last one opens the braced body.
+    /// <para>初始为空的可变列表；除最后一个之外的标签写为单独的 <c>case N:</c>，最后一个打开花括号语句体。</para></value>
+    public List<long> Labels { get; } = [];
+
+    /// <summary>
+    /// Statements of the arm.
+    /// <para>该分支的语句。</para>
+    /// </summary>
+    /// <value>A mutable list starting empty; written two indentation levels deeper than the switch.
+    /// <para>初始为空的可变列表；比 switch 深两级缩进写出。</para></value>
+    public List<JavaStmt> Body { get; } = [];
+
+    /// <summary>
+    /// Whether the arm deliberately falls through into the next arm instead of ending with <c>break;</c>.
+    /// <para>该分支是否故意贯穿到下一个分支，而不是以 <c>break;</c> 结束。</para>
+    /// </summary>
+    /// <value><see langword="true"/> when the arm has no terminating <c>break;</c>; the switch writer then omits it so execution continues in the next arm.
+    /// <para>分支没有终止 <c>break;</c> 时为 <see langword="true"/>；switch 写出端会省略 <c>break;</c>，让执行继续进入下一个分支。</para></value>
+    public bool FallsThrough { get; set; }
+}
+
+/// <summary>
+/// Switch statement rendered as <c>switch (Value) { case …: default: … }</c>; each arm wraps its statements in braces and ends with an explicit <c>break;</c> unless it falls through.
+/// <para>switch 语句，渲染为 <c>switch (Value) { case …: default: … }</c>；每个分支用花括号包裹其语句并以显式 <c>break;</c> 结束，除非它贯穿到下一个分支。</para>
 /// </summary>
 internal sealed class SwitchStmt : JavaStmt
 {
@@ -547,12 +639,12 @@ internal sealed class SwitchStmt : JavaStmt
     public JavaExpr Value { get; }
 
     /// <summary>
-    /// Match arms in list order, each pairing an <see cref="long"/> key with its statement body.
-    /// <para>按列表顺序排列的匹配分支，每项将一个 <see cref="long"/> 键与其语句体配对。</para>
+    /// Match arms in emission order, each carrying one or more case labels and a shared statement body.
+    /// <para>按输出顺序排列的匹配分支，每项携带一个或多个 case 标签以及共享的语句体。</para>
     /// </summary>
     /// <value>A mutable list starting empty; keys render in the invariant culture, and each body is written two indentation levels deeper than the switch.
     /// <para>初始为空的可变列表；键按固定区域设置渲染，每个分支体比 switch 深两级缩进。</para></value>
-    public List<(long Key, List<JavaStmt> Body)> Cases { get; } = [];
+    public List<SwitchCase> Cases { get; } = [];
 
     /// <summary>
     /// Statements of the default arm.
@@ -573,7 +665,7 @@ internal sealed class SwitchStmt : JavaStmt
     /// Writes the Java representation to the output.
     /// <para>向输出写入 Java 表示。</para>
     /// </summary>
-    /// <param name="sb">Builder appended to with <c>switch (value) {</c>, one platform newline per rendered line, each <see cref="Cases"/> arm as <c>case &lt;key&gt;: {</c> plus its statements and an explicit <c>break;</c>, the <see cref="DefaultBody"/> arm only when it is non-empty, and the indented closing <c>}</c>. <para>写入 <c>switch (value) {</c>、每行一个平台换行符、每个 <see cref="Cases"/> 分支的 <c>case &lt;key&gt;: {</c> 与其语句和显式的 <c>break;</c>、仅在非空时输出的 <see cref="DefaultBody"/> 分支，以及缩进的右 <c>}</c> 的构建器。</para></param>
+    /// <param name="sb">Builder appended to with <c>switch (value) {</c>, one platform newline per rendered line, every label of an arm as <c>case &lt;key&gt;:</c> with the last one opening <c>{</c>, the shared statements, a <c>break;</c> unless the arm falls through, the <see cref="DefaultBody"/> arm only when it is non-empty, and the indented closing <c>}</c>. <para>写入 <c>switch (value) {</c>、每行一个平台换行符、每个分支的全部标签（最后一个打开 <c>{</c>）、共享语句、分支不贯穿时的 <c>break;</c>、仅在非空时输出的 <see cref="DefaultBody"/> 分支，以及缩进的右 <c>}</c> 的构建器。</para></param>
     /// <param name="indent">Indentation level of the <c>switch</c> keyword and the outer braces, counted in four-space blocks; case labels are written one level deeper and case statements two levels deeper. <para><c>switch</c> 关键字与外层花括号的缩进层级，以四个空格为一级；case 标签深一级，case 语句深两级。</para></param>
     /// <param name="options">Formatting options forwarded unchanged to the case and default statements. <para>原样传递给 case 与 default 语句的格式化选项。</para></param>
     public override void WriteTo(StringBuilder sb, int indent, DecompileOptions options)
@@ -582,20 +674,31 @@ internal sealed class SwitchStmt : JavaStmt
         sb.Append("switch (");
         Value.WriteTo(sb);
         sb.AppendLine(") {");
-        foreach (var (key, body) in Cases)
+        foreach (var arm in Cases)
         {
-            WriteIndent(sb, indent + 1);
-            sb.Append("case ").Append(key.ToString(System.Globalization.CultureInfo.InvariantCulture)).AppendLine(": {");
-            foreach (var stmt in body)
+            for (var i = 0; i < arm.Labels.Count; i++)
+            {
+                WriteIndent(sb, indent + 1);
+                sb.Append("case ").Append(arm.Labels[i].ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.AppendLine(i == arm.Labels.Count - 1 ? ": {" : ":");
+            }
+
+            foreach (var stmt in arm.Body)
             {
                 stmt.WriteTo(sb, indent + 2, options);
                 sb.AppendLine();
             }
-            WriteIndent(sb, indent + 1);
-            sb.AppendLine("break;");
+
+            if (!arm.FallsThrough)
+            {
+                WriteIndent(sb, indent + 1);
+                sb.AppendLine("break;");
+            }
+
             WriteIndent(sb, indent + 1);
             sb.AppendLine("}");
         }
+
         if (DefaultBody.Count > 0)
         {
             WriteIndent(sb, indent + 1);
@@ -608,8 +711,169 @@ internal sealed class SwitchStmt : JavaStmt
             WriteIndent(sb, indent + 1);
             sb.AppendLine("}");
         }
+
         WriteIndent(sb, indent);
         sb.Append('}');
+    }
+}
+
+/// <summary>
+/// One catch arm of a <see cref="TryStmt"/>, rendered as <c>catch (Type name) { Body }</c>.
+/// <para><see cref="TryStmt"/> 的一个捕获分支，渲染为 <c>catch (Type name) { Body }</c>。</para>
+/// </summary>
+internal sealed class CatchStmt : JavaStmt
+{
+    /// <summary>
+    /// Exception class name written between the parentheses.
+    /// <para>写在括号内的异常类名。</para>
+    /// </summary>
+    /// <value>Readable Java type name supplied by the structurer, written verbatim; the catch-all arm uses <c>java.lang.Throwable</c>.
+    /// <para>由结构化器提供的可读 Java 类型名，原样写出；捕获所有异常的分支使用 <c>java.lang.Throwable</c>。</para></value>
+    public string Type { get; }
+
+    /// <summary>
+    /// Parameter name bound by the caught exception.
+    /// <para>被捕获异常绑定的参数名。</para>
+    /// </summary>
+    /// <value>The same name the register analysis assigned to the handler's <c>move-exception</c> destination.
+    /// <para>与寄存器分析为处理程序 <c>move-exception</c> 目标分配的名称相同。</para></value>
+    public string Name { get; }
+
+    /// <summary>
+    /// Statements executed when this arm catches the exception, rendered one indentation level deeper.
+    /// <para>本分支捕获到异常时执行的语句，按更深一级缩进渲染。</para>
+    /// </summary>
+    /// <value>A mutable list starting empty; an empty list renders an empty arm.
+    /// <para>初始为空的可变列表；为空时渲染空的捕获分支。</para></value>
+    public List<JavaStmt> Body { get; } = [];
+
+    /// <summary>
+    /// Creates a catch arm.
+    /// <para>创建捕获分支。</para>
+    /// </summary>
+    /// <param name="type">Readable exception type name. <para>可读的异常类型名。</para></param>
+    /// <param name="name">Catch parameter name. <para>catch 参数名。</para></param>
+    public CatchStmt(string type, string name)
+    {
+        Type = type;
+        Name = name;
+    }
+
+    /// <summary>
+    /// Writes the Java representation to the output.
+    /// <para>向输出写入 Java 表示。</para>
+    /// </summary>
+    /// <param name="sb">Builder appended to with <c>catch (type name) {</c>, one platform newline per rendered line, the body statements and the indented closing <c>}</c>. <para>写入 <c>catch (type name) {</c>、每行一个平台换行符、分支体语句与缩进的右 <c>}</c> 的构建器。</para></param>
+    /// <param name="indent">Indentation level of the <c>catch</c> keyword and braces, counted in four-space blocks; body statements are written one level deeper. <para><c>catch</c> 关键字与花括号的缩进层级，以四个空格为一级；分支体语句按更深一级写出。</para></param>
+    /// <param name="options">Formatting options forwarded unchanged to the body statements. <para>原样传递给分支体语句的格式化选项。</para></param>
+    public override void WriteTo(StringBuilder sb, int indent, DecompileOptions options)
+    {
+        WriteIndent(sb, indent);
+        sb.Append("catch (").Append(Type).Append(' ').Append(Name).AppendLine(") {");
+        foreach (var stmt in Body)
+        {
+            stmt.WriteTo(sb, indent + 1, options);
+            sb.AppendLine();
+        }
+        WriteIndent(sb, indent);
+        sb.Append('}');
+    }
+}
+
+/// <summary>
+/// Exception-handling statement rendered as <c>try { Body }</c> followed by its catch arms and an optional <c>finally</c> block.
+/// <para>异常处理语句，渲染为 <c>try { Body }</c> 后接各捕获分支与可选的 <c>finally</c> 块。</para>
+/// </summary>
+internal sealed class TryStmt : JavaStmt
+{
+    /// <summary>
+    /// Protected statements, rendered one indentation level deeper.
+    /// <para>受保护的语句，按更深一级缩进渲染。</para>
+    /// </summary>
+    /// <value>A mutable list starting empty; an empty list renders an empty protected block.
+    /// <para>初始为空的可变列表；为空时渲染空的受保护块。</para></value>
+    public List<JavaStmt> Body { get; } = [];
+
+    /// <summary>
+    /// Catch arms in exception-table order.
+    /// <para>按异常表顺序排列的捕获分支。</para>
+    /// </summary>
+    /// <value>A mutable list starting empty; each arm is written after the closing brace of the protected block.
+    /// <para>初始为空的可变列表；每个分支写在受保护块右花括号之后。</para></value>
+    public List<CatchStmt> Catches { get; } = [];
+
+    /// <summary>
+    /// Statements of the clean-up block.
+    /// <para>清理块的语句。</para>
+    /// </summary>
+    /// <value>A mutable list starting empty; rendered only when <see cref="HasFinally"/> is set, which lets an empty clean-up block stay visible.
+    /// <para>初始为空的可变列表；仅当 <see cref="HasFinally"/> 置位时渲染，从而让空的清理块仍然可见。</para></value>
+    public List<JavaStmt> FinallyBody { get; } = [];
+
+    /// <summary>
+    /// Whether the statement carries a <c>finally</c> block, including an empty one.
+    /// <para>语句是否带有 <c>finally</c> 块（含空块）。</para>
+    /// </summary>
+    /// <value>Set by the structurer when a catch-all arm only rethrows the caught exception.
+    /// <para>当捕获所有异常的分支仅重新抛出所捕获异常时由结构化器置位。</para></value>
+    public bool HasFinally { get; set; }
+
+    /// <summary>
+    /// Writes the Java representation to the output.
+    /// <para>向输出写入 Java 表示。</para>
+    /// </summary>
+    /// <param name="sb">Builder appended to with <c>try {</c>, the protected statements, the indented closing <c>}</c>, each <see cref="Catches"/> arm and the <c>finally</c> block when <see cref="HasFinally"/> is set; no trailing newline is written. <para>写入 <c>try {</c>、受保护语句、缩进的右 <c>}</c>、各 <see cref="Catches"/> 分支，以及 <see cref="HasFinally"/> 置位时的 <c>finally</c> 块；不追加结尾换行。</para></param>
+    /// <param name="indent">Indentation level of the <c>try</c>/<c>catch</c>/<c>finally</c> keywords and braces, counted in four-space blocks; nested statements are written one level deeper. <para><c>try</c>/<c>catch</c>/<c>finally</c> 关键字与花括号的缩进层级，以四个空格为一级；嵌套语句按更深一级写出。</para></param>
+    /// <param name="options">Formatting options forwarded unchanged to every nested statement. <para>原样传递给每条嵌套语句的格式化选项。</para></param>
+    public override void WriteTo(StringBuilder sb, int indent, DecompileOptions options)
+    {
+        WriteIndent(sb, indent);
+        sb.AppendLine("try {");
+        foreach (var stmt in Body)
+        {
+            stmt.WriteTo(sb, indent + 1, options);
+            sb.AppendLine();
+        }
+        WriteIndent(sb, indent);
+        sb.Append('}');
+        foreach (var catchStmt in Catches)
+        {
+            sb.AppendLine();
+            catchStmt.WriteTo(sb, indent, options);
+        }
+        if (HasFinally)
+        {
+            sb.AppendLine();
+            WriteIndent(sb, indent);
+            sb.AppendLine("finally {");
+            foreach (var stmt in FinallyBody)
+            {
+                stmt.WriteTo(sb, indent + 1, options);
+                sb.AppendLine();
+            }
+            WriteIndent(sb, indent);
+            sb.Append('}');
+        }
+    }
+}
+
+/// <summary>
+/// Loop continuation rendered as <c>continue;</c>, jumping back to the enclosing loop header.
+/// <para>循环继续语句，渲染为 <c>continue;</c>，跳回外层循环头部。</para>
+/// </summary>
+internal sealed class ContinueStmt : JavaStmt
+{
+    /// <summary>
+    /// Writes the Java representation to the output.
+    /// <para>向输出写入 Java 表示。</para>
+    /// </summary>
+    /// <param name="sb">Builder appended to with the fixed <c>continue;</c> text and no trailing newline. <para>写入固定的 <c>continue;</c> 文本且不追加结尾换行的构建器。</para></param>
+    /// <param name="indent">Indentation level counted in four-space blocks. <para>以四个空格为一级的缩进层级。</para></param>
+    /// <param name="options">Formatting options this override does not read. <para>本重写不读取的格式化选项。</para></param>
+    public override void WriteTo(StringBuilder sb, int indent, DecompileOptions options)
+    {
+        WriteIndent(sb, indent);
+        sb.Append("continue;");
     }
 }
 

@@ -97,6 +97,25 @@ internal sealed record ArscSummaryPayload(string Path, IReadOnlyList<ArscPackage
 
 internal sealed record InputOutputPayload(string Input, string Output);
 
+/// <summary>
+/// Files written by a directory-mode DEX decompilation: the resolved input, the output directory, the mode used
+/// and the per-file result; the source text is never echoed into this payload.
+/// <para>目录模式 DEX 反编译写出的文件：解析后的输入、输出目录、所用模式与逐文件结果；源码文本不会回显进该负载。</para>
+/// </summary>
+/// <param name="Input">The resolved input DEX path. <para>解析后的输入 DEX 路径。</para></param>
+/// <param name="OutputDirectory">The resolved output directory. <para>解析后的输出目录。</para></param>
+/// <param name="PerClass">Whether one file per class was written instead of one whole-file source. <para>是否按类逐文件写出而不是写单个整文件源码。</para></param>
+/// <param name="Classes">Classes found in the input DEX. <para>输入 DEX 中找到的类数量。</para></param>
+/// <param name="Files">Written source file paths. <para>写出的源码文件路径。</para></param>
+/// <param name="Failed">Classes that failed, each rendered as the class name plus the exception type and message. <para>失败的类，每项由类名与异常类型、消息组成。</para></param>
+internal sealed record DexDecompileOutputPayload(
+    string Input,
+    string OutputDirectory,
+    bool PerClass,
+    int Classes,
+    IReadOnlyList<string> Files,
+    IReadOnlyList<string> Failed);
+
 internal sealed record PathPayload(string Path);
 
 internal sealed record GptPartitionEntryPayload(
@@ -306,6 +325,7 @@ internal sealed record MacroInvocationPayload(string Name, string SkillPath, IRe
 [JsonSerializable(typeof(List<ArscPackagePayload>))]
 [JsonSerializable(typeof(ArscSummaryPayload))]
 [JsonSerializable(typeof(InputOutputPayload))]
+[JsonSerializable(typeof(DexDecompileOutputPayload))]
 [JsonSerializable(typeof(PathPayload))]
 [JsonSerializable(typeof(GptTablePayload))]
 [JsonSerializable(typeof(GptPartitionEntryPayload))]

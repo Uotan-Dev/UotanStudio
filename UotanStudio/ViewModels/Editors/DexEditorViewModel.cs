@@ -2,10 +2,12 @@ using System.Collections.ObjectModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Firmware.Formats.Dex;
 using UotanStudio.Firmware.Formats.Dex.Smali;
+using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Keys;
@@ -292,6 +294,15 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     public IAsyncRelayCommand DeobfuscateCommand { get; }
 
     /// <summary>
+    /// The decompile command: renders the current DEX file or the selected container entry as
+    /// pseudo-Java source beside the input, then asks the workspace to open the result document
+    /// (the <c>.java</c> extension selects the Java syntax).
+    /// <para>反编译命令：把当前 DEX 文件或所选容器条目渲染为输入同目录的伪 Java 源码，
+    /// 随后请求工作区打开结果文档（<c>.java</c> 后缀选用 Java 语法）。</para>
+    /// </summary>
+    public IAsyncRelayCommand DecompileCommand { get; }
+
+    /// <summary>
     /// Creates the DEX editor view model and initializes commands.
     /// <para>创建 DEX 编辑器视图模型并初始化命令。</para>
     /// </summary>
@@ -305,6 +316,7 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
         StripDebugCommand = new AsyncRelayCommand(StripDebugAsync);
         RepairCommand = new AsyncRelayCommand(RepairAsync);
         DeobfuscateCommand = new AsyncRelayCommand(DeobfuscateAsync);
+        DecompileCommand = new AsyncRelayCommand(DecompileAsync);
     }
 
     /// <summary>
@@ -721,6 +733,57 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
         catch (Exception ex)
         {
             SignStatus = UserError.Describe(ex);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Decompiles the current DEX file or the selected container entry into pseudo-Java source beside
+    /// the input and requests the workspace to open it. The service derives the file name
+    /// (<c>&lt;name&gt;.java</c> for a plain DEX, <c>&lt;container&gt;-&lt;entry&gt;.java</c> for a
+    /// container), so two entries of one container never overwrite each other. Failures show a purely
+    /// localized message while the English diagnostic goes to the log.
+    /// <para>把当前 DEX 文件或所选容器条目反编译为输入同目录的伪 Java 源码，并请求工作区打开它。
+    /// 文件名由服务推导（普通 DEX 为 <c>&lt;名称&gt;.java</c>，容器为 <c>&lt;容器名&gt;-&lt;条目名&gt;.java</c>），
+    /// 同一容器的两个条目不会互相覆盖。失败时只显示本地化文案，英文诊断写入日志。</para>
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the background decompilation.
+    /// <para>取消后台反编译。</para></param>
+    public async Task DecompileAsync(CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(FilePath))
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+            var result = await Task.Run(
+                () => DexService.Instance.DecompileDexAsync(
+                    FilePath!, outputPath: null, SelectedEntry, options: null, ct: cancellationToken),
+                cancellationToken).ConfigureAwait(true);
+            if (!result.Success || result.Entries.Count == 0)
+            {
+                CompileError = LanguageService.Instance.GetString("UserError_DecompileFailed");
+                LogService.Instance.Write(LogLevel.Error, "DexEditor", $"Decompilation failed for {FilePath}: {result.Summary}");
+                return;
+            }
+
+            var outputPath = result.Entries[0];
+            CompileError = string.Empty;
+            LogService.Instance.Write(LogLevel.Info, "DexEditor", $"Decompiled DEX written to {outputPath}");
+            WeakReferenceMessenger.Default.Send(new OpenDocumentRequestMessage(outputPath));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            CompileError = UserError.DescribeAndLog(ex, "DexEditor", "UserError_DecompileFailed");
         }
         finally
         {

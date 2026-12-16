@@ -2013,8 +2013,14 @@ Retry the save, or close without saving and lose the unsaved changes?</value>
   <data name="Dock_Dex_Deobfuscate" xml:space="preserve">
     <value>Deobfuscate</value>
   </data>
+  <data name="Dock_Dex_Decompile" xml:space="preserve">
+    <value>Decompile to Java</value>
+  </data>
   <data name="UserError_RepartitionFailed" xml:space="preserve">
     <value>DEX repartition failed</value>
+  </data>
+  <data name="UserError_DecompileFailed" xml:space="preserve">
+    <value>DEX decompilation failed</value>
   </data>
   <data name="Dock_Manifest_Save" xml:space="preserve">
     <value>Rebuild &amp; Save</value>

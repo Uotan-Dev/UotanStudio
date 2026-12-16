@@ -10,6 +10,187 @@ namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 /// </summary>
 internal abstract class JavaExpr
 {
+    private const int MetricCeiling = 1_000_000;
+
+    /// <summary>
+    /// Node budget of one expression tree; larger expressions are degraded to a register reference by
+    /// the register analyzer so rendering stays bounded.
+    /// <para>单个表达式树的节点预算；更大的表达式会被寄存器分析降级为寄存器引用，从而保证渲染有界。</para>
+    /// </summary>
+    internal const int NodeCountLimit = 4096;
+
+    /// <summary>
+    /// Depth budget of one expression tree; deeper expressions are degraded to a register reference.
+    /// <para>单个表达式树的深度预算；更深的表达式会被降级为寄存器引用。</para>
+    /// </summary>
+    internal const int DepthLimit = 256;
+
+    /// <summary>
+    /// Number of nodes in the expanded expression tree, counting every occurrence of a shared
+    /// subexpression and saturating at 1,000,000.
+    /// <para>展开表达式树中的节点数；共享子表达式按每次出现计入，并在 1,000,000 处饱和。</para>
+    /// </summary>
+    /// <value>1 for a leaf node, 1 plus the child counts for a composite node.
+    /// <para>叶子节点为 1，复合节点为 1 加各子节点计数。</para></value>
+    public virtual int NodeCount => 1;
+
+    /// <summary>
+    /// Nesting depth of the expression tree, saturating at 1,000,000.
+    /// <para>表达式树的嵌套深度，在 1,000,000 处饱和。</para>
+    /// </summary>
+    /// <value>1 for a leaf node, one more than the deepest child for a composite node.
+    /// <para>叶子节点为 1，复合节点为最深子节点深度加一。</para></value>
+    public virtual int Depth => 1;
+
+    /// <summary>Adds one child's expanded node count to a running total with saturation.
+    /// <para>把单个子节点的展开节点数按饱和方式累加到累计值。</para></summary>
+    /// <param name="total">Running total that already counts the parent node.
+    /// <para>已计入父节点的累计值。</para></param>
+    /// <param name="child">Child contribution; <see langword="null"/> leaves the total unchanged.
+    /// <para>子节点贡献；为 <see langword="null"/> 时累计值不变。</para></param>
+    /// <returns>The saturated sum. <para>饱和后的和。</para></returns>
+    protected static int AddChildCount(int total, JavaExpr? child)
+        => child is null ? total : SaturatingAdd(total, child.NodeCount);
+
+    /// <summary>Adds a child list's expanded node counts to a running total with saturation.
+    /// <para>把子节点列表的展开节点数按饱和方式累加到累计值。</para></summary>
+    /// <param name="total">Running total that already counts the parent node.
+    /// <para>已计入父节点的累计值。</para></param>
+    /// <param name="children">Child nodes counted in list order. <para>按列表顺序计数的子节点。</para></param>
+    /// <returns>The saturated sum. <para>饱和后的和。</para></returns>
+    protected static int AddChildCounts(int total, IReadOnlyList<JavaExpr> children)
+    {
+        foreach (var child in children)
+        {
+            total = AddChildCount(total, child);
+        }
+
+        return total;
+    }
+
+    /// <summary>Folds one child's depth into a running maximum.
+    /// <para>把单个子节点的深度并入累计最大值。</para></summary>
+    /// <param name="depth">Running maximum that already counts the parent node.
+    /// <para>已计入父节点的累计最大深度。</para></param>
+    /// <param name="child">Child contribution; <see langword="null"/> leaves the maximum unchanged.
+    /// <para>子节点贡献；为 <see langword="null"/> 时最大值不变。</para></param>
+    /// <returns>The deepest level of the parent subtree. <para>父子树的最深层级。</para></returns>
+    protected static int AddChildDepth(int depth, JavaExpr? child)
+    {
+        if (child is null)
+        {
+            return depth;
+        }
+
+        return child.Depth >= MetricCeiling ? MetricCeiling : Math.Max(depth, child.Depth + 1);
+    }
+
+    /// <summary>Folds a child list's depths into a running maximum.
+    /// <para>把子节点列表的深度并入累计最大值。</para></summary>
+    /// <param name="depth">Running maximum that already counts the parent node.
+    /// <para>已计入父节点的累计最大深度。</para></param>
+    /// <param name="children">Child nodes folded in list order. <para>按列表顺序并入的子节点。</para></param>
+    /// <returns>The deepest level of the parent subtree. <para>父子树的最深层级。</para></returns>
+    protected static int AddChildDepths(int depth, IReadOnlyList<JavaExpr> children)
+    {
+        foreach (var child in children)
+        {
+            depth = AddChildDepth(depth, child);
+        }
+
+        return depth;
+    }
+
+    private static int SaturatingAdd(int left, int right)
+    {
+        var sum = left + right;
+        return sum >= MetricCeiling ? MetricCeiling : sum;
+    }
+
+    /// <summary>
+    /// Maximum nesting of guarded composite nodes (array elements, call arguments) the renderer expands
+    /// before it stops with a deterministic truncation comment. Cyclic mutable children are already
+    /// rejected while building; this limit is the rendering fallback that keeps the process alive.
+    /// <para>渲染器在输出确定性截断注释前允许展开的受保护复合节点（数组元素、调用实参）最大嵌套层数。
+    /// 可变子节点的环在构建期已被拒绝；该上限是保证进程存活的渲染兜底。</para>
+    /// </summary>
+    protected const int RenderDepthLimit = 128;
+
+    [ThreadStatic]
+    private static int _renderDepth;
+
+    /// <summary>Enters one guarded render level, or reports that the limit is exhausted.
+    /// <para>进入一个受保护的渲染层级，或报告已达上限。</para></summary>
+    /// <returns><see langword="true"/> when the caller owns the level and must call
+    /// <see cref="ExitRenderDepth"/>; <see langword="false"/> when the caller must emit the truncation text.
+    /// <para>调用方拥有该层级且必须调用 <see cref="ExitRenderDepth"/> 时为 <see langword="true"/>；
+    /// 调用方必须输出截断文本时为 <see langword="false"/>。</para></returns>
+    protected static bool TryEnterRenderDepth()
+    {
+        if (_renderDepth >= RenderDepthLimit)
+        {
+            return false;
+        }
+
+        _renderDepth++;
+        return true;
+    }
+
+    /// <summary>Leaves one guarded render level. <para>离开一个受保护的渲染层级。</para></summary>
+    protected static void ExitRenderDepth() => _renderDepth--;
+
+    /// <summary>
+    /// Appends one character with Java escaping rules, either for a string literal or for a character
+    /// literal, and renders control characters as <c>\uXXXX</c>.
+    /// <para>按 Java 转义规则追加单个字符，可选择用于字符串字面量或字符字面量，并把控制字符渲染为
+    /// <c>\uXXXX</c>。</para>
+    /// </summary>
+    /// <param name="sb">Builder receiving the escaped text. <para>接收转义文本的构建器。</para></param>
+    /// <param name="c">Character to append. <para>要追加的字符。</para></param>
+    /// <param name="forCharLiteral">Whether the character is inside a character literal, which escapes
+    /// <c>'</c> instead of <c>"</c>. <para>字符是否位于字符字面量内；此时转义 <c>'</c> 而不是 <c>"</c>。</para></param>
+    protected static void AppendEscapedChar(StringBuilder sb, char c, bool forCharLiteral)
+    {
+        switch (c)
+        {
+            case '\'':
+                sb.Append(forCharLiteral ? "\\'" : "'");
+                return;
+            case '"':
+                sb.Append(forCharLiteral ? "\"" : "\\\"");
+                return;
+            case '\\':
+                sb.Append("\\\\");
+                return;
+            case '\n':
+                sb.Append("\\n");
+                return;
+            case '\r':
+                sb.Append("\\r");
+                return;
+            case '\t':
+                sb.Append("\\t");
+                return;
+            case '\b':
+                sb.Append("\\b");
+                return;
+            case '\f':
+                sb.Append("\\f");
+                return;
+            case '\0':
+                sb.Append("\\0");
+                return;
+        }
+
+        if (char.IsControl(c))
+        {
+            sb.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+            return;
+        }
+
+        sb.Append(c);
+    }
+
     /// <summary>
     /// Writes the expression into the string builder.
     /// <para>把表达式写入字符串构建器。</para>
@@ -33,47 +214,149 @@ internal abstract class JavaExpr
 }
 
 /// <summary>
-/// Integer literal expression; <see cref="WriteTo"/> appends the Java <c>L</c> suffix only when the
-/// value exceeds the <c>int</c> range.
-/// <para>整数字面量表达式；仅当值超出 <c>int</c> 范围时 <see cref="WriteTo"/> 才追加 Java 的 <c>L</c> 后缀。</para>
+/// Numeric literal expression rendered for the Java type context recorded in <see cref="TypeHint"/>:
+/// the plain integer form keeps the <c>L</c> suffix rule, while <c>boolean</c>, <c>char</c>,
+/// <c>float</c> and <c>double</c> contexts reinterpret the stored bits as that type.
+/// <para>按 <see cref="TypeHint"/> 记录的 Java 类型语境渲染的数值字面量表达式：普通整数形式保留
+/// <c>L</c> 后缀规则，而 <c>boolean</c>、<c>char</c>、<c>float</c> 与 <c>double</c> 语境会按对应类型重新解释所存位模式。</para>
 /// </summary>
 internal sealed class LiteralExpr : JavaExpr
 {
     /// <summary>
-    /// The constant value.
-    /// <para>常量值。</para>
+    /// The constant value or bit pattern.
+    /// <para>常量值或位模式。</para>
     /// </summary>
     /// <value>
-    /// Always stored as a <see langword="long"/> and rendered in invariant culture.
-    /// <para>始终以 <see langword="long"/> 存储，并按固定区域性渲染。</para>
+    /// Always stored as a <see langword="long"/> and interpreted according to <see cref="TypeHint"/>.
+    /// <para>始终以 <see langword="long"/> 存储，并按 <see cref="TypeHint"/> 解释。</para>
     /// </value>
     public long Value { get; }
+
+    /// <summary>
+    /// Readable Java type the literal is rendered for, or <see langword="null"/> for the plain integer form.
+    /// <para>该字面量渲染所用的可读 Java 类型；为 <see langword="null"/> 时按普通整数形式渲染。</para>
+    /// </summary>
+    /// <value><c>boolean</c>, <c>char</c>, <c>float</c>, <c>double</c>, <c>int</c> or <c>long</c>; any
+    /// other name falls back to the plain integer form.
+    /// <para><c>boolean</c>、<c>char</c>、<c>float</c>、<c>double</c>、<c>int</c> 或 <c>long</c>；其他名称回退为普通整数形式。</para></value>
+    public string? TypeHint { get; }
 
     /// <summary>
     /// Creates a numeric literal expression.
     /// <para>创建数值字面量表达式。</para>
     /// </summary>
     /// <param name="value">
-    /// The numeric constant to render.
-    /// <para>要渲染的数值常量。</para>
+    /// The numeric constant or bit pattern to render.
+    /// <para>要渲染的数值常量或位模式。</para>
     /// </param>
-    public LiteralExpr(long value) => Value = value;
+    /// <param name="typeHint">
+    /// Readable type context, for example <c>float</c> for the 32-bit float bit pattern; defaults to the
+    /// plain integer form.
+    /// <para>可读类型语境，例如 32 位 float 位模式对应的 <c>float</c>；默认为普通整数形式。</para>
+    /// </param>
+    public LiteralExpr(long value, string? typeHint = null)
+    {
+        Value = value;
+        TypeHint = typeHint;
+    }
 
     /// <summary>
     /// Writes the Java representation to the output.
     /// <para>向输出写入 Java 表示。</para>
     /// </summary>
     /// <param name="sb">
-    /// Builder appended with the invariant-culture digits and the <c>L</c> suffix when the value is
-    /// outside the <c>int</c> range.
-    /// <para>按固定区域性追加数字，并在值超出 <c>int</c> 范围时追加 <c>L</c> 后缀的构建器。</para>
+    /// Builder appended with the representation selected by <see cref="TypeHint"/>.
+    /// <para>按 <see cref="TypeHint"/> 选择的表示形式追加的构建器。</para>
     /// </param>
     public override void WriteTo(StringBuilder sb)
     {
+        switch (TypeHint)
+        {
+            case "boolean":
+                sb.Append(Value != 0 ? "true" : "false");
+                return;
+            case "char":
+                sb.Append('\'');
+                AppendEscapedChar(sb, (char)(Value & 0xFFFF), forCharLiteral: true);
+                sb.Append('\'');
+                return;
+            case "float":
+                AppendFloat(sb, unchecked((int)Value));
+                return;
+            case "double":
+                AppendDouble(sb, Value);
+                return;
+            default:
+                AppendInteger(sb);
+                return;
+        }
+    }
+
+    private void AppendInteger(StringBuilder sb)
+    {
         sb.Append(Value.ToString(CultureInfo.InvariantCulture));
+        if (Value is < int.MinValue or > int.MaxValue)
+        {
+            sb.Append('L');
+        }
+    }
 
+    private static void AppendFloat(StringBuilder sb, int bits)
+    {
+        var value = BitConverter.Int32BitsToSingle(bits);
+        if (float.IsNaN(value))
+        {
+            sb.Append("Float.NaN");
+            return;
+        }
 
-        if (Value is < int.MinValue or > int.MaxValue) sb.Append('L');
+        if (float.IsPositiveInfinity(value))
+        {
+            sb.Append("Float.POSITIVE_INFINITY");
+            return;
+        }
+
+        if (float.IsNegativeInfinity(value))
+        {
+            sb.Append("Float.NEGATIVE_INFINITY");
+            return;
+        }
+
+        AppendDecimal(sb, value.ToString("R", CultureInfo.InvariantCulture));
+        sb.Append('f');
+    }
+
+    private static void AppendDouble(StringBuilder sb, long bits)
+    {
+        var value = BitConverter.Int64BitsToDouble(bits);
+        if (double.IsNaN(value))
+        {
+            sb.Append("Double.NaN");
+            return;
+        }
+
+        if (double.IsPositiveInfinity(value))
+        {
+            sb.Append("Double.POSITIVE_INFINITY");
+            return;
+        }
+
+        if (double.IsNegativeInfinity(value))
+        {
+            sb.Append("Double.NEGATIVE_INFINITY");
+            return;
+        }
+
+        AppendDecimal(sb, value.ToString("R", CultureInfo.InvariantCulture));
+    }
+
+    private static void AppendDecimal(StringBuilder sb, string text)
+    {
+        sb.Append(text);
+        if (text.IndexOf('.') < 0 && text.IndexOf('E') < 0 && text.IndexOf('e') < 0)
+        {
+            sb.Append(".0");
+        }
     }
 }
 
@@ -88,9 +371,9 @@ internal sealed class StringExpr : JavaExpr
     /// <para>不含两侧引号的原始字符串内容。</para>
     /// </summary>
     /// <value>
-    /// At render time <c>"</c>, <c>\</c>, newline, carriage return and tab are escaped; every other
-    /// character is emitted as-is.
-    /// <para>渲染时会对 <c>"</c>、<c>\</c>、换行、回车和制表符进行转义；其余字符原样输出。</para>
+    /// At render time quotes, backslashes, the named control characters and other control characters
+    /// are escaped; every printable character is emitted as-is.
+    /// <para>渲染时会对引号、反斜杠、具名控制字符与其他控制字符进行转义；可打印字符原样输出。</para>
     /// </value>
     public string Value { get; }
 
@@ -117,15 +400,7 @@ internal sealed class StringExpr : JavaExpr
         sb.Append('"');
         foreach (var c in Value)
         {
-            switch (c)
-            {
-                case '"': sb.Append("\\\""); break;
-                case '\\': sb.Append("\\\\"); break;
-                case '\n': sb.Append("\\n"); break;
-                case '\r': sb.Append("\\r"); break;
-                case '\t': sb.Append("\\t"); break;
-                default: sb.Append(c); break;
-            }
+            AppendEscapedChar(sb, c, forCharLiteral: false);
         }
         sb.Append('"');
     }
@@ -310,6 +585,15 @@ internal sealed class FieldExpr : JavaExpr
     /// </value>
     public bool IsStatic { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates a field access expression.
     /// <para>创建字段访问表达式。</para>
@@ -341,6 +625,8 @@ internal sealed class FieldExpr : JavaExpr
         Name = name;
         Type = type;
         IsStatic = isStatic;
+        _nodeCount = AddChildCount(1, target);
+        _depth = AddChildDepth(1, target);
     }
 
     /// <summary>
@@ -452,6 +738,15 @@ internal sealed class MethodCallExpr : JavaExpr
     /// </value>
     public bool IsSuperCall { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates a method call expression.
     /// <para>创建方法调用表达式。</para>
@@ -493,6 +788,8 @@ internal sealed class MethodCallExpr : JavaExpr
         Args = args;
         IsStatic = isStatic;
         IsSuperCall = isSuperCall;
+        _nodeCount = AddChildCounts(AddChildCount(1, target), args);
+        _depth = AddChildDepths(AddChildDepth(1, target), args);
     }
 
     /// <summary>
@@ -506,30 +803,54 @@ internal sealed class MethodCallExpr : JavaExpr
     /// </param>
     public override void WriteTo(StringBuilder sb)
     {
-        if (IsSuperCall)
+        if (!TryEnterRenderDepth())
         {
-            sb.Append("super.").Append(Name);
+            sb.Append("/* call arguments truncated */");
+            return;
         }
-        else if (IsStatic)
+
+        try
         {
-            sb.Append(OwnerClass).Append('.').Append(Name);
+            if (IsSuperCall)
+            {
+                sb.Append("super.").Append(Name);
+            }
+            else if (IsStatic)
+            {
+                sb.Append(OwnerClass).Append('.').Append(Name);
+            }
+            else if (Target is not null)
+            {
+                if (Target is CastExpr or BinaryExpr or TernaryExpr)
+                {
+                    sb.Append('(');
+                    Target.WriteTo(sb);
+                    sb.Append(')');
+                }
+                else
+                {
+                    Target.WriteTo(sb);
+                }
+
+                sb.Append('.').Append(Name);
+            }
+            else
+            {
+                sb.Append(Name);
+            }
+
+            sb.Append('(');
+            for (var i = 0; i < Args.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                Args[i].WriteTo(sb);
+            }
+            sb.Append(')');
         }
-        else if (Target is not null)
+        finally
         {
-            Target.WriteTo(sb);
-            sb.Append('.').Append(Name);
+            ExitRenderDepth();
         }
-        else
-        {
-            sb.Append(Name);
-        }
-        sb.Append('(');
-        for (var i = 0; i < Args.Count; i++)
-        {
-            if (i > 0) sb.Append(", ");
-            Args[i].WriteTo(sb);
-        }
-        sb.Append(')');
     }
 }
 
@@ -560,6 +881,52 @@ internal sealed class NewInstanceExpr : JavaExpr
     /// </value>
     public IReadOnlyList<JavaExpr>? Args { get; set; }
 
+    /// <inheritdoc/>
+    public override int NodeCount
+    {
+        get
+        {
+            var nodes = 1;
+            if (Args is null)
+            {
+                return nodes;
+            }
+
+            foreach (var arg in Args)
+            {
+                if (!ReferenceEquals(arg, this))
+                {
+                    nodes = AddChildCount(nodes, arg);
+                }
+            }
+
+            return nodes;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override int Depth
+    {
+        get
+        {
+            var depth = 1;
+            if (Args is null)
+            {
+                return depth;
+            }
+
+            foreach (var arg in Args)
+            {
+                if (!ReferenceEquals(arg, this))
+                {
+                    depth = AddChildDepth(depth, arg);
+                }
+            }
+
+            return depth;
+        }
+    }
+
     /// <summary>
     /// Creates an object construction expression.
     /// <para>创建对象构造表达式。</para>
@@ -582,16 +949,38 @@ internal sealed class NewInstanceExpr : JavaExpr
     /// </param>
     public override void WriteTo(StringBuilder sb)
     {
-        sb.Append("new ").Append(Type).Append('(');
-        if (Args is not null)
+        if (!TryEnterRenderDepth())
         {
-            for (var i = 0; i < Args.Count; i++)
-            {
-                if (i > 0) sb.Append(", ");
-                Args[i].WriteTo(sb);
-            }
+            sb.Append("/* constructor arguments truncated */");
+            return;
         }
-        sb.Append(')');
+
+        try
+        {
+            sb.Append("new ").Append(Type).Append('(');
+            if (Args is not null)
+            {
+                for (var i = 0; i < Args.Count; i++)
+                {
+                    if (i > 0) sb.Append(", ");
+
+                    if (ReferenceEquals(Args[i], this))
+                    {
+                        sb.Append('?');
+                    }
+                    else
+                    {
+                        Args[i].WriteTo(sb);
+                    }
+                }
+            }
+
+            sb.Append(')');
+        }
+        finally
+        {
+            ExitRenderDepth();
+        }
     }
 }
 
@@ -622,6 +1011,15 @@ internal sealed class ConstructorCallExpr : JavaExpr
     /// </value>
     public IReadOnlyList<JavaExpr> Args { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates a constructor delegation call expression.
     /// <para>创建构造器委托调用表达式。</para>
@@ -639,6 +1037,8 @@ internal sealed class ConstructorCallExpr : JavaExpr
     {
         IsThisCall = isThisCall;
         Args = args;
+        _nodeCount = AddChildCounts(1, args);
+        _depth = AddChildDepths(1, args);
     }
 
     /// <summary>
@@ -696,10 +1096,64 @@ internal sealed class NewArrayExpr : JavaExpr
     /// </summary>
     /// <value>
     /// Mutable list, empty by default; when non-empty, rendering emits
-    /// <c>new T[n] { ... }</c> with <c>n</c> taken from the list count and skips <see cref="Size"/>.
-    /// <para>可变更列表，默认为空；非空时渲染为 <c>new T[n] { ... }</c>，其中 <c>n</c> 取自列表数量，并忽略 <see cref="Size"/>。</para>
+    /// <c>new T[] { ... }</c> and skips <see cref="Size"/>.
+    /// <para>可变更列表，默认为空；非空时渲染为 <c>new T[] { ... }</c>，并忽略 <see cref="Size"/>。</para>
     /// </value>
     public List<JavaExpr> Initializers { get; } = [];
+
+    private readonly SortedDictionary<int, JavaExpr> _elements = [];
+
+    /// <inheritdoc/>
+    public override int NodeCount
+    {
+        get
+        {
+            var nodes = AddChildCount(1, Size);
+            foreach (var initializer in Initializers)
+            {
+                if (!ReferenceEquals(initializer, this))
+                {
+                    nodes = AddChildCount(nodes, initializer);
+                }
+            }
+
+            foreach (var element in _elements.Values)
+            {
+                if (!ReferenceEquals(element, this))
+                {
+                    nodes = AddChildCount(nodes, element);
+                }
+            }
+
+            return nodes;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override int Depth
+    {
+        get
+        {
+            var depth = AddChildDepth(1, Size);
+            foreach (var initializer in Initializers)
+            {
+                if (!ReferenceEquals(initializer, this))
+                {
+                    depth = AddChildDepth(depth, initializer);
+                }
+            }
+
+            foreach (var element in _elements.Values)
+            {
+                if (!ReferenceEquals(element, this))
+                {
+                    depth = AddChildDepth(depth, element);
+                }
+            }
+
+            return depth;
+        }
+    }
 
     /// <summary>
     /// Creates an array construction expression.
@@ -720,34 +1174,134 @@ internal sealed class NewArrayExpr : JavaExpr
     }
 
     /// <summary>
+    /// Records one element written by an <c>aput</c> into a size-only array construction, so a completed
+    /// array renders as an initializer list instead of an invalid assignment into a <c>new</c> expression.
+    /// <para>记录 <c>aput</c> 写入仅含长度的数组构造的单个元素，使被填满的数组渲染为初始化列表，
+    /// 而不是对 <c>new</c> 表达式做非法赋值。</para>
+    /// </summary>
+    /// <param name="index">Zero-based element index. <para>从零开始的元素下标。</para></param>
+    /// <param name="value">Element expression to render. <para>要渲染的元素表达式。</para></param>
+    /// <returns><see langword="true"/> when the index is a literal inside the declared size range,
+    /// otherwise <see langword="false"/> and the caller keeps the assignment statement.
+    /// <para>下标为字面量且位于声明长度范围内时返回 <see langword="true"/>；否则返回
+    /// <see langword="false"/>，调用方保留赋值语句。</para></returns>
+    internal bool TrySetElement(int index, JavaExpr value)
+    {
+        if (Size is not LiteralExpr size || size.Value is <= 0 or > 65536)
+        {
+            return false;
+        }
+
+        if (index < 0 || index >= (int)size.Value)
+        {
+            return false;
+        }
+
+        _elements[index] = value;
+        if (NodeCount > NodeCountLimit || Depth > DepthLimit)
+        {
+            _elements.Remove(index);
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool TryGetCompletedElements(out int count)
+    {
+        count = 0;
+        if (Size is not LiteralExpr size || size.Value is <= 0 or > 65536)
+        {
+            return false;
+        }
+
+        var expected = (int)size.Value;
+        if (_elements.Count != expected)
+        {
+            return false;
+        }
+
+        count = expected;
+        return true;
+    }
+
+    private void AppendElements(StringBuilder sb, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(", ");
+            }
+
+            if (ReferenceEquals(_elements[i], this))
+            {
+                sb.Append('?');
+            }
+            else
+            {
+                _elements[i].WriteTo(sb);
+            }
+        }
+    }
+
+    /// <summary>
     /// Writes the Java representation to the output.
     /// <para>向输出写入 Java 表示。</para>
     /// </summary>
     /// <param name="sb">
-    /// Builder that receives <c>new </c>, the element type and either the initializer list with the
-    /// bracket count taken from <see cref="Initializers"/>, or a single bracket pair holding
-    /// <see cref="Size"/> when the initializer list is empty.
-    /// <para>接收 <c>new </c>、元素类型，以及初始化列表与取自 <see cref="Initializers"/> 的方括号数量；当初始化列表为空时改为写入仅含 <see cref="Size"/> 的一对括号。</para>
+    /// Builder that receives <c>new </c>, the element type and either the empty bracket pair followed
+    /// by the initializer list, or a single bracket pair holding <see cref="Size"/> when the initializer
+    /// list is empty.
+    /// <para>接收 <c>new </c>、元素类型；初始化列表非空时写入空方括号再接初始化列表，为空时写入仅含
+    /// <see cref="Size"/> 的一对括号。</para>
     /// </param>
     public override void WriteTo(StringBuilder sb)
     {
-        sb.Append("new ").Append(ElementType);
-        if (Initializers.Count > 0)
+        if (!TryEnterRenderDepth())
         {
-            sb.Append('[').Append(Initializers.Count).Append(']');
-            sb.Append(" { ");
-            for (var i = 0; i < Initializers.Count; i++)
-            {
-                if (i > 0) sb.Append(", ");
-                Initializers[i].WriteTo(sb);
-            }
-            sb.Append(" }");
+            sb.Append("/* array elements truncated */");
+            return;
         }
-        else
+
+        try
         {
-            sb.Append('[');
-            Size?.WriteTo(sb);
-            sb.Append(']');
+            sb.Append("new ").Append(ElementType);
+            if (Initializers.Count > 0)
+            {
+                sb.Append("[]");
+                sb.Append(" { ");
+                for (var i = 0; i < Initializers.Count; i++)
+                {
+                    if (i > 0) sb.Append(", ");
+
+                    if (ReferenceEquals(Initializers[i], this))
+                    {
+                        sb.Append('?');
+                    }
+                    else
+                    {
+                        Initializers[i].WriteTo(sb);
+                    }
+                }
+                sb.Append(" }");
+            }
+            else if (TryGetCompletedElements(out var elementCount))
+            {
+                sb.Append("[] { ");
+                AppendElements(sb, elementCount);
+                sb.Append(" }");
+            }
+            else
+            {
+                sb.Append('[');
+                Size?.WriteTo(sb);
+                sb.Append(']');
+            }
+        }
+        finally
+        {
+            ExitRenderDepth();
         }
     }
 }
@@ -778,6 +1332,15 @@ internal sealed class CastExpr : JavaExpr
     /// </value>
     public JavaExpr Inner { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates an explicit cast expression.
     /// <para>创建显式转型表达式。</para>
@@ -794,6 +1357,8 @@ internal sealed class CastExpr : JavaExpr
     {
         Type = type;
         Inner = inner;
+        _nodeCount = AddChildCount(1, inner);
+        _depth = AddChildDepth(1, inner);
     }
 
     /// <summary>
@@ -848,6 +1413,15 @@ internal sealed class BinaryExpr : JavaExpr
     /// </value>
     public JavaExpr Right { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates a binary operation expression.
     /// <para>创建二元运算表达式。</para>
@@ -869,6 +1443,8 @@ internal sealed class BinaryExpr : JavaExpr
         Op = op;
         Left = left;
         Right = right;
+        _nodeCount = AddChildCount(AddChildCount(1, left), right);
+        _depth = AddChildDepth(AddChildDepth(1, left), right);
     }
 
     /// <summary>
@@ -918,6 +1494,15 @@ internal sealed class UnaryExpr : JavaExpr
     /// </value>
     public JavaExpr Inner { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates a unary operation expression.
     /// <para>创建一元运算表达式。</para>
@@ -934,6 +1519,8 @@ internal sealed class UnaryExpr : JavaExpr
     {
         Op = op;
         Inner = inner;
+        _nodeCount = AddChildCount(1, inner);
+        _depth = AddChildDepth(1, inner);
     }
 
     /// <summary>
@@ -999,6 +1586,15 @@ internal sealed class ArrayAccessExpr : JavaExpr
     /// </value>
     public JavaExpr Index { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates an array index access expression.
     /// <para>创建数组下标访问表达式。</para>
@@ -1020,6 +1616,8 @@ internal sealed class ArrayAccessExpr : JavaExpr
         Type = type;
         Array = array;
         Index = index;
+        _nodeCount = AddChildCount(AddChildCount(1, array), index);
+        _depth = AddChildDepth(AddChildDepth(1, array), index);
     }
 
     /// <summary>
@@ -1066,6 +1664,15 @@ internal sealed class InstanceOfExpr : JavaExpr
     /// </value>
     public string Type { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates an instanceof expression.
     /// <para>创建 instanceof 表达式。</para>
@@ -1082,6 +1689,8 @@ internal sealed class InstanceOfExpr : JavaExpr
     {
         Inner = inner;
         Type = type;
+        _nodeCount = AddChildCount(1, inner);
+        _depth = AddChildDepth(1, inner);
     }
 
     /// <summary>
@@ -1136,6 +1745,15 @@ internal sealed class TernaryExpr : JavaExpr
     /// </value>
     public JavaExpr Else { get; }
 
+    /// <inheritdoc/>
+    public override int NodeCount => _nodeCount;
+
+    /// <inheritdoc/>
+    public override int Depth => _depth;
+
+    private readonly int _nodeCount;
+    private readonly int _depth;
+
     /// <summary>
     /// Creates a ternary conditional expression.
     /// <para>创建三元条件表达式。</para>
@@ -1157,6 +1775,8 @@ internal sealed class TernaryExpr : JavaExpr
         Cond = cond;
         Then = then;
         Else = els;
+        _nodeCount = AddChildCount(AddChildCount(AddChildCount(1, cond), then), els);
+        _depth = AddChildDepth(AddChildDepth(AddChildDepth(1, cond), then), els);
     }
 
     /// <summary>

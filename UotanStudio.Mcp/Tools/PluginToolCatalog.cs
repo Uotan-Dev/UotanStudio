@@ -102,7 +102,7 @@ internal static class PluginToolCatalog
 
         new("dex_disassemble", "misc", null, true, false, false,
             static context => MiscToolFactory.CreateDexDisassemble(context.Sandbox)),
-        new("dex_decompile", "misc", null, true, false, false,
+        new("dex_decompile", "misc", null, false, false, false,
             static context => MiscToolFactory.CreateDexDecompile(context.Sandbox)),
         new("dex_assemble", "misc", null, false, false, false,
             static context => MiscToolFactory.CreateDexAssemble(context.Sandbox)),

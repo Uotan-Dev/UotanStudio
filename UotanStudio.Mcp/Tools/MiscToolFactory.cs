@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.Text;
 using ModelContextProtocol.Server;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;
@@ -44,14 +46,17 @@ internal static class MiscToolFactory
     internal static McpServerTool CreateDexDecompile(PathSandbox sandbox) =>
         McpServerTool.Create(
             ([Description("DEX file path inside the sandbox.")] string path,
+             [Description("Optional output directory inside the sandbox; when set, the sources are written to files and the JSON result lists them instead of returning the full text.")] string? outputDir = null,
+             [Description("With outputDir, write one <fully.qualified.Class>.java file per class instead of one whole-file source.")] bool perClass = false,
              CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
-                token => MiscToolHandlers.DexDecompileAsync(sandbox, path, token), cancellationToken),
+                token => MiscToolHandlers.DexDecompileAsync(sandbox, path, outputDir, perClass, token), cancellationToken),
             new McpServerToolCreateOptions
             {
                 Name = "dex_decompile",
-                Description = "Decompile a .dex file into readable Java-like source text "
-                    + "using the built-in lightweight decompiler.",
-                ReadOnly = true,
+                Description = "Decompile a .dex file into readable Java-like source text using the built-in "
+                    + "lightweight decompiler; optionally write the sources into a sandbox directory "
+                    + "(one file per class with perClass) and return the written file list.",
+                ReadOnly = false,
                 Idempotent = true,
                 OpenWorld = false,
                 Destructive = false
@@ -279,17 +284,81 @@ internal static class MiscToolHandlers
                 ToolJson.Data(new PathTextPayload(resolved, text)));
         }, cancellationToken);
 
-    public static Task<ToolResult> DexDecompileAsync(PathSandbox sandbox, string path, CancellationToken cancellationToken)
-        => Task.Run(() =>
+    public static Task<ToolResult> DexDecompileAsync(
+        PathSandbox sandbox, string path, string? outputDir, bool perClass, CancellationToken cancellationToken)
+    {
+        var resolved = sandbox.Resolve(path, mustExist: true);
+        GuardMetaSize(resolved);
+        if (string.IsNullOrWhiteSpace(outputDir))
         {
-            var resolved = sandbox.Resolve(path, mustExist: true);
-            GuardMetaSize(resolved);
+            if (perClass)
+            {
+                return Task.FromResult(new ToolResult(false,
+                    "perClass requires outputDir; pass a sandbox directory to export one file per class."));
+            }
+
+            return Task.Run(() =>
+            {
+                var dex = DexFile.Load(resolved);
+                var text = LightweightDecompiler.DecompileAll(dex);
+                return new ToolResult(true,
+                    $"Decompiled {Path.GetFileName(resolved)} ({text.Length} chars).",
+                    ToolJson.Data(new PathTextPayload(resolved, text)));
+            }, cancellationToken);
+        }
+
+        var resolvedDirectory = sandbox.ResolveOutput(outputDir);
+        return Task.Run(async () =>
+        {
             var dex = DexFile.Load(resolved);
-            var text = LightweightDecompiler.DecompileAll(dex);
-            return new ToolResult(true,
-                $"Decompiled {Path.GetFileName(resolved)} ({text.Length} chars).",
-                ToolJson.Data(new PathTextPayload(resolved, text)));
+            Directory.CreateDirectory(resolvedDirectory);
+            var files = new List<string>();
+            var failed = new List<string>();
+            string summary;
+            if (perClass)
+            {
+                var usedFileNames = new HashSet<string>(
+                    OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                for (var i = 0; i < dex.Classes.Count; i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var cls = dex.Classes[i];
+                    var className = dex.FormatType(cls.TypeIndex);
+                    try
+                    {
+                        var stem = BuildDexClassName(className, i, usedFileNames);
+                        var output = Path.Combine(resolvedDirectory, stem + ".java");
+                        var source = LightweightDecompiler.DecompileClass(dex, cls);
+                        await WriteDecompiledSourceAsync(output, source, cancellationToken).ConfigureAwait(false);
+                        files.Add(output);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        failed.Add($"{className}: {ex.GetType().Name}: {ex.Message.ReplaceLineEndings(" ")}");
+                    }
+                }
+
+                summary = $"Decompiled {files.Count} of {dex.Classes.Count} class(es) into {resolvedDirectory}"
+                    + (failed.Count > 0 ? $"; {failed.Count} class(es) failed." : ".");
+            }
+            else
+            {
+                var output = Path.Combine(resolvedDirectory, Path.GetFileNameWithoutExtension(resolved) + ".java");
+                var text = LightweightDecompiler.DecompileAll(dex);
+                await WriteDecompiledSourceAsync(output, text, cancellationToken).ConfigureAwait(false);
+                files.Add(output);
+                summary = $"Decompiled {Path.GetFileName(resolved)} ({text.Length} chars) into {resolvedDirectory}.";
+            }
+
+            return new ToolResult(true, summary,
+                ToolJson.Data(new DexDecompileOutputPayload(
+                    resolved, resolvedDirectory, perClass, dex.Classes.Count, files, failed)));
         }, cancellationToken);
+    }
 
     public static Task<ToolResult> DexAssembleAsync(PathSandbox sandbox, string smali, string outputPath, CancellationToken cancellationToken)
         => Task.Run(() =>
@@ -669,6 +738,73 @@ internal static class MiscToolHandlers
         {
             throw new InvalidDataException(
                 $"File exceeds the {MaximumMetaFileBytes / 1024 / 1024} MiB metadata tool limit: {resolved}");
+        }
+    }
+
+    /// <summary>
+    /// Builds a unique <c>.java</c> file stem from a formatted class name: path-invalid characters are replaced,
+    /// the inner-class <c>$</c> separator is kept, the length is bounded and collisions get a numeric suffix.
+    /// <para>由格式化类名生成唯一的 <c>.java</c> 文件名主干：替换路径非法字符、保留内部类 <c>$</c> 分隔符、
+    /// 限制长度，重名时追加数字后缀。</para>
+    /// </summary>
+    private static string BuildDexClassName(string className, int ordinal, HashSet<string> usedFileNames)
+    {
+        var stem = SanitizeDexFileName(className);
+        if (stem.Length == 0)
+        {
+            stem = "class_" + ordinal.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (stem.Length > 160)
+        {
+            stem = stem[..160] + "_" + ordinal.ToString(CultureInfo.InvariantCulture);
+        }
+
+        var candidate = stem;
+        for (var suffix = 2; !usedFileNames.Add(candidate); suffix++)
+        {
+            candidate = stem + "_" + suffix.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return candidate;
+    }
+
+    /// <summary>
+    /// Replaces characters that are invalid in file names on any supported platform with <c>_</c> and trims the
+    /// trailing dots and spaces Windows rejects.
+    /// <para>把所有受支持平台上非法的文件名字符替换为 <c>_</c>，并去掉 Windows 拒绝的尾部点与空格。</para>
+    /// </summary>
+    private static string SanitizeDexFileName(string name)
+    {
+        var builder = new StringBuilder(name.Length);
+        foreach (var c in name)
+        {
+            builder.Append(char.IsControl(c) || c is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*' ? '_' : c);
+        }
+
+        return builder.ToString().TrimEnd('.', ' ');
+    }
+
+    /// <summary>
+    /// Writes a source file through a same-directory temporary file published by one atomic replace, so a failure
+    /// leaves no half-written output and an existing file keeps its previous content.
+    /// <para>经同目录临时文件以一次原子替换写出源码文件，失败时不会留下半写文件，既有文件保留原内容。</para>
+    /// </summary>
+    private static async Task WriteDecompiledSourceAsync(
+        string outputPath, string content, CancellationToken cancellationToken)
+    {
+        var fullPath = Path.GetFullPath(outputPath);
+        var directory = Path.GetDirectoryName(fullPath)!;
+        Directory.CreateDirectory(directory);
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        try
+        {
+            await File.WriteAllTextAsync(temporary, content, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
+            File.Move(temporary, fullPath, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(temporary); } catch { }
         }
     }
 }
