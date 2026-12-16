@@ -35,10 +35,9 @@ public sealed partial class FlashViewModel
     private const string LoaderFormatName = "Rockchip Loader Image";
 
     /// <summary>
-    /// Budget of the device ready test. The vendor tool's <c>td</c> polls without a bound; the page reports a verdict
-    /// instead of holding the pane forever, so a device that never answers ready is reported as failed.
-    /// <para>设备就绪测试的预算。厂商工具 <c>td</c> 无上限轮询；页面改为给出结论而不是无限占住面板，因此始终不应答
-    /// 就绪的设备会被报告为失败。</para>
+    /// Budget of the device ready test: the page reports a verdict instead of holding the pane forever, so a device
+    /// that never answers ready is reported as failed.
+    /// <para>设备就绪测试的预算：始终不应答就绪的设备会被报告为失败，而不是无限占住面板。</para>
     /// </summary>
     private const int RkTestDeviceTimeoutMs = 30_000;
 
@@ -401,9 +400,8 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Downloads the applied Rockchip loader on the maskrom lease and waits for the device to re-enumerate
-    /// as a loader, so loading a boot transfers the image the way the official tool's download-boot step does.
-    /// <para>在 maskrom 租约上下载已应用的瑞芯微 loader，并等待设备以 loader 模式重新枚举，使加载引导像
-    /// 官方工具的下载 Boot 步骤一样真正传输镜像。</para>
+    /// as a loader, so loading a boot actually transfers the image.
+    /// <para>在 maskrom 租约上下载已应用的瑞芯微 loader，并等待设备以 loader 模式重新枚举，使加载引导真正传输镜像。</para>
     /// </summary>
     /// <remarks>
     /// Sending the loader drops the maskrom node before the usbplug node enumerates, and the two carry different
@@ -627,11 +625,11 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Reads the partition layout of every storage medium the loader can reach and backfills the partition
-    /// grid with one row per partition: the loader walks the official storage table, switches to each medium
+    /// grid with one row per partition: the loader walks the storage table, switches to each medium
     /// the read-back mask proves present, decodes its GPT or vendor parameter blob, and names the medium on
     /// every row, so the grid shows the device's real layout instead of package guesses. The device ends on
     /// the medium it started on.
-    /// <para>读取 loader 能到达的每个存储介质的分区布局，并把每个分区一行回填到分区列表：loader 按官方存储表
+    /// <para>读取 loader 能到达的每个存储介质的分区布局，并把每个分区一行回填到分区列表：loader 按存储表
     /// 遍历，切换到读回掩码证明存在的每个介质，解码其 GPT 或厂商 parameter 块，并在每一行标注介质，使列表呈现
     /// 设备的真实布局而不是刷机包的猜测。结束时设备回到出发时的介质。</para>
     /// </summary>
@@ -1215,6 +1213,7 @@ public sealed partial class FlashViewModel
             _superPath = null;
             _vendorPath = null;
             _vendorEntries.Clear();
+            _genericVendorPath = null;
             _oppoPath = null;
             _oppoEntries.Clear();
             _mtkResolution = null;
@@ -1370,7 +1369,7 @@ public sealed partial class FlashViewModel
     /// <summary>
     /// Whether the row is written by a flash or erase action: the rows that carry the loader or the partition table
     /// hand a file to the flash path instead, so they are selected only to have that file checked.
-    /// <para>该行是否由刷写或擦除动作写入：承载 loader 或分区表的行改为把一个文件交给刷写路径，因此勾选它们只是为了检查
+    /// <para>该行是否由刷写或擦除动作写入：承载 loader 或分区表的行把一个文件交给刷写路径，因此勾选它们只是为了检查
     /// 该文件。</para>
     /// </summary>
     /// <param name="entry">Row to classify.<para>待判断的行。</para></param>

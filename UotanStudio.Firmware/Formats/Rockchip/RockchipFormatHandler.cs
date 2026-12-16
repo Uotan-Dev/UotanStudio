@@ -99,12 +99,17 @@ internal sealed class RockchipFormatHandler : IFormatHandler
     /// <para>待解包的 RKAF 或 RKFW 容器。</para></param>
     /// <param name="outputDirectory">Directory receiving the extracted entries and, on success, the repack metadata file.
     /// <para>接收解出条目以及成功后打包元数据文件的目录。</para></param>
-    /// <param name="options">Extraction policy; <c>null</c> uses defaults (overwrite enabled, no progress sink). The optional progress sink receives percentage reports while entries are written.
-    /// <para>解包策略；为 <c>null</c> 时使用默认值（允许覆盖、不上报进度）。可选的进度回调在写出条目时接收百分比上报。</para></param>
+    /// <param name="options">Extraction policy; <c>null</c> uses defaults (overwrite enabled, no progress sink).
+    /// <c>SelectedEntries</c>, when set, restricts extraction to the exact entry names it lists, and the optional
+    /// progress sink receives percentage reports while entries are written.
+    /// <para>解包策略；为 <c>null</c> 时使用默认值（允许覆盖、不上报进度）。设置 <c>SelectedEntries</c> 时仅解出
+    /// 其中列出的精确条目名，可选的进度回调在写出条目时接收百分比上报。</para></param>
     /// <param name="cancellationToken">Cancels the extraction; cancellation is rethrown rather than converted to a failed result.
     /// <para>取消解包；取消会向上抛出，而不是转换为失败结果。</para></param>
-    /// <returns>An <see cref="FirmwareOpResult"/> reporting the extracted entry count, or a failed result carrying the error message when the container is malformed or the output cannot be written.
-    /// <para>返回报告解出条目数的 <see cref="FirmwareOpResult"/>；容器格式错误或输出无法写入时返回携带错误信息的失败结果。</para></returns>
+    /// <returns>An <see cref="FirmwareOpResult"/> whose entries are the written file names, or a failed result
+    /// carrying the error message when the container is malformed or the output cannot be written.
+    /// <para>返回以已写出文件名为条目的 <see cref="FirmwareOpResult"/>；容器格式错误或输出无法写入时返回
+    /// 携带错误信息的失败结果。</para></returns>
     public Task<FirmwareOpResult> UnpackAsync(string filePath, string outputDirectory, UnpackOptions? options = null, CancellationToken cancellationToken = default)
         => Core.Repacking.RepackMetadata.UnpackAsync(this, filePath, outputDirectory, options,
             cancellationToken, () => UnpackCoreAsync(filePath, outputDirectory, options, cancellationToken));
@@ -113,9 +118,11 @@ internal sealed class RockchipFormatHandler : IFormatHandler
     {
         try
         {
-            var count = RockchipExtractor.Extract(filePath, outputDirectory, ToProgress(options?.Progress),
-                options?.Overwrite ?? true, cancellationToken);
-            return Task.FromResult(FirmwareOpResult.Ok($"Extracted {count} entries to {outputDirectory}"));
+            var written = RockchipExtractor.ExtractEntries(filePath, outputDirectory, ToProgress(options?.Progress),
+                options?.Overwrite ?? true, cancellationToken, options?.CreateSelectedEntrySet());
+            return Task.FromResult(FirmwareOpResult.Ok(
+                $"Extracted {written.Count} entries to {outputDirectory}",
+                entries: written));
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)

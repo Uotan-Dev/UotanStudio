@@ -134,7 +134,7 @@ public static class UpdateAppBuilder
 
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset), 0);
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset),
-            Crc16CcittReversed.Compute(header));
+            Crc16CcittReversed.Compute(header.AsSpan(0, CanonicalHeaderSize)));
         output.Write(header);
 
         using var input = new FileStream(entry.Path, FileMode.Open, FileAccess.Read, FileShare.Read,

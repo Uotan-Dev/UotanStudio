@@ -59,7 +59,32 @@ public sealed class UnisocUpdateAppTests : IDisposable
 
         Assert.True(result.Success, result.Summary);
         Assert.Equal("UnisocLegacy", result.Metadata["Flavor"]);
-        Assert.Equal(["dsp"], result.Entries);
+        Assert.Equal(["dsp.img"], result.Entries);
+    }
+
+    [Fact]
+    public async Task Handler_ReadMetadata_RepeatedEntryNames_GetsSuffixedProductNames()
+    {
+        var path = Write("duplicate.app", [.. BuildLegacyEntry("dsp", [1]), .. BuildLegacyEntry("dsp", [2])]);
+
+        var result = await new UpdateAppFormatHandler().ReadMetadataAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Summary);
+        Assert.Equal(["dsp.img", "dsp_2.img"], result.Entries);
+    }
+
+    [Fact]
+    public void Extract_ListedProductName_ExtractsTheSameEntryWithoutRenaming()
+    {
+        var path = Write("select.app", [.. BuildLegacyEntry("dsp", [1]), .. BuildLegacyEntry("dsp", [2])]);
+        var output = Path.Combine(_root, "select-out");
+
+        var count = UpdateAppProcessor.Extract(path, output, ["dsp_2.img"],
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, count);
+        Assert.Equal([2], File.ReadAllBytes(Path.Combine(output, "dsp_2.img")));
+        Assert.False(File.Exists(Path.Combine(output, "dsp.img")));
     }
 
     [Fact]

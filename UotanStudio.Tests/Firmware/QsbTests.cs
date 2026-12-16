@@ -217,4 +217,23 @@ public sealed class QsbTests : IDisposable
 
         Assert.False(result.Success);
     }
+
+    [Fact]
+    public async Task ReadMetadataAsync_ChunkGroups_ListsMergedImageNamesAndPrograms()
+    {
+        var package = Path.Combine(_root, "meta");
+        Directory.CreateDirectory(package);
+        var manifest = Path.Combine(package, "rawprogram.xml");
+        await File.WriteAllTextAsync(manifest, Rawprogram(
+            ("system_0.img", 0, 4, 0, 512),
+            ("system_1.img", 4, 2, 0, 512),
+            ("boot_0.img", 6, 2, 0, 512)), TestContext.Current.CancellationToken);
+
+        var result = await new QsbFormatHandler().ReadMetadataAsync(manifest, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Summary);
+        Assert.Equal(["boot.img", "system.img"], result.Entries);
+        Assert.Contains(result.Components, component => component.Name.Contains("system_0.img", StringComparison.Ordinal)
+            && component.Name.Contains("@ 0+4", StringComparison.Ordinal));
+    }
 }

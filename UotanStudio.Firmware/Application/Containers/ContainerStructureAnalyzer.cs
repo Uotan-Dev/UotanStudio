@@ -23,14 +23,27 @@ public static class ContainerStructureAnalyzer
         ".img", ".raw", ".ext4", ".erofs", ".f2fs", ".simg", ".sparse"
     ];
 
+    /// <summary>
+    /// Extensions of vendor bundle packages a ZIP may carry as one member, so the new-project list can show and
+    /// extract an inner whole-firmware package instead of only image members.
+    /// <para>ZIP 成员可能携带的厂商 bundle 包扩展名，使新建项目列表能列出并提取内部整包，
+    /// 而不只是镜像成员。</para>
+    /// </summary>
+    private static readonly HashSet<string> VendorBundleExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ofp", "ops", "ozip", "ftf", "sin", "pac", "nb0", "ntpi", "ruu", "mpk", "cpb", "dz", "kdz",
+        "rkfw", "rkaf", "app", "aml", "ampack", "insert"
+    };
+
     /// <summary>Standard payload entry name inside a ZIP. <para>ZIP 内 payload 条目的标准名称。</para></summary>
     private const string PayloadMarker = "payload.bin";
 
     /// <summary>
-    /// Upper bound on the entries listed from one vendor container; a package declaring more is treated as
-    /// unanalyzable so an untrusted header cannot make the list unbounded.
-    /// <para>单个厂商容器最多列出的条目数；声明更多的包视为不可分析，
-    /// 避免不可信头部让列表无界膨胀。</para>
+    /// Upper bound on the entries listed from one vendor container; a package declaring more keeps its leading
+    /// entries and reports <see cref="ContainerStructure.IsTruncated"/>, so an untrusted header cannot make the
+    /// list unbounded and the package stays analyzable.
+    /// <para>单个厂商容器最多列出的条目数；声明更多的包保留前若干条并通过
+    /// <see cref="ContainerStructure.IsTruncated"/> 上报，使不可信头部无法让列表无界膨胀，同时整包仍可分析。</para>
     /// </summary>
     private const int MaximumVendorEntries = 10000;
 
@@ -135,18 +148,25 @@ public static class ContainerStructureAnalyzer
     }
 
     /// <summary>
-    /// Analyzes a ZIP: when a payload.bin exists, appends payload partitions after the ZIP image
-    /// entries; otherwise enumerates only the image files inside the ZIP.
-    /// <para>分析 ZIP：内含 payload.bin 时在 ZIP 镜像条目之外追加 payload 分区；
-    /// 否则仅枚举 ZIP 内的镜像文件。</para>
+    /// Analyzes a ZIP: when a payload.bin exists, appends payload partitions after the ZIP image entries;
+    /// vendor bundle members are listed as extractable inner packages. A ZIP that carries no image member,
+    /// no payload and no update.bin is first offered to the handler that claims the file's own extension, so a
+    /// named vendor package such as <c>.ftf</c> is resolved through its own handler instead of being reported as
+    /// an empty archive, while a plain <c>.zip</c> stays a ZIP even though some handler accepts it by content.
+    /// <para>分析 ZIP：内含 payload.bin 时在 ZIP 镜像条目之外追加 payload 分区；厂商 bundle 成员作为可提取的
+    /// 内部整包列出。既无镜像成员、无 payload、也无 update.bin 的 ZIP 先交给厂商分析器，使 Sony FTF 或 ZIP
+    /// 包裹的厂商包经自身处理器解析，而不是被报告为空归档。</para>
     /// </summary>
     private static ContainerStructure AnalyzeZip(string filePath)
     {
         using var archive = ZipContainer.OpenRead(filePath);
         var entries = new List<ContainerEntry>();
+        var nestedBundles = new List<ContainerEntry>();
+        var hasCoreEntry = false;
         var hasPayload = false;
         string? payloadMemberPath = null;
         System.IO.Compression.ZipArchiveEntry? updateBinEntry = null;
+        var isTruncated = false;
 
         foreach (var entry in archive.Entries)
         {
@@ -169,6 +189,7 @@ public static class ContainerStructureAnalyzer
                     throw ErrorCodeTag.Tag(new InvalidDataException("The ZIP contains multiple update.bin entries."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 updateBinEntry = entry;
+                hasCoreEntry = true;
                 entries.Add(new ContainerEntry(entry.FullName, "update.bin", (long)entry.Length, FromPayload: false)
                 {
                     InnerFormat = "HarmonyOS update.bin"
@@ -176,14 +197,43 @@ public static class ContainerStructureAnalyzer
                 continue;
             }
 
-            if (ZipImageExtensions.Contains(Path.GetExtension(entry.FullName), StringComparer.OrdinalIgnoreCase))
+            var extension = Path.GetExtension(entry.FullName);
+            if (ZipImageExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             {
-                entries.Add(new ContainerEntry(entry.FullName, Path.GetExtension(entry.FullName).TrimStart('.'), (long)entry.Length, FromPayload: false)
+                hasCoreEntry = true;
+                entries.Add(new ContainerEntry(entry.FullName, extension.TrimStart('.'), (long)entry.Length, FromPayload: false)
                 {
                     InnerFormat = ProbeZipEntry(entry)
                 });
+                continue;
+            }
+
+            if (IsVendorBundleMember(extension))
+            {
+                if (nestedBundles.Count >= MaximumVendorEntries)
+                {
+                    isTruncated = true;
+                    continue;
+                }
+
+                nestedBundles.Add(new ContainerEntry(entry.FullName, extension[1..].ToLowerInvariant(),
+                    (long)entry.Length, FromPayload: false)
+                {
+                    InnerFormat = "bundle"
+                });
             }
         }
+
+        if (!hasPayload && !hasCoreEntry)
+        {
+            var vendor = ResolveVendorByName(filePath);
+            if (vendor.Kind != ContainerKind.None)
+            {
+                return vendor;
+            }
+        }
+
+        entries.AddRange(nestedBundles);
 
         if (hasPayload)
         {
@@ -206,8 +256,19 @@ public static class ContainerStructureAnalyzer
             }));
         }
 
-        return new ContainerStructure(ContainerKind.Zip, entries);
+        return new ContainerStructure(ContainerKind.Zip, entries) { IsTruncated = isTruncated };
     }
+
+    /// <summary>
+    /// Reports whether a ZIP member extension names a vendor bundle package that can be listed and extracted on
+    /// its own, as opposed to an ordinary image member.
+    /// <para>判断 ZIP 成员的扩展名是否指向可独立列出与提取的厂商 bundle 包，而非普通镜像成员。</para>
+    /// </summary>
+    /// <param name="extension">The member extension including its leading dot. <para>含前导点的成员扩展名。</para></param>
+    /// <returns><see langword="true"/> when the dot-less extension is a known vendor bundle extension.
+    /// <para>不带点的扩展名为已知厂商 bundle 扩展名时为 <see langword="true"/>。</para></returns>
+    private static bool IsVendorBundleMember(string extension)
+        => extension.Length > 1 && VendorBundleExtensions.Contains(extension[1..]);
 
     /// <summary>
     /// Probes one ZIP member's leading bytes so the list can show the real image type instead of only the
@@ -239,11 +300,20 @@ public static class ContainerStructureAnalyzer
     private static ContainerStructure AnalyzeVendor(string filePath)
     {
         var handler = FormatDetector.Detect(filePath);
-        if (handler is null)
-        {
-            return ContainerStructure.Empty;
-        }
+        return handler is null ? ContainerStructure.Empty : AnalyzeVendor(handler, filePath);
+    }
 
+    /// <summary>
+    /// Analyzes a package through an already-selected handler, dispatching the archive and AMLogic families to
+    /// their dedicated listing paths.
+    /// <para>通过已选定的处理器分析包，把归档与 AMLogic 家族分派到各自的列举路径。</para>
+    /// </summary>
+    /// <param name="handler">Handler that accepted the file. <para>接受该文件的处理器。</para></param>
+    /// <param name="filePath">The package path. <para>包路径。</para></param>
+    /// <returns>The vendor structure, or an empty structure when the handler listed nothing.
+    /// <para>厂商结构；处理器未列出任何条目时为空结构。</para></returns>
+    private static ContainerStructure AnalyzeVendor(IReadonlyFormatHandler handler, string filePath)
+    {
         if (handler is UotanStudio.Firmware.Formats.Cpio.CpioFormatHandler archiveHandler)
         {
             return AnalyzeArchive(filePath, archiveHandler);
@@ -254,14 +324,46 @@ public static class ContainerStructureAnalyzer
             return AnalyzeAmlogic(filePath);
         }
 
-        var entries = ReadVendorEntries(handler, filePath);
-        if (entries.Count == 0)
+        var listing = ReadVendorEntries(handler, filePath);
+        if (listing.Entries.Count == 0)
         {
             return ContainerStructure.Empty;
         }
 
         var label = ResolveVendorLabel(filePath, handler);
-        return new ContainerStructure(ContainerKind.Vendor, entries) { VendorLabel = label };
+        return new ContainerStructure(ContainerKind.Vendor, listing.Entries)
+        {
+            VendorLabel = label,
+            IsTruncated = listing.IsTruncated
+        };
+    }
+
+    /// <summary>
+    /// Resolves a ZIP-backing file through the registered handler that claims its own extension, so a named
+    /// vendor package such as <c>.ftf</c> is analyzed by the Sony FTF handler while an outer ZIP that a handler
+    /// merely accepts by content (for example HTC RUU, which accepts every plain ZIP) stays a ZIP archive.
+    /// <para>通过声明了文件自身扩展名的已注册处理器解析 ZIP 承载的文件，使 <c>.ftf</c> 之类具名厂商包由
+    /// Sony FTF 处理器分析，而仅被某处理器按内容接受的外层 ZIP（例如 HTC RUU 会接受任意普通 ZIP）仍保持为 ZIP 归档。</para>
+    /// </summary>
+    /// <param name="filePath">The outer container path. <para>外层容器路径。</para></param>
+    /// <returns>The vendor structure, or an empty structure when no handler claims the name.
+    /// <para>厂商结构；没有处理器声明该文件名时为空结构。</para></returns>
+    private static ContainerStructure ResolveVendorByName(string filePath)
+    {
+        var handler = FormatDetector.Detect(filePath);
+        if (handler is null)
+        {
+            return ContainerStructure.Empty;
+        }
+
+        var extension = Path.GetExtension(filePath).TrimStart('.');
+        if (string.IsNullOrEmpty(extension)
+            || !handler.FileExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            return ContainerStructure.Empty;
+        }
+
+        return AnalyzeVendor(handler, filePath);
     }
 
     /// <summary>
@@ -277,7 +379,7 @@ public static class ContainerStructureAnalyzer
     private static ContainerStructure AnalyzeArchive(string filePath, UotanStudio.Firmware.Formats.Cpio.CpioFormatHandler handler)
     {
         var metadata = handler.ReadMetadataAsync(filePath).GetAwaiter().GetResult();
-        if (!metadata.Success || metadata.Entries.Count == 0 || metadata.Entries.Count > MaximumVendorEntries)
+        if (!metadata.Success || metadata.Entries.Count == 0)
         {
             return ContainerStructure.Empty;
         }
@@ -292,11 +394,18 @@ public static class ContainerStructureAnalyzer
         }
 
         var entries = new List<ContainerEntry>(metadata.Entries.Count);
+        var isTruncated = false;
         foreach (var name in metadata.Entries)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
                 continue;
+            }
+
+            if (entries.Count >= MaximumVendorEntries)
+            {
+                isTruncated = true;
+                break;
             }
 
             var size = sizes.TryGetValue(name, out var reported) ? reported : 0;
@@ -317,7 +426,8 @@ public static class ContainerStructureAnalyzer
 
         return new ContainerStructure(ContainerKind.Vendor, entries)
         {
-            VendorLabel = ResolveVendorLabel(filePath, handler)
+            VendorLabel = ResolveVendorLabel(filePath, handler),
+            IsTruncated = isTruncated
         };
     }
 
@@ -337,14 +447,17 @@ public static class ContainerStructureAnalyzer
 
     /// <summary>
     /// Lists a vendor package's inner entries from its handler metadata, preferring component sizes when the
-    /// handler reports them; a handler that cannot list entries leaves the package unanalyzable.
-    /// <para>从处理器元数据列出厂商包的内部条目，处理器上报组件大小时优先使用；
-    /// 处理器无法列出条目时该包视为不可分析。</para>
+    /// handler reports them. A handler that reports components but no entries (for example OPPO or HTC RUU)
+    /// still yields selectable entries from the component names, so those packages are not silently reported
+    /// as a plain single file.
+    /// <para>从处理器元数据列出厂商包的内部条目，处理器上报组件大小时优先使用。只上报组件而不上报条目的处理器
+    /// （例如 OPPO 或 HTC RUU）仍会按组件名得到可勾选条目，避免整包被静默当成普通单文件。</para>
     /// </summary>
     /// <param name="handler">The handler that accepted the file. <para>接受该文件的处理器。</para></param>
     /// <param name="filePath">The package path. <para>包路径。</para></param>
-    /// <returns>The inner entries, or an empty list when the handler listed nothing. <para>内部条目；处理器未列出任何条目时为空列表。</para></returns>
-    private static List<ContainerEntry> ReadVendorEntries(IReadonlyFormatHandler handler, string filePath)
+    /// <returns>The leading inner entries plus whether the handler declared more than the bound allows.
+    /// <para>前若干内部条目，以及处理器是否声明了超过上限的条目。</para></returns>
+    private static VendorListing ReadVendorEntries(IReadonlyFormatHandler handler, string filePath)
     {
         FirmwareOpResult result;
         try
@@ -353,12 +466,12 @@ public static class ContainerStructureAnalyzer
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return [];
+            return new([], false);
         }
 
         if (!result.Success)
         {
-            return [];
+            return new([], false);
         }
 
         var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -370,8 +483,10 @@ public static class ContainerStructureAnalyzer
             }
         }
 
+        var fallbackFormat = result.Metadata.TryGetValue("Format", out var format) ? format : "entry";
         var entries = new List<ContainerEntry>(Math.Min(result.Entries.Count, MaximumVendorEntries));
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var isTruncated = false;
         foreach (var name in result.Entries)
         {
             if (string.IsNullOrWhiteSpace(name) || !seen.Add(name))
@@ -381,19 +496,67 @@ public static class ContainerStructureAnalyzer
 
             if (entries.Count >= MaximumVendorEntries)
             {
-                return [];
+                isTruncated = true;
+                break;
             }
 
             var size = sizes.TryGetValue(name, out var reported) ? reported : 0;
-            var display = Path.GetFileName(name.Replace('\\', '/'));
-            var extension = Path.GetExtension(display);
-            entries.Add(new ContainerEntry(name,
-                extension.Length > 1 ? extension[1..].ToLowerInvariant() : result.Metadata.TryGetValue("Format", out var format) ? format : "entry",
-                size, FromPayload: false));
+            entries.Add(CreateVendorEntry(name, size, fallbackFormat));
         }
 
-        return entries;
+        if (entries.Count == 0)
+        {
+            foreach (var component in result.Components)
+            {
+                if (string.IsNullOrWhiteSpace(component.Name) || !seen.Add(component.Name))
+                {
+                    continue;
+                }
+
+                if (entries.Count >= MaximumVendorEntries)
+                {
+                    isTruncated = true;
+                    break;
+                }
+
+                entries.Add(CreateVendorEntry(component.Name, component.SizeBytes, fallbackFormat));
+            }
+        }
+
+        return new(entries, isTruncated);
     }
+
+    /// <summary>
+    /// Builds one vendor entry: the row keeps the handler's own name, takes its format column from the file
+    /// extension (or the handler's format field when there is none) and the size the handler reported.
+    /// <para>构建单个厂商条目：行保留处理器自己的名称，格式列取自文件扩展名（没有扩展名时用处理器的格式字段），
+    /// 大小取自处理器上报值。</para>
+    /// </summary>
+    /// <param name="name">Entry name as the handler reported it. <para>处理器上报的条目名。</para></param>
+    /// <param name="sizeBytes">Entry size in bytes, or <c>0</c> when the handler did not report one.
+    /// <para>条目字节大小；处理器未上报时为 <c>0</c>。</para></param>
+    /// <param name="fallbackFormat">Format column used when the name carries no extension.
+    /// <para>名称不带扩展名时使用的格式列。</para></param>
+    /// <returns>The container entry. <para>容器条目。</para></returns>
+    private static ContainerEntry CreateVendorEntry(string name, long sizeBytes, string fallbackFormat)
+    {
+        var display = Path.GetFileName(name.Replace('\\', '/'));
+        var extension = Path.GetExtension(display);
+        return new ContainerEntry(name,
+            extension.Length > 1 ? extension[1..].ToLowerInvariant() : fallbackFormat,
+            sizeBytes,
+            FromPayload: false);
+    }
+
+    /// <summary>
+    /// Result of reading a vendor package's entry list: the listed entries and whether the handler declared more
+    /// than the per-container bound.
+    /// <para>读取厂商包条目列表的结果：已列出的条目，以及处理器是否声明了超过单容器上限的条目。</para>
+    /// </summary>
+    /// <param name="Entries">The listed entries in display order. <para>按展示顺序排列的已列出条目。</para></param>
+    /// <param name="IsTruncated">Whether further entries were dropped at the bound.
+    /// <para>是否因触顶丢弃了后续条目。</para></param>
+    private readonly record struct VendorListing(IReadOnlyList<ContainerEntry> Entries, bool IsTruncated);
 
     /// <summary>
     /// Analyzes an AMLogic ampack image: lists every payload item with its recorded size and a bounded probe
@@ -406,8 +569,10 @@ public static class ContainerStructureAnalyzer
     /// </summary>
     /// <param name="filePath">The ampack image path. <para>ampack 镜像路径。</para></param>
     /// <returns>A <see cref="ContainerKind.Vendor"/> structure with the <c>ampack</c> label, or an empty
-    /// structure when the image cannot be read or carries no payload item.
-    /// <para>带 <c>ampack</c> 标签的 <see cref="ContainerKind.Vendor"/> 结构；镜像不可读或不含负载条目时为空结构。</para></returns>
+    /// structure when the image cannot be read or carries no payload item; a package declaring more items than
+    /// the bound keeps its leading ones and reports truncation.
+    /// <para>带 <c>ampack</c> 标签的 <see cref="ContainerKind.Vendor"/> 结构；镜像不可读或不含负载条目时为空结构；
+    /// 声明条目超过上限时保留前若干条并上报截断。</para></returns>
     private static ContainerStructure AnalyzeAmlogic(string filePath)
     {
         AmlogicImageDescriptor descriptor;
@@ -423,6 +588,7 @@ public static class ContainerStructureAnalyzer
         using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             64 * 1024, FileOptions.RandomAccess);
         var entries = new List<ContainerEntry>();
+        var isTruncated = false;
         foreach (var item in descriptor.Entries)
         {
             if (item.IsVerify)
@@ -432,7 +598,8 @@ public static class ContainerStructureAnalyzer
 
             if (entries.Count >= MaximumVendorEntries)
             {
-                return ContainerStructure.Empty;
+                isTruncated = true;
+                break;
             }
 
             entries.Add(new ContainerEntry(item.Name, item.MainType.ToLowerInvariant(), item.SizeBytes, FromPayload: false)
@@ -443,7 +610,11 @@ public static class ContainerStructureAnalyzer
 
         return entries.Count == 0
             ? ContainerStructure.Empty
-            : new ContainerStructure(ContainerKind.Vendor, entries) { VendorLabel = "ampack" };
+            : new ContainerStructure(ContainerKind.Vendor, entries)
+            {
+                VendorLabel = "ampack",
+                IsTruncated = isTruncated
+            };
     }
 
     /// <summary>

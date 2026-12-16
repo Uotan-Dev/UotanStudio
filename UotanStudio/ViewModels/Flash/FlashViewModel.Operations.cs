@@ -14,6 +14,7 @@ using UotanStudio.Comm.Protocols.Edl.Programmer;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Comm.Protocols.SpacemiT;
+using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Messages;
@@ -107,6 +108,7 @@ public sealed partial class FlashViewModel
     private static readonly HttpClient RemoteHttpClient = new();
     private string? _superPath;
     private string? _vendorPath;
+    private string? _genericVendorPath;
     private readonly Dictionary<string, string> _vendorEntries = new(StringComparer.OrdinalIgnoreCase);
     private string? _oppoPath;
     private readonly Dictionary<string, (string Entry, string OutputName)> _oppoEntries = new(StringComparer.OrdinalIgnoreCase);
@@ -388,6 +390,7 @@ public sealed partial class FlashViewModel
         _superPath = null;
         _vendorPath = null;
         _vendorEntries.Clear();
+        _genericVendorPath = null;
         _oppoPath = null;
         _oppoEntries.Clear();
         SetControlEnabled("ExtractSelectedButton", false);
@@ -424,7 +427,7 @@ public sealed partial class FlashViewModel
                 return;
             }
 
-            if (File.Exists(path) && path.EndsWith(".pac", StringComparison.OrdinalIgnoreCase) &&
+            if (File.Exists(path) &&
                 await IsUnisocPackageFileAsync(path, cancellation.Token).ConfigureAwait(true))
             {
                 await ApplyUnisocPackageAsync(path, cancellation.Token).ConfigureAwait(true);
@@ -435,6 +438,12 @@ public sealed partial class FlashViewModel
                 await IsAmlogicPackageFileAsync(path, cancellation.Token).ConfigureAwait(true))
             {
                 await ApplyAmlogicPackageAsync(path, cancellation.Token).ConfigureAwait(true);
+                return;
+            }
+
+            if (File.Exists(path) && IsRockchipFirmwareFile(path))
+            {
+                await ApplyGenericVendorAsync(path, cancellation.Token).ConfigureAwait(true);
                 return;
             }
 
@@ -517,6 +526,12 @@ public sealed partial class FlashViewModel
             if (File.Exists(path) && extension is ".nb0" or ".ntpi")
             {
                 await ApplyVendorContainerAsync(path, cancellation.Token);
+                return;
+            }
+
+            if (File.Exists(path) && extension is not (".xml" or ".txt" or ".sh" or ".bat") &&
+                await TryLoadGenericVendorAsync(path, cancellation.Token).ConfigureAwait(true))
+            {
                 return;
             }
 
@@ -749,7 +764,7 @@ public sealed partial class FlashViewModel
         }
 
         if (_payloadPath is null && _remotePayloadUrl is null && _superPath is null &&
-            _vendorPath is null && _oppoPath is null)
+            _vendorPath is null && _oppoPath is null && _genericVendorPath is null)
         {
             return;
         }
@@ -1329,6 +1344,124 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
+    /// Whether the file is a Rockchip RKFW/RKAF container; detected through the registered handler so a package
+    /// that does not use the <c>.img</c> name is still recognised before the single-image fallback runs.
+    /// <para>文件是否为瑞芯微 RKFW/RKAF 容器；经已注册处理器识别，使不以 <c>.img</c> 命名的包
+    /// 也能在单镜像兜底之前被识别。</para>
+    /// </summary>
+    /// <param name="path">Candidate file. <para>候选文件。</para></param>
+    /// <returns><see langword="true"/> when the registry routes the file to the Rockchip container handler.
+    /// <para>注册表把文件路由到瑞芯微容器处理器时为 <see langword="true"/>。</para></returns>
+    internal static bool IsRockchipFirmwareFile(string path)
+    {
+        Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
+        return Core.FormatDetector.Detect(path)?.FormatName == RockchipFirmwareFormatName;
+    }
+
+    /// <summary>Format name published by the Rockchip RKFW/RKAF handler; the handler type itself is internal to
+    /// the firmware library, so detection is keyed on this stable public label.
+    /// <para>瑞芯微 RKFW/RKAF 处理器公布的格式名；处理器类型是固件库内部类型，因此以这个稳定的公开标签识别。</para></summary>
+    private const string RockchipFirmwareFormatName = "Rockchip RKAF/RKFW Firmware";
+
+    /// <summary>
+    /// Lists a recognised vendor bundle as extractable rows. Shared by the RKFW branch and the generic fallback so
+    /// every registered vendor container reaches the page instead of the “unsupported package” log.
+    /// <para>把已识别的厂商整包列为可提取行。RKFW 分支与通用回退共用，使每个已注册厂商容器都能进入页面，
+    /// 而不是落入“不支持的刷机包类型”日志。</para>
+    /// </summary>
+    /// <param name="path">Container path. <para>容器路径。</para></param>
+    /// <param name="cancellationToken">Cancels the structure analysis. <para>取消结构分析。</para></param>
+    /// <returns><see langword="true"/> when rows were published. <para>已发布行时为 <see langword="true"/>。</para></returns>
+    private async Task<bool> TryLoadGenericVendorAsync(string path, CancellationToken cancellationToken)
+    {
+        ContainerStructure structure;
+        try
+        {
+            structure = await Task.Run(() => ContainerStructureAnalyzer.Analyze(path), cancellationToken)
+                .ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            AppendError(exception);
+            return false;
+        }
+
+        if (structure.Kind is not (ContainerKind.Vendor or ContainerKind.UpdateBin) || structure.Entries.Count == 0)
+        {
+            return false;
+        }
+
+        ApplyGenericVendor(structure, path);
+        return true;
+    }
+
+    /// <summary>
+    /// Applies an explicitly recognised vendor container, logging the standard unsupported-package message when it
+    /// declares no selectable entry instead of silently producing a wrong single-image row.
+    /// <para>应用显式识别的厂商容器；未声明可选条目时记录标准的“不支持的包”提示，而不是静默生成错误的单镜像行。</para>
+    /// </summary>
+    /// <param name="path">Container path. <para>容器路径。</para></param>
+    /// <param name="cancellationToken">Cancels the structure analysis. <para>取消结构分析。</para></param>
+    private async Task ApplyGenericVendorAsync(string path, CancellationToken cancellationToken)
+    {
+        var structure = await Task.Run(() => ContainerStructureAnalyzer.Analyze(path), cancellationToken)
+            .ConfigureAwait(true);
+        if (structure.Kind is not (ContainerKind.Vendor or ContainerKind.UpdateBin) || structure.Entries.Count == 0)
+        {
+            AppendLog(string.Format(CultureInfo.InvariantCulture,
+                _localizer.GetString("Flash_UnsupportedPackage"), Path.GetFileName(path)));
+            _loadedPath = string.Empty;
+            return;
+        }
+
+        ApplyGenericVendor(structure, path);
+    }
+
+    /// <summary>Publishes the generic vendor rows and remembers the container for extraction.
+    /// <para>发布通用厂商行并记住用于提取的容器。</para></summary>
+    /// <param name="structure">Analyzed container structure. <para>已分析的容器结构。</para></param>
+    /// <param name="path">Container path. <para>容器路径。</para></param>
+    private void ApplyGenericVendor(ContainerStructure structure, string path)
+    {
+        _genericVendorPath = path;
+        var rows = new List<FlashPartitionEntry>(structure.Entries.Count);
+        foreach (var entry in structure.Entries)
+        {
+            rows.Add(new FlashPartitionEntry
+            {
+                Name = entry.Name,
+                Command = "extract",
+                Size = entry.SizeBytes > 0 ? FormatByteSize(entry.SizeBytes) : string.Empty
+            });
+        }
+
+        Partitions.Apply(0, rows);
+        SetControlEnabled("ExtractSelectedButton", rows.Count > 0);
+        AppendLog($"{rows.Count} {_localizer.GetString("Flash_ImagesLoaded")}");
+        UpdateEdlButton();
+    }
+
+    /// <summary>Maps extracted entry names to their published file paths.
+    /// <para>把已提取条目名映射到发布后的文件路径。</para></summary>
+    /// <param name="result">Extraction result. <para>提取结果。</para></param>
+    /// <returns>Entry name to absolute path. <para>条目名到绝对路径的映射。</para></returns>
+    private static Dictionary<string, string> BuildExtractionMap(ContainerExtractionResult result)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var count = Math.Min(result.Entries.Count, result.OutputPaths.Count);
+        for (var index = 0; index < count; index++)
+        {
+            map[result.Entries[index]] = result.OutputPaths[index];
+        }
+
+        return map;
+    }
+
+    /// <summary>
     /// Sorts folder-derived rows with the storage medium as the primary key and the partition's physical position as
     /// the secondary key inside that medium, so a LUN 1 partition never interleaves with LUN 0; slot siblings stay
     /// adjacent only when they share a medium, because a cross-medium pair must not break the per-medium address order.
@@ -1484,6 +1617,7 @@ public sealed partial class FlashViewModel
     {
         if (_busy || _confirming || _payloadPath is null && _remotePayloadUrl is null &&
             _superPath is null && _vendorPath is null && _oppoPath is null ||
+            _superPath is null && _vendorPath is null && _oppoPath is null && _genericVendorPath is null ||
             TopLevel.GetTopLevel(Surface) is not { } topLevel) return;
         var selected = Partitions.Where(entry => entry.IsSelected).ToArray();
         if (selected.Length == 0) return;
@@ -1502,24 +1636,51 @@ public sealed partial class FlashViewModel
         try
         {
             var names = selected.Select(entry => entry.Name).ToArray();
-            var output = _payloadPath is { } payload
-                ? await FlashPayloadService.ExtractAsync(payload, names, parent, cancellation.Token)
-                : _remotePayloadUrl is { } remote
-                    ? await new FlashRemotePayloadService(RemoteHttpClient)
-                        .ExtractAsync(remote, names, parent, cancellation.Token)
-                : _superPath is { } super
-                    ? await FlashSuperService.ExtractAsync(super, names, parent, cancellation.Token)
-                    : _vendorPath is { } vendor
-                        ? await FlashVendorContainerService.ExtractAsync(vendor,
-                            [.. names.Select(name => _vendorEntries[name])], parent, cancellation.Token)
-                        : await FlashOppoContainerService.ExtractAsync(_oppoPath!,
-                            [.. names.Select(name => _oppoEntries[name].Entry)], parent, cancellation.Token);
+            Dictionary<string, string>? genericPaths = null;
+            string output;
+            if (_genericVendorPath is { } genericVendor)
+            {
+                var extracted = await Task.Run(() => ContainerEntryExtractor.ExtractAsync(
+                    genericVendor, names, outputDirectory: parent, cancellationToken: cancellation.Token),
+                    cancellation.Token).ConfigureAwait(true);
+                genericPaths = BuildExtractionMap(extracted);
+                output = parent;
+            }
+            else
+            {
+                output = _payloadPath is { } payload
+                    ? await FlashPayloadService.ExtractAsync(payload, names, parent, cancellation.Token)
+                    : _remotePayloadUrl is { } remote
+                        ? await new FlashRemotePayloadService(RemoteHttpClient)
+                            .ExtractAsync(remote, names, parent, cancellation.Token)
+                    : _superPath is { } super
+                        ? await FlashSuperService.ExtractAsync(super, names, parent, cancellation.Token)
+                        : _vendorPath is { } vendor
+                            ? await FlashVendorContainerService.ExtractAsync(vendor,
+                                [.. names.Select(name => _vendorEntries[name])], parent, cancellation.Token)
+                            : await FlashOppoContainerService.ExtractAsync(_oppoPath!,
+                                [.. names.Select(name => _oppoEntries[name].Entry)], parent, cancellation.Token);
+            }
+
             foreach (var entry in selected)
             {
-                var filename = _vendorPath is not null ? _vendorEntries[entry.Name]
-                    : _oppoPath is not null ? _oppoEntries[entry.Name].OutputName
-                    : entry.Name + ".img";
-                var path = Path.Combine(output, filename);
+                string path;
+                if (genericPaths is not null)
+                {
+                    if (!genericPaths.TryGetValue(entry.Name, out path!) || !File.Exists(path))
+                    {
+                        throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                            _localizer.GetString("Flash_MissingExtractedImage"), entry.Name));
+                    }
+                }
+                else
+                {
+                    var filename = _vendorPath is not null ? _vendorEntries[entry.Name]
+                        : _oppoPath is not null ? _oppoEntries[entry.Name].OutputName
+                        : entry.Name + ".img";
+                    path = Path.Combine(output, filename);
+                }
+
                 entry.FilePath = path;
                 entry.FileName = Path.GetFileName(path);
                 entry.Size = FormatByteSize(new FileInfo(path).Length);
@@ -3413,6 +3574,7 @@ public sealed partial class FlashViewModel
         _superPath = null;
         _vendorPath = null;
         _vendorEntries.Clear();
+        _genericVendorPath = null;
         _oppoPath = null;
         _oppoEntries.Clear();
         _mtkResolution = null;
@@ -3531,10 +3693,35 @@ public sealed partial class FlashViewModel
         {
             OnMtkFlashClick(sender, e);
         }
-        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Edl ||
-                 SelectedDevice is null && (_flatBinPackage || _edlEntries.Count > 0))
+        else if (SelectedDevice is null && (_flatBinPackage || _edlEntries.Count > 0))
         {
             OnFlashEdlBundleClick(sender, e);
+        }
+        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Edl)
+        {
+            if (_oppoPath is not null && !_flatBinPackage)
+            {
+                if (EffectiveEdlProgrammer is null && EffectiveEdlProgrammerImages is null)
+                {
+                    AppendLog(_localizer.GetString("Flash_ModeMismatch"));
+                    return;
+                }
+
+                if (!await ConfirmEdlVendorFlashAsync())
+                {
+                    return;
+                }
+
+                await RunSelectedAsync(erase: false);
+            }
+            else if (_genericVendorPath is not null && !_flatBinPackage)
+            {
+                AppendLog(_localizer.GetString("Flash_VendorExtractOnly"));
+            }
+            else
+            {
+                OnFlashEdlBundleClick(sender, e);
+            }
         }
         else if (SelectedDevice?.Protocol == DeviceProtocolKind.Sunxi)
         {
@@ -3555,6 +3742,9 @@ public sealed partial class FlashViewModel
     }
 
     internal async void OnFlashEdlBundleClick(object? sender, RoutedEventArgs e)
+        => await OnFlashEdlBundleClickCoreAsync();
+
+    private async Task OnFlashEdlBundleClickCoreAsync()
     {
         if (_busy || _confirming || (EffectiveEdlProgrammer is null && EffectiveEdlProgrammerImages is null) ||
             !_flatBinPackage ||
@@ -3565,6 +3755,31 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
+    /// Asks for confirmation before writing vendor partition images over EDL, because these rows come from an
+    /// extracted vendor package rather than from a signed bundle manifest.
+    /// <para>在 EDL 上写入厂商分区镜像之前请求确认，因为这些行来自解出的厂商包而不是已签名的完整包清单。</para>
+    /// </summary>
+    /// <returns><see langword="true"/> when the user confirmed. <para>用户确认时为 <see langword="true"/>。</para></returns>
+    private async Task<bool> ConfirmEdlVendorFlashAsync()
+    {
+        if (TopLevel.GetTopLevel(Surface) is not Window owner)
+        {
+            return false;
+        }
+
+        _confirming = true;
+        try
+        {
+            return await DialogService.ConfirmAsync(owner,
+                _localizer.GetString("Flash_EdlVendorConfirmTitle"),
+                _localizer.GetString("Flash_EdlVendorConfirmBody"));
+        }
+        finally
+        {
+            _confirming = false;
+        }
+    }
+
     /// Runs a full EDL bundle flash over the confirmed USB EDL device, re-scanning that device first and
     /// sharing every option, tuning value, progress report and cancellation with the rest of the page.
     /// <para>在已确认的 USB EDL 设备上执行完整 EDL 包刷写：先复扫该设备，并与页面其余部分共用全部选项、
@@ -4172,10 +4387,10 @@ public sealed partial class FlashViewModel
 
     /// <remarks>
     /// A Rockchip flash needs an addressing source, never a loader: rows resolve through the parameter table,
-    /// or through their own row address when the forced-address switch is set, the way the vendor tool writes a
-    /// Linux bundle; whether the device already runs a loader is decided by its own answers.
+    /// or through their own row address when the forced-address switch is set; whether the device already runs a
+    /// loader is decided by its own answers.
     /// <para>瑞芯微刷写只需要一个寻址来源，不需要 loader：分区行按 parameter 分区表寻址，勾选“强制按地址写”时
-    /// 改为像厂商工具那样按行地址写入，设备是否已运行 loader 由它自己的应答决定。</para>
+    /// 按行地址写入，设备是否已运行 loader 由它自己的应答决定。</para>
     /// </remarks>
     private async Task RunSelectedAsync(bool erase)
     {
@@ -4197,7 +4412,7 @@ public sealed partial class FlashViewModel
             : null;
         if (!FlashModeAllowed(device.Protocol, _flatBinPackage,
                 EffectiveEdlProgrammer is not null || EffectiveEdlProgrammerImages is not null,
-                rkParameterPath is not null || rkForceAddress) ||
+                rkParameterPath is not null || rkForceAddress, _oppoPath is not null) ||
             device.Protocol == DeviceProtocolKind.Adb && !await FlashSuService.HasSuAsync(device, CancellationToken.None))
         {
             AppendLog(_localizer.GetString(device.Protocol == DeviceProtocolKind.Rkdl && rkParameterPath is null
@@ -4213,7 +4428,8 @@ public sealed partial class FlashViewModel
             return;
         }
         var canExtract = _payloadPath is not null || _remotePayloadUrl is not null ||
-            _superPath is not null || _vendorPath is not null || _oppoPath is not null;
+            _superPath is not null || _vendorPath is not null || _oppoPath is not null ||
+            _genericVendorPath is not null;
         if (!erase && selected.Any(entry => entry.EffectiveCommand is "flash" or "wipe_super" &&
             !File.Exists(entry.FilePath) && (!canExtract || entry.FilePath.Length != 0)))
         {
@@ -4483,28 +4699,53 @@ public sealed partial class FlashViewModel
                     extractionRoot = Path.Combine(PathRoots.TempRoot, "uotan-flash-" + Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(extractionRoot);
                     var names = missingImages.Select(entry => entry.Name).ToArray();
-                    var output = _payloadPath is { } payload
-                        ? await FlashPayloadService.ExtractAsync(payload, names, extractionRoot, cancellation.Token)
-                        : _remotePayloadUrl is { } remote
-                            ? await new FlashRemotePayloadService(RemoteHttpClient)
-                                .ExtractAsync(remote, names, extractionRoot, cancellation.Token)
-                        : _superPath is { } super
-                            ? await FlashSuperService.ExtractAsync(super, names, extractionRoot, cancellation.Token)
-                        : _vendorPath is { } vendor
-                            ? await FlashVendorContainerService.ExtractAsync(vendor,
-                                [.. names.Select(name => _vendorEntries[name])], extractionRoot, cancellation.Token)
-                        : await FlashOppoContainerService.ExtractAsync(_oppoPath!,
-                            [.. names.Select(name => _oppoEntries[name].Entry)], extractionRoot, cancellation.Token);
+                    Dictionary<string, string>? genericPaths = null;
+                    string output;
+                    if (_genericVendorPath is { } genericVendor)
+                    {
+                        var extracted = await Task.Run(() => ContainerEntryExtractor.ExtractAsync(
+                            genericVendor, names, outputDirectory: extractionRoot,
+                            cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
+                        genericPaths = BuildExtractionMap(extracted);
+                        output = extractionRoot;
+                    }
+                    else
+                    {
+                        output = _payloadPath is { } payload
+                            ? await FlashPayloadService.ExtractAsync(payload, names, extractionRoot, cancellation.Token)
+                            : _remotePayloadUrl is { } remote
+                                ? await new FlashRemotePayloadService(RemoteHttpClient)
+                                    .ExtractAsync(remote, names, extractionRoot, cancellation.Token)
+                            : _superPath is { } super
+                                ? await FlashSuperService.ExtractAsync(super, names, extractionRoot, cancellation.Token)
+                            : _vendorPath is { } vendor
+                                ? await FlashVendorContainerService.ExtractAsync(vendor,
+                                    [.. names.Select(name => _vendorEntries[name])], extractionRoot, cancellation.Token)
+                            : await FlashOppoContainerService.ExtractAsync(_oppoPath!,
+                                [.. names.Select(name => _oppoEntries[name].Entry)], extractionRoot, cancellation.Token);
+                    }
                     foreach (var entry in missingImages)
                     {
-                        var filename = _vendorPath is not null ? _vendorEntries[entry.Name]
-                            : _oppoPath is not null ? _oppoEntries[entry.Name].OutputName
-                            : entry.Name + ".img";
-                        var image = Path.Combine(output, filename);
-                        if (!File.Exists(image))
+                        string image;
+                        if (genericPaths is not null)
                         {
-                            throw new InvalidDataException(string.Format(
-                                language.GetString("Flash_MissingExtractedImage"), filename));
+                            if (!genericPaths.TryGetValue(entry.Name, out image!) || !File.Exists(image))
+                            {
+                                throw new InvalidDataException(string.Format(
+                                    language.GetString("Flash_MissingExtractedImage"), entry.Name));
+                            }
+                        }
+                        else
+                        {
+                            var filename = _vendorPath is not null ? _vendorEntries[entry.Name]
+                                : _oppoPath is not null ? _oppoEntries[entry.Name].OutputName
+                                : entry.Name + ".img";
+                            image = Path.Combine(output, filename);
+                            if (!File.Exists(image))
+                            {
+                                throw new InvalidDataException(string.Format(
+                                    language.GetString("Flash_MissingExtractedImage"), filename));
+                            }
                         }
                         prepared[entry] = image;
                     }
@@ -6901,13 +7142,16 @@ public sealed partial class FlashViewModel
     /// <param name="flatBin">Whether the package is a flat bin bundle.<para>刷机包是否为扁平 bin 包。</para></param>
     /// <param name="hasProgrammer">Whether an EDL programmer is selected.<para>是否已选择 EDL programmer。</para></param>
     /// <param name="rkTargetResolved">Whether the Rockchip rows carry an addressing source.<para>瑞芯微行是否带有寻址来源。</para></param>
+    /// <param name="vendorPartitionRows">Whether the rows come from an extracted vendor container, which EDL can
+    /// write by partition name after reading the device table.<para>行是否来自已解出的厂商容器；EDL 读取设备分区表后可
+    /// 按分区名写入。</para></param>
     /// <returns><see langword="true"/> when the mode can flash this package.<para>该模式可刷写此包时为 <see langword="true"/>。</para></returns>
     internal static bool FlashModeAllowed(DeviceProtocolKind mode, bool flatBin,
-        bool hasProgrammer, bool rkTargetResolved)
+        bool hasProgrammer, bool rkTargetResolved, bool vendorPartitionRows = false)
         => mode == DeviceProtocolKind.Fastboot ||
             mode == DeviceProtocolKind.Rkdl && rkTargetResolved ||
-            flatBin && (mode == DeviceProtocolKind.Adb ||
-                        mode == DeviceProtocolKind.Edl && hasProgrammer);
+            mode == DeviceProtocolKind.Adb && flatBin ||
+            mode == DeviceProtocolKind.Edl && hasProgrammer && (flatBin || vendorPartitionRows);
 
     internal static string FormatByteSize(long size)
     {

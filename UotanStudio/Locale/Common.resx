@@ -1191,6 +1191,15 @@ Author: 暮间雾
   <data name="Flash_EdlEraseConfirm" xml:space="preserve">
     <value>The selected partitions are erased over the sector range declared by the manifest; erased data cannot be recovered. Continue?</value>
   </data>
+  <data name="Flash_EdlVendorConfirmTitle" xml:space="preserve">
+    <value>Flash vendor partitions over EDL</value>
+  </data>
+  <data name="Flash_EdlVendorConfirmBody" xml:space="preserve">
+    <value>The selected partition images are written to the partitions named by the device table. Images that do not fit are rejected; data in the written partitions cannot be recovered. Continue?</value>
+  </data>
+  <data name="Flash_VendorExtractOnly" xml:space="preserve">
+    <value>This package supports extraction only. Save the selected images and flash them over Fastboot, or load an EDL rawprogram package.</value>
+  </data>
   <data name="Flash_EdlResetConfirm" xml:space="preserve">
     <value>The bootable storage is set on a best-effort basis, then the device is reset over firehose. Continue?</value>
   </data>

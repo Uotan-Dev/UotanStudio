@@ -86,8 +86,8 @@ internal static class RockchipExtractor
         return (header, entries);
     }
 
-    /// <summary>Extracts validated entries with atomic file replacement.
-    /// <para>校验条目后以原子文件替换方式提取。</para></summary>
+    /// <summary>Extracts every validated entry with atomic file replacement.
+    /// <para>以原子文件替换方式提取全部已校验条目。</para></summary>
     /// <param name="imagePath">The source image path.<para>源镜像路径。</para></param>
     /// <param name="outputDirectory">Directory that receives the fixed header template file and one file per validated entry.
     /// <para>接收固定头部模板文件以及每个已校验条目对应文件的目录。</para></param>
@@ -95,6 +95,8 @@ internal static class RockchipExtractor
     /// <para>可选进度接收器，每提取完一个条目收到一次 0 到 1 之间的比例值。</para></param>
     /// <param name="overwrite">Whether existing files may be replaced.<para>是否允许替换现有文件。</para></param>
     /// <param name="cancellationToken">The cancellation token.<para>取消令牌。</para></param>
+    /// <param name="selectedNames">Entry names to extract, compared case-insensitively; <see langword="null"/>
+    /// extracts every entry. <para>要提取的条目名，按忽略大小写比较；<see langword="null"/> 时提取全部条目。</para></param>
     /// <returns>The number of container entries written, not counting the header template file.
     /// <para>已写入的容器条目数量，不计头部模板文件。</para></returns>
     /// <exception cref="InvalidDataException">The container fails validation, or two entries resolve to the same output path.
@@ -109,11 +111,60 @@ internal static class RockchipExtractor
     /// </code>
     /// </example>
     public static int Extract(string imagePath, string outputDirectory, IProgress<double>? progress = null,
-        bool overwrite = true, CancellationToken cancellationToken = default)
+        bool overwrite = true, CancellationToken cancellationToken = default,
+        IReadOnlySet<string>? selectedNames = null)
+        => ExtractEntries(imagePath, outputDirectory, progress, overwrite, cancellationToken, selectedNames).Count;
+
+    /// <summary>Extracts the selected validated entries and returns the names of the files actually written, so a
+    /// caller can report exactly what the container produced.
+    /// <para>提取选定的已校验条目并返回实际写出的文件名，使调用方能够准确上报容器产出的内容。</para>
+    /// </summary>
+    /// <param name="imagePath">The source image path. <para>源镜像路径。</para></param>
+    /// <param name="outputDirectory">Directory receiving the header template and the selected entries.
+    /// <para>接收头部模板与选定条目的目录。</para></param>
+    /// <param name="progress">Optional progress sink reported after each written entry.
+    /// <para>可选进度接收器，每写完一个条目上报一次。</para></param>
+    /// <param name="overwrite">Whether existing files may be replaced. <para>是否允许替换现有文件。</para></param>
+    /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
+    /// <param name="selectedNames">Entry names to extract, compared case-insensitively; <see langword="null"/>
+    /// extracts every entry. <para>要提取的条目名，按忽略大小写比较；<see langword="null"/> 时提取全部条目。</para></param>
+    /// <returns>The written entry names in container order, excluding the header template.
+    /// <para>按容器顺序排列的已写出条目名，不含头部模板。</para></returns>
+    /// <exception cref="InvalidDataException">The container fails validation, or two selected entries resolve to the
+    /// same output path. <para>容器未通过校验，或两个选定条目解析到同一输出路径。</para></exception>
+    /// <exception cref="IOException">An output file already exists while replacement is disabled.
+    /// <para>禁用替换时目标文件已存在。</para></exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested before or during a copy.
+    /// <para>在复制开始前或复制期间请求了取消。</para></exception>
+    public static List<string> ExtractEntries(string imagePath, string outputDirectory,
+        IProgress<double>? progress = null, bool overwrite = true, CancellationToken cancellationToken = default,
+        IReadOnlySet<string>? selectedNames = null)
     {
         using var stream = File.OpenRead(imagePath);
         var entries = ReadEntries(stream);
-        var paths = entries.Select(e => FileExtraction.ResolvePath(outputDirectory, e.Name)).ToArray();
+        Span<byte> tagBytes = stackalloc byte[4];
+        stream.Position = 0;
+        stream.ReadExactly(tagBytes);
+        if (selectedNames is { Count: > 0 } &&
+            BinaryPrimitives.ReadUInt32LittleEndian(tagBytes) == RkFwHeader.MagicRkfw)
+        {
+            // The RKFW listing includes the embedded RKAF partitions with absolute offsets; a selected nested
+            // entry must come from that table. When a nested partition is selected the whole embedded image is
+            // left out, because its file and the nested entries' directory share the same name.
+            var preview = PreviewRkfw(imagePath).Entries;
+            var nestedSelected = preview.Any(entry =>
+                entry.Name.StartsWith("embedded-update.img/", StringComparison.OrdinalIgnoreCase) &&
+                selectedNames.Contains(entry.Name));
+            entries = nestedSelected
+                ? [.. preview.Where(entry =>
+                    !entry.Name.Equals("embedded-update.img", StringComparison.OrdinalIgnoreCase))]
+                : preview;
+        }
+
+        var selected = selectedNames is null
+            ? entries
+            : [.. entries.Where(entry => selectedNames.Contains(entry.Name))];
+        var paths = selected.Select(e => FileExtraction.ResolvePath(outputDirectory, e.Name)).ToArray();
         stream.Position = 0;
         Span<byte> magicBytes = stackalloc byte[4];
         stream.ReadExactly(magicBytes);
@@ -123,19 +174,24 @@ internal static class RockchipExtractor
         var templatePath = FileExtraction.ResolvePath(outputDirectory, templateName);
         if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
             throw ErrorCodeTag.Tag(new InvalidDataException("Duplicate Rockchip output paths."), FirmwareErrorCodes.UnsupportedFormat);
-        if (!overwrite && (File.Exists(templatePath) || paths.Any(File.Exists)))
+        if (!overwrite && selected.Count > 0 && (File.Exists(templatePath) || paths.Any(File.Exists)))
             throw new IOException("One or more Rockchip output files already exist and overwrite is disabled.");
-        FileExtraction.WriteAtomic(templatePath, output =>
+        if (selected.Count > 0)
         {
-            stream.Position = 0;
-            StreamCopy.CopyExactly(stream, output, templateSize, cancellationToken: cancellationToken);
-        }, overwrite);
-        var total = entries.Sum(e => e.Size);
+            FileExtraction.WriteAtomic(templatePath, output =>
+            {
+                stream.Position = 0;
+                StreamCopy.CopyExactly(stream, output, templateSize, cancellationToken: cancellationToken);
+            }, overwrite);
+        }
+
+        var total = selected.Sum(e => e.Size);
         long copied = 0;
-        for (var i = 0; i < entries.Count; i++)
+        var written = new List<string>(selected.Count);
+        for (var i = 0; i < selected.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var entry = entries[i];
+            var entry = selected[i];
             FileExtraction.WriteAtomic(paths[i], output =>
             {
                 stream.Position = entry.Offset;
@@ -144,8 +200,10 @@ internal static class RockchipExtractor
             }, overwrite);
             copied += entry.Size;
             progress?.Report(total == 0 ? 1 : (double)copied / total);
+            written.Add(entry.Name);
         }
-        return entries.Count;
+
+        return written;
     }
 
     private static List<RkfwEntry> ReadEntries(FileStream stream)

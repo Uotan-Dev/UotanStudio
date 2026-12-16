@@ -187,8 +187,10 @@ internal static class UpdateAppProcessor
 
                 var expectedHeaderCrc = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset));
                 BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset), 0);
-                var actualHeaderCrc = Crc16CcittReversed.Compute(header);
-                if (actualHeaderCrc != expectedHeaderCrc)
+                // Huawei covers the canonical 98-byte header; the checksum table after it is not hashed.
+                // Older UotanStudio builds hashed the whole header, so that convention stays readable.
+                var actualHeaderCrc = Crc16CcittReversed.Compute(header.AsSpan(0, CanonicalHeaderSize));
+                if (actualHeaderCrc != expectedHeaderCrc && Crc16CcittReversed.Compute(header) != expectedHeaderCrc)
                     throw new InvalidDataException($"UPDATE.APP header CRC mismatch at 0x{headerStart:X}.");
             }
 
@@ -266,6 +268,12 @@ internal static class UpdateAppProcessor
     /// <param name="overwrite">Whether to replace existing files. <para>是否替换已有文件。</para></param>
     /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
     /// <returns>The committed entry count. <para>已提交的条目数。</para></returns>
+    /// <remarks>
+    /// Output names are assigned over every entry in file order before the selection filter runs, so a listed
+    /// <c>{name}.img</c> keeps the same name whether or not an earlier same-named entry is selected.
+    /// <para>输出名在应用选择过滤之前就按文件顺序分配给全部条目，因此列表中的 <c>{name}.img</c>
+    /// 无论更早的同名条目是否被勾选都保持同一名称。</para>
+    /// </remarks>
     public static int Extract(string source, string outDir, List<string>? fileList = null,
         bool overwrite = true, CancellationToken cancellationToken = default)
     {
@@ -282,15 +290,18 @@ internal static class UpdateAppProcessor
         foreach (var entry in GetEntries(source))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (fileList is not null && fileList.Count > 0 &&
-                !fileList.Contains(entry.Name, StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
 
             var finalName = entry.Name;
             for (var suffix = 2; extractedFiles.Contains(finalName); suffix++)
+            {
                 finalName = $"{entry.Name}_{suffix}";
+            }
+
+            extractedFiles.Add(finalName);
+            if (fileList is not null && fileList.Count > 0 && !IsSelected(fileList, entry.Name, finalName))
+            {
+                continue;
+            }
 
             var outPath = FileExtraction.ResolvePath(outDir, $"{finalName}.img");
             fs.Seek(entry.DataOffset, SeekOrigin.Begin);
@@ -340,11 +351,71 @@ internal static class UpdateAppProcessor
                     }
                 }
             }, overwrite);
-            extractedFiles.Add(finalName);
             count++;
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// Reports whether one entry is covered by the caller's selection, accepting the parsed entry name, the
+    /// suffixed output base name or the listed <c>{name}.img</c> row.
+    /// <para>判断某个条目是否被调用方的选择覆盖，接受解析出的条目名、带后缀的输出基础名或列表中的
+    /// <c>{name}.img</c> 行。</para>
+    /// </summary>
+    /// <param name="fileList">Selection passed to <see cref="Extract"/>. <para>传给 <see cref="Extract"/> 的选择列表。</para></param>
+    /// <param name="entryName">Parsed entry name. <para>解析出的条目名。</para></param>
+    /// <param name="outputName">Output base name without the <c>.img</c> suffix. <para>不含 <c>.img</c> 后缀的输出基础名。</para></param>
+    /// <returns><see langword="true"/> when any of the three forms is selected. <para>三种形式中任一被选中时为 <see langword="true"/>。</para></returns>
+    private static bool IsSelected(List<string> fileList, string entryName, string outputName)
+        => fileList.Contains(entryName, StringComparer.OrdinalIgnoreCase)
+            || fileList.Contains(outputName, StringComparer.OrdinalIgnoreCase)
+            || fileList.Contains(outputName + ".img", StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Resolves the output file names extraction writes for the given named entries: <c>{name}.img</c>, with the
+    /// same numeric suffix applied to repeated names, so a listed row is also the extraction key and the product.
+    /// <para>解析提取为给定命名条目写出的输出文件名：<c>{name}.img</c>，重名时套用同样的数字后缀，
+    /// 使列表行同时是提取选择键与产物名。</para>
+    /// </summary>
+    /// <param name="entries">Parsed named entries in file order. <para>按文件顺序排列的已命名条目。</para></param>
+    /// <returns>One output file name per entry, in the same order. <para>与条目同序的一一对应输出文件名。</para></returns>
+    public static List<string> DescribeOutputNames(IEnumerable<UpdateAppEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        return [.. DescribeOutputs(entries).Select(output => output.Name)];
+    }
+
+    /// <summary>
+    /// Resolves the extracted output files with their payload sizes, so a listing can show each partition's size
+    /// and the extraction result can be capacity-checked without unpacking.
+    /// <para>解析提取产物的文件名与负载大小，使列表能显示每个分区大小，并让提取结果无需解包即可做容量估算。</para>
+    /// </summary>
+    /// <param name="entries">Parsed named entries in file order. <para>按文件顺序排列的已命名条目。</para></param>
+    /// <returns>One component per entry, in the same order. <para>与条目同序的一一对应组件。</para></returns>
+    public static List<FirmwareComponent> DescribeComponents(IEnumerable<UpdateAppEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        return [.. DescribeOutputs(entries).Select(output => FirmwareComponent.Of(output.Name, output.Size))];
+    }
+
+    private static List<(string Name, long Size)> DescribeOutputs(IEnumerable<UpdateAppEntry> entries)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var outputs = new List<(string Name, long Size)>();
+        foreach (var entry in entries)
+        {
+            var finalName = entry.Name;
+            for (var suffix = 2; used.Contains(finalName); suffix++)
+            {
+                finalName = $"{entry.Name}_{suffix}";
+            }
+
+            used.Add(finalName);
+            outputs.Add((finalName + ".img", entry.FileSize));
+        }
+
+        return outputs;
     }
 
     private static string CleanFileName(string name) => new([.. name.Where(c => c is >= ((char)32) and <= ((char)126))]);

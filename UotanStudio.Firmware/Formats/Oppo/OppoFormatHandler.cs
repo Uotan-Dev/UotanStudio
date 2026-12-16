@@ -29,8 +29,10 @@ public sealed class OppoFormatHandler : IReadonlyFormatHandler
     /// Path to the candidate firmware file.
     /// <para>候选固件文件的路径。</para>
     /// </param>
-    /// <returns><see langword="true"/> when <paramref name="filePath"/> exists, carries a <c>.ofp</c>, <c>.ops</c> or <c>.ozip</c> extension, is not an ELF or ARM-signed image, and Oppo format detection resolves a known format or the strong extension alone is accepted after a detection error; otherwise <see langword="false"/>.
-    /// <para>当 <paramref name="filePath"/> 存在、带有 <c>.ofp</c>、<c>.ops</c> 或 <c>.ozip</c> 扩展名、不是 ELF 或 ARM 签名镜像，且 Oppo 格式检测解析出已知格式，或检测出错后仅凭强扩展名即被接受时返回 <see langword="true"/>；否则返回 <see langword="false"/>。</para></returns>
+    /// <returns><see langword="true"/> when <paramref name="filePath"/> exists, carries a <c>.ofp</c>, <c>.ops</c> or <c>.ozip</c> extension, does not start with the OnePlus <c>OPS\0</c> magic, is not an ELF or ARM-signed image, and Oppo format detection resolves a known format or the strong extension alone is accepted after a detection error; otherwise <see langword="false"/>.
+    /// <para>当 <paramref name="filePath"/> 存在、带有 <c>.ofp</c>、<c>.ops</c> 或 <c>.ozip</c> 扩展名、不以 OnePlus 的
+    /// <c>OPS\0</c> 魔数开头、不是 ELF 或 ARM 签名镜像，且 Oppo 格式检测解析出已知格式，或检测出错后仅凭强扩展名即被接受时
+    /// 返回 <see langword="true"/>；否则返回 <see langword="false"/>。</para></returns>
     public bool CanHandle(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
@@ -47,6 +49,10 @@ public sealed class OppoFormatHandler : IReadonlyFormatHandler
             return false;
         }
 
+        if (HeaderProbe.ProbeMagic(filePath, 4, 0, "OPS\0"u8))
+        {
+            return false;
+        }
 
         try
         {
@@ -170,11 +176,16 @@ public sealed class OppoFormatHandler : IReadonlyFormatHandler
             .Where(e => IsFirmwareComponent(e.Name))
             .Select(e => FirmwareComponent.Of(e.Name, e.Size))
             .ToList();
+        var entries = components
+            .Select(component => component.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         return FirmwareOpResult.Ok(
             $"Read {metadata.EntryCount} entries from '{filePath}' as {metadata.FormatName}.",
-            components: components,
-            metadata: meta);
+            entries: entries,
+            metadata: meta,
+            components: components);
     }
 
     private void RememberArchive(string filePath, OppArchive archive)

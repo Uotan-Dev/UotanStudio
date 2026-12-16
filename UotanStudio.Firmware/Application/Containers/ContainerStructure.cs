@@ -110,4 +110,17 @@ public sealed record ContainerStructure(
     /// <see cref="ContainerKind.Vendor"/> 结构或未捕获标签时为 <see langword="null"/>。</para>
     /// </value>
     public string? VendorLabel { get; init; }
+
+    /// <summary>
+    /// Whether the entry list was cut off at the analyzer's per-container bound instead of failing the whole analysis.
+    /// <para>条目列表是否因触及分析器的单容器上限而被截断，而不是让整包不可分析。</para>
+    /// </summary>
+    /// <value>
+    /// <see langword="true"/> when the container declared more entries than the analyzer was allowed to list, so
+    /// <see cref="Entries"/> holds only the leading ones; <see langword="false"/> for a complete list, including
+    /// the <see cref="Empty"/> result.
+    /// <para>容器声明的条目数超过分析器允许列出的数量、<see cref="Entries"/> 只保留前若干条时为
+    /// <see langword="true"/>；列表完整时（包括 <see cref="Empty"/> 结果）为 <see langword="false"/>。</para>
+    /// </value>
+    public bool IsTruncated { get; init; }
 }

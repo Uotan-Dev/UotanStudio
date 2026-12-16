@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Firmware.Application.Containers;
+using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
@@ -283,7 +284,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
                 [
                     new FilePickerFileType(LanguageService.Instance.GetString("NewProject_ImageFiles"))
                     {
-                        Patterns = ["*.img", "*.zip", "*.bin", "*.raw", "*.ext4", "*.erofs", "*.f2fs", "*.dat", "*.br", "*.ozip", "*.ofp", "*.ops", "*.pac", "*.cpb", "*.super", "*.app", "*.simg", "*.sparse"]
+                        Patterns = BuildImagePatterns()
                     },
                     FilePickerFileTypes.All
                 ]
@@ -307,6 +308,29 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         ? DialogService.ShowAsync(this, LanguageService.Instance.GetString("NewProject_PickerFailed"),
             UserError.Describe(exception), Ursa.Controls.MessageBoxIcon.Error)
         : Task.CompletedTask;
+
+    /// <summary>
+    /// Builds the image picker patterns from the registered format handlers, keeping the dialog in step with the
+    /// format registry instead of maintaining a second extension list; the legacy names stay as a fallback for
+    /// formats that declare no extension.
+    /// <para>从已注册格式处理器构建镜像选择器模式，使对话框与格式注册表同步，而不是维护第二份扩展名列表；
+    /// 无扩展名的格式保留原有名称作为回退。</para>
+    /// </summary>
+    /// <returns>Pattern strings, each prefixed with <c>*.</c>. <para>模式字符串，均以 <c>*.</c> 为前缀。</para></returns>
+    internal static string[] BuildImagePatterns()
+    {
+        FirmwareFormatRegistry.RegisterAll();
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "img", "zip", "bin", "raw", "ext4", "erofs", "f2fs", "dat", "br", "super", "app", "simg", "sparse"
+        };
+        foreach (var extension in FirmwareFormatRegistry.ClaimedExtensions)
+        {
+            extensions.Add(extension);
+        }
+
+        return [.. extensions.Order(StringComparer.OrdinalIgnoreCase).Select(extension => "*." + extension)];
+    }
 
     private async void OnGetRomClick(object? sender, RoutedEventArgs e)
     {
@@ -401,7 +425,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         _containerEntries = [];
         _remoteUrl = null;
         var generation = ++_analysisGeneration;
-        var single = images.Length == 1 ? images[0].FilePath : null;
+        var single = images.FirstOrDefault(image => image.FilePath is not null)?.FilePath;
         _isAnalyzing = single is not null;
         UpdateCreateEnabled();
         if (_isAnalyzing) MainBusyContainer.IsLoading = true;
@@ -424,12 +448,21 @@ public partial class NewProjectWindow : Window, INewProjectDialog
             {
                 LogService.Instance.Write(LogLevel.Info, "Images",
                     $"Detected {structure.Kind} container with {structure.Entries.Count} entries.");
+                if (structure.IsTruncated)
+                {
+                    LogService.Instance.Write(LogLevel.Warn, "Images",
+                        $"Container entry list was truncated to the maximum for {Path.GetFileName(single)}.");
+                }
                 foreach (var entry in structure.Entries)
                 {
                     LogService.Instance.Write(LogLevel.Info, "Images",
                         $"Container metadata: {entry.Name}, format={entry.InnerFormat ?? "unknown"}, size={entry.SizeBytes} bytes, payload={entry.FromPayload}.");
                 }
-                ApplyContainerStructure(single, structure);
+                var extraPlain = images
+                    .Where(image => image.FilePath is not null
+                        && !string.Equals(image.FilePath, single, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                ApplyContainerStructure(single, structure, extraPlain);
             }
         }
         catch (Exception ex)
@@ -453,7 +486,8 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     /// Rebuilds the adaptive columns with an original-file copy option and selectable inner entries.
     /// <para>以原包复制选项和内部条目重建列表，复用自适应多列布局。</para>
     /// </summary>
-    private void ApplyContainerStructure(string containerPath, ContainerStructure structure)
+    private void ApplyContainerStructure(string containerPath, ContainerStructure structure,
+        IReadOnlyList<NewProjectImageEntry>? extraPlain = null)
     {
         DetachImageHandlers();
         _containerKind = structure.Kind;
@@ -473,6 +507,10 @@ public partial class NewProjectWindow : Window, INewProjectDialog
                 ? fileName : entry.Name;
             return new NewProjectImageEntry(entry.Name, EntryFormatLabel(entry), containerPath, entry.FromPayload, displayName, entry.PayloadMemberPath);
         }));
+        if (extraPlain is { Count: > 0 })
+        {
+            entries.AddRange(extraPlain);
+        }
         _images = [.. entries];
         foreach (var image in _images) image.PropertyChanged += OnImageSelectionChanged;
         _imageColumnCount = 0;

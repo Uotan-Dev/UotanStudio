@@ -73,8 +73,11 @@ internal sealed partial class UpdateAppFormatHandler : IFormatHandler, IRepackMe
     /// <para>待枚举分区块项的 update.app 包。</para></param>
     /// <param name="cancellationToken">Accepted for interface uniformity; entry enumeration itself is synchronous.
     /// <para>为接口一致性而保留；条目枚举本身是同步的。</para></param>
-    /// <returns>An <see cref="FirmwareOpResult"/> listing the entry names and reporting the entry count and header generation flavour, or a failed result carrying the parse error message.
-    /// <para>返回列出条目名称、报告条目数与头部代际风格的 <see cref="FirmwareOpResult"/>，或携带解析错误信息的失败结果。</para></returns>
+    /// <returns>An <see cref="FirmwareOpResult"/> listing the <c>{name}.img</c> output names extraction writes for
+    /// the named entries and reporting the entry count and header generation flavour, or a failed result carrying
+    /// the parse error message.
+    /// <para>返回列出提取为命名条目写出的 <c>{name}.img</c> 输出名、报告条目数与头部代际风格的
+    /// <see cref="FirmwareOpResult"/>，或携带解析错误信息的失败结果。</para></returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled inside the enumeration.
     /// <para>枚举过程中 <paramref name="cancellationToken"/> 被触发。</para></exception>
     public Task<FirmwareOpResult> ReadMetadataAsync(string filePath, CancellationToken cancellationToken = default)
@@ -85,12 +88,13 @@ internal sealed partial class UpdateAppFormatHandler : IFormatHandler, IRepackMe
             var flavor = UpdateAppProcessor.DetectFlavor(entries);
             var summary = $"Huawei update.app: {entries.Count} partitions";
             return Task.FromResult(FirmwareOpResult.Ok(summary,
-                entries: [.. entries.Select(e => e.Name)],
+                entries: UpdateAppProcessor.DescribeOutputNames(entries),
                 metadata: new Dictionary<string, string>
                 {
                     ["EntryCount"] = entries.Count.ToString(),
                     ["Flavor"] = flavor.ToString()
-                }));
+                },
+                components: UpdateAppProcessor.DescribeComponents(entries)));
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
@@ -103,8 +107,11 @@ internal sealed partial class UpdateAppFormatHandler : IFormatHandler, IRepackMe
     /// <param name="filePath">update.app package to extract.<para>待解包的 update.app 包。</para></param>
     /// <param name="outputDirectory">Directory receiving the extracted partitions and, on success, the repack metadata file.
     /// <para>接收解出分区以及成功后打包元数据文件的目录。</para></param>
-    /// <param name="options">Extraction policy; <c>null</c> uses defaults. <c>SelectedEntries</c>, when set, restricts extraction to those exact entry names, and <c>Overwrite</c> controls replacement of existing files.
-    /// <para>解包策略；为 <c>null</c> 时使用默认值。设置 <c>SelectedEntries</c> 时仅解出这些精确名称的条目， <c>Overwrite</c> 决定是否替换已存在文件。</para></param>
+    /// <param name="options">Extraction policy; <c>null</c> uses defaults. <c>SelectedEntries</c>, when set, restricts
+    /// extraction to entries whose parsed name or listed <c>{name}.img</c> row appears in the selection, and
+    /// <c>Overwrite</c> controls replacement of existing files.
+    /// <para>解包策略；为 <c>null</c> 时使用默认值。设置 <c>SelectedEntries</c> 时仅解出解析名或列表中的
+    /// <c>{name}.img</c> 行出现在选择中的条目，<c>Overwrite</c> 决定是否替换已存在文件。</para></param>
     /// <param name="cancellationToken">Cancels the extraction; cancellation is rethrown rather than converted to a failed result.
     /// <para>取消解包；取消会向上抛出，而不是转换为失败结果。</para></param>
     /// <returns>An <see cref="FirmwareOpResult"/> reporting the extracted partition count, or a failed result carrying the error message.

@@ -61,8 +61,8 @@ public static class FirmwareFormatRegistry
 
             Register(new global::UotanStudio.Firmware.Formats.NTPi.NtpiFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Nb0.Nb0FormatHandler());
-            Register(new global::UotanStudio.Firmware.Formats.Oppo.OppoFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.OnePlusOps.OnePlusOpsFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.Oppo.OppoFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Pac.PacFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Dz.DzFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinFormatHandler());
@@ -97,4 +97,40 @@ public static class FirmwareFormatRegistry
     /// 检测只能看到经其他路径注册的处理器。</para>
     /// </value>
     public static bool IsRegistered { get; private set; }
+
+    /// <summary>
+    /// Every file extension claimed by a registered handler, de-duplicated, lower-cased and sorted, so a caller
+    /// can recognise a member that is itself a supported firmware format without copying the registry's
+    /// extension lists. <see cref="RegisterAll"/> is applied first, making the value available even when the
+    /// caller never registered the built-in handlers.
+    /// <para>已注册处理器声明的全部文件扩展名，去重、小写并排序，使调用方无需复制注册表的扩展名清单即可
+    /// 识别某个成员本身是否为受支持的固件格式。读取前会先执行 <see cref="RegisterAll"/>，
+    /// 因此即使调用方从未注册内置处理器该值也可用。</para>
+    /// </summary>
+    /// <value>
+    /// The sorted ordinal sequence of dot-less extensions; empty only when no handler is registered.
+    /// <para>不带点号的扩展名按序数排序的序列；仅在没有任何处理器注册时为空。</para>
+    /// </value>
+    public static IReadOnlyList<string> ClaimedExtensions
+    {
+        get
+        {
+            RegisterAll();
+            var claimed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var handler in FormatDetector.RegisteredHandlers)
+            {
+                foreach (var extension in handler.FileExtensions)
+                {
+                    if (!string.IsNullOrWhiteSpace(extension))
+                    {
+                        claimed.Add(extension.ToLowerInvariant());
+                    }
+                }
+            }
+
+            var sorted = new List<string>(claimed);
+            sorted.Sort(StringComparer.Ordinal);
+            return sorted;
+        }
+    }
 }

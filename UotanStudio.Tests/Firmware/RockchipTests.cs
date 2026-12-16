@@ -30,6 +30,31 @@ public sealed class RockchipTests : IDisposable
         return image;
     }
 
+    internal static byte[] BuildRkaf((string Path, byte[] Payload)[] entries)
+    {
+        var dataLength = entries.Sum(entry => entry.Payload.Length);
+        var image = new byte[2048 + dataLength + 4];
+        "RKAF"u8.CopyTo(image);
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(4), (uint)image.Length - 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(136), (uint)entries.Length);
+        var offset = 2048;
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var descriptor = 140 + (index * 112);
+            Encoding.ASCII.GetBytes(System.IO.Path.GetFileNameWithoutExtension(entries[index].Path))
+                .CopyTo(image.AsSpan(descriptor));
+            Encoding.UTF8.GetBytes(entries[index].Path).CopyTo(image.AsSpan(descriptor + 32));
+            BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(descriptor + 96), (uint)offset);
+            BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(descriptor + 104), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(descriptor + 108), (uint)entries[index].Payload.Length);
+            entries[index].Payload.CopyTo(image, offset);
+            offset += entries[index].Payload.Length;
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(image.Length - 4), RkCrc32(image.AsSpan(0, image.Length - 4)));
+        return image;
+    }
+
     internal static byte[] BuildRkfw(byte[] loader, byte[] image)
     {
         var data = new byte[102 + loader.Length + image.Length + 32];
@@ -83,6 +108,25 @@ public sealed class RockchipTests : IDisposable
         Assert.Equal("Image/boot.img", Assert.Single(RockchipExtractor.List(path)).Name);
         Assert.Equal(1, RockchipExtractor.Extract(path, Path.Combine(_root, "out"), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(payload, File.ReadAllBytes(Path.Combine(_root, "out", "Image", "boot.img")));
+    }
+
+    [Fact]
+    public async Task Rkaf_SelectedEntry_ExtractsOnlyThatEntryAndReportsItsName()
+    {
+        var path = Write(BuildRkaf([
+            ("Image/boot.img", [1, 2, 3]),
+            ("Image/system.img", [4, 5, 6])]));
+        var output = Path.Combine(_root, "selected-out");
+
+        var result = await new RockchipFormatHandler().UnpackAsync(path, output,
+            new UnpackOptions { SelectedEntries = ["Image/system.img"] },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Summary);
+        Assert.Equal(["Image/system.img"], result.Entries);
+        Assert.Equal([4, 5, 6], File.ReadAllBytes(Path.Combine(output, "Image", "system.img")));
+        Assert.False(File.Exists(Path.Combine(output, "Image", "boot.img")));
+        Assert.True(File.Exists(Path.Combine(output, "rkaf-header.bin")));
     }
 
     [Theory]

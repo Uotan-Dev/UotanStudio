@@ -350,6 +350,23 @@ internal partial class ImageViewModel
     /// <param name="absolutePath">Absolute path of the extracted file. <para>提取产物的绝对路径。</para></param>
     /// <returns>The registered entry; null when the path is outside the project or the content is not a recognized image. <para>登记的镜像条目；路径不在工程内或内容不是可识别镜像时为 null。</para></returns>
     public ImageEntryViewModel? AddExtractedImage(string absolutePath)
+        => AddExtractedImage(absolutePath, sourceFormat: null);
+
+    /// <summary>
+    /// Registers an extracted file already inside the project (images/) as an image entry, falling back to the
+    /// format of the source container entry when content probing cannot identify it. Vendor packages routinely
+    /// carry payloads such as <c>.sin</c>, <c>.fex</c> or <c>.mbn</c> whose bytes are not a standalone image, and
+    /// dropping them would silently discard a user selection.
+    /// <para>把已在工程内（images/）的提取产物登记为镜像条目；内容探测无法识别时回退到来源容器条目的格式。
+    /// 厂商包常带有 <c>.sin</c>、<c>.fex</c>、<c>.mbn</c> 等并非独立镜像的负载，直接丢弃会静默吞掉用户的选择。</para>
+    /// </summary>
+    /// <param name="absolutePath">Absolute path of the extracted file. <para>提取产物的绝对路径。</para></param>
+    /// <param name="sourceFormat">Format label carried by the selected container entry, or null when unknown.
+    /// <para>所选容器条目的格式标签；未知时为 null。</para></param>
+    /// <returns>The registered entry; null when the path is outside the project, the file is empty, or neither
+    /// content nor <paramref name="sourceFormat"/> identifies a format.
+    /// <para>登记的镜像条目；路径不在工程内、文件为空，或内容与来源格式都无法识别时为 null。</para></returns>
+    public ImageEntryViewModel? AddExtractedImage(string absolutePath, string? sourceFormat)
     {
         var context = ProjectContextService.Instance;
         if (!context.IsProjectOpen || !File.Exists(absolutePath))
@@ -365,7 +382,8 @@ internal partial class ImageViewModel
 
         var size = new FileInfo(absolutePath).Length;
         var format = ImageInputService.DetectFormat(absolutePath);
-        if (size == 0 || ImageInputService.ParseFormatLabel(format) == ImageFormatKind.Unknown)
+        var known = ImageInputService.ParseFormatLabel(format) != ImageFormatKind.Unknown;
+        if (size == 0 || !known && string.IsNullOrWhiteSpace(sourceFormat))
         {
             LogService.Instance.Write(LogLevel.Warn, "Images",
                 $"Extracted file carries no recognized image content and was not registered: {absolutePath}  "
@@ -378,7 +396,7 @@ internal partial class ImageViewModel
             DisplayName = Path.GetFileName(absolutePath),
             RelativePath = relative,
             SizeBytes = size,
-            Format = format
+            Format = known ? format : sourceFormat!
         };
         Images.Add(entry);
         return entry;

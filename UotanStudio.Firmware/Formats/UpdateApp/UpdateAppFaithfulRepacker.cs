@@ -409,7 +409,8 @@ public static class UpdateAppFaithfulRepacker
         var expectedHeaderCrc = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset));
         var scratch = (byte[])header.Clone();
         BinaryPrimitives.WriteUInt16LittleEndian(scratch.AsSpan(HeaderChecksumOffset), 0);
-        if (Crc16CcittReversed.Compute(scratch) != expectedHeaderCrc)
+        var standardCrc = Crc16CcittReversed.Compute(scratch.AsSpan(0, CanonicalHeaderSize));
+        if (standardCrc != expectedHeaderCrc && Crc16CcittReversed.Compute(scratch) != expectedHeaderCrc)
             throw ErrorCodeTag.Tag(new InvalidDataException("UPDATE.APP header CRC mismatch in captured metadata."), FirmwareErrorCodes.UnsupportedFormat);
 
         return (blockSize, blockCount);

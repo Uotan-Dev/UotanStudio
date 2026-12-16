@@ -66,8 +66,11 @@ public sealed class SunxiCardImageFormatHandler : IReadonlyFormatHandler, IForma
     /// </summary>
     /// <param name="filePath">Image to inspect. <para>待检查的镜像。</para></param>
     /// <param name="cancellationToken">Cancels the read. <para>取消本次读取。</para></param>
-    /// <returns>Outcome carrying the partition table, the boot-region components, the U-Boot environment and the
-    /// <c>boot-resource</c> file list. <para>结果对象携带分区表、引导区组件、U-Boot 环境与 <c>boot-resource</c> 文件清单。</para></returns>
+    /// <returns>Outcome whose entries are exactly the extractable partition output names, so every listed row can
+    /// be selected for extraction; the boot region, the U-Boot environments and the <c>boot-resource</c> file list
+    /// are reported as metadata instead of selectable rows.
+    /// <para>结果对象的条目即每个可提取分区的输出名，因此每一行都可勾选提取；引导区、U-Boot 环境与
+    /// <c>boot-resource</c> 文件清单作为元数据上报，而不是可勾选条目。</para></returns>
     public async Task<FirmwareOpResult> ReadMetadataAsync(string filePath, CancellationToken cancellationToken = default)
     {
         try
@@ -76,11 +79,9 @@ public sealed class SunxiCardImageFormatHandler : IReadonlyFormatHandler, IForma
             var image = SunxiCardImageFormat.Read(stream, cancellationToken);
             return FirmwareOpResult.Ok(
                 $"Allwinner card image: {image.Partitions.Count} partitions, {image.BlockCount} x {image.BlockSize}B blocks.",
-                entries: [.. image.Partitions.Select(DescribePartition)
-                    .Concat(image.BootRegion.BootPackage?.Items.Select(DescribePackageItem)
-                        ?? Enumerable.Empty<string>())
-                    .Concat(image.Environments.Keys.Select(name => $"environment:{name}"))
-                    .Concat(image.BootResourceFiles.Select(DescribeBootResourceFile))],
+                entries: [.. image.Partitions
+                    .Where(partition => partition.ContentLength > 0)
+                    .Select(partition => partition.ExportName)],
                 metadata: BuildMetadata(image),
                 components: [.. image.Partitions.Select(partition =>
                     FirmwareComponent.Of(partition.ExportName, partition.ContentLength))]);
@@ -101,11 +102,12 @@ public sealed class SunxiCardImageFormatHandler : IReadonlyFormatHandler, IForma
     /// <para>把每个选中的分区以其厂商 <c>.fex</c> 名称切到输出目录，并截断到有效负载长度。</para></summary>
     /// <param name="filePath">Image to unpack; never modified. <para>待解包的镜像；不会被修改。</para></param>
     /// <param name="outputDirectory">Destination directory, created when absent. <para>目标目录，不存在时创建。</para></param>
-    /// <param name="options">Entry selection and overwrite policy; selection compares partition names
-    /// case-insensitively. <see langword="null"/> extracts everything. <see cref="UnpackOptions.MetadataOnly"/>
-    /// is rejected because this handler declares no support for it.
-    /// <para>条目选择与覆盖策略；选择按分区名忽略大小写比较。传 <see langword="null"/> 时全部解出。
-    /// <see cref="UnpackOptions.MetadataOnly"/> 会被拒绝，因为本处理器未声明支持该模式。</para></param>
+    /// <param name="options">Entry selection and overwrite policy; selection accepts either the declared partition
+    /// name or the <c>.fex</c> output name and compares case-insensitively. <see langword="null"/> extracts
+    /// everything. <see cref="UnpackOptions.MetadataOnly"/> is rejected because this handler declares no support
+    /// for it. <para>条目选择与覆盖策略；选择同时接受声明的分区名或 <c>.fex</c> 输出名，并按忽略大小写比较。
+    /// 传 <see langword="null"/> 时全部解出。<see cref="UnpackOptions.MetadataOnly"/> 会被拒绝，
+    /// 因为本处理器未声明支持该模式。</para></param>
     /// <param name="cancellationToken">Cancels extraction. <para>取消解包。</para></param>
     /// <returns>Outcome listing the written files with sizes. <para>结果对象列出已写入的文件及其大小。</para></returns>
     /// <exception cref="OperationCanceledException">The token was canceled. <para>令牌被取消。</para></exception>
@@ -132,7 +134,8 @@ public sealed class SunxiCardImageFormatHandler : IReadonlyFormatHandler, IForma
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (partition.ContentLength <= 0
-                    || (selected is not null && !selected.Contains(partition.Name)))
+                    || (selected is not null && !selected.Contains(partition.Name)
+                        && !selected.Contains(partition.ExportName)))
                 {
                     continue;
                 }
@@ -181,15 +184,6 @@ public sealed class SunxiCardImageFormatHandler : IReadonlyFormatHandler, IForma
 
         await output.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
-
-    private static string DescribePartition(SunxiCardPartition partition) => string.Create(CultureInfo.InvariantCulture,
-        $"{partition.Name} LBA {partition.FirstLba}-{partition.LastLba} ({partition.ContentLength} B of {partition.ByteLength} B) {partition.Payload}");
-
-    private static string DescribeBootResourceFile(SunxiBootResourceFile file) => string.Create(CultureInfo.InvariantCulture,
-        $"boot-resource:{(file.LongName.Length > 0 ? file.LongName : file.ShortName)} {file.SizeBytes} B at cluster {file.FirstCluster}");
-
-    private static string DescribePackageItem(SunxiPackageItem item) => string.Create(CultureInfo.InvariantCulture,
-        $"boot-package:{item.Name} offset=0x{item.Offset:X} length=0x{item.Length:X} run=0x{item.RunningAddress:X} {item.Content}");
 
     private static IReadOnlyDictionary<string, string> BuildMetadata(SunxiCardImage image)
     {

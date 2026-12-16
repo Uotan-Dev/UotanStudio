@@ -479,10 +479,9 @@ public sealed class AllwinnerImageWtyTests : IDisposable
         Assert.Equal("300", result.Metadata!["Version"]);
         Assert.Equal("false", result.Metadata["Encrypted"]);
         Assert.Equal("0xE896", result.Metadata["Pid"]);
-        Assert.Contains(result.Entries!, entry => entry.Contains("sunxi_mbr.fex", StringComparison.Ordinal)
-            && entry.Contains("Mbr", StringComparison.Ordinal));
-        Assert.Contains(result.Entries!, entry => entry.Contains("unknown.bin", StringComparison.Ordinal)
-            && !entry.Contains("Unknown", StringComparison.Ordinal));
+        Assert.Equal(["sunxi_mbr.fex", "unknown.bin"], result.Entries);
+        Assert.Equal(["sunxi_mbr.fex", "unknown.bin"], result.Components!.Select(component => component.Name));
+        Assert.Equal([16L, 4L], result.Components!.Select(component => component.SizeBytes));
     }
 
     [Fact]

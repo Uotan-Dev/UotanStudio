@@ -48,6 +48,7 @@ internal sealed class SonyFtfFormatHandler : IReadonlyFormatHandler
             Directory.CreateDirectory(outputDirectory);
             var overwrite = options?.Overwrite ?? true;
             var maximum = options?.MaximumOutputBytes ?? new UnpackOptions().MaximumOutputBytes;
+            var selected = options?.CreateSelectedEntrySet();
             long total = 0;
             var written = new List<string>();
             using var archive = ZipContainer.OpenRead(filePath, new(MaximumEntries, MaximumEntryBytes, MaximumTotalBytes));
@@ -55,6 +56,11 @@ internal sealed class SonyFtfFormatHandler : IReadonlyFormatHandler
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrEmpty(entry.Name)) { FileExtraction.ResolvePath(outputDirectory, entry.FullName); continue; }
+                if (selected is not null && !selected.Contains(entry.FullName))
+                {
+                    continue;
+                }
+
                 if (entry.Length < 0 || entry.Length > maximum - total) throw new InvalidDataException($"FTF entry '{entry.FullName}' exceeds output budget.");
                 var target = FileExtraction.ResolvePath(outputDirectory, entry.FullName);
                 await FileExtraction.WriteAtomicAsync(target, async output =>
@@ -63,7 +69,7 @@ internal sealed class SonyFtfFormatHandler : IReadonlyFormatHandler
                     await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
                 }, overwrite, cancellationToken).ConfigureAwait(false);
                 total += entry.Length;
-                written.Add(target);
+                written.Add(entry.FullName);
             }
             return FirmwareOpResult.Ok($"Sony FTF unpacked to {outputDirectory} ({written.Count} files).", written,
                 new Dictionary<string, string> { ["ExtractedBytes"] = total.ToString(), ["SinCount"] = written.Count(p => p.EndsWith(".sin", StringComparison.OrdinalIgnoreCase)).ToString() });

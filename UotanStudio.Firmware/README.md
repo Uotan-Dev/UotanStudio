@@ -61,6 +61,19 @@ CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身�
 - `Formats/Cpio/`、`Formats/Tar/`：分别实现 CPIO 与 TAR 读写，两个格式目录彼此独立，TAR 不嵌套在 CPIO 目录下。
 - `Formats/Cpio/CpioArchive.cs` 承载 CPIO/TAR 读写行为，`Formats/Cpio/CpioArchiveEditor.cs` 负责编辑，`Formats/Cpio/CpioFormatHandler.cs` 负责格式接入。
 
+## 当前不支持的归档
+
+下面这些归档**没有注册格式 handler**：`FirmwareFormatRegistry` 不声明它们的扩展名，`ContainerStructureAnalyzer` 也不会把它们识别成容器或列出内部条目。它们目前不属于受支持输入，请先用外部工具解压，再把解出的文件或目录导入子项目。
+
+| 输入 | 现状与原因 |
+| --- | --- |
+| `.7z` | 注册表没有 7z 处理器，格式识别与容器分析都不会命中 |
+| `.rar`（含 RAR5） | 注册表没有 RAR 处理器；`Formats/Cpio/ArchiveBrowser` 的第三方浏览路径只是独立浏览入口，不参与格式注册、创建子项目的容器分析与按条目提取 |
+| `.iso` | ISO/UDF 归 `UotanStudio.WindowsImage`，本库不注册该格式 |
+| `.img.xz` / `.img.bz2` | 组合扩展名没有对应处理器；通用“压缩文件”入口只处理单文件压缩流，不会产出可导入的镜像条目 |
+
+上表描述的是**不支持**的现状，不是已实现能力：不要为这些扩展名在调用方另写后缀判断；要真正支持时按本文件“格式处理器”一节新增处理器、在 `Formats/FormatRegistry` 登记，并补相应测试与文档。
+
 ## 内部职责分类
 
 目录决定命名空间，例如 `Formats/Sparse/IO/SparseReader.cs` 使用 `UotanStudio.Firmware.Formats.Sparse.IO`。同一类型的 partial 文件放在同一职责目录，保持相同命名空间。与格式状态紧密相关的私有方法留在所属类型中，不为每个方法建立转发类。

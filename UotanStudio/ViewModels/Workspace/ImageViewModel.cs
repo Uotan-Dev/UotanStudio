@@ -322,7 +322,7 @@ internal partial class ImageViewModel : Tool
         var discovered = await Task.Run(() =>
         {
             List<(string Relative, long Size, string Format)> list = [];
-            foreach (var file in Directory.EnumerateFiles(imagesDir))
+            foreach (var file in EnumerateImageFiles(imagesDir))
             {
                 var kind = ImageInputService.ProbeFormat(file);
                 if (kind == ImageFormatKind.Unknown)
@@ -374,6 +374,29 @@ internal partial class ImageViewModel : Tool
     }
 
     /// <summary>
+    /// Enumerates the files refresh may register: every file directly under the images directory plus one
+    /// subdirectory level, because container extraction preserves archive-internal paths for TAR/CPIO members.
+    /// <para>枚举刷新可以登记的条目：images 目录下的直接文件，外加一级子目录；容器提取会保留 TAR/CPIO 成员的
+    /// 归档内部路径。</para>
+    /// </summary>
+    /// <param name="imagesDirectory">The sub-project images directory. <para>子项目的 images 目录。</para></param>
+    /// <returns>The candidate file paths. <para>候选文件路径。</para></returns>
+    private static IEnumerable<string> EnumerateImageFiles(string imagesDirectory)
+    {
+        foreach (var file in Directory.EnumerateFiles(imagesDirectory))
+        {
+            yield return file;
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(imagesDirectory))
+        {
+            foreach (var file in Directory.EnumerateFiles(directory))
+            {
+                yield return file;
+            }
+        }
+    }
+
     /// Pack mode: scans first-level sub-directories of the sub-project root (excluding reserved ones),
     /// registering them as packable entries.
     /// <para>打包模式：扫描子项目根目录下的一级子目录（排除保留目录），注册为可打包条目。</para>

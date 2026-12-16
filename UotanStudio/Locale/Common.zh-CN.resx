@@ -1191,6 +1191,15 @@
   <data name="Flash_EdlEraseConfirm" xml:space="preserve">
     <value>将按清单声明的扇区范围擦除所选分区，擦除后数据不可恢复。确定继续？</value>
   </data>
+  <data name="Flash_EdlVendorConfirmTitle" xml:space="preserve">
+    <value>通过 EDL 刷写厂商分区</value>
+  </data>
+  <data name="Flash_EdlVendorConfirmBody" xml:space="preserve">
+    <value>所选分区镜像将按设备分区表中的分区名写入；容量不足的镜像会被拒绝，写入的分区数据不可恢复。确定继续？</value>
+  </data>
+  <data name="Flash_VendorExtractOnly" xml:space="preserve">
+    <value>该刷机包仅支持提取。请保存所选镜像后通过 Fastboot 刷写，或加载 EDL rawprogram 整包。</value>
+  </data>
   <data name="Flash_EdlResetConfirm" xml:space="preserve">
     <value>将先尝试设置可引导存储，然后通过 firehose 复位设备。确定继续？</value>
   </data>

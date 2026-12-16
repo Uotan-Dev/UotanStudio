@@ -74,12 +74,12 @@ public sealed class SunxiCardImageTests
         Assert.Equal("0x" + (BootPackageBlock * BlockSize).ToString("X"), result.Metadata["BootPackageOffset"]);
         Assert.Equal("3", result.Metadata["BootPackageItems"]);
         Assert.Contains("BootPackageItem:opensbi", result.Metadata.Keys);
-        Assert.Contains(result.Entries, line => line.StartsWith("boot-package:opensbi ", StringComparison.Ordinal));
         Assert.Equal("true", result.Metadata["Env:env:CrcMatches"]);
         Assert.Equal("run distro_bootcmd", result.Metadata["Env:env:bootcmd"]);
         Assert.Contains("BootResource:BOOTLOGO.BMP", result.Metadata.Keys);
-        Assert.Contains(result.Entries, line => line.StartsWith("rootfs ", StringComparison.Ordinal)
-            && line.Contains("SquashFs", StringComparison.Ordinal));
+        Assert.Equal(["boot-resource.fex", "env.fex", "env-redund.fex", "boot.fex", "rootfs.fex", "dsp0.fex",
+            "recovery.fex"], result.Entries);
+        Assert.All(result.Entries, name => Assert.EndsWith(".fex", name, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -118,6 +118,21 @@ public sealed class SunxiCardImageTests
         Assert.True(result.Success, result.Summary);
         Assert.Equal(["env.fex"], result.Components.Select(component => component.Name));
         Assert.False(File.Exists(Path.Combine(output, "rootfs.fex")));
+    }
+
+    [Fact]
+    public async Task UnpackAsync_ExportedNameSelection_ExtractsTheSamePartition()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.WriteBytes("card.img", BuildImage());
+        var output = Path.Combine(temp.Path, "out");
+
+        var result = await FormatDetector.Detect(path)!.UnpackAsync(path, output,
+            new UnpackOptions { SelectedEntries = ["rootfs.fex"] }, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Summary);
+        Assert.Equal(["rootfs.fex"], result.Components.Select(component => component.Name));
+        Assert.False(File.Exists(Path.Combine(output, "boot.fex")));
     }
 
     [Fact]

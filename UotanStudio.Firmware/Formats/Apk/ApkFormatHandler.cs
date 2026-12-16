@@ -11,6 +11,14 @@ namespace UotanStudio.Firmware.Formats.Apk;
 /// </summary>
 internal sealed class ApkFormatHandler : IFormatHandler
 {
+    /// <summary>Largest archive accepted for APK probing; a bigger file is not an APK candidate.
+    /// <para>APK 探测接受的最大归档大小；更大的文件不再是 APK 候选。</para></summary>
+    private const long MaximumProbedArchiveBytes = 32L * 1024 * 1024 * 1024;
+
+    /// <summary>Entry-count bound read while probing the central directory.
+    /// <para>探测中央目录时接受的条目数上限。</para></summary>
+    private const int MaximumProbedEntries = 200_000;
+
     /// <summary>Display name of the handled format. <para>所处理格式的显示名称。</para></summary>
     /// <value>The constant label "Android Package (APK)" this handler reports as its format identity. <para>该处理器作为格式标识上报的固定标签 "Android Package (APK)"。</para></value>
     public string FormatName => "Android Package (APK)";
@@ -28,12 +36,47 @@ internal sealed class ApkFormatHandler : IFormatHandler
     /// <para>要探测的文件路径；空白或不存在的路径直接判定不匹配且不会打开文件。</para>
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when the first four bytes are the ZIP local-file-header signature <c>PK 03 04</c>; read errors yield <see langword="false"/>.
-    /// <para>文件前四字节为 ZIP 本地文件头签名 <c>PK 03 04</c> 时返回 <see langword="true"/>；读取错误返回 <see langword="false"/>。</para>
+    /// <see langword="true"/> only when the file starts with the ZIP local-file-header signature <c>PK 03 04</c>
+    /// and its central directory declares <c>AndroidManifest.xml</c> or <c>resources.arsc</c>, which is what makes
+    /// an archive an Android package rather than an ordinary firmware ZIP; read errors, oversized archives and
+    /// non-ZIP files yield <see langword="false"/>.
+    /// <para>仅当文件以 ZIP 本地文件头签名 <c>PK 03 04</c> 开头、且中央目录声明了 <c>AndroidManifest.xml</c>
+    /// 或 <c>resources.arsc</c>（这正是归档成为 Android 包而非普通固件 ZIP 的判据）时返回
+    /// <see langword="true"/>；读取错误、超大归档与非 ZIP 文件返回 <see langword="false"/>。</para>
     /// </returns>
     public bool CanHandle(string filePath)
     {
-        return HeaderProbe.ProbeMagic(filePath, 4, 0, "PK\x03\x04"u8);
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)
+            || !HeaderProbe.ProbeMagic(filePath, 4, 0, "PK\x03\x04"u8))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (new FileInfo(filePath).Length > MaximumProbedArchiveBytes)
+            {
+                return false;
+            }
+
+            using var archive = ZipContainer.OpenRead(filePath,
+                new(MaximumProbedEntries, MaximumProbedArchiveBytes, MaximumProbedArchiveBytes));
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.FullName.Equals("AndroidManifest.xml", StringComparison.OrdinalIgnoreCase)
+                    || entry.FullName.Equals("resources.arsc", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException
+            or UnauthorizedAccessException or ArgumentException or NotSupportedException or OverflowException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Reads the firmware metadata asynchronously.<para>异步读取固件元数据。</para></summary>

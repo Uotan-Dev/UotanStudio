@@ -12,6 +12,12 @@ namespace UotanStudio.Tests.Firmware;
 /// <para>反射守卫用例：当 Firmware 程序集中存在具体格式处理器却未被 <see cref="FirmwareFormatRegistry.RegisterAll"/>
 /// 发布时使测试失败，从而防止新写的处理器未接入检测链路。</para>
 /// </summary>
+/// <remarks>
+/// Handlers registered from outside the assembled projects are test doubles; the phantom check only covers the
+/// assemblies that own the bundled handlers, so a fixture registration cannot fail the guard.
+/// <para>从被组装项目之外注册的处理器属于测试替身；幽灵检查只覆盖拥有内置处理器的程序集，
+/// 因此测试夹具的注册不会让本门禁失败。</para>
+/// </remarks>
 [Collection("Workspace state")]
 public class FirmwareFormatRegistryTests
 {
@@ -24,8 +30,9 @@ public class FirmwareFormatRegistryTests
     {
         FirmwareFormatRegistry.RegisterAll();
 
-        var bundledHandlers = new[]
-            { typeof(FirmwareFormatRegistry).Assembly, typeof(ErofsFormatHandler).Assembly }
+        var bundledAssemblies = new[]
+            { typeof(FirmwareFormatRegistry).Assembly, typeof(ErofsFormatHandler).Assembly };
+        var bundledHandlers = bundledAssemblies
             .SelectMany(assembly => assembly.GetTypes())
             .Where(t => t is { IsClass: true, IsAbstract: false, IsNested: false }
                         && typeof(IReadonlyFormatHandler).IsAssignableFrom(t))
@@ -45,6 +52,7 @@ public class FirmwareFormatRegistryTests
             + string.Join(", ", unregistered.Select(t => t!.FullName)));
 
         var phantom = registeredHandlers
+            .Where(type => bundledAssemblies.Contains(type.Assembly))
             .Except(bundledHandlers)
             .OrderBy(t => t.FullName, StringComparer.Ordinal)
             .ToArray();

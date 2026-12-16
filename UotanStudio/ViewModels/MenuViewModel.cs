@@ -437,14 +437,31 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         if (extractedPaths.Count == 0) return;
 
         var extractedEntries = extractedPaths
-            .Select(images.AddExtractedImage)
+            .Select(path => images.AddExtractedImage(path, SourceFormatOf(path)))
             .OfType<ImageEntryViewModel>()
-            .Where(entry => entry.Format is not "raw")
             .ToList();
         if (form.UnpackFully && extractedEntries.Count > 0)
         {
-            await UnpackWithCreationProgressAsync(images, extractedEntries, true, window);
+            var unpackable = extractedEntries.Where(entry => entry.Format is not "raw").ToList();
+            if (unpackable.Count > 0)
+            {
+                await UnpackWithCreationProgressAsync(images, unpackable, true, window);
+            }
         }
+    }
+
+    /// <summary>
+    /// Returns the format label of an extracted file from its extension, so a vendor payload that content probing
+    /// cannot identify is still registered under the container entry's own format.
+    /// <para>按扩展名返回提取产物的格式标签，使内容探测无法识别的厂商负载仍按容器条目自身的格式登记。</para>
+    /// </summary>
+    /// <param name="path">Extracted file path. <para>提取产物路径。</para></param>
+    /// <returns>The lower-case extension without the dot, or null when there is none.
+    /// <para>不含点号的小写扩展名；没有扩展名时为 null。</para></returns>
+    private static string? SourceFormatOf(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Length > 1 ? extension[1..].ToLowerInvariant() : null;
     }
 
     /// <summary>

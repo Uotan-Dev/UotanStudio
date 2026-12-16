@@ -53,8 +53,9 @@ internal sealed class QsbFormatHandler : IReadonlyFormatHandler
     /// </summary>
     /// <param name="filePath">Manifest to inspect. <para>待检查的清单。</para></param>
     /// <param name="cancellationToken">Cancels the read. <para>取消本次读取。</para></param>
-    /// <returns>Outcome listing program entries and the detected chunk groups.
-    /// <para>结果对象列出 program 条目与检测到的分块组。</para></returns>
+    /// <returns>Outcome listing the merged <c>{prefix}.img</c> names the unpack step produces, plus the detected
+    /// chunk groups and every declared program as a component.
+    /// <para>结果对象列出解包步骤产出的合并 <c>{prefix}.img</c> 名称，并给出检测到的分块组与全部已声明 program 组件。</para></returns>
     public async Task<FirmwareOpResult> ReadMetadataAsync(string filePath, CancellationToken cancellationToken = default)
     {
         try
@@ -69,12 +70,13 @@ internal sealed class QsbFormatHandler : IReadonlyFormatHandler
 
             return FirmwareOpResult.Ok(
                 $"QSB rawprogram: {programs.Count} programs, {groups.Count} chunk groups",
-                entries: [.. programs.Select(p => $"{p.Label} {p.Filename} @ {p.StartSector}+{p.NumPartitionSectors}")],
+                entries: [.. groups.Select(group => group.Prefix + ".img")],
                 metadata: new Dictionary<string, string>
                 {
                     ["ProgramCount"] = programs.Count.ToString(),
                     ["ChunkGroups"] = string.Join(", ", groups.Select(g => $"{g.Prefix}({g.Members.Count})"))
-                });
+                },
+                components: [.. programs.Select(program => FirmwareComponent.Of(DescribeProgram(program), 0))]);
         }
         catch (OperationCanceledException)
         {
@@ -153,4 +155,12 @@ internal sealed class QsbFormatHandler : IReadonlyFormatHandler
         using var stream = File.OpenRead(filePath);
         return QsbRawprogram.Parse(stream);
     }
+
+    /// <summary>Formats one declared program as a component description.
+    /// <para>把单个已声明 program 格式化为组件描述。</para>
+    /// </summary>
+    /// <param name="program">Program to describe. <para>待描述的 program。</para></param>
+    /// <returns>The label, chunk file name and target sector window. <para>标签、分块文件名与目标扇区窗口。</para></returns>
+    private static string DescribeProgram(QsbProgram program) =>
+        $"{program.Label} {program.Filename} @ {program.StartSector}+{program.NumPartitionSectors}";
 }

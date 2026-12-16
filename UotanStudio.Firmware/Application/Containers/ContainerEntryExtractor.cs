@@ -30,6 +30,14 @@ public static class ContainerEntryExtractor
     /// <para>默认提取预算：每次调用最多 64 GiB 解压输出。</para></summary>
     public const long DefaultMaximumOutputBytes = 64L * 1024 * 1024 * 1024;
 
+    /// <summary>Deepest sub-directory the produced-file lookup walks below the output directory.
+    /// <para>产物文件查找在输出目录下允许下探的最深层级。</para></summary>
+    private const int MaximumProducedPathDepth = 4;
+
+    /// <summary>Number of directory entries the produced-file lookup may inspect per call.
+    /// <para>单次调用中产物文件查找最多检查的目录项数量。</para></summary>
+    private const int MaximumProducedFileCandidates = 4096;
+
     /// <summary>Extracts the selected entries from a container (sync wrapper for background threads).
     /// <para>从容器按勾选条目定向提取（同步包装，供后台线程调用）。</para></summary>
     /// <param name="containerPath">Container file path.<para>容器文件路径。</para></param>
@@ -281,9 +289,13 @@ public static class ContainerEntryExtractor
     /// <summary>
     /// Extracts selected entries from a vendor or archive package through the format handler that accepted it:
     /// <see cref="UnpackOptions.SelectedEntries"/> carries the selection, and each written file is reported back
-    /// under the entry name the handler produced.
+    /// with the path it actually occupies in the output directory. A handler may flatten a nested entry name or
+    /// write it into a sub-directory, so every reported entry is resolved on disk; a requested entry that
+    /// produced no file fails the call instead of being silently dropped.
     /// <para>经接受该文件的格式处理器，从厂商包或归档包解出选定条目：勾选内容由
-    /// <see cref="UnpackOptions.SelectedEntries"/> 承载，处理器写出的每个文件按其产出的条目名回报。</para>
+    /// <see cref="UnpackOptions.SelectedEntries"/> 承载，每个写出的文件按其实际落在输出目录中的路径回报。
+    /// 处理器可能把嵌套条目名压平或写入子目录，因此每条上报条目都在磁盘上解析；请求的条目最终没有产出文件时
+    /// 让调用失败，而不是静默丢弃。</para>
     /// </summary>
     /// <param name="containerPath">The vendor or archive package path. <para>厂商包或归档包路径。</para></param>
     /// <param name="selectedNames">Selected entry names as listed by the analyzer. <para>分析器列出的选定条目名。</para></param>
@@ -292,7 +304,10 @@ public static class ContainerEntryExtractor
     /// <param name="progress">0-100 percent progress. <para>0-100 百分比进度。</para></param>
     /// <param name="byteProgress">Cumulative processed bytes and total. <para>累计已处理字节与总量。</para></param>
     /// <param name="maximumOutputBytes">Decompressed output byte budget. <para>解压输出字节上限。</para></param>
-    /// <returns>The extraction result, empty when no handler claims the package. <para>提取结果；没有处理器接受该包时为空。</para></returns>
+    /// <returns>The extraction result, empty when no handler claims the package.
+    /// <para>提取结果；没有处理器接受该包时为空。</para></returns>
+    /// <exception cref="InvalidDataException">The handler reported a failed unpack, or one of the requested
+    /// entries produced no file. <para>处理器报告解包失败，或某个请求的条目没有产出文件。</para></exception>
     private static async Task<ContainerExtractionResult> ExtractVendorAsync(
         string containerPath, IReadOnlyList<string> selectedNames, CancellationToken cancellationToken,
         string outputDirectory, IProgress<double>? progress,
@@ -328,11 +343,21 @@ public static class ContainerEntryExtractor
         var reported = unpacked.Entries.Count > 0 ? unpacked.Entries : [.. names];
         List<string> outputNames = new(reported.Count);
         List<string> outputPaths = new(reported.Count);
+        var resolvedPaths = new HashSet<string>(PathComparer);
+        var producedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var producedBaseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in reported)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var path = Path.Combine(outputDirectory, SanitizeFileName(Path.GetFileName(name.Replace('\\', '/'))));
-            if (!File.Exists(path))
+            var path = ResolveProducedPath(outputDirectory, name);
+            if (path is null)
+            {
+                continue;
+            }
+
+            producedNames.Add(name);
+            producedBaseNames.Add(Path.GetFileName(path));
+            if (!resolvedPaths.Add(path))
             {
                 continue;
             }
@@ -341,7 +366,151 @@ public static class ContainerEntryExtractor
             outputPaths.Add(path);
         }
 
+        var missing = names
+            .Where(name => !IsProduced(name, outputDirectory, producedNames, producedBaseNames))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (missing.Length > 0)
+        {
+            throw new InvalidDataException(
+                $"The container '{Path.GetFileName(containerPath)}' produced no file for the selected entry/entries: {string.Join(", ", missing)}.");
+        }
+
         return new ContainerExtractionResult(outputNames, outputPaths);
+    }
+
+    /// <summary>
+    /// Reports whether one requested entry ended up as a file, accepting either the reported name, the produced
+    /// base name (a handler may flatten a nested name) or the sanitized base name it would land under.
+    /// <para>判断某个请求条目是否落成了文件：接受上报名、产物基础名（处理器可能压平嵌套名）或该条目会落成的
+    /// 规范化基础名。</para>
+    /// </summary>
+    private static bool IsProduced(string requestedName, string outputDirectory, HashSet<string> producedNames,
+        HashSet<string> producedBaseNames)
+    {
+        if (producedNames.Contains(requestedName))
+        {
+            return true;
+        }
+
+        var normalized = requestedName.Replace('\\', '/');
+        var baseName = SanitizeFileName(Path.GetFileName(normalized));
+        return producedBaseNames.Contains(baseName)
+            || File.Exists(Path.Combine(outputDirectory, baseName));
+    }
+
+    /// <summary>Platform-appropriate path equality for the produced-file bookkeeping.
+    /// <para>产物文件记账所用的与平台一致的路径相等比较。</para></summary>
+    private static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
+    /// <summary>
+    /// Locates the file one handler-reported entry produced inside the output directory. The lookup tries the
+    /// sanitized base name in the output directory, then the entry's own normalized relative path, then a bounded
+    /// recursive search by base name; names that are absolute, rooted or leave the directory are never accepted
+    /// for the relative-path step.
+    /// <para>在输出目录中定位处理器上报条目实际产出的文件。查找依次尝试输出目录下的规范化基础名、条目自身的
+    /// 规范化相对路径，以及按基础名的有界递归查找；绝对路径、根路径或会逃出目录的名称不会被相对路径一步接受。</para>
+    /// </summary>
+    /// <param name="outputDirectory">Directory the handler wrote into. <para>处理器写入的目录。</para></param>
+    /// <param name="reportedName">Entry name or path the handler reported. <para>处理器上报的条目名或路径。</para></param>
+    /// <returns>The existing file path, or <see langword="null"/> when nothing on disk matches.
+    /// <para>已存在的文件路径；磁盘上没有匹配项时为 <see langword="null"/>。</para></returns>
+    private static string? ResolveProducedPath(string outputDirectory, string reportedName)
+    {
+        if (string.IsNullOrWhiteSpace(reportedName))
+        {
+            return null;
+        }
+
+        var normalized = reportedName.Replace('\\', '/');
+        var baseName = SanitizeFileName(Path.GetFileName(normalized));
+        var direct = Path.Combine(outputDirectory, baseName);
+        if (File.Exists(direct))
+        {
+            return direct;
+        }
+
+        try
+        {
+            var relative = FileExtraction.ResolvePath(outputDirectory, normalized);
+            if (File.Exists(relative))
+            {
+                return relative;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IOException
+            or UnauthorizedAccessException or NotSupportedException)
+        {
+        }
+
+        return FindProducedByBaseName(outputDirectory, baseName);
+    }
+
+    /// <summary>
+    /// Searches the output directory breadth-first for a produced file with the given base name, bounded by
+    /// depth and inspected-entry count; reparse points are not followed.
+    /// <para>在输出目录内按广度优先查找指定基础名的产物文件，受深度与检查项数上限约束；不跟随重解析点。</para>
+    /// </summary>
+    /// <param name="outputDirectory">Root of the search. <para>查找根目录。</para></param>
+    /// <param name="baseName">File name to match, compared case-insensitively.
+    /// <para>待匹配的文件名，按忽略大小写比较。</para></param>
+    /// <returns>The first matching path, or <see langword="null"/> when the bound is reached.
+    /// <para>第一个匹配路径；触及上限时为 <see langword="null"/>。</para></returns>
+    private static string? FindProducedByBaseName(string outputDirectory, string baseName)
+    {
+        if (!Directory.Exists(outputDirectory))
+        {
+            return null;
+        }
+
+        var pending = new Queue<(string Directory, int Depth)>();
+        pending.Enqueue((outputDirectory, 0));
+        var inspected = 0;
+        while (pending.Count > 0)
+        {
+            var (directory, depth) = pending.Dequeue();
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(directory))
+                {
+                    if (++inspected > MaximumProducedFileCandidates)
+                    {
+                        return null;
+                    }
+
+                    if (string.Equals(Path.GetFileName(file), baseName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return file;
+                    }
+                }
+
+                if (depth >= MaximumProducedPathDepth)
+                {
+                    continue;
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(directory))
+                {
+                    if (++inspected > MaximumProducedFileCandidates)
+                    {
+                        return null;
+                    }
+
+                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                    {
+                        pending.Enqueue((child, depth + 1));
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                or DirectoryNotFoundException)
+            {
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -380,6 +549,7 @@ public static class ContainerEntryExtractor
         var names = new HashSet<string>(selectedNames, StringComparer.OrdinalIgnoreCase);
         var outputNames = new List<string>();
         var outputPaths = new List<string>();
+        var destinationDirectory = Path.Combine(outputDirectory, Path.GetFileName(containerPath));
 
         await using var stream = new FileStream(containerPath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
         using var archive = ZipContainer.OpenRead(stream);
@@ -407,7 +577,7 @@ public static class ContainerEntryExtractor
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var outputPath = BuildOutputPath(Path.Combine(outputDirectory, Path.GetFileName(containerPath)), entry.Name);
+            var outputPath = BuildOutputPath(destinationDirectory, entry.Name);
             var temporary = outputPath + ".extract-" + Guid.NewGuid().ToString("N");
             try
             {
@@ -422,7 +592,7 @@ public static class ContainerEntryExtractor
             }
             finally { File.Delete(temporary); }
             outputNames.Add(entry.FullName);
-            outputPaths.Add(outputPath);
+            outputPaths.Add(ResolveProducedPath(destinationDirectory, entry.FullName) ?? outputPath);
         }
 
         progress?.Report(100);
@@ -531,13 +701,15 @@ public static class ContainerEntryExtractor
     }
 
     /// <summary>
-    /// Builds the output path: <c>&lt;entry&gt;.img</c> produced in place next to the container;
-    /// collisions get a numeric suffix.
-    /// <para>构造输出路径：与容器同目录原地产出 <c>&lt;条目名&gt;.img</c>；重名时追加序号。</para>
+    /// Builds the output path of one entry inside the destination directory: the sanitized name gains an
+    /// <c>.img</c> suffix only when it has no extension, and a name already taken gets a numeric suffix.
+    /// <para>在目标目录内构造单条目输出路径：规范化名称仅在没有扩展名时追加 <c>.img</c>，已被占用的名称追加序号。</para>
     /// </summary>
-    private static string BuildOutputPath(string containerPath, string entryName)
+    /// <param name="directory">Destination directory, created on demand. <para>目标目录，按需创建。</para></param>
+    /// <param name="entryName">Entry name the handler produced. <para>处理器产出的条目名。</para></param>
+    /// <returns>The file path to write. <para>待写入的文件路径。</para></returns>
+    private static string BuildOutputPath(string directory, string entryName)
     {
-        var directory = Path.GetDirectoryName(containerPath) ?? ".";
         var safeEntry = SanitizeFileName(entryName);
         if (!Path.HasExtension(safeEntry))
         {

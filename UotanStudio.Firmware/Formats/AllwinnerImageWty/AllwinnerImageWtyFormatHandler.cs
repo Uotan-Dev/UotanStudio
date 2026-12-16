@@ -40,17 +40,20 @@ internal sealed class AllwinnerImageWtyFormatHandler : IReadonlyFormatHandler
     /// </summary>
     /// <param name="filePath">Container to inspect. <para>待检查的容器。</para></param>
     /// <param name="cancellationToken">Cancels the read. <para>取消本次读取。</para></param>
-    /// <returns>Outcome carrying the version words, USB ids, encryption flag and entry roles.
-    /// <para>结果对象，携带版本字、USB id、加密标志与条目角色。</para></returns>
+    /// <returns>Outcome carrying the version words, USB ids, encryption flag, the exact output name of every
+    /// extractable entry and the same names as components, so a listed row is also the extraction key and the
+    /// produced file name. <para>结果对象携带版本字、USB id、加密标志、每个可提取条目的真实输出名，并以同样的名称
+    /// 上报组件，使列表行、提取选择键与产物名保持一致。</para></returns>
     public async Task<FirmwareOpResult> ReadMetadataAsync(string filePath, CancellationToken cancellationToken = default)
     {
         try
         {
             await using var stream = File.OpenRead(filePath);
             var header = AllwinnerImageWtyFormat.Read(stream, cancellationToken);
+            var extractable = DescribeExtractableEntries(header);
             return FirmwareOpResult.Ok(
                 $"IMAGEWTY {(int)header.Version:X}: {header.Entries.Count} files",
-                entries: [.. header.Entries.Select(DescribeEntry)],
+                entries: [.. extractable.Select(item => item.Name)],
                 metadata: new Dictionary<string, string>
                 {
                     ["Version"] = $"{(int)header.Version:X}",
@@ -65,7 +68,8 @@ internal sealed class AllwinnerImageWtyFormatHandler : IReadonlyFormatHandler
                     ["FileCount"] = header.FileCount.ToString(),
                     ["TableOffset"] = header.TableOffset.ToString(),
                     ["Encrypted"] = header.IsEncrypted ? "true" : "false"
-                });
+                },
+                components: [.. extractable.Select(item => FirmwareComponent.Of(item.Name, item.Length))]);
         }
         catch (OperationCanceledException)
         {
@@ -82,8 +86,10 @@ internal sealed class AllwinnerImageWtyFormatHandler : IReadonlyFormatHandler
     /// <param name="filePath">Container to unpack; never modified.<para>待解包的容器；不会被修改。</para></param>
     /// <param name="outputDirectory">Destination directory, created when absent.
     /// <para>目标目录，不存在时创建。</para></param>
-    /// <param name="options">Entry selection and overwrite policy; selection compares entry names case-insensitively. <see langword="null"/> extracts everything.
-    /// <para>条目选择与覆盖策略；选择按条目名忽略大小写比较。传 <see langword="null"/> 时全部解出。</para></param>
+    /// <param name="options">Entry selection and overwrite policy; selection accepts either the declared entry
+    /// name or the output file name and compares case-insensitively. <see langword="null"/> extracts everything.
+    /// <para>条目选择与覆盖策略；选择同时接受声明的条目名或输出文件名，并按忽略大小写比较。传
+    /// <see langword="null"/> 时全部解出。</para></param>
     /// <param name="cancellationToken">Cancels extraction.<para>取消解包。</para></param>
     /// <returns>Outcome listing the written files with sizes.<para>结果对象列出已写入的文件及其大小。</para></returns>
     /// <exception cref="OperationCanceledException">The token was canceled.
@@ -101,20 +107,12 @@ internal sealed class AllwinnerImageWtyFormatHandler : IReadonlyFormatHandler
             Directory.CreateDirectory(outputDirectory);
             await using var stream = File.OpenRead(filePath);
             var header = AllwinnerImageWtyFormat.Read(stream, cancellationToken);
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (entry, index) in header.Entries.Select((e, i) => (e, i)))
+            foreach (var (entry, name, length) in DescribeExtractableEntries(header))
             {
-                var length = AllwinnerImageWtyFormat.EffectiveLength(entry);
-                if (length == 0 || (selected is not null && !selected.Contains(entry.Name)))
+                cancellationToken.ThrowIfCancellationRequested();
+                if (selected is not null && !selected.Contains(entry.Name) && !selected.Contains(name))
                 {
                     continue;
-                }
-
-                var name = AllwinnerImageWtyFormat.SafeEntryFileName(entry, index);
-                if (!used.Add(name))
-                {
-                    name = $"{index}_{name}";
-                    used.Add(name);
                 }
 
                 var destination = Path.Combine(outputDirectory, name);
@@ -145,7 +143,38 @@ internal sealed class AllwinnerImageWtyFormatHandler : IReadonlyFormatHandler
         }
     }
 
-    private static string DescribeEntry(ImageWtyEntry entry) => entry.Item == AllwinnerImageItem.Unknown
-        ? $"{entry.Name} ({entry.MainType}:{entry.SubType})"
-        : $"{entry.Name} ({entry.MainType}:{entry.SubType}, {entry.Item})";
+    /// <summary>
+    /// Resolves the exact output name of every extractable entry with the same sanitization, duplicate suffix and
+    /// zero-length filter the unpack step applies, so listing and extraction never disagree.
+    /// <para>按解包步骤相同的规范化、重名后缀与零长度过滤，解析每个可提取条目的真实输出名，
+    /// 使列表与提取始终一致。</para>
+    /// </summary>
+    /// <param name="header">Container header whose entries are resolved. <para>待解析条目的容器头。</para></param>
+    /// <returns>The entry with its output name and effective payload length, in table order.
+    /// <para>按表顺序排列的条目、其输出名与有效负载长度。</para></returns>
+    private static List<(ImageWtyEntry Entry, string Name, long Length)> DescribeExtractableEntries(ImageWtyHeader header)
+    {
+        var extractable = new List<(ImageWtyEntry Entry, string Name, long Length)>(header.Entries.Count);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < header.Entries.Count; index++)
+        {
+            var entry = header.Entries[index];
+            var length = AllwinnerImageWtyFormat.EffectiveLength(entry);
+            if (length == 0)
+            {
+                continue;
+            }
+
+            var name = AllwinnerImageWtyFormat.SafeEntryFileName(entry, index);
+            if (!used.Add(name))
+            {
+                name = $"{index}_{name}";
+                used.Add(name);
+            }
+
+            extractable.Add((entry, name, length));
+        }
+
+        return extractable;
+    }
 }
