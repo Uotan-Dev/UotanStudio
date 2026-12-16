@@ -29,11 +29,13 @@ public enum ErofsFeature : uint
     /// 这是共用位可由写入方落盘的一面，且只有携带额外设备槽位的布局才会置位。</para></summary>
     DeviceTable = 1 << 4,
     /// <summary>Incompat 0x00000008; the second compressed-inode head format shares this bit with the device
-    /// table. The writer emits HEAD2 index rows for it when the source inode named a secondary algorithm through
-    /// <c>h_algorithmtype</c>; it pins the HEAD2 algorithm nibble to zero, so a build that declares the bit
-    /// without extra-device slots and without any HEAD2 row cannot honour it.<para>incompat 0x00000008：第二种压缩 inode 头部格式与设备表共用该位。当源 inode 经
-    /// <c>h_algorithmtype</c> 指名了第二算法时，写入方为该面发出 HEAD2 索引行；写入方把 HEAD2 算法半字节固定为零，
-    /// 因此既无额外设备槽又没有任何 HEAD2 行的构建无法兑现该位。</para></summary>
+    /// table. The writer raises it when an inode's plan selects the secondary algorithm and its compressed head
+    /// rows are written as <c>HEAD2</c> with the high nibble of <c>h_algorithmtype</c> naming that algorithm, and
+    /// it also honours the bit while replaying a source that carried HEAD2 rows. A build that declares the bit
+    /// with neither extra-device slots nor any HEAD2 row cannot back it and is rejected.
+    /// <para>incompat 0x00000008：第二种压缩 inode 头部格式与设备表共用该位。当某个 inode 的规划选择次算法、其压缩头行
+    /// 写成 <c>HEAD2</c> 且 <c>h_algorithmtype</c> 高四位指名该算法时，写入方置起该位；重放携带 HEAD2 行的源镜像时同样
+    /// 兑现该位。既无额外设备槽、又没有任何 HEAD2 行却声明该位的构建无法支撑它，会被拒绝。</para></summary>
     CompressionHead2 = 1 << 5,
     /// <summary>Incompat 0x00000010; the final compressed cluster is stored inline with its indexes. Linux 5.17
     /// and later.<para>incompat 0x00000010：最后一个压缩簇与索引同块内联存放。Linux 5.17 及以后。</para></summary>

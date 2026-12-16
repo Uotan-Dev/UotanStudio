@@ -59,7 +59,6 @@ public class ErofsZtailpackingTests
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             CompressionLevel = 1,
             MaxPclusterSize = BlockSize,
-            UseCompactedIndexes = true,
             CompressedTailPacking = true,
             SuperblockChecksum = false,
             Uuid = new byte[16],

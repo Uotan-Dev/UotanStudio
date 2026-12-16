@@ -87,11 +87,11 @@ public sealed class ErofsFortyEightBitRootNidTests
     }
 
     private static byte[] BuildFortyEightBitImage()
-        => BuildImage(options => options.UseExtentIndexes = ErofsTriStateFeature.Enabled);
+        => BuildImage(options => options.Use48BitLayout = true);
 
     private static ulong EmulateMkfsLayout(byte[] image)
     {
-        var rootNid = ErofsSuperblock.FromImage(image).RootNid8b;
+        var rootNid = ErofsSuperblock.FromImage(image).RootNid64;
         Assert.NotEqual(0UL, rootNid);
         BinaryPrimitives.WriteUInt16LittleEndian(
             image.AsSpan(ErofsSuperblock.SuperblockOffset + 14), (ushort)rootNid);

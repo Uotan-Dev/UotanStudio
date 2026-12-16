@@ -23,14 +23,13 @@ public sealed class ErofsMinimalFeatureBitsTests
 
         Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, superblock.FeatureIncompat);
         Assert.Equal(ErofsCompression.Lz4DistanceMax, superblock.AvailableComprAlgs);
-        Assert.Equal(BlockSize, options.MaxPclusterSize);
-        Assert.False(options.UseCompactedIndexes);
+        Assert.Equal(0, options.MaxPclusterSize);
         var configurationOffset = 1024 + 128 + superblock.SbExtSlots * 16;
         Assert.False(BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(configurationOffset)) is 14 or 6);
     }
 
     [Fact]
-    public void Build_NonLz4_DerivesConfigurationBitWithoutPaddingBit()
+    public void Build_NonLz4_DerivesConfigurationAndPaddingBits()
     {
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x5A, 32 * 1024).ToArray());
@@ -43,7 +42,7 @@ public sealed class ErofsMinimalFeatureBitsTests
         });
         var superblock = ErofsSuperblock.FromImage(image);
 
-        Assert.Equal(0u, superblock.FeatureIncompat & ErofsSuperblock.IncompatLz4_0Padding);
+        Assert.NotEqual(0u, superblock.FeatureIncompat & ErofsSuperblock.IncompatLz4_0Padding);
         Assert.NotEqual(0u, superblock.FeatureIncompat & ErofsSuperblock.IncompatCompressCfgs);
         Assert.Equal(1 << (int)ErofsCompressionAlgorithm.Zstd, superblock.AvailableComprAlgs);
     }

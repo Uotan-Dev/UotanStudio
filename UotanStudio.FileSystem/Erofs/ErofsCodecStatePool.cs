@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using UotanStudio.Compress.Processor.KiteDeflate;
 using UotanStudio.Compress.Processor.Lzma;
 using UotanStudio.Compress.Processor.Zstd;
 using ErofsLzmaDecoder = UotanStudio.Compress.Processor.Lzma.LzmaDecoder;
@@ -8,22 +9,36 @@ namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
 /// The reusable encoder state one planning worker keeps for the duration of one payload: the ZSTD compressors
-/// of the level and window pairs the node set uses, and one MicroLZMA encoder together with the buffer it
-/// encodes into. A planner probe asks for the backend its node's algorithm needs, and each backend is created
-/// at most once per payload instead of once per probe. ZSTD receives its full parameter set before each
-/// encode, and the MicroLZMA coder properties are applied whenever the level and frame-capped dictionary
-/// change, so a reused context emits exactly the bytes a freshly constructed one emits. Buffers and encoders
-/// whose retained working set grew past the configured limits are released instead of recycled. The LZ4 block
-/// encoder holds no reusable state of its own, so probes go straight to <c>Lz4BlockCodec</c>.
-/// <para>规划工作者在一份负载期间保留的可复用编码器状态：节点所用（级别，窗口对数）组合对应的 ZSTD 压缩器，以及
-/// 一个 MicroLZMA 编码器与其编码缓冲。规划探测按节点算法取用对应后端，每个后端每份负载最多创建一次，而不是每次探测
-/// 创建一次。ZSTD 在每次编码前都会收到完整参数集，MicroLZMA 编码属性在等级与按帧长封顶的字典变化时应用，因此复用
-/// 上下文输出的字节与新构造的上下文完全一致；保留工作集超过既定上限的缓冲与编码器会被释放而不是回收。LZ4 块编码器
-/// 自身不持有可复用状态，因此探测直接交给 <c>Lz4BlockCodec</c>。</para>
+/// of the level and window pairs the node set uses, the kite DEFLATE encoders of the last few levels, and one
+/// MicroLZMA encoder together with the buffer it encodes into. A planner probe asks for the backend its node's
+/// algorithm needs, and each backend is created at most once per payload instead of once per probe. ZSTD
+/// receives its full parameter set before each encode, and the MicroLZMA coder properties are applied whenever
+/// the level and frame-capped dictionary change, so a reused context emits exactly the bytes a freshly
+/// constructed one emits; a kite encoder resets its call state and match finder per call, which gives the same
+/// guarantee. Buffers and encoders whose retained working set grew past the configured limits are released
+/// instead of recycled. The LZ4 block encoder holds no reusable state of its own, so probes go straight to
+/// <c>Lz4BlockCodec</c>.
+/// <para>规划工作者在一份负载期间保留的可复用编码器状态：节点所用（级别，窗口对数）组合对应的 ZSTD 压缩器、最近若干
+/// 级别的 kite DEFLATE 编码器，以及一个 MicroLZMA 编码器与其编码缓冲。规划探测按节点算法取用对应后端，每个后端每份负载
+/// 最多创建一次，而不是每次探测创建一次。ZSTD 在每次编码前都会收到完整参数集，MicroLZMA 编码属性在等级与按帧长封顶的
+/// 字典变化时应用，因此复用上下文输出的字节与新构造的上下文完全一致；kite 编码器每次调用都会重置调用状态与匹配器，
+/// 同样保证这一点。保留工作集超过既定上限的缓冲与编码器会被释放而不是回收。LZ4 块编码器自身不持有可复用状态，
+/// 因此探测直接交给 <c>Lz4BlockCodec</c>。</para>
 /// </summary>
 internal sealed class ErofsEncoderContext : IDisposable
 {
     private const int RetainedZstdConfigurations = 2;
+
+    /// <summary>Sliding window the DEFLATE kite encoder always runs with; the encoder accepts nothing larger and
+    /// EROFS records the same 32 KiB window, so pooling by level keeps this constant.
+    /// <para>DEFLATE kite 编码器恒定使用的滑动窗口；编码器不接受更大的值，EROFS 记录的也是同一个 32 KiB 窗口，
+    /// 因此池化只需按等级区分。</para></summary>
+    internal const int KiteDictionarySize = 1 << 15;
+
+    /// <summary>Number of distinct kite compression levels kept alive; the planner's probe ladder repeats one level
+    /// for most probes, and a second level appears when the payload switches a node's options.
+    /// <para>保留的 kite 压缩等级数量；规划器的探测阶梯对多数探测重复同一等级，负载切换节点选项时才会需要第二个等级。</para></summary>
+    private const int RetainedKiteLevels = 2;
 
     /// <summary>Capacity above which the MicroLZMA intermediate buffer is released instead of carried into
     /// the next payload, so a worker that encoded one large frame does not pin that allocation.
@@ -39,6 +54,8 @@ internal sealed class ErofsEncoderContext : IDisposable
 
     private readonly Dictionary<(int Level, int WindowLog), ZstdEncoder> _zstd = [];
     private readonly Queue<(int Level, int WindowLog)> _zstdOrder = new();
+    private readonly Dictionary<int, KiteDeflateEncoder> _kite = [];
+    private readonly Queue<int> _kiteOrder = new();
     private ErofsLzmaEncoder? _lzma;
     private int _lzmaLevel = int.MinValue;
     private int _lzmaDictionarySize = int.MinValue;
@@ -78,6 +95,43 @@ internal sealed class ErofsEncoderContext : IDisposable
         }
 
         return compressor;
+    }
+
+    /// <summary>
+    /// Returns the retained <c>kite_deflate</c> encoder for the requested level, keeping the encoders of the last
+    /// few distinct levels so the planner's probe ladder does not allocate a match finder per probe. A kite encoder
+    /// resets its call state at the start of every <see cref="KiteDeflateEncoder.Compress"/> call and advances the
+    /// match-finder position base by the previous call's consumed length plus 32769, so every hash entry retained
+    /// from an earlier call lies farther behind than the window and the chain walk stops before it; a reused instance
+    /// therefore emits exactly the bytes a freshly constructed one emits while preserving the C encoder's base
+    /// accounting. The dictionary is fixed at
+    /// <see cref="KiteDictionarySize"/> and the encoder holds no disposable resource, so an evicted instance is
+    /// simply dropped. <para>返回按请求级别保留的 <c>kite_deflate</c> 编码器，并保留最近若干个不同级别的编码器，
+    /// 使规划器的探测阶梯不必为每次探测分配匹配表。kite 编码器在每次 <see cref="KiteDeflateEncoder.Compress"/> 调用
+    /// 开始时重置调用状态，并把匹配器位置基址推进「上次 consumed 长度 + 32769」，因此更早调用留下的哈希项都落到窗口之外，
+    /// 链式遍历在触及它们之前就中断；复用的实例与新构造的实例输出完全相同的字节，同时保留 C 编码器的基址记账。字典固定为
+    /// <see cref="KiteDictionarySize"/>，且编码器不持有可释放资源，淘汰时直接丢弃引用即可。</para>
+    /// </summary>
+    /// <param name="level">Compression level already clamped to the 1-9 range the encoder accepts.
+    /// <para>已截断到编码器接受区间 1-9 的压缩级别。</para></param>
+    /// <returns>An encoder owned by this context. <para>由本上下文持有的编码器。</para></returns>
+    internal KiteDeflateEncoder RentKite(int level)
+    {
+        if (_kite.TryGetValue(level, out var retained))
+        {
+            return retained;
+        }
+
+        var encoder = new KiteDeflateEncoder(level, KiteDictionarySize);
+
+        _kite[level] = encoder;
+        _kiteOrder.Enqueue(level);
+        if (_kiteOrder.Count > RetainedKiteLevels)
+        {
+            _kite.Remove(_kiteOrder.Dequeue());
+        }
+
+        return encoder;
     }
 
     /// <summary>
@@ -180,6 +234,8 @@ internal sealed class ErofsEncoderContext : IDisposable
 
         _zstd.Clear();
         _zstdOrder.Clear();
+        _kite.Clear();
+        _kiteOrder.Clear();
         _lzma = null;
         _lzmaLevel = int.MinValue;
         _lzmaDictionarySize = int.MinValue;

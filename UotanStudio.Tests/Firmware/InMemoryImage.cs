@@ -24,6 +24,7 @@ internal static class InMemoryImage
     /// <returns>The complete image as one byte array.<para>完整镜像的字节数组。</para></returns>
     public static byte[] Erofs(string directoryPath, ErofsOptions? options = null)
     {
+        options ??= new ErofsOptions();
         using var image = new MemoryStream();
         new ErofsBuilder().Build(directoryPath, image, options);
         return image.ToArray();

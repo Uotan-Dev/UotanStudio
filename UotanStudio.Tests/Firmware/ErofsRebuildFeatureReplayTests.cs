@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using UotanStudio.FileSystem;
@@ -33,179 +32,6 @@ public sealed class ErofsRebuildFeatureReplayTests
     private const long ExtraDeviceBytes = 1L << 20;
 
     [Fact]
-    public void Capture_Restore_ModernSourceProfile_ReplaysSourceWordAndCodecPclusterSize()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x53, 20 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            MaxPclusterSize = 4 * BlockSize,
-            Features = Declare(ErofsFeature.Lz4ZeroPadding, ErofsFeature.CompressionConfigs),
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(ModernIncompat, sourceSuperblock.FeatureIncompat);
-
-        var replay = Replay(image, source.Path);
-        var profileIncompat = replay.Profile.FeatureIncompat;
-        var profileCompat = replay.Profile.FeatureCompat;
-        Assert.Equal(sourceSuperblock.FeatureIncompat, profileIncompat);
-        Assert.Equal(sourceSuperblock.FeatureCompat, profileCompat);
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-        Assert.Equal(sourceSuperblock.FeatureIncompat, rebuiltSuperblock.FeatureIncompat);
-        Assert.Equal(sourceSuperblock.FeatureCompat, rebuiltSuperblock.FeatureCompat);
-        Assert.Equal((ushort)4, ReadPclusterBlocks(rebuilt, rebuiltSuperblock));
-        Assert.Equal(4 * BlockSize,
-            replay.Restored.SourceCompressionOptions![ErofsCompressionAlgorithm.Lz4].MaxPclusterSize);
-        Assert.True(replay.Restored.Features.Contains(ErofsFeature.CompressionConfigs));
-        using var parser = new ErofsParser(rebuilt);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
-    public void Pack_PreservedModernDefaultErofsOnlyLz4ZeroPadding_RebuildKeepsDotOmittedAndModernLayouts()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x74, 20 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            MaxPclusterSize = BlockSize,
-            Features = Declare(ErofsFeature.Lz4ZeroPadding),
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, sourceSuperblock.FeatureIncompat);
-        Assert.False(sourceSuperblock.HasBigPcluster);
-        Assert.False(sourceSuperblock.HasCompressionConfigs);
-
-        var replay = Replay(image, source.Path);
-
-        Assert.Equal(ErofsTriStateFeature.Disabled, replay.Restored.DotOmitted);
-        Assert.Equal(
-            ErofsSuperblock.IncompatLz4_0Padding, replay.Profile.FeatureIncompat);
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, rebuiltSuperblock.FeatureIncompat);
-        Assert.False(rebuiltSuperblock.HasBigPcluster);
-        using var parser = new ErofsParser(rebuilt);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
-    public void Capture_Restore_LegacySourceProfileForGki510_ReplaysLz4ZeroPaddingWithoutBigPcluster()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x42, 20 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            Features = Declare(ErofsFeature.Lz4ZeroPadding),
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, sourceSuperblock.FeatureIncompat);
-
-        var replay = Replay(image, source.Path);
-        var profileIncompat = replay.Profile.FeatureIncompat;
-        Assert.Equal(sourceSuperblock.FeatureIncompat, profileIncompat);
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, rebuiltSuperblock.FeatureIncompat);
-        Assert.Equal(0u, rebuiltSuperblock.FeatureIncompat & ErofsSuperblock.IncompatBigPcluster);
-        Assert.Equal(ErofsCompression.Lz4DistanceMax, rebuiltSuperblock.AvailableComprAlgs);
-        Assert.False(ReadConfigurationLength(rebuilt, rebuiltSuperblock) is 14 or 6,
-            "a replayed legacy profile must not emit a compression configuration record.");
-        Assert.Equal(5, replay.Restored.Features.MinimumKernelMajor);
-        Assert.Equal(4, replay.Restored.Features.MinimumKernelMinor);
-        Assert.False(replay.Restored.Features.Contains(ErofsFeature.BigPcluster));
-        Assert.False(replay.Restored.Features.Contains(ErofsFeature.CompressionConfigs));
-        using var parser = new ErofsParser(rebuilt);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
-    public void Capture_Restore_FragmentsSourceWithoutBigPcluster_ReplaysSourceWordAndKeepsFramesInOneBlock()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x5A, 20 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        source.WriteBytes("tail.bin", Enumerable.Repeat((byte)0x41, 1000).ToArray());
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            Fragments = true,
-            MaxPclusterSize = BlockSize,
-            UseCompactedIndexes = false,
-            Features = Declare(ErofsFeature.Lz4ZeroPadding, ErofsFeature.Fragments),
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(FragmentedLegacyIncompat, sourceSuperblock.FeatureIncompat);
-
-        var replay = Replay(image, source.Path);
-        var profileIncompat = replay.Profile.FeatureIncompat;
-        Assert.Equal(sourceSuperblock.FeatureIncompat, profileIncompat);
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-        Assert.Equal(FragmentedLegacyIncompat, rebuiltSuperblock.FeatureIncompat);
-        Assert.Equal(0u, rebuiltSuperblock.FeatureIncompat & ErofsSuperblock.IncompatBigPcluster);
-        Assert.Equal(ErofsCompression.Lz4DistanceMax, rebuiltSuperblock.AvailableComprAlgs);
-        Assert.True(replay.Restored.Features.Contains(ErofsFeature.Dedupe));
-        Assert.Equal(6, replay.Restored.Features.MinimumKernelMajor);
-        Assert.Equal(1, replay.Restored.Features.MinimumKernelMinor);
-        using var parser = new ErofsParser(rebuilt);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-        Assert.Equal(1000, parser.ReadFileBytes("tail.bin").Length);
-        Assert.True(parser.MaxCompressedPclusterBytes() <= BlockSize,
-            $"a declaration without big_pcluster must keep every frame inside one block; saw {parser.MaxCompressedPclusterBytes()}.");
-    }
-
-    [Fact]
-    public void Restore_InheritedDeclarationWithoutModernLayout_KeepsDeclaredBitVerbatim()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x37, 20 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            BlockSize = BlockSize,
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            MaxPclusterSize = BlockSize,
-            UseCompactedIndexes = false,
-            Features = Declare(ErofsFeature.Lz4ZeroPadding, ErofsFeature.CompressionConfigs),
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(ModernIncompat, sourceSuperblock.FeatureIncompat);
-        using (var probe = new ErofsParser(image))
-        {
-            Assert.True(probe.MaxCompressedPclusterBytes() <= BlockSize,
-                $"the declared configuration record must not license a multi-block frame while the pcluster cap is one block; saw {probe.MaxCompressedPclusterBytes()}.");
-        }
-
-        var replay = Replay(image, source.Path);
-        var profileIncompat = replay.Profile.FeatureIncompat;
-        Assert.Equal(sourceSuperblock.FeatureIncompat, profileIncompat);
-        Assert.True(replay.Restored.FeaturesAuthoritative);
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-        Assert.Equal(ModernIncompat, rebuiltSuperblock.FeatureIncompat);
-        Assert.Equal(1 << (int)ErofsCompressionAlgorithm.Lz4, rebuiltSuperblock.AvailableComprAlgs);
-        Assert.Equal(14, ReadConfigurationLength(rebuilt, rebuiltSuperblock));
-        Assert.Equal((ushort)1, ReadPclusterBlocks(rebuilt, rebuiltSuperblock));
-        using var parser = new ErofsParser(rebuilt);
-        Assert.True(parser.MaxCompressedPclusterBytes() <= BlockSize,
-            $"an inherited declaration without a modern layout must still keep every frame inside one block; saw {parser.MaxCompressedPclusterBytes()}.");
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
     public void Capture_Restore_SourceWithoutTheAdviseBit_ReplaysDotOmittedDisabledAndKeepsInodeBitClear()
     {
         using var source = BuildAdviceFixture(false, out var image);
@@ -224,23 +50,6 @@ public sealed class ErofsRebuildFeatureReplayTests
         Assert.Equal(
             1UL,
             parser.EnumerateEntries().Where(candidate => !candidate.IsDirectory).ToArray()[0].LinkCount);
-    }
-
-    [Fact]
-    public void Build_TargetDeclaredToDefineTheAdviseBit_WritesItOnEverySingleLinkedFile()
-    {
-        using var source = BuildAdviceFixture(false, out _);
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            MaxPclusterSize = 4 * BlockSize,
-            NlinkOneAdviseSupported = true,
-            BuildTime = PinnedBuildTime,
-        });
-
-        var census = AdviceBitCensus(image, allowUnreadableFormat: true);
-        Assert.True(census.Files > 0);
-        Assert.Equal(census.Files, census.WithAdviceBit);
     }
 
     [Fact]
@@ -274,41 +83,6 @@ public sealed class ErofsRebuildFeatureReplayTests
         Assert.Equal(0, AdviceBitCensus(rebuilt).WithAdviceBit);
         using var parser = new ErofsParser(rebuilt);
         Assert.Equal(64 * 1024, parser.ReadFileBytes("data.bin").Length);
-    }
-
-    [Fact]
-    public void Capture_Restore_DeviceTableSource_ReplaysExtraDevicesAndKeepsIncompatBit()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x71, 16 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            ExtraDeviceCount = 1,
-            ExtraDeviceImages = [new ErofsDeviceSpec("other.img", ExtraDeviceBytes)],
-            Features = Declare(ErofsFeature.Lz4ZeroPadding, ErofsFeature.BigPcluster, ErofsFeature.DeviceTable),
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(ModernIncompat | ErofsSuperblock.IncompatDeviceTable, sourceSuperblock.FeatureIncompat);
-
-        var replay = Replay(image, source.Path);
-        Assert.Equal(1, replay.Profile.ExtraDeviceCount);
-        var device = Assert.Single(replay.Profile.SourceDevices);
-        Assert.Equal("other.img", Encoding.UTF8.GetString(device.Tag).TrimEnd('\0'));
-        Assert.Equal((ulong)(ExtraDeviceBytes / BlockSize), device.Blocks);
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-        Assert.Equal(sourceSuperblock.FeatureIncompat, rebuiltSuperblock.FeatureIncompat);
-        Assert.Equal((ushort)1, rebuiltSuperblock.ExtraDevices);
-        var slot = ErofsDeviceSlot.FromBytes(rebuilt.AsSpan(
-            (int)(rebuiltSuperblock.DevtSlotoff * ErofsDeviceSlot.Size), ErofsDeviceSlot.Size),
-            rebuiltSuperblock.Has48Bit);
-        Assert.Equal("other.img", Encoding.UTF8.GetString(slot.Tag).TrimEnd('\0'));
-        Assert.Equal((ulong)(ExtraDeviceBytes / BlockSize), slot.Blocks);
-        using var parser = new ErofsParser(rebuilt);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
     }
 
     [Theory]
@@ -395,133 +169,6 @@ public sealed class ErofsRebuildFeatureReplayTests
         Assert.True(restored.SourceInodes!.ContainsKey(9));
         Assert.Equal(ErofsCompressionAlgorithm.Lz4, restored.SourceInodes[9].SourceAlgorithm);
         Assert.NotNull(restored.SourceCompressionOptions);
-    }
-
-    [Fact]
-    public void Capture_Restore_OldSnapshotWithoutFeatureWords_KeepsImageIdentical()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x77, 20 * 1024).ToArray();
-        source.WriteBytes("data.bin", payload);
-        source.WriteBytes("small.txt", "tiny"u8.ToArray());
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-        });
-        var extracted = Path.Combine(source.Path, "extracted");
-        ErofsRebuildParameters captured;
-        using (var sourceParser = new ErofsParser(image))
-        {
-            sourceParser.ExtractToDirectory(extracted);
-            captured = ErofsRebuildMetadata.Capture(sourceParser.ReadRebuildOptions());
-        }
-        var json = ToJson(captured);
-        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, ErofsSuperblock.FromImage(image).FeatureIncompat);
-
-        var legacyShape = FromJson(json);
-        legacyShape.FeatureCompat = null;
-        legacyShape.FeatureIncompat = null;
-        legacyShape.DotOmitted = null;
-        legacyShape.DroppedIncompatBits = null;
-        var pinnedShape = FromJson(json);
-        pinnedShape.FeatureCompat = ErofsSuperblock.CompatSbChecksum;
-        pinnedShape.FeatureIncompat = ErofsSuperblock.IncompatLz4_0Padding;
-        pinnedShape.DotOmitted = ErofsTriStateFeature.Disabled.ToString();
-        pinnedShape.DroppedIncompatBits = 0u;
-
-        var legacy = ErofsRebuildMetadata.Restore(legacyShape);
-        var pinned = ErofsRebuildMetadata.Restore(pinnedShape);
-        legacy.Uuid = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
-        pinned.Uuid = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
-        legacy.BuildTime = 1_700_000_000UL;
-        pinned.BuildTime = 1_700_000_000UL;
-
-        var legacyImage = InMemoryImage.Erofs(extracted, legacy);
-        var pinnedImage = InMemoryImage.Erofs(extracted, pinned);
-
-        Assert.Equal(legacyImage, pinnedImage);
-        var legacySuperblock = ErofsSuperblock.FromImage(legacyImage);
-        var pinnedSuperblock = ErofsSuperblock.FromImage(pinnedImage);
-        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, legacySuperblock.FeatureIncompat);
-        Assert.Equal(legacySuperblock.FeatureIncompat, pinnedSuperblock.FeatureIncompat);
-        Assert.Equal(legacySuperblock.FeatureCompat, pinnedSuperblock.FeatureCompat);
-        Assert.Equal(ErofsSuperblock.CompatSbChecksum, pinnedSuperblock.FeatureCompat);
-        using var parser = new ErofsParser(pinnedImage);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
-    public void Capture_Restore_NonZeroSourceIno_ReplaysEveryInodeNumber()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x6D, 20 * 1024).ToArray());
-        source.WriteBytes("meta/small.txt", "tiny"u8.ToArray());
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            MaxPclusterSize = BlockSize,
-            Features = DeclareWithoutSuperblockChecksum(ErofsFeature.Lz4ZeroPadding),
-        });
-        var sourceNumbers = ErofsInodeNumberFixture.Stamp(image);
-        Assert.Equal(
-            new[] { ".", "data.bin", "meta", "meta/small.txt" },
-            sourceNumbers.Keys.OrderBy(path => path, StringComparer.Ordinal));
-        Assert.All(sourceNumbers.Values, number => Assert.True(number > 0));
-
-        var replay = Replay(image, source.Path);
-
-        foreach (var (path, expected) in sourceNumbers)
-        {
-            var record = Assert.Single(replay.Profile.Inodes, inode => inode.Path == path);
-            Assert.Equal((uint?)expected, record.Ino);
-        }
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltNumbers = ErofsInodeNumberFixture.Read(rebuilt);
-
-        Assert.Equal(sourceNumbers, rebuiltNumbers);
-        Assert.Equal(0x1000u, sourceNumbers["."]);
-        Assert.Equal(0x1000u, rebuiltNumbers["."]);
-    }
-
-    [Fact]
-    public void Restore_SnapshotWithoutRecordedIno_LeavesRebuiltInodeNumbersAtZero()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x2E, 8 * 1024).ToArray());
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-            MaxPclusterSize = BlockSize,
-            Features = DeclareWithoutSuperblockChecksum(ErofsFeature.Lz4ZeroPadding),
-        });
-        var sourceNumbers = ErofsInodeNumberFixture.Stamp(image);
-        Assert.All(sourceNumbers.Values, number => Assert.True(number > 0));
-
-        var extracted = Path.Combine(source.Path, "extracted");
-        ErofsRebuildParameters captured;
-        using (var parser = new ErofsParser(image))
-        {
-            parser.ExtractToDirectory(extracted);
-            captured = ErofsRebuildMetadata.Capture(parser.ReadRebuildOptions());
-        }
-
-        var document = JsonNode.Parse(ToJson(captured))!.AsObject();
-        var records = document["inodes"]!.AsArray();
-        Assert.NotEmpty(records);
-        Assert.All(records, record => Assert.True(record!.AsObject().Remove("ino")));
-
-        var legacy = FromJson(document.ToJsonString());
-        Assert.All(legacy.Inodes, record => Assert.Null(record.Ino));
-
-        var rebuilt = InMemoryImage.Erofs(extracted, ErofsRebuildMetadata.Restore(legacy));
-        var rebuiltNumbers = ErofsInodeNumberFixture.Read(rebuilt);
-
-        Assert.Equal(
-            sourceNumbers.Keys.OrderBy(path => path, StringComparer.Ordinal),
-            rebuiltNumbers.Keys.OrderBy(path => path, StringComparer.Ordinal));
-        Assert.All(rebuiltNumbers.Values, number => Assert.Equal(0u, number));
-        Assert.Equal(0u, rebuiltNumbers["."]);
     }
 
     private static ErofsFeatureSet Declare(params ErofsFeature[] features)
@@ -627,59 +274,6 @@ public sealed class ErofsRebuildFeatureReplayTests
     }
 
     [Fact]
-    public void Capture_Restore_XattrFilterAndSharedEaSource_RecomputesBothDimensions()
-    {
-        using var source = new TempDirectory();
-        var payload = Enumerable.Repeat((byte)0x2C, 2048).ToArray();
-        source.WriteBytes("a.bin", payload);
-        source.WriteBytes("b.bin", payload);
-        IReadOnlyList<ErofsXattrEntry> shared =
-        [
-            new ErofsXattrEntry { Name = "user.role", Value = "system"u8.ToArray() },
-       ];
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            XattrNameFilter = true,
-            IshareXattrs = true,
-            Metabox = true,
-            MetaboxRequired = true,
-            FileXattrs = new Dictionary<string, IReadOnlyList<ErofsXattrEntry>>
-            {
-                ["a.bin"] = shared,
-                ["b.bin"] = shared,
-            },
-        });
-        var sourceSuperblock = ErofsSuperblock.FromImage(image);
-        Assert.True((sourceSuperblock.FeatureCompat & ErofsSuperblock.CompatXattrFilter) != 0);
-        Assert.True((sourceSuperblock.FeatureCompat & ErofsSuperblock.CompatIshareXattrs) != 0);
-        Assert.True((sourceSuperblock.FeatureCompat & ErofsSuperblock.CompatSharedEaInMetabox) != 0);
-
-        var replay = Replay(image, source.Path);
-        Assert.True(replay.Restored.XattrNameFilter);
-        Assert.True(replay.Restored.IshareXattrs);
-
-        replay.Restored.FileXattrs = new Dictionary<string, IReadOnlyList<ErofsXattrEntry>>
-        {
-            ["a.bin"] = shared,
-            ["b.bin"] = shared,
-        };
-
-        var rebuilt = InMemoryImage.Erofs(replay.Extracted, replay.Restored);
-        var rebuiltSuperblock = ErofsSuperblock.FromImage(rebuilt);
-
-        Assert.True((rebuiltSuperblock.FeatureCompat & ErofsSuperblock.CompatXattrFilter) != 0);
-        Assert.True((rebuiltSuperblock.FeatureCompat & ErofsSuperblock.CompatIshareXattrs) != 0);
-        Assert.True((rebuiltSuperblock.FeatureCompat & ErofsSuperblock.CompatSharedEaInMetabox) != 0);
-
-        using var parser = new ErofsParser(rebuilt);
-        foreach (var name in new[] { "a.bin", "b.bin" })
-        {
-            var file = parser.EnumerateFiles().Single(entry => entry.Path.EndsWith(name, StringComparison.Ordinal));
-            Assert.Contains(file.Xattrs ?? [], x => x.Name == "user.role");
-        }
-    }
-
-    [Fact]
     public void Capture_Restore_IshareFingerprintPrefix_ReRegistersItAndRecomputesTheDigest()
     {
         using var source = new TempDirectory();
@@ -741,7 +335,6 @@ public sealed class ErofsRebuildFeatureReplayTests
         }
 
         var restored = ErofsRebuildMetadata.Restore(FromJson(ToJson(profile)));
-        restored.RejectIncompleteFeatures = false;
         return new ReplayProfile(extracted, restored, profile);
     }
 

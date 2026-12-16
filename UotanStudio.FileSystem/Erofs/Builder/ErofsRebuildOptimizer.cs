@@ -44,11 +44,16 @@ internal static class ErofsRebuildOptimizer
         ArgumentNullException.ThrowIfNull(captured);
         options.CancellationToken = token;
         options.OptimizeCompression = true;
+        // The search ranks candidate encoder levels sampled from the source image and keeps the smallest complete
+        // build, so it runs on whichever engine the caller selected: the estimates describe codec behaviour, not the
+        // layout, and the winning candidate is published by the same engine that produced it.
+        // 该搜索对取自源镜像的候选编码器等级排序并保留最小的完整构建，因此在调用方选定的引擎上运行：估算描述的是
+        // 编解码器行为而非布局，胜出候选由产出它的同一引擎发布。
         var targetSize = captured.SourceFilesystemBytes ?? 0;
         var estimates = Rebuild(options, captured);
         if (estimates.Count == 0 || targetSize <= 0)
         {
-            new ErofsBuilder().Build(directory, output, options, progress);
+            Publish(directory, output, options, progress);
             return [];
         }
 
@@ -87,7 +92,7 @@ internal static class ErofsRebuildOptimizer
             if (!tried.Add(encoderProfile)) continue;
             candidate.SetLength(0);
             candidate.Position = 0;
-            new ErofsBuilder().Build(directory, candidate, options, progress);
+            Publish(directory, candidate, options, progress);
             token.ThrowIfCancellationRequested();
             attempts.Add($"{encoderProfile} = {candidate.Length.ToString(CultureInfo.InvariantCulture)}");
             if (candidate.Length < bestSize)
@@ -147,6 +152,37 @@ internal static class ErofsRebuildOptimizer
         return estimates;
     }
 
+    /// <summary>
+    /// Publishes one build into a stream. The planner publishes to a path only, so the build is staged in a scratch
+    /// file and copied into the stream. Keeping that staging here is what makes the search publish exactly what a
+    /// single build with the same options would publish.
+    /// <para>把一次构建发布进流。规划器只按路径发布，因此构建先暂存到临时文件再拷入流。在此保留该暂存，
+    /// 才能使搜索发布的正是同组选项下单次构建会发布的内容。</para>
+    /// </summary>
+    /// <param name="directory">Source tree root. <para>源目录树根。</para></param>
+    /// <param name="output">Stream receiving the image, written from its current position.
+    /// <para>接收镜像的流，从其当前位置写入。</para></param>
+    /// <param name="options">Options selecting the engine and describing the layout.
+    /// <para>选择引擎并描述布局的选项。</para></param>
+    /// <param name="progress">Optional payload reporter; may be <see langword="null"/>.
+    /// <para>可选的负载回调；可为 <see langword="null"/>。</para></param>
+    private static void Publish(string directory, Stream output, ErofsOptions options,
+        IProgress<(long Processed, long Total)>? progress)
+    {
+        var staged = TempFileHelper.CreateScratchPath("uotan-erofs-candidate", "");
+        try
+        {
+            new ErofsBuilder().Build(directory, staged, options, progress);
+            using var image = new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
+                FileOptions.SequentialScan);
+            image.CopyTo(output);
+            output.Flush();
+        }
+        finally
+        {
+            try { File.Delete(staged); } catch (IOException) { }
+        }
+    }
     private static FileStream TemporaryImage() => new(
         TempFileHelper.CreateScratchPath("uotan-erofs-candidate", ""),
         FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.DeleteOnClose);

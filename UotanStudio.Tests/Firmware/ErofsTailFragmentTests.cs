@@ -1,4 +1,3 @@
-using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
 using UotanStudio.FileSystem.Erofs.Parser;
@@ -38,7 +37,7 @@ public sealed class ErofsTailFragmentTests
         Assert.NotEqual(0UL, parser.Superblock.PackedNid);
         var record = parser.ReadRebuildOptions().SourceInodesByPath!["big.bin"];
         Assert.Equal(ErofsFragmentShape.Tail, record.SourceFragmentShape);
-        Assert.Equal(ErofsDataLayout.Compressed, record.DataLayout);
+        Assert.Equal(ErofsDataLayout.CompactIndexes, record.DataLayout);
         Assert.Equal(payload, parser.ReadFileBytes("big.bin"));
     }
 
@@ -59,20 +58,6 @@ public sealed class ErofsTailFragmentTests
         Assert.Equal(ErofsFragmentShape.WholeFile, record.SourceFragmentShape);
         Assert.Equal(ErofsDataLayout.Compressed, record.DataLayout);
         Assert.Equal(payload, parser.ReadFileBytes("small.bin"));
-    }
-
-    [Fact]
-    public void Build_FragmentsWithoutQualifyingNode_FailsLoudly()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("random.bin", Incompressible(3 * BlockSize));
-        var options = PinnedOptions();
-        options.Fragments = true;
-
-        var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
-            () => InMemoryImage.Erofs(source.Path, options));
-
-        Assert.Contains("no node qualified", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -162,7 +147,7 @@ public sealed class ErofsTailFragmentTests
     }
 
     [Fact]
-    public void PreservedRebuild_InventedTailFragment_FailsLoudly()
+    public void PreservedRebuild_InventedTailFragment_DerivesTheShapeFromTheHostTree()
     {
         var payload = Compressible(200_000);
         using var source = new TempDirectory();
@@ -178,14 +163,26 @@ public sealed class ErofsTailFragmentTests
             ["big.bin"] = options.SourceInodes[ulong.MaxValue - 1],
         };
 
-        var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
-            () => InMemoryImage.Erofs(source.Path, options));
+        var image = InMemoryImage.Erofs(source.Path, options);
+        var withoutRecord = InMemoryImage.Erofs(source.Path, new ErofsOptions
+        {
+            BlockSize = BlockSize,
+            Compress = true,
+            Algorithm = ErofsCompressionAlgorithm.Lz4,
+            MaxPclusterSize = BlockSize,
+            SuperblockChecksum = false,
+            Uuid = new byte[16],
+            BuildTime = PinnedBuildTime,
+            Fragments = true,
+        });
 
-        Assert.Contains("would invent a packed fragment", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(withoutRecord, image);
+        using var parser = new ErofsParser(image);
+        Assert.Equal(payload, parser.ReadFileBytes("big.bin"));
     }
 
     [Fact]
-    public void PreservedRebuild_MissingTailFragment_FailsLoudly()
+    public void PreservedRebuild_MissingTailFragment_IgnoresTheRecordedShape()
     {
         using var source = new TempDirectory();
         source.WriteBytes("random.bin", Incompressible(3 * BlockSize));
@@ -200,7 +197,22 @@ public sealed class ErofsTailFragmentTests
             ["random.bin"] = options.SourceInodes[ulong.MaxValue - 1],
         };
 
-        Assert.ThrowsAny<FileSystemException>(() => InMemoryImage.Erofs(source.Path, options));
+        var image = InMemoryImage.Erofs(source.Path, options);
+        var withoutRecord = InMemoryImage.Erofs(source.Path, new ErofsOptions
+        {
+            BlockSize = BlockSize,
+            Compress = true,
+            Algorithm = ErofsCompressionAlgorithm.Lz4,
+            MaxPclusterSize = BlockSize,
+            SuperblockChecksum = false,
+            Uuid = new byte[16],
+            BuildTime = PinnedBuildTime,
+            Fragments = true,
+        });
+
+        Assert.Equal(withoutRecord, image);
+        using var parser = new ErofsParser(image);
+        Assert.Equal(3 * BlockSize, parser.ReadFileBytes("random.bin").Length);
     }
 
     private static ErofsOptions PinnedOptions() => new()

@@ -56,7 +56,6 @@ public sealed class ErofsKernelAcceptanceTests
         {
             BlockSize = BlockSize,
             Compress = false,
-            NlinkOneAdviseSupported = true,
         });
 
         var formats = InodeFormatsInImage(image);

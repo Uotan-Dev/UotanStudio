@@ -173,7 +173,7 @@ internal sealed class ErofsSuperblock
 
     public long MetadataByteOffset => MetaBlkAddr * BlockSize;
 
-    public ulong BlockCount64 => Has48Bit
+    public ulong BlockCount64 => Has48Bit && RootNid8b != 0
         ? ((ulong)BlocksHi << 32) | Blocks
         : Blocks;
 

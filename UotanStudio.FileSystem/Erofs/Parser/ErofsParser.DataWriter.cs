@@ -1706,13 +1706,9 @@ public sealed partial class ErofsParser
         try
         {
             var inputMargin = 0;
-            if (algorithm == ErofsAlgorithm.Lz4
-                && (_superblock.FeatureIncompat & ErofsSuperblock.IncompatLz4_0Padding) != 0)
+            while (inputMargin < compressedLength && compressed[inputMargin] == 0)
             {
-                while (inputMargin < compressedLength && compressed[inputMargin] == 0)
-                {
-                    inputMargin++;
-                }
+                inputMargin++;
             }
             if (inputMargin == compressedLength)
             {

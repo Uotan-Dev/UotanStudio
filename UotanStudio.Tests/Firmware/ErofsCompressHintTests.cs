@@ -141,8 +141,8 @@ public sealed class ErofsCompressHintTests
 
         Assert.Equal(8192, options.MaxPclusterSize);
         var warning = Assert.Single(options.BuildWarnings);
-        Assert.Contains("8192", warning, StringComparison.Ordinal);
-        Assert.Contains("raised", warning, StringComparison.Ordinal);
+        Assert.Contains("2 blocks", warning, StringComparison.Ordinal);
+        Assert.Contains("maximum pcluster size", warning, StringComparison.Ordinal);
         using var parser = new ErofsParser(image);
         Assert.Equal(8 * BlockSize, parser.ReadFileBytes("data.bin").Length);
     }
@@ -158,8 +158,7 @@ public sealed class ErofsCompressHintTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("compression configuration 5", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("configures 1 codec", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

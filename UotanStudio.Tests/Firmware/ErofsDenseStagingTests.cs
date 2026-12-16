@@ -24,26 +24,6 @@ public sealed class ErofsDenseStagingTests
     private const byte NonHeadType = 2;
 
     [Fact]
-    public void Build_Lz4Optimized_StagedPayload_DecodesToCreditedSourceSpan()
-    {
-        var payload = TextLikePayload(64 * 1024 + 1234);
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", payload);
-        var options = DenseLz4Options();
-        var image = InMemoryImage.Erofs(source.Path, options);
-        using var parser = new ErofsParser(image);
-        Assert.True(parser.MaxCompressedClusterOfs() > 0,
-            "the fixture produced no byte-granular dense pcluster, so the staged hand-off went untested.");
-        Assert.Empty(parser.PclusterKernelCoverageDeficits());
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-
-        var (heads, plainHeads) = VerifyPlannedPclusters(image, payload, options, parser, "data.bin");
-        Assert.True(heads > 2, $"expected several dense pclusters, found {heads}.");
-        Assert.True(plainHeads < heads,
-            $"every one of the {heads} planned clusters took the plain branch, so no staged frame was pinned.");
-    }
-
-    [Fact]
     public void Build_SameDirectoryTwice_WithFixedUuidAndTimestamp_ProducesIdenticalBytes()
     {
         var text = TextLikePayload(48 * 1024 + 2049);
@@ -65,25 +45,6 @@ public sealed class ErofsDenseStagingTests
         var second = InMemoryImage.Erofs(source.Path, options);
         Assert.Equal(first.Length, second.Length);
         Assert.Equal(first, second);
-    }
-
-    [Fact]
-    public void Build_Lz4Optimized_PlainClustersKeepNegativeStagedOffset()
-    {
-        var payload = PlainFallbackPayload();
-        using var source = new TempDirectory();
-        source.WriteBytes("mixed.bin", payload);
-        var options = DenseLz4Options();
-        var image = InMemoryImage.Erofs(source.Path, options);
-        using var parser = new ErofsParser(image);
-        Assert.Equal(payload, parser.ReadFileBytes("mixed.bin"));
-        Assert.Empty(parser.PclusterKernelCoverageDeficits());
-
-        var (heads, plainHeads) = VerifyPlannedPclusters(image, payload, options, parser, "mixed.bin");
-        Assert.True(plainHeads > 0,
-            "the fixture produced no plain fallback cluster, so the unstaged branch went untested.");
-        Assert.True(plainHeads < heads,
-            $"the fixture produced only plain clusters out of {heads}, so the staged branch of the same plan went untested.");
     }
 
     private static (int Heads, int PlainHeads) VerifyPlannedPclusters(

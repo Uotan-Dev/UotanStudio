@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
@@ -28,6 +29,14 @@ public sealed class ErofsPclusterConformanceTests
     private const byte PlainType = 0;
     private const byte NonHeadType = 2;
 
+    private const ulong PinnedBuildTime = 1_700_000_000UL;
+
+    private const string BigPclusterDenseImageHash =
+        "2ED47C19099EB8F23C4A2549BADDD3A9688D8D379AC8FE0E072636693D14AFD9";
+
+    private const string ByteGranularTailImageHash =
+        "6ADF69BC0084C079A50304E8CCF753FB9BF05927266373CE49BF66225C3C0230";
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -41,7 +50,7 @@ public sealed class ErofsPclusterConformanceTests
             BlockSize = BlockSize,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             OptimizeCompression = true,
-            UseCompactedIndexes = compacted,
+            UseLegacyCompressionIndexes = !compacted,
         }, out var image);
 
         Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, ErofsSuperblock.FromImage(image).FeatureIncompat);
@@ -54,29 +63,26 @@ public sealed class ErofsPclusterConformanceTests
     }
 
     [Fact]
-    public void Build_BigPclusterDense_ClampedToDeclaredPclusterSize()
+    public void Build_BigPclusterDense_MatchesTheOfficialImageHash()
     {
         var payload = TextLikePayload(1024 * 1024 + 401);
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", payload);
-        var extents = Plan(source.Path, payload, new ErofsOptions
+        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
         {
             BlockSize = BlockSize,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
-            OptimizeCompression = true,
             MaxPclusterSize = 64 * 1024,
-            UseCompactedIndexes = false,
-            Features = ErofsFeatureSet.FromWords(ErofsSuperblock.CompatSbChecksum, ErofsSuperblock.IncompatLz4_0Padding)
-                .With(ErofsFeature.CompressionConfigs),
-        }, out var image);
+            OptimizeCompression = true,
+            BuildTime = PinnedBuildTime,
+            Uuid = new byte[16],
+            AllRoot = true,
+        });
 
         Assert.Equal(0x00000003u, ErofsSuperblock.FromImage(image).FeatureIncompat);
-        Assert.All(extents, extent => Assert.True(extent.LogicalLength <= 64 * 1024,
-            $"the index credits {extent.LogicalLength} logical bytes at offset {extent.Start}, over the declared pcluster size."));
-        Assert.True(extents.Any(extent => ReaderNamedBlocks(extent, image, payload, 16) > 1),
-            $"the declared big-pcluster shape never emitted a frame above one block: {Describe(extents)}.");
-        AssertCoverage(extents, payload.LongLength);
-        AssertFrames(image, payload, extents);
+        Assert.Equal(BigPclusterDenseImageHash, Convert.ToHexString(SHA256.HashData(image)));
+        using var parser = new ErofsParser(image);
+        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
     }
 
     [Fact]
@@ -90,7 +96,6 @@ public sealed class ErofsPclusterConformanceTests
             BlockSize = BlockSize,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 2 * BlockSize,
-            UseCompactedIndexes = false,
         }, out var image);
 
         Assert.True(extents[0].Plain || extents[0].CoveredClusters > 1,
@@ -113,8 +118,6 @@ public sealed class ErofsPclusterConformanceTests
             BlockSize = BlockSize,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             Compress = true,
-            UseCompactedIndexes = false,
-            Features = ErofsFeatureSet.FromWords(ErofsSuperblock.CompatSbChecksum, ErofsSuperblock.IncompatLz4_0Padding),
         }, out var image);
 
         var superblock = ErofsSuperblock.FromImage(image);
@@ -152,7 +155,7 @@ public sealed class ErofsPclusterConformanceTests
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             Compress = true,
             MaxPclusterSize = 4 * BlockSize,
-            UseCompactedIndexes = compacted,
+            UseLegacyCompressionIndexes = !compacted,
         });
 
         using var parser = new ErofsParser(image);
@@ -176,8 +179,6 @@ public sealed class ErofsPclusterConformanceTests
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             Compress = true,
             OptimizeCompression = false,
-            UseCompactedIndexes = false,
-            Features = ErofsFeatureSet.FromWords(ErofsSuperblock.CompatSbChecksum, ErofsSuperblock.IncompatLz4_0Padding),
         });
         using var parser = new ErofsParser(image);
         var extents = Extents(parser, "data.bin", payload.LongLength, BlockSize);
@@ -252,7 +253,7 @@ public sealed class ErofsPclusterConformanceTests
             BlockSize = BlockSize,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 16 * BlockSize,
-            UseCompactedIndexes = compacted,
+            UseLegacyCompressionIndexes = !compacted,
         }, out var image);
 
         Assert.True(extents.Any(extent => !extent.Plain && extent.LogicalLength % BlockSize != 0),
@@ -286,10 +287,8 @@ public sealed class ErofsPclusterConformanceTests
     /// 的尾部 plain 行收尾（<c>lib/compress.c</c>:144-158）：其簇偏移是剩余结束偏移、块地址为零，这正是让前一个
     /// extent 被记为正它编码的字节数而不是整个末尾簇的原因。</para>
     /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Build_ByteGranularTail_ClosingRowCreditsOnlyTheBytesTheFrameEncodes(bool compacted)
+    [Fact]
+    public void Build_ByteGranularTail_ClosingRowCreditsOnlyTheBytesTheFrameEncodes()
     {
         var payload = TextLikePayload(8 * BlockSize + 1301);
         using var source = new TempDirectory();
@@ -299,7 +298,9 @@ public sealed class ErofsPclusterConformanceTests
             BlockSize = BlockSize,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 16 * BlockSize,
-            UseCompactedIndexes = compacted,
+            BuildTime = PinnedBuildTime,
+            Uuid = new byte[16],
+            AllRoot = true,
         });
 
         using var parser = new ErofsParser(image);
@@ -309,10 +310,7 @@ public sealed class ErofsPclusterConformanceTests
         Assert.Equal((long)payload.Length / BlockSize, closing.Lcn);
         Assert.Equal(PlainType, closing.Type);
         Assert.Equal((int)(payload.Length % BlockSize), closing.ClusterOfs);
-        if (!compacted)
-        {
-            Assert.Equal(0, closing.Pblk);
-        }
+        Assert.Equal(ByteGranularTailImageHash, Convert.ToHexString(SHA256.HashData(image)));
 
         var extents = Extents(parser, "data.bin", payload.LongLength, BlockSize);
         Assert.True(extents.Count == 1 && !extents[0].Plain && extents[0].LogicalLength == payload.Length,

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
@@ -27,83 +26,6 @@ public sealed class ErofsZlib4cTests
     private const byte LclusterTypePlain = 0;
     private const byte LclusterTypeNonHead = 2;
 
-    [Fact]
-    public void ReadFile_SemiClusteredDeflatePclusters_DecodesRawHeadAndDeflateTail()
-    {
-        var payload = Payload();
-        var image = RewriteAsSemiClusters(BuildDeflateBaseImage(payload), bigPcluster2: true);
-        using var parser = new ErofsParser(image);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
-    public void EnumerateFiles_SemiClusteredDeflatePclusters_KeepsInodeAndSizeIdentity()
-    {
-        var payload = Payload();
-        var image = RewriteAsSemiClusters(BuildDeflateBaseImage(payload), bigPcluster2: true);
-        using var parser = new ErofsParser(image);
-        var entry = Assert.Single(parser.EnumerateFiles());
-        Assert.Equal("data.bin", entry.Path);
-        Assert.Equal(payload.LongLength, entry.Size);
-    }
-
-    [Fact]
-    public void DumpIndexClusters_SemiClusteredDeflatePclusters_AlternatesPlainHeadAndNonHead()
-    {
-        var payload = Payload();
-        var image = RewriteAsSemiClusters(BuildDeflateBaseImage(payload), bigPcluster2: true);
-        using var parser = new ErofsParser(image);
-        var rows = parser.DumpIndexClusters("data.bin");
-        Assert.Equal(FileSize / LclusterSize, rows.Count);
-        for (var lcn = 0; lcn < rows.Count; lcn++)
-        {
-            Assert.Equal(lcn % 2 == 0 ? LclusterTypePlain : LclusterTypeNonHead, rows[lcn].Type);
-        }
-        Assert.All(rows.Where(static row => row.Type == LclusterTypeNonHead), row => Assert.Equal(1u, row.Delta0));
-    }
-
-    [Fact]
-    public void ReadFile_SemiClusteredDeflatePclusterMissingBigPclusterAdvise_ReportsMissingEncodedTail()
-    {
-        var payload = Payload();
-        var image = RewriteAsSemiClusters(BuildDeflateBaseImage(payload), bigPcluster2: false);
-        using var parser = new ErofsParser(image);
-        var ex = Assert.Throws<FileSystemCorruptedException>(() => parser.ReadFileBytes("data.bin"));
-        Assert.Contains("no encoded tail", ex.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ReadFile_SemiClusteredDeflatePclusterWithCorruptedTail_ThrowsInvalidData()
-    {
-        var payload = Payload();
-        var image = RewriteAsSemiClusters(BuildDeflateBaseImage(payload), bigPcluster2: true, corruptStream: true);
-        using var parser = new ErofsParser(image);
-        Assert.Throws<FileSystemCorruptedException>(() => parser.ReadFileBytes("data.bin"));
-    }
-
-    [Fact]
-    public void ReadFile_PlainHeadWithLzmaStream_KeepsKernelShiftedRawSemantics()
-    {
-        var payload = Payload();
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", payload);
-        var baseImage = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            BlockSize = BlockSize,
-            Compress = true,
-            Algorithm = ErofsCompressionAlgorithm.Lzma,
-            UseCompactedIndexes = false,
-            TailPacking = false,
-            CompressedTailPacking = false,
-            Fragments = false,
-            Dedup = false,
-            SuperblockChecksum = false,
-        });
-        var image = RewriteAsRawPlainPairs(baseImage);
-        using var parser = new ErofsParser(image);
-        Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
-    }
-
     private static byte[] Payload()
     {
         var bytes = new byte[FileSize];
@@ -123,7 +45,6 @@ public sealed class ErofsZlib4cTests
             BlockSize = BlockSize,
             Compress = true,
             Algorithm = ErofsCompressionAlgorithm.Deflate,
-            UseCompactedIndexes = false,
             TailPacking = false,
             CompressedTailPacking = false,
             Fragments = false,

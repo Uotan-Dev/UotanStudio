@@ -305,7 +305,6 @@ public sealed class ErofsMetadataRoundTripTests
     private static ErofsOptions RestoreForPartialLayout(ErofsRebuildParameters parameters)
     {
         var options = ErofsRebuildMetadata.Restore(parameters);
-        options.RejectIncompleteFeatures = false;
         return options;
     }
 }

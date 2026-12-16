@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Numerics;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.KiteDeflate;
 using UotanStudio.Compress.Processor.Lz4;
 using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Diagnostics;
@@ -29,6 +30,84 @@ public enum ErofsCompressionAlgorithm
 
     /// <summary>Zstandard frame format. <para>Zstandard 帧格式。</para></summary>
     Zstd = 3,
+}
+
+/// <summary>Selects the DEFLATE encoder this build asks for. Every encoder emits a raw DEFLATE stream (RFC 1951),
+/// which is the only form an EROFS image stores, so the choice changes the emitted bytes' density and speed
+/// but never the on-disk algorithm id. <c>Kite</c> is the in-house <c>kite_deflate</c> encoder, <c>Zlib</c> is the
+/// in-box zlib engine, and <c>LibDeflate</c> names an alternative DEFLATE encoder; this build accepts it for
+/// caller compatibility and still routes it through the in-box zlib engine because no libdeflate binding exists
+/// in this stack.
+/// <para>选择本次构建使用的 DEFLATE 编码器。所有编码器都输出 EROFS 镜像唯一存放的原始 DEFLATE 流（RFC 1951），
+/// 因此该选择只改变输出字节的密度与速度，不改变磁盘算法 id。<c>Kite</c> 即内置的 <c>kite_deflate</c> 编码器，
+/// <c>Zlib</c> 为内置 zlib 引擎，<c>LibDeflate</c> 是另一种 DEFLATE 编码器名称；本次构建为兼容调用方而接受它，
+/// 但由于本技术栈没有 libdeflate 绑定，仍让它走内置 zlib 引擎。</para></summary>
+public enum ErofsDeflateEncoder
+{
+    /// <summary>The in-box zlib engine.<para>内置 zlib 引擎。</para></summary>
+    Zlib = 0,
+
+    /// <summary>The alternative DEFLATE encoder name; currently backed by the same engine.
+    /// <para>另一种 DEFLATE 编码器名称；当前由同一引擎承载。</para></summary>
+    LibDeflate = 1,
+
+    /// <summary>The in-house <c>kite_deflate</c> encoder, the default.
+    /// <para>内置的 <c>kite_deflate</c> 编码器，默认值。</para></summary>
+    Kite = 2,
+}
+
+/// <summary>
+/// One resolved codec selection: the on-disk algorithm plus the encoder parameters a build applies to it.
+/// It is what the planners pass around, so a dual-algorithm build can plan one node with the primary codec and
+/// the same node with the secondary codec without cloning the whole option object.
+/// <para>一次已解析的编解码器选择：磁盘算法与该构建应用于它的编码参数。规划器传递该值，使双算法构建可以用主编解码器
+/// 规划一个节点、再用次编解码器规划同一节点，而无需克隆整个选项对象。</para>
+/// </summary>
+/// <param name="Algorithm">On-disk algorithm this selection encodes with.<para>该选择用于编码的磁盘算法。</para></param>
+/// <param name="Level">Requested level, validated against the algorithm's range.<para>请求的等级，已按算法范围校验。</para></param>
+/// <param name="Lz4HighCompression">Whether LZ4 uses the HC searcher.<para>LZ4 是否使用 HC 搜索器。</para></param>
+/// <param name="DictionarySize">Configured dictionary in bytes, or <c>0</c> for the codec default.<para>配置的字典字节数；<c>0</c> 表示编解码器默认。</para></param>
+/// <param name="WindowBits">Configured DEFLATE window bits or ZSTD window log, or <c>0</c> for the codec default.<para>配置的 DEFLATE 窗口位数或 ZSTD 窗口对数；<c>0</c> 表示编解码器默认。</para></param>
+/// <param name="DeflateEncoder">DEFLATE encoder name to honour.<para>要兑现的 DEFLATE 编码器名称。</para></param>
+internal readonly record struct ErofsCodec(
+    ErofsCompressionAlgorithm Algorithm,
+    int Level,
+    bool Lz4HighCompression,
+    int DictionarySize,
+    int WindowBits,
+    ErofsDeflateEncoder DeflateEncoder)
+{
+    /// <summary>Resolves the primary codec from validated options.<para>从已校验选项解析主编解码器。</para></summary>
+    /// <param name="options">Validated build options.<para>已校验的构建选项。</para></param>
+    /// <returns>The primary codec selection.<para>主编解码器选择。</para></returns>
+    internal static ErofsCodec FromOptions(ErofsOptions options)
+        => new(options.Algorithm, options.CompressionLevel,
+            options.Algorithm == ErofsCompressionAlgorithm.Lz4 && options.Lz4HighCompression,
+            options.DictionarySize, options.WindowBits, options.DeflateEncoder);
+
+    /// <summary>Resolves the secondary codec from validated options.<para>从已校验选项解析次编解码器。</para></summary>
+    /// <param name="options">Validated build options carrying a secondary declaration.<para>携带次算法声明的已校验构建选项。</para></param>
+    /// <returns>The secondary codec selection.<para>次编解码器选择。</para></returns>
+    /// <exception cref="InvalidOperationException">No secondary algorithm is declared.
+    /// <para>未声明次算法。</para></exception>
+    internal static ErofsCodec SecondaryFromOptions(ErofsOptions options)
+    {
+        var algorithm = options.SecondaryAlgorithm
+            ?? throw new InvalidOperationException("No secondary EROFS compression algorithm is declared.");
+        return new ErofsCodec(algorithm,
+            options.SecondaryCompressionLevel ?? options.CompressionLevel,
+            algorithm == ErofsCompressionAlgorithm.Lz4 && options.SecondaryLz4HighCompression,
+            options.SecondaryDictionarySize ?? 0,
+            options.SecondaryWindowBits ?? 0,
+            options.DeflateEncoder);
+    }
+
+    /// <summary>Reports whether the selection encodes with the HC LZ4 searcher.
+    /// <para>判断该选择是否使用 HC LZ4 搜索器。</para></summary>
+    /// <value><see langword="true"/> only for an LZ4 selection carrying the HC flag.
+    /// <para>仅当 LZ4 选择携带 HC 标志时为 <see langword="true"/>。</para></value>
+    internal bool UsesLz4HighCompression
+        => Algorithm == ErofsCompressionAlgorithm.Lz4 && Lz4HighCompression;
 }
 
 internal static class ErofsCompression
@@ -86,8 +165,11 @@ internal static class ErofsCompression
     /// <para><paramref name="target"/> 内目标区间的起始索引。</para></param>
     /// <param name="targetLength">Capacity reserved for the block; <c>0</c> skips encoding and returns <c>0</c>.
     /// <para>为压缩块预留的容量；为 <c>0</c> 时跳过编码并返回 <c>0</c>。</para></param>
-    /// <param name="compressionLevel">EROFS LZ4 level applied through the fast path as <c>10 - compressionLevel</c> clamped to 1-10, so a larger value selects a faster, weaker encode.
-    /// <para>EROFS 的 LZ4 等级，经快速路径按 <c>10 - compressionLevel</c>（截断到 1-10）生效，取值越大编码越快、压缩率越低。</para></param>
+    /// <param name="compressionLevel">EROFS LZ4 level: ignored by the fast searcher, which always runs at
+    /// acceleration 1, and used as the LZ4HC search depth when the HC
+    /// encoder is selected (a negative value means its default 9).
+    /// <para>EROFS 的 LZ4 等级：快速搜索器忽略它并恒以加速度 1 运行；选择 HC 编码器时
+    /// 用作搜索深度（负值表示其默认 9）。</para></param>
     /// <returns>Bytes written at <paramref name="targetIndex"/>, or <c>0</c> when the block does not fit the destination or the encoder consumed less than <paramref name="sourceLength"/> input bytes.
     /// <para>写入 <paramref name="targetIndex"/> 处的字节数；块放不进目标区间或编码器消耗字节数少于 <paramref name="sourceLength"/> 时返回 <c>0</c>。</para></returns>
     public static int Compress(
@@ -158,7 +240,10 @@ internal static class ErofsCompression
     }
 
     /// <summary>Algorithm-dispatched compression (dictSize/windowBits use the codec defaults).
-    /// <para>按算法分派压缩（dictSize/windowBits 使用算法默认值）。</para></summary>
+    /// <para>按算法分派压缩（dictSize/windowBits 使用算法默认值）。</para>
+    /// The DEFLATE branch uses <see cref="ErofsDeflateEncoder.Kite"/>; only the overloads taking <see cref="ErofsOptions"/>
+    /// can select another encoder. <para>DEFLATE 分支使用 <see cref="ErofsDeflateEncoder.Kite"/>；只有接受
+    /// <see cref="ErofsOptions"/> 的重载才能选择其他编码器。</para></summary>
     /// <param name="algorithm">EROFS codec branch selected for this call.
     /// <para>本次调用选择的 EROFS 编解码分支。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -189,7 +274,10 @@ internal static class ErofsCompression
             compressionLevel, 0, 0);
 
     /// <summary>Algorithm-dispatched compression, returning the compressed byte count.
-    /// <para>按算法分派压缩，返回压缩字节数。</para></summary>
+    /// <para>按算法分派压缩，返回压缩字节数。</para>
+    /// The DEFLATE branch uses <see cref="ErofsDeflateEncoder.Kite"/>; only the overloads taking <see cref="ErofsOptions"/>
+    /// can select another encoder. <para>DEFLATE 分支使用 <see cref="ErofsDeflateEncoder.Kite"/>；只有接受
+    /// <see cref="ErofsOptions"/> 的重载才能选择其他编码器。</para></summary>
     /// <param name="algorithm">EROFS codec branch selected for this call.
     /// <para>本次调用选择的 EROFS 编解码分支。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -226,7 +314,10 @@ internal static class ErofsCompression
             compressionLevel, highCompression: false, dictSize, windowBits);
 
     /// <summary>Algorithm-dispatched compression with an explicit LZ4 encoder identity.
-    /// <para>按算法分派压缩，并显式指定 LZ4 编码器身份。</para></summary>
+    /// <para>按算法分派压缩，并显式指定 LZ4 编码器身份。</para>
+    /// The DEFLATE branch uses <see cref="ErofsDeflateEncoder.Kite"/>; only the overloads taking <see cref="ErofsOptions"/>
+    /// can select another encoder. <para>DEFLATE 分支使用 <see cref="ErofsDeflateEncoder.Kite"/>；只有接受
+    /// <see cref="ErofsOptions"/> 的重载才能选择其他编码器。</para></summary>
     /// <param name="algorithm">EROFS codec branch selected for this call.
     /// <para>本次调用选择的 EROFS 编解码分支。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -279,14 +370,16 @@ internal static class ErofsCompression
             ErofsAlgorithm.Lz4 => CompressLz4(source, sourceIndex, sourceLength, target, targetIndex, targetLength,
                 compressionLevel, highCompression),
             ErofsAlgorithm.Lzma => CompressLzma(source, sourceIndex, sourceLength, target, targetIndex, targetLength, compressionLevel, dictSize, context: null),
-            ErofsAlgorithm.Deflate => CompressDeflate(source, sourceIndex, sourceLength, target, targetIndex, targetLength, compressionLevel, windowBits),
+            ErofsAlgorithm.Deflate => CompressDeflate(source, sourceIndex, sourceLength, target, targetIndex, targetLength,
+                compressionLevel, windowBits, ErofsDeflateEncoder.Kite, context: null),
             ErofsAlgorithm.Zstd => CompressZstd(source, sourceIndex, sourceLength, target, targetIndex, targetLength, compressionLevel, windowBits, reusableCompressor: null),
             _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "Unknown EROFS compression algorithm."),
         };
     }
 
     /// <summary>Compresses one pcluster with the codec parameters carried by the options, including the LZ4 encoder identity selected by <see cref="ErofsOptions.Lz4HighCompression"/>.
-    /// <para>按选项中的编解码参数压缩单个 pcluster，包含 <see cref="ErofsOptions.Lz4HighCompression"/> 选择的 LZ4 编码器身份。</para></summary>
+    /// <para>按选项中的编解码参数压缩单个 pcluster，包含 <see cref="ErofsOptions.Lz4HighCompression"/> 选择的 LZ4 编码器身份，
+    /// 以及 <see cref="ErofsOptions.DeflateEncoder"/> 选择的 DEFLATE 编码器身份。</para></summary>
     /// <param name="options">Image-wide codec settings supplying the algorithm, level, LZ4 encoder identity, dictionary size and window; the level is raised to at least 1, LZ4HC levels above 9 are clamped to 9, and a zero window becomes 20 for ZSTD.
     /// <para>提供算法、等级、LZ4 编码器身份、字典大小与窗口的镜像级编解码设置；等级至少取 1，LZ4HC 超过 9 的等级截断到 9，ZSTD 在窗口为 0 时使用 20。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -310,13 +403,8 @@ internal static class ErofsCompression
         byte[] target,
         int targetIndex,
         int targetLength)
-        => AlgorithmCompress(
-            (ErofsAlgorithm)options.Algorithm,
-            source, sourceIndex, sourceLength, target, targetIndex, targetLength,
-            Math.Max(1, options.CompressionLevel),
-            options.Algorithm == ErofsCompressionAlgorithm.Lz4 && options.Lz4HighCompression,
-            options.DictionarySize,
-            options.WindowBits == 0 && options.Algorithm == ErofsCompressionAlgorithm.Zstd ? 20 : options.WindowBits);
+        => AlgorithmCompress(ErofsCodec.FromOptions(options), options, context: null, source, sourceIndex,
+            sourceLength, target, targetIndex, targetLength);
 
     /// <summary>Compresses one pcluster through a caller-owned codec context, so a planning loop reuses the
     /// retained ZSTD compressors, one MicroLZMA encoder and its encoding buffer across all of its probes
@@ -358,25 +446,43 @@ internal static class ErofsCompression
         byte[] target,
         int targetIndex,
         int targetLength)
+        => AlgorithmCompress(ErofsCodec.FromOptions(options), options, context, source, sourceIndex,
+            sourceLength, target, targetIndex, targetLength);
+
+    /// <summary>Compresses one pcluster through an explicit codec selection, resolving the level, dictionary and
+    /// window the way <see cref="AlgorithmCompress(ErofsOptions, ErofsEncoderContext?, byte[], int, int, byte[], int, int)"/>
+    /// does. A dual-algorithm planner calls this with the secondary codec for the same payload.
+    /// <para>经显式编解码器选择压缩单个 pcluster，并按与选项重载相同的方式解析等级、字典与窗口。双算法规划器对同一负载用
+    /// 次编解码器调用本重载。</para></summary>
+    internal static int AlgorithmCompress(
+        ErofsCodec codec,
+        ErofsOptions options,
+        ErofsEncoderContext? context,
+        byte[] source,
+        int sourceIndex,
+        int sourceLength,
+        byte[] target,
+        int targetIndex,
+        int targetLength)
     {
         ValidateRange(source, sourceIndex, sourceLength, nameof(source));
         ValidateRange(target, targetIndex, targetLength, nameof(target));
-        var level = Math.Max(1, options.CompressionLevel);
-        var windowBits = options.WindowBits == 0 && options.Algorithm == ErofsCompressionAlgorithm.Zstd
-            ? 20
-            : options.WindowBits;
-        return options.Algorithm switch
+        var level = ResolveLevel(codec);
+        var windowBits = ResolveWindowBits(options, codec);
+        var dictionarySize = ResolveDictionarySize(options, codec);
+        return codec.Algorithm switch
         {
             ErofsCompressionAlgorithm.Lz4 => CompressLz4(source, sourceIndex, sourceLength, target, targetIndex,
-                targetLength, level, options.Lz4HighCompression),
+                targetLength, level, codec.UsesLz4HighCompression),
             ErofsCompressionAlgorithm.Lzma => CompressLzma(source, sourceIndex, sourceLength, target, targetIndex,
-                targetLength, level, options.DictionarySize, context),
+                targetLength, level, dictionarySize, context),
             ErofsCompressionAlgorithm.Deflate => CompressDeflate(source, sourceIndex, sourceLength, target,
-                targetIndex, targetLength, level, windowBits),
+                targetIndex, targetLength, level, windowBits, codec.DeflateEncoder, context),
             ErofsCompressionAlgorithm.Zstd => CompressZstd(source, sourceIndex, sourceLength, target, targetIndex,
                 targetLength, level, windowBits,
-                context?.RentZstd(Math.Clamp(level, -5, 22), windowBits)),
-            _ => throw new ArgumentOutOfRangeException(nameof(options), options.Algorithm,
+                context?.RentZstd(Math.Clamp(level, ErofsCompressionLevel.ZstdLowest,
+                    ErofsCompressionLevel.ZstdBest), windowBits)),
+            _ => throw new ArgumentOutOfRangeException(nameof(codec), codec.Algorithm,
                 "Unknown EROFS compression algorithm."),
         };
     }
@@ -471,8 +577,8 @@ internal static class ErofsCompression
     /// 按编解码器上界分配的暂存缓冲，绝不使用调用方的帧上限，因为把目标限制到上限会改变编码器接受的序列。被接受的前缀
     /// 随后再编码一次写入 <paramref name="target"/>，因此发出的帧总是恰好解码出 <c>consumed</c> 字节。</para>
     /// </summary>
-    /// <param name="options">Codec settings supplying the level and the LZ4 encoder identity.
-    /// <para>提供等级与 LZ4 编码器身份的编解码设置。</para></param>
+    /// <param name="codec">Codec selection supplying the LZ4 level and encoder identity.
+    /// <para>提供 LZ4 等级与编码器身份的编解码器选择。</para></param>
     /// <param name="context">Encoder state borrowed by the calling worker, or <see langword="null"/> to
     /// allocate private state for this call. <para>调用工作者借用的编码器状态；为 <see langword="null"/> 时仅为
     /// 本调用分配私有状态。</para></param>
@@ -492,7 +598,7 @@ internal static class ErofsCompression
     /// input byte fits the frame limit. <para>编码字节数；输入或目标为空、或连一个输入字节都放不进帧上限时为
     /// <c>0</c>。</para></returns>
     internal static int CompressLz4Fill(
-        ErofsOptions options,
+        ErofsCodec codec,
         ErofsEncoderContext? context,
         byte[] source,
         int sourceIndex,
@@ -509,108 +615,21 @@ internal static class ErofsCompression
             return 0;
         }
 
-        var highCompression = options.Algorithm == ErofsCompressionAlgorithm.Lz4 && options.Lz4HighCompression;
-        ResolveLz4Encoder(highCompression, Math.Max(1, options.CompressionLevel), out var level);
+        var highCompression = codec.UsesLz4HighCompression;
+        ResolveLz4Encoder(highCompression, ResolveLevel(codec), out var level);
         var sourceSpan = source.AsSpan(sourceIndex, sourceLength);
         var targetSpan = target.AsSpan(0, targetLength);
 
-        var scratchLength = Lz4BlockCodec.MaximumOutputSize(sourceLength);
-        var scratch = ArrayPool<byte>.Shared.Rent(scratchLength);
-        try
+        var written = highCompression
+            ? Lz4BlockCodec.EncodeHighDestSize(sourceSpan, targetSpan, out consumed, level)
+            : Lz4BlockCodec.EncodeFastDestSize(sourceSpan, targetSpan, out consumed, level);
+        if (written <= 0 || written > targetLength || consumed <= 0)
         {
-            var scratchSpan = scratch.AsSpan(0, scratchLength);
-            var acceptedLength = 0;
-            for (var probe = 1; probe <= sourceLength;)
-            {
-                if (Probe(probe, sourceSpan, scratchSpan, targetLength, highCompression, level) <= 0)
-                {
-                    break;
-                }
-
-                acceptedLength = probe;
-                if (probe == sourceLength)
-                {
-                    break;
-                }
-
-                probe = probe == 1 ? 2 : (int)Math.Min((long)probe * 2, sourceLength);
-            }
-
-            if (acceptedLength == 0)
-            {
-                return 0;
-            }
-
-            var low = acceptedLength;
-            var high = (int)Math.Min((long)acceptedLength * 2, sourceLength);
-            if (acceptedLength == sourceLength)
-            {
-                high = sourceLength;
-            }
-
-            while (low < high)
-            {
-                var middle = low + (high - low + 1) / 2;
-                if (Probe(middle, sourceSpan, scratchSpan, targetLength, highCompression, level) > 0)
-                {
-                    low = middle;
-                }
-                else
-                {
-                    high = middle - 1;
-                }
-            }
-
-            var final = highCompression
-                ? Lz4BlockCodec.EncodeHigh(sourceSpan[..low], targetSpan, level)
-                : Lz4BlockCodec.EncodeFast(sourceSpan[..low], targetSpan, level);
-            if (final <= 0 || final > targetLength)
-            {
-                return 0;
-            }
-
-            consumed = low;
-            return final;
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(scratch);
-        }
-    }
-
-    /// <summary>
-    /// Encodes one prefix into the scratch buffer as a search probe and reports whether its block fits the frame
-    /// limit. The scratch buffer is sized to the codec bound rather than to the limit, so a probe measures the
-    /// prefix's true block size instead of being truncated by the destination.
-    /// <para>把某个前缀编码进暂存缓冲作为搜索探测，并报告其块是否放得进帧上限。暂存缓冲按编解码器上界而非上限分配，
-    /// 因此探测量出的是该前缀真实的块大小，而不是被目标截断的结果。</para>
-    /// </summary>
-    /// <param name="prefixLength">Input bytes offered to the encoder. <para>提供给编码器的输入字节数。</para></param>
-    /// <param name="source">Candidate span. <para>候选区间。</para></param>
-    /// <param name="scratch">Destination sized to the codec bound. <para>按编解码器上界分配的目标缓冲。</para></param>
-    /// <param name="frameLimit">Frame limit the block must fit. <para>块必须装入的帧上限。</para></param>
-    /// <param name="highCompression">Whether the HC searcher is used. <para>是否使用 HC 搜索器。</para></param>
-    /// <param name="level">Level handed to the searcher. <para>交给搜索器的等级。</para></param>
-    /// <returns>The block size when it fits <paramref name="frameLimit"/>, otherwise <c>0</c>.
-    /// <para>块放得进 <paramref name="frameLimit"/> 时的块大小，否则为 <c>0</c>。</para></returns>
-    private static int Probe(
-        int prefixLength,
-        ReadOnlySpan<byte> source,
-        Span<byte> scratch,
-        int frameLimit,
-        bool highCompression,
-        int level)
-    {
-        if (prefixLength <= 0 || prefixLength > source.Length)
-        {
+            consumed = 0;
             return 0;
         }
 
-        var probeSpan = source[..prefixLength];
-        var written = highCompression
-            ? Lz4BlockCodec.EncodeHigh(probeSpan, scratch, level)
-            : Lz4BlockCodec.EncodeFast(probeSpan, scratch, level);
-        return written > 0 && written <= frameLimit ? written : 0;
+        return written;
     }
 
     /// <summary>
@@ -649,30 +668,33 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// Resolves the level the EROFS LZ4 path hands to the selected searcher, including the cap that keeps the
-    /// LZ4HC optimal parser off the format path. The fast path maps the level onto an acceleration stride, so a
-    /// larger requested value selects a faster, weaker encode; the high-complexity path uses the level directly.
-    /// <para>解析 EROFS LZ4 路径交给所选搜索器的等级，包括把 LZ4HC 最优解析器挡在格式路径外的等级上限。快速路径把
-    /// 等级映射为加速步长，因此请求值越大编码越快、压缩率越低；高复杂度路径直接使用该等级。</para>
+    /// Resolves the level the EROFS LZ4 path hands to the selected searcher. The fast path always runs at
+    /// acceleration 1; the high-complexity path uses the level directly, capped
+    /// at <see cref="ErofsCompressionLevel.Lz4HighCompressionBest"/>. Levels 10 through 12 select the optimal parser,
+    /// which byte-matches liblz4 1.10.0, so no cap is needed to keep it off the format path.
+    /// <para>解析 EROFS LZ4 路径交给所选搜索器的等级。快速路径恒以加速度 1 运行；
+    /// 高复杂度路径直接使用该等级，上限为 <see cref="ErofsCompressionLevel.Lz4HighCompressionBest"/>。10 至 12 级
+    /// 选择最优解析器，其输出与 liblz4 1.10.0 逐字节相同，因此无需再用等级上限把它挡在格式路径之外。</para>
     /// </summary>
     /// <param name="highCompression"><see langword="true"/> for the LZ4HC searcher.
     /// <para>为 <see langword="true"/> 时使用 LZ4HC 搜索器。</para></param>
-    /// <param name="compressionLevel">Validated level; the fast path maps it as <c>10 - level</c>, which is the
-    /// acceleration stride and not a search-effort level. <para>经校验的等级；快速路径按 <c>10 - level</c> 映射，
-    /// 该结果是加速步长而不是搜索强度等级。</para></param>
+    /// <param name="compressionLevel">Validated level. The fast path ignores it and runs at acceleration 1; the HC
+    /// path uses it as the search depth, or 9 for a negative value.
+    /// <para>经校验的等级。快速路径忽略它并以加速度 1 运行；HC 路径把它用作搜索深度，
+    /// 负值取 9。</para></param>
     /// <param name="level">Level handed to the selected searcher.
     /// <para>交给所选搜索器的等级。</para></param>
     private static void ResolveLz4Encoder(bool highCompression, int compressionLevel, out int level)
     {
         level = highCompression
-            ? Math.Min(compressionLevel, ErofsCompressionLevel.Lz4HighCompressionBest)
-            : Math.Clamp(10 - compressionLevel, 1, 10);
+            ? compressionLevel < 0
+                ? ErofsCompressionLevel.Lz4HighCompressionDefault
+                : Math.Min(compressionLevel, ErofsCompressionLevel.Lz4HighCompressionBest)
+            : 1;
     }
 
     private static int DecompressLz4(byte[] source, int sourceIndex, int sourceLength, byte[] target, int targetIndex, int targetLength)
         => Lz4BlockCodec.Decode(source.AsSpan(sourceIndex, sourceLength), target.AsSpan(targetIndex, targetLength));
-
-    private static readonly int[] LzmaNumFastBytesByLevel = [32, 64, 128, 128, 256, 384, 512, 768, 1024];
 
     private const int LzmaPosStateBits = 2;
     private const int LzmaLitPosBits = 0;
@@ -791,13 +813,16 @@ internal static class ErofsCompression
     /// <param name="dictionarySize">Dictionary size in bytes already capped to the frame length.
     /// <para>已按帧长封顶的字典字节数。</para></param>
     internal static void ConfigureLzmaEncoder(ErofsLzmaEncoder encoder, int compressionLevel, int dictionarySize)
-        => encoder.Configure(
+    {
+        var preset = ErofsCompressionLevel.ResolveLzmaPreset(compressionLevel);
+        encoder.Configure(
             dictionarySize: dictionarySize,
             posStateBits: LzmaPosStateBits,
             litContextBits: LzmaLitContextBits,
             litPosBits: LzmaLitPosBits,
-            algorithm: compressionLevel >= 5 ? 2 : 1,
-            numFastBytes: LzmaNumFastBytes(compressionLevel));
+            preset: preset.Preset,
+            extreme: preset.Extreme);
+    }
 
     /// <summary>
     /// LZMA decompression accepting the EROFS MicroLZMA stream (a negated property byte followed by raw LZMA
@@ -914,17 +939,114 @@ internal static class ErofsCompression
         return d;
     }
 
-    private static int LzmaNumFastBytes(int compressionLevel)
-        => Math.Clamp(LzmaNumFastBytesByLevel[Math.Clamp(compressionLevel, 1, 9) - 1], 5, 273);
+    /// <summary>Resolves the level handed to the selected codec. The level is used as validated: LZ4 maps it inside
+    /// <c>ResolveLz4Encoder</c> (ignored for the fast searcher, which runs at acceleration 1), MicroLZMA and
+    /// DEFLATE resolve a negative value to their codec defaults inside their encoders, and Zstandard passes a
+    /// negative value to the engine.
+    /// <para>解析交给所选编解码器的等级，取值按已校验值：LZ4 在 <c>ResolveLz4Encoder</c> 内映射（快速搜索器忽略它，
+    /// 恒以加速度 1 运行），MicroLZMA 与 DEFLATE 在各自编码器内把负值解析为默认值，
+    /// Zstandard 把负值交给引擎。</para></summary>
+    /// <param name="codec">Codec selection whose level is resolved.
+    /// <para>待解析等级的编解码器选择。</para></param>
+    /// <returns>The level the encoder receives.<para>编码器收到的等级。</para></returns>
+    internal static int ResolveLevel(ErofsCodec codec)
+        => codec.Level;
+
+    /// <summary>
+    /// Resolves the compression-configuration dictionary size for one codec:
+    /// a MicroLZMA image without an explicit dictionary takes <c>min(8 MiB, pclusterblks_max &lt;&lt; 2)</c> with
+    /// a 32 KiB floor, a Zstandard image takes <c>min(1 MiB, pclusterblks_max &lt;&lt; 3)</c> rounded down to a
+    /// power of two, and DEFLATE takes its fixed 32 KiB window. The LZ4 record carries no dictionary.
+    /// <para>解析某个编解码器的压缩配置字典大小：未显式指定字典的 MicroLZMA 镜像取
+    /// <c>min(8 MiB, pclusterblks_max &lt;&lt; 2)</c> 且下限 32 KiB；Zstandard 镜像取
+    /// <c>min(1 MiB, pclusterblks_max &lt;&lt; 3)</c> 并向下取 2 的幂；DEFLATE 取固定的 32 KiB 窗口。LZ4 记录不携带字典。
+    /// </para></summary>
+    /// <param name="options">Validated build options carrying the pcluster budget.
+    /// <para>携带 pcluster 预算的已校验构建选项。</para></param>
+    /// <param name="codec">Codec whose dictionary is resolved.
+    /// <para>待解析字典的编解码器。</para></param>
+    /// <returns>The dictionary size in bytes, or <c>0</c> for a codec without a dictionary field.
+    /// <para>字典字节数；无字典字段的编解码器为 <c>0</c>。</para></returns>
+    internal static int ResolveDictionarySize(ErofsOptions options, ErofsCodec codec)
+    {
+        if (codec.DictionarySize > 0)
+        {
+            return codec.DictionarySize;
+        }
+
+        // A zero pcluster budget means the block size (no pcluster cap was requested), so the derived dictionary has
+        // to resolve it the same way; using the raw zero would collapse the default window onto its 1 KiB floor.
+        // 零 pcluster 预算表示块大小（未给出 pcluster 上限时），派生的字典必须同样解析；直接使用零会把默认窗口
+        // 塌到 1 KiB 下限。
+        var pclusterBudget = options.MaxPclusterSize == 0 ? options.BlockSize : options.MaxPclusterSize;
+        return codec.Algorithm switch
+        {
+            ErofsCompressionAlgorithm.Lzma => Math.Max(32 * 1024,
+                (int)Math.Min(8 << 20, (long)pclusterBudget * 4)),
+            ErofsCompressionAlgorithm.Zstd => FloorPowerOfTwo(
+                Math.Min(1 << 20, (long)pclusterBudget * 8)),
+            ErofsCompressionAlgorithm.Deflate => 1 << 15,
+            _ => 0,
+        };
+    }
+
+    /// <summary>
+    /// Resolves the window field one codec's compression-configuration record carries: DEFLATE's window bits,
+    /// or a Zstandard frame window log. An explicit option wins; otherwise DEFLATE keeps its fixed 15 and
+    /// Zstandard derives the log from its dictionary size, which is what the record stores.
+    /// <para>解析某个编解码器压缩配置记录携带的窗口字段：DEFLATE 的窗口位数，或 Zstandard 的帧窗口对数。显式选项优先；
+    /// 否则 DEFLATE 保持固定的 15，Zstandard 由字典大小推导对数，这正是记录存放的值。</para>
+    /// </summary>
+    /// <param name="options">Validated build options carrying the window declaration.
+    /// <para>携带窗口声明的已校验构建选项。</para></param>
+    /// <param name="codec">Codec whose window is resolved.
+    /// <para>待解析窗口的编解码器。</para></param>
+    /// <returns>The window bits or window log the record stores, or <c>0</c> when the codec has no window field.
+    /// <para>记录存放的窗口位数或窗口对数；无窗口字段的编解码器为 <c>0</c>。</para></returns>
+    internal static int ResolveWindowBits(ErofsOptions options, ErofsCodec codec)
+    {
+        if (codec.WindowBits > 0)
+        {
+            return codec.WindowBits;
+        }
+
+        return codec.Algorithm switch
+        {
+            ErofsCompressionAlgorithm.Deflate => 15,
+            ErofsCompressionAlgorithm.Zstd => Math.Clamp(
+                BitOperations.Log2((uint)ResolveDictionarySize(options, codec)), 10, 20),
+            _ => 0,
+        };
+    }
+
+    /// <summary>Rounds a positive value down to a power of two, which is the form Zstandard dictionaries must take.
+    /// <para>把正值向下取到 2 的幂，即 Zstandard 字典必须采用的形态。</para></summary>
+    /// <param name="value">Value to round; non-positive values yield <c>0</c>.
+    /// <para>待取整的值；非正值返回 <c>0</c>。</para></param>
+    /// <returns>The rounded power of two.<para>取整后的 2 的幂。</para></returns>
+    private static int FloorPowerOfTwo(long value)
+    {
+        if (value < 1)
+        {
+            return 0;
+        }
+
+        var clamped = (uint)Math.Min(value, uint.MaxValue);
+        var rounded = BitOperations.RoundUpToPowerOf2(clamped);
+        return (int)(rounded > clamped ? rounded >> 1 : rounded);
+    }
 
     /// <summary>
     /// DEFLATE compression producing a raw DEFLATE stream (no zlib header/footer, RFC 1951, negative-window
-    /// semantics). The stream is encoded into a private worst-case buffer and copied to
-    /// <paramref name="target"/> only when it fits, so a destination smaller than the encoded stream returns
-    /// <c>0</c> (the planner's no-fit signal) instead of failing inside the bounded destination.
-    /// <para>DEFLATE 压缩，输出原始 DEFLATE 流（无 zlib 头/尾，RFC 1951，负 windowBits 语义）。编码先写入私有的
-    /// 最坏情况缓冲，仅在放得下时复制到 <paramref name="target"/>，因此目标小于编码流时返回 <c>0</c>（规划器的
-    /// 放不下信号），而不是在有界目标内部失败。</para>
+    /// semantics) through the requested <paramref name="encoder"/>. The <see cref="ErofsDeflateEncoder.Kite"/>
+    /// branch encodes straight into <paramref name="target"/> and returns <c>0</c> unless the encoder consumed the
+    /// whole input, because a partial frame would leave the recorded pcluster length disagreeing with the span the
+    /// decoder reads. The zlib branches encode into a private worst-case buffer and copy it only when it fits.
+    /// Every branch therefore reports <c>0</c> for "does not fit", which is the planner's no-fit signal.
+    /// <para>DEFLATE 压缩，经请求的 <paramref name="encoder"/> 输出原始 DEFLATE 流（无 zlib 头/尾，RFC 1951，负
+    /// windowBits 语义）。<see cref="ErofsDeflateEncoder.Kite"/> 分支直接编码进 <paramref name="target"/>，只要编码器
+    /// 未消耗全部输入就返回 <c>0</c>，因为不完整的帧会让记录下来的 pcluster 长度与解码器读取的跨度不一致。zlib 分支
+    /// 先写入私有的最坏情况缓冲，仅在放得下时复制。因此每个分支都以 <c>0</c> 表示「放不下」，这正是规划器的信号。</para>
     /// </summary>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
     /// <param name="sourceIndex">Offset in <paramref name="source"/> where the input region starts.
@@ -938,12 +1060,25 @@ internal static class ErofsCompression
     /// <para><paramref name="target"/> 中流的起始偏移。</para></param>
     /// <param name="targetLength">Number of bytes reserved for the stream; a stream larger than this returns
     /// <c>0</c>. <para>为流预留的字节数；流大于该值时返回 <c>0</c>。</para></param>
-    /// <param name="compressionLevel">Requested level, clamped to the 0-9 range the encoder accepts.
-    /// <para>请求的等级，截断到编码器接受的 0-9 区间。</para></param>
-    /// <param name="windowBits">Validated DEFLATE window size; a value in 1-14 also selects Huffman-only
-    /// encoding. <para>已校验的 DEFLATE 窗口大小；取值 1-14 时同时选择 Huffman-only 编码。</para></param>
-    /// <returns>Bytes written at <paramref name="targetIndex"/>, or <c>0</c> when the stream does not fit or
-    /// the input is empty. <para>写入 <paramref name="targetIndex"/> 处的字节数；流放不下或输入为空时为
+    /// <param name="compressionLevel">Requested level: clamped to the 0-9 range the zlib engine accepts, and mapped
+    /// onto the kite encoder's 1-9 range where <c>0</c> (store-only for zlib) becomes <c>1</c>, because the kite
+    /// encoder has no store-only level. <para>请求的等级：zlib 引擎截断到 0-9；交给 kite 时映射到其 1-9 区间，其中
+    /// <c>0</c>（对 zlib 表示仅存储）变为 <c>1</c>，因为 kite 编码器没有仅存储等级。</para></param>
+    /// <param name="windowBits">Validated DEFLATE window size. The zlib branches also use a value in 1-14 to select
+    /// Huffman-only encoding; the kite encoder has no such mode, so the value is only recorded in the compression
+    /// configuration and never changes its output. <para>已校验的 DEFLATE 窗口大小。zlib 分支还用它选择 Huffman-only
+    /// 编码（取值 1-14）；kite 编码器没有该模式，因此该值只记录进压缩配置，绝不影响其输出。</para></param>
+    /// <param name="encoder">Encoder to run: <see cref="ErofsDeflateEncoder.Kite"/> for the in-house
+    /// <c>kite_deflate</c>, otherwise the in-box zlib engine, which also backs the <c>libdeflate</c> option name.
+    /// <para>要运行的编码器：<see cref="ErofsDeflateEncoder.Kite"/> 对应内置的 <c>kite_deflate</c>，
+    /// 否则为内置 zlib 引擎，<c>libdeflate</c> 选项名同样由它承载。</para></param>
+    /// <param name="context">Encoder state borrowed by the calling planner, so consecutive probes reuse one kite
+    /// encoder per level instead of allocating a match finder per probe; <see langword="null"/> allocates a
+    /// throw-away encoder for this call. <para>调用规划器借用的编码器状态，使相邻探测按级别复用一个 kite 编码器，
+    /// 而不是每次探测都分配匹配表；为 <see langword="null"/> 时仅为本调用新建一次性编码器。</para></param>
+    /// <returns>Bytes written at <paramref name="targetIndex"/>, or <c>0</c> when the stream does not fit, the
+    /// kite encoder did not consume the whole input, or the input is empty.
+    /// <para>写入 <paramref name="targetIndex"/> 处的字节数；流放不下、kite 编码器未消耗全部输入或输入为空时为
     /// <c>0</c>。</para></returns>
     private static int CompressDeflate(
         byte[] source,
@@ -953,12 +1088,31 @@ internal static class ErofsCompression
         int targetIndex,
         int targetLength,
         int compressionLevel,
-        int windowBits)
+        int windowBits,
+        ErofsDeflateEncoder encoder,
+        ErofsEncoderContext? context)
     {
         ValidateDeflateWindowBits(windowBits);
         if (sourceLength == 0 || targetLength == 0)
         {
             return 0;
+        }
+
+        if (encoder == ErofsDeflateEncoder.Kite)
+        {
+            if (targetLength < KiteDeflateCodec.MinimumDestinationSize)
+            {
+                return 0;
+            }
+
+            var kiteLevel = compressionLevel <= 0
+                ? 1
+                : Math.Min(compressionLevel, KiteDeflateCodec.MaximumLevel);
+            var kite = context?.RentKite(kiteLevel)
+                ?? new KiteDeflateEncoder(kiteLevel, ErofsEncoderContext.KiteDictionarySize);
+            var kiteProduced = kite.Compress(source.AsSpan(sourceIndex, sourceLength),
+                target.AsSpan(targetIndex, targetLength), out var kiteConsumed);
+            return kiteConsumed == sourceLength ? kiteProduced : 0;
         }
 
         var bound = DeflateMaximumOutputSize(sourceLength);
@@ -1007,7 +1161,7 @@ internal static class ErofsCompression
     private static ZLibCompressionOptions DeflateEncoderOptions(int compressionLevel, int windowBits)
         => new()
         {
-            CompressionLevel = Math.Clamp(compressionLevel, 0, 9),
+            CompressionLevel = ErofsCompressionLevel.ResolveDeflateLevel(compressionLevel),
             CompressionStrategy = windowBits is > 0 and < 15
                 ? ZLibCompressionStrategy.HuffmanOnly
                 : ZLibCompressionStrategy.Default,
@@ -1091,7 +1245,9 @@ internal static class ErofsCompression
 
         if (reusableCompressor is null)
         {
-            using var compressor = new ZstdEncoder(Math.Clamp(compressionLevel, -5, 22), windowLog: Math.Max(0, windowLog));
+            using var compressor = new ZstdEncoder(
+                Math.Clamp(compressionLevel, ErofsCompressionLevel.ZstdLowest, ErofsCompressionLevel.ZstdBest),
+                windowLog: Math.Max(0, windowLog));
             return CompressZstdFrame(compressor, source, sourceIndex, sourceLength, target, targetIndex, targetLength);
         }
 

@@ -94,7 +94,6 @@ public sealed partial class ErofsParser
         selected.Compress = compressed || _superblock.AvailableComprAlgs != 0;
         selected.Uuid = [.. _superblock.Uuid];
         selected.VolumeName = _superblock.VolumeName;
-        selected.SourceVolumeNameBytes = _superblock.VolumeNameBytes;
         selected.BuildTime = _superblock.BuildTime;
         selected.BuildTimeNanoseconds = _superblock.BuildTimeNsec;
         selected.BuildTimeOffset = _superblock.BuildTime32;
@@ -162,7 +161,6 @@ public sealed partial class ErofsParser
         selected.DotOmitted = adviseObserved
             ? ErofsTriStateFeature.Enabled
             : ErofsTriStateFeature.Disabled;
-        selected.NlinkOneAdviseSupported = adviseObserved;
         if (TryReadExtraDeviceDescriptors(out var extraDevices))
         {
             selected.ExtraDeviceCount = extraDevices.Length;

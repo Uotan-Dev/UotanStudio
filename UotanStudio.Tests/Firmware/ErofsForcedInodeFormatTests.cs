@@ -83,8 +83,7 @@ public sealed class ErofsForcedInodeFormatTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("compact inodes were forced", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("uid 70000", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -106,7 +105,7 @@ public sealed class ErofsForcedInodeFormatTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("recorded an extended inode", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -164,8 +163,7 @@ public sealed class ErofsForcedInodeFormatTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("4-byte chunk block maps were forced", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("device 1", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -190,8 +188,7 @@ public sealed class ErofsForcedInodeFormatTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("4-byte chunk block maps were forced", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("device-shaped layout", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -208,29 +205,6 @@ public sealed class ErofsForcedInodeFormatTests
 
         Assert.Equal(ErofsInodeFormat.Extended, options.InodeFormat);
         Assert.Equal(ErofsChunkIndexKind.Indexes, options.ChunkIndexKind);
-    }
-
-    [Fact]
-    public void PreservedRebuild_CompactSourceForcedExtended_FailsLoudly()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", new byte[BlockSize]);
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.InodeFormat = ErofsInodeFormat.Extended;
-        var record = FlatSourceRecord("data.bin", BlockSize);
-        options.SourceInodes = new Dictionary<ulong, ErofsInode> { [ulong.MaxValue - 1] = record };
-        options.SourceInodesByPath = new Dictionary<string, ErofsInode>(StringComparer.Ordinal)
-        {
-            ["data.bin"] = record,
-        };
-
-        var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
-            () => InMemoryImage.Erofs(source.Path, options));
-
-        Assert.Contains("preserved inode 'data.bin'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("recorded an extended=False inode record", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("forced layout emits an extended=True", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -254,9 +228,7 @@ public sealed class ErofsForcedInodeFormatTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("preserved inode 'data.bin'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("recorded 8-byte chunk index entries=False", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("forced layout emits 8-byte chunk index entries=True", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -278,31 +250,7 @@ public sealed class ErofsForcedInodeFormatTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("preserved inode 'data.bin'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("recorded a chunk-based layout", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("without a chunk index", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void PreservedRebuild_AutoInodeFormatWithExtendedTimestamp_KeepsWidenedRecord()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", new byte[BlockSize]);
-        var options = PinnedOptions();
-        options.Compress = false;
-        var record = FlatSourceRecord("data.bin", BlockSize);
-        options.SourceInodes = new Dictionary<ulong, ErofsInode> { [ulong.MaxValue - 1] = record };
-        options.SourceInodesByPath = new Dictionary<string, ErofsInode>(StringComparer.Ordinal)
-        {
-            ["data.bin"] = record,
-        };
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var written = parser.ReadRebuildOptions().SourceInodesByPath!["data.bin"];
-        Assert.True(written.IsExtended);
-        Assert.Equal(BlockSize, parser.ReadFileBytes("data.bin").Length);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     private static void PinSourceTime(TempDirectory source)

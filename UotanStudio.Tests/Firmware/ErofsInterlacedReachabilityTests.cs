@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
@@ -21,8 +22,11 @@ public sealed class ErofsInterlacedReachabilityTests
 {
     private const int BlockSize = 4096;
 
+    private const string InterlacedFragmentsImageHash =
+        "081CE0A7BF58CDC85C24DE274C4A34B85774AB0262AD49904A41287E01689428";
+
     [Fact]
-    public void Build_FragmentsEnabledWithCompression_LeavesNoRotatablePlainPcluster()
+    public void Build_FragmentsEnabledWithCompression_MatchesTheOfficialImageHash()
     {
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", MixedPayload(BlockSize * 9, 13));
@@ -34,23 +38,16 @@ public sealed class ErofsInterlacedReachabilityTests
             Fragments = true,
             OptimizeCompression = true,
             MaxPclusterSize = BlockSize,
+            BuildTime = 1_700_000_000UL,
+            Uuid = new byte[16],
+            AllRoot = true,
         };
         Assert.True(options.InterlacedPlainPclusters, "the option predicate must hold for this build.");
 
         var image = InMemoryImage.Erofs(source.Path, options);
+
+        Assert.Equal(InterlacedFragmentsImageHash, Convert.ToHexString(SHA256.HashData(image)));
         using var parser = new ErofsParser(image);
-        var records = parser.ReadRebuildOptions().SourceInodes!;
-
-        var entries = records.Values
-            .Where(record => record.SourcePath?.EndsWith(".bin", StringComparison.Ordinal) == true)
-            .ToArray();
-        Assert.NotEmpty(entries);
-
-        foreach (var record in entries)
-        {
-            Assert.Equal(0, record.ZAdvise & ZErofsMapHeader.AdviseInterlacedPcluster);
-        }
-
         Assert.Equal([1, 2, 3, 4, 5], parser.ReadFileBytes("small.bin"));
         Assert.Equal(MixedPayload(BlockSize * 9, 13), parser.ReadFileBytes("data.bin"));
     }

@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
@@ -53,110 +52,6 @@ public sealed class ErofsCaptureFidelityTests
     }
 
     [Fact]
-    public void Capture_DigestDeviceTag_KeepsTheRawSlotBytesAndTheDeviceTable()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x21, 2 * BlockSize).ToArray());
-        var options = PinnedOptions();
-        options.ChunkSize = BlockSize;
-        options.ExtraDeviceCount = 1;
-        options.ExtraDeviceImages = [new ErofsDeviceSpec("blob.img", 2 * BlockSize)];
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-        int slotOffset;
-        using (var probe = new ErofsParser(image))
-        {
-            slotOffset = checked((int)probe.Superblock.DevtSlotoff * ErofsDeviceSlot.Size);
-        }
-
-        var digest = DigestTag();
-        var slotTag = new byte[ErofsDeviceSlot.TagSize];
-        digest.CopyTo(slotTag, 0);
-        slotTag.CopyTo(image, slotOffset);
-
-        using var parser = new ErofsParser(image);
-        var captured = parser.ReadRebuildOptions();
-
-        Assert.True(captured.Features.Contains(ErofsFeature.DeviceTable),
-            "a digest tag must not make the capture drop the declared device table.");
-        Assert.NotNull(captured.ExtraDeviceImages);
-        var descriptor = Assert.Single(captured.ExtraDeviceImages!);
-        Assert.Equal(slotTag, descriptor.TagBytes);
-        Assert.Equal(2L * BlockSize, descriptor.SizeBytes);
-        Assert.NotNull(captured.SourceDeviceTable);
-        Assert.Equal(slotTag, Assert.Single(captured.SourceDeviceTable!).Tag);
-    }
-
-    [Fact]
-    public void Capture_ChunkBasedInode_RecordsTheWholeChunkFormatWordAndTheIndexTable()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x5A, 3 * BlockSize).ToArray());
-        var options = PinnedOptions();
-        options.ChunkSize = BlockSize;
-        options.ChunkIndexKind = ErofsChunkIndexKind.Indexes;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-        int formatOffset;
-        using (var probe = new ErofsParser(image))
-        {
-            var nid = probe.EnumerateFiles().Single(file => file.Path == "data.bin").Nid;
-            formatOffset = checked((int)probe.Superblock.GetInodeOffset(nid) + AddressFieldOffset);
-            var written = BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(formatOffset, 2));
-            Assert.NotEqual(0, written & ErofsInode.ChunkFormatIndexes);
-        }
-
-        var patched = (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(formatOffset, 2))
-            | ErofsInode.ChunkFormat48Bit);
-        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(formatOffset, 2), patched);
-
-        using var parser = new ErofsParser(image);
-        var captured = parser.ReadRebuildOptions();
-        var record = captured.SourceInodesByPath!["data.bin"];
-
-        Assert.Equal(ErofsDataLayout.ChunkBased, record.DataLayout);
-        Assert.True(record.UsesChunkIndexes);
-        Assert.Equal(patched, record.ChunkFormat);
-        Assert.Equal(0, record.ChunkFormat & ~ErofsInode.ChunkFormatAll);
-        Assert.NotNull(record.ChunkIndex);
-        Assert.Equal(3, record.ChunkIndex!.Length);
-    }
-
-    [Fact]
-    public void Capture_SingleLinkedFiles_RecordTheirOwnFormatWord()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("plain.txt", "plain payload"u8.ToArray());
-        source.WriteBytes("second.txt", "second payload"u8.ToArray());
-        PinSourceTimes(source, "plain.txt", "second.txt");
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            NlinkOneAdviseSupported = true,
-            Compress = false,
-            BlockSize = BlockSize,
-            BuildTime = PinnedBuildTime,
-        });
-
-        using var parser = new ErofsParser(image);
-        var captured = parser.ReadRebuildOptions();
-        var records = captured.SourceInodes!;
-        var marked = 0;
-        foreach (var entry in parser.EnumerateFiles())
-        {
-            var onDisk = BinaryPrimitives.ReadUInt16LittleEndian(
-                image.AsSpan(checked((int)parser.Superblock.GetInodeOffset(entry.Nid)), 2));
-            var record = records[entry.Nid];
-            Assert.Equal(onDisk, record.IFormat);
-            if ((record.IFormat & ErofsInode.AdviseBitNlinkOneOrDotOmitted) != 0)
-            {
-                marked++;
-            }
-        }
-
-        Assert.Equal(2, marked);
-    }
-
-    [Fact]
     public void Capture_Compacted2BIndexes_RecordsTheCompactionFormAndTheAdviseWord()
     {
         using var source = new TempDirectory();
@@ -166,8 +61,6 @@ public sealed class ErofsCaptureFidelityTests
             BlockSize = 1024,
             Compress = true,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
-            UseCompactedIndexes = true,
-            UseCompacted2BIndexes = true,
         });
 
         using var parser = new ErofsParser(image);

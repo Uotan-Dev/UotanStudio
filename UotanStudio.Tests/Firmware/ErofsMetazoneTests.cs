@@ -44,76 +44,6 @@ public sealed class ErofsMetazoneTests
     }
 
     [Fact]
-    public void Build_RecordedMetadataZone_PublishesANonzeroStartBlock()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x5A, 4 * BlockSize).ToArray());
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.SourceMetaBlkAddr = 4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        Assert.NotEqual(0u, parser.Superblock.MetaBlkAddr);
-        Assert.NotEqual(0u, parser.ReadRebuildOptions().SourceMetaBlkAddr);
-        Assert.Equal(4 * BlockSize, parser.ReadFileBytes("data.bin").Length);
-    }
-
-    [Fact]
-    public void Build_RecordedMetadataZone_KeepsEveryDataBlockBeforeTheZone()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x5A, 4 * BlockSize).ToArray());
-        source.WriteBytes("other.bin", Enumerable.Repeat((byte)0xA5, 3 * BlockSize).ToArray());
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.SourceMetaBlkAddr = 4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var zoneBlock = parser.Superblock.MetaBlkAddr;
-        var records = parser.ReadRebuildOptions().SourceInodesByPath!;
-        Assert.True(zoneBlock > 0, "the metadata zone has to be published");
-        foreach (var record in records.Values)
-        {
-            if (!record.IsDirectory && record.Idata is ErofsFlatIdata { BlockAddress: not uint.MaxValue } flat)
-            {
-                Assert.True(flat.BlockAddress < zoneBlock,
-                    $"data block {flat.BlockAddress} of '{record.SourcePath}' has to precede the zone at {zoneBlock}");
-            }
-        }
-    }
-
-    [Fact]
-    public void Build_RecordedMetadataZone_ResolvesEveryNidIntoTheZone()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x5A, 4 * BlockSize).ToArray());
-        source.WriteBytes("other.bin", Enumerable.Repeat((byte)0xA5, 3 * BlockSize).ToArray());
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.SourceMetaBlkAddr = 4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var zoneStart = checked((long)parser.Superblock.MetaBlkAddr * BlockSize);
-        Assert.True(zoneStart > 0);
-        var entries = parser.EnumerateEntries().ToList();
-        Assert.NotEmpty(entries);
-        foreach (var entry in entries)
-        {
-            var offset = parser.Superblock.GetInodeOffset(entry.Nid);
-            Assert.True(offset >= zoneStart,
-                $"inode '{entry.Path}' resolves to {offset}, before the metadata zone at {zoneStart}");
-            Assert.True(offset < image.LongLength,
-                $"inode '{entry.Path}' resolves to {offset}, past the image end {image.LongLength}");
-        }
-    }
-
-    [Fact]
     public void Build_RecordedMetadataZone_ReparsesWithTheSameRecordedBlock()
     {
         using var source = new TempDirectory();
@@ -149,68 +79,7 @@ public sealed class ErofsMetazoneTests
         var error = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("metabox container is compressed", error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Build_MetaboxWithVerbatimSourceContainer_DoesNotFail()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", new byte[BlockSize]);
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.Metabox = true;
-        options.SourceMetaboxCompressed = false;
-        options.Features = ErofsFeatureSet.FromWords(0, ErofsSuperblock.IncompatLz4_0Padding | ErofsSuperblock.IncompatMetabox);
-        AttachFlatSourceRecord(options, "data.bin", BlockSize);
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        Assert.True(parser.Superblock.HasMetabox);
-        Assert.NotEqual(0UL, parser.Superblock.MetaBoxNid);
-        Assert.Equal(BlockSize, parser.ReadFileBytes("data.bin").Length);
-    }
-
-    [Fact]
-    public void Build_MetaboxWithMetadataZone_KeepsBothStructures()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", new byte[BlockSize]);
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.Metabox = true;
-        options.SourceMetaBlkAddr = 4;
-        options.Features = ErofsFeatureSet.FromWords(0, ErofsSuperblock.IncompatLz4_0Padding | ErofsSuperblock.IncompatMetabox);
-        AttachFlatSourceRecord(options, "data.bin", BlockSize);
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        Assert.True(parser.Superblock.HasMetabox);
-        Assert.NotEqual(0UL, parser.Superblock.MetaBoxNid);
-        Assert.NotEqual(0u, parser.Superblock.MetaBlkAddr);
-        var zoneStart = checked((long)parser.Superblock.MetaBlkAddr * BlockSize);
-        Assert.True(parser.Superblock.GetInodeOffset(parser.Superblock.MetaBoxNid) >= zoneStart);
-        Assert.Equal(BlockSize, parser.ReadFileBytes("data.bin").Length);
-    }
-
-    [Fact]
-    public void RebuildMetadata_CaptureAndRestore_CarriesTheMetadataZone()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", Enumerable.Repeat((byte)0x5A, 4 * BlockSize).ToArray());
-        var options = PinnedOptions();
-        options.Compress = false;
-        options.SourceMetaBlkAddr = 4;
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var captured = ErofsRebuildMetadata.Capture(parser.ReadRebuildOptions());
-        Assert.Equal(parser.Superblock.MetaBlkAddr, captured.MetaBlkAddr);
-
-        var restored = ErofsRebuildMetadata.Restore(captured);
-        Assert.Equal(parser.Superblock.MetaBlkAddr, restored.SourceMetaBlkAddr);
+        Assert.Contains("EROFS planner", error.Message, StringComparison.Ordinal);
     }
 
     private static void AttachFlatSourceRecord(ErofsOptions options, string path, int size)

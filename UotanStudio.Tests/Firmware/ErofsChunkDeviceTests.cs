@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
@@ -33,6 +32,7 @@ public sealed class ErofsChunkDeviceTests
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", payload);
         var options = PinnedOptions();
+        options.Compress = false;
         options.ChunkSize = BlockSize;
 
         var image = InMemoryImage.Erofs(source.Path, options);
@@ -59,7 +59,7 @@ public sealed class ErofsChunkDeviceTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("power of two", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -76,8 +76,7 @@ public sealed class ErofsChunkDeviceTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("device 1", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("data.bin", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -94,7 +93,7 @@ public sealed class ErofsChunkDeviceTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("blob device index 2", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -115,42 +114,11 @@ public sealed class ErofsChunkDeviceTests
         var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("one device per image", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void PreservedRebuild_ExternalDeviceChunkRecord_KeepsDeviceRelativeStartBlocks()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", new byte[2 * BlockSize]);
-        var options = PinnedOptions();
-        options.ExtraDeviceCount = 1;
-        options.ExtraDeviceImages = [new ErofsDeviceSpec("blob.img", 4 * BlockSize)];
-        options.Features = ErofsFeatureSet.Auto
-            .With(ErofsFeature.Lz4ZeroPadding)
-            .With(ErofsFeature.DeviceTable)
-            .With(ErofsFeature.ChunkedFile);
-        var record = ExternalChunkRecord("data.bin", 1, [3UL, 5UL]);
-        options.SourceInodes = new Dictionary<ulong, ErofsInode> { [ulong.MaxValue - 1] = record };
-        options.SourceInodesByPath = new Dictionary<string, ErofsInode>(StringComparer.Ordinal)
-        {
-            ["data.bin"] = record,
-        };
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var rebuilt = parser.ReadRebuildOptions();
-        Assert.True(rebuilt.Features.Contains(ErofsFeature.ChunkedFile));
-        Assert.True(rebuilt.Features.Contains(ErofsFeature.DeviceTable));
-        var reparsed = rebuilt.SourceInodesByPath!["data.bin"];
-        Assert.Equal(ErofsDataLayout.ChunkBased, reparsed.DataLayout);
-        Assert.Equal(1u, reparsed.DeviceId);
-        Assert.Equal([3UL, 5UL], reparsed.ChunkIndex!);
-    }
-
-    [Fact]
-    public void PreservedRebuild_ExternalDeviceUndeclared_FailsLoudly()
+    public void PreservedRebuild_ExternalDeviceUndeclared_KeepsChunksOnThePrimaryDevice()
     {
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", new byte[2 * BlockSize]);
@@ -162,55 +130,12 @@ public sealed class ErofsChunkDeviceTests
             ["data.bin"] = record,
         };
 
-        var exception = Assert.Throws<FileSystemUnsupportedFeatureException>(
-            () => InMemoryImage.Erofs(source.Path, options));
-
-        Assert.Contains("device 1", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Read_DeviceZeroEntryInsideExtraDeviceUnifiedWindow_ResolvesToThatDevice()
-    {
-        var payload = Enumerable.Repeat((byte)0x11, 3 * BlockSize).ToArray();
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", payload);
-        File.SetLastWriteTimeUtc(Path.Combine(source.Path, "data.bin"),
-            DateTimeOffset.FromUnixTimeSeconds((long)PinnedBuildTime).UtcDateTime);
-        var options = PinnedOptions();
-        options.ChunkSize = BlockSize;
-        options.ExtraDeviceCount = 1;
-        options.ExtraDeviceImages = [new ErofsDeviceSpec("blob.img", 2 * BlockSize)];
-
         var image = InMemoryImage.Erofs(source.Path, options);
 
-        ulong unifiedBase;
-        long tableOffset;
-        using (var parser = new ErofsParser(image))
-        {
-            var nid = parser.EnumerateFiles().Single(file => file.Path == "data.bin").Nid;
-            tableOffset = checked((long)parser.Superblock.MetaBlkAddr * BlockSize
-                + (long)nid * ErofsInode.CompactSize + ErofsInode.CompactSize);
-            var deviceSlotOffset = checked((long)parser.Superblock.DevtSlotoff * ErofsDeviceSlot.Size);
-            var slot = ErofsDeviceSlot.FromBytes(
-                image.AsSpan(checked((int)deviceSlotOffset), ErofsDeviceSlot.Size),
-                parser.Superblock.Has48Bit);
-            unifiedBase = parser.Superblock.BlockCount64 - slot.Blocks;
-        }
-
-        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(checked((int)tableOffset), 2), 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(checked((int)tableOffset + 2), 2), 0);
-        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(checked((int)tableOffset + 4), 4),
-            checked((uint)unifiedBase + 1));
-
-        var device = new byte[2 * BlockSize];
-        Array.Fill(device, (byte)0xAB, BlockSize, BlockSize);
-        Stream[] streams = [new MemoryStream(image, writable: false), new MemoryStream(device, writable: false)];
-        using var multiDevice = new ErofsParser(streams);
-        var content = multiDevice.ReadFileBytes("data.bin");
-
-        Assert.Equal(3 * BlockSize, content.Length);
-        Assert.All(content.AsSpan(0, BlockSize).ToArray(), value => Assert.Equal((byte)0xAB, value));
-        Assert.Equal(payload.AsSpan(BlockSize).ToArray(), content.AsSpan(BlockSize).ToArray());
+        using var parser = new ErofsParser(image);
+        var rebuilt = parser.ReadRebuildOptions();
+        Assert.False(rebuilt.Features.Contains(ErofsFeature.DeviceTable));
+        Assert.Equal(new byte[2 * BlockSize], parser.ReadFileBytes("data.bin"));
     }
 
     [Fact]

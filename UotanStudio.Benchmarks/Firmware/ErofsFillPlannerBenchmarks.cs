@@ -2,7 +2,6 @@ using BenchmarkDotNet.Attributes;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
-using UotanStudio.FileSystem.Erofs.Models;
 
 namespace UotanStudio.Benchmarks.Firmware;
 
@@ -82,9 +81,6 @@ public class ErofsBuildFillBenchmarks : IDisposable
             MaxPclusterSize = pclusterSize,
             CompressionLevel = compressionLevel,
             Lz4HighCompression = highCompression,
-            UseCompactedIndexes = false,
-            UseCompacted2BIndexes = false,
-            UseExtentIndexes = ErofsTriStateFeature.Disabled,
             Uuid = new byte[16],
             BuildTime = 1_700_000_000UL,
             BuildTimeNanoseconds = 0,

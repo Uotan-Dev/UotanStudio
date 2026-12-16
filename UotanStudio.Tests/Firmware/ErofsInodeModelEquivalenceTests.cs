@@ -232,8 +232,8 @@ public class ErofsInodeModelEquivalenceTests
         var options = variant switch
         {
             "flat" => new ErofsOptions { Compress = false },
-            "compressed" => new ErofsOptions { Compress = true, UseCompactedIndexes = true },
-            "full-index" => new ErofsOptions { Compress = true, UseCompactedIndexes = false },
+            "compressed" => new ErofsOptions { Compress = true },
+            "full-index" => new ErofsOptions { Compress = true },
             "tailpacked" => new ErofsOptions { Compress = true, CompressedTailPacking = true },
             "fragmented" => new ErofsOptions { Compress = true, Fragments = true, AllFilesAsFragments = true },
             "wide-ownership" => new ErofsOptions { Compress = false, ForceUid = 70_000, ForceGid = 70_001 },
@@ -370,7 +370,7 @@ public class ErofsInodeModelEquivalenceTests
         unified.WriteTo(unifiedBuffer);
         Assert.True(
             flatBuffer.AsSpan().SequenceEqual(unifiedBuffer),
-            $"{context}: oracle(i_format=0x{flatFormat:X4} -> 0x{flat.Advise:X4}, nlink={flatNlink}) " +
+            $"{context}: flat(i_format=0x{flatFormat:X4} -> 0x{flat.Advise:X4}, nlink={flatNlink}) " +
             $"unified(i_format=0x{unifiedFormat:X4} -> 0x{unified.IFormat:X4}, nlink={unified.Nlink}) " +
             $"raw=[{string.Join(',', raw.AsSpan(0, 8).ToArray().Select(value => value.ToString("X2")))}]");
 

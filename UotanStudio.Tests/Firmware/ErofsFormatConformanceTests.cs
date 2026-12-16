@@ -35,7 +35,7 @@ public class ErofsFormatConformanceTests
             $"the on-disk id {superblock.IshareXattrPrefixId} must be a plain index below the prefix count.");
         Assert.Equal(0, superblock.IshareXattrPrefixId & ErofsXattr.LongPrefixFlag);
         Assert.True(superblock.HasCompatIshareXattrs,
-            "upstream sets ishare_xattrs inside erofs_xattr_set_ishare_prefix, so a digest build must publish it.");
+            "a digest build must publish ishare_xattrs.");
         superblock.Validate();
     }
 
@@ -55,7 +55,9 @@ public class ErofsFormatConformanceTests
         });
 
         var superblock = ErofsSuperblock.FromImage(image);
-        Assert.NotEqual(0, superblock.IshareXattrPrefixId);
+        Assert.True(superblock.HasCompatIshareXattrs,
+            "erofs_xattr_set_ishare_prefix publishes the compat bit together with the table record.");
+        Assert.Equal(0, superblock.IshareXattrPrefixId);
 
         var patched = (byte[])image.Clone();
         BinaryPrimitives.WriteUInt32LittleEndian(patched.AsSpan(SuperblockFeatureCompatOffset, 4),
@@ -63,7 +65,6 @@ public class ErofsFormatConformanceTests
 
         var patchedSuperblock = ErofsSuperblock.FromImage(patched);
         Assert.False(patchedSuperblock.HasCompatIshareXattrs);
-        Assert.NotEqual(0, patchedSuperblock.IshareXattrPrefixId);
         patchedSuperblock.Validate();
 
         using var parser = new ErofsParser(patched);
@@ -115,7 +116,7 @@ public class ErofsFormatConformanceTests
             image.AsSpan((int)superblock.GetInodeOffset(superblock.RootNid64)),
             superblock.RootNid64,
             superblock.BlockSizeBits);
-        Assert.NotEqual(ErofsDataLayout.Inline, inode.DataLayout);
+        Assert.Equal(ErofsDataLayout.Inline, inode.DataLayout);
 
         var names = ReadRootDirectoryNames(image);
         Assert.Equal(423, names.Count);
@@ -177,21 +178,51 @@ public class ErofsFormatConformanceTests
         var inode = ErofsInode.FromBytes(
             image.AsSpan((int)inodeOffset), superblock.RootNid64, superblock.BlockSizeBits);
         var blockSize = superblock.BlockSize;
-        if (inode.DataLayout == ErofsDataLayout.Inline)
+        var total = (int)inode.Size;
+        var payload = new byte[total];
+        // A flat-inline directory is "flat blocks followed by the sub-block tail stored beside the inode
+        // record": the full blocks are addressed through u.i_blkaddr and only the sub-block tail sits at the
+        // record (erofs_map_blocks() reports that part as EROFS_MAP_META). A directory that fits one block has no
+        // full blocks at all, keeps EROFS_NULL_ADDR in u.i_blkaddr, and its whole payload is that tail.
+        // 平坦内联目录是“平坦块 + 存放在 inode 记录旁的不完整块尾部”：完整块经 u.i_blkaddr 寻址，只有尾部在
+        // 记录旁（erofs_map_blocks() 把那部分报为 EROFS_MAP_META）。整份负载不足一块的目录没有完整块，
+        // u.i_blkaddr 保持 EROFS_NULL_ADDR，整份负载都是尾部。
+        var inlineLayout = inode.DataLayout == ErofsDataLayout.Inline;
+        var fullBlocks = inlineLayout ? total / blockSize : (total + blockSize - 1) / blockSize;
+        var tail = inlineLayout ? total % blockSize : 0;
+        if (fullBlocks > 0)
         {
-            var start = (int)inodeOffset + inode.InlineDataOffset;
-            return ReadBlockNames(image.AsSpan(start, (int)inode.Size));
+            var blockAddress = (long)inode.AddressField() * blockSize;
+            if (blockAddress < 0 || blockAddress >= image.LongLength)
+            {
+                return [];
+            }
+
+            for (var index = 0; index < fullBlocks; index++)
+            {
+                var length = (int)Math.Min(blockSize, (long)total - index * blockSize);
+                var source = (int)(blockAddress + (long)index * blockSize);
+                if (length <= 0 || source + length > image.Length)
+                {
+                    break;
+                }
+
+                image.AsSpan(source, length).CopyTo(payload.AsSpan(index * blockSize));
+            }
         }
 
-        var names = new List<byte[]>();
-        var offset = checked((int)((long)inode.AddressField() * blockSize));
-        var remaining = (int)inode.Size;
-        while (remaining > 0)
+        if (tail > 0)
         {
-            var length = Math.Min(blockSize, remaining);
-            names.AddRange(ReadBlockNames(image.AsSpan(offset, length)));
-            offset += blockSize;
-            remaining -= length;
+            var inlineStart = (int)inodeOffset + inode.InlineDataOffset;
+            if (inlineStart + tail <= image.Length)
+            {
+                image.AsSpan(inlineStart, tail).CopyTo(payload.AsSpan(fullBlocks * blockSize));
+            }
+        }
+        var names = new List<byte[]>();
+        for (var offset = 0; offset < total; offset += blockSize)
+        {
+            names.AddRange(ReadBlockNames(payload.AsSpan(offset, Math.Min(blockSize, total - offset))));
         }
 
         return names;

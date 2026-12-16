@@ -72,8 +72,17 @@ internal static class FileSystemPackingOptions
     /// <para>负载中的各表；目录不携带结构化负载时返回 <see langword="null"/>。</para></returns>
     internal static PreservedTables? TryReadPreservedTables(string directory)
     {
-        _ = FileSystemMetadataOverrides.TryLoadDocument(RepackMetadata.Read(directory));
-        return null;
+        if (FileSystemMetadataOverrides.TryLoadDocument(RepackMetadata.Read(directory)) is not { } document)
+        {
+            return null;
+        }
+
+        if (document.FsConfig.Count == 0 && document.FileContexts.Count == 0)
+        {
+            return null;
+        }
+
+        return new PreservedTables(document.FsConfig, document.FileContexts);
     }
 
     /// <summary>
@@ -100,9 +109,10 @@ internal static class FileSystemPackingOptions
     /// <summary>
     /// Applies the <c>ErofsFeatures</c>, <c>ErofsDotOmitted</c>, <c>ErofsFragments</c>,
     /// <c>ErofsMetabox</c>, <c>ErofsExcludePath</c>, <c>ErofsExcludeRegex</c>,
-    /// <c>ErofsUseExtentIndexes</c>, <c>ErofsChunkSize</c>, <c>ErofsBlobDeviceIds</c>,
-    /// <c>ErofsInodeFormat</c>, <c>ErofsChunkIndexKind</c>, <c>ErofsCompressHints</c> and
-    /// <c>ErofsDedupeMode</c> packing keys to builder
+    /// <c>ErofsChunkSize</c>, <c>ErofsBlobDeviceIds</c>,
+    /// <c>ErofsInodeFormat</c>, <c>ErofsChunkIndexKind</c>, <c>ErofsCompressHints</c>,
+    /// <c>ErofsDedupeMode</c>, <c>ErofsSecondaryAlgorithm</c> and <c>ErofsSecondaryCompressionLevel</c> packing
+    /// keys to builder
     /// options. The feature edit script starts from
     /// <paramref name="inheritedWords"/> when the caller carries an inherited declaration and
     /// from the writer's own implied words otherwise; a key that is absent leaves the declaration untouched, so a
@@ -111,13 +121,17 @@ internal static class FileSystemPackingOptions
     /// The exclusion, hint and device-index keys hold one entry per line rather than a comma-separated list,
     /// because a regular expression or a path may contain a comma.
     /// <para>把 <c>ErofsFeatures</c>、<c>ErofsDotOmitted</c>、<c>ErofsFragments</c>、<c>ErofsMetabox</c>、
-    /// <c>ErofsExcludePath</c>、<c>ErofsExcludeRegex</c>、<c>ErofsUseExtentIndexes</c>、<c>ErofsChunkSize</c>、
-    /// <c>ErofsBlobDeviceIds</c>、<c>ErofsInodeFormat</c>、<c>ErofsChunkIndexKind</c>、<c>ErofsCompressHints</c>
-    /// 与 <c>ErofsDedupeMode</c> 打包键应用到构建选项。调用方携带继承声明时以
+    /// <c>ErofsExcludePath</c>、<c>ErofsExcludeRegex</c>、<c>ErofsChunkSize</c>、
+    /// <c>ErofsBlobDeviceIds</c>、<c>ErofsInodeFormat</c>、<c>ErofsChunkIndexKind</c>、<c>ErofsCompressHints</c>、
+    /// <c>ErofsDedupeMode</c>、<c>ErofsSecondaryAlgorithm</c> 与 <c>ErofsSecondaryCompressionLevel</c> 打包键应用到
+    /// 构建选项。调用方携带继承声明时以
     /// <paramref name="inheritedWords"/> 作为编辑基线，否则以写入方自行推导的隐含字作为基线；缺失的键不会改动
     /// 声明，因此未带这些键的构建与从未有过这些键时逐字节一致。超出特性表或布局模式词表的记号会使构建
     /// 失败，而不是静默丢弃该次编辑。排除键、提示键与设备下标键每行一个条目而非逗号分隔，因为正则表达式或
     /// 路径可能包含逗号。</para>
+    /// <para>The <c>ErofsUseExtentIndexes</c> key is not read: the planner derives the index form per inode from the
+    /// layout it plans.</para>
+    /// <para><c>ErofsUseExtentIndexes</c> 键不会被读取：规划器按自己规划的布局逐 inode 推导索引形态。</para>
     /// </summary>
     /// <param name="options">Merged packing option map. <para>已合并的打包选项映射。</para></param>
     /// <param name="erofsOptions">Builder options receiving the declaration.
@@ -189,11 +203,6 @@ internal static class FileSystemPackingOptions
             erofsOptions.ExcludeRegexes = SplitExclusionEntries(excludeRegexes);
         }
 
-        if (options.TryGetValue("ErofsUseExtentIndexes", out var useExtentIndexes))
-        {
-            erofsOptions.UseExtentIndexes = ParseErofsTriState(useExtentIndexes, "ErofsUseExtentIndexes");
-        }
-
         if (options.TryGetValue("ErofsChunkSize", out var chunkSize))
         {
             if (!int.TryParse(chunkSize, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedChunkSize))
@@ -227,6 +236,31 @@ internal static class FileSystemPackingOptions
         if (options.TryGetValue("ErofsDedupeMode", out var dedupeMode))
         {
             erofsOptions.DedupeMode = ParseErofsEnum<ErofsDedupeMode>(dedupeMode, "ErofsDedupeMode");
+        }
+
+        if (options.TryGetValue("ErofsSecondaryAlgorithm", out var secondaryAlgorithm))
+        {
+            var selection = ErofsAlgorithmSelectors.ParseSelection(secondaryAlgorithm);
+            if (selection.Algorithm == erofsOptions.Algorithm)
+            {
+                throw new FileSystemUnsupportedFeatureException(
+                    $"EROFS secondary algorithm '{secondaryAlgorithm}' must differ from the primary algorithm.");
+            }
+
+            erofsOptions.SecondaryAlgorithm = selection.Algorithm;
+            erofsOptions.SecondaryLz4HighCompression = selection.Lz4HighCompression;
+        }
+
+        if (options.TryGetValue("ErofsSecondaryCompressionLevel", out var secondaryLevel))
+        {
+            if (!int.TryParse(secondaryLevel, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                    out var parsedSecondaryLevel))
+            {
+                throw new FileSystemUnsupportedFeatureException(
+                    $"Unsupported EROFS ErofsSecondaryCompressionLevel value '{secondaryLevel}'; expected an integer.");
+            }
+
+            erofsOptions.SecondaryCompressionLevel = parsedSecondaryLevel;
         }
     }
 

@@ -7,7 +7,6 @@ using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
-using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.F2fs;
@@ -241,7 +240,6 @@ internal static class FileSystemBuildRunner
             + ";blockSize=4096;compressionLevel=" + level.ToString(CultureInfo.InvariantCulture)
             + ";lz4HighCompression=" + (highCompression ? "true" : "false")
             + ";maxPclusterSize=" + maxPclusterSize.ToString(CultureInfo.InvariantCulture)
-            + ";useCompactedIndexes=false;useCompacted2BIndexes=false;extentIndexes=disabled"
             + ";uuid=zeros;buildTime=1700000000;volumeName=uotan-bench";
 
     private static string Ext4OptionsText(bool sparse)
@@ -297,9 +295,6 @@ internal static class FileSystemBuildRunner
             MaxPclusterSize = maxPclusterSize,
             CompressionLevel = level,
             Lz4HighCompression = highCompression,
-            UseCompactedIndexes = false,
-            UseCompacted2BIndexes = false,
-            UseExtentIndexes = ErofsTriStateFeature.Disabled,
             Uuid = new byte[16],
             BuildTime = 1_700_000_000UL,
             BuildTimeNanoseconds = 0,

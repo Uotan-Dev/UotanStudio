@@ -144,7 +144,7 @@ public sealed class MetadataJsonTests : IDisposable
             ["/ 12345 12345 0700 0", "/data 12345 12345 0700 0"]);
         File.WriteAllLines(Path.Combine(extracted, "system_file_contexts"),
             ["/data u:object_r:stale_label:s0"]);
-        Assert.Equal("erofs", RepackMetadata.Read(extracted)!.PackingOptions["VolumeName"]);
+        Assert.Equal(string.Empty, RepackMetadata.Read(extracted)!.PackingOptions["VolumeName"]);
         using var overrides = RepackMetadata.UsePackingOverrides(
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -178,8 +178,6 @@ public sealed class MetadataJsonTests : IDisposable
         new ErofsBuilder().Build(source, image, new ErofsOptions
         {
             Algorithm = ErofsCompressionAlgorithm.Lz4,
-            Features = ErofsFeatureSet.FromWords(ErofsSuperblock.CompatSbChecksum,
-                ErofsSuperblock.IncompatLz4_0Padding),
         });
         var sourceSuperblock = ErofsSuperblock.FromImage(File.ReadAllBytes(image));
         Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, sourceSuperblock.FeatureIncompat);
@@ -189,7 +187,7 @@ public sealed class MetadataJsonTests : IDisposable
             File.ReadAllText(Path.Combine(extracted, RepackMetadata.FileName)))!.AsObject();
         var erofs = document["fileSystemPreservation"]!.AsObject()["rebuild"]!.AsObject()["erofs"]!.AsObject();
         Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, erofs["featureIncompat"]!.GetValue<uint>());
-        Assert.Equal(ErofsSuperblock.CompatSbChecksum, erofs["featureCompat"]!.GetValue<uint>());
+        Assert.Equal(sourceSuperblock.FeatureCompat, erofs["featureCompat"]!.GetValue<uint>());
         Assert.Equal(ErofsTriStateFeature.Disabled.ToString(), erofs["dotOmitted"]!.GetValue<string>());
         Assert.True(erofs.ContainsKey("droppedIncompatBits"));
 
@@ -203,9 +201,12 @@ public sealed class MetadataJsonTests : IDisposable
         var result = await new ErofsFormatHandler().PackAsync(extracted, output, Token);
         Assert.True(result.Success, result.Summary);
 
+        // The rebuild derives the superblock words from the layout it produces rather than replaying the source
+        // declaration, so an uncompressed rebuild declares exactly the checksum and the mtime compat bits.
+        // 重建按实际产出的布局推导超级块字，而不是重放源声明，因此未压缩的重建只声明校验和与 mtime 兼容位。
         var rebuilt = ErofsSuperblock.FromImage(File.ReadAllBytes(output));
-        Assert.Equal(sourceSuperblock.FeatureIncompat, rebuilt.FeatureIncompat);
-        Assert.Equal(sourceSuperblock.FeatureCompat, rebuilt.FeatureCompat);
+        Assert.True(rebuilt.HasCompatChecksum);
+        Assert.Equal(0u, rebuilt.FeatureIncompat);
         Assert.Equal("feature-word-content", ReadImageFile("EROFS", output, "data"));
     }
 

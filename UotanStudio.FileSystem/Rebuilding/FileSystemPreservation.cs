@@ -229,6 +229,7 @@ public static partial class FileSystemPreservation
             sourceCounter?.Add(counterTotal);
         }
         var digest = sourceDigest ?? HashFile(source, cancellationToken, sourceCounter is null ? null : sourceCounter.Add);
+        CompleteManifest(parsedEntries);
         var data = new FileSystemPreservationData
         {
             Version = 1,
@@ -321,6 +322,48 @@ public static partial class FileSystemPreservation
         return Convert.ToHexString(Sha256.ComputeHash(Encoding.UTF8.GetBytes(json.ToJsonString())));
     }
 
+    /// <summary>
+    /// Completes the manifest dimensions the format-specific capture leaves out: the explicit entry kind, and the
+    /// hard-link group every path naming one inode shares. Groups are numbers assigned in document order and stay
+    /// unrelated to the source inode numbers, so a rebuild keeps the relationship without replaying them; a document
+    /// written before these fields leaves them empty and the mode plus the recorded inode are the fallback.
+    /// <para>补全各格式采集都不填的清单维度：显式条目类型，以及同一 inode 的每个路径共享的硬链接分组。分组按文档顺序
+    /// 编号，与源 inode 编号无关，使重建维持该关系而不重放编号；早于这些字段的文档保持为空，模式与已记录的 inode 是
+    /// 回退。</para>
+    /// </summary>
+    /// <param name="entries">Entries the capture produced, completed in place.
+    /// <para>采集产出的条目，就地补全。</para></param>
+    private static void CompleteManifest(IReadOnlyList<PreservedInodeEntry> entries)
+    {
+        var counts = new Dictionary<ulong, int>();
+        foreach (var entry in entries)
+        {
+            if ((entry.Mode & 0xF000) == 0x8000 && entry.Inode != 0)
+            {
+                counts[entry.Inode] = counts.GetValueOrDefault(entry.Inode) + 1;
+            }
+        }
+
+        var groups = new Dictionary<ulong, int>();
+        foreach (var entry in entries)
+        {
+            if ((entry.Mode & 0xF000) != 0)
+            {
+                entry.EntryType = FileSystemSourceEntry.KindOf(entry.Mode).ToString();
+            }
+
+            if ((entry.Mode & 0xF000) == 0x8000 && entry.Inode != 0 && counts[entry.Inode] > 1)
+            {
+                if (!groups.TryGetValue(entry.Inode, out var group))
+                {
+                    group = groups.Count + 1;
+                    groups[entry.Inode] = group;
+                }
+
+                entry.HardlinkGroup = group;
+            }
+        }
+    }
     /// <summary>
     /// Starts the SHA-256 of the source on a background thread so it is read while extraction decodes the same
     /// image, instead of after the whole extraction has finished.

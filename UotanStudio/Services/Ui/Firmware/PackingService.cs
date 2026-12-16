@@ -255,7 +255,10 @@ internal static class PackingService
         IProgress<(long Processed, long Total)>? progress)
     {
         var options = new ErofsOptions();
-        (options.Algorithm, options.Lz4HighCompression) = ErofsAlgorithmSelectors.Parse(settings.SelectedErofsAlgorithm);
+        var selection = ErofsAlgorithmSelectors.ParseSelection(settings.SelectedErofsAlgorithm);
+        options.Algorithm = selection.Algorithm;
+        options.Lz4HighCompression = selection.Lz4HighCompression;
+        options.DeflateEncoder = selection.DeflateEncoder;
         if (options.Algorithm != ErofsCompressionAlgorithm.Lz4 || options.Lz4HighCompression)
         {
             options.MaxPclusterSize = ErofsOptions.MaximumPclusterSize;

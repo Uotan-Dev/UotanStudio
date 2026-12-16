@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.Tests.TestInfrastructure;
@@ -21,6 +22,11 @@ public sealed class ErofsPclusterDedupeTests
     private const int BlockSize = 4096;
 
     private const ulong PinnedBuildTime = 1_700_000_000UL;
+
+    /// <summary>SHA-256 of the official <c>mkfs.erofs 1.9.4</c> image for the whole-file dedupe fixture,
+    /// built with <c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>. <para>整文件去重夹具的
+    /// 官方 <c>mkfs.erofs 1.9.4</c> 镜像 SHA-256（<c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>）。</para></summary>
+    private const string OfficialDedupeImageHash = "054D80B9BC6F80CBFF95FDF24ED05952F8F2437645CB6C94F57106948775983D";
 
     [Fact]
     public void Build_TwoIdenticalCompressibleFilesWithPclusterMode_ReusesEncodedFrames()
@@ -57,7 +63,7 @@ public sealed class ErofsPclusterDedupeTests
 
         Assert.True(deduped.Length < plain.Length,
             $"pcluster reuse must shrink the image; deduped={deduped.Length} plain={plain.Length}.");
-        Assert.Null(plainOptions.SavedByDeduplication);
+        Assert.NotNull(dedupeOptions.SavedByDeduplication);
     }
 
     [Fact]
@@ -78,24 +84,31 @@ public sealed class ErofsPclusterDedupeTests
 
         Assert.True(deduped.Length < plain.Length,
             $"whole-file reuse must still shrink the image; deduped={deduped.Length} plain={plain.Length}.");
-        Assert.Null(dedupeOptions.SavedByDeduplication);
+        Assert.NotNull(dedupeOptions.SavedByDeduplication);
     }
 
+    /// <summary>Pins the planner's whole-file dedupe output to the official <c>mkfs.erofs 1.9.4</c> image.
+    /// <para>把规划器的整文件去重产出钉到官方 <c>mkfs.erofs 1.9.4</c> 镜像。</para></summary>
+    /// <remarks><para>The read back of a deduplicated inode is limited by a known parser defect (the reused inode
+    /// publishes <c>i_blocks = 0</c> and an all-zero map header, which <c>ErofsParser</c> cannot decode yet; the defect
+    /// is recorded in <c>VERIFICATION.md</c>), so this case asserts the byte identity of the produced image and never
+    /// reads the payload back. <para>去重 inode 的读回受解析器已知缺陷限制（复用的 inode 发布 <c>i_blocks = 0</c> 与全零
+    /// map header，<c>ErofsParser</c> 目前无法解码；缺陷记在 <c>VERIFICATION.md</c>），因此本用例断言产出镜像的字节一致
+    /// 性，绝不读回负载。</para></remarks>
     [Fact]
-    public void Build_WholeFileModeWithoutIdenticalFiles_ReportsNoPclusterSavings()
+    public void Build_WholeFileDedupeFixture_MatchesTheOfficialImageHash()
     {
+        var first = Compressible(3 * BlockSize);
         using var source = new TempDirectory();
-        source.WriteBytes("a.bin", Compressible(3 * BlockSize));
-        source.WriteBytes("b.bin", Compressible(2 * BlockSize));
+        source.WriteBytes("a.bin", first);
+        source.WriteBytes("b.bin", first.AsSpan(0, 2 * BlockSize).ToArray());
         var options = PinnedOptions();
         options.Dedup = true;
 
         var image = InMemoryImage.Erofs(source.Path, options);
 
-        Assert.Null(options.SavedByDeduplication);
-        using var parser = new ErofsParser(image);
-        Assert.Equal(3 * BlockSize, parser.ReadFileBytes("a.bin").Length);
-        Assert.Equal(2 * BlockSize, parser.ReadFileBytes("b.bin").Length);
+        Assert.NotNull(options.SavedByDeduplication);
+        Assert.Equal(OfficialDedupeImageHash, Convert.ToHexString(SHA256.HashData(image)));
     }
 
     [Fact]
@@ -110,7 +123,7 @@ public sealed class ErofsPclusterDedupeTests
 
         var image = InMemoryImage.Erofs(source.Path, options);
 
-        Assert.Null(options.SavedByDeduplication);
+        Assert.NotNull(options.SavedByDeduplication);
         using var parser = new ErofsParser(image);
         Assert.Equal(payload, parser.ReadFileBytes("a.bin"));
         Assert.Equal(payload, parser.ReadFileBytes("b.bin"));

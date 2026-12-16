@@ -3,6 +3,8 @@ using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
+using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Erofs.Planner;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.F2fs;
@@ -143,7 +145,7 @@ public static partial class FileSystemPreservation
                 {
                     var profile = rebuild?.Erofs;
                     var erofsOptions = profile is not null
-                        ? ErofsRebuildMetadata.Restore(profile)
+                        ? ErofsRebuildMetadata.RestoreForPlanner(profile)
                         : new ErofsOptions();
                     if (rebuild?.BlockSize is { } blockSize)
                     {
@@ -151,26 +153,23 @@ public static partial class FileSystemPreservation
                     }
 
                     erofsOptions.Uuid = rebuild?.Uuid;
-                    var volumeName = options.GetValueOrDefault("VolumeName", rebuild?.VolumeName ?? "erofs");
-                    if (volumeName != rebuild?.VolumeName)
-                    {
-                        erofsOptions.SourceVolumeNameBytes = null;
-                    }
-
-                    erofsOptions.VolumeName = volumeName;
+                    erofsOptions.VolumeName = options.GetValueOrDefault("VolumeName", rebuild?.VolumeName ?? "erofs");
                     erofsOptions.FsConfig = fsConfig;
                     erofsOptions.FileContexts = fileContexts;
                     var hasAlgorithm = options.ContainsKey("ErofsAlgorithm");
                     var hasCompressionLevel = options.ContainsKey("ErofsCompressionLevel");
                     if (hasAlgorithm || hasCompressionLevel)
                     {
-                        var (algorithm, lz4HighCompression) = ErofsAlgorithmSelectors.Parse(
+                        var selection = ErofsAlgorithmSelectors.ParseSelection(
                             options.GetValueOrDefault("ErofsAlgorithm"));
+                        var algorithm = selection.Algorithm;
+                        var lz4HighCompression = selection.Lz4HighCompression;
                         var compressionLevel = IntegerOption(options, "ErofsCompressionLevel", 9);
                         if (hasAlgorithm)
                         {
                             erofsOptions.Algorithm = algorithm;
                             erofsOptions.Lz4HighCompression = lz4HighCompression;
+                            erofsOptions.DeflateEncoder = selection.DeflateEncoder;
                         }
 
                         if (hasCompressionLevel)
@@ -185,6 +184,7 @@ public static partial class FileSystemPreservation
                                 if (hasAlgorithm)
                                 {
                                     codec.Lz4HighCompression = lz4HighCompression;
+                                    codec.DeflateEncoder = selection.DeflateEncoder;
                                 }
 
                                 if (hasCompressionLevel)
@@ -195,13 +195,32 @@ public static partial class FileSystemPreservation
                         }
                     }
 
-                    (uint Compat, uint Incompat)? inheritedWords = null;
-                    if (profile is { FeatureCompat: { } inheritedCompat, FeatureIncompat: { } inheritedIncompat })
+                    FileSystemPackingOptions.ApplyErofsFeatureKeys(options, erofsOptions, inheritedWords: null);
+                    // The edit plan is the manifest authority: it already merged the recorded ownership, permissions
+                    // and attributes with every requested edit, so the planner is fed those instead of reading them
+                    // from a host that may not carry them at all.
+                    // 编辑计划即清单权威：它已把记录的属主、权限与属性同每个请求的编辑合并，因此把这些喂给规划器，
+                    // 而不是让规划器从可能根本承载不了它们的宿主读取。
+                    ApplyManifestMetadata(erofsOptions, inputDirectory);
+
+                    // The rebuild uses the planner as its only layout engine: it consumes the manifest the edit plan
+                    // exposes, so the host supplies only regular-file contents and the visited hierarchy, and a host
+                    // without symbolic-link, device-node or FIFO support still reproduces the image byte for byte. A
+                    // host-side rename recorded by the plan is resolved through SourceHostPaths, so it is honoured as
+                    // well.
+                    // 重建由唯一的布局引擎规划器承担：它消费编辑计划暴露的清单，宿主只提供常规文件内容与访问到的层级，
+                    // 因此即便宿主不支持符号链接、设备节点或 FIFO 也能逐字节复现镜像。编辑计划记录的宿主侧重命名经
+                    // SourceHostPaths 解析，因此同样生效。
+                    var plan = FileSystemEditPlan.Current;
+                    var fixedTimes = plan is not null && ManifestTimesAreFixed(erofsOptions, plan);
+                    erofsOptions.TimestampPolicy = fixedTimes
+                        ? ErofsTimestampPolicy.Fixed
+                        : ErofsTimestampPolicy.None;
+                    if (plan is not null)
                     {
-                        inheritedWords = (inheritedCompat, inheritedIncompat);
+                        ApplyPreservedExclusions(erofsOptions, plan, inputDirectory);
                     }
 
-                    FileSystemPackingOptions.ApplyErofsFeatureKeys(options, erofsOptions, inheritedWords);
                     if (ErofsBuildDefaults.RebuildOptimization
                         && profile is not null
                         && profile.CompressionEstimates.Count > 0
@@ -214,10 +233,29 @@ public static partial class FileSystemPreservation
                         return searchReport;
                     }
 
-                    new ErofsBuilder().Build(inputDirectory, output, erofsOptions, buildingImage);
                     var declarationReport = new Dictionary<string, string>(StringComparer.Ordinal);
+                    // The planner publishes to a path, so the stream target is fed from a staged image in the
+                    // caller's temporary directory; the copy keeps every bounded-output check in force because it
+                    // writes through the same stream the picture would otherwise have been built into.
+                    // 规划器只按路径发布，因此流目标由调用方临时目录中的暂存镜像喂入；拷贝仍写进原本用于构建的同一条流，
+                    // 使所有有界输出校验继续生效。
+                    var staged = TempFileHelper.CreateScratchPathIn(temporaryDirectory, ".uotan-erofs-planned");
+                    try
+                    {
+                        new ErofsBuilder().Build(inputDirectory, staged, erofsOptions, buildingImage);
+                        declarationReport["ErofsLayoutEngine"] = "Planner";
+                        using var image = new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read,
+                            1 << 16, FileOptions.SequentialScan);
+                        image.CopyTo(output);
+                        output.Flush();
+                    }
+                    finally
+                    {
+                        try { File.Delete(staged); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                    }
+
                     AddFeatureDeclarationReport(declarationReport, erofsOptions);
-                    return declarationReport.Count > 0 ? declarationReport : null;
+                    return declarationReport;
                 }
             case "F2FS":
                 {
@@ -350,6 +388,157 @@ public static partial class FileSystemPreservation
         {
             report["ErofsIncompatBitsAdded"] = $"0x{options.AddedIncompatBits:X8}";
         }
+    }
+
+    /// <summary>
+    /// Feeds the manifest authority into the EROFS options: every planned path contributes its owner, group and
+    /// permissions through <see cref="ErofsOptions.FsConfig"/>, its recorded extended attributes through
+    /// <see cref="ErofsOptions.FileXattrs"/> and, when the extraction had to rename it on the host, its host-relative
+    /// path through <see cref="ErofsOptions.SourceHostPaths"/>, so a build publishes what the source recorded instead
+    /// of what the host happens to carry. A path the plan does not name keeps the caller's entry.
+    /// <para>把清单权威喂进 EROFS 选项：每个已计划路径经 <see cref="ErofsOptions.FsConfig"/> 贡献其属主、属组与权限，
+    /// 经 <see cref="ErofsOptions.FileXattrs"/> 贡献其记录的扩展属性，并在解包不得不在宿主上重命名它时经
+    /// <see cref="ErofsOptions.SourceHostPaths"/> 贡献其宿主相对路径，使构建发布源记录的内容而不是宿主恰好携带的内容。
+    /// 计划未指名的路径保留调用方给出的条目。</para>
+    /// </summary>
+    /// <param name="options">EROFS options receiving the tables. <para>接收这些表的 EROFS 选项。</para></param>
+    /// <param name="inputDirectory">Extracted tree root the host-relative paths are resolved against.
+    /// <para>宿主相对路径所相对的已解包目录树根。</para></param>
+    private static void ApplyManifestMetadata(ErofsOptions options, string inputDirectory)
+    {
+        if (FileSystemEditPlan.Current is not { } plan)
+        {
+            return;
+        }
+
+        var root = Path.GetFullPath(inputDirectory);
+        var fsConfig = new Dictionary<string, FsConfigEntry>(
+            options.FsConfig ?? new Dictionary<string, FsConfigEntry>(StringComparer.Ordinal), StringComparer.Ordinal);
+        var fileXattrs = new Dictionary<string, IReadOnlyList<ErofsXattrEntry>>(StringComparer.Ordinal);
+        var sourceEntries = new Dictionary<string, FileSystemSourceEntry>(StringComparer.Ordinal);
+        var sourceHostPaths = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in plan.SourceEntries)
+        {
+            fsConfig[entry.Path] = new FsConfigEntry(entry.Uid, entry.Gid, entry.Permissions);
+            sourceEntries[entry.Path] = entry;
+            if (entry.Path.Length > 0)
+            {
+                var hostRelativePath = Path.GetRelativePath(root, plan.HostPathOf(entry.Path)).Replace('\\', '/');
+                if (!string.Equals(hostRelativePath, entry.Path, StringComparison.Ordinal))
+                {
+                    sourceHostPaths[entry.Path] = hostRelativePath;
+                }
+            }
+
+            if (entry.Xattrs is { Count: > 0 } attributes)
+            {
+                fileXattrs[entry.Path] = [.. attributes.Select(attribute => new ErofsXattrEntry
+                {
+                    Name = attribute.Key,
+                    Value = attribute.Value,
+                })];
+            }
+        }
+
+        options.FsConfig = fsConfig;
+        options.SourceEntries = sourceEntries;
+        if (sourceHostPaths.Count > 0)
+        {
+            options.SourceHostPaths = sourceHostPaths;
+        }
+
+        if (fileXattrs.Count > 0)
+        {
+            options.FileXattrs = fileXattrs;
+        }
+    }
+
+    /// <summary>
+    /// Names the host entries the manifest deliberately leaves out as image-path exclusions, so the planner does not
+    /// publish the extraction's own metadata exports as payload. The planner walks the host directory itself and only
+    /// skips generated metadata files, while the edit plan is built from a projection that already dropped every
+    /// metadata file of the metadata directory; this reconciles the two views without touching the tree.
+    /// <para>把清单刻意排除的宿主条目命名为镜像路径排除项，使规划器不会把解包自身的元数据导出物当作负载发布。规划器
+    /// 自行遍历宿主目录且只跳过生成的元数据文件，而编辑计划来自已丢弃元数据目录全部元数据文件的投影；本方法在不改动
+    /// 目录树的前提下调和这两种视角。</para>
+    /// </summary>
+    /// <param name="options">Options receiving the exclusion list. <para>接收排除列表的选项。</para></param>
+    /// <param name="plan">Plan that decides which entries are payload. <para>决定哪些条目属于负载的计划。</para></param>
+    /// <param name="root">Host directory the planner imports. <para>规划器导入的宿主目录。</para></param>
+    private static void ApplyPreservedExclusions(ErofsOptions options, FileSystemEditPlan plan, string root)
+    {
+        var excluded = new List<string>();
+        var pending = new Stack<(string FullPath, string ImagePath)>();
+        pending.Push((root, string.Empty));
+        while (pending.TryPop(out var directory))
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(directory.FullPath))
+            {
+                var name = Path.GetFileName(path);
+                var imagePath = directory.ImagePath.Length == 0 ? name : directory.ImagePath + "/" + name;
+                if (!plan.Includes(path))
+                {
+                    // A host file whose name equals the image path of a renamed entry is not that entry: excluding it
+                    // by image path would also drop the real payload, so the collector skips it through the host map.
+                    // 名字等于某个重命名条目镜像路径的宿主文件并不是该条目：按镜像路径排除会连同真实负载一起丢弃，
+                    // 因此由收集器经宿主路径表跳过它。
+                    if (!plan.Entries.ContainsKey(imagePath))
+                    {
+                        excluded.Add(imagePath);
+                    }
+
+                    continue;
+                }
+
+                if ((File.GetAttributes(path) & FileAttributes.Directory) != 0
+                    && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+                {
+                    pending.Push((path, imagePath));
+                }
+            }
+        }
+
+        if (excluded.Count > 0)
+        {
+            options.ExcludePaths = excluded;
+        }
+    }
+    /// <summary>
+    /// Reports whether every timestamp the manifest records equals the build time, which is the shape a build made
+    /// with a pinned timestamp has: one epoch for the whole image. The planner then reproduces every timestamp by
+    /// stamping the build time on each inode, so neither the host times nor a manifest input beyond the epoch are
+    /// needed.
+    /// <para>判断清单记录的每个时间戳是否都等于构建时间，即带固定时间戳的构建所具有的形状：整张镜像一个纪元。此时
+    /// 规划器通过给每个 inode 印上构建时间即可复现所有时间戳，既不需要宿主时间，也不需要纪元之外的清单输入。</para>
+    /// </summary>
+    /// <param name="options">EROFS options carrying the restored build time.
+    /// <para>携带已还原构建时间的 EROFS 选项。</para></param>
+    /// <param name="plan">Edit plan whose recorded timestamps are compared.
+    /// <para>其记录时间戳参与比较的编辑计划。</para></param>
+    /// <returns><see langword="true"/> when a pinned build time exists and every entry records exactly it.
+    /// <para>存在固定构建时间且每个条目都恰好记录该时间时为 <see langword="true"/>。</para></returns>
+    private static bool ManifestTimesAreFixed(ErofsOptions options, FileSystemEditPlan plan)
+    {
+        if (options.BuildTime is not { } buildTime || buildTime > long.MaxValue)
+        {
+            return false;
+        }
+
+        var seconds = (long)buildTime;
+        foreach (var entry in plan.Entries.Values)
+        {
+            if (entry.Metadata?.ModificationTime is not { } time)
+            {
+                continue;
+            }
+
+            if (time.Seconds != seconds || time.Nanoseconds != options.BuildTimeNanoseconds)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static long? ParseTargetSize(IReadOnlyDictionary<string, string> options)

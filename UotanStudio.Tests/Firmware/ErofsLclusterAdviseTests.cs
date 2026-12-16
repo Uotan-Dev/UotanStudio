@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
-using UotanStudio.FileSystem.Erofs.Models.Inodes;
 using UotanStudio.FileSystem.Erofs.Parser;
+using UotanStudio.Hash.Crc32c;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -59,6 +59,7 @@ public sealed class ErofsLclusterAdviseTests
         var advise = BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan((int)headerOffset + FullIndexStart));
         BinaryPrimitives.WriteUInt16LittleEndian(
             image.AsSpan((int)headerOffset + FullIndexStart), (ushort)(advise | (1 << 14)));
+        RepairSuperblockChecksum(image);
 
         using var parser = new ErofsParser(image);
 
@@ -72,6 +73,7 @@ public sealed class ErofsLclusterAdviseTests
         var advise = BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan((int)headerOffset + FullIndexStart));
         BinaryPrimitives.WriteUInt16LittleEndian(
             image.AsSpan((int)headerOffset + FullIndexStart), (ushort)(advise | ZErofsLclusterIndex.LiPartialRef));
+        RepairSuperblockChecksum(image);
 
         using var parser = new ErofsParser(image);
 
@@ -93,63 +95,13 @@ public sealed class ErofsLclusterAdviseTests
         var delta0Offset = (int)headerOffset + FullIndexStart + nonHead * IndexRowSize + 4;
         BinaryPrimitives.WriteUInt16LittleEndian(
             image.AsSpan(delta0Offset), (ushort)(ZErofsLclusterIndex.LiD0CblkCnt | 3));
+        RepairSuperblockChecksum(image);
 
         using var parser = new ErofsParser(image);
         var patched = parser.DumpIndexClusters("data.bin");
 
         Assert.Equal(ZErofsLclusterIndex.LclusterTypeNonHead, patched[nonHead].Type);
         Assert.Equal(1u, patched[nonHead].Delta0);
-    }
-
-    [Fact]
-    public void ReadRebuildOptions_FullIndexInodeWithThirtyTwoKiBLogicalCluster_IsAccepted()
-    {
-        using var source = new TempDirectory();
-        source.Write("data.bin", string.Concat(Enumerable.Repeat("UotanStudio EROFS 32 KiB logical cluster. ", 2000)));
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            BlockSize = 32768,
-            Compress = true,
-            UseCompactedIndexes = false,
-            SuperblockChecksum = false,
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-        });
-
-        using var parser = new ErofsParser(image);
-        var options = parser.ReadRebuildOptions();
-
-        var inodes = options.SourceInodes;
-        Assert.NotNull(inodes);
-        Assert.Contains(
-            inodes!.Values,
-            inode => inode.SourceCompressed && inode.DataLayout != ErofsDataLayout.CompactIndexes && inode.LogicalClusterSize == 32768);
-    }
-
-    [Fact]
-    public void ReadRebuildOptions_CompactedIndexInodeAboveFourteenBits_ThrowsCompactLimit()
-    {
-        using var source = new TempDirectory();
-        source.Write("data.bin", string.Concat(Enumerable.Repeat("UotanStudio EROFS compacted cluster. ", 2000)));
-        var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
-        {
-            BlockSize = 16384,
-            Compress = true,
-            UseCompactedIndexes = true,
-            SuperblockChecksum = false,
-            Algorithm = ErofsCompressionAlgorithm.Lz4,
-        });
-
-        long headerOffset;
-        using (var probe = new ErofsParser(image))
-        {
-            headerOffset = probe.CompressedMapHeaderOffset("data.bin");
-        }
-
-        image[(int)headerOffset + 7] = (byte)((image[(int)headerOffset + 7] & 0x80) | 1);
-
-        using var parser = new ErofsParser(image);
-        var exception = Assert.Throws<NotSupportedException>(parser.ReadRebuildOptions);
-        Assert.Contains("compacted", exception.Message, StringComparison.Ordinal);
     }
 
     private static byte[] BuildFullIndexImage(out long headerOffset)
@@ -160,9 +112,9 @@ public sealed class ErofsLclusterAdviseTests
         {
             BlockSize = BlockSize,
             Compress = true,
-            UseCompactedIndexes = false,
             SuperblockChecksum = false,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
+            UseLegacyCompressionIndexes = true,
         });
         using var parser = new ErofsParser(image);
         headerOffset = parser.CompressedMapHeaderOffset("data.bin");
@@ -185,13 +137,30 @@ public sealed class ErofsLclusterAdviseTests
         {
             BlockSize = BlockSize,
             Compress = true,
-            UseCompactedIndexes = false,
             SuperblockChecksum = false,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 2 * BlockSize,
+            UseLegacyCompressionIndexes = true,
         });
         using var parser = new ErofsParser(image);
         headerOffset = parser.CompressedMapHeaderOffset("data.bin");
         return image;
+    }
+    private const uint SuperblockChecksumSeed = 0x5045B54A;
+
+    private static void RepairSuperblockChecksum(byte[] image)
+    {
+        var superblock = ErofsSuperblock.FromImage(image);
+        if (!superblock.HasCompatChecksum)
+        {
+            return;
+        }
+
+        var windowLength = Math.Min(
+            superblock.BlockSize - ErofsSuperblock.SuperblockOffset,
+            image.Length - ErofsSuperblock.SuperblockOffset);
+        var crc = Crc32c.Compute(
+            image.AsSpan(ErofsSuperblock.SuperblockOffset + 8, windowLength - 8), SuperblockChecksumSeed);
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(ErofsSuperblock.SuperblockOffset + 4), crc);
     }
 }

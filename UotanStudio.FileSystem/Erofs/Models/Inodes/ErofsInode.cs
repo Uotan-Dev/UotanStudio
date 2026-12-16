@@ -183,6 +183,17 @@ internal sealed class ErofsInode
     /// <value>Empty for non-directories. <para>非目录为空。</para></value>
     internal List<ErofsInode> Children { get; } = [];
 
+    /// <summary>Entry names of <see cref="Children"/>, one name per child entry and positionally aligned with it.
+    /// A hard link names one inode from several entries, so each entry keeps its own name here instead of
+    /// overloading <see cref="Name"/>; the inode record itself is still shared.
+    /// <para><see cref="Children"/> 的条目名，每个子条目一个名字并与之位置对齐。硬链接由多个条目指名同一个
+    /// inode，因此每个条目在此保留自己的名字，而不是挤占 <see cref="Name"/>；inode 记录本身仍只共享一份。</para></summary>
+    /// <value>Filled by the planner's host-tree importer and reordered with <see cref="Children"/>; empty for a tree
+    /// the legacy builder or the parser assembled, where each child's <see cref="Name"/> supplies its entry name.
+    /// <para>由规划器的宿主树导入器填充，并与 <see cref="Children"/> 一起重排；旧构建器或解析器组装的树为空，
+    /// 此时每个子 inode 的 <see cref="Name"/> 即其条目名。</para></value>
+    internal List<string> ChildEntryNames { get; } = [];
+
     /// <summary>Entry name inside its parent directory, empty for the root.
     /// <para>在父目录中的条目名；根为空字符串。</para></summary>
     /// <value>The single path component, without separators. <para>不含分隔符的单个路径分量。</para></value>
@@ -314,12 +325,11 @@ internal sealed class ErofsInode
     /// <para>紧凑写入方是否可置起共用的 nlink-one 位。</para></summary>
     /// <value><see langword="false"/> makes every nlink value use the wide field, which older kernels that
     /// predate the bit require. The default is off because the bit is only defined by newer kernels, and a
-    /// kernel that does not define it rejects the inode even though <see cref="AdviseAll"/> covers the bit;
-    /// <c>ErofsBuilder</c> turns it on only for a caller that declares such a target through
-    /// <c>ErofsOptions.NlinkOneAdviseSupported</c>. <para>为 <see langword="false"/> 时 nlink 一律使用宽字段，
-    /// 这是早于该位的内核所要求的。默认为关闭，因为该位只由较新内核定义，未定义它的内核即使该位落在
-    /// <see cref="AdviseAll"/> 之内也会拒绝该 inode；<c>ErofsBuilder</c> 仅对通过
-    /// <c>ErofsOptions.NlinkOneAdviseSupported</c> 声明了此类目标的调用方开启它。</para></value>
+    /// kernel that does not define it rejects the inode even though <see cref="AdviseAll"/> covers the bit.
+    /// The planner plans the nlink field per record and leaves the property at its default.
+    /// <para>为 <see langword="false"/> 时 nlink 一律使用宽字段，这是早于该位的内核所要求的。默认为关闭，因为该位只由
+    /// 较新内核定义，未定义它的内核即使该位落在 <see cref="AdviseAll"/> 之内也会拒绝该 inode。规划器逐记录规划
+    /// nlink 字段，本属性保持默认值。</para></value>
     internal bool AllowNlinkOneBit { get; set; }
 
     /// <summary>Compressed map header advise word (<c>z_advise</c>).

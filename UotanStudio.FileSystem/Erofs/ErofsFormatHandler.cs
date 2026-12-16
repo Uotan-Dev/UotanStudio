@@ -332,6 +332,21 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
     public Task<FirmwareOpResult> PackAsync(string inputPath, string outputPath, IProgress<FileSystemByteProgress>? progress, CancellationToken cancellationToken = default)
         => PackCore(inputPath, outputPath, progress, cancellationToken);
 
+    /// <summary>Codec default level a fresh pack uses when the packing options name none: LZ4HC 9 (plain LZ4
+    /// ignores the axis), MicroLZMA 6, DEFLATE 1 and Zstandard 3.
+    /// <para>打包选项未指名等级时全新打包使用的编解码器默认等级：LZ4HC 为 9（纯 LZ4 忽略该轴）、
+    /// MicroLZMA 为 6、DEFLATE 为 1、Zstandard 为 3。</para>
+    /// </summary>
+    /// <param name="algorithm">Codec the fresh pack selected.<para>全新打包选中的编解码器。</para></param>
+    /// <returns>The codec default level.<para>该编解码器的默认等级。</para></returns>
+    private static int DefaultCompressionLevel(ErofsCompressionAlgorithm algorithm) => algorithm switch
+    {
+        ErofsCompressionAlgorithm.Lzma => 6,
+        ErofsCompressionAlgorithm.Deflate => 1,
+        ErofsCompressionAlgorithm.Zstd => 3,
+        _ => 9,
+    };
+
     private Task<FirmwareOpResult> PackCore(string inputPath, string outputPath, IProgress<FileSystemByteProgress>? progress, CancellationToken cancellationToken)
     {
         return Task.Run(() =>
@@ -356,19 +371,19 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
 
                 var builder = new ErofsBuilder();
                 var options = FileSystemPackingOptions.OptionsFor(inputPath, FormatName);
-                var (algorithm, lz4HighCompression) = ErofsAlgorithmSelectors.Parse(
+                var selection = ErofsAlgorithmSelectors.ParseSelection(
                     options.TryGetValue("ErofsAlgorithm", out var selector) ? selector : null);
                 var compressionLevel = FileSystemPackingOptions.IntegerOption(options, "ErofsCompressionLevel",
-                    9);
+                    DefaultCompressionLevel(selection.Algorithm));
                 var progressSink = progress is null ? null : FileSystemByteProgress.ForStage(progress, FileSystemWorkStage.BuildingImage);
                 var erofsOptions = new ErofsOptions
                 {
                     BlockSize = FileSystemPackingOptions.IntegerOption(options, "BlockSize", 4096),
                     VolumeName = options.TryGetValue("VolumeName", out var volume) ? volume : "erofs",
-                    Algorithm = algorithm,
-                    Lz4HighCompression = lz4HighCompression,
+                    Algorithm = selection.Algorithm,
+                    Lz4HighCompression = selection.Lz4HighCompression,
+                    DeflateEncoder = selection.DeflateEncoder,
                     CompressionLevel = compressionLevel,
-                    RejectIncompleteFeatures = true,
                     CancellationToken = cancellationToken,
                 };
                 if (FileSystemPackingOptions.TryReadPreservedTables(inputPath) is { } preservedTables)

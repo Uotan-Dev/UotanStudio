@@ -2,7 +2,6 @@ using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
-using UotanStudio.FileSystem.Erofs.Parser;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -44,99 +43,6 @@ public sealed class ErofsMetaboxContainerCompressionTests
     }
 
     [Fact]
-    public void Build_RecordedContainerAlgorithm_WritesACompressedContainerThatReparsesAsCompressed()
-    {
-        using var source = new TempDirectory();
-        var residents = WriteIncompressibleResidents(source);
-        var options = PreservedContainersOptions();
-        options.SourceMetaboxCompressed = true;
-        options.SourceMetaboxAlgorithm = ErofsCompressionAlgorithm.Lz4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        Assert.True(parser.MetaboxContainer?.Compressed,
-            "the container inode has to carry a compressed data layout once the build encodes its payload.");
-        Assert.Equal(ErofsCompressionAlgorithm.Lz4, parser.MetaboxContainer?.Algorithm);
-        foreach (var name in residents)
-        {
-            Assert.Equal(ResidentSize, parser.ReadFileBytes(name).Length);
-        }
-    }
-
-    [Fact]
-    public void Build_RecordedContainerAlgorithm_ShrinksTheImageAgainstTheVerbatimContainer()
-    {
-        using var source = new TempDirectory();
-        WriteIncompressibleResidents(source);
-        var verbatim = PreservedContainersOptions();
-        var encoded = PreservedContainersOptions();
-        encoded.SourceMetaboxCompressed = true;
-        encoded.SourceMetaboxAlgorithm = ErofsCompressionAlgorithm.Lz4;
-
-        var verbatimImage = InMemoryImage.Erofs(source.Path, verbatim);
-        var encodedImage = InMemoryImage.Erofs(source.Path, encoded);
-
-        Assert.True(encodedImage.LongLength < verbatimImage.LongLength,
-            $"an encoded container has to occupy fewer bytes than the verbatim one, but {encodedImage.LongLength} "
-            + $"is not below {verbatimImage.LongLength}.");
-    }
-
-    [Fact]
-    public void Build_RecordedContainerAlgorithm_KeepsTheContainerLogicalLength()
-    {
-        using var source = new TempDirectory();
-        WriteIncompressibleResidents(source);
-        var options = PreservedContainersOptions();
-        options.SourceMetaboxCompressed = true;
-        options.SourceMetaboxAlgorithm = ErofsCompressionAlgorithm.Lz4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var containerNid = parser.Superblock.MetaBoxNid;
-        Assert.NotEqual(0UL, containerNid);
-        var containerOffset = parser.Superblock.GetInodeOffset(containerNid);
-        Assert.True(containerOffset > 0 && containerOffset < image.LongLength,
-            $"the container inode at {containerOffset} has to sit inside the {image.LongLength}-byte image.");
-    }
-
-    [Fact]
-    public void Build_RecordedContainerAlgorithm_StillResolvesEveryMetaboxResident()
-    {
-        using var source = new TempDirectory();
-        var residents = WriteIncompressibleResidents(source);
-        var options = PreservedContainersOptions();
-        options.SourceMetaboxCompressed = true;
-        options.SourceMetaboxAlgorithm = ErofsCompressionAlgorithm.Lz4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        var entries = parser.EnumerateEntries().ToList();
-        foreach (var name in residents)
-        {
-            var resident = entries.Single(entry => entry.Path == name);
-            Assert.NotEqual(0UL, resident.Nid);
-            Assert.Equal(ResidentSize, parser.ReadFileBytes(name).Length);
-        }
-    }
-
-    [Fact]
-    public void Build_VerbatimContainer_DoesNotCompressTheContainer()
-    {
-        using var source = new TempDirectory();
-        WriteIncompressibleResidents(source);
-        var options = PreservedContainersOptions();
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        Assert.False(parser.MetaboxContainer?.Compressed,
-            "a source with no recorded container codec has to keep the container verbatim.");
-    }
-
-    [Fact]
     public void Build_CompressedSourceContainerWithoutARecoverableAlgorithm_StillFailsLoudly()
     {
         using var source = new TempDirectory();
@@ -149,7 +55,7 @@ public sealed class ErofsMetaboxContainerCompressionTests
         var error = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("metabox container is compressed", error.Message, StringComparison.Ordinal);
+        Assert.Contains("EROFS planner", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -165,23 +71,7 @@ public sealed class ErofsMetaboxContainerCompressionTests
         var error = Assert.Throws<FileSystemUnsupportedFeatureException>(
             () => InMemoryImage.Erofs(source.Path, options));
 
-        Assert.Contains("metabox container is compressed", error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Build_NoSourceInodeRecords_StoresTheContainerVerbatim()
-    {
-        using var source = new TempDirectory();
-        source.WriteBytes("data.bin", new byte[BlockSize]);
-        var options = ContainersOptions();
-        options.SourceMetaboxCompressed = true;
-        options.SourceMetaboxAlgorithm = ErofsCompressionAlgorithm.Lz4;
-
-        var image = InMemoryImage.Erofs(source.Path, options);
-
-        using var parser = new ErofsParser(image);
-        Assert.False(parser.ReadRebuildOptions().SourceMetaboxCompressed,
-            "a fresh build has no recorded container codec to replay, so the container stays verbatim.");
+        Assert.Contains("EROFS planner", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -150,12 +150,6 @@ internal sealed class ErofsRebuildParameters
     public bool TailPacking { get; set; }
     /// <summary>Gets whether the final compressed cluster may be stored beside its indexes.<para>获取最后一个压缩簇是否可与其索引同块存储。</para></summary>
     public bool CompressedTailPacking { get; set; }
-    /// <summary>Gets whether compact indexes are preferred.<para>获取是否优先使用紧凑索引。</para></summary>
-    /// <value>Defaults to <see langword="false"/>, the full index form every EROFS implementation can read; a
-    /// preserved profile carries the source's own value.
-    /// <para>默认 <see langword="false"/>，即所有 EROFS 实现都能读取的完整索引形态；保留档案携带源镜像自身的
-    /// 取值。</para></value>
-    public bool UseCompactedIndexes { get; set; }
     /// <summary>Gets whether whole-file fragments are enabled.<para>获取是否启用整文件碎片。</para></summary>
     public bool Fragments { get; set; }
     /// <summary>
@@ -292,8 +286,6 @@ internal sealed class ErofsRebuildParameters
     public uint BuildTimeNanoseconds { get; set; }
     /// <summary>Gets the superblock build-time offset from the epoch.<para>获取超级块相对 epoch 的构建时间偏移。</para></summary>
     public uint BuildTimeOffset { get; set; }
-    /// <summary>Gets the raw 16-byte volume label field.<para>获取原始 16 字节卷标字段。</para></summary>
-    public byte[]? VolumeNameBytes { get; set; }
     /// <summary>Gets the primary MicroLZMA dictionary size.<para>获取主 MicroLZMA 字典大小。</para></summary>
     public int DictionarySize { get; set; }
     /// <summary>Gets the primary DEFLATE/Zstandard window bits.<para>获取主 DEFLATE/Zstandard 窗口位数。</para></summary>
@@ -339,17 +331,6 @@ internal sealed class ErofsRebuildParameters
     /// <para>取值为 <c>Auto</c>、<c>Disabled</c> 或 <c>Enabled</c>；快照早于该字段时为
     /// <see langword="null"/>，此时该维度由写入方自行解析。</para></value>
     public string? DotOmitted { get; set; }
-    /// <summary>
-    /// Gets whether the source image targeted a kernel that defines the nlink-one / dot-omitted advise bit.
-    /// The bit only exists on newer kernels, so the source being observed is the only durable evidence that the
-    /// target defines it; without this dimension a rebuild would silently drop the bit from every inode.
-    /// <para>获取源镜像是否面向定义了 nlink-one / dot-omitted advise 位的内核。该位只存在于较新内核上，
-    /// 因此"观测到源镜像"是目标定义该位的唯一持久证据；缺少该维度时，重建会在每个 inode 上静默丢弃该位。</para>
-    /// </summary>
-    /// <value>The recorded statement about the target, or <see langword="null"/> when the snapshot predates
-    /// this field; a null value is restored as unsupported.
-    /// <para>记录的目标陈述；快照早于该字段时为 <see langword="null"/>，此时还原为不支持。</para></value>
-    public bool? NlinkOneAdviseSupported { get; set; }
     /// <summary>
     /// Gets the incompat bits an extraction observed but could not honour: a layout policy demanded a bit the
     /// source never declared, or the writer cannot re-emit the structures behind the declared bit. It is a

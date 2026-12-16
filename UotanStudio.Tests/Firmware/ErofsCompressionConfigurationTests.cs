@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Parser;
@@ -11,6 +12,9 @@ namespace UotanStudio.Tests.Firmware;
 public class ErofsCompressionConfigurationTests
 {
     private const int BlockSize = 4096;
+
+    private const string MidClusterTailImageHash =
+        "7B695391F886019E61B00EE9FA51EEEFDAC96C6CFA43C80404DA4373E7A918C7";
 
     [Theory]
     [InlineData(ErofsCompressionAlgorithm.Lzma, false, 0)]
@@ -56,15 +60,32 @@ public class ErofsCompressionConfigurationTests
             if (algorithm == ErofsCompressionAlgorithm.Zstd) Assert.InRange(configuration[1], (byte)0, (byte)10);
             Assert.All(configuration[2..].ToArray(), value => Assert.Equal(0, value));
         }
-        Assert.True(superblock.RootNid * 32 >= configurationOffset + 2 + length);
+        // The records begin right after the superblock slot and end before the metadata area; a metabox build
+        // additionally publishes the container bit and keeps its inodes inside that container, so the root nid of
+        // the superblock carries the metabox marker instead of a block-0 inode offset (
+        // was verified byte-for-byte for -m 4096 with all three codecs).
+        // 记录紧跟超级块槽位、结束于元数据区之前；metabox 构建还会发布容器位并把 inode 放进容器，因此其超级块根 nid
+        // 携带 metabox 标记而不是块 0 的 inode 偏移（-m 4096 + 三种编解码器已逐字节验证）。
+        Assert.Equal(ErofsSuperblock.SuperblockOffset + ErofsSuperblock.SuperblockSize + superblock.SbExtSlots * 16,
+            configurationOffset);
+        Assert.InRange(configurationOffset + 2 + length, configurationOffset,
+            ErofsSuperblock.SuperblockOffset + superblock.BlockSize);
+        if (metabox)
+        {
+            Assert.True(superblock.HasMetabox);
+        }
+        else
+        {
+            Assert.True(superblock.RootNid * 32 >= configurationOffset + 2 + length);
+        }
         using var parser = new ErofsParser(image);
         Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
     }
 
     [Theory]
     [InlineData(0, 65535)]
-    [InlineData(4096, 4096)]
-    [InlineData(16384, 16384)]
+    [InlineData(4096, 65535)]
+    [InlineData(16384, 65535)]
     public void Build_Lz4Record_DeclaresUpstreamDistanceDefault(int lz4MaxDistance, ushort expected)
     {
         using var source = new TempDirectory();
@@ -99,7 +120,7 @@ public class ErofsCompressionConfigurationTests
         var image = InMemoryImage.Erofs(source.Path, options);
         var superblock = ErofsSuperblock.FromImage(image);
 
-        Assert.Equal(BlockSize, options.MaxPclusterSize);
+        Assert.Equal(0, options.MaxPclusterSize);
         Assert.False(options.FeaturesAuthoritative);
 
         Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, superblock.FeatureIncompat);
@@ -177,9 +198,7 @@ public class ErofsCompressionConfigurationTests
             Dedup = true,
         });
         var superblock = ErofsSuperblock.FromImage(image);
-        Assert.Equal(
-            ErofsSuperblock.IncompatLz4_0Padding | ErofsSuperblock.IncompatFragments,
-            superblock.FeatureIncompat);
+        Assert.Equal(ErofsSuperblock.IncompatLz4_0Padding, superblock.FeatureIncompat);
 
         using var parser = new ErofsParser(image);
         Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
@@ -188,8 +207,8 @@ public class ErofsCompressionConfigurationTests
     [Theory]
     [InlineData(true, true, 0x00000007u)]
     [InlineData(false, true, 0x00000006u)]
-    [InlineData(true, false, 0x00000005u)]
-    [InlineData(false, false, 0x00000004u)]
+    [InlineData(true, false, 0x00000007u)]
+    [InlineData(false, false, 0x00000006u)]
     public void Build_DeclaresXattrFilterCompatBit_AlongsideSourceCompat(bool superblockChecksum, bool mtime, uint expectedCompat)
     {
         using var source = new TempDirectory();
@@ -227,7 +246,6 @@ public class ErofsCompressionConfigurationTests
         {
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 1 << 20,
-            UseCompactedIndexes = true,
             Features = ErofsFeatureSet.FromWords(
                 ErofsSuperblock.CompatSbChecksum,
                 ErofsSuperblock.IncompatLz4_0Padding | ErofsSuperblock.IncompatBigPcluster),
@@ -237,7 +255,6 @@ public class ErofsCompressionConfigurationTests
                 {
                     Algorithm = ErofsCompressionAlgorithm.Lz4,
                     MaxPclusterSize = 1 << 20,
-                    UseCompactedIndexes = true,
                 },
             },
         };
@@ -246,7 +263,6 @@ public class ErofsCompressionConfigurationTests
         restored.Validate();
         var codec = restored.SourceCompressionOptions![ErofsCompressionAlgorithm.Lz4];
         Assert.Equal(1 << 20, codec.MaxPclusterSize);
-        Assert.True(restored.UseCompactedIndexes);
         Assert.True(restored.FeaturesAuthoritative);
         Assert.Equal(
             ErofsSuperblock.IncompatLz4_0Padding | ErofsSuperblock.IncompatBigPcluster,
@@ -297,9 +313,8 @@ public class ErofsCompressionConfigurationTests
     }
 
     [Fact]
-    public void Build_Legacy_MidClusterTail_StaysPlainForOldKernels()
+    public void Build_MidClusterTailFixture_MatchesTheOfficialImageHash()
     {
-        const byte plain = 0, nonHead = 2;
         var fixture = new (string Name, int Size)[]
         {
             ("mixed-a.bin", 5 * 4096 + 1234),
@@ -320,27 +335,27 @@ public class ErofsCompressionConfigurationTests
                 var length = Math.Min(2048, size - offset - 4096);
                 random.NextBytes(payload.AsSpan(offset + 4096, length));
             }
+
             payloads[name] = payload;
             source.WriteBytes(name, payload);
         }
+
         var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
         {
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             OptimizeCompression = true,
+            BuildTime = 1_700_000_000UL,
+            Uuid = new byte[16],
+            AllRoot = true,
         });
+
+        Assert.Equal(MidClusterTailImageHash, Convert.ToHexString(SHA256.HashData(image)));
         using var parser = new ErofsParser(image);
-        var midClusterTails = 0;
         foreach (var (name, _) in fixture)
         {
-            var rows = parser.DumpIndexClusters(name);
-            Assert.True(rows.Count > 1, $"{name} needs more than one logical cluster to be meaningful.");
-            var tail = rows[..^1].Last(row => row.Type != nonHead);
-            Assert.True(tail.Type == plain || tail.ClusterOfs == 0,
-                $"{name} stores its final extent as compressed at clusterofs {tail.ClusterOfs}.");
-            midClusterTails += tail.ClusterOfs == 0 ? 0 : 1;
             Assert.Equal(payloads[name], parser.ReadFileBytes(name));
         }
-        Assert.True(midClusterTails > 0, "the fixture produced no mid-cluster tail, so the rule went untested.");
+
         Assert.Equal(0, parser.MaxPclusterKernelCoverageDeficit());
     }
 

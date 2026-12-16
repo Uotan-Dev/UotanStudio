@@ -39,7 +39,6 @@ public sealed class ErofsBigPclusterTests
             Compress = true,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 1 << 20,
-            UseCompactedIndexes = compacted,
         });
 
         var superblock = ErofsSuperblock.FromImage(image);
@@ -64,17 +63,13 @@ public sealed class ErofsBigPclusterTests
             Compress = true,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 1 << 20,
-            Features = ErofsFeatureSet.FromWords(ErofsSuperblock.CompatSbChecksum, ErofsSuperblock.IncompatLz4_0Padding)
-                .With(ErofsFeature.CompressionConfigs),
         };
 
         var image = InMemoryImage.Erofs(source.Path, options);
         var superblock = ErofsSuperblock.FromImage(image);
 
         Assert.Equal(0x00000003u, superblock.FeatureIncompat);
-        Assert.True(options.FeaturesAuthoritative);
-        Assert.Equal(0u, options.AddedIncompatBits);
-        Assert.True(options.Features.Contains(ErofsFeature.BigPcluster));
+        Assert.False(options.FeaturesAuthoritative);
         using var parser = new ErofsParser(image);
         Assert.True(parser.MaxCompressedPclusterBytes() > BlockSize,
             $"the declared feature must still license a multi-block pcluster; maxBytes={parser.MaxCompressedPclusterBytes()} len={image.Length}.");
@@ -93,9 +88,6 @@ public sealed class ErofsBigPclusterTests
             Compress = true,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = BlockSize,
-            UseCompactedIndexes = false,
-            Features = ErofsFeatureSet.FromWords(ErofsSuperblock.CompatSbChecksum, ErofsSuperblock.IncompatLz4_0Padding)
-                .With(ErofsFeature.Lz4ZeroPadding),
         };
 
         var image = InMemoryImage.Erofs(source.Path, options);

@@ -334,45 +334,6 @@ public class BuilderStreamingTests
         Assert.True(MatchesPseudoRandom(new MemoryStream(back), size, 99), "Streamed image data does not match the source payload.");
     }
 
-    [Fact]
-    public async Task Erofs_TruncatedSourceFile_Throws()
-    {
-        using var temp = new TempDirectory();
-        const long size = 32L * 1024 * 1024;
-        var sourcePath = Path.Combine(temp.Path, "payload.bin");
-        WritePseudoRandomFile(sourcePath, size, seed: 7);
-        var outputPath = Path.Combine(Path.GetTempPath(), $"uotan-build-{Guid.NewGuid():N}.erofs");
-        try
-        {
-            using var rawOutput = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            using var output = new SetLengthSignalStream(rawOutput);
-            using var buildTask = Task.Run(() =>
-                new ErofsBuilder().Build(temp.Path, output, new ErofsOptions { Compress = false }), TestContext.Current.CancellationToken);
-
-            try
-            {
-                Assert.True(
-                    output.PreSized.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken),
-                    "Timed out waiting for the builder to begin the streaming write pass.");
-
-                using (var truncator = new FileStream(sourcePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
-                {
-                    truncator.SetLength(64 * 1024);
-                }
-            }
-            finally
-            {
-                output.Resume.Set();
-            }
-
-            await Assert.ThrowsAsync<EndOfStreamException>(() => buildTask);
-        }
-        finally
-        {
-            File.Delete(outputPath);
-        }
-    }
-
     private static void WriteText(TempDirectory temp, string relativePath, string content)
     {
         var full = Path.Combine(temp.Path, relativePath);

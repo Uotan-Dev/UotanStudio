@@ -1,7 +1,5 @@
-using UotanStudio.Diagnostics;
-
-using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Erofs.Models;
+using UotanStudio.FileSystem.Metadata;
 using UnifiedErofsInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 namespace UotanStudio.FileSystem.Erofs;
 
@@ -31,9 +29,14 @@ public sealed class ErofsOptions
     public ErofsCompressionAlgorithm Algorithm { get; set; } = ErofsCompressionAlgorithm.Lz4;
 
     /// <summary>Requested compression effort. <para>请求的压缩强度。</para></summary>
-    /// <value>Clamped to 1..9 by validation; with <see cref="Lz4HighCompression"/> it selects the
-    /// LZ4HC search depth. <para>校验时钳制到 1..9；配合 <see cref="Lz4HighCompression"/> 时决定
-    /// LZ4HC 的搜索深度。</para></value>
+    /// <value>Interpreted per codec: plain LZ4 ignores it (the fast searcher always runs at acceleration 1), LZ4HC
+    /// uses 0..12 and maps a negative value to its default 9, MicroLZMA uses 0..9 plus 100..109 for extreme presets
+    /// and maps a negative value to preset 6, DEFLATE uses 0..9 and maps a negative value to level 1, and Zstandard
+    /// accepts up to 22 while any negative value selects the engine's fast strategy. A value above the codec's
+    /// ceiling fails validation.
+    /// <para>按编解码器解释：纯 LZ4 忽略它（快速搜索器恒以加速度 1 运行）；LZ4HC 取 0..12，负值映射为默认 9；
+    /// MicroLZMA 取 0..9，100..109 为 extreme 预设，负值映射为预设 6；DEFLATE 取 0..9，负值映射为等级 1；
+    /// Zstandard 接受至 22，任意负值选择引擎快速策略。超过编解码器上限的取值校验失败。</para></value>
     public int CompressionLevel { get; set; } = 1;
 
     /// <summary>The maximum physical compressed cluster (pcluster) size in bytes; zero selects the default.
@@ -64,18 +67,30 @@ public sealed class ErofsOptions
     /// </summary>
     public const int MaximumPclusterSize = ErofsCompression.MaxPclusterSize;
 
-    /// <summary>MicroLZMA dictionary size in bytes, as declared in the compression configuration.
-    /// <para>压缩配置中声明的 MicroLZMA 字典大小（字节）。</para></summary>
-    /// <value>Default 8 MiB; validation requires 4096 through 8 MiB. Only the LZMA codec encodes it.
-    /// <para>默认 8 MiB；校验要求 4096 到 8 MiB。仅 LZMA 编解码器会编码该值。</para></value>
-    public int DictionarySize { get; set; } = 8 << 20;
+    /// <summary>Compression-configuration dictionary size in bytes for the codecs that carry one, or zero to
+    /// take the codec default.
+    /// <para>携带字典字段的编解码器的压缩配置字典大小（字节）；0 表示采用编解码器默认值。</para></summary>
+    /// <value>Zero (the default) makes MicroLZMA take <c>min(8 MiB, pclusterblks_max &lt;&lt; 2)</c> with a 32 KiB
+    /// floor, Zstandard take <c>min(1 MiB, pclusterblks_max &lt;&lt; 3)</c> rounded down to a power of two, and
+    /// DEFLATE take its fixed 32 KiB window (its configuration record has no dictionary field). A positive
+    /// MicroLZMA value must be 4096..8 MiB, a positive Zstandard value a power of two of 1024..1 MiB, and the
+    /// DEFLATE value either 0 or its fixed 32768-byte window (the in-box zlib engine always encodes that window,
+    /// so a smaller record would understate the distances frames may use). LZ4 ignores it.
+    /// <para>0（默认）使 MicroLZMA 取 <c>min(8 MiB, pclusterblks_max &lt;&lt; 2)</c> 且下限 32 KiB，Zstandard 取
+    /// <c>min(1 MiB, pclusterblks_max &lt;&lt; 3)</c> 并向下取 2 的幂，DEFLATE 取固定 32 KiB 窗口（其配置记录无字典字段）。
+    /// 正的 MicroLZMA 值须为 4096..8 MiB，正的 Zstandard 值须为 1024..1 MiB 的 2 的幂，DEFLATE 值须为 0 或其固定的
+    /// 32768 字节窗口（内置 zlib 引擎总是编码该窗口，记录更小的值会低估帧可能引用的距离）。LZ4 忽略该值。</para></value>
+    public int DictionarySize { get; set; }
 
-    /// <summary>DEFLATE or Zstandard window bits; zero selects the codec default.
-    /// <para>DEFLATE 或 Zstandard 的窗口位数；0 表示使用编解码器默认值。</para></summary>
-    /// <value>Defaults to 15 (DEFLATE) or 20 (Zstandard) when zero; validation checks 8..15 for
-    /// DEFLATE and 10..20 for Zstandard. Other algorithms leave the value unchecked.
-    /// <para>为 0 时取默认值：DEFLATE 为 15，Zstandard 为 20；校验对 DEFLATE 检查 8..15、
-    /// 对 Zstandard 检查 10..20。其他算法不检查该值。</para></value>
+    /// <summary>Explicit DEFLATE window bits or Zstandard window log; zero derives the recorded value.
+    /// <para>显式的 DEFLATE 窗口位数或 Zstandard 窗口对数；0 表示推导记录下来的值。</para></summary>
+    /// <value>Only the value range is validated (8..15 for DEFLATE, 10..20 for Zstandard); the planner does not
+    /// record it. The compression configuration record carries the algorithm id and the dictionary only, so the
+    /// value has no on-disk field and does not take part in the recorded configuration; DEFLATE builds with
+    /// <see cref="WindowBits"/> 13 or 0 produce byte-identical images, as the byte-parity matrix confirms.
+    /// <para>只校验取值范围（DEFLATE 8..15、Zstandard 10..20），规划器不记录它：压缩配置记录只携带算法 id 与字典，
+    /// 因此该取值没有对应的盘上字段，也不参与记录下来的配置；把 <see cref="WindowBits"/> 设为 13 或 0 的 DEFLATE
+    /// 构建产出逐字节相同的镜像，这一点由字节一致性矩阵确认。</para></value>
     public int WindowBits { get; set; }
 
     /// <summary>LZ4 maximum match distance; zero denotes the 65535-byte default.
@@ -91,17 +106,78 @@ public sealed class ErofsOptions
     /// 有界搜索），而不是快速的单哈希匹配器。</para>
     /// EROFS stores no encoder identity: the on-disk codec is LZ4 either way, and a reader only sees
     /// the resulting block, so this flag trades build time for density without changing the declared
-    /// algorithm. <see cref="CompressionLevel"/> selects the HC search depth and is clamped to 1-9, so the
-    /// optimal-parse levels 10-12 are not reachable through these options.
+    /// algorithm. <see cref="CompressionLevel"/> selects the HC search depth over the full liblz4 range
+    /// 0..12 (<c>LZ4HC_CLEVEL_MAX</c>); levels 10..12 select the optimal parser and are accepted, though the
+    /// planner may then spend more time for a frame that is not smaller on every span.
     /// <para>EROFS 不记录编码器身份：磁盘上的编解码器始终是 LZ4，读取方只见最终数据块，因此该开关只用构建时间
-    /// 换取压缩率，不改变声明的算法。<see cref="CompressionLevel"/> 决定 HC 搜索深度并被限制在 1-9，
-    /// 因此最优分析级（10-12）无法通过本选项到达。</para>
+    /// 换取压缩率，不改变声明的算法。<see cref="CompressionLevel"/> 在 liblz4 的完整 0..12 区间
+    /// （<c>LZ4HC_CLEVEL_MAX</c>）选择 HC 搜索深度；10..12 选择最优解析器并被接受，只是规划器可能为并不更小的帧
+    /// 花费更多时间。</para>
     /// </summary>
     /// <value>Off by default; when on, LZ4 payloads go through the LZ4HC encoder and
     /// <see cref="CompressionLevel"/> selects its search depth.
     /// <para>默认关闭；开启后 LZ4 数据经 LZ4HC 编码器处理，由 <see cref="CompressionLevel"/>
     /// 决定其搜索深度。</para></value>
     public bool Lz4HighCompression { get; set; }
+
+    /// <summary>DEFLATE encoder name to honour. Every encoder emits a raw DEFLATE stream and records the same
+    /// on-disk algorithm, so this selection only picks which encoder implementation runs; it changes the emitted
+    /// bytes but never the algorithm id.
+    /// <para>要兑现的 DEFLATE 编码器名称。所有编码器都输出原始 DEFLATE 流并记录同一个磁盘算法，因此本选择只决定运行
+    /// 哪个编码器实现；它改变输出字节，但绝不改变算法 id。</para></summary>
+    /// <value><see cref="ErofsDeflateEncoder.Kite"/> by default, the in-house <c>kite_deflate</c> encoder.
+    /// <see cref="ErofsDeflateEncoder.Zlib"/> selects the in-box zlib engine, and
+    /// <see cref="ErofsDeflateEncoder.LibDeflate"/> is accepted for callers that name it and currently routes
+    /// through the same in-box zlib engine.
+    /// <para>默认 <see cref="ErofsDeflateEncoder.Kite"/>，即内置的 <c>kite_deflate</c> 编码器。
+    /// <see cref="ErofsDeflateEncoder.Zlib"/> 选择内置 zlib 引擎，<see cref="ErofsDeflateEncoder.LibDeflate"/> 为兼容
+    /// 指明该名称的调用方而接受，当前经同一个内置 zlib 引擎实现。</para></value>
+    public ErofsDeflateEncoder DeflateEncoder { get; set; } = ErofsDeflateEncoder.Kite;
+
+    /// <summary>Optional second on-disk compression algorithm, which turns the image into the two-algorithm form.
+    /// <para>可选的第二种磁盘压缩算法，它把镜像变成双算法形态。</para></summary>
+    /// <value><see langword="null"/> (the default) keeps a single-algorithm image. When set, it must differ from
+    /// <see cref="Algorithm"/>: every inode is planned with both codecs and the smaller plan wins, with the
+    /// secondary codec's rows written as <c>HEAD2</c> and the superblock declaring both algorithm bits plus the
+    /// <c>compr_head2</c> bit. Extent indexes cannot express <c>HEAD2</c>, so this forbids the extent form.
+    /// <para><see langword="null"/>（默认）保持单算法镜像。设置时须与 <see cref="Algorithm"/> 不同：每个 inode 用两种
+    /// 编解码器各规划一次并保留更小的规划，次编解码器的行写成 <c>HEAD2</c>，超级块同时声明两个算法位与
+    /// <c>compr_head2</c> 位。extent 索引无法表达 <c>HEAD2</c>，因此该选项禁止 extent 形态。</para></value>
+    public ErofsCompressionAlgorithm? SecondaryAlgorithm { get; set; }
+
+    /// <summary>Level applied to <see cref="SecondaryAlgorithm"/>, or <see langword="null"/> to reuse
+    /// <see cref="CompressionLevel"/>.
+    /// <para>应用于 <see cref="SecondaryAlgorithm"/> 的等级；为 <see langword="null"/> 时复用
+    /// <see cref="CompressionLevel"/>。</para></summary>
+    /// <value>Validated against the secondary codec's own range, exactly as the primary level is.
+    /// <para>按次编解码器自身的范围校验，规则与主等级相同。</para></value>
+    public int? SecondaryCompressionLevel { get; set; }
+
+    /// <summary>Whether the secondary LZ4 selection uses the HC searcher.
+    /// <para>次 LZ4 选择是否使用 HC 搜索器。</para></summary>
+    /// <value>Ignored unless <see cref="SecondaryAlgorithm"/> is LZ4.
+    /// <para>仅当 <see cref="SecondaryAlgorithm"/> 为 LZ4 时生效。</para></value>
+    public bool SecondaryLz4HighCompression { get; set; }
+
+    /// <summary>Dictionary size for <see cref="SecondaryAlgorithm"/>, or <see langword="null"/> for the codec
+    /// default resolved the same way <see cref="DictionarySize"/> is.
+    /// <para><see cref="SecondaryAlgorithm"/> 的字典大小；为 <see langword="null"/> 时按与
+    /// <see cref="DictionarySize"/> 相同的方式取编解码器默认值。</para></summary>
+    /// <value>Validated against the secondary codec's own range.
+    /// <para>按次编解码器自身的范围校验。</para></value>
+    public int? SecondaryDictionarySize { get; set; }
+
+    /// <summary>Explicit DEFLATE window bits or Zstandard window log for <see cref="SecondaryAlgorithm"/>, or
+    /// <see langword="null"/> to derive it like <see cref="WindowBits"/>.
+    /// <para><see cref="SecondaryAlgorithm"/> 的显式 DEFLATE 窗口位数或 Zstandard 窗口对数；为
+    /// <see langword="null"/> 时按与 <see cref="WindowBits"/> 相同的方式推导。</para></summary>
+    /// <value>Validated against the secondary codec's own range.
+    /// <para>按次编解码器自身的范围校验。</para></value>
+    public int? SecondaryWindowBits { get; set; }
+
+    /// <summary>Reports whether a second compression algorithm is declared.
+    /// <para>判断是否声明了第二种压缩算法。</para></summary>
+    internal bool HasSecondaryAlgorithm => SecondaryAlgorithm is not null;
 
     /// <summary>Optional source epoch and nanoseconds used by compact inodes.
     /// <para>紧凑 inode 使用的可选源纪元时间戳与纳秒。</para></summary>
@@ -334,10 +410,48 @@ public sealed class ErofsOptions
     /// <see langword="false"/>, which leaves every header word zero.
     /// <para>计算并写出过滤器时为 <see langword="true"/>；默认 <see langword="false"/>，此时所有头部字保持
     /// 为零。</para></value>
-    public bool XattrNameFilter { get; set; }
+    public bool XattrNameFilter { get; set; } = true;
+
+    /// <summary>Reference count above which an extended attribute is stored once in the shared area instead of inline
+    /// (<c>-x#</c>, <c>inlinexattr_tolerance</c>). <para>属性被存进共享区而不是内联所需的引用计数阈值
+    /// （<c>-x#</c>，<c>inlinexattr_tolerance</c>）。</para></summary>
+    /// <value><c>2</c> is the default and means an attribute repeated more than twice is shared; a negative
+    /// value disables extended attributes for the whole build.
+    /// <para><c>2</c> 是默认值，表示出现超过两次的属性会被共享；负值为整次构建关闭扩展属性。
+    /// </para></value>
+    public int InlineXattrTolerance { get; set; } = 2;
+
+    /// <summary>Whether extended attributes are skipped for the whole build (<c>--no-xattrs</c>).
+    /// <para>是否在整次构建中跳过扩展属性（<c>--no-xattrs</c>）。</para></summary>
+    /// <value>When set, neither the host attributes nor <see cref="FileXattrs"/> reach the image.
+    /// <para>置位后宿主属性与 <see cref="FileXattrs"/> 都不会进入镜像。</para></value>
+    public bool DisableExtendedAttributes { get; set; }
+
+    /// <summary>Whether compressed inodes use the full 8-byte index rows instead of the compact 4-byte ones
+    /// (<c>-E legacy-compress</c>). <para>压缩 inode 是否使用 8 字节完整索引行而不是 4 字节紧凑行
+    /// （<c>-E legacy-compress</c>）。</para></summary>
+    /// <value>Off by default: the writer picks the compact form unless deduplication, a wide logical cluster or this
+    /// switch asks otherwise.
+    /// <para>默认关闭：除非启用去重、逻辑簇过宽或本开关要求，索引一律取紧凑形态。
+    /// </para></value>
+    public bool UseLegacyCompressionIndexes { get; set; }
+
+    /// <summary>Whether the image declares the 48-bit layout (<c>-E 48bit</c>). <para>镜像是否声明 48 位布局
+    /// （<c>-E 48bit</c>）。</para></summary>
+    /// <value>Off by default. Setting it splits the pinned build time into an epoch plus a remainder, exactly like
+    /// <c>erofs_importer_init()</c>, and lets the planner choose the wide root nid and extend index forms.
+    /// <para>默认关闭。置位后会把固定的构建时间拆成纪元加余数（与 <c>erofs_importer_init()</c> 一致），并让规划器
+    /// 选用宽根 nid 与 extent 索引形态。</para></value>
+    public bool Use48BitLayout { get; set; }
+
+    /// <summary>Whether directory contents are compressed too (<c>--zD</c>).
+    /// <para>目录内容是否也压缩（<c>--zD</c>）。</para></summary>
+    /// <value>Off by default. Requires <see cref="Compress"/>; each directory's payload is packed into the packed
+    /// inode. <para>默认关闭。需要同时开启 <see cref="Compress"/>；每个目录的负载会打进 packed inode。</para></value>
+    public bool CompressDirectories { get; set; }
 
     internal IReadOnlyList<ErofsSourceDevice>? SourceDeviceTable { get; set; }
-    internal byte[]? SourceVolumeNameBytes { get; set; }
+
     /// <summary>
     /// Token observed throughout image construction, including node collection, compression planning and data writes.
     /// <para>贯穿镜像构建全程（节点收集、压缩规划与数据写出）监视的取消令牌。</para>
@@ -348,43 +462,6 @@ public sealed class ErofsOptions
     public CancellationToken CancellationToken { get; set; }
 
     internal bool OptimizeCompression { get; set; }
-
-    /// <summary>Compiled compress hints, cached so the superblock configuration records and the planner observe
-    /// the same raised pcluster maximum and the same warnings are not recorded twice.
-    /// <para>已编译的压缩提示缓存，使超级块配置记录与规划器看到同一个提升后的 pcluster 上限，且警告不会被记录两次。</para>
-    /// </summary>
-    internal ErofsCompressHints? CompiledCompressHints { get; set; }
-
-    /// <summary>Whether compressed files use the compacted (bitfield) index format.
-    /// <para>压缩文件是否使用紧凑（位域）索引格式。</para></summary>
-    /// <value>Off by default, which keeps the full index form every EROFS implementation can read; enabling it
-    /// requires logical clusters of at most 16384 bytes when <see cref="Compress"/>.
-    /// <para>默认关闭，保持所有 EROFS 实现都能读取的完整索引形态；开启时在 <see cref="Compress"/> 下要求逻辑簇
-    /// 不超过 16384 字节。</para></value>
-    public bool UseCompactedIndexes { get; set; }
-
-    /// <summary>Whether compacted indexes use the 2-byte middle section as well, the
-    /// <c>4B+2B+4B</c> form that sets <c>Z_EROFS_ADVISE_COMPACTED_2B</c>.
-    /// <para>紧凑索引是否同时使用 2 字节中段，即置位 <c>Z_EROFS_ADVISE_COMPACTED_2B</c> 的
-    /// <c>4B+2B+4B</c> 形态。</para></summary>
-    /// <value>Off by default; requires <see cref="UseCompactedIndexes"/> and logical clusters of at most 4096
-    /// bytes. The compacted 2-byte form packs 16 entries of 14 bits per 32-byte unit, so a cluster offset has
-    /// only two bits and a larger logical cluster cannot be encoded.
-    /// <para>默认关闭；需要 <see cref="UseCompactedIndexes"/> 且逻辑簇不超过 4096 字节。两字节紧凑形态每个
-    /// 32 字节单元打包 16 条、每条 14 位，簇内偏移因此只有两位，更大的逻辑簇无法编码。</para></value>
-    public bool UseCompacted2BIndexes { get; set; }
-
-    /// <summary>Whether compressed inodes store their index as the variable-size <c>z_erofs_extent</c> array
-    /// that <c>Z_EROFS_ADVISE_EXTENTS</c> licenses.
-    /// <para>压缩 inode 是否把索引存成 <c>Z_EROFS_ADVISE_EXTENTS</c> 许可的可变长度 <c>z_erofs_extent</c> 数组。</para></summary>
-    /// <value><see cref="ErofsTriStateFeature.Auto"/> follows a preserved source inode's recorded
-    /// shape, <c>Enabled</c> forces the extent form, and <c>Disabled</c> forbids it. The extent form is written only
-    /// when the image declares <c>48bit</c> and the inode has no inline data, so an enabled request without
-    /// that declaration fails instead of degrading silently.
-    /// <para><see cref="ErofsTriStateFeature.Auto"/> 跟随保留源 inode 记录的形态，<c>Enabled</c> 强制
-    /// extent 形态，<c>Disabled</c> 禁止。extent 形态只在镜像声明 <c>48bit</c> 且 inode 无 inline data 时
-    /// 写出，因此启用请求若缺该声明会直接报错而不是静默降级。</para></value>
-    public ErofsTriStateFeature UseExtentIndexes { get; set; }
 
     /// <summary>Chunk size in bytes for chunk-based output.
     /// <para>chunk-based 输出的 chunk 大小（字节）。</para></summary>
@@ -401,6 +478,15 @@ public sealed class ErofsOptions
     /// <para>为 <see langword="null"/> 或空列表时所有 chunk 都放在主镜像上；每项必须指向已声明的
     /// <see cref="ExtraDeviceCount"/> 槽位。</para></value>
     public IReadOnlyList<int>? BlobDeviceIds { get; set; }
+
+    /// <summary>Path the blob device file is written to when the image stores chunk data outside the primary
+    /// device (<c>--blobdev=X</c>). <para>当镜像把 chunk 数据存到主设备之外时，blob 设备文件的输出路径
+    /// （<c>--blobdev=X</c>）。</para></summary>
+    /// <value>Required when <see cref="ChunkSize"/> is positive and chunk data must leave the image; without it the
+    /// planner refuses the build instead of silently keeping the data inline.
+    /// <para><see cref="ChunkSize"/> 为正且 chunk 数据必须离开镜像时必需；缺失时规划器拒绝构建，而不是静默把数据留在
+    /// 镜像里。</para></value>
+    public string? BlobDevicePath { get; set; }
 
     /// <summary>Inode record width to force.
     /// <para>强制使用的 inode 记录宽度。</para></summary>
@@ -449,16 +535,12 @@ public sealed class ErofsOptions
     /// <see cref="ErofsFeatureSet.Auto"/>.
     /// <para>默认 <see cref="ErofsFeatureSet.Auto"/>。校验后具备权威的声明原样携带其特性字，
     /// 纯推导式声明则保持 <see cref="ErofsFeatureSet.Auto"/>。</para></value>
+    /// <remarks>Feature completeness is judged by the planner while it assembles the image: a declared bit the planned
+    /// layout does not need, or a needed bit the declaration hides, is refused there with a negative status; there is
+    /// no separate option-level gate.
+    /// <para>特性完整性由规划器在装配镜像期间判定：布局不需要的声明位、或声明隐藏了布局需要的位，都会在那里以负状态
+    /// 拒绝；没有独立的选项级门禁。</para></remarks>
     public ErofsFeatureSet Features { get; set; } = ErofsFeatureSet.Auto;
-
-    /// <summary>
-    /// When <see langword="true"/>, validation refuses a declared or layout-implied feature whose pack path
-    /// is not fully implemented. Public pack entry points set it; the direct builder leaves it off so callers
-    /// that deliberately exercise a partial layout can still do so.
-    /// <para>为 <see langword="true"/> 时，校验会拒绝声明或布局隐含的、打包路径尚未完整实现的特性。公开打包入口
-    /// 会开启它；直接构建器默认关闭，以便刻意验证部分布局的调用方仍可使用。</para>
-    /// </summary>
-    internal bool RejectIncompleteFeatures { get; set; }
 
     /// <summary>
     /// Selects the dot-omitted dimension, the
@@ -469,28 +551,12 @@ public sealed class ErofsOptions
     /// 特性位，因此与 <see cref="Features"/> 并列声明而非包含其中。</para>
     /// </summary>
     /// <value>Defaults to <see cref="ErofsTriStateFeature.Auto"/>, which validation resolves to
-    /// <see cref="ErofsTriStateFeature.Enabled"/>; the advise bit is only emitted on a target that
-    /// <see cref="NlinkOneAdviseSupported"/> declares.
+    /// <see cref="ErofsTriStateFeature.Enabled"/>. The bit is an inode advise rather than a superblock feature, so
+    /// the planner writes it on the records its planned layout gives it to.
     /// <para>默认 <see cref="ErofsTriStateFeature.Auto"/>，校验将其解析为
-    /// <see cref="ErofsTriStateFeature.Enabled"/>；该 advise 位只在 <see cref="NlinkOneAdviseSupported"/>
-    /// 声明的目标上写出。</para></value>
+    /// <see cref="ErofsTriStateFeature.Enabled"/>。该位是 inode advise 而非超级块特性，因此规划器按自己规划的布局
+    /// 写到对应记录上。</para></value>
     public ErofsTriStateFeature DotOmitted { get; set; } = ErofsTriStateFeature.Auto;
-
-    /// <summary>
-    /// Declares that the target defines the nlink-one / dot-omitted advise bit
-    /// (<c>EROFS_I_NLINK_1_BIT</c> / <c>EROFS_I_DOT_OMITTED_BIT</c>). The bit lies outside the advise mask
-    /// most targets accept, so an inode carrying it could mount but enumerate nothing; this stays off
-    /// unless the caller knows its target genuinely defines the bit.
-    /// <para>声明目标定义了 nlink-one / 省略点项 advise 位（<c>EROFS_I_NLINK_1_BIT</c> /
-    /// <c>EROFS_I_DOT_OMITTED_BIT</c>）。该位位于多数目标可接受的 advise 掩码之外，携带它的 inode 可能能挂载
-    /// 却枚举不出内容，因此除非调用方确定目标确实定义该位，本项保持关闭。</para>
-    /// </summary>
-    /// <value>Off by default. Turning it on is a statement about the target, not a request: the bit is
-    /// still suppressed when <see cref="DotOmitted"/> resolves to
-    /// <see cref="ErofsTriStateFeature.Disabled"/>.
-    /// <para>默认关闭。开启它是对目标的陈述而非请求：<see cref="DotOmitted"/> 解析为
-    /// <see cref="ErofsTriStateFeature.Disabled"/> 时该位仍被抑制。</para></value>
-    public bool NlinkOneAdviseSupported { get; set; }
 
     /// <summary>
     /// Set by validation once an explicit declaration or an inherited source profile has resolved both
@@ -542,15 +608,45 @@ public sealed class ErofsOptions
     /// <value>Default <c>"erofs"</c>; an empty value is refilled with <c>"erofs"</c> during validation
     /// unless a filesystem rebuild plan is active. <para>默认 <c>"erofs"</c>；校验时空值会被重填为
     /// <c>"erofs"</c>，除非当前存在文件系统重建计划。</para></value>
-    public string VolumeName { get; set; } = "erofs";
+    public string VolumeName { get; set; } = string.Empty;
 
     /// <summary>Extended attributes injected per in-image path during the build.
     /// <para>打包时按镜像内路径注入的扩展属性。</para></summary>
-    /// <value>Keys are '/'-separated image paths and each list is encoded as inline xattrs;
-    /// <see langword="null"/> or an empty dictionary adds nothing.
-    /// <para>键为 '/' 分隔的镜像路径，每项列表被编码为 inline xattr；为 <see langword="null"/>
-    /// 或空字典时不添加任何内容。</para></value>
+    /// <value>Keys are '/'-separated image paths. The planner feeds the lists into the shared-xattr census, so a
+    /// frequently repeated attribute becomes a shared entry and only the rest stays inline. An explicit entry
+    /// overrides the same-named host attribute on a host that exposes extended attributes. <see langword="null"/> or
+    /// an empty dictionary adds nothing.
+    /// <para>键为 '/' 分隔的镜像路径。规划器把这些列表送入共享 xattr 普查，因此重复出现的属性会成为共享条目、
+    /// 其余才内联存放。在能读到扩展属性的宿主上，显式条目会覆盖同名宿主属性。为 <see langword="null"/> 或空字典时
+    /// 不添加任何内容。</para></value>
     public IReadOnlyDictionary<string, IReadOnlyList<ErofsXattrEntry>>? FileXattrs { get; set; }
+
+    /// <summary>Source manifest entries the build must publish, keyed by image-relative path (the root is the
+    /// empty string), or <see langword="null"/> when every attribute is read from the host.
+    /// <para>构建必须发布的源清单条目，按镜像内相对路径（根为空字符串）索引；为 <see langword="null"/> 时全部属性
+    /// 从宿主读取。</para></summary>
+    /// <value>The planner treats the manifest as the authority for each entry's kind, owner, group,
+    /// permissions, timestamp, link target, device number, hard-link grouping and extended attributes; the host then
+    /// supplies only the entry name and, for a regular file, its content. A path the manifest does not name keeps the
+    /// host representation. <see langword="null"/> or an empty dictionary restores the host-only behaviour, which is
+    /// what every build outside a preserved rebuild uses.
+    /// <para>规划器把清单视为每个条目类型、属主、属组、权限、时间戳、链接目标、设备号、硬链接归组与扩展
+    /// 属性的权威；宿主此时只提供条目名，常规文件另提供内容。清单未指名的路径保留宿主表示。为
+    /// <see langword="null"/> 或空字典时恢复纯宿主行为，即保留式重建之外的每次构建。</para></value>
+    internal IReadOnlyDictionary<string, FileSystemSourceEntry>? SourceEntries { get; set; }
+
+    /// <summary>Host-relative paths of manifest entries the extraction had to rename, keyed by image-relative
+    /// path, or <see langword="null"/> when every image path is also the host name.
+    /// <para>解包不得不重命名的清单条目的宿主相对路径，按镜像内相对路径索引；为 <see langword="null"/> 时每个镜像路径
+    /// 同时就是宿主名。</para></summary>
+    /// <value>Each value is the host path relative to the build root with <c>/</c> separators. The collector walks
+    /// the host tree, resolves each visited path through this map and reads the manifest entry under the image path
+    /// it names; without the map a renamed host name would not match any manifest entry. Only meaningful together
+    /// with <see cref="SourceEntries"/>; <see langword="null"/> or an empty dictionary means host names equal image
+    /// names. <para>每个值是相对构建根的宿主路径，以 <c>/</c> 分隔。收集器遍历宿主树时用该表把每个访问到的路径解析
+    /// 成它指名的镜像路径，再从清单取对应条目；没有该表，被重命名的宿主名匹配不到任何清单条目。仅与
+    /// <see cref="SourceEntries"/> 一起有意义；为 <see langword="null"/> 或空字典表示宿主名等于镜像名。</para></value>
+    internal IReadOnlyDictionary<string, string>? SourceHostPaths { get; set; }
 
     /// <summary>Whether sub-block file tails may be stored inline next to their indexes.
     /// <para>是否允许把不足一块的文件尾部内联存放在其索引旁。</para></summary>
@@ -565,6 +661,34 @@ public sealed class ErofsOptions
     /// <value>Off by default; enabling it publishes the <c>ztailpacking</c> incompat bit, which Linux 5.17
     /// introduced. <para>默认关闭；开启它会发布 <c>ztailpacking</c> incompat 位，该位自 Linux 5.17 引入。</para></value>
     public bool CompressedTailPacking { get; set; }
+
+    /// <summary>Upper bound on one decompressed extent in bytes (<c>-E max-extent-bytes=#</c>); <c>0</c> keeps the
+    /// default. <para>单个解压 extent 的字节上限（<c>-E max-extent-bytes=#</c>）；<c>0</c> 表示沿用默认值。</para></summary>
+    /// <value>A positive value caps the extent; a negative value forces non-aligned extents where the codec supports
+    /// them. <para>正值限制 extent 长度；负值在编解码器支持时强制非对齐 extent。</para></value>
+    public long MaxCompressedExtentSize { get; set; }
+
+    /// <summary>Timestamp policy of the build (<c>-T</c> alone, <c>--mkfs-time</c> or <c>--ignore-mtime</c>), or
+    /// <see langword="null"/> for the default: <c>TIMESTAMP_FIXED</c> when a build time is pinned,
+    /// <c>TIMESTAMP_NONE</c> otherwise. <para>构建的时间戳策略（单独 <c>-T</c>、<c>--mkfs-time</c> 或
+    /// <c>--ignore-mtime</c>）；为 <see langword="null"/> 时取默认：固定构建时间时 <c>TIMESTAMP_FIXED</c>，
+    /// 否则 <c>TIMESTAMP_NONE</c>。</para></summary>
+    /// <value><c>-T</c> applies the build time to every inode unless <c>--mkfs-time</c> keeps per-file times
+    /// (<see cref="Planner.ErofsTimestampPolicy.None"/>) or <c>--ignore-mtime</c> clamps future ones
+    /// (<see cref="Planner.ErofsTimestampPolicy.Clamping"/>). <para><c>-T</c> 会把构建时间应用到每个 inode，
+    /// 除非 <c>--mkfs-time</c> 要求保留逐文件时间（<see cref="Planner.ErofsTimestampPolicy.None"/>），或
+    /// <c>--ignore-mtime</c> 要求把未来的时间钳到构建时间（<see cref="Planner.ErofsTimestampPolicy.Clamping"/>）。
+    /// </para></value>
+    public Planner.ErofsTimestampPolicy? TimestampPolicy { get; set; }
+
+    /// <summary>Physical cluster size of the packed inode in bytes (<c>-E fragments=&lt;pcluster size&gt;</c>); <c>0</c>
+    /// keeps the build-wide pcluster size. <para>packed inode 的物理簇大小，单位字节
+    /// （<c>-E fragments=&lt;pcluster size&gt;</c>）；为 <c>0</c> 时沿用整次构建的 pcluster 大小。</para></summary>
+    /// <value>Only meaningful with <see cref="Fragments"/>; the value is folded into blocks and stored as
+    /// <c>pclustersize_packed</c>. <para>仅在 <see cref="Fragments"/> 为真时有意义；该值折算成块数并以
+    /// <c>pclustersize_packed</c> 存放。</para></value>
+    public int PackedPclusterSize { get; set; }
+
 
     /// <summary>Stores file data that does not fill a whole logical cluster in the packed fragment inode
     /// instead of a dedicated block: tails of larger files first, and whole sub-block files when
@@ -624,75 +748,6 @@ public sealed class ErofsOptions
     /// <param name="warning">Warning text. <para>警告文本。</para></param>
     internal void AddBuildWarning(string warning) => buildWarnings.Enqueue(warning);
 
-    /// <summary>
-    /// Produces the per-node options a compression hint selected: a value copy of this instance with the
-    /// hinted pcluster size and codec, re-validated against the layout invariants so an impossible hint
-    /// fails the build instead of silently emitting the global shape. The payload pass runs in parallel, so a
-    /// hit must never mutate this instance or a shared per-codec record.
-    /// <para>压缩提示选中的逐节点选项：本实例的按值副本，携带提示的 pcluster 大小与编解码器，并针对布局
-    /// 不变量重新校验，使不可能的提示让构建失败而不是静默写出全局形态。负载遍历并行执行，因此命中绝不能修改
-    /// 本实例或共享的逐编解码器记录。</para>
-    /// </summary>
-    /// <param name="maxPclusterSize">Pcluster size the hint selected, in bytes.
-    /// <para>提示选定的 pcluster 字节数。</para></param>
-    /// <param name="algorithm">Codec the hint selected. <para>提示选定的编解码器。</para></param>
-    /// <returns>A fresh instance the builder may hand to the compressor for that one node.
-    /// <para>打包器可交给压缩器用于该单个节点的新实例。</para></returns>
-    /// <exception cref="FileSystemUnsupportedFeatureException">The hint cannot be expressed by the layout the
-    /// build already declared. <para>该提示无法由本次构建已声明的布局表达。</para></exception>
-    internal ErofsOptions WithCompressHint(int maxPclusterSize, ErofsCompressionAlgorithm algorithm)
-    {
-        var derived = new ErofsOptions
-        {
-            BlockSize = BlockSize,
-            Compress = Compress,
-            Algorithm = algorithm,
-            CompressionLevel = CompressionLevel,
-            MaxPclusterSize = maxPclusterSize,
-            DictionarySize = DictionarySize,
-            WindowBits = WindowBits,
-            Lz4MaxDistance = Lz4MaxDistance,
-            Lz4HighCompression = Lz4HighCompression,
-            UseCompactedIndexes = UseCompactedIndexes,
-            UseCompacted2BIndexes = UseCompacted2BIndexes,
-            CompressedTailPacking = CompressedTailPacking,
-            OptimizeCompression = OptimizeCompression,
-            Features = Features,
-            FeaturesAuthoritative = FeaturesAuthoritative,
-            DotOmitted = DotOmitted,
-            CancellationToken = CancellationToken,
-        };
-
-        if (maxPclusterSize < derived.BlockSize || maxPclusterSize > MaximumPclusterSize
-            || maxPclusterSize % derived.BlockSize != 0)
-        {
-            throw new FileSystemUnsupportedFeatureException(
-                $"EROFS compress hints selected a {maxPclusterSize}-byte pcluster size, which is not a "
-                + $"block-aligned value between {derived.BlockSize} and {MaximumPclusterSize}.");
-        }
-
-        if (derived.Compress && derived.UseCompactedIndexes && derived.BlockSize > 16384)
-        {
-            throw new FileSystemUnsupportedFeatureException(
-                "Compacted EROFS indexes require logical clusters no larger than 16384 bytes.");
-        }
-
-        if (derived.UseCompacted2BIndexes && (!derived.Compress || !derived.UseCompactedIndexes))
-        {
-            throw new FileSystemUnsupportedFeatureException(
-                "EROFS compacted 2-byte indexes require compacted indexes on compressed files.");
-        }
-
-        if (derived.UseCompacted2BIndexes && derived.BlockSize > 4096)
-        {
-            throw new FileSystemUnsupportedFeatureException(
-                "EROFS compacted 2-byte indexes require logical clusters no larger than 4096 bytes.");
-        }
-
-        derived.CompressionLevel = ErofsCompressionLevel.Validate(algorithm, derived.CompressionLevel);
-        return derived;
-    }
-
     /// <summary>Places the compression configuration and part of the metadata in a metabox.
     /// <para>将压缩配置与部分元数据放入 metabox。</para></summary>
     /// <value>Off by default; enabling it publishes the <c>metabox</c> incompat bit, which Linux 6.17
@@ -713,6 +768,39 @@ public sealed class ErofsOptions
     /// effect while <see cref="Metabox"/> is off.
     /// <para>调用方未要求必建容器时为 <see langword="false"/>；<see cref="Metabox"/> 关闭时它不起作用。</para></value>
     public bool MetaboxRequired { get; set; }
+
+    /// <summary>Physical cluster size of the metadata box in bytes (<c>-m#</c>), or <c>0</c> to follow
+    /// <see cref="BlockSize"/>. <para>元数据盒的物理簇大小，单位字节（<c>-m#</c>）；为 <c>0</c> 时取
+    /// <see cref="BlockSize"/>。</para></summary>
+    /// <value>Only meaningful together with <see cref="Metabox"/>; this value is folded into blocks and passed as
+    /// <c>pclustersize_metabox</c>. <para>仅在 <see cref="Metabox"/> 为真时有意义；该值折算成块数并以
+    /// <c>pclustersize_metabox</c> 传入。</para></value>
+    public int MetaboxPclusterSize { get; set; }
+
+    /// <summary>Compression algorithm of the metadata box (<c>-m#:X</c>), or <see langword="null"/> to reuse the first
+    /// algorithm selected by the image itself. <para>元数据盒的压缩算法（<c>-m#:X</c>）；为 <see langword="null"/>
+    /// 时沿用镜像自身选中的第一个算法。</para></summary>
+    /// <value>Has no effect without <see cref="Metabox"/> or without <see cref="Compress"/>; an uncompressed build
+    /// stores the metadata box verbatim. <para>没有 <see cref="Metabox"/> 或没有 <see cref="Compress"/> 时无效果；
+    /// 未压缩构建会把元数据盒原样存放。</para></value>
+    public ErofsCompressionAlgorithm? MetaboxAlgorithm { get; set; }
+
+    /// <summary>Whether inode records are placed into the metadata zone (<c>--MZ=i</c>).
+    /// <para>是否把 inode 记录放进元数据区（<c>--MZ=i</c>）。</para></summary>
+    /// <value>Requires a build that reserves a metadata zone; the zone's start block becomes
+    /// <c>s_meta_blkaddr</c> once every record has moved there. <c>--MZ</c> without an argument sets this and
+    /// <see cref="DirectoryDataInMetazone"/> together. <para>需要本次构建预留元数据区；所有记录搬进去后，
+    /// 该区起始块成为 <c>s_meta_blkaddr</c>。不带参数的 <c>--MZ</c> 会同时置起本项与
+    /// <see cref="DirectoryDataInMetazone"/>。</para></value>
+    public bool Metazone { get; set; }
+
+    /// <summary>Whether directory data blocks are also placed into the metadata zone (<c>--MZ=d</c>).
+    /// <para>目录数据块是否也放进元数据区（<c>--MZ=d</c>）。</para></summary>
+    /// <value>Requires <see cref="Metazone"/>; <c>--MZ=d</c> on its own is rejected with
+    /// “inode metadata must be in the metadata zone if directory data is stored there”.
+    /// <para>需要同时置起 <see cref="Metazone"/>；单独使用 <c>--MZ=d</c> 会以
+    /// “inode metadata must be in the metadata zone if directory data is stored there”报错。</para></value>
+    public bool DirectoryDataInMetazone { get; set; }
 
     /// <summary>Number of extra devices declared in the on-disk device table.
     /// <para>磁盘设备表中声明的额外设备数量。</para></summary>
@@ -773,34 +861,25 @@ public sealed class ErofsOptions
                 "BlockSize must be a power of two between 512 and 65536 bytes.");
         }
 
-        CompressionLevel = ErofsCompressionLevel.Validate(Algorithm, CompressionLevel);
+        CompressionLevel = ErofsCompressionLevel.Validate(Algorithm, CompressionLevel, Lz4HighCompression);
 
         if (MaxPclusterSize == 0) MaxPclusterSize = BlockSize;
 
         if (MaxPclusterSize < BlockSize || MaxPclusterSize > ErofsCompression.MaxPclusterSize || MaxPclusterSize % BlockSize != 0)
             throw new ArgumentOutOfRangeException(nameof(MaxPclusterSize));
-        if (DictionarySize is < 4096 or > 8 << 20)
-            throw new ArgumentOutOfRangeException(nameof(DictionarySize));
+        ValidateDictionarySize(Algorithm, DictionarySize, nameof(DictionarySize));
         if (BuildTimeNanoseconds >= 1_000_000_000) throw new ArgumentOutOfRangeException(nameof(BuildTimeNanoseconds));
-        if (Algorithm == ErofsCompressionAlgorithm.Deflate && WindowBits != 0 && WindowBits is < 8 or > 15)
-            throw new ArgumentOutOfRangeException(nameof(WindowBits));
-        if (Algorithm == ErofsCompressionAlgorithm.Zstd && WindowBits != 0 && WindowBits is < 10 or > 20)
-            throw new ArgumentOutOfRangeException(nameof(WindowBits));
-        if (Compress && UseCompactedIndexes && BlockSize > 16384)
-            throw ErrorCodeTag.Tag(new NotSupportedException("Compacted EROFS indexes require logical clusters no larger than 16384 bytes."), FirmwareErrorCodes.FileSystemCorrupted);
-
-        if (UseCompacted2BIndexes && (!Compress || !UseCompactedIndexes))
-            throw new NotSupportedException(
-                "EROFS compacted 2-byte indexes require compacted indexes on compressed files.");
-        if (UseCompacted2BIndexes && BlockSize > 4096)
-            throw new NotSupportedException(
-                "EROFS compacted 2-byte indexes require logical clusters no larger than 4096 bytes.");
-
-        if (string.IsNullOrEmpty(VolumeName) && Rebuilding.FileSystemEditPlan.Current is null)
+        ValidateWindowBits(Algorithm, WindowBits, nameof(WindowBits));
+        if (!Enum.IsDefined(DeflateEncoder))
         {
-            VolumeName = "erofs";
+            throw new ArgumentOutOfRangeException(nameof(DeflateEncoder), DeflateEncoder,
+                "Unknown EROFS DEFLATE encoder.");
         }
 
+        ValidateSecondaryCodec();
+
+        // Sixteen zero bytes are written when no label is given, so an empty label stays empty.
+        // 没有给出卷标时写十六个零字节，因此空卷标保持为空。
         if (ExtraDeviceCount < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(ExtraDeviceCount), ExtraDeviceCount,
@@ -849,95 +928,117 @@ public sealed class ErofsOptions
         }
 
         ResolveFeatureDeclaration();
-        ValidatePackableFeatures();
     }
 
     /// <summary>
-    /// Refuses a feature whose pack path is not fully implemented when
-    /// <see cref="RejectIncompleteFeatures"/> is set. The gate is separate from the layout checks because a
-    /// preserved source can declare a bit without any layout option naming it.
-    /// <para>当 <see cref="RejectIncompleteFeatures"/> 置位时拒绝打包尚未完整实现的特性。该校验与布局校验分离，
-    /// 因为保留来源可以声明某个位而没有任何布局选项指名它。</para>
+    /// Validates the secondary codec declaration: it must differ from the primary algorithm, and its optional
+    /// level, dictionary and window must satisfy that codec's own range.
+    /// <para>校验次编解码器声明：必须与主算法不同，其可选等级、字典与窗口须满足该编解码器自身的范围。</para>
     /// </summary>
-    /// <remarks><c>48bit</c> is intentionally not in this mask: the reader already rejects a nonzero high half
-    /// on every layout that addresses blocks, so a 48bit image that reaches packing only uses the 32-bit-range
-    /// subset this writer models. Every other excluded bit can reach packing with a structure the writer cannot
-    /// reproduce faithfully. <para><c>48bit</c> 故意不在该掩码中：读取方已经在所有以块地址寻址的布局上拒绝非零
-    /// 高半部，因此能走到打包阶段的 48bit 镜像只会使用本写入方所建模的 32 位范围子集。其余被排除的位都可能带着
-    /// 写入方无法忠实复刻的结构进入打包。</para></remarks>
-    /// <exception cref="FileSystemUnsupportedFeatureException">An unsupported incompat or compat feature is
-    /// declared or implied. <para>声明或隐含了不支持的 incompat 或 compat 特性。</para></exception>
-    private void ValidatePackableFeatures()
+    /// <exception cref="ArgumentOutOfRangeException">The secondary algorithm equals the primary one, or one of
+    /// its values is outside the secondary codec's range.
+    /// <para>次算法与主算法相同，或其某个取值超出次编解码器范围。</para></exception>
+    private void ValidateSecondaryCodec()
     {
-        if (!RejectIncompleteFeatures)
+        if (SecondaryAlgorithm is not { } secondary)
+        {
+            if (SecondaryCompressionLevel is not null || SecondaryDictionarySize is not null
+                || SecondaryWindowBits is not null || SecondaryLz4HighCompression)
+            {
+                throw new ArgumentOutOfRangeException(nameof(SecondaryAlgorithm), null,
+                    "Secondary codec parameters require SecondaryAlgorithm to be set.");
+            }
+
+            return;
+        }
+
+        if (secondary == Algorithm)
+        {
+            throw new ArgumentOutOfRangeException(nameof(SecondaryAlgorithm), secondary,
+                "The secondary EROFS compression algorithm must differ from the primary one.");
+        }
+
+        if (SecondaryCompressionLevel is { } secondaryLevel)
+        {
+            _ = ErofsCompressionLevel.Validate(secondary, secondaryLevel, SecondaryLz4HighCompression);
+        }
+
+        ValidateDictionarySize(secondary, SecondaryDictionarySize ?? 0, nameof(SecondaryDictionarySize));
+        ValidateWindowBits(secondary, SecondaryWindowBits ?? 0, nameof(SecondaryWindowBits));
+    }
+
+    /// <summary>
+    /// Validates a dictionary size against the codec's own range: MicroLZMA accepts
+    /// 4096..8 MiB, DEFLATE accepts a power of two 256..32768 (its window is the log of it), and Zstandard
+    /// accepts a power of two 1024..1 MiB. Zero always means "the codec default" and LZ4 carries no dictionary,
+    /// so a nonzero LZ4 value is ignored rather than rejected.
+    /// <para>按编解码器自身的范围校验字典大小：MicroLZMA 接受 4096..8 MiB，DEFLATE 接受
+    /// 256..32768 的 2 的幂（其窗口即该值的对数），Zstandard 接受 1024..1 MiB 的 2 的幂。0 始终表示“编解码器默认”，
+    /// LZ4 无字典字段，因此非零 LZ4 取值被忽略而不是拒绝。</para>
+    /// </summary>
+    /// <param name="algorithm">Codec whose range applies.<para>适用范围的编解码器。</para></param>
+    /// <param name="dictionarySize">Requested dictionary size; <c>0</c> means the codec default.
+    /// <para>请求的字典大小；<c>0</c> 表示编解码器默认。</para></param>
+    /// <param name="parameterName">Parameter name used in the exception.
+    /// <para>异常中使用的参数名。</para></param>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the codec's range or not a power of
+    /// two where the format requires one.
+    /// <para>取值超出编解码器范围，或在格式要求 2 的幂处不是 2 的幂。</para></exception>
+    private static void ValidateDictionarySize(ErofsCompressionAlgorithm algorithm, int dictionarySize, string parameterName)
+    {
+        if (dictionarySize == 0 || algorithm == ErofsCompressionAlgorithm.Lz4)
         {
             return;
         }
 
-        const uint unsupportedIncompat = ErofsSuperblock.IncompatDeviceTable
-            | ErofsSuperblock.IncompatZtailpacking
-            | ErofsSuperblock.IncompatFragments
-            | ErofsSuperblock.IncompatXattrPrefixes;
-        const uint unsupportedCompat = ErofsSuperblock.CompatSharedEaInMetabox
-            | ErofsSuperblock.CompatPlainXattrPfx
-            | ErofsSuperblock.CompatIshareXattrs;
+        switch (algorithm)
+        {
+            case ErofsCompressionAlgorithm.Lzma when dictionarySize is < 4096 or > 8 << 20:
+                throw new ArgumentOutOfRangeException(parameterName, dictionarySize,
+                    "EROFS MicroLZMA dictionaries must be between 4096 and 8388608 bytes.");
+            case ErofsCompressionAlgorithm.Deflate when dictionarySize != 1 << 15:
+                throw new ArgumentOutOfRangeException(parameterName, dictionarySize,
+                    "EROFS DEFLATE records its fixed 32768-byte window; leave DictionarySize at 0 or 32768.");
+            case ErofsCompressionAlgorithm.Zstd when dictionarySize is < 1024 or > 1 << 20
+                || (dictionarySize & (dictionarySize - 1)) != 0:
+                throw new ArgumentOutOfRangeException(parameterName, dictionarySize,
+                    "EROFS Zstandard dictionaries must be a power of two between 1024 and 1048576 bytes.");
+            default:
+                break;
+        }
+    }
 
-        var incompat = FeaturesAuthoritative ? Features.IncompatBits : 0u;
-        var compat = FeaturesAuthoritative ? Features.CompatBits : 0u;
-
-        if (Fragments || AllFilesAsFragments || Dedup)
-        {
-            incompat |= ErofsSuperblock.IncompatFragments;
-        }
-        if (CompressedTailPacking)
-        {
-            incompat |= ErofsSuperblock.IncompatZtailpacking;
-        }
-        if (ExtraDeviceCount > 0)
-        {
-            incompat |= ErofsSuperblock.IncompatDeviceTable;
-        }
-        if (XattrNamePrefixes is { Count: > 0 } || SourceXattrPrefixes is { Count: > 0 }
-            || IshareXattrPrefix is not null)
-        {
-            incompat |= ErofsSuperblock.IncompatXattrPrefixes;
-            compat |= ErofsSuperblock.CompatPlainXattrPfx;
-        }
-        if (IshareXattrs)
-        {
-            compat |= ErofsSuperblock.CompatIshareXattrs;
-        }
-        if (SourceSharedEaInMetabox)
-        {
-            compat |= ErofsSuperblock.CompatSharedEaInMetabox;
-        }
-
-        if ((incompat & unsupportedIncompat) == 0 && (compat & unsupportedCompat) == 0)
+    /// <summary>
+    /// Validates an explicit DEFLATE window bits or Zstandard window log; zero means the value is derived during
+    /// the build, and the other algorithms leave it unchecked because their records carry no window field.
+    /// <para>校验显式的 DEFLATE 窗口位数或 Zstandard 窗口对数；0 表示构建时推导，其余算法的记录不含窗口字段，
+    /// 因此不检查。</para>
+    /// </summary>
+    /// <param name="algorithm">Codec whose range applies.<para>适用范围的编解码器。</para></param>
+    /// <param name="windowBits">Requested window value; <c>0</c> derives it.
+    /// <para>请求的窗口值；<c>0</c> 表示推导。</para></param>
+    /// <param name="parameterName">Parameter name used in the exception.
+    /// <para>异常中使用的参数名。</para></param>
+    /// <exception cref="ArgumentOutOfRangeException">The value is outside the codec's window range.
+    /// <para>取值超出编解码器的窗口范围。</para></exception>
+    private static void ValidateWindowBits(ErofsCompressionAlgorithm algorithm, int windowBits, string parameterName)
+    {
+        if (windowBits == 0)
         {
             return;
         }
 
-        var names = new List<string>();
-        for (var bit = 1u; bit != 0 && bit <= unsupportedIncompat; bit <<= 1)
+        switch (algorithm)
         {
-            if ((incompat & unsupportedIncompat & bit) != 0)
-            {
-                names.Add(bit == ErofsSuperblock.IncompatDeviceTable
-                    ? "device_table/compr_head2"
-                    : ErofsFeatureTable.NameForIncompatBit(bit, ExtraDeviceCount));
-            }
+            case ErofsCompressionAlgorithm.Deflate when windowBits is < 8 or > 15:
+                throw new ArgumentOutOfRangeException(parameterName, windowBits,
+                    "EROFS DEFLATE window bits must be between 8 and 15.");
+            case ErofsCompressionAlgorithm.Zstd when windowBits is < 10 or > 20:
+                throw new ArgumentOutOfRangeException(parameterName, windowBits,
+                    "EROFS Zstandard window log must be between 10 and 20.");
+            default:
+                break;
         }
-        for (var bit = 1u; bit != 0 && bit <= unsupportedCompat; bit <<= 1)
-        {
-            if ((compat & unsupportedCompat & bit) != 0)
-            {
-                names.AddRange(ErofsFeatureTable.AliasNames(bit, true));
-            }
-        }
-
-        throw new FileSystemUnsupportedFeatureException(
-            $"EROFS pack refused: the managed writer does not fully implement {string.Join(", ", names)}. "
-            + "Repack with a layout that does not declare these features.");
     }
 
     /// <summary>

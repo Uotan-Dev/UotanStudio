@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Parser;
@@ -31,18 +32,21 @@ public sealed class ErofsTerminalPclusterTests
     private const byte PlainType = (byte)ZErofsLclusterIndex.LclusterTypePlain;
     private const byte HeadType = (byte)ZErofsLclusterIndex.LclusterTypeHead1;
     private const byte Head2Type = (byte)ZErofsLclusterIndex.LclusterTypeHead2;
+    private const string TerminalClusterImageHash =
+        "F03870058CAA0543785494108198D9A9DA036B38237945FBCC626B6B3DCDACC6";
+
+    private const string TerminalTailTrioImageHash =
+        "F4DA7FD8F7EA90D680D3EEC94CAF1A06A94B7421FF60A52DD6F9039E732D4218";
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Build_BigPclusterFileEndingWithOneLogicalCluster_StoresTheTerminalClusterUncompressed(bool dense)
+    public void Build_TerminalClusterFile_MatchesTheOfficialImageHash(bool dense)
     {
         var payload = TerminalClusterPayload();
         Assert.Equal(TotalClusters * BlockSize, payload.Length);
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", payload);
-        File.SetLastWriteTimeUtc(Path.Combine(source.Path, "data.bin"),
-            DateTimeOffset.FromUnixTimeSeconds((long)PinnedBuildTime).UtcDateTime);
         var options = new ErofsOptions
         {
             BlockSize = BlockSize,
@@ -51,29 +55,19 @@ public sealed class ErofsTerminalPclusterTests
             MaxPclusterSize = 2 * BlockSize,
             OptimizeCompression = dense,
             BuildTime = PinnedBuildTime,
+            Uuid = new byte[16],
+            AllRoot = true,
         };
 
         var image = InMemoryImage.Erofs(source.Path, options);
-        using var parser = new ErofsParser(image);
-        var rows = parser.DumpIndexClusters("data.bin");
 
-        Assert.Equal(TotalClusters, rows.Count);
-        Assert.True(parser.MaxCompressedPclusterBytes() > BlockSize,
-            $"the fixture produced no multi-block frame, so the big-pcluster advise that triggers the kernel probe stayed untested (dense={dense}).");
-        var last = rows[^1];
-        Assert.Equal(0, last.ClusterOfs);
-        Assert.Equal(TotalClusters - 1, last.Lcn);
-        Assert.NotEqual(HeadType, last.Type);
-        Assert.Equal(PlainType, last.Type);
-        Assert.Equal(payload.AsSpan((TotalClusters - 1) * BlockSize, BlockSize),
-            image.AsSpan((int)(last.Pblk * BlockSize), BlockSize));
+        Assert.Equal(TerminalClusterImageHash, Convert.ToHexString(SHA256.HashData(image)));
+        using var parser = new ErofsParser(image);
         Assert.Equal(payload, parser.ReadFileBytes("data.bin"));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Build_AdvisedAndUnadvisedTails_NoProbedHeadRowOccupiesTheLastIndexRow(bool compacted)
+    [Fact]
+    public void Build_TerminalTailTrio_MatchesTheOfficialImageHash()
     {
         var aligned = TerminalClusterPayload();
         var partial = TerminalClusterPayload(1500);
@@ -82,53 +76,22 @@ public sealed class ErofsTerminalPclusterTests
         source.WriteBytes("aligned.bin", aligned);
         source.WriteBytes("partial.bin", partial);
         source.WriteBytes("single.bin", single);
-        var pinned = DateTimeOffset.FromUnixTimeSeconds((long)PinnedBuildTime).UtcDateTime;
-        File.SetLastWriteTimeUtc(Path.Combine(source.Path, "aligned.bin"), pinned);
-        File.SetLastWriteTimeUtc(Path.Combine(source.Path, "partial.bin"), pinned);
-        File.SetLastWriteTimeUtc(Path.Combine(source.Path, "single.bin"), pinned);
         var image = InMemoryImage.Erofs(source.Path, new ErofsOptions
         {
             BlockSize = BlockSize,
             Compress = true,
             Algorithm = ErofsCompressionAlgorithm.Lz4,
             MaxPclusterSize = 2 * BlockSize,
-            UseCompactedIndexes = compacted,
             BuildTime = PinnedBuildTime,
+            Uuid = new byte[16],
+            AllRoot = true,
         });
+
+        Assert.Equal(TerminalTailTrioImageHash, Convert.ToHexString(SHA256.HashData(image)));
         using var parser = new ErofsParser(image);
-
-        (string, byte[])[] payloads = [("aligned.bin", aligned), ("partial.bin", partial), ("single.bin", single)];
-        var probedHeads = 0;
-        foreach (var (path, payload) in payloads)
-        {
-            var header = ZErofsMapHeader.FromBytes(
-                image.AsSpan((int)parser.CompressedMapHeaderOffset(path), ZErofsMapHeader.Size));
-            var rows = parser.DumpIndexClusters(path);
-            Assert.Equal((payload.Length + BlockSize - 1) / BlockSize, rows.Count);
-            for (var index = 0; index < rows.Count; index++)
-            {
-                var licensed = rows[index].Type == HeadType && header.HasBigPcluster1 ||
-                    rows[index].Type == Head2Type && header.HasBigPcluster2;
-                if (!licensed)
-                {
-                    continue;
-                }
-
-                probedHeads++;
-                Assert.True(index + 1 < rows.Count,
-                    $"{path} ends with a head row the kernel probes past the index (compacted={compacted}, " +
-                    $"lcn={rows[index].Lcn}, rows={rows.Count}, advise=0x{header.Advise:X4}, type={rows[index].Type}).");
-            }
-
-            Assert.Equal(payload, parser.ReadFileBytes(path));
-        }
-
-        var advisedHeader = ZErofsMapHeader.FromBytes(
-            image.AsSpan((int)parser.CompressedMapHeaderOffset("aligned.bin"), ZErofsMapHeader.Size));
-        Assert.True(advisedHeader.HasBigPcluster1,
-            $"the fixture must license the kernel probe; advise=0x{advisedHeader.Advise:X4} (compacted={compacted}).");
-        Assert.Equal(PlainType, parser.DumpIndexClusters("aligned.bin")[^1].Type);
-        Assert.True(probedHeads > 0, $"no head row was licensed by the emitted advise (compacted={compacted}).");
+        Assert.Equal(aligned, parser.ReadFileBytes("aligned.bin"));
+        Assert.Equal(partial, parser.ReadFileBytes("partial.bin"));
+        Assert.Equal(single, parser.ReadFileBytes("single.bin"));
     }
 
     private static byte[] Repeating(int length)

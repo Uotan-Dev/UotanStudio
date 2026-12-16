@@ -2,7 +2,6 @@ using BenchmarkDotNet.Attributes;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
-using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Parser;
 
 namespace UotanStudio.Benchmarks.Firmware;
@@ -96,9 +95,6 @@ public class ErofsExtractionThroughputBenchmarks : IDisposable
             BlockSize = 4 * 1024,
             MaxPclusterSize = 4 * 1024,
             CompressionLevel = 1,
-            UseCompactedIndexes = false,
-            UseCompacted2BIndexes = false,
-            UseExtentIndexes = ErofsTriStateFeature.Disabled,
             Uuid = new byte[16],
             BuildTime = 1_700_000_000UL,
             BuildTimeNanoseconds = 0,
@@ -196,9 +192,6 @@ public class ErofsHandlerUnpackBenchmarks : IDisposable
             BlockSize = 4 * 1024,
             MaxPclusterSize = 4 * 1024,
             CompressionLevel = 1,
-            UseCompactedIndexes = false,
-            UseCompacted2BIndexes = false,
-            UseExtentIndexes = ErofsTriStateFeature.Disabled,
             Uuid = new byte[16],
             BuildTime = 1_700_000_000UL,
             BuildTimeNanoseconds = 0,

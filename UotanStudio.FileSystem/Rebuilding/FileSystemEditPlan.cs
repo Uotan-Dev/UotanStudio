@@ -14,6 +14,7 @@ internal sealed class FileSystemEditPlan
     private static readonly AsyncLocal<FileSystemEditPlan?> Active = new();
     private readonly Dictionary<string, PreservedInodeEntry> entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> hostPaths = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> hostPathsByImage = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> contentSources = new(StringComparer.Ordinal);
     internal string Root { get; }
     internal static FileSystemEditPlan? Current => Active.Value;
@@ -27,6 +28,10 @@ internal sealed class FileSystemEditPlan
         var originals = manifest.ParsedEntries.ToDictionary(e => Normalize(e.Path), StringComparer.Ordinal);
         if (!originals.TryGetValue("", out var rootEntry))
             throw ErrorCodeTag.Tag(new InvalidDataException("Root inode attributes are missing. Re-extract the source image before editing."), FirmwareErrorCodes.FileSystemCorrupted);
+        foreach (var original in originals.Values)
+        {
+            _ = original.ToSourceEntry();
+        }
         SelinuxFileLabelInference? selinux = null;
         var preservedRoot = Copy(rootEntry, "", rootEntry.Mode);
         ValidateAttributes(preservedRoot);
@@ -45,8 +50,6 @@ internal sealed class FileSystemEditPlan
             .ToDictionary(g => g.Key, g => g.Select(p => Name(p.Key)).Distinct(StringComparer.Ordinal).Single(), StringComparer.Ordinal);
         foreach (var pair in projection.OrderBy(p => p.Key.AsSpan().Count('/')).ThenBy(p => p.Key, StringComparer.Ordinal))
         {
-            if (pair.Value.StartsWith("link:", StringComparison.Ordinal))
-                throw new FileSystemUnsupportedFeatureException($"New host symbolic links are not supported: {pair.Key}");
             var host = pair.Key;
             var image = originalHosts.TryGetValue(host, out var mapped) ? mapped
                 : Join(hostPaths[Parent(host)], encodedNames.GetValueOrDefault(Name(host), Name(host)));
@@ -54,10 +57,15 @@ internal sealed class FileSystemEditPlan
             PreservedInodeEntry selected;
             if (originals.TryGetValue(image, out var original) && ((original.Mode & 0xF000) == 0x4000) == directory)
             {
+                // A symbolic link the extraction materialized as a real link keeps the recorded kind and target, so a
+                // host that supports links and a host that stores the target as placeholder text rebuild identically.
+                // 解包建为真实链接的符号链接保留记录的类型与目标，因此支持链接的宿主与把目标存为占位文本的宿主重建结果相同。
                 selected = Copy(original, image, original.Mode);
             }
             else
             {
+                if (pair.Value.StartsWith("link:", StringComparison.Ordinal))
+                    throw new FileSystemUnsupportedFeatureException($"New host symbolic links are not supported: {pair.Key}");
                 var type = directory ? 0x4000 : 0x8000;
                 var parent = Parent(image);
                 PreservedInodeEntry? donor = null;
@@ -76,6 +84,7 @@ internal sealed class FileSystemEditPlan
                 selected = Copy(donor, image, (ushort)(type | permissions));
                 if (!directory) selected.Flags &= ~0x40000000u;
                 selected.Inode = 0;
+                selected.HardlinkGroup = null;
                 selected.Metadata = null;
                 selected.SymlinkTarget = null;
                 var executable = !directory && IsExecutable(Path.Combine(Root, host.Replace('/', Path.DirectorySeparatorChar)));
@@ -99,7 +108,12 @@ internal sealed class FileSystemEditPlan
             hostPaths.Add(host, image);
         }
         var imageHosts = hostPaths.ToDictionary(p => p.Value, p => p.Key, StringComparer.Ordinal);
-        foreach (var group in entries.Values.Where(e => e.Inode != 0 && (e.Mode & 0xF000) == 0x8000).GroupBy(e => e.Inode).Where(g => g.Count() > 1))
+        foreach (var pair in imageHosts)
+        {
+            hostPathsByImage.Add(pair.Key, pair.Value);
+        }
+        foreach (var group in entries.Values.Where(e => e.HardlinkIdentity != 0 && (e.Mode & 0xF000) == 0x8000)
+                     .GroupBy(e => e.HardlinkIdentity).Where(g => g.Count() > 1))
         {
             var paths = group.Select(e => imageHosts[e.Path]).ToArray();
             var changed = paths.Where(p => projection.TryGetValue(p, out _)).ToArray();
@@ -138,8 +152,8 @@ internal sealed class FileSystemEditPlan
                 throw ErrorCodeTag.Tag(new InvalidDataException("Filesystem attribute old-value guard failed."), FirmwareErrorCodes.FileSystemCorrupted);
             }
             var desired = (edit.Uid, edit.Gid, edit.Permissions);
-            var aliases = entry.Inode != 0 && (entry.Mode & 0xF000) == 0x8000
-                ? entries.Values.Where(item => item.Inode == entry.Inode && (item.Mode & 0xF000) == 0x8000)
+            var aliases = entry.HardlinkIdentity != 0 && (entry.Mode & 0xF000) == 0x8000
+                ? entries.Values.Where(item => item.HardlinkIdentity == entry.HardlinkIdentity && (item.Mode & 0xF000) == 0x8000)
                 : [entry];
             foreach (var alias in aliases)
             {
@@ -190,8 +204,8 @@ internal sealed class FileSystemEditPlan
             {
                 throw ErrorCodeTag.Tag(new InvalidDataException("Extended attribute old-value guard failed."), FirmwareErrorCodes.FileSystemCorrupted);
             }
-            var aliases = entry.Inode != 0 && (entry.Mode & 0xF000) == 0x8000
-                ? entries.Values.Where(item => item.Inode == entry.Inode && (item.Mode & 0xF000) == 0x8000)
+            var aliases = entry.HardlinkIdentity != 0 && (entry.Mode & 0xF000) == 0x8000
+                ? entries.Values.Where(item => item.HardlinkIdentity == entry.HardlinkIdentity && (item.Mode & 0xF000) == 0x8000)
                 : [entry];
             foreach (var alias in aliases)
             {
@@ -219,6 +233,43 @@ internal sealed class FileSystemEditPlan
     internal string ContentSource(string fullPath) => contentSources.GetValueOrDefault(Relative(fullPath), fullPath);
     internal bool Includes(string fullPath) => hostPaths.ContainsKey(Relative(fullPath));
     internal PreservedInodeEntry Get(string fullPath) => entries[hostPaths[Relative(fullPath)]];
+
+    /// <summary>
+    /// Host path that represents one image path in this plan: the extraction may have renamed a name the host
+    /// cannot express, so the mapping, not a path join, decides where the entry lives.
+    /// <para>本计划中代表一个镜像路径的宿主路径：解包可能重命名了宿主无法表达的名字，因此由映射而不是路径拼接
+    /// 决定条目所在位置。</para>
+    /// </summary>
+    /// <param name="imagePath">Image-relative path, empty for the root.
+    /// <para>镜像相对路径，根为空字符串。</para></param>
+    /// <returns>The absolute host path, which is <see cref="Root"/> itself for the root entry.
+    /// <para>宿主绝对路径；根条目即为 <see cref="Root"/>。</para></returns>
+    internal string HostPathOf(string imagePath)
+        => Path.Combine(Root, (hostPathsByImage.GetValueOrDefault(imagePath, imagePath))
+            .Replace('/', Path.DirectorySeparatorChar));
+
+    /// <summary>
+    /// Projects the plan onto the manifest entries the planners consume, including every edit already applied, so a
+    /// planner never has to read a kind, an owner, a mode, a timestamp or an attribute from the host.
+    /// <para>把计划投影为规划器消费的清单条目，其中包含已经应用的每个编辑，使规划器永远不必从宿主读取类型、
+    /// 属主、权限、时间戳或属性。</para>
+    /// </summary>
+    /// <value>One entry per planned path in insertion order, starting with the root.
+    /// <para>每个已计划路径一个条目，按插入顺序，根在前。</para></value>
+    internal IReadOnlyList<FileSystemSourceEntry> SourceEntries
+    {
+        get
+        {
+            var projected = new List<FileSystemSourceEntry>(entries.Count);
+            foreach (var entry in entries.Values)
+            {
+                projected.Add(entry.ToSourceEntry());
+            }
+
+            return projected;
+        }
+    }
+
     internal IDisposable Enter()
     {
         var previous = Active.Value;
@@ -318,6 +369,8 @@ internal sealed class FileSystemEditPlan
         Path = path,
         Size = source.Size,
         Inode = source.Inode,
+        HardlinkGroup = source.HardlinkGroup,
+        EntryType = (mode & 0xF000) != 0 ? FileSystemSourceEntry.KindOf(mode).ToString() : source.EntryType,
         DeviceId = source.DeviceId,
         Flags = source.Flags,
         Mode = mode,
