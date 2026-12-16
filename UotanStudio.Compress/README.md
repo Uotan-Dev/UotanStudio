@@ -37,7 +37,7 @@
 
 `Models/Abstractions` 定义仓库内通用的压缩方法形态：每个格式以 `ICompressionMethod` 标识自身，按需实现 `IByteArrayCompressor`/`IByteArrayDecompressor`（整块缓冲）、`IStreamCompressor`/`IStreamDecompressor`（单次流式）、`IIncrementalCompressionSource`/`IIncrementalDecompressionSource`（增量流工厂）、`IFormatDetector`（魔数探测）与 `IBlockCodec`（面向 span 的裸块编解码）。其中 `IFormatDetector` 与 `IBlockCodec` 目前只有接口定义、仓库内没有任何格式实现；魔数探测的实际入口是各编码器的静态 `Is*Format` 与 `Formats/Detection/CompressionDetector`。
 
-`CompressionMethods.Get(format)` 从注册表取得对应方法单例，调用方通过接口消费能力。`Processor/<Format>/` 下的格式域裸块原语（`Lz4BlockCodec`、`ZstdBlockCodec`、`Lzo1x`、`PuffDeflateCodec`）承载各格式特有的级别、窗口与状态返回约定，以各自入口对外。
+`CompressionMethods.Get(format)` 从注册表取得对应方法单例，调用方通过接口消费能力。`Processor/<Format>/` 下的格式域裸块原语（`Lz4BlockCodec`、`ZstdBlockCodec`、`Lzo1x`、`PuffDeflateCodec`、`KiteDeflateCodec`）承载各格式特有的级别、窗口与状态返回约定，以各自入口对外。
 
 ## 压缩能力入口
 
@@ -45,7 +45,9 @@
 
 `CompressionService.CreateCompressionStream` 与 `CreateDecompressionStream` 返回增量的编码/解码流，供调用方自己控制读取节奏：它们不施加输出上限，释放返回流会写出容器尾部但不关闭调用方流。需要一次性解压并限制展开大小的场景仍用 `Decompress(Stream, Stream, CompressionFormat, long, CancellationToken)`。构造侧支持 Gzip、Zlib、Deflate、Brotli、Lz4、Bzip2、Zstd 与 `None`；解压侧不覆盖 Lzma、Lz4Legacy 与 Lzop，Zopfli 因产出即 gzip 流而经 gzip 读取器解码；Zopfli、Xz、Lzma、Lz4Legacy 与 Lzop 没有增量写出器，调用构造入口会得到 `NotSupportedException`；需要一次性写出这些容器时用 `Compress(Stream, Stream, CompressionFormat, CompressionOptions)`，其中 XZ 直接委派给 `XzCompressor` 的流式写出，本库不做临时文件暂存。Zopfli 是整段载荷算法（编码器在全量输入上重排块），比内置 gzip 编码器慢约两个数量级，等待用户界面的调用方应改用 `ZopfliCompressor.CompressAsync` 或 `CompressionFile.CompressFileAsync`。
 
-`Processor/Lz4/Lz4BlockCodec`、`Processor/Zstd/ZstdBlockCodec`、`Processor/Lzop/Lzo1x` 与 `Processor/Deflate/PuffDeflateCodec` 是给文件系统/Payload/差分用的格式域裸原语，因 `UotanStudio.Firmware` 直接调用而保持 public；它们不属于宿主的通用压缩门面：`Lz4BlockCodec` 保持负值返回约定（目标容量不足与数据损坏是两个不同的谓词，调用方分别处理），`ZstdBlockCodec` 的簇读取由调用方声明解码长度，因此不依赖尺寸提示；它压/解两个方向都运行在运行时内置的托管 zstd 引擎（`System.IO.Compression` 的 `ZstandardEncoder`/`ZstandardDecoder`）之上，写帧前重置会话并声明源长度，使引擎收窄窗口并记录内容尺寸，而托管引擎在解码过程中不查看任何窗口上限，所以窗口上限仍由 `Processor/Zstd/ZstdFrameHeader` 的帧头读取在本库内执行。
+`Processor/Lz4/Lz4BlockCodec`、`Processor/Zstd/ZstdBlockCodec`、`Processor/Lzop/Lzo1x`、`Processor/Deflate/PuffDeflateCodec` 与 `Processor/KiteDeflate/KiteDeflateCodec` 是给文件系统/Payload/差分用的格式域裸原语，因 `UotanStudio.Firmware` 与 `UotanStudio.FileSystem` 直接调用而保持 public；它们不属于宿主的通用压缩门面：`Lz4BlockCodec` 保持负值返回约定（目标容量不足与数据损坏是两个不同的谓词，调用方分别处理），`ZstdBlockCodec` 的簇读取由调用方声明解码长度，因此不依赖尺寸提示；它压/解两个方向都运行在运行时内置的托管 zstd 引擎（`System.IO.Compression` 的 `ZstandardEncoder`/`ZstandardDecoder`）之上，写帧前重置会话并声明源长度，使引擎收窄窗口并记录内容尺寸，而托管引擎在解码过程中不查看任何窗口上限，所以窗口上限仍由 `Processor/Zstd/ZstdFrameHeader` 的帧头读取在本库内执行。
+
+`KiteDeflateCodec` 按 erofs-utils `kite_deflate` 的定长输出语义工作：`Compress` 返回写入字节数并给出本次吃掉的 `consumed`，目标预算不足时 `consumed` 小于源长度，调用方必须把 `consumed != source.Length` 当作「帧放不下」而不是成功；`MaximumOutputSize` 给出保证整段被编码的保守上界。它只产出原始 DEFLATE 流，没有解压入口，解压仍由 `DeflateStream` 或格式自身承担。
 
 `Application/Files/CompressionFile` 提供 `CompressFile`、`CompressFileAsync`、`DecompressFile`、`DecompressFileAuto`、`DetectFile`，负责文件生命周期、取消、解压大小上限、进度上报和输出的原子发布；`CompressFileAsync` 把同步的纯 CPU 编码放到线程池，语义与同步重载完全一致。
 
@@ -113,3 +115,5 @@ bzip2 编解码由本库内的 vendored 实现承担，源码位于 `Processor/B
 bzip2 的实现是本库内的 vendored 源码（SharpZipLib v1.4.2，MIT），许可证见 `Processor/Bzip2/Internal/LICENSE.txt`。
 
 LZMA 编解码器全部由 `Lzma.Net`（0BSD，XZ Utils 5.8.5 的纯托管移植，无原生依赖、无 P/Invoke）提供，覆盖 `.lzma`（LZMA-alone）、MicroLZMA、XZ 容器与 LZMA2 分块；`ZopfliSharp`（Apache-2.0，Google Zopfli 的纯 C# 移植）提供 Zopfli 编码，采取与参考 C 实现逐字节一致的重新打包策略。两者都是纯托管实现，不引入原生依赖，符合 NativeAOT 发布要求。
+
+`Processor/KiteDeflate` 是 erofs-utils `lib/kite_deflate.c`（GPL-2.0+ OR MIT，Copyright (C) 2023 Alibaba Cloud / Gao Xiang）的 C# 移植，按上游双许可选择 MIT，文件头保留出处。移植目标是相同输入、等级、字典与输出预算下与上游逐字节一致；夹具由 hash 固定的 C 参考实现生成（`UotanStudio.Tests/TestData/KiteDeflate/vectors.json`）。
