@@ -16,7 +16,7 @@ namespace UotanStudio.Services;
 /// </summary>
 public class AppSettings : IJsonOnDeserialized
 {
-    /// <summary>Discards the HDC path keys, the retired EROFS legacy layout switch, the retired recent-node list and the retired auto-backup switch kept in extension data, and initializes missing collections.<para>移除扩展数据里残留的 HDC 路径键、已退役的 EROFS legacy 布局开关、最近使用节点列表与自动备份开关，并初始化缺失的集合。</para></summary>
+    /// <summary>Discards the retired HDC path, EROFS legacy layout, recent-node, auto-backup and rendering-preference keys kept in extension data, and initializes missing collections.<para>移除扩展数据里残留的已退役 HDC 路径、EROFS legacy 布局、最近使用节点、自动备份与渲染偏好键，并初始化缺失的集合。</para></summary>
     void IJsonOnDeserialized.OnDeserialized()
     {
         ApplyHardwareAccelerationPolicy();
@@ -26,6 +26,11 @@ public class AppSettings : IJsonOnDeserialized
         AdditionalSettings?.Remove("recentNodeTypes");
         AdditionalSettings?.Remove("RecentNodeTypes");
         AdditionalSettings?.Remove("autoBackupBeforeFlash");
+        AdditionalSettings?.Remove("renderingBackend");
+        AdditionalSettings?.Remove("renderingCompositionMode");
+        AdditionalSettings?.Remove("useCompositionSwapChain");
+        AdditionalSettings?.Remove("useXShmFramebuffer");
+        AdditionalSettings?.Remove("usePartialPresentation");
         DeviceCommunication ??= new();
         AmlogicBootPackagePath ??= string.Empty;
         AmlogicPostFlashAction ??= string.Empty;
@@ -518,49 +523,13 @@ public class AppSettings : IJsonOnDeserialized
     public bool McpExposeAllowFlash { get; set; }
 
     /// <summary>
-    /// Gets or sets the rendering backend requested at the next application start;
-    /// <see cref="RenderingBackend.Auto"/> keeps the platform default fallback order.
-    /// <para>获取或设置下次应用启动时请求的渲染后端；<see cref="RenderingBackend.Auto"/> 保持平台默认回退顺序。</para>
+    /// Gets or sets whether the next application start requests the Vulkan rendering backend ahead of the platform
+    /// default, falling back to software rendering when the platform or driver cannot provide it.
+    /// <para>获取或设置下次应用启动时是否优先请求 Vulkan 渲染后端；平台或驱动无法提供时回退到软件渲染。</para>
     /// </summary>
-    /// <value>The persisted rendering backend.<para>持久化的渲染后端。</para></value>
-    [JsonPropertyName("renderingBackend")]
-    [JsonConverter(typeof(JsonStringEnumConverter<RenderingBackend>))]
-    public RenderingBackend RenderingBackend { get; set; }
-
-    /// <summary>
-    /// Gets or sets the Win32 composition mode requested at the next application start;
-    /// <see cref="RenderingCompositionMode.Auto"/> keeps the platform default fallback order.
-    /// <para>获取或设置下次应用启动时请求的 Win32 合成模式；<see cref="RenderingCompositionMode.Auto"/> 保持平台默认回退顺序。</para>
-    /// </summary>
-    /// <value>The persisted composition mode; only Windows applies it.<para>持久化的合成模式；仅 Windows 生效。</para></value>
-    [JsonPropertyName("renderingCompositionMode")]
-    [JsonConverter(typeof(JsonStringEnumConverter<RenderingCompositionMode>))]
-    public RenderingCompositionMode RenderingCompositionMode { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether Win32 renders through a composition swap chain for lower presentation latency.
-    /// The option only applies when composition resolves to WinUI composition or DirectComposition.
-    /// <para>获取或设置 Win32 是否通过合成交换链渲染以降低呈现延迟；仅在合成模式为 WinUI 或 DirectComposition 时生效。</para>
-    /// </summary>
-    /// <value>True enables the swap chain; the default keeps the platform choice.<para>为真时启用交换链；默认保持平台选择。</para></value>
-    [JsonPropertyName("useCompositionSwapChain")]
-    public bool UseCompositionSwapChain { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether X11 software rendering transfers frames through MIT-SHM shared memory.
-    /// <para>获取或设置 X11 软件渲染是否通过 MIT-SHM 共享内存传输帧。</para>
-    /// </summary>
-    /// <value>True enables shared-memory framebuffer transfers.<para>为真时启用共享内存帧缓冲传输。</para></value>
-    [JsonPropertyName("useXShmFramebuffer")]
-    public bool UseXShmFramebuffer { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether the X11 EGL backend presents only damaged regions.
-    /// <para>获取或设置 X11 EGL 后端是否仅呈现脏区域。</para>
-    /// </summary>
-    /// <value>True enables partial presentation.<para>为真时启用局部呈现。</para></value>
-    [JsonPropertyName("usePartialPresentation")]
-    public bool UsePartialPresentation { get; set; }
+    /// <value>True requests Vulkan first.<para>为真时优先请求 Vulkan。</para></value>
+    [JsonPropertyName("forceVulkanRenderingBackend")]
+    public bool ForceVulkanRenderingBackend { get; set; }
 
     /// <summary>
     /// Gets or sets whether byte-block hashing and checksum work must use the scalar software loop instead of the
@@ -828,8 +797,6 @@ public sealed class RemoteConnectionProfile
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(Ui.Workspace.WorkspaceSessionSnapshot))]
 [JsonSerializable(typeof(ThemeMode))]
-[JsonSerializable(typeof(RenderingBackend))]
-[JsonSerializable(typeof(RenderingCompositionMode))]
 [JsonSerializable(typeof(McpClientServerConfig))]
 [JsonSerializable(typeof(McpTransportKind))]
 [JsonSerializable(typeof(Logging.LogFileRecord))]

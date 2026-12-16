@@ -154,7 +154,7 @@
     <value>Appearance</value>
   </data>
   <data name="Settings_GeneralDescription" xml:space="preserve">
-    <value>Manage appearance, project behavior, rendering, and device access in one place.</value>
+    <value>Manage appearance, project behavior, and device access in one place.</value>
   </data>
   <data name="Settings_FirmwareDescription" xml:space="preserve">
     <value>Manage auto save, packing, and firmware build behavior.</value>
@@ -173,6 +173,18 @@
   </data>
   <data name="Settings_DebugModeHint" xml:space="preserve">
     <value>Writes more detailed logs to make troubleshooting easier.</value>
+  </data>
+  <data name="Settings_ForceVulkan" xml:space="preserve">
+    <value>Force Vulkan rendering backend</value>
+  </data>
+  <data name="Settings_ForceVulkanHint" xml:space="preserve">
+    <value>Request the Vulkan rendering backend first on platforms that support it; platforms or drivers without it keep the default fallback order. Requires a restart.</value>
+  </data>
+  <data name="Settings_ForceVulkanRestartTitle" xml:space="preserve">
+    <value>Restart required</value>
+  </data>
+  <data name="Settings_ForceVulkanRestartMessage" xml:space="preserve">
+    <value>The Vulkan rendering setting was saved and takes effect after UotanStudio restarts.</value>
   </data>
   <data name="Settings_FileAssociationsHint" xml:space="preserve">
     <value>Associate file extensions recognized by Project Explorer with UotanStudio.</value>
@@ -383,99 +395,6 @@
   </data>
   <data name="Settings_FriendlyLinkVisit" xml:space="preserve">
     <value>Visit</value>
-  </data>
-  <data name="Settings_Rendering" xml:space="preserve">
-    <value>Rendering</value>
-  </data>
-  <data name="Settings_RenderingBackend" xml:space="preserve">
-    <value>Rendering backend</value>
-  </data>
-  <data name="Settings_RenderingBackendAuto" xml:space="preserve">
-    <value>Automatic ({0})</value>
-  </data>
-  <data name="Settings_RenderingBackendSoftware" xml:space="preserve">
-    <value>Software (CPU)</value>
-  </data>
-  <data name="Settings_RenderingBackendAngleEgl" xml:space="preserve">
-    <value>ANGLE / EGL (D3D11)</value>
-  </data>
-  <data name="Settings_RenderingBackendWgl" xml:space="preserve">
-    <value>OpenGL (WGL)</value>
-  </data>
-  <data name="Settings_RenderingBackendVulkan" xml:space="preserve">
-    <value>Vulkan</value>
-  </data>
-  <data name="Settings_RenderingBackendGlx" xml:space="preserve">
-    <value>OpenGL (GLX)</value>
-  </data>
-  <data name="Settings_RenderingBackendEgl" xml:space="preserve">
-    <value>EGL</value>
-  </data>
-  <data name="Settings_RenderingBackendMetal" xml:space="preserve">
-    <value>Metal</value>
-  </data>
-  <data name="Settings_RenderingBackendOpenGl" xml:space="preserve">
-    <value>OpenGL</value>
-  </data>
-  <data name="Settings_CompositionMode" xml:space="preserve">
-    <value>Composition mode</value>
-  </data>
-  <data name="Settings_CompositionModeAuto" xml:space="preserve">
-    <value>Automatic ({0})</value>
-  </data>
-  <data name="Settings_CompositionModeWinUI" xml:space="preserve">
-    <value>WinUI composition</value>
-  </data>
-  <data name="Settings_CompositionModeDirect" xml:space="preserve">
-    <value>DirectComposition</value>
-  </data>
-  <data name="Settings_CompositionModeLowLatency" xml:space="preserve">
-    <value>Low-latency DXGI swap chain</value>
-  </data>
-  <data name="Settings_CompositionModeRedirection" xml:space="preserve">
-    <value>Redirection surface</value>
-  </data>
-  <data name="Settings_RenderingHint" xml:space="preserve">
-    <value>The rendering backend is applied at the next start.</value>
-  </data>
-  <data name="Settings_CompositionModeHint" xml:space="preserve">
-    <value>Windows only; applies when ANGLE/EGL uses D3D11. Other backends ignore it.</value>
-  </data>
-  <data name="Settings_RenderingRestartTitle" xml:space="preserve">
-    <value>Restart required</value>
-  </data>
-  <data name="Settings_RenderingRestartMessage" xml:space="preserve">
-    <value>The rendering settings were saved and take effect after UotanStudio restarts.</value>
-  </data>
-  <data name="Settings_RenderingAutoSingle" xml:space="preserve">
-    <value>Automatic</value>
-  </data>
-  <data name="Settings_RenderingWaylandHint" xml:space="preserve">
-    <value>The native Wayland backend always renders through OpenGL / EGL, so the rendering backend and composition mode cannot be configured here.</value>
-  </data>
-  <data name="Settings_RenderingUnsupportedHint" xml:space="preserve">
-    <value>This platform does not offer selectable rendering backends or composition modes.</value>
-  </data>
-  <data name="Settings_RenderingBackendAngleEglD3D9" xml:space="preserve">
-    <value>ANGLE / EGL (D3D9)</value>
-  </data>
-  <data name="Settings_UseCompositionSwapChain" xml:space="preserve">
-    <value>Composition swap chain</value>
-  </data>
-  <data name="Settings_UseCompositionSwapChainHint" xml:space="preserve">
-    <value>Render into a DXGI flip-model swap chain to reduce latency in fullscreen windows. Only applies with WinUI composition or DirectComposition. Requires a restart.</value>
-  </data>
-  <data name="Settings_UseXShmFramebuffer" xml:space="preserve">
-    <value>Shared-memory framebuffer</value>
-  </data>
-  <data name="Settings_UseXShmFramebufferHint" xml:space="preserve">
-    <value>Transfer frames through MIT-SHM when X11 uses software rendering. Requires a restart.</value>
-  </data>
-  <data name="Settings_UsePartialPresentation" xml:space="preserve">
-    <value>Partial presentation</value>
-  </data>
-  <data name="Settings_UsePartialPresentationHint" xml:space="preserve">
-    <value>Present only damaged regions through EGL when the driver supports it. Requires a restart.</value>
   </data>
   <data name="Settings_AutoCheckUpdates" xml:space="preserve">
     <value>Automatically check for updates</value>

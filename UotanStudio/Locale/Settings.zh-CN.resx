@@ -154,7 +154,7 @@
     <value>外观设置</value>
   </data>
   <data name="Settings_GeneralDescription" xml:space="preserve">
-    <value>集中管理界面、项目行为、渲染与设备连接。</value>
+    <value>集中管理界面、项目行为与设备连接。</value>
   </data>
   <data name="Settings_FirmwareDescription" xml:space="preserve">
     <value>管理自动保存、打包与固件构建行为。</value>
@@ -173,6 +173,18 @@
   </data>
   <data name="Settings_DebugModeHint" xml:space="preserve">
     <value>输出更详细的日志，方便查找问题。</value>
+  </data>
+  <data name="Settings_ForceVulkan" xml:space="preserve">
+    <value>强制启用 Vulkan 渲染后端</value>
+  </data>
+  <data name="Settings_ForceVulkanHint" xml:space="preserve">
+    <value>在支持 Vulkan 的平台上优先请求 Vulkan 渲染后端；平台或驱动不可用时沿用默认回退顺序，重启后生效。</value>
+  </data>
+  <data name="Settings_ForceVulkanRestartTitle" xml:space="preserve">
+    <value>需要重启</value>
+  </data>
+  <data name="Settings_ForceVulkanRestartMessage" xml:space="preserve">
+    <value>Vulkan 渲染设置已保存，将在 UotanStudio 重启后生效。</value>
   </data>
   <data name="Settings_FileAssociationsHint" xml:space="preserve">
     <value>将项目资源管理器可自动识别的文件扩展名关联到 UotanStudio。</value>
@@ -383,99 +395,6 @@
   </data>
   <data name="Settings_FriendlyLinkVisit" xml:space="preserve">
     <value>点击前往</value>
-  </data>
-  <data name="Settings_Rendering" xml:space="preserve">
-    <value>渲染</value>
-  </data>
-  <data name="Settings_RenderingBackend" xml:space="preserve">
-    <value>渲染后端</value>
-  </data>
-  <data name="Settings_RenderingBackendAuto" xml:space="preserve">
-    <value>自动（{0}）</value>
-  </data>
-  <data name="Settings_RenderingBackendSoftware" xml:space="preserve">
-    <value>软件渲染（CPU）</value>
-  </data>
-  <data name="Settings_RenderingBackendAngleEgl" xml:space="preserve">
-    <value>ANGLE / EGL（D3D11）</value>
-  </data>
-  <data name="Settings_RenderingBackendWgl" xml:space="preserve">
-    <value>OpenGL（WGL）</value>
-  </data>
-  <data name="Settings_RenderingBackendVulkan" xml:space="preserve">
-    <value>Vulkan</value>
-  </data>
-  <data name="Settings_RenderingBackendGlx" xml:space="preserve">
-    <value>OpenGL（GLX）</value>
-  </data>
-  <data name="Settings_RenderingBackendEgl" xml:space="preserve">
-    <value>EGL</value>
-  </data>
-  <data name="Settings_RenderingBackendMetal" xml:space="preserve">
-    <value>Metal</value>
-  </data>
-  <data name="Settings_RenderingBackendOpenGl" xml:space="preserve">
-    <value>OpenGL</value>
-  </data>
-  <data name="Settings_CompositionMode" xml:space="preserve">
-    <value>合成模式</value>
-  </data>
-  <data name="Settings_CompositionModeAuto" xml:space="preserve">
-    <value>自动（{0}）</value>
-  </data>
-  <data name="Settings_CompositionModeWinUI" xml:space="preserve">
-    <value>WinUI 合成</value>
-  </data>
-  <data name="Settings_CompositionModeDirect" xml:space="preserve">
-    <value>DirectComposition</value>
-  </data>
-  <data name="Settings_CompositionModeLowLatency" xml:space="preserve">
-    <value>低延迟 DXGI 交换链</value>
-  </data>
-  <data name="Settings_CompositionModeRedirection" xml:space="preserve">
-    <value>重定向表面</value>
-  </data>
-  <data name="Settings_RenderingHint" xml:space="preserve">
-    <value>渲染后端在下次启动时生效。</value>
-  </data>
-  <data name="Settings_CompositionModeHint" xml:space="preserve">
-    <value>仅 Windows 且 ANGLE/EGL 使用 D3D11 时生效，其他后端会忽略。</value>
-  </data>
-  <data name="Settings_RenderingRestartTitle" xml:space="preserve">
-    <value>需要重启</value>
-  </data>
-  <data name="Settings_RenderingRestartMessage" xml:space="preserve">
-    <value>渲染设置已保存，将在 UotanStudio 重启后生效。</value>
-  </data>
-  <data name="Settings_RenderingAutoSingle" xml:space="preserve">
-    <value>自动</value>
-  </data>
-  <data name="Settings_RenderingWaylandHint" xml:space="preserve">
-    <value>原生 Wayland 后端固定使用 OpenGL / EGL 渲染，因此此处不能配置渲染后端与合成模式。</value>
-  </data>
-  <data name="Settings_RenderingUnsupportedHint" xml:space="preserve">
-    <value>当前平台不提供可选的渲染后端与合成模式。</value>
-  </data>
-  <data name="Settings_RenderingBackendAngleEglD3D9" xml:space="preserve">
-    <value>ANGLE / EGL（D3D9）</value>
-  </data>
-  <data name="Settings_UseCompositionSwapChain" xml:space="preserve">
-    <value>合成交换链</value>
-  </data>
-  <data name="Settings_UseCompositionSwapChainHint" xml:space="preserve">
-    <value>使用 DXGI 翻转模型交换链降低全屏窗口的呈现延迟；仅 WinUI 合成或直接合成可用。重启后生效。</value>
-  </data>
-  <data name="Settings_UseXShmFramebuffer" xml:space="preserve">
-    <value>共享内存帧缓冲</value>
-  </data>
-  <data name="Settings_UseXShmFramebufferHint" xml:space="preserve">
-    <value>X11 使用软件渲染时通过 MIT-SHM 传输帧。重启后生效。</value>
-  </data>
-  <data name="Settings_UsePartialPresentation" xml:space="preserve">
-    <value>局部呈现</value>
-  </data>
-  <data name="Settings_UsePartialPresentationHint" xml:space="preserve">
-    <value>驱动支持时，EGL 仅呈现脏区域。重启后生效。</value>
   </data>
   <data name="Settings_AutoCheckUpdates" xml:space="preserve">
     <value>自动检查更新</value>

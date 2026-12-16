@@ -283,186 +283,53 @@ sealed class Program
 #pragma warning restore AVALONIA_WAYLAND_FORCE_CSD
 
     /// <summary>
-    /// Applies the persisted rendering backend and composition mode to the platform options, falling back to
-    /// the automatic choice when the running platform does not accept them.
-    /// <para>把持久化的渲染后端与合成模式应用到平台选项；当前平台不接受时回退到自动。</para>
+    /// Requests the Vulkan rendering backend when the persisted force option is enabled, falling back to software
+    /// rendering when the platform or driver cannot provide it.
+    /// <para>持久化的强制选项启用时请求 Vulkan 渲染后端；平台或驱动无法提供时回退到软件渲染。</para>
     /// </summary>
     /// <param name="builder">The application builder being configured.<para>正在配置的应用构建器。</para></param>
     /// <param name="settings">The persisted settings.<para>持久化设置。</para></param>
     /// <returns>The builder carrying the platform options.<para>携带平台选项的构建器。</para></returns>
     private static AppBuilder ApplyRenderingPreferences(AppBuilder builder, AppSettings settings)
     {
-        var platform = RenderingPreferenceCatalog.CurrentPlatform;
-        var backend = RenderingPreferenceCatalog.Normalize(platform, settings.RenderingBackend);
-        var composition = RenderingPreferenceCatalog.NormalizeComposition(
-            platform, settings.RenderingCompositionMode);
-        return platform switch
-        {
-            RenderingPlatform.Windows => ApplyWindowsRendering(
-                builder, backend, composition, settings.UseCompositionSwapChain),
-            RenderingPlatform.LinuxX11 => ApplyX11Rendering(
-                builder, backend, settings.UseXShmFramebuffer, settings.UsePartialPresentation),
-            RenderingPlatform.MacOS => ApplyNativeRendering(builder, backend),
-            _ => builder,
-        };
-    }
-
-    /// <summary>
-    /// Applies the Win32 rendering and composition options; composition is only requested for the automatic and
-    /// ANGLE/EGL backends, which are the only paths that register a composition host.
-    /// <para>应用 Win32 渲染与合成选项；仅自动与 ANGLE/EGL 后端请求合成模式，因为只有这些路径会注册合成宿主。</para>
-    /// </summary>
-    /// <param name="builder">The application builder being configured.<para>正在配置的应用构建器。</para></param>
-    /// <param name="backend">The normalized backend.<para>规范化后的后端。</para></param>
-    /// <param name="composition">The normalized composition mode.<para>规范化后的合成模式。</para></param>
-    /// <param name="useCompositionSwapChain">Whether to request a DXGI composition swap chain.
-    /// <para>是否请求 DXGI 合成交换链。</para></param>
-    /// <returns>The configured builder.<para>配置完成的构建器。</para></returns>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static AppBuilder ApplyWindowsRendering(
-        AppBuilder builder,
-        RenderingBackend backend,
-        RenderingCompositionMode composition,
-        bool useCompositionSwapChain)
-    {
-        if (backend == RenderingBackend.Auto &&
-            composition == RenderingCompositionMode.Auto &&
-            !useCompositionSwapChain)
+        if (!settings.ForceVulkanRenderingBackend)
         {
             return builder;
         }
 
-        var options = new Win32PlatformOptions();
-        if (WindowsRenderingModes(backend) is { } renderingModes)
-        {
-            options.RenderingMode = renderingModes;
-        }
-
-        if (backend is RenderingBackend.Auto or RenderingBackend.AngleEgl &&
-            WindowsCompositionModes(composition) is { } compositionModes)
-        {
-            options.CompositionMode = compositionModes;
-        }
-
-        options.UseCompositionSwapChain = useCompositionSwapChain;
-        return builder.With(options);
+        return OperatingSystem.IsWindows() ? ApplyWindowsVulkanRendering(builder)
+            : OperatingSystem.IsLinux() ? ApplyX11VulkanRendering(builder)
+            : builder;
     }
 
     /// <summary>
-    /// Applies the X11 rendering option, which is the Linux platform selected by <c>UsePlatformDetect</c>.
-    /// <para>应用 X11 渲染选项，即 <c>UsePlatformDetect</c> 选定的 Linux 平台。</para>
+    /// Applies the Win32 Vulkan rendering modes with a software fallback.
+    /// <para>应用带软件兜底的 Win32 Vulkan 渲染模式。</para>
     /// </summary>
     /// <param name="builder">The application builder being configured.<para>正在配置的应用构建器。</para></param>
-    /// <param name="backend">The normalized backend.<para>规范化后的后端。</para></param>
-    /// <param name="useXShmFramebuffer">Whether to enable MIT-SHM framebuffer transfers.
-    /// <para>是否启用 MIT-SHM 帧缓冲传输。</para></param>
-    /// <param name="usePartialPresentation">Whether to enable EGL partial presentation.
-    /// <para>是否启用 EGL 局部呈现。</para></param>
+    /// <returns>The configured builder.<para>配置完成的构建器。</para></returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static AppBuilder ApplyWindowsVulkanRendering(AppBuilder builder) =>
+        builder.With(new Win32PlatformOptions
+        {
+            RenderingMode = [Win32RenderingMode.Vulkan, Win32RenderingMode.Software],
+        });
+
+    /// <summary>
+    /// Applies the X11 Vulkan rendering modes with a software fallback, keeping the drawn window decorations.
+    /// <para>应用带软件兜底的 X11 Vulkan 渲染模式，并保留自绘窗口装饰。</para>
+    /// </summary>
+    /// <param name="builder">The application builder being configured.<para>正在配置的应用构建器。</para></param>
     /// <returns>The configured builder.<para>配置完成的构建器。</para></returns>
 #pragma warning disable AVALONIA_X11_CSD
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static AppBuilder ApplyX11Rendering(
-        AppBuilder builder,
-        RenderingBackend backend,
-        bool useXShmFramebuffer,
-        bool usePartialPresentation)
-    {
-        var options = new X11PlatformOptions
+    private static AppBuilder ApplyX11VulkanRendering(AppBuilder builder) =>
+        builder.With(new X11PlatformOptions
         {
             EnableDrawnDecorations = true,
-        };
-
-        if (X11RenderingModes(backend) is { } renderingModes)
-        {
-            options.RenderingMode = renderingModes;
-        }
-
-        options.UseXShmFramebuffer = useXShmFramebuffer;
-        options.UsePartialPresentation = usePartialPresentation;
-        return builder.With(options);
-    }
+            RenderingMode = [X11RenderingMode.Vulkan, X11RenderingMode.Software],
+        });
 #pragma warning restore AVALONIA_X11_CSD
-
-    /// <summary>
-    /// Applies the Avalonia.Native rendering option used by macOS.
-    /// <para>应用 macOS 使用的 Avalonia.Native 渲染选项。</para>
-    /// </summary>
-    /// <param name="builder">The application builder being configured.<para>正在配置的应用构建器。</para></param>
-    /// <param name="backend">The normalized backend.<para>规范化后的后端。</para></param>
-    /// <returns>The configured builder.<para>配置完成的构建器。</para></returns>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static AppBuilder ApplyNativeRendering(AppBuilder builder, RenderingBackend backend) =>
-        NativeRenderingModes(backend) is { } renderingModes
-            ? builder.With(new AvaloniaNativePlatformOptions { RenderingMode = renderingModes })
-            : builder;
-
-    /// <summary>
-    /// Builds the Win32 fallback list for the requested backend, always ending with software rendering.
-    /// <para>构造请求后端对应的 Win32 回退列表，始终以软件渲染兜底。</para>
-    /// </summary>
-    /// <param name="backend">The normalized backend.<para>规范化后的后端。</para></param>
-    /// <returns>The ordered modes, or null to keep the platform default.<para>有序模式；null 表示保持平台默认。</para></returns>
-    private static IReadOnlyList<Win32RenderingMode>? WindowsRenderingModes(RenderingBackend backend) => backend switch
-    {
-        RenderingBackend.AngleEgl => [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software],
-        RenderingBackend.Software => [Win32RenderingMode.Software],
-        RenderingBackend.Wgl => [Win32RenderingMode.Wgl, Win32RenderingMode.Software],
-        RenderingBackend.Vulkan => [Win32RenderingMode.Vulkan, Win32RenderingMode.Software],
-        _ => null,
-    };
-
-    /// <summary>
-    /// Builds the Win32 composition fallback list for the requested mode, always ending with the redirection surface.
-    /// <para>构造请求合成模式对应的 Win32 回退列表，始终以重定向表面兜底。</para>
-    /// </summary>
-    /// <param name="composition">The normalized composition mode.<para>规范化后的合成模式。</para></param>
-    /// <returns>The ordered modes, or null to keep the platform default.<para>有序模式；null 表示保持平台默认。</para></returns>
-    private static IReadOnlyList<Win32CompositionMode>? WindowsCompositionModes(
-        RenderingCompositionMode composition) => composition switch
-        {
-            RenderingCompositionMode.WinUIComposition =>
-                [Win32CompositionMode.WinUIComposition, Win32CompositionMode.DirectComposition,
-                    Win32CompositionMode.RedirectionSurface],
-            RenderingCompositionMode.DirectComposition =>
-                [Win32CompositionMode.DirectComposition, Win32CompositionMode.RedirectionSurface],
-            RenderingCompositionMode.LowLatencyDxgiSwapChain =>
-                [Win32CompositionMode.LowLatencyDxgiSwapChain, Win32CompositionMode.RedirectionSurface],
-            RenderingCompositionMode.RedirectionSurface => [Win32CompositionMode.RedirectionSurface],
-            _ => null,
-        };
-
-    /// <summary>
-    /// Builds the X11 fallback list for the requested backend, always ending with software rendering.
-    /// <para>构造请求后端对应的 X11 回退列表，始终以软件渲染兜底。</para>
-    /// </summary>
-    /// <param name="backend">The normalized backend.<para>规范化后的后端。</para></param>
-    /// <returns>The ordered modes, or null to keep the platform default.<para>有序模式；null 表示保持平台默认。</para></returns>
-    private static IReadOnlyList<X11RenderingMode>? X11RenderingModes(RenderingBackend backend) => backend switch
-    {
-        RenderingBackend.Egl => [X11RenderingMode.Egl, X11RenderingMode.Glx, X11RenderingMode.Software],
-        RenderingBackend.Glx => [X11RenderingMode.Glx, X11RenderingMode.Software],
-        RenderingBackend.Software => [X11RenderingMode.Software],
-        RenderingBackend.Vulkan => [X11RenderingMode.Vulkan, X11RenderingMode.Software],
-        _ => null,
-    };
-
-    /// <summary>
-    /// Builds the Avalonia.Native fallback list for the requested backend, always ending with software rendering.
-    /// <para>构造 Avalonia.Native 后端对应的回退列表，始终以软件渲染兜底。</para>
-    /// </summary>
-    /// <param name="backend">The normalized backend.<para>规范化后的后端。</para></param>
-    /// <returns>The ordered modes, or null to keep the platform default.<para>有序模式；null 表示保持平台默认。</para></returns>
-    private static IReadOnlyList<AvaloniaNativeRenderingMode>? NativeRenderingModes(
-        RenderingBackend backend) => backend switch
-        {
-            RenderingBackend.Metal =>
-                [AvaloniaNativeRenderingMode.Metal, AvaloniaNativeRenderingMode.OpenGl,
-                    AvaloniaNativeRenderingMode.Software],
-            RenderingBackend.OpenGl =>
-                [AvaloniaNativeRenderingMode.OpenGl, AvaloniaNativeRenderingMode.Software],
-            RenderingBackend.Software => [AvaloniaNativeRenderingMode.Software],
-            _ => null,
-        };
 
     /// <summary>Writes warnings to Trace while filtering known empty-Dock binding noise.<para>把警告写入 Trace，并过滤已知的空 Dock 绑定噪声。</para></summary>
     private sealed class FilteredTraceLogSink : ILogSink

@@ -357,122 +357,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- General: Rendering -->
-                <TextBlock Text="{DynamicResource Settings_Rendering}" Classes="settings-group-header" />
-                <Border Classes="settings-card">
-                    <StackPanel>
-                        <Border Classes="settings-banner-info" Margin="20,14,20,0"
-                                IsVisible="{Binding IsWaylandRendering}">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <icons:InfoCircle Width="16" Height="16"
-                                                  Stroke1="{DynamicResource SemiColorPrimaryPointerover}"
-                                                  VerticalAlignment="Top" Margin="0,1,0,0" />
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Settings_RenderingWaylandHint}"
-                                           Classes="settings-value" Foreground="{DynamicResource TextForeground}" />
-                            </Grid>
-                        </Border>
-                        <Border Classes="settings-banner-info" Margin="20,14,20,0"
-                                IsVisible="{Binding IsRenderingPlatformUnsupported}">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <icons:InfoCircle Width="16" Height="16"
-                                                  Stroke1="{DynamicResource SemiColorPrimaryPointerover}"
-                                                  VerticalAlignment="Top" Margin="0,1,0,0" />
-                                <TextBlock Grid.Column="1" Text="{DynamicResource Settings_RenderingUnsupportedHint}"
-                                           Classes="settings-value" Foreground="{DynamicResource TextForeground}" />
-                            </Grid>
-                        </Border>
-
-                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20"
-                              IsVisible="{Binding IsRenderingBackendConfigurable}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings_RenderingBackend}"
-                                           Classes="settings-label" />
-                                <TextBlock Text="{DynamicResource Settings_RenderingHint}"
-                                           Classes="settings-description" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1" Classes="settings-choice"
-                                      ItemsSource="{Binding RenderingBackendOptions}"
-                                      SelectedIndex="{Binding RenderingBackendIndex, Mode=TwoWay}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vms:LocalizedOption">
-                                        <TextBlock Text="{Binding DisplayName}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
-
-                        <Border Classes="settings-row-divider"
-                                IsVisible="{Binding HasCompositionModeOptions}" />
-
-                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20"
-                              IsVisible="{Binding HasCompositionModeOptions}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings_CompositionMode}"
-                                           Classes="settings-label" />
-                                <TextBlock Text="{DynamicResource Settings_CompositionModeHint}"
-                                           Classes="settings-description" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1" Classes="settings-choice"
-                                      ItemsSource="{Binding CompositionModeOptions}"
-                                      SelectedIndex="{Binding CompositionModeIndex, Mode=TwoWay}"
-                                      IsEnabled="{Binding IsCompositionModeEnabled}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vms:LocalizedOption">
-                                        <TextBlock Text="{Binding DisplayName}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
-
-                        <Border Classes="settings-row-divider"
-                                IsVisible="{Binding IsWindowsRendering}" />
-
-                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20"
-                              IsVisible="{Binding IsWindowsRendering}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings_UseCompositionSwapChain}"
-                                           Classes="settings-label" />
-                                <TextBlock Text="{DynamicResource Settings_UseCompositionSwapChainHint}"
-                                           Classes="settings-description" />
-                            </StackPanel>
-                            <ToggleSwitch Grid.Column="1" Classes="settings-switch"
-                                          IsChecked="{Binding UseCompositionSwapChain, Mode=TwoWay}"
-                                          IsEnabled="{Binding IsCompositionSwapChainEnabled}" />
-                        </Grid>
-
-                        <Border Classes="settings-row-divider"
-                                IsVisible="{Binding IsX11Rendering}" />
-
-                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20"
-                              IsVisible="{Binding IsX11Rendering}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings_UseXShmFramebuffer}"
-                                           Classes="settings-label" />
-                                <TextBlock Text="{DynamicResource Settings_UseXShmFramebufferHint}"
-                                           Classes="settings-description" />
-                            </StackPanel>
-                            <ToggleSwitch Grid.Column="1" Classes="settings-switch"
-                                          IsChecked="{Binding UseXShmFramebuffer, Mode=TwoWay}" />
-                        </Grid>
-
-                        <Border Classes="settings-row-divider"
-                                IsVisible="{Binding IsX11Rendering}" />
-
-                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20"
-                              IsVisible="{Binding IsX11Rendering}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings_UsePartialPresentation}"
-                                           Classes="settings-label" />
-                                <TextBlock Text="{DynamicResource Settings_UsePartialPresentationHint}"
-                                           Classes="settings-description" />
-                            </StackPanel>
-                            <ToggleSwitch Grid.Column="1" Classes="settings-switch"
-                                          IsChecked="{Binding UsePartialPresentation, Mode=TwoWay}"
-                                          IsEnabled="{Binding IsPartialPresentationEnabled}" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
                 <!-- General: Device communication -->
                 <TextBlock Text="{DynamicResource Settings_DeviceCommunication}" Classes="settings-group-header" />
                 <Border Classes="settings-card">
@@ -595,6 +479,18 @@
                                        Classes="settings-value"
                                        Foreground="{DynamicResource TextForeground}" />
                         </Border>
+
+                        <Border Classes="settings-row-divider" />
+
+                        <Grid Classes="settings-row" ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Settings_ForceVulkan}" Classes="settings-label" />
+                                <TextBlock Text="{DynamicResource Settings_ForceVulkanHint}"
+                                           Classes="settings-description" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" Classes="settings-switch"
+                                          IsChecked="{Binding ForceVulkanRenderingBackend, Mode=TwoWay}" />
+                        </Grid>
 
                         <Border Classes="settings-row-divider" />
 

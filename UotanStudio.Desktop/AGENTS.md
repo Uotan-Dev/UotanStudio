@@ -21,7 +21,7 @@
 - GUI 启动在 `BuildAvaloniaApp` 前调用宿主 `Services.Launch.DesktopInstanceRelay.Start`：首个进程持有 `AppPaths.Root/desktop-instance.lock` 并监听命名管道，后续普通 GUI 启动把文件与投屏参数转发给该实例后返回 0；转发失败时仍降级启动窗口而不是丢弃文件。`--mcp` 伴随进程跳过单实例，因为它独占客户端 stdio 通道。
 - `BuildAvaloniaApp` 保留 `[STAThread]`、`UsePlatformDetect`、默认字体 `fonts:UotanStudio/MiSansVF#MiSans VF` 与 Dock 合并范围 `ActiveDocument`；默认字体指向宿主在 `App.Initialize` 注册的 zstd 字体集合（`UotanStudio/Fonts/ZstdEmbeddedFontCollection`），这些会影响宿主资源路径与停靠行为。
 - Linux 在 `UsePlatformDetect` 之后调用 `UseWaylandWithFallback`（`Avalonia.Wayland` 包），有可用 compositor 时走原生 Wayland，否则回退 X11；该调用只有 `OperatingSystem.IsLinux()` 分支可达，NativeAOT 按 RID 折叠该判断并剔除其它 RID 的 Wayland/`NWayland` 程序集。
-- 持久化的 `renderingBackend`/`renderingCompositionMode` 在启动时转换成各平台的 `*PlatformOptions`；平台不接受的值回退到自动，设置页只负责持久化并提示重启。
+- 持久化的 `forceVulkanRenderingBackend` 在启动时转换成平台选项：Windows 请求 `Win32RenderingMode.Vulkan`、Linux/X11 请求 `X11RenderingMode.Vulkan`，两者都以软件渲染兜底；macOS 无 Vulkan 时不请求，设置页只负责持久化并提示重启。
 - `Logger.Sink` 只过滤 `LogArea.Binding` 的 Warning；不要依赖它掩盖新增绑定/裁剪警告。GUI 路径没有控制台，诊断写 `LogService`，不要写 `Console.WriteLine`。
 
 ## 发布与验证
@@ -31,7 +31,6 @@
 - `workflow_dispatch` 的 `rid` 输入可指定单个 RID 或逗号分隔的多个 RID，留空与 tag 推送都全量发布六个 RID；`prepare` job 校验 RID、去重并生成 `include` 矩阵交给 `build`，非法 RID 直接失败。
 - 两个交叉工作流的资产选择必须按“前缀 + RID 后缀”匹配，不能拼 SDK 版本：`Private.SourceBuilt.Artifacts` 资产带的是 source-build 版本（`11.0.100-rtm.26561.199`），拼 `Artifacts.<sdk 版本>.` 会得到 `null`，随后 `curl` 把字面量 `null` 当主机名（`Could not resolve host: null`）。官方 x64 SDK 版本同样要从社区 tag 取前三段，不能直接用 tag。交叉镜像以 `--skipemulation` 构建、不带 qemu，且不设 `WORKDIR`：容器脚本必须先 `cd /work/src`。riscv64 用 cross JIT，不需要模拟器；`loongarch-publish.yml` 仍用 qemu，需 `tdnf install qemu-user-static-loongarch64`（二进制名带 `-static` 后缀）。
 - 自包含发布使用 csproj 指定的 `PublishWithSatoriGC` SDK；`riscv64`/`loongarch64` 显式设置 `UseSatoriGC=false` 并使用默认 GC。运行时通过 `GC.GetConfigurationVariables()` 的 `SatoriGC` 键检测 GC；`NETCoreSdkVersion` 写入 `AssemblyMetadata.DotNetSdkVersion` 供设置页展示。
-- `WindowsCompositionRoots.xml` 只在 win RID 发布时作为 `TrimmerRootDescriptor` 注入，保留 `Avalonia.Win32.WindowImpl.CompositionEffectsSurface` 供设置页报告实际合成宿主；不要改成无条件引用，否则 Linux/macOS 发布会保留 Win32 平台实现。
 - `UotanStudio.Tests` 不引用 Desktop，`Program.cs` 与命令行没有自动化测试。改动后必须 Release 构建 + 对应 RID 发布，并手工冒烟 GUI、`--managed-device-shell`、`--mcp-headless`、`--mcp` 四种模式；不能写成“已测试”。
 - 文件关联只能人工验证：Windows 首次启动后检查 `HKCU\Software\Classes\.uotan` 指向 `UotanStudio.uotan`，图标来自输出目录 `Assets/`；Linux 检查 `~/.local/share/icons/hicolor/<size>x<size>/mimetypes/` 下生成对应 `<name>.png`；macOS 检查应用包 `Contents/Info.plist` 的 `CFBundleTypeIconFile` 及随包 `.icns`。
 
