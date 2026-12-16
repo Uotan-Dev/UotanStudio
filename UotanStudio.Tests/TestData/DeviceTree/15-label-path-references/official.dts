@@ -1,0 +1,27 @@
+/dts-v1/;
+
+/ {
+
+	aliases {
+		serial0 = "/soc/serial@2000";
+		intc = "/interrupt-controller@1000";
+	};
+
+	chosen {
+		stdout-path = "/soc/serial@2000";
+	};
+
+	interrupt-controller@1000 {
+		#interrupt-cells = <0x02>;
+		interrupt-controller;
+		phandle = <0x01>;
+	};
+
+	soc {
+
+		serial@2000 {
+			interrupt-parent = <0x01>;
+			interrupts = <0x00 0x01 0x04>;
+		};
+	};
+};

@@ -1,0 +1,29 @@
+/dts-v1/;
+/ {
+    l1: level1 {
+        l2: level2 {
+            l3: level3 {
+                l4: level4 {
+                    l5: level5 {
+                        l6: level6 {
+                            l7: level7 {
+                                l8: level8 {
+                                    l9: level9 {
+                                        l10: level10 {
+                                            l11: level11 {
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    refs {
+        deep = <&l10>;
+        deep2 = <&l11 &l9>;
+    };
+};

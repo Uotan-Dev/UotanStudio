@@ -1,4 +1,3 @@
-using System.Text;
 using DtTree = UotanStudio.Firmware.Formats.DeviceTree.DeviceTree;
 
 namespace UotanStudio.Firmware.Formats.DeviceTree;
@@ -191,27 +190,95 @@ public static class DtsFormat
         return parser.ParseWithErrorCapture(useRecovery: false);
     }
 
-    /// <summary>Preprocesses C-style directives (<c>#define</c>, <c>#undef</c>, <c>#include</c>, <c>#if</c>/<c>#ifdef</c>/<c>#ifndef</c>/<c>#else</c>/<c>#endif</c>) and then parses the expanded text.
-    /// <para>先预处理 C 风格指令（<c>#define</c>、<c>#undef</c>、<c>#include</c>、<c>#if</c>/<c>#ifdef</c>/<c>#ifndef</c>/<c>#else</c>/<c>#endif</c>），再解析展开后的文本。</para></summary>
+    /// <summary>Preprocesses includes, object-like and function-like macros, conditional compilation, <c>#error</c>/<c>#warning</c>, <c>#pragma once</c>, and dtc-style <c>/include/</c>, then parses the expanded text.
+    /// <para>先展开包含、对象宏与函数宏、条件编译、<c>#error</c>/<c>#warning</c>、<c>#pragma once</c> 以及 dtc 风格的 <c>/include/</c>，再解析展开后的文本。</para></summary>
     /// <param name="text">DTS source that may contain directives.<para>可能包含指令的 DTS 源文本。</para></param>
-    /// <param name="includePaths">Directories searched for quoted or angle-bracketed includes after the literal path fails; <see langword="null"/> means none.
-    /// <para>在按字面路径解析失败后用于搜索引号或尖括号 include 的目录；为 <see langword="null"/> 表示无。</para></param>
+    /// <param name="includePaths">Directories searched in order for quoted includes after the including file's directory; angle-bracket includes search them first. <see langword="null"/> means none.
+    /// <para>引号包含在包含文件目录之后按顺序搜索的目录；尖括号包含先搜索它们。为 <see langword="null"/> 表示无。</para></param>
     /// <param name="defines">Initial macro names to values; <see langword="null"/> starts with no macros. Keys compare case-sensitively.
-    /// <para>初始宏名到值的映射；为 <see langword="null"/> 时不含任何宏。键区分大小写。</para></param>
-    /// <returns>A result carrying the parsed tree and every diagnostic; directives resolved against the filesystem before parsing.
-    /// <para>包含解析出的树与全部诊断信息的结果；指令在解析前先针对文件系统完成解析。</para></returns>
+    /// <para>初始宏名到值的映射；为 <see langword="null"/> 时不定义任何宏。键区分大小写。</para></param>
+    /// <returns>A result whose diagnostics combine preprocessing diagnostics (messages prefixed with <c>file:line</c>) with parser diagnostics; parser positions refer to the expanded text.
+    /// <para>其诊断由预处理诊断（消息带 <c>file:line</c> 前缀）与解析诊断合并而成；解析位置指向展开后的文本。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.
     /// <para><paramref name="text"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="InvalidOperationException">The <c>#include</c> recursion depth exceeds 16.
-    /// <para><c>#include</c> 递归深度超过 16。</para></exception>
+    /// <example>
+    /// <code>var result = DtsFormat.Parse(source, new[] { "include" }, new Dictionary&lt;string, string&gt; { ["DEBUG"] = "1" });</code>
+    /// <para><c>result</c> carries the tree parsed from the expanded text.</para>
+    /// <para><c>result</c> 携带由展开文本解析出的树。</para>
+    /// </example>
     public static DtsParseResult Parse(string text, IEnumerable<string>? includePaths, Dictionary<string, string>? defines = null)
     {
         if (text == null)
+        {
             throw new ArgumentNullException(nameof(text));
-        var preprocessed = Preprocess(text, includePaths, defines);
-        var parser = new DtsParser(preprocessed);
-        parser.SetIncludePaths(includePaths);
-        return parser.ParseWithErrorCapture(useRecovery: false);
+        }
+
+        var paths = includePaths?.ToList();
+        var options = new DtsPreprocessOptions();
+        if (paths is not null)
+        {
+            foreach (var path in paths)
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    options.IncludePaths.Add(path);
+                }
+            }
+        }
+
+        if (defines is not null)
+        {
+            foreach (var pair in defines)
+            {
+                options.Defines[pair.Key] = pair.Value;
+            }
+        }
+
+        var preprocessed = new DtsPreprocessor(options).Preprocess(text);
+        return CompleteParse(preprocessed, paths);
+    }
+
+    /// <summary>Reads a DTS file, preprocesses it with the file's own directory as the default include root, and parses the result.
+    /// <para>读取 DTS 文件，以文件自身所在目录作为默认包含根完成预处理，再解析结果。</para></summary>
+    /// <param name="path">Path of the source file.<para>源文件路径。</para></param>
+    /// <param name="options">Preprocessing options; <see langword="null"/> uses defaults.<para>预处理选项；为 <see langword="null"/> 时使用默认值。</para></param>
+    /// <returns>A result with the same shape as the preprocessing overload of <c>Parse</c>; a missing or unreadable file yields a <see langword="null"/> <see cref="DtsParseResult.Tree"/> plus a fatal diagnostic.
+    /// <para>与 <c>Parse</c> 的预处理重载形态相同的结果；文件缺失或不可读时 <see cref="DtsParseResult.Tree"/> 为 <see langword="null"/> 并附致命诊断。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.<para><paramref name="path"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty or whitespace.<para><paramref name="path"/> 为空或空白。</para></exception>
+    public static DtsParseResult ParseFile(string path, DtsPreprocessOptions? options = null)
+    {
+        if (path == null)
+        {
+            throw new ArgumentNullException(nameof(path));
+        }
+
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("A source file path is required.", nameof(path));
+        }
+
+        var preprocessed = new DtsPreprocessor(options ?? new DtsPreprocessOptions()).PreprocessFile(path);
+        return CompleteParse(preprocessed, options?.IncludePaths);
+    }
+
+    /// <summary>Preprocesses in-memory DTS text whose originating file path is known, then parses it without reading the file from disk.
+    /// <para>预处理来源文件路径已知的内存 DTS 文本（不从磁盘读取），再解析。</para></summary>
+    /// <param name="text">DTS source that may contain directives.<para>可能包含指令的 DTS 源文本。</para></param>
+    /// <param name="sourceFilePath">Path used as the include base and for diagnostics; <see langword="null"/> falls back to <see cref="DtsPreprocessOptions.BaseDirectory"/> or the working directory.
+    /// <para>作为包含基准与诊断位置的路径；为 <see langword="null"/> 时回退到 <see cref="DtsPreprocessOptions.BaseDirectory"/> 或工作目录。</para></param>
+    /// <param name="options">Preprocessing options; <see langword="null"/> uses defaults.<para>预处理选项；为 <see langword="null"/> 时使用默认值。</para></param>
+    /// <returns>A result with the same shape as the preprocessing overload of <c>Parse</c>.<para>与 <c>Parse</c> 的预处理重载形态相同的结果。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.<para><paramref name="text"/> 为 <see langword="null"/>。</para></exception>
+    public static DtsParseResult ParseWithOptions(string text, string? sourceFilePath, DtsPreprocessOptions? options = null)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        var preprocessed = new DtsPreprocessor(options ?? new DtsPreprocessOptions()).Preprocess(text, sourceFilePath);
+        return CompleteParse(preprocessed, options?.IncludePaths);
     }
 
     /// <summary>
@@ -349,170 +416,34 @@ public static class DtsFormat
     }
 
 
-    private const int MaxIncludeDepth = 16;
-
-    private static string Preprocess(string text, IEnumerable<string>? includePaths, Dictionary<string, string>? defines, int depth = 0)
+    private static DtsParseResult CompleteParse(DtsPreprocessResult preprocessed, IEnumerable<string>? includePaths)
     {
-        if (depth > MaxIncludeDepth)
-            throw new InvalidOperationException($"#include recursion depth exceeded {MaxIncludeDepth}");
-
-        var macros = new Dictionary<string, string>(defines ?? new Dictionary<string, string>(), StringComparer.Ordinal);
-        var includeDirs = includePaths?.ToList() ?? new List<string>();
-        var result = new StringBuilder(text.Length);
-        var lines = text.Split('\n');
-        var active = true;
-        var pendingIfStack = new Stack<bool>();
-
-        for (var i = 0; i < lines.Length; i++)
+        var diagnostics = new List<DtsParseError>(preprocessed.Diagnostics.Count);
+        foreach (var diagnostic in preprocessed.Diagnostics)
         {
-            var raw = lines[i];
-            var trimmed = raw.Trim();
-
-            if (trimmed.StartsWith("#", StringComparison.Ordinal))
-            {
-                var body = trimmed.TrimStart('#').Trim();
-                var (directive, arg) = SplitDirective(body);
-                var consumed = true;
-                switch (directive)
-                {
-                    case "define":
-                        var argTrim = arg.Trim();
-                        var sep = argTrim.IndexOfAny([' ', '\t']);
-                        if (sep < 0) macros[argTrim] = string.Empty;
-                        else { var nm = argTrim.Substring(0, sep).Trim(); var vl = argTrim.Substring(sep).Trim(); macros[nm] = vl; }
-                        break;
-                    case "undef":
-                        macros.Remove(arg.Trim());
-                        break;
-                    case "include":
-                        if (!active) break;
-                        var filePath = ExtractIncludePath(arg);
-                        var resolved = ResolveIncludePath(filePath, includeDirs);
-                        if (resolved != null && File.Exists(resolved))
-                        {
-                            var included = File.ReadAllText(resolved);
-                            result.Append(Preprocess(included, includeDirs, new Dictionary<string, string>(macros), depth + 1));
-                            result.Append('\n');
-                        }
-                        break;
-                    case "if":
-                    case "ifdef":
-                    case "ifndef":
-                        pendingIfStack.Push(active);
-                        active = active && EvalIf(directive, arg, macros);
-                        break;
-                    case "else":
-                        if (pendingIfStack.Count > 0)
-                        {
-                            var wasActive = pendingIfStack.Pop();
-                            active = wasActive && !active;
-                            pendingIfStack.Push(wasActive);
-                        }
-                        break;
-                    case "endif":
-                        if (pendingIfStack.Count > 0)
-                            active = pendingIfStack.Pop();
-                        break;
-                    default:
-                        consumed = false;
-                        break;
-                }
-                if (consumed)
-                    continue;
-            }
-
-            if (!active)
-                continue;
-
-            result.Append(ExpandMacrosInLine(raw, macros));
-            result.Append('\n');
+            diagnostics.Add(new DtsParseError(
+                $"{diagnostic.File}:{diagnostic.Line}: {diagnostic.Message}",
+                diagnostic.Line,
+                diagnostic.Column,
+                ToParseSeverity(diagnostic.Severity)));
         }
 
-        return result.ToString();
-    }
-
-    private static bool EvalIf(string directive, string arg, Dictionary<string, string> macros)
-    {
-        var expr = arg.Trim();
-        if (directive == "ifdef") return macros.ContainsKey(expr);
-        if (directive == "ifndef") return !macros.ContainsKey(expr);
-
-        var work = expr;
-        var negated = false;
-        var didx = work.IndexOf("defined(", StringComparison.Ordinal);
-        if (didx >= 0)
+        if (preprocessed.HasFatal)
         {
-            if (didx > 0 && work[didx - 1] == '!') negated = true;
-            var start = didx + "defined(".Length;
-            var end = work.IndexOf(')', start);
-            if (end > start)
-            {
-                var name = work.Substring(start, end - start).Trim();
-                var defined = macros.ContainsKey(name);
-                return negated ? !defined : defined;
-            }
+            return new DtsParseResult(null, diagnostics);
         }
 
-        work = ExpandMacrosInLine(expr, macros).Trim();
-        if (long.TryParse(work, out var num)) return num != 0;
-        return work.Length > 0;
+        var parser = new DtsParser(preprocessed.Text);
+        parser.SetIncludePaths(includePaths);
+        var parsed = parser.ParseWithErrorCapture(useRecovery: false);
+        diagnostics.AddRange(parsed.Errors);
+        return new DtsParseResult(parsed.Tree, diagnostics);
     }
 
-    private static (string directive, string arg) SplitDirective(string body)
+    private static DtsParseErrorSeverity ToParseSeverity(DtsPreprocessSeverity severity) => severity switch
     {
-        if (body.Length == 0) return (string.Empty, string.Empty);
-        var sep = body.IndexOfAny([' ', '\t']);
-        if (sep < 0) return (body, string.Empty);
-        return (body.Substring(0, sep), body.Substring(sep + 1));
-    }
-
-    private static string ExtractIncludePath(string arg)
-    {
-        var argTrim = arg.Trim();
-        if (argTrim.Length >= 2 && (argTrim[0] == '"' || argTrim[0] == '<'))
-        {
-            var closing = argTrim[0] == '"' ? '"' : '>';
-            var end = argTrim.Length - 1;
-            if (end > 0 && argTrim[end] == closing)
-                return argTrim.Substring(1, argTrim.Length - 2);
-        }
-        return argTrim;
-    }
-
-    private static string? ResolveIncludePath(string filePath, List<string> includeDirs)
-    {
-        if (File.Exists(filePath)) return Path.GetFullPath(filePath);
-        foreach (var dir in includeDirs)
-        {
-            var fullPath = Path.Combine(dir, filePath);
-            if (File.Exists(fullPath)) return Path.GetFullPath(fullPath);
-        }
-        return null;
-    }
-
-    private static string ExpandMacrosInLine(string line, Dictionary<string, string> macros)
-    {
-        if (macros.Count == 0) return line;
-        var sb = new StringBuilder(line.Length);
-        var i = 0;
-        while (i < line.Length)
-        {
-            var ch = line[i];
-            if (char.IsLetter(ch) || ch == '_')
-            {
-                var start = i;
-                while (i < line.Length && (char.IsLetterOrDigit(line[i]) || line[i] == '_'))
-                    i++;
-                var name = line.Substring(start, i - start);
-                if (macros.TryGetValue(name, out var value)) sb.Append(value);
-                else sb.Append(name);
-            }
-            else
-            {
-                sb.Append(ch);
-                i++;
-            }
-        }
-        return sb.ToString();
-    }
+        DtsPreprocessSeverity.Warning => DtsParseErrorSeverity.Warning,
+        DtsPreprocessSeverity.Fatal => DtsParseErrorSeverity.Fatal,
+        _ => DtsParseErrorSeverity.Error
+    };
 }

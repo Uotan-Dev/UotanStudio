@@ -1,0 +1,8 @@
+Case: 06-overlay-fragment
+Source: 共享语料 corpus/06-overlay-fragment.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -@ -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: -@ 编译；official.dts 为 dtb 反编译文本，不含 /plugin/
+Notes: /plugin/ 源码经 -@ 编译；&{/} 生成 fragment@0 + target-path。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

@@ -1,0 +1,8 @@
+/dts-v1/;
+
+/ {
+	b8 = /bits/ 8 <0x1 0xff 0x7f>;
+	b16 = /bits/ 16 <0x1 0x2 0xffff>;
+	b64 = /bits/ 64 <0x1 0x8000000000000000>;
+	b32 = /bits/ 32 <0xdeadbeef>;
+};

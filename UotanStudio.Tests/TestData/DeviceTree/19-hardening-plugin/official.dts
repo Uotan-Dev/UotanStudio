@@ -1,0 +1,67 @@
+/dts-v1/;
+
+/ {
+
+	soc {
+		base-prop = <0x01>;
+		resolved-merge = <0x03>;
+		phandle = <0x01>;
+
+		child {
+			v = <0x02>;
+			ref-to-soc = <0x01>;
+			phandle = <0x02>;
+		};
+	};
+
+	dup-target {
+		x = <0x01>;
+		merged2 = <0x07>;
+		phandle = <0x03>;
+	};
+
+	fragment@0 {
+		target-path = "/soc";
+
+		__overlay__ {
+			path-target = <0x04>;
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			a = <0x05>;
+		};
+	};
+
+	fragment@2 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			b = <0x06>;
+		};
+	};
+
+	__symbols__ {
+		soc = "/soc";
+		internal = "/soc/child";
+		dup = "/dup-target";
+	};
+
+	__fixups__ {
+		missing_one = "/fragment@1:target:0";
+		missing_two = "/fragment@2:target:0";
+	};
+
+	__local_fixups__ {
+
+		soc {
+
+			child {
+				ref-to-soc = <0x00>;
+			};
+		};
+	};
+};

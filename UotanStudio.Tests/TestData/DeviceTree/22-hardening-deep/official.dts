@@ -1,0 +1,45 @@
+/dts-v1/;
+
+/ {
+
+	level1 {
+
+		level2 {
+
+			level3 {
+
+				level4 {
+
+					level5 {
+
+						level6 {
+
+							level7 {
+
+								level8 {
+
+									level9 {
+										phandle = <0x03>;
+
+										level10 {
+											phandle = <0x01>;
+
+											level11 {
+												phandle = <0x02>;
+											};
+										};
+									};
+								};
+							};
+						};
+					};
+				};
+			};
+		};
+	};
+
+	refs {
+		deep = <0x01>;
+		deep2 = <0x02 0x03>;
+	};
+};

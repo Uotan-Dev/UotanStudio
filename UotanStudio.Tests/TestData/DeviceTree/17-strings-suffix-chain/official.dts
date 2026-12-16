@@ -1,0 +1,9 @@
+/dts-v1/;
+
+/ {
+	abc-prop = "abc";
+	bc-prop = "bc";
+	c-prop = "c";
+	prefix-abc-prop = "xabc";
+	zero;
+};

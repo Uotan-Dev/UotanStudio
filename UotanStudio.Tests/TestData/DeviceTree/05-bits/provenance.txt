@@ -1,0 +1,8 @@
+Case: 05-bits
+Source: 共享语料 corpus/05-bits.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: none
+Notes: /bits/ 8、16、32、64 属性与不足 4 字节单元的尾部填充。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

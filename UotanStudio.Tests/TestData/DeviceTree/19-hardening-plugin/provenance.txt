@@ -1,0 +1,8 @@
+Case: 19-hardening-plugin
+Source: 解析器智能体加固语料 corpus-dtb-parity/21-hardening-plugin.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -@ -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: dtc -@ (plugin /plugin/)
+Notes: 解析器加固语料，覆盖 dtc 边角语义（值/插件/多根块合并/字符串表/深层/空 overlay）。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

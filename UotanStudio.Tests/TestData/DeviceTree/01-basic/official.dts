@@ -1,0 +1,25 @@
+/dts-v1/;
+
+/ {
+	model = "acme,board-v1";
+	compatible = "acme,board", "acme,soc";
+	#address-cells = <0x01>;
+	#size-cells = <0x01>;
+
+	chosen {
+		bootargs = "console=ttyS0,115200 root=/dev/mmcblk0p2";
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <0x01>;
+		#size-cells = <0x01>;
+		ranges;
+
+		uart@1000 {
+			compatible = "acme,uart";
+			reg = <0x1000 0x100>;
+			status = "okay";
+		};
+	};
+};

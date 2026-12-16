@@ -73,7 +73,7 @@ CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身�
 | `Formats/Avb` | `Signing` 签名、`Verification` 验证；根层头部与描述符模型 |
 | `Formats/BootImage` | `Models` 格式模型、`Parser` 解析、`Components` ramdisk/bootconfig/内嵌 DTB 组合、`Formats` 特殊封装 |
 | `Formats/Patcher` | `Kernel` 内核补丁及版本识别；服务编排留在根层 |
-| `Formats/DeviceTree` | 设备树及头部、DTS 文本、DTB 二进制、DTBO overlay 容器与合并 |
+| `Formats/DeviceTree` | 设备树及头部、DTS 文本（含 `#include`/dtsi 预处理器与反向 include 还原）、DTB 二进制、DTBO overlay 容器与合并 |
 | `Formats/Sparse` | `Models` 块模型、`IO` 镜像流读写、`DataProviders` 数据来源 |
 | `Formats/Lp` | LP/Super 磁盘布局、读取与元数据构建 |
 | `Formats/Dat` | transfer list 模型、序列化、读写与文件组匹配 |

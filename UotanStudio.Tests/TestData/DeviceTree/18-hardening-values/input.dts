@@ -1,0 +1,26 @@
+/dts-v1/;
+/ {
+    model = "hardening,board";
+    #address-cells = <2>;
+    #size-cells = <2>;
+    empty-prop;
+    empty-string = "";
+    bytes = [00 01 02 03 04];
+    odd-bytes = [0a];
+    text = "ascii", "中文", "esc \a\b\v\f end", "quote:\" slash:\\";
+    widths8 = /bits/ 8 <0x01 0x7f 0xff>;
+    widths16 = /bits/ 16 <0x1234 0xabcd>;
+    widths32 = /bits/ 32 <0xdeadbeef 0x0>;
+    widths64 = /bits/ 64 <0x123456789abcdef0 0xffffffffffffffff>;
+    octal = <010 0777 0>;
+    suffix = <0x10UL 42U 7LL>;
+    chars = <('A') ('z') ('\n')>;
+    ternary = <(1 ? 2 : 3) (0 ? 4 : 5)>;
+    expr = <(((1 << 4) | 0x3) & 0x1f) (~0)>;
+    one = <0x80000000>;
+    big = <0x100000000 0xffffffff>;
+    strings = "a", "b", "";
+    addr@7fffffff {
+        reg = <0x1 0x7fffffff>;
+    };
+};

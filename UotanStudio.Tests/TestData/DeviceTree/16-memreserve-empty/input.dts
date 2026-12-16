@@ -1,0 +1,8 @@
+/dts-v1/;
+
+/memreserve/ 0x10000000 0x1000;
+/memreserve/ 0x20000000 0x2000;
+/memreserve/ 0x30000000 0x4000;
+
+/ {
+};

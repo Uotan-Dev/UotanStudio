@@ -1,0 +1,34 @@
+/dts-v1/;
+
+/ {
+
+	interrupt-controller@1000 {
+		#interrupt-cells = <0x02>;
+		interrupt-controller;
+		reg = <0x1000 0x100>;
+		phandle = <0x01>;
+	};
+
+	node@2000 {
+		reg = <0x2000 0x10>;
+		phandle = <0x03>;
+	};
+
+	node@3000 {
+		reg = <0x3000 0x10>;
+		phandle = <0x02>;
+	};
+
+	consumer {
+		interrupt-parent = <0x01>;
+		refs = <0x02 0x03>;
+	};
+
+	node@4000 {
+		phandle = <0x77>;
+	};
+
+	explicit-user {
+		link = <0x77>;
+	};
+};

@@ -1,0 +1,8 @@
+Case: 16-memreserve-empty
+Source: verify 智能体补充语料 corpus-verify/16-memreserve-empty.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: none
+Notes: 三条 /memreserve/ 后接空根节点；锁定 dtc 的补零格式与 memreserve 行后紧接 ` / {` 的空树间距。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

@@ -77,8 +77,29 @@ public static class DtbFormat
             }
         }
 
-        var stringsBlock = data.Slice((int)header.OffsetDtStrings, (int)header.SizeDtStrings);
-        var structBlock = data.Slice((int)header.OffsetDtStruct, (int)header.SizeDtStruct);
+        // dtc derives missing block sizes from total_size: pre-v3 headers carry no size_dt_strings and
+        // pre-v17 headers carry no size_dt_struct, while a zero size_dt_struct in any header is treated
+        // the same way so truncated/corrupted headers still parse like dtc where possible.
+        var stringsSize = header.Version >= 3
+            ? (int)header.SizeDtStrings
+            : (int)header.TotalSize - (int)header.OffsetDtStrings;
+        var structSize = header.SizeDtStruct != 0
+            ? (int)header.SizeDtStruct
+            : (int)header.TotalSize - (int)header.OffsetDtStruct;
+
+        if (header.OffsetDtStrings > header.TotalSize || stringsSize < 0
+            || header.OffsetDtStrings + (uint)stringsSize > header.TotalSize)
+        {
+            throw new InvalidDataException($"String block ({header.OffsetDtStrings}+{stringsSize}) exceeds declared total size {header.TotalSize}.");
+        }
+        if (header.OffsetDtStruct > header.TotalSize || structSize < 0
+            || header.OffsetDtStruct + (uint)structSize > header.TotalSize)
+        {
+            throw new InvalidDataException($"Structure block ({header.OffsetDtStruct}+{structSize}) exceeds declared total size {header.TotalSize}.");
+        }
+
+        var stringsBlock = data.Slice((int)header.OffsetDtStrings, stringsSize);
+        var structBlock = data.Slice((int)header.OffsetDtStruct, structSize);
 
         ParseStructure(structBlock, stringsBlock, tree);
         return tree;
@@ -98,20 +119,48 @@ public static class DtbFormat
         ArgumentNullException.ThrowIfNull(tree);
 
 
-        var strings = new List<string>();
         var stringOffsets = new Dictionary<string, int>(StringComparer.Ordinal);
-        List<byte> stringsBytes = [0];
+        // dtc starts the strings block with the first property name at offset 0; it emits no leading NUL.
+        List<byte> stringsBytes = [];
 
+        // dtc's stringtable_insert() reuses an existing NUL-terminated string found at *any* byte offset,
+        // including a suffix of an earlier entry (e.g. "eg" inside "reg"), so replicate the byte scan.
         int GetStringOffset(string name)
         {
-            if (stringOffsets.TryGetValue(name, out var offset))
+            if (stringOffsets.TryGetValue(name, out var cached))
             {
-                return offset;
+                return cached;
             }
-            offset = stringsBytes.Count;
-            stringsBytes.AddRange(Encoding.UTF8.GetBytes(name));
+
+            var nameBytes = Encoding.UTF8.GetBytes(name);
+            var lastStart = stringsBytes.Count - nameBytes.Length - 1;
+            for (var start = 0; start <= lastStart; start++)
+            {
+                if (stringsBytes[start + nameBytes.Length] != 0)
+                {
+                    continue;
+                }
+
+                var match = true;
+                for (var i = 0; i < nameBytes.Length; i++)
+                {
+                    if (stringsBytes[start + i] != nameBytes[i])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (match)
+                {
+                    stringOffsets[name] = start;
+                    return start;
+                }
+            }
+
+            var offset = stringsBytes.Count;
+            stringsBytes.AddRange(nameBytes);
             stringsBytes.Add(0);
-            strings.Add(name);
             stringOffsets[name] = offset;
             return offset;
         }
@@ -180,6 +229,7 @@ public static class DtbFormat
 
         WriteNode(tree.Root);
         WriteU32(structBytes, FdtConstants.FdtEnd);
+        Align(structBytes, FdtConstants.Alignment);
 
         var header = new FdtHeader
         {
@@ -191,9 +241,6 @@ public static class DtbFormat
             SizeDtStrings = (uint)stringsBytes.Count,
             SizeDtStruct = (uint)structBytes.Count
         };
-
-        Align(structBytes, FdtConstants.Alignment);
-        Align(stringsBytes, FdtConstants.Alignment);
 
         header.OffsetDtStruct = header.OffsetMemRsvmap + (uint)rsvBytes.Count;
         header.OffsetDtStrings = header.OffsetDtStruct + (uint)structBytes.Count;
@@ -283,6 +330,15 @@ public static class DtbFormat
                         var len = (int)FdtHeader.ReadU32BE(structBlock[cursor..]);
                         var nameOff = (int)FdtHeader.ReadU32BE(structBlock[(cursor + 4)..]);
                         cursor += 8;
+
+                        if (len < 0 || nameOff < 0 || nameOff >= stringsBlock.Length)
+                        {
+                            throw ErrorCodeTag.Tag(new InvalidDataException($"Property header points outside the strings block (name offset {nameOff}, length {len})."), FirmwareErrorCodes.Truncated);
+                        }
+                        if (len > structBlock.Length - cursor)
+                        {
+                            throw ErrorCodeTag.Tag(new InvalidDataException($"Property value ({len} bytes) exceeds the structure block."), FirmwareErrorCodes.Truncated);
+                        }
 
                         var nameEnd = stringsBlock[nameOff..].IndexOf((byte)0);
                         var propName = nameEnd >= 0

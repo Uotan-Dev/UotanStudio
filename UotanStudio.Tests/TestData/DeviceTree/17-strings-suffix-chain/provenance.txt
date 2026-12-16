@@ -1,0 +1,8 @@
+Case: 17-strings-suffix-chain
+Source: verify 智能体补充语料 corpus-verify/17-strings-suffix-chain.dts（应 lead 要求）
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: none
+Notes: 属性名后缀链：abc-prop / bc-prop / c-prop / prefix-abc-prop 互相复用内部偏移，dtc strings 表只 30 字节，锁 stringtable 后缀合并语义。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

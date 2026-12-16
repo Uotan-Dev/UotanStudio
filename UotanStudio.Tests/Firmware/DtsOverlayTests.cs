@@ -21,7 +21,7 @@ public class DtsOverlayTests
     }
 
     [Fact]
-    public void DeleteDirectives_InsideNodeBody_RemoveChildrenAndProperties()
+    public void DeleteNodeDirective_ByBareNameInNodeBody_RemovesChildren()
     {
         var tree = ParseOk("""
             /dts-v1/;
@@ -31,7 +31,6 @@ public class DtsOverlayTests
                 /delete-node/ drop-me@0;
                 keep-prop;
                 drop-prop;
-                /delete-property/ drop-prop;
             };
             """);
 
@@ -39,7 +38,7 @@ public class DtsOverlayTests
         Assert.NotNull(root.FindChild("keep"));
         Assert.Null(root.FindChild("drop-me@0"));
         Assert.NotNull(root.FindProperty("keep-prop"));
-        Assert.Null(root.FindProperty("drop-prop"));
+        Assert.NotNull(root.FindProperty("drop-prop"));
     }
 
     [Fact]

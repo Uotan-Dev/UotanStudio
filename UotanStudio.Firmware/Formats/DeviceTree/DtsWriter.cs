@@ -1,16 +1,21 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using DtTree = UotanStudio.Firmware.Formats.DeviceTree.DeviceTree;
 
 namespace UotanStudio.Firmware.Formats.DeviceTree;
 
+/// <summary>
+/// Serializes a device tree to DTS text following the device tree compiler formatting rules.
+/// <para>按设备树编译器的输出规则将设备树序列化为 DTS 文本。</para>
+/// </summary>
 internal sealed class DtsWriter
 {
     private readonly StringBuilder _sb = new();
-    private int _indent;
     private readonly DtsWriteOptions _options;
-    private int _currentLine = 1;
     private readonly Dictionary<string, int> _nodeStartLines = new(StringComparer.Ordinal);
+    private int _indent;
+    private int _currentLine;
 
     public DtsWriter(DtsWriteOptions? options = null)
     {
@@ -18,6 +23,8 @@ internal sealed class DtsWriter
     }
 
     public IReadOnlyDictionary<string, int> NodeStartLines => _nodeStartLines;
+
+    internal IReadOnlyDictionary<(string NodePath, string PropertyName, int Offset), string>? PropertyReferences { get; set; }
 
     public string Write(DtTree tree)
     {
@@ -27,11 +34,17 @@ internal sealed class DtsWriter
         _nodeStartLines.Clear();
 
         AppendLine("/dts-v1/;");
-        foreach (var mr in tree.MemoryReservations)
-            AppendLine($"/memreserve/ 0x{mr.Address:X} 0x{mr.Size:X};");
         AppendLine(string.Empty);
 
-        _nodeStartLines[GetCleanPath(tree.Root)] = _currentLine;
+        foreach (var reservation in tree.MemoryReservations)
+        {
+            _sb.Append("/memreserve/\t0x");
+            _sb.Append(reservation.Address.ToString("x16", CultureInfo.InvariantCulture));
+            _sb.Append(" 0x");
+            _sb.Append(reservation.Size.ToString("x16", CultureInfo.InvariantCulture));
+            AppendLine(";");
+        }
+
         WriteNode(tree.Root);
         return _sb.ToString();
     }
@@ -39,27 +52,32 @@ internal sealed class DtsWriter
     private void WriteNode(DeviceTreeNode node)
     {
         WriteIndent();
-        if (node.Parent is null) _sb.Append("/");
-        else _sb.Append(node.Name);
-
-
-        _nodeStartLines[GetCleanPath(node)] = _currentLine;
+        _sb.Append(node.Name.Length == 0 ? "/" : node.Name);
+        var nodePath = GetCleanPath(node);
+        _nodeStartLines[nodePath] = _currentLine;
         AppendLine(" {");
 
         _indent++;
 
-        var properties = _options.SortProperties
-            ? [.. node.Properties.OrderBy(p => p.Name)]
-            : (IList<DeviceTreeProperty>)node.Properties;
-
-        foreach (var prop in properties)
-            WriteProperty(prop);
-
-        for (var i = 0; i < node.Children.Count; i++)
+        if (_options.SortProperties)
         {
-            if (i == 0 && node.Properties.Count > 0)
-                AppendLine(string.Empty);
-            WriteNode(node.Children[i]);
+            foreach (var property in node.Properties.OrderBy(p => p.Name, StringComparer.Ordinal))
+            {
+                WriteProperty(property, nodePath);
+            }
+        }
+        else
+        {
+            foreach (var property in node.Properties)
+            {
+                WriteProperty(property, nodePath);
+            }
+        }
+
+        foreach (var child in node.Children)
+        {
+            AppendLine(string.Empty);
+            WriteNode(child);
         }
 
         _indent--;
@@ -67,7 +85,7 @@ internal sealed class DtsWriter
         AppendLine("};");
     }
 
-    private void WriteProperty(DeviceTreeProperty property)
+    private void WriteProperty(DeviceTreeProperty property, string nodePath)
     {
         WriteIndent();
         _sb.Append(property.Name);
@@ -76,80 +94,208 @@ internal sealed class DtsWriter
             AppendLine(";");
             return;
         }
+
         _sb.Append(" = ");
-        WritePropertyValue(property);
+        var value = property.Value;
+        switch (GuessValueKind(value))
+        {
+            case ValueKind.String:
+                WriteStringValue(value);
+                break;
+            case ValueKind.Cell:
+                WriteCellValue(property, value, nodePath);
+                break;
+            default:
+                WriteByteValue(value);
+                break;
+        }
+
         AppendLine(";");
     }
 
-    private void WritePropertyValue(DeviceTreeProperty property)
+    /// <summary>
+    /// Chooses the textual form the same way <c>dtc</c> guesses an unmarked value type.
+    /// <para>按 <c>dtc</c> 猜测无类型标记值的方式选择文本形式。</para>
+    /// </summary>
+    private static ValueKind GuessValueKind(ReadOnlySpan<byte> value)
     {
-        var value = property.ValueBytes;
-        if (IsStringProperty(property) && TryWriteAsString(value)) return;
-        if (value.Length % 4 == 0 && value.Length > 0)
+        var nulCount = 0;
+        foreach (var b in value)
         {
-            WriteAsCells(value);
-            return;
-        }
-        WriteAsByteString(value);
-    }
-
-    private bool TryWriteAsString(byte[] value)
-    {
-        if (value.Length == 0 || value[value.Length - 1] != 0) return false;
-        if (value.Length == 1) { _sb.Append("\"\""); return true; }
-
-        var strings = new List<string>();
-        var start = 0;
-        for (var i = 0; i < value.Length; i++)
-        {
-            if (value[i] == 0)
+            if (b == 0)
             {
-                if (i > start)
-                {
-                    var str = Encoding.UTF8.GetString(value, start, i - start);
-                    if (!IsPrintable(str)) return false;
-                    strings.Add(str);
-                }
-                else strings.Add(string.Empty);
-                start = i + 1;
+                nulCount++;
+                continue;
+            }
+
+            if (!IsStringByte(b))
+            {
+                return value.Length % 4 == 0 ? ValueKind.Cell : ValueKind.Bytes;
             }
         }
-        _sb.Append(string.Join(", ", strings.Select(s => $"\"{EscapeString(s)}\"")));
-        return true;
-    }
 
-    private void WriteAsCells(byte[] value)
-    {
-        _sb.Append("<");
-        var cells = new List<string>();
-        for (var i = 0; i < value.Length; i += 4)
+        if (value[value.Length - 1] == 0 && nulCount <= value.Length - nulCount)
         {
-            var cellValue = BinaryPrimitives.ReadUInt32BigEndian(value.AsSpan(i));
-            cells.Add(_options.UseHexForCells ? FormatHexValue(cellValue) : cellValue.ToString());
+            return ValueKind.String;
         }
-        _sb.Append(string.Join(" ", cells));
-        _sb.Append(">");
+
+        return value.Length % 4 == 0 ? ValueKind.Cell : ValueKind.Bytes;
     }
 
-    private static string FormatHexValue(uint value)
+    private static bool IsStringByte(byte value)
     {
-        if (value == 0) return "0x00";
-        var hexStr = value.ToString("x");
-        if (hexStr.Length == 1) return $"0x0{hexStr}";
-        return $"0x{hexStr}";
+        return value == 0
+            || (value >= 0x20 && value <= 0x7E)
+            || value is 0x07 or 0x08 or 0x09 or 0x0A or 0x0B or 0x0C or 0x0D;
     }
 
-    private void WriteAsByteString(byte[] value)
+    private void WriteStringValue(ReadOnlySpan<byte> value)
     {
-        _sb.Append("[");
-        _sb.Append(string.Join(" ", value.Select(b => $"{b:X2}")));
-        _sb.Append("]");
+        var nulCount = 0;
+        foreach (var b in value)
+        {
+            if (b == 0)
+            {
+                nulCount++;
+            }
+        }
+
+        if (nulCount <= 1)
+        {
+            WriteQuotedString(value[..^1]);
+            return;
+        }
+
+        var start = 0;
+        var first = true;
+        while (start < value.Length)
+        {
+            var terminator = value[start..].IndexOf((byte)0);
+            var length = terminator < 0 ? value.Length - start : terminator;
+            if (!first)
+            {
+                _sb.Append(", ");
+            }
+
+            WriteQuotedString(value.Slice(start, length));
+            start += length + 1;
+            first = false;
+        }
+    }
+
+    private void WriteQuotedString(ReadOnlySpan<byte> value)
+    {
+        _sb.Append('"');
+        foreach (var b in value)
+        {
+            switch (b)
+            {
+                case 0x07:
+                    _sb.Append("\\a");
+                    break;
+                case 0x08:
+                    _sb.Append("\\b");
+                    break;
+                case 0x09:
+                    _sb.Append("\\t");
+                    break;
+                case 0x0A:
+                    _sb.Append("\\n");
+                    break;
+                case 0x0B:
+                    _sb.Append("\\v");
+                    break;
+                case 0x0C:
+                    _sb.Append("\\f");
+                    break;
+                case 0x0D:
+                    _sb.Append("\\r");
+                    break;
+                case 0x5C:
+                    _sb.Append("\\\\");
+                    break;
+                case 0x22:
+                    _sb.Append("\\\"");
+                    break;
+                case 0x00:
+                    _sb.Append("\\0");
+                    break;
+                default:
+                    if (b >= 0x20 && b <= 0x7E)
+                    {
+                        _sb.Append((char)b);
+                    }
+                    else
+                    {
+                        _sb.Append("\\x");
+                        _sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+                    }
+
+                    break;
+            }
+        }
+
+        _sb.Append('"');
+    }
+
+    private void WriteCellValue(DeviceTreeProperty property, ReadOnlySpan<byte> value, string nodePath)
+    {
+        _sb.Append('<');
+        for (var offset = 0; offset < value.Length; offset += 4)
+        {
+            if (offset > 0)
+            {
+                _sb.Append(' ');
+            }
+
+            if (PropertyReferences is not null
+                && PropertyReferences.TryGetValue((nodePath, property.Name, offset), out var referencePath))
+            {
+                _sb.Append("&{").Append(referencePath).Append('}');
+                continue;
+            }
+
+            var cell = BinaryPrimitives.ReadUInt32BigEndian(value[offset..]);
+            if (_options.UseHexForCells)
+            {
+                _sb.Append("0x");
+                _sb.Append(cell.ToString("x", CultureInfo.InvariantCulture).PadLeft(2, '0'));
+            }
+            else
+            {
+                _sb.Append(cell.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        _sb.Append('>');
+    }
+
+    private void WriteByteValue(ReadOnlySpan<byte> value)
+    {
+        _sb.Append('[');
+        for (var offset = 0; offset < value.Length; offset++)
+        {
+            if (offset > 0)
+            {
+                _sb.Append(' ');
+            }
+
+            _sb.Append(value[offset].ToString("x2", CultureInfo.InvariantCulture));
+        }
+
+        _sb.Append(']');
     }
 
     private void WriteIndent()
     {
-        if (_options.IndentSize == 0) _sb.Append(new string('\t', _indent));
-        else _sb.Append(new string(' ', _indent * _options.IndentSize));
+        if (_options.IndentSize == 0)
+        {
+            _sb.Append(new string('\t', _indent));
+        }
+        else
+        {
+            _sb.Append(new string(' ', _indent * _options.IndentSize));
+        }
     }
 
     private void AppendLine(string text)
@@ -159,59 +305,29 @@ internal sealed class DtsWriter
         _currentLine++;
     }
 
-    private static bool IsStringProperty(DeviceTreeProperty property)
-    {
-        var value = property.Value;
-        if (value.Length == 0) return false;
-        var name = property.Name;
-
-        if (name == "clock-frequency") return false;
-        if (name.EndsWith("-names", StringComparison.Ordinal)) return true;
-        if (IsLikelyStringValue(value)) return true;
-
-        return name is "compatible" or "model" or "status" or "device_type" or "label"
-            or "clock-names" or "pinctrl-names" or "reg-names" or "phy-mode"
-            or "stdout-path" or "stdin-path" or "bootargs" or "clock-output-names"
-            or "interrupt-names" or "gpio-names" or "reset-names" or "power-domain-names"
-            or "dma-names" or "mbox-names" or "assigned-clock-names"
-            or "thermal-sensor-names" or "sound-dai-names" or "io-channel-names"
-            or "pwm-names" or "connector-names" or "phy-names" or "nvmem-cell-names"
-            or "pattern" or "function" or "function-enumerator";
-    }
-
-    private static bool IsLikelyStringValue(ReadOnlySpan<byte> value)
-    {
-        if (value.Length < 2) return false;
-        if (value[value.Length - 1] != 0) return false;
-
-        var nullCount = 0;
-        var printableCount = 0;
-        for (var i = 0; i < value.Length; i++)
-        {
-            var b = value[i];
-            if (b == 0)
-            {
-                nullCount++;
-                if (nullCount > value.Length / 2) return false;
-            }
-            else if (b >= 0x20 && b <= 0x7E) printableCount++;
-            else if (b == '\t' || b == '\n') printableCount++;
-            else return false;
-        }
-        return printableCount > value.Length / 2;
-    }
-
-    private static bool IsPrintable(string s) => s.All(ch => ch >= 0x20 && ch <= 0x7E);
-
-    private static string EscapeString(string s)
-        => s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\t", "\\t");
-
     private static string GetCleanPath(DeviceTreeNode? node)
     {
         var parts = new List<string>();
-        var cur = node;
-        while (cur != null) { if (cur.Name.Length > 0) parts.Add(cur.Name); cur = cur.Parent; }
+        var current = node;
+        while (current is not null)
+        {
+            if (current.Name.Length > 0)
+            {
+                parts.Add(current.Name);
+            }
+
+            current = current.Parent;
+        }
+
         parts.Reverse();
         return "/" + string.Join("/", parts);
+    }
+
+    /// <summary>Textual form chosen for one property value.</summary>
+    private enum ValueKind
+    {
+        String,
+        Cell,
+        Bytes
     }
 }

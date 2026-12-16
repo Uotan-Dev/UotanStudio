@@ -1,0 +1,20 @@
+/dts-v1/;
+/* block comment
+   across lines */
+
+/ {
+	keep-prop = <0x1>; // trailing line comment
+	root_node: node@1 {
+		a = <0x1>;
+		b = <0x2>;
+		node@2 {
+			c = <0x3>;
+		};
+	};
+};
+
+&root_node {
+	d = <0x4>;
+	/delete-property/ b;
+	/delete-node/ node@2;
+};

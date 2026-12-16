@@ -1,0 +1,8 @@
+Case: 10-merge
+Source: 共享语料 corpus/10-merge.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: none
+Notes: label 引用合并到已有节点，属性追加顺序。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

@@ -343,6 +343,8 @@ public sealed class DeviceTree
 {
     internal Dictionary<string, string> LabelPaths { get; } = new(StringComparer.Ordinal);
 
+    internal Dictionary<(string NodePath, string PropertyName, int Offset), string> References { get; } = [];
+
     /// <summary>The unnamed root node of the tree.
     /// <para>树的无名根节点。</para></summary>
     /// <value>A <see cref="DeviceTreeNode"/> whose <see cref="DeviceTreeNode.Name"/> is empty, so its path is <c>"/"</c> and its <see cref="DeviceTreeNode.Parent"/> is <see langword="null"/>.

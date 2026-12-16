@@ -1,0 +1,25 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			#interrupt-cells = <0x04>;
+		};
+	};
+
+	__fixups__ {
+		uart0 = "/fragment@0:target:0";
+		intc = "/fragment@1:target:0";
+	};
+};

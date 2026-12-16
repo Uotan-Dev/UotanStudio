@@ -1,0 +1,46 @@
+/dts-v1/;
+
+/ {
+
+	cpus {
+
+		cpu@0 {
+			reg = <0x07>;
+		};
+
+		cpu@1 {
+			reg = <0x08>;
+		};
+	};
+
+	n@1 {
+		old = <0x09>;
+		keep = <0x02>;
+		added = <0x03>;
+		tail = <0x04>;
+
+		childA {
+			a = <0x02>;
+		};
+	};
+
+	legacy {
+		linux,phandle = <0x20>;
+	};
+
+	used {
+		u = <0x02>;
+		phandle = <0x01>;
+	};
+
+	consumer {
+		r = <0x01>;
+		legacy-ref = <0x20>;
+		alias = "/used";
+		mixed = "pre", "/used";
+	};
+
+	extra {
+		e = <0x01>;
+	};
+};

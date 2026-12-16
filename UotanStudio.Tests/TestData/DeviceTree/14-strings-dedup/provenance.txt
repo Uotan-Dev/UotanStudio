@@ -1,0 +1,8 @@
+Case: 14-strings-dedup
+Source: verify 智能体补充语料 corpus-verify/14-strings-dedup.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: none
+Notes: 字符串表去重顺序：共享前缀/后缀的字符串与属性名交错。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

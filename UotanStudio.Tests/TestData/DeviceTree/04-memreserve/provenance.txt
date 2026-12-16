@@ -1,0 +1,8 @@
+Case: 04-memreserve
+Source: 共享语料 corpus/04-memreserve.dts
+dtc: Version: DTC 1.7.2
+Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
+Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb
+Plugin: none
+Notes: 两条 /memreserve/ 及 dtc 16 位十六进制补零输出格式。
+Regenerate: 按 Compile 生成 official.dtb，再按 Decompile 生成 official.dts；input.dts 保持字节不变。

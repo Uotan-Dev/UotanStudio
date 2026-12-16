@@ -149,7 +149,7 @@ public sealed class DtFormatHandler : IFormatHandler, IRepackMetadataProvider
             Directory.CreateDirectory(outputDirectory);
             var tree = DtbFormat.Read(ReadDtb(input));
             var dtsPath = Path.Combine(outputDirectory, Path.GetFileNameWithoutExtension(filePath) + ".dts");
-            File.WriteAllText(dtsPath, SerializeDts(tree));
+            File.WriteAllText(dtsPath, DtsFormat.Write(tree));
             var summaryPath = Path.Combine(outputDirectory, Path.GetFileNameWithoutExtension(filePath) + ".fdt.txt");
             File.WriteAllText(summaryPath, Describe(tree));
             return FirmwareOpResult.Ok($"Extracted DTS to {outputDirectory}", entries: [dtsPath, summaryPath]);
@@ -244,76 +244,5 @@ public sealed class DtFormatHandler : IFormatHandler, IRepackMetadataProvider
         sb.AppendLine($"Device tree blob (FDT v{tree.Version})");
         sb.AppendLine($"Nodes: {CountNodes(tree.Root)}  Properties: {CountProperties(tree.Root)}  Reservations: {tree.MemoryReservations.Count}");
         return sb.ToString();
-    }
-
-    private static string SerializeDts(DtTree tree)
-    {
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("/dts-v1/;");
-        foreach (var rsv in tree.MemoryReservations)
-        {
-            sb.AppendLine($"/memreserve/ 0x{rsv.Address:x16} 0x{rsv.Size:x16};");
-        }
-        WriteNodeDts(sb, tree.Root, 0);
-        return sb.ToString();
-    }
-
-    private static void WriteNodeDts(System.Text.StringBuilder sb, DeviceTreeNode node, int depth)
-    {
-        var indent = new string('\t', depth);
-        var name = string.IsNullOrEmpty(node.Name) ? "/" : node.Name;
-        sb.Append(indent).Append(name).AppendLine(" {");
-
-        foreach (var property in node.Properties)
-        {
-            sb.Append(indent).Append('\t').Append(property.Name);
-            if (property.IsEmpty)
-            {
-                sb.AppendLine(";");
-            }
-            else
-            {
-                sb.Append(" = ").Append(FormatPropertyValue(property)).AppendLine(";");
-            }
-        }
-
-        foreach (var child in node.Children)
-        {
-            WriteNodeDts(sb, child, depth + 1);
-        }
-
-        sb.Append(indent).AppendLine("};");
-    }
-
-    private static string FormatPropertyValue(DeviceTreeProperty property)
-    {
-        var bytes = property.ValueBytes;
-        if (bytes.Length % 4 == 0 && IsLikelyCells(bytes))
-        {
-            var cells = property.GetCells();
-            return "[" + string.Join(" ", cells.Select(c => $"{c:x8}")) + "]";
-        }
-        var text = property.GetString();
-        return text.Length > 0 && !text.Any(c => char.IsControl(c) && c != 0)
-            ? $"\"{text}\""
-            : "[" + string.Join(" ", bytes.Select(b => $"{b:x2}")) + "]";
-    }
-
-    private static bool IsLikelyCells(byte[] bytes)
-    {
-
-        for (var i = 0; i < bytes.Length; i++)
-        {
-            if (bytes[i] == 0)
-            {
-                continue;
-            }
-            if (bytes[i] is >= 0x20 and <= 0x7E)
-            {
-                continue;
-            }
-            return true;
-        }
-        return false;
     }
 }

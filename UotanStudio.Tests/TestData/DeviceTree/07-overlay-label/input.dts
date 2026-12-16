@@ -1,0 +1,10 @@
+/dts-v1/;
+/plugin/;
+
+&uart0 {
+	status = "disabled";
+};
+
+&intc {
+	#interrupt-cells = <0x4>;
+};

@@ -1,0 +1,16 @@
+/dts-v1/;
+
+/ {
+	compatible = "abc", "bc", "c";
+	model = "abcd";
+	prop-one = "abc";
+	prop-one-suffix = "bc";
+	names {
+		suffix = "bc";
+		empty-string = "";
+		prefixes = "xabc", "ybc", "zc";
+	};
+	more {
+		dup = "abc";
+	};
+};

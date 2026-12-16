@@ -1,0 +1,13 @@
+/dts-v1/;
+
+/ {
+	cells = <0x01 0x02 0x80000000>;
+	bytes3 = [aa bb cc];
+	bytes5 = [01 02 03 04 05];
+	string = "hello";
+	string-list = "a", "b", "c";
+	empty;
+	zeros = <0x00 0x00>;
+	mixed = [73 74 72 00 00 00 00 10 aa];
+	odd = [00 00 00 00 00];
+};

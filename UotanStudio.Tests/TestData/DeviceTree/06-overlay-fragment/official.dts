@@ -1,0 +1,13 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+			compatible = "acme,overlay";
+			status = "okay";
+		};
+	};
+};

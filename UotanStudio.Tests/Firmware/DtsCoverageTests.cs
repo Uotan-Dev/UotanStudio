@@ -119,9 +119,15 @@ public class DtsCoverageTests
         Assert.Equal(0x30000000ul, tree.MemoryReservations[1].Address);
 
         var written = DtsFormat.Write(tree);
-        Assert.Contains("/memreserve/", written);
-        Assert.Contains("0x30000000", written);
-        Assert.Equal(2, ParseOk(written).MemoryReservations.Count);
+        Assert.Contains("/memreserve/\t0x0000000000001000 0x0000000000002000;", written);
+        Assert.Contains("/memreserve/\t0x0000000030000000 0x0000000000004000;", written);
+
+        var reparsed = ParseOk(written);
+        Assert.Equal(2, reparsed.MemoryReservations.Count);
+        Assert.Equal(0x1000ul, reparsed.MemoryReservations[0].Address);
+        Assert.Equal(0x2000ul, reparsed.MemoryReservations[0].Size);
+        Assert.Equal(0x30000000ul, reparsed.MemoryReservations[1].Address);
+        Assert.Equal(0x4000ul, reparsed.MemoryReservations[1].Size);
     }
 
     [Fact]
@@ -158,7 +164,7 @@ public class DtsCoverageTests
     }
 
     [Fact]
-    public void DeleteNodeDirective_RemovesNode()
+    public void DeleteNodeDirective_ByBareNameInNodeBody_RemovesChildAsRepositoryExtension()
     {
         var result = DtsFormat.Parse("""
             /dts-v1/;
@@ -168,7 +174,6 @@ public class DtsCoverageTests
                 /delete-node/ drop-me;
                 keep-prop;
                 drop-prop = "bye";
-                /delete-property/ drop-prop;
             };
             """);
 
@@ -176,8 +181,37 @@ public class DtsCoverageTests
         Assert.NotNull(result.Tree);
         Assert.Null(result.Tree!.Root.FindChild("drop-me"));
         Assert.NotNull(result.Tree.Root.FindChild("keep-me"));
-        Assert.Null(result.Tree.Root.FindProperty("drop-prop"));
+        Assert.NotNull(result.Tree.Root.FindProperty("drop-prop"));
         Assert.NotNull(result.Tree.Root.FindProperty("keep-prop"));
         Assert.DoesNotContain(result.Errors, e => e.Severity == DtsParseErrorSeverity.Warning);
+    }
+
+    [Fact]
+    public void DeletePropertyDirective_InMergeFragment_RemovesProperty()
+    {
+        var result = DtsFormat.Parse("""
+            /dts-v1/;
+            / {
+                target: node {
+                    keep-prop;
+                    drop-prop = "bye";
+                    keep-child { };
+                    drop-child { };
+                };
+            };
+            &target {
+                /delete-property/ drop-prop;
+                /delete-node/ drop-child;
+            };
+            """);
+
+        Assert.True(result.IsSuccess, string.Join("; ", result.Errors));
+        Assert.NotNull(result.Tree);
+        var node = result.Tree!.Root.FindChild("node");
+        Assert.NotNull(node);
+        Assert.NotNull(node!.FindProperty("keep-prop"));
+        Assert.Null(node.FindProperty("drop-prop"));
+        Assert.NotNull(node.FindChild("keep-child"));
+        Assert.Null(node.FindChild("drop-child"));
     }
 }

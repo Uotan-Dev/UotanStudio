@@ -1,0 +1,16 @@
+/dts-v1/;
+
+/ {
+	reg = <0x01>;
+	eg = <0x02>;
+	status = "okay";
+	tus = "x";
+	us = "y";
+	s = "z";
+	a = [00];
+	ba = <0x03>;
+	compatible = "suffix,reuse";
+	patible = "tail";
+	escaped = "ABAB\a\b\v\f";
+	multi = "one", "two", "";
+};

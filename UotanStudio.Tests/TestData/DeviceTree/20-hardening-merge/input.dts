@@ -1,0 +1,42 @@
+/dts-v1/;
+/ {
+    name = "";
+    cpus {
+        cpu@0 { reg = <7>; };
+        cpu@1 { reg = <8>; };
+    };
+    n1: n@1 {
+        name = "n";
+        old = <1>;
+        keep = <2>;
+        childA { a = <1>; };
+        childB { b = <1>; };
+    };
+    legacy_label: legacy {
+        linux,phandle = <0x20>;
+    };
+    doomed_label: doomed {
+        d = <0x1>;
+    };
+    /omit-if-no-ref/
+    unused { u = <1>; };
+    /omit-if-no-ref/
+    used_label: used { u = <2>; };
+    consumer {
+        r = <&used_label>;
+        legacy-ref = <&legacy_label>;
+        alias = &used_label;
+        mixed = "pre", &used_label;
+    };
+};
+/ {
+    /delete-property/ keep;
+    n@1 { old = <9>; added = <3>; };
+    extra { e = <1>; };
+};
+&n1 {
+    childA { a = <2>; };
+    /delete-node/ childB;
+};
+/ { n@1 { tail = <4>; }; };
+/delete-node/ &doomed_label;

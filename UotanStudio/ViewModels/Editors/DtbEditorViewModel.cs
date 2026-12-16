@@ -325,7 +325,7 @@ public partial class DtbEditorViewModel : Document, ITool, IEditable, ICommandSa
         }
 
         var source = Source;
-        var result = DtsFormat.Parse(source);
+        var result = DtsFormat.ParseWithOptions(source, FilePath);
         CompileError = result.IsSuccess
             ? string.Empty
             : Services.UserError.WithDetails(string.Join("\n", result.Errors.Select(e => $"[L{e.Line}:C{e.Column}] {e.Severity}: {e.Message}")), "UserError_ParseFailed", "DTS");

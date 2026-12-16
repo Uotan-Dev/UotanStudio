@@ -1,0 +1,8 @@
+/dts-v1/;
+
+/ {
+	esc = "quote:\" backslash:\\ tab:\t newline:\n";
+	multi = "one", "two", "";
+	empty-string = "";
+	plain = "plain text";
+};
