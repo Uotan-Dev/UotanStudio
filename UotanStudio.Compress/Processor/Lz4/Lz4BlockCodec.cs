@@ -1,5 +1,3 @@
-using LZ4.Managed;
-
 namespace UotanStudio.Compress.Processor.Lz4;
 
 /// <summary>
@@ -81,12 +79,11 @@ public static class Lz4BlockCodec
     /// 目标时为零。</para></returns>
     /// <remarks>
     /// The zero return is the same predicate the high-compression overload reports, so a caller that treats a
-    /// non-positive count as "did not fit" keeps working across both searchers. It is deliberately not the
-    /// destination-filling behaviour of the liblz4 <c>fillOutput</c> mode, which emits a truncated but decodable
-    /// prefix and reports the span it consumed; a caller that needs that shape has to pick its own span instead.
-    /// <para>返回零与高压缩重载的判定一致，因此把非正值视为「放不下」的调用方在两种搜索之间都能继续工作。它刻意不是
-    /// liblz4 <c>fillOutput</c> 模式的行为——后者发出可解码的截断前缀并报告其装下的跨度；需要该形态的调用方必须自行
-    /// 选定跨度。</para>
+    /// non-positive count as "did not fit" keeps working across both searchers. A caller that instead wants
+    /// destination-filling behaviour — a decodable prefix plus the span it consumed — uses
+    /// <see cref="EncodeFastDestSize"/>.
+    /// <para>返回零与高压缩重载的判定一致，因此把非正值视为「放不下」的调用方在两种搜索之间都能继续工作。若需要
+    /// 填满目标的行为——输出可解码前缀并报告消耗的跨度——请改用 <see cref="EncodeFastDestSize"/>。</para>
     /// </remarks>
     public static int EncodeFast(ReadOnlySpan<byte> source, Span<byte> destination, int acceleration)
     {
@@ -123,6 +120,60 @@ public static class Lz4BlockCodec
         }
 
         return LZ4Codec.CompressHC(source, destination, level);
+    }
+
+    /// <summary>
+    /// Compresses the longest prefix of <paramref name="source"/> whose frameless LZ4 block fits
+    /// <paramref name="destination"/>, and reports the consumed prefix.
+    /// <para>压缩 <paramref name="source"/> 中块能放进 <paramref name="destination"/> 的最长前缀，
+    /// 并报告消耗的前缀长度。</para>
+    /// </summary>
+    /// <param name="source">Block payload to compress; treated as one independent block.
+    /// <para>待压缩的块载荷，按一个独立块处理。</para></param>
+    /// <param name="destination">Frame limit the emitted block must fit; its length is the target capacity.
+    /// <para>发出的块必须装入的帧上限；其长度即目标容量。</para></param>
+    /// <param name="consumed">Longest input prefix the emitted block decodes to, or zero when nothing fits.
+    /// <para>发出的块所解码出的最长输入前缀；没有任何内容装得下时为零。</para></param>
+    /// <param name="acceleration">Searcher stride, where <c>1</c> is the densest block; values below one select the
+    /// codec default. <para>搜索步长，<c>1</c> 产出最密的块；小于 1 的值使用编解码器默认值。</para></param>
+    /// <returns>Encoded byte count, or zero when the source or destination is empty or no input byte fits.
+    /// <para>编码字节数；源或目标为空、或连一个输入字节都放不下时为零。</para></returns>
+    public static int EncodeFastDestSize(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, int acceleration)
+    {
+        consumed = 0;
+        if (source.IsEmpty || destination.IsEmpty)
+        {
+            return 0;
+        }
+
+        return LZ4Codec.CompressDestSize(source, destination, out consumed, acceleration);
+    }
+
+    /// <summary>
+    /// Compresses the longest prefix of <paramref name="source"/> whose high-compression frameless block fits
+    /// <paramref name="destination"/>, and reports the consumed prefix.
+    /// <para>压缩 <paramref name="source"/> 中高压缩块能放进 <paramref name="destination"/> 的最长前缀，
+    /// 并报告消耗的前缀长度。</para>
+    /// </summary>
+    /// <param name="source">Block payload to compress; treated as one independent block.
+    /// <para>待压缩的块载荷，按一个独立块处理。</para></param>
+    /// <param name="destination">Frame limit the emitted block must fit; its length is the target capacity.
+    /// <para>发出的块必须装入的帧上限；其长度即目标容量。</para></param>
+    /// <param name="consumed">Longest input prefix the emitted block decodes to, or zero when nothing fits.
+    /// <para>发出的块所解码出的最长输入前缀；没有任何内容装得下时为零。</para></param>
+    /// <param name="level">High-compression level on the block encoder's scale.
+    /// <para>采用块编解码器尺度的压缩级别。</para></param>
+    /// <returns>Encoded byte count, or zero when the source or destination is empty or no input byte fits.
+    /// <para>编码字节数；源或目标为空、或连一个输入字节都放不下时为零。</para></returns>
+    public static int EncodeHighDestSize(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, int level)
+    {
+        consumed = 0;
+        if (source.IsEmpty || destination.IsEmpty)
+        {
+            return 0;
+        }
+
+        return LZ4Codec.CompressHCDestSize(source, destination, out consumed, level);
     }
 
     /// <summary>
@@ -167,13 +218,12 @@ public static class Lz4BlockCodec
     /// <para>Formats whose stored block may be a prefix of the plaintext they describe — the LZ4DIFF source of an OTA
     /// delta patch — need this instead of <see cref="Decode"/>: a full decode would report an error for a block that is
     /// simply longer than the destination, while the prefix it does produce is exactly the payload those formats store.
-    /// This is a bounded, safe LZ4 block decoder following the <c>LZ4_decompress_safe_partial</c> semantics of the
-    /// reference liblz4 format: it never reads past <paramref name="source"/> nor writes past <paramref name="destination"/>,
-    /// and stops at the first sequence that would fill the destination.</para>
+    /// This is a bounded, safe LZ4 block decoder: it never reads past <paramref name="source"/> nor writes past
+    /// <paramref name="destination"/>, and stops at the first sequence that would fill the destination.</para>
     /// <para>存储块可能只是其明文前缀的格式——OTA 增量补丁的 LZ4DIFF 源——需要本方法而非 <see cref="Decode"/>：
     /// 完整解码会把「块本身长于目标」报成错误，而它实际产出的前缀正是这类格式所存储的载荷。
-    /// 本方法遵循参考 liblz4 的 <c>LZ4_decompress_safe_partial</c> 语义，是有界且安全的 LZ4 块解码器：
-    /// 绝不越过 <paramref name="source"/> 读取，也不越过 <paramref name="destination"/> 写入，并在第一个会填满目标的序列处停止。</para>
+    /// 本方法是有界且安全的 LZ4 块解码器：绝不越过 <paramref name="source"/> 读取，也不越过
+    /// <paramref name="destination"/> 写入，并在第一个会填满目标的序列处停止。</para>
     /// </remarks>
     public static int PartialDecode(ReadOnlySpan<byte> source, Span<byte> destination)
         => PartialDecodeCore(source, destination);

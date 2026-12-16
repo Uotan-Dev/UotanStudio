@@ -72,7 +72,7 @@
 
 ## 依赖方向
 
-本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics` 项目，以及 `LZ4.Managed`、`SharpCompress`、`Lzma.Net`、`ZopfliSharp` 四个第三方包；zlib、zstd 与 gzip/deflate/Brotli 均由运行时内置的托管引擎提供，不占用包引用。`SharpCompress` 现在只剩一个用途：`UotanStudio.Firmware` 的 IMGDIFF2 应用端需要逐字节复现补丁记录的 DEFLATE 输出（实测在记录夹具上 SharpCompress level 6 产出 86 字节，而内置 `DeflateStream` 产出 160 字节，会撑破目标缓冲区），该位点经传递依赖使用本库的包引用。
+本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics` 项目，以及 `SharpCompress`、`Lzma.Net`、`ZopfliSharp` 三个第三方包；LZ4 块、标准帧与 legacy 帧编解码已 vendored 在 `Processor/Lz4`（BSD-2，见同目录 `LICENSE.txt`/`VENDOR.md`）；zlib、zstd 与 gzip/deflate/Brotli 均由运行时内置的托管引擎提供，不占用包引用。`SharpCompress` 现在只剩一个用途：`UotanStudio.Firmware` 的 IMGDIFF2 应用端需要逐字节复现补丁记录的 DEFLATE 输出（实测在记录夹具上 SharpCompress level 6 产出 86 字节，而内置 `DeflateStream` 产出 160 字节，会撑破目标缓冲区），该位点经传递依赖使用本库的包引用。
 
 本库不得引用 `UotanStudio.Firmware`：Firmware 反过来调用本库的压缩能力，反向引用会形成程序集环。该边界由 `UotanStudio.Tests/Architecture/ProjectReferenceDirectionGuardTests.cs` 守护。
 

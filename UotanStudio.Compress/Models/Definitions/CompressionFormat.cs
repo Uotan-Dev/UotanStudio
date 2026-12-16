@@ -24,7 +24,7 @@ public enum CompressionFormat
     /// <summary>LZ4 frame format, detected by the <c>0x04 0x22 0x4D 0x18</c> magic. <para>LZ4 帧格式，依据 <c>0x04 0x22 0x4D 0x18</c> 魔数识别。</para></summary>
     Lz4 = 5,
 
-    /// <summary>Legacy LZ4 block format, detected by the <c>0x02 0x21 0x4C 0x18</c> magic. <para>传统 LZ4 块格式，依据 <c>0x02 0x21 0x4C 0x18</c> 魔数识别。</para></summary>
+    /// <summary>Legacy LZ4 frame format (magic <c>0x02 0x21 0x4C 0x18</c>, 8 MiB blocks, little-endian lengths and an optional zero-length end marker), matching <c>lz4 -l</c>. <para>传统 LZ4 帧格式（魔数 <c>0x02 0x21 0x4C 0x18</c>、8 MiB 块、小端长度与可选零长度结束标记），与 <c>lz4 -l</c> 一致。</para></summary>
     Lz4Legacy = 6,
 
     /// <summary>LZMA stream; decoding buffers the whole result. <para>LZMA 流；解码会完整缓冲结果。</para></summary>
@@ -42,6 +42,6 @@ public enum CompressionFormat
     /// <summary>LZOP container, detected by its magic; decoding buffers the whole result. <para>LZOP 容器，依据魔数识别；解码会完整缓冲结果。</para></summary>
     Lzop = 11,
 
-    /// <summary>Zopfli-produced gzip output; encoding runs the managed Zopfli port, decoding reads it as ordinary gzip. <para>Zopfli 生成的 gzip 输出；编码走托管 Zopfli 移植，解码按普通 gzip 读取。</para></summary>
+    /// <summary>Zopfli-produced gzip output; encoding runs the managed Zopfli encoder, decoding reads it as ordinary gzip. <para>Zopfli 生成的 gzip 输出；编码走托管 Zopfli 编码器，解码按普通 gzip 读取。</para></summary>
     Zopfli = 12
 }

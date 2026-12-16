@@ -1,14 +1,12 @@
 using System.Buffers;
-using LZ4.Managed;
 using UotanStudio.Compress.Models.Abstractions;
 using UotanStudio.Compress.Models.Definitions;
-using UotanStudio.Compress.Shared.Concurrency;
 using UotanStudio.Compress.Shared.IO;
 using UotanStudio.Compress.Shared.Streams;
 namespace UotanStudio.Compress.Processor.Lz4;
 
 /// <summary>
-/// LZ4 codec covering both on-disk layouts: the standard frame produced by the managed LZ4 frame encoder and the legacy block frame made of a magic followed by little-endian 4-byte length prefixed blocks with no frame descriptor, checksum or end marker.
+/// LZ4 codec covering both on-disk layouts: the standard frame produced by the managed LZ4 frame encoder and the legacy 8 MiB block frame made of a magic followed by little-endian 4-byte length prefixed blocks with no frame descriptor or checksum, optionally terminated by a zero-length block.
 /// <para>LZ4 编解码器，覆盖两种落盘布局：由受管 LZ4 帧编码器生成的标准帧，以及传统块帧——魔数后跟小端 4 字节长度前缀的若干块，不含帧描述符、校验和与结束标记。</para>
 /// </summary>
 public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IByteArrayDecompressor, IStreamCompressor, IStreamDecompressor, IIncrementalCompressionSource, IIncrementalDecompressionSource
@@ -21,8 +19,6 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
 
     /// <inheritdoc/>
     public string Name => "lz4";
-
-    private const int BlockChunkSize = 0x10000;
 
 
     /// <summary>Standard LZ4 frame compression.<para>标准 LZ4 帧压缩。</para></summary>
@@ -296,8 +292,8 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
     /// <para>LZ4 传统格式压缩（0x02 0x21 0x4C 0x18 魔数 + 4 字节块长前缀）。</para></summary>
     /// <param name="data">Plaintext compressed in one pass; an empty array yields the magic alone.
     /// <para>一次性压缩的明文字节；空数组只产生魔数。</para></param>
-    /// <param name="options"><see cref="CompressionOptions.Level"/> is clamped into the LZ4 0-12 range, 0 (fast) when unset; <see cref="CompressionOptions.MaxDegreeOfParallelism"/> bounds how many 64 KiB blocks the pipeline encodes concurrently and leaves the bytes unchanged.
-    /// <para><see cref="CompressionOptions.Level"/> 夹取到 LZ4 的 0-12 范围，未设置时为 0（快速）；<see cref="CompressionOptions.MaxDegreeOfParallelism"/> 限制流水线并发压缩的 64 KiB 块数量，输出字节保持不变。</para></param>
+    /// <param name="options"><see cref="CompressionOptions.Level"/> is clamped into the LZ4 0-12 range, 0 (fast) when unset; <see cref="CompressionOptions.MaxDegreeOfParallelism"/> bounds how many 8 MiB blocks the pipeline encodes concurrently and leaves the bytes unchanged.
+    /// <para><see cref="CompressionOptions.Level"/> 夹取到 LZ4 的 0-12 范围，未设置时为 0（快速）；<see cref="CompressionOptions.MaxDegreeOfParallelism"/> 限制流水线并发压缩的 8 MiB 块数量，输出字节保持不变。</para></param>
     /// <returns>The legacy block frame, whose blocks carry no checksum and no end marker.
     /// <para>传统块帧；其块不带校验和，也没有结束标记。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.
@@ -313,9 +309,7 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
 
         try
         {
-            using var output = new MemoryStream();
-            CompressLegacy(new MemoryStream(data, writable: false), output, options);
-            return output.ToArray();
+            return LZ4LegacyFrame.Compress(data, ToLevel(options?.Level), options?.MaxDegreeOfParallelism ?? 1);
         }
         catch (CompressionException)
         {
@@ -327,10 +321,10 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
         }
     }
 
-    /// <summary>Streaming LZ4 legacy compression: reads 64 KiB chunks, compresses and writes them in a bounded-memory pipeline directly to the output stream.
-    /// <para>流式 LZ4 传统格式压缩：按 64 KiB 块边读边压（有界内存），直接写入输出流。</para></summary>
-    /// <param name="input">Readable source drained in 64 KiB blocks until end of stream; ownership stays with the caller.
-    /// <para>按 64 KiB 块读取直至流末尾的可读源流；所有权归调用方。</para></param>
+    /// <summary>Streaming LZ4 legacy compression: reads 8 MiB chunks, compresses and writes them in a bounded-memory pipeline directly to the output stream.
+    /// <para>流式 LZ4 传统格式压缩：按 8 MiB 块边读边压（有界内存），直接写入输出流。</para></summary>
+    /// <param name="input">Readable source drained in 8 MiB blocks until end of stream; ownership stays with the caller.
+    /// <para>按 8 MiB 块读取直至流末尾的可读源流；所有权归调用方。</para></param>
     /// <param name="output">Writable destination receiving the magic and then, per block, a little-endian 4-byte compressed length and the encoded bytes; it is never closed here.
     /// <para>写入目标：先写魔数，随后每块写入小端 4 字节压缩长度和编码字节；本调用不会关闭该流。</para></param>
     /// <param name="options"><see cref="CompressionOptions.Level"/> is clamped into the LZ4 0-12 range, 0 (fast) when unset; <see cref="CompressionOptions.MaxDegreeOfParallelism"/> above 1 lets that many blocks be read and encoded concurrently, and blocks are still written in input order, byte-identical to the sequential run.
@@ -353,7 +347,7 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
 
         try
         {
-            CompressBlockFrame(input, output, [0x02, 0x21, 0x4C, 0x18], ToLevel(options?.Level), options?.MaxDegreeOfParallelism);
+            LZ4LegacyFrame.Compress(input, output, ToLevel(options?.Level), options?.MaxDegreeOfParallelism ?? 1);
         }
         catch (CompressionException)
         {
@@ -383,9 +377,7 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
 
         try
         {
-            using var output = new MemoryStream();
-            DecompressLegacy(new MemoryStream(data, writable: false), output);
-            return output.ToArray();
+            return LZ4LegacyFrame.Decompress(data);
         }
         catch (CompressionException)
         {
@@ -409,107 +401,9 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
     /// <para>魔数缺失或被截断、块头或块体不完整、块长度非法或超过 8 MiB 的单块安全上限，或块解码失败。</para></exception>
     public void DecompressLegacy(Stream input, Stream output)
     {
-        if (input == null)
-        {
-            throw new ArgumentNullException(nameof(input));
-        }
-
-        if (output == null)
-        {
-            throw new ArgumentNullException(nameof(output));
-        }
-
         try
         {
-
-            var magic = new byte[4];
-            var magicRead = ReadUpTo(input, magic);
-            if (magicRead < 4)
-            {
-                throw new CompressionException(CompressErrorCodes.MagicInvalid, "Legacy LZ4 block data is invalid: the magic is truncated.");
-            }
-
-            if (magic[0] != 0x02 || magic[1] != 0x21 || magic[2] != 0x4C || magic[3] != 0x18)
-            {
-                throw new CompressionException(CompressErrorCodes.MagicInvalid, "Legacy LZ4 block data is invalid: the magic is missing.");
-            }
-
-            var lengthBuf = new byte[4];
-            byte[]? pooled = null;
-            byte[]? block = null;
-            try
-            {
-                while (true)
-                {
-                    var lenRead = ReadUpTo(input, lengthBuf);
-                    if (lenRead == 0)
-                    {
-                        break;
-                    }
-                    if (lenRead < 4)
-                    {
-                        throw new CompressionException(CompressErrorCodes.Truncated, "Legacy LZ4 block data is invalid: the block length header is truncated.");
-                    }
-
-                    var blockLength = lengthBuf[0] | (lengthBuf[1] << 8) | (lengthBuf[2] << 16) | (lengthBuf[3] << 24);
-                    if (blockLength <= 0)
-                    {
-                        throw new CompressionException(CompressErrorCodes.BlockInvalid, "Legacy LZ4 block data is invalid: the block length is not allowed.");
-                    }
-                    const int maxDecompressed = 8 * 1024 * 1024;
-                    var maximumBlockLength = Lz4BlockCodec.MaximumOutputSize(maxDecompressed);
-                    if (blockLength > maximumBlockLength)
-                    {
-                        throw new CompressionException(CompressErrorCodes.LimitExceeded, $"Legacy LZ4 block data is invalid: the block length exceeds the {maximumBlockLength} byte safety ceiling.");
-                    }
-
-
-                    if (block == null || block.Length < blockLength)
-                    {
-                        if (block != null)
-                        {
-                            ArrayPool<byte>.Shared.Return(block);
-                        }
-
-                        block = ArrayPool<byte>.Shared.Rent(blockLength);
-                    }
-                    var blockRead = ReadExactly(input, block, blockLength);
-                    if (blockRead < blockLength)
-                    {
-                        throw new CompressionException(CompressErrorCodes.Truncated, "Legacy LZ4 block data is invalid: the block data is truncated.");
-                    }
-
-
-                    if (pooled == null || pooled.Length < maxDecompressed)
-                    {
-                        if (pooled != null)
-                        {
-                            ArrayPool<byte>.Shared.Return(pooled);
-                        }
-
-                        pooled = ArrayPool<byte>.Shared.Rent(maxDecompressed);
-                    }
-                    var decoded = Lz4BlockCodec.Decode(block.AsSpan(0, blockLength), pooled.AsSpan(0, maxDecompressed));
-                    if (decoded <= 0)
-                    {
-                        throw new CompressionException(CompressErrorCodes.BlockInvalid, "Legacy LZ4 block data is invalid: the block could not be decoded.");
-                    }
-
-                    output.Write(pooled, 0, decoded);
-                }
-            }
-            finally
-            {
-                if (pooled != null)
-                {
-                    ArrayPool<byte>.Shared.Return(pooled);
-                }
-
-                if (block != null)
-                {
-                    ArrayPool<byte>.Shared.Return(block);
-                }
-            }
+            LZ4LegacyFrame.Decompress(input, output);
         }
         catch (CompressionException)
         {
@@ -632,123 +526,4 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
 
     private static int ToLevel(int? level) => level is null ? 0 : Math.Clamp(level.Value, 0, 12);
 
-    /// <summary>
-    /// Shared LZ4 block-frame streaming compression: writes the magic then reads and compresses 64 KiB chunks in a bounded-memory pipeline.
-    /// <para>共享的 LZ4 块帧流式压缩：写魔数后按 64 KiB 块边读边压（有界内存）， 每块独立压缩（无跨块依赖），支持有界窗口并行；按块序拼接，输出与串行逐字节一致。</para>
-    /// </summary>
-    private static void CompressBlockFrame(Stream input, Stream output, byte[] magic, int level, int? maxDegreeOfParallelism)
-    {
-        output.Write(magic, 0, magic.Length);
-
-        var dop = Parallelism.Resolve(maxDegreeOfParallelism, int.MaxValue);
-        var maxEncoded = Lz4BlockCodec.MaximumOutputSize(BlockChunkSize);
-        var sources = new byte[dop][];
-        var destinations = new byte[dop][];
-        for (var slot = 0; slot < dop; slot++)
-        {
-            sources[slot] = ArrayPool<byte>.Shared.Rent(BlockChunkSize);
-            destinations[slot] = ArrayPool<byte>.Shared.Rent(maxEncoded);
-        }
-
-        var lengths = new int[dop];
-        var sizes = new int[dop];
-        try
-        {
-            while (true)
-            {
-                var staged = 0;
-                while (staged < dop)
-                {
-                    var read = ReadUpTo(input, sources[staged].AsSpan(0, BlockChunkSize));
-                    if (read == 0)
-                    {
-                        break;
-                    }
-
-                    lengths[staged] = read;
-                    staged++;
-                }
-
-                if (staged == 0)
-                {
-                    break;
-                }
-
-                if (staged > 1 && dop > 1)
-                {
-                    Parallel.For(0, staged, new ParallelOptions { MaxDegreeOfParallelism = dop }, i =>
-                    {
-                        sizes[i] = Lz4BlockCodec.Encode(
-                            sources[i].AsSpan(0, lengths[i]), destinations[i].AsSpan(0, maxEncoded), level);
-                    });
-                }
-                else
-                {
-                    for (var i = 0; i < staged; i++)
-                    {
-                        sizes[i] = Lz4BlockCodec.Encode(
-                            sources[i].AsSpan(0, lengths[i]), destinations[i].AsSpan(0, maxEncoded), level);
-                    }
-                }
-
-                for (var i = 0; i < staged; i++)
-                {
-                    var size = sizes[i];
-                    output.WriteByte((byte)(size & 0xFF));
-                    output.WriteByte((byte)((size >> 8) & 0xFF));
-                    output.WriteByte((byte)((size >> 16) & 0xFF));
-                    output.WriteByte((byte)((size >> 24) & 0xFF));
-                    output.Write(destinations[i], 0, size);
-                }
-            }
-        }
-        finally
-        {
-            for (var slot = 0; slot < dop; slot++)
-            {
-                ArrayPool<byte>.Shared.Return(sources[slot]);
-                ArrayPool<byte>.Shared.Return(destinations[slot]);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Reads up to buffer.Length bytes; returns the actual count read (may be short at EOF).
-    /// <para>尽力读满 buffer（遇到 EOF 时返回实际读取字节数）。</para>
-    /// </summary>
-    private static int ReadUpTo(Stream input, Span<byte> buffer)
-    {
-        var read = 0;
-        while (read < buffer.Length)
-        {
-            var n = input.Read(buffer[read..]);
-            if (n <= 0)
-            {
-                break;
-            }
-
-            read += n;
-        }
-        return read;
-    }
-
-    /// <summary>
-    /// Reads exactly up to count bytes; returns the actual count read (may be short at EOF).
-    /// <para>精确读取至多 count 字节（遇到 EOF 时返回实际读取字节数）。</para>
-    /// </summary>
-    private static int ReadExactly(Stream input, byte[] buffer, int count)
-    {
-        var read = 0;
-        while (read < count)
-        {
-            var n = input.Read(buffer, read, count - read);
-            if (n <= 0)
-            {
-                break;
-            }
-
-            read += n;
-        }
-        return read;
-    }
 }

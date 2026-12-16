@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="LZ4.Managed" />
     <PackageReference Include="Lzma.Net" />
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="ZopfliSharp" />

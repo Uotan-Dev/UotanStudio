@@ -43,7 +43,6 @@
     <PackageVersion Include="ZLinq" Version="1.6.1" />
     <PackageVersion Include="BsDiff" Version="1.1.0" />
     <PackageVersion Include="Google.Protobuf" Version="3.37.0" />
-    <PackageVersion Include="LZ4.Managed" Version="1.11.2.1" />
     <PackageVersion Include="ZopfliSharp" Version="0.1.0" />
     <PackageVersion Include="Lzma.Net" Version="5.8.5.2" />
     <PackageVersion Include="RecursiveAI.OneArchive" Version="1.2.0" />

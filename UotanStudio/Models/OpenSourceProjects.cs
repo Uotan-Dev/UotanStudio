@@ -239,7 +239,7 @@ public static class OpenSourceProjects
             DescriptionKey = "About_Project_Lz4Managed",
             RepositoryUrl = "https://github.com/azhmur/lz4managed",
             LicenseName = "BSD-2-Clause AND BSD-3-Clause",
-            LicenseUrl = "https://www.nuget.org/packages/LZ4.Managed/1.11.2.1/license",
+            LicenseUrl = "https://github.com/azhmur/lz4managed/blob/master/LICENSE.txt",
             AuthorName = "Anatoly Zhmur",
             AuthorGitHubUrl = "https://github.com/azhmur",
             AuthorAvatarUrl = "https://github.com/azhmur.png"

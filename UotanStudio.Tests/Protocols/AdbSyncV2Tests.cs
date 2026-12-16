@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
-using LZ4.Managed;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Transports.Abstractions;
+using UotanStudio.Compress.Processor.Lz4;
 using Xunit;
 
 namespace UotanStudio.Tests.Protocols;
