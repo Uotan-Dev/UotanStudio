@@ -18,24 +18,23 @@ namespace UotanStudio.Compress.Processor.Lzma;
 /// Emitting the plain form therefore means flipping that one byte back.
 /// A configured encoder is retained across calls and replaced only when <see cref="Configure"/> runs, which is the
 /// pooled-encoder contract the callers rely on.
-/// The MicroLZMA options expose a preset instead of the reference algorithm selector and fast-byte count. The two axes
-/// the previous engine took separately are therefore folded into the preset, which is a known source of byte differences
-/// from frames written by that engine; the two encoders still read each other's frames.
+/// The MicroLZMA options express the match strategy as a preset. The algorithm selector and the fast-byte count are
+/// folded into that preset, so output can differ byte-for-byte from frames written with other MicroLZMA settings.
 /// <para>Lzma.Net 把裸 LZMA1 coder 保持为 internal，因此本类型驱动公开的 MicroLZMA 帧形态并改写其首字节：MicroLZMA 帧就是
 /// 普通 LZMA1 区间编码流，只是首字节 0x00 被属性字节的按位取反替代，这恰好是本库需要的两种封装之间唯一的差别。
 /// 因此要产出普通形态，只需把那一个字节翻回去。
 /// 已配置的编码器会跨调用保留，只有 <see cref="Configure"/> 运行时才替换，这正是调用方依赖的池化契约。
-/// MicroLZMA 选项以 preset 表达匹配策略，而不是参考实现的算法选择器与 fast-bytes 数量。前一代引擎分开接收的这两个轴
-/// 因此被折叠进 preset，这是与该引擎写出的帧存在字节差异的已知来源；两种编码器仍可互读对方的帧。</para>
+/// MicroLZMA 选项以 preset 表达匹配策略；算法选择器与 fast-bytes 数量被折叠进该 preset，
+/// 因此输出可能与其它 MicroLZMA 设置写出的帧存在字节差异。</para>
 /// </remarks>
 public sealed class LzmaEncoder
 {
-    /// <summary>Dictionary bytes the reference encoder keeps when the caller names no dictionary axis.
-    /// <para>调用方未指定字典轴时参考编码器保留的字典字节数。</para></summary>
+    /// <summary>Dictionary bytes the encoder uses when the caller names no dictionary axis.
+    /// <para>调用方未指定字典轴时编码器使用的字典字节数。</para></summary>
     private const int DefaultDictionarySize = 1 << 22;
 
-    /// <summary>Fast-byte count the reference encoder keeps when the caller names no fast-byte axis.
-    /// <para>调用方未指定 fast-byte 轴时参考编码器保留的 fast-bytes 数量。</para></summary>
+    /// <summary>Fast-byte count the encoder uses when the caller names no fast-byte axis.
+    /// <para>调用方未指定 fast-byte 轴时编码器使用的 fast-bytes 数量。</para></summary>
     private const int DefaultFastBytes = 32;
 
     private const int DefaultPosStateBits = 2;
@@ -84,8 +83,8 @@ public sealed class LzmaEncoder
 
     private int _requestedDictionarySize = DefaultDictionarySize;
 
-    /// <summary>Creates an encoder with the reference encoder defaults, which a pooled encoder cache needs before it can hand the instance to <see cref="Configure"/>.</summary>
-    /// <para>以参考编码器的默认值创建编码器，池化编码器缓存需要它先实例化，再交给 <see cref="Configure"/> 配置。</para>
+    /// <summary>Creates an encoder with the default settings, which a pooled encoder cache needs before it can hand the instance to <see cref="Configure"/>.</summary>
+    /// <para>以默认设置创建编码器，池化编码器缓存需要先实例化，再交给 <see cref="Configure"/> 配置。</para>
     public LzmaEncoder()
     {
         Configure();
@@ -129,6 +128,10 @@ public sealed class LzmaEncoder
     /// <param name="numFastBytes">Bytes the match finder tries to extend, folded into the preset.
     /// <para>匹配查找器尝试延伸的字节数，折叠进 preset。</para></param>
     /// <param name="endMarker">Whether the stream ends with an end marker. <para>流是否以结束标记收尾。</para></param>
+    /// <param name="preset">Compression preset 0-9; when supplied it takes precedence over <paramref name="algorithm"/> and <paramref name="numFastBytes"/>.
+    /// <para>0-9 的压缩预设；提供时优先于 <paramref name="algorithm"/> 与 <paramref name="numFastBytes"/>。</para></param>
+    /// <param name="extreme">Whether the preset runs in extreme mode, the managed engine's equivalent of liblzma's <c>LZMA_PRESET_EXTREME</c>.
+    /// <para>预设是否以 extreme 模式运行，即托管引擎对 liblzma <c>LZMA_PRESET_EXTREME</c> 的等价物。</para></param>
     public void Configure(
         int? dictionarySize = null,
         int? posStateBits = null,
@@ -136,7 +139,9 @@ public sealed class LzmaEncoder
         int? litPosBits = null,
         int? algorithm = null,
         int? numFastBytes = null,
-        bool? endMarker = null)
+        bool? endMarker = null,
+        int? preset = null,
+        bool? extreme = null)
     {
         var options = new LzmaNet.MicroLzmaOptions
         {
@@ -144,7 +149,8 @@ public sealed class LzmaEncoder
             Pb = Math.Clamp(posStateBits ?? DefaultPosStateBits, 0, MaximumPositionStateBits),
             Lc = Math.Clamp(litContextBits ?? DefaultLiteralContextBits, 0, MaximumLiteralContextBits),
             Lp = Math.Clamp(litPosBits ?? DefaultLiteralPositionBits, 0, MaximumLiteralPositionBits),
-            Preset = ResolvePreset(algorithm, numFastBytes),
+            Preset = Math.Clamp(preset ?? ResolvePreset(algorithm, numFastBytes), 0, PresetScaleMaximum),
+            Extreme = extreme ?? false,
         };
 
         _options = options;
@@ -233,13 +239,13 @@ public sealed class LzmaEncoder
     }
 
     /// <summary>
-    /// Maps the legacy algorithm selector and fast-byte count onto the preset the managed encoder exposes.
-    /// <para>把前一代的算法选择器与 fast-bytes 数量映射到托管编码器暴露的 preset 上。</para>
+    /// Maps the algorithm selector and fast-byte count onto the preset the managed encoder exposes.
+    /// <para>把算法选择器与 fast-bytes 数量映射到托管编码器暴露的 preset 上。</para>
     /// </summary>
-    /// <param name="algorithm">Reference algorithm selector: 1 for the fast parser, anything else for the optimal one.
-    /// <para>参考实现的算法选择器：1 表示快速解析器，其余表示最优解析器。</para></param>
-    /// <param name="numFastBytes">Fast-byte count, or <see langword="null"/> for the reference default.
-    /// <para>fast-bytes 数量；为 <see langword="null"/> 时取参考默认值。</para></param>
+    /// <param name="algorithm">Algorithm selector: 1 for the fast parser, anything else for the optimal one.
+    /// <para>算法选择器：1 表示快速解析器，其余表示最优解析器。</para></param>
+    /// <param name="numFastBytes">Fast-byte count, or <see langword="null"/> for the default of 32.
+    /// <para>fast-bytes 数量；为 <see langword="null"/> 时取默认值 32。</para></param>
     /// <returns>A preset in the 0-9 range. <para>0-9 区间的 preset。</para></returns>
     private static int ResolvePreset(int? algorithm, int? numFastBytes)
     {
