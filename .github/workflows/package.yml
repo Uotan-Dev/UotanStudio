@@ -126,8 +126,8 @@ jobs:
           emit_matrix windows windows "$(IFS=,; printf '%s' "${win[*]:-}")"
 
           mac=()
-          has osx-arm64 && mac+=('{"rid":"osx-arm64","runner":"macos-15"}')
-          has osx-x64 && mac+=('{"rid":"osx-x64","runner":"macos-15-intel"}')
+          has osx-arm64 && mac+=('{"rid":"osx-arm64","arch":"arm64","runner":"macos-15"}')
+          has osx-x64 && mac+=('{"rid":"osx-x64","arch":"x86_64","runner":"macos-15-intel"}')
           emit_matrix macos macos "$(IFS=,; printf '%s' "${mac[*]:-}")"
 
           lin=()
@@ -312,15 +312,13 @@ jobs:
           ver='${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].ver }}'
           echo "VER=$ver" >> "$GITHUB_ENV"
           if [ '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].mode }}' = release ]; then
+            src="uotanstudio-$ver-${{ matrix.rid }}.tar.gz"
             gh release download '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].tag }}' \
-              --repo "$GITHUB_REPOSITORY" \
-              --pattern "uotanstudio-$ver-${{ matrix.rid }}.tar.gz" \
-              --pattern "uotanstudio-$ver-linux-glibc-*.tar.gz" --clobber
-            src=$(find . -maxdepth 1 -name 'uotanstudio-*.tar.gz' | head -1)
+              --repo "$GITHUB_REPOSITORY" --pattern "$src" --clobber
           else
             gh run download '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].run_id }}' \
               --repo "$GITHUB_REPOSITORY" --name '${{ fromJSON(needs.prepare.outputs.packages)[matrix.rid].artifact }}' -D artifact
-            src=$(find artifact -name 'uotanstudio-*.tar.gz' | head -1)
+            src="artifact/uotanstudio-${{ matrix.rid }}.tar.gz"
           fi
           mkdir -p publish
           tar -xzf "$src" -C publish
@@ -330,13 +328,29 @@ jobs:
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/UotanStudio.app"
-          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-          cp -R publish/. "$app/Contents/MacOS/"
-          chmod +x "$app/Contents/MacOS/$EXE_NAME"
+          bin="$app/Contents/MacOS"
+          resources="$app/Contents/Resources"
+          mkdir -p "$bin" "$resources"
+          cp -RX publish/. "$bin/"
+          [[ -f "$bin/$EXE_NAME" && ! -L "$bin/$EXE_NAME" ]]
+          chmod +x "$bin/$EXE_NAME"
+          lipo "$bin/$EXE_NAME" -verify_arch "${{ matrix.arch }}"
+
+          # MacOS 是嵌套代码目录。把图标、许可证等作为资源封存，避免依赖扩展属性存储签名。
+          # 相对链接保留通过 AppContext.BaseDirectory 读取资源的路径。
+          shopt -s dotglob
+          for item in "$bin"/*; do
+            if [[ -L "$item" || $(file -b "$item") == Mach-O* ]]; then
+              continue
+            fi
+            mv "$item" "$resources/"
+            ln -s "../Resources/${item##*/}" "$item"
+          done
+          shopt -u dotglob
 
           # 应用图标：Assets.car 供 macOS 11+ 经 CFBundleIconName 取图，icns 作为旧系统兜底。
-          install -m 644 build/macos/Assets.car "$app/Contents/Resources/Assets.car"
-          install -m 644 build/macos/UOTAN_STUDIO.icns "$app/Contents/Resources/UOTAN_STUDIO.icns"
+          install -m 644 build/macos/Assets.car "$resources/Assets.car"
+          install -m 644 build/macos/UOTAN_STUDIO.icns "$resources/UOTAN_STUDIO.icns"
 
           cat > "$app/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -382,13 +396,24 @@ jobs:
           PLIST
           sed -i '' "s/VER_PLACEHOLDER/$VER/g" "$app/Contents/Info.plist"
 
-          codesign --force --deep -s - "$app"
+          plutil -lint "$app/Contents/Info.plist"
+
+          # 先签原生库和辅助程序，主程序随整个 .app 最后签名。--deep 仅用于验签。
+          find "$app/Contents" -type f ! -path "$bin/$EXE_NAME" -print0 |
+            while IFS= read -r -d '' item; do
+              if [[ $(file -b "$item") == Mach-O* ]]; then
+                codesign --force --sign - --timestamp=none "$item"
+                codesign --verify --strict --all-architectures "$item"
+              fi
+            done
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
 
           # DMG 布局：背景图 + 固定图标位置 + /Applications 快捷方式（拖拽安装）。
           stage="$RUNNER_TEMP/dmgstage"
           rm -rf "$stage"
           mkdir -p "$stage"
-          cp -R "$app" "$stage/"
+          cp -RX "$app" "$stage/"
           ln -s /Applications "$stage/Applications"
 
           dmg="$RUNNER_TEMP/uotanstudio-$VER-${{ matrix.rid }}.dmg"
@@ -419,6 +444,12 @@ jobs:
               "$dmg" "$stage"
           fi
           test -s "$dmg"
+
+          # 两条 create-dmg 路径都必须通过最终镜像内的整包验签。
+          mount_dir=$(mktemp -d "$RUNNER_TEMP/verify-dmg.XXXXXX")
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          codesign --verify --deep --strict --all-architectures --verbose=2 "$mount_dir/UotanStudio.app"
 
       - name: Upload DMG
         uses: actions/upload-artifact@v7
