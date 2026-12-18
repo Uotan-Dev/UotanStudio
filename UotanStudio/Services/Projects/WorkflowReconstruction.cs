@@ -14,13 +14,13 @@ internal static class WorkflowReconstruction
 
     /// <summary>
     /// Publishes the current node catalog into the type registry the first time a workflow is reconstructed.
-    /// Registration is otherwise an ambient side effect of whichever component happened to run first, so a retired
-    /// type key migrated through its alias needed the successor to be registered already - a cold process turned
-    /// that migration into an unavailable-node placeholder. Registering a node publishes it immediately and
-    /// unregistering removes it, so republishing the catalog resurrects nothing a caller withdrew.
-    /// <para>首次重建工作流时把当前节点目录发布进类型注册表。否则注册就是“谁先运行谁顺手注册”的环境副作用：经别名迁移的
-    /// 退役类型键要求继任节点已经注册，冷启动进程会把这次迁移变成不可用节点占位符。注册节点会立即发布、注销会立即移除，
-    /// 因此重新发布目录不会复活调用方已撤回的节点。</para>
+    /// Registration is otherwise an ambient side effect of whichever component happened to run first, while
+    /// alias resolution needs the successor node registered already; a cold process would otherwise render
+    /// an alias as an unavailable-node placeholder. Registering a node publishes it immediately and
+    /// unregistering removes it, so republishing the catalog does not restore a node a caller withdrew.
+    /// <para>首次重建工作流时把当前节点目录发布进类型注册表。否则注册就是先运行组件的环境副作用，而别名解析
+    /// 要求继任节点已经注册，冷启动进程会把别名解析成不可用节点占位符。注册节点会立即发布、注销会立即移除，
+    /// 因此重新发布目录不会恢复调用方已撤回的节点。</para>
     /// </summary>
     private static void EnsureCatalogPublished()
     {
@@ -47,12 +47,7 @@ internal static class WorkflowReconstruction
     /// <returns><see langword="true"/> when a node was created.<para>成功创建节点时为 <see langword="true"/>。</para></returns>
     internal static bool TryCreateNode(NodeDto dto, out FlowNodeViewModel node, bool restoreInstanceId = false)
     {
-        if (!TryCreateCore(dto, out node, restoreInstanceId))
-        {
-            return false;
-        }
-        node.ExecutionStage = dto.ExecutionStage;
-        return true;
+        return TryCreateCore(dto, out node, restoreInstanceId);
     }
 
     private static bool TryCreateCore(NodeDto dto, out FlowNodeViewModel node, bool restoreInstanceId)

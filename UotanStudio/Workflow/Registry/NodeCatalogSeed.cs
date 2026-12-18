@@ -37,6 +37,8 @@ internal static class NodeCatalogSeed
         D("Validation.Signature.Verify", "Node_Validation_Signature_Verify", "Validation", FirmwareNodeViewModel.CreateVerifyNode),
         D("Validation.VBMeta.Sign", "Node_Validation_VBMeta_Sign", "Validation", VBMetaSignNodeViewModel.CreateSignNode),
         D("Boot.CommandLine.Edit", "Node_Boot_CommandLine_Edit", "Composite", FirmwareNodeViewModel.CreateCmdlineEditNode),
+        D(StartNodeViewModel.StartTypeKey, "Node_Flow_Start", "Flow", StartNodeViewModel.CreateStartNode),
+        D(EndNodeViewModel.EndTypeKey, "Node_Flow_End", "Flow", EndNodeViewModel.CreateEndNode),
         .. DeviceProtocolNodeSpecs.CreateDescriptors().Select(PrepareDescriptor),
         .. MtkHdcNodeSpecs.CreateDescriptors().Select(PrepareDescriptor),
         D("File.Binary.Read", "Node_File_Binary_Read", "Data", DataNodeViewModel.CreateFileReadNode),

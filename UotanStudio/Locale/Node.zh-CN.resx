@@ -2163,6 +2163,33 @@
   <data name="Node_Desc_Resource_Asset" xml:space="preserve">
     <value>按标识解析、读取或解码一个包内资源。</value>
   </data>
+  <data name="Node_Flow_Start" xml:space="preserve">
+    <value>开始</value>
+  </data>
+  <data name="Node_Flow_End" xml:space="preserve">
+    <value>结束</value>
+  </data>
+  <data name="Node_PortType_Value" xml:space="preserve">
+    <value>数据</value>
+  </data>
+  <data name="Node_Graph_StartRequired" xml:space="preserve">
+    <value>工作流必须且只能包含一个开始节点。</value>
+  </data>
+  <data name="Node_Graph_EndRequired" xml:space="preserve">
+    <value>工作流至少需要包含一个结束节点。</value>
+  </data>
+  <data name="Node_Graph_StartIncoming" xml:space="preserve">
+    <value>开始节点不能有输入连线。</value>
+  </data>
+  <data name="Node_Graph_EndOutgoing" xml:space="preserve">
+    <value>结束节点不能有输出连线。</value>
+  </data>
+  <data name="Node_Graph_Unreachable" xml:space="preserve">
+    <value>该节点无法从开始节点到达。</value>
+  </data>
+  <data name="Node_Graph_NoEndPath" xml:space="preserve">
+    <value>该节点无法到达任何结束节点。</value>
+  </data>
 <data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
     <value>将所选镜像刷入设备分区。</value>
   </data>

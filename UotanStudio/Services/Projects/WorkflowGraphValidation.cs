@@ -38,7 +38,7 @@ internal static class WorkflowGraphValidation
 
     internal static IReadOnlyList<WorkflowGraphIssue> Validate(IReadOnlyList<FlowNodeViewModel> nodes,
         IReadOnlyList<NodeConnectionViewModel> connections, bool forExecution = false,
-        bool deferConditionalRequirements = false)
+        bool deferConditionalRequirements = false, bool requireEntryExit = false)
     {
         List<WorkflowGraphIssue> issues = [];
         var identities = new HashSet<string>(StringComparer.Ordinal);
@@ -139,6 +139,7 @@ internal static class WorkflowGraphValidation
                 issues.Add(new(node, Text("Node_Graph_Cycle")));
             }
         }
+        ValidateEntryExit(nodes, connections, accepted, owners, requireEntryExit, issues);
         if (forExecution)
         {
             var deferred = deferConditionalRequirements
@@ -162,6 +163,42 @@ internal static class WorkflowGraphValidation
             }
         }
         return issues;
+    }
+
+    private static void ValidateEntryExit(IReadOnlyList<FlowNodeViewModel> nodes,
+        IReadOnlyList<NodeConnectionViewModel> connections, IReadOnlyList<NodeConnectionViewModel> accepted,
+        IReadOnlyDictionary<NodeConnectorViewModel, FlowNodeViewModel> owners, bool requireEntryExit,
+        List<WorkflowGraphIssue> issues)
+    {
+        List<FlowNodeViewModel> starts = [.. nodes.Where(node => node is StartNodeViewModel)];
+        List<FlowNodeViewModel> ends = [.. nodes.Where(node => node is EndNodeViewModel)];
+        if (!requireEntryExit && starts.Count == 0 && ends.Count == 0)
+        {
+            return;
+        }
+        if (starts.Count != 1)
+        {
+            issues.Add(new(starts.Skip(1).FirstOrDefault(), Text("Node_Graph_StartRequired")));
+        }
+        if (ends.Count == 0)
+        {
+            issues.Add(new(null, Text("Node_Graph_EndRequired")));
+        }
+        foreach (var edge in connections)
+        {
+            if (edge.Target is { } target && owners.TryGetValue(target, out var targetNode) && targetNode is StartNodeViewModel)
+            {
+                issues.Add(new(targetNode, Text("Node_Graph_StartIncoming")));
+            }
+            if (edge.Source is { } source && owners.TryGetValue(source, out var sourceNode) && sourceNode is EndNodeViewModel)
+            {
+                issues.Add(new(sourceNode, Text("Node_Graph_EndOutgoing")));
+            }
+        }
+        if (starts.Count != 1)
+        {
+            return;
+        }
     }
 
     private static HashSet<FlowNodeViewModel> ConditionalFlowDescendants(

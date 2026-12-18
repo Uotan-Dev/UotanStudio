@@ -362,10 +362,11 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
         }
     }
 
-    /// <summary>Gets the localized port data type used by the node editor.
-    /// <para>获取节点编辑器使用的本地化端口数据类型。</para>
+    /// <summary>Gets the localized endpoint class shown by the node editor badge: flow ports show the flow label and every other port type shows the single data label.
+    /// <para>获取节点编辑器徽标显示的本地化端点类别：流程端口显示流程标签，其余端口类型统一显示数据标签。</para>
     /// </summary>
-    public string LocalizedPortTypeDisplay => LanguageService.Instance.GetString("Node_PortType_" + PortType);
+    public string LocalizedPortTypeDisplay => LanguageService.Instance.GetString(
+        PortType == NodePortType.Flow ? "Node_PortType_Flow" : "Node_PortType_Value");
 
     internal void RefreshLocalization()
     {

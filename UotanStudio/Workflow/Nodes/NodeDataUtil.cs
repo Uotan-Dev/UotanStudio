@@ -28,21 +28,15 @@ internal static class NodeDataUtil
     /// </summary>
     internal const long MaxStagedBytes = 16L * 1024 * 1024 * 1024;
 
-    /// <summary>Determines whether two port types can be connected: either side being <see cref="NodePortType.Any"/> permits the connection; <see cref="NodePortType.Device"/> only connects to <see cref="NodePortType.Device"/> or <see cref="NodePortType.Any"/>; otherwise the types must match.
-    /// <para>判断两个端口类型是否可以连接：任意一方为 <see cref="NodePortType.Any"/> 则允许连接； <see cref="NodePortType.Device"/> 仅能与 <see cref="NodePortType.Device"/> 或 <see cref="NodePortType.Any"/> 连接；其余要求类型相同。</para></summary>
+    /// <summary>Determines whether two port types can be connected: <see cref="NodePortType.Flow"/> connects only to <see cref="NodePortType.Flow"/>, while every other port type connects to every non-flow port type, including <see cref="NodePortType.Any"/>.
+    /// <para>判断两个端口类型是否可以连接：<see cref="NodePortType.Flow"/> 只能与 <see cref="NodePortType.Flow"/> 连接；其余端口类型之间均可互相连接，包括 <see cref="NodePortType.Any"/>。</para></summary>
     /// <param name="source">The source (output) port type.<para>源端口（输出）类型。</para></param>
     /// <param name="target">The target (input) port type.<para>目标端口（输入）类型。</para></param>
     /// <returns>Whether the connection is allowed.<para>是否可以连接。</para></returns>
     public static bool CanConnect(NodePortType source, NodePortType target)
-    {
-        if (source == NodePortType.Any || target == NodePortType.Any) return true;
-        if (source == NodePortType.Device) return target == NodePortType.Device;
-        if (target == NodePortType.Device) return source == NodePortType.Device;
-        if (IsByteCarrier(source) && IsByteCarrier(target)) return true;
-        return source == target;
-    }
-
-    private static bool IsByteCarrier(NodePortType type) => type is NodePortType.Data or NodePortType.Artifact;
+        => source == NodePortType.Flow || target == NodePortType.Flow
+            ? source == NodePortType.Flow && target == NodePortType.Flow
+            : true;
 
     /// <summary>Converts a port value to a <see cref="DetectedDevice"/>: <see cref="DetectedDevice"/> values are returned as-is; <see cref="DeviceInfo"/> values yield their <see cref="DeviceInfo.Device"/>; anything else yields <c>null</c>.
     /// <para>把端口值转换为 <see cref="DetectedDevice"/>：值为 <see cref="DetectedDevice"/> 时原样返回； 值为 <see cref="DeviceInfo"/> 时返回其 <see cref="DeviceInfo.Device"/>；其余返回 <c>null</c>。</para></summary>

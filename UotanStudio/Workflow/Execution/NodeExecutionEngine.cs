@@ -24,8 +24,6 @@ public sealed class NodeExecutionEngine
     private readonly IUnifiedLog _log;
     private CancellationTokenSource? _cts;
     private volatile bool _isRunning;
-    private int _segmentIndex;
-    private int _segmentCount = 1;
     private PatchRun? _patches;
     private VisualPluginPackage? _package;
     private IWorkflowInteractionService _interactions = UnsupportedWorkflowInteractionService.Instance;
@@ -75,13 +73,13 @@ public sealed class NodeExecutionEngine
     /// </summary>
     public event EventHandler<ExecutionCompletedEventArgs>? ExecutionCompleted;
 
-    /// <summary>Asynchronously executes the workflow formed by the given nodes and connections, one execution stage at a time.
-    /// <para>异步执行给定节点和连接构成的工作流，并逐个执行阶段推进。</para>
-    /// <para>Nodes of the same <see cref="FlowNodeViewModel.ExecutionStage"/> run together in ascending stage order; patch artifacts are published at each stage boundary, a failed stage stops the run unless <see cref="NodeExecutionOptions.ContinueAfterStageFailure"/> is set, and a connection whose endpoints sit in different stages is rejected before anything executes.</para>
-    /// <para>同一 <see cref="FlowNodeViewModel.ExecutionStage"/> 的节点按阶段升序一起运行；补丁产物在每个阶段边界发布；阶段失败会停止运行，除非设置了 <see cref="NodeExecutionOptions.ContinueAfterStageFailure"/>；端点位于不同阶段的连接会在任何执行之前被拒绝。</para></summary>
+    /// <summary>Asynchronously executes the workflow formed by the given nodes and connections in topological order.
+    /// <para>按拓扑顺序异步执行给定节点和连接构成的工作流。</para>
+    /// <para>Reaching any end node finishes the run normally and skips the remaining nodes; patch artifacts are published once at the end of the run.</para>
+    /// <para>到达任意结束节点即正常结束本次运行并跳过剩余节点；补丁产物在运行结束时统一发布。</para></summary>
     /// <param name="nodes">The nodes of the workflow.<para>工作流包含的节点。</para></param>
-    /// <param name="connections">List of connections (source → target), determining execution order and data flow; every endpoint pair must share one stage.
-    /// <para>连接列表（源→目标），用于确定执行顺序与数据流；每条连接的两端必须位于同一阶段。</para></param>
+    /// <param name="connections">List of connections (source → target), determining execution order and data flow.
+    /// <para>连接列表（源→目标），用于确定执行顺序与数据流。</para></param>
     /// <param name="cancellationToken">Cancellation token.<para>取消令牌。</para></param>
     /// <param name="options">Shared staging, resource scope and interaction options for the run.
     /// <para>本次运行的共享暂存、资源作用域与交互选项。</para></param>
@@ -111,18 +109,7 @@ public sealed class NodeExecutionEngine
         try
         {
             ResetRuntimeState(nodes);
-            var crossStageError = FindCrossStageConnection(nodes, connections);
-            var preview = _patches!.Preview;
-            var policyError = PatchWorkflowPolicy.InspectStages(nodes)
-                .Any(policy => (preview || policy.HasPatches) && !policy.Safe);
-            var segments = BuildExecutionSegments(nodes, connections);
-            var result = crossStageError is not null
-                ? RejectPreflight(nodes, crossStageError)
-                : policyError
-                    ? RejectPreflight(nodes, LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"))
-                    : segments.Count <= 1
-                        ? await RunSingleGraphAsync(nodes, connections, options, ownsPatches, token).ConfigureAwait(false)
-                        : await RunSegmentsAsync(segments, options, ownsPatches, token).ConfigureAwait(false);
+            var result = await RunSingleGraphAsync(nodes, connections, options, ownsPatches, token).ConfigureAwait(false);
             _log.Write(result.Status == ExecutionStatus.Succeeded ? LogLevel.Info : LogLevel.Warn,
                 "Engine", $"Execution completed: {result.Status}");
             ExecutionCompleted?.Invoke(this, new ExecutionCompletedEventArgs(result));
@@ -155,12 +142,6 @@ public sealed class NodeExecutionEngine
         }
     }
 
-    /// <summary>
-    /// One stage-scoped run of the graph; nodes of the same stage run together before the next stage starts.
-    /// <para>图的一次按阶段运行；同一阶段的节点一起执行，完成后才进入下一阶段。</para>
-    /// </summary>
-    private sealed record ExecutionSegment(int Stage, IReadOnlyList<FlowNodeViewModel> Nodes, IReadOnlyList<NodeConnection> Connections);
-
     private static void ResetRuntimeState(IReadOnlyList<FlowNodeViewModel> nodes)
     {
         foreach (var node in nodes)
@@ -187,46 +168,8 @@ public sealed class NodeExecutionEngine
         bool ownsPatches,
         CancellationToken token)
     {
-        _segmentIndex = 0;
-        _segmentCount = 1;
         var result = await ExecuteGraphAsync(nodes, connections, options, token).ConfigureAwait(false);
         return await CompletePatchesAsync(result, ownsPatches, token).ConfigureAwait(false);
-    }
-
-    private async Task<ExecutionResult> RunSegmentsAsync(
-        IReadOnlyList<ExecutionSegment> segments,
-        NodeExecutionOptions options,
-        bool ownsPatches,
-        CancellationToken token)
-    {
-        List<ExecutionResult> results = new(segments.Count);
-        for (var index = 0; index < segments.Count; index++)
-        {
-            var segment = segments[index];
-            _segmentIndex = index;
-            _segmentCount = segments.Count;
-            if (ownsPatches && _patches is null)
-            {
-                _patches = new PatchRun(options.Preview);
-            }
-            _log.Write(LogLevel.Info, "Engine",
-                $"Execution stage {index + 1}/{segments.Count} starting with {segment.Nodes.Count} node(s)");
-            var result = await ExecuteGraphAsync(segment.Nodes, segment.Connections, options, token).ConfigureAwait(false);
-            result = await CompletePatchesAsync(result, ownsPatches, token).ConfigureAwait(false);
-            results.Add(result);
-            if (ownsPatches)
-            {
-                await DisposePatchRunAsync().ConfigureAwait(false);
-                _patches = null;
-            }
-            var stageFailed = result.Status is ExecutionStatus.Failed or ExecutionStatus.PartiallySucceeded;
-            if (result.Status is ExecutionStatus.Cancelled or ExecutionStatus.Terminated
-                || (stageFailed && !options.ContinueAfterStageFailure))
-            {
-                break;
-            }
-        }
-        return AggregateResults(results);
     }
 
     private async Task<ExecutionResult> ExecuteGraphAsync(
@@ -267,7 +210,7 @@ public sealed class NodeExecutionEngine
             return RejectPreflight(nodes, destructiveError);
         }
         var patchPolicy = PatchWorkflowPolicy.Inspect(nodes);
-        if ((_patches!.Preview || patchPolicy.HasPatches) && !patchPolicy.Safe)
+        if (_patches!.Preview && !patchPolicy.Safe)
         {
             return RejectPreflight(nodes, LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"));
         }
@@ -288,6 +231,7 @@ public sealed class NodeExecutionEngine
         var failLock = new object();
         var aborted = false;
         var terminated = false;
+        var ended = false;
         string? terminationReason = null;
         var byId = nodes.ToDictionary(n => n.InstanceId);
         var flowOut = BuildFlowEdges(nodes, connections);
@@ -404,6 +348,11 @@ public sealed class NodeExecutionEngine
 
             if (succeeded)
             {
+                if (node is EndNodeViewModel)
+                {
+                    ended = true;
+                    break;
+                }
                 try
                 {
                     if (await ApplyFlowControlAsync(node, byId, connections, order, flowOut, token,
@@ -429,6 +378,18 @@ public sealed class NodeExecutionEngine
             }
         }
 
+        if (ended)
+        {
+            foreach (var unprocessed in order)
+            {
+                if (unprocessed.ExecutionStatus is NodeExecutionStatus.Idle or NodeExecutionStatus.Pending)
+                {
+                    RecordSkippedComposite(unprocessed, CompositeSkipReason.NotReached);
+                    unprocessed.ExecutionStatus = NodeExecutionStatus.Skipped;
+                    NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(unprocessed));
+                }
+            }
+        }
         var result = terminated
             ? ExecutionResult.Terminated(terminationReason)
             : aborted && failedNodes.Count == 0
@@ -559,54 +520,6 @@ public sealed class NodeExecutionEngine
             }
         }
         return outcomes[^1];
-    }
-
-    private static List<ExecutionSegment> BuildExecutionSegments(
-        IReadOnlyList<FlowNodeViewModel> nodes, IReadOnlyList<NodeConnection>? connections)
-    {
-        var groups = nodes.GroupBy(node => node.ExecutionStage).OrderBy(group => group.Key).ToList();
-        if (groups.Count <= 1)
-        {
-            var stage = groups.Count == 0 ? FlowNodeViewModel.DefaultExecutionStage : groups[0].Key;
-            return [new ExecutionSegment(stage, nodes, connections ?? [])];
-        }
-        List<ExecutionSegment> segments = new(groups.Count);
-        foreach (var group in groups)
-        {
-            var members = group.ToList();
-            var ids = members.Select(node => node.InstanceId).ToHashSet(StringComparer.Ordinal);
-            var edges = (connections ?? []).Where(edge =>
-                edge.SourceInstanceId is { } source && ids.Contains(source)
-                && edge.TargetInstanceId is { } target && ids.Contains(target)).ToList();
-            segments.Add(new ExecutionSegment(group.Key, members, edges));
-        }
-        return segments;
-    }
-
-    private static string? FindCrossStageConnection(IReadOnlyList<FlowNodeViewModel> nodes, IReadOnlyList<NodeConnection>? connections)
-    {
-        if (connections is not { Count: > 0 })
-        {
-            return null;
-        }
-        Dictionary<string, int> stages = [];
-        foreach (var node in nodes)
-        {
-            stages[node.InstanceId] = node.ExecutionStage;
-        }
-        foreach (var connection in connections)
-        {
-            if (connection.SourceInstanceId is not { } source || connection.TargetInstanceId is not { } target)
-            {
-                continue;
-            }
-            if (stages.TryGetValue(source, out var sourceStage) && stages.TryGetValue(target, out var targetStage)
-                && sourceStage != targetStage)
-            {
-                return "A connection crosses execution stages; keep both endpoints inside the same stage.";
-            }
-        }
-        return null;
     }
 
     /// <summary>
@@ -1181,10 +1094,6 @@ public sealed class NodeExecutionEngine
     {
         var clamped = Math.Clamp(localProgress, 0.0, 1.0);
         var overall = (completedBefore + clamped) / Math.Max(1, total);
-        if (_segmentCount > 1)
-        {
-            overall = (_segmentIndex + overall) / _segmentCount;
-        }
         ProgressChanged?.Invoke(this, Math.Clamp(overall, 0.0, 1.0));
     }
 

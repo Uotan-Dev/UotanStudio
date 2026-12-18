@@ -2163,6 +2163,33 @@
   <data name="Node_Desc_Resource_Asset" xml:space="preserve">
     <value>Resolve, read or decode one package asset by its identifier.</value>
   </data>
+  <data name="Node_Flow_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Node_Flow_End" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="Node_PortType_Value" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="Node_Graph_StartRequired" xml:space="preserve">
+    <value>The workflow must contain exactly one Start node.</value>
+  </data>
+  <data name="Node_Graph_EndRequired" xml:space="preserve">
+    <value>The workflow must contain at least one End node.</value>
+  </data>
+  <data name="Node_Graph_StartIncoming" xml:space="preserve">
+    <value>The Start node cannot have incoming connections.</value>
+  </data>
+  <data name="Node_Graph_EndOutgoing" xml:space="preserve">
+    <value>The End node cannot have outgoing connections.</value>
+  </data>
+  <data name="Node_Graph_Unreachable" xml:space="preserve">
+    <value>This node is not reachable from the Start node.</value>
+  </data>
+  <data name="Node_Graph_NoEndPath" xml:space="preserve">
+    <value>This node cannot reach any End node.</value>
+  </data>
 <data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
     <value>Writes a firmware image to the selected device partition.</value>
   </data>

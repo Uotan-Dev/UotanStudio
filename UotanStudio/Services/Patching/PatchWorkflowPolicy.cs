@@ -33,38 +33,6 @@ internal static class PatchWorkflowPolicy
         return (hasPatches, safe);
     }
 
-    /// <summary>
-    /// Inspects each execution stage on its own so a device stage may follow a patch stage.
-    /// <para>逐个执行阶段单独检查，使设备阶段可以跟在补丁阶段之后。</para>
-    /// </summary>
-    /// <param name="nodes">Nodes of the graph, grouped here by <see cref="FlowNodeViewModel.ExecutionStage"/>.
-    /// <para>图的节点；此处按 <see cref="FlowNodeViewModel.ExecutionStage"/> 分组。</para></param>
-    /// <returns>One verdict per stage in ascending stage order; empty for an empty graph.
-    /// <para>按阶段升序排列的每阶段判定；图为空时为空列表。</para></returns>
-    internal static IReadOnlyList<PatchStagePolicy> InspectStages(IReadOnlyList<FlowNodeViewModel> nodes)
-    {
-        List<PatchStagePolicy> policies = [];
-        foreach (var stage in nodes.GroupBy(node => node.ExecutionStage).OrderBy(group => group.Key))
-        {
-            var hasPatches = false;
-            var safe = true;
-            var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var node in stage)
-            {
-                if (node is CompositeNodeViewModel composite)
-                {
-                    InspectPackage(composite.Package, visiting, ref hasPatches, ref safe, 0);
-                }
-                else
-                {
-                    InspectType(node.TypeKey, visiting, ref hasPatches, ref safe, 0);
-                }
-            }
-            policies.Add(new PatchStagePolicy(stage.Key, hasPatches, safe));
-        }
-        return policies;
-    }
-
     private static void InspectPackage(VisualPluginPackage package, HashSet<string> visiting,
         ref bool hasPatches, ref bool safe, int depth)
     {
@@ -107,12 +75,3 @@ internal static class PatchWorkflowPolicy
         }
     }
 }
-
-/// <summary>
-/// Patch verdict for one execution stage.
-/// <para>单个执行阶段的补丁判定。</para>
-/// </summary>
-/// <param name="Stage">Stage index the verdict covers.<para>该判定覆盖的阶段索引。</para></param>
-/// <param name="HasPatches">Whether the stage writes patches.<para>该阶段是否写入补丁。</para></param>
-/// <param name="Safe">Whether every node of the stage is patch-safe.<para>该阶段所有节点是否都补丁安全。</para></param>
-internal readonly record struct PatchStagePolicy(int Stage, bool HasPatches, bool Safe);
