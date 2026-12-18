@@ -3,9 +3,9 @@ using System.Buffers.Binary;
 namespace UotanStudio.Comm.Protocols.Edl.Streaming;
 
 /// <summary>
-/// Selects which streaming loader answers memory accesses: the stock Qualcomm command path with
+/// Selects which streaming loader answers memory accesses: the standard command path with
 /// DIAG 0x03 page reads, or the patched loader's ARM 0x11 execute path.
-/// <para>选择应答内存访问的流式 loader 路径：原版 Qualcomm 命令路径用 DIAG 0x03 分页读取，
+/// <para>选择应答内存访问的流式 loader 路径：标准命令路径用 DIAG 0x03 分页读取，
 /// 打补丁 loader 路径用 ARM 0x11 执行。</para>
 /// </summary>
 public enum StreamingMemoryLinkMode
@@ -16,8 +16,8 @@ public enum StreamingMemoryLinkMode
     Auto = 0,
 
     /// <summary>
-    /// Stock Qualcomm loader: peek-only support through the DIAG 0x03 512-byte page loop
-    ///. <para>原版 Qualcomm loader：仅支持经 DIAG 0x03 512 字节
+    /// Standard loader: peek-only support through the DIAG 0x03 512-byte page loop
+    ///. <para>标准 loader：仅支持经 DIAG 0x03 512 字节
     /// 页循环的 peek。</para></summary>
     Qualcomm = 1,
 
@@ -66,7 +66,7 @@ public sealed partial class StreamingProtocol
         "000000EA000090E504109DE40100C1E5AA00A0E30000C1E50240A0E31EFF2FE1EFBEADDE");
 
     /// <summary>Reads target memory.
-    /// <para>读取目标内存。</para>The Qualcomm path loops DIAG 0x03 requests of at most <see cref="StreamingConstants.MemoryReadPageBytes"/> bytes whose reply echoes the response identifier and the requested address before the page data; the patched path loops the ARM read blob with 1000-byte blocks, retrying short replies a bounded number of times. Address and length are bound before the operation lease and any transport write, and the whole request must stay inside the 32-bit DIAG address space.<para>Qualcomm 路径循环发送至多 <see cref="StreamingConstants.MemoryReadPageBytes"/> 字节的 DIAG 0x03 请求，回包先回显响应号与请求地址再跟页数据；打补丁路径用 ARM 读取机器码按 1000 字节 块循环，并对短回包做有界次数的重试。地址与长度在取得操作租约与任何传输写出之前完成边界检查， 整个请求必须落在 32 位 DIAG 地址空间内。</para></summary>
+    /// <para>读取目标内存。</para>The standard path loops DIAG 0x03 requests of at most <see cref="StreamingConstants.MemoryReadPageBytes"/> bytes whose reply echoes the response identifier and the requested address before the page data; the patched path loops the ARM read blob with 1000-byte blocks, retrying short replies a bounded number of times. Address and length are bound before the operation lease and any transport write, and the whole request must stay inside the 32-bit DIAG address space.<para>标准路径循环发送至多 <see cref="StreamingConstants.MemoryReadPageBytes"/> 字节的 DIAG 0x03 请求，回包先回显响应号与请求地址再跟页数据；打补丁路径用 ARM 读取机器码按 1000 字节 块循环，并对短回包做有界次数的重试。地址与长度在取得操作租约与任何传输写出之前完成边界检查， 整个请求必须落在 32 位 DIAG 地址空间内。</para></summary>
     /// <param name="address">The start address to read.<para>读取起始地址。</para></param>
     /// <param name="length">The number of bytes to read, at most <see cref="StreamingConstants.MaxMemoryReadBytes"/>.
     /// <para>读取字节数，至多 <see cref="StreamingConstants.MaxMemoryReadBytes"/>。</para></param>
@@ -185,10 +185,10 @@ public sealed partial class StreamingProtocol
     }
 
     /// <summary>Identifies the patched loader's chipset by executing the search blob.
-    /// <para>通过执行搜索机器码识别打补丁 loader 的芯片。</para>A reply containing "Power off not supported" means the stock Qualcomm loader (returned as 0xFF), the marker byte 0xAA followed by the chipset identifier means a patched loader, and one mismatched reply is retried once. The resolved mode is cached in <see cref="NegotiatedLinkMode"/>.<para>回包含 “Power off not supported” 表示原版 Qualcomm loader（返回 0xFF），标记字节 0xAA 后跟芯片标识表示打补丁 loader；对一个不符回包只重试一次。解析出的模式缓存到 <see cref="NegotiatedLinkMode"/>。</para></summary>
+    /// <para>通过执行搜索机器码识别打补丁 loader 的芯片。</para>A reply containing "Power off not supported" means the standard loader (returned as 0xFF), the marker byte 0xAA followed by the chipset identifier means a patched loader, and one mismatched reply is retried once. The resolved mode is cached in <see cref="NegotiatedLinkMode"/>.<para>回包含 “Power off not supported” 表示标准 loader（返回 0xFF），标记字节 0xAA 后跟芯片标识表示打补丁 loader；对一个不符回包只重试一次。解析出的模式缓存到 <see cref="NegotiatedLinkMode"/>。</para></summary>
     /// <param name="cancellationToken">Cancellation token.<para>取消令牌。</para></param>
-    /// <returns>The chipset identifier byte, 0xFF for the stock Qualcomm loader, or -1 when the target never produced the search marker.
-    /// <para>芯片标识字节；原版 Qualcomm loader 为 0xFF； 目标始终未给出搜索标记时为 -1。</para></returns>
+    /// <returns>The chipset identifier byte, 0xFF for the standard loader, or -1 when the target never produced the search marker.
+    /// <para>芯片标识字节；标准 loader 为 0xFF； 目标始终未给出搜索标记时为 -1。</para></returns>
     /// <exception cref="OperationCanceledException">The token was cancelled.
     /// <para>令牌被取消。</para></exception>
     public async Task<int> IdentifyChipsetAsync(CancellationToken cancellationToken = default)
@@ -288,10 +288,10 @@ public sealed partial class StreamingProtocol
     }
 
     /// <summary>
-    /// Runs the Qualcomm 0x03 page loop on an already-leased session: request identifier,
+    /// Runs the standard 0x03 page loop on an already-leased session: request identifier,
     /// little-endian uint32 address and uint16 size per page; the normalized reply carries the
     /// 0x04 identifier, the echoed address, then the page data.
-    /// <para>在已持有租约的会话上运行 Qualcomm 0x03 页循环：每页请求号、小端 uint32 地址与
+    /// <para>在已持有租约的会话上运行标准 0x03 页循环：每页请求号、小端 uint32 地址与
     /// uint16 长度；规范化后的回包携带 0x04 响应号、回显地址，随后是页数据
     /// 。</para>
     /// </summary>

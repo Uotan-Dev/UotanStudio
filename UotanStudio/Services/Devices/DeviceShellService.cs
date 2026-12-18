@@ -69,7 +69,7 @@ internal static class DeviceShellService
     /// <summary>
     /// Verifies the target and registers its interactive shell panel. Synchronous convenience for callers that are
     /// already on a background thread; the host command path splits the two halves instead.
-    /// <para>校验目标并登记其交互式 shell 面板。供已在后台线程上的调用方使用的同步便捷入口；宿主命令路径改为
+    /// <para>校验目标并登记其交互式 shell 面板。供已在后台线程上的调用方使用的同步便捷入口；宿主命令路径
     /// 分别调用两段。</para>
     /// </summary>
     /// <param name="monitor">The host monitor that owns the device session.<para>持有该设备会话的宿主监视器。</para></param>

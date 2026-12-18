@@ -36,7 +36,7 @@ public sealed record DeliveryFile
     public Dictionary<string, string>? RebuildEquivalence { get; init; }
 }
 
-/// <summary><para>Payload 选项与所选签名身份；不支持（旧）的输入仍以字段显式保留。</para>
+/// <summary><para>Payload 选项与所选签名身份；不支持的输入仍以字段显式保留。</para>
 /// Payload options and selected signing identity; unsupported inputs remain explicit as fields.</summary>
 public sealed record DeliveryPayloadOptions
 {
@@ -118,9 +118,9 @@ public sealed record DeliverySuperOptions
 
     /// <summary>
     /// Resolves the effective Zstd level for this Super compression: a valid value is used as-is,
-    /// otherwise the default applies (older plan JSON missing the field deserializes to 0).
+    /// otherwise the default applies (a plan JSON missing the field deserializes to 0).
     /// <para>解析本次 Super 压缩实际使用的 Zstd 等级：合法值原样使用，否则回退到默认等级
-    /// （旧计划 JSON 缺省该字段时反序列化为 0）。</para>
+    /// （计划 JSON 缺省该字段时反序列化为 0）。</para>
     /// </summary>
     internal static int ResolveZstdLevel(DeliverySuperOptions options) =>
         options.ZstdLevel is >= 1 and <= 22 ? options.ZstdLevel : DefaultZstdLevel;
@@ -132,8 +132,8 @@ public sealed record DeliverySuperOptions
     public bool ZstdChunkedParallel { get; init; }
 
     /// <summary>
-    /// Super block-device size in bytes. There is no usable default: a value above the real partition makes liblp refuse the metadata and every dynamic partition unavailable, while a value below it leaves unallocated tail space and breaks later OTA snapshot allocation.
-    /// <para>Super 块设备大小（字节）。没有可用的默认值：大于真实分区会使 liblp 拒绝元数据、所有动态分区不可用；小于真实分区则留下未分配尾部空间，并使后续 OTA 快照分配失败。</para>
+    /// Super block-device size in bytes. There is no usable default: a value above the real partition makes the LP metadata parser reject the metadata and every dynamic partition unavailable, while a value below it leaves unallocated tail space and breaks later OTA snapshot allocation.
+    /// <para>Super 块设备大小（字节）。没有可用的默认值：大于真实分区会使 LP 元数据解析拒绝元数据、所有动态分区不可用；小于真实分区则留下未分配尾部空间，并使后续 OTA 快照分配失败。</para>
     /// </summary>
     public ulong DeviceSize { get; init; }
     /// <summary>
@@ -402,10 +402,10 @@ public static class DeliveryPlanStore
 
     /// <summary>
     /// Restores the delivery plan from the solution state section; null/empty values return null,
-    /// invalid structures throw, and paths become absolute. Legacy image membership entries are always
+    /// invalid structures throw, and paths become absolute. Image membership entries are always
     /// dropped so the restored image lists start empty.
     /// <para>从解决方案状态段还原交付计划；空值返回 null，非法结构抛错，路径转绝对。
-    /// 旧的镜像归属条目一律丢弃，确保加载后的镜像列表为空。</para>
+    /// 镜像归属条目一律丢弃，确保加载后的镜像列表为空。</para>
     /// </summary>
     public static DeliveryPlan? LoadFromState(JsonElement? state, string root)
     {

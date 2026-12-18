@@ -8,25 +8,23 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// <para>NVIDIA Tegra RCM（APX）协议的线上常量：USB 身份表、RCM 消息分帧上限与打包后的 RCM 版本字。</para>
 /// </summary>
 /// <remarks>
-/// Every value mirrors <c>tegrarcm</c>'s <c>src/rcm.h</c> and <c>src/usb.h</c>. The product IDs are the full
-/// 16-bit values a Tegra port may enumerate with, but tegrarcm matches only the low byte, so
-/// <see cref="TryMapProductId"/> applies <see cref="ProductIdMask"/> and callers must not compare whole
+/// The product IDs are the full 16-bit values a Tegra port may enumerate with, but RCM matching uses only the low
+/// byte, so <see cref="TryMapProductId"/> applies <see cref="ProductIdMask"/> and callers must not compare whole
 /// product IDs.
-/// <para>所有取值都对应 <c>tegrarcm</c> 的 <c>src/rcm.h</c> 与 <c>src/usb.h</c>。产品 ID 列出 Tegra 端口可能枚举
-/// 出的完整 16 位取值，但 tegrarcm 只比较低字节，因此 <see cref="TryMapProductId"/> 会套用
-/// <see cref="ProductIdMask"/>，调用方不得比较完整产品 ID。</para>
+/// <para>产品 ID 列出 Tegra 端口可能枚举出的完整 16 位取值，但 RCM 匹配只比较低字节，因此
+/// <see cref="TryMapProductId"/> 会套用 <see cref="ProductIdMask"/>，调用方不得比较完整产品 ID。</para>
 /// </remarks>
 public static class TegraConstants
 {
     /// <summary>
-    /// NVIDIA USB vendor ID (<c>USB_VENID_NVIDIA</c>).
-    /// <para>NVIDIA USB 厂商 ID（<c>USB_VENID_NVIDIA</c>）。</para>
+    /// NVIDIA USB vendor ID.
+    /// <para>NVIDIA USB 厂商 ID。</para>
     /// </summary>
     public const ushort NvidiaVendorId = NvidiaRcmRule.NvidiaVendorId;
 
     /// <summary>
-    /// Mask that reduces a product ID to the RCM device ID tegrarcm compares (<c>USB_DEVID_NVIDIA_*</c>).
-    /// <para>把产品 ID 归约为 tegrarcm 比较的 RCM 设备 ID 的掩码（<c>USB_DEVID_NVIDIA_*</c>）。</para>
+    /// Mask that reduces a product ID to the RCM device ID used for matching.
+    /// <para>把产品 ID 归约为用于匹配的 RCM 设备 ID 的掩码。</para>
     /// </summary>
     public const ushort ProductIdMask = NvidiaRcmRule.ProductIdMask;
 
@@ -167,10 +165,8 @@ public static class TegraConstants
     public static bool IsNvidiaVendor(ushort vendorId) => vendorId == NvidiaVendorId;
 
     /// <summary>
-    /// Maps a USB product ID onto the Tegra generation whose RCM device ID its low byte equals, exactly as
-    /// tegrarcm's <c>usb_match</c> does with <c>desc.idProduct &amp; 0xff</c>.
-    /// <para>按低字节与 RCM 设备 ID 相等的关系把 USB 产品 ID 映射到 Tegra 代际，与 tegrarcm 的
-    /// <c>usb_match</c> 使用 <c>desc.idProduct &amp; 0xff</c> 的判定一致。</para>
+    /// Maps a USB product ID onto the Tegra generation whose RCM device ID equals its low byte.
+    /// <para>按低字节与 RCM 设备 ID 相等的关系把 USB 产品 ID 映射到 Tegra 代际。</para>
     /// </summary>
     /// <param name="productId">The USB product ID. <para>USB 产品 ID。</para></param>
     /// <param name="chip">Receives the mapped generation, or <see cref="TegraChip.Unknown"/> when the low byte
@@ -213,9 +209,9 @@ public static class TegraConstants
         => NvidiaRcmRule.IsEndpoint(vendorId, productId);
 
     /// <summary>
-    /// Reports whether an operating mode permits an RCM download, the same five modes tegrarcm accepts before
+    /// Reports whether an operating mode permits an RCM download, one of the five modes accepted before
     /// downloading a BCT and bootloader.
-    /// <para>报告某个操作模式是否允许 RCM 下载，即 tegrarcm 在下载 BCT 与 bootloader 之前接受的同五个模式。</para>
+    /// <para>报告某个操作模式是否允许 RCM 下载，即下载 BCT 与 bootloader 前接受的五种模式之一。</para>
     /// </summary>
     /// <param name="operatingMode">The operating mode read from the nv3p platform info.
     /// <para>从 nv3p 平台信息读出的操作模式。</para></param>
@@ -374,8 +370,8 @@ public enum TegraNv3pPacketType : uint
 }
 
 /// <summary>
-/// Wire constants of the nv3p protocol the miniloader speaks, mirroring <c>tegrarcm</c>'s <c>src/nv3p.h</c>.
-/// <para>miniloader 使用的 nv3p 协议线上常量，对应 <c>tegrarcm</c> 的 <c>src/nv3p.h</c>。</para>
+/// Wire constants of the nv3p protocol the miniloader speaks.
+/// <para>miniloader 使用的 nv3p 协议线上常量。</para>
 /// </summary>
 public static class TegraNv3pConstants
 {
@@ -442,9 +438,9 @@ public static class TegraNv3pConstants
     public const int StatusStringLength = 32;
 
     /// <summary>
-    /// Accumulates the nv3p checksum over a buffer: a byte-wise sum, as <c>tegrarcm</c> computes it. A received
+    /// Accumulates the nv3p checksum over a buffer: a byte-wise sum. A received
     /// header is valid only when the received checksum plus this sum is zero.
-    /// <para>对缓冲区累加 nv3p 校验和：逐字节求和，与 <c>tegrarcm</c> 的算法一致。只有当接收到的校验和与本和相加为零时，
+    /// <para>对缓冲区累加 nv3p 校验和：逐字节求和。只有当接收到的校验和与本和相加为零时，
     /// 收到的头部才有效。</para>
     /// </summary>
     /// <param name="buffer">The bytes to sum. <para>要求和的字节。</para></param>

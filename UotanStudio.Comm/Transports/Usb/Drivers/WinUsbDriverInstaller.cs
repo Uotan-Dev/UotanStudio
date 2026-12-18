@@ -117,10 +117,10 @@ public sealed record WinUsbDriverOperationResult(WinUsbDriverOperationStatus Sta
 
 /// <summary>
 /// Takes over a device by staging a generated self-signed WinUSB package and asking PnP to bind it, and
-/// releases that binding again. The product no longer installs vendor driver packages, so this is the only
+/// releases that binding again. The product does not install vendor driver packages, so this is the only
 /// Windows driver mutation it performs. Both mutating operations require an administrator token, never
 /// throw, and report failures through <see cref="WinUsbDriverOperationResult"/>.
-/// <para>通过暂存生成的自签名 WinUSB 包并请求 PnP 绑定来接管设备，并在之后释放该绑定。产品不再安装厂商驱动包，
+/// <para>通过暂存生成的自签名 WinUSB 包并请求 PnP 绑定来接管设备，并在之后释放该绑定。产品不安装厂商驱动包，
 /// 因此这是它唯一执行的 Windows 驱动变更。两个变更操作都需要管理员令牌，绝不抛出，失败经
 /// <see cref="WinUsbDriverOperationResult"/> 返回。</para>
 /// </summary>

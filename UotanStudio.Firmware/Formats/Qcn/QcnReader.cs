@@ -4,19 +4,19 @@ namespace UotanStudio.Firmware.Formats.Qcn;
 
 /// <summary>
 /// Parser for Qualcomm QCN NV backups in either supported container: a binary OLE2/CFB compound file
-/// or a QPST XML export. Numbered NV records live in one or more streams named NV_ITEM_ARRAY; the
+/// or an XML export. Numbered NV records live in one or more streams named NV_ITEM_ARRAY; the
 /// parser merges all such streams, verifies the fixed 136-byte record layout and decodes the
 /// File_Version and Mobile_Property_Info streams.
-/// <para>Qualcomm QCN NV 备份解析器，支持二进制 OLE2/CFB 复合文档与 QPST XML 导出两种容器。编号 NV
+/// <para>Qualcomm QCN NV 备份解析器，支持二进制 OLE2/CFB 复合文档与 XML 导出两种容器。编号 NV
 /// 记录存放于一个或多个名为 NV_ITEM_ARRAY 的流；本解析器合并全部此类流，校验 136 字节定长记录布局，
 /// 并解码 File_Version 与 Mobile_Property_Info 流。</para>
 /// </summary>
 public static class QcnReader
 {
     /// <summary>
-    /// Maximum accepted QCN file size (64 MiB), far above any observed QPST backup while keeping
+    /// Maximum accepted QCN file size (64 MiB), far above typical QCN backups while keeping
     /// parsed structures bounded.
-    /// <para>接受的 QCN 文件大小上限（64 MiB），远高于已观测的 QPST 备份，同时保证解析结构有界。</para>
+    /// <para>接受的 QCN 文件大小上限（64 MiB），远高于典型 QCN 备份，同时保证解析结构有界。</para>
     /// </summary>
     public const long MaxSourceFileSize = 64L * 1024 * 1024;
 

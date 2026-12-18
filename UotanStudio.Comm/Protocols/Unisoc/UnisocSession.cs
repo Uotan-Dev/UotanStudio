@@ -8,8 +8,8 @@ namespace UotanStudio.Comm.Protocols.Unisoc;
 /// fails before any device I/O.
 /// <para>可调的会话参数。每个取值在创建选项对象时做边界校验，坏取值在任何设备 I/O 之前就失败。</para>
 /// </summary>
-/// <param name="LoaderBlockSize">Chunk size of FDL1/FDL2 uploads; the vendor tools use 528 bytes.
-/// <para>FDL1/FDL2 上传分块；厂商工具使用 528 字节。</para></param>
+/// <param name="LoaderBlockSize">Chunk size of FDL1/FDL2 uploads; 528 bytes.
+/// <para>FDL1/FDL2 上传分块；528 字节。</para></param>
 /// <param name="StorageBlockSize">Chunk size of storage reads and writes; larger values reduce round trips but
 /// some FDL2 builds reject them.
 /// <para>存储读写分块；更大分块减少往返，但部分 FDL2 会拒绝。</para></param>
@@ -36,9 +36,9 @@ namespace UotanStudio.Comm.Protocols.Unisoc;
 /// <para>挂载上一个进程遗留的 FDL2，不执行 CHECK_BAUD 阶段检测。FDL2 在下载工具退出后仍然存活，而已运行的 FDL2
 /// 对新 CHECK_BAUD 以 UNSUPPORTED_COMMAND 应答，校验与启动阶段探测预期不符。会话先发一次 DISABLE_TRANSCODE
 ///（重复无害），随后直接暴露存储面。</para></param>
-/// <param name="TransferBaudRate">Optional serial rate negotiated with CHANGE_BAUD after FDL1 CONNECT, matching
-/// the vendor tool's high-speed path (0 keeps the BootROM rate of 115200). Only serial transports can reconfigure.
-/// <para>在 FDL1 CONNECT 后通过 CHANGE_BAUD 协商的串口速率，对齐厂商工具的高速路径（0 表示保持 BootROM 的 115200）。仅串口传输可重配置。</para></param>
+/// <param name="TransferBaudRate">Optional serial rate negotiated with CHANGE_BAUD after FDL1 CONNECT (0 keeps
+/// the BootROM rate of 115200). Only serial transports can reconfigure.
+/// <para>在 FDL1 CONNECT 后通过 CHANGE_BAUD 协商的串口速率（0 表示保持 BootROM 的 115200）。仅串口传输可重配置。</para></param>
 public sealed record UnisocSessionOptions(
     int LoaderBlockSize = UnisocConstants.DefaultLoaderBlockSize,
     int StorageBlockSize = UnisocConstants.DefaultStorageBlockSize,

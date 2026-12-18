@@ -108,10 +108,10 @@ public sealed class RockchipPartition
 /// </summary>
 /// <remarks>
 /// The parser follows the vendor line-oriented behavior: a <c>CMDLINE:</c> line carries the
-/// <c>mtdparts=</c> value, but a legacy parameter without the prefix still parses when any line contains an
+/// <c>mtdparts=</c> value, but a parameter without the prefix still parses when any line contains an
 /// <c>mtdparts=</c> marker; <c>#</c> lines are comments; a trailing <c>-</c> size is the grow marker; and
 /// <c>uuid:</c> lines are independent records, not extensions of the command line.
-/// <para>解析器遵循厂商的逐行行为：<c>CMDLINE:</c> 行携带 <c>mtdparts=</c> 值，但没有该前缀的旧式 parameter
+/// <para>解析器遵循厂商的逐行行为：<c>CMDLINE:</c> 行携带 <c>mtdparts=</c> 值，但没有该前缀的 parameter
 /// 在任一行包含 <c>mtdparts=</c> 标记时仍可解析；<c>#</c> 行是注释；尾部的 <c>-</c> 大小是 grow 标记；
 /// <c>uuid:</c> 行是独立记录，不是命令行的延伸。</para>
 /// </remarks>

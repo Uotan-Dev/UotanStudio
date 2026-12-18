@@ -496,7 +496,7 @@ public sealed partial class DeviceMonitorService
     /// <summary>
     /// Maps a canonical protocol token back to its device kind. The string is produced by the shared Comm
     /// classifier, so no vendor id or protocol name is special-cased in the arrival paths.
-    /// <para>把通用分类器给出的协议名映射回设备类型；字符串来自 Comm 分类器，到达路径不再特殊处理任何厂商或协议。</para>
+    /// <para>把通用分类器给出的协议名映射回设备类型；字符串来自 Comm 分类器，到达路径不按厂商或协议区分。</para>
     /// </summary>
     internal static DeviceProtocolKind? ProtocolKindFromToken(string? token) => token switch
     {
@@ -647,8 +647,8 @@ public sealed partial class DeviceMonitorService
         => IsUsableSerial(endpoint.Serial) ? endpoint.Serial : null;
 
     /// <summary>
-    /// Probes the RKDevTool-aligned display identity for one Rockchip bootrom/loader node.
-    /// <para>探测单个瑞芯微 bootrom/loader 节点的、与 RKDevTool 对齐的显示身份。</para>
+    /// Probes the display identity for one Rockchip bootrom/loader node.
+    /// <para>探测单个瑞芯微 bootrom/loader 节点的显示身份。</para>
     /// </summary>
     /// <param name="info">The discovered USB device. <para>已发现的 USB 设备。</para></param>
     /// <returns>The display identity, or <c>null</c> when the probe failed.

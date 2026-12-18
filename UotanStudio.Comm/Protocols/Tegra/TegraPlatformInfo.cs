@@ -10,8 +10,8 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 public readonly record struct TegraChipId(ushort Id, byte Major, byte Minor)
 {
     /// <summary>
-    /// Formats the identity the way tegrarcm prints it.
-    /// <para>按 tegrarcm 的打印方式格式化该身份。</para>
+    /// Formats the identity as the chip id followed by its revision.
+    /// <para>以芯片 ID 加版本号格式化该身份。</para>
     /// </summary>
     /// <returns>The chip id with its revision, such as <c>0x35 (1.2)</c>.
     /// <para>带版本的芯片 ID，例如 <c>0x35 (1.2)</c>。</para></returns>
@@ -30,9 +30,8 @@ public readonly record struct TegraChipId(ushort Id, byte Major, byte Minor)
 public readonly record struct TegraBoardId(uint BoardNumber, uint Fabrication, uint MemoryType, uint Frequency);
 
 /// <summary>
-/// Everything the nv3p <c>GET_PLATFORM_INFO</c> command reports, mirroring <c>nv3p_platform_info_t</c> from
-/// tegrarcm field for field.
-/// <para>nv3p <c>GET_PLATFORM_INFO</c> 命令上报的全部内容，逐字段对应 tegrarcm 的 <c>nv3p_platform_info_t</c>。</para>
+/// Everything the nv3p <c>GET_PLATFORM_INFO</c> command reports.
+/// <para>nv3p <c>GET_PLATFORM_INFO</c> 命令上报的全部内容。</para>
 /// </summary>
 /// <remarks>
 /// The values decide what the host may do next: <see cref="OperatingMode"/> gates whether a BCT and bootloader may
@@ -87,9 +86,9 @@ public sealed class TegraPlatformInfo
     public required TegraBoardId Board { get; init; }
 
     /// <summary>
-    /// Gets whether the reported operating mode allows downloading a BCT and bootloader, using the same five modes
-    /// tegrarcm accepts.
-    /// <para>获取上报的操作模式是否允许下载 BCT 与 bootloader，采用 tegrarcm 接受的同五个模式。</para>
+    /// Gets whether the reported operating mode allows downloading a BCT and bootloader, using the five accepted
+    /// modes.
+    /// <para>获取上报的操作模式是否允许下载 BCT 与 bootloader，采用五种接受的模式。</para>
     /// </summary>
     /// <value><see langword="true"/> for the pre-production, developer and ODM modes.
     /// <para>预生产、开发者与 ODM 模式为 <see langword="true"/>。</para></value>

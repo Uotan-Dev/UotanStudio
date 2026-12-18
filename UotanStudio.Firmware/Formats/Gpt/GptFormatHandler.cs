@@ -25,9 +25,9 @@ public sealed class GptFormatHandler : IFormatHandler, IFormatProbeHints
 
     /// <summary>
     /// Confirms a GPT image from a pre-read header by checking for the <c>EFI PART</c> signature at each
-    /// candidate block alignment, mirroring <see cref="CanHandle"/>'s physical offsets without any file
+    /// candidate block alignment, using the same physical offsets as <see cref="CanHandle"/> without any file
     /// access; a header too short to reach an alignment never matches there.
-    /// <para>通过在候选块对齐处检查 <c>EFI PART</c> 签名，从预先读取的头部确认 GPT 镜像，复刻 <see cref="CanHandle"/>
+    /// <para>通过在候选块对齐处检查 <c>EFI PART</c> 签名，从预先读取的头部确认 GPT 镜像，沿用 <see cref="CanHandle"/>
     /// 的物理偏移且不访问文件；短到无法触及某个对齐的头部在该处永不匹配。</para>
     /// </summary>
     /// <param name="header">Leading bytes the caller already read. <para>调用方预先读入的起始字节。</para></param>

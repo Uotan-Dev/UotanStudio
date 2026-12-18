@@ -84,9 +84,9 @@ public partial class DeviceViewModel
 
     /// <summary>
     /// Leaves the burning stage of the selected Amlogic endpoint by rebooting it into the installed system, which is
-    /// the completion handshake the vendor tool performs after a flash. The endpoint re-enumerates afterwards, so the
+    /// the completion handshake after a flash. The endpoint re-enumerates afterwards, so the
     /// list refreshes instead of keeping the burning row.
-    /// <para>通过把选中的 Amlogic 端点重启到已安装系统来离开烧录阶段，这是厂商工具在烧录后执行的完成握手。
+    /// <para>通过把选中的 Amlogic 端点重启到已安装系统来离开烧录阶段，这是烧录后执行的完成握手。
     /// 端点随后重新枚举，因此列表刷新而不是保留烧录行。</para>
     /// </summary>
     /// <returns>A task completing after the request or its reported failure. <para>请求或其上报的失败之后完成的任务。</para></returns>

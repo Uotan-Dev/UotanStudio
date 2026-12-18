@@ -12,11 +12,11 @@ namespace UotanStudio.Hash.CpbCrc16;
 /// <remarks>
 /// The table walk keeps the 32-bit accumulator untruncated, so the bits above 16 accumulate a deterministic residue
 /// of the byte history and the container stores that whole value. The low 16 bits coincide with a 16-bit CCITT
-/// register walk seeded from the accumulator's low half, which is what the bitwise reference loops in the tests
-/// cross-check against. Inputs of at least 16 KiB are split into four equal byte lanes processed in one interleaved
+/// register walk seeded from the accumulator's low half, which is what the bitwise cross-check loops in the tests
+/// compare against. Inputs of at least 16 KiB are split into four equal byte lanes processed in one interleaved
 /// loop and recombined with the 32-bit GF(2) zero-byte operator.
 /// <para>查表循环保持 32 位累加器不截断，因此第 16 位以上的部分会累积出字节历史的确定性残差，容器原样存储整个
-/// 值。低 16 位与以累加器低半部为初值的 16 位 CCITT 寄存器步进一致，测试中的逐位参考循环正是对照这一恒等关系。
+/// 值。低 16 位与以累加器低半部为初值的 16 位 CCITT 寄存器步进一致，测试中的逐位对照循环正是校验这一恒等关系。
 /// 输入达到 16 KiB 时拆成四条等长字节通道，在同一个交错循环里处理，再用 32 位 GF(2) 零字节算子合并。</para>
 /// </remarks>
 public static class CpbCrc16
@@ -52,8 +52,8 @@ public static class CpbCrc16
             : ComputeScalar(data, previousAccumulation);
 
     /// <summary>
-    /// The byte-at-a-time reference form; also the path for inputs below the parallel threshold.
-    /// <para>逐字节参考形态；也是低于并行阈值输入的路径。</para>
+    /// The byte-at-a-time scalar form; also the path for inputs below the parallel threshold.
+    /// <para>逐字节标量形态；也是低于并行阈值输入的路径。</para>
     /// </summary>
     /// <param name="data">Bytes to fold.<para>参与折叠的字节。</para></param>
     /// <param name="previousAccumulation">Running 32-bit accumulation.

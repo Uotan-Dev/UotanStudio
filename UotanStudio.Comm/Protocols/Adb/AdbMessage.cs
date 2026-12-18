@@ -78,10 +78,10 @@ internal static class AdbMessaging
     /// </summary>
     /// <param name="message">The message to serialize. <para>要序列化的消息。</para></param>
     /// <param name="protocolVersion">The CNXN protocol version negotiated with the peer; zero before the peer's
-    /// CNXN. The legacy payload checksum is written only for peers older than
+    /// CNXN. The payload checksum is written only for peers older than
     /// <see cref="AdbConstants.ProtocolVersionSkipChecksum"/>.
     /// <para>与对端协商的 CNXN 协议版本；收到对端 CNXN 之前为零。仅对早于
-    /// <see cref="AdbConstants.ProtocolVersionSkipChecksum"/> 的对端写入旧式负载校验和。</para></param>
+    /// <see cref="AdbConstants.ProtocolVersionSkipChecksum"/> 的对端写入负载校验和。</para></param>
     /// <returns>The header followed by the payload bytes. <para>头部及其后的负载字节。</para></returns>
     public static byte[] Serialize(AdbMessage message, uint protocolVersion = 0)
     {

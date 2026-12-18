@@ -63,8 +63,8 @@ public sealed record AdbTargetInfo(string Serial, string State, string Transport
     /// <para>判断 server 串号是否为 DNS-SD 服务实例名，而不是硬件序列号。</para>
     /// </summary>
     /// <param name="serial">Serial reported for one server target. <para>server 为某目标上报的串号。</para></param>
-    /// <returns><see langword="true"/> for an adb TLS or legacy adb service instance name, with or without a
-    /// trailing dot. <para>adb TLS 或旧版 adb 服务实例名（带或不带结尾点）时为 true。</para></returns>
+    /// <returns><see langword="true"/> for an adb TLS or non-TLS adb service instance name, with or without a
+    /// trailing dot. <para>adb TLS 或非 TLS adb 服务实例名（带或不带结尾点）时为 true。</para></returns>
     public static bool IsMdnsInstanceName(string serial)
     {
         var instance = serial.TrimEnd('.');

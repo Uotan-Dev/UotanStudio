@@ -176,8 +176,8 @@ public static class Adler32
     }
 
     /// <summary>
-    /// The platform-independent byte-at-a-time reference implementation, also the fallback when no vector ISA is available.
-    /// <para>平台无关的逐字节参考实现，同时是所有向量 ISA 不可用时的回退路径。</para>
+    /// The platform-independent byte-at-a-time scalar implementation, also the fallback when no vector ISA is available.
+    /// <para>平台无关的逐字节标量实现，同时是所有向量 ISA 不可用时的回退路径。</para>
     /// </summary>
     /// <param name="data">Bytes to hash. <para>参与计算的字节。</para></param>
     /// <returns>The Adler-32 value of the data. <para>数据的 Adler-32 值。</para></returns>
@@ -204,9 +204,9 @@ public static class Adler32
 
     /// <summary>
     /// The vectorized form: AVX512BW 64-byte blocks, AVX2 32-byte blocks on x86-64-v3, AdvSIMD blocks on ARM64, and
-    /// the scalar reference result when no vector ISA is present.
+    /// the scalar result when no vector ISA is present.
     /// <para>向量化形态：x86-64-v3 上依次走 AVX512BW 64 字节块与 AVX2 32 字节块，ARM64 上走 AdvSIMD 分块，
-    /// 无向量 ISA 时返回标量参考结果。</para>
+    /// 无向量 ISA 时返回标量结果。</para>
     /// </summary>
     /// <param name="data">Bytes to hash; any length, short inputs fall through to the byte loop.
     /// <para>参与计算的字节；任意长度，过短的输入落入逐字节循环。</para></param>

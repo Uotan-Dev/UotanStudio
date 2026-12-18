@@ -533,10 +533,10 @@ public sealed partial class EdlSession : IProtocolSession
     /// 执行自带边界读取的 Sahara 握手。</para>
     /// </summary>
     /// <remarks>
-    /// This is the shape a reference client uses: one read decides whether the target is Firehose XML, and everything
+    /// One read decides whether the target is Firehose XML, and everything
     /// else is Sahara that the handshake consumes itself. The full probe exists for endpoint discovery, where no
     /// handshake follows and a bounded wake is the only way to learn the state.
-    /// <para>这是参考客户端的形态：一次读取判断目标是 Firehose XML，其余都属于由握手自行消费的 Sahara。完整探测
+    /// <para>一次读取判断目标是 Firehose XML，其余都属于由握手自行消费的 Sahara。完整探测
     /// 用于端点发现——那种场景后面没有握手，有界唤醒是获知状态的唯一办法。</para>
     /// </remarks>
     /// <param name="cancellationToken">Cancels the bounded read. <para>取消有界读取。</para></param>

@@ -22,16 +22,15 @@ public sealed partial class DeviceController
     private const int SpacemiTReopenTimeoutMs = 60_000;
 
     /// <summary>
-    /// Number of re-open attempts made when <c>continue</c> left the gadget on the same USB node: the vendor
-    /// flasher loops ten times two seconds apart, so this mirrors its cadence within the cooperative deadline.
-    /// <para><c>continue</c> 之后 gadget 仍停留在同一 USB 节点时的重开尝试次数：厂商烧录器循环十次、间隔两秒，
-    /// 因此在协作式时限内对齐它的节奏。</para>
+    /// Number of re-open attempts made when <c>continue</c> left the gadget on the same USB node: ten attempts
+    /// at two-second intervals within the cooperative deadline.
+    /// <para><c>continue</c> 之后 gadget 仍停留在同一 USB 节点时的重开尝试次数：在协作式时限内尝试十次、间隔两秒。</para>
     /// </summary>
     private const int SpacemiTReopenAttempts = 10;
 
     /// <summary>
-    /// Pause between two re-open attempts, matching the vendor flasher's two-second reconnect cadence.
-    /// <para>两次重开尝试之间的暂停，对应厂商烧录器两秒的重连节奏。</para>
+    /// Pause between two re-open attempts: two seconds.
+    /// <para>两次重开尝试之间的暂停：两秒。</para>
     /// </summary>
     private const int SpacemiTReopenDelayMs = 2_000;
 
@@ -206,12 +205,12 @@ public sealed partial class DeviceController
     /// The board does not always re-enumerate on <c>continue</c>: the BootROM stage hands over to U-Boot and
     /// comes back as a new USB node (new serial, new container id — only the physical location survives), while
     /// U-Boot's own <c>continue</c> keeps the same node and simply answers the next command. The same-node reopen
-    /// is therefore tried first and accepted only on a read-only <c>getvar</c> answer, which is what the vendor
-    /// flasher does; the location and container policies cover the re-enumerating stage, and a bounded scan poll
+    /// is therefore tried first and accepted only on a read-only <c>getvar</c> answer; the location and container
+    /// policies cover the re-enumerating stage, and a bounded scan poll
     /// is the last resort.
     /// <para>板卡在 <c>continue</c> 之后并不总会重枚举：BootROM 阶段移交给 U-Boot 时以新的 USB 节点返回
     /// （新序列号、新容器 ID——只有物理位置延续），而 U-Boot 自身的 <c>continue</c> 保持同一节点并直接应答下一条
-    /// 命令。因此先尝试就地重开，并只在只读 <c>getvar</c> 得到应答时才接受，这正是厂商烧录器的做法；位置与容器
+    /// 命令。因此先尝试就地重开，并只在只读 <c>getvar</c> 得到应答时才接受；位置与容器
     /// 策略覆盖会重枚举的阶段，有界的扫描轮询是最后回退。</para>
     /// </remarks>
     /// <param name="previous">The endpoint captured from the released stale lease.

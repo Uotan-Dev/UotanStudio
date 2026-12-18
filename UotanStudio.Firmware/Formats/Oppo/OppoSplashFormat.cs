@@ -40,13 +40,13 @@ public sealed record OppoSplashImage(bool HasDdphHeader, uint DdphFlag, IReadOnl
     uint Version, uint Width, uint Height, uint Special, IReadOnlyList<OppoSplashEntry> Entries);
 
 /// <summary>
-/// Bounded reader for OPPO/OnePlus splash images, following the layout proven by the reference
-/// editor: an optional 8-byte <c>DDPH</c> descriptor header at offset 0; the 12-byte ASCII magic
+/// Bounded reader for OPPO/OnePlus splash images: an optional 8-byte <c>DDPH</c>
+/// descriptor header at offset 0; the 12-byte ASCII magic
 /// <c>SPLASH LOGO!</c> at 0x4000; four 0x40-byte metadata strings at 0x400C; the count/version/
 /// width/height/special words at 0x410C; 0x80-byte image records (u32 payload offset relative to
 /// 0x8000, u32 raw size, u32 gzip size, 0x74-byte name) starting at 0x4120; and gzip payload data
 /// based at 0x8000.
-/// <para>OPPO/OnePlus splash 镜像的有界读取器，布局依据参考编辑器证实：偏移 0 处可有 8 字节 <c>DDPH</c>
+/// <para>OPPO/OnePlus splash 镜像的有界读取器：偏移 0 处可有 8 字节 <c>DDPH</c>
 /// 描述头；0x4000 处为 12 字节 ASCII 魔数 <c>SPLASH LOGO!</c>；0x400C 处为四个 0x40 字节元数据字符串；
 /// 0x410C 处为数量/版本/宽/高/特殊字；0x4120 起为 0x80 字节的镜像记录（u32 相对 0x8000 的偏移、u32 原始大小、
 /// u32 gzip 大小、0x74 字节名称）；gzip 负载数据基于 0x8000。</para>

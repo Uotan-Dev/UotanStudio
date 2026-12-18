@@ -2,10 +2,10 @@ namespace UotanStudio.Mcp;
 
 /// <summary>
 /// Everything one embedded server needs: the path sandbox, the flashing gate, the device gateway and the
-/// delivery providers. One object replaces the constructor overloads, so a new capability extends the record
-/// instead of adding another shape of <see cref="McpServerHost"/>.
-/// <para>一个嵌入式服务器所需的全部内容：路径沙箱、刷写门控、设备网关与交付提供器。用单个对象替代构造函数重载，
-/// 新增能力只扩展本记录，而不是再增加一种 <see cref="McpServerHost"/> 形态。</para>
+/// delivery providers. New capabilities extend this record, so <see cref="McpServerHost"/> keeps one composition
+/// shape.
+/// <para>一个嵌入式服务器所需的全部内容：路径沙箱、刷写门控、设备网关与交付提供器。新增能力只扩展本记录，
+/// 使 <see cref="McpServerHost"/> 保持单一组合形态。</para>
 /// </summary>
 public sealed record McpServerComposition
 {

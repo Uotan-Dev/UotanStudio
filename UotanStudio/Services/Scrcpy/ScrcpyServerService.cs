@@ -291,10 +291,10 @@ public sealed class ScrcpyServerService
         }
     }
 
-    /// <summary>Downloads the newest release unless the cache already holds it. A missing local jar no
-    /// longer prevents the online provisioning path: when neither the cache nor a bundled jar exists,
+    /// <summary>Downloads the newest release unless the cache already holds it. A missing local jar
+    /// falls back to the online provisioning path: when neither the cache nor a bundled jar exists,
     /// the latest GitHub release is fetched (through the built-in mirrors when enabled) and installed.
-    /// <para>下载最新发布版本，除非缓存中已经有它。本地缺少 jar 不再阻断在线供给：缓存与随包 jar 都不存在时，
+    /// <para>下载最新发布版本，除非缓存中已经有它。本地缺少 jar 时回退到在线供给：缓存与随包 jar 都不存在时，
     /// 会拉取 GitHub 最新发布（启用时经内置镜像加速）并安装。</para></summary>
     /// <param name="cancellationToken">Cancels the metadata read and the transfer. <para>取消元数据读取与传输。</para></param>
     /// <returns>The artifact to use: the newly provisioned release, an unchanged cache hit, or the bundled jar

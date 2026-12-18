@@ -22,8 +22,8 @@ public static class FtdiTemplateDocument
     /// <summary>Serializes a configuration as an <c>FT_EEPROM</c> document. <para>把配置序列化为 <c>FT_EEPROM</c> 文档。</para></summary>
     /// <param name="configuration">The values to write. <para>要写入的值。</para></param>
     /// <param name="info">The chip layout deciding which sections appear. <para>决定出现哪些段的芯片布局。</para></param>
-    /// <returns>The document text, encoded UTF-16 to match the vendor's own files.
-    /// <para>文档文本，按厂商自带文件的做法使用 UTF-16 编码。</para></returns>
+    /// <returns>The document text, encoded UTF-16 as the template format requires.
+    /// <para>文档文本，按模板格式要求使用 UTF-16 编码。</para></returns>
     public static string ToXml(FtdiEepromConfiguration configuration, FtdiChipInfo info)
     {
         ArgumentNullException.ThrowIfNull(configuration);

@@ -16,7 +16,7 @@
   dotnet test --solution UotanStudio.slnx --no-restore
   ```
 
-- 同一命令不得把原生 `--filter-*` 与 `--filter` 或 `--filter-query` 混用。传统 `--filter` 只为既有 VSTest 过滤表达式和 CI 脚本保留。过滤后返回零条时先检查选择器，不得归为测试代码失败。
+- 同一命令不得把原生 `--filter-*` 与 `--filter` 或 `--filter-query` 混用。传统 `--filter` 只为 VSTest 过滤表达式和 CI 脚本保留。过滤后返回零条时先检查选择器，不得归为测试代码失败。
 - `--no-build` 只对当前字节负责：改过生产代码后先重建再跑，否则跑的是旧 dll；共享工作树里并行会话重写 `bin/` 会伪造出大批失败，判定前先确认加载的字节与源码一致。
 - 全量单轮的上限与 CI Test 步骤一致，为 15 分钟：超过就按挂死处理，先定位阻塞的 collection，不靠抬高上限。本地跑整套用同一个上限。
 - 测试宿主的输出目录必须留在仓库内。结构门从宿主输出目录向上定位 `UotanStudio.slnx`，重定向到仓库外会让根定位失败。

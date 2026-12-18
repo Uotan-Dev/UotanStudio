@@ -20,7 +20,7 @@ public static class BcdElements
     public const string MemoryTesterObject = "{B2721D73-1DB4-4C62-BF78-C548A880142D}";
     /// <summary>The Windows resume application object. <para>Windows 恢复应用程序对象。</para></summary>
     public const string ResumeApplicationObject = "{147AA509-0358-4473-B83B-D950DDA00615}";
-    /// <summary>The legacy NTLDR object. <para>旧版 NTLDR 对象。</para></summary>
+    /// <summary>The NTLDR object. <para>NTLDR 对象。</para></summary>
     public const string LegacyNtldrObject = "{466F5A88-0AF2-4F76-9038-095B170DC21C}";
 
     /// <summary>Boot manager display order object list (0x24000001). <para>启动管理器显示顺序对象列表（0x24000001）。</para></summary>
@@ -120,7 +120,7 @@ public enum BcdObjectKind
     MemoryTester,
     /// <summary>The Windows resume application object. <para>Windows 恢复应用程序对象。</para></summary>
     ResumeApplication,
-    /// <summary>The legacy NTLDR object. <para>旧版 NTLDR 对象。</para></summary>
+    /// <summary>The NTLDR object. <para>NTLDR 对象。</para></summary>
     LegacyNtldr,
     /// <summary>An object identifier outside the well-known set. <para>不在已知集合中的对象标识符。</para></summary>
     Unknown,

@@ -144,8 +144,8 @@ internal static class QsbRawprogram
             .ToList();
     }
 
-    /// <summary>Merges one chunk group into <c>{prefix}.img</c> inside the output directory, following the reference sector-window layout with bounded writes.
-    /// <para>将一组分块按参考扇区窗口布局合并为输出目录中的 <c>{prefix}.img</c>，写入量有界。</para></summary>
+    /// <summary>Merges one chunk group into <c>{prefix}.img</c> inside the output directory, using the sector-window layout with bounded writes.
+    /// <para>将一组分块按扇区窗口布局合并为输出目录中的 <c>{prefix}.img</c>，写入量有界。</para></summary>
     /// <param name="baseDirectory">Directory containing the chunk files.<para>包含分块文件的目录。</para></param>
     /// <param name="prefix">Group prefix taken from <see cref="GroupChunks"/>.
     /// <para>来自 <see cref="GroupChunks"/> 的组前缀。</para></param>

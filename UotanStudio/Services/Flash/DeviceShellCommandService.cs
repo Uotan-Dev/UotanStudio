@@ -16,8 +16,8 @@ public static class DeviceShellCommandService
     /// <param name="device">Target ADB device.<para>目标 ADB 设备。</para></param>
     /// <param name="command">Declared shell command.<para>已声明的 Shell 命令。</para></param>
     /// <param name="ct">Cancellation token.<para>取消令牌。</para></param>
-    /// <returns>The command output decoded as UTF-8, with the device's standard error appended in the order the legacy
-    /// merged service stream reported it.<para>以 UTF-8 解码的命令输出；设备的标准错误按旧合并服务流上报的顺序追加在
+    /// <returns>The command output decoded as UTF-8, with the device's standard error appended in the order the service
+    /// stream reports it.<para>以 UTF-8 解码的命令输出；设备的标准错误按服务流上报的顺序追加在
     /// 其后。</para></returns>
     /// <exception cref="ArgumentException">The target is not an ADB device, or the command is blank.
     /// <para>目标不是 ADB 设备，或命令为空白。</para></exception>

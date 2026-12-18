@@ -11,9 +11,8 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Unified device command node: ADB/HDC shell, Fastboot variable queries and HDC package install/uninstall share one
-/// operation-discriminated node so retired device-specific nodes keep their behaviour.
-/// <para>统一设备命令节点：ADB/HDC shell、Fastboot 变量查询与 HDC 包安装/卸载共用一个带操作判别端口的节点，
-/// 使已停用的设备专用节点保留原有行为。</para>
+/// operation-discriminated node.
+/// <para>统一设备命令节点：ADB/HDC shell、Fastboot 变量查询与 HDC 包安装/卸载共用一个带操作判别端口的节点。</para>
 /// </summary>
 public sealed class DeviceShellNodeViewModel : FlowNodeViewModel
 {

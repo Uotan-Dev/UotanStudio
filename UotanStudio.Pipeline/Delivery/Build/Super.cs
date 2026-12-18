@@ -44,7 +44,7 @@ public static class DeliverySuperBuilder
     /// 分区 extent 在写入前已在 LP 元数据中分配且互不重叠，因此分区解码与写入按
     /// <see cref="FirmwareParallelism.Workers"/> 并发执行，最终镜像字节与完成顺序无关。
     /// 块设备名直接取自 <see cref="DeliverySuperOptions.DeviceName"/>，是否可表示由 LP 写入器的定宽 36 字节名称字段判定，
-    /// 并在任何输出文件创建之前由下方的序列化预检触发，因此本路径不再重复维护一套宽度规则。</para>
+    /// 并在任何输出文件创建之前由下方的序列化预检触发，因此本路径不重复维护一套宽度规则。</para>
     /// </summary>
     /// <exception cref="InvalidDataException">
     /// The Super device name does not fit the LP block-device name field, the declared capacity is exceeded, or a partition

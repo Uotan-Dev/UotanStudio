@@ -13,8 +13,8 @@ public enum TegraCompletionMode
     StayInRcm = 0,
 
     /// <summary>
-    /// Let the device start the bootloader that was just downloaded, which is what the reference flasher does at the
-    /// end of the chain. <para>让设备启动刚下载的 bootloader，这也是参考烧录器在下载链末尾的行为。</para>
+    /// Let the device start the bootloader that was just downloaded.
+    /// <para>让设备启动刚下载的 bootloader。</para>
     /// </summary>
     Reboot = 1,
 }
@@ -90,9 +90,9 @@ public sealed class TegraFlashOptions
 
     /// <summary>
     /// Gets or sets the bootloader entry point <c>NV3P_CMD_DL_BL</c> carries as its <c>entry</c> field. It defaults to
-    /// <see cref="BootloaderLoadAddress"/>, exactly as the reference flasher does when no entry address is given.
+    /// <see cref="BootloaderLoadAddress"/> when no entry address is given.
     /// <para>获取或设置 <c>NV3P_CMD_DL_BL</c> 作为 <c>entry</c> 字段携带的 bootloader 入口点。未指定时默认取
-    /// <see cref="BootloaderLoadAddress"/>，与参考烧录器在未给出入口地址时的行为一致。</para>
+    /// <see cref="BootloaderLoadAddress"/>。</para>
     /// </summary>
     public uint? BootloaderEntryAddress { get; set; }
 

@@ -306,7 +306,7 @@ internal static class AmlogicConstants
     /// <summary>Main type of the verify records. <para>校验记录的主类型。</para></summary>
     public const string VerifyMainType = "VERIFY";
 
-    /// <summary>Media name a storage partition download addresses, as the reference partition command uses it. <para>存储分区下载所寻址的介质名，与参考分区命令一致。</para></summary>
+    /// <summary>Media name a storage partition download addresses. <para>存储分区下载所寻址的介质名。</para></summary>
     public const string StoreMedia = "store";
 
     /// <summary>Payload format of a plain entry. <para>普通条目的负载格式。</para></summary>

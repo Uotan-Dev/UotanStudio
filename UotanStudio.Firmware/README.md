@@ -27,7 +27,7 @@
 
 `Formats/FormatRegistry` 是内置处理器的唯一组装入口，集中注册全部格式处理器。`UotanStudio.Core.FormatDetector` 只面向已注册的 `IReadonlyFormatHandler`，不构造具体格式实现。新增格式时在该注册表中登记，并在 `FirmwareNamespaceFolderTests` 与 `FirmwareArchitectureGuardTests` 的结构断言下保持目录与命名空间一致。
 
-格式目录按名称区分两类：通用格式使用格式名（`Gpt`、`Sparse`、`Avb`、`Payload`、`Cpio`、`Tar`、`Avb`、`BootImage`、`Apk`、`Dex`、`Hap`、`Qcn`、`DeviceTree` 等）；厂商专有格式使用「厂商+格式后缀」（`AllwinnerCardImage`、`AllwinnerImageWty`、`MtkPreloader`、`MtkLk`、`HarmonyUpdateBin`），或厂商名加子目录（`Mtk`、`Oppo`、`NTPi`、`Nb0`）。
+格式目录按名称区分两类：通用格式使用格式名（`Gpt`、`Sparse`、`Avb`、`Payload`、`Cpio`、`Tar`、`BootImage`、`Apk`、`Dex`、`Hap`、`Qcn`、`DeviceTree` 等）；厂商专有格式使用「厂商+格式后缀」（`AllwinnerCardImage`、`AllwinnerImageWty`、`MtkPreloader`、`MtkLk`、`HarmonyUpdateBin`），或厂商名加子目录（`Mtk`、`Oppo`、`NTPi`、`Nb0`）。
 
 依赖方向为：宿主、CLI、MCP 调用应用编排或格式入口；应用编排调用 `Formats/`；`Formats/` 使用 `Shared/` 与 `UotanStudio.Core`、`UotanStudio.FileSystem`、`UotanStudio.Compress`。`Shared/` 只依赖基础能力，不反向引用 `Formats/`。下载、GitHub 镜像与 Release 元数据由叶子库 `UotanStudio.Net` 提供。Windows ISO/WIM/ESD 逻辑归 `UotanStudio.WindowsImage`。
 
@@ -104,4 +104,4 @@ NTPi 的 `Lzma2Compressor` 还处理 `NTDECOMP` 头部、长度和填充约束�
 
 命名空间由目录决定：格式实现为 `UotanStudio.Firmware.Formats.<FormatName>`，跨格式原语为 `UotanStudio.Firmware.Shared.<Name>`，组合层为 `UotanStudio.Firmware.Application.<Name>`，重打包元数据位于 `UotanStudio.Core.Repacking`，压缩模块位于 `UotanStudio.Compress`。
 
-文件操作入口是 `UotanStudio.Compress.Files.CompressionFile` 的 `CompressFile`、`DecompressFile`、`DecompressFileAuto`、`DetectFile`；头部识别入口是 `CompressionDetector.Detect`；字节数组与流重载入口是 `CompressionService.Compress`、`Decompress`。程序集不携带其它命名空间的类型转发，外部调用方只能按当前命名空间引用公开类型。
+文件操作入口是 `UotanStudio.Compress.Application.Files.CompressionFile` 的 `CompressFile`、`DecompressFile`、`DecompressFileAuto`、`DetectFile`；头部识别入口是 `CompressionDetector.Detect`；字节数组与流重载入口是 `CompressionService.Compress`、`Decompress`。程序集不携带其它命名空间的类型转发，外部调用方只能按当前命名空间引用公开类型。

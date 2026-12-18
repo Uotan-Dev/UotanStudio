@@ -341,7 +341,7 @@ Linux → usbfs, macOS → IOKit/IOUSBHost.
 BROM/preloader USB (VID 0x0E8D; the classifier accepts product ids 0x0003, 0x2000, 0x2001, 0x20FF and 0x3000) is
 classified as `mtk` and has a
 controller session factory; the byte protocol over USB bulk endpoints matches the serial
-profile (mtkclient). V6 all-in-one DA containers are accepted (Firmware-side parsing is
+profile. V6 all-in-one DA containers are accepted (Firmware-side parsing is
 DA-version independent). Device-initiated XML file operations are
 not served: the session faults on such requests and stays fail-closed.
 SLA/DAA key material is injected through `IMtkBootResourceProvider`
@@ -449,9 +449,9 @@ describe eight storage units.
 ## Manifest wipe requests
 
 `Protocols/Edl/FlashBundle/WipeManifestParser.cs` accepts a `<wipe>` element in a rawprogram document and
-`FirehoseXmlBuilder.BuildWipe` sends it as a `<program>` of zeros over the requested range. The *element name*
-is this repository's own; other rawprogram consumers do not define a `<wipe>` tag, so documents written for them
-do not carry one. Because a wipe overwrites data with zeros and cannot be undone,
+`FirehoseXmlBuilder.BuildWipe` sends it as a `<program>` of zeros over the requested range. A `<wipe>` element
+is a repository extension to rawprogram documents; documents without the element are processed without wipe
+entries. Because a wipe overwrites data with zeros and cannot be undone,
 `FlashBundleOptions.WipeConfirmation` must carry exactly the
 phrase `WIPE` (public on `WipeConfirmation.RequiredPhrase`, which the host reads) before any wipe byte is
 prepared, and a request spanning the whole reported storage additionally needs
@@ -513,7 +513,7 @@ the same input can be a `qsahara_device_programmer.xml` manifest that names one 
 `EdlProgrammerImageSet.Open` normalizes a manifest or a plain programmer file into that one type. The reader
 bounds the document (512 KiB), depth (4), element count (4096), attributes (16), image count (64), per-image
 size (256 MiB) and total size (512 MiB), rejects duplicate ids, and resolves a relative `image_path` against the
-manifest directory with the vendor tool's as-given fallback.
+manifest directory, falling back to the path as given.
 
 `EdlSession.InitializeFromImageSetAsync` / `EnsureInitializedFromImageSetAsync` open every image of a set, run
 one `SaharaProtocol.HandshakeAsync(IReadOnlyDictionary<uint, Stream>)` exchange that answers whichever id the

@@ -1,9 +1,8 @@
 namespace UotanStudio.Core.IO;
 
 /// <summary>
-/// Shared helpers for transient files: a registry-based cleanup list and uniform unique path factories
-/// that replace per-module hand-rolled temp naming.
-/// <para>瞬态文件的共享辅助：基于注册表的清理列表，以及统一替代各模块手写临时命名的唯一路径工厂。</para>
+/// Shared helpers for transient files: a registry-based cleanup list and the uniform unique path factory.
+/// <para>瞬态文件的共享辅助：基于注册表的清理列表，以及统一的唯一路径工厂。</para>
 /// </summary>
 public static class TempFileHelper
 {

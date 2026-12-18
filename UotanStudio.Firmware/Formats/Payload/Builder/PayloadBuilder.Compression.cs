@@ -69,7 +69,7 @@ public sealed partial class PayloadBuilder
     /// <summary>
     /// Compresses one chunk into <paramref name="destination"/> with a caller-owned context, so no frame is
     /// materialised in a temporary buffer on the way to the payload's data blob.
-    /// <para>使用调用方持有的上下文把单个块压缩到 <paramref name="destination"/>，使帧数据不再经过临时缓冲
+    /// <para>使用调用方持有的上下文把单个块压缩到 <paramref name="destination"/>，使帧数据不经过临时缓冲
     /// 中转就进入载荷的数据段。</para>
     /// </summary>
     /// <param name="compressor">

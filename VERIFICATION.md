@@ -9,8 +9,93 @@ Windows x64、Debug 配置下的当前基线：
 | 项 | 结果 |
 | --- | --- |
 | 全量 `slnx` 构建 | 0 警告 0 错误 |
-| 全量测试 `dotnet test --solution UotanStudio.slnx --no-restore` | 8718 通过 / 0 失败 / 0 跳过 |
-| EROFS 镜像字节门禁 | 28/28 通过（见“EROFS 镜像字节一致性”） |
+| 格式化校验 | `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes` 通过 |
+| 全量测试 `dotnet test --solution UotanStudio.slnx --no-restore` | 9290 通过 / 0 失败 / 0 跳过 |
+| EXT4 文件系统测试 | 222/222 通过；字节基准 9/9 一致（见“EXT4 镜像与能力”） |
+| EROFS 文件系统测试 | 494/494 通过；字节基准 28/28 一致（见“EROFS 镜像与能力”） |
+| F2FS 文件系统测试 | 249/249 通过；Android 基线 12/12 一致（见“F2FS 镜像与能力”） |
+| 托管维护工具测试 | EXT4 24、EROFS 42、F2FS 29 通过（见“托管维护工具”） |
+| SELinux file_contexts 引擎与三格式标签 | 引擎 140、EXT4 13、F2FS 14、EROFS 14 通过（见“SELinux file_contexts 引擎”） |
+| 本机客户机内核挂载/读写/一致性检查矩阵 | 18/18 通过（6 个 x86_64 内核 × 3 文件系统；见“本机客户机内核往返挂载矩阵”） |
+| NativeAOT win-x64 发布 | exit 0；27 条既有 Avalonia Dock IL2026 警告，文件系统相关 0 条 |
+
+## EXT4 镜像与能力
+
+`UotanStudio.FileSystem/Ext4/Planner/` 是 EXT4 镜像的规划与写入实现，`Ext4Builder` 的三个 `Build` 重载是公开入口；默认配置生成 16 MiB、4096 字节块、256 字节 inode 的镜像，并提供 `Modern` 配置。
+
+**构建特性**：System 与 Modern 两套特性基线；`64bit`、`flex_bg`、`metadata_csum`、`metadata_csum_seed`、`orphan_file`、`resize_inode`、`sparse_super2`、`ea_inode`、多级 extent、journal-less、filetype/extra_isize/large_file/huge_file/dir_nlink/project/read-only/orphan_present 等开关；块大小 1024/2048/4096，inode 大小 128 至 1024 的 2 的幂；Profile、Features、目标容量、Inode 数量/比率、保留块百分比、日志块数、RAID stride/stripe、保留 UID/GID、FlexBg 大小、宿主扩展属性复制、构建时间、UUID/hash seed、卷标/挂载点、fs_config、file_contexts 与显式调试字段。`bigalloc`、`meta_bg`、`mmp`、quota、inline_data、encrypt、casefold、dirdata、compression、journal_dev、needs_recovery、fast_commit、lazy_bg、snapshot_bitmap、replica、shared_blocks、verity 等明确拒绝；组合依赖在构建前校验。
+
+**读取与解压**：校验超级块、组描述符、位图、inode、目录块、extent 子树与外部 xattr 的校验和（含 `CSUM_SEED`）；日志超级块、描述符、撤销、提交与 tag 校验，重放失败向上抛出而不再回退磁盘内容；`fast_commit`、checksum v1、未知日志/特性、压缩/加密/大小写折叠/校验保护/共享块等在读取前明确拒绝；支持 `orphan_file` 在无待恢复孤儿时读取、否则拒绝。公共解析器默认有限条目/路径/输出预算。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr；不可用时回退占位并记录 `SymlinkFallbacks`/`HardlinkFallbacks`/`SpecialFileFallbacks`/`MetadataFallbacks` 到结果元数据。
+
+**字节基准**：`Ext4PlannerParityTests` 26/26 通过，9 组基准镜像整镜像 SHA-256 与固定值一致：
+
+| 用例 | SHA-256 |
+| --- | --- |
+| empty | `03cc8a8471e287d6d04081fe3e3ad179bca8c20caef10474c1e953ca6cb20d00` |
+| single | `37c0658af2bb14eab8d5f5e37f7c57328ded02d15dda2ae73a3e23a776b498a0` |
+| nested | `e802e38ca59f86480b8f23c0c09876fb696c101177877c397b7ae77e21da872b` |
+| symlink | `6d26371352e4b487a4ca637fbfb9d5e663af688c861cc5c8d990cc85ec5f20cb` |
+| largefile | `476804141b2c61476916a4a25a8b9d222cc04adcdac8f3786eeee929a66fc477` |
+| multigroup | `e4527cab389b45a3e6557b8129a41201aaafc954946b8d1ad424118650e1affb` |
+| caps | `72aa8833a9e054b9e1ef6ff8a66eac140303aaa04847dbf19e1525102d6d758c` |
+| extra1 | `7f0ef071a7469c9fc640ee95611703f65614cbe443ee496b9296f5372152b759` |
+| extra3 | `2e16a1f060bb7c68f66cdb93fba62aac1db8a0a35bc933397018dea1b4706c55` |
+
+**当前边界**：不实现 `bigalloc`、`meta_bg`、`mmp`、quota、inline_data 构建、加密内容、casefold 构建、dirdata、compression、journal_dev、needs_recovery 修复、fast_commit、lazy_bg、snapshot_bitmap、replica、shared_blocks、verity。非 Linux 宿主无法保留真实 uid/gid 与硬链接身份，特殊节点按平台能力回退；类 Unix 宿主 statx/xattr/ACL 与特殊节点路径在 Windows 上未实际运行。公开构建默认固定构建时间；极端碎片化下特殊 inode 的内联 extent 可能不分裂；维护不重放日志、不清理 `orphan_file` 专用孤儿、htree 仅按根/叶块校验。真实 arm64/设备内核未验证；客户机内核矩阵见下文，仅小夹具。
+
+## EROFS 镜像与能力
+
+`UotanStudio.FileSystem/Erofs/Planner/` 是 EROFS 镜像的规划与写入实现，`ErofsBuilder` 的 `Build` 与 `BuildFromTar` 重载是公开入口。
+
+**构建特性**：LZ4、LZ4HC、MicroLZMA、DEFLATE、Zstandard 编解码与压缩配置；big pcluster、fragments/all-fragments、fragment 去重、metabox/metazone、ztailpacking、legacy-compress、48bit、chunk/多设备、第二压缩算法 HEAD2、packed inode 与压缩目录、xattr/长前缀、compress hints、hard-dereference、`InlineData` 开关、`dsunit`/`fsalignblks`、include 白名单、whiteout/opaque 保留或剥离；`BuildFromTar` 支持 tar/压缩 tar（gzip、Zstandard、XZ、bzip2、LZ4）流或文件源，含 ustar、PAX、长名称、xattr、硬链接、符号链接、设备、FIFO、目录与 `.wh.` whiteout；`BuildIncremental` 展开现有单设备镜像树与清单、叠加覆盖目录（含 `.wh.` whiteout 与 opaque）、完整重建后原子替换。`ErofsOptions` 提供 `HardDereference`、`InlineData`、`DataUnit`、`FileSystemAlignBlocks`、`FragmentDedupeMode`（Full/Off/Inode）、`IncludePaths`/`IncludeRegexes`、`StripOverlayMetadata`、`AufsWhiteouts`、`BlobDevicePaths`、`SecondaryAlgorithm` 等。字节基准 28/28 通过；EROFS 测试 494/494 通过。
+
+**读取与解压**：支持 LZ4/LZ4HC、MicroLZMA、DEFLATE、Zstandard、full/compact/extent 索引、big pcluster、fragments、ztailpacking、metabox、48bit、chunk/多设备、dedupe、压缩目录；公共构造器有限预算（默认条目 100000、路径 16 MiB、显式上限 1000000/64 MiB），`MaximumOutputBytes` 约束单负载与解包累计输出；缺外部设备流、未知算法/advise/布局等读取前明确失败。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr，失败时回退并记录计数。
+
+**当前边界**：S3 远程对象源不直接接入（文件系统库不引用网络层），调用方取得对象字节后以 tar/压缩 tar 流交给 `BuildFromTar`；OCI 层 tar 与压缩封装可直接消费。增量重建只支持单设备源，采用完整重建加原子替换，不做尾部追加与旧块复用；覆盖目录中的设备/FIFO/socket 等特殊文件拒绝；多设备镜像不做增量覆盖。第二算法与 Dedup/Pcluster 去重模式互斥，内联尾、packed inode、metabox 容器固定使用主算法；`fragdedupe=inode` 与非 metabox 的 `TailPacking=false` 拒绝。压缩目录内容读取仍按不支持拒绝；packed inode >4 GiB 仅覆盖索引写出单测，48-bit 自动升级仅覆盖阈值算术单测；长 extent 记录 16/32 字节组合、真实多设备镜像端到端构建、fragments+48bit 组合间隙未做完整覆盖。真实设备/arm64 内核未验证；客户机矩阵仅 LZ4 小夹具。
+
+## F2FS 镜像与能力
+
+`UotanStudio.FileSystem/F2fs/Planner/` 是 F2FS 镜像的规划与写入实现，`F2fsBuilder` 是公开入口；默认配置使用 Android 兼容的默认属性、校验、quota 与 SELinux 语义。
+
+**构建特性**：`F2fsProfile`（Android、AndroidNoDefaults、Standard）、`-O` 特性集合（encrypt/extra_attr/project_quota/inode_checksum/flexible_inline_xattr/quota/inode_crtime/lost_found/verity/sb_checksum/casefold/compression/ro）；`FakeSeed`、`RootUid/RootGid` 32 位、`Trimmed`、`OverprovisionPercent`、`LargeNatBitmap`、`Encoding`、`CasefoldDirectories`、`ColdExtensions/HotExtensions`；LZ4/LZO/Zstd 压缩、log cluster 2 至 8、最小节省块、include/exclude 扩展名、只读压缩；xattr/ACL 通用写入、SELinux 直接标签与 `file_contexts` 引擎、硬链接、纳秒时间、创建时间、宿主扩展属性读取。Android 12 组基线逐字节一致；F2FS 测试 249/249 通过（包含新增构建 48、读取 54、维护 29）。
+
+**读取与解压**：checkpoint 选择与校验、NAT journal/版本位图、checkpoint 错误/禁用/调整容量标志处理；脏 checkpoint 在无 fsync 前滚数据、无畸形孤儿列表且孤儿不可达时接受，需要前滚时明确拒绝；孤儿 inode 不进入可见树。LZO/LZ4/Zstd/LZO-RLE 解码与算法 ID 识别、未知算法/特性/多设备/zoned/设备别名拒绝；允许 encrypt/verity/casefold 的元数据与列举，encrypt/verity 内容读取明确拒绝；公共预算与 `MaximumOutputBytes` 限制输出。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr，失败时回退并记录 `SymlinkFallbacks`/`HardlinkFallbacks`（及共享元数据计数）。
+
+**当前边界**：LZO-RLE 构建明确拒绝（读取支持）；非 4096 块、多设备、zoned、设备别名、sparse 输出、write hint 不支持并明确拒绝；Linux/macOS 宿主 statx/xattr/设备节点/符号链接的实际系统调用路径未在当前 Windows 环境运行验证；保留重建按全局压缩选项重新压缩，不逐文件重放源 inode 压缩 flags/level；`cp_payload>0`/`nat_bits_blocks>1` 等超大容量路径未做大规模实测；脏 checkpoint 需要 fsync 前滚或孤儿回收时拒绝；维护的 quota 重建受现有配额文件容量限制。真实设备/arm64 内核未验证。
+
+## SELinux file_contexts 引擎
+
+`UotanStudio.FileSystem/Metadata/Selinux/` 提供纯托管 `file_contexts` 加载与查询：文本与二进制格式、精确与正则规则、类型前缀、大小写/锚点/字符类、`<<none>>` 排除、多路径后加载优先、`Validate`/`BaseOnly`/`Subset` 等选项；`SelinuxFileContextsTests` 140 项、标签推断测试 32 项通过。
+
+- EXT4：`FileContextsPath` 支持最多 8 条逗号分隔路径，后加载路径优先；加载时严格校验非法正则（抛 `InvalidDataException`），但重复规则由后规则覆盖；`security.selinux` 值为 UTF-8 加结尾 NUL；标签查找失败致命；`Ext4SelinuxTests` 13/13 通过。
+- F2FS：直接标签与 `file_contexts` 引擎（最多 8 条路径、后匹配优先、路径/mode 查询、失败致命）并存；逐条/根直接标签优先；`F2fsSelinuxTests` 14/14 通过。
+- EROFS：单 `FileContextsPath`，按挂载点构造查找路径；未命中/`<<none>>` 不写并清除源标签，其他错误致命；`ErofsSelinuxTests` 14/14 通过。
+- 未显式提供 file_contexts 时不写 SELinux 标签；EROFS 仅支持单个 file_contexts 路径；不模拟设备默认策略句柄；不覆盖全部复杂正则语法，不校验二进制 file_contexts 的版本/架构信息；非 ASCII 路径的独立差分覆盖有限。
+
+## 托管维护工具
+
+所有维护操作纯托管实现，不启动外部进程：
+
+- `UotanStudio.FileSystem.Ext4.Ext4ImageMaintenance`：`CheckAsync`、`RepairAsync`、`DumpAsync`、`MinimizeAsync`、`ResizeAsync`；私有副本、验证后原子发布；`Ext4MaintenanceTests` 15 项与 `Ext4MaintenanceResizeTests` 9 项通过。支持 raw 与 sparse 输入、校验和/组描述符/位图/链接计数/目录/xattr/孤儿检查与修复、最小化、组内/跨组扩容与精确缩容。边界：不重放日志、`orphan_file` 专用清理未实现、htree 内部 dx 结构仅部分校验、resize 不支持 `meta_bg`/`bigalloc`/保留 GDT 块/非 extent 含间接块 inode，缩容不跨组迁移 inode，`sparse_super2` 备份重排未实现。
+- `UotanStudio.FileSystem.Erofs.ErofsImageMaintenance`：`CheckAsync`、`DumpAsync`、`RepairAsync`、`ExtractAsync`、`VerifyExtractionAsync`；只读全盘检查、结构化 dump、三类安全修复（超级块校验和、目录 d_type、内联 xattr name_filter）、提取与校验；不提供 Resize/Minimize；`ErofsMaintenance*` 42 项通过。边界：Extract 不展开压缩目录负载；长 extent 记录 16/32 字节组合无直接构建夹具；真实多设备 blob 无端到端夹具；单流/路径读取缺外部设备时仅结构检查。
+- `UotanStudio.FileSystem.F2fs.F2fsImageMaintenance`：`CheckAsync`、`RepairAsync`、`DumpAsync`、`ResizeAsync`、`MinimizeAsync`、`DefragmentAsync`；`F2fsMaintenance*` 29 项通过。边界：单次维护段数上限 65536；quota 重建受已有数据块容量限制，容量不足报错而不另行分配新块。
+
+## 本机客户机内核往返挂载矩阵
+
+**对象**：项目构建器产出的三个小夹具（3 个普通文件：`hello.txt`、`dir/nested.bin`、`sub/more.txt`）：EXT4 16 MiB System 配置（label=system、mount=/system、固定 fs_config 与构建时间）；EROFS 4 KiB LZ4 压缩镜像；F2FS 96 MiB Android 可写配置（固定构建时间）。
+
+**环境与结果**：宿主 Windows x64 + 虚拟化环境、硬件虚拟化加速；本机 x86_64 客户机内核 5.10.270 / 5.15.220 / 6.1.177 / 6.6.144 / 6.12.96 / 6.18.21；5.10/5.15/6.1/6.12/6.18 使用 USB 存储，6.6 使用 NVMe。每个内核分别对 3 个镜像执行：只读挂载 → 3 文件 SHA-256 校验 →（EXT4/F2FS）创建/追加/重命名/删除/sync → 卸载 → 宿主一致性检查（全部成功）→ 二次挂载复核。
+
+| 内核 | EXT4（读写） | EROFS（只读） | F2FS（读写） |
+| --- | --- | --- | --- |
+| 5.10 | PASS | PASS | PASS |
+| 5.15 | PASS | PASS | PASS |
+| 6.1 | PASS | PASS | PASS |
+| 6.6 | PASS | PASS | PASS |
+| 6.12 | PASS | PASS | PASS |
+| 6.18 | PASS | PASS | PASS |
+
+**当前边界**：仅 3 个普通文件的小夹具；未覆盖大文件/多块组/稀疏洞/硬链接/符号链接/设备节点/xattr/ACL/SELinux/纳秒时间戳/F2FS 压缩/EROFS fragments/48bit/多设备；一致性检查仅为干净镜像检查，未做损坏注入、修复、断电或 roll-forward；未覆盖 arm64 与真实设备。
 
 ## SIMD 指令族与进程级回退
 
@@ -57,7 +142,7 @@ Windows x64、Debug 配置下的当前基线：
 
 **测试环境限制**
 
-- 既有测试直接写 `C:\` 根目录（`RepackMetadataTests` 等）与 PKCS#12 私钥导入（`AdbTlsTransportTests`）在沙箱内被拒，属环境限制，不计为代码失败。
+- 当前测试中直接写 `C:\` 根目录（`RepackMetadataTests` 等）与 PKCS#12 私钥导入（`AdbTlsTransportTests`）在沙箱内被拒，属环境限制，不计为代码失败。
 
 ## 性能
 
@@ -89,7 +174,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 - 测试集不含环境变量门控或 `Assert.Skip`；外部样本与原生工具验证在仓库外完成。
 - SIMD 进程级强制回退由仓库外的驱动在独立 `dotnet test` 进程设置 `DOTNET_Enable*`，不在测试内做环境门控。
-- `RealSampleIndex` 在样本变量缺失时抛错，`SelinuxPolicyParserTests` 以异常文案断言该路径；`FileMagicDifferentialTests` 依赖 GNU `file`，`PATH` 指向 WinuxCmd 等替代实现时会误报 4 例。
+- `RealSampleIndex` 在样本变量缺失时抛错，`SelinuxPolicyParserTests` 以异常文案断言该路径；`FileMagicDifferentialTests` 依赖宿主提供的文件类型识别能力，环境差异会误报 4 例。
 - `ErofsRebuildOptimizerTests` 与 `ErofsCaptureFidelityTests` 共用进程级 `ErofsBuildDefaults.RebuildOptimization`，必须在 `[Collection("Workspace state")]` 中串行。
 - `HdcServerTransferTests` 在并行负载下出现并发计时抖动，单类复跑通过；全量失败不能直接归为协议缺陷。
 - EROFS 用例断言 inode 形态、advise 位或镜像字节时必须固定 `BuildTime` 与源 mtime。EXT4 默认日志超级块 UUID 随机，默认参数下不保证逐字节相同。
@@ -101,9 +186,10 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 **固件与文件系统**
 
-- 仓库内没有真实 IMAGEWTY 镜像；夹具按参考结构合成。真实 V1 镜像占比、`original_length` 语义与加密容器密钥未实测。`checksum` 只报告不校验，Twofish 解密未实现。
-- Amlogic：没有真实 v1 厂商固件；真实镜像重打包、备份额条目结构保留与 UBI/UBIFS `fileType` 保留未实现或未实测；Linux/macOS 的解包命名安全只经平台无关字符检查。
-- `prm` 命令没有实现，无法执行格式对照。
+- 仓库内没有真实 IMAGEWTY 镜像；夹具按格式结构合成。真实 V1 镜像占比、`original_length` 语义与加密容器密钥未实测。`checksum` 只报告不校验，Twofish 解密未实现。
+- Amlogic：没有真实 v1 厂商固件；真实镜像重打包、备份条目结构保留与 UBI/UBIFS `fileType` 保留未实现或未实测；Linux/macOS 的解包命名安全只经平台无关字符检查。
+- `prm` 命令没有实现。
+- 文件系统真实设备/arm64 内核挂载、损坏注入修复、断电/roll-forward 与类 Unix 宿主元数据实际系统调用未验证；详见各文件系统章节。
 
 **哈希与 SIMD 发射内核**
 
@@ -128,8 +214,8 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 **内嵌资源与字体源**
 
-- `reference/resource/fonts-source/` 只有 MiSans 的源 TTF，JetBrains Mono 的两份可变字形源文件不在当前工作副本中。
-- 每个资源包只产出一个 zstd 帧（存储式 ZIP + zstd level 22 / windowLog 23），单包 ZIP 上限 256 MiB、单包条目上限 4096；`Assets/manifest.tsv` 与 `Assets/packs.tsv` 两个本地片段分别只含三个本地包的 4 条文件行与 3 条包行。
+- 字体源中只有 MiSans 的源 TTF，JetBrains Mono 的两份可变字形源文件不在当前工作副本中。
+- 每个资源包只产出一个 zstd 帧（存储式 ZIP + zstd level 22 / windowLog 23），单包 ZIP 上限 256 MiB、单包条目上限 4096；`Assets/manifest.tsv` 与 `Assets/packs.tsv` 分别含四个包的 24 条文件行与 4 条包行。
 
 **界面与平台**
 
@@ -137,89 +223,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - Amlogic 设备管理器面板、USB 树徽章、烧录页分类与烧录包计划只经编译、门控注册检查与数据链路测试，未人工点验界面。
 - 设置页「硬件加速」列表与「内嵌资源」列表只经编译、静态核对与单元测试覆盖：真实点击、提权 `runas` 暂存/移除的完整往返、以及非 Windows 平台的不支持提示都未在界面上走过。
 - 长会话下的 64 Mi 字符日志预算、单文件磁盘占用与磁盘写满路径未压测。
-- MSIX 打包、macOS .app 打包与打包态安装冒烟未验证；`AppPaths` 首跑迁移仅经单元测试覆盖。HAP 签名与 AGC 编排未经真实账号流量验证。
-- 除 win-x64 外的 RID 发布未在宿主全量上执行；`loongarch-publish.yml` 的 qemu 方案未执行过。
+- MSIX 打包、macOS .app 打包与打包态安装冒烟未验证；`AppPaths.MigrateLegacyLocations` 仅经单元测试覆盖。HAP 签名与 AGC 编排未经真实账号流量验证。
+- 除 win-x64 外的 RID 发布未在宿主全量上执行；`loongarch-publish.yml` 的虚拟化方案未执行过。
 - CI `dotnet test --solution` 路径与 Runner 机器未实测；Satori GC 的延迟与吞吐特性只在合成负载测量。
-- NativeAOT 仅证明发布成功，发布产物启动冒烟未执行。
-
-## EROFS 镜像字节一致性
-
-`UotanStudio.FileSystem/Erofs/Planner/` 是 EROFS 镜像的规划器与写入层，`ErofsBuilder` 的三个 `Build` 重载是它的门面；相同输入与选项产出确定性镜像。分层、选项语义与已知边界见 `UotanStudio.FileSystem/Erofs/Planner/README.md`。
-
-**字节门禁**：`UotanStudio.Tests/Firmware/ErofsImageParityTests` 的 28 条用例把基准镜像的 SHA-256 钉成常量、纯托管复跑，覆盖无压缩、`-zlz4`、`-zlz4hc,level=9/12`、`-zdeflate,level=1`、`-zzstd` + 显式字典、`-E legacy-compress`、`-E ztailpacking`、`-E 48bit`、`-E fragments`、`-E fragments,dedupe`、`-E fragments=<pcluster>`、`--zD`、`-m 4096`、`-m 4096 -zlz4hc`、`--MZ=i`、`--chunksize=4096`、长 xattr 前缀、compress hints、`--mkfs-time`、硬链接/符号链接夹具、xattr 夹具、`-b512` 三组与确定性复跑。
-
-**跨平台清单**：解包只保证宿主保留**文件名与文件数据**；条目类型（目录/常规文件/符号链接/字符或块设备/FIFO/套接字）、符号链接目标、设备号、uid/gid/mode、时间戳、硬链接归组与 xattr 全部记在解包元数据的 JSON 清单里，重打包时 `ErofsOptions.SourceEntries` 把这些条目交给规划器，规划器以清单为准、宿主只提供名字与常规文件内容。因此无法创建符号链接、设备节点或 FIFO 的宿主（如 Windows）也能重建出与基准逐字节相同的镜像。`SourceHostPaths` 处理解包时被重命名的宿主路径。
-
-**特性字与默认值**：规划器按实际布局推导 compat/incompat；显式 `Features` 只接受与推导完全一致的请求，不一致返回 `-22`。`VolumeName` 默认空串、`XattrNameFilter` 默认 `true`。能力面之外的请求（第二算法、裸 ishare、`TailPacking` 关闭且非 metabox 等）以负状态拒绝，门面把负状态转成 `InvalidOperationException` / `ArgumentException` / `FileSystemUnsupportedFeatureException` / `FileSystemCorruptedException`。索引形态与 advise 位由布局自动推导。
-
-**保留式重建**：只保证内容与属性（uid/gid/mode/xattr）等价，不复刻源镜像的逐 inode 结构（i_ino、advise 位、记录形态、extent/48bit 布局）。`ErofsRebuildMetadata.RestoreForPlanner` 恢复块大小、编解码器与等级、压缩几何、fragments/dedupe、uuid、卷标、构建时间、设备表与长名称前缀；`FileSystemEditPlan` 是清单权威，`ApplyManifestMetadata` 把属主/属组/权限、xattr 与 `SourceEntries` 喂给规划器。流目标先落到暂存镜像再拷入流。清单新增 `entryType`（RegularFile/Directory/Symlink/CharacterDevice/BlockDevice/Fifo/Socket）与 `hardlinkGroup`；`FileSystemSourceEntry` 是规划器可直接消费的清单视图。
-
-重建与“对同一棵解包树、同 uid/gid/mode、同 xattr、同 `-b4096 -T1700000000 -U<uuid>`、压缩用例同 `-z lz4 -C4096`”的基准镜像逐字节相同；哈希已固化进 `ErofsPreservedRebuildEquivalenceTests`：
-
-| 用例 | 基准镜像 = 重建镜像 SHA-256 |
-| --- | --- |
-| 原样（无压缩） | `37800FFDFB6C1DA5972D9F39ACF325A1AA677F6ACC9B6CFDA71BC8A30766CAA5` |
-| 只改内容（无压缩） | `B3E0170658488EEFA2F82803BEA4FB4BD399B1C850393F10779C23DFEFEE5F31` |
-| 只改 uid/gid/mode（fs_config） | `C07EE3BF280D703DA5C3A36CE3F204E3454E7139019DEE5B8B54EBD9B2452562` |
-| 只改 xattr | `A5F8C1281C2736896271AA27830D1AB517FB7D287DA379670E53243BAD2A1BC9` |
-| 原样（`-z lz4 -C4096`） | `B1D10E5D89E0CDC94732F9F64D107E9D9C0E12ED800C7A5AFDB18B28B1B5C258` |
-| 只改内容（`-z lz4 -C4096`） | `BF57BDEDC76C7B2E31A760AF771F7E949B3EA4444525318A9D9FA13D37257784` |
-
-**partial reference 读取**：`-C4096` 的 dest-size 压缩把 12288 B 明文压进一个 4096 B pcluster，只引用其前 8192 B 的 inode 写成 compressed-full、`i_blocks = 0`、head lcluster 的 `di_advise = 0x8001`（HEAD1 + `Z_EROFS_LI_PARTIAL_REF`），extent 为 `llen = 8192`、`plen = 4096`。解析器把 head 的 partial 位带到暂存帧，再按算法分别走前缀解码（LZ4 部分解码、MicroLZMA 非精确长度、DEFLATE 前缀读流、ZSTD 目标填满）；完整帧解码路径保持严格语义。`ErofsPclusterDedupeTests` 以两种形态守护该规则：内嵌的基准镜像字节，以及 LZ4/MicroLZMA/DEFLATE/Zstandard 四个算法的产物。
-
-### EROFS 未验证边界
-
-- **压缩后端帧字节**：Zstandard 在默认 32 KiB 窗口、MicroLZMA 在部分夹具上的帧与其它编码器不同（结构、块数、索引、解码内容一致；Zstandard 在显式 `dictsize` 下整镜像逐字节相同）。
-- **显式拒绝、未实现**：tar/S3/OCI 非目录源、增量 in-place、多设备超过单个 blob 设备、第二压缩算法索引、裸 `ishare`、`-E fragdedupe=inode`、packed inode > 4 GiB 的完整 `fragmentoff` 形态。全部以负状态拒绝，不静默产出。
-- **组合边界**：`-m ... --MZ=id` 且目录需要自有数据块时拒绝（该组合的镜像不可读）；`-E fragments,48bit` 的 extent 间隙不做保证；`--compress-hints` 的算法下标只接受已配置的算法（当前仅 0）。
-- **partial reference 的覆盖**：官方字节覆盖仅 LZ4 与 DEFLATE；MicroLZMA 与 Zstandard 的 partial 路径只有本实现的产物覆盖。
-- 真实内核挂载语义验证在仓库外另行搭建；本文件只声明字节一致性与结构清单一致。
-
-## KiteDeflate 编码器
-
-- `UotanStudio.Compress/Processor/KiteDeflate/` 提供 DEFLATE 编码（MIT）。`ErofsDeflateEncoder.Kite` 为默认，`Zlib`/`LibDeflate` 可显式选择；`CompressDeflate` 只在 `consumed == sourceLength` 时返回帧；kite 实例经 `ErofsEncoderContext` 按 level 池化。
-- 仓库夹具：36 single + 2 sequence（271223 B，按输入 SHA-256 去重）加一个 16384 符号边界回归用例（22079 B）。
-- 覆盖：level 1..9、dict 1..32768、紧预算/二分边界，以及 `base > 0x7FFFFFFF` 重置（含重置后的真实匹配流）。
-- 未验证边界：空输入、`destination < 2`、`dstsize=1` 的边界；kite 生成的 DEFLATE 镜像未单独做真实内核挂载；单次输入 >300,000 字节与并发多实例未覆盖。
-
-## 设备树编译器与解码器
-
-- dts→dtb：仓库 golden 夹具（`UotanStudio.Tests/TestData/DeviceTree`，23 例，合计 33,622 B，dtb 8,055 B）覆盖值类型边界、strings 表后缀复用、phandle 首次引用顺序、`/bits/`、overlay fixups、多 memreserve、对齐边界；5 个真实 U-Boot 2022.10 硬件树（先经 cpp 展开）的 dtb 与基准一致。
-- dtb→dts：同 23 例夹具 + 7 个真实 Rockchip rk3576 厂商 blob（约 10 KB/个）+ 真实树的 dtb（最大 4402 行输出）的文本输出与基准一致。
-- 解码→再编码：7 个真实厂商 blob 字节不变；v16 头（缺 `size_dt_struct`）按 `total_size - off_dt_struct` 推导后可正常反编译。
-- 编码规则：strings 表无前导 NUL、后缀复用；自动 phandle 从 1 起按首次引用顺序分配、显式 phandle 不推高计数器、作为节点最后属性写入；`/memreserve/` 为制表符加 16 位补零；每个子节点前无条件一个空行；值类型按内容判定；v17 头、rsvmap 8 对齐、结构块 4 对齐、无尾部填充。
-- 不可信输入：对真实 blob 做 60 次随机 1-3 字节突变，解码全部以带错误码的 `InvalidDataException` 失败或成功解析，无越界异常与挂起。
-- 预处理器：`#include "x"`（当前文件目录 → 搜索路径）、`#include <x>`（搜索路径 → 回退当前文件目录）、`/include/`、对象/函数/可变参宏与 `#`/`##`、`#if/#ifdef/#ifndef/#elif/#else/#endif`（`defined()`、整数与比较/逻辑）、`#error/#warning/#pragma once`；字符串/字符/注释内不展开；上限为深度 64、包含 1024 次、单文件 8 Mi 字符、总输出 16 Mi 字符、展开 100 万次；诊断带 `file:line:col`。
-- 端到端：5 个真实 U-Boot 树的“预处理器 + 编译器”输出与 cpp 展开加基准编译的 dtb 字节一致；去注释、折叠空白后的文本等价。
-- 仓库测试资产：`UotanStudio.Tests/TestData/DeviceTree` 23 例 golden 与 `DtcParityTests`（69 条）、`DtsPreprocessorTests`（16 条）、`DtsEscapeConformanceTests`（3 条）以及既有 `Dts*`；DT 定向 138/138 通过。
-- 已知边界：普通节点体内 `/delete-property/` 被忽略、仅在 merge（`&label {}`）时生效；体内裸名 `/delete-node/` 与顶层裸名删除是本项目扩展；`off_mem_rsvmap=0` 的损坏头按规范视为无保留项；节点与属性名中的非法 UTF-8 解码为 U+FFFD；overlay 应用结构等价但属性顺序不同。
-
-## 设备树反向预处理（include 还原）
-
-- 能力：`DtsIncludeHoister.Hoist`/`HoistFile` 接收一份已内联的 DTS 与既有 DTSI，按结构求差把 DTSI 贡献还原为一条 `#include`，板级残余（新增或覆盖的属性/节点）以规范文本保留在 DTS。
-- 等价判定：结果会重新预处理并与输入树做引用感知比较（phandle 数字按引用目标路径比较）；`IsVerified` 表示语义等价，`IsExact` 表示连 phandle 编号在内的逐字节一致。
-- 引用保真：解析器记录“属性偏移到引用目标路径”，writer 在残余中按该偏移输出 `&{/path}`，使合并解析重新编号后仍指向同一节点。
-- 真实样本：U-Boot 2022.10 的 sun7i-a20-cubieboard2（70 节点加 3 个根属性）、am335x-evm（84 加 4）、tegra124-jetson-tk1（40 加 4）、hifive-unleashed-a00（10 加 3）去内联后 `IsVerified`/`IsExact` 均通过，编译出的 dtb 与基准一致（25641/65202/26000/6987 B）。
-- 正确拒绝：stm32mp157a-dk1 配 stm32mp157.dtsi 时，目标树里的 `dmas` 已被其它文件的 `/delete-property/` 删除，单条 include 无法表达删除，工具返回未验证结果并给出结构差异诊断，不静默改变语义。
-- 仅后端能力：未接 UI；输出为规范 DTS 文本，调用方负责落盘与后续编译，编译时需使用与生成时相同的 include 路径与宏定义。
-- 仓库测试：`DtsIncludeHoisterTests` 8 条（拆分、板级覆盖、残余路径引用、错误诊断、根属性开关、自定义操作数、参数异常），全部通过。
-
-## 当前状态
-
-- 全量 Debug 构建：0 警告 / 0 错误。
-- 全量测试 `dotnet test --solution UotanStudio.slnx --no-restore -c Debug`：8718 passed / 0 failed / 0 skipped；COMM/USB Error 日志来自脚本化诊断场景。
-- `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes`：零退出码。
-- 纯托管依赖：LTRData DiscUtils 1.0.91 的 Core/Fat/ExFat/Ntfs/Iso9660/Udf/Wim 包均为 MIT，仅含托管 `lib/net*` 资产。
-- Core/FileSystem/Diagnostics 使用 `UotanStudio.*` 命名空间；Firmware 通过 `UotanStudio.Core` 与 `UotanStudio.FileSystem` 消费其公开契约。
-- 可写持久化、设置、启动顺序、资源覆盖层与交付门控的当前约束见 `AGENTS.md` 和 `UotanStudio/AGENTS.md`。
-
-### 未验证边界
-
-- 未实现许可兼容的 LZMS 编码器；napbat/lzms 只提供解码。
-- 编码侧与 `cabinet.dll` 固定向量、真实 ESD、真实 BCD hive 的二进制互操作未验证；ESD solid chunk 显式不支持。
-- Authenticode 签名链、CBS registry database 完整语义、BCD 全 schema 未实现或未验证。
-- 压缩 WIM 输出、分片 WIM、solid 资源 repack 均 fail-loud。
-- NTFS/ESP 目录树 Workspace Tool 有服务层单测，未做人工 GUI 点击验收；真实物理 NTFS 设备写入未执行，macOS 主机无 .NET runtime。
-- HAP 签名与 AGC 编排未经真实账号流量验证。
-- 在线 GitHub Actions 运行与 musl/cross 容器内的 prepare 步骤未在本机复现。
-- `linux-x64` 与 osx-* NativeAOT 跨 OS 发布在 Windows 宿主不支持；GKI 文件系统内核语义验证在仓库外另行搭建。
+- NativeAOT win-x64 发布成功（exit 0；27 条既有 Avalonia Dock IL2026 警告，文件系统相关 0 条）；发布产物启动冒烟未执行。

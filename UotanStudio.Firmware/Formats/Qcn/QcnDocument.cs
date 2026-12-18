@@ -60,9 +60,9 @@ public sealed class QcnDocument
 }
 
 /// <summary>
-/// Decoded <c>Mobile_Property_Info</c> stream describing the mobile model and the software/QPST
-/// versions recorded when the backup was taken.
-/// <para>解码后的 <c>Mobile_Property_Info</c> 流，描述机型以及备份时记录的软件与 QPST 版本。</para>
+/// Decoded <c>Mobile_Property_Info</c> stream describing the mobile model and the software and
+/// application versions recorded when the backup was taken.
+/// <para>解码后的 <c>Mobile_Property_Info</c> 流，描述机型以及备份时记录的软件与应用版本。</para>
 /// </summary>
 public sealed class QcnMobilePropertyInfo
 {
@@ -127,12 +127,12 @@ public sealed class QcnMobilePropertyInfo
     public string SwVersion { get; }
 
     /// <summary>
-    /// Gets the length-prefixed QPST application version string.
-    /// <para>获取长度前缀式 QPST 应用版本字符串。</para>
+    /// Gets the length-prefixed application version string.
+    /// <para>获取长度前缀式应用版本字符串。</para>
     /// </summary>
     /// <value>
-    /// The QPST application version string.
-    /// <para>QPST 应用版本字符串。</para>
+    /// The application version string.
+    /// <para>应用版本字符串。</para>
     /// </value>
     public string QpstVersion { get; }
 }

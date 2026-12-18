@@ -4,20 +4,20 @@ using UotanStudio.Hash.RockchipCrc32;
 namespace UotanStudio.Services.Flash;
 
 /// <summary>
-/// Builds and unwraps the length-prefixed Rockchip <c>PARM</c> container that the vendor tools persist at the
+/// Builds and unwraps the length-prefixed Rockchip <c>PARM</c> container persisted at the
 /// fixed parameter flash address: four ASCII magic bytes, a little-endian payload length, the parameter text and
 /// a trailing little-endian Rockchip CRC-32 of the payload.
-/// <para>构建并解包厂商工具持久化在固定 parameter 闪存地址上的带长度前缀 Rockchip <c>PARM</c> 容器：四个 ASCII
+/// <para>构建并解包持久化在固定 parameter 闪存地址上的带长度前缀 Rockchip <c>PARM</c> 容器：四个 ASCII
 /// 魔数字节、小端负载长度、parameter 文本，以及尾部对负载计算的小端 Rockchip CRC-32。</para>
 /// </summary>
 /// <remarks>
-/// The layout mirrors the vendor <c>MakeParamBuffer</c>/<c>GetParameter_Loader</c> pair: magic
+/// The layout is: magic
 /// <c>0x4D524150</c> ("PARM"), a <see langword="uint"/> payload length at offset 4, the payload at offset 8 and the
 /// CRC-32 of the payload immediately after it. Writes are bounded by <see cref="MaxParameterSectors"/> 512-byte
-/// sectors, the cap the vendor writer enforces, so the wrapped image always fits the reserved parameter window.
-/// <para>布局与厂商 <c>MakeParamBuffer</c>/<c>GetParameter_Loader</c> 对一致：魔数 <c>0x4D524150</c>（"PARM"）、
+/// sectors, so the wrapped image always fits the reserved parameter window.
+/// <para>布局：魔数 <c>0x4D524150</c>（"PARM"）、
 /// 偏移 4 的小端 <see langword="uint"/> 负载长度、偏移 8 起的负载，以及紧随其后的负载 CRC-32。写入受
-/// <see cref="MaxParameterSectors"/> 个 512 字节扇区约束（厂商写入器的上限），使封装后的镜像始终落在保留的
+/// <see cref="MaxParameterSectors"/> 个 512 字节扇区约束，使封装后的镜像始终落在保留的
 /// parameter 窗口内。</para>
 /// </remarks>
 public static class RockchipParmContainer
@@ -32,33 +32,33 @@ public static class RockchipParmContainer
     public const int TrailerLength = sizeof(uint);
 
     /// <summary>
-    /// The flash LBA the vendor tools persist the wrapped parameter at.
-    /// <para>厂商工具持久化封装 parameter 的闪存 LBA。</para>
+    /// The flash LBA where the wrapped parameter is persisted.
+    /// <para>持久化封装 parameter 的闪存 LBA。</para>
     /// </summary>
     public const long FirmwareParameterStartLba = 0x2000;
 
     /// <summary>
-    /// The sector count the vendor tools read back when loading the wrapped parameter.
-    /// <para>厂商工具加载封装 parameter 时回读的扇区数。</para>
+    /// The sector count read back when loading the wrapped parameter.
+    /// <para>加载封装 parameter 时回读的扇区数。</para>
     /// </summary>
     public const int FirmwareParameterReadSectors = 512;
 
     /// <summary>
-    /// The legacy raw-parameter LBA older loaders used before the wrapped parameter existed.
-    /// <para>封装 parameter 出现之前旧 loader 使用的裸 parameter LBA。</para>
+    /// The raw-parameter LBA used when the parameter is not wrapped.
+    /// <para>parameter 未封装时使用的裸 parameter LBA。</para>
     /// </summary>
     public const long LegacyParameterStartLba = 0x20;
 
     /// <summary>
-    /// The legacy sector count read back from the legacy raw-parameter LBA.
-    /// <para>从旧裸 parameter LBA 回读的扇区数。</para>
+    /// The sector count read back from the raw-parameter LBA.
+    /// <para>从裸 parameter LBA 回读的扇区数。</para>
     /// </summary>
     public const int LegacyParameterReadSectors = 128;
 
     /// <summary>
-    /// The maximum number of 512-byte sectors a wrapped parameter may occupy; the vendor writer rejects
-    /// anything larger before any byte reaches flash.
-    /// <para>封装 parameter 最多占用的 512 字节扇区数；厂商写入器在任何字节落盘前拒绝更大的值。</para>
+    /// The maximum number of 512-byte sectors a wrapped parameter may occupy; anything larger is
+    /// rejected before any byte reaches flash.
+    /// <para>封装 parameter 最多占用的 512 字节扇区数；任何字节落盘前拒绝更大的值。</para>
     /// </summary>
     public const int MaxParameterSectors = 1024;
 

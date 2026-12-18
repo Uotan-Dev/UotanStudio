@@ -3,9 +3,9 @@ using System.Security.Cryptography;
 namespace UotanStudio.Hash.Digests;
 
 /// <summary>
-/// MD5 preset for legacy vendor containers that store an MD5 in a header field or a sidecar. This is an integrity
+/// MD5 preset for vendor containers that store an MD5 in a header field or a sidecar. This is an integrity
 /// label of those formats, not a security claim.
-/// <para>MD5 预设，用于在头部字段或旁挂文件里存储 MD5 的旧厂商容器；它表达的是这些格式的完整性标记，不构成安全性声明。</para>
+/// <para>MD5 预设，用于在头部字段或旁挂文件里存储 MD5 的厂商容器；它表达的是这些格式的完整性标记，不构成安全性声明。</para>
 /// </summary>
 public static class Md5
 {

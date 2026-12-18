@@ -1,6 +1,6 @@
 # Vendored magic corpus
 
-Source: `file/file` (chrstos/testdisk), branch `master`, fetched 2026-09-19.
+Source: the `file/file` magic(5) corpus (chrstos/testdisk).
 This is build-time input for the `UotanStudio.Firmware.MagicGen` generator; it is
 NOT embedded or parsed at runtime by `UotanStudio.Firmware`.
 

@@ -660,10 +660,10 @@ internal sealed class SquashfsParser
     /// </summary>
     /// <remarks>
     /// A crafted inode can carry more block entries than its file length needs, which makes
-    /// <paramref name="count"/> negative; the rejected length is then allocated on purpose so the overflow fault
-    /// that bounded this write before stays the same.
-    /// <para>被构造的 inode 可以携带超过文件长度所需的块条目数，此时 <paramref name="count"/> 为负；这里刻意仍按该
-    /// 被拒绝的长度做一次分配，以保持该写入边界原本给出的溢出故障不变。</para>
+    /// <paramref name="count"/> negative; allocating that rejected length on purpose raises the overflow
+    /// exception at this boundary.
+    /// <para>被构造的 inode 可以携带超过文件长度所需的块条目数，此时 <paramref name="count"/> 为负；按该
+    /// 被拒绝的长度刻意分配会在此边界抛出溢出异常。</para>
     /// </remarks>
     private static void ZeroFill(Stream destination, long count, CancellationToken cancellationToken)
     {

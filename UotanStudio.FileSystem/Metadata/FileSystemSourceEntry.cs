@@ -140,14 +140,14 @@ internal sealed record FileSystemSourceEntry
     };
 
     /// <summary>Resolves the kind of one captured entry from the mode word and the recorded name, refusing the two
-    /// only when they contradict each other: the mode word stays authoritative, the recorded name is the fallback a
-    /// document written before modes carried kind bits needs.
+    /// only when they contradict each other: the mode word stays authoritative, and the recorded name is the
+    /// fallback when the mode word carries no kind bits.
     /// <para>由模式字与记录名称解析一个已采集条目的类型，仅当两者矛盾时拒绝：模式字仍为权威，记录名称是模式字
-    /// 尚未携带类型位之前写出的文档所需的回退。</para></summary>
+    /// 不含类型位时的回退。</para></summary>
     /// <param name="mode">Recorded mode word, which may carry no kind bits.
     /// <para>记录的模式字，可能不含类型位。</para></param>
-    /// <param name="recordedType">Recorded kind name, or <see langword="null"/> when the document predates it.
-    /// <para>记录的类型名；早于该字段的文档为 <see langword="null"/>。</para></param>
+    /// <param name="recordedType">Recorded kind name, or <see langword="null"/> when the field is absent.
+    /// <para>记录的类型名；字段缺失时为 <see langword="null"/>。</para></param>
     /// <returns>The resolved kind. <para>解析出的类型。</para></returns>
     /// <exception cref="InvalidDataException">The mode carries kind bits that contradict the recorded name, or
     /// neither source names a kind. <para>模式字携带的类型位与记录名称矛盾，或两个来源都未指名类型。</para></exception>

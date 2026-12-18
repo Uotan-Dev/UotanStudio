@@ -64,9 +64,8 @@ public static class SunxiBootImageHeader
     /// <summary>Magic of the first-stage loader that initialises DRAM. <para>初始化 DRAM 的一级加载器魔数。</para></summary>
     public static ReadOnlySpan<byte> EgonMagic => "eGON.BT0"u8;
 
-    /// <summary>Magic the vendor <c>u-boot.fex</c> payloads carry: <c>uboot</c> followed by two NUL bytes, without
-    /// the hyphen the reference tool sources spell it with. <para>厂商 <c>u-boot.fex</c> 负载携带的魔数：
-    /// <c>uboot</c> 后接两个 NUL 字节，参考工具源码里拼写的中划线并不存在。</para></summary>
+    /// <summary>Magic the vendor <c>u-boot.fex</c> payloads carry: <c>uboot</c> followed by two NUL bytes.
+    /// <para>厂商 <c>u-boot.fex</c> 负载携带的魔数：<c>uboot</c> 后接两个 NUL 字节。</para></summary>
     public static ReadOnlySpan<byte> UbootMagic => "uboot\0\0"u8;
 
     /// <summary>Byte offset of the u-boot magic, which sits at the same four-byte offset eGON uses.

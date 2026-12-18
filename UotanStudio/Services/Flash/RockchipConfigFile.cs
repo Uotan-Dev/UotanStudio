@@ -4,37 +4,30 @@ using System.Text;
 namespace UotanStudio.Services.Flash;
 
 /// <summary>
-/// One row of an RKDevTool download-list configuration file (<c>config.cfg</c>).
-/// <para>RKDevTool 下载列表配置文件（<c>config.cfg</c>）中的一行。</para>
+/// One row of a Rockchip download-list configuration file (<c>config.cfg</c>).
+/// <para>Rockchip 下载列表配置文件（<c>config.cfg</c>）中的一行。</para>
 /// </summary>
 /// <remarks>
-/// <para>The tool writes a fixed 610-byte record per row: the 16-bit record length (610), an 80-byte UTF-16
+/// <para>Each row is a fixed 610-byte record: the 16-bit record length (610), an 80-byte UTF-16
 /// name field, a 512-byte UTF-16 path field and a 16-byte trailing block. In the trailing block the storage
-/// word sits at offset 4, the row address at offset 8 and the tool's row checkbox at offset 12, all
+/// word sits at offset 4, the row address at offset 8 and the row checkbox at offset 12, all
 /// little-endian 32-bit values; the word at offset 0 is carried through verbatim.</para>
-/// <para>该工具为每行写入固定 610 字节记录：16 位记录长度（610）、80 字节 UTF-16 名称、512 字节 UTF-16
-/// 路径，以及 16 字节尾块。尾块中存储字位于偏移 4、行地址位于偏移 8、工具的勾选位位于偏移 12，都是小端
+/// <para>该行为固定 610 字节记录：16 位记录长度（610）、80 字节 UTF-16 名称、512 字节 UTF-16
+/// 路径，以及 16 字节尾块。尾块中存储字位于偏移 4、行地址位于偏移 8、行勾选位位于偏移 12，都是小端
 /// 32 位值；偏移 0 处的字按原样透传。</para>
-/// <para>Two samples that differ only in their storage show what that word carries:
-/// <c>rock-5b-emmc.cfg</c> stores <c>2</c> and <c>rock-5b-spinor.cfg</c> stores <c>512</c>, the single bits of
-/// the protocol storage identifiers (bit 1 is eMMC, bit 9 is SPI NOR, the numbering CHANGE_STORAGE and
-/// READ_STORAGE use), while a <c>Loader</c> row and rows without an image store <c>0</c>. The word counts only
-/// when <see cref="RockchipConfigFile.StorageMarker"/> sits at
-/// <see cref="RockchipConfigFile.StorageMarkerOffset"/>: the vendor reader gates the word on that byte, and its
-/// writer sets it exactly when the row names a storage. Five of the seven configurations available here carry an
-/// unrelated constant in that slot (for example <c>0x778700AF</c>, <c>0xA2400110</c> or <c>0xED840000</c>,
-/// identical on every row of the file) together with a marker byte that is not <c>'S'</c>, and the vendor tool
-/// shows no storage for them. <see cref="StorageWord"/> keeps such bytes and
+/// <para>The storage word carries single-bit protocol storage identifiers (bit 1 is eMMC, bit 2 is SD and
+/// bit 9 is SPI NOR, the numbering CHANGE_STORAGE and READ_STORAGE use), while a <c>Loader</c> row and rows
+/// without an image store <c>0</c>. The word counts only when
+/// <see cref="RockchipConfigFile.StorageMarker"/> sits at
+/// <see cref="RockchipConfigFile.StorageMarkerOffset"/>: files whose marker byte is not <c>'S'</c> have no
+/// storage, and the slot then holds an unrelated constant. <see cref="StorageWord"/> keeps such bytes and
 /// <see cref="RockchipConfigFile.Serialize"/> writes them back unchanged. The checkbox word is <c>1</c> on rows
-/// that carry an image path and <c>0</c> on rows that do not, in every sample.</para>
-/// <para>两份仅存储类型不同的样本说明了该字的取值：<c>rock-5b-emmc.cfg</c> 存 <c>2</c>、
-/// <c>rock-5b-spinor.cfg</c> 存 <c>512</c>，即协议存储标识的单比特（第 1 位为 eMMC、第 9 位为 SPI NOR，
+/// that carry an image path and <c>0</c> on rows that do not.</para>
+/// <para>存储字保存协议存储标识的单比特（第 1 位为 eMMC、第 2 位为 SD、第 9 位为 SPI NOR，
 /// 与 CHANGE_STORAGE 和 READ_STORAGE 的编号一致）；<c>Loader</c> 行与无镜像的行存 <c>0</c>。该字仅在
 /// <see cref="RockchipConfigFile.StorageMarkerOffset"/> 处为
-/// <see cref="RockchipConfigFile.StorageMarker"/> 时才计入：厂商读取逻辑以该字节为准，写入逻辑也只在行指定了
-/// 存储时写入它。本机可得的七份配置中有五份在该位置存放每行都相同、与存储无关的常数（例如
-/// <c>0x778700AF</c>、<c>0xA2400110</c> 或 <c>0xED840000</c>），且标记字节不是 <c>'S'</c>，厂商工具对这些行的
-/// 存储列显示为空。这类字节由 <see cref="StorageWord"/> 原样保留，
+/// <see cref="RockchipConfigFile.StorageMarker"/> 时才计入：标记字节不是 <c>'S'</c> 的文件不指定存储，
+/// 该位置存放无关常数。这类字节由 <see cref="StorageWord"/> 原样保留，
 /// <see cref="RockchipConfigFile.Serialize"/> 也原样写回。</para>
 /// </remarks>
 public sealed record RockchipConfigEntry
@@ -54,16 +47,16 @@ public sealed record RockchipConfigEntry
     /// storage bit.
     /// <para>获取从尾块中读出的存储位掩码：第 1 位为 eMMC、第 2 位为 SD、第 9 位为 SPI NOR；<c>0</c> 表示该行
     /// 未指定存储（loader 行即如此），或存储字不是单个存储位。</para>
-    /// The numbering and the encoding are the protocol's own: the <c>cs</c> command of
-    /// <c>rkdeveloptool</c> documents <c>1=EMMC, 2=SD, 9=SPINOR</c>, READ_STORAGE returns a 32-bit mask those
-    /// identifiers index, and CHANGE_STORAGE takes the identifier. A stored <c>2</c> is therefore
+    /// The numbering and the encoding are the protocol's own: <c>1=EMMC, 2=SD, 9=SPINOR</c>,
+    /// READ_STORAGE returns a 32-bit mask those identifiers index, and CHANGE_STORAGE takes the identifier.
+    /// A stored <c>2</c> is therefore
     /// <c>1 &lt;&lt; 1</c> and not the identifier <c>2</c>.
     /// <para>A row names a storage only when the marker byte holds <see cref="RockchipConfigFile.StorageMarker"/>;
     /// any other byte there makes the word meaningless and this property reports zero.
     /// <para>只有标记字节为 <see cref="RockchipConfigFile.StorageMarker"/> 时该行才算指定了存储；该字节是别的值
     /// 时存储字无意义，本属性返回零。</para></para>
-    /// <para>编号与编码都来自协议本身：<c>rkdeveloptool</c> 的 <c>cs</c> 命令记载
-    /// <c>1=EMMC、2=SD、9=SPINOR</c>，READ_STORAGE 返回以这些标识为下标的 32 位掩码，CHANGE_STORAGE 则接收
+    /// <para>编号与编码都来自协议本身：<c>1=EMMC、2=SD、9=SPINOR</c>，
+    /// READ_STORAGE 返回以这些标识为下标的 32 位掩码，CHANGE_STORAGE 则接收
     /// 标识本身。因此存储的 <c>2</c> 是 <c>1 &lt;&lt; 1</c>，不是标识 <c>2</c>。</para>
     /// </summary>
     public uint StorageMask { get; init; }
@@ -76,18 +69,18 @@ public sealed record RockchipConfigEntry
     /// <para>获取尾块偏移 4 处原样存储的存储字，包括不表示任何存储位的值。<see cref="StorageMask"/> 是其中本仓库
     /// 能解释的部分；除非有效存储被改动，<see cref="RockchipConfigFile.Serialize"/> 会原样写回该字。</para>
     /// A word holding several bits is not a storage here even though READ_STORAGE decoding would report its
-    /// lowest bit, because the values the vendor tool leaves in that slot are not device-reported masks.
-    /// <para>含多个置位的字在这里不算存储，即使按 READ_STORAGE 的解码方式会回报其最低位——厂商工具留在该位置上
-    /// 的值并不是设备回报的掩码。</para>
+    /// lowest bit, because such values in that slot are not device-reported masks.
+    /// <para>含多个置位的字在这里不算存储，即使按 READ_STORAGE 的解码方式会回报其最低位——该位置上的这类值
+    /// 并不是设备回报的掩码。</para>
     /// </summary>
     public uint StorageWord { get; init; }
 
     /// <summary>
-    /// Gets whether the vendor tool lists this row checked, the checkbox word at offset 12 of the trailing
-    /// block. Every vendor row that carries an image path stores <c>1</c> and every row without one stores
+    /// Gets whether this row is listed checked, the checkbox word at offset 12 of the trailing
+    /// block. Rows that carry an image path store <c>1</c> and rows without one store
     /// <c>0</c>.
-    /// <para>获取厂商工具是否勾选该行，即尾块偏移 12 处的勾选字。厂商样本中带镜像路径的行都存 <c>1</c>，
-    /// 不带路径的行都存 <c>0</c>。</para>
+    /// <para>获取该行是否勾选，即尾块偏移 12 处的勾选字。带镜像路径的行存 <c>1</c>，
+    /// 不带路径的行存 <c>0</c>。</para>
     /// </summary>
     public bool Selected { get; init; }
 
@@ -121,32 +114,27 @@ public enum RockchipConfigOperation
 }
 
 /// <summary>
-/// Reads and writes the binary download-list configuration RKDevTool stores next to its executable.
-/// <para>读写 RKDevTool 存放在可执行文件旁的二进制下载列表配置。</para>
+/// Reads and writes the binary Rockchip download-list configuration (<c>config.cfg</c>).
+/// <para>读写 Rockchip 二进制下载列表配置（<c>config.cfg</c>）。</para>
 /// </summary>
 /// <remarks>
 /// <para>The layout is a 29-byte header followed by fixed 610-byte rows. The header is the <c>"CFG\0"</c> magic,
 /// the 16-bit header length <c>29</c>, eight 16-bit date/time fields (year, month, day of week, day, hour, minute,
-/// second, millisecond; a local-time stamp that matches the sample files' modification times), the row count as
+/// second, millisecond; a local-time stamp), the row count as
 /// one byte, the 32-bit header length <c>29</c> again, and the 16-bit record marker <c>0x0262</c> that every row
 /// also starts with. A row is the marker, an 80-byte UTF-16 name, a 512-byte UTF-16 path and a 16-byte trailing
 /// block: three padding bytes, the storage marker <c>'S'</c>, the storage bitmask, the 32-bit row address and a 32-bit flag
-/// that is <c>1</c> on rows that carry a file and <c>0</c> on the rows shipped without one. The layout is checked
-/// against the <c>config.cfg</c> files shipped with RKDevTool v2.96: <c>rock-5b-emmc.cfg</c>,
-/// <c>rock-5b-spinor.cfg</c> and a 10399-byte <c>config.cfg</c> with 17 rows. The vendor reader takes the row
-/// count from the header byte at offset 22, the first row from the 32-bit value at 23 and the stride from the
-/// 16-bit value at 27, and it honours the storage word only when the byte before it is <c>'S'</c>; this
-/// implementation validates those same values instead of following them, so a file with other geometry is
-/// rejected rather than misread. Rows that name no storage keep the three padding bytes and the following word
+/// that is <c>1</c> on rows that carry a file and <c>0</c> on rows without one. The row count is the header
+/// byte at offset 22, the first row starts at the 32-bit value at 23 and the stride is the 16-bit value at 27;
+/// the parser validates those values instead of following them, so a file with other geometry is rejected
+/// rather than misread. Rows that name no storage keep the three padding bytes and the following word
 /// verbatim.</para>
 /// <para>布局为 29 字节头部加固定 610 字节的行。头部依次是 <c>"CFG\0"</c> 魔数、16 位头部长度 <c>29</c>、八个
-/// 16 位日期时间字段（年、月、星期、日、时、分、秒、毫秒；该本地时间戳与样本文件的修改时间一致）、一个字节
+/// 16 位日期时间字段（年、月、星期、日、时、分、秒、毫秒；本地时间戳）、一个字节
 /// 的行数、再次出现的 32 位头部长度 <c>29</c>，以及每行开头也有的 16 位记录标记 <c>0x0262</c>。行为标记、
 /// 80 字节 UTF-16 名称、512 字节 UTF-16 路径与 16 字节尾块：三个填充字节、存储标记 <c>'S'</c>、存储位掩码、32 位行地址，以及
-/// 32 位标志（携带文件的行是 <c>1</c>，随附时不带文件的行是 <c>0</c>）。该布局已对照 RKDevTool v2.96 随附的
-/// <c>config.cfg</c>（<c>rock-5b-emmc.cfg</c>、<c>rock-5b-spinor.cfg>，以及一份 10399 字节、17 行的
-/// <c>config.cfg</c>）核验。厂商读取逻辑用偏移 22 的单字节作行数、偏移 23 的 32 位值作首行位置、偏移 27 的
-/// 16 位值作行跨度，并且只在其前一字节为 <c>'S'</c> 时才采用存储字；本实现对这几个值做校验而不直接跟随，
+/// 32 位标志（携带文件的行是 <c>1</c>，不带文件的行是 <c>0</c>）。行数取偏移 22 的单字节、
+/// 首行位置取偏移 23 的 32 位值、行跨度取偏移 27 的 16 位值；本实现校验这几个值而不直接跟随，
 /// 因此几何不同的文件会被拒绝，而不会被误读。未指定存储的行原样保留三个填充字节与其后的存储字。</para>
 /// </remarks>
 public static class RockchipConfigFile
@@ -166,13 +154,13 @@ public static class RockchipConfigFile
     /// <summary>Size of the trailing block that follows the path field.<para>路径字段之后的尾块大小。</para></summary>
     public const int TrailingLength = 16;
 
-    /// <summary>Offset of the storage marker inside the trailing block. The vendor reader ignores the storage
-    /// word unless this byte carries <see cref="StorageMarker"/>.
-    /// <para>尾块内存储标记的偏移。该字节不是 <see cref="StorageMarker"/> 时，厂商读取逻辑会忽略存储字。</para></summary>
+    /// <summary>Offset of the storage marker inside the trailing block. The storage word counts only
+    /// when this byte carries <see cref="StorageMarker"/>.
+    /// <para>尾块内存储标记的偏移。该字节不是 <see cref="StorageMarker"/> 时，存储字不计入。</para></summary>
     public const int StorageMarkerOffset = 3;
 
-    /// <summary>Byte the vendor writer stores at <see cref="StorageMarkerOffset"/> when a row names a storage.
-    /// <para>厂商写入逻辑在行指定了存储时写入 <see cref="StorageMarkerOffset"/> 的字节。</para></summary>
+    /// <summary>Byte stored at <see cref="StorageMarkerOffset"/> when a row names a storage.
+    /// <para>行指定了存储时写入 <see cref="StorageMarkerOffset"/> 的字节。</para></summary>
     public const byte StorageMarker = 0x53;
 
     /// <summary>Offset of the storage bitmask inside the trailing block.<para>尾块内存储位掩码的偏移。</para></summary>
@@ -181,8 +169,8 @@ public static class RockchipConfigFile
     /// <summary>Offset of the row address inside the trailing block.<para>尾块内行地址的偏移。</para></summary>
     public const int AddressOffset = 8;
 
-    /// <summary>Offset of the vendor tool's row checkbox inside the trailing block.
-    /// <para>尾块内厂商工具行勾选位的偏移。</para></summary>
+    /// <summary>Offset of the row checkbox inside the trailing block.
+    /// <para>尾块内行勾选位的偏移。</para></summary>
     public const int SelectedOffset = 12;
 
     /// <summary>Protocol storage identifier of eMMC.<para>eMMC 的协议存储标识。</para></summary>
@@ -461,15 +449,15 @@ public static class RockchipConfigFile
     }
 
     /// <summary>
-    /// Describes a row's storage bitmask as the medium name the vendor tool shows, leaving the cell blank for
+    /// Describes a row's storage bitmask as a medium name, leaving the cell blank for
     /// every value it does not name.
-    /// <para>把行的存储位掩码描述为厂商工具显示的介质名；厂商不命名的值一律留空单元格。</para>
+    /// <para>把行的存储位掩码描述为介质名；未命名的值一律留空单元格。</para>
     /// </summary>
     /// <param name="mask">Storage bitmask read from <see cref="RockchipConfigEntry.StorageMask"/>.
     /// <para>从 <see cref="RockchipConfigEntry.StorageMask"/> 读出的存储位掩码。</para></param>
-    /// <returns>The medium name for one of the three named bits, otherwise an empty string, which is what the
-    /// vendor table shows for a row that names no storage.<para>三个具名 bit 之一返回介质名，其余返回空字符串，
-    /// 正是厂商表格对未指定存储的行所显示的内容。</para></returns>
+    /// <returns>The medium name for one of the three named bits, otherwise an empty string, which is the blank
+    /// cell for a row that names no storage.<para>三个具名 bit 之一返回介质名，其余返回空字符串，
+    /// 表示该行未指定存储。</para></returns>
     public static string DescribeStorage(uint mask) => mask switch
     {
         1u << StorageIdEmmc => "EMMC",
@@ -479,12 +467,12 @@ public static class RockchipConfigFile
     };
 
     /// <summary>
-    /// Converts a medium name back into the bitmask form, so a row written by this repository round trips through
-    /// the vendor tool with the storage it was read with.
-    /// <para>把介质名转换回位掩码形式，使本仓库写出的行在厂商工具中保留其原有的存储类型。</para>
+    /// Converts a medium name back into the bitmask form, so a row written by this repository round trips with
+    /// the storage it was read with.
+    /// <para>把介质名转换回位掩码形式，使写出的行保留其原有的存储类型。</para>
     /// </summary>
-    /// <param name="storage">Medium name as shown in the vendor table, for example <c>SPINOR</c>; case-insensitive
-    /// and any other value yields <c>0</c>.<para>厂商表格中显示的介质名，例如 <c>SPINOR</c>；不区分大小写，
+    /// <param name="storage">Medium name, for example <c>SPINOR</c>; case-insensitive
+    /// and any other value yields <c>0</c>.<para>介质名，例如 <c>SPINOR</c>；不区分大小写，
     /// 其他值返回 <c>0</c>。</para></param>
     /// <returns>The single-bit mask of that medium, or <c>0</c> when the name is not a known one.
     /// <para>该介质的单 bit 掩码；名称未知时为 <c>0</c>。</para></returns>
@@ -526,19 +514,19 @@ public static class RockchipConfigFile
     }
 
     /// <summary>
-    /// Accepts a storage word only when it names exactly one storage bit, because the vendor tool writes the
-    /// storage it was given here and a value with several bits names no medium.
-    /// <para>仅当存储字恰好表示一个存储位时才接受它，因为厂商工具把收到的存储原样写在此处，含多个置位的值不表示
+    /// Accepts a storage word only when it names exactly one storage bit;
+    /// a value with several bits names no medium.
+    /// <para>仅当存储字恰好表示一个存储位时才接受它；含多个置位的值不表示
     /// 任何介质。</para>
     /// </summary>
     private static uint NormalizeStorage(uint raw) => raw != 0 && (raw & (raw - 1)) == 0 ? raw : 0u;
 
     /// <summary>
-    /// Writes the storage marker and word the way the vendor writer does: the marker and the effective storage
+    /// Writes the storage marker and word: the marker and the effective storage
     /// when the row names one, an explicit clear when the row was read with the marker and names none, and no
     /// change at all when the row was read without the marker, so bytes this repository does not interpret
     /// survive a load-and-save round trip untouched.
-    /// <para>按厂商写入逻辑写存储标记与存储字：行指定了存储时写标记与有效存储；该行读入时带标记而如今不指定
+    /// <para>写存储标记与存储字：行指定了存储时写标记与有效存储；该行读入时带标记而如今不指定
     /// 存储时显式清除；读入时就没有标记时完全不动，使本仓库不解释的字节在“载入再保存”后保持不变。</para>
     /// </summary>
     /// <param name="trailing">Trailing block already holding the row's raw bytes.

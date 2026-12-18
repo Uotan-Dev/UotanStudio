@@ -48,9 +48,9 @@ public static class GcHarness
     public static string[] GcModes { get; } = Modes;
 
     /// <summary>
-    /// Builds the baseline job a later default-GC versus Satori-GC comparison measures against:
+    /// Builds the baseline job a GC comparison measures against:
     /// workstation GC, concurrent GC off, forced collection after each invocation.
-    /// <para>构建后续「默认 GC 对比 Satori GC」所对照的基线作业：工作站 GC、关闭并发 GC、每次调用后强制回收。</para>
+    /// <para>构建 GC 对比所依据的基线作业：工作站 GC、关闭并发 GC、每次调用后强制回收。</para>
     /// </summary>
     /// <returns>The baseline job, identified as <c>workstation</c>.
     /// <para>标识为 <c>workstation</c> 的基线作业。</para></returns>

@@ -101,7 +101,7 @@ public sealed class SunxiFesSession : SunxiEfexSession
     /// <remarks>
     /// The wire format's 36-byte structure is dropped to an all-zero buffer by the 12-byte inline window, so the
     /// storage type word is sent instead, which the service accepts.
-    /// <para>线格式的 36 字节结构会被 12 字节内联窗口丢弃成全零缓冲，因此改为发送存储类型字，服务端接受该形式。</para>
+    /// <para>线格式的 36 字节结构会被 12 字节内联窗口丢弃成全零缓冲，因此发送存储类型字，服务端接受该形式。</para>
     /// </remarks>
     /// <param name="storageType">Storage type reported by <see cref="QueryStorageAsync"/>.
     /// <para><see cref="QueryStorageAsync"/> 上报的存储类型。</para></param>

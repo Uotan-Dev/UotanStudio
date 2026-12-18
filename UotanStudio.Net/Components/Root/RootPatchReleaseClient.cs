@@ -16,10 +16,10 @@ public sealed record RootPatchVendor(string Key, string Owner, string Repository
 /// </summary>
 /// <remarks>
 /// Every entry names the repository where that project publishes its releases, so release metadata
-/// and downloads resolve to that origin. Magisk Alpha is Magisk repackaged by its own maintainer
-/// and is therefore a separate key over a different repository.
+/// and downloads resolve to that origin. Magisk Alpha is a separately maintained fork and is
+/// therefore a separate key over a different repository.
 /// <para>每个条目都指向该项目发布 Release 的仓库，因此版本元数据与下载始终解析到该源站。
-/// Magisk Alpha 是 Magisk 由其自有维护者重新打包的产物，因此使用独立键与独立仓库。</para>
+/// Magisk Alpha 是独立维护的分支，因此使用独立键与独立仓库。</para>
 /// </remarks>
 public static class RootPatchCatalog
 {

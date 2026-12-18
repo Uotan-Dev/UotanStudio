@@ -75,8 +75,8 @@ public sealed class QcnNvItem
     public int Ordinal { get; }
 
     /// <summary>
-    /// The numbered NV item id (the value QPST shows as "Item number").
-    /// <para>编号 NV 条目 id（即 QPST 显示的 "Item number"）。</para>
+    /// The numbered NV item id.
+    /// <para>编号 NV 条目 id。</para>
     /// </summary>
     /// <value>
     /// The item id.

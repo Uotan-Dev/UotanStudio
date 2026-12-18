@@ -463,7 +463,7 @@ public sealed class ProjectHistory
     }
 
     /// <summary>
-    /// Copies a history snapshot for Save As and rebases legacy absolute paths into the destination root.
+    /// Copies a history snapshot for Save As and rebases absolute paths into the destination root.
     /// Relative paths are already portable and are retained unchanged.
     /// </summary>
     internal static List<HistoryOperationDto> RebaseSnapshot(

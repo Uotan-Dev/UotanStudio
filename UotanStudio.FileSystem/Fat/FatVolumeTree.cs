@@ -245,7 +245,7 @@ internal static class FatVolumeTree
     /// <para>按条目和按复制块检查。</para></param>
     /// <param name="image">Optional seekable image stream; when supplied, files are copied from the extent map
     /// in one walk instead of reopening each file through the file system.
-    /// <para>可选的可定位镜像流；提供时按区间映射一次遍历复制文件，不再经文件系统重新打开每个文件。</para></param>
+    /// <para>可选的可定位镜像流；提供时按区间映射一次遍历复制文件，无需经文件系统重新打开每个文件。</para></param>
     /// <returns>The image paths of the written files plus the paths that could not be read.
     /// <para>已写出文件的镜像路径，以及无法读取的路径。</para></returns>
     /// <exception cref="ArgumentException"><paramref name="outputDirectory"/> is blank.

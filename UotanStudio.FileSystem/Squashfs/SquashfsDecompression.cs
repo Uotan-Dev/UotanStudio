@@ -188,9 +188,9 @@ internal sealed class SquashfsBlockDecoder : IDisposable
     }
 
     /// <summary>
-    /// Rebinds the retained input/output stream wrappers to this block, so the gzip and xz paths allocate no stream
-    /// objects per block; a single worker owns the decoder at any time, which keeps the reuse safe.
-    /// <para>把保留的输入/输出流包装重新绑定到本块，使 gzip 与 xz 路径逐块不再分配流对象；同一时间单个工作者持有
+    /// Rebinds the retained input/output stream wrappers to this block, so the gzip and xz paths reuse the stream
+    /// objects across blocks; a single worker owns the decoder at any time, which keeps the reuse safe.
+    /// <para>把保留的输入/输出流包装重新绑定到本块，使 gzip 与 xz 路径逐块复用流对象；同一时间单个工作者持有
     /// 解码器，复用因此是安全的。</para>
     /// </summary>
     /// <param name="payload">Block bytes. <para>块字节。</para></param>
@@ -297,7 +297,7 @@ internal sealed class SquashfsBlockDecoder : IDisposable
     /// <summary>
     /// Forward-only read source over the caller's block array; <see cref="Reset"/> rebinds it to the next block,
     /// so no per-block <c>MemoryStream</c> wrapper is created.
-    /// <para>基于调用方块数组的仅向前读取源；<see cref="Reset"/> 把它重新绑定到下一块，因此不再逐块创建
+    /// <para>基于调用方块数组的仅向前读取源；<see cref="Reset"/> 把它重新绑定到下一块，因此不会逐块创建
     /// <c>MemoryStream</c> 包装。</para>
     /// </summary>
     private sealed class BufferReadStream : Stream

@@ -130,8 +130,8 @@ public sealed class LzmaEncoder
     /// <param name="endMarker">Whether the stream ends with an end marker. <para>流是否以结束标记收尾。</para></param>
     /// <param name="preset">Compression preset 0-9; when supplied it takes precedence over <paramref name="algorithm"/> and <paramref name="numFastBytes"/>.
     /// <para>0-9 的压缩预设；提供时优先于 <paramref name="algorithm"/> 与 <paramref name="numFastBytes"/>。</para></param>
-    /// <param name="extreme">Whether the preset runs in extreme mode, the managed engine's equivalent of liblzma's <c>LZMA_PRESET_EXTREME</c>.
-    /// <para>预设是否以 extreme 模式运行，即托管引擎对 liblzma <c>LZMA_PRESET_EXTREME</c> 的等价物。</para></param>
+    /// <param name="extreme">Whether the preset runs in extreme mode, which spends more search effort on each match.
+    /// <para>预设是否以 extreme 模式运行，该模式会为每次匹配投入更多搜索开销。</para></param>
     public void Configure(
         int? dictionarySize = null,
         int? posStateBits = null,

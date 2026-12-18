@@ -186,7 +186,7 @@ public static class MtkDaMemoryAccess
     /// The dynamic-RAM fallback span is wider still, but it exceeds this ceiling and a whole-memory image
     /// is not what this layer publishes, so a caller who wants it names a bounded sub-window instead.
     /// <para><c>0x11200000</c> 字节，即 <c>da memdump</c> 为单次分页读取所指出的最宽区域跨度。动态 RAM 回退跨度更宽，但它超过本上限，
-    /// 而整存镜像也不是本层的发布目标，因此需要更宽范围的调用方应改为指定有界子窗口。</para>
+    /// 而整存镜像也不是本层的发布目标，因此需要更宽范围的调用方应指定有界子窗口。</para>
     /// </value>
     public const int MaximumRegionCaptureBytes = SramDumpLengthBytes;
 
@@ -397,12 +397,10 @@ public readonly record struct MtkDaMemoryRange(uint StartAddress, int LengthByte
     /// <summary>Builds a window from the RAM geometry the download agent reported for itself.
     /// <para>依据下载代理自报的内存几何信息构造窗口。</para></summary>
     /// <remarks>Only the XFlash family answers the RAM-info device-control query, and it carries the
-    /// static and dynamic region type, base and size as six little-endian doublewords or quadwords
-    /// . The XML client's equivalent call sits inside the
-    /// commented block of <c>reinit</c> and the Legacy client has
-    /// none, so both of those families keep the documented defaults and this factory is unavailable to
-    /// them. 只有 XFlash 家族会应答内存信息器件控制查询，其以六个小端双字或四字携带静态与动态区域的类型、基址与大小。XML 客户端的对应调用位于 <c>reinit</c>
-    /// 的注释块之内，Legacy 客户端则完全没有，因此这两个家族 沿用已记载的默认值，也无法使用本工厂方法。</remarks>
+    /// static and dynamic region type, base and size as six little-endian doublewords or quadwords.
+    /// The XML and Legacy families keep the documented defaults and this factory is unavailable to them.
+    /// <para>只有 XFlash 家族会应答内存信息器件控制查询，其以六个小端双字或四字携带静态与动态区域的类型、基址与大小。
+    /// XML 与 Legacy 家族沿用已记载的默认值，无法使用本工厂方法。</para></remarks>
     /// <param name="reported">One reported region, as decoded by <see cref="MtkXFlashRamInfo"/>.
     /// <para>已解码的单个上报区域。</para></param>
     /// <param name="region">The region label to apply; only <see cref="MtkDaMemoryRegion.Sram"/>and

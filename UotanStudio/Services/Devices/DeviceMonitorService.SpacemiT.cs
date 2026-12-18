@@ -8,9 +8,9 @@ public sealed partial class DeviceMonitorService
 {
     /// <summary>
     /// Runs a SpacemiT flash package against the device while Comm holds one fastboot lease across the whole run:
-    /// the re-enumeration the vendor script triggers after <c>continue</c> or an accepted super-speed switch is
+    /// the re-enumeration triggered after <c>continue</c> or an accepted super-speed switch is
     /// waited for and reopened inside Comm, so no lease or session crosses the host boundary.
-    /// <para>在跨越整个运行的 Comm fastboot 租约上执行进迭时空烧录包：厂商脚本在 <c>continue</c> 之后或被接受的
+    /// <para>在跨越整个运行的 Comm fastboot 租约上执行进迭时空烧录包：在 <c>continue</c> 之后或被接受的
     /// super speed 切换之后触发的重新枚举由 Comm 内部等待并重开，因此没有租约或会话跨过宿主边界。</para>
     /// </summary>
     /// <remarks>

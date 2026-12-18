@@ -24,9 +24,9 @@ public sealed record MpkEntry(string Path, long Offset, long Size, uint Compress
 /// <para>已校验的 MPK 归档头元数据。</para>
 /// </summary>
 /// <param name="Version">The declared version word. <para>声明的版本字。</para></param>
-/// <param name="Crc32">Header CRC32 word; its exact coverage is not established by the reference
-/// readers, so it is reported, never enforced.
-/// <para>头部 CRC32 字；参考读取器未确立其覆盖范围，因此仅上报、不强制校验。</para></param>
+/// <param name="Crc32">Header CRC32 word; its exact coverage is not established, so it is reported,
+/// never enforced.
+/// <para>头部 CRC32 字；其覆盖范围未确立，因此仅上报、不强制校验。</para></param>
 /// <param name="Identifier">Module identifier string from the fixed 160-byte field.
 /// <para>来自固定 160 字节字段的模块标识。</para></param>
 /// <param name="Name">Display name string from the fixed 256-byte field.
@@ -47,12 +47,12 @@ public sealed record MpkHeaderInfo(uint Version, uint Crc32, string Identifier, 
 public sealed record MpkArchive(MpkHeaderInfo Header, IReadOnlyList<MpkEntry> Entries);
 
 /// <summary>
-/// Bounded reader for the Meizu MPK package layout proven by the reference structure definitions:
+/// Bounded reader for the Meizu MPK package layout:
 /// a 2048-byte little-endian header (magic <c>!MPK</c>, version word, CRC32 word, fixed ASCII
 /// identity fields, opaque icon/description words and a file count), followed by 512-byte entry
 /// records (2-byte magic <c>!F</c>, 490-byte path, compression word, 64-bit absolute data offset
 /// and 64-bit size). Payload blobs live at their recorded offsets after the table.
-/// <para>Meizu MPK 包布局的有界读取器，布局依据参考结构定义证实：2048 字节小端头部
+/// <para>Meizu MPK 包布局的有界读取器：2048 字节小端头部
 /// （魔数 <c>!MPK</c>、版本字、CRC32 字、固定 ASCII 标识字段、不透明的图标/描述字与文件计数），
 /// 其后是 512 字节条目记录（2 字节魔数 <c>!F</c>、490 字节路径、压缩字、64 位绝对数据偏移与 64 位大小）。
 /// 负载数据块按记录的偏移位于表之后。</para>

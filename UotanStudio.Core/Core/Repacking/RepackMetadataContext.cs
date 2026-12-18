@@ -13,8 +13,8 @@ public readonly struct RepackMetadataContext
 {
     private enum ContextKind
     {
-        /// <summary>Unspecified: resolve via the ambient <see cref="RepackMetadata.DefaultMetadataRoot"/> like legacy callers.
-        /// <para>未指定：像旧调用方一样经环境 <see cref="RepackMetadata.DefaultMetadataRoot"/> 解析。</para></summary>
+        /// <summary>Unspecified: resolve via the ambient <see cref="RepackMetadata.DefaultMetadataRoot"/> at use time.
+        /// <para>未指定：在使用时经环境 <see cref="RepackMetadata.DefaultMetadataRoot"/> 解析。</para></summary>
         Unspecified,
         /// <summary>Explicit project root: only <c>{root}/{partition}/</c> is used.
         /// <para>显式工程根：只使用 <c>{root}/{分区名}/</c>。</para></summary>
@@ -34,8 +34,8 @@ public readonly struct RepackMetadataContext
     }
 
     /// <summary>
-    /// Gets a value indicating whether this context is unspecified (legacy ambient behavior).
-    /// <para>获取一个值，指示上下文是否未指定（沿用旧环境行为）。</para>
+    /// Gets a value indicating whether this context is unspecified (resolution deferred to the ambient metadata root).
+    /// <para>获取一个值，指示上下文是否未指定（解析交由环境元数据根决定）。</para>
     /// </summary>
     /// <value><see langword="true"/> when resolution still defers to the ambient metadata root; explicit contexts report <see langword="false"/>.
     /// <para>解析仍交由环境元数据根决定时为 <see langword="true"/>；显式上下文返回 <see langword="false"/>。</para></value>
@@ -43,9 +43,8 @@ public readonly struct RepackMetadataContext
 
     /// <summary>
     /// Creates the unspecified context: resolution falls back to
-    /// <see cref="RepackMetadata.DefaultMetadataRoot"/> exactly like the legacy entry points.
-    /// <para>创建未指定上下文：解析回退到 <see cref="RepackMetadata.DefaultMetadataRoot"/>，
-    /// 与旧入口完全一致。</para>
+    /// <see cref="RepackMetadata.DefaultMetadataRoot"/> at use time.
+    /// <para>创建未指定上下文：解析在使用时回退到 <see cref="RepackMetadata.DefaultMetadataRoot"/>。</para>
     /// </summary>
     /// <value>A context that resolves the metadata location at use time instead of at construction.
     /// <para>在使用时才解析元数据位置、而不是在构造时就固定的上下文。</para></value>

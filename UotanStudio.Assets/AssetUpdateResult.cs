@@ -12,7 +12,7 @@ public enum AssetUpdateOutcome
     UpToDate,
 
     /// <summary>The remote catalog changed and every selected frame is now present and verified locally.
-    /// <para>远程目录发生变化，且选中的每个帧现已在本地存在并通过校验。</para>
+    /// <para>远程目录发生变化，且选中的每个帧已在本地存在并通过校验。</para>
     /// </summary>
     Updated,
 }

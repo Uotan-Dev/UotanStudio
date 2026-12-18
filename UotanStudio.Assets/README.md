@@ -13,7 +13,7 @@
 
 ## 帧布局
 
-每个资源包恰好对应一个 `.zst` 帧，逻辑资源名恒为 `assets/<bundle>.zst`。帧解出的内容是一个**存储式 ZIP**（条目 `CompressionLevel.NoCompression`，保留逐条目 CRC 与中央目录），再由一个 zstd 帧承载。编解码在 `UotanStudio.Compress.Packs.AssetPack`，本库只消费。
+每个资源包恰好对应一个 `.zst` 帧，逻辑资源名恒为 `assets/<bundle>.zst`。帧解出的内容是一个**存储式 ZIP**（条目 `CompressionLevel.NoCompression`，保留逐条目 CRC 与中央目录），再由一个 zstd 帧承载。编解码在 `UotanStudio.Compress.Application.Packs.AssetPack`，本库只消费。
 
 | bundle | 条目（包内扁平名） | 帧逻辑名 |
 | --- | --- | --- |
@@ -62,7 +62,7 @@
 | `AssetStore` | `Materialize(AssetBundle, CancellationToken)` | 把 bundle 的每个条目写入缓存目录并返回该目录；重复调用复用目录，只重写长度与清单不符的文件。 |
 | `AssetStore` | `Extract(AssetBundle, string, CancellationToken)` | 把 bundle 的每个条目写入必须已存在的目录，按清单顺序返回条目名。 |
 
-`AssetNames` 提供稳定的键与条目名常量：`Bundles.MiSansFonts`/`JetBrainsMonoFonts`/`MagicRules`/`Mirroring`，`Fonts.Variable`/`Fonts.Monospace`/`Fonts.MonospaceItalic`，`Magic.Rules`，`Mirroring.ServerJar`。厂商驱动键已随驱动包支持一并移除，`delivery` 键随内嵌更新器一并移除。
+`AssetNames` 提供稳定的键与条目名常量：`Bundles.MiSansFonts`/`JetBrainsMonoFonts`/`MagicRules`/`Mirroring`，`Fonts.Variable`/`Fonts.Monospace`/`Fonts.MonospaceItalic`，`Magic.Rules`，`Mirroring.ServerJar`。驱动包与内嵌卡刷更新器不属于随包资源，`AssetNames` 不提供对应的驱动键或 `delivery` 键。
 
 ## 用法
 
@@ -234,7 +234,7 @@ var report = await service.SynchronizeAsync(targetDirectory, ["delivery"], cance
 2. 状态存在且 `indexSha256` 与远程一致 → `UpToDate`：不请求任何帧，也不写状态。
 3. 远程版本按 `yyyy.MM.dd` 日期版本、再按 `sourceRevision` 比较；远程更旧时默认返回 `UpToDate` 并保留本地，只有 `AssetSourceOptions.ForceDowngrade = true` 才允许替换。
 4. 其余情况调用 `AssetSyncService.SynchronizeAsync` 同步全部资源包：已存在且长度、SHA-256 一致的文件计 `Unchanged`，不重下；任一帧失败都不会覆盖既有文件。
-5. 同步成功后才写快照与状态并返回 `Updated`；失败时旧状态、旧快照与旧负载保持不变。更新服务从不设置 `ExpectedSourceVersion`/`ExpectedSourceRevision`。
+5. 同步成功后才写快照与状态并返回 `Updated`；失败时既有状态、快照与负载保持不变。更新服务从不设置 `ExpectedSourceVersion`/`ExpectedSourceRevision`。
 
 ### 覆盖层语义
 
@@ -244,7 +244,7 @@ var report = await service.SynchronizeAsync(targetDirectory, ["delivery"], cance
 - 覆盖层文件缺失、长度或 SHA-256 与目录不符时抛 `InvalidDataException`（`Assets.Source.OverlayPayloadInvalid`），绝不静默回落内嵌资源。
 - 未调用 `SetOverlay` 时只使用内嵌资源；覆盖层只由宿主显式装载。
 
-新增错误码：`Assets.Source.UpdateStateInvalid`（状态或快照不可用）、`Assets.Source.OverlayPayloadInvalid`（覆盖层文件缺失或长度、摘要不符）。
+状态与覆盖层错误码：`Assets.Source.UpdateStateInvalid`（状态或快照不可用）、`Assets.Source.OverlayPayloadInvalid`（覆盖层文件缺失或长度、摘要不符）。
 
 ## 缓存布局
 

@@ -8,10 +8,10 @@ namespace UotanStudio.Comm.Protocols.Amlogic;
 /// <c>v2_burning</c> u-boot 的存储流程。会让阶段卡死的请求在触线之前被拒绝。</para>
 /// </summary>
 /// <remarks>
-/// The storage flow follows the reference order: <c>disk_initial</c>, one <c>download</c> command and media-channel
+/// The storage flow executes in this order: <c>disk_initial</c>, one <c>download</c> command and media-channel
 /// stream per partition, <c>download get_status</c>, the SHA-1 <c>verify</c> commands, <c>save_setting</c>, then
 /// <c>burn_complete</c> and the stage exit.
-/// <para>存储流程遵循参考顺序：<c>disk_initial</c>、每个分区一条 <c>download</c> 命令加媒体通道流、
+/// <para>存储流程按以下顺序执行：<c>disk_initial</c>、每个分区一条 <c>download</c> 命令加媒体通道流、
 /// <c>download get_status</c>、SHA-1 <c>verify</c> 命令、<c>save_setting</c>，最后 <c>burn_complete</c> 与离开阶段。</para>
 /// </remarks>
 internal sealed class AmlogicFlasher

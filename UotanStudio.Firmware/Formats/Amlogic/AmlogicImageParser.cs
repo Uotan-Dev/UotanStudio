@@ -116,8 +116,8 @@ internal static class AmlogicImageLayout
     /// <summary>Upper bound on the item count declared by a header.<para>头部可声明条目数的上限。</para></summary>
     internal const int MaximumItems = 65_536;
 
-    /// <summary>Upper bound on the accepted item alignment; the reference packer accepts any multiple of four.
-    /// <para>可接受条目对齐的上限；参考打包器接受任意 4 的倍数。</para></summary>
+    /// <summary>Upper bound on the accepted item alignment; the format accepts any multiple of four.
+    /// <para>可接受条目对齐的上限；格式接受任意 4 的倍数。</para></summary>
     internal const uint MaximumAlignment = 4096;
 
     /// <summary>Returns the item info record size of a header generation.

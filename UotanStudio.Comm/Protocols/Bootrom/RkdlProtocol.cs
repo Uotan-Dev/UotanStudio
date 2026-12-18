@@ -478,8 +478,8 @@ public sealed record RkdlGptPartition(
     public ulong SectorCount => FirstLba <= LastLba ? LastLba - FirstLba + 1 : 0;
 
     /// <summary>
-    /// Renders the entry the way the vendor tool lists partitions: index, start LBA, size and name.
-    /// <para>按厂商工具的分区列表样式渲染条目：序号、起始 LBA、大小与名称。</para>
+    /// Renders the entry with its index, start LBA, size and name.
+    /// <para>按序号、起始 LBA、大小与名称渲染条目。</para>
     /// </summary>
     /// <returns>The formatted line.<para>格式化后的行文本。</para></returns>
     public override string ToString() =>
@@ -506,10 +506,9 @@ public sealed record RkdlGptTable(
     private const int NameBytes = 72;
 
     /// <summary>
-    /// Decodes one GPT entry at the given offset; a zeroed entry yields <see langword="null"/>, which marks
-    /// the end of the table the way the vendor tool stops at the first empty slot.
-    /// <para>解码给定偏移处的一个 GPT 条目；全零条目得到 <see langword="null"/>，与厂商工具在第一个空槽位
-    /// 停下的行为一致。</para>
+    /// Decodes one GPT entry at the given offset; a zeroed entry yields <see langword="null"/> and marks
+    /// the end of the table.
+    /// <para>解码给定偏移处的一个 GPT 条目；全零条目得到 <see langword="null"/>，并标记表的结束。</para>
     /// </summary>
     /// <param name="entryArray">Raw entry-array bytes.<para>条目数组的原始字节。</para></param>
     /// <param name="offset">Byte offset of the entry.<para>条目的字节偏移。</para></param>

@@ -633,7 +633,7 @@ internal static class LinuxSysfsTopology
     /// controller instead.
     /// <para>按 sysfs 命名约定推导父目录名：<c>1-2:1.0</c> 与 <c>usb1:1.0</c> 属于冒号前写出的设备；仅写总线号的
     /// 根集线器接口（<c>1:1.0</c>）属于 <c>usb1</c>；端口链去掉最后一个端口（<c>1-2.3</c> 的父为 <c>1-2</c>）；
-    /// 一级设备（<c>1-2</c>）的父为 <c>usb1</c>。根集线器与 PCI 功能没有名字隐含的父节点，根集线器改为挂到
+    /// 一级设备（<c>1-2</c>）的父为 <c>usb1</c>。根集线器与 PCI 功能没有名字隐含的父节点，根集线器挂到
     /// 真实路径上的主机控制器。</para>
     /// </summary>
     /// <param name="name">

@@ -8,9 +8,9 @@ using UotanStudio.Diagnostics;
 namespace UotanStudio.FileSystem.Romfs;
 
 /// <summary>
-/// Read-only parser for RomFS images (Linux <c>Documentation/filesystems/romfs.txt</c>): big-endian
+/// Read-only parser for RomFS images: big-endian
 /// superblock, hard links, symbolic links, directories, regular files and device entries.
-/// <para>RomFS 镜像的只读解析器（Linux <c>Documentation/filesystems/romfs.txt</c>）：大端超级块、硬链接、
+/// <para>RomFS 镜像的只读解析器：大端超级块、硬链接、
 /// 符号链接、目录、常规文件与设备条目。</para>
 /// </summary>
 internal sealed class RomfsParser

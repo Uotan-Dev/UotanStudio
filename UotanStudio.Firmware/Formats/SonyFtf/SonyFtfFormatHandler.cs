@@ -3,8 +3,8 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.SonyFtf;
 
-/// <summary>Reads legacy Sony Xperia FTF bundles, which are bounded ZIP containers of SIN images.</summary>
-/// <para>读取旧版 Sony Xperia FTF 固件包；该格式是由 SIN 镜像组成的有界 ZIP 容器。</para>
+/// <summary>Reads Sony Xperia FTF bundles, which are bounded ZIP containers of SIN images.</summary>
+/// <para>读取 Sony Xperia FTF 固件包；该格式是由 SIN 镜像组成的有界 ZIP 容器。</para>
 internal sealed class SonyFtfFormatHandler : IReadonlyFormatHandler
 {
     private const int MaximumEntries = 4096;

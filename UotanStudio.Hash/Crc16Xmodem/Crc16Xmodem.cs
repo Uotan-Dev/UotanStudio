@@ -2,18 +2,18 @@ namespace UotanStudio.Hash.Crc16Xmodem;
 
 /// <summary>
 /// Non-reflected CRC-16 (high-bit-first polynomial <c>0x1021</c>, init <c>0x0000</c>, no final XOR) used by the
-/// legacy RK28 ID block the RKDL loader-upgrade path writes. The check value over the ASCII bytes <c>123456789</c>
+/// RK28 ID block the RKDL loader-upgrade path writes. The check value over the ASCII bytes <c>123456789</c>
 /// is <c>0x31C3</c>, and empty data yields <c>0x0000</c>.
 /// <para>非反射式 CRC-16（高位优先多项式 <c>0x1021</c>，初值 <c>0x0000</c>，无最终异或），RKDL loader 升级路径写入的
-/// 旧式 RK28 ID block 使用这种参数。对 ASCII 字节 <c>123456789</c> 的校验值为 <c>0x31C3</c>，空数据的结果为
+/// RK28 ID block 使用这种参数。对 ASCII 字节 <c>123456789</c> 的校验值为 <c>0x31C3</c>，空数据的结果为
 /// <c>0x0000</c>。</para>
 /// </summary>
 /// <remarks>
-/// This is the <c>CRC_16</c> routine of the vendor tool, which seeds the register to zero. It is a distinct type
-/// from <c>Crc16CcittFalse</c> even though only the initial value differs: sharing one type would let a missing seed
-/// silently change every ID block checksum instead of failing a round-trip test.
-/// <para>这是厂商工具中把寄存器初值置零的 <c>CRC_16</c> 例程。它虽然只与 <c>Crc16CcittFalse</c> 相差初值，仍必须是独立
-/// 类型：合并后漏写初值只会静默改掉每个 ID block 校验和，而不会让往返测试变红。</para>
+/// The register is seeded to zero. It is a distinct type from <c>Crc16CcittFalse</c> even though only the initial
+/// value differs: sharing one type would let a missing seed silently change every ID block checksum instead of
+/// failing a round-trip test.
+/// <para>寄存器初值置零。它与 <c>Crc16CcittFalse</c> 虽然只相差初值，仍保持独立类型：合并后漏写初值只会静默改掉
+/// 每个 ID block 校验和，而不会让往返测试变红。</para>
 /// </remarks>
 public static class Crc16Xmodem
 {

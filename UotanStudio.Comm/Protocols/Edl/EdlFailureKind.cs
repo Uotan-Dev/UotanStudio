@@ -1,9 +1,8 @@
 namespace UotanStudio.Comm.Protocols.Edl;
 
 /// <summary>
-/// Typed classification of an EDL command failure, replacing faulted booleans and message-text
-/// parsing at every consumer boundary.
-/// <para>EDL 命令失败的类型化分类，在所有消费者边界取代 faulted 布尔值与消息文本解析。</para>
+/// Typed classification of an EDL command failure for every consumer boundary.
+/// <para>EDL 命令失败的类型化分类，供所有消费者边界使用。</para>
 /// The distinction between "the device rejected the command", "the response was lost after bytes
 /// were already transferred", and "the host cancelled before acknowledgement" determines whether a
 /// plan may be retried; consumers must branch on this value, not on exception text.

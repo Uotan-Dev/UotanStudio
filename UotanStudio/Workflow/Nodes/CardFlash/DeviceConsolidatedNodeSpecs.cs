@@ -21,9 +21,9 @@ public static class DeviceConsolidatedNodeSpecs
     /// <para>全部收敛设备节点规格，按工具箱顺序排列。</para>
     /// </summary>
     /// <remarks>
-    /// <c>Device.Power</c> declares every transport because its <c>Wait</c> operation is transport-agnostic, exactly as the
-    /// retired <c>Device.Wait.ForDevice</c> node was; the remaining operations narrow themselves at execution time.
-    /// <para><c>Device.Power</c> 声明全部传输，因为其 <c>Wait</c> 操作与传输无关，与已停用的 <c>Device.Wait.ForDevice</c> 节点一致；
+    /// <c>Device.Power</c> declares every transport because its <c>Wait</c> operation is transport-agnostic;
+    /// the remaining operations narrow themselves at execution time.
+    /// <para><c>Device.Power</c> 声明全部传输，因为其 <c>Wait</c> 操作与传输无关；
     /// 其余操作在执行期自行收窄。</para>
     /// <c>Device.Source</c> declares every transport too, because both of its modes resolve their device through the
     /// shared monitor, while <c>Device.Erase</c> narrows to the two transports its delegates actually serve.

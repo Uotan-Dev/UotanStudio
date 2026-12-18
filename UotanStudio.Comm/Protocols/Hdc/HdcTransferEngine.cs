@@ -10,9 +10,9 @@ internal static class HdcTransferEngine
 {
     /// <summary>
     /// Source bytes copied per transfer chunk. The stable daemon payload ceiling is 60 KiB and every chunk reserves
-    /// the 64-byte transfer metadata prefix, so one read fills a frame that stays within that legacy limit.
+    /// the 64-byte transfer metadata prefix, so one read fills a frame that stays within that stable limit.
     /// <para>每个传输块从源读取的字节数。守护进程稳定版负载上限为 60 KiB，而每个块都要预留 64 字节传输元数据前缀，
-    /// 因此一次读取填充的帧不会超过该较早协议上限。</para>
+    /// 因此一次读取填充的帧不会超过该稳定版上限。</para>
     /// </summary>
     internal const int ChunkSourceBufferSize = HdcConstants.MaxPayloadSizeStable - 64;
 

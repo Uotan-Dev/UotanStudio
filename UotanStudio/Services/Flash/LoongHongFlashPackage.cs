@@ -18,14 +18,14 @@ namespace UotanStudio.Services.Flash;
 /// </summary>
 /// <param name="Name">Partition name, which is also the device's <c>by-name</c> link.
 /// <para>分区名，同时也是设备上的 <c>by-name</c> 链接名。</para></param>
-/// <param name="Label">File-system volume label written by the vendor's <c>mkfs</c> call.
-/// <para>厂商 <c>mkfs</c> 写入的文件系统卷标。</para></param>
+/// <param name="Label">File-system volume label recorded in the vendor image.
+/// <para>厂商镜像中记录的文件系统卷标。</para></param>
 /// <param name="SizeBytes">Declared extent in bytes; <c>0</c> means "the rest of the disk".
 /// <para>声明的分区字节长度；<c>0</c> 表示“占用磁盘剩余空间”。</para></param>
 /// <param name="TypeCode">GPT type code from the vendor table, such as <c>EF00</c> or <c>8300</c>.
 /// <para>厂商表中的 GPT 类型码，例如 <c>EF00</c> 或 <c>8300</c>。</para></param>
-/// <param name="FileSystem">File system the vendor script formats: <c>vfat</c>, <c>ext4</c> or <c>raw</c>.
-/// <para>厂商脚本执行格式化的文件系统：<c>vfat</c>、<c>ext4</c> 或 <c>raw</c>。</para></param>
+/// <param name="FileSystem">File system the vendor image uses: <c>vfat</c>, <c>ext4</c> or <c>raw</c>.
+/// <para>厂商镜像使用的文件系统：<c>vfat</c>、<c>ext4</c> 或 <c>raw</c>。</para></param>
 public sealed record LoongHongPartition(
     string Name,
     string Label,
@@ -41,14 +41,13 @@ public sealed record LoongHongSynthesisOptions
 {
     /// <summary>
     /// Gets whether <c>userdata.img</c> is written and the userdata partition is extended to the rest of the
-    /// target disk, mirroring the vendor script's <c>-u</c> switch.
-    /// <para>获取是否写入 <c>userdata.img</c> 并把 userdata 分区扩展到目标磁盘的剩余空间，对应厂商脚本的
-    /// <c>-u</c> 开关。</para>
+    /// target disk.
+    /// <para>获取是否写入 <c>userdata.img</c> 并把 userdata 分区扩展到目标磁盘的剩余空间。</para>
     /// </summary>
     /// <value>
-    /// Defaults to <see langword="false"/>: the image keeps the vendor's content sizes and writes nothing the
-    /// vendor script would leave untouched.
-    /// <para>默认 <see langword="false"/>：镜像保持厂商的内容大小，不写厂商脚本本该保持原样的内容。</para>
+    /// Defaults to <see langword="false"/>: the image keeps the vendor's content sizes and writes nothing in
+    /// addition to the vendor content.
+    /// <para>默认 <see langword="false"/>：镜像保持厂商的内容大小，不额外写入厂商内容之外的数据。</para>
     /// </value>
     public bool IncludeUserData { get; init; }
 
@@ -87,13 +86,13 @@ public sealed record LoongHongSynthesisResult(long ImageSizeBytes, int Partition
 /// <summary>
 /// Recognizes a LoongHong (Loongson 3A6000 tablet) flash-tool ZIP and assembles its per-partition images into one
 /// flashable GPT disk image. The package carries a vendor <c>partition_config.json</c> plus an <c>images/</c>
-/// directory; synthesis reproduces the vendor script's <c>flash_loongson_tablet.sh</c>: partitions are laid out in
+/// directory; synthesis lays partitions out in
 /// table order from the 1 MiB boundary, the EFI partition keeps the original <c>efi.img</c> volume and gains the
 /// <c>ramdisk.img</c>/<c>vmlinux.efi</c>/<c>updater.img</c> files grub loads from its root, and partitions without an
 /// image receive a freshly formatted empty volume instead of being left unreadable.
 /// <para>识别 LoongHong（龙芯 3A6000 平板）烧录工具 ZIP，并把其中的逐分区镜像组装成一张可烧录的 GPT 磁盘镜像。
-/// 该包内含厂商 <c>partition_config.json</c> 与 <c>images/</c> 目录；合成过程复刻厂商脚本
-/// <c>flash_loongson_tablet.sh</c>：分区按表顺序从 1 MiB 边界起排列；EFI 分区保留原始 <c>efi.img</c> 卷内容并
+/// 该包内含厂商 <c>partition_config.json</c> 与 <c>images/</c> 目录；合成过程按表顺序从 1 MiB 边界起排列分区；
+/// EFI 分区保留原始 <c>efi.img</c> 卷内容并
 /// 补入 grub 从卷根加载的 <c>ramdisk.img</c>、<c>vmlinux.efi</c> 与 <c>updater.img</c>；没有对应镜像的分区会得到
 /// 一个新格式化的空卷，而不是无法识别的裸数据。</para>
 /// </summary>
@@ -109,14 +108,14 @@ public sealed class LoongHongFlashPackage
     private const string UserDataPartitionName = "userdata";
     private const long MinimumUserDataBytes = 1L << 30;
 
-    /// <summary>Files the vendor script copies into the EFI volume root after writing <c>efi.img</c>; grub's
+    /// <summary>Files copied into the EFI volume root after writing <c>efi.img</c>; grub's
     /// generated <c>grub.cfg</c> loads <c>/vmlinux.efi</c> and <c>/ramdisk.img</c> from there.
-    /// <para>厂商脚本在写入 <c>efi.img</c> 后复制到 EFI 卷根目录的文件；grub 生成的 <c>grub.cfg</c> 会从那里加载
+    /// <para>写入 <c>efi.img</c> 后复制到 EFI 卷根目录的文件；grub 生成的 <c>grub.cfg</c> 会从那里加载
     /// <c>/vmlinux.efi</c> 与 <c>/ramdisk.img</c>。</para></summary>
     private static readonly string[] RequiredEfiBootFiles = ["ramdisk.img", "vmlinux.efi"];
 
-    /// <summary>Optional EFI volume payload the vendor script also copies when present.
-    /// <para>厂商脚本在存在时同样复制的可选 EFI 卷负载。</para></summary>
+    /// <summary>Optional EFI volume payload copied when present.
+    /// <para>存在时一并复制的可选 EFI 卷负载。</para></summary>
     private static readonly string[] OptionalEfiBootFiles = ["updater.img"];
 
     private static readonly ZipContainerOptions PackageBounds = new(
@@ -321,10 +320,10 @@ public sealed class LoongHongFlashPackage
         List<PlannedPartition> Partitions, bool IncludedUserData);
 
     /// <summary>
-    /// Derives the image layout the way the vendor script partitions the disk: the first partition starts at the 1 MiB
+    /// Derives the image layout: the first partition starts at the 1 MiB
     /// boundary, each declared size advances the cursor, a size of zero takes the remaining capacity, and every
     /// partition keeps a 4 KiB-aligned start.
-    /// <para>按厂商脚本的分区方式推导镜像布局：首个分区从 1 MiB 边界开始，每个声明的长度推进游标，长度为 0 时占用
+    /// <para>推导镜像布局：首个分区从 1 MiB 边界开始，每个声明的长度推进游标，长度为 0 时占用
     /// 剩余容量，所有分区起点按 4 KiB 对齐。</para>
     /// </summary>
     private LayoutPlan PlanLayout(LoongHongSynthesisOptions options)

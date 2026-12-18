@@ -130,9 +130,8 @@ public sealed partial class DiskFlashViewModel : ObservableObject
 
     /// <summary>
     /// Gets or sets whether a LoongHong package writes its userdata image and extends that partition to the rest of
-    /// the selected drive, mirroring the vendor script's <c>-u</c> switch.
-    /// <para>获取或设置 LoongHong 包是否写入其 userdata 镜像并把该分区扩展到选中驱动器的剩余空间，对应厂商脚本的
-    /// <c>-u</c> 开关。</para>
+    /// the selected drive.
+    /// <para>获取或设置 LoongHong 包是否写入其 userdata 镜像并把该分区扩展到选中驱动器的剩余空间。</para>
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLoongHongPackage))]

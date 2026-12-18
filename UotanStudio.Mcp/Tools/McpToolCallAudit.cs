@@ -160,7 +160,7 @@ internal static class McpToolCallAuditFilter
     /// <summary>
     /// Reads the summary field of the tool envelope. Results the tool pipeline did not produce — an
     /// unknown tool name, for instance — carry no envelope, so their text content is reported instead.
-    /// <para>读取工具信封的摘要字段。并非工具流水产生的结果（例如未知的工具名）不带信封，因此改为上报其文本内容。</para>
+    /// <para>读取工具信封的摘要字段。并非工具流水产生的结果（例如未知的工具名）不带信封，因此上报其文本内容。</para>
     /// </summary>
     /// <param name="result">The result returned to the client. <para>返回给客户端的结果。</para></param>
     /// <returns>The summary or, failing that, the concatenated text blocks. <para>摘要；取不到时为拼接后的文本块。</para></returns>

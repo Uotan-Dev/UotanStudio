@@ -24,10 +24,10 @@ namespace UotanStudio.Firmware.Formats.Payload.Builder;
 /// shift and the operation data offsets stay valid because they are relative to the blob base. Output is
 /// published atomically through a sibling temporary file. Re-signing deliberately caps the manifest at
 /// 64 MiB, tighter than the 512 MiB read-path ceiling, because the whole manifest is materialized in memory
-/// and real manifests stay orders of magnitude below it.
+/// and manifests stay orders of magnitude below it.
 /// <para>可用于未签名载荷（首次签名）、同模数密钥重签与更换模数密钥的重签；模数变化时清单与元数据签名长度
 /// 随之偏移，而操作数据偏移相对 blob 基址，仍然有效。输出经同目录临时文件原子发布。重签刻意把清单上限
-/// 收紧到 64 MiB（读取路径为 512 MiB），因为整份清单会驻留内存，而真实清单远小于该值。</para>
+/// 收紧到 64 MiB（读取路径为 512 MiB），因为整份清单会驻留内存，而清单远小于该值。</para>
 /// </remarks>
 internal static class PayloadSigner
 {

@@ -1,8 +1,8 @@
 namespace UotanStudio.Comm.Protocols.Tegra;
 
 /// <summary>
-/// One stage of a Tegra flash run, in the order the reference flasher performs them.
-/// <para>Tegra 烧录运行的一个阶段，顺序与参考烧录器一致。</para>
+/// One stage of a Tegra flash run, in execution order.
+/// <para>Tegra 烧录运行的一个阶段，按执行顺序排列。</para>
 /// </summary>
 public enum TegraFlashStage
 {

@@ -862,27 +862,27 @@ public sealed class FlashService : IFlashService
     }
 
     /// <summary>
-    /// RKDL path that writes one image at a logical block address on one storage medium, the way the vendor tool's
-    /// forced-address write does, so a package whose rows name no partition-table entry can still be restored.
-    /// <para>RKDL 路径：把一幅镜像写入某个存储介质上的一个逻辑块地址，与厂商工具的“强制按地址写”一致，使行不指向
+    /// RKDL path that writes one image at a logical block address on one storage medium, supporting the
+    /// forced-address write so a package whose rows name no partition-table entry can still be restored.
+    /// <para>RKDL 路径：把一幅镜像写入某个存储介质上的一个逻辑块地址，支持按地址直接写入，使行不指向
     /// 分区表条目的包也能刷入。</para>
     /// </summary>
     /// <remarks>
-    /// The write is addressed the way <c>rkdeveloptool wl</c> addresses one: the image starts at
+    /// The image starts at
     /// <paramref name="address"/> on the medium the parameter names, which the session switches to first and verifies
     /// through the read-back mask, because the device acknowledges CHANGE_STORAGE even for a medium it cannot serve.
     /// A <see langword="null"/> <paramref name="storageId"/> keeps the medium the device is already on. No partition table is involved,
     /// so the caller decides when this path is the right one.
-    /// <para>寻址方式与 <c>rkdeveloptool wl</c> 相同：镜像从参数指定的介质上的 <paramref name="address"/> 开始，会话
+    /// <para>镜像从参数指定的介质上的 <paramref name="address"/> 开始，会话
     /// 先切换到该介质并通过读回掩码校验，因为设备对无法服务的介质也会应答 CHANGE_STORAGE。存储标识为 0 时沿用设备
     /// 当前介质。此路径不涉及分区表，由调用方判断何时应当使用它。</para>
     /// </remarks>
     /// <remarks>
     /// NOR/NAND cells only go from 1 to 0 inside an erased block: a whole-range ERASE_LBA is refused and stalls
-    /// the bulk pipe, so the blocks covering the target range are force-erased first, matching how vendor tools
-    /// erase SPI before writing.
+    /// the bulk pipe, so the blocks covering the target range are force-erased first, matching the SPI
+    /// erase-before-write sequence.
     /// <para>NOR/NAND 单元只能按块从 1 写回 0：整段 ERASE_LBA 会被设备拒绝并让 bulk 管道停摆，
-    /// 因此按覆盖目标范围的块执行 ERASE_FORCE，与厂商工具写入 SPI 前的擦除一致。</para>
+    /// 因此按覆盖目标范围的块执行 ERASE_FORCE，与写入 SPI 前的擦除顺序一致。</para>
     /// </remarks>
     /// <param name="device">The target device.<para>目标设备。</para></param>
     /// <param name="partition">Row name reported with progress and in the result.<para>用于进度与结果的行名。</para></param>
@@ -1526,10 +1526,9 @@ public sealed class FlashService : IFlashService
 
     /// <summary>
     /// Whether the requested target names the partition table itself: the exact name
-    /// <c>parameter</c> or a file named <c>parameter</c>/<c>parameter.txt</c>, the way the vendor tools
-    /// treat a <c>parameter</c> download entry.
+    /// <c>parameter</c> or a file named <c>parameter</c>/<c>parameter.txt</c>.
     /// <para>请求的目标是否指向分区表本身：名称恰为 <c>parameter</c>，或文件名为
-    /// <c>parameter</c>/<c>parameter.txt</c>，与厂商工具对 <c>parameter</c> 下载条目的处理一致。</para>
+    /// <c>parameter</c>/<c>parameter.txt</c>。</para>
     /// </summary>
     /// <param name="partition">The requested target name.<para>请求的目标名。</para></param>
     /// <param name="imageName">The image file name.<para>镜像文件名。</para></param>
@@ -1544,13 +1543,13 @@ public sealed class FlashService : IFlashService
             || string.Equals(imageName, "parameter.txt", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Reads the partition table the device currently answers from, probing the layouts the vendor tools
-    /// accept in order: a GPT at LBA 0, the private <c>RKFP</c> GPT variant at LBA 0, the PARM-wrapped
+    /// Reads the partition table the device currently answers from, probing the accepted layouts
+    /// in order: a GPT at LBA 0, the private <c>RKFP</c> GPT variant at LBA 0, the PARM-wrapped
     /// parameter at the fixed address <see cref="RockchipParmContainer.FirmwareParameterStartLba"/> and the
-    /// legacy raw parameter at <see cref="RockchipParmContainer.LegacyParameterStartLba"/>.
-    /// <para>读取设备当前应答的分区表，按厂商工具接受的顺序探测：LBA 0 的 GPT、LBA 0 的私有 <c>RKFP</c>
+    /// raw parameter at <see cref="RockchipParmContainer.LegacyParameterStartLba"/>.
+    /// <para>读取设备当前应答的分区表，按设备接受的顺序探测：LBA 0 的 GPT、LBA 0 的私有 <c>RKFP</c>
     /// GPT 变体、固定地址 <see cref="RockchipParmContainer.FirmwareParameterStartLba"/> 的 PARM 封装
-    /// parameter，以及 <see cref="RockchipParmContainer.LegacyParameterStartLba"/> 的旧式裸 parameter。</para>
+    /// parameter，以及 <see cref="RockchipParmContainer.LegacyParameterStartLba"/> 的裸 parameter。</para>
     /// </summary>
     /// <param name="session">An open RKDL session. <para>已打开的 RKDL 会话。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
@@ -1983,8 +1982,8 @@ public enum RkdlDeviceTableSource
     /// <para>固定厂商地址处 PARM 封装的 parameter。</para></summary>
     Parameter,
 
-    /// <summary>The legacy raw parameter at the old loader address.
-    /// <para>旧 loader 地址处的旧式裸 parameter。</para></summary>
+    /// <summary>The raw parameter at the <see cref="RockchipParmContainer.LegacyParameterStartLba"/> address.
+    /// <para>位于 <see cref="RockchipParmContainer.LegacyParameterStartLba"/> 地址的裸 parameter。</para></summary>
     LegacyParameter
 }
 

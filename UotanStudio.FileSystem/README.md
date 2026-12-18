@@ -13,7 +13,7 @@ The project provides `UotanStudio.FileSystem.Ntfs.NtfsVolume`. It wraps the MIT-
 - Use the `UotanStudio.FileSystem.*` namespaces.
 - Reference `UotanStudio.Core`, `UotanStudio.Compress`, `UotanStudio.Diagnostics`, and `UotanStudio.Hash` only.
 - Use Core sparse bridge contracts. Do not reference Firmware or `FormatDetector`.
-- Existing Android maintenance commands such as `mkfs.f2fs`, `e2fsck`, and `resize2fs` remain explicit optional boundaries. They are not dependencies of WindowsImage.
+- Filesystem maintenance (checking, repair, dump and resizing) is implemented in managed code; no external executables or process boundaries are used.
 
 ## Validation
 

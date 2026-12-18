@@ -7,10 +7,10 @@ using UotanStudio.Core.IO;
 namespace UotanStudio.Firmware.Formats.Qcn;
 
 /// <summary>
-/// Reader and patcher for the QPST XML QCN export: a <c>Storage</c> tree whose <c>Stream</c> elements
+/// Reader and patcher for the XML QCN export: a <c>Storage</c> tree whose <c>Stream</c> elements
 /// carry a declared <c>Length</c> and space-separated hexadecimal <c>Value</c>. The logical stream
 /// tree matches the binary OLE2/CFB container, so both encodings feed the same document decoder.
-/// <para>QPST XML QCN 导出的读取器与补丁器：<c>Storage</c> 树中的 <c>Stream</c> 元素带有声明的
+/// <para>XML QCN 导出的读取器与补丁器：<c>Storage</c> 树中的 <c>Stream</c> 元素带有声明的
 /// <c>Length</c> 与空格分隔的十六进制 <c>Value</c>。逻辑流树与二进制 OLE2/CFB 容器一致，因此两种
 /// 编码共用同一文档解码器。</para>
 /// </summary>

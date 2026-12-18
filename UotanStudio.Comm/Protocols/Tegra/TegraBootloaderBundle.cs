@@ -118,9 +118,9 @@ public sealed class TegraBootloaderBundle
     }
 
     /// <summary>
-    /// Picks the BCT of one generation out of a file list, accepting <c>.bct</c>, the vendor <c>.bin</c> spelling and
-    /// the generation-qualified names the reference packages use.
-    /// <para>从文件清单中挑出某个代际的 BCT，接受 <c>.bct</c>、厂商的 <c>.bin</c> 写法以及参考包使用的带代际名。</para>
+    /// Picks the BCT of one generation out of a file list, accepting <c>.bct</c>, the <c>.bin</c> spelling and
+    /// generation-qualified names.
+    /// <para>从文件清单中挑出某个代际的 BCT，接受 <c>.bct</c>、<c>.bin</c> 写法以及带代际名。</para>
     /// </summary>
     private static string? FindBct(IEnumerable<string> files, string token)
     {

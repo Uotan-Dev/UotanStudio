@@ -47,7 +47,7 @@ public sealed partial class PayloadBuilder
         /// Source blocks cached as raw bytes, so chain verification and the preferred-block shortcut need no source
         /// I/O. The window is bounded and re-anchored by the sequential reads matching already performs, which keeps
         /// it effective without unbounding memory.
-        /// <para>以原始字节缓存的源块数量，使链校验与 preferred 块快捷路径都不再需要源 I/O。窗口有界，并由匹配过程
+        /// <para>以原始字节缓存的源块数量，使链校验与 preferred 块快捷路径都不需要源 I/O。窗口有界，并由匹配过程
         /// 本身已执行的顺序读取重新锚定，从而在有界内存下保持有效。</para>
         /// </summary>
         private const int CachedBlocks = 4096;

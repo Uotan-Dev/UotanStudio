@@ -77,10 +77,10 @@ public sealed class LzmaDecoder
     /// <param name="inSize">Number of encoded bytes the decoder may read, or <c>-1</c> to read the payload to end of stream.
     /// <para>解码器可以读取的编码字节数；<c>-1</c> 表示把载荷读到流末尾。</para></param>
     /// <param name="outSize">Number of plaintext bytes the payload decodes to; a format that stores the decompressed
-    /// size passes it here. A non-positive value is rejected: the managed legacy reader needs a real size, and its
+    /// size passes it here. A non-positive value is rejected: the managed reader needs a real size, and its
     /// "unknown" sentinel does not fall back to end-marker decoding, so an end-marker payload must be decoded by a
     /// caller that knows the length.
-    /// <para>载荷解码出的明文字节数；存储解压后大小的格式把该值传到这里。非正值会被拒绝：托管 legacy 读取器需要真实尺寸，
+    /// <para>载荷解码出的明文字节数；存储解压后大小的格式把该值传到这里。非正值会被拒绝：托管读取器需要真实尺寸，
     /// 且它的「未知」哨兵不会回退到结束标记解码，因此以结束标记收尾的载荷必须由已知长度的调用方解码。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is <see langword="null"/>.
     /// <para><paramref name="input"/> 或 <paramref name="output"/> 为 <see langword="null"/>。</para></exception>
@@ -112,10 +112,10 @@ public sealed class LzmaDecoder
     }
 
     /// <summary>
-    /// Presents the caller's payload as the legacy <c>.lzma</c> framing the managed decoder accepts, without copying the
+    /// Presents the caller's payload as the <c>.lzma</c> LZMA-alone framing the managed decoder accepts, without copying the
     /// payload: a replaying stream emits the recorded property bytes and the declared size, then continues with the
     /// caller's own source.
-    /// <para>把调用方的载荷呈现为托管解码器接受的 legacy <c>.lzma</c> 封装，且不复制载荷：一条重放流先发出已记录属性与
+    /// <para>把调用方的载荷呈现为托管解码器接受的 <c>.lzma</c> LZMA-alone 封装，且不复制载荷：一条重放流先发出已记录属性与
     /// 声明大小，随后续接调用方自己的源。</para>
     /// </summary>
     /// <param name="input">Payload positioned at its first encoded byte. <para>定位在首个编码字节处的载荷。</para></param>

@@ -37,7 +37,7 @@ public sealed partial class DeviceMonitorService
     /// <summary>
     /// Submits one UNISOC operation to Comm, which owns the device for its duration. The host never acquires a lease
     /// here; the borrowed lease is only handed to the operation body for the length of the call.
-    /// <para>把一次紫光展锐操作提交给 Comm，由 Comm 在其期间持有设备。宿主在此不再取得租约；借出的租约只在调用期间交给
+    /// <para>把一次紫光展锐操作提交给 Comm，由 Comm 在其期间持有设备。宿主在此不取得租约；借出的租约只在调用期间交给
     /// 操作体。</para>
     /// </summary>
     /// <typeparam name="TResult">Result of the operation. <para>操作的结果。</para></typeparam>
@@ -78,7 +78,7 @@ public sealed partial class DeviceMonitorService
 
     /// <summary>
     /// Reports the loader-stage identity the session handshake captured; no extra device command is issued.
-    /// <para>上报会话握手捕获的加载阶段身份；不再发出额外设备命令。</para>
+    /// <para>上报会话握手捕获的加载阶段身份；不发出额外设备命令。</para>
     /// </summary>
     /// <param name="device">The selected UNISOC endpoint. <para>所选紫光展锐端点。</para></param>
     /// <param name="cancellationToken">Cancels the query. <para>取消本次查询。</para></param>

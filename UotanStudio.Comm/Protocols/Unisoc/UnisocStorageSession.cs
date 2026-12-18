@@ -371,11 +371,11 @@ public sealed class UnisocStorageSession
     }
 
     /// <summary>
-    /// Discovers the byte size of one named partition the same way the vendor tool does: open a read session with
+    /// Discovers the byte size of one named partition: open a read session with
     /// a deliberately huge size, then probe 4-byte reads at descending offsets until the device stops answering.
     /// This is required for the native partition table, which reports only a name and a device-defined size value
     /// with no byte extent, unlike a validated GPT.
-    /// <para>按厂商工具的方式探测指定分区的字节大小：以刻意放大的尺寸打开读会话，随后在递减偏移上做 4 字节探测，
+    /// <para>探测指定分区的字节大小：以刻意放大的尺寸打开读会话，随后在递减偏移上做 4 字节探测，
     /// 直到设备不再应答。原生分区表只上报名字与设备自定义的大小值、没有字节范围，因此必须这样探测，而不能依赖
     /// 校验通过的 GPT。</para>
     /// </summary>

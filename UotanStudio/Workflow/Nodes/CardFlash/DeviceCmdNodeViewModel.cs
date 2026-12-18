@@ -74,11 +74,11 @@ public sealed class DeviceCmdNodeViewModel : ConsolidatedDeviceNodeViewModel
     /// <para>当共享 <c>Protocol</c> 端口仍承载 shell 默认值时，恢复联发科默认协议。</para>
     /// </summary>
     /// <remarks>
-    /// The two absorbed vocabularies share the port title, so one port has to carry both: an empty value or <c>any</c>
+    /// The two vocabularies share the port title, so one port has to carry both: an empty value or <c>any</c>
     /// addresses every transport on the shell path and is not a MediaTek protocol, so the MediaTek arm starts from the
-    /// default the retired MediaTek node used instead of failing the run.
-    /// <para>两套被吸收的取值词表共用该端口标题，因此一个端口必须同时承载两者：空值与 <c>any</c> 在 shell 路径上
-    /// 表示任意传输，并不是联发科协议，因此联发科分支改用已停用联发科节点的默认值起步，而不是让运行失败。</para>
+    /// MediaTek node's default instead of failing the run.
+    /// <para>两套取值词表共用该端口标题，因此一个端口必须同时承载两者：空值与 <c>any</c> 在 shell 路径上
+    /// 表示任意传输，并不是联发科协议，因此联发科分支改用联发科节点的默认值起步，而不是让运行失败。</para>
     /// </remarks>
     /// <param name="delegateNode">The MediaTek node that receives the protocol.<para>接收协议的联发科节点。</para></param>
     private void ApplyMtkProtocol(FlowNodeViewModel delegateNode)

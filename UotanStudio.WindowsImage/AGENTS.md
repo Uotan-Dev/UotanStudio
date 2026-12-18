@@ -2,19 +2,19 @@
 
 ## Boundary
 
-- Own managed ISO9660/UDF, WIM/ESD, XPRESS/LZX/LZMS, CBS, driver injection, and offline boot contracts.
-- Reference Core, FileSystem, Compress, Diagnostics, and Hash only.
-- Do not invoke DISM, CBS services, wimlib, cabinet.dll, Windows APIs, P/Invoke, or external binaries.
+- Own managed ISO9660/UDF, WIM/ESD (compressed and solid resources), XPRESS/LZX/LZMS codecs, WIM repacking, CBS, offline registry and BCD editing, driver injection, and offline boot contracts.
+- Reference Core, FileSystem, Compress, Diagnostics, and Hash only; MIT-licensed LTRData DiscUtils packages are the managed container and registry dependencies.
+- Do not invoke external binaries, native libraries, P/Invoke, or platform servicing and trust APIs.
 - Keep third-party types behind UotanStudio-owned adapters.
-- LZMS decoder sources use the Apache-2.0/MIT napbat/lzms reference. Keep both license files and attribution.
-- Do not copy LGPL wimlib code.
-- LZMS compression must be an independent managed implementation unless a compatible license is verified.
+- Keep both license files and attribution for the LZMS port in `Lzms/`. Do not copy LGPL code; keep LZMS coding independent and managed.
+- Keep CBS catalogue parsing and digest verification inside the managed SHA-256 boundary; signature and trust verification fails loudly instead of claiming support.
 
 ## Safety
 
 - Use bounded streams, 64-bit offsets, output limits, cancellation, and atomic writes.
-- Validate UDF descriptors, WIM headers, resource tables, and XML with DTD disabled.
-- Report unsupported ESD features explicitly.
+- Validate UDF descriptors, WIM headers, resource tables, CBS manifests and catalogs, and XML with DTD disabled.
+- Treat compressed and solid WIM chunks, LZMS buffers, INF packages and registry hives as untrusted input: enforce framing, dimension, path-containment and value-size limits.
+- Report unsupported ESD solid repacking, compressed WIM output, split containers, CBS signature verification and ESP flag writes explicitly.
 
 ## Validation
 

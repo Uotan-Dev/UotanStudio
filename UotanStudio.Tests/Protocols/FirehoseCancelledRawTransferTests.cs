@@ -157,11 +157,9 @@ public sealed class FirehoseCancelledRawTransferTests
     /// <summary>
     /// The counterpart of the stall case: reads that return nothing are not by themselves a dead link. A slow target
     /// answers "nothing yet" at block boundaries and under back-pressure, so a transfer that keeps advancing between
-    /// those empty reads has to finish. This is the case the old thirty-minute ceiling killed, because it bounded
-    /// elapsed time instead of the absence of progress.
+    /// those empty reads has to finish.
     /// <para>停摆用例的反面：单次读不到东西本身并不等于死链路。慢速目标在块边界和反压时会回答“暂时没有”，因此
-    /// 在这些空读之间仍在推进的传输必须读完。这正是旧的 30 分钟上限会杀掉的情形，因为它界住的是经过的时间而不是
-    /// 有没有进展。</para>
+    /// 在这些空读之间仍在推进的传输必须读完。</para>
     /// </summary>
     [Fact]
     public async Task ReadPartitionToStreamAsync_EmptyReadsBetweenProgress_CompletesWithoutResetting()

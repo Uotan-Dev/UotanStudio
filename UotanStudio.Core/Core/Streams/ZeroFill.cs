@@ -1,8 +1,8 @@
 namespace UotanStudio.Core.Streams;
 
 /// <summary>
-/// Writes bulk zero runs and page-alignment padding to a stream in bounded chunks instead of byte-at-a-time loops.
-/// <para>以有界分块方式向流批量写入零字节与页对齐填充，替代逐字节写入循环。</para>
+/// Writes bulk zero runs and page-alignment padding to a stream in bounded chunks.
+/// <para>以有界分块方式向流批量写入零字节与页对齐填充。</para>
 /// </summary>
 internal static class ZeroFill
 {

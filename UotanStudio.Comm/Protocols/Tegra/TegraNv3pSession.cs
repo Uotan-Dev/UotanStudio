@@ -32,7 +32,7 @@ public sealed record TegraNv3pDeviceStatus(string Message, uint Code, uint Flags
 /// 态包。</para>
 /// </summary>
 /// <remarks>
-/// <para>The framing follows <c>tegrarcm</c>'s <c>src/nv3p.c</c>. Every packet starts with the 12-byte basic header —
+/// <para>Every packet starts with the 12-byte basic header —
 /// packet type, sequence and checksum — so <see cref="TegraNv3pConstants.BasicPacketSize"/> is the header alone and
 /// a command adds <see cref="TegraNv3pConstants.CommandPacketSize"/> bytes, a data packet
 /// <see cref="TegraNv3pConstants.DataPacketSize"/> bytes and a negative acknowledgement
@@ -41,7 +41,7 @@ public sealed record TegraNv3pDeviceStatus(string Message, uint Code, uint Flags
 /// <see cref="TegraProtocolException"/> before any of the packet is interpreted. Sequence numbers increase with every
 /// packet this session sends, and the device echoes the last one it accepted, so a reply carrying any other value is
 /// treated as a protocol violation.</para>
-/// <para>分帧遵循 <c>tegrarcm</c> 的 <c>src/nv3p.c</c>。每个包都以 12 字节基础包头开始——包类型、序号与校验和——
+/// <para>每个包都以 12 字节基础包头开始——包类型、序号与校验和——
 /// 因此 <see cref="TegraNv3pConstants.BasicPacketSize"/> 只是包头，命令包再加
 /// <see cref="TegraNv3pConstants.CommandPacketSize"/> 字节，数据包加
 /// <see cref="TegraNv3pConstants.DataPacketSize"/> 字节，否定应答加
@@ -65,8 +65,8 @@ public sealed class TegraNv3pSession : IDisposable, ITegraDistinctSession
     public const int DefaultTimeoutMilliseconds = 10_000;
 
     /// <summary>
-    /// Largest payload this session writes in one data packet (64 KiB), matching the chunk the reference flasher
-    /// uses. <para>本会话在单个数据包中写出的最大负载（64 KiB），与参考烧录器的分块一致。</para>
+    /// Largest payload this session writes in one data packet (64 KiB).
+    /// <para>本会话在单个数据包中写出的最大负载（64 KiB）。</para>
     /// </summary>
     public const int MaximumDownloadChunkLength = 64 * 1024;
 

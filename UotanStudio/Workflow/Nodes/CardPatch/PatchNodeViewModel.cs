@@ -198,7 +198,7 @@ public sealed partial class PatchNodeViewModel : FlowNodeViewModel
     /// Applicability evaluation behind Flow.Applicability.Gate: evaluates, records, and turns Conflict into an
     /// exception. The branch is carried by the Apply/Skip Flow outputs instead of a Completed flow edge.
     /// <para>Flow.Applicability.Gate 使用的适用性判定：求值、记录并把 Conflict 转为异常。分支由 Apply/Skip Flow 输出承载，
-    /// 不再依赖 Completed 流程边。</para>
+    /// 不依赖 Completed 流程边。</para>
     /// </summary>
     private void ExecuteApplicabilityNode(INodeExecutionContext context)
     {

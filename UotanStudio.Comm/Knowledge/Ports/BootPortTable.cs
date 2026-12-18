@@ -76,13 +76,13 @@ internal readonly record struct BootPortEntry(
 /// 新增消费方无需改动。
 /// </para>
 /// <para>
-/// Two of the rules are ranges rather than rows and stay as predicates because the vendor tool itself matches them
-/// that way: the NVIDIA RCM rule compares only the product id's low byte (<see cref="NvidiaRcmRule"/>), and the
+/// Two of the rules are ranges rather than rows and stay as predicates: the NVIDIA RCM rule compares only the
+/// product id's low byte (<see cref="NvidiaRcmRule"/>), and the
 /// Rockchip rule accepts every product id with a non-zero high byte (<see cref="RockchipBootromRule.IsBootromProduct"/>).
 /// Both rules are still consulted from here and nowhere else.
 /// </para>
 /// <para>
-/// 其中两条规则是区间而非单行，并因为厂商工具本身就这样匹配而保留为判定函数：NVIDIA RCM 规则只比较产品 ID 的低字节
+/// 其中两条规则是区间而非单行，因此保留为判定函数：NVIDIA RCM 规则只比较产品 ID 的低字节
 /// （<see cref="NvidiaRcmRule"/>），瑞芯微规则接受所有高字节非零的产品 ID（<see cref="RockchipBootromRule.IsBootromProduct"/>）。
 /// 两条规则同样只从这里被查询，别处不再出现。
 /// </para>
@@ -314,10 +314,10 @@ internal static class BootPortTable
     /// <returns>The protocol token, or <see langword="null"/> when no rule claims the pair.
     /// <para>协议标记；没有任何规则声明该组合时为 <see langword="null"/>。</para></returns>
     /// <remarks>
-    /// <see cref="RockchipBootromRule.MscExcludedDevices"/> is consulted first and rejects its pairs outright, exactly like
-    /// the vendor tool's scan; without that check a mass-storage implementation whose product id merely lands inside
+    /// <see cref="RockchipBootromRule.MscExcludedDevices"/> is consulted first and rejects its pairs outright; without that
+    /// check a mass-storage implementation whose product id merely lands inside
     /// the Rockchip numeric range would be mistaken for a download port.
-    /// <para>先查询 <see cref="RockchipBootromRule.MscExcludedDevices"/> 并直接拒绝其中的组合，与厂商工具的扫描一致；缺少该检查时，
+    /// <para>先查询 <see cref="RockchipBootromRule.MscExcludedDevices"/> 并直接拒绝其中的组合；缺少该检查时，
     /// 产品 ID 仅仅落在瑞芯微数字区间内的大容量存储实现会被误判为下载端口。</para>
     /// </remarks>
     internal static string? ProtocolFor(ushort vendorId, ushort? productId)

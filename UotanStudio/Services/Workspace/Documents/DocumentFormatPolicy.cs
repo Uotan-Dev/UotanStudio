@@ -29,7 +29,7 @@ namespace UotanStudio.Services.Workspace.Documents;
 /// partition-table probe, so this policy never restates a format signature; extension checks remain
 /// display/open hints only.
 /// <para>文档格式策略：打开方式路由与判定证据的权威来源。内容判定委托给固件格式注册表、各格式处理器、
-/// 魔数引擎与分区表探测器，因此本策略不再复述任何格式签名；扩展名判定仅作为展示与打开方式提示。</para>
+/// 魔数引擎与分区表探测器，因此本策略不重复声明任何格式签名；扩展名判定仅作为展示与打开方式提示。</para>
 /// </summary>
 public static class DocumentFormatPolicy
 {
@@ -231,8 +231,8 @@ public static class DocumentFormatPolicy
         ext is not null && ext.Equals(".qcn", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Whether the extension is the one RKDevTool uses for its download-list configuration.
-    /// <para>是否为 RKDevTool 下载列表配置使用的扩展名。</para>
+    /// Whether the extension is the one used by the Rockchip download-list configuration.
+    /// <para>是否为 Rockchip 下载列表配置使用的扩展名。</para>
     /// </summary>
     /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
     /// <returns><see langword="true"/> for <c>.cfg</c>.<para>为 <c>.cfg</c> 时返回 <see langword="true"/>。</para></returns>
@@ -240,8 +240,8 @@ public static class DocumentFormatPolicy
         ext is not null && ext.Equals(".cfg", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Whether a bounded header sample carries the RKDevTool configuration signature.
-    /// <para>有界头部样本是否携带 RKDevTool 配置签名。</para>
+    /// Whether a bounded header sample carries the Rockchip configuration signature.
+    /// <para>有界头部样本是否携带 Rockchip 配置签名。</para>
     /// </summary>
     /// <param name="header">Bounded leading bytes.<para>有界起始字节。</para></param>
     /// <returns><see langword="true"/> when the magic and declared header length match.
@@ -249,9 +249,9 @@ public static class DocumentFormatPolicy
     public static bool IsRockchipConfigHeader(ReadOnlySpan<byte> header) => RockchipConfigFile.IsConfigHeader(header);
 
     /// <summary>
-    /// Whether a file on disk is an RKDevTool download-list configuration, decided by content so a plain
+    /// Whether a file on disk is a Rockchip download-list configuration, decided by content so a plain
     /// <c>.cfg</c> text file is never captured.
-    /// <para>磁盘上的文件是否为 RKDevTool 下载列表配置；按内容判定，因此普通 <c>.cfg</c> 文本文件不会被接管。</para>
+    /// <para>磁盘上的文件是否为 Rockchip 下载列表配置；按内容判定，因此普通 <c>.cfg</c> 文本文件不会被接管。</para>
     /// </summary>
     /// <param name="path">Candidate file.<para>候选文件。</para></param>
     /// <returns><see langword="true"/> when the file starts with a complete configuration header.

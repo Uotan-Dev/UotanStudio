@@ -246,9 +246,9 @@ internal sealed class SprdFile
     public uint Type;
 
     /// <summary>
-    /// Flash-usage word stored verbatim; the reference unpacker treats <c>1</c> as "used during the flashing process",
+    /// Flash-usage word stored verbatim; <c>1</c> means "used during the flashing process",
     /// but a packaged image sets it on almost every entry, so it cannot select the flashing set on its own.
-    /// <para>原样存放的刷写用途字；参考解包工具把 <c>1</c> 解释为「刷写过程中使用」，但打包后的镜像几乎在每个条目上
+    /// <para>原样存放的刷写用途字；<c>1</c> 解释为「刷写过程中使用」，但打包后的镜像几乎在每个条目上
     /// 都给它置位，因此它无法单独判定刷写集合。</para>
     /// </summary>
     public uint FlashUse;
@@ -381,9 +381,9 @@ internal sealed class SprdFile
 }
 
 /// <summary>
-/// Entry category codes carried in <see cref="SprdFile.Type"/>, as documented by the reference unpacker: <c>0</c> is
+/// Entry category codes carried in <see cref="SprdFile.Type"/>: <c>0</c> is
 /// an operation record, <c>1</c> a file payload, <c>2</c> the XML configuration and <c>0x101</c> an FDL loader.
-/// <para>存放于 <see cref="SprdFile.Type"/> 的条目类别编码，取值含义以参考解包工具为准：<c>0</c> 是操作记录，
+/// <para>存放于 <see cref="SprdFile.Type"/> 的条目类别编码：<c>0</c> 是操作记录，
 /// <c>1</c> 是文件负载，<c>2</c> 是 XML 配置，<c>0x101</c> 是 FDL 加载器。</para>
 /// </summary>
 public enum PacFileType : uint

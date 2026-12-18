@@ -280,7 +280,7 @@ internal static class DevicePropertyReader
     /// come back, and one command each otherwise. A cache holding every stable key replaces <c>getprop</c>
     /// and the static sections, so a repeat pass only runs the live queries.
     /// <para>批量查询 ADB 设备属性并解析电池、内存、磁盘信息。全部 getprop 键经一次无参 <c>getprop</c> 读取，
-    /// 该命令会列出所有已设置的属性，因此表中缺失的键解析为 "--"；命令没有可解析输出时改为逐键查询。
+    /// 该命令会列出所有已设置的属性，因此表中缺失的键解析为 "--"；命令没有可解析输出时逐键查询。
     /// 详情查询在各段齐全时经一次批量 shell 取回，否则逐条执行。缓存中稳定键齐全时用它替代 <c>getprop</c>
     /// 与静态段，使重复的拉取只执行实时查询。</para>
     /// </summary>
@@ -304,7 +304,7 @@ internal static class DevicePropertyReader
     /// opening a second ADB session. When the whole-table <c>getprop</c> yields no parsable line, every property this
     /// reader consumes is fetched in one marker-separated shell rather than one command per key.
     /// <para>读取与 <see cref="ReadAdbProperties"/> 相同的属性和详情映射，并在同样的一到两次 shell 调用内解析 root
-    /// 结论：<c>id -u</c> 与 <c>su -c id -u</c> 随详情批量命令一起执行，不再另开 ADB 会话。全表 <c>getprop</c>
+    /// 结论：<c>id -u</c> 与 <c>su -c id -u</c> 随详情批量命令一起执行，不另开 ADB 会话。全表 <c>getprop</c>
     /// 没有可解析输出时，本读取器用到的全部属性经一条带标记的 shell 取回，而不是逐键各开一条命令。</para>
     /// </summary>
     /// <param name="run">Runs a shell command on the device and returns its raw output.
@@ -534,12 +534,12 @@ internal static class DevicePropertyReader
 
     /// <summary>
     /// Decides whether an ADB device is A-Only from the properties Android sets on a single-slot build. Only an
-    /// explicit <c>ro.build.ab_update=false</c> counts, because an absent A/B marker is also what an old build
-    /// without the property looks like, and guessing A-Only from a missing slot suffix would mislabel a device
+    /// explicit <c>ro.build.ab_update=false</c> counts, because a build without the property also reports no A/B
+    /// marker, and guessing A-Only from a missing slot suffix would mislabel a device
     /// that simply did not report one. A build that reports A/B support is never treated as A-Only even when no
     /// slot suffix is set, because the suffix only names the running slot.
     /// <para>依据 Android 在单槽构建上设置的属性判定设备是否为 A-Only。只有显式的
-    /// <c>ro.build.ab_update=false</c> 才算数，因为缺少 A/B 标记同样是没有该属性的旧构建的样子，按「缺少槽位
+    /// <c>ro.build.ab_update=false</c> 才算数，因为缺少 A/B 标记同样是没有该属性的构建的表现，按「缺少槽位
     /// 后缀」猜测会把只是没上报后缀的设备判错。上报支持 A/B 的构建即使没有槽位后缀也不算 A-Only，因为后缀只
     /// 命名正在运行的槽位。</para>
     /// </summary>

@@ -102,7 +102,7 @@ public interface INewProjectDialog
 
 /// <summary>
 /// Host window operations used by view models so they never construct view types directly.
-/// <para>视图模型使用的宿主窗口操作，使其不再直接构造视图类型。</para>
+/// <para>视图模型使用的宿主窗口操作，使其不直接构造视图类型。</para>
 /// </summary>
 public interface IWindowService
 {

@@ -63,7 +63,7 @@ internal static partial class DexWriter
     /// The instruction array is copied into the output in one block on little-endian hosts, which is the same byte
     /// sequence as one <see cref="BinaryWriter.Write(ushort)"/> call per code unit.
     /// <para>写出 code_item（含异常保护块与处理器列表）；返回 code_item 起始位置，供回填 debug_info_off。
-    /// 在小端主机上指令数组整块复制到输出，与先前逐单元调用 <see cref="BinaryWriter.Write(ushort)"/> 的字节序列完全一致。</para>
+    /// 在小端主机上指令数组整块复制到输出，字节序列与逐单元调用 <see cref="BinaryWriter.Write(ushort)"/> 一致。</para>
     /// </summary>
     private static int WriteCodeItem(BinaryWriter w, CodeItem code)
     {

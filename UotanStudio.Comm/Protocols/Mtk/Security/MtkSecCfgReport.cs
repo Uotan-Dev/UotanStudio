@@ -114,11 +114,11 @@ public enum MtkSecCfgHashKind
     /// <summary>The software transform reproduced by <see cref="MtkSecCfg"/> matched the stored hash.
     /// <para><see cref="MtkSecCfg"/> 复现的软件变换与存储摘要匹配。</para></summary>
     Software,
-    /// <summary>The version 3 hardware engine variant without the legacy bring-up matched the stored hash.
-    /// <para>不带遗留启动序列的版本 3 硬件引擎变体与存储摘要匹配。</para></summary>
+    /// <summary>The version 3 hardware engine variant without the bring-up sequence matched the stored hash.
+    /// <para>不带启动序列的版本 3 硬件引擎变体与存储摘要匹配。</para></summary>
     HardwareV3,
-    /// <summary>The version 3 hardware engine variant with the legacy bring-up matched the stored hash.
-    /// <para>带遗留启动序列的版本 3 硬件引擎变体与存储摘要匹配。</para></summary>
+    /// <summary>The version 3 hardware engine variant with the bring-up sequence matched the stored hash.
+    /// <para>带启动序列的版本 3 硬件引擎变体与存储摘要匹配。</para></summary>
     HardwareV3Legacy,
     /// <summary>The first-generation hardware engine variant matched the stored hash.
     /// <para>第一代硬件引擎变体与存储摘要匹配。</para></summary>

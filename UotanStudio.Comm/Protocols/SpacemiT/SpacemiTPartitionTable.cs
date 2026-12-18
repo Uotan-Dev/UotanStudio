@@ -5,8 +5,8 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 
 /// <summary>
 /// One entry of a SpacemiT partition table JSON (the <c>partition_*.json</c> files inside
-/// titan flasher packages).
-/// <para>SpacemiT 分区表 JSON（titan 烧录包内 <c>partition_*.json</c> 文件）中的一个条目。</para>
+/// flash packages).
+/// <para>SpacemiT 分区表 JSON（烧录包内 <c>partition_*.json</c> 文件）中的一个条目。</para>
 /// </summary>
 /// <param name="Name">Partition name, used as the <c>flash:&lt;name&gt;</c> target. <para>分区名，用作 <c>flash:&lt;name&gt;</c> 的目标。</para></param>
 /// <param name="Offset">Byte offset of the partition on storage; -1 when absent. <para>分区在存储上的字节偏移；缺失时为 -1。</para></param>

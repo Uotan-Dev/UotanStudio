@@ -14,11 +14,11 @@ namespace UotanStudio.Firmware.Formats.Dex;
 /// The assembly step is also the limit validator: a part is only accepted when its re-assembled
 /// type, proto, field and method tables fit the index range; ranges that do not fit are bisected
 /// on class boundaries until every part validates. Class order inside each part follows the input
-/// order of the source images. Legacy-device main-dex lists are not computed — callers must
+/// order of the source images. Main-dex lists are not computed — callers must
 /// re-verify application startup after repartitioning.
 /// <para>汇编步骤同时充当上限校验器：分区只有在其重新汇编出的类型、原型、字段与方法表都落在索引范围内时才被
 /// 接受；不满足的类区间会按类边界二分，直到所有分区都通过。分区内的类顺序保持源镜像的输入顺序。
-/// 本类不计算旧设备的 main-dex 列表——调用方在重新分配后必须自行验证应用启动。</para>
+/// 本类不计算 main-dex 列表——调用方在重新分配后必须自行验证应用启动。</para>
 /// </remarks>
 public static class DexRepartitioner
 {

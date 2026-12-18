@@ -4,20 +4,17 @@ using System.Text;
 namespace UotanStudio.Comm.Protocols.Ftdi;
 
 /// <summary>
-/// A fully managed equivalent of the FTDI vendor driver's configuration-area protocol, without loading
+/// A fully managed implementation of the FTDI vendor driver's configuration-area protocol, without loading
 /// <c>ftd2xx.dll</c>. It opens the COM-capable USB interface of a VCP-bound FTDI bridge with the platform
-/// APIs and sends the same private I/O controls the vendor library sends to <c>ftdibus.sys</c>. This is
-/// the Windows counterpart of libftdi: libftdi reaches EP0 through WinUSB, whereas a bridge still bound
-/// to the vendor driver is reached through the driver interface instead.
-/// <para>FTDI 厂商驱动配置区协议的纯托管等价实现，不加载 <c>ftd2xx.dll</c>。它用平台 API 打开仍绑定 VCP 的
-/// FTDI 桥接芯片的串口型 USB 接口，发送与厂商库发给 <c>ftdibus.sys</c> 相同的私有 I/O 控制码。这是 libftdi
-/// 的 Windows 对应实现：libftdi 经 WinUSB 到达 EP0，而仍绑定厂商驱动的芯片则经驱动接口到达。</para>
+/// APIs and sends the private I/O controls to <c>ftdibus.sys</c>. A bridge still bound to the vendor driver
+/// is reached through the driver interface.
+/// <para>FTDI 厂商驱动配置区协议的纯托管实现，不加载 <c>ftd2xx.dll</c>。它用平台 API 打开仍绑定 VCP 的
+/// FTDI 桥接芯片的串口型 USB 接口，并向 <c>ftdibus.sys</c> 发送私有 I/O 控制码。仍绑定厂商驱动的芯片经驱动接口到达。</para>
 /// </summary>
 /// <remarks>
-/// The control codes and buffer layouts below were derived from the live vendor library's traffic and
-/// verified against real hardware; they are device-interface contracts, not documented FTDI APIs.
-/// <para>下列控制码与缓冲区布局来自对运行期厂商库流量的捕获，并已在真机验证；它们是设备接口契约，而非
-/// FTDI 公开文档化的 API。</para>
+/// The control codes and buffer layouts below are device-interface contracts verified against real hardware;
+/// they are not documented FTDI APIs.
+/// <para>下列控制码与缓冲区布局是已在真机验证的设备接口契约，而非 FTDI 公开文档化的 API。</para>
 /// </remarks>
 internal static class FtdiVendorIoctl
 {

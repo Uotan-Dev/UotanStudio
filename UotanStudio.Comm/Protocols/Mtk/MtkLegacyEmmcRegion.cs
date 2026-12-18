@@ -1,9 +1,9 @@
 namespace UotanStudio.Comm.Protocols.Mtk;
 
 /// <summary>
-/// Names the eight Legacy eMMC physical regions a MediaTek boot agent addresses, using the vendor's own
+/// Names the eight Legacy eMMC physical regions a MediaTek boot agent addresses, using the
 /// <c>EMMC_PART_*</c> numbering rather than a zero-based slot index.
-/// <para>为联发科引导代理所寻址的八个 Legacy eMMC 物理区域命名，使用厂商自身的 <c>EMMC_PART_*</c> 编号，
+/// <para>为联发科引导代理所寻址的八个 Legacy eMMC 物理区域命名，使用 <c>EMMC_PART_*</c> 编号，
 /// 而不是从零开始的槽位索引。</para>
 /// </summary>
 /// <remarks>

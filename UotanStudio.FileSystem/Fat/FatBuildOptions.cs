@@ -51,8 +51,8 @@ public sealed record FatBuildOptions
 
     /// <summary>
     /// Sectors per cluster; zero or a power of two up to 128, with zero selecting a cluster size from the volume
-    /// size the way <c>mkfs.fat</c> does.
-    /// <para>每簇扇区数；取 0 或不超过 128 的 2 的幂，取 0 时按 <c>mkfs.fat</c> 的方式依卷大小选择簇大小。</para>
+    /// size.
+    /// <para>每簇扇区数；取 0 或不超过 128 的 2 的幂，取 0 时依卷大小选择簇大小。</para>
     /// </summary>
     public int SectorsPerCluster { get; init; }
 

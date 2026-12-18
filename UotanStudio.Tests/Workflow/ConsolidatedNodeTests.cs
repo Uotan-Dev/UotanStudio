@@ -20,8 +20,8 @@ public class ConsolidatedNodeTests
         return node;
     }
 
-    /// <summary>The consolidated device and container nodes replaced their per-protocol predecessors.
-    /// <para>收敛后的设备与容器节点取代了按协议划分的前身。</para></summary>
+    /// <summary>The consolidated device and container node keys are registered.
+    /// <para>收敛后的设备与容器节点键已注册。</para></summary>
     [Theory]
     [InlineData("Device.Read")]
     [InlineData("Device.Write")]
@@ -34,8 +34,8 @@ public class ConsolidatedNodeTests
             item => string.Equals(item.TypeKey, typeKey, StringComparison.Ordinal));
     }
 
-    /// <summary>Per-protocol and per-container keys are unregistered, so the toolbox shows one node per decision.
-    /// <para>按协议与按容器拆分的键已不再注册，因此工具箱按每个决策只显示一个节点。</para></summary>
+    /// <summary>Per-protocol and per-container keys are not registered, so the toolbox shows one node per decision.
+    /// <para>按协议与按容器拆分的键未注册，因此工具箱按每个决策只显示一个节点。</para></summary>
     [Theory]
     [InlineData("Device.Property.Read")]
     [InlineData("Device.Table.Read")]
@@ -140,8 +140,8 @@ public class ConsolidatedNodeTests
         Assert.Contains(node.Output, port => port.Title == "Count");
     }
 
-    /// <summary>The image text node separates reading from writing and offers no second name for the write path.
-    /// <para>镜像文本节点把读取与写入分开，且不再为写入路径提供第二个名称。</para></summary>
+    /// <summary>The image text node separates reading from writing and offers one write operation.
+    /// <para>镜像文本节点把读取与写入分开，只提供一个写入操作。</para></summary>
     [Fact]
     public void ImageTextNode_OffersOneReadAndOneWriteOperation()
     {

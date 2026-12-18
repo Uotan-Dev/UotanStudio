@@ -21,7 +21,7 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 /// the XFlash family instead of guessing.
 /// <para>这些是分发器登记的只读选择器。每个查询都复用与现有芯片标识路径相同的有界器件
 /// 控制帧结构，在分配任何载荷缓冲之前限制回复大小，且只解码已记载的布局；宽松解析会静默容忍格式错误或不认识
-/// 的回复，而本分发器改为让 XFlash 家族进入 fault，不做猜测。</para>
+/// 的回复，而本分发器让 XFlash 家族进入 fault，不做猜测。</para>
 /// </remarks>
 public sealed partial class MtkSession
 {

@@ -11,7 +11,7 @@ public enum WindowsImageCodec
     XpressHuffman,
     /// <summary>LZX. <para>LZX。</para></summary>
     Lzx,
-    /// <summary>LZMS, implemented in a later pure-managed codec module. <para>LZMS，由后续纯托管编解码模块实现。</para></summary>
+    /// <summary>LZMS, handled by the managed codec module. <para>LZMS，由托管编解码模块处理。</para></summary>
     Lzms,
 }
 

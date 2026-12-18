@@ -10,10 +10,9 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// <remarks>
 /// The three layouts differ in whether a 256-byte RSA modulus and an object signature precede the signed region,
 /// and in whether the object signature reserves the CMAC hash alone (rcm1) or the CMAC hash followed by an RSA-PSS
-/// signature (rcm35, rcm40). Offsets follow the byte-range comments of <c>tegrarcm</c>'s <c>src/rcm.h</c> exactly.
+/// signature (rcm35, rcm40).
 /// <para>三种布局的差异在于签名区之前是否有 256 字节 RSA 模数与对象签名，以及对象签名只预留 CMAC 摘要（rcm1）
-/// 还是同时预留 CMAC 摘要与随后的 RSA-PSS 签名（rcm35、rcm40）。偏移严格对应 <c>tegrarcm</c> 的
-/// <c>src/rcm.h</c> 中逐字段的字节区间注释。</para>
+/// 还是同时预留 CMAC 摘要与随后的 RSA-PSS 签名（rcm35、rcm40）。</para>
 /// </remarks>
 public sealed class TegraRcmHeaderLayout
 {

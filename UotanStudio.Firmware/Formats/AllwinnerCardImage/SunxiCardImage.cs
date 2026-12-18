@@ -68,8 +68,8 @@ public enum SunxiCardPayload
     /// <summary>Flattened device tree blob. <para>扁平设备树 blob。</para></summary>
     FlattenedDeviceTree,
 
-    /// <summary>ASCII placeholder naming another file, which the vendor packer writes for an empty partition.
-    /// <para>纯 ASCII 占位文本，指向另一个文件；厂商打包器为不存在的分区写入该内容。</para></summary>
+    /// <summary>ASCII placeholder naming another file, written for an empty partition.
+    /// <para>纯 ASCII 占位文本，指向另一个文件；为不存在的分区写入该内容。</para></summary>
     Placeholder,
 
     /// <summary>All-zero slot. <para>全零槽位。</para></summary>
@@ -108,8 +108,8 @@ public sealed record SunxiCardBootRegion(long Boot0Offset, SunxiEgonHeader? Boot
 /// <para>按四个大端字符读出的平台标记；不可打印时为空字符串。</para></param>
 /// <param name="DeviceTreeWord">Word at offset 0x20, observed as <c>0x20000</c>; reported uninterpreted.
 /// <para>偏移 0x20 的字，实测为 <c>0x20000</c>；原样报告。</para></param>
-/// <param name="VersionText">Version string the vendor tooling writes at offset 0x30, for example <c>4.0</c>.
-/// <para>厂商工具在偏移 0x30 写入的版本字符串，例如 <c>4.0</c>。</para></param>
+/// <param name="VersionText">Version string at offset 0x30, for example <c>4.0</c>.
+/// <para>偏移 0x30 处的版本字符串，例如 <c>4.0</c>。</para></param>
 public sealed record SunxiEgonHeader(uint Instruction, string Stamp, uint ChecksumWord, uint Version, uint Platform,
     string PlatformText, uint DeviceTreeWord, string VersionText)
 {
@@ -162,7 +162,7 @@ public sealed record SunxiPackageHeader(uint Marker, uint Checksum, uint ItemCou
 public sealed record SunxiEnvironmentBlock(uint Crc32, byte Flags, bool CrcMatches,
     IReadOnlyDictionary<string, string> Variables)
 {
-    /// <summary>Byte count the vendor package stores for a full environment area. <para>厂商打包为完整环境区存储的字节数。</para></summary>
+    /// <summary>Byte count stored for a full environment area. <para>完整环境区存储的字节数。</para></summary>
     public const int StorageLength = 0x20000;
 }
 

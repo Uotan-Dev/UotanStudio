@@ -5,14 +5,14 @@ namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
 /// Raw RSA private-key operation with PKCS#1 v1.5 type-1 (signature) padding over an unframed payload,
-/// serving the legacy HDC <c>RsaEncrypt</c> handshake: that handshake makes the daemon recover
+/// serving the HDC <c>RsaEncrypt</c> handshake: that handshake makes the daemon recover
 /// <c>00 01 FF..FF 00 || payload</c> with the host public exponent, so neither a digest nor a
 /// DigestInfo prefix may be inserted. The BCL exposes no raw private-key operation, therefore the
 /// modular exponentiation is composed from <see cref="BigInteger.ModPow"/> with RSA blinding: the payload
 /// is multiplied by <c>r^e</c> before the private exponentiation and the result is multiplied by <c>r^-1</c>
 /// afterwards, so the exponentiation never
 /// sees the caller-controlled payload directly.
-/// <para>对未加帧负载执行 PKCS#1 v1.5 type-1（签名）填充的裸 RSA 私钥运算，服务于旧版 HDC
+/// <para>对未加帧负载执行 PKCS#1 v1.5 type-1（签名）填充的裸 RSA 私钥运算，服务于 HDC
 /// <c>RsaEncrypt</c> 握手：该握手要求守护进程用主机公钥指数还原出 <c>00 01 FF..FF 00 || 负载</c>，
 /// 因此既不能插入摘要也不能插入 DigestInfo 前缀。BCL 不提供裸私钥运算，故此处用
 /// <see cref="BigInteger.ModPow"/> 组合模幂，并保留 RSA 盲化：

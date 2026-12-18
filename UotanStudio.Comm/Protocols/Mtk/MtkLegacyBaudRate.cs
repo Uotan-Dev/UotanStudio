@@ -4,12 +4,11 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 /// <para>把主机波特率映射为下载代理在 DA_SPEED_CMD 上接受的速度码。</para></summary>
 /// <remarks>
 /// The agent does not take a numeric rate on this command. It takes a one-byte index into the fixed
-/// table below, which is the <c>UART_BAUDRATE</c> enumeration of the vendor tool's download header;
-/// the same enumeration is the only place a speed code is defined. Sending the numeric rate instead
+/// table below, which is the only place a speed code is defined. Sending the numeric rate instead
 /// selects whatever table entry that byte pattern happens to name, so the mapping is authoritative
 /// and an unlisted rate is refused rather than guessed.
-/// <para>代理在该命令上不接受数值速率，而是接受下表的一字节索引；该表就是厂商工具下载头中的
-/// <c>UART_BAUDRATE</c> 枚举，也是速度码唯一的定义处。发送数值速率会选中该字节模式恰好指向的表项，
+/// <para>代理在该命令上不接受数值速率，而是接受下表的一字节索引；该表也是速度码唯一的定义处。
+/// 发送数值速率会选中该字节模式恰好指向的表项，
 /// 因此映射必须权威：未列出的速率一律拒绝，不做猜测。</para>
 /// </remarks>
 internal static class MtkLegacyBaudRate

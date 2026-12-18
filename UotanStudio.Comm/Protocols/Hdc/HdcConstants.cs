@@ -51,8 +51,8 @@ public static class HdcConstants
     public const int MaxPayloadSize = 511 * 1024;
 
     /// <summary>
-    /// Stable / legacy maximum payload size (60 KiB, compatible with older server releases).
-    /// <para>稳定版/较早协议的最大负载大小（60 KiB，与更早的 server 版本兼容）。</para>
+    /// Stable maximum payload size (60 KiB, used with older server releases).
+    /// <para>稳定版最大负载大小（60 KiB，用于更早的 server 版本）。</para>
     /// </summary>
     public const int MaxPayloadSizeStable = 60 * 1024;
 

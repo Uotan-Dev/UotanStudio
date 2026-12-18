@@ -25,7 +25,7 @@ public enum DockHostingMode
 
     /// <summary>
     /// Floating panes stay inside the single top level and are re-docked instead of being floated.
-    /// <para>浮动面板留在唯一顶层内：不再真正浮动，而是重新停靠。</para>
+    /// <para>浮动面板留在唯一顶层内：不真正浮动，而是重新停靠。</para>
     /// </summary>
     SingleRoot
 }

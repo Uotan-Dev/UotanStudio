@@ -183,9 +183,9 @@ public static class FtdiEepromCodec
     }
 
     /// <summary>
-    /// Computes the configuration-area checksum the chip validates at start-up, using the vendor's own
-    /// algorithm: seed with 0xAAAA, then for every word rotate left and xor.
-    /// <para>计算芯片启动时校验的配置区校验和，采用厂商自身的算法：以 0xAAAA 为种子，对每个字左旋后异或。</para>
+    /// Computes the configuration-area checksum the chip validates at start-up: seed with 0xAAAA, then for every
+    /// word rotate left and xor.
+    /// <para>计算芯片启动时校验的配置区校验和：以 0xAAAA 为种子，对每个字左旋后异或。</para>
     /// </summary>
     /// <param name="bytes">The whole area. <para>完整区域。</para></param>
     /// <returns>The checksum to store in the last word of the area. <para>要存入区域最后一个字的校验和。</para></returns>

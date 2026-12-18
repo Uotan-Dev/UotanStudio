@@ -88,10 +88,10 @@ internal static class AvbFecCodec
     /// <c>coefficient x (1 &lt;&lt; k)</c> is set. That bit order is what the GFNI affine transform expects: the matrix
     /// operand's byte <c>r</c> controls output bit <c>7 - r</c>. Replication is required because the transform consumes one
     /// independent matrix per 64-bit half of the operand. An exhaustive probe over all 255 nonzero coefficients and all
-    /// 256 input bytes matched the scalar table multiply at 128, 256 and 512-bit widths before this path was introduced.
+    /// 256 input bytes matches the scalar table multiply at 128, 256 and 512-bit widths.
     /// <para>当 <c>coefficient x (1 &lt;&lt; k)</c> 的域第 <c>7 - r</c> 位为 1 时，矩阵第 <c>r</c> 行的第 <c>k</c> 位置 1。
     /// 这正是 GFNI 仿射变换要求的位序：矩阵操作数第 <c>r</c> 个字节控制输出第 <c>7 - r</c> 位。由于变换按操作数的每个
-    /// 64 位半区各取一张矩阵，必须复制矩阵。引入该路径前，已用全部 255 个非零系数与全部 256 个输入字节在 128、256、
+    /// 64 位半区各取一张矩阵，必须复制矩阵。全部 255 个非零系数与全部 256 个输入字节在 128、256、
     /// 512 位宽度上逐位对照标量查表乘法。</para>
     /// </remarks>
     /// <param name="coefficient">Nonzero field element the matrix multiplies by. <para>矩阵相乘所用的非零域元素。</para></param>

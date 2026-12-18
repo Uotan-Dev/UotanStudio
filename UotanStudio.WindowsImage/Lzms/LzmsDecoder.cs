@@ -3,7 +3,7 @@
 
 namespace UotanStudio.WindowsImage.Lzms;
 
-/// <summary>Decodes raw Microsoft LZMS blocks. <para>解码原始 Microsoft LZMS 块。</para></summary>
+/// <summary>Decodes raw LZMS blocks. <para>解码原始 LZMS 块。</para></summary>
 public sealed class LzmsDecoder
 {
     /// <summary>Sets the maximum uncompressed block size. <para>设置未压缩块的最大大小。</para></summary>

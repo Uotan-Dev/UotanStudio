@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.Firmware.Formats.Patcher.Kernel;
 
-/// <summary>Extracts Linux kernel release and Android KMI identifiers from kernel bytes.
-/// <para>从内核字节中提取 Linux 内核版本号与 Android KMI 标识。</para></summary>
+/// <summary>Extracts the kernel release and Android KMI identifiers from kernel bytes.
+/// <para>从内核字节中提取内核版本号与 Android KMI 标识。</para></summary>
 /// <remarks>
 /// The banner scan works directly on the Latin-1 bytes so a 64 MiB kernel is never materialized as a
 /// 128 MiB UTF-16 string; only the matched release token is decoded.

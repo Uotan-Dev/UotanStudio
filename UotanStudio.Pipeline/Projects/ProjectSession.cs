@@ -734,9 +734,9 @@ public sealed partial class ProjectSession
         => openNames.Any(open => string.Equals(open, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Reads only the <c>FormatVersion</c> number from a file on disk so a failed open can report an
-    /// actionable migration hint; returns null when the file cannot be parsed and never throws.
-    /// <para>只读取磁盘文件里的 <c>FormatVersion</c> 数值，用于在打开失败时给出可判读的迁移提示；解析失败
+    /// Reads only the <c>FormatVersion</c> number from a file on disk so a failed open can report a
+    /// stored format version hint; returns null when the file cannot be parsed and never throws.
+    /// <para>只读取磁盘文件里的 <c>FormatVersion</c> 数值，用于在打开失败时给出磁盘格式版本提示；解析失败
     /// 返回 null，不抛出异常。</para>
     /// </summary>
     /// <param name="path">Candidate project file. <para>待判读的工程文件。</para></param>

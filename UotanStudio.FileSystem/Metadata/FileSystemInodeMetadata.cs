@@ -83,10 +83,10 @@ public sealed record FileSystemInodeMetadata
     }
 }
 
-/// <summary>Kernel algorithm identifier, logical cluster size and flags for an F2FS inode.
-/// <para>F2FS inode 的内核算法标识、逻辑簇大小与标志位。</para></summary>
-/// <param name="Algorithm">Kernel compression id: <c>0</c> LZO, <c>1</c> LZ4, <c>2</c> ZSTD.
-/// <para>内核算法 ID：<c>0</c> LZO、<c>1</c> LZ4、<c>2</c> ZSTD。</para></param>
+/// <summary>Compression algorithm identifier, logical cluster size and flags for an F2FS inode.
+/// <para>F2FS inode 的压缩算法标识、逻辑簇大小与标志位。</para></summary>
+/// <param name="Algorithm">Compression algorithm id: <c>0</c> LZO, <c>1</c> LZ4, <c>2</c> ZSTD.
+/// <para>压缩算法 ID：<c>0</c> LZO、<c>1</c> LZ4、<c>2</c> ZSTD。</para></param>
 /// <param name="LogClusterSize">Base-2 cluster exponent; cluster bytes = 1 &lt;&lt; (value + 12), and rebuild accepts <c>2</c> through <c>8</c>.
 /// <para>簇大小的 2 为底指数；簇字节数 = 1 &lt;&lt; (值 + 12)，重建仅接受 <c>2</c> 到 <c>8</c>。</para></param>
 /// <param name="Flags">Compression flags; bit 0 marks per-cluster CRC32 and the high byte carries the level, other low-byte bits are rejected on rebuild.

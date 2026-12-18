@@ -103,8 +103,8 @@ public sealed record MtkAutoStartup
 /// </summary>
 public static partial class MtkBootstrap
 {
-    /// <summary>Handshakes over an already-open transport, selects the loader entry from the reported identity and starts the selected stock DA protocol. The session takes ownership of the transport, and every failure path disposes it.
-    /// <para>在已打开的传输上握手，由上报的身份选定加载器条目并启动所选标准 DA 协议。会话接管传输所有权， 所有失败路径都会释放它。</para></summary>
+    /// <summary>Handshakes over an already-open transport, selects the loader entry from the reported identity and starts the selected DA protocol. The session takes ownership of the transport, and every failure path disposes it.
+    /// <para>在已打开的传输上握手，由上报的身份选定加载器条目并启动所选 DA 协议。会话接管传输所有权， 所有失败路径都会释放它。</para></summary>
     /// <param name="transport">The open transport selected by physical identity or explicit COM/TTY name.
     /// <para>按物理标识或显式 COM/TTY 名称选定的已打开传输。</para></param>
     /// <param name="protocol">The explicitly selected protocol; no detection or fallback is performed.
@@ -127,8 +127,8 @@ public static partial class MtkBootstrap
             async () => transport, ownsTransport: false);
     }
 
-    /// <summary>Opens one explicit serial port, handshakes, selects the loader entry from the reported identity and starts the selected stock DA protocol.
-    /// <para>打开某一个显式串口并握手，由上报的身份选定加载器条目，随后启动所选标准 DA 协议。</para></summary>
+    /// <summary>Opens one explicit serial port, handshakes, selects the loader entry from the reported identity and starts the selected DA protocol.
+    /// <para>打开某一个显式串口并握手，由上报的身份选定加载器条目，随后启动所选 DA 协议。</para></summary>
     /// <param name="serial">Explicit port and line settings; no probing or fallback is performed.
     /// <para>显式的端口与线路参数；不进行探测或回退。</para></param>
     /// <param name="protocol">The explicitly selected protocol; no detection or fallback is performed.
@@ -190,8 +190,8 @@ public static partial class MtkBootstrap
         }
     }
 
-    /// <summary>Handshakes a caller-owned session, selects the loader entry from the identity the device reports and starts the selected stock DA protocol on that same session.
-    /// <para>在调用方持有的会话上握手，由设备上报的身份选定加载器条目，并在同一会话上启动所选标准 DA 协议。</para></summary>
+    /// <summary>Handshakes a caller-owned session, selects the loader entry from the identity the device reports and starts the selected DA protocol on that same session.
+    /// <para>在调用方持有的会话上握手，由设备上报的身份选定加载器条目，并在同一会话上启动所选 DA 协议。</para></summary>
     /// <remarks>
     /// The session keeps the transport and timeout choices made when its lease was created, so the startup timeouts are validated here but never re-applied. A failure disposes the borrowed session because the protocol state after a partial startup is unknown.
     /// <para>会话保留其租约创建时确定的传输与超时选择，因此这里的启动超时只做校验而不重新套用。 失败会释放所借用的会话，因为部分启动完成后的协议状态未知。</para>

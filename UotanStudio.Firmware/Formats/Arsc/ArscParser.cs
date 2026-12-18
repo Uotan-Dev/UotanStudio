@@ -227,13 +227,13 @@ public static class ArscParser
     }
 
     /// <summary>
-    /// Parses the value of a weak resource entry. AOSP writes <c>FLAG_WEAK</c> entries (value <c>0x0004</c>) for
-    /// resources that only carry an entry name, and truncates the trailing <see cref="ResValue"/> to its first
-    /// <c>u32</c> — the value header is absent, so the remaining bytes are the raw data word. Real production APKs
-    /// (for example the CoolApk release in the corpus) contain whole types in this shape.
-    /// <para>解析 weak 资源条目的值。AOSP 对只携带条目名的资源写 <c>FLAG_WEAK</c>（值 <c>0x0004</c>），并把尾部
-    /// <see cref="ResValue"/> 截断为前 4 字节 —— 值头不存在，剩余字节就是原始数据字。真实生产 APK
-    /// （例如语料中的 CoolApk 发行包）整类条目都是这种形态。</para>
+    /// Parses the value of a weak resource entry. <c>FLAG_WEAK</c> entries (value <c>0x0004</c>) are written for
+    /// resources that only carry an entry name, and the trailing <see cref="ResValue"/> is truncated to its first
+    /// <c>u32</c> — the value header is absent, so the remaining bytes are the raw data word. Production APKs
+    /// can contain whole resource types in this shape.
+    /// <para>解析 weak 资源条目的值。只携带条目名的资源写 <c>FLAG_WEAK</c>（值 <c>0x0004</c>），并把尾部
+    /// <see cref="ResValue"/> 截断为前 4 字节 —— 值头不存在，剩余字节就是原始数据字。生产 APK
+    /// 可能整类资源条目都采用这种形态。</para>
     /// </summary>
     /// <param name="data">Resource table bytes. <para>资源表字节。</para></param>
     /// <param name="pos">Offset of the truncated value. <para>截断值的偏移。</para></param>

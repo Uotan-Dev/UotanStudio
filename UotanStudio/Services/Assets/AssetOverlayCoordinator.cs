@@ -6,7 +6,7 @@ namespace UotanStudio.Services.Assets;
 /// <summary>
 /// Installs the runtime asset overlay during startup and refreshes it from the remote asset catalog in the
 /// background, so a running process never pins the resource version that shipped with its build.
-/// <para>在启动期装载运行期资源覆盖层，并在后台从远程资源目录刷新，使运行中的进程不再固定使用随包分发的资源版本。</para>
+/// <para>在启动期装载运行期资源覆盖层，并在后台从远程资源目录刷新，使运行中的进程不固定使用随包分发的资源版本。</para>
 /// </summary>
 /// <remarks>
 /// <see cref="Start"/> is synchronous only for the already-cached overlay below <see cref="RuntimeDirectory"/>: it calls

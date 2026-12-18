@@ -1707,8 +1707,8 @@ public static class MtkMaintenanceOperations
             "The partition-table write-back supports the XFlash, XML and Legacy download agent families.");
     }
 
-    /// <summary>Reads a bounded preloader memory window and returns it exactly as the reference peek
-    /// re-emits it. <para>读取有界的 preloader 内存窗口，并按参考 peek 的输出方式原样返回。</para></summary>
+    /// <summary>Reads a bounded preloader memory window and returns it as the preloader peek
+    /// emits it. <para>读取有界的 preloader 内存窗口，并按 preloader peek 的输出方式原样返回。</para></summary>
     /// <param name="session">A session sitting in the preloader command stage.
     /// <para>处于 preloader 命令阶段的会话。</para></param>
     /// <param name="address">The start address of the window.<para>窗口起始地址。</para></param>
@@ -1716,7 +1716,7 @@ public static class MtkMaintenanceOperations
     /// <para>单次按字循环读取的正数字节数。</para></param>
     /// <param name="ct">Cancellation honoured at every cooperative point.
     /// <para>在每处协作点都会响应的取消令牌。</para></param>
-    /// <returns>The window bytes as the reference peek emits them.<para>参考 peek 输出的窗口字节。</para></returns>
+    /// <returns>The window bytes as the preloader peek emits them.<para>preloader peek 输出的窗口字节。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is null.
     /// <para><paramref name="session"/> 为 null。</para></exception>
     /// <exception cref="ArgumentOutOfRangeException">The length is out of bounds or the window leaves the
@@ -1738,7 +1738,7 @@ public static class MtkMaintenanceOperations
     /// <param name="session">A session sitting in the preloader command stage with a queried identity.
     /// <para>处于 preloader 命令阶段且已查询身份的会话。</para></param>
     /// <param name="timeoutSeconds">The watchdog budget in seconds before the reset reboot; <c>0</c> selects
-    /// the reference no-timeout maximum. <para>武装复启前的看门狗秒数预算；<c>0</c> 选择参考的无超时最大值。</para></param>
+    /// the maximum timeout. <para>武装复启前的看门狗秒数预算；<c>0</c> 选择最大超时值。</para></param>
     /// <param name="confirmed">The explicit opt-in that authorizes the reset arming.
     /// <para>授权武装复位的显式确认。</para></param>
     /// <param name="ct">Cancellation honoured before the first device byte.
@@ -1749,8 +1749,8 @@ public static class MtkMaintenanceOperations
     /// <para><paramref name="confirmed"/> 为 false；未发送任何字节。</para></exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeoutSeconds"/> is negative or its
     /// millisecond conversion overflows. <para><paramref name="timeoutSeconds"/> 为负，或其毫秒换算溢出。</para></exception>
-    /// <exception cref="NotSupportedException">The reference chip table records no reset register for the
-    /// queried hardware code. <para>参考芯片表没有为查询到的硬件码记录复位寄存器。</para></exception>
+    /// <exception cref="NotSupportedException">The chip table records no reset register for the
+    /// queried hardware code. <para>芯片表没有为查询到的硬件码记录复位寄存器。</para></exception>
     /// <exception cref="InvalidOperationException">The session is not in the preloader command stage or its
     /// identity was never queried. <para>会话不处于 preloader 命令阶段，或从未查询身份。</para></exception>
     /// <exception cref="MtkProtocolException">A step was refused; the session faults.
@@ -1779,8 +1779,8 @@ public static class MtkMaintenanceOperations
     /// <para><paramref name="session"/> 为 null。</para></exception>
     /// <exception cref="UnauthorizedAccessException"><paramref name="confirmed"/> is false; no byte was sent.
     /// <para><paramref name="confirmed"/> 为 false；未发送任何字节。</para></exception>
-    /// <exception cref="NotSupportedException">The reference table records no disable sequence for the
-    /// queried hardware code. <para>参考表没有为查询到的硬件码记录禁用序列。</para></exception>
+    /// <exception cref="NotSupportedException">The chip table records no disable sequence for the
+    /// queried hardware code. <para>芯片表没有为查询到的硬件码记录禁用序列。</para></exception>
     /// <exception cref="InvalidOperationException">The session is not in the preloader command stage or its
     /// identity was never queried. <para>会话不处于 preloader 命令阶段，或从未查询身份。</para></exception>
     /// <exception cref="MtkProtocolException">A step was refused; the session faults.
@@ -2334,7 +2334,7 @@ public static class MtkMaintenanceOperations
     /// Negotiates the transfer speed the session's current family defines and reports what the agent applied. The
     /// Legacy family applies the numeric UART rate, while the XFlash family raises the USB link to the next speed the
     /// agent supports and reports that token instead.
-    /// <para>协商会话当前家族定义的传输速率，并报告代理实际应用的结果。Legacy 家族应用数值串口速率；XFlash 家族改为把
+    /// <para>协商会话当前家族定义的传输速率，并报告代理实际应用的结果。Legacy 家族应用数值串口速率；XFlash 家族则把
     /// USB 链路提升到代理支持的下一档速度，并上报该标记。</para>
     /// </summary>
     /// <param name="session">A leased session whose stage can negotiate a speed.

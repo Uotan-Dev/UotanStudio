@@ -9,8 +9,8 @@ namespace UotanStudio.Workflow.Nodes;
 
 /// <summary>
 /// Declarative port table for the patch node family: each TypeKey's port set, defaults and panel rules are defined
-/// exactly once here, replacing the old Create switch and the dual parameter-schema configuration.
-/// <para>Patch 节点家族的声明式端口表：每个 TypeKey 的端口集合、默认值与面板规则在此唯一定义，取代旧的 Create switch 与参数 Schema 双轨配置。</para>
+/// exactly once here.
+/// <para>Patch 节点家族的声明式端口表：每个 TypeKey 的端口集合、默认值与面板规则在此唯一定义。</para>
 /// </summary>
 internal static partial class PatchNodePorts
 {
@@ -164,10 +164,10 @@ internal static partial class PatchNodePorts
             ["Query", "FindReferences", "EditCommand", "EditArgument", "EditHeader", "AddSection", "AddCommand"]);
 
     /// <summary>
-    /// Selects replace or delete for the body-statement edit operation. It keeps the legacy title of the former
-    /// <c>Config.InitRc.EditCommand</c> node but cannot reuse plain "Operation", because port titles are stable identities
+    /// Selects replace or delete for the body-statement edit operation. Its title matches the
+    /// <c>Config.InitRc.EditCommand</c> node, but it cannot reuse plain "Operation", because port titles are stable identities
     /// and a second "Operation" input would duplicate the dispatch selector's identity on the same node.
-    /// <para>为正文语句编辑选择替换或删除。沿用旧 <c>Config.InitRc.EditCommand</c> 节点的语义，但不能复用纯 "Operation"：
+    /// <para>为正文语句编辑选择替换或删除。端口标题与 <c>Config.InitRc.EditCommand</c> 节点一致，但不能复用纯 "Operation"：
     /// 端口标题就是稳定标识，同一节点上第二个 "Operation" 输入会与分派选择器重复标识。</para>
     /// </summary>
     private static readonly NodeInputDeclaration InitRcEditCommandMode =
@@ -468,8 +468,8 @@ internal static partial class PatchNodePorts
 
     /// <summary>
     /// Attaches the declared panel flags (required, advanced, configuration semantics, visibility) to the node ports.
-    /// Matching the old behavior, flags are applied only at the registrar Prepare boundary; directly constructed nodes stay bare.
-    /// <para>把声明表中的面板旗标（必填、高级、配置语义、可见性）附加到节点端口。与旧行为一致，旗标只由注册表 Prepare 边界应用，直接构造的节点保持裸端口。</para>
+    /// Flags are applied only at the registrar Prepare boundary; directly constructed nodes stay bare.
+    /// <para>把声明表中的面板旗标（必填、高级、配置语义、可见性）附加到节点端口。旗标只由注册表 Prepare 边界应用，直接构造的节点保持裸端口。</para>
     /// </summary>
     internal static void ApplyPanelFlags(FlowNodeViewModel node)
     {

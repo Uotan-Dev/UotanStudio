@@ -15,7 +15,7 @@
 | `Crc16Arc` | 反射 0xA001，带 seed，无末异或 | PAC 头部与数据校验 |
 | `Crc16CcittReversed` | 反射 0x8408，init 0xFFFF，末异或 0xFFFF | HDLC 帧 DIAG 报文、展讯 UPDATE.APP 条目与头校验 |
 | `Crc16CcittFalse` | 高位优先 0x1021，init 0xFFFF，无末异或 | RKDL loader 下载帧 |
-| `Crc16Xmodem` | 高位优先 0x1021，init 0x0000，无末异或 | RKDL loader 升级写入的旧式 RK28 ID block 扇区校验、UNISOC BootROM 握手帧 |
+| `Crc16Xmodem` | 高位优先 0x1021，init 0x0000，无末异或 | RKDL loader 升级写入的 RK28 ID block 扇区校验、UNISOC BootROM 握手帧 |
 | `CpbCrc16` | 高位优先 0x1021，32 位不截断累加器，带续算，无末异或 | 酷派 CPB 容器头与镜像负载校验和 |
 | `RockchipCrc32` | 高位优先 0x04C10DB7，带 seed | RKAF 资源镜像 |
 | `XzCrc64` | 反射 0xC96C5795D7870F42，全 1 初值，出值取反 | XZ 容器的 CRC-64 校验字段 |
@@ -40,7 +40,7 @@ RISC-V 上若 `isa` 同时宣告 `zbc` 与 `zbb`，`RockchipCrc32` 至少 256 �
 
 LoongArch64 与 RiscV64 的 JIT 没有向量后端，`System.Numerics.Vector<T>` 在这两个架构上不可用。`Simd/NativeVectorKernels.cs` 弥补这一缺口：`Simd/Native/loongarch64.S`、`riscv64.S` 与 `riscv64_zbc.S` 手写汇编（LASX/LSX 与 RVV 1.0）经真机与交叉 GNU as 汇编出的 `.text` 以字节数组内嵌，类型初始化时经 memfd 双别名映射发布到可执行页、以无混编函数指针调用（RISC-V 附加 `riscv_flush_icache` 系统调用，发射后读回校验）。`NativeCpuFeatures` 经 `getauxval(AT_HWCAP)` 检测（LoongArch 第 4/5 位报告 LSX/LASX，RISC-V 第 21 位报告向量扩展，`vsetvli` 探针实测块宽）；激活前每个内核先与本地标量参考实现做确定性自测，失败即保持指针为空、分派留在标量循环。LoongArch 路径要求缓冲区 16/32 字节自然对齐（托管端剥离对齐头），RISC-V 路径接受任意长度与元素对齐。发射内核现覆盖字节块 XOR、常量 XOR、字节累加、16 位字折叠、32 位字和、字节加减、Adler32 与 AVB FEC 的 GF(2^8) 乘法，尾部统一交给标量循环。
 
-ARM SVE intrinsic 在 BCL 中仍标记为实验性（SYSLIB5003），抑制只写在引用它的两个文件内，不做项目级 `NoWarn`。`Adler32`、`Crc32c` 与 `Crc32Register` 各自保留按算法特性定制的指令分派和查表回退，不经 `SimdOps` 转发；`Crc32c` 的 LoongArch `crcc.w.*.w` 指令族经实测与 crc32c_le 寄存器约定不匹配，暂维持 x86-64-v3 的 SSE4.2 `crc32`、ARM CRC 与查表的既有分派。固件层 `AvbFecCodec` 按 AVX2/AVX512BW/AdvSIMD（以及可选 GFNI）独立分派，媒体层 `Nv12ToBgraConverter` 按 AVX2/SSSE3/SSE2/跨平台向量独立分派；二者属于格式域与呈现域，不收进 `SimdOps` 门面，但保留独立分派的同时经 `SimdOps.IsFamilyAllowed` 遵守 `ForceSoftwareFallback`、`ProcessSoftwareFallback` 与 `ProcessIsaCeiling`。`BinaryDeltaPatch` 与 `WordSum32LittleEndian` 在发射内核可用时经 `SimdOps` 的字节加减与 32 位字和入口走原生路径，其余平台仍用跨平台 `Vector<T>`，并随 `ProcessIsaCeiling` 与回退开关退回跨平台路径。逐内核等价性由 `UotanStudio.Tests/Firmware/SimdOpsEquivalenceTests.cs` 钉住，未支持的指令族在测试中静默退化为标量路径，因此测试全绿不等于该内核在本机执行；进程级强制回退由仓库外脚本在独立进程设置 `DOTNET_Enable*` 开关完成，实测边界见 `VERIFICATION.md`。
+ARM SVE intrinsic 在 BCL 中仍标记为实验性（SYSLIB5003），抑制只写在引用它的两个文件内，不做项目级 `NoWarn`。`Adler32`、`Crc32c` 与 `Crc32Register` 各自保留按算法特性定制的指令分派和查表回退，不经 `SimdOps` 转发；`Crc32c` 的 LoongArch `crcc.w.*.w` 指令族经实测与 crc32c_le 寄存器约定不匹配，维持 x86-64-v3 的 SSE4.2 `crc32`、ARM CRC 与查表分派。固件层 `AvbFecCodec` 按 AVX2/AVX512BW/AdvSIMD（以及可选 GFNI）独立分派，媒体层 `Nv12ToBgraConverter` 按 AVX2/SSSE3/SSE2/跨平台向量独立分派；二者属于格式域与呈现域，不收进 `SimdOps` 门面，但保留独立分派的同时经 `SimdOps.IsFamilyAllowed` 遵守 `ForceSoftwareFallback`、`ProcessSoftwareFallback` 与 `ProcessIsaCeiling`。`BinaryDeltaPatch` 与 `WordSum32LittleEndian` 在发射内核可用时经 `SimdOps` 的字节加减与 32 位字和入口走原生路径，其余平台仍用跨平台 `Vector<T>`，并随 `ProcessIsaCeiling` 与回退开关退回跨平台路径。逐内核等价性由 `UotanStudio.Tests/Firmware/SimdOpsEquivalenceTests.cs` 钉住，未支持的指令族在测试中静默退化为标量路径，因此测试全绿不等于该内核在本机执行；进程级强制回退由仓库外脚本在独立进程设置 `DOTNET_Enable*` 开关完成，实测边界见 `VERIFICATION.md`。
 
 ## 标准式与寄存器式是两个类型
 

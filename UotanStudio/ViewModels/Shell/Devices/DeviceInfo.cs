@@ -1444,8 +1444,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     } = string.Empty;
 
     /// <summary>
-    /// Whether the identify answer marked a password-protected chip, which the vendor tool refuses to write without
-    /// the chip password. <para>身份应答是否标记了受密码保护的芯片——厂商工具在没有芯片密码时拒绝写入。</para>
+    /// Whether the identify answer marked a password-protected chip, which requires
+    /// the chip password before writing. <para>身份应答是否标记了受密码保护的芯片——写入时需要芯片密码。</para>
     /// </summary>
     public bool AmlogicRequiresPassword
     {

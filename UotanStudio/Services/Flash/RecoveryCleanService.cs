@@ -9,8 +9,8 @@ namespace UotanStudio.Services.Flash;
 public static class RecoveryCleanService
 {
     /// <summary>Per-read wait for the wipe command. A recovery wipe stays silent for long stretches, so the budget
-    /// matches the unbounded stream path this replaces instead of the thirty-second default.
-    /// <para>清除命令的单次读取等待。recovery 清除会在很长时间内没有输出，因此该预算与被替代的无期限流路径一致，而不是
+    /// allows long silent reads instead of the thirty-second default.
+    /// <para>清除命令的单次读取等待。recovery 清除会在很长时间内没有输出，因此该预算允许长时间无输出读取，而不是
     /// 三十秒的默认值。</para></summary>
     private const int CleanReadTimeoutMs = 600_000;
 
@@ -20,8 +20,8 @@ public static class RecoveryCleanService
     /// <param name="device">The ADB recovery target device.<para>作为 ADB recovery 目标的设备。</para></param>
     /// <param name="mode">The clean mode to run.<para>要运行的清除模式。</para></param>
     /// <param name="ct">Cancellation for the command exchange.<para>用于命令交换的取消令牌。</para></param>
-    /// <returns>The recovery command output text, with the device's standard error appended in the order the legacy
-    /// merged service stream reported it.<para>recovery 命令的输出文本；设备的标准错误按旧合并服务流上报的顺序追加在
+    /// <returns>The recovery command output text, with the device's standard error appended in the order the service
+    /// stream reports it.<para>recovery 命令的输出文本；设备的标准错误按服务流上报的顺序追加在
     /// 其后。</para></returns>
     /// <exception cref="ArgumentException">The target is not an ADB device.
     /// <para>目标不是 ADB 设备。</para></exception>

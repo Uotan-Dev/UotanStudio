@@ -95,7 +95,7 @@ public sealed class CpioArchive(CpioExtractor? extractor = null)
     }
 
     /// <summary>Returns lightweight archive entries suitable for listing and inspection.
-    /// <para>返回适合列表与检查的轻量级归档条目；这是 GNU cpio 的 -t / --list 模式在库层面的最近等价物。</para></summary>
+    /// <para>返回适合列表与检查的轻量级归档条目。</para></summary>
     /// <param name="stream">Readable archive source kept open by the reader; payloads are never copied.
     /// <para>可读的归档源流，读取器不会将其关闭；负载不会被复制。</para></param>
     /// <param name="formatHint">Optional format override; <see langword="null"/> detects the format from header bytes, which requires a seekable stream.

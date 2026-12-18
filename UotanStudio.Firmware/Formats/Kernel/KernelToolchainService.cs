@@ -8,8 +8,8 @@ using UotanStudio.Firmware.Formats.Patcher.Kernel;
 
 namespace UotanStudio.Firmware.Formats.Kernel;
 
-/// <summary>Bounded metadata returned by the managed kernel toolchain.
-/// <para>托管内核工具链返回的有界元数据。</para></summary>
+/// <summary>Bounded metadata returned by the managed kernel service.
+/// <para>托管内核服务返回的有界元数据。</para></summary>
 /// <param name="Compression">Compression detected from the leading bytes of the kernel image.
 /// <para>根据内核镜像起始字节检测出的压缩格式。</para></param>
 /// <param name="Release">Linux release string extracted from the decompressed kernel, or <see langword="null"/>

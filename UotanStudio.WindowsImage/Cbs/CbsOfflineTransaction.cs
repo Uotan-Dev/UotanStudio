@@ -42,10 +42,12 @@ public sealed record CbsRecoveryReport
 /// </summary>
 /// <remarks>
 /// Every mutation is preceded by a durable journal record describing how to undo it. A failure leaves the journal
-/// on disk so <see cref="Recover"/> can replay the undo steps in reverse order. No CBS service, DISM, Windows API or
-/// external tool is used; registry edits go through managed DiscUtils hive files.
+/// on disk so <see cref="Recover"/> can replay the undo steps in reverse order. The implementation writes files and
+/// registry values directly in managed code without invoking system services, deployment commands, platform APIs or
+/// external tools; registry edits go through managed DiscUtils hive files.
 /// <para>每次修改前都会持久化一条描述如何撤销的日志记录。失败会把日志留在磁盘上，以便 <see cref="Recover"/> 逆序重放
-/// 撤销步骤。实现不调用 CBS 服务、DISM、Windows API 或外部工具；注册表编辑通过托管 DiscUtils hive 文件完成。</para>
+/// 撤销步骤。实现直接在托管代码中写入文件与注册表值，不调用系统服务、部署命令、平台 API 或外部工具；
+/// 注册表编辑通过托管 DiscUtils hive 文件完成。</para>
 /// </remarks>
 public sealed class CbsOfflineTransaction : IDisposable
 {

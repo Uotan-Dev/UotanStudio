@@ -81,8 +81,8 @@ these settings and per-file inode attributes from the hash-verified captured
 metadata. They preserve UUID, raw volume bytes and source timestamps. The on-disk
 format does not identify encoder level or distinguish LZ4 from LZ4HC, so
 `compressionLevel` is explicitly null. Compressed data boundaries, physical
-layout and final image size can change. See [EROFS rebuild behaviour](../../docs/filesystem-erofs.md)
-for native-tool and kernel validation and the tested feature boundaries.
+layout and final image size can change. The tested feature boundaries and validation status
+are recorded in [VERIFICATION.md](../VERIFICATION.md).
 
 | Format | Options |
 | --- | --- |

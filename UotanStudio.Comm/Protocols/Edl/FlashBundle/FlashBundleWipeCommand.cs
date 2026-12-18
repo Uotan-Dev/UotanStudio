@@ -23,7 +23,7 @@ public sealed record WipeConfirmation(string Phrase)
 /// the wire, and a refusal leaves it <see langword="null"/> and records the reason instead.
 /// <para>刷写包将要擦除的内容，或其拒绝理由。预览是对 <c>&lt;wipe&gt;</c> 清单请求的离线与预检报告：
 /// <see cref="CommandXml"/> 就是即将上线的精确命令文档；被拒绝时它保持 <see langword="null"/>，
-/// 并改为记录拒绝理由。</para>
+/// 并记录拒绝理由。</para>
 /// </summary>
 public sealed record FlashWipePreview
 {

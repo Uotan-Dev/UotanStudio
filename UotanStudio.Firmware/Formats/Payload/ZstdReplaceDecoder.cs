@@ -91,7 +91,7 @@ internal static class ZstdReplaceDecoder
     /// worker and disposes each of them; one instance is not thread-safe, and the decoder's window bound
     /// (26 bits, i.e. 64 MiB) is what a worker count should be budgeted against.
     /// <para>每个解码工作者的 REPLACE_ZSTD 解码状态：外部字典字节、两个池化传输缓冲以及可复用的
-    /// <see cref="ZstdDecoder"/> 会持续保留，供该工作者解码尽可能多的帧，而不再每条操作重建与释放。
+    /// <see cref="ZstdDecoder"/> 会持续保留，供该工作者解码尽可能多的帧，而不必每条操作重建与释放。
     /// 并发解码的调用方应为每个工作者各创建一个实例并逐个释放；单个实例并非线程安全，而解码器窗口上限
     /// （26 位，即 64 MiB）正是收口工作者数量时应参照的每工作者字节预算。</para>
     /// </summary>

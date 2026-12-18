@@ -6,22 +6,22 @@ using UotanStudio.Diagnostics;
 namespace UotanStudio.Firmware.Formats.Selinux;
 
 /// <summary>
-/// Parses the bounded SELinux policy header and the first libsepol body sections without enumerating rules.
-/// <para>解析有界 SELinux 策略头部与 libsepol 主体的前几个 section，不枚举规则。</para>
+/// Parses the bounded SELinux policy header and the first policy body sections without enumerating rules.
+/// <para>解析有界 SELinux 策略头部与策略主体的前几个 section，不枚举规则。</para>
 /// </summary>
-/// <remarks>libsepol stores no section index table and reads the body as one sequential little-endian
+/// <remarks>The policy format stores no section index table and reads the body as one sequential little-endian
 /// stream, so this parser consumes only the leading prefix of that order and reports every remaining
 /// byte as one phase-limited span.
-/// <para>libsepol 不保存 section 索引表，而是将主体作为单条顺序小端流读取，因此本解析器只消费该顺序
+/// <para>策略格式不保存 section 索引表，而是将主体作为单条顺序小端流读取，因此本解析器只消费该顺序
 /// 的前缀，并将全部剩余字节报告为一个 phase 受限区间。</para></remarks>
 internal static class SelinuxPolicyParser
 {
-    /// <summary>SELinux kernel policy magic defined by Linux and libsepol.
-    /// <para>Linux 与 libsepol 定义的 SELinux 内核策略 magic。</para></summary>
+    /// <summary>SELinux kernel policy magic defined by the policy format.
+    /// <para>策略格式定义的 SELinux 内核策略 magic。</para></summary>
     public const uint SelinuxMagic = 0xF97CFF8C;
 
-    /// <summary>SELinux module policy magic used by libsepol.
-    /// <para>libsepol 使用的 SELinux 模块策略 magic。</para></summary>
+    /// <summary>SELinux module policy magic.
+    /// <para>SELinux 模块策略 magic。</para></summary>
     public const uint SelinuxModuleMagic = 0xF97CFF8D;
 
     private const uint MaxPolicyVersion = 33;
@@ -31,30 +31,30 @@ internal static class SelinuxPolicyParser
     private const long MaxInputBytes = 64L * 1024 * 1024;
     private const uint MlsFlag = 1;
 
-    /// <summary>libsepol <c>POLICYDB_VERSION_POLCAP</c>: the first kernel version serializing
-    /// <c>policycaps</c>. <para>libsepol <c>POLICYDB_VERSION_POLCAP</c>：开始序列化 <c>policycaps</c>
+    /// <summary><c>POLICYDB_VERSION_POLCAP</c>: the first kernel version serializing
+    /// <c>policycaps</c>. <para><c>POLICYDB_VERSION_POLCAP</c>：开始序列化 <c>policycaps</c>
     /// 的最小内核版本。</para></summary>
     private const uint KernelPolicyCapabilitiesVersion = 22;
 
-    /// <summary>libsepol <c>POLICYDB_VERSION_PERMISSIVE</c>: the first kernel version serializing
-    /// <c>permissive_map</c>. <para>libsepol <c>POLICYDB_VERSION_PERMISSIVE</c>：开始序列化
+    /// <summary><c>POLICYDB_VERSION_PERMISSIVE</c>: the first kernel version serializing
+    /// <c>permissive_map</c>. <para><c>POLICYDB_VERSION_PERMISSIVE</c>：开始序列化
     /// <c>permissive_map</c> 的最小内核版本。</para></summary>
     private const uint KernelPermissiveMapVersion = 23;
 
-    /// <summary>libsepol <c>MOD_POLICYDB_VERSION_POLCAP</c>: the first module version serializing
+    /// <summary><c>MOD_POLICYDB_VERSION_POLCAP</c>: the first module version serializing
     /// <c>policycaps</c> for both base modules and modules.
-    /// <para>libsepol <c>MOD_POLICYDB_VERSION_POLCAP</c>：基础模块与普通模块开始序列化
+    /// <para><c>MOD_POLICYDB_VERSION_POLCAP</c>：基础模块与普通模块开始序列化
     /// <c>policycaps</c> 的最小模块版本。</para></summary>
     private const uint ModulePolicyCapabilitiesVersion = 7;
 
-    /// <summary>Parser bound for the module <c>base_name</c> and <c>version</c> strings. libsepol only
+    /// <summary>Parser bound for the module <c>base_name</c> and <c>version</c> strings. The format only
     /// rejects zero and saturated lengths here, so this bound is imposed by this reader rather than by
-    /// the format. <para>模块 <c>base_name</c> 与 <c>version</c> 字符串的解析器上限。libsepol 在此仅拒绝
+    /// the format. <para>模块 <c>base_name</c> 与 <c>version</c> 字符串的解析器上限。格式在此仅拒绝
     /// 零值与饱和值，因此该上限由本读取器施加而非格式本身。</para></summary>
     private const uint MaxModuleStringBytes = 1024;
 
-    /// <summary>libsepol <c>MAPSIZE</c>: bits covered by one ebitmap node map word.
-    /// <para>libsepol <c>MAPSIZE</c>：单个 ebitmap 节点映射字覆盖的位数。</para></summary>
+    /// <summary><c>MAPSIZE</c>: bits covered by one ebitmap node map word.
+    /// <para><c>MAPSIZE</c>：单个 ebitmap 节点映射字覆盖的位数。</para></summary>
     private const uint BitmapMapSize = 64;
 
     /// <summary>Parser bound on the node count declared by one ebitmap, checked before allocation.
@@ -190,10 +190,10 @@ internal static class SelinuxPolicyParser
     }
 
     /// <summary>
-    /// Consumes the leading sections libsepol reads before the symbol tables and reports every
+    /// Consumes the leading sections read before the symbol tables and reports every
     /// remaining byte as one phase-limited span. Section failures are recorded instead of thrown, so a
     /// truncated or malformed body still yields header metadata.
-    /// <para>消费 libsepol 在符号表之前读取的前导 section，并把全部剩余字节报告为一个 phase 受限区间。
+    /// <para>消费符号表之前读取的前导 section，并把全部剩余字节报告为一个 phase 受限区间。
     /// section 失败会被记录而非抛出，因此截断或格式错误的 body 仍会返回头部元数据。</para>
     /// </summary>
     private static async Task<(IReadOnlyList<SelinuxPolicySection> Sections, bool BodyFullyConsumed)> ReadPhaseSectionsAsync(
@@ -347,9 +347,9 @@ internal static class SelinuxPolicyParser
     }
 
     /// <summary>
-    /// Checks every serialized ebitmap node against the layout libsepol accepts and returns the start
+    /// Checks every serialized ebitmap node against the layout the format accepts and returns the start
     /// bit of the last node.
-    /// <para>按 libsepol 接受的布局检查全部序列化 ebitmap 节点，并返回最后一个节点的起始位。</para>
+    /// <para>按格式接受的布局检查全部序列化 ebitmap 节点，并返回最后一个节点的起始位。</para>
     /// </summary>
     private static uint ValidateBitmapNodes(string name, uint highBit, ReadOnlySpan<byte> nodes)
     {

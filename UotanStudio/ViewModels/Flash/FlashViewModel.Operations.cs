@@ -870,7 +870,7 @@ public sealed partial class FlashViewModel
     /// <c>oem ec:flash</c>）；每行以暂存文件为名，携带所执行的命令与负载的物理落点（stage 为 <c>MEMORY</c>，EC 写入为
     /// <c>EC</c>），不接受文件、也不可勾选——没有任何动作会单独执行步骤。分区行携带 <c>flash</c> 命令与按布局表推导的
     /// 介质；包内未给镜像的条目显示文件列选择提示并烧写用户在那里选择的文件，使烧录动作通过 <c>OnlyPartitions</c>
-    /// 尊重用户勾选的行。包由页面通用的目录选择入口选取，不再有进迭时空分类。</para>
+    /// 尊重用户勾选的行。包由页面通用的目录选择入口选取。</para>
     /// </summary>
     /// <param name="contents">Package contents read from the folder. <para>从目录读出的包内容。</para></param>
     private void ApplySpacemiTPackage(SpacemiTPackageContents contents)
@@ -1229,8 +1229,8 @@ public sealed partial class FlashViewModel
     /// <para>保存已加载包推断出的多镜像 programmer 映射并校验为可上传镜像集合；未通过 programmer 限额的映射只留
     /// 日志，不进入刷写输入。</para>
     /// </summary>
-    /// <param name="inferred">The inferred mapping, or null when the package carries a real manifest.
-    /// <para>推断映射；包内有真实清单时为 null。</para></param>
+    /// <param name="inferred">The inferred mapping, or null when the package carries its own manifest.
+    /// <para>推断映射；包内自带清单时为 null。</para></param>
     private void SetInferredProgrammer(EdlInferredProgrammerManifest? inferred)
     {
         _inferredProgrammer = inferred;

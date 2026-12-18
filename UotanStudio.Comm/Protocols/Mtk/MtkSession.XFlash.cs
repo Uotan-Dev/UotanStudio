@@ -39,11 +39,11 @@ public sealed partial class MtkSession
     /// <summary>The download-agent status that reports an unsupported device-control code.
     /// <para>下载代理上报"设备控制码不受支持"的状态。</para></summary>
     /// <remarks>
-    /// The vendor tool treats exactly this status as "the query does not apply here" and continues, while
-    /// every other failure aborts. Keeping the value named stops the SLA probe from turning an older agent
-    /// into a dead session.
-    /// <para>厂商工具只把这一状态当作"该查询在此不适用"并继续，其余失败一律中止。为该取值命名，
-    /// 可避免 SLA 探测把较旧的代理变成失效会话。</para>
+    /// This status means "the query does not apply here" and the caller continues, while every other failure
+    /// aborts. Keeping the value named stops the SLA probe from turning an agent without that control into a
+    /// dead session.
+    /// <para>该状态表示"该查询在此不适用"并继续，其余失败一律中止。为该取值命名，
+    /// 可避免 SLA 探测把不支持该控制的代理变成失效会话。</para>
     /// </remarks>
     private const uint XFlashUnsupportedControlCode = 0xC0010004;
     private MtkXFlashChannel? _xflash;

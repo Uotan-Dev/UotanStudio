@@ -76,11 +76,11 @@ public sealed partial class SaharaProtocol
     }
 
     /// <summary>
-    /// Normalizes the raw OEM public-key-hash payload down to a single digest, following the reference
-    /// trim: a repeated digest (the first block recurring in full) is cut to one copy, trailing zero
+    /// Normalizes the raw OEM public-key-hash payload down to a single digest: a repeated digest (the first
+    /// block recurring in full) is cut to one copy, trailing zero
     /// padding is stripped, and the remainder is rounded back up to the nearest standard digest size
     /// (SHA-256/384/512) so a digest whose final bytes are legitimately zero is not truncated.
-    /// <para>按参考裁剪规则把原始 OEM 公钥哈希负载归一化为单个摘要：完整重复的摘要块裁剪为一份，
+    /// <para>把原始 OEM 公钥哈希负载归一化为单个摘要：完整重复的摘要块裁剪为一份，
     /// 去除尾部零填充，再把剩余长度向上取整到最近的标准摘要大小（SHA-256/384/512），使末字节合法为零的
     /// 摘要不会被截断。</para>
     /// </summary>

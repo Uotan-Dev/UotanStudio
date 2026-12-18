@@ -26,7 +26,7 @@ public static unsafe class Nv12ToBgraConverter
     /// <summary>
     /// Process-wide switches that let the host mirror its hardware-acceleration ceiling without adding a project
     /// reference to this zero-dependency library.
-    /// <para>进程级开关，让宿主镜像其硬件加速上限，而无需让这个零依赖库新增项目引用。</para>
+    /// <para>进程级开关，让宿主镜像其硬件加速上限，而无需为这个零依赖库添加项目引用。</para>
     /// </summary>
     /// <remarks>
     /// The host republishes its choice here whenever <c>Hash.Simd.SimdOps.ProcessIsaCeiling</c> or

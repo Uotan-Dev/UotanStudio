@@ -429,8 +429,8 @@ public partial class QcnNvItemViewModel : ObservableObject
     public string? KnownName { get; }
 
     /// <summary>
-    /// The QPST category; <c>null</c> for unknown items.
-    /// <para>QPST 分类；未知条目为 <c>null</c>。</para>
+    /// The NV item category; <c>null</c> for unknown items.
+    /// <para>NV 条目分类；未知条目为 <c>null</c>。</para>
     /// </summary>
     public string? Category { get; }
 

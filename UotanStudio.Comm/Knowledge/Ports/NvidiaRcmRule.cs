@@ -1,14 +1,14 @@
 namespace UotanStudio.Comm.Knowledge.Ports;
 
 /// <summary>
-/// The NVIDIA RCM port rule: the vendor id plus the four RCM device ids the vendor tool compares through a low-byte
-/// mask. <para>NVIDIA RCM 端口规则：厂商 ID 加上厂商工具经低字节掩码比较的四个 RCM 设备 ID。</para>
+/// The NVIDIA RCM port rule: the NVIDIA vendor id plus the four RCM device ids matched through a low-byte mask.
+/// <para>NVIDIA RCM 端口规则：NVIDIA 厂商 ID 加上经低字节掩码匹配的四个 RCM 设备 ID。</para>
 /// </summary>
 /// <remarks>
-/// tegrarcm matches `desc.idProduct &amp; 0xff`, so only the low byte of a product id participates and callers must
-/// never compare whole product ids. The rule stays a predicate for that reason rather than becoming rows.
-/// <para>tegrarcm 匹配的是 `desc.idProduct &amp; 0xff`，因此只有产品 ID 的低字节参与比较，调用方绝不能比较完整产品
-/// ID。正因如此，该规则保留为判定函数而不展开为行。</para>
+/// RCM matching compares only the low byte of a product id, so callers must never compare whole product ids.
+/// The rule stays a predicate for that reason rather than becoming rows.
+/// <para>RCM 匹配只比较产品 ID 的低字节，因此调用方绝不能比较完整产品 ID。
+/// 正因如此，该规则保留为判定函数而不展开为行。</para>
 /// </remarks>
 internal static class NvidiaRcmRule
 {
@@ -16,8 +16,8 @@ internal static class NvidiaRcmRule
     internal const ushort NvidiaVendorId = 0x0955;
 
     /// <summary>
-    /// The mask that reduces a product id to the RCM device id tegrarcm compares.
-    /// <para>把产品 ID 归约为 tegrarcm 所比较的 RCM 设备 ID 的掩码。</para>
+    /// The mask that reduces a product id to the RCM device id used for matching.
+    /// <para>把产品 ID 归约为用于匹配的 RCM 设备 ID 的掩码。</para>
     /// </summary>
     internal const ushort ProductIdMask = 0x00FF;
 
@@ -34,8 +34,8 @@ internal static class NvidiaRcmRule
     internal const byte Tegra124RcmDeviceId = 0x40;
 
     /// <summary>
-    /// The RCM device ids, one per Tegra generation tegrarcm downloads to.
-    /// <para>RCM 设备 ID，每个对应一个 tegrarcm 会下载到的 Tegra 代际。</para>
+    /// The RCM device ids, one per Tegra generation.
+    /// <para>RCM 设备 ID，每个对应一个 Tegra 代际。</para>
     /// </summary>
     internal static readonly ushort[] RcmDeviceIds =
     [

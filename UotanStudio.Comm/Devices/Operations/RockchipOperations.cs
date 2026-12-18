@@ -565,11 +565,11 @@ public static class RockchipOperations
     /// </summary>
     public const int DefaultMaintenanceTimeoutMs = 120_000;
 
-    /// <summary>The flash LBA the vendor tools persist the wrapped parameter block at. <para>厂商工具持久化封装 parameter 块的闪存 LBA。</para></summary>
+    /// <summary>The flash LBA the wrapped parameter block is persisted at. <para>封装 parameter 块持久化的闪存 LBA。</para></summary>
     private const int ParameterBlockLba = 0x2000;
 
-    /// <summary>The sector count read back from the parameter LBA, the window the vendor loader allocates.
-    /// <para>从 parameter LBA 回读的扇区数，即厂商 loader 分配的窗口。</para></summary>
+    /// <summary>The sector count read back from the parameter LBA, the window the loader allocates.
+    /// <para>从 parameter LBA 回读的扇区数，即 loader 分配的窗口。</para></summary>
     private const int ParameterBlockSectors = 512;
 
     /// <summary>The little-endian <c>PARM</c> container magic. <para>小端 <c>PARM</c> 容器魔数。</para></summary>
@@ -600,10 +600,8 @@ public static class RockchipOperations
     private const int MaxWireBit = 31;
 
     /// <summary>
-    /// Reboots the device back into mask ROM mode through <c>DEVICE_RESET</c> with the mask-ROM sub code, which is how
-    /// the vendor tool returns a loader device to the boot ROM.
-    /// <para>通过携带 mask ROM 子码的 <c>DEVICE_RESET</c> 让设备重启回 Mask ROM 模式，厂商工具正是这样把 loader 设备送回
-    /// boot ROM。</para>
+    /// Reboots the device back into mask ROM mode through <c>DEVICE_RESET</c> with the mask-ROM sub code.
+    /// <para>通过携带 mask ROM 子码的 <c>DEVICE_RESET</c> 让设备重启回 Mask ROM 模式。</para>
     /// </summary>
     /// <param name="session">The session the caller's lease opened. <para>调用方租约打开的会话。</para></param>
     /// <param name="cancellationToken">Checked before the command is written; it does not interrupt the in-flight bulk
@@ -834,8 +832,8 @@ public static class RockchipOperations
     }
 
     /// <summary>
-    /// Erases a sector range with the strategy the addressed medium needs, the way the vendor tool picks one for a
-    /// whole media. <para>按被寻址介质所需的策略擦除一段扇区，与厂商工具为整个介质选择策略的方式一致。</para>
+    /// Erases a sector range with the strategy the addressed medium needs for whole media.
+    /// <para>按被寻址介质所需的整介质策略擦除一段扇区。</para>
     /// </summary>
     /// <param name="session">The session the caller's lease opened; it must be in loader mode.
     /// <para>调用方租约打开的会话；必须处于 loader 模式。</para></param>
@@ -1057,9 +1055,8 @@ public static class RockchipOperations
     }
 
     /// <summary>
-    /// Erases the system disk through the device firmware's own <c>TEST_UNIT_READY</c> erase-system sub code, the
-    /// vendor tool's "erase system disk" entry. <para>通过设备固件自身的 <c>TEST_UNIT_READY</c> 擦除系统盘子码擦除系统盘，
-    /// 即厂商工具的“擦除系统盘”入口。</para>
+    /// Erases the system disk through the device firmware's own <c>TEST_UNIT_READY</c> erase-system sub code.
+    /// <para>通过设备固件自身的 <c>TEST_UNIT_READY</c> 擦除系统盘子码擦除系统盘。</para>
     /// </summary>
     /// <param name="session">The session the caller's lease opened; it must be in loader mode.
     /// <para>调用方租约打开的会话；必须处于 loader 模式。</para></param>

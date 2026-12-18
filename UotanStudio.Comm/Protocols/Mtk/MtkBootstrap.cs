@@ -11,8 +11,8 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 /// </summary>
 public static partial class MtkBootstrap
 {
-    /// <summary>Takes ownership of a selected open transport, validates resources and initializes the selected stock DA protocol. The session is returned only after storage discovery; all failures dispose the owned transport. Null argument checks occur before ownership transfer.
-    /// <para>接管所选定的已打开传输，校验资源并初始化所选标准 DA 协议。仅在存储发现完成后才返回会话； 所有失败路径都会释放所接管的传输。空值参数检查发生在所有权转移之前。</para></summary>
+    /// <summary>Takes ownership of a selected open transport, validates resources and initializes the selected DA protocol. The session is returned only after storage discovery; all failures dispose the owned transport. Null argument checks occur before ownership transfer.
+    /// <para>接管所选定的已打开传输，校验资源并初始化所选 DA 协议。仅在存储发现完成后才返回会话； 所有失败路径都会释放所接管的传输。空值参数检查发生在所有权转移之前。</para></summary>
     /// <param name="transport">The open transport selected by physical identity or explicit COM/TTY name.
     /// <para>按物理标识或显式 COM/TTY 名称选定的已打开传输。</para></param>
     /// <param name="protocol">The explicitly selected protocol; no detection or fallback is performed.

@@ -773,12 +773,12 @@ internal sealed class ScrcpyClient : IDisposable
     /// is not a known device message type.
     /// <para>宣告的剪贴板长度超出上限，或类型字节不属于已知的设备消息类型。</para></exception>
     /// <remarks>
-    /// 5.x adds <c>TYPE_UHID_OUTPUT</c> (<see cref="ScrcpyConstants.DeviceTypeUhidOutput"/>), which the
-    /// server only emits for a UHID device created by a prior <c>TYPE_UHID_CREATE</c>. This client never creates
+    /// The server emits <c>TYPE_UHID_OUTPUT</c> (<see cref="ScrcpyConstants.DeviceTypeUhidOutput"/>) only for a
+    /// UHID device created by a prior <c>TYPE_UHID_CREATE</c>. This client never creates
     /// one, so that type is intentionally left unhandled and arriving at it is reported rather than skipped
     /// without knowing the payload length.
-    /// <para>5.x 新增了 <c>TYPE_UHID_OUTPUT</c>（<see cref="ScrcpyConstants.DeviceTypeUhidOutput"/>），服务端只会
-    /// 为先前由 <c>TYPE_UHID_CREATE</c> 创建的 UHID 设备发出它。本客户端从不创建 UHID 设备，因此该类型被有意保留为
+    /// <para>服务端只会为先前由 <c>TYPE_UHID_CREATE</c> 创建的 UHID 设备发出
+    /// <c>TYPE_UHID_OUTPUT</c>（<see cref="ScrcpyConstants.DeviceTypeUhidOutput"/>）。本客户端从不创建 UHID 设备，因此该类型被有意保留为
     /// 不消费：真的收到时按异常上报，而不是在不知道负载长度的情况下跳过。</para>
     /// </remarks>
     public ScrcpyDeviceMessage? TryReadDeviceMessage(int timeoutMs = 0)

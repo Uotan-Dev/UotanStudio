@@ -59,14 +59,14 @@ public sealed record SpacemiTCardImageResult(long ImageSizeBytes, IReadOnlyList<
 
 /// <summary>
 /// Synthesizes a SpacemiT K1/K3 bootable card image (a standard GPT disk image) from a parsed
-/// <c>partition_*.json</c> table and resolved partition contents. The layout replicates the device
-/// firmware's <c>_parse_flash_config</c>: run-length entries continue at the running cursor, hidden
+/// <c>partition_*.json</c> table and resolved partition contents. The layout follows the device
+/// flash-table rules: run-length entries continue at the running cursor, hidden
 /// partitions (K1 <c>bootinfo</c> at LBA 0, K3 <c>bootinfo</c> at 1 MiB) carry data without a GPT
 /// entry, and a trailing reserve of 34 blocks keeps the backup GPT clear of partition data. Content
 /// that starts with a gzip header is decompressed before it lands in the image, so the card always
 /// stores raw bytes regardless of the table's <c>gzip-N</c> transfer hint.
 /// <para>从解析后的 <c>partition_*.json</c> 分区表与已解析的分区内容合成 SpacemiT K1/K3 可启动卡镜像
-/// （标准 GPT 磁盘镜像）。布局复刻设备固件的 <c>_parse_flash_config</c>：缺省偏移的条目接续运行游标，
+/// （标准 GPT 磁盘镜像）。布局遵循设备烧录表规则：缺省偏移的条目接续运行游标，
 /// hidden 分区（K1 的 LBA 0 bootinfo、K3 的 1 MiB bootinfo）只写数据不建 GPT 条目，尾部预留 34 块
 /// 使备份 GPT 不与分区数据重叠。以 gzip 头开头的内容会先解压再写入，因此无论表中的 <c>gzip-N</c>
 /// 传输提示如何，卡内始终存放原始字节。</para>
@@ -216,10 +216,10 @@ public static class SpacemiTCardImageWriter
         List<SpacemiTCardWrittenPartition> ResultPartitions);
 
     /// <summary>
-    /// Derives the full image layout the way the device firmware's <c>_parse_flash_config</c> does:
+    /// Derives the full image layout:
     /// entries without an offset continue at the running cursor, the cursor advances to every entry's
     /// end, and any two non-empty ranges (hidden included) must stay disjoint.
-    /// <para>按设备固件 <c>_parse_flash_config</c> 的方式推导完整镜像布局：缺省偏移的条目接续运行游标，
+    /// <para>推导完整镜像布局：缺省偏移的条目接续运行游标，
     /// 游标推进到每个条目的终点，且任意两个非空区间（含 hidden）必须互不重叠。</para>
     /// </summary>
     private static LayoutPlan PlanLayout(SpacemiTPartitionTable table,

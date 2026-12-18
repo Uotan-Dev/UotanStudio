@@ -55,9 +55,9 @@ internal static class ZstdLimits
     /// <para><see cref="UotanStudio.Compress.Models.Definitions.CompressionOptions.Level"/> 文档所述、供调用方等待写入的热路径使用的回退级别。</para>
     /// </summary>
     /// <value>
-    /// <c>3</c>, the engine's own <c>DefaultQuality</c>. It is exposed so an interactive writer can opt into the old
-    /// default explicitly instead of relying on it being implicit.
-    /// <para><c>3</c>，即引擎自身的 <c>DefaultQuality</c>。公开它是为了让交互式写入器可以显式选择旧默认，而不必依赖它
+    /// <c>3</c>, the engine's own <c>DefaultQuality</c>. It is exposed so an interactive writer can select that
+    /// quality explicitly instead of relying on it being implicit.
+    /// <para><c>3</c>，即引擎自身的 <c>DefaultQuality</c>。公开它是为了让交互式写入器可以显式选择该级别，而不必依赖它
     /// 被隐式采用。</para>
     /// </value>
     internal const int InteractiveLevel = 3;

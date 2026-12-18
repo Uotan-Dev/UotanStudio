@@ -11,7 +11,7 @@ public sealed class VisualPluginPackage
     /// <summary>Current visual-plugin file format. <para>当前可视化插件文件格式版本。</para></summary>
     public const int CurrentFormatVersion = 4;
 
-    /// <summary>Oldest file format this host still reads. <para>本宿主仍可读取的最旧文件格式。</para></summary>
+    /// <summary>Minimum file format version this host reads. <para>本宿主可读取的最低文件格式版本。</para></summary>
     public const int MinimumReadableFormatVersion = 3;
 
     /// <summary>File format version. <para>文件格式版本。</para></summary>

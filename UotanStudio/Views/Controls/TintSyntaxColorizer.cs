@@ -13,9 +13,9 @@ namespace UotanStudio.Views.Controls;
 
 /// <summary>
 /// Bridges the Tint tokenizer to AvaloniaEdit's line transformers: the document is tokenized with a
-/// VS Code TextMate grammar and theme, and each line's tokens become text-run foreground, typeface,
+/// TextMate grammar and theme, and each line's tokens become text-run foreground, typeface,
 /// decorations and background.
-/// <para>把 Tint 分词器接到 AvaloniaEdit 的行变换器上：用 VS Code 的 TextMate 语法与主题对文档分词，
+/// <para>把 Tint 分词器接到 AvaloniaEdit 的行变换器上：用 TextMate 语法与主题对文档分词，
 /// 并把每行 token 转换为文本运行的前景色、字体、装饰与背景。</para>
 /// </summary>
 /// <remarks>
@@ -34,9 +34,9 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
 {
     /// <summary>
     /// Maps the language ids resolved by <see cref="UiAbstractions.SyntaxLanguageRegistry"/> to the
-    /// VS Code grammars bundled with Tint.
+    /// TextMate grammars bundled with Tint.
     /// <para>把 <see cref="UiAbstractions.SyntaxLanguageRegistry"/> 解析出的语言标识映射到 Tint 内置的
-    /// VS Code 语法。</para>
+    /// TextMate 语法。</para>
     /// </summary>
     private static readonly Dictionary<string, IGrammarSource> s_grammarsByLanguageId =
         new(StringComparer.OrdinalIgnoreCase)
@@ -119,8 +119,8 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
     private readonly List<TokenizedLine> _lines = [];
 
     /// <summary>
-    /// Brushes parsed from the theme's VS Code color literals, keyed by the literal itself.
-    /// <para>由主题的 VS Code 颜色字面量解析出的画刷，以字面量为键。</para>
+    /// Brushes parsed from the theme's color literals, keyed by the literal itself.
+    /// <para>由主题的颜色字面量解析出的画刷，以字面量为键。</para>
     /// </summary>
     private readonly Dictionary<string, IBrush> _brushCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -440,11 +440,11 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
     }
 
     /// <summary>
-    /// Parses a VS Code color literal: <c>#RGB</c>, <c>#RGBA</c>, <c>#RRGGBB</c> or <c>#RRGGBBAA</c>.
-    /// VS Code writes the alpha channel <em>last</em>, unlike Avalonia's <c>#AARRGGBB</c>, so the literal
+    /// Parses a color literal: <c>#RGB</c>, <c>#RGBA</c>, <c>#RRGGBB</c> or <c>#RRGGBBAA</c>.
+    /// The literal writes the alpha channel <em>last</em>, unlike Avalonia's <c>#AARRGGBB</c>, so it
     /// cannot be handed to <see cref="Color.Parse"/> unchanged.
-    /// <para>解析 VS Code 颜色字面量：<c>#RGB</c>、<c>#RGBA</c>、<c>#RRGGBB</c> 或 <c>#RRGGBBAA</c>。
-    /// VS Code 把 alpha 写在<em>最后</em>，与 Avalonia 的 <c>#AARRGGBB</c> 不同，因此不能原样交给
+    /// <para>解析颜色字面量：<c>#RGB</c>、<c>#RGBA</c>、<c>#RRGGBB</c> 或 <c>#RRGGBBAA</c>。
+    /// 该字面量把 alpha 写在<em>最后</em>，与 Avalonia 的 <c>#AARRGGBB</c> 不同，因此不能原样交给
     /// <see cref="Color.Parse"/>。</para>
     /// </summary>
     /// <param name="literal">The color literal from the theme.<para>来自主题的颜色字面量。</para></param>

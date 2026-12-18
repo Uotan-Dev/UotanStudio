@@ -20,20 +20,19 @@ public sealed record MtkLegacyOptions
     /// </value>
     public string? StageOneResponseHex { get; init; }
 
-    /// <summary>Gets a retained, superseded preference for the NAND capacity width.
-    /// <para>获取一个保留但已被取代的 NAND 容量宽度偏好。</para></summary>
+    /// <summary>Gets a compatibility-only preference for the NAND capacity width that the reader ignores.
+    /// <para>获取一个仅供兼容、读取器会忽略的 NAND 容量宽度偏好。</para></summary>
     /// <value>
     /// Ignored by the inventory reader, which always requests the 64-bit form and treats a zero identifier
-    /// count as the protocol's own 32-bit marker, as the vendor tool does.
-    /// <para>清单读取器忽略该值：它始终按 64 位形式读取，并把标识数量为零当作协议自身的 32 位标记，
-    /// 这与厂商工具的做法一致。</para>
+    /// count as the protocol's own 32-bit marker.
+    /// <para>清单读取器忽略该值：它始终按 64 位形式读取，并把标识数量为零当作协议自身的 32 位标记。</para>
     /// </value>
     /// <remarks>
     /// The flag cannot distinguish the two layouts from outside: the inventory byte count is identical, so a
-    /// caller that guessed wrong shifted every later field by four bytes. It stays declared so existing
-    /// initialisers keep compiling, and it no longer selects anything.
+    /// caller that guessed wrong shifted every later field by four bytes. The property selects no behavior and
+    /// remains only so existing initialisers keep compiling.
     /// <para>该标志无法从外部区分两种布局：清单一字节数完全相同，调用方猜错就会让之后每个字段偏移四字节。
-    /// 保留声明只为让既有初始化代码继续编译，它已不再选择任何行为。</para>
+    /// 该属性不选择任何行为，仅保留以使既有初始化代码继续编译。</para>
     /// </remarks>
     public bool NandSize64Bit { get; init; }
 

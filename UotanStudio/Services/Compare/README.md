@@ -6,11 +6,11 @@ returns plain directory items, text lines, differences and `ComparisonMetadata`;
 it does not reference ViewModels, controls, localization or document state.
 Its constructor receives algorithm instances, format detection, the format catalog
 and a warning callback. `CreateDefault` binds the desktop registry and log sink.
-The existing public algorithm `Instance` properties remain compatible; the default
-comparison backend owns separate stateless algorithm instances.
+Public algorithm `Instance` properties expose stateless instances; the default
+comparison backend owns its own separate instances.
 
 `CompareViewModel` owns paths, selection, cancellation, editable byte buffers and lazy hex
-rows. Its parameterless constructor preserves existing document creation; the internal
+rows. Its parameterless constructor uses the default document creation path; the internal
 constructor accepts an explicit backend. `ComparisonRowBuilder` belongs to the
 presentation layer and translates data into aligned display rows without file I/O.
 Folder commands and filtering are in `CompareViewModel.Folders.cs`; that partial
@@ -87,7 +87,7 @@ another folder row copies it there.
   with limits of 2,000,000 lines and 256 MiB of file bytes. These are input limits,
   not a promise about total managed memory consumption.
 - Single-side directories retain ordinal relative-path sorting. Two-side directory
-  comparison retains `FolderCompareService`'s existing ordering and traversal.
+  comparison uses `FolderCompareService`'s ordering and traversal.
 - Metadata reads await handlers asynchronously and never unpack files. Unknown
   formats and handler-declared failures yield the unrecognized placeholder; declared
   failures are logged. Exceptions and cancellation propagate to the document.
@@ -97,14 +97,14 @@ another folder row copies it there.
   notifications remain on the document's existing continuation context.
 - Binary comparisons open directly in the shared hex editor within the 256 MiB
   combined input limit; larger inputs use streamed scanning and lazy read-only rows.
-- Copy and delete continue to use the original safe relative-path resolver. Their
-  document commands retain the original cancellation policy; changing a read request
+- Copy and delete use the safe relative-path resolver. Their
+  document commands keep the current cancellation policy; changing a read request
   does not cancel an already requested file mutation.
 
 `ComparisonServiceTests` exercises the backend without a UI platform, including
 format priority, input limits, BOM handling, resource release, asynchronous metadata,
-failure policy, concurrent requests and cancellation. Existing text, binary and
-folder comparison tests continue to cover the underlying algorithms. These tests
+failure policy, concurrent requests and cancellation. Text, binary and
+folder comparison tests cover the underlying algorithms. These tests
 do not validate display bindings or rendered layout. `DifferenceNavigationTests`
 covers navigation commands, byte and row ranges, caret positions, boundary notices,
 editing changes, bitmap-only navigation and selection after cache eviction.

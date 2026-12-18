@@ -103,10 +103,10 @@ public static class FlashBinPackage
 
     /// <summary>
     /// Enumerates the Firehose programmer candidates of an image directory: a validated Qualcomm multi-image
-    /// programmer manifest stands for the whole multi-image package and replaces the individual images, and only
+    /// programmer manifest stands for the whole multi-image package and takes precedence over the individual images, and only
     /// when no manifest validates does the <c>prog_*firehose*</c> ELF/MBN/MELF scan supply the candidates.
     /// <para>列举镜像目录中的 Firehose programmer 候选：通过校验的高通多镜像 programmer 清单代表整个多镜像包，
-    /// 取代各个散件；只有没有任何清单通过校验时，才由 <c>prog_*firehose*</c> 的 ELF/MBN/MELF 扫描提供候选。</para>
+    /// 优先于各个散件；只有没有任何清单通过校验时，才由 <c>prog_*firehose*</c> 的 ELF/MBN/MELF 扫描提供候选。</para>
     /// </summary>
     /// <param name="directory">Directory holding the programmer files. <para>存放 programmer 文件的目录。</para></param>
     /// <returns>The candidates in ordinal name order. <para>按名称顺序排列的候选。</para></returns>

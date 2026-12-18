@@ -3,8 +3,8 @@ using System.Collections.Frozen;
 namespace UotanStudio.Firmware.Formats.Qcn;
 
 /// <summary>
-/// A curated QPST-style NV item dictionary entry: the English technical name and the QPST category.
-/// <para>精选的 QPST 风格 NV 条目字典项：英文技术名称与 QPST 分类。</para>
+/// A curated NV item dictionary entry: the English technical name and the NV category.
+/// <para>精选的 NV 条目字典项：英文技术名称与 NV 分类。</para>
 /// </summary>
 public sealed class QcnKnownItem
 {
@@ -15,8 +15,8 @@ public sealed class QcnKnownItem
     }
 
     /// <summary>
-    /// Gets the English item name, taken from the QPST NV dictionary.
-    /// <para>获取条目英文名称，取自 QPST NV 字典。</para>
+    /// Gets the English item name from the NV item dictionary.
+    /// <para>获取 NV 条目字典中的英文名称。</para>
     /// </summary>
     /// <value>
     /// The English item name.
@@ -25,21 +25,21 @@ public sealed class QcnKnownItem
     public string Name { get; }
 
     /// <summary>
-    /// Gets the category name from the QPST dictionary.
-    /// <para>获取 QPST 字典中的分类名。</para>
+    /// Gets the category name from the NV item dictionary.
+    /// <para>获取 NV 条目字典中的分类名。</para>
     /// </summary>
     /// <value>
-    /// The QPST category name.
-    /// <para>QPST 分类名。</para>
+    /// The category name.
+    /// <para>分类名。</para>
     /// </value>
     public string Category { get; }
 }
 
 /// <summary>
-/// Curated dictionary of well-known numbered NV items (id to English name and QPST category),
-/// extracted from the QPST NV dictionary. Ids outside this table are displayed as raw numbers by
+/// Curated dictionary of well-known numbered NV items (id to English name and category).
+/// Ids outside this table are displayed as raw numbers by
 /// the consumers of this library.
-/// <para>已知编号 NV 条目的精选字典（id 到英文名与 QPST 分类），提取自 QPST NV 字典。表外的 id
+/// <para>已知编号 NV 条目的精选字典（id 到英文名与分类）。表外的 id
 /// 由本库的使用方以原始数字显示。</para>
 /// </summary>
 public static class QcnKnownItems

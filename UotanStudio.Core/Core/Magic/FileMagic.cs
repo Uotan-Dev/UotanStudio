@@ -75,8 +75,8 @@ public static class FileMagic
     }
 
     /// <summary>
-    /// Returns the human-readable type description (the old <c>ManagedMagic.Detect</c> surface); <c>null</c> when unknown.
-    /// <para>返回人类可读类型描述（等价旧 <c>ManagedMagic.Detect</c>），未知返回 <c>null</c>。</para>
+    /// Returns the human-readable type description; <c>null</c> when unknown.
+    /// <para>返回人类可读类型描述；未知返回 <c>null</c>。</para>
     /// </summary>
     /// <param name="data">Leading bytes of the file to identify. <para>待识别的文件头部字节。</para></param>
     /// <returns>

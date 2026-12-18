@@ -352,7 +352,7 @@ internal partial class WinUSBDevice : UsbDevice
     /// <para>WinUSB 无法在已初始化的接口句柄上切换设备配置；选择其它配置必须先关闭再重新打开设备。</para>
     /// </summary>
     /// <param name="configuration">The configuration value the caller asked for. <para>调用方请求的配置值。</para></param>
-    /// <exception cref="NotSupportedException">Always; reopen the device instead. <para>总是抛出；应改为重新打开设备。</para></exception>
+    /// <exception cref="NotSupportedException">Always; reopen the device instead. <para>总是抛出；应重新打开设备。</para></exception>
     public override void SetConfiguration(byte configuration)
         => throw new NotSupportedException(
             "WinUSB cannot change the device configuration on an open interface handle; reopen the device with the target configuration instead.");

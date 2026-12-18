@@ -395,7 +395,7 @@ public sealed class VaApiVideoDecoder : IVideoDecoder
     /// <summary>
     /// Delivers the held surface as a DMA-BUF frame. On failure the surface stays held and the export
     /// path is disabled, so the caller downloads this same frame instead of losing it.
-    /// <para>把持有的表面作为 DMA-BUF 帧交付。失败时表面仍被持有且导出路径被禁用，由调用方把这一帧改为下载，而不是丢弃。</para>
+    /// <para>把持有的表面作为 DMA-BUF 帧交付。失败时表面仍被持有且导出路径被禁用，由调用方将这一帧走下载路径，而不是丢弃。</para>
     /// </summary>
     private bool TryDeliverExport(in VaFrameInfo info)
     {

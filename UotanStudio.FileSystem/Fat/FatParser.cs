@@ -90,9 +90,9 @@ public sealed class FatParser : IDisposable
     /// <summary>Volume label recorded by the boot sector or the root directory entry.
     /// <para>引导扇区或根目录条目记录的卷标。</para></summary>
     /// <value>
-    /// The trimmed label, or an empty string when the volume stores none. A Qualcomm firmware volume
+    /// The trimmed label, or an empty string when the volume stores none. A firmware volume
     /// commonly stores the placeholder <c>NONAME</c>.
-    /// <para>去除空白后的卷标；卷未存储卷标时为空字符串。高通固件卷常见占位卷标 <c>NONAME</c>。</para>
+    /// <para>去除空白后的卷标；卷未存储卷标时为空字符串。固件卷常见占位卷标 <c>NONAME</c>。</para>
     /// </value>
     public string VolumeLabel => _filesystem.VolumeLabel.Trim();
 

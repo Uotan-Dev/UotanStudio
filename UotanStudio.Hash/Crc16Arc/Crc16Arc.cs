@@ -52,10 +52,10 @@ public static class Crc16Arc
     /// Spans of at least eight bytes fold eight bytes per iteration through eight 256-entry tables (slice-by-8), while
     /// shorter frames keep the byte-at-a-time table. Both forms return exactly what the equivalent eight-shift loop
     /// returns: <c>(byte)crc ^ value</c> is the same partial register that applying the low-bit-first shift eight times
-    /// reaches from <c>(crc ^ value)</c>, and a caller-supplied seed still enters through the low byte as before.
+    /// reaches from <c>(crc ^ value)</c>, and a caller-supplied seed enters through the low byte.
     /// <para>不少于 8 字节的区间借助 8 张 256 项表每轮折叠 8 字节（slice-by-8），更短的帧保留逐字节查表。
     /// 两种形式的结果都与等价的八次移位循环完全一致：<c>(byte)crc ^ value</c> 就是从 <c>(crc ^ value)</c>
-    /// 起做八次低位优先移位后到达的部分寄存器；调用方给定的 seed 仍照旧从低字节进入。</para>
+    /// 起做八次低位优先移位后到达的部分寄存器；调用方给定的 seed 从低字节进入。</para>
     /// </remarks>
     public static ushort Compute(ReadOnlySpan<byte> data, ushort seed)
         => data.Length >= ParallelThreshold

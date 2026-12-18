@@ -2,10 +2,9 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 
 /// <summary>
 /// Wire-level constants for SpacemiT K1/K3 fastboot flashing (BootROM FDL mode and
-/// U-Boot fastboot gadget), matching the vendor fastboot.yaml flow and the device
-/// USB identities observed by the vendor flasher.
+/// U-Boot fastboot gadget).
 /// <para>SpacemiT K1/K3 fastboot 烧录（BootROM FDL 模式与 U-Boot fastboot gadget）的
-/// 线协议常量，与厂商 fastboot.yaml 刷机流程及其烧录器使用的设备 USB 身份一致。</para>
+/// 线协议常量。</para>
 /// </summary>
 public static class SpacemiTConstants
 {
@@ -64,9 +63,8 @@ public static class SpacemiTConstants
 
     /// <summary>
     /// Default pause inserted after a <c>continue</c> action before re-scanning for the
-    /// re-enumerated device, matching the vendor reference flow's settle delay.
-    /// <para><c>continue</c> 动作之后、重新扫描重新枚举设备之前插入的默认暂停，
-    /// 与厂商参考流程的等待时间一致。</para>
+    /// re-enumerated device.
+    /// <para><c>continue</c> 动作之后、重新扫描重新枚举设备之前插入的默认暂停。</para>
     /// </summary>
     public const int ReEnumerateSettleMs = 10_000;
 

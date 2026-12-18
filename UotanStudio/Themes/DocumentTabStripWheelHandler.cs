@@ -13,10 +13,10 @@ using Dock.Model.Core;
 namespace UotanStudio.Themes;
 
 /// <summary>
-/// Provides mouse wheel, toggle-button expansion, and VS-style tab pinning behavior for <see cref="DocumentTabStrip"/>:
+/// Provides mouse wheel, toggle-button expansion, and tab pinning behavior for <see cref="DocumentTabStrip"/>:
 /// expands to multiple rows on wheel down or toggle click, collapses to a single row while keeping the active tab in the
 /// first row, and pins selected tabs to the leading edge of the strip.
-/// <para>为 <see cref="DocumentTabStrip"/> 提供鼠标滚轮、按钮展开以及类似 Visual Studio 的标签固定行为：
+/// <para>为 <see cref="DocumentTabStrip"/> 提供鼠标滚轮、按钮展开以及标签固定行为：
 /// 滚轮向下滚动或点击右侧按钮时展开为多行，收起时将当前活动标签重排至第一行，并支持将单个标签固定到最前端。</para>
 /// </summary>
 public static partial class DocumentTabStripWheelHandler

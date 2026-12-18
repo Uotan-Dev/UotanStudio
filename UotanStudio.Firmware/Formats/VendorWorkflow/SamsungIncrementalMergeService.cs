@@ -495,7 +495,7 @@ internal sealed class SamsungIncrementalMergeService
     /// <summary>
     /// Extracts the requested LP partitions from the already parsed super image, reusing both the open image stream and
     /// its metadata so the merge does not read and parse the metadata a second time.
-    /// <para>从已解析的 super 镜像提取所需 LP 分区，复用已打开的镜像流及其元数据，使合并不再二次读取并解析元数据。</para>
+    /// <para>从已解析的 super 镜像提取所需 LP 分区，复用已打开的镜像流及其元数据，使合并不重复读取和解析元数据。</para>
     /// </summary>
     private static void ExtractLpPartitions(Stream image, LpMetadata metadata, string outputDirectory,
         IReadOnlyCollection<string> partitions, CancellationToken cancellationToken)

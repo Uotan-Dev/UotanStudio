@@ -35,15 +35,13 @@ public sealed class SpacemiTFlashOptions
     public IReadOnlyList<string> SkipPartitions { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the gzip level used for chunked oversized images. The vendor flasher defaults
-    /// to 2, but that value is safe on its pgzip codec whose stored-block fallback bounds
-    /// incompressible output; on the BCL gzip stack the equivalent fastest safe setting is 4
-    /// (levels 1-3 expand ~5.5% on random data), so 4 is the default here and requests of 1-3 are
-    /// remapped to 4 during transfer. A partition's "gzip-N" table hint overrides this per partition.
-    /// <para>获取或设置超大镜像分块传输使用的 gzip 级别。厂商烧录器默认 2，但该值在其 pgzip 编解码器上
-    /// 安全（stored 块回退约束不可压缩输出）；BCL gzip 栈上等价的最快安全档是 4（1-3 级对随机数据
-    /// 膨胀约 5.5%），因此此处默认 4，传输时 1-3 级的请求也会重映射到 4。分区表中的 "gzip-N" 提示可
-    /// 按分区覆盖该值。</para></summary>
+    /// Gets or sets the gzip level used for chunked oversized images. The default is 4: levels
+    /// 1-3 expand incompressible data by about 5.5% on the managed gzip stack, so requests of
+    /// 1-3 are remapped to 4 during transfer. A partition's "gzip-N" table hint overrides this
+    /// per partition.
+    /// <para>获取或设置超大镜像分块传输使用的 gzip 级别。默认值为 4：在托管 gzip 栈上
+    /// 1-3 级对不可压缩数据膨胀约 5.5%，因此传输时 1-3 级的请求会重映射到 4。分区表中的
+    /// "gzip-N" 提示可按分区覆盖该值。</para></summary>
     public int GzipLevel { get; set; } = 4;
 
     /// <summary>Gets or sets the settle delay in milliseconds after a <c>continue</c> action before the re-open handler is invoked. <para>获取或设置 <c>continue</c> 动作之后、调用重开回调前的等待毫秒数。</para></summary>
@@ -56,13 +54,13 @@ public sealed class SpacemiTFlashOptions
     /// Gets or sets whether every flashed partition is read back over the device's
     /// <c>oem read</c> protocol and compared against the source image's first N bytes by SHA-256.
     /// Sparse-image writes are never verified (the expanded content differs from the file bytes);
-    /// <c>env</c> is always skipped because U-Boot re-persists it with runtime state (the vendor
-    /// verify_board script skips exactly this one), and a block-device partition the tables mark
+    /// <c>env</c> is always skipped because U-Boot re-persists it with runtime state, and a
+    /// block-device partition the tables mark
     /// hidden is skipped because it has no device GPT entry to read back — an MTD table has no
     /// hidden concept, so there every partition including <c>bootinfo</c> is verified.
     /// <para>获取或设置是否在烧写后对每个分区走设备端 <c>oem read</c> 回读，并与源镜像前 N 字节做
     /// SHA-256 比对。sparse 镜像写入永不校验（展开后的内容与文件字节不同）；<c>env</c> 一律跳过，
-    /// 因为 U-Boot 会以运行时状态重存它（厂商 verify_board 脚本恰好只跳过它）；布局表标记 hidden 的
+    /// 因为 U-Boot 会以运行时状态重存它；布局表标记 hidden 的
     /// 块设备分区也被跳过，因为设备 GPT 中没有可回读的条目——MTD 表没有 hidden 概念，那里包括
     /// <c>bootinfo</c> 在内的每个分区都会被校验。</para></summary>
     public bool VerifyAfterFlash { get; set; }

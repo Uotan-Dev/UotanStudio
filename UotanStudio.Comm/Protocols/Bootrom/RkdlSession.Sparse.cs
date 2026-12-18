@@ -9,10 +9,10 @@ namespace UotanStudio.Comm.Protocols.Bootrom;
 public sealed partial class RkdlSession
 {
     /// <summary>
-    /// Replays an Android sparse image to flash the way <c>write_sparse_lba</c> does: the target range is erased
+    /// Replays an Android sparse image to flash: the target range is erased
     /// through ERASE_LBA first, then every raw and fill chunk is written as WRITE_LBA transactions while
     /// don't-care chunks only advance the LBA, which the erase already zeroed.
-    /// <para>按 <c>write_sparse_lba</c> 的方式把 Android 稀疏镜像回放到 flash：先用 ERASE_LBA 擦除目标范围，
+    /// <para>把 Android 稀疏镜像回放到 flash：先用 ERASE_LBA 擦除目标范围，
     /// 再把每个 raw 与 fill 数据块作为 WRITE_LBA 事务写出，don't-care 数据块只推进 LBA（该区域已被擦除）。
     /// </para>
     /// </summary>
@@ -119,10 +119,9 @@ public sealed partial class RkdlSession
     }
 
     /// <summary>
-    /// Writes one sparse chunk's expanded bytes, rounding the sector count the same way <c>write_sparse_lba</c>
-    /// does so the next chunk starts on the sector the vendor tool would use.
-    /// <para>写出一个稀疏数据块展开后的字节，并按 <c>write_sparse_lba</c> 的方式取整扇区数，使下一个数据块从厂商工具
-    /// 会使用的扇区开始。</para>
+    /// Writes one sparse chunk's expanded bytes, rounding the sector count up so the next chunk starts on the
+    /// aligned sector.
+    /// <para>写出一个稀疏数据块展开后的字节，并将扇区数向上取整，使下一个数据块从对齐扇区开始。</para>
     /// </summary>
     /// <param name="sector">The first sector of the chunk. <para>数据块的首个扇区。</para></param>
     /// <param name="source">The chunk's byte source; disposed by this call. <para>数据块的字节源；由本调用释放。</para></param>

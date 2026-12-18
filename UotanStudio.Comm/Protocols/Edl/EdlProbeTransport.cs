@@ -498,7 +498,7 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
     /// the handshake re-announce instead of answering a slot the target has abandoned.
     /// <para>探测不应答任何内容，因此在此宣告 HELLO 的 bootrom 会一直保留该位置直到握手回复。当用户在挑选文件上
     /// 花掉时间后握手才用到缓冲的 HELLO 时，回复来得太晚，目标会以一个 STALL 应答那个过期位置。把证据判定为过期
-    /// 使握手改为重新唤醒，而不是去应答目标早已放弃的位置。</para>
+    /// 使握手重新唤醒，而不是去应答目标早已放弃的位置。</para>
     /// </remarks>
     /// <returns><see langword="true"/> when the evidence was discarded for age.
     /// <para>证据因过旧而被丢弃时为 <see langword="true"/>。</para></returns>
@@ -746,14 +746,9 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
     /// </summary>
     /// <remarks>
     /// A probe that runs while the target is still streaming the payload of an interrupted Firehose read captures
-    /// partition data, not protocol traffic. Those bytes classify as unknown, but they used to stay replayable for
-    /// <see cref="BufferedEvidenceMaxAgeMs"/> and were then handed to the Sahara handshake as its first packet, which
-    /// reported the first four payload bytes as an unsupported command and hid the real condition: the target never
-    /// left raw mode. Bytes are only kept when they can still start a Sahara header or an XML document, which is the
-    /// only thing either protocol layer can consume.
-    /// <para>目标仍在发送被中断的 Firehose 读取所剩负载时运行的探测，捕获到的是分区数据而不是协议流量。这些字节被
-    /// 归类为未知，但过去仍会在 <see cref="BufferedEvidenceMaxAgeMs"/> 内可回放，随后被当作首包交给 Sahara 握手，
-    /// 于是把前四个负载字节报成不支持的命令，掩盖了真实情况：目标从未离开原始模式。只有当字节仍可能开始一个
+    /// partition data, not protocol traffic. Bytes are only kept when they can still start a Sahara header or an XML
+    /// document, which is the only thing either protocol layer can consume.
+    /// <para>目标仍在发送被中断的 Firehose 读取所剩负载时运行的探测，捕获到的是分区数据而不是协议流量。只有当字节仍可能开始一个
     /// Sahara 头或一份 XML 文档时才会保留——这也是两种协议层唯一能消费的内容。</para>
     /// </remarks>
     /// <param name="bytes">The buffered prefix.<para>缓冲前缀。</para></param>

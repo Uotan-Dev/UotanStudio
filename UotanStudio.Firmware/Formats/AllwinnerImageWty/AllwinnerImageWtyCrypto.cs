@@ -21,9 +21,9 @@ internal enum ImageWtyCipherScope
 /// <summary>
 /// RC6 decryption for encrypted IMAGEWTY containers. The three contexts share the 32-byte key
 /// template <c>{filler} × 31 + last byte</c> with distinct fillers and terminators, and payloads are
-/// decrypted block-wise, leaving a trailing partial block untouched exactly like the reference reader.
+/// decrypted block-wise, leaving a trailing partial block untouched.
 /// <para>加密 IMAGEWTY 容器的 RC6 解密。三个上下文共用 32 字节密钥模板 <c>{填充字节} × 31 + 末字节</c>，
-/// 只是填充值与末字节不同；负载按分组解密，末尾不足一个分组的字节与参考读取器一致地保持原样。</para>
+/// 只是填充值与末字节不同；负载按分组解密，末尾不足一个分组的字节保持原样。</para>
 /// </summary>
 internal static class AllwinnerImageWtyCrypto
 {

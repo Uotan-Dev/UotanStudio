@@ -10,10 +10,10 @@ public sealed partial class PatchNodeViewModel
 
     /// <summary>
     /// Dispatches the resource asset node by its Operation input: <c>Open</c> resolves an asset identity from the
-    /// package, <c>Read</c> reports the verified bytes and <c>ReadText</c> the decoded configuration text. The legacy
-    /// text-read and asset-staging TypeKeys keep their original behavior.
+    /// package, <c>Read</c> reports the verified bytes and <c>ReadText</c> the decoded configuration text. The separate
+    /// text-read and asset-staging TypeKeys keep their own behavior.
     /// <para>按 Operation 输入分派资源资产节点：<c>Open</c> 从包内解析资产身份，<c>Read</c> 报告已校验的字节，
-    /// <c>ReadText</c> 报告解码后的配置文本。旧的文本读取与资源暂存 TypeKey 保持原有行为。</para>
+    /// <c>ReadText</c> 报告解码后的配置文本。文本读取与资源暂存 TypeKey 保持各自的行为。</para>
     /// </summary>
     private async Task ExecuteAssetNodeAsync(INodeExecutionContext context)
     {

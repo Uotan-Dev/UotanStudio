@@ -6,7 +6,7 @@ namespace UotanStudio.Firmware.Formats.OnePlusOps;
 /// blobs used by a different (non-AES) decryption path.  Callers that need an
 /// AES key should use <see cref="GetAesKey"/> / <see cref="AesKeyCount"/>; callers
 /// that need the raw MBox data should use <see cref="GetMBoxData"/> /
-/// <see cref="MBoxDataCount"/>.  The legacy <see cref="GetKey"/> /
+/// <see cref="MBoxDataCount"/>.  The <see cref="GetKey"/> /
 /// <see cref="GetAllKeys"/> accessors return all entries unchanged for
 /// compatibility with the SBox-based stream cipher path.
 /// <para>已知 OnePlus OPS 解密 artefact 表。并非每条都是 AES 密钥：索引 0 为 16 字节

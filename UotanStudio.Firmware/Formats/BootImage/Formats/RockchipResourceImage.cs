@@ -103,9 +103,9 @@ public static class RockchipResourceImage
         /// <para>经过边界校验的目录条目。</para></summary>
         public required IReadOnlyList<RockchipResourceEntry> Entries { get; init; }
 
-        /// <summary>Capability marker reporting that no inspected reference confirms checksum semantics for
-        /// any RSCE field; it is a constant and not a result of validating the input.
-        /// <para>能力标记：任何已查阅的参考资料均未确认 RSCE 任何字段的校验和语义；该值是常量，并非校验输入的结果。</para></summary>
+        /// <summary>Capability marker reporting that checksum semantics are unconfirmed for
+        /// every RSCE field; it is a constant and not a result of validating the input.
+        /// <para>能力标记：RSCE 任何字段的校验和语义均未确认；该值是常量，并非校验输入的结果。</para></summary>
         /// <value>
         /// The fixed text <c>NoChecksumConfirmed</c>.
         /// <para>固定文本 <c>NoChecksumConfirmed</c>。</para>

@@ -20,7 +20,7 @@
 ## 硬件加速
 
 - `Simd/` 是字节块异或与累加的唯一分派门面：`SimdCapabilities` 报告指令族与块宽，`SimdOps` 选择最宽内核，`ForceSoftwareFallback` 是线程级强制回退开关。新增字节块运算先扩展这里，不要在业务项目里各自写 `IsHardwareAccelerated` 分支。
-- 每个内核都必须把整块之外的尾部字节以及无向量 ISA 的处理器交给同一个标量循环；新增 ISA 分支要同时登记到 `SimdIsa`、`SimdCapabilities.DetectSupported` 与 `Names`、`SimdOps.DispatchOrder`/`KernelOf`/`SelectKernel`/四个 `XxxKernel` 分派开关、`HardwareAccelerationService` 的块宽与中英文资源键，以及 `SimdOpsEquivalenceTests` 的逐内核断言。x86 基线为 x86-64-v3：AVX2 是最低 x86 内核并使用显式 intrinsic；SSE2/SSSE3/SSE4.1/SSE4.2 不再登记为指令族；AVX-512/AVX10 仍是高于基线的可选内核，GFNI 与 PCLMULQDQ 不属于 V3，保留为由 `IsSupported` 保护的可选加速。
+- 每个内核都必须把整块之外的尾部字节以及无向量 ISA 的处理器交给同一个标量循环；新增 ISA 分支要同时登记到 `SimdIsa`、`SimdCapabilities.DetectSupported` 与 `Names`、`SimdOps.DispatchOrder`/`KernelOf`/`SelectKernel`/四个 `XxxKernel` 分派开关、`HardwareAccelerationService` 的块宽与中英文资源键，以及 `SimdOpsEquivalenceTests` 的逐内核断言。x86 基线为 x86-64-v3：AVX2 是最低 x86 内核并使用显式 intrinsic；`SimdIsa` 不登记 SSE2/SSSE3/SSE4.1/SSE4.2 指令族；AVX-512/AVX10 是高于基线的可选内核，GFNI 与 PCLMULQDQ 不属于 V3，保留为由 `IsSupported` 保护的可选加速。
 - 大缓冲 CRC（`CpbCrc16`、`RockchipCrc32`、`Crc16Arc`、`Crc16CcittReversed`）在阈值以上走四路交错 + `CrcMatrix16/32` 合并；改 lane 数、阈值或步进要同步 `CrcParallelEquivalenceTests` 的逐位对照。
 - RISC-V Zbc：`NativeCpuFeatures.TryGetRiscVZbcSupport` 从 `/proc/cpuinfo` 的 `isa` 解析 `zbc`/`zbb`（多字母扩展不在 HWCAP）；`NativeVectorKernels.TryActivateRiscVZbc` 发射 `riscv64_zbc.S` 并逐位自测，失败必须回退；内核入口截断 32 位 seed、出口用 `addiw` 按 RISC-V ABI 符号扩展返回值。
 - ARM SVE 的 `SYSLIB5003` 只在引用它的文件内局部抑制，不得加项目级 `NoWarn`。新增 public 成员仍需中英双语 XML 注释。

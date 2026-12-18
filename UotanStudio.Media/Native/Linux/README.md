@@ -26,7 +26,7 @@
 - 通过 `av_hwframe_transfer_data` 完成驱动同步与平面读回，再对下载帧精确裁剪并复制到
   池化 NV12。不会把 tiled/compressed DMA-BUF 当线性像素。颜色来自输出 metadata，
   用户显式覆盖优先；回调返回后帧释放。复制路径不属于零拷贝呈现。
-- ABI 2 起零拷贝呈现可用：`uv_receive` 只持有 VA 表面（延迟下载），`uv_export` 以
+- 当前桥接 ABI 为 2，零拷贝呈现可用：`uv_receive` 只持有 VA 表面（延迟下载），`uv_export` 以
   只读 SEPARATE_LAYERS DRM PRIME 导出未裁剪帧，导出前经 `vaSyncSurface` 同步一次；
   `uv_release_frame` 从呈现线程归还表面（桥内互斥锁串行化全部入口）。裁剪帧必须走
   `uv_copy`。导出的文件描述符由托管快照关闭；持有帧未归还前 `uv_receive` 返回 2。

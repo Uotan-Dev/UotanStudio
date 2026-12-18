@@ -16,7 +16,7 @@ namespace UotanStudio.Services;
 /// </summary>
 public class AppSettings : IJsonOnDeserialized
 {
-    /// <summary>Discards the retired HDC path, EROFS legacy layout, recent-node, auto-backup and rendering-preference keys kept in extension data, and initializes missing collections.<para>移除扩展数据里残留的已退役 HDC 路径、EROFS legacy 布局、最近使用节点、自动备份与渲染偏好键，并初始化缺失的集合。</para></summary>
+    /// <summary>Removes keys that this model does not define from extension data and initializes missing collections.<para>移除扩展数据中本模型未定义的键，并初始化缺失的集合。</para></summary>
     void IJsonOnDeserialized.OnDeserialized()
     {
         ApplyHardwareAccelerationPolicy();

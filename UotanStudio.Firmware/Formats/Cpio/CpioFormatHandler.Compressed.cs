@@ -637,7 +637,7 @@ public sealed partial class CpioFormatHandler
     /// writes no flat sidecar at all.
     /// <para>解析 CPIO 重打包在记录的条目头未覆盖的宿主路径上使用的 POSIX 属性表。结构化保留负载位于
     /// <c>metadata.json</c> 内并具有权威性，是本处理器完成解包后唯一使用的表；只有当元数据文档不携带负载时才会
-    /// 参考外部 <c>_fs_config</c>，而 CPIO 解包永远不会出现这种情况，因为本处理器不写出任何扁平附属文件。</para>
+    /// 读取外部 <c>_fs_config</c>，而 CPIO 解包永远不会出现这种情况，因为本处理器不写出任何扁平附属文件。</para>
     /// </summary>
     /// <param name="inputPath">Directory being packed. <para>正在打包的目录。</para></param>
     /// <param name="metadata">Metadata read for that directory, or <see langword="null"/> for a directory build.

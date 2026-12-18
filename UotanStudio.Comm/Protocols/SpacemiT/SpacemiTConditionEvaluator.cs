@@ -2,11 +2,11 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 
 /// <summary>
 /// Evaluates the tiny <c>skip_when</c> guard expressions used by SpacemiT
-/// <c>fastboot.yaml</c> scripts. The only constructs the vendor scripts use are a
+/// <c>fastboot.yaml</c> scripts. The only constructs the scripts use are a
 /// variable reference and an optional leading <c>not</c>, so anything else fails the
 /// parse instead of being silently treated as true or false.
 /// <para>求值 SpacemiT <c>fastboot.yaml</c> 使用的极简 <c>skip_when</c> 守卫表达式。
-/// 厂商脚本只用到变量引用与可选的前导 <c>not</c>，其余任何构造都会使解析失败，
+/// 脚本只用到变量引用与可选的前导 <c>not</c>，其余任何构造都会使解析失败，
 /// 而不是被静默当作真或假。</para>
 /// </summary>
 public static class SpacemiTConditionEvaluator

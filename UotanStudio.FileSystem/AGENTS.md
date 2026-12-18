@@ -7,7 +7,7 @@
 - Reference Core, Compress, Diagnostics, and Hash only.
 - Use managed NuGet implementations where they meet the contract. LTRData.DiscUtils packages are MIT licensed.
 - Do not reference Firmware or FormatDetector. Use Core bridge contracts for sparse access.
-- Existing optional Android maintenance tools may remain explicit external-tool boundaries. Do not add them to WindowsImage.
+- Filesystem maintenance is implemented in managed code; do not call external executables, shells, or process-based tool boundaries.
 
 ## Safety
 

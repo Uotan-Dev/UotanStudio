@@ -162,8 +162,8 @@ internal static class Mutf8
     }
 
     /// <summary>
-    /// StringBuilder fallback decoder (byte-for-byte identical to the previous behavior).
-    /// <para>StringBuilder 回退解码实现（与旧行为逐字节一致）。</para>
+    /// StringBuilder fallback decoder.
+    /// <para>StringBuilder 回退解码实现。</para>
     /// </summary>
     private static string DecodeSlow(ReadOnlySpan<byte> data, int byteCount)
     {

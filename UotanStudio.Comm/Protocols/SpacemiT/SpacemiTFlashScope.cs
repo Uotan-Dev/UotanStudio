@@ -8,8 +8,8 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 public enum SpacemiTFlashScope
 {
     /// <summary>
-    /// The whole script, staging included — the vendor flasher's own flow.
-    /// <para>整个脚本（含暂存），即厂商烧录器自身的流程。</para>
+    /// The whole script, staging included.
+    /// <para>整个脚本（含暂存）。</para>
     /// </summary>
     Full = 0,
 

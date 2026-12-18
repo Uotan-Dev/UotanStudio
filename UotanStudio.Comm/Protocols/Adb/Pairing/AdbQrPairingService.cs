@@ -425,7 +425,7 @@ public static class AdbQrPairingService
     /// <summary>
     /// Reports whether the fixed route mode permits completing a pairing in-process after the adb server's
     /// pairing client failed; <see cref="DebugBridgeRouteMode.ServerOnly"/> forbids it.
-    /// <para>报告固定路由模式是否允许在 adb server 的配对客户端失败后改为进程内配对；
+    /// <para>报告固定路由模式是否允许在 adb server 的配对客户端失败后回退到进程内配对；
     /// <see cref="DebugBridgeRouteMode.ServerOnly"/> 禁止这样做。</para>
     /// </summary>
     /// <param name="mode">The fixed route mode. <para>固定的路由模式。</para></param>

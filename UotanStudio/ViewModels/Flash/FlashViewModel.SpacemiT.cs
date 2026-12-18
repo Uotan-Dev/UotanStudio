@@ -8,10 +8,10 @@ namespace UotanStudio.ViewModels.Flash;
 /// <summary>
 /// SpacemiT package actions in the two halves the vendor flow actually has: sending the boot chain, which stages FSBL
 /// and U-Boot into RAM and lifts the board out of the BootROM download mode, and — once the U-Boot gadget runs — writing
-/// the package's partition tables and images. The page owns no SpacemiT section; both actions hang off the shared
-/// buttons.
+/// the package's partition tables and images. The page has no SpacemiT-specific section; both actions hang off the
+/// shared buttons.
 /// <para>进迭时空烧录包动作按厂商流程真实存在的两段划分：发送引导链，把 FSBL 与 U-Boot 暂存进内存并将板卡带离 BootROM
-/// 下载模式；以及在该 U-Boot gadget 运行之后写入包内分区表与镜像。页面不再拥有进迭时空分类，两个动作都挂在通用按钮上。</para>
+/// 下载模式；以及在该 U-Boot gadget 运行之后写入包内分区表与镜像。页面不设独立的进迭时空分类，两个动作都挂在通用按钮上。</para>
 /// </summary>
 public sealed partial class FlashViewModel
 {

@@ -28,7 +28,7 @@ public static class ExplorerIconCatalog
     /// <summary>
     /// Resolves a node icon: files use the single generic file glyph regardless of their format,
     /// while directories split into project folders and plain folders.
-    /// <para>解析节点图标：文件不再按格式区分，统一使用单一文件图标；目录按「项目文件夹 / 普通文件夹」区分。</para>
+    /// <para>解析节点图标：文件统一使用单一文件图标，不按格式区分；目录按「项目文件夹 / 普通文件夹」区分。</para>
     /// </summary>
     /// <param name="path">The node path. <para>节点路径。</para></param>
     /// <param name="isDirectory">Whether the node is a directory. <para>是否为目录。</para></param>

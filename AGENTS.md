@@ -50,7 +50,7 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 - `DeliveryPlan` 是交付后端唯一输入契约；宿主负责采集与恢复界面状态，后端负责校验与生成输出，模式互斥只在现有校验路径维护。
 - 固件、ZIP、Payload、文件系统镜像和设备返回数据都按不可信输入处理：流式与有界缓冲、偏移/长度/条目/解压大小上限、整数溢出防护、贯穿 `CancellationToken`、临时文件校验后原子替换；修改镜像要分别报告字节、结构、内容与容量等价性。
 - 测试夹具、诊断产物和一次性生成物必须创建在主机 `%TEMP%` 下并在使用后删除；不要把大镜像、语料或临时目录留在仓库、盘符根目录或用户目录。生产写入为原子替换而创建的临时文件仍放在目标同目录/同卷，完成或失败后删除。
-- 外部工具、WSL、QEMU、真实设备和 GPU 的验证边界必须单独说明；未执行的硬件、原生挂载、商店或性能验证不能写成已通过。
+- 外部工具、虚拟化环境、真实设备和 GPU 的验证边界必须单独说明；未执行的硬件、原生挂载、商店或性能验证不能写成已通过。
 
 ## 代码与文档
 
@@ -81,7 +81,7 @@ Debug 构建必须显式写 `-c Debug`；`dotnet restore UotanStudio.slnx` 不�
 
 测试命令、过滤器和跳过门控见 `UotanStudio.Tests/AGENTS.md`；性能基准见 `UotanStudio.Benchmarks/AGENTS.md`。项目硬性要求 NativeAOT：最终验证必须包含一次 `dotnet publish UotanStudio.Desktop/UotanStudio.Desktop.csproj -c Release -r win-x64 --self-contained`，且不得出现新的裁剪/AOT 警告；`PublishAot` 由 `UotanStudio.Desktop.csproj` 声明，Release 默认 `DebugType=none`。反射式 DI 注册、未标注的 JSON 反射序列化与动态程序集扫描都不被接受。修改后报告实际变更、构建命令、定向测试、跳过项与未验证边界。
 
-文件系统内核验收环境位于仓库外；如需 GKI 客户机侧语义验证，须在仓库外单独搭建并在报告中标注加速方式与未验证边界。
+文件系统内核验收环境位于仓库外；如需客户机内核侧语义验证，须在仓库外单独搭建并在报告中标注加速方式与未验证边界。
 
 内嵌二进制资源统一由 `UotanStudio.Assets` 管理，消费方只经 `AssetCatalog`/`AssetStore` 读取。**一个资源包 = 一个 zstd 帧**：帧内是存储式 ZIP（条目不压缩），外层 zstd level 22 / windowLog 23，编解码在 `UotanStudio.Compress/Application/Packs/AssetPack.cs`。随包的是 4 个包：`fonts/misans`、`fonts/jetbrains-mono`、`firmware/magic`、`mirroring`；四个帧与两个清单都随版本库保存在 `UotanStudio.Assets/Assets/`，`UotanStudio.Assets.csproj` 直接逐帧内嵌。卡刷更新器 `delivery` 不内嵌，仍只经 `AssetSyncService` 在线同步。`firmware/magic` 由 `UotanStudio.Firmware.MagicGen` 重新生成后，按 `UotanStudio.Assets/AGENTS.md` 的流程更新帧与两个清单。运行期不锁定资源版本：宿主 `AssetOverlayCoordinator` 在启动期同步装载 `<Root>/assets/runtime/main` 下已提交的覆盖层，并在后台检测远程资源更新，校验通过后原子替换并重新装载；装载或更新失败只记日志，继续使用已有覆盖层与内嵌资源。负载更新与校验层级见 `UotanStudio.Assets/AGENTS.md`。
 

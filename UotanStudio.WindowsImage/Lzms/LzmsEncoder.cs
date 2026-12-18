@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.WindowsImage.Lzms;
 
-/// <summary>Compresses raw blocks into the Microsoft LZMS entropy bitstream. <para>将原始块压缩为 Microsoft LZMS 熵位流。</para></summary>
+/// <summary>Compresses raw blocks into the LZMS entropy bitstream. <para>将原始块压缩为 LZMS 熵位流。</para></summary>
 /// <remarks>This independent managed encoder emits literals, LZ matches and delta matches. Blocks whose entropy output is not smaller than the input are returned as stored bytes. Its output is decoded by <see cref="LzmsDecoder"/>. <para>本独立托管编码器发出字面量、LZ 匹配和 delta 匹配；熵输出不小于输入的块以 stored 字节返回；其输出由 <see cref="LzmsDecoder"/> 解码。</para></remarks>
 public sealed class LzmsEncoder
 {

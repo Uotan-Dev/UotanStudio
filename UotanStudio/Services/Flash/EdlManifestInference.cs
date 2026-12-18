@@ -5,9 +5,9 @@ namespace UotanStudio.Services.Flash;
 
 /// <summary>
 /// One package folder's multi-image programmer mapping inferred from file-name conventions alone: the Sahara
-/// image identifiers each programmer file answers, resolved and bounded the same way a real manifest would be.
+/// image identifiers each programmer file answers, resolved and bounded by the manifest rules.
 /// <para>仅凭文件名约定从包目录推断出的多镜像 programmer 映射：每个 programmer 文件应答的 Sahara 镜像标识，
-/// 解析与限额方式与真实清单一致。</para>
+/// 按清单规则解析与限额。</para>
 /// </summary>
 /// <param name="Directory">The folder the mapping was inferred from.
 /// <para>推断该映射所用目录。</para></param>
@@ -27,15 +27,14 @@ public sealed record EdlInferredProgrammerManifest(
 /// 由既有校验与 programmer 选择决定取舍。</para>
 /// </summary>
 /// <remarks>
-/// The rules generalize the vendor manifest contents observed in the reference tooling: the kaanapali
-/// eight-image set (<c>multi_image_qti.mbn</c>, <c>multi_image.mbn</c>, <c>xbl_sc.elf</c>,
+/// The rules recognize the eight-image set (<c>multi_image_qti.mbn</c>, <c>multi_image.mbn</c>, <c>xbl_sc.elf</c>,
 /// <c>signed_firmware_soc_view.elf</c>, <c>sequencer_ram.elf</c>, <c>tme_config.elf</c>,
 /// <c>prog_firehose_ddr.elf</c>, <c>xbl_config_devprg.elf</c>) with image identifiers 36/37/21/60/59/61/13/38.
 /// Exact vendor names win, well-known stem prefixes generalize to variant suffixes, and the Firehose member
 /// accepts the same <c>prog_*firehose*</c> naming the single-image flow already scans for. A folder that does
-/// not present a Firehose member plus at least one auxiliary member infers nothing, so the caller keeps the
-/// previous behavior instead of guessing.
-/// <para>规则泛化自参考工具中观察到的厂商清单内容：kaanapali 八镜像套件（<c>multi_image_qti.mbn</c>、
+/// not present a Firehose member plus at least one auxiliary member infers nothing, so the caller keeps its
+/// current state instead of guessing.
+/// <para>规则识别八镜像套件（<c>multi_image_qti.mbn</c>、
 /// <c>multi_image.mbn</c>、<c>xbl_sc.elf</c>、<c>signed_firmware_soc_view.elf</c>、<c>sequencer_ram.elf</c>、
 /// <c>tme_config.elf</c>、<c>prog_firehose_ddr.elf</c>、<c>xbl_config_devprg.elf</c>），镜像标识为
 /// 36/37/21/60/59/61/13/38。厂商精确名优先，知名主干前缀泛化到变体后缀，Firehose 成员沿用单镜像流程

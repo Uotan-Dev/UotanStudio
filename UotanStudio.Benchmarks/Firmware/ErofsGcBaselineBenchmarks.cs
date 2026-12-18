@@ -10,10 +10,10 @@ using UotanStudio.FileSystem.Erofs.Parser;
 namespace UotanStudio.Benchmarks.Firmware;
 
 /// <summary>
-/// The purpose-built workload for a default-GC versus Satori-GC comparison: EROFS pack, unpack and read-only
-/// walk, all at default compression settings so a later run can vary only the GC.
-/// <para>为默认 GC 与 Satori GC 比较而专门构建的工作负载：EROFS 打包、解包与只读遍历，全部使用默认压缩设置，
-/// 使后续运行只需改变 GC。</para>
+/// The purpose-built workload for a GC comparison: EROFS pack, unpack and read-only walk, all at default
+/// compression settings so a run can vary only the GC.
+/// <para>为 GC 比较而专门构建的工作负载：EROFS 打包、解包与只读遍历，全部使用默认压缩设置，
+/// 使每次运行只需改变 GC。</para>
 /// The two other EROFS classes answer planner questions — they sweep <c>OptimizeCompression</c> and worker
 /// counts, they feed symmetric half-random payloads, and neither drives a GC mode. This class deliberately
 /// fixes every compression input instead: LZ4 at the default level, block size and pcluster, over corpus
@@ -350,12 +350,12 @@ public enum ErofsTreeShape
 /// <c>[Config]</c> takes a single <see cref="IConfig"/>, so this type is the join point.
 /// <para>harness 把作业与全局配置暴露为两个独立成员，而 BenchmarkDotNet 的 <c>[Config]</c> 只接受一个
 /// <see cref="IConfig"/>，因此本类型是二者的衔接点。</para>
-/// Jobs accumulate rather than replace, so the default-GC versus Satori-GC comparison is expressed by calling
+/// Jobs accumulate rather than replace, so a GC comparison is expressed by calling
 /// <see cref="ManualConfig.AddJob(Job[])"/> once per mode here: BenchmarkDotNet then runs every benchmark
 /// method once per job and reports each as its own row, while the class keeps its single
 /// <c>[Config]</c> attribute. A class-level <c>[Config]</c> merges with any assembly-level configuration
 /// source instead of replacing it, so the jobs added here are additional to whatever the assembly declares.
-/// <para>作业是累加而非替换，因此「默认 GC 对比 Satori GC」只需在此按模式各调用一次
+/// <para>作业是累加而非替换，因此 GC 对比只需在此按模式各调用一次
 /// <see cref="ManualConfig.AddJob(Job[])"/>：BenchmarkDotNet 随后会对每个基准方法按作业各运行一次，
 /// 并把每次运行分别报告为独立行，而本类仍只保留一个 <c>[Config]</c> 特性。类级 <c>[Config]</c> 会与程序集级
 /// 配置来源合并而非替换，因此此处添加的作业是在程序集所声明内容之上的追加。</para>

@@ -114,8 +114,8 @@ internal sealed class DtsWriter
     }
 
     /// <summary>
-    /// Chooses the textual form the same way <c>dtc</c> guesses an unmarked value type.
-    /// <para>按 <c>dtc</c> 猜测无类型标记值的方式选择文本形式。</para>
+    /// Chooses the textual form using the untyped-value convention.
+    /// <para>按无类型标记值的约定选择文本形式。</para>
     /// </summary>
     private static ValueKind GuessValueKind(ReadOnlySpan<byte> value)
     {

@@ -110,9 +110,9 @@ internal static class EdlStreamingFlashService
         return new BackupResult { Success = outcome.Success, Summary = outcome.Summary };
     }
     /// <summary>
-    /// Reads the device's own streaming partition table and parses it into entries through the reference record
+    /// Reads the device's own streaming partition table and parses it into entries through the record
     /// format.
-    /// <para>读取设备自身的流式分区表并按参考记录格式解析为条目列表。</para>
+    /// <para>读取设备自身的流式分区表并按记录格式解析为条目列表。</para>
     /// </summary>
     /// <param name="streaming">The negotiated streaming protocol. <para>已协商的流式协议实例。</para></param>
     /// <param name="tableAddress">The DIAG address the table is read from. <para>读取分区表的 DIAG 地址。</para></param>

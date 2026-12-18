@@ -140,10 +140,10 @@ internal enum RockchipStage
 /// <para>页面在询问每个控件自身条件之前所需的协议映射基础：所选端点所属的模式与受限种类，以及引导下载的阶段结论。</para>
 /// </summary>
 /// <remarks>
-/// Which controls each endpoint offers is no longer a page-wide table: every control carries a
+/// Every control carries a
 /// <see cref="FlashControlGate"/> that holds its own condition. This type keeps only the shared mapping rules those
 /// conditions read.
-/// <para>每个端点提供哪些控件不再由页面级表决定：每个控件自带持有自身条件的 <see cref="FlashControlGate"/>。本类型只保留
+/// <para>每个控件自带持有自身条件的 <see cref="FlashControlGate"/>。本类型只保留
 /// 这些条件读取的公共映射规则。</para>
 /// </remarks>
 internal static class FlashDeviceUiPolicy

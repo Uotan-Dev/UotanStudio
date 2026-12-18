@@ -4,9 +4,9 @@ using UotanStudio.Services.Flash;
 namespace UotanStudio.ViewModels.Editors;
 
 /// <summary>
-/// One browse row of an RKDevTool download-list configuration: the stored name, the address read from the
+/// One browse row of a Rockchip download-list configuration: the stored name, the address read from the
 /// trailing block, the image path and whether that path still exists on disk.
-/// <para>RKDevTool 下载列表配置的一行浏览数据：存储的名称、尾块中读出的地址、镜像路径，以及该路径是否仍存在。</para>
+/// <para>Rockchip 下载列表配置的一行浏览数据：存储的名称、尾块中读出的地址、镜像路径，以及该路径是否仍存在。</para>
 /// </summary>
 public sealed partial class RockchipConfigRowViewModel : ObservableObject
 {

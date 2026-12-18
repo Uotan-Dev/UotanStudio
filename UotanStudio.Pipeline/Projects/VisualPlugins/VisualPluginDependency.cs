@@ -37,8 +37,8 @@ public sealed class VisualPluginDependency
     public string? MaximumVersionExclusive { get; set; }
 
     /// <summary>
-    /// Checks an installed version. Unbounded requirements also support legacy free-form versions.
-    /// <para>检查已安装版本。无任何边界的依赖也兼容旧式的自由格式版本。</para>
+    /// Checks an installed version. Unbounded requirements also accept free-form versions.
+    /// <para>检查已安装版本。无任何边界的依赖也接受自由格式版本。</para>
     /// </summary>
     /// <param name="version">
     /// Installed version text to test against the bounds.

@@ -77,7 +77,7 @@ public sealed class MtkPreloaderImage
     public MtkPreloaderStorage Storage { get; }
 
     /// <summary>Gets the declared code offset (<c>0x20D * 256</c>).<para>获取声明的代码偏移（<c>0x20D * 256</c>）。</para></summary>
-    /// <value>The byte offset the reference script rearranges code from.<para>参考脚本据以重排代码的字节偏移。</para></value>
+    /// <value>The byte offset used to rearrange code.<para>用于重排代码的字节偏移。</para></value>
     public long CodeOffset { get; }
 
     /// <summary>Gets the flag block, when present.<para>获取标志块；不存在时为 null。</para></summary>

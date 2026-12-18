@@ -25,10 +25,10 @@ public sealed record SaharaProgrammerImage(uint ImageId, string Path, long Lengt
 /// </summary>
 /// <remarks>
 /// The manifest names files but carries no bytes of its own; every entry is resolved against the manifest's own
-/// directory first and, like the vendor tool, may also be given as a usable absolute or working-directory path. A
+/// directory first and may also be given as a usable absolute or working-directory path. A
 /// manifest is untrusted input: the document size, element depth, element and attribute counts, image count, per-image
 /// size and combined size are all bounded before any file is opened for upload.
-/// <para>清单只声明文件名而不携带自身字节；每个条目先按清单所在目录解析，并且与厂商工具一样，也接受可直接使用的
+/// <para>清单只声明文件名而不携带自身字节；每个条目先按清单所在目录解析，也接受可直接使用的
 /// 绝对路径或工作目录路径。清单是不可信输入：文档大小、元素深度、元素与属性数量、镜像数量、单镜像大小与合计大小
 /// 都在任何文件被打开上传之前受限。</para>
 /// </remarks>
@@ -325,10 +325,10 @@ public static class SaharaProgrammerManifest
     }
 
     /// <remarks>
-    /// The vendor tool resolves a relative path against the manifest directory and, when that file is absent, also
-    /// tries the path as given; this reader keeps both steps so an unchanged vendor manifest folder still works.
-    /// <para>厂商工具先按清单所在目录解析相对路径，该文件不存在时再按原样尝试；本读取器保留两步，使未经改动的
-    /// 厂商清单目录仍可用。</para>
+    /// This reader resolves a relative path against the manifest directory and, when that file is absent, tries the
+    /// path as given; both steps are kept so an unchanged manifest folder still works.
+    /// <para>本读取器先按清单所在目录解析相对路径，该文件不存在时再按原样尝试；保留这两步，使未经改动的清单目录
+    /// 仍可用。</para>
     /// </remarks>
     private static string ResolveImagePath(string manifestDirectory, string declaredPath)
     {

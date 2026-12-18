@@ -1,10 +1,10 @@
 namespace UotanStudio.Pipeline.Delivery.Build;
 
 /// <summary>
-/// Resolves the native arm64 Edify updater that DAT card flashing needs. It is no longer embedded in the application:
-/// the <c>delivery</c> bundle is fetched from the asset repository into the delivery tool cache, verified against the
+/// Resolves the native arm64 Edify updater that DAT card flashing needs. The <c>delivery</c> bundle is fetched
+/// from the asset repository into the delivery tool cache, verified against the
 /// catalog length and SHA-256, and published atomically under a stable path.
-/// <para>解析 DAT 卡刷所需的原生 arm64 Edify 更新器。它不再随应用内置：<c>delivery</c> 资源包从资源仓库取到交付工具
+/// <para>解析 DAT 卡刷所需的原生 arm64 Edify 更新器。<c>delivery</c> 资源包从资源仓库取到交付工具
 /// 缓存，按目录记录的长度与 SHA-256 校验后原子发布到稳定路径。</para>
 /// </summary>
 internal static class UpdaterAssets

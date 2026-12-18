@@ -14,8 +14,8 @@ namespace UotanStudio.Firmware.Formats.MtkLk;
 public static class LkPatchService
 {
     /// <summary>
-    /// The default patch set, mirroring the categories documented by the reference tool.
-    /// <para>默认补丁集，对应参考工具记录的类别。</para>
+    /// The default patch set.
+    /// <para>默认补丁集。</para>
     /// </summary>
     public static IReadOnlyList<LkBinaryPatch> DefaultPatches { get; } =
     [

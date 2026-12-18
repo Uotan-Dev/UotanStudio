@@ -29,8 +29,8 @@ public sealed record SunxiMbrPartition(string ClassName, string Name, ulong Firs
 public sealed class SunxiMbrTableInfo
 {
     /// <summary>Creates the parsed table view. <para>创建解析后的表视图。</para></summary>
-    /// <param name="crc32">Declared table CRC word, reported uninterpreted because the reference flow does not
-    /// define its coverage. <para>声明的表 CRC 字；参考流程未定义其覆盖范围，原样报告。</para></param>
+    /// <param name="crc32">Declared table CRC word, reported uninterpreted because the format does not
+    /// define its coverage. <para>声明的表 CRC 字；格式未定义其覆盖范围，原样报告。</para></param>
     /// <param name="version">Table format version word. <para>表格式版本字。</para></param>
     /// <param name="copy">Declared table copy count. <para>声明的表副本数。</para></param>
     /// <param name="index">Declared table index. <para>声明的表序号。</para></param>

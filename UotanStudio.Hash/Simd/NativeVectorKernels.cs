@@ -16,7 +16,7 @@ namespace UotanStudio.Hash.Simd;
 /// no literal pools or absolute addresses, so
 /// the bytes are position independent. Activation runs once: hardware capabilities are read via
 /// <see cref="NativeCpuFeatures"/>, the kernels are emitted, and a deterministic self-test compares each native
-/// kernel against a local scalar reference implementation; any failure leaves the pointers unset and dispatch stays on
+/// kernel against the local scalar implementation; any failure leaves the pointers unset and dispatch stays on
 /// the scalar software kernels. The LoongArch kernels require naturally aligned pointers and whole-block lengths, which the
 /// managed callers guarantee; the RISC-V RVV kernels accept any length and element-aligned pointers, and the Zbc
 /// Rockchip CRC kernel requires an eight-byte-aligned buffer and a length multiple of eight, which its managed caller
@@ -25,7 +25,7 @@ namespace UotanStudio.Hash.Simd;
 /// 执行由 <c>Simd/Native</c> 源汇编出的真实向量指令补上缺口：下方字节数组是这些汇编文件的确切 <c>.text</c>，
 /// 经 <see cref="ExecutableCodePage"/> 发布并通过无混编函数指针调用。
 /// 每个例程都是无字面池、无绝对地址的叶子函数，字节与位置无关。激活只执行一次：经 <see cref="NativeCpuFeatures"/>
-/// 读取硬件能力、发射内核，再以确定性自测把每个原生内核与本地标量参考实现比对；任何失败都保持指针为空，分派继续走
+/// 读取硬件能力、发射内核，再以确定性自测把每个原生内核与本地标量实现比对；任何失败都保持指针为空，分派继续走
 /// 标量软件内核。LoongArch 内核要求自然对齐的指针与整块长度，由托管调用方保证；RISC-V RVV 内核接受任意长度与
 /// 元素对齐的指针，Zbc Rockchip CRC 内核要求八字节对齐的缓冲区与八的倍数长度，其托管调用方通过剥离头尾保证。</para>
 /// </remarks>
@@ -160,7 +160,7 @@ internal static unsafe class NativeVectorKernels
 
     /// <summary>The <c>.text</c> of the additional <c>Simd/Native/loongarch64.S</c> kernels, starting at
     /// <c>la256_sum_words32</c>; emitted as a second page so a failure cannot affect the original kernels.
-    /// <para><c>Simd/Native/loongarch64.S</c> 中新增内核的 <c>.text</c>，从 <c>la256_sum_words32</c> 开始；
+    /// <para><c>Simd/Native/loongarch64.S</c> 中附加内核的 <c>.text</c>，从 <c>la256_sum_words32</c> 开始；
     /// 作为第二个页发射，失败不会影响原有内核。</para></summary>
     private static readonly byte[] LoongArchExtraMachineCode =
     [
@@ -304,11 +304,11 @@ internal static unsafe class NativeVectorKernels
     internal static bool LoongArchWide => _loongArchWide;
 
     /// <summary>Gets whether the additional LoongArch kernels were emitted and self-tested.
-    /// <para>获取新增 LoongArch 内核是否已发射并通过自测。</para></summary>
+    /// <para>获取附加 LoongArch 内核是否已发射并通过自测。</para></summary>
     internal static bool LoongArchExtraReady => _loongArchExtraReady;
 
     /// <summary>Gets why the additional LoongArch kernels are inactive, or <see langword="null"/>.
-    /// <para>获取新增 LoongArch 内核未激活的原因；已激活时为 <see langword="null"/>。</para></summary>
+    /// <para>获取附加 LoongArch 内核未激活的原因；已激活时为 <see langword="null"/>。</para></summary>
     internal static string? LoongArchExtraFailure => _loongArchExtraFailure;
 
     /// <summary>Gets whether the RISC-V kernels are emitted and self-tested.
@@ -563,8 +563,8 @@ internal static unsafe class NativeVectorKernels
     }
 
     /// <summary>
-    /// Compares the Zbc Rockchip CRC kernel against the managed slice-by-8 reference on aligned and unaligned spans.
-    /// <para>在对齐与非对齐区间上把 Zbc Rockchip CRC 内核与托管 slice-by-8 参考比对。</para>
+    /// Compares the Zbc Rockchip CRC kernel against the managed slice-by-8 path on aligned and unaligned spans.
+    /// <para>在对齐与非对齐区间上把 Zbc Rockchip CRC 内核与托管 slice-by-8 路径比对。</para>
     /// </summary>
     /// <returns><see langword="null"/> when every span matched, otherwise a short failure code.
     /// <para>全部区间一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
@@ -591,14 +591,14 @@ internal static unsafe class NativeVectorKernels
     }
 
     /// <summary>
-    /// Compares the LoongArch kernels of the active width against a local scalar reference implementation on
+    /// Compares the LoongArch kernels of the active width against the local scalar implementation on
     /// deterministic patterns.
-    /// <para>在确定性数据上把激活宽度的 LoongArch 内核与本地标量参考实现比对。</para>
+    /// <para>在确定性数据上把激活宽度的 LoongArch 内核与本地标量实现比对。</para>
     /// </summary>
     /// <param name="wide">Whether the 256-bit LASX pointers were wired.
     /// <para>是否接好 256 位 LASX 指针。</para></param>
-    /// <returns><see langword="null"/> when every kernel matched the reference, otherwise a short failure code.
-    /// <para>每个内核都与参考实现一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
+    /// <returns><see langword="null"/> when every kernel matched the scalar baseline, otherwise a short failure code.
+    /// <para>每个内核都与标量基准一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
     private static string? RunLoongArchSelfTest(bool wide)
     {
         Span<byte> left = stackalloc byte[320 + 32];
@@ -715,13 +715,13 @@ internal static unsafe class NativeVectorKernels
     }
 
     /// <summary>
-    /// Compares the additional LoongArch kernels (word sums, byte combine, Adler-32 and field multiply) against a
-    /// local scalar reference implementation on deterministic patterns.
-    /// <para>在确定性数据上把新增的 LoongArch 内核（字和、字节加减、Adler-32 与域乘法）与本地标量参考实现比对。</para>
+    /// Compares the additional LoongArch kernels (word sums, byte combine, Adler-32 and field multiply) against the
+    /// local scalar implementation on deterministic patterns.
+    /// <para>在确定性数据上把 LoongArch 内核（字和、字节加减、Adler-32 与域乘法）与本地标量实现比对。</para>
     /// </summary>
     /// <param name="wide">Whether the LASX pointers were wired.<para>是否接好 LASX 指针。</para></param>
-    /// <returns><see langword="null"/> when every kernel matched the reference, otherwise a short failure code.
-    /// <para>每个内核都与参考实现一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
+    /// <returns><see langword="null"/> when every kernel matched the scalar baseline, otherwise a short failure code.
+    /// <para>每个内核都与标量基准一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
     private static string? RunLoongArchExtraSelfTest(bool wide)
     {
         var width = wide ? 32 : 16;
@@ -871,11 +871,11 @@ internal static unsafe class NativeVectorKernels
     }
 
     /// <summary>
-    /// Compares the RISC-V kernels against a local scalar reference implementation on deterministic patterns.
-    /// <para>在确定性数据上把 RISC-V 内核与本地标量参考实现比对。</para>
+    /// Compares the RISC-V kernels against the local scalar implementation on deterministic patterns.
+    /// <para>在确定性数据上把 RISC-V 内核与本地标量实现比对。</para>
     /// </summary>
-    /// <returns><see langword="null"/> when every kernel matched the reference, otherwise a short failure code.
-    /// <para>每个内核都与参考实现一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
+    /// <returns><see langword="null"/> when every kernel matched the scalar baseline, otherwise a short failure code.
+    /// <para>每个内核都与标量基准一致时为 <see langword="null"/>，否则为简短失败码。</para></returns>
     private static string? RunRiscVSelfTest()
     {
         Span<byte> left = stackalloc byte[1024];

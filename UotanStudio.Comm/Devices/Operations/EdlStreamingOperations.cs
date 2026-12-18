@@ -199,9 +199,9 @@ public static class EdlStreamingOperations
     }
 
     /// <summary>
-    /// Reads the device's own streaming partition table and parses it into entries through the reference record
-    /// format.
-    /// <para>读取设备自身的流式分区表并按参考记录格式解析为条目列表。</para>
+    /// Reads the device's own streaming partition table and parses it into entries using the streaming record
+    /// layout.
+    /// <para>读取设备自身的流式分区表，并按流式记录布局解析为条目列表。</para>
     /// </summary>
     /// <param name="streaming">The negotiated streaming protocol. <para>已协商的流式协议实例。</para></param>
     /// <param name="tableAddress">The DIAG address the table is read from. <para>读取分区表的 DIAG 地址。</para></param>
@@ -330,8 +330,8 @@ public static class EdlStreamingOperations
     /// <exception cref="ArgumentOutOfRangeException">The block leaves the device-reported extent, or a layout
     /// field is out of range. <para>块号超出设备上报范围，或布局字段越界。</para></exception>
     /// <exception cref="InvalidOperationException">The session is not in streaming mode, lacks a usable
-    /// geometry, or runs the peek-only stock Qualcomm loader. <para>会话不在流式模式、缺少可用几何信息，或运行
-    /// 仅支持 peek 的原版 Qualcomm loader。</para></exception>
+    /// geometry, or runs a loader that supports only peek. <para>会话不在流式模式、缺少可用几何信息，或运行
+    /// 仅支持 peek 的 loader。</para></exception>
     public static async Task<EdlStreamingBadBlockWriteResult> MarkBlockBadAsync(StreamingProtocol streaming,
         StreamingPartitionEntry partition, EdlStreamingNandLayout layout, uint block, bool confirm,
         CancellationToken ct)
@@ -365,8 +365,8 @@ public static class EdlStreamingOperations
     /// <exception cref="ArgumentOutOfRangeException">The block leaves the device-reported extent, or a layout
     /// field is out of range. <para>块号超出设备上报范围，或布局字段越界。</para></exception>
     /// <exception cref="InvalidOperationException">The session is not in streaming mode, lacks a usable
-    /// geometry, or runs the peek-only stock Qualcomm loader. <para>会话不在流式模式、缺少可用几何信息，或运行
-    /// 仅支持 peek 的原版 Qualcomm loader。</para></exception>
+    /// geometry, or runs a loader that supports only peek. <para>会话不在流式模式、缺少可用几何信息，或运行
+    /// 仅支持 peek 的 loader。</para></exception>
     public static async Task<EdlStreamingBadBlockWriteResult> UnmarkBlockBadAsync(StreamingProtocol streaming,
         StreamingPartitionEntry partition, EdlStreamingNandLayout layout, uint block, bool confirm,
         CancellationToken ct)
@@ -451,8 +451,8 @@ public static class EdlStreamingOperations
     /// <exception cref="ArgumentOutOfRangeException">The block leaves the device-reported extent, or a layout
     /// field is out of range. <para>块号超出设备上报范围，或布局字段越界。</para></exception>
     /// <exception cref="InvalidOperationException">The session is not in streaming mode, lacks a usable
-    /// geometry, or runs the peek-only stock Qualcomm loader. <para>会话不在流式模式、缺少可用几何信息，或运行
-    /// 仅支持 peek 的原版 Qualcomm loader。</para></exception>
+    /// geometry, or runs a loader that supports only peek. <para>会话不在流式模式、缺少可用几何信息，或运行
+    /// 仅支持 peek 的 loader。</para></exception>
     public static async Task<EdlStreamingNandEccResult> EvaluateNandCodewordAsync(StreamingProtocol streaming,
         StreamingPartitionEntry partition, EdlStreamingNandLayout layout, uint block, bool confirm,
         CancellationToken ct)
@@ -702,9 +702,9 @@ public static class EdlStreamingOperations
     }
 
     /// <summary>
-    /// Refuses the request through the link mode the target itself reported, because the peek-only stock
-    /// Qualcomm loader cannot run a NAND register sequence.
-    /// <para>仅支持 peek 的原版 Qualcomm loader 无法执行 NAND 寄存器序列，因此按目标自己上报的链接模式
+    /// Refuses the request through the link mode the target itself reported, because a loader that supports
+    /// only peek cannot run a NAND register sequence.
+    /// <para>仅支持 peek 的 loader 无法执行 NAND 寄存器序列，因此按目标自己上报的链接模式
     /// 拒绝。</para>
     /// </summary>
     /// <param name="streaming">The negotiated streaming protocol. <para>已协商的流式协议实例。</para></param>

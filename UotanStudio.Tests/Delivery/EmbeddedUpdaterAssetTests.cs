@@ -18,7 +18,7 @@ namespace UotanStudio.Tests.Delivery;
 /// a synthetic working copy created under the temporary directory.
 /// <para>守护原生更新器的下载契约：交付工具服务经 <see cref="AssetSyncService"/> 把 <c>delivery</c> 资源包从本地
 /// 资源仓库解析到工具缓存，发布出的文件与目录记录逐字节一致、SHA-256 吻合，并通过打包器使用的同一套 Edify 校验，
-/// 二次调用复用缓存而不再下载。全部用例不产生网络 I/O：仓库是在临时目录下创建的合成工作副本。</para>
+/// 二次调用复用缓存而不重新下载。全部用例不产生网络 I/O：仓库是在临时目录下创建的合成工作副本。</para>
 /// </summary>
 public sealed class EmbeddedUpdaterAssetTests : IDisposable
 {

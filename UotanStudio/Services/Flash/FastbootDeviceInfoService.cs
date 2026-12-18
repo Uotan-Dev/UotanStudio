@@ -6,9 +6,9 @@ namespace UotanStudio.Services.Flash;
 
 /// <summary>
 /// Which fastboot branch answered a device-info read: a generic gadget reports the partition table, while the SpacemiT
-/// BootROM FDL stage has no partition table at all and only answers the boot-chain variables the vendor script asks for.
+/// BootROM FDL stage has no partition table at all and only answers the boot-chain variables.
 /// <para>一次设备信息读取由哪条 fastboot 分支应答：通用 gadget 上报分区表，而进迭时空 BootROM FDL 阶段根本没有分区表，
-/// 只应答厂商脚本所问的引导链变量。</para>
+/// 只应答引导链变量。</para>
 /// </summary>
 public enum FastbootInfoBranch
 {
@@ -94,9 +94,9 @@ public sealed record FastbootDeviceInfo(
 public static class FastbootDeviceInfoService
 {
     /// <summary>
-    /// Variables the BootROM FDL stage is asked for, in display order. The first three are what the vendor script itself
-    /// reads; the rest are reported by some FDL builds and are read only when they answer.
-    /// <para>向 BootROM FDL 阶段询问的变量，按显示顺序排列。前三个是厂商脚本自己读取的内容；其余由部分 FDL 固件上报，
+    /// Variables the BootROM FDL stage is asked for, in display order. The first three are the core boot-chain
+    /// variables; the rest are reported by some FDL builds and are read only when they answer.
+    /// <para>向 BootROM FDL 阶段询问的变量，按显示顺序排列。前三个是核心引导链变量；其余由部分 FDL 固件上报，
     /// 仅在确实应答时才读取。</para>
     /// </summary>
     private static readonly (string Variable, string LabelKey)[] FdlVariables =
@@ -131,11 +131,11 @@ public static class FastbootDeviceInfoService
     /// </summary>
     /// <remarks>
     /// <c>getvar all</c> is the only way fastboot enumerates partitions, and not every gadget implements it — the
-    /// SpacemiT BootROM FDL answers "Variable not implemented" to it while still answering the individual variables the
-    /// vendor script asks for. Such an endpoint is read variable by variable instead of failing the whole read, and the
+    /// SpacemiT BootROM FDL answers "Variable not implemented" to it while still answering the individual boot-chain
+    /// variables. Such an endpoint is read variable by variable instead of failing the whole read, and the
     /// result says the partition list was unavailable so the page never reports an empty list as if the device had none.
     /// <para><c>getvar all</c> 是 fastboot 枚举分区的唯一方式，而并非每个 gadget 都实现它——进迭时空 BootROM FDL 对它的
-    /// 应答是 “Variable not implemented”，但仍会应答厂商脚本询问的各个变量。这类端点改为逐个变量读取而不是让整次读取失败，
+    /// 应答是 “Variable not implemented”，但仍会应答各个引导链变量。这类端点逐个变量读取而不是让整次读取失败，
     /// 结果里标注分区列表不可用，页面因此不会把空列表当作设备确实没有分区来汇报。</para>
     /// </remarks>
     /// <param name="device">The selected fastboot device. <para>所选 fastboot 设备。</para></param>

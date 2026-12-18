@@ -5,10 +5,10 @@ using Xunit;
 namespace UotanStudio.Tests.Devices;
 
 /// <summary>
-/// RKDevTool-aligned display identity of Rockchip bootrom/loader rows: the parent node and every
+/// Display identity of Rockchip bootrom/loader rows: the parent node and every
 /// interface child of one USB port must share one location suffix, while malformed ids without a
 /// device-instance tail expose none.
-/// <para>与 RKDevTool 对齐的瑞芯微 bootrom/loader 行显示身份：同一 USB 端口的父节点与每个接口
+/// <para>瑞芯微 bootrom/loader 行显示身份：同一 USB 端口的父节点与每个接口
 /// 子节点必须共享同一位置后缀，而缺少设备实例尾部的畸形 ID 不提供任何位置。</para>
 /// </summary>
 public sealed class RkdlSerialReaderTests

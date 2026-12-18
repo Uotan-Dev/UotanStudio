@@ -267,9 +267,9 @@ public static partial class FirehoseXmlBuilder
 
     /// <summary>
     /// Builds the &lt;setactivepartition&gt; XML command for setting the active A/B slot. The wire format
-    /// carries a decimal slot number (0 = slot a, 1 = slot b), matching the reference firehose loader.
+    /// carries a decimal slot number (0 = slot a, 1 = slot b).
     /// <para>构建用于设置活跃 A/B 槽位的 &lt;setactivepartition&gt; XML 命令。线上格式携带十进制槽位编号
-    /// （0 = 槽位 a，1 = 槽位 b），与参考 firehose 装载器一致。</para>
+    /// （0 = 槽位 a，1 = 槽位 b）。</para>
     /// </summary>
     /// <param name="slot">The zero-based slot number to set as active.<para>待设置为活跃的从零开始槽位编号。</para></param>
     /// <returns>The setactivepartition XML string. <para>setactivepartition XML 字符串。</para></returns>

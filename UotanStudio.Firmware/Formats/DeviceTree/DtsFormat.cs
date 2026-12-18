@@ -190,8 +190,8 @@ public static class DtsFormat
         return parser.ParseWithErrorCapture(useRecovery: false);
     }
 
-    /// <summary>Preprocesses includes, object-like and function-like macros, conditional compilation, <c>#error</c>/<c>#warning</c>, <c>#pragma once</c>, and dtc-style <c>/include/</c>, then parses the expanded text.
-    /// <para>先展开包含、对象宏与函数宏、条件编译、<c>#error</c>/<c>#warning</c>、<c>#pragma once</c> 以及 dtc 风格的 <c>/include/</c>，再解析展开后的文本。</para></summary>
+    /// <summary>Preprocesses includes, object-like and function-like macros, conditional compilation, <c>#error</c>/<c>#warning</c>, <c>#pragma once</c>, and the <c>/include/</c> directive, then parses the expanded text.
+    /// <para>先展开包含、对象宏与函数宏、条件编译、<c>#error</c>/<c>#warning</c>、<c>#pragma once</c> 以及 <c>/include/</c> 指令，再解析展开后的文本。</para></summary>
     /// <param name="text">DTS source that may contain directives.<para>可能包含指令的 DTS 源文本。</para></param>
     /// <param name="includePaths">Directories searched in order for quoted includes after the including file's directory; angle-bracket includes search them first. <see langword="null"/> means none.
     /// <para>引号包含在包含文件目录之后按顺序搜索的目录；尖括号包含先搜索它们。为 <see langword="null"/> 表示无。</para></param>

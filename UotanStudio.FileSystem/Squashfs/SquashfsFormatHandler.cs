@@ -4,10 +4,9 @@ namespace UotanStudio.FileSystem.Squashfs;
 
 /// <summary>
 /// Read-only format handler for SquashFS version 4 images: detection by the <c>hsqs</c>/<c>sqsh</c> magic,
-/// metadata reading and tree extraction. Packing is intentionally absent; SquashFS writing stays with the
-/// external tooling pipeline.
-/// <para>SquashFS 版本 4 镜像的只读格式处理器：按 <c>hsqs</c>/<c>sqsh</c> 魔数识别、读取元数据并解包目录树。
-/// 本处理器刻意不提供打包能力；SquashFS 写入仍由外部工具流水线负责。</para>
+/// metadata reading and tree extraction. Packing is not provided by this handler.
+/// <para>SquashFS 版本 4 镜像的只读格式处理器：按 <c>hsqs</c>/<c>sqsh</c> 魔数识别、读取元数据并解包目录树；
+/// 本处理器不提供打包能力。</para>
 /// </summary>
 internal sealed class SquashfsFormatHandler : IReadonlyFormatHandler
 {

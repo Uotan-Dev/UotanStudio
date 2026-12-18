@@ -3,8 +3,8 @@ using UotanStudio.Firmware.Formats.Mtk;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>Identifies the stock DA protocol selected by the caller's loader profile.
-/// <para>标识调用方加载器配置选定的标准 DA 协议。</para></summary>
+/// <summary>Identifies the DA protocol selected by the caller's loader profile.
+/// <para>标识调用方加载器配置选定的 DA 协议。</para></summary>
 public enum MtkDaProtocol
 {
     /// <summary>The packet-based XFlash protocol.
@@ -37,8 +37,8 @@ public enum MtkDaIdentityMatch
 }
 
 /// <summary>
-/// Caller-selected resources and policy for one explicitly selected stock DA startup attempt.
-/// <para>调用方为一次显式选择的标准 DA 启动尝试所选定的资源和策略。</para>
+/// Caller-selected resources and policy for one explicitly selected DA startup attempt.
+/// <para>调用方为一次显式选择的 DA 启动尝试所选定的资源和策略。</para>
 /// </summary>
 public record MtkBootstrapOptions
 {

@@ -17,10 +17,10 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
 {
     /// <summary>
     /// Confirms an LP super image from a pre-read header by checking the little-endian geometry magic
-    /// <c>0x616c4467</c> at the reserved-bytes offset 4096, mirroring the handler's own detection offset
+    /// <c>0x616c4467</c> at the reserved-bytes offset 4096, using the handler's own detection offset
     /// without any file access; a header shorter than 4096 plus four bytes never matches.
     /// <para>通过在保留字节偏移 4096 处检查小端几何魔数 <c>0x616c4467</c>，从预先读取的头部确认 LP super 镜像，
-    /// 复刻本处理器自身检测所用的偏移且不访问文件；短于 4096 加四字节的头部永不匹配。</para>
+    /// 沿用本处理器自身检测所用的偏移且不访问文件；短于 4096 加四字节的头部永不匹配。</para>
     /// </summary>
     /// <param name="header">Leading bytes the caller already read. <para>调用方预先读入的起始字节。</para></param>
     /// <param name="path">Read-from path; unused here, never opened. <para>读取来源路径；此处不使用，绝不打开。</para></param>

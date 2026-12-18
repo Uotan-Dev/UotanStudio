@@ -9,7 +9,7 @@ namespace UotanStudio.Tests.Assets;
 /// Exercises the store against an in-memory payload source: every read opens the bundle's single pack frame and checks
 /// the entry against the manifest, materialization reuses one cache directory and stops re-opening the frame,
 /// extraction writes verified bytes, and each documented failure surfaces as its own exception type.
-/// <para>用内存负载源驱动存储层：每次读取都打开资源包唯一的帧并对照清单校验条目，物化复用一个缓存目录且不再重开帧，
+/// <para>用内存负载源驱动存储层：每次读取都打开资源包唯一的帧并对照清单校验条目，物化复用一个缓存目录且不重开帧，
 /// 抽取写出已校验字节，各类已记录的失败路径各自抛出对应异常类型。</para>
 /// </summary>
 public sealed class AssetStoreExtractionTests : IDisposable

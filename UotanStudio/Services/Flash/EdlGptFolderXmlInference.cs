@@ -131,13 +131,13 @@ internal static class EdlGptFolderXmlInference
     /// <summary>
     /// Parses one region's primary GPT file and writes that LUN's manifests, binding the partition rows and the two
     /// GPT rows to the files that exist in the folder. The GPT header carries no sector-size field, so the sector
-    /// size is derived from the header's own file offset divided by its declared current-LBA value — the way the
-    /// Qualcomm toolchain infers it — and every LBA then comes from the header and the entry array directly. The two
+    /// size is derived from the header's own file offset divided by its declared current-LBA value, and every
+    /// LBA then comes from the header and the entry array directly. The two
     /// GPT blob spans come from the files' own lengths, so the program and patch rows name the same extents the
     /// folder actually carries.
     /// <para>解析一个区域的主 GPT 文件并写出该 LUN 的清单，把分区条目与两条 GPT 条目绑定到目录内存在的文件。
-    /// GPT 头本身不含扇区大小字段，因此按头部自身文件偏移除以其声明的当前 LBA 值推导扇区大小——与高通工具链的
-    /// 推断方式一致；其后每个 LBA 都直接取自头部与条目数组。两份 GPT 镜像的跨度取自文件自身长度，使 program 与
+    /// GPT 头本身不含扇区大小字段，因此按头部自身文件偏移除以其声明的当前 LBA 值推导扇区大小；
+    /// 其后每个 LBA 都直接取自头部与条目数组。两份 GPT 镜像的跨度取自文件自身长度，使 program 与
     /// patch 条目描述的正是目录实际携带的范围。</para>
     /// </summary>
     /// <param name="folder">The package folder. <para>包目录。</para></param>

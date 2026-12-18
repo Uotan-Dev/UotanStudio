@@ -17,6 +17,6 @@ public static class SparseFormat
     /// <summary>Size in bytes of the base chunk header before any extended chunk-header padding. <para>扩展数据块头部填充之前，数据块基础头部的字节大小。</para></summary>
     public const ushort ChunkHeaderSize = 12;
 
-    /// <summary>Reference ceiling of 64 MiB for a single chunk's payload size declared by the format constants. <para>格式常量声明的单个数据块载荷大小参考上限，为 64 MiB。</para></summary>
+    /// <summary>Upper bound of 64 MiB for a single chunk's payload size declared by the format constants. <para>格式常量声明的单个数据块载荷大小上限，为 64 MiB。</para></summary>
     public const uint MaxChunkDataSize = 64 * 1024 * 1024;
 }

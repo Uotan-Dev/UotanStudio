@@ -548,9 +548,9 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
 
     /// <summary>
     /// Expects an OKAY or FAIL response from the sync service, read from the wire in both the server and the direct
-    /// transport paths exactly like the reference adb client: the device answers SEND with one sync-level OKAY frame
+    /// transport paths: the device answers SEND with one sync-level OKAY frame
     /// that must be consumed here or it is mistaken for the next operation's first frame.
-    /// <para>按参考 adb 客户端的语义，在 server 与直连两条路径上都从线上读取 sync 服务的 OKAY 或 FAIL 应答：设备
+    /// <para>在 server 与直连两条路径上都从线上读取 sync 服务的 OKAY 或 FAIL 应答：设备
     /// 对 SEND 恰好回一帧 sync 层 OKAY，必须在此消费，否则会被下一次操作误读为首帧。</para>
     /// </summary>
     /// <param name="stream">The sync stream.<para>Sync 流。</para></param>

@@ -68,18 +68,18 @@ public class FirehoseConfiguration
     /// <para>获取或设置锁定本会话所声明介质、并限制任何切换的策略。</para>
     /// </summary>
     /// <remarks>
-    /// While this is <see langword="null"/> the legacy behaviour is unchanged: <see cref="StorageType"/> keeps its
+    /// While this is <see langword="null"/> the automatic behaviour applies: <see cref="StorageType"/> keeps its
     /// own default and a refused configure may still walk the built-in eMMC/UFS pair. When it is set, every
     /// configure request declares <see cref="FirehoseStoragePolicy.StorageType"/>, and the only replacement a
     /// rejection may produce is <see cref="FirehoseStoragePolicy.FallbackStorageType"/>; a pinned policy therefore
     /// fails loudly instead of silently programming the other media.
-    /// <para>该值为 <see langword="null"/> 时旧行为完全不变：<see cref="StorageType"/> 保留自身默认值，被拒绝的
+    /// <para>该值为 <see langword="null"/> 时启用自动行为：<see cref="StorageType"/> 保留自身默认值，被拒绝的
     /// configure 仍可走内置的 eMMC/UFS 成对回退。设置后每次 configure 请求都声明
     /// <see cref="FirehoseStoragePolicy.StorageType"/>，拒绝至多替换为
     /// <see cref="FirehoseStoragePolicy.FallbackStorageType"/>；因此锁定策略会如实失败，而不是悄悄刷写到另一种介质。</para>
     /// </remarks>
-    /// <value>The declared media and its single permitted fallback, or <see langword="null"/> to keep the legacy
-    /// automatic behaviour. <para>声明的介质与其唯一允许的回退，或 <see langword="null"/> 保留旧的自动行为。</para></value>
+    /// <value>The declared media and its single permitted fallback, or <see langword="null"/> to keep the automatic
+    /// behaviour. <para>声明的介质与其唯一允许的回退，或 <see langword="null"/> 保留自动行为。</para></value>
     public FirehoseStoragePolicy? StoragePolicy { get; set; }
 
     /// <summary>
@@ -703,8 +703,8 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
     /// </summary>
     /// <param name="storageType">The medium a rejection or acknowledgement named.
     /// <para>拒绝或应答所指的介质。</para></param>
-    /// <param name="policy">The policy in force, or <see langword="null"/> for the legacy automatic behaviour.
-    /// <para>生效中的策略；为 <see langword="null"/> 时表示旧自动行为。</para></param>
+    /// <param name="policy">The policy in force, or <see langword="null"/> for the automatic behaviour.
+    /// <para>生效中的策略；为 <see langword="null"/> 时表示自动行为。</para></param>
     /// <returns><see langword="true"/> for any concrete medium when no policy is set; otherwise only the declared
     /// medium and its single fallback are permitted.
     /// <para>未设置策略时任何具体介质都为 <see langword="true"/>；否则只允许声明介质与其唯一回退。</para></returns>

@@ -22,8 +22,8 @@ internal sealed class AmlogicSession
     /// <para>本客户端单次请求的最大裸内存读取量，使调用方无法请求无界数据块。</para></summary>
     private const int MaximumReadBytes = 4096;
 
-    /// <summary>Largest FIP the AMLC handshake accepts; the reference FIP is below 1 MiB.
-    /// <para>AMLC 握手接受的最大 FIP；参考 FIP 小于 1 MiB。</para></summary>
+    /// <summary>Largest FIP the AMLC handshake accepts; a typical FIP is below 1 MiB.
+    /// <para>AMLC 握手接受的最大 FIP；典型 FIP 小于 1 MiB。</para></summary>
     private const long MaximumFipBytes = 16 * 1024 * 1024;
 
     /// <summary>Handshake commands one AMLC session may answer before it is reported as looping.

@@ -634,9 +634,9 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
         static (document, fullPath) => document.LoadAsync(fullPath), activate);
 
     /// <summary>
-    /// Opens the given RKDevTool download-list configuration in the read-only configuration browser:
+    /// Opens the given Rockchip download-list configuration in the read-only configuration browser:
     /// focuses it if already open; otherwise creates and loads a <see cref="RockchipConfigEditorViewModel"/>.
-    /// <para>在只读配置浏览视图中打开指定的 RKDevTool 下载列表配置：若已打开则聚焦并返回；
+    /// <para>在只读配置浏览视图中打开指定的 Rockchip 下载列表配置：若已打开则聚焦并返回；
     /// 否则创建并加载 <see cref="RockchipConfigEditorViewModel"/>。</para>
     /// </summary>
     /// <param name="path">Path of the configuration file.<para>配置文件路径。</para></param>

@@ -350,7 +350,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     /// <summary>
     /// Starts the shared device monitor and runs the first scan away from the UI thread, so building the main
     /// window never pays for the USB bus inventory or the adb/HDC availability probes.
-    /// <para>在 UI 线程之外启动共享设备监视器并执行首次扫描，使构建主窗口不再承担 USB 总线清单或 adb/HDC
+    /// <para>在 UI 线程之外启动共享设备监视器并执行首次扫描，使构建主窗口不承担 USB 总线清单或 adb/HDC
     /// 可用性探测的开销。</para>
     /// </summary>
     /// <returns>A task that completes after the monitor started and the first refresh finished.<para>监视器启动且首次刷新结束后完成的任务。</para></returns>

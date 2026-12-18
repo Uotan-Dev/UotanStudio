@@ -130,7 +130,7 @@ public sealed class ProjectContext
     /// <value>A read-only list, empty while no solution is open or the solution registers none. Paths come
     /// from the solution file and are never inferred from the sub-project layout; a <c>.uotannode</c> file
     /// on disk that the solution does not register stays unowned.
-    /// <para>只读列表；未打开解决方案或解决方案未登记节点项目时为空。路径全部来自解决方案文件，不再由子项目
+    /// <para>只读列表；未打开解决方案或解决方案未登记节点项目时为空。路径全部来自解决方案文件，不由子项目
     /// 布局推断；磁盘上未被登记的 <c>.uotannode</c> 文件不属于本上下文。</para></value>
     public IReadOnlyList<NodeProjectContext> NodeProjects { get; private set; } = [];
 

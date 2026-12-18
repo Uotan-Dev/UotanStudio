@@ -23,7 +23,7 @@
 
 - 🍀 跨平台：Windows、Linux、macOS
 - 📦 固件解析与重建：文件系统、分区、OTA、启动镜像、厂商包
-- 🪟 Windows 映像：ISO/UDF 浏览、WIM/ESD 索引、纯托管 XPRESS/LZX/LZMS 解码、NTFS 适配与 CBS/驱动/离线启动契约
+- 🪟 Windows 映像：ISO/UDF 浏览、WIM/ESD 索引、纯托管 XPRESS/LZX/LZMS 编解码、NTFS 适配与 CBS/驱动/离线启动契约
 - 🔌 设备通信：ADB、HDC、Fastboot、高通 EDL、MTK、Rockchip RKDL、全志 Sunxi (FEL/FES)，USB/TCP/UDP/串口全覆盖
 - 🛠 可视化编程：节点画布、工作流模板、脚本节点与插件包
 - 🤖 内嵌 MCP 服务器：桌面伴随模式与无头模式，供 AI 客户端调用固件与设备能力
@@ -102,11 +102,11 @@ flowchart TD
 | Android 元数据 | `resources.arsc`、二进制 XML、DEX 反编译与 Smali、OAT/VDEX、APK 解析与重打包、v1/v2/v3 签名与 JKS 密钥库、QCN 调制解调器配置 |
 | 设备树与可执行 | DTB/DTS 编辑、ELF 信息、Qualcomm 镜像与 PBT |
 | 厂商包 | OPPO/OnePlus（`.ops`）、Meizu MPK、Lenovo QSB、酷派 CPB、华为 UpdateApp、Rockchip PAC/IMG 与 RKBOOT/RKLOADER loader、Amlogic DZ/KDZ、Allwinner IMAGEWTY、MediaTek、Sony SIN、NTPi、NB0、HTC RUU（`.ruu`，ROM ZIP 读取/解密解包） |
-| Windows 映像 | ISO9660/Joliet/UDF、El Torito 浏览、WIM 索引、ESD 头探测、XPRESS/XPRESS-Huffman/LZX 解码、纯托管 LZMS raw-block 解码、CBS/驱动/离线启动契约 |
+| Windows 映像 | ISO9660/Joliet/UDF、El Torito 浏览、WIM 索引、ESD 头探测、XPRESS/XPRESS-Huffman/LZX 解码、纯托管 LZMS raw-block 与缓冲区编解码、CBS/驱动/离线启动契约 |
 
 ## 🪟 Windows 映像与纯托管边界
 
-`UotanStudio.WindowsImage` 通过纯托管适配器读取 ISO/UDF 和 WIM/ESD。真实 Win11 25H2 ISO 已验证 UDF 文件树、`sources/install.wim`（7,578,937,450 字节）和 6 个 WIM 索引。LZMS 解码基于 Apache-2.0/MIT 的 `napbat/lzms` 参考实现，并已通过固定 `cabinet.dll` 样本；没有引入 LGPL wimlib 或原生二进制。LZMS 编码、WIM 重打包、驱动实际注入和 CBS 修改仍在后续阶段；固件信息面板已接入 ISO/UDF/WIM/ESD 索引展示，分区编辑器已接入 GPT GUID 预设、GPT 三个位和 MBR Active。
+`UotanStudio.WindowsImage` 通过纯托管适配器读取 ISO/UDF 和 WIM/ESD。真实 Win11 25H2 ISO 已验证 UDF 文件树、`sources/install.wim`（7,578,937,450 字节）和 6 个 WIM 索引。LZMS 编解码为纯托管实现，解码已通过固定参考样本；不包含 LGPL 或原生编解码二进制。库同时提供 LZMS 编码、WIM 重打包、CBS 离线事务、离线 BCD/SafeBoot 编辑与驱动注入。固件信息面板提供 ISO/UDF/WIM/ESD 索引展示，分区编辑器提供 GPT GUID 预设、GPT 三个位和 MBR Active。
 
 `UotanStudio.FileSystem` 负责现有 Android 文件系统实现和 MIT DiscUtils.Ntfs 适配；文件系统代码不依赖 Firmware，NTFS 操作基于可寻址流，可用于镜像文件和卸载后的裸设备。
 

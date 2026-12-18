@@ -9,13 +9,13 @@ namespace UotanStudio.Services.Ui;
 /// <summary>
 /// Wraps a classic desktop application lifetime behind <see cref="IHostLifetime"/> so callers stop
 /// depending on the Avalonia desktop interface directly.
-/// <para>把经典桌面应用生命周期包装为 <see cref="IHostLifetime"/>，使调用方不再直接依赖 Avalonia 的
+/// <para>把经典桌面应用生命周期包装为 <see cref="IHostLifetime"/>，使调用方不直接依赖 Avalonia 的
 /// 桌面生命周期接口。</para>
 /// </summary>
 /// <remarks>
-/// Every member forwards to the wrapped lifetime without changing its semantics, so the desktop
-/// behaviour stays exactly as before. Resolution is an explicit pattern match, never reflection.
-/// <para>每个成员都原样转发到被包装的生命周期，语义不变，因此桌面行为与之前完全一致。解析采用显式
+/// Every member forwards to the wrapped lifetime without changing its semantics. Resolution is an
+/// explicit pattern match, never reflection.
+/// <para>每个成员都原样转发到被包装的生命周期，语义不变。解析采用显式
 /// 模式匹配，绝不使用反射。</para>
 /// </remarks>
 public sealed class DesktopHostLifetime : IHostLifetime
@@ -49,9 +49,9 @@ public sealed class DesktopHostLifetime : IHostLifetime
 
     /// <inheritdoc />
     /// <remarks>
-    /// Assigning forwards to the wrapped lifetime, so the startup splash can still install itself as the
-    /// main window exactly as before.
-    /// <para>赋值会转发到被包装的生命周期，因此启动窗仍可像以前一样把自己装为主窗口。</para>
+    /// Assigning forwards to the wrapped lifetime, so the startup splash can install itself as the
+    /// main window.
+    /// <para>赋值会转发到被包装的生命周期，因此启动窗可把自己装为主窗口。</para>
     /// </remarks>
     public Window? MainWindow
     {

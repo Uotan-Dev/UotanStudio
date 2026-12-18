@@ -7,9 +7,9 @@ namespace UotanStudio.Tests.Media;
 public sealed class Nv12SimdGateCollection;
 
 /// <summary>
-/// Compares NV12 to BGRA conversion byte for byte against an independent scalar reference implementation and exercises
+/// Compares NV12 to BGRA conversion byte for byte against an independent scalar conversion and exercises
 /// every dispatch gate the converter exposes.
-/// <para>用独立的标量参考逐字节比较 NV12 转 BGRA 的结果，并覆盖转换器暴露的每一道分派门控。</para>
+/// <para>用独立的标量转换逐字节比较 NV12 转 BGRA 的结果，并覆盖转换器暴露的每一道分派门控。</para>
 /// </summary>
 /// <remarks>
 /// The gate is process-wide, so the class runs in a non-parallel collection and restores every switch in a finally block.

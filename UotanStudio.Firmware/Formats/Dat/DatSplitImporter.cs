@@ -11,8 +11,8 @@ using UotanStudio.Firmware.Formats.Diff;
 namespace UotanStudio.Firmware.Formats.Dat;
 
 /// <summary>
-/// Identifies the artifact produced by a numbered DAT or TWRP backup set.
-/// <para>标识编号 DAT 或 TWRP 备份卷集合生成的工件类型。</para>
+/// Identifies the artifact produced by a numbered DAT or backup set.
+/// <para>标识编号 DAT 或备份卷集合生成的工件类型。</para>
 /// </summary>
 public enum DatSplitKind
 {
@@ -24,9 +24,9 @@ public enum DatSplitKind
     PatchDat,
     /// <summary>A Brotli-compressed block-OTA patch-data stream. <para>Brotli 压缩的块 OTA 补丁数据流。</para></summary>
     PatchDatBrotli,
-    /// <summary>Independent TWRP TAR volumes. <para>各自完整的 TWRP TAR 卷。</para></summary>
+    /// <summary>Independent backup TAR volumes. <para>各自完整的备份 TAR 卷。</para></summary>
     TwrpTar,
-    /// <summary>Numbered TWRP image pieces, stored raw or per-volume gzip/LZ4-legacy/zstd streams. <para>带编号的 TWRP 镜像片段，原始存储或每卷独立的 gzip/LZ4 传统/zstd 流。</para></summary>
+    /// <summary>Numbered image pieces, stored raw or per-volume gzip/LZ4-legacy/zstd streams. <para>带编号的镜像片段，原始存储或每卷独立的 gzip/LZ4 传统/zstd 流。</para></summary>
     TwrpImage
 }
 
@@ -45,8 +45,8 @@ public sealed record DatSplitSet(
     string? CompanionTransferList);
 
 /// <summary>
-/// Groups numbered DAT streams and TWRP backup volumes and imports them with bounded streaming.
-/// <para>按编号归组 DAT 流和 TWRP 备份卷，并以有界流导入。</para>
+/// Groups numbered DAT streams and backup volumes and imports them with bounded streaming.
+/// <para>按编号归组 DAT 流和备份卷，并以有界流导入。</para>
 /// </summary>
 public static class DatSplitImporter
 {
@@ -195,8 +195,8 @@ public static class DatSplitImporter
         => ImportAsync(selectedPath, outputPath, progress, MaximumBytes, cancellationToken);
 
     /// <summary>
-    /// Imports a numbered set with an explicit decoded-size cap for compressed TWRP image volumes.
-    /// <para>以显式解码大小上限导入编号集合，用于压缩的 TWRP 镜像卷。</para>
+    /// Imports a numbered set with an explicit decoded-size cap for compressed image volumes.
+    /// <para>以显式解码大小上限导入编号集合，用于压缩的镜像卷。</para>
     /// </summary>
     /// <param name="selectedPath">Any member used to resolve siblings. <para>用于定位同组卷的任一成员。</para></param>
     /// <param name="outputPath">Destination file; must differ from every input. <para>目标文件，不得与任何输入相同。</para></param>
@@ -209,8 +209,8 @@ public static class DatSplitImporter
     /// <para><paramref name="maximumDecodedBytes"/> 小于 <c>1</c> 或超过导入上限。</para>
     /// </exception>
     /// <exception cref="InvalidDataException">
-    /// A compressed TWRP volume carries a truncated codec header or the decoded stream exceeds the cap.
-    /// <para>压缩 TWRP 卷携带被截断的编解码器头部，或解码流超过上限。</para>
+    /// A compressed volume carries a truncated codec header or the decoded stream exceeds the cap.
+    /// <para>压缩卷携带被截断的编解码器头部，或解码流超过上限。</para>
     /// </exception>
     internal static async Task<DatSplitSet> ImportAsync(
         string selectedPath,

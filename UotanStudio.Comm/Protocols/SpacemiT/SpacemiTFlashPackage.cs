@@ -4,9 +4,9 @@ using System.Text.RegularExpressions;
 namespace UotanStudio.Comm.Protocols.SpacemiT;
 
 /// <summary>
-/// An unpacked SpacemiT flash package (titan flasher layout): the <c>fastboot.yaml</c>
+/// An unpacked SpacemiT flash package: the <c>fastboot.yaml</c>
 /// script plus the partition table JSON files and images it references.
-/// <para>解包后的 SpacemiT 烧录包（titan flasher 布局）：<c>fastboot.yaml</c> 脚本，
+/// <para>解包后的 SpacemiT 烧录包：<c>fastboot.yaml</c> 脚本，
 /// 以及它引用的分区表 JSON 与镜像文件。</para>
 /// </summary>
 public sealed class SpacemiTFlashPackage : IOfflineFlashPlan
@@ -168,10 +168,9 @@ public sealed class SpacemiTFlashPackage : IOfflineFlashPlan
 
     /// <summary>
     /// Resolves a <c>partition_{size}.json</c> template answer ("2M", "universal") to the
-    /// matching partition table file, falling back through halved "NM" sizes exactly like
-    /// the vendor reference flow.
+    /// matching partition table file, falling back through halved "NM" sizes.
     /// <para>把 <c>partition_{size}.json</c> 模板应答（"2M"、"universal"）解析为匹配的分区表
-    /// 文件；"NM" 尺寸按厂商参考流程的方式逐级减半回退。</para>
+    /// 文件；"NM" 尺寸逐级减半回退。</para>
     /// </summary>
     /// <param name="sizeValue">Raw getvar answer (<see cref="SpacemiTConstants.VarMtdSize"/> or <see cref="SpacemiTConstants.VarBlockSize"/>); "NULL" or empty means the storage kind is absent. <para>getvar 原始应答（<see cref="SpacemiTConstants.VarMtdSize"/> 或 <see cref="SpacemiTConstants.VarBlockSize"/>）；"NULL" 或空表示该存储类型不存在。</para></param>
     /// <returns>The resolved table file path, or <see langword="null"/> when the storage kind is absent or no table matches. <para>解析出的分区表路径；存储类型不存在或无匹配表时为 <see langword="null"/>。</para></returns>

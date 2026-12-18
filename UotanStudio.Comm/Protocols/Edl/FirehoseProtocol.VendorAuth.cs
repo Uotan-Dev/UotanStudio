@@ -9,7 +9,7 @@ namespace UotanStudio.Comm.Protocols.Edl;
 /// Every outcome except <see cref="Accepted"/> leaves the session usable, because the target answered the
 /// exchange instead of dropping the link; a transport failure is reported as an exception instead.
 /// <para>除 <see cref="Accepted"/> 外的每种结果都保持会话可用，因为目标应答了本次交换而非断开链路；
-/// 传输失败改为以异常上报。</para>
+/// 传输失败以异常上报。</para>
 /// </remarks>
 public enum VendorSignatureOutcome
 {

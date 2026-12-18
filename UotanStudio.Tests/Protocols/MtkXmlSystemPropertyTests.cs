@@ -5,7 +5,7 @@ using Xunit;
 namespace UotanStudio.Tests.Protocols;
 
 /// <summary>
-/// Pins the XML agent's system-property reply shape against the vendor tool's published sample: a root
+/// Pins the XML agent's system-property reply shape: a root
 /// element that carries the document version as an attribute, and one item element per property.
 /// </summary>
 public sealed class MtkXmlSystemPropertyTests

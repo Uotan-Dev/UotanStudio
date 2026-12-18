@@ -7,11 +7,11 @@ using UotanStudio.Services.Flash;
 namespace UotanStudio.ViewModels.Editors;
 
 /// <summary>
-/// Read-only browsing view for an RKDevTool download-list configuration (<c>.cfg</c>): the header summary,
+/// Read-only browsing view for a Rockchip download-list configuration (<c>.cfg</c>): the header summary,
 /// each stored row with its address and image path, and the trailing block kept verbatim so nothing the
-/// vendor tool stored is hidden.
-/// <para>RKDevTool 下载列表配置（<c>.cfg</c>）的只读浏览视图：头部摘要、每行的地址与镜像路径，以及按原样
-/// 展示的尾块，厂商工具存储的内容不被隐藏。</para>
+/// file stored is hidden.
+/// <para>Rockchip 下载列表配置（<c>.cfg</c>）的只读浏览视图：头部摘要、每行的地址与镜像路径，以及按原样
+/// 展示的尾块，文件中存储的内容不被隐藏。</para>
 /// </summary>
 public partial class RockchipConfigEditorViewModel : Document
 {

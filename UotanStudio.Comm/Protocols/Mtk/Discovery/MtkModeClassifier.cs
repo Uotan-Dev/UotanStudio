@@ -27,10 +27,10 @@ public sealed record MtkModeClassification(MtkUsbMode Mode, string Reason);
 /// <remarks>
 /// Which product ids belong to this protocol, and which stage each one publishes, comes from
 /// <see cref="BootPortTable"/>: this classifier neither restates a product-id list nor names a vendor id of its own.
-/// The two explanation strings that used to repeat the port list now name only the observed product id, so a table
-/// edit cannot leave a stale list behind in a message.
+/// Explanation strings name only the observed product id, so a table edit cannot leave a stale list behind in a
+/// message.
 /// <para>哪些产品 ID 属于本协议、每个产品 ID 公布哪个阶段，全部来自 <see cref="BootPortTable"/>：本分类器既不重述产品 ID
-/// 清单，也不在自身出现厂商 ID。两处曾重复端口清单的解释文案现在只写出观测到的产品 ID，因此改表不会在文案里留下过期清单。</para>
+/// 清单，也不在自身出现厂商 ID。解释文案只写出观测到的产品 ID，因此改表不会在文案里留下过期清单。</para>
 /// </remarks>
 public static class MtkModeClassifier
 {
@@ -51,11 +51,10 @@ public static class MtkModeClassifier
     /// The product id <c>0x0003</c> is the only MediaTek port the table labels as a boot ROM port, so it alone
     /// resolves to <see cref="MtkUsbMode.BootRom"/> without endpoint evidence. The remaining product ids are all
     /// labelled as preloader ports and share one product-id space with the running download agent, so they are
-    /// disambiguated by bulk endpoint shape rather than by the product id alone; no <see cref="MtkUsbMode"/> member
-    /// was added for them.
+    /// disambiguated by bulk endpoint shape rather than by the product id alone.
     /// <para>产品 ID <c>0x0003</c> 是表中唯一标注为 boot ROM 端口的联发科端口，因此只有它无需端点证据即可判定为
     /// <see cref="MtkUsbMode.BootRom"/>。其余产品 ID 都标注为 preloader 端口，并与运行中的下载代理共用同一产品 ID 空间，
-    /// 因此按 bulk 端点形状而非仅按产品 ID 消歧；没有为它们新增 <see cref="MtkUsbMode"/> 成员。</para>
+    /// 因此按 bulk 端点形状而非仅按产品 ID 消歧。</para>
     /// </remarks>
     public static MtkModeClassification Classify(UsbDeviceInfo device)
     {

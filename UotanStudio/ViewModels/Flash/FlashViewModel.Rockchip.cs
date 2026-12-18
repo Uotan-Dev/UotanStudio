@@ -11,9 +11,9 @@ using UotanStudio.UiAbstractions;
 namespace UotanStudio.ViewModels.Flash;
 
 /// <summary>
-/// Rockchip page actions mirroring the vendor tool: address-based transfers, storage switching, media erase
+/// Rockchip page actions: address-based transfers, storage switching, media erase
 /// and the download-list configuration file.
-/// <para>对应厂商工具的瑞芯微页面动作：按地址传输、存储切换、整介质擦除与下载列表配置文件。</para>
+/// <para>瑞芯微页面动作：按地址传输、存储切换、整介质擦除与下载列表配置文件。</para>
 /// </summary>
 public sealed partial class FlashViewModel
 {
@@ -542,10 +542,10 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Runs the device ready test the way the vendor tool's <c>td</c> does: TEST_UNIT_READY is polled until the device
+    /// Runs the device ready test: TEST_UNIT_READY is polled until the device
     /// answers ready or the budget elapses, so a device that is still busy after a write reports its verdict instead of
     /// an immediate failure, and a boot in progress reports progress while it runs.
-    /// <para>按厂商工具 <c>td</c> 的方式执行设备就绪测试：轮询 TEST_UNIT_READY 直到设备应答就绪或预算耗尽，使写盘后
+    /// <para>执行设备就绪测试：轮询 TEST_UNIT_READY 直到设备应答就绪或预算耗尽，使写盘后
     /// 仍在忙的设备给出真实结论而不是立刻失败，正在进行的引导也会报告进度。</para>
     /// </summary>
     internal async void OnRkTestDeviceClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -1070,8 +1070,8 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Whether the forced-address switch is set; the switch makes the LBA actions skip the partition-table check
-    /// so vendor-tool workflows can write outside the declared partitions.
-    /// <para>是否勾选了“强制按地址写”；勾选后 LBA 动作跳过分区表检查，以便像厂商工具那样写入未声明区域。</para>
+    /// so writes can target addresses outside the declared partitions.
+    /// <para>是否勾选了“强制按地址写”；勾选后 LBA 动作跳过分区表检查，以便写入未声明区域。</para>
     /// </summary>
     private bool RkForceAddress => _surface is not null && Field<CheckBox>("RkForceAddressBox").IsChecked == true;
 
@@ -1111,9 +1111,9 @@ public sealed partial class FlashViewModel
     /// <remarks>
     /// A configuration that names its own table wins, because its rows may sit in another directory than the package
     /// table and the row is the file the imported package actually declared; only without such a row does the
-    /// directory next to the loaded images get searched, the way the vendor tool resolves a bare flash.
+    /// directory next to the loaded images get searched, which resolves a bare flash name.
     /// <para>自带分区表的配置优先，因为其行的文件可能位于与刷机包目录不同的目录，而该行正是导入的包实际声明的文件；只有
-    /// 没有该行时才搜索已加载镜像所在的目录，与厂商工具对裸烧录的解析方式一致。</para>
+    /// 没有该行时才搜索已加载镜像所在的目录，使裸烧录名称可按该顺序解析。</para>
     /// </remarks>
     internal string? RkParameterTablePath()
     {
@@ -1379,8 +1379,8 @@ public sealed partial class FlashViewModel
         => entry.Command is not (LoaderCommand or ParameterCommand);
 
     /// <summary>
-    /// Writes the current rows, the loader and the loaded package as an RKDevTool configuration file.
-    /// <para>把当前各行、loader 与已加载刷机包写为 RKDevTool 配置文件。</para>
+    /// Writes the current rows, the loader and the loaded package as a Rockchip download-list configuration file.
+    /// <para>把当前各行、loader 与已加载刷机包写为 Rockchip 下载列表配置文件。</para>
     /// </summary>
     /// <param name="path">Destination file chosen by the user.<para>用户选择的目标文件。</para></param>
     /// <remarks>

@@ -20,7 +20,7 @@ public enum SelinuxSectionStatus
     /// <para>字节流在 phase-one section 内部结束。</para></summary>
     Truncated,
 
-    /// <summary>The section violates a documented libsepol structural rule.
-    /// <para>section 违反了 libsepol 已声明的结构规则。</para></summary>
+    /// <summary>The section violates a documented structural rule of the policy format.
+    /// <para>section 违反了策略格式已声明的结构规则。</para></summary>
     Rejected
 }

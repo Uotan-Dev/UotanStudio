@@ -4,10 +4,10 @@ using System.Text;
 namespace UotanStudio.Hash.HalfMd4Hash;
 
 /// <summary>
-/// Computes the ext4 half-MD4 directory hash (state word 1 with its least significant bit cleared), matching the
-/// EXT2_HASH_HALF_MD4 branch of e2fsprogs ext2fs_dirhash: an all-zero seed selects the default MD4 init vector.
-/// <para>计算 ext4 half-MD4 目录哈希（返回最低位清零的状态字 1），与 e2fsprogs ext2fs_dirhash 的 EXT2_HASH_HALF_MD4
-/// 分支一致：全零种子改用默认 MD4 初始向量。</para>
+/// Computes the ext4 half-MD4 directory hash (state word 1 with its least significant bit cleared) for the
+/// EXT2_HASH_HALF_MD4 hash version: an all-zero seed selects the default MD4 init vector.
+/// <para>计算 ext4 half-MD4 目录哈希（返回最低位清零的状态字 1），用于 EXT2_HASH_HALF_MD4 哈希版本：
+/// 全零种子改用默认 MD4 初始向量。</para>
 /// </summary>
 /// <remarks>
 /// The UTF-8 encoding of the name and the transform buffers live on the stack for names up to 256 bytes — the
@@ -25,8 +25,8 @@ public static class HalfMd4Hash
     private const int StackNameBytes = 256;
 
     /// <summary>
-    /// Computes the ext4 Half-MD4 hash of a directory name (buf[1] &amp; ~1), matching the EXT2_HASH_HALF_MD4 branch of e2fsprogs ext2fs_dirhash: an all-zero seed selects the default MD4 initial vector and the name is transformed in 32-byte chunks.
-    /// <para>计算目录名的 ext4 Half-MD4 哈希（返回 buf[1] &amp; ~1）。</para>
+    /// Computes the ext4 Half-MD4 hash of a directory name (buf[1] &amp; ~1): an all-zero seed selects the default MD4 initial vector and the name is transformed in 32-byte chunks.
+    /// <para>计算目录名的 ext4 Half-MD4 哈希（返回 buf[1] &amp; ~1）：全零种子改用默认 MD4 初始向量，名称按 32 字节分块变换。</para>
     /// </summary>
     /// <param name="name">Directory entry name; it is UTF-8 encoded and consumed in 32-byte chunks.
     /// <para>目录项名称；先按 UTF-8 编码，再以 32 字节分块消费。</para></param>
@@ -86,8 +86,8 @@ public static class HalfMd4Hash
     }
 
     /// <summary>
-    /// Converts name bytes into up to 8 uint32 words (little-endian accumulation + length padding), matching e2fsprogs str2hashbuf(num=8).
-    /// <para>将名字字节转为最多 8 个 uint32 词（小端累积 + 长度填充），与 e2fsprogs str2hashbuf(num=8) 一致。</para>
+    /// Converts name bytes into up to 8 uint32 words (little-endian accumulation + length padding).
+    /// <para>将名字字节转为最多 8 个 uint32 词（小端累积 + 长度填充）。</para>
     /// </summary>
     private static void Str2HashBuf(ReadOnlySpan<byte> name, int remaining, Span<uint> words)
     {
@@ -117,8 +117,8 @@ public static class HalfMd4Hash
     }
 
     /// <summary>
-    /// Truncated MD4 transform, line-for-line equivalent to e2fsprogs halfMD4Transform.
-    /// <para>截断 MD4 变换，与 e2fsprogs halfMD4Transform 逐行一致。</para>
+    /// Truncated MD4 transform over one 32-byte name chunk.
+    /// <para>对一个 32 字节名称块执行截断 MD4 变换。</para>
     /// </summary>
     private static void HalfMd4Transform(Span<uint> buf, ReadOnlySpan<uint> input)
     {

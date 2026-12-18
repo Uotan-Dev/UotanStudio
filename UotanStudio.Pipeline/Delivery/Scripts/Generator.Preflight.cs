@@ -5,10 +5,10 @@ public static partial class DeliveryScriptGenerator
     private static bool NeedsFastbootd(DeliveryFile file) => file.Fastbootd || file.IncludeInSuper;
 
     /// <summary><para>组织式 Super 交付在刷 super 前比对设备读数与烘焙进 LP 几何的大小：不一致直接中止，
-    /// 因为几何大于实际分区会让 liblp 拒绝加载元数据，小于实际分区会静默留下未分配尾部并破坏后续快照分配。
+    /// 因为几何大于实际分区会让 LP 元数据解析拒绝加载元数据，小于实际分区会静默留下未分配尾部并破坏后续快照分配。
     /// 设备不实现该变量时如实打印未校验提示并继续，不谎报已校验。</para>
     /// Emits the Super size preflight used before flashing super: the device reading must equal the size baked into the
-    /// LP geometry, because a geometry larger than the real partition makes liblp refuse the metadata while a smaller
+    /// LP geometry, because a geometry larger than the real partition makes the LP metadata parser reject the metadata while a smaller
     /// one silently leaves unallocated tail space and breaks later snapshot allocation. When the device does not
     /// implement the variable the fragment prints an honest unverified notice and continues instead of claiming a check.</summary>
     private static string ShellSuperSizeGuard(DeliveryPlan plan, Func<string, string>? localize) => string.Concat(

@@ -9,13 +9,13 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// </summary>
 /// <remarks>
 /// The USB descriptors do not separate the two stages: both expose the vid/pid pair and the fastboot interface
-/// triple <c>0xFF/0x42/0x03</c>, so the vendor's own flasher asks <c>getvar:version-brom</c> instead. That probe is
-/// the authoritative answer and is what <see cref="Probe"/> reproduces. The descriptor serial is the only
+/// triple <c>0xFF/0x42/0x03</c>, so the stage probe asks <c>getvar:version-brom</c> instead. That probe is
+/// the authoritative answer and is what <see cref="Probe"/> implements. The descriptor serial is the only
 /// enumeration-time hint: the BootROM reports the fixed <see cref="FdlSerial"/> marker while U-Boot reports the
 /// board serial, which is why <see cref="FromIdentity"/> can label an un-opened device without claiming the
 /// interface — it never reads the wire, so it stays a hint and the probe overrides it.
 /// <para>USB 描述符无法区分这两个阶段：两者都暴露同一 vid/pid 对与 fastboot 接口三元组 <c>0xFF/0x42/0x03</c>，
-/// 因此厂商烧录器改用 <c>getvar:version-brom</c> 询问。该探测是权威答案，也是 <see cref="Probe"/> 所复现的路径。
+/// 因此探测改用 <c>getvar:version-brom</c> 询问。该探测是权威答案，也是 <see cref="Probe"/> 实现的路径。
 /// 描述符序列号是枚举阶段唯一的线索：BootROM 上报固定的 <see cref="FdlSerial"/> 标记，而 U-Boot 上报板卡序列号，
 /// 因此 <see cref="FromIdentity"/> 能在不认领接口的前提下标注尚未打开的设备——它从不读写线路，所以只是线索，
 /// 由探测结果覆盖。</para>
@@ -70,9 +70,8 @@ public static class SpacemiTBootStageClassifier
 
     /// <summary>
     /// Asks the device itself which stage it runs: <c>getvar:version-brom</c> only answers in the BootROM
-    /// download mode, which is the same discriminator the vendor flasher's <c>skip_when</c> guard relies on.
-    /// <para>直接询问设备所处阶段：<c>getvar:version-brom</c> 只在 BootROM 下载模式下应答，这正是厂商烧录器
-    /// <c>skip_when</c> 判据所依赖的区分点。</para>
+    /// download mode.
+    /// <para>直接询问设备所处阶段：<c>getvar:version-brom</c> 只在 BootROM 下载模式下应答。</para>
     /// </summary>
     /// <param name="session">
     /// The leased fastboot session; it must not be in the middle of a transfer.

@@ -30,8 +30,8 @@ internal sealed record SelinuxPolicyMetadata
     /// <para>是否设置了 MLS 配置位。</para></summary>
     public required bool MlsEnabled { get; init; }
 
-    /// <summary>The number of serialized symbol tables declared by libsepol compatibility data.
-    /// <para>libsepol 兼容数据声明的序列化符号表数量。</para></summary>
+    /// <summary>The number of serialized symbol tables declared by the policy compatibility data.
+    /// <para>策略兼容数据声明的序列化符号表数量。</para></summary>
     public required uint SymbolTableCount { get; init; }
 
     /// <summary>The number of object-context table families declared by the header.
@@ -46,8 +46,8 @@ internal sealed record SelinuxPolicyMetadata
     /// <para>通过头部校验后剩余的策略 body 字节数。</para></summary>
     public required long BodyLength { get; init; }
 
-    /// <summary>Body sections reported by the bounded section cursor in libsepol read order.
-    /// <para>有界 section 游标按 libsepol 读取顺序报告的 body section。</para></summary>
+    /// <summary>Body sections reported by the bounded section cursor in policy read order.
+    /// <para>有界 section 游标按策略读取顺序报告的 body section。</para></summary>
     /// <value>Never empty; the final entry is always the single phase-limited span beginning where the
     /// cursor stopped, and its <see cref="SelinuxPolicySection.EndOffset"/> is <see langword="null"/>
     /// when no byte is left.

@@ -7,9 +7,9 @@ public sealed partial class PatchNodeViewModel
     private const string InitRcEditTypeKey = "Config.InitRc.Edit";
 
     /// <summary>
-    /// Routes both the legacy per-operation TypeKeys and the unified <c>Config.InitRc.Edit</c> node onto one shared body
-    /// per operation, so the two registrations cannot drift in parsing, validation or output writing.
-    /// <para>把旧的按操作拆分的 TypeKey 与统一的 <c>Config.InitRc.Edit</c> 节点分派到每种操作唯一的共享实现，两个注册入口在解析、校验与输出写入上不会各自漂移。</para>
+    /// Routes both the per-operation TypeKeys and the unified <c>Config.InitRc.Edit</c> node onto one shared body
+    /// per operation, so the two registration entries cannot drift in parsing, validation or output writing.
+    /// <para>把按操作拆分的 TypeKey 与统一的 <c>Config.InitRc.Edit</c> 节点分派到每种操作唯一的共享实现，两个注册入口在解析、校验与输出写入上不会各自漂移。</para>
     /// </summary>
     private void ExecuteInitRcNode(CancellationToken token)
     {
@@ -45,9 +45,9 @@ public sealed partial class PatchNodeViewModel
     }
 
     /// <summary>
-    /// Routes the unified node by its <c>Operation</c> input. Every branch reads exactly the ports of its legacy node,
-    /// so validation bounds, accepted inputs and written outputs stay identical to the seven separate registrations.
-    /// <para>按 <c>Operation</c> 输入分派统一节点。每个分支只读取其旧节点对应的端口，因此校验边界、接受的输入与写入的输出与七个独立注册完全一致。</para>
+    /// Routes the unified node by its <c>Operation</c> input. Every branch reads exactly the ports of its corresponding
+    /// standalone node, so validation bounds, accepted inputs and written outputs stay identical to the seven separate registrations.
+    /// <para>按 <c>Operation</c> 输入分派统一节点。每个分支只读取对应独立节点的端口，因此校验边界、接受的输入与写入的输出与七个独立注册完全一致。</para>
     /// </summary>
     private void ExecuteInitRcEdit(CancellationToken token)
     {
@@ -139,9 +139,9 @@ public sealed partial class PatchNodeViewModel
 
     /// <summary>
     /// Reads the replace/delete mode of a body-statement edit. The unified node carries it on <c>Edit Operation</c> so the
-    /// <c>Operation</c> input stays the dispatch selector; the legacy <c>Config.InitRc.EditCommand</c> node keeps <c>Operation</c>.
+    /// <c>Operation</c> input stays the dispatch selector; the <c>Config.InitRc.EditCommand</c> node keeps <c>Operation</c>.
     /// <para>读取正文语句编辑的替换/删除模式。统一节点把它放在 <c>Edit Operation</c> 上，使 <c>Operation</c> 输入保持为分派选择器；
-    /// 旧 <c>Config.InitRc.EditCommand</c> 节点仍使用 <c>Operation</c>。</para>
+    /// <c>Config.InitRc.EditCommand</c> 节点仍使用 <c>Operation</c>。</para>
     /// </summary>
     private InitRcOperation InitRcEditCommandMode()
     {

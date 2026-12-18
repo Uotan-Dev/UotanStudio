@@ -19,7 +19,7 @@ namespace UotanStudio.Pipeline.Delivery;
 public sealed class DeliveryService(HttpClient httpClient, string? toolCacheDirectory = null,
     IDeliverySigningKeyProvider? signingKeys = null, IDeliveryTools? tools = null)
 {
-    /// <summary><para>注入的工具准备服务覆盖实例；非空时构建与工具准备不再自行创建
+    /// <summary><para>注入的工具准备服务覆盖实例；非空时构建与工具准备不自行创建
     /// <see cref="DeliveryToolService"/>，供测试以无网络替身驱动门面。</para>
     /// Injected tool-preparation override; when set, builds and tool preparation reuse it instead of creating
     /// a <see cref="DeliveryToolService"/>, letting tests drive the facade without network.</summary>

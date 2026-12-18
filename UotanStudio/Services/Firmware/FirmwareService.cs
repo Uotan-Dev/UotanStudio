@@ -96,8 +96,8 @@ public sealed class FirmwareOperationResult
 }
 
 /// <summary>
-/// Firmware integrated service, based on the FirmwareKit ecosystem, wrapping CPIO unpack/pack, Payload OTA extraction, AVB VBMeta verification, and Oppo full-format reading.
-/// <para>固件综合服务，基于 FirmwareKit 生态封装 CPIO 解包/打包、Payload OTA 提取、AVB VBMeta 校验与 Oppo 全格式读取。</para>
+/// Firmware integrated service wrapping CPIO unpack/pack, Payload OTA extraction, AVB VBMeta verification, and Oppo full-format reading.
+/// <para>固件综合服务，封装 CPIO 解包/打包、Payload OTA 提取、AVB VBMeta 校验与 Oppo 全格式读取。</para>
 /// </summary>
 public sealed class FirmwareService
 {

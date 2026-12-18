@@ -6,11 +6,11 @@ namespace UotanStudio.Compress.Processor.Lzma;
 /// Decodes one raw MicroLZMA frame, the LZMA1 variant EROFS stores in a compressed pcluster: the frame starts with
 /// the bitwise-negated coder-properties byte in place of the range coder's leading zero and carries no size field or
 /// end marker. Decoding can be exact, where the destination is the complete plaintext, or prefix, where the
-/// destination is a leading part of a plaintext that continues; the two forms mirror liblzma's
-/// <c>lzma_microlzma_decoder</c> with <c>uncomp_size_is_exact</c> set or cleared.
+/// destination is a leading part of a plaintext that continues; the two forms select between an exact size and a
+/// prefix length.
 /// <para>解码单个原始 MicroLZMA 帧，即 EROFS 压缩 pcluster 存放的 LZMA1 变体：帧以按位取反的编码器属性字节代替
 /// 区间编码器的前导零，且不含长度字段或结束标记。解码可为精确形态（目标即完整明文）或前缀形态（目标只是仍在继续的
-/// 明文的前一段），二者对应 liblzma <c>lzma_microlzma_decoder</c> 中 <c>uncomp_size_is_exact</c> 置位与清除的语义。</para>
+/// 明文的前一段），二者分别表示目标长度是精确值还是前缀长度。</para>
 /// </summary>
 /// <remarks>
 /// The prefix form is what a partially referenced pcluster needs: whole-file dedupe lets one inode own a pcluster

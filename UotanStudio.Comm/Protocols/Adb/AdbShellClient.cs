@@ -65,11 +65,10 @@ public readonly struct ShellResult(byte[] stdout, byte[] stderr, int exitCode)
 
 /// <summary>
 /// Client for the ADB shell protocol: executes commands on the device and exposes stdout / stderr /
-/// exit code. Prefers shell v2 when the peer advertises <c>shell_v2</c>, and falls back to the legacy
-/// <c>shell:</c> service for old adbd versions (Android 4.4 and earlier) whose banner has no features.
+/// exit code. Prefers shell v2 when the peer advertises <c>shell_v2</c>, and falls back to the
+/// <c>shell:</c> service when its banner has no features.
 /// <para>ADB shell 协议客户端：在设备上执行命令并暴露 stdout / stderr / 退出码。对端宣告
-/// <c>shell_v2</c> 时优先使用 shell v2；对特性横幅为空的旧版 adbd（Android 4.4 及更早）回退到旧版
-/// <c>shell:</c> 服务。</para>
+/// <c>shell_v2</c> 时优先使用 shell v2；特性横幅为空时回退到 <c>shell:</c> 服务。</para>
 /// </summary>
 /// <param name="connection">The ADB connection.<para>ADB 连接。</para></param>
 /// <param name="command">The command to execute.<para>要执行的命令。</para></param>
@@ -195,10 +194,9 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
     }
 
     /// <summary>
-    /// Builds the negotiated shell service string: shell v2 when the peer supports it, legacy
-    /// <c>shell:</c> for old adbd versions (Android 4.4 and earlier) whose banner has no features.
-    /// <para>构建协商后的 shell 服务字符串：对端支持时用 shell v2；对特性横幅为空的旧版 adbd
-    /// （Android 4.4 及更早）使用旧版 <c>shell:</c>。</para>
+    /// Builds the negotiated shell service string: shell v2 when the peer supports it, <c>shell:</c>
+    /// when its banner has no features.
+    /// <para>构建协商后的 shell 服务字符串：对端支持时用 shell v2；特性横幅为空时使用 <c>shell:</c>。</para>
     /// </summary>
     /// <returns>The negotiated shell service string.<para>协商后的 shell 服务字符串。</para></returns>
     private string BuildServiceString()
@@ -336,8 +334,8 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
 
     /// <summary>
     /// Executes the command asynchronously, streaming stdout/stderr chunks to callbacks.
-    /// On the legacy path all output is delivered to <paramref name="onStdout"/>.
-    /// <para>异步流式执行命令，将 stdout / stderr 块传递给回调。旧版路径的所有输出都传给
+    /// On the <c>shell:</c> path all output is delivered to <paramref name="onStdout"/>.
+    /// <para>异步流式执行命令，将 stdout / stderr 块传递给回调。<c>shell:</c> 路径的所有输出都传给
     /// <paramref name="onStdout"/>。</para>
     /// </summary>
     /// <param name="onStdout">Callback for stdout chunks.<para>stdout 块回调。</para></param>

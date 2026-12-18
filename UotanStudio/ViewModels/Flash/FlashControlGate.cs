@@ -22,8 +22,8 @@ internal readonly record struct FlashGateContext(
 
 /// <summary>
 /// One control's own availability condition: the control holds this object, and the page asks that control whether
-/// the selected device offers it instead of looking the control up in a page-wide table.
-/// <para>单个控件自身的可用性条件：控件持有该对象，页面直接询问该控件是否被所选设备提供，而不再到页面级表里查控件。</para>
+/// the selected device offers it.
+/// <para>单个控件自身的可用性条件：控件持有该对象，页面直接询问该控件是否被所选设备提供。</para>
 /// </summary>
 /// <remarks>
 /// Each factory below states one policy in the place the control is declared, so a control's requirement travels with
@@ -190,10 +190,10 @@ internal sealed class FlashControlGate
     /// <summary>
     /// The boot-loader download: offered to the modes whose devices can load one, plus the SpacemiT gadget while it is
     /// still in the BootROM download mode. Once that gadget runs the U-Boot stage there is no boot chain left to send —
-    /// the vendor script's staging actions would be skipped — so the entry closes and the shared flash action opens.
+    /// the staging actions would be skipped — so the entry closes and the shared flash action opens.
     /// No other transport accepts it.
     /// <para>引导下载：提供给设备可加载引导的模式，外加仍处于 BootROM 下载模式的进迭时空 gadget。该 gadget 进入 U-Boot 阶段后
-    /// 已没有引导链可发（厂商脚本的暂存动作会被跳过），因此该入口关闭、通用烧录动作打开。其余传输不接受该动作。</para>
+    /// 已没有引导链可发（暂存动作会被跳过），因此该入口关闭、通用烧录动作打开。其余传输不接受该动作。</para>
     /// </summary>
     internal static FlashControlGate LoaderOnly(string name, bool busyDisabled = false) => new(name,
         static context => ((context.Mode is FlashDeviceMode.Edl or FlashDeviceMode.Mtk or FlashDeviceMode.Rkdl) &&

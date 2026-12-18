@@ -231,8 +231,8 @@ internal sealed class TarHeaderChecksumStream(Stream inner) : Stream
 
     /// <summary>
     /// Decodes a tar octal field, accepting both the space- or NUL-terminated classic form and the
-    /// base-256 encoding that GNU writers use for values wider than the field.
-    /// <para>解码 tar 八进制字段，同时接受以空格或 NUL 结尾的经典形式，以及 GNU 写入器用于超出字段宽度的
+    /// base-256 encoding used for values wider than the field.
+    /// <para>解码 tar 八进制字段，同时接受以空格或 NUL 结尾的经典形式，以及用于超出字段宽度的
     /// base-256 编码。</para>
     /// </summary>
     private static long ReadOctal(ReadOnlySpan<byte> field)

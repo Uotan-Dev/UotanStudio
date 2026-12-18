@@ -235,8 +235,8 @@ public partial class ProjectExplorerView : UserControl
 
     /// <summary>
     /// Sparse conversion: converts between raw and sparse images in either direction; the source file type
-    /// decides the direction, so the two former entries are merged into one.
-    /// <para>稀疏转换：原始镜像与稀疏镜像之间的双向转换（需求上两项合一，方向由源文件类型决定）。</para>
+    /// decides the direction.
+    /// <para>稀疏转换：原始镜像与稀疏镜像之间的双向转换，方向由源文件类型决定。</para>
     /// </summary>
     private void OnConvertSparse(object? sender, RoutedEventArgs e)
         => _ = ConvertSelectedImageAsync(ImageViewModel.ConvertSparse);
@@ -370,9 +370,9 @@ public partial class ProjectExplorerView : UserControl
     }
 
     /// <summary>
-    /// Opens the selected file or folder in the multi-column file browser (the former compare document): it loads as a file column
+    /// Opens the selected file or folder in the multi-column file browser: it loads as a file column
     /// without starting a comparison.
-    /// <para>在多列文件浏览器（原对比文档）中打开选中的文件或目录：作为文件列载入，不自动开始对比。</para>
+    /// <para>在多列文件浏览器中打开选中的文件或目录：作为文件列载入，不自动开始对比。</para>
     /// </summary>
     private void OnOpenInMultiColumnBrowser(object? sender, RoutedEventArgs e)
     {

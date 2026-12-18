@@ -11,27 +11,27 @@ using UotanStudio.Hash.Digests;
 namespace UotanStudio.Comm.Protocols.SpacemiT;
 
 /// <summary>
-/// Executes a SpacemiT flash package against a fastboot session, replicating the vendor
-/// flasher's flow: optional BootROM FSBL/U-Boot staging, super-speed switch, partition
+/// Executes a SpacemiT flash package against a fastboot session: optional BootROM FSBL/U-Boot
+/// staging, super-speed switch, partition
 /// table write (<c>flash:gpt</c>/<c>flash:mtd</c>) and per-partition image flashing with
 /// gzip-chunked oversized images; an oversized image that is itself gzip is decompressed
 /// first so the chunked stream carries the same content a single-shot transfer would write.
 /// When <see cref="SpacemiTFlashOptions.VerifyAfterFlash"/> is set, each non-sparse partition
 /// is additionally read back and compared against the source image by SHA-256, except <c>env</c>
-/// (re-persisted by U-Boot, per the vendor verify_board script) and hidden block-device partitions
+/// (re-persisted by U-Boot with runtime state) and hidden block-device partitions
 /// (no device GPT entry to read back).
-/// <para>对 fastboot 会话执行 SpacemiT 烧录包，复刻厂商烧录器流程：可选的 BootROM
+/// <para>对 fastboot 会话执行 SpacemiT 烧录包：可选的 BootROM
 /// FSBL/U-Boot 暂存拉起、super speed 切换、分区表写入（<c>flash:gpt</c>/<c>flash:mtd</c>）
 /// 与逐分区镜像刷写（超大镜像按 gzip 分块传输）；本身即为 gzip 的超大镜像会先解压，
 /// 使分块流承载的内容与单次传输写入的内容一致。设置 <see cref="SpacemiTFlashOptions.VerifyAfterFlash"/>
-/// 时，每个非 sparse 分区会额外回读并与源镜像做 SHA-256 比对，<c>env</c>（U-Boot 会重存，
-/// 厂商 verify_board 脚本同款跳过）与块设备上的 hidden 分区（设备 GPT 无条目可回读）除外。</para>
+/// 时，每个非 sparse 分区会额外回读并与源镜像做 SHA-256 比对，<c>env</c>（U-Boot 会重存）
+/// 与块设备上的 hidden 分区（设备 GPT 无条目可回读）除外。</para>
 /// <para>本类型是 Fastboot 上层离线脚本编排：消费 <see cref="IOfflineFlashPlan"/> 标记的解包烧录包，
 /// 在调用方提供的 <see cref="FastbootSession"/> 上执行 <c>fastboot.yaml</c> 动作；它不注册新的 DeviceSessionKind，
 /// 也不伪装成在线协议会话。</para>
 /// </summary>
 /// <remarks>
-/// Device contract (verified against SpacemiT U-Boot <c>fb_spacemit.c</c>/<c>fb_mmc.c</c>/<c>fb_blk.c</c>):
+/// Device contract:
 /// a download payload starting with the gzip magic is transparently decompressed, and
 /// consecutive <c>flash:&lt;same partition&gt;</c> calls with gzip payloads append at the
 /// running decompressed offset until the partition name changes or a non-gzip payload
@@ -40,31 +40,19 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// append offset to the storage block size and rounds each raw write up to it, so every
 /// gzip chunk must decompress to a multiple of that block size (512 bytes on eMMC/SD) and
 /// each chunked sequence must start with one raw block write to zero the append offset.
-/// <para>设备端契约（已对照 SpacemiT U-Boot <c>fb_spacemit.c</c>/<c>fb_mmc.c</c>/<c>fb_blk.c</c> 验证）：
+/// <para>设备端契约：
 /// 以 gzip 魔数开头的下载负载会被透明解压；对同一分区连续多次携带 gzip 负载的
 /// <c>flash:&lt;分区&gt;</c> 调用会在设备端按解压后的运行偏移追加写入，直到分区名变化或
 /// 出现非 gzip 负载；非 gzip 的 sparse 负载由设备端 sparse 写入器处理；raw 负载始终从
 /// 分区起始处写入。设备端会把解压后的追加偏移向下取整到存储块大小，并把每次 raw 写入
 /// 向上取整到块边界，因此每个 gzip 分块必须解压为该块大小（eMMC/SD 上为 512 字节）的
 /// 倍数，且每个分块序列必须以一次 raw 块写入开头以清零追加偏移。</para>
-/// <para>Host strategy per the decompiled vendor flasher (<c>goflash.exe</c> <c>flashWithGzip</c>/
-/// <c>compressReader</c>/<c>FlashFile</c>/<c>initTransport</c>): the vendor chunks raw images
-/// at the device max-download-size verbatim with no expansion budget and no explicit block
-/// alignment, compresses every file on non-super-speed USB regardless of size at level 2,
-/// skips compression on USB3 super-speed, and sends whatever a member compresses to —
-/// relying on two empirical assumptions (max-download-size being block-aligned and images
-/// being compressible) whose violation corrupts the image or fails the transfer. This
-/// implementation deliberately strengthens that flow: the chunk budget reserves the gzip
-/// worst-case expansion and floors to the block size, the final chunk is zero-padded, the
-/// append offset is reset before each chunked sequence, an oversized gzip source is
-/// decompressed before chunking, and every compressed member is checked against the budget.</para>
-/// <para>宿主策略对照反编译的厂商烧录器（<c>goflash.exe</c> 的 <c>flashWithGzip</c>/
-/// <c>compressReader</c>/<c>FlashFile</c>/<c>initTransport</c>）：厂商直接以设备
-/// max-download-size 作为原始分块尺寸，无膨胀预算、无显式块对齐，非 super-speed USB 下
-/// 不论大小一律 level 2 压缩，USB3 super-speed 跳过压缩，压缩成员超出预算时不做检查——
-/// 依赖两个经验假设（max-download-size 天然块对齐、镜像可压缩），一旦违反即损坏镜像或
-/// 传输失败。本实现有意加强该流程：分块预算预留 gzip 最坏膨胀并向下取整到块大小，末块
-/// 补零，分块序列前复位追加偏移，超大 gzip 源先解压再分块，且每个压缩成员都校验不超预算。</para>
+/// <para>Host chunking strategy: the chunk budget reserves the gzip worst-case expansion and floors
+/// to the block size, the final chunk is zero-padded, the append offset is reset before each
+/// chunked sequence, an oversized gzip source is decompressed before chunking, and every
+/// compressed member is checked against the budget.</para>
+/// <para>宿主分块策略：分块预算预留 gzip 最坏膨胀并向下取整到块大小，末块补零，分块序列前
+/// 复位追加偏移，超大 gzip 源先解压再分块，且每个压缩成员都校验不超预算。</para>
 /// </remarks>
 public sealed class SpacemiTFlasher
 {
@@ -73,9 +61,9 @@ public sealed class SpacemiTFlasher
     private const int GzipHeaderBytes = 4;
 
     /// <summary>Storage block size the device floors the chunked-gzip append offset to and rounds
-    /// raw writes up to; 512 bytes on eMMC/SD where the vendor gzip chunking applies.
+    /// raw writes up to; 512 bytes on eMMC/SD where chunked gzip applies.
     /// <para>设备端对 gzip 分块追加偏移向下取整、对 raw 写入向上取整所用的存储块大小；
-    /// 厂商 gzip 分块适用的 eMMC/SD 上为 512 字节。</para></summary>
+    /// gzip 分块适用的 eMMC/SD 上为 512 字节。</para></summary>
     private const int FlashBlockSizeBytes = 512;
 
     /// <summary>Extra headroom (beyond the gzip worst-case expansion bound) reserved per raw gzip
@@ -99,17 +87,16 @@ public sealed class SpacemiTFlasher
 
     /// <summary>
     /// Targets whose content the host cannot meaningfully verify by read-back even though the partition is readable:
-    /// <c>env</c> is re-persisted by U-Boot with runtime state, so partition bytes never match the staged file — the
-    /// vendor <c>verify_board</c> script skips exactly this one. A block-device partition the tables mark hidden is
+    /// <c>env</c> is re-persisted by U-Boot with runtime state, so partition bytes never match the staged file.
+    /// A block-device partition the tables mark hidden is
     /// skipped by the per-target rule in <see cref="FlashPartition"/> instead: it has no device GPT entry, so its
     /// read-back probe answers "no such partition" (and the device rebuilds <c>bootinfo</c>/<c>fsbl</c> boot-area
-    /// content itself), while on an MTD table every partition including <c>bootinfo</c> is verified, matching the
-    /// vendor NOR flow.
+    /// content itself), while on an MTD table every partition including <c>bootinfo</c> is verified.
     /// <para>分区可读、但宿主无法通过回读有效校验内容的目标：<c>env</c> 会被 U-Boot 以运行时状态重存，分区字节
-    /// 永远不会与暂存文件一致——厂商 <c>verify_board</c> 脚本恰好只跳过它。布局表标记为 hidden 的块设备分区改由
+    /// 永远不会与暂存文件一致。布局表标记为 hidden 的块设备分区改由
     /// <see cref="FlashPartition"/> 的逐目标规则跳过：它在设备 GPT 中没有条目，回读探测会应答 "no such
     /// partition"（且 <c>bootinfo</c>/<c>fsbl</c> 的 boot 区内容由设备端自行重建）；而 MTD 表上包括
-    /// <c>bootinfo</c> 在内的每个分区都会被校验，与厂商 NOR 流程一致。</para>
+    /// <c>bootinfo</c> 在内的每个分区都会被校验。</para>
     /// </summary>
     private static readonly HashSet<string> VerifySkippedTargets = new(StringComparer.Ordinal) { "env" };
 
@@ -251,11 +238,9 @@ public sealed class SpacemiTFlasher
     };
 
     /// <remarks>
-    /// Each retry re-establishes the device connection, mirroring the vendor flasher which
-    /// re-spawns a fastboot process per attempt: a getvar that is waiting for the gadget to
-    /// come up after a re-enumeration must not retry forever on a stale handle.
-    /// <para>每次重试都会重建设备连接，对应厂商烧录器每次尝试重新拉起一个 fastboot 进程的做法：
-    /// 在重新枚举后等待 gadget 就绪的 getvar 不能在过期句柄上无限重试。</para>
+    /// Each retry re-establishes the device connection, so a getvar that is waiting for the gadget
+    /// to come up after a re-enumeration does not retry forever on a stale handle.
+    /// <para>每次重试都会重建设备连接，使在重新枚举后等待 gadget 就绪的 getvar 不会在过期句柄上无限重试。</para>
     /// </remarks>
     private FastbootSession ExecuteGetVar(
         FastbootSession session,
@@ -844,9 +829,7 @@ public sealed class SpacemiTFlasher
     /// (while the device's own per-chunk readback checksum still passes). The chunk budget
     /// therefore floors the raw size to a block multiple, and the final chunk is zero-padded to
     /// the next block boundary so the trailing partial block is written deterministically.
-    /// The vendor flasher chunks at the max-download-size verbatim instead, which only stays
-    /// correct because device answers are block-aligned in practice and typical images compress
-    /// well; both assumptions are made explicit here. Requested levels 1-3 map to level 4 because
+    /// Both block alignment and compressibility assumptions are made explicit here. Requested levels 1-3 map to level 4 because
     /// the BCL gzip Fastest band lacks the stored-block fallback that keeps incompressible
     /// members within the zlib expansion bound (its output expands ~5.5% on random data).
     /// <paramref name="expectFullLength"/> distinguishes exact-length raw sources, where an early
@@ -855,8 +838,7 @@ public sealed class SpacemiTFlasher
     /// <para>每个分块必须解压为设备存储块大小的倍数：设备端把解压后的追加偏移向下取整到块，
     /// 并把每次 raw 写入向上取整到块，未对齐的分块会使之后所有写入整体位移而损坏镜像（且设备端
     /// 逐块的回读校验仍然通过）。因此分块预算向下取整到块的倍数，最后一个分块补零到下一块边界，
-    /// 使末尾不足一块的部分被确定性地写入。厂商烧录器直接以 max-download-size 作为分块尺寸，
-    /// 仅因设备应答在实践中块对齐、常见镜像可压缩而成立；本实现把这两个假设显式化。请求的
+    /// 使末尾不足一块的部分被确定性地写入。这里把块对齐与可压缩两个假设显式化。请求的
     /// 1-3 级映射到 4 级：BCL gzip 的 Fastest 档缺少把不可压缩成员保持在 zlib 膨胀上界内的
     /// stored 块回退（对随机数据输出膨胀约 5.5%）。
     /// <paramref name="expectFullLength"/> 区分定长 raw 来源（提前读到流末尾即镜像被截断）与以
@@ -960,11 +942,10 @@ public sealed class SpacemiTFlasher
     /// worst-case expansion is reserved as headroom and the result is floored to the device
     /// storage block size, so every chunk decompresses to a block multiple as the device's
     /// append-offset math requires and no member can exceed the budget even for incompressible
-    /// input. The vendor flasher skips both reservations and relies on device answers being
-    /// block-aligned and images being compressible.
+    /// input.
     /// <para>按设备 max-download-size 计算每个 gzip 分块的原始字节数：预留 gzip 最坏膨胀余量后
     /// 向下取整到设备存储块大小，使每个分块按设备追加偏移数学的要求解压为块的倍数，且不可压缩
-    /// 输入也不会有任何成员超出预算。厂商烧录器省略了这两项预留，依赖设备应答块对齐与镜像可压缩。</para></summary>
+    /// 输入也不会有任何成员超出预算。</para></summary>
     /// <param name="maxDownload">Negotiated device max-download-size in bytes; values above the
     /// per-chunk cap are clamped first. <para>协商的设备 max-download-size 字节数；超过单分块上限的值
     /// 会先被截断。</para></param>
@@ -1024,12 +1005,12 @@ public sealed class SpacemiTFlasher
 
     /// <summary>
     /// Flashes an oversized sparse image by reparsing it into self-contained sparse chunks
-    /// (absolute block addressing, matching the vendor flasher's SparseImageSplitter output
-    /// shape) and streaming each chunk straight to the device; no chunk is materialized on disk,
+    /// (absolute block addressing) and streaming each chunk straight to the device; no chunk is
+    /// materialized on disk,
     /// so a size-limited <c>%TEMP%</c> can no longer abort a large transfer. The device's sparse
     /// writer resolves every chunk's absolute offsets against the partition start.
-    /// <para>把超过 max-download-size 的 sparse 镜像重切为自包含稀疏分片（绝对块寻址，与厂商
-    /// 烧录器 SparseImageSplitter 的产出形态一致）并把每片直接流式送到设备；不在磁盘上生成任何分片，
+    /// <para>把超过 max-download-size 的 sparse 镜像重切为自包含稀疏分片（绝对块寻址）并把每片直接流式送到设备；
+    /// 不在磁盘上生成任何分片，
     /// 因此受大小限制的 <c>%TEMP%</c> 不会再中断大镜像传输。设备端 sparse 写入器按分区起始解析每个分片的绝对偏移。</para>
     /// </summary>
     private void FlashResparseChunks(

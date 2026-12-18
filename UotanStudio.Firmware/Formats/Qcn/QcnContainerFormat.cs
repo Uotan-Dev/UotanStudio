@@ -11,8 +11,8 @@ internal enum QcnContainerFormat
     /// <summary>Binary OLE2/CFB compound document. <para>二进制 OLE2/CFB 复合文档。</para></summary>
     Binary,
 
-    /// <summary>QPST XML export whose streams are hex-encoded attribute values.
-    /// <para>流以十六进制属性值编码的 QPST XML 导出。</para></summary>
+    /// <summary>XML export whose streams are hex-encoded attribute values.
+    /// <para>流以十六进制属性值编码的 XML 导出。</para></summary>
     Xml
 }
 

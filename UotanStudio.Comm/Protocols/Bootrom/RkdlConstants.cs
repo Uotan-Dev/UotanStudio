@@ -110,10 +110,8 @@ public static class RkdlConstants
     public const int MaxWriteSectorsPerCommand = 32;
 
     /// <summary>
-    /// Sector count one ERASE_LBA command is asked to erase by the whole-media erase loop, matching
-    /// the <c>1024 * 32</c> chunk of <c>CRKDevice::EraseEmmc</c>.
-    /// <para>整介质擦除循环每条 ERASE_LBA 命令擦除的扇区数，与 <c>CRKDevice::EraseEmmc</c> 的
-    /// <c>1024 * 32</c> 分块一致。</para>
+    /// Sector count one ERASE_LBA command is asked to erase by the whole-media erase loop (<c>1024 * 32</c>).
+    /// <para>整介质擦除循环每条 ERASE_LBA 命令擦除的扇区数（<c>1024 * 32</c>）。</para>
     /// </summary>
     public const int EraseSectorChunk = 1024 * 32;
 
@@ -150,17 +148,15 @@ public static class RkdlConstants
     public const int MaxSparseChunks = 1048576;
 
     /// <summary>
-    /// LBA the loader-upgrade ID block is written to, matching the <c>RKU_WriteLBA(64, ...)</c> call of
-    /// <c>upgrade_loader</c>.
-    /// <para>loader 升级 ID block 写入的 LBA，与 <c>upgrade_loader</c> 的 <c>RKU_WriteLBA(64, ...)</c> 一致。</para>
+    /// LBA the loader-upgrade ID block is written to (<c>64</c>).
+    /// <para>loader 升级 ID block 写入的 LBA（<c>64</c>）。</para>
     /// </summary>
     public const uint LoaderIdBlockLba = 64;
 
     /// <summary>
     /// Granularity, in bytes, that the loader-upgrade path rounds each ID-block component to before converting it to
-    /// sectors, matching the <c>ALIGN(size, 2048)</c> calls of <c>upgrade_loader</c>.
-    /// <para>loader 升级路径在换算扇区之前对每个 ID block 分量取整的字节粒度，与 <c>upgrade_loader</c> 的
-    /// <c>ALIGN(size, 2048)</c> 一致。</para>
+    /// sectors (<c>2048</c>).
+    /// <para>loader 升级路径在换算扇区之前对每个 ID block 分量取整的字节粒度（<c>2048</c>）。</para>
     /// </summary>
     public const int LoaderIdBlockAlignment = 2048;
 
@@ -188,9 +184,8 @@ public static class RkdlConstants
 
     /// <summary>
     /// READ_FLASH_ID value that marks an eMMC medium. Read as little-endian bytes the constant
-    /// spells "EMMC", which is how <c>CRKDevice::GetFlashInfo</c> recognizes an eMMC.
-    /// <para>标识 eMMC 介质的 READ_FLASH_ID 取值。按小端字节读取时该常量拼作 "EMMC"，
-    /// 这正是 <c>CRKDevice::GetFlashInfo</c> 识别 eMMC 的方式。</para>
+    /// spells "EMMC".
+    /// <para>标识 eMMC 介质的 READ_FLASH_ID 取值。按小端字节读取时该常量拼作 "EMMC"。</para>
     /// </summary>
     public const uint EmmcFlashId = 0x434D4D45;
 
@@ -253,9 +248,9 @@ public static class RkdlConstants
     public static bool IsBootromProduct(ushort productId) => RockchipBootromRule.IsBootromProduct(productId);
 
     /// <summary>
-    /// VID/PID pairs that the vendor tool excludes before it checks for a Rockchip port: USB mass-storage
+    /// VID/PID pairs excluded before checking for a Rockchip port: USB mass-storage
     /// implementations whose product IDs fall inside the boot ROM numeric range but that answer no RKDL command.
-    /// <para>厂商工具在判定瑞芯微端口之前先排除的 VID/PID 组合：这些 USB 大容量存储实现的产品 ID 虽落在 boot ROM 数字区间内，
+    /// <para>在判定瑞芯微端口之前先排除的 VID/PID 组合：这些 USB 大容量存储实现的产品 ID 虽落在 boot ROM 数字区间内，
     /// 却不应答任何 RKDL 命令。</para>
     /// </summary>
     public static readonly (ushort VendorId, ushort ProductId)[] MscExcludedDevices =
@@ -797,10 +792,10 @@ public sealed class RkFlashInfo
 /// <para>READ_CAPABILITY 返回的设备能力字。</para>
 /// </summary>
 /// <remarks>
-/// The two bits <c>CRKDevice::ReadCapability</c> consumes are decoded into properties: bit 0 selects
+/// The two capability bits are decoded into properties: bit 0 selects
 /// direct-LBA addressing and bit 2 marks first-4M access. <see cref="Describe"/> reports every named
 /// bit; unnamed bits stay verbatim in <see cref="Raw"/>.
-/// <para><c>CRKDevice::ReadCapability</c> 使用的两个位解码为属性：位 0 表示直接 LBA 寻址，位 2 表示
+/// <para>能力字中的两个位解码为属性：位 0 表示直接 LBA 寻址，位 2 表示
 /// 前 4M 访问。<see cref="Describe"/> 报告全部已命名的位；未命名位原样保留在 <see cref="Raw"/> 中。</para>
 /// </remarks>
 public sealed class RkCapability

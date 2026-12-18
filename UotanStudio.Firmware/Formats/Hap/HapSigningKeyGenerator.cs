@@ -19,9 +19,9 @@ public sealed record HapSigningKeyMaterial(string KeystorePath, string CsrPath);
 /// <remarks>
 /// The keystore carries a self-signed placeholder certificate so PKCS#12 packaging is possible; after the cloud
 /// issues the real certificate, the chain replaces the placeholder at signing time and the placeholder is never
-/// embedded. The CSR uses the legacy <c>NEW CERTIFICATE REQUEST</c> PEM header the AGC tooling expects.
+/// embedded. The CSR uses the <c>NEW CERTIFICATE REQUEST</c> PEM header the AGC signing service expects.
 /// <para>keystore 内含自签占位证书以便 PKCS#12 打包；云端签发真实证书后，签名时以证书链替换占位证书，
-/// 占位证书不会被内嵌。CSR 使用 AGC 工具链期望的 legacy <c>NEW CERTIFICATE REQUEST</c> PEM 头。</para>
+/// 占位证书不会被内嵌。CSR 使用 AGC 签名服务期望的 <c>NEW CERTIFICATE REQUEST</c> PEM 头。</para>
 /// </remarks>
 public static class HapSigningKeyGenerator
 {

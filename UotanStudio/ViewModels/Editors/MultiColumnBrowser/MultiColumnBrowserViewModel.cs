@@ -14,14 +14,14 @@ namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 /// <summary>
 /// Multi-column file browser document: file columns laid out side by side, each showing a directory tree or a
 /// file's content, so the document is first of all a file browser and any two columns can additionally be
-/// compared. The comparison follows Beyond Compare's logic: a folder comparison flattens both sides into one
+/// compared. A folder comparison flattens both sides into one
 /// aligned row list — same-name entries share a row, single-side entries stay blank on the other side,
 /// differing rows are coloured as a whole, both sides share one expansion state (expanding one side expands the
 /// other) and the panes scroll together; double-clicking a file opens its comparison in a new tab instead of
 /// taking over this view.
 /// <para>多列文件浏览器文档：以「文件列」的形式并排展示目录树 / 文件内容，首先作为文件浏览器使用，
 /// 也可以在其中两列之间开启对比。列数不设上限（浏览用），开启对比后只使用其中两列。</para>
-/// <para>对比逻辑与 Beyond Compare 一致：目录对比把两侧压平成**同一份对齐行列表**——同名条目落在同一行、
+/// <para>对比逻辑：目录对比把两侧压平成**同一份对齐行列表**——同名条目落在同一行、
 /// 单侧条目在另一侧自动留空、差异行整行变色、两侧共用一套展开状态（一侧展开即两侧同步展开），两栏并排
 /// 滚动；双击文件不占用当前视图，而是在新标签打开文件对比。</para>
 /// </summary>
@@ -345,9 +345,8 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     }
 
     /// <summary>
-    /// Copies the whole lines selected in one side's editor to the same slot range on the other side (Beyond Compare's "copy
-    /// to other side").
-    /// <para>把一侧编辑器中选中的整行复制到另一侧相同的槽范围（Beyond Compare 的「复制到另一侧」）。</para>
+    /// Copies the whole lines selected in one side's editor to the same slot range on the other side.
+    /// <para>把一侧编辑器中选中的整行复制到另一侧相同的槽范围。</para>
     /// </summary>
     /// <param name="fromLeftToRight">Whether to copy from left to right. <para>是否从左复制到右。</para></param>
     /// <param name="startSlot">The first slot index (0-based). <para>起始槽号（0 起）。</para></param>
@@ -1213,10 +1212,10 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
 
     /// <summary>
     /// Copies the selected rows' text from one side to the same rows on the other side (text comparisons only): a target
-    /// side without the row gains one, and a source side without the row deletes the target's row (matching Beyond
-    /// Compare's "copy to other side"), marking the target file modified.
+    /// side without the row gains one, and a source side without the row deletes the target's row, marking the
+    /// target file modified.
     /// <para>把选中行在某一侧的文本复制到同一行的另一侧（文本对比专用）：目标侧没有该行时补出一行，
-    /// 源侧没有该行时把目标侧该行删除（与 Beyond Compare 的「复制到另一侧」一致），并标记目标侧文件已修改。</para>
+    /// 源侧没有该行时把目标侧该行删除，并标记目标侧文件已修改。</para>
     /// </summary>
     /// <param name="fromLeftToRight">Whether to copy left to right. <para>是否从左复制到右。</para></param>
     internal void CopySelectedTextRows(bool fromLeftToRight)

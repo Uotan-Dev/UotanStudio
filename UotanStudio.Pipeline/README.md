@@ -33,7 +33,7 @@ await session.CloseAsync(cancellationToken: cancellationToken);
 
 ## 宿主适配
 
-- `IProjectWorkspace` 聚合数据、文档保存、文件导入三个职责接口。`PreserveMissingImages` 与 `ChangeProjectRoot` 显式提供缺失镜像策略和根目录通知，核心不识别具体宿主类型。`HasNodeEditor` 仅为兼容存在，核心保存不检查它。
+- `IProjectWorkspace` 聚合数据、文档保存、文件导入三个职责接口。`PreserveMissingImages` 与 `ChangeProjectRoot` 显式提供缺失镜像策略和根目录通知，核心不识别具体宿主类型。`HasNodeEditor` 是宿主适配器属性，核心保存不检查它。
 - `BeforeProjectChangeAsync` 在项目操作门外执行，可等待／保存当前工程并询问用户；返回 `false` 会终止切换。回调不得递归启动另一次项目变更。
 - 项目变更确认单独串行化，持久化／导出／关闭使用同一会话操作门。等待和复制支持取消；自动保存重叠请求跳过。进入最终发布后不在目录交换中途响应取消。
 - `Changed` 在成功操作后同步通知，`ProjectContext.Changed` 通知低层上下文变化；宿主决定如何转发消息、同步外部环境和刷新界面。事件处理程序应快速完成且不抛异常。

@@ -21,8 +21,8 @@ public sealed record ContainerExtractionResult(IReadOnlyList<string> Entries, IR
 }
 
 /// <summary>
-/// Extracts selected entries from a container into an explicit output directory, preserving the legacy output-next-to-container behavior when none is given. Super partitions are stream-cropped by LP extents, payload partitions through PayloadParser.ExtractAsync, ZIP members by entry path, HarmonyOS update.bin components through the registered update.bin handler, and vendor or archive packages through the format handler that accepted them.
-/// <para>把容器中选定的条目解包到显式输出目录，未指定时保留“输出到容器旁”的既有行为。Super 分区按 LP extent 流式裁剪，payload 分区经 PayloadParser.ExtractAsync，ZIP 成员按条目路径流式解出，HarmonyOS update.bin 组件经已注册的 update.bin 处理器解出，厂商或归档包则经接受该文件的格式处理器解出。</para>
+/// Extracts selected entries from a container into an explicit output directory, defaulting to the directory beside the container when none is given. Super partitions are stream-cropped by LP extents, payload partitions through PayloadParser.ExtractAsync, ZIP members by entry path, HarmonyOS update.bin components through the registered update.bin handler, and vendor or archive packages through the format handler that accepted them.
+/// <para>把容器中选定的条目解包到显式输出目录，未指定时默认输出到容器旁。Super 分区按 LP extent 流式裁剪，payload 分区经 PayloadParser.ExtractAsync，ZIP 成员按条目路径流式解出，HarmonyOS update.bin 组件经已注册的 update.bin 处理器解出，厂商或归档包则经接受该文件的格式处理器解出。</para>
 /// </summary>
 public static class ContainerEntryExtractor
 {

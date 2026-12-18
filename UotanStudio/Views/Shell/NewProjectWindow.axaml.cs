@@ -311,10 +311,10 @@ public partial class NewProjectWindow : Window, INewProjectDialog
 
     /// <summary>
     /// Builds the image picker patterns from the registered format handlers, keeping the dialog in step with the
-    /// format registry instead of maintaining a second extension list; the legacy names stay as a fallback for
+    /// format registry instead of maintaining a second extension list; names stay as a fallback for
     /// formats that declare no extension.
     /// <para>从已注册格式处理器构建镜像选择器模式，使对话框与格式注册表同步，而不是维护第二份扩展名列表；
-    /// 无扩展名的格式保留原有名称作为回退。</para>
+    /// 无扩展名的格式保留名称作为回退。</para>
     /// </summary>
     /// <returns>Pattern strings, each prefixed with <c>*.</c>. <para>模式字符串，均以 <c>*.</c> 为前缀。</para></returns>
     internal static string[] BuildImagePatterns()
@@ -820,7 +820,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     /// Refreshes the Create button state: submitting is allowed only when both the name and the location are
     /// valid, so an incomplete form disables the button instead of showing inline error text.
     /// <para>刷新「创建」按钮的可用性：只有名称与位置都合法时才允许提交，未填写完整时直接禁用按钮，
-    /// 不再在输入框下方用红字提示。</para>
+    /// 不在输入框下方显示红字提示。</para>
     /// </summary>
     private void UpdateCreateEnabled() => CreateButton.IsEnabled = IsFormValid();
 

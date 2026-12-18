@@ -18,14 +18,13 @@ namespace UotanStudio.Comm.Protocols.Unisoc;
 internal static class UnisocFrames
 {
     /// <summary>
-    /// Encodes the baud probe as repeated header bytes, which both stages answer with a version frame. The vendor
-    /// tools send exactly one header byte, so callers pass <c>1</c>; the count stays a parameter so a probe budget
-    /// experiment does not need a second builder.
-    /// <para>编码波特率探测为重复帧头字节，两个阶段都会以版本帧应答。厂商工具只发送一个帧头字节，因此调用方传
-    /// <c>1</c>；数量保留为参数，使探测预算的调整不必再写第二个构造器。</para>
+    /// Encodes the baud probe as repeated header bytes, which both stages answer with a version frame. Callers
+    /// pass <c>1</c>; the count stays a parameter so a probe budget experiment does not need a second builder.
+    /// <para>编码波特率探测为重复帧头字节，两个阶段都会以版本帧应答。调用方传 <c>1</c>；
+    /// 数量保留为参数，使探测预算的调整不必再写第二个构造器。</para>
     /// </summary>
-    /// <param name="count">Number of header bytes to send; must be positive, and the vendor tools use <c>1</c>.
-    /// <para>发送的帧头字节数；必须为正，厂商工具使用 <c>1</c>。</para></param>
+    /// <param name="count">Number of header bytes to send; must be positive; callers use <c>1</c>.
+    /// <para>发送的帧头字节数；必须为正；调用方使用 <c>1</c>。</para></param>
     /// <returns>The probe bytes. <para>探测字节。</para></returns>
     public static byte[] EncodeCheckBaud(int count)
     {
@@ -457,18 +456,17 @@ internal sealed class UnisocSerialTransport(SerialTransport serial) : IUnisocTra
 }
 
 /// <summary>
-/// Adapter that runs the Unisoc sessions over an opened USB device session. The vendor tool also emits a zero
-/// length packet after every full 512-byte multiple on 512-byte endpoints; this adapter has no endpoint descriptor
-/// access, so it does not emit ZLPs and the USB path stays an explicit opt-in until that quirk is verified on
-/// hardware.
-/// <para>把紫光展锐会话跑在已打开 USB 设备会话之上的适配器。厂商工具还会在 512 字节端点上于每个整倍数后补发
-/// 零长度包；本适配器拿不到端点描述符，因此不发 ZLP，USB 路径在该特例于真机验证前保持显式 opt-in。</para>
+/// Adapter that runs the Unisoc sessions over an opened USB device session. This adapter has no endpoint descriptor
+/// access, so it does not emit zero-length packets and the USB path stays an explicit opt-in until that behavior
+/// is verified on hardware.
+/// <para>把紫光展锐会话跑在已打开 USB 设备会话之上的适配器。本适配器拿不到端点描述符，因此不发零长度包，
+/// USB 路径在该行为于真机验证前保持显式 opt-in。</para>
 /// </summary>
 internal sealed class UnisocUsbTransport(IUsbDeviceSession session) : IUnisocTransport
 {
-    /// <summary>Sends the CDC-class download-mode control (<c>0x21/0x22</c>, value <c>0x601</c>) the vendor tool
-    /// issues before every Boot ROM exchange on the USB path.
-    /// <para>发送厂商工具在 USB 路径上每次 Boot ROM 交互前发出的 CDC 类下载模式控制（<c>0x21/0x22</c>、值 <c>0x601</c>）。</para></summary>
+    /// <summary>Sends the CDC-class download-mode control (<c>0x21/0x22</c>, value <c>0x601</c>) before every
+    /// Boot ROM exchange on the USB path.
+    /// <para>在 USB 路径上每次 Boot ROM 交互前发送 CDC 类下载模式控制（<c>0x21/0x22</c>、值 <c>0x601</c>）。</para></summary>
     /// <param name="cancellationToken">Cancels the transfer. <para>取消本次传输。</para></param>
     public async Task SendDownloadModeControlAsync(CancellationToken cancellationToken)
     {

@@ -93,8 +93,8 @@ public enum EditorOpenMode
     /// <para>以结构化 QCN 编辑器打开 Qualcomm QCN NV 备份。</para></summary>
     Qcn,
 
-    /// <summary>Open an RKDevTool download-list configuration in the read-only configuration browser.
-    /// <para>以只读配置浏览视图打开 RKDevTool 下载列表配置。</para></summary>
+    /// <summary>Open a Rockchip download-list configuration in the read-only configuration browser.
+    /// <para>以只读配置浏览视图打开 Rockchip 下载列表配置。</para></summary>
     RockchipConfig,
 
     /// <summary>Open a raster picture in the image viewer (decoded by the SIMD codec facade).

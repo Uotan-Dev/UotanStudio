@@ -8,10 +8,8 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// <para>RCM（APX）端点所属的 NVIDIA Tegra 代际；代际决定主机必须使用的 RCM 消息布局与版本。</para>
 /// </summary>
 /// <remarks>
-/// The member order is the identifier order from <c>tegrarcm</c>'s <c>usb.h</c>: a product ID maps onto a
-/// generation by its low byte (0x20, 0x30, 0x35, 0x40).
-/// <para>成员顺序即 <c>tegrarcm</c> 的 <c>usb.h</c> 中的标识顺序：产品 ID 按低字节（0x20、0x30、0x35、0x40）
-/// 映射到代际。</para>
+/// A product ID maps onto a generation by its low byte (0x20, 0x30, 0x35, 0x40).
+/// <para>产品 ID 按低字节（0x20、0x30、0x35、0x40）映射到代际。</para>
 /// </remarks>
 public enum TegraChip
 {

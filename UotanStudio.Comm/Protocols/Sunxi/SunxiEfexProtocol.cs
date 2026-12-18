@@ -20,10 +20,8 @@ internal static class SunxiEfexConstants
     public static ReadOnlySpan<byte> ResponseMagic => "AWUS"u8;
 
     /// <summary>Eight-byte magic the boot ROM returns at the start of the identity payload; the SoC id follows it.
-    /// The reference FEL clients never validate these bytes, so the exact value is only cross-checked against real
-    /// hardware output, not against <c>xfel</c> or <c>libefex</c> source.
-    /// <para>boot ROM 在身份负载起始处返回的 8 字节魔数；随后是 SoC id。参考 FEL 客户端从不校验这几个字节，
-    /// 因此该取值只与真机输出交叉核对过，无法从 <c>xfel</c> 或 <c>libefex</c> 源码验证。</para></summary>
+    /// The exact value is cross-checked against real hardware output.
+    /// <para>boot ROM 在身份负载起始处返回的 8 字节魔数；随后是 SoC id。该取值与真机输出交叉核对。</para></summary>
     public static ReadOnlySpan<byte> IdentityMagic => "AWUSBFEX"u8;
 
     /// <summary>Size of the bulk request header. <para>批量请求头的大小。</para></summary>
@@ -149,12 +147,12 @@ public enum SunxiDeviceMode : ushort
     /// <summary>Running the FES service inside U-Boot. <para>在 U-Boot 中运行 FES 服务。</para></summary>
     Fes = 2,
 
-    /// <summary>Cold update mode; the vendor sources name it an update-pending state and no reference tool
-    /// dispatches a flow for it. <para>冷更新模式；厂商源码将其列为更新挂起状态，参考工具都没有为它派发流程。</para></summary>
+    /// <summary>Cold update mode; no update flow is dispatched for it.
+    /// <para>冷更新模式；不为其派发更新流程。</para></summary>
     UpdateCold = 3,
 
-    /// <summary>Hot update mode; like <see cref="UpdateCold"/> the vendor sources only name the state.
-    /// <para>热更新模式；与 <see cref="UpdateCold"/> 一样，厂商源码只给出状态名。</para></summary>
+    /// <summary>Hot update mode; no update flow is dispatched for it.
+    /// <para>热更新模式；不为其派发更新流程。</para></summary>
     UpdateHot = 4
 }
 
@@ -329,14 +327,12 @@ public sealed class SunxiEfexException : Exception
 }
 
 /// <summary>
-/// Chip table of the SoC ids the USB boot ROM reports, taken from the per-family router table of the
-/// reference FEL client and the OpenixSuit id map. Two ids are reported by more than one family; the
-/// first family wins because the reference router stops at the first match. The D1 id covers both the
-/// C906 RISC-V (D1/D1s/F133) and the dual-core Cortex-A7 (R528/T113) dies — the reference client tells
-/// them apart by the first word at address zero, which the identity handshake alone cannot see.
-/// <para>USB boot ROM 上报的 SoC id 芯片表，取自参考 FEL 客户端的按家族路由表与 OpenixSuit 的 id 映射。
-/// 有两个 id 被多个家族上报；由于参考路由在首个匹配处停止，先登记的家族胜出。D1 的 id 同时覆盖 C906
-/// RISC-V（D1/D1s/F133）与双核 Cortex-A7（R528/T113）两颗 Die——参考客户端靠地址 0 处的首字区分，
+/// Chip table of the SoC ids the USB boot ROM reports. Two ids are reported by more than one family; the
+/// first family wins. The D1 id covers both the C906 RISC-V (D1/D1s/F133) and the dual-core Cortex-A7
+/// (R528/T113) dies — the two dies are distinguished by the first word at address zero, which the identity
+/// handshake alone cannot see.
+/// <para>USB boot ROM 上报的 SoC id 芯片表。有两个 id 被多个家族上报；先登记的家族胜出。D1 的 id 同时覆盖 C906
+/// RISC-V（D1/D1s/F133）与双核 Cortex-A7（R528/T113）两颗 Die——两颗 Die 靠地址 0 处的首字区分，
 /// 仅凭身份握手无法看到。</para>
 /// </summary>
 internal static class SunxiChipTable

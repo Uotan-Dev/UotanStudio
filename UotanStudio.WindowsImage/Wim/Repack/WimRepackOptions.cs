@@ -6,7 +6,7 @@ public enum WimOutputCompression
     /// <summary>Writes every resource without compression. <para>以不压缩的方式写入每个资源。</para></summary>
     None = 0,
 
-    /// <summary>Reserved for a future compressed writer; rejected by the current service. <para>为将来的压缩写入保留；当前服务会拒绝该选项。</para></summary>
+    /// <summary>Reserved for a compressed writer; the current service rejects this option. <para>为压缩写入器保留；当前服务会拒绝该选项。</para></summary>
     Compressed = 1,
 }
 

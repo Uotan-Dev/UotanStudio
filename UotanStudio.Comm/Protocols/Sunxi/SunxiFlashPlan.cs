@@ -54,13 +54,13 @@ public sealed record SunxiFlashStep(SunxiFlashStepKind Kind, string Name, SunxiF
 /// <summary>
 /// Download plan of one Allwinner image for a FES flash run, in one of two shapes. A vendor package
 /// (<c>IMAGEWTY</c>) yields the partition table, every partition payload the table names, and every boot image
-/// variant it carries, ordered like the reference flow (table, partitions, preboot, boot package, boot0); the
+/// variant it carries, in the order: table, partitions, preboot, boot package, boot0; the
 /// flasher picks the boot variants that match the service's security and storage answers. A card image yields one
 /// sector-addressed partition step per GPT entry instead: it carries its boot chain and tables inside the image
 /// itself, so nothing is downloaded under the MBR, boot0 or boot1 tags. The plan keeps the container open and must
 /// be disposed after the run.
 /// <para>一次 FES 烧录的全志镜像下载计划，有两种形态。厂商包（<c>IMAGEWTY</c>）产出分区表、表内点名的每个分区
-/// 负载以及包内携带的每种引导镜像变体，顺序与参考流程一致（表、分区、预启动、启动包、boot0）；烧录器按服务的
+/// 负载以及包内携带的每种引导镜像变体，顺序为表、分区、预启动、启动包、boot0；烧录器按服务的
 /// 安全与存储应答选择引导变体。卡镜像则按 GPT 条目产出一个按扇区寻址的分区步骤：它的引导链与分区表就在镜像
 /// 内部，因此不会以 MBR、boot0 或 boot1 标签下载任何内容。计划保持容器打开，运行后必须释放。</para>
 /// </summary>

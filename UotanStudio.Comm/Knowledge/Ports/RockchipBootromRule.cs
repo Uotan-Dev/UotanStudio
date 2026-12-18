@@ -1,18 +1,17 @@
 namespace UotanStudio.Comm.Knowledge.Ports;
 
 /// <summary>
-/// The Rockchip boot ROM port rule: one vendor id, a product-id range and the mass-storage pairs the vendor tool
-/// rejects before it looks for a loader.
-/// <para>瑞芯微 boot ROM 端口规则：一个厂商 ID、一个产品 ID 区间，以及厂商工具在寻找 loader 之前先行拒绝的
-/// 大容量存储组合。</para>
+/// The Rockchip boot ROM port rule: one vendor id, a product-id range and the mass-storage pairs rejected before a
+/// loader is sought.
+/// <para>瑞芯微 boot ROM 端口规则：一个厂商 ID、一个产品 ID 区间，以及在寻找 loader 之前先行拒绝的大容量存储组合。</para>
 /// </summary>
 /// <remarks>
-/// This is vendor tool knowledge rather than wire behaviour, so it lives in the knowledge layer and the protocol
-/// reads it from here. The rule is expressed as a predicate instead of rows because the vendor tool itself matches
-/// ranges: a product id belongs to the boot ROM range when its high byte is non-zero, or when it is one of the
-/// explicitly known ids below.
-/// <para>这是厂商工具知识而非线路行为，因此它位于知识层，协议从这里读取。该规则以判定函数而非行来表达，因为厂商
-/// 工具自身就按区间匹配：产品 ID 的高字节非零，或属于下面显式列出的已知取值时，就属于 boot ROM 区间。</para>
+/// This is port-classification knowledge rather than wire behaviour, so it lives in the knowledge layer and the
+/// protocol reads it from here. The rule is expressed as a predicate instead of rows because matching is
+/// range-based: a product id belongs to the boot ROM range when its high byte is non-zero, or when it is one of
+/// the explicitly known ids below.
+/// <para>这是端口分类知识而非线路行为，因此它位于知识层，协议从这里读取。该规则以判定函数而非行来表达，因为
+/// 匹配按区间进行：产品 ID 的高字节非零，或属于下面显式列出的已知取值时，就属于 boot ROM 区间。</para>
 /// </remarks>
 internal static class RockchipBootromRule
 {
@@ -45,9 +44,9 @@ internal static class RockchipBootromRule
     ];
 
     /// <summary>
-    /// VID/PID pairs the vendor tool excludes before it checks for a Rockchip port: mass-storage implementations
+    /// VID/PID pairs excluded before checking for a Rockchip port: mass-storage implementations
     /// whose product ids fall inside the boot ROM numeric range but that answer no loader command.
-    /// <para>厂商工具在判定瑞芯微端口之前先排除的 VID/PID 组合：这些大容量存储实现的产品 ID 虽落在 boot ROM 数字
+    /// <para>在判定瑞芯微端口之前先排除的 VID/PID 组合：这些大容量存储实现的产品 ID 虽落在 boot ROM 数字
     /// 区间内，却不应答任何 loader 命令。</para>
     /// </summary>
     internal static readonly (ushort VendorId, ushort ProductId)[] MscExcludedDevices =

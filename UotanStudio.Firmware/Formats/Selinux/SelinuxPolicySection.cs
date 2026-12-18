@@ -12,8 +12,8 @@ namespace UotanStudio.Firmware.Formats.Selinux;
 /// 而 <see cref="SelinuxSectionStatus.PhaseLimited"/> 区间仅表示其余字节未被当前构建检查。</para></remarks>
 public sealed record SelinuxPolicySection
 {
-    /// <summary>The libsepol field name of the section, such as <c>policycaps</c>.
-    /// <para>section 对应的 libsepol 字段名，例如 <c>policycaps</c>。</para></summary>
+    /// <summary>The field name of the section, such as <c>policycaps</c>.
+    /// <para>section 的字段名，例如 <c>policycaps</c>。</para></summary>
     /// <value>The stable section name. <para>稳定的 section 名称。</para></value>
     public required string Name { get; init; }
 

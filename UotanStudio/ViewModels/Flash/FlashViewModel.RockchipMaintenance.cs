@@ -8,8 +8,8 @@ namespace UotanStudio.ViewModels.Flash;
 
 /// <summary>
 /// Rockchip maintenance actions that hand the erase to the device firmware through the TEST_UNIT_READY
-/// sub codes, mirroring the vendor tool's system-disk erase, lower format and user-data erase entries.
-/// <para>对应厂商工具「擦除系统盘」「低格」「擦除用户数据」的瑞芯微维护动作，通过 TEST_UNIT_READY 子码把擦除交给设备固件执行。</para>
+/// sub codes: system-disk erase, lower format and user-data erase.
+/// <para>通过 TEST_UNIT_READY 子码把擦除交给设备固件执行的瑞芯微维护动作：擦除系统盘、低格与擦除用户数据。</para>
 /// </summary>
 public sealed partial class FlashViewModel
 {

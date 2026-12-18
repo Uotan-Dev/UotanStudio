@@ -46,14 +46,14 @@ public sealed class OpenAsMenuItem : MenuItem
 
     /// <summary>
     /// Keeps the submenu from being clipped to the theme's fixed <c>MenuFlyoutMaxHeight</c> (Semi caps every
-    /// menu flyout at 400px) when the screen has room for the whole list. The registry currently contributes
-    /// twenty children, so the cap forces a scrollbar on ordinary desktop resolutions; instead the cap is
+    /// menu flyout at 400px) when the screen has room for the whole list. The registry contributes
+    /// twenty children, so the cap forces a scrollbar on ordinary desktop resolutions; the cap is
     /// recomputed from the screen working area each time the submenu opens, so the list shows in full when it
     /// fits and still scrolls when the window sits near a screen edge. The value is written to the entry's own
     /// resource dictionary because the popup border inside the <see cref="MenuItem"/> template resolves
     /// <c>MenuFlyoutMaxHeight</c> through the templated parent.
     /// <para>屏幕有足够空间时，避免子菜单被主题固定的 <c>MenuFlyoutMaxHeight</c>（Semi 把所有菜单浮层限制在 400px）
-    /// 截断。注册表目前提供二十个子项，该上限会在常见桌面分辨率上强制出现滚动条；改为每次打开子菜单时按屏幕工作区
+    /// 截断。注册表提供二十个子项，该上限会在常见桌面分辨率上强制出现滚动条；每次打开子菜单时按屏幕工作区
     /// 重新计算上限，使列表在放得下时完整显示、靠近屏幕边缘时仍然滚动。数值写入本入口自身的资源字典，因为
     /// <see cref="MenuItem"/> 模板里弹出层的边框会经模板化父级解析 <c>MenuFlyoutMaxHeight</c>。</para>
     /// </summary>

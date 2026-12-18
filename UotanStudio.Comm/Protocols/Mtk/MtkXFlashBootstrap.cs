@@ -3,8 +3,8 @@ using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>Starts an explicitly selected stock XFlash loader through the shared MTK bootstrap.
-/// <para>通过共享 MTK 启动流程启动显式选定的标准 XFlash 加载器。</para></summary>
+/// <summary>Starts an explicitly selected XFlash loader through the shared MTK bootstrap.
+/// <para>通过共享 MTK 启动流程启动显式选定的 XFlash 加载器。</para></summary>
 public static class MtkXFlashBootstrap
 {
     /// <summary>Takes ownership of the transport and returns a storage-ready XFlash session.

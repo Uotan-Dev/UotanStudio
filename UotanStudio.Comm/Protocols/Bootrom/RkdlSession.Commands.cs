@@ -176,10 +176,8 @@ public sealed partial class RkdlSession
     /// </summary>
     /// <remarks>
     /// Bit 0 of the first byte selects direct-LBA addressing and bit 2 marks first-4M access;
-    /// those are the only bits <c>CRKDevice::ReadCapability</c> consumes, so they are the only ones
-    /// decoded. The whole response stays verbatim in <see cref="RkCapability.Raw"/>.
-    /// <para>首字节的位 0 表示直接 LBA 寻址，位 2 表示前 4M 访问；它们是
-    /// <c>CRKDevice::ReadCapability</c> 唯一使用的位，因此也只解码这两位。整个响应原样保留在
+    /// those are the only bits decoded. The whole response stays verbatim in <see cref="RkCapability.Raw"/>.
+    /// <para>首字节的位 0 表示直接 LBA 寻址，位 2 表示前 4M 访问；只解码这两位。整个响应原样保留在
     /// <see cref="RkCapability.Raw"/> 中。</para>
     /// </remarks>
     /// <returns>The decoded capability word, at least 8 raw bytes preserved.
@@ -202,13 +200,11 @@ public sealed partial class RkdlSession
     /// <exception cref="RkdlException">The session is disposed, the CSW could not be validated for a reset with an
     /// explicit sub code, or the CSW reported failure. <para>会话已释放、带显式子码的复位无法校验 CSW，或 CSW 报告失败。</para></exception>
     /// <remarks>
-    /// A plain DEVICE_RESET re-enumerates the device, so the CSW often never reaches the host; the vendor tool treats
-    /// the corresponding read and CSW-open failures as success for this sub code alone (its <c>CRKDevice::ResetDevice</c>
-    /// accepts <c>-2</c> and <c>-4</c>). Resets that carry a sub code keep failing closed because power-off and mask-ROM
-    /// resets are only observable through their CSW.
-    /// <para>普通 DEVICE_RESET 会让设备重新枚举，CSW 往往根本到不了主机；厂商工具仅对该子码把相应的读取与 CSW 打开失败
-    /// 视为成功（其 <c>CRKDevice::ResetDevice</c> 接受 <c>-2</c> 与 <c>-4</c>）。带子码的复位仍保持失败即报错，因为关机与
-    /// 回到 Mask ROM 只能通过 CSW 观测。</para>
+    /// A plain DEVICE_RESET re-enumerates the device, so the CSW often never reaches the host; for this sub code
+    /// alone, the corresponding read and CSW-open failures are treated as success. Resets that carry a sub code keep
+    /// failing closed because power-off and mask-ROM resets are only observable through their CSW.
+    /// <para>普通 DEVICE_RESET 会让设备重新枚举，CSW 往往根本到不了主机；仅对该子码把相应的读取与 CSW 打开失败
+    /// 视为成功。带子码的复位仍保持失败即报错，因为关机与回到 Mask ROM 只能通过 CSW 观测。</para>
     /// </remarks>
     public int ResetDevice(byte subCode = RkdlResetSubCode.None)
     {
@@ -552,11 +548,11 @@ public sealed partial class RkdlSession
     /// <para>轮询 TEST_UNIT_READY 直到 loader 报告就绪或超时，期间上报启动进度（当前/总进度）。</para>
     /// </summary>
     /// <remarks>
-    /// Mirrors <c>CRKDevice::TestDevice</c>: a poll that fails at the transport level is retried three times one
-    /// second apart before the wait gives up, a report whose current progress exceeds the total is treated as a
+    /// A poll that fails at the transport level is retried three times one second apart before the wait gives up,
+    /// a report whose current progress exceeds the total is treated as a
     /// failed boot, and a loader-stage device that reports a zero total is treated the same way. Polls are one second
     /// apart, and the final report carries the total as both fields once the device is ready.
-    /// <para>与 <c>CRKDevice::TestDevice</c> 一致：传输层失败的轮询会以 1 秒间隔重试三次后才放弃；当前进度超过总进度的报告
+    /// <para>传输层失败的轮询会以 1 秒间隔重试三次后才放弃；当前进度超过总进度的报告
     /// 视为启动失败；loader 阶段报告总进度为零时同样如此。轮询间隔为 1 秒，设备就绪后最后一次上报会把总进度同时写入两个字段。</para>
     /// </remarks>
     /// <param name="timeoutMs">Total wait budget in milliseconds. <para>总等待预算（毫秒）。</para></param>

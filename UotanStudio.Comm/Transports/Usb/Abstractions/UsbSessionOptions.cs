@@ -13,14 +13,11 @@ internal sealed class UsbSessionOptions
     internal bool MetadataOnly { get; init; }
 
     /// <summary>
-    /// Gets or sets the session-level default timeout in milliseconds, replacing the
-    /// backend's hardcoded default (WinUSB currently 60000).
-    /// <para>获取或设置会话级默认超时（毫秒），取代后端硬编码的默认值
-    /// （WinUSB 当前为 60000）。</para>
-    /// <c>null</c> keeps the backend default. The value flows into
+    /// Gets or sets the session-level default timeout in milliseconds; <c>null</c> keeps the backend default
+    /// (WinUSB currently 60000). The value flows into
     /// <see cref="IUsbDeviceSession.DefaultTimeoutMs"/> and the initial pipe timeout.
-    /// <para><c>null</c> 时保持后端默认值。该值流入
-    /// <see cref="IUsbDeviceSession.DefaultTimeoutMs"/> 及管道初始超时。</para>
+    /// <para>获取或设置会话级默认超时（毫秒）；<c>null</c> 保持后端默认值（WinUSB 当前为 60000）。
+    /// 该值流入 <see cref="IUsbDeviceSession.DefaultTimeoutMs"/> 及管道初始超时。</para>
     /// </summary>
     public int? DefaultTimeoutMs { get; set; }
 

@@ -23,7 +23,7 @@
 
 - 🍀 Cross-platform: Windows, Linux and macOS
 - 📦 Firmware parsing and rebuilding: file systems, partitions, OTA, boot images and vendor packages
-- 🪟 Windows images: ISO/UDF browsing, WIM/ESD indexes, managed XPRESS/LZX/LZMS decoding, NTFS adapters and CBS/driver/offline-boot contracts
+- 🪟 Windows images: ISO/UDF browsing, WIM/ESD indexes, managed XPRESS/LZX/LZMS encoding and decoding, NTFS adapters and CBS/driver/offline-boot contracts
 - 🔌 Device communication: ADB, HDC, Fastboot, Qualcomm EDL, MediaTek, Rockchip RKDL and Allwinner Sunxi (FEL/FES) over USB/TCP/UDP/serial
 - 🛠 Visual programming: node canvas, workflow templates, script nodes and plugin packages
 - 🤖 Embedded MCP server: companion mode inside the GUI and a headless mode for AI clients to invoke firmware and device capabilities
@@ -102,11 +102,11 @@ flowchart TD
 | Android metadata | `resources.arsc`, binary XML, DEX decompilation and Smali, OAT/VDEX, APK parsing and repacking, v1/v2/v3 signing with JKS key stores, QCN modem configuration |
 | Device tree and executables | DTB/DTS editing, ELF inspection, Qualcomm images and PBT |
 | Vendor packages | OPPO/OnePlus (`.ops`), Meizu MPK, Lenovo QSB, Coolpad CPB, Huawei UpdateApp, Rockchip PAC/IMG and RKBOOT/RKLOADER loaders, Amlogic DZ/KDZ, Allwinner IMAGEWTY, MediaTek, Sony SIN, NTPi, NB0, HTC RUU (`.ruu`, ROM ZIP read/decrypt/unpack) |
-| Windows images | ISO9660/Joliet/UDF, El Torito browsing, WIM indexes, ESD header detection, XPRESS/XPRESS-Huffman/LZX decoding, pure-managed LZMS raw-block decoding, CBS/driver/offline-boot contracts |
+| Windows images | ISO9660/Joliet/UDF, El Torito browsing, WIM indexes, ESD header detection, XPRESS/XPRESS-Huffman/LZX decoding, pure-managed LZMS raw-block and buffer encoding and decoding, CBS/driver/offline-boot contracts |
 
 ## 🪟 Windows images and managed boundary
 
-`UotanStudio.WindowsImage` reads ISO/UDF and WIM/ESD through managed adapters. The supplied Windows 11 25H2 ISO was verified for its UDF tree, `sources/install.wim` (7,578,937,450 bytes), and six WIM indexes. The LZMS decoder is based on the Apache-2.0/MIT `napbat/lzms` reference and passed fixed `cabinet.dll` vectors. No LGPL wimlib code or native binary is included. LZMS compression, WIM repacking, real driver injection, and CBS mutation remain later tasks. The firmware information panel now shows ISO/UDF/WIM/ESD metadata, and the partition editor exposes GPT GUID presets, three GPT attribute bits, and MBR Active.
+`UotanStudio.WindowsImage` reads ISO/UDF and WIM/ESD through managed adapters. The supplied Windows 11 25H2 ISO was verified for its UDF tree, `sources/install.wim` (7,578,937,450 bytes), and six WIM indexes. LZMS encoding and decoding are pure managed implementations, with decoding verified against fixed reference vectors; no LGPL or native codec binary is included. The library also provides LZMS encoding, WIM repacking, CBS offline transactions, offline BCD/SafeBoot editing, and driver injection. The firmware information panel exposes ISO/UDF/WIM/ESD metadata, and the partition editor exposes GPT GUID presets, three GPT attribute bits, and MBR Active.
 
 `UotanStudio.FileSystem` owns the existing Android filesystem implementations and the MIT DiscUtils.Ntfs adapter. Filesystem code does not depend on Firmware. NTFS access works over seekable streams and can target image files or unmounted raw devices with permission.
 

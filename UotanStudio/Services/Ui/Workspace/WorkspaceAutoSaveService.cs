@@ -98,7 +98,7 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
     /// restore; otherwise a matching project restores everything, and any other case restores only windows that
     /// survive project switches (log, QCN, compare and screen mirror) so they do not depend on the last project.
     /// <para>选择启动时要恢复的窗口。存在显式启动文档时跳过会话恢复；匹配工程时恢复全部窗口；其余情况只恢复
-    /// 不随工程切换关闭的窗口（日志、QCN、对比与投屏），使它们不再依赖上次打开的工程。</para>
+    /// 不随工程切换关闭的窗口（日志、QCN、对比与投屏），使它们不依赖上次打开的工程。</para>
     /// </summary>
     /// <param name="savedDocuments">Documents from the session snapshot. <para>会话快照中的文档。</para></param>
     /// <param name="currentProjectPath">Project already open at startup. <para>启动时已经打开的工程。</para></param>

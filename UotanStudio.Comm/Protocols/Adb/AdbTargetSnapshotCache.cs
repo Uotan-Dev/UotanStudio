@@ -7,7 +7,7 @@ namespace UotanStudio.Comm.Protocols.Adb;
 /// does not pay a fresh control-socket exchange every time it asks whether the server owns a serial. A caller that
 /// just paid for a listing (a discovery pass) publishes it instead of letting the next decision repeat the exchange.
 /// <para>在短窗口内把一次 <c>host:devices-l</c> 列表共享给多条归属判定，使命令路径不必每次询问 server 是否拥有
-/// 某序列号都重付一次控制套接字往返。刚刚付过代价取得列表的调用方（一次发现遍历）改为发布该列表，使下一次判定
+/// 某序列号都重付一次控制套接字往返。刚刚付过代价取得列表的调用方（一次发现遍历）直接发布该列表，使下一次判定
 /// 不必重复这次往返。</para>
 /// </summary>
 /// <remarks>

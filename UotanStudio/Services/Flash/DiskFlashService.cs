@@ -248,9 +248,9 @@ public sealed class DiskFlashService : IDiskFlashService
 }
 
 /// <summary>
-/// Supplies the elevation prompt to the shared <see cref="DiskFlashService"/>; the desktop shell replaces the
-/// detached fallback once a window surface exists.
-/// <para>为共享的 <see cref="DiskFlashService"/> 提供提权提示；桌面 Shell 在窗口接口就绪后替换掉脱离界面的回退实现。</para>
+/// Supplies the elevation prompt to the shared <see cref="DiskFlashService"/>; the desktop shell installs its
+/// window-backed prompt once a window surface exists.
+/// <para>为共享的 <see cref="DiskFlashService"/> 提供提权提示；桌面 Shell 在窗口接口就绪后安装其窗口提权提示。</para>
 /// </summary>
 public static class IFlashElevationPromptProvider
 {

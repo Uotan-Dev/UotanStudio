@@ -111,7 +111,7 @@ internal static class ImageFileInspector
     /// <summary>
     /// Decodes the payload straight into a caller-owned 8-bit RGBA raster, so no intermediate managed image
     /// is allocated between the codec and the preview buffer.
-    /// <para>把载荷直接解码到调用方持有的 8 位 RGBA 栅格，编解码器与预览缓冲之间不再分配中间托管图像。</para>
+    /// <para>把载荷直接解码到调用方持有的 8 位 RGBA 栅格，编解码器与预览缓冲之间不分配中间托管图像。</para>
     /// </summary>
     /// <param name="bytes">Complete encoded payload.<para>完整的编码载荷。</para></param>
     /// <param name="destination">RGBA buffer sized four bytes per pixel; written in full on success.

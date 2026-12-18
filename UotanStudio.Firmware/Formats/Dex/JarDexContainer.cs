@@ -214,8 +214,8 @@ public static class JarDexContainer
         ReplaceEntry(path, entryName, entryBytes, cancellationToken);
     }
 
-    /// <summary>Rewrites the DEX entry set of a container: existing <c>classes*.dex</c> entries are replaced by the supplied set (surplus old entries are dropped), every other entry is preserved byte-for-byte, and optional v1 signature entries are stripped. The rewrite always drops an existing APK Signing Block because the rebuilt archive invalidates v2/v3 signatures, so callers must re-sign afterwards.
-    /// <para>重写容器的 DEX 条目集合：既有 <c>classes*.dex</c> 条目被给定集合替换（多余的旧条目被删除），其余条目逐字节保留，并按需剥离 v1 签名条目。重建归档会使 v2/v3 签名失效，因此重写总是丢弃既有 APK 签名块，调用方随后必须重新签名。</para></summary>
+    /// <summary>Rewrites the DEX entry set of a container: existing <c>classes*.dex</c> entries are replaced by the supplied set (surplus existing entries are dropped), every other entry is preserved byte-for-byte, and optional v1 signature entries are stripped. The rewrite always drops an existing APK Signing Block because the rebuilt archive invalidates v2/v3 signatures, so callers must re-sign afterwards.
+    /// <para>重写容器的 DEX 条目集合：既有 <c>classes*.dex</c> 条目被给定集合替换（多余的既有条目被删除），其余条目逐字节保留，并按需剥离 v1 签名条目。重建归档会使 v2/v3 签名失效，因此重写总是丢弃既有 APK 签名块，调用方随后必须重新签名。</para></summary>
     /// <param name="path">The container file path; the file itself is never modified.
     /// <para>容器文件路径；文件本身不被修改。</para></param>
     /// <param name="dexEntries">The new DEX entry set in write order, typically <c>classes.dex</c>, <c>classes2.dex</c> and so on; every name must pass <see cref="IsDexEntryName"/> and the set must be free of duplicates.

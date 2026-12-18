@@ -13,7 +13,7 @@ license: MIT
 
 本 skill 定义随程序集分发二进制负载的流程：负载 → 包内条目 → 帧 → 两个清单 → `AssetCatalog`/`AssetStore`。资源统一由 `UotanStudio.Assets` 管理，四个帧与两个清单全部随版本库保存，构建期不联网、不重打包。
 
-**一个资源包 = 一个 zstd 帧**：帧解出的内容是存储式 ZIP（条目一律不压缩，保留逐条目 CRC 与中央目录），整个 ZIP 再包进一个 zstd 帧（level 22、windowLog 23）。编解码在 `UotanStudio.Compress.Packs.AssetPack`。仓库内不保留构建期资源打包工具，CI 也不检出资源仓库。
+**一个资源包 = 一个 zstd 帧**：帧解出的内容是存储式 ZIP（条目一律不压缩，保留逐条目 CRC 与中央目录），整个 ZIP 再包进一个 zstd 帧（level 22、windowLog 23）。编解码在 `UotanStudio.Compress.Application.Packs.AssetPack`。构建期资源打包工具位于仓库外，仓库内不放置该工具，CI 也不检出资源仓库。
 
 ## 何时使用
 
@@ -45,9 +45,9 @@ Test-Path UotanStudio.Assets/Assets/manifest.tsv
 
 ## 更新帧
 
-在仓库外用 `AssetPack.CreateFrame` 生成帧、用 BCL 计算摘要，校验后把帧与两份清单一起写回 `UotanStudio.Assets/Assets/`，不要在仓库内恢复构建期工具：
+在仓库外用 `AssetPack.CreateFrame` 生成帧、用 BCL 计算摘要，校验后把帧与两份清单一起写回 `UotanStudio.Assets/Assets/`，不要在仓库内放置构建期工具：
 
-1. 字体：替换 `reference/resource/fonts-source/` 下的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
+1. 字体：备齐对应字形的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
 2. `firmware/magic`：`UotanStudio.Firmware.MagicGen` 写出 `Assets/firmware/magic/CompiledMagicData.zst`；解出负载、用 `AssetPack` 重打 `frames/firmware/magic.zst`，刷新两份清单里 `firmware/magic` 的行。
 3. `mirroring`：设备端文件来自 DevEco Studio（见 `UotanStudio.Assets/Assets/ohos/README.md` 与仓库外的 DevEco 提取脚本），重打 `frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。
 4. 新 bundle 还要补 `AssetNames.Bundles`、对应条目名常量、`AssetCatalog` 属性与 csproj 的一条 `EmbeddedResource`，`LogicalName` 写完整字面量 `assets/<bundle>.zst`，因为 bundle 键带 `/` 时元数据拼不出来。
@@ -79,4 +79,4 @@ dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 - 运行时找不到资源：csproj 漏了该帧的 `EmbeddedResource`，或 `LogicalName` 没有写成 `assets/<bundle>.zst` 的完整字面量。
 - `InvalidOperationException`（bundle 未随包）：csproj 没有内嵌该包，或清单里没有该 bundle 的行。
 - 清单差异出现整批重排：`origin` 或 `path` 变了；排序是序数的，按字节比较重排，不要手改回去。
-- 构建不需要 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或 `obj/embedded-assets` 缓存；这些提示表示旧文档或旧脚本残留。
+- 构建不使用 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或 `obj/embedded-assets` 缓存；这些属性与缓存不属于当前构建契约。

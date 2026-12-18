@@ -7,7 +7,7 @@
 - 引用 `UotanStudio.Hash`、`UotanStudio.Compress` 与 `UotanStudio.Net`，净依赖图由 `UotanStudio.Tests` 的 `ProjectReferenceDirectionGuardTests.Allowed` 把关；新增引用前先确认方向，不得引用其他业务项目。
 - 对 `UotanStudio.Net` 的引用只服务于显式同步服务（`AssetSyncService`/`AssetUpdateService`/`HttpAssetSourceTransport`）：`AssetCatalog`/`AssetStore` 运行期默认离线，未显式调用同步服务时不得产生任何网络请求。构建期也不联网：四个帧与两个清单全部随版本库保存，`UotanStudio.Assets.csproj` 直接嵌入。
 - 远程目录与文件帧仍经 `AssetSourceCatalog` 与 `IAssetSourceTransport` 消费，用于运行期同步与覆盖层更新：`index.json` 是**逐文件帧**索引，程序集内嵌的是**逐包帧**，两者布局不同；运行期同步不生成内嵌帧，构建期也不做重打包。
-- 运行期覆盖层只由宿主显式装载（`AssetStore.SetOverlay`）：未装载时读内嵌资源；装载后覆盖层条目优先、未覆盖的 `(bundle, path)` 回落内嵌，覆盖文件缺失或长度/摘要不符抛 `InvalidDataException`，不得静默回落。`AssetUpdateService` 只经 `AssetSyncService` 同步，成功后才提交 `state.json` 与 `index.json` 快照，失败保留旧状态与旧负载。
+- 运行期覆盖层只由宿主显式装载（`AssetStore.SetOverlay`）：未装载时读内嵌资源；装载后覆盖层条目优先、未覆盖的 `(bundle, path)` 回落内嵌，覆盖文件缺失或长度/摘要不符抛 `InvalidDataException`，不得静默回落。`AssetUpdateService` 只经 `AssetSyncService` 同步，成功后才提交 `state.json` 与 `index.json` 快照，失败保留既有状态与负载。
 - 不内嵌驱动包或 WinUSB coinstaller：`AssetNames.Bundles`/`AssetCatalog` 不暴露驱动键，csproj 不嵌入 `drivers/**`。`delivery` 不随包分发，只经 `AssetSyncService` 在线同步。
 - 四个帧与两个清单是版本库事实；csproj 逐条写完整 `LogicalName`，不按 `RuntimeIdentifier` 分叉，不使用 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或缓存校验目标。
 

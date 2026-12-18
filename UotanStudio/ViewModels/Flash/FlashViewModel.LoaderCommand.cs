@@ -13,11 +13,11 @@ namespace UotanStudio.ViewModels.Flash;
 /// <para><c>loader</c> 行声明所选设备在可写入之前要运行的引导镜像，因此该行按设备解析，而不是只按某一家厂商的镜像格式解析。</para>
 /// </summary>
 /// <remarks>
-/// A Rockchip configuration names the loader explicitly, so the row has to keep working for the vendor tool's own
-/// files while the same row also carries a Sahara programmer for an EDL device or a download agent for an MTK device.
+/// A Rockchip configuration names the loader explicitly, so the row accepts those configuration files while the
+/// same row also carries a Sahara programmer for an EDL device or a download agent for an MTK device.
 /// The device decides which grammar is applied; with no device attached every grammar is tried, so an imported
 /// configuration states what its loader row actually holds instead of claiming it is invalid.
-/// <para>瑞芯微配置会显式写出 loader，因此该行既要继续接受厂商工具自身的文件，也要能在同一行里承载 EDL 设备的
+/// <para>瑞芯微配置会显式写出 loader，因此该行接受这些配置中的文件，也能在同一行里承载 EDL 设备的
 /// Sahara programmer 或 MTK 设备的下载代理。由设备决定套用哪种语法；未连接设备时逐种尝试，使导入的配置直接说明其
 /// loader 行到底是什么，而不是一律判为无效。</para>
 /// </remarks>

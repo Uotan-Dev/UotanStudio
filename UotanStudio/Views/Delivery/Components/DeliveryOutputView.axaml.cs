@@ -137,7 +137,7 @@ public partial class DeliveryOutputView : UserControl
         NotifyChanged();
     }
 
-    /// <summary>Disables the legacy TXT manifest when an image requires ZST decompression.</summary>
+    /// <summary>Disables the TXT manifest when an image requires ZST decompression.</summary>
     internal void SetTxtScriptBlockedByZstd(bool blocked)
     {
         var changed = _txtScriptBlockedByZstd != blocked;

@@ -6,8 +6,8 @@ namespace UotanStudio.Firmware.Formats.Rockchip;
 
 /// <summary>
 /// Detection, metadata reading and entry extraction for Rockchip RKBOOT/RKLOADER images, the <c>MiniLoaderAll.bin</c>
-/// and <c>loader_v*.bin</c> files that <c>rkdeveloptool db</c> and RKDevTool upload to a boot ROM.
-/// <para>瑞芯微 RKBOOT/RKLOADER 镜像（<c>rkdeveloptool db</c> 与 RKDevTool 上传到 boot ROM 的
+/// and <c>loader_v*.bin</c> files uploaded to a boot ROM.
+/// <para>瑞芯微 RKBOOT/RKLOADER 镜像（上传到 boot ROM 的
 /// <c>MiniLoaderAll.bin</c> 与 <c>loader_v*.bin</c>）的识别、元数据读取与条目解包。</para>
 /// </summary>
 /// <remarks>

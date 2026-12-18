@@ -8,9 +8,8 @@ namespace UotanStudio.Services.Flash;
 
 /// <summary>
 /// The geometry a generated EDL XML package is built from: sector size, the primary and backup GPT blob spans and
-/// the disk-relative offsets of one validated table, expressed the way the Qualcomm toolchain (ptool) expresses them.
-/// <para>生成 EDL XML 包所用的几何：扇区大小、主备两份 GPT 镜像的跨度以及一张已校验表的磁盘相对偏移，全部按
-/// 高通工具链（ptool）的表达方式给出。</para>
+/// the disk-relative offsets of one validated table.
+/// <para>生成 EDL XML 包所用的几何：扇区大小、主备两份 GPT 镜像的跨度以及一张已校验表的磁盘相对偏移。</para>
 /// </summary>
 /// <param name="Lun">Physical partition number the package addresses. <para>包所寻址的物理分区号。</para></param>
 /// <param name="SectorSize">Logical sector size in bytes. <para>逻辑扇区字节数。</para></param>
@@ -21,9 +20,8 @@ namespace UotanStudio.Services.Flash;
 /// <param name="BackupBlobSectors">Sector count the backup GPT blob spans back from the last sector.
 /// <para>备份 GPT 镜像从最后一个扇区往回计的扇区数。</para></param>
 /// <param name="LastUsableOffset">Disk-relative offset of the last usable LBA, i.e. <c>DiskSectors - LastUsableLba</c>
-/// for a live table or the primary blob span for a stripped one, matching ptool's expression.
-/// <para>最后可用 LBA 的磁盘相对偏移：活动表为 <c>DiskSectors - LastUsableLba</c>，被剥离的表取主镜像跨度，
-/// 与 ptool 的表达一致。</para></param>
+/// for a live table or the primary blob span for a stripped one.
+/// <para>最后可用 LBA 的磁盘相对偏移：活动表为 <c>DiskSectors - LastUsableLba</c>，被剥离的表取主镜像跨度。</para></param>
 /// <param name="EntryCount">Declared entry-array capacity. <para>声明的条目数组容量。</para></param>
 /// <param name="EntrySize">Declared size of one entry. <para>声明的单条目字节数。</para></param>
 /// <param name="PrimaryArrayLba">LBA of the primary entry array. <para>主条目数组的 LBA。</para></param>
@@ -66,24 +64,24 @@ internal sealed record EdlGptXmlPackage(string DirectoryPath, string RawProgramP
 internal sealed record EdlGptXmlPackageSet(string DirectoryPath, IReadOnlyList<EdlGptXmlPackage> Packages);
 
 /// <summary>
-/// Writes a device partition table as the Qualcomm toolchain layout: the two GPT blobs read back from the region plus
+/// Writes a device partition table as an EDL XML package layout: the two GPT blobs read back from the region plus
 /// rawprogram, patch and partition XML documents that describe and restore it.
-/// <para>把设备分区表写成高通工具链布局：从该区域读回的两份 GPT 镜像，以及描述并恢复它的 rawprogram、patch 与
+/// <para>把设备分区表写成 EDL XML 包布局：从该区域读回的两份 GPT 镜像，以及描述并恢复它的 rawprogram、patch 与
 /// partition XML。</para>
 /// </summary>
 /// <remarks>
-/// The rawprogram rows follow the shape <c>ptool.py</c> produces: one program row per table entry in table order —
+/// The rawprogram rows list one program row per table entry in table order —
 /// including a zero-length grow placeholder — then the PrimaryGPT and BackupGPT rows, with an empty file name when no
-/// image exists for a partition. The patch rows follow <c>ptool.py</c>'s row set (last-partition grow fix, last usable
-/// LBA, backup header location, array location, array and header CRC, expressed against <c>NUM_DISK_SECTORS</c>) and
+/// image exists for a partition. The patch rows cover the last-partition grow fix, last usable
+/// LBA, backup header location, array location, array and header CRC, expressed against <c>NUM_DISK_SECTORS</c>, and
 /// target each GPT blob file as well as the raw <c>DISK</c>: the file rows fix the blob before it is programmed and the
 /// disk rows fix the header of what was just written. The partition document uses the <c>configuration</c> shape with
-/// the same parser instructions <c>ptool.py</c> and <c>gen_partition.py</c> emit.
-/// <para>rawprogram 条目沿用 <c>ptool.py</c> 的形状：按表顺序为每条表条目生成一条 program 条目（包含零长度的 grow 占位），
-/// 随后是 PrimaryGPT 与 BackupGPT 条目；分区没有镜像时文件名为空。patch 条目沿用 <c>ptool.py</c> 的行集（最后一分区
-/// grow 修正、最后可用 LBA、备份头位置、数组位置、数组与头部 CRC，均以 <c>NUM_DISK_SECTORS</c> 相对值表达），并同时
+/// the generated parser instructions.
+/// <para>rawprogram 条目按表顺序为每条表条目生成一条 program 条目（包含零长度的 grow 占位），
+/// 随后是 PrimaryGPT 与 BackupGPT 条目；分区没有镜像时文件名为空。patch 条目覆盖最后一分区
+/// grow 修正、最后可用 LBA、备份头位置、数组位置、数组与头部 CRC，均以 <c>NUM_DISK_SECTORS</c> 相对值表达，并同时
 /// 指向两份 GPT 镜像与裸盘 <c>DISK</c>：镜像行在编程前修正镜像，裸盘行修正刚写下的头部。分区文档采用
-/// <c>configuration</c> 形状，并带上 <c>ptool.py</c> 与 <c>gen_partition.py</c> 生成的同一组解析指令。</para>
+/// <c>configuration</c> 形状，并带上生成的解析指令。</para>
 /// </remarks>
 internal static class EdlGptXmlPackageWriter
 {
@@ -387,11 +385,11 @@ internal static class EdlGptXmlPackageWriter
     }
 
     /// <summary>
-    /// Builds the patch manifest text for one layout, following the Qualcomm toolchain (ptool) row set: the
+    /// Builds the patch manifest text for one layout: the
     /// last-partition grow fix, the last-usable-LBA fix, the backup header and array locations, the array and header
     /// CRC rows, each emitted for the GPTMAIN and GPTBACKUP blob files and for the raw DISK with
     /// <c>NUM_DISK_SECTORS-</c> relative expressions.
-    /// <para>为一份布局构建 patch 清单文本，沿用高通工具链（ptool）的行集：最后一分区 grow 修正、最后可用 LBA
+    /// <para>为一份布局构建 patch 清单文本：最后一分区 grow 修正、最后可用 LBA
     /// 修正、备份头与数组位置、数组与头部 CRC 行，每条同时给出 GPTMAIN 与 GPTBACKUP 镜像文件目标以及
     /// <c>NUM_DISK_SECTORS-</c> 相对表达的裸盘目标。</para>
     /// </summary>
@@ -509,10 +507,10 @@ internal static class EdlGptXmlPackageWriter
     }
 
     /// <summary>
-    /// Builds the partition description text for one layout in the <c>configuration</c> shape <c>ptool.py</c> and
-    /// <c>gen_partition.py</c> read, including the parser instructions those tools emit.
-    /// <para>为一份布局构建 <c>ptool.py</c> 与 <c>gen_partition.py</c> 可读的 <c>configuration</c> 形状分区描述文本，
-    /// 并带上这两个工具发出的解析指令。</para>
+    /// Builds the partition description text for one layout in the <c>configuration</c> shape,
+    /// including the generated parser instructions.
+    /// <para>为一份布局构建 <c>configuration</c> 形状分区描述文本，
+    /// 并带上生成的解析指令。</para>
     /// </summary>
     /// <param name="layout">The table geometry and entries. <para>表几何与条目。</para></param>
     /// <returns>The partition XML text. <para>partition XML 文本。</para></returns>

@@ -90,17 +90,17 @@ public static class AppPaths
     public static string DefaultProjectsRoot => PathRoots.DefaultProjectsRoot;
 
     /// <summary>
-    /// Moves legacy scattered data locations into <see cref="Root"/>. The operation is idempotent: a child
-    /// is only moved when the source exists and the target does not, so repeated calls and partial previous
-    /// migrations are safe. Call it once during process startup, before any service reads its storage path.
-    /// <para>把遗留的分散数据位置搬入 <see cref="Root"/>。操作幂等：仅当源存在且目标不存在时才搬移，
-    /// 重复调用与半完成的迁移都安全。在进程启动时、任何服务读取存储路径之前调用一次。</para>
+    /// Consolidates scattered data locations into <see cref="Root"/>. The operation is idempotent: a child
+    /// is only moved when the source exists and the target does not, so repeated calls and partially completed
+    /// moves are safe. Call it once during process startup, before any service reads its storage path.
+    /// <para>把分散的数据位置收编入 <see cref="Root"/>。操作幂等：仅当源存在且目标不存在时才搬移，
+    /// 重复调用与半完成的搬移都安全。在进程启动时、任何服务读取存储路径之前调用一次。</para>
     /// </summary>
     /// <remarks>
-    /// macOS consolidates the pre-2026-11 XDG root; Windows consolidates the former
+    /// macOS consolidates the XDG root; Windows consolidates the
     /// <c>%LOCALAPPDATA%\UotanStudio</c> children (delivery tool cache). Failures are logged and leave both
     /// locations intact, so the app keeps working with a re-downloadable cache.
-    /// <para>macOS 收编 2026-11 之前的 XDG 根目录；Windows 收编原 <c>%LOCALAPPDATA%\UotanStudio</c> 的子目录
+    /// <para>macOS 收编 XDG 根目录；Windows 收编 <c>%LOCALAPPDATA%\UotanStudio</c> 的子目录
     /// （交付工具缓存）。失败会记录日志并保持两处原样，应用仍可借助可重新下载的缓存继续工作。</para>
     /// </remarks>
     public static void MigrateLegacyLocations()
@@ -135,8 +135,8 @@ public static class AppPaths
     /// <para>把 <paramref name="sourceRoot"/> 的全部子项搬入 <paramref name="targetRoot"/>，目标已存在的子项跳过，
     /// 随后删除已清空的源根目录。搬移失败（例如跨卷）时回退为复制加尽力删除源。</para>
     /// </summary>
-    /// <param name="sourceRoot">Legacy directory to consolidate; missing directories are a no-op.
-    /// <para>待收编的遗留目录；目录不存在时为空操作。</para></param>
+    /// <param name="sourceRoot">Source directory to consolidate; missing directories are a no-op.
+    /// <para>待收编的源目录；目录不存在时为空操作。</para></param>
     /// <param name="targetRoot">Destination directory, created when absent.
     /// <para>目标目录；不存在时创建。</para></param>
     internal static void MigrateDirectoryContents(string sourceRoot, string targetRoot)

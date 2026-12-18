@@ -4,9 +4,9 @@ using System.Text;
 namespace UotanStudio.Tests.TestInfrastructure;
 
 /// <summary>
-/// Builds Coolpad CPB containers the way the vendor packer lays them out, so tests can exercise the reader
+/// Builds Coolpad CPB containers using the CPB container layout, so tests can exercise the reader
 /// against bytes they did not produce with the production code path.
-/// <para>按厂商打包器的布局构造酷派 CPB 容器，使测试能以非生产代码路径产生的字节验证读取实现。</para>
+/// <para>按 CPB 容器布局构造酷派 CPB 容器，使测试能以非生产代码路径产生的字节验证读取实现。</para>
 /// </summary>
 public static class CpbContainerBuilder
 {
@@ -16,8 +16,8 @@ public static class CpbContainerBuilder
     /// <summary>Image header length in bytes.<para>镜像头字节长度。</para></summary>
     public const int ImageHeaderSize = 76;
 
-    /// <summary>Correction words the vendor packer writes into a new header.
-    /// <para>厂商打包器写入新头部的校正字。</para></summary>
+    /// <summary>Correction words stored in a new header.
+    /// <para>写入新头部的校正字。</para></summary>
     private static readonly ushort[] CorrectionWords = [0x005C, 0x0836, 0x0828, 0x083A, 0x0809, 0x0825];
 
     private static readonly ushort[] Table = BuildTable();

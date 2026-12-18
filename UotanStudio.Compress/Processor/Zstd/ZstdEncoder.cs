@@ -22,12 +22,12 @@ namespace UotanStudio.Compress.Processor.Zstd;
 /// </remarks>
 public sealed class ZstdEncoder : IDisposable
 {
-    /// <summary>Lowest compression quality libzstd accepts, <c>ZSTD_minCLevel()</c>; a lower request clamps here.
-    /// <para>libzstd 接受的最低压缩质量，即 <c>ZSTD_minCLevel()</c>；更低的请求会截断到这里。</para></summary>
+    /// <summary>Lowest compression quality this encoder accepts; a lower request clamps here.
+    /// <para>本编码器接受的最低压缩质量；更低的请求会截断到这里。</para></summary>
     public const int MinimumQuality = -131072;
 
-    /// <summary>Highest compression quality, <c>ZSTD_maxCLevel()</c>.
-    /// <para>最高压缩质量，即 <c>ZSTD_maxCLevel()</c>。</para></summary>
+    /// <summary>Highest compression quality this encoder accepts.
+    /// <para>本编码器接受的最高压缩质量。</para></summary>
     public const int MaximumQuality = 22;
 
     private ZstandardEncoder? _encoder;
@@ -38,11 +38,10 @@ public sealed class ZstdEncoder : IDisposable
     /// Creates an encoder with the given level, dictionary and checksum flag.
     /// <para>按给定级别、字典与校验标志创建编码器。</para>
     /// </summary>
-    /// <param name="level">Zstandard level clamped into the <c>-131072</c> to <c>22</c> range, libzstd's
-    /// <c>ZSTD_minCLevel()</c> through <c>ZSTD_maxCLevel()</c>; <c>0</c> selects the engine default <c>3</c>, and
-    /// negative levels select the fast strategy with an acceleration of approximately <c>-level</c>.
-    /// <para>夹取到 <c>-131072</c> 至 <c>22</c> 区间（libzstd 的 <c>ZSTD_minCLevel()</c> 到
-    /// <c>ZSTD_maxCLevel()</c>）的 Zstandard 级别；<c>0</c> 选择引擎默认值 <c>3</c>，负值选择快速策略并以约
+    /// <param name="level">Zstandard level clamped into the <c>-131072</c> to <c>22</c> range; <c>0</c> selects the
+    /// engine default <c>3</c>, and negative levels select the fast strategy with an acceleration of approximately
+    /// <c>-level</c>.
+    /// <para>夹取到 <c>-131072</c> 至 <c>22</c> 区间的 Zstandard 级别；<c>0</c> 选择引擎默认值 <c>3</c>，负值选择快速策略并以约
     /// <c>-level</c> 的加速度运行。</para></param>
     /// <param name="dictionary">External raw content dictionary, empty for dictionary-free frames.
     /// <para>外部原始内容字典；无字典帧时为空。</para></param>

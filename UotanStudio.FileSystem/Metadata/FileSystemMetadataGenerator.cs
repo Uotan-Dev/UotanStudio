@@ -14,11 +14,11 @@ namespace UotanStudio.FileSystem.Metadata;
 
 /// <summary>
 /// Generates Android-style filesystem metadata files (<c>fs_config</c>, <c>file_contexts</c>, <c>partition_info</c>)
-/// from parser inode data after extraction. The flat files are an export for external tools and an optional
+/// from parser inode data after extraction. The flat files are an export for external consumers and an optional
 /// hand-written input for a fresh directory build; the lossless channel stays <c>metadata.json</c>, so each
 /// writer emits only the platform fs_config, file_contexts and partition_info grammars and reports, without throwing, every entry the grammar cannot hold.
 /// <para>从解析器 inode 数据生成 Android 风格的文件系统元数据文件（<c>fs_config</c>、<c>file_contexts</c>、
-/// <c>partition_info</c>）。这些扁平文件是供外部工具消费的导出物，也是全新目录构建时的可选人工输入；
+/// <c>partition_info</c>）。这些扁平文件是供外部消费方读取的导出物，也是全新目录构建时的可选人工输入；
 /// 无损通道始终是 <c>metadata.json</c>，因此各写入器只输出严格的 fs_config、file_contexts 与 partition_info
 /// 语法，并对语法无法承载的条目
 /// 以警告（而非异常）方式上报。</para>
@@ -43,9 +43,9 @@ internal static class FileSystemMetadataGenerator
     private const uint VfsCapabilityRevision3 = 0x03000000;
 
     /// <summary>
-    /// Byte sizes the kernel accepts for a <c>security.capability</c> record: 12 for revision 1, 20 for the plain
+    /// Accepted byte sizes for a <c>security.capability</c> record: 12 for revision 1, 20 for the plain
     /// revision 2 or 3 record, and 24 when the namespace root id is stored.
-    /// <para>内核接受的 <c>security.capability</c> 记录字节长度：版本 1 为 12，常规版本 2 或 3 记录为 20，
+    /// <para><c>security.capability</c> 记录的有效字节长度：版本 1 为 12，常规版本 2 或 3 记录为 20，
     /// 存入命名空间 root id 时为 24。</para>
     /// </summary>
     private const int VfsCapabilityRevision1Size = 12;
@@ -334,7 +334,7 @@ internal static class FileSystemMetadataGenerator
     /// expects in that column is not asserted here: the decoded permitted set is reported as a warning instead of
     /// being written with an unverified base. An entry carrying no capability data needs no warning.
     /// <para>生成 capabilities 列：一律写作 <c>0</c>，因为本实现不断言读取方在该列期望的数值进制；
-    /// 解码出的 permitted 集合改为以告警上报，而不是用未经验证的进制写出。条目本身无能力数据时不产生告警。</para>
+    /// 解码出的 permitted 集合以告警上报，而不是用未经验证的进制写出。条目本身无能力数据时不产生告警。</para>
     /// </summary>
     /// <param name="capability">Raw xattr value, or <see langword="null"/>.
     /// <para>xattr 原始值，或 <see langword="null"/>。</para></param>
@@ -365,15 +365,15 @@ internal static class FileSystemMetadataGenerator
     }
 
     /// <summary>
-    /// Decodes the kernel <c>vfs_cap_data</c> layout: <c>magic_etc</c> at offset 0, then
+    /// Decodes the <c>vfs_cap_data</c> layout: <c>magic_etc</c> at offset 0, then
     /// <c>data[0].permitted</c>, <c>data[0].inheritable</c>, <c>data[1].permitted</c>,
     /// <c>data[1].inheritable</c> as little-endian 32-bit words, and the revision 3 <c>rootid</c> at offset 20.
-    /// Only the sizes the kernel accepts are read, so a truncated or padded record is reported instead of
+    /// Only the accepted sizes are read, so a truncated or padded record is reported instead of
     /// guessed.
-    /// <para>解码内核 <c>vfs_cap_data</c> 布局：偏移 0 是 <c>magic_etc</c>，随后依次为
+    /// <para>解码 <c>vfs_cap_data</c> 布局：偏移 0 是 <c>magic_etc</c>，随后依次为
     /// <c>data[0].permitted</c>、<c>data[0].inheritable</c>、<c>data[1].permitted</c>、
     /// <c>data[1].inheritable</c>（小端 32 位字），版本 3 的 <c>rootid</c> 位于偏移 20。
-    /// 只接受内核允许的长度，因此被截断或填充的记录会上报而不做猜测。</para>
+    /// 只读取有效长度，因此被截断或填充的记录会上报而不做猜测。</para>
     /// </summary>
     /// <param name="value">Raw xattr bytes. <para>xattr 原始字节。</para></param>
     /// <param name="permitted">Permitted set joined from both halves. <para>由两个半字拼合的 permitted 集。</para></param>
