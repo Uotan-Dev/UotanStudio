@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Logging;
 using Avalonia.Media;
 using Dock.Settings;
+using UotanStudio.Build;
 using UotanStudio.Fonts;
 using UotanStudio.Services;
 
@@ -62,6 +63,8 @@ sealed class Program
             $"[cold-start] Program.Main entry +{ProcessStartOffsetMilliseconds()} ms from process creation; " +
             $"log ready {startupWatch.ElapsedMilliseconds} ms after entry " +
             $"(migrate {migrationMilliseconds} ms, settings {settingsMilliseconds} ms).");
+        LogService.Instance.Write(LogLevel.Info, "App",
+            $"UotanStudio version {BuildInfo.Version} (commit {BuildInfo.CommitShort}).");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => LogService.Instance.FlushFileLog();
 
         if (args is ["--managed-device-shell", var protocolName, var serial])
