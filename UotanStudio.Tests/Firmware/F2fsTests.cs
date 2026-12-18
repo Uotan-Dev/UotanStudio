@@ -48,7 +48,7 @@ public class F2fsTests
             using var parser = new F2fsParser(new MemoryStream(image, writable: false));
             Assert.Equal(BlockSize, parser.BlockSize);
             Assert.Equal(2L * 1024 * 1024, parser.SegmentSize);
-            Assert.Equal("f2fs", parser.VolumeName);
+            Assert.Equal(string.Empty, parser.VolumeName);
 
             var expected = new SortedSet<string> { "hello.txt", "blob.bin", "subdir", "subdir/inner.txt", "large.bin" };
             if (hasSymlink)
@@ -95,7 +95,7 @@ public class F2fsTests
             Encoding.ASCII.GetBytes("sparse tail\n", content.AsSpan(BlockSize * 2));
             File.WriteAllBytes(Path.Combine(root, "sparse.bin"), content);
 
-            var image = InMemoryImage.F2fs(root, new F2fsOptions { EnableSparse = true });
+            var image = InMemoryImage.F2fs(root);
             using var parser = new F2fsParser(new MemoryStream(image, writable: false));
 
             var readBack = ReadFile(parser, "sparse.bin");

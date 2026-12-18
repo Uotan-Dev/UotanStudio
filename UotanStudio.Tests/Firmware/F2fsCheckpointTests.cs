@@ -37,34 +37,54 @@ public class F2fsCheckpointTests
         File.WriteAllText(Path.Combine(source.Path, "test.txt"), "old-data", new UTF8Encoding(false));
         var image = InMemoryImage.F2fs(source.Path);
         var sb = F2fsSuperblock.FromBytes(image.AsSpan(1024));
-        var oldNode = Read32(image, (int)sb.NatBlkaddr * 4096 + 4 * 9 + 5);
+        var nid = 0u;
+        var oldNode = 0u;
+        for (var candidate = 3u; candidate < 64u; candidate++)
+        {
+            var entry = checked((int)sb.NatBlkaddr * 4096 + (int)candidate * F2fsNode.NatEntrySize);
+            var candidateBlock = Read32(image, entry + F2fsNode.NatEntryBlockOffset);
+            if (candidateBlock < sb.MainBlkaddr || candidateBlock >= sb.BlockCount) continue;
+            if (image.AsSpan((int)candidateBlock * 4096, 4096).IndexOf("old-data"u8) < 0) continue;
+            nid = candidate;
+            oldNode = candidateBlock;
+            break;
+        }
+
+        Assert.NotEqual(0u, nid);
         var newNode = (uint)(image.Length / 4096 - 1);
         image.AsSpan((int)oldNode * 4096, 4096).CopyTo(image.AsSpan((int)newNode * 4096));
         var bodyOffset = image.AsSpan((int)newNode * 4096).IndexOf("old-data"u8);
         Assert.True(bodyOffset >= 0, "The inode node does not carry the file body inline.");
         "new-data"u8.CopyTo(image.AsSpan((int)newNode * 4096 + bodyOffset));
         var cp = checked((int)(sb.CpBlkaddr + 512) * 4096);
-        Write64(image, cp, 2);
+        var nextVersion = BinaryPrimitives.ReadUInt64LittleEndian(image.AsSpan(cp)) + 1;
+        Write64(image, cp, nextVersion);
+        const uint BlocksPerSegment = 512;
+        var natBlockIndex = nid / F2fsNode.NatEntryPerBlock;
+        var entryInBlock = (int)(nid % F2fsNode.NatEntryPerBlock) * F2fsNode.NatEntrySize;
+        var primaryNatBlock = (int)sb.NatBlkaddr
+            + (int)((natBlockIndex / BlocksPerSegment) * BlocksPerSegment * 2 + natBlockIndex % BlocksPerSegment);
         if (journal)
         {
-            var summary = cp + 4096;
+            var journalOffset = (Read32(image, cp + 132) & 0x4) != 0 ? 0 : 512 * 7;
+            var summary = cp + 4096 + journalOffset;
             BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(summary), 1);
-            Write32(image, summary + 2, 4);
-            Write32(image, summary + 7, 4);
+            Write32(image, summary + 2, nid);
+            Write32(image, summary + 7, nid);
             Write32(image, summary + 11, newNode);
         }
         else
         {
-            var secondNat = (int)(sb.NatBlkaddr + 512) * 4096;
-            image.AsSpan((int)sb.NatBlkaddr * 4096, 4096).CopyTo(image.AsSpan(secondNat));
-            Write32(image, secondNat + 4 * 9 + 5, newNode);
+            var secondNatBlock = primaryNatBlock + (int)BlocksPerSegment;
+            image.AsSpan(primaryNatBlock * 4096, 4096).CopyTo(image.AsSpan(secondNatBlock * 4096));
+            Write32(image, secondNatBlock * 4096 + entryInBlock + F2fsNode.NatEntryBlockOffset, newNode);
             var natBitmap = cp + 192 + (int)Read32(image, cp + 156);
-            image[natBitmap] = 0x80;
+            image[natBitmap + (int)(natBlockIndex / 8)] |= (byte)(0x80 >> (int)(natBlockIndex % 8));
         }
         UpdateCheckpoint(image, cp);
         using var parser = new F2fsParser(new MemoryStream(image));
         using var output = new MemoryStream();
-        parser.ReadFile("test.txt", output);
+        parser.ReadFile("test.txt", output, TestContext.Current.CancellationToken);
         Assert.Equal("new-data", Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length));
     }
 

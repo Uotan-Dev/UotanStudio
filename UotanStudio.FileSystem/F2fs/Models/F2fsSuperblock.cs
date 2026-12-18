@@ -13,6 +13,43 @@ internal sealed class F2fsSuperblock
 
     public const int VolumeNameChars = 512;
 
+    public const uint FeatureEncrypt = 0x0001;
+
+    public const uint FeatureBlkZoned = 0x0002;
+
+    public const uint FeatureAtomicWrite = 0x0004;
+
+    public const uint FeatureExtraAttr = 0x0008;
+
+    public const uint FeatureProjectQuota = 0x0010;
+
+    public const uint FeatureInodeChecksum = 0x0020;
+
+    public const uint FeatureFlexibleInlineXattr = 0x0040;
+
+    public const uint FeatureQuotaIno = 0x0080;
+
+    public const uint FeatureInodeCrtime = 0x0100;
+
+    public const uint FeatureLostFound = 0x0200;
+
+    public const uint FeatureVerity = 0x0400;
+
+    public const uint FeatureSuperblockChecksum = 0x0800;
+
+    public const uint FeatureCasefold = 0x1000;
+
+    public const uint FeatureCompression = 0x2000;
+
+    public const uint FeatureReadOnly = 0x4000;
+
+    public const uint FeatureDeviceAlias = 0x8000;
+
+    public const int MaxDevices = 8;
+
+    public const int DevicePathLength = 64;
+
+    public const int DeviceEntrySize = DevicePathLength + 4;
 
     private const int OffsetMagic = 0;
     private const int OffsetMajorVer = 4;
@@ -51,6 +88,7 @@ internal sealed class F2fsSuperblock
     private const int OffsetFeature = 2180;
     private const int OffsetEncryptionLevel = 2184;
     private const int OffsetEncryptPasswordSalt = 2185;
+    private const int OffsetDevices = 2201;
     private const int OffsetQuotaInodeNumbers = 2745;
     private const int OffsetHotExtensionCount = 2757;
     private const int OffsetEncoding = 2758;
@@ -127,6 +165,10 @@ internal sealed class F2fsSuperblock
 
     public byte[] EncryptPasswordSalt { get; init; } = new byte[16];
 
+    public string[] DevicePaths { get; init; } = [];
+
+    public uint[] DeviceSegmentCounts { get; init; } = [];
+
     public uint[] QuotaInodeNumbers { get; init; } = new uint[3];
 
     public byte HotExtensionCount { get; init; }
@@ -149,7 +191,7 @@ internal sealed class F2fsSuperblock
 
     /// <summary>
     /// Checks whether the image head contains the F2FS magic (4 bytes at offset 1024).
-    /// <para>判断镜像头部是否包含 f2fs 魔数（偏移 1024 处 4 字节）。</para>
+    /// <para>判断镜像头部是否包含 F2FS 魔数（偏移 1024 处 4 字节）。</para>
     /// </summary>
     /// <param name="image">Leading image bytes counted from offset 0; fewer than <see cref="SuperblockOffset"/> plus four bytes cannot hold the magic.
     /// <para>从偏移 0 计算的镜像前导字节；不足 <see cref="SuperblockOffset"/> 加 4 字节时不可能含魔数。</para></param>
@@ -177,8 +219,8 @@ internal sealed class F2fsSuperblock
     /// </summary>
     /// <param name="data">Superblock region counted from its own offset 0 and at least <see cref="SuperblockSize"/> bytes long, so the magic sits at the start of the span rather than at the image offset.
     /// <para>以其自身偏移 0 起始的超级块区域，长度至少为 <see cref="SuperblockSize"/> 字节，因此魔数位于该区间起始处而不是镜像偏移处。</para></param>
-    /// <returns>Superblock holding the geometry exponents, section and segment counts, area start blocks, root, node and meta inode numbers, the 16-byte UUID, the volume name decoded up to the first zero UTF-16 unit, cp payload, 256 version bytes and the feature word.
-    /// <para>返回的超级块含几何指数、section 与 segment 计数、各区域起始块、root/node/meta inode 号、16 字节 UUID、在首个零 UTF-16 单元前解码出的卷标、cp payload、256 字节版本信息以及 feature 字。</para></returns>
+    /// <returns>Superblock holding the geometry exponents, area start blocks, root, node and meta inode numbers, the 16-byte UUID, the volume name decoded up to the first zero UTF-16 unit, the device table, cp payload, 256 version bytes and the feature word.
+    /// <para>返回的超级块含几何指数、各区域起始块、root/node/meta inode 号、16 字节 UUID、在首个零 UTF-16 单元前解码出的卷标、设备表、cp payload、256 字节版本信息以及 feature 字。</para></returns>
     public static F2fsSuperblock FromBytes(ReadOnlySpan<byte> data)
     {
         if (data.Length < SuperblockSize)
@@ -189,6 +231,15 @@ internal sealed class F2fsSuperblock
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[OffsetMagic..]) != Magic)
         {
             throw ErrorCodeTag.Tag(new FormatException("Invalid F2FS superblock magic."), FirmwareErrorCodes.FileSystemCorrupted);
+        }
+
+        var devicePaths = new string[MaxDevices];
+        var deviceSegments = new uint[MaxDevices];
+        for (var i = 0; i < MaxDevices; i++)
+        {
+            var device = data.Slice(OffsetDevices + i * DeviceEntrySize, DeviceEntrySize);
+            devicePaths[i] = DecodeDevicePath(device[..DevicePathLength]);
+            deviceSegments[i] = BinaryPrimitives.ReadUInt32LittleEndian(device[DevicePathLength..]);
         }
 
         return new F2fsSuperblock
@@ -227,6 +278,8 @@ internal sealed class F2fsSuperblock
             Feature = BinaryPrimitives.ReadUInt32LittleEndian(data[OffsetFeature..]),
             EncryptionLevel = data[OffsetEncryptionLevel],
             EncryptPasswordSalt = data.Slice(OffsetEncryptPasswordSalt, 16).ToArray(),
+            DevicePaths = devicePaths,
+            DeviceSegmentCounts = deviceSegments,
             QuotaInodeNumbers =
             [
                 BinaryPrimitives.ReadUInt32LittleEndian(data[OffsetQuotaInodeNumbers..]),
@@ -258,13 +311,13 @@ internal sealed class F2fsSuperblock
     }
 
     /// <summary>
-    /// Serializes the superblock into a buffer of at least 3072 bytes (unimplemented tail fields stay zero).
-    /// <para>将超级块序列化到缓冲区（长度至少 3072 字节；未实现的尾部字段保持为零）。</para>
+    /// Serializes the superblock into a buffer of at least 3072 bytes; fields this model does not carry stay zero.
+    /// <para>将超级块序列化到缓冲区（长度至少 3072 字节）；本模型未承载的字段保持为零。</para>
     /// </summary>
     /// <param name="destination">Buffer offering at least <see cref="SuperblockSize"/> writable bytes; it is cleared entirely, the magic is written as the constant value, the UUID and version bytes are truncated to 16 and 256 bytes, the volume name is re-encoded as one little-endian UTF-16 code unit per <see cref="string"/> character so non-ASCII labels survive unchanged, and bytes of fields this model does not carry stay zero.
     /// <para>至少提供 <see cref="SuperblockSize"/> 个可写字节的缓冲区；整个缓冲区先清零，魔数按常量写入，UUID 与版本字节分别截断到 16 与 256 字节，卷标按每个 <see cref="string"/> 字符一个小端 UTF-16 码元重新编码，因此非 ASCII 卷标原样保留，本模型未承载字段对应的字节保持为 0。</para></param>
-    /// <exception cref="InvalidOperationException"><see cref="VolumeName"/> holds more than <see cref="VolumeNameChars"/> UTF-16 code units, which the fixed-size on-disk field cannot hold; nothing is truncated silently.
-    /// <para><see cref="VolumeName"/> 的 UTF-16 码元数量超过 <see cref="VolumeNameChars"/>，磁盘上的定长字段无法容纳；不会静默截断。</para></exception>
+    /// <exception cref="InvalidOperationException"><see cref="VolumeName"/> holds more than <see cref="VolumeNameChars"/> UTF-16 code units or a device path exceeds <see cref="DevicePathLength"/> UTF-8 bytes, which the fixed-size on-disk fields cannot hold; nothing is truncated silently.
+    /// <para><see cref="VolumeName"/> 的 UTF-16 码元数量超过 <see cref="VolumeNameChars"/>，或某个设备路径的 UTF-8 字节数超过 <see cref="DevicePathLength"/>，磁盘上的定长字段无法容纳；不会静默截断。</para></exception>
     public void WriteTo(Span<byte> destination)
     {
         if (destination.Length < SuperblockSize)
@@ -308,6 +361,22 @@ internal sealed class F2fsSuperblock
         destination[OffsetEncryptionLevel] = EncryptionLevel;
         EncryptPasswordSalt.AsSpan(0, Math.Min(16, EncryptPasswordSalt.Length))
             .CopyTo(destination[OffsetEncryptPasswordSalt..]);
+        for (var i = 0; i < MaxDevices; i++)
+        {
+            var device = destination.Slice(OffsetDevices + i * DeviceEntrySize, DeviceEntrySize);
+            device.Clear();
+            var path = i < DevicePaths.Length ? DevicePaths[i] : string.Empty;
+            var pathBytes = System.Text.Encoding.UTF8.GetBytes(path);
+            if (pathBytes.Length > DevicePathLength)
+            {
+                throw new InvalidOperationException(
+                    $"F2FS device path '{path}' exceeds the {DevicePathLength}-byte device path field.");
+            }
+
+            pathBytes.CopyTo(device);
+            BinaryPrimitives.WriteUInt32LittleEndian(device[DevicePathLength..],
+                i < DeviceSegmentCounts.Length ? DeviceSegmentCounts[i] : 0);
+        }
         for (var i = 0; i < 3; i++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(destination[(OffsetQuotaInodeNumbers + i * 4)..],
@@ -317,6 +386,17 @@ internal sealed class F2fsSuperblock
         destination[OffsetHotExtensionCount] = HotExtensionCount;
         BinaryPrimitives.WriteUInt16LittleEndian(destination[OffsetEncoding..], Encoding);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[OffsetEncodingFlags..], EncodingFlags);
+    }
+
+    private static string DecodeDevicePath(ReadOnlySpan<byte> data)
+    {
+        var length = data.IndexOf((byte)0);
+        if (length < 0)
+        {
+            length = data.Length;
+        }
+
+        return length == 0 ? string.Empty : System.Text.Encoding.UTF8.GetString(data[..length]);
     }
 
     private static string ReadVolumeName(ReadOnlySpan<byte> data)

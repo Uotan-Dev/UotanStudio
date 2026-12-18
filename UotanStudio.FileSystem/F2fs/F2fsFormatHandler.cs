@@ -194,8 +194,8 @@ public sealed class F2fsFormatHandler : IFormatHandler, IRepackMetadataProvider,
     /// <para>目标镜像路径；自动创建父目录并覆盖目标文件。启用稀疏容器选项时，先写入临时原始镜像再 原子转换，临时文件无论成败都会被删除。</para></param>
     /// <param name="cancellationToken">Cancels the build before or during output.
     /// <para>在输出开始前或输出过程中取消构建。</para></param>
-    /// <returns>A task whose result is <c>Ok</c> on success, carrying rebuild equivalence metadata for a preserved restore, or <c>Fail</c> carrying the build error message (missing input directory, invalid options, native-tool failure and similar); a failed pack leaves the previous output untouched where the atomic paths are taken.
-    /// <para>任务结果：成功为 <c>Ok</c> 并附带受保留重建的等价元数据；失败为 <c>Fail</c> 并携带构建错误消息（输入目录缺失、 选项非法、原生工具失败等）；走原子路径时，打包失败不会动既有输出。</para></returns>
+    /// <returns>A task whose result is <c>Ok</c> on success, carrying rebuild equivalence metadata for a preserved restore, or <c>Fail</c> carrying the build error message (missing input directory, invalid options and similar); a failed pack leaves the previous output untouched where the atomic paths are taken.
+    /// <para>任务结果：成功为 <c>Ok</c> 并附带受保留重建的等价元数据；失败为 <c>Fail</c> 并携带构建错误消息（输入目录缺失、选项非法等）；走原子路径时，打包失败不会动既有输出。</para></returns>
     /// <exception cref="OperationCanceledException">The token was cancelled during packing.
     /// <para>打包过程中令牌被取消。</para></exception>
     public Task<FirmwareOpResult> PackAsync(string inputPath, string outputPath, CancellationToken cancellationToken = default)
@@ -213,13 +213,6 @@ public sealed class F2fsFormatHandler : IFormatHandler, IRepackMetadataProvider,
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var requestedOptions = FileSystemPackingOptions.OptionsFor(inputPath, FormatName);
-                if (requestedOptions.TryGetValue("AndroidNativeProfile", out var nativeProfile)
-                    && IsTrue(nativeProfile) && RepackMetadata.Read(inputPath) is not null)
-                {
-                    return FirmwareOpResult.Fail(
-                        "Native Android F2FS cannot rebuild an extracted image with preserved source metadata; use a new directory with explicit fs_config and file_contexts.");
-                }
                 IReadOnlyDictionary<string, string>? rebuildReport = null;
                 if (Directory.Exists(inputPath)
                     && RepackMetadata.Read(inputPath)?.FormatName == FormatName
@@ -241,25 +234,23 @@ public sealed class F2fsFormatHandler : IFormatHandler, IRepackMetadataProvider,
                 Directory.CreateDirectory(Path.GetDirectoryName(fullOutputPath)!);
                 try
                 {
-                    F2fsBuilder.BuildWithProgress(inputPath, rawOutput, new F2fsOptions
+                    var androidProfile = options.TryGetValue("AndroidNativeProfile", out var androidProfileText) && IsTrue(androidProfileText);
+                    long? imageSizeBytes = null;
+                    if (options.TryGetValue("ImageSizeBytes", out var genericSize) && long.TryParse(genericSize, out var parsedGenericSize))
                     {
-                        BlockSize = FileSystemPackingOptions.IntegerOption(options, "BlockSize", 4096),
-                        SegmentSize = FileSystemPackingOptions.IntegerOption(options, "SegmentSize", 2 * 1024 * 1024),
-                        VolumeName = options.TryGetValue("VolumeName", out var volume) ? volume : "f2fs",
-                        EnableSparse = !options.TryGetValue("EnableSparse", out var sparse) || IsTrue(sparse),
-                        EnableCompression = options.TryGetValue("EnableCompression", out var compression) && IsTrue(compression),
-                        CompressionAlgorithm = ParseCompressionAlgorithm(options),
-                        CompressionLevel = FileSystemPackingOptions.IntegerOption(options, "CompressionLevel", 0),
-                        AndroidNativeProfile = options.TryGetValue("AndroidNativeProfile", out var androidProfile) && IsTrue(androidProfile),
-                        AndroidImageSizeBytes = options.TryGetValue("AndroidImageSizeBytes", out var imageSize)
-                            && long.TryParse(imageSize, out var parsedSize) ? parsedSize : null,
-                        NativeWslDistribution = FileSystemPackingOptions.NullIfEmpty(options, "NativeWslDistribution"),
-                        FsConfigPath = FileSystemPackingOptions.NullIfEmpty(options, "FsConfigPath"),
-                        FileContextsPath = FileSystemPackingOptions.NullIfEmpty(options, "FileContextsPath"),
-                        CancellationToken = cancellationToken,
-                    }, progress is null
-                        ? null
-                        : FileSystemByteProgress.ForStage(progress, FileSystemWorkStage.BuildingImage));
+                        imageSizeBytes = parsedGenericSize;
+                    }
+                    else if (options.TryGetValue("AndroidImageSizeBytes", out var androidImageSize)
+                        && long.TryParse(androidImageSize, out var parsedAndroidSize))
+                    {
+                        imageSizeBytes = parsedAndroidSize;
+                    }
+
+                    F2fsBuilder.BuildWithProgress(inputPath, rawOutput,
+                        CreatePackingOptions(inputPath, options, androidProfile, imageSizeBytes, cancellationToken),
+                        progress is null
+                            ? null
+                            : FileSystemByteProgress.ForStage(progress, FileSystemWorkStage.BuildingImage));
                     if (sparseOutput)
                     {
                         SparseContainerAccess.Resolve().ConvertRawToSparseAtomic(rawOutput, fullOutputPath, cancellationToken);
@@ -286,17 +277,166 @@ public sealed class F2fsFormatHandler : IFormatHandler, IRepackMetadataProvider,
         }, cancellationToken);
     }
 
-    private static CompressionAlgorithm ParseCompressionAlgorithm(IReadOnlyDictionary<string, string> options)
+
+    internal static F2fsOptions CreatePackingOptions(string inputPath, IReadOnlyDictionary<string, string> options,
+        bool androidProfile, long? imageSizeBytes, CancellationToken cancellationToken)
     {
-        if (!options.TryGetValue("CompressionAlgorithm", out var value))
+        var profile = F2fsProfile.Android;
+        if (options.TryGetValue("F2fsProfile", out var profileText) && !string.IsNullOrWhiteSpace(profileText))
         {
-            return CompressionAlgorithm.Lz4;
+            if (!Enum.TryParse<F2fsProfile>(profileText, ignoreCase: true, out profile) || !Enum.IsDefined(profile))
+            {
+                throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS profile '{profileText}'.");
+            }
         }
 
-        return Enum.TryParse<CompressionAlgorithm>(value, ignoreCase: true, out var algorithm)
-            && Enum.IsDefined(algorithm)
-            ? algorithm
-            : throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS compression algorithm '{value}'.");
+        var features = F2fsFeature.None;
+        if (options.TryGetValue("F2fsFeatures", out var featuresText) && !string.IsNullOrWhiteSpace(featuresText))
+        {
+            features = F2fsFeatures.Parse(featuresText);
+        }
+
+        var compressionAlgorithm = CompressionAlgorithm.Lz4;
+        if (options.TryGetValue("CompressionAlgorithm", out var algorithmText) && !string.IsNullOrWhiteSpace(algorithmText))
+        {
+            if (!Enum.TryParse<CompressionAlgorithm>(algorithmText, ignoreCase: true, out compressionAlgorithm)
+                || !Enum.IsDefined(compressionAlgorithm)
+                || compressionAlgorithm == CompressionAlgorithm.Lzorle)
+            {
+                throw new FileSystemUnsupportedFeatureException(
+                    $"Unsupported F2FS compression algorithm '{algorithmText}'.");
+            }
+        }
+
+        var preservedTables = FileSystemPackingOptions.TryReadPreservedTables(inputPath);
+        var result = new F2fsOptions
+        {
+            Profile = profile,
+            Features = features,
+            BlockSize = FileSystemPackingOptions.IntegerOption(options, "BlockSize", 4096),
+            SegmentSize = FileSystemPackingOptions.IntegerOption(options, "SegmentSize", 2 * 1024 * 1024),
+            VolumeName = options.TryGetValue("VolumeName", out var volume) ? volume : string.Empty,
+            Uuid = ParseOptionalGuid(options, "Uuid"),
+            BuildTime = ParseOptionalLong(options, "BuildTime"),
+            KernelVersion = options.TryGetValue("KernelVersion", out var kernelVersion) ? kernelVersion : null,
+            EnableCompression = options.TryGetValue("EnableCompression", out var compression) && IsTrue(compression),
+            CompressionAlgorithm = compressionAlgorithm,
+            CompressionLogClusterSize = FileSystemPackingOptions.IntegerOption(options, "CompressionLogClusterSize", 2),
+            CompressionMinBlocks = FileSystemPackingOptions.IntegerOption(options, "CompressionMinBlocks", 1),
+            CompressionReadOnly = options.TryGetValue("CompressionReadOnly", out var compressionReadOnly) && IsTrue(compressionReadOnly),
+            CompressionIncludeExtensions = SplitTokens(options, "CompressionIncludeExtensions"),
+            CompressionExcludeExtensions = SplitTokens(options, "CompressionExcludeExtensions"),
+            ReadOnly = androidProfile || (options.TryGetValue("ReadOnly", out var readOnly) && IsTrue(readOnly)),
+            MountPoint = options.TryGetValue("MountPoint", out var mountPoint)
+                ? mountPoint
+                : androidProfile ? "/system" : "/",
+            RootUid = ParseOptionalUInt(options, "RootUid", 0),
+            RootGid = ParseOptionalUInt(options, "RootGid", 0),
+            FakeSeed = !options.TryGetValue("FakeSeed", out var fakeSeed) || IsTrue(fakeSeed),
+            Trimmed = !options.TryGetValue("Trimmed", out var trimmed) || IsTrue(trimmed),
+            OverprovisionPercent = ParseOptionalDouble(options, "OverprovisionPercent", 0),
+            LargeNatBitmap = options.TryGetValue("LargeNatBitmap", out var largeNat) && IsTrue(largeNat),
+            Encoding = FileSystemPackingOptions.NullIfEmpty(options, "F2fsEncoding"),
+            CasefoldDirectories = SplitPaths(options, "CasefoldDirectories"),
+            ColdExtensions = SplitTokens(options, "ColdExtensions"),
+            HotExtensions = SplitTokens(options, "HotExtensions"),
+            FileContextsPath = FileSystemPackingOptions.NullIfEmpty(options, "FileContextsPath"),
+            FsConfigPath = preservedTables is null ? FileSystemPackingOptions.NullIfEmpty(options, "FsConfigPath") : null,
+            ImageSizeBytes = imageSizeBytes,
+            CancellationToken = cancellationToken,
+        };
+        if (preservedTables is { } tables)
+        {
+            result.FsConfig = tables.FsConfig;
+            result.FileContexts = tables.FileContexts;
+        }
+
+        return result;
+    }
+
+    private static Guid? ParseOptionalGuid(IReadOnlyDictionary<string, string> options, string key)
+    {
+        if (!options.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (!Guid.TryParse(text, out var value))
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS {key} value '{text}'.");
+        }
+
+        return value;
+    }
+
+    private static long? ParseOptionalLong(IReadOnlyDictionary<string, string> options, string key)
+    {
+        if (!options.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (!long.TryParse(text, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS {key} value '{text}'.");
+        }
+
+        return value;
+    }
+
+    private static uint ParseOptionalUInt(IReadOnlyDictionary<string, string> options, string key, uint fallback)
+    {
+        if (!options.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+        {
+            return fallback;
+        }
+
+        if (!uint.TryParse(text, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS {key} value '{text}'.");
+        }
+
+        return value;
+    }
+
+    private static double ParseOptionalDouble(IReadOnlyDictionary<string, string> options, string key, double fallback)
+    {
+        if (!options.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+        {
+            return fallback;
+        }
+
+        if (!double.TryParse(text, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS {key} value '{text}'.");
+        }
+
+        return value;
+    }
+
+    private static IReadOnlyList<string>? SplitTokens(IReadOnlyDictionary<string, string> options, string key)
+    {
+        if (!options.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var tokens = text.Split([',', ';', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return tokens.Length == 0 ? null : tokens;
+    }
+
+    private static IReadOnlyList<string>? SplitPaths(IReadOnlyDictionary<string, string> options, string key)
+    {
+        if (!options.TryGetValue(key, out var text) || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var entries = text.Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return entries.Length == 0 ? null : entries;
     }
 
     private static bool IsTrue(string value)

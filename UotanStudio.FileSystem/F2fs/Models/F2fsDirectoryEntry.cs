@@ -26,7 +26,17 @@ internal sealed record F2fsDirectoryEntry
 
     public const byte TypeDirectory = 2;
 
+    public const byte TypeCharacterDevice = 3;
+
+    public const byte TypeBlockDevice = 4;
+
+    public const byte TypeFifo = 5;
+
+    public const byte TypeSocket = 6;
+
     public const byte TypeSymlink = 7;
+
+    public const int MaxNameLength = 255;
 
     public uint HashCode { get; init; }
 
@@ -150,7 +160,15 @@ internal sealed record F2fsDirectoryEntry
             }
 
             var nameLength = Math.Min(nameLen, slots * SlotLength);
-            var name = Extraction.PortableExtractionPaths.NameEncoding.GetString(filenames.Slice(position * SlotLength, nameLength));
+            string name;
+            try
+            {
+                name = Extraction.PortableExtractionPaths.NameEncoding.GetString(filenames.Slice(position * SlotLength, nameLength));
+            }
+            catch (DecoderFallbackException)
+            {
+                throw ErrorCodeTag.Tag(new FileSystemCorruptedException("F2FS directory entry name is not valid UTF-8."), FirmwareErrorCodes.FileSystemCorrupted);
+            }
             if (ino != 0)
             {
                 result.Add(new F2fsDirectoryEntry

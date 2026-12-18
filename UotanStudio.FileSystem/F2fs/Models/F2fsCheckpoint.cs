@@ -6,7 +6,31 @@ internal sealed record F2fsCheckpoint
 {
     public const uint FlagUnmount = 0x0000_0001;
 
+    public const uint FlagOrphanPresent = 0x0000_0002;
+
     public const uint FlagCompactSum = 0x0000_0004;
+
+    public const uint FlagError = 0x0000_0008;
+
+    public const uint FlagFsckNeeded = 0x0000_0010;
+
+    public const uint FlagFastboot = 0x0000_0020;
+
+    public const uint FlagCrcRecovery = 0x0000_0040;
+
+    public const uint FlagNatBits = 0x0000_0080;
+
+    public const uint FlagTrimmed = 0x0000_0100;
+
+    public const uint FlagNoCrcRecovery = 0x0000_0200;
+
+    public const uint FlagLargeNatBitmap = 0x0000_0400;
+
+    public const uint FlagQuotaNeedFsck = 0x0000_0800;
+
+    public const uint FlagDisabled = 0x0000_1000;
+
+    public const uint FlagResizeFs = 0x0000_4000;
 
     public const int DefaultChecksumOffset = F2fsNode.NodeSize - 4;
 

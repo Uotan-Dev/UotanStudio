@@ -25,7 +25,7 @@ internal sealed record F2fsExtent
     /// <para>文件内相对逻辑块序号，与从该 extent 首块开始的半开区间比较。</para></param>
     /// <returns><see langword="true"/> only for an extent with a non-zero length that covers the block; a zero-length extent contains nothing.
     /// <para>仅当 extent 长度非零且覆盖该块时为 <see langword="true"/>；长度为 0 的 extent 不含任何块。</para></returns>
-    public bool Contains(uint logicalBlock) => IsValid && Fofs <= logicalBlock && logicalBlock < Fofs + Len;
+    public bool Contains(uint logicalBlock) => IsValid && Fofs <= logicalBlock && (ulong)logicalBlock < (ulong)Fofs + Len;
 
     /// <summary>
     /// Maps a logical block to a physical block (callers must confirm the range with Contains first).
@@ -35,7 +35,16 @@ internal sealed record F2fsExtent
     /// <para>已被确认落在该 extent 范围内的逻辑块号；小于起始块时差值会回绕，随后带检查的相加会溢出。</para></param>
     /// <returns>Physical block number of <paramref name="logicalBlock"/>, the extent's start block offset by its distance from <c>Fofs</c>.
     /// <para><paramref name="logicalBlock"/> 对应的物理块号，即该 extent 起始块加上它与 <c>Fofs</c> 的距离。</para></returns>
-    public uint Map(uint logicalBlock) => checked(Blk + (logicalBlock - Fofs));
+    public uint Map(uint logicalBlock)
+    {
+        var mapped = (ulong)Blk + (logicalBlock - Fofs);
+        if (mapped > uint.MaxValue)
+        {
+            throw new FileSystemCorruptedException("F2FS extent maps past the 32-bit block address range.");
+        }
+
+        return (uint)mapped;
+    }
 
     /// <summary>
     /// Parses an extent from 12 bytes.

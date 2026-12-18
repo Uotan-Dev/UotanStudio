@@ -18,8 +18,8 @@ internal sealed record F2fsSummary
     public ushort OfsInNode { get; init; }
 
     /// <summary>
-    /// Parses a summary entry from 7 bytes (f2fs-tools layout).
-    /// <para>从 7 字节解析摘要条目（f2fs-tools 布局）。</para>
+    /// Parses a summary entry from its 7-byte on-disk layout.
+    /// <para>从 7 字节磁盘布局解析摘要条目。</para>
     /// </summary>
     /// <param name="data">Summary entry bytes, at least <see cref="Size"/> long, holding the little-endian node id at 0, the separate version byte at 4 and the little-endian offset within the node at 5.
     /// <para>摘要条目字节，长度至少为 <see cref="Size"/>：偏移 0 是小端节点号，偏移 4 是独立的版本字节，偏移 5 是小端的节点内偏移。</para></param>
@@ -41,8 +41,8 @@ internal sealed record F2fsSummary
     }
 
     /// <summary>
-    /// Serializes the summary entry into a buffer of at least 7 bytes (f2fs-tools layout).
-    /// <para>将摘要条目序列化到缓冲区（至少 7 字节，f2fs-tools 布局）。</para>
+    /// Serializes the summary entry into a buffer of at least 7 bytes in its on-disk layout.
+    /// <para>将摘要条目按磁盘布局序列化到缓冲区（至少 7 字节）。</para>
     /// </summary>
     /// <param name="destination">Buffer offering at least <see cref="Size"/> writable bytes; its first <see cref="Size"/> bytes are cleared, then the node id, version byte and node offset are written little-endian and bytes beyond the entry are left untouched.
     /// <para>至少提供 <see cref="Size"/> 个可写字节的缓冲区；前 <see cref="Size"/> 字节先清零，再按小端写入节点号、版本字节与节点内偏移，条目之外的字节保持不变。</para></param>

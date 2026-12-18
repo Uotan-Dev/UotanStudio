@@ -6,22 +6,22 @@ namespace UotanStudio.FileSystem.F2fs.Models;
 internal sealed record F2fsInode
 {
     /// <summary>
-    /// Extra attribute words the kernel reserves at the head of <c>i_addr</c>: <c>i_extra_isize</c> through <c>i_padding</c>, matching <c>F2FS_TOTAL_EXTRA_ATTR_SIZE</c>.
-    /// <para>内核在 <c>i_addr</c> 开头预留的扩展属性字数：从 <c>i_extra_isize</c> 到 <c>i_padding</c>，与 <c>F2FS_TOTAL_EXTRA_ATTR_SIZE</c> 相同。</para>
+    /// Extra attribute words reserved at the head of <c>i_addr</c>: <c>i_extra_isize</c> through <c>i_padding</c>.
+    /// <para>在 <c>i_addr</c> 开头预留的扩展属性字数：从 <c>i_extra_isize</c> 到 <c>i_padding</c>。</para>
     /// </summary>
     public const int TotalExtraAttrWords = 9;
 
     /// <summary>
-    /// Words the kernel keeps clear of the inline xattr region so a directory can still hold its dot entries, matching <c>MIN_INLINE_DENTRY_SIZE</c>.
-    /// <para>内核为避免内联 xattr 区占用而留给目录点条目的字数，与 <c>MIN_INLINE_DENTRY_SIZE</c> 相同。</para>
+    /// Words kept clear of the inline xattr region so a directory can still hold its dot entries.
+    /// <para>为避免内联 xattr 区占用而留给目录点条目的字数。</para>
     /// </summary>
     public const int MinInlineDentryWords = 10;
 
     /// <summary>
-    /// Largest inline xattr region expressible in <c>i_inline_xattr_size</c>, matching the kernel's <c>MAX_INLINE_XATTR_SIZE</c>.
-    /// <para><c>i_inline_xattr_size</c> 可表示的最大内联 xattr 区，与内核的 <c>MAX_INLINE_XATTR_SIZE</c> 相同。</para>
-    /// <para>The cap already subtracts <see cref="TotalExtraAttrWords"/>, the reserved word and the dot-entry floor, so an inode claiming it still leaves eleven address slots; xattr reservation can never empty the address array.</para>
-    /// <para>该上限已扣除 <see cref="TotalExtraAttrWords"/>、保留字与点条目下限，故按此预留仍余 11 个地址槽，xattr 预留不可能清空地址数组。</para>
+    /// Largest inline xattr region expressible in <c>i_inline_xattr_size</c>.
+    /// <para><c>i_inline_xattr_size</c> 可表示的最大内联 xattr 区。</para>
+    /// <para>The cap subtracts <see cref="TotalExtraAttrWords"/>, the reserved word and the dot-entry floor, so an inode claiming it still leaves eleven address slots.</para>
+    /// <para>该上限已扣除 <see cref="TotalExtraAttrWords"/>、保留字与点条目下限，故按此预留仍余 11 个地址槽。</para>
     /// </summary>
     public const int MaxInlineXattrWords = F2fsNode.DefAddrsPerInode - TotalExtraAttrWords
         - F2fsNode.DefInlineReservedSize - MinInlineDentryWords;
@@ -37,7 +37,6 @@ internal sealed record F2fsInode
     public const byte ExtraAttrFlag = 0x20;
 
     public const uint ComprFlag = 0x0000_0004;
-
 
     private const int OffsetMode = 0;
     private const int OffsetAdvise = 2;
@@ -106,9 +105,13 @@ internal sealed record F2fsInode
     public uint CtimeNsec { get; init; }
 
     public ulong Atime { get; init; }
+
     public uint AtimeNsec { get; init; }
+
     public uint Generation { get; init; }
+
     public uint? ProjectId { get; init; }
+
     public FileSystemTimestamp? BirthTime { get; init; }
 
     public FileSystemInodeMetadata Metadata => new()
@@ -144,6 +147,16 @@ internal sealed record F2fsInode
 
     public bool IsSymlink => (Mode & InodeTypeBits.FormatMask) == InodeTypeBits.SymbolicLink;
 
+    public bool IsCharacterDevice => (Mode & InodeTypeBits.FormatMask) == InodeTypeBits.CharDevice;
+
+    public bool IsBlockDevice => (Mode & InodeTypeBits.FormatMask) == InodeTypeBits.BlockDevice;
+
+    public bool IsFifo => (Mode & InodeTypeBits.FormatMask) == InodeTypeBits.Fifo;
+
+    public bool IsSocket => (Mode & InodeTypeBits.FormatMask) == InodeTypeBits.Socket;
+
+    public bool IsSpecialFile => IsCharacterDevice || IsBlockDevice || IsFifo || IsSocket;
+
     public bool HasInlineData => (Inline & InlineDataFlag) != 0;
 
     public bool HasInlineDentry => (Inline & InlineDentryFlag) != 0;
@@ -161,19 +174,19 @@ internal sealed record F2fsInode
     public int MaxInlineData => (F2fsNode.DefAddrsPerInode - ExtraIsizeWords - InlineXattrAddrs - F2fsNode.DefInlineReservedSize) * 4;
 
     /// <summary>
-    /// Byte offset of the inline data area inside the inode node page: the kernel anchors it right after the extra attributes and one reserved word, so it starts at the head of the usable <c>i_addr</c> range.
-    /// <para>inode 节点页内联数据区的字节偏移：内核把它锚定在扩展属性之后并跳过一个保留字，因此它位于可用 <c>i_addr</c> 区间的开头。</para>
+    /// Byte offset of the inline data area inside the inode node page: it starts right after the extra attributes and one reserved word, at the head of the usable <c>i_addr</c> range.
+    /// <para>inode 节点页内联数据区的字节偏移：位于扩展属性之后并跳过一个保留字，处在可用 <c>i_addr</c> 区间的开头。</para>
     /// </summary>
-    /// <value>Offset of <c>i_addr[i_extra_isize / 4 + 1]</c>, matching the kernel's <c>inline_data_addr()</c>; block addresses for a non-inline inode share the same base, so word <c>i_extra_isize / 4</c> is the first file block.
-    /// <para><c>i_addr[i_extra_isize / 4 + 1]</c> 的偏移，与内核 <c>inline_data_addr()</c> 一致；非内联 inode 的块地址使用同一基准，因此字 <c>i_extra_isize / 4</c> 即首个文件块。</para></value>
+    /// <value>Offset of <c>i_addr[i_extra_isize / 4 + 1]</c>; block addresses for a non-inline inode share the same base, so word <c>i_extra_isize / 4</c> is the first file block.
+    /// <para><c>i_addr[i_extra_isize / 4 + 1]</c> 的偏移；非内联 inode 的块地址使用同一基准，因此字 <c>i_extra_isize / 4</c> 即首个文件块。</para></value>
     public int InlineDataOffset => F2fsNode.AddrArrayOffset + (ExtraIsizeWords + F2fsNode.DefInlineReservedSize) * 4;
 
     /// <summary>
-    /// Byte offset of the inline xattr payload inside the inode node page: the kernel anchors it at the tail of <c>i_addr</c>, not next to the inline data, so reserving xattr space never moves block addresses.
-    /// <para>inode 节点页内联 xattr 载荷的字节偏移：内核把它锚定在 <c>i_addr</c> 的末尾，而非紧贴内联数据，因此预留 xattr 空间不会移动块地址。</para>
+    /// Byte offset of the inline xattr payload inside the inode node page: it sits at the tail of <c>i_addr</c>, not next to the inline data, so reserving xattr space never moves block addresses.
+    /// <para>inode 节点页内联 xattr 载荷的字节偏移：位于 <c>i_addr</c> 的末尾而非紧贴内联数据，因此预留 xattr 空间不会移动块地址。</para>
     /// </summary>
-    /// <value>Offset of <c>i_addr[923 - i_inline_xattr_size]</c>, matching the kernel's <c>inline_xattr_addr()</c>, or the node size when the inode carries no inline xattr region.
-    /// <para><c>i_addr[923 - i_inline_xattr_size]</c> 的偏移，与内核 <c>inline_xattr_addr()</c> 一致；inode 没有内联 xattr 区时返回节点大小。</para></value>
+    /// <value>Offset of <c>i_addr[923 - i_inline_xattr_size]</c>, or the node size when the inode carries no inline xattr region.
+    /// <para><c>i_addr[923 - i_inline_xattr_size]</c> 的偏移；inode 没有内联 xattr 区时返回节点大小。</para></value>
     public int InlineXattrOffset => InlineXattrAddrs == 0
         ? F2fsNode.NodeSize
         : F2fsNode.AddrArrayOffset + (F2fsNode.DefAddrsPerInode - InlineXattrAddrs) * 4;
@@ -186,8 +199,8 @@ internal sealed record F2fsInode
     /// <para>完整的 inode 节点页，长度至少为 F2FS 节点大小：923 项的 i_addr 数组起始于 <see cref="F2fsNode.AddrArrayOffset"/>，i_nid 数组起始于 <see cref="F2fsNode.NidArrayOffset"/>，首个 extent 位于 <see cref="F2fsExtent.InodeOffset"/>，名称字节从名称长度之后的偏移开始。</para></param>
     /// <param name="flexibleInlineXattr">When <see langword="false"/> and the inode marks inline xattr, the inline xattr size is taken as 50 address slots instead of the stored field; <see langword="true"/>, the default, always reads the stored value.
     /// <para>为 <see langword="false"/> 且 inode 标记了内联 xattr 时，内联 xattr 大小按 50 个地址槽取值而不读磁盘字段；默认值 <see langword="true"/> 始终读取存储的值。</para></param>
-    /// <returns>Decoded inode with the address and nid arrays, the NUL-trimmed name, the first extent and the timestamp fields; project id, birth time and the compression attributes stay absent while the recorded extra-attribute size does not reach their offsets. A short page, an extra size that is not a multiple of four or exceeds the address array, a compressed inode without 36 bytes of extra attributes and a cluster exponent outside 2 to 8 are rejected.
-    /// <para>返回已解码的 inode，含地址与 nid 数组、去除尾部 NUL 的名称、首个 extent 与时间戳字段；记录的扩展属性大小未触及相应偏移时，project id、创建时间与压缩属性保持缺失。页长不足、扩展大小不是 4 的倍数或超过地址数组、压缩 inode 缺少 36 字节扩展属性、簇指数不在 2 到 8 范围内都会被拒绝。</para></returns>
+    /// <returns>Decoded inode with the address and nid arrays, the NUL-trimmed name, the first extent and the timestamp fields; project id, birth time and the compression attributes stay absent while the recorded extra-attribute size does not reach their offsets. A short page, an extra size that is not a multiple of four or exceeds the address array, an inline xattr size above <see cref="MaxInlineXattrWords"/> slots, address and xattr reservations that leave no usable address slot, a compressed inode without 36 bytes of extra attributes and a cluster exponent outside 2 to 8 are rejected.
+    /// <para>返回已解码的 inode，含地址与 nid 数组、去除尾部 NUL 的名称、首个 extent 与时间戳字段；记录的扩展属性大小未触及相应偏移时，project id、创建时间与压缩属性保持缺失。页长不足、扩展大小不是 4 的倍数或超过地址数组、内联 xattr 大小超过 <see cref="MaxInlineXattrWords"/> 个槽、地址与 xattr 预留后不留可用地址槽、压缩 inode 缺少 36 字节扩展属性、簇指数不在 2 到 8 范围内都会被拒绝。</para></returns>
     public static F2fsInode FromBytes(ReadOnlySpan<byte> node, bool flexibleInlineXattr = true)
     {
         if (node.Length < F2fsNode.NodeSize)
@@ -215,12 +228,36 @@ internal sealed record F2fsInode
         var advise = node[OffsetAdvise];
         var extraSize = (node[OffsetInline] & ExtraAttrFlag) != 0 ? BinaryPrimitives.ReadUInt16LittleEndian(node[OffsetExtraIsize..]) : 0;
         if (extraSize % 4 != 0 || extraSize > F2fsNode.DefAddrsPerInode * 4)
+        {
             throw new FileSystemCorruptedException("Invalid F2FS extra inode attribute size.");
+        }
+
         var compressed = (BinaryPrimitives.ReadUInt32LittleEndian(node[OffsetFlags..]) & ComprFlag) != 0;
         if (compressed && extraSize < 36)
+        {
             throw new FileSystemCorruptedException("F2FS compressed inode lacks compression extra attributes.");
+        }
+
         if (compressed && node[393] is < 2 or > 8)
+        {
             throw new FileSystemCorruptedException("Invalid F2FS compression cluster size.");
+        }
+
+        var hasInlineXattr = (node[OffsetInline] & InlineXattrFlag) != 0;
+        var inlineXattrAddrs = !hasInlineXattr
+            ? 0
+            : !flexibleInlineXattr
+                ? 50
+                : (int)BinaryPrimitives.ReadUInt16LittleEndian(node[OffsetInlineXattrSize..]);
+        if (hasInlineXattr && inlineXattrAddrs > MaxInlineXattrWords)
+        {
+            throw new FileSystemCorruptedException($"Invalid F2FS inline xattr size {inlineXattrAddrs}.");
+        }
+
+        if (extraSize / 4 + inlineXattrAddrs + F2fsNode.DefInlineReservedSize > F2fsNode.DefAddrsPerInode)
+        {
+            throw new FileSystemCorruptedException("F2FS inode extra attributes and inline xattr exceed the address array.");
+        }
 
         return new F2fsInode
         {
@@ -251,7 +288,7 @@ internal sealed record F2fsInode
             Addr = addrs,
             Nid = nids,
             ExtraIsize = BinaryPrimitives.ReadUInt16LittleEndian(node[OffsetExtraIsize..]),
-            InlineXattrSize = !flexibleInlineXattr && (node[OffsetInline] & InlineXattrFlag) != 0 ? (ushort)50 : BinaryPrimitives.ReadUInt16LittleEndian(node[OffsetInlineXattrSize..]),
+            InlineXattrSize = (ushort)inlineXattrAddrs,
             CompressAlgorithm = extraSize >= 36 ? node[392] : (byte)0,
             LogClusterSize = extraSize >= 36 ? node[393] : (byte)0,
             CompressFlags = extraSize >= 36 ? BinaryPrimitives.ReadUInt16LittleEndian(node[394..]) : (ushort)0,
@@ -280,7 +317,6 @@ internal sealed record F2fsInode
         BinaryPrimitives.WriteUInt32LittleEndian(node[OffsetLinks..], Links);
         BinaryPrimitives.WriteUInt64LittleEndian(node[OffsetSize..], Size);
         BinaryPrimitives.WriteUInt64LittleEndian(node[OffsetBlocks..], Blocks);
-
 
         Metadata.Validate();
         BinaryPrimitives.WriteUInt64LittleEndian(node[OffsetAtime..], Atime);
@@ -311,11 +347,13 @@ internal sealed record F2fsInode
             {
                 BinaryPrimitives.WriteUInt32LittleEndian(node[364..], ProjectId ?? 0);
             }
+
             if (ExtraIsize >= 24)
             {
                 BinaryPrimitives.WriteInt64LittleEndian(node[372..], BirthTime?.Seconds ?? 0);
                 BinaryPrimitives.WriteUInt32LittleEndian(node[380..], BirthTime?.Nanoseconds ?? 0);
             }
+
             if (ExtraIsize >= 36)
             {
                 BinaryPrimitives.WriteUInt64LittleEndian(node[384..], CompressedBlocks);
@@ -344,7 +382,7 @@ internal sealed record F2fsInode
     public byte[] ReadInlineBytes(ReadOnlySpan<byte> node, ulong size)
     {
         var offset = InlineDataOffset;
-        var length = Math.Min((ulong)MaxInlineData, size);
+        var length = Math.Min((ulong)Math.Max(0, MaxInlineData), size);
         if (offset < 0 || offset > F2fsNode.InodeEndOffset || (long)length > F2fsNode.InodeEndOffset - offset)
         {
             throw new FileSystemCorruptedException("F2FS inline data exceeds the inode bounds.");

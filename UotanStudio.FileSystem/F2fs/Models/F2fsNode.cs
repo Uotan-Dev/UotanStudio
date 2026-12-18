@@ -41,6 +41,10 @@ internal static class F2fsNode
     public const int SitEntryPerBlock = 55;
 
     public const int SitValidMapSize = 64;
+
+    public const uint CompressAddr = uint.MaxValue - 1;
+
+    public const uint NewAddr = uint.MaxValue;
 }
 
 internal sealed record F2fsNodeFooter
@@ -56,6 +60,12 @@ internal sealed record F2fsNodeFooter
     private const int OffsetCpVersion = 12;
     private const int OffsetNextBlkaddr = 20;
 
+    public const uint FsyncFlag = 1u << 1;
+
+    public const uint DentryFlag = 1u << 2;
+
+    public const int OffsetShift = 3;
+
     public uint Nid { get; init; }
 
     public uint Ino { get; init; }
@@ -67,6 +77,12 @@ internal sealed record F2fsNodeFooter
     public uint NextBlkaddr { get; init; }
 
     public bool IsInode => Nid == Ino;
+
+    public bool IsFsync => (Flag & FsyncFlag) != 0;
+
+    public bool IsDentry => (Flag & DentryFlag) != 0;
+
+    public uint OffsetInNode => Flag >> OffsetShift;
 
     /// <summary>
     /// Parses the footer from the tail of a node page.

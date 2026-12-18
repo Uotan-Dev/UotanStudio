@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using UotanStudio.FileSystem.F2fs.Models;
 using UotanStudio.Hash.Crc32Register;
@@ -14,7 +15,8 @@ namespace UotanStudio.FileSystem.F2fs;
 /// <para>逻辑大小（字节）；目录为 dentry 数据大小。</para></param>
 /// <param name="Inode">Inode number (nid) backing this entry.
 /// <para>该条目对应的 inode 号（nid）。</para></param>
-/// <param name="Kind">Entry type: file, directory or symlink.<para>条目类型：文件、目录或符号链接。</para></param>
+/// <param name="Kind">Entry type: file, directory or symlink; character devices, block devices, FIFOs and sockets are reported as <see cref="F2fsParser.F2fsEntryKind.File"/> and distinguished by the type bits of <paramref name="Mode"/>.
+/// <para>条目类型：文件、目录或符号链接；字符设备、块设备、FIFO 与 socket 上报为 <see cref="F2fsParser.F2fsEntryKind.File"/>，并由 <paramref name="Mode"/> 的类型位区分。</para></param>
 /// <param name="SymlinkTarget">UTF-8-decoded link target for symlinks; <see langword="null"/> for every other kind.
 /// <para>符号链接的 UTF-8 解码目标；其他类型均为 <see langword="null"/>。</para></param>
 /// <param name="Uid">Owner user identifier recorded by the inode.
@@ -23,8 +25,8 @@ namespace UotanStudio.FileSystem.F2fs;
 /// <para>inode 记录的所有者组 ID。</para></param>
 /// <param name="Mode">POSIX mode bits (file type and permission) of the source inode.
 /// <para>源 inode 的 POSIX 模式位（文件类型与权限）。</para></param>
-/// <param name="Xattrs">Decoded extended attributes; <see langword="null"/> when the entry carries none.
-/// <para>解码后的扩展属性；条目无属性时为 <see langword="null"/>。</para></param>
+/// <param name="Xattrs">Decoded extended attributes; empty when the entry carries none.
+/// <para>解码后的扩展属性；条目无属性时为空。</para></param>
 /// <param name="DeviceId">Device number for special nodes, resolved from the inode address fields; <c>0</c> for regular files.
 /// <para>特殊节点的 dev 号（取自 inode 地址字段）；常规文件为 <c>0</c>。</para></param>
 /// <param name="Flags">Raw F2FS inode flag bits of the source inode.
@@ -33,8 +35,7 @@ public sealed record F2fsFileEntry(string Path, long Size, uint Inode, F2fsParse
 {
     /// <summary>Gets source timestamps, inode identity and per-file compression attributes.
     /// <para>获取源时间戳、inode 标识与按文件的压缩约定。</para></summary>
-    /// <value>The metadata captured while walking the image, or <see langword="null"/> when the
-    /// source inode exposed no preservable attributes.
+    /// <value>The metadata captured while walking the image, or <see langword="null"/> when the source inode exposed no preservable attributes.
     /// <para>遍历镜像时捕获的元数据；源 inode 无可保留属性时为 <see langword="null"/>。</para></value>
     public Metadata.FileSystemInodeMetadata? Metadata { get; init; }
 }
@@ -43,6 +44,10 @@ public sealed record F2fsFileEntry(string Path, long Size, uint Inode, F2fsParse
 /// Read-only parser for raw F2FS images: superblock, checkpoint pack, NAT, inode nodes, dentry blocks, xattrs and compressed clusters. All block reads are bounds-checked, only a 4096-byte block size is accepted, and the parser owns and releases its stream.
 /// <para>原始 F2FS 镜像的只读解析器：超级块、检查点包、NAT、inode 节点、dentry 块、xattr 与压缩簇。所有块读取均做上限检查，仅接受 4096 字节块大小，且解析器自行持有并释放其流。</para>
 /// </summary>
+/// <remarks>
+/// A checkpoint that is not marked unmounted is accepted only when it carries no orphan inode list and no fsync roll-forward data; a valid image that still needs either recovery is rejected instead of being read from another checkpoint state.
+/// <para>未标记已卸载的检查点仅在不带孤儿 inode 列表且没有 fsync 前滚数据时被接受；仍需要恢复的有效镜像会被明确拒绝，而不会静默改用另一检查点状态。</para>
+/// </remarks>
 /// <example>
 /// <code>
 /// using var parser = new F2fsParser(@"C:\images\system.img");
@@ -50,7 +55,7 @@ public sealed record F2fsFileEntry(string Path, long Size, uint Inode, F2fsParse
 ///     Console.WriteLine($"{entry.Path} {entry.Size}");
 /// </code>
 /// </example>
-public sealed class F2fsParser : IDisposable
+public sealed partial class F2fsParser : IDisposable
 {
     /// <summary>
     /// Kind of a directory-tree entry reported by the parser.
@@ -58,7 +63,7 @@ public sealed class F2fsParser : IDisposable
     /// </summary>
     public enum F2fsEntryKind
     {
-        /// <summary>Regular file (or any non-directory, non-symlink payload). <para>常规文件（或非目录、非符号链接的其他载荷）。</para></summary>
+        /// <summary>Regular file or special node (device, FIFO or socket); the mode bits tell them apart. <para>常规文件或特殊节点（设备、FIFO 或 socket）；由模式位区分。</para></summary>
         File,
 
         /// <summary>Directory holding dentry blocks. <para>持有 dentry 块的目录。</para></summary>
@@ -69,6 +74,28 @@ public sealed class F2fsParser : IDisposable
     }
 
     private const long MaxDirectoryDataSize = 512L * 1024 * 1024;
+    private const int MaxDirectoryDepth = 256;
+    private const int HardMaxEntries = 1_000_000;
+    private const int HardMaxPathCharacters = 4 * 1024 * 1024;
+    private const int MaxSymlinkBytes = 1024 * 1024;
+    private const int MaxRecoveryNodes = 1_000_000;
+    private const int OrphanEntriesPerBlock = 1020;
+    private const int OrphanFooterOffset = OrphanEntriesPerBlock * 4;
+    private const uint DeviceAliasInodeFlag = 0x8000_0000;
+    private const uint SupportedFeatureMask = F2fsSuperblock.FeatureAtomicWrite
+        | F2fsSuperblock.FeatureEncrypt
+        | F2fsSuperblock.FeatureExtraAttr
+        | F2fsSuperblock.FeatureProjectQuota
+        | F2fsSuperblock.FeatureInodeChecksum
+        | F2fsSuperblock.FeatureFlexibleInlineXattr
+        | F2fsSuperblock.FeatureQuotaIno
+        | F2fsSuperblock.FeatureInodeCrtime
+        | F2fsSuperblock.FeatureLostFound
+        | F2fsSuperblock.FeatureVerity
+        | F2fsSuperblock.FeatureSuperblockChecksum
+        | F2fsSuperblock.FeatureCasefold
+        | F2fsSuperblock.FeatureCompression
+        | F2fsSuperblock.FeatureReadOnly;
 
     private readonly Stream _stream;
     private readonly Lock _streamLock = new();
@@ -76,12 +103,22 @@ public sealed class F2fsParser : IDisposable
     private F2fsSuperblock _superblock = null!;
     private F2fsCheckpoint _checkpoint = null!;
     private ulong _checkpointBlock;
+    private uint _checkpointCrc;
     private byte[] _natVersionBitmap = [];
     private readonly Dictionary<uint, uint> _natJournal = [];
+    private readonly HashSet<uint> _orphanInodes = [];
     private int _blockSize;
     private int _blocksPerSeg;
+    private ulong _dataBlockEnd;
+    private readonly int _maximumEntries;
+    private readonly long _maximumPathCharacters;
+    private readonly CancellationToken _readCancellation;
     private readonly Dictionary<string, F2fsFileEntry> _entries = new(StringComparer.Ordinal);
     private bool _walked;
+    private int _visitedEntries;
+    private long _pathCharacters;
+    private int _symlinkFallbacks;
+    private int _hardlinkFallbacks;
 
     /// <summary>
     /// Bounded cache of NAT blocks keyed by NAT block index; sequential file reads resolve
@@ -92,11 +129,9 @@ public sealed class F2fsParser : IDisposable
     private readonly Dictionary<ulong, byte[]> _natBlockCache = new();
 
     /// <summary>
-    /// Bounded cache of node blocks keyed by nid (inode/direct/indirect nodes revisited per
-    /// logical block during sequential reads). Guarded by <see cref="_streamLock"/> since node
+    /// Bounded cache of node blocks keyed by nid. Guarded by <see cref="_streamLock"/> since node
     /// reads share the stream lock. Cleared wholesale when over capacity.
-    /// <para>按 nid 缓存节点块（inode/direct/indirect）的有界缓存——顺序读取时每逻辑块都会
-    /// 重走映射链；受 <see cref="_streamLock"/> 保护，超容量时整体清空。</para>
+    /// <para>按 nid 缓存节点块的有界缓存；受 <see cref="_streamLock"/> 保护，超容量时整体清空。</para>
     /// </summary>
     private readonly Dictionary<uint, byte[]> _nodeBlockCache = new();
 
@@ -107,19 +142,48 @@ public sealed class F2fsParser : IDisposable
     private const int MaxCachedBlocks = 256;
 
     /// <summary>
-    /// Opens an f2fs image file for parsing.
-    /// <para>打开 f2fs 镜像文件进行解析。</para>
+    /// Opens an F2FS image file for parsing with unbounded entry and path budgets.
+    /// <para>打开 F2FS 镜像文件进行解析，条目与路径预算不受限制。</para>
     /// </summary>
     /// <param name="imagePath">Path to the F2FS image file, opened read-shared.
     /// <para>F2FS 镜像文件路径，以可共享读取方式打开。</para></param>
     /// <exception cref="ArgumentException"><paramref name="imagePath"/> is <see langword="null"/>, empty, or whitespace.
     /// <para><paramref name="imagePath"/> 为 <see langword="null"/>、空字符串或仅含空白。</para></exception>
     /// <exception cref="FileNotFoundException">The file does not exist. <para>文件不存在。</para></exception>
-    /// <exception cref="FileSystemException">The file is not a structurally valid F2FS image.
-    /// <para>该文件不是结构有效的 F2FS 镜像。</para></exception>
+    /// <exception cref="FileSystemException">The file is not a structurally valid F2FS image, or declares an unsupported feature or recovery state.
+    /// <para>该文件不是结构有效的 F2FS 镜像，或声明了不支持的特性或恢复状态。</para></exception>
     public F2fsParser(string imagePath)
+        : this(imagePath, int.MaxValue, long.MaxValue, CancellationToken.None)
+    {
+    }
+
+    /// <summary>
+    /// Opens an F2FS image file with explicit entry and path budgets and cancellable parsing.
+    /// <para>按显式的条目与路径预算打开 F2FS 镜像文件，并支持取消解析。</para>
+    /// </summary>
+    /// <param name="imagePath">Path to the F2FS image file, opened read-shared.
+    /// <para>F2FS 镜像文件路径，以可共享读取方式打开。</para></param>
+    /// <param name="maximumEntries">Positive upper bound on visited directory entries; exceeding it during a walk throws <see cref="FileSystemCorruptedException"/>.
+    /// <para>已访问目录条目数的正整数上限；遍历中超出时抛出 <see cref="FileSystemCorruptedException"/>。</para></param>
+    /// <param name="maximumPathCharacters">Positive upper bound on the accumulated total of all entry path lengths.
+    /// <para>所有条目路径长度累计总和的正整数上限。</para></param>
+    /// <param name="cancellationToken">Cancels initialization and every subsequent metadata or content read; an already-cancelled token throws immediately.
+    /// <para>取消初始化及其后所有元数据或内容读取；传入已取消的令牌会立即抛出。</para></param>
+    /// <exception cref="ArgumentException"><paramref name="imagePath"/> is <see langword="null"/>, empty, or whitespace.
+    /// <para><paramref name="imagePath"/> 为 <see langword="null"/>、空字符串或仅含空白。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumEntries"/> or <paramref name="maximumPathCharacters"/> is zero or negative.
+    /// <para><paramref name="maximumEntries"/> 或 <paramref name="maximumPathCharacters"/> 为零或负数。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was already cancelled.
+    /// <para><paramref name="cancellationToken"/> 已被取消。</para></exception>
+    public F2fsParser(string imagePath, int maximumEntries, long maximumPathCharacters, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumEntries);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPathCharacters);
+        cancellationToken.ThrowIfCancellationRequested();
+        _maximumEntries = maximumEntries;
+        _maximumPathCharacters = maximumPathCharacters;
+        _readCancellation = cancellationToken;
         _stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
@@ -132,25 +196,54 @@ public sealed class F2fsParser : IDisposable
         }
     }
 
-    /// <summary>Parses an f2fs image from an existing stream (the parser takes ownership and disposes it).
-    /// <para>从既有流解析 f2fs 镜像（所有权转移，释放解析器时一并释放流）。</para></summary>
+    /// <summary>Parses an F2FS image from an existing stream with unbounded entry and path budgets; the parser takes ownership and disposes the stream.
+    /// <para>从既有流解析 F2FS 镜像（条目与路径预算不受限制）；所有权转移，释放解析器时一并释放流。</para></summary>
     /// <param name="stream">Readable, seekable image stream; it is read from position 0 and its position afterwards is undefined. The parser assumes ownership and disposes it on failure or <see cref="Dispose"/>.
     /// <para>可读、可寻址的镜像流；从位置 0 开始读取，结束后位置不确定。所有权归解析器，初始化失败或 <see cref="Dispose"/> 时由其释放。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.
     /// <para><paramref name="stream"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="ArgumentException">The stream cannot be read or cannot seek.
     /// <para>流不可读或不可寻址。</para></exception>
-    /// <exception cref="FileSystemException">The stream is not a structurally valid F2FS image.
-    /// <para>该流不是结构有效的 F2FS 镜像。</para></exception>
+    /// <exception cref="FileSystemException">The stream is not a structurally valid F2FS image, or declares an unsupported feature or recovery state.
+    /// <para>该流不是结构有效的 F2FS 镜像，或声明了不支持的特性或恢复状态。</para></exception>
     public F2fsParser(Stream stream)
+        : this(stream, int.MaxValue, long.MaxValue, CancellationToken.None)
+    {
+    }
+
+    /// <summary>
+    /// Parses an F2FS image from an existing stream with explicit entry and path budgets and cancellable reads.
+    /// <para>按显式的条目与路径预算从既有流解析 F2FS 镜像，并支持取消读取。</para>
+    /// </summary>
+    /// <param name="stream">Readable, seekable image stream; ownership transfers to the parser. A non-readable or non-seekable stream throws <see cref="ArgumentException"/>.
+    /// <para>可读且可寻址的镜像流；所有权转移给解析器。流不可读或不可寻址时抛出 <see cref="ArgumentException"/>。</para></param>
+    /// <param name="maximumEntries">Positive upper bound on visited directory entries; exceeding it during a walk throws <see cref="FileSystemCorruptedException"/>.
+    /// <para>已访问目录条目数的正整数上限；遍历中超出时抛出 <see cref="FileSystemCorruptedException"/>。</para></param>
+    /// <param name="maximumPathCharacters">Positive upper bound on the accumulated total of all entry path lengths.
+    /// <para>所有条目路径长度累计总和的正整数上限。</para></param>
+    /// <param name="cancellationToken">Cancels initialization and every subsequent metadata or content read; an already-cancelled token throws immediately.
+    /// <para>取消初始化及其后所有元数据或内容读取；传入已取消的令牌会立即抛出。</para></param>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.
+    /// <para><paramref name="stream"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumEntries"/> or <paramref name="maximumPathCharacters"/> is zero or negative.
+    /// <para><paramref name="maximumEntries"/> 或 <paramref name="maximumPathCharacters"/> 为零或负数。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was already cancelled.
+    /// <para><paramref name="cancellationToken"/> 已被取消。</para></exception>
+    public F2fsParser(Stream stream, int maximumEntries, long maximumPathCharacters, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumEntries);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPathCharacters);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!stream.CanRead || !stream.CanSeek)
         {
             throw new ArgumentException("Stream must be readable and seekable.", nameof(stream));
         }
 
         _stream = stream;
+        _maximumEntries = maximumEntries;
+        _maximumPathCharacters = maximumPathCharacters;
+        _readCancellation = cancellationToken;
         try
         {
             Initialize();
@@ -181,6 +274,36 @@ public sealed class F2fsParser : IDisposable
     internal ushort SourceEncodingFlags => _superblock.EncodingFlags;
 
     /// <summary>
+    /// Upper bound on bytes produced for one logical payload.
+    /// <para>单个逻辑负载可产出的字节上限。</para>
+    /// </summary>
+    /// <value>Defaults to the <see cref="Core.UnpackOptions.MaximumOutputBytes"/> the active preservation unpack requested, or to that option's default when no unpack scope applies. It bounds every file, symlink and quota payload read.
+    /// <para>默认取当前保留解包所请求的 <see cref="Core.UnpackOptions.MaximumOutputBytes"/>；没有解包作用域时取该选项的默认值。它约束每次文件、符号链接与配额负载的读取。</para></value>
+    /// <exception cref="ArgumentOutOfRangeException">The assigned value is zero or negative.
+    /// <para>赋值为零或负数。</para></exception>
+    public long MaximumOutputBytes
+    {
+        get;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            field = value;
+        }
+    } = Rebuilding.FileSystemPreservation.RequestedMaximumOutputBytes;
+
+    /// <summary>Number of symlink entries materialized as text files because the host refused a real link.
+    /// <para>因宿主拒绝真实链接而改用文本文件物化的符号链接条目数。</para></summary>
+    /// <value>The count accumulated by extraction calls on this parser; zero when every relative target became a link.
+    /// <para>本解析器各次解包累计的数量；当所有相对目标都建为链接时为零。</para></value>
+    public int SymlinkFallbacks => Volatile.Read(ref _symlinkFallbacks);
+
+    /// <summary>Number of hardlink entries materialized as independent files because the host refused a link.
+    /// <para>因宿主拒绝链接而改用独立文件物化的硬链接条目数。</para></summary>
+    /// <value>The count accumulated by extraction calls on this parser; zero when every alias became a hard link.
+    /// <para>本解析器各次解包累计的数量；当所有别名都建为硬链接时为零。</para></value>
+    public int HardlinkFallbacks => Volatile.Read(ref _hardlinkFallbacks);
+
+    /// <summary>
     /// Reads an inode that is not referenced by any directory entry, such as a superblock quota inode.
     /// <para>读取未被任何目录条目引用的 inode，例如超级块 quota inode。</para>
     /// </summary>
@@ -191,6 +314,8 @@ public sealed class F2fsParser : IDisposable
     /// <para>inode 缺失、不是 inode 节点或其节点链损坏。</para></exception>
     internal F2fsInode ReadInodeByNumber(uint ino) => ReadInode(ino);
 
+    internal uint ReadNodeBlockAddress(uint nid) => ReadNatBlockAddress(nid);
+
     /// <summary>
     /// Reads the complete data bytes of an inode that is not referenced by any directory entry.
     /// <para>读取未被任何目录条目引用的 inode 的完整数据字节。</para>
@@ -199,13 +324,14 @@ public sealed class F2fsParser : IDisposable
     /// <para>要经普通节点映射读取数据的 inode 号。</para></param>
     /// <returns>The logical file content, zero-filling sparse holes.
     /// <para>逻辑文件内容，稀疏洞补零。</para></returns>
-    /// <exception cref="FileSystemCorruptedException">The inode or its node chain is corrupt.
-    /// <para>inode 或其节点链损坏。</para></exception>
+    /// <exception cref="FileSystemCorruptedException">The inode or its node chain is corrupt, or its size exceeds <see cref="MaximumOutputBytes"/>.
+    /// <para>inode 或其节点链损坏，或其大小超过 <see cref="MaximumOutputBytes"/>。</para></exception>
     internal byte[] ReadInodeData(uint ino)
     {
         var inode = ReadInode(ino);
+        ValidateContentSupport($"inode {ino}", ReadXattrs(ino, inode));
         using var output = new MemoryStream();
-        WriteFileData(ino, inode, output);
+        WriteFileData(ino, inode, output, _readCancellation);
         return output.ToArray();
     }
 
@@ -267,9 +393,9 @@ public sealed class F2fsParser : IDisposable
     /// Number of non-directory entries discovered so far.
     /// <para>迄今已发现的目录条目外的条目数。</para>
     /// </summary>
-    /// <value>Files and symlinks in the entry table; <c>0</c> until the first directory walk
+    /// <value>Files, special nodes and symlinks in the entry table; <c>0</c> until the first directory walk
     /// (for example <see cref="ListFiles"/>) populates it.
-    /// <para>条目表中的文件与符号链接；首次目录遍历（例如 <see cref="ListFiles"/>）填充之前为 <c>0</c>。</para></value>
+    /// <para>条目表中的文件、特殊节点与符号链接；首次目录遍历（例如 <see cref="ListFiles"/>）填充之前为 <c>0</c>。</para></value>
     public int FileCount => _entries.Values.Count(static e => e.Kind != F2fsEntryKind.Directory);
 
     /// <summary>
@@ -283,6 +409,7 @@ public sealed class F2fsParser : IDisposable
 
     private void Initialize()
     {
+        _readCancellation.ThrowIfCancellationRequested();
         _imageSize = _stream.Length;
         if (_stream.Position != 0)
         {
@@ -291,19 +418,26 @@ public sealed class F2fsParser : IDisposable
 
         _superblock = F2fsSuperblock.FromBytes(
             ReadBytes(F2fsSuperblock.SuperblockOffset, F2fsSuperblock.SuperblockSize, "Superblock"));
+        ValidateSuperblockSupport();
         _blockSize = _superblock.BlockSize;
         if (_blockSize != F2fsNode.NodeSize)
         {
-            throw new FileSystemUnsupportedFeatureException($"Unsupported f2fs block size {_blockSize} (only 4096 is supported).");
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS block size {_blockSize} (only 4096 is supported).");
+        }
+
+        if (_superblock.SectorSize != 512 || _superblock.SectorsPerBlock != _blockSize / 512)
+        {
+            throw new FileSystemCorruptedException("F2FS superblock sector geometry is inconsistent with a 4096-byte block.");
         }
 
         _blocksPerSeg = _superblock.BlocksPerSeg;
         if (_blocksPerSeg <= 0 || !IsPowerOfTwo(_blocksPerSeg))
         {
-            throw new FileSystemCorruptedException($"Invalid f2fs blocks-per-segment {_blocksPerSeg}.");
+            throw new FileSystemCorruptedException($"Invalid F2FS blocks-per-segment {_blocksPerSeg}.");
         }
 
         if (_superblock.SegmentCount == 0
+            || _superblock.SegmentCountMain == 0
             || _superblock.Segment0Blkaddr == 0
             || _superblock.CpBlkaddr < _superblock.Segment0Blkaddr
             || _superblock.SitBlkaddr <= _superblock.CpBlkaddr
@@ -315,12 +449,26 @@ public sealed class F2fsParser : IDisposable
             throw new FileSystemCorruptedException("F2FS superblock metadata-area layout is inconsistent.");
         }
 
-        var declaredImageBlocks = checked(_superblock.SegmentCount * _blocksPerSeg + _superblock.Segment0Blkaddr);
-        var declaredImageSize = checked(declaredImageBlocks * _blockSize);
-        if (_imageSize < declaredImageSize)
+        if (_superblock.SegmentCountSit == 0 || (_superblock.SegmentCountSit & 1) != 0
+            || _superblock.SegmentCountNat == 0 || (_superblock.SegmentCountNat & 1) != 0)
+        {
+            throw new FileSystemCorruptedException("F2FS SIT or NAT segment count is not a positive even number.");
+        }
+
+        var declaredImageBlocks = checked((ulong)_superblock.SegmentCount * (ulong)_blocksPerSeg + _superblock.Segment0Blkaddr);
+        var declaredImageSize = checked(declaredImageBlocks * (ulong)_blockSize);
+        if ((ulong)_imageSize < declaredImageSize)
         {
             throw new FileSystemCorruptedException(
                 $"F2FS image is truncated: {_imageSize} bytes, but the superblock declares {declaredImageSize} bytes.");
+        }
+
+        var mainEnd = checked((ulong)_superblock.MainBlkaddr + (ulong)_superblock.SegmentCountMain * (ulong)_blocksPerSeg);
+        var imageBlocks = (ulong)(_imageSize / _blockSize);
+        _dataBlockEnd = Math.Min(mainEnd, Math.Min(_superblock.BlockCount, imageBlocks));
+        if (_dataBlockEnd <= _superblock.MainBlkaddr)
+        {
+            throw new FileSystemCorruptedException("F2FS main area has no addressable blocks inside the image.");
         }
 
         _checkpoint = ReadCheckpoint();
@@ -330,6 +478,36 @@ public sealed class F2fsParser : IDisposable
         }
 
         ValidateSuperblockChecksum();
+    }
+
+    private void ValidateSuperblockSupport()
+    {
+        var feature = _superblock.Feature;
+        if ((feature & F2fsSuperblock.FeatureBlkZoned) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("F2FS zoned block device layout is not supported.");
+        }
+
+        if ((feature & F2fsSuperblock.FeatureDeviceAlias) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("F2FS device aliasing is not supported.");
+        }
+
+        var unsupported = feature & ~SupportedFeatureMask;
+        if (unsupported != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException($"F2FS image declares unsupported feature bits 0x{unsupported:X8}.");
+        }
+
+        for (var i = 1; i < F2fsSuperblock.MaxDevices; i++)
+        {
+            var path = i < _superblock.DevicePaths.Length ? _superblock.DevicePaths[i] : string.Empty;
+            var segments = i < _superblock.DeviceSegmentCounts.Length ? _superblock.DeviceSegmentCounts[i] : 0;
+            if (path.Length != 0 || segments != 0)
+            {
+                throw new FileSystemUnsupportedFeatureException("F2FS multi-device images are not supported.");
+            }
+        }
     }
 
     private void ValidateSuperblockChecksum()
@@ -351,21 +529,36 @@ public sealed class F2fsParser : IDisposable
     private static uint ComputeCrc32(uint crc, ReadOnlySpan<byte> data) => Crc32Register.Compute(data, crc);
 
     /// <summary>
-    /// Walks the directory tree from the root inode and returns all entries (files, directories and symlinks) with their relative paths.
-    /// <para>从根 inode 遍历目录树，返回所有条目（文件、目录与符号链接）及其相对路径。</para>
+    /// Walks the directory tree from the root inode and returns all entries (files, directories, symlinks and special nodes) with their relative paths.
+    /// <para>从根 inode 遍历目录树，返回所有条目（文件、目录、符号链接与特殊节点）及其相对路径。</para>
     /// </summary>
     /// <returns>A snapshot list of every walked entry; the root directory itself is not included
     /// until <see cref="ListEntriesWithRoot"/> is used. Repeated calls return the same cached walk.
     /// <para>全部已遍历条目的快照列表；不含根目录本身（需根节点请用 <see cref="ListEntriesWithRoot"/>）。重复调用复用同一份遍历缓存。</para></returns>
     /// <exception cref="FileSystemCorruptedException">The directory tree contains a cycle, an out-of-bounds
-    /// block address, or a dentry layout that exceeds the format limits.
-    /// <para>目录树存在环、越界块地址，或 dentry 布局超出格式限制。</para></exception>
+    /// block address, a dentry layout that exceeds the format limits, or the walk exceeds its entry or path budget.
+    /// <para>目录树存在环、越界块地址、dentry 布局超出格式限制，或遍历超出条目或路径预算。</para></exception>
+    /// <exception cref="FileSystemUnsupportedFeatureException">An inode carries an encrypted, verified, casefolded or unknown compression attribute.
+    /// <para>某个 inode 携带加密、校验、casefold 或未知压缩算法属性。</para></exception>
     public IReadOnlyList<F2fsFileEntry> ListFiles()
     {
+        _readCancellation.ThrowIfCancellationRequested();
         if (!_walked)
         {
+            if (_orphanInodes.Contains(_superblock.RootIno))
+            {
+                throw new FileSystemCorruptedException("F2FS root inode is listed as an orphan.");
+            }
+
+            var root = ReadInode(_superblock.RootIno);
+            if (!root.IsDirectory)
+            {
+                throw new FileSystemCorruptedException("F2FS root inode is not a directory.");
+            }
+
+            ValidateInodeSupport(".", root, ReadXattrs(_superblock.RootIno, root));
             var visited = new HashSet<uint>();
-            WalkDirectory(_superblock.RootIno, string.Empty, visited);
+            WalkDirectory(_superblock.RootIno, string.Empty, visited, 0);
             _walked = true;
         }
 
@@ -403,127 +596,59 @@ public sealed class F2fsParser : IDisposable
         return algorithms;
     }
 
-    /// <summary>Writes the full content of the file at path to output, zero-filling sparse holes.
-    /// <para>将 path 处文件的完整内容写入 output， 稀疏洞补零；符号链接输出其目标字节。</para></summary>
+    /// <summary>Writes the full content of the file at path to output, zero-filling sparse holes; symlinks output their target bytes.
+    /// <para>将 path 处文件的完整内容写入 output，稀疏洞补零；符号链接输出其目标字节。</para></summary>
     /// <param name="path">Image-relative path exactly as reported by <see cref="ListFiles"/>; matching is case-sensitive.
     /// <para>与 <see cref="ListFiles"/> 报告一致的镜像内相对路径；区分大小写。</para></param>
     /// <param name="output">Writable destination stream; its current position is used and advanced, and it is not closed by this call.
     /// <para>可写目标流；从当前 Position 写入并前移，本调用不关闭该流。</para></param>
-    /// <exception cref="ArgumentException"><paramref name="path"/> is <see langword="null"/> or empty.
-    /// <para><paramref name="path"/> 为 <see langword="null"/> 或空字符串。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is <see langword="null"/>, empty, or not a normalized image-relative path.
+    /// <para><paramref name="path"/> 为 <see langword="null"/>、空字符串，或不是规范的镜像内相对路径。</para></exception>
     /// <exception cref="ArgumentNullException"><paramref name="output"/> is <see langword="null"/>.
     /// <para><paramref name="output"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="FileNotFoundException">No entry with that path exists in the image.
     /// <para>镜像内不存在该路径的条目。</para></exception>
     /// <exception cref="InvalidOperationException"><paramref name="path"/> names a directory.
     /// <para><paramref name="path"/> 指向目录。</para></exception>
-    /// <exception cref="FileSystemCorruptedException">The file's node chain, compression clusters or block addresses are corrupt.
-    /// <para>文件的节点链、压缩簇或块地址已损坏。</para></exception>
+    /// <exception cref="FileSystemCorruptedException">The file's node chain, compression clusters or block addresses are corrupt, or its size exceeds <see cref="MaximumOutputBytes"/>.
+    /// <para>文件的节点链、压缩簇或块地址已损坏，或其大小超过 <see cref="MaximumOutputBytes"/>。</para></exception>
     public void ReadFile(string path, Stream output)
+        => ReadFile(path, output, CancellationToken.None);
+
+    /// <summary>Writes the full content of one file while honoring an additional cancellation token.
+    /// <para>在额外的取消令牌下写出单个文件的完整内容。</para></summary>
+    /// <param name="path">Image-relative path exactly as reported by <see cref="ListFiles"/>; matching is case-sensitive.
+    /// <para>与 <see cref="ListFiles"/> 报告一致的镜像内相对路径；区分大小写。</para></param>
+    /// <param name="output">Writable destination stream; its current position is used and advanced, and it is not closed by this call.
+    /// <para>可写目标流；从当前 Position 写入并前移，本调用不关闭该流。</para></param>
+    /// <param name="cancellationToken">Stops block, cluster and write work; cancellation leaves whatever bytes were already written.
+    /// <para>中止块、簇与写入工作；取消时已写出的字节保留。</para></param>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is <see langword="null"/>, empty, or not a normalized image-relative path.
+    /// <para><paramref name="path"/> 为 <see langword="null"/>、空字符串，或不是规范的镜像内相对路径。</para></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="output"/> is <see langword="null"/>.
+    /// <para><paramref name="output"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="FileNotFoundException">No entry with that path exists in the image.
+    /// <para>镜像内不存在该路径的条目。</para></exception>
+    /// <exception cref="InvalidOperationException"><paramref name="path"/> names a directory.
+    /// <para><paramref name="path"/> 指向目录。</para></exception>
+    /// <exception cref="OperationCanceledException">The parser token or <paramref name="cancellationToken"/> was cancelled.
+    /// <para>解析器令牌或 <paramref name="cancellationToken"/> 被取消。</para></exception>
+    /// <exception cref="FileSystemCorruptedException">The file's node chain, compression clusters or block addresses are corrupt, or its size exceeds <see cref="MaximumOutputBytes"/>.
+    /// <para>文件的节点链、压缩簇或块地址已损坏，或其大小超过 <see cref="MaximumOutputBytes"/>。</para></exception>
+    public void ReadFile(string path, Stream output, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(output);
-        var entry = FindEntry(path);
+        using var linked = LinkTokens(_readCancellation, cancellationToken, out var token);
+        token.ThrowIfCancellationRequested();
+        var entry = FindEntry(path, token);
         if (entry.Kind == F2fsEntryKind.Directory)
         {
             throw new InvalidOperationException($"Cannot read a directory as a file: '{path}'.");
         }
 
+        ValidateContentSupport(entry.Path, entry.Xattrs);
         var inode = ReadInode(entry.Inode);
-        WriteFileData(entry.Inode, inode, output);
-    }
-
-    /// <summary>Extracts the whole filesystem tree into outputDirectory.
-    /// <para>将整个文件系统树提取到 outputDirectory。</para></summary>
-    /// <param name="outputDirectory">Host directory to receive the tree; created when missing.
-    /// <para>接收目录树的宿主目录；不存在时自动创建。</para></param>
-    /// <param name="overwrite"><see langword="true"/> (default) replaces existing host files; <see langword="false"/> skips entries whose host file already exists.
-    /// <para><see langword="true"/>（默认）覆盖已存在的宿主文件；<see langword="false"/> 跳过宿主已存在对应文件的条目。</para></param>
-    /// <param name="progress">Receives (processed, total) entry counts after each entry; <see langword="null"/> reports nothing.
-    /// <para>每处理完一个条目上报（已处理数, 总数）；为 <see langword="null"/> 时不上报。</para></param>
-    /// <exception cref="ArgumentException"><paramref name="outputDirectory"/> is <see langword="null"/> or whitespace.
-    /// <para><paramref name="outputDirectory"/> 为 <see langword="null"/> 或仅含空白。</para></exception>
-    /// <exception cref="FileSystemCorruptedException">A tree entry is corrupt while being read.
-    /// <para>读取过程中发现树条目损坏。</para></exception>
-    public void ExtractToDirectory(string outputDirectory, bool overwrite = true, IProgress<(int processed, int total)>? progress = null)
-        => ExtractToDirectory(outputDirectory, null, CancellationToken.None, overwrite, progress);
-
-    /// <summary>Extracts with measured output bytes and cancellation, including writes within a large file.
-    /// <para>带字节计量与取消的提取，取消可作用于大文件内部的写入。</para></summary>
-    /// <param name="outputDirectory">Host directory to receive the tree; created when missing.
-    /// <para>接收目录树的宿主目录；不存在时自动创建。</para></param>
-    /// <param name="byteProgress">Receives (processed, total) output bytes; symlink targets count as their UTF-8 length and non-regular payloads count as zero. <see langword="null"/> reports nothing.
-    /// <para>上报（已处理字节, 总字节）；符号链接目标按 UTF-8 长度计数，非常规数据按零计数。为 <see langword="null"/> 时不上报。</para></param>
-    /// <param name="cancellationToken">Checked before each entry and inside large-file writes; partial host files are written atomically so a cancelled entry leaves no truncated output.
-    /// <para>在每个条目之前及大文件写入内部进行检查；宿主文件以原子方式写入，被取消的条目不会留下截断输出。</para></param>
-    /// <param name="overwrite"><see langword="true"/> (default) replaces existing host files; <see langword="false"/> skips entries whose host file already exists.
-    /// <para><see langword="true"/>（默认）覆盖已存在的宿主文件；<see langword="false"/> 跳过宿主已存在对应文件的条目。</para></param>
-    /// <param name="progress">Receives (processed, total) entry counts after each entry; <see langword="null"/> reports nothing.
-    /// <para>每处理完一个条目上报（已处理数, 总数）；为 <see langword="null"/> 时不上报。</para></param>
-    /// <exception cref="ArgumentException"><paramref name="outputDirectory"/> is <see langword="null"/> or whitespace.
-    /// <para><paramref name="outputDirectory"/> 为 <see langword="null"/> 或仅含空白。</para></exception>
-    /// <exception cref="OperationCanceledException">The token was cancelled mid-extraction.
-    /// <para>提取过程中令牌被取消。</para></exception>
-    /// <exception cref="FileSystemCorruptedException">A tree entry is corrupt while being read.
-    /// <para>读取过程中发现树条目损坏。</para></exception>
-    public void ExtractToDirectory(string outputDirectory, IProgress<(long Processed, long Total)>? byteProgress,
-        CancellationToken cancellationToken, bool overwrite = true, IProgress<(int processed, int total)>? progress = null)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
-        Directory.CreateDirectory(outputDirectory);
-
-        var entries = ListFiles();
-        var totalCount = entries.Count;
-        var hostPaths = new Extraction.PortableExtractionPaths(outputDirectory, entries.Select(entry => entry.Path));
-        var totalBytes = entries.Where(e => e.Kind != F2fsEntryKind.Directory
-                && (e.Kind == F2fsEntryKind.Symlink || overwrite || !File.Exists(hostPaths.Resolve(e.Path))))
-            .Sum(e => e.Kind == F2fsEntryKind.Symlink ? Encoding.UTF8.GetByteCount(e.SymlinkTarget ?? string.Empty)
-                : (e.Mode & 0xF000) == 0x8000 ? e.Size : 0L);
-        var bytes = new Core.ExtractionByteCounter(totalBytes, byteProgress, cancellationToken);
-        var entrySink = progress is null ? null : new Core.EntryCountProgress(progress);
-        var entryProgress = entrySink is null ? null : new Core.ProgressThrottle(totalCount, entrySink, cancellationToken);
-        var processedCount = 0;
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var targetPath = hostPaths.Resolve(entry.Path);
-            if (entry.Kind == F2fsEntryKind.Directory)
-            {
-                Directory.CreateDirectory(targetPath);
-                processedCount++;
-                entryProgress?.Report((processedCount, totalCount));
-                continue;
-            }
-
-            var parentDirectory = Path.GetDirectoryName(targetPath);
-            if (!string.IsNullOrEmpty(parentDirectory))
-            {
-                Directory.CreateDirectory(parentDirectory);
-            }
-
-            if (entry.Kind == F2fsEntryKind.Symlink)
-            {
-                Core.FileExtraction.WriteAtomic(targetPath,
-                    output => { using var counted = bytes.Wrap(output); counted.Write(Encoding.UTF8.GetBytes(entry.SymlinkTarget ?? string.Empty)); }, overwrite);
-
-                processedCount++;
-                entryProgress?.Report((processedCount, totalCount));
-                continue;
-            }
-
-            if (File.Exists(targetPath) && !overwrite)
-            {
-                processedCount++;
-                entryProgress?.Report((processedCount, totalCount));
-                continue;
-            }
-
-            Core.FileExtraction.WriteAtomic(targetPath, output => { using var counted = bytes.Wrap(output); ReadFile(entry.Path, counted); }, overwrite);
-
-            processedCount++;
-            entryProgress?.Report((processedCount, totalCount));
-        }
-        entryProgress?.Complete();
-        bytes.Complete();
+        WriteFileData(entry.Inode, inode, output, token);
     }
 
     /// <summary>
@@ -538,20 +663,60 @@ public sealed class F2fsParser : IDisposable
 
     private static bool IsPowerOfTwo(int value) => value > 0 && (value & (value - 1)) == 0;
 
-    private F2fsFileEntry FindEntry(string path)
+    private static CancellationTokenSource? LinkTokens(CancellationToken first, CancellationToken second, out CancellationToken effective)
+    {
+        if (!first.CanBeCanceled)
+        {
+            effective = second;
+            return null;
+        }
+
+        if (!second.CanBeCanceled || first == second)
+        {
+            effective = first;
+            return null;
+        }
+
+        var source = CancellationTokenSource.CreateLinkedTokenSource(first, second);
+        effective = source.Token;
+        return source;
+    }
+
+    private F2fsFileEntry FindEntry(string path, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        if (path.Contains('\0') || path.StartsWith('/'))
+        {
+            throw new ArgumentException("F2FS entry path must be a normalized image-relative path.", nameof(path));
+        }
+
+        foreach (var part in path.Split('/'))
+        {
+            if (part is "" or "." or "..")
+            {
+                throw new ArgumentException("F2FS entry path must be a normalized image-relative path.", nameof(path));
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
         ListFiles();
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_entries.TryGetValue(path, out var entry))
         {
-            throw new FileNotFoundException($"No such file in f2fs image: '{path}'.", path);
+            throw new FileNotFoundException($"No such file in F2FS image: '{path}'.", path);
         }
 
         return entry;
     }
 
-    private void WalkDirectory(uint ino, string prefix, HashSet<uint> visited)
+    private void WalkDirectory(uint ino, string prefix, HashSet<uint> visited, int depth)
     {
+        _readCancellation.ThrowIfCancellationRequested();
+        if (depth > MaxDirectoryDepth)
+        {
+            throw new FileSystemCorruptedException($"F2FS directory tree exceeds the maximum depth of {MaxDirectoryDepth}.");
+        }
+
         if (!visited.Add(ino))
         {
             throw new FileSystemCorruptedException($"Directory cycle detected at inode {ino}.");
@@ -565,6 +730,7 @@ public sealed class F2fsParser : IDisposable
 
         foreach (var entry in ReadDirectory(ino, inode))
         {
+            _readCancellation.ThrowIfCancellationRequested();
             if (entry.Name is "." or ".." || entry.Name.Length == 0)
             {
                 continue;
@@ -575,49 +741,132 @@ public sealed class F2fsParser : IDisposable
                 continue;
             }
 
-            var childInode = ReadInode(entry.Ino);
             var childPath = prefix.Length == 0 ? entry.Name : prefix + "/" + entry.Name;
-            var kind = ClassifyKind(entry.FileType, childInode);
-            var symlinkTarget = kind == F2fsEntryKind.Symlink ? ReadSymlinkTarget(entry.Ino, childInode) : null;
-            var deviceId = (childInode.Mode & InodeTypeBits.FormatMask) is InodeTypeBits.CharDevice or InodeTypeBits.BlockDevice
-                ? childInode.Addr[childInode.ExtraIsizeWords] != 0
-                    ? childInode.Addr[childInode.ExtraIsizeWords]
-                    : childInode.Addr[childInode.ExtraIsizeWords + 1]
-                : 0;
-            _entries[childPath] = new F2fsFileEntry(childPath, (long)childInode.Size, entry.Ino, kind, symlinkTarget, childInode.Uid, childInode.Gid, childInode.Mode, ReadXattrs(entry.Ino, childInode), deviceId, childInode.Flags) { Metadata = childInode.Metadata };
+            var entryLimit = Math.Min(_maximumEntries, HardMaxEntries);
+            var pathLimit = Math.Min(_maximumPathCharacters, HardMaxPathCharacters);
+            if (_visitedEntries >= entryLimit || childPath.Length > pathLimit - _pathCharacters)
+            {
+                throw new FileSystemCorruptedException("F2FS directory enumeration exceeds its entry or path budget.");
+            }
+
+            _visitedEntries++;
+            _pathCharacters += childPath.Length;
+            if (_orphanInodes.Contains(entry.Ino))
+            {
+                throw new FileSystemCorruptedException($"F2FS directory entry '{childPath}' references orphan inode {entry.Ino}.");
+            }
+
+            var childInode = ReadInode(entry.Ino);
+            var xattrs = ReadXattrs(entry.Ino, childInode);
+            ValidateInodeSupport(childPath, childInode, xattrs);
+            var kind = ClassifyKind(entry.FileType, childInode, childPath);
+            var symlinkTarget = kind == F2fsEntryKind.Symlink ? ReadSymlinkTarget(entry.Ino, childInode, _readCancellation) : null;
+            var deviceId = 0u;
+            if (childInode.IsCharacterDevice || childInode.IsBlockDevice)
+            {
+                var word = childInode.ExtraIsizeWords;
+                if (word + 1 >= F2fsNode.DefAddrsPerInode || childInode.Addr.Length < F2fsNode.DefAddrsPerInode)
+                {
+                    throw new FileSystemCorruptedException($"Special inode {entry.Ino} has no room for its device number.");
+                }
+
+                deviceId = childInode.Addr[word] != 0 ? childInode.Addr[word] : childInode.Addr[word + 1];
+            }
+
+            _entries[childPath] = new F2fsFileEntry(childPath, (long)childInode.Size, entry.Ino, kind, symlinkTarget, childInode.Uid, childInode.Gid, childInode.Mode, xattrs, deviceId, childInode.Flags) { Metadata = childInode.Metadata };
             if (kind == F2fsEntryKind.Directory)
             {
-                WalkDirectory(entry.Ino, childPath, visited);
+                WalkDirectory(entry.Ino, childPath, visited, depth + 1);
             }
         }
     }
 
-    private static F2fsEntryKind ClassifyKind(byte fileType, F2fsInode inode)
-        => fileType switch
+    private void ValidateInodeSupport(string path, F2fsInode inode, IReadOnlyDictionary<string, byte[]> xattrs)
+    {
+        _ = xattrs;
+        if ((inode.Flags & DeviceAliasInodeFlag) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException($"F2FS entry '{path}' is a device alias, which is not supported.");
+        }
+
+        if (inode.IsCompressed)
+        {
+            if (!inode.IsRegularFile)
+            {
+                throw new FileSystemCorruptedException($"F2FS entry '{path}' carries compression attributes on a non-regular inode.");
+            }
+
+            _ = MapCompressAlgorithm(inode.CompressAlgorithm);
+        }
+    }
+
+    private static void ValidateContentSupport(string path, IReadOnlyDictionary<string, byte[]>? xattrs)
+    {
+        if (xattrs is null)
+        {
+            return;
+        }
+
+        foreach (var name in xattrs.Keys)
+        {
+            if (name.StartsWith("encryption.", StringComparison.Ordinal))
+            {
+                throw new FileSystemUnsupportedFeatureException($"F2FS entry '{path}' is encrypted; its content cannot be decrypted.");
+            }
+
+            if (name.StartsWith("f2fs.index11.", StringComparison.Ordinal))
+            {
+                throw new FileSystemUnsupportedFeatureException($"F2FS entry '{path}' carries fs-verity metadata; its content cannot be verified.");
+            }
+        }
+    }
+
+    private static F2fsEntryKind ClassifyKind(byte fileType, F2fsInode inode, string path)
+    {
+        _ = path;
+        var type = (ushort)(inode.Mode & InodeTypeBits.FormatMask);
+        if (type != 0)
+        {
+            return type == InodeTypeBits.Directory ? F2fsEntryKind.Directory
+                : type == InodeTypeBits.SymbolicLink ? F2fsEntryKind.Symlink
+                : F2fsEntryKind.File;
+        }
+
+        return fileType switch
         {
             F2fsDirectoryEntry.TypeRegularFile => F2fsEntryKind.File,
             F2fsDirectoryEntry.TypeDirectory => F2fsEntryKind.Directory,
             F2fsDirectoryEntry.TypeSymlink => F2fsEntryKind.Symlink,
-            _ => inode.IsDirectory ? F2fsEntryKind.Directory
-                : inode.IsSymlink ? F2fsEntryKind.Symlink
-                : F2fsEntryKind.File,
+            _ => F2fsEntryKind.File,
         };
+    }
 
     private static bool IsSafeName(string name)
         => !name.Contains('/') && !name.Contains('\0') && name != "." && name != "..";
 
-    private string? ReadSymlinkTarget(uint nid, F2fsInode inode)
+    private string? ReadSymlinkTarget(uint nid, F2fsInode inode, CancellationToken cancellationToken)
     {
-        using var ms = new MemoryStream();
-        WriteFileData(nid, inode, ms);
-        return Encoding.UTF8.GetString(ms.GetBuffer().AsSpan(0, (int)ms.Length));
+        if (inode.Size > MaxSymlinkBytes)
+        {
+            throw new FileSystemCorruptedException($"F2FS symlink inode {nid} target size {inode.Size} exceeds the {MaxSymlinkBytes}-byte limit.");
+        }
+
+        using var output = new MemoryStream();
+        WriteFileData(nid, inode, output, cancellationToken);
+        try
+        {
+            return Extraction.PortableExtractionPaths.NameEncoding.GetString(output.GetBuffer().AsSpan(0, (int)output.Length));
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new FileSystemCorruptedException($"F2FS symlink inode {nid} target is not valid UTF-8.");
+        }
     }
 
     private List<F2fsDirectoryEntry> ReadDirectory(uint ino, F2fsInode inode)
     {
         if (inode.HasInlineDentry)
         {
-
             var inlineData = inode.MaxInlineData;
             var inlineSlots = inlineData * 8 / ((F2fsDirectoryEntry.DirectoryEntrySize + F2fsDirectoryEntry.SlotLength) * 8 + 1);
             var inlineBitmapSize = (inlineSlots + 7) / 8;
@@ -646,29 +895,43 @@ public sealed class F2fsParser : IDisposable
         }
 
         var blockCount = (uint)((dataLength + _blockSize - 1) / _blockSize);
-
         var result = new List<F2fsDirectoryEntry>();
-        var blockBuffer = System.Buffers.ArrayPool<byte>.Shared.Rent(_blockSize);
+        var blockBuffer = ArrayPool<byte>.Shared.Rent(_blockSize);
         try
         {
             var remaining = dataLength;
             for (var logical = 0u; logical < blockCount && remaining > 0; logical++)
             {
+                _readCancellation.ThrowIfCancellationRequested();
                 var physical = MapBlock(inode, logical);
                 blockBuffer.AsSpan(0, _blockSize).Clear();
                 if (physical is not null)
                 {
-                    ReadBlockTo((ulong)physical, blockBuffer, _blockSize);
+                    if (physical == F2fsNode.CompressAddr)
+                    {
+                        throw new FileSystemCorruptedException($"Directory inode {ino} maps logical block {logical} to a compression marker.");
+                    }
+
+                    if (physical != F2fsNode.NewAddr)
+                    {
+                        ValidateDataBlock(physical.Value, $"Directory inode {ino} block {logical}");
+                        ReadBlockTo((ulong)physical.Value, blockBuffer, _blockSize);
+                    }
                 }
 
                 var blockLength = (int)Math.Min(_blockSize, remaining);
                 result.AddRange(F2fsDirectoryEntry.ParseArea(blockBuffer.AsSpan(0, blockLength), F2fsDirectoryEntry.BitmapSize, F2fsDirectoryEntry.ReservedSize, F2fsDirectoryEntry.SlotsPerBlock, F2fsNode.NodeSize));
+                if (result.Count > HardMaxEntries)
+                {
+                    throw new FileSystemCorruptedException("F2FS directory exceeds the supported entry limit.");
+                }
+
                 remaining -= blockLength;
             }
         }
         finally
         {
-            System.Buffers.ArrayPool<byte>.Shared.Return(blockBuffer);
+            ArrayPool<byte>.Shared.Return(blockBuffer);
         }
 
         return result;
@@ -676,60 +939,294 @@ public sealed class F2fsParser : IDisposable
 
     private F2fsCheckpoint ReadCheckpoint()
     {
-        var first = TryReadCheckpointPack(_superblock.CpBlkaddr);
-        var secondBlock = checked((ulong)_superblock.CpBlkaddr + (uint)_blocksPerSeg);
-        var second = TryReadCheckpointPack(secondBlock);
-        var useSecond = second is not null && (first is null || unchecked((long)(second.CheckpointVer - first.CheckpointVer)) > 0);
+        var first = TryReadCheckpointPack(_superblock.CpBlkaddr, out var firstCrc);
+        var secondBlock = checked((ulong)_superblock.CpBlkaddr + (ulong)_blocksPerSeg);
+        var second = TryReadCheckpointPack(secondBlock, out var secondCrc);
+        var useSecond = second is not null && (first is null || IsNewerVersion(second.CheckpointVer, first.CheckpointVer));
         var checkpoint = (useSecond ? second : first) ?? throw new FileSystemCorruptedException("Neither F2FS checkpoint pack is valid.");
         _checkpointBlock = useSecond ? secondBlock : _superblock.CpBlkaddr;
-        if (_superblock.CpPayload >= _blocksPerSeg - 2 || checkpoint.CpPackStartSum <= _superblock.CpPayload
+        _checkpointCrc = useSecond ? secondCrc : firstCrc;
+
+        if ((checkpoint.CkptFlags & (F2fsCheckpoint.FlagError | F2fsCheckpoint.FlagFsckNeeded)) != 0)
+        {
+            throw new FileSystemCorruptedException("F2FS checkpoint records an error or requires fsck before reading.");
+        }
+
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagDisabled) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("F2FS checkpointing is disabled in this image, so its state cannot be trusted.");
+        }
+
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagResizeFs) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("F2FS checkpoint reports an interrupted resize that requires recovery.");
+        }
+
+        if (_superblock.CpPayload >= (uint)_blocksPerSeg - 2
+            || checkpoint.CpPackTotalBlockCount <= 2
+            || checkpoint.CpPackTotalBlockCount > (uint)_blocksPerSeg
+            || checkpoint.CpPackStartSum <= _superblock.CpPayload
             || checkpoint.CpPackStartSum >= checkpoint.CpPackTotalBlockCount - 1)
-            throw new FileSystemCorruptedException("Invalid F2FS checkpoint payload or summary range.");
-        var bitmapOffset = checkpoint.VersionBitmapOffset;
-        if ((checkpoint.CkptFlags & 0x400) != 0) bitmapOffset += 4;
-        else if (_superblock.CpPayload == 0) bitmapOffset = checked(bitmapOffset + (int)checkpoint.SitVerBitmapBytesize);
+        {
+            throw new FileSystemCorruptedException("Invalid F2FS checkpoint payload, summary or pack range.");
+        }
+
+        ValidateCheckpointCurrentSegments(checkpoint);
+
+        var expectedSitBytes = checked(((ulong)_superblock.SegmentCountSit / 2) * (ulong)_blocksPerSeg / 8);
+        var expectedNatBytes = checked(((ulong)_superblock.SegmentCountNat / 2) * (ulong)_blocksPerSeg / 8);
+        if (expectedNatBytes == 0 || expectedNatBytes > int.MaxValue || expectedSitBytes > int.MaxValue
+            || checkpoint.SitVerBitmapBytesize != expectedSitBytes
+            || checkpoint.NatVerBitmapBytesize != expectedNatBytes)
+        {
+            throw new FileSystemCorruptedException("F2FS checkpoint version bitmap sizes do not match the metadata segments.");
+        }
+
+        int bitmapOffset;
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagLargeNatBitmap) != 0)
+        {
+            bitmapOffset = checked(checkpoint.VersionBitmapOffset + (checkpoint.ChecksumOffset == checkpoint.VersionBitmapOffset ? 4 : 0));
+        }
+        else if (_superblock.CpPayload == 0)
+        {
+            bitmapOffset = checked(checkpoint.VersionBitmapOffset + (int)checkpoint.SitVerBitmapBytesize);
+        }
+        else
+        {
+            bitmapOffset = checkpoint.VersionBitmapOffset;
+        }
+
         var payloadBytes = checked((long)(_superblock.CpPayload + 1) * _blockSize);
-        var expectedNatBytes = checked((long)_superblock.SegmentCountNat / 2 * _blocksPerSeg / 8);
-        if (checkpoint.NatVerBitmapBytesize != expectedNatBytes || bitmapOffset > payloadBytes
+        if (bitmapOffset > payloadBytes
             || checkpoint.NatVerBitmapBytesize > payloadBytes - bitmapOffset)
+        {
             throw new FileSystemCorruptedException("F2FS NAT version bitmap exceeds the checkpoint payload.");
+        }
+
         _natVersionBitmap = ReadBytes(checked((long)_checkpointBlock * _blockSize + bitmapOffset), checked((int)checkpoint.NatVerBitmapBytesize), "NAT version bitmap");
-        var summary = ReadBlockChecked(_checkpointBlock + checkpoint.CpPackStartSum, "Checkpoint NAT journal");
+        ReadNatJournal(checkpoint);
+        ReadOrphanBlocks(checkpoint);
+        ValidateDirtyCheckpointRecovery(checkpoint);
+        return checkpoint;
+    }
+
+    private void ValidateCheckpointCurrentSegments(F2fsCheckpoint checkpoint)
+    {
+        if (checkpoint.CurDataSegno.Length < 3 || checkpoint.CurDataBlkoff.Length < 3
+            || checkpoint.CurNodeSegno.Length < 3 || checkpoint.CurNodeBlkoff.Length < 3)
+        {
+            throw new FileSystemCorruptedException("F2FS checkpoint current-segment arrays are incomplete.");
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            if (checkpoint.CurDataSegno[i] >= _superblock.SegmentCountMain
+                || checkpoint.CurDataBlkoff[i] >= _blocksPerSeg
+                || checkpoint.CurNodeSegno[i] >= _superblock.SegmentCountMain
+                || checkpoint.CurNodeBlkoff[i] >= _blocksPerSeg)
+            {
+                throw new FileSystemCorruptedException("F2FS checkpoint current-segment position lies outside the main area.");
+            }
+        }
+    }
+
+    private void ReadNatJournal(F2fsCheckpoint checkpoint)
+    {
+        _natJournal.Clear();
+        var summary = ReadBlockChecked(_checkpointBlock + checkpoint.CpPackStartSum, "Checkpoint summary block");
         var journalOffset = (checkpoint.CkptFlags & F2fsCheckpoint.FlagCompactSum) != 0 ? 0 : 512 * 7;
+        if (journalOffset > _blockSize - 2)
+        {
+            throw new FileSystemCorruptedException("F2FS checkpoint summary journal offset exceeds the block.");
+        }
+
         var count = BinaryPrimitives.ReadUInt16LittleEndian(summary.AsSpan(journalOffset));
-        if (count > 38) throw new FileSystemCorruptedException("F2FS NAT journal exceeds the summary block.");
+        const int maxJournalEntries = 38;
+        if (count > maxJournalEntries || journalOffset + 2 + count * 13 > _blockSize)
+        {
+            throw new FileSystemCorruptedException("F2FS NAT journal exceeds the summary block.");
+        }
+
+        var maxNid = MaxNid;
         for (var i = 0; i < count; i++)
         {
             var entry = summary.AsSpan(journalOffset + 2 + i * 13, 13);
             var nid = BinaryPrimitives.ReadUInt32LittleEndian(entry);
-            if (!_natJournal.TryAdd(nid, BinaryPrimitives.ReadUInt32LittleEndian(entry[9..])))
+            var blockAddress = BinaryPrimitives.ReadUInt32LittleEndian(entry[9..]);
+            if (nid < F2fsNode.ReservedNodeCount || nid >= maxNid)
+            {
+                throw new FileSystemCorruptedException($"F2FS NAT journal entry {nid} lies outside the NAT area.");
+            }
+
+            if (blockAddress != 0 && (blockAddress < _superblock.MainBlkaddr || blockAddress >= _dataBlockEnd))
+            {
+                throw new FileSystemCorruptedException($"F2FS NAT journal entry for nid {nid} points outside the main area.");
+            }
+
+            if (!_natJournal.TryAdd(nid, blockAddress))
+            {
                 throw new FileSystemCorruptedException("Duplicate F2FS NAT journal entry.");
+            }
         }
-        return checkpoint;
     }
 
-    private F2fsCheckpoint? TryReadCheckpointPack(ulong block)
+    private void ReadOrphanBlocks(F2fsCheckpoint checkpoint)
     {
+        _orphanInodes.Clear();
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagOrphanPresent) == 0)
+        {
+            return;
+        }
+
+        var orphanBlockCount = checkpoint.CpPackStartSum - 1 - _superblock.CpPayload;
+        if (orphanBlockCount == 0 || orphanBlockCount > checkpoint.CpPackTotalBlockCount)
+        {
+            throw new FileSystemCorruptedException("F2FS orphan block range is inconsistent with the checkpoint pack.");
+        }
+
+        var start = checked(_checkpointBlock + 1 + _superblock.CpPayload);
+        var maxNid = MaxNid;
+        for (var i = 0u; i < orphanBlockCount; i++)
+        {
+            var block = ReadBlockChecked(start + i, "Orphan inode block");
+            var entryCount = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(OrphanFooterOffset + 8));
+            if (entryCount > OrphanEntriesPerBlock)
+            {
+                throw new FileSystemCorruptedException("F2FS orphan block entry count exceeds its block.");
+            }
+
+            for (var j = 0u; j < entryCount; j++)
+            {
+                var ino = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan((int)j * 4));
+                if (ino < F2fsNode.ReservedNodeCount || ino >= maxNid)
+                {
+                    throw new FileSystemCorruptedException($"F2FS orphan inode {ino} lies outside the NAT area.");
+                }
+
+                if (!_orphanInodes.Add(ino))
+                {
+                    throw new FileSystemCorruptedException($"Duplicate F2FS orphan inode {ino}.");
+                }
+            }
+        }
+
+        if (_orphanInodes.Contains(_superblock.RootIno))
+        {
+            throw new FileSystemCorruptedException("F2FS root inode is listed in the orphan blocks.");
+        }
+    }
+
+    private void ValidateDirtyCheckpointRecovery(F2fsCheckpoint checkpoint)
+    {
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagUnmount) != 0)
+        {
+            return;
+        }
+
+        var warmSegno = checkpoint.CurNodeSegno[1];
+        var warmBlkoff = checkpoint.CurNodeBlkoff[1];
+        var current = checked((ulong)_superblock.MainBlkaddr + (ulong)warmSegno * (ulong)_blocksPerSeg + warmBlkoff);
+        var visited = new HashSet<ulong>();
+        for (var step = 0; step < MaxRecoveryNodes; step++)
+        {
+            _readCancellation.ThrowIfCancellationRequested();
+            if (current < _superblock.MainBlkaddr || current >= _dataBlockEnd)
+            {
+                return;
+            }
+
+            if (!visited.Add(current))
+            {
+                throw new FileSystemCorruptedException("F2FS roll-forward node chain contains a loop.");
+            }
+
+            var block = ReadBlockChecked(current, "Roll-forward node");
+            var footer = F2fsNodeFooter.FromBytes(block);
+            if (!IsRecoverableNode(checkpoint, footer))
+            {
+                return;
+            }
+
+            if (footer.IsFsync)
+            {
+                throw new FileSystemUnsupportedFeatureException("F2FS checkpoint is not marked unmounted and carries fsync roll-forward data; read-only parsing refuses to choose a state.");
+            }
+
+            if (footer.NextBlkaddr == 0)
+            {
+                return;
+            }
+
+            current = footer.NextBlkaddr;
+        }
+
+        throw new FileSystemCorruptedException("F2FS roll-forward node chain exceeds the scan limit.");
+    }
+
+    private bool IsRecoverableNode(F2fsCheckpoint checkpoint, F2fsNodeFooter footer)
+    {
+        var version = checkpoint.CheckpointVer;
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagNoCrcRecovery) != 0)
+        {
+            return (footer.CpVersion & 0xFFFF_FFFFUL) == (version & 0xFFFF_FFFFUL);
+        }
+
+        if ((checkpoint.CkptFlags & F2fsCheckpoint.FlagCrcRecovery) != 0)
+        {
+            version |= (ulong)_checkpointCrc << 32;
+        }
+
+        return footer.CpVersion == version;
+    }
+
+    private F2fsCheckpoint? TryReadCheckpointPack(ulong block, out uint storedCrc)
+    {
+        storedCrc = 0;
         try
         {
             var header = ReadBlockChecked(block, "Checkpoint pack header");
-            if (!HasValidCheckpointChecksum(header)) return null;
+            if (!HasValidCheckpointChecksum(header))
+            {
+                return null;
+            }
+
             var checkpoint = F2fsCheckpoint.FromBytes(header);
-            if (checkpoint.CpPackTotalBlockCount <= 2 || checkpoint.CpPackTotalBlockCount > _blocksPerSeg) return null;
+            if (checkpoint.CpPackTotalBlockCount <= 2 || checkpoint.CpPackTotalBlockCount > (uint)_blocksPerSeg)
+            {
+                return null;
+            }
+
+            storedCrc = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan((int)checkpoint.ChecksumOffset, 4));
             var trailer = ReadBlockChecked(block + checkpoint.CpPackTotalBlockCount - 1, "Checkpoint pack trailer");
             return HasValidCheckpointChecksum(trailer) && BinaryPrimitives.ReadUInt64LittleEndian(trailer) == checkpoint.CheckpointVer ? checkpoint : null;
         }
-        catch (Exception ex) when (ex is InvalidDataException or FileSystemException or EndOfStreamException) { return null; }
+        catch (Exception ex) when (ex is InvalidDataException or FileSystemException or EndOfStreamException or OverflowException)
+        {
+            return null;
+        }
     }
+
+    private static bool IsNewerVersion(ulong candidate, ulong current)
+        => unchecked((long)(candidate - current)) > 0;
 
     private static bool HasValidCheckpointChecksum(ReadOnlySpan<byte> block)
     {
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(block[164..]);
-        if (offset is < 192 or > 4092) return false;
+        if (offset is < 192 or > 4092)
+        {
+            return false;
+        }
+
         var crc = ComputeCrc32(F2fsSuperblock.Magic, block[..(int)offset]);
-        if (offset < 4092) crc = ComputeCrc32(crc, block[((int)offset + 4)..]);
+        if (offset < 4092)
+        {
+            crc = ComputeCrc32(crc, block[((int)offset + 4)..]);
+        }
+
         return crc == BinaryPrimitives.ReadUInt32LittleEndian(block[(int)offset..]);
     }
+
+    private ulong MaxNid => checked((ulong)_natVersionBitmap.Length * 8 * (ulong)F2fsNode.NatEntryPerBlock);
 
     private Dictionary<string, byte[]> ReadXattrs(uint nid, F2fsInode inode)
     {
@@ -737,22 +1234,33 @@ public sealed class F2fsParser : IDisposable
         if (inode.InlineXattrAddrs > 0)
         {
             var node = ReadInodeNode(nid);
+            if (inode.InlineXattrOffset < 0 || inode.InlineXattrOffset + inode.InlineXattrAddrs * 4 > F2fsNode.NodeSize)
+            {
+                throw new FileSystemCorruptedException($"F2FS inode {nid} inline xattr region exceeds the node.");
+            }
+
             attributes.Write(node.AsSpan(inode.InlineXattrOffset, inode.InlineXattrAddrs * 4));
         }
+
         if (inode.XattrNid != 0)
         {
             var node = ReadNodeBlockCached(inode.XattrNid, "xattr node");
             var footer = F2fsNodeFooter.FromBytes(node);
-            if (footer.Nid != inode.XattrNid || footer.Ino != nid) throw new FileSystemCorruptedException("Invalid F2FS xattr owner.");
+            if (footer.Nid != inode.XattrNid || footer.Ino != nid)
+            {
+                throw new FileSystemCorruptedException("Invalid F2FS xattr owner.");
+            }
+
             attributes.Write(node.AsSpan(0, F2fsNode.NodeSize - 24));
         }
+
         return F2fsXattrs.Decode(attributes.GetBuffer().AsSpan(0, (int)attributes.Length));
     }
 
     private F2fsInode ReadInode(uint nid)
     {
         var node = ReadInodeNode(nid);
-        return F2fsInode.FromBytes(node, (_superblock.Feature & 0x40) != 0);
+        return F2fsInode.FromBytes(node, (_superblock.Feature & F2fsSuperblock.FeatureFlexibleInlineXattr) != 0);
     }
 
     private byte[] ReadInodeNode(uint nid)
@@ -779,7 +1287,10 @@ public sealed class F2fsParser : IDisposable
         {
             var natBlockIndex = nid / F2fsNode.NatEntryPerBlock;
             if (natBlockIndex >= (ulong)_natVersionBitmap.Length * 8)
+            {
                 throw new FileSystemCorruptedException("F2FS nid exceeds the NAT area.");
+            }
+
             var segOff = natBlockIndex / (uint)_blocksPerSeg;
             var inSeg = natBlockIndex % (uint)_blocksPerSeg;
             var secondCopy = (_natVersionBitmap[natBlockIndex / 8] & (0x80 >> (int)(natBlockIndex % 8))) != 0;
@@ -791,12 +1302,15 @@ public sealed class F2fsParser : IDisposable
                 {
                     _natBlockCache.Clear();
                 }
+
                 _natBlockCache[natBlockIndex] = natBlock;
             }
+
             var entryOffset = checked((int)(nid % F2fsNode.NatEntryPerBlock) * F2fsNode.NatEntrySize);
             blockAddress = BinaryPrimitives.ReadUInt32LittleEndian(natBlock.AsSpan(entryOffset + F2fsNode.NatEntryBlockOffset, 4));
         }
-        if (blockAddress < _superblock.MainBlkaddr || blockAddress >= _superblock.BlockCount)
+
+        if (blockAddress < _superblock.MainBlkaddr || blockAddress >= _dataBlockEnd)
         {
             throw new FileSystemCorruptedException($"NAT entry for nid {nid} is missing.");
         }
@@ -804,11 +1318,6 @@ public sealed class F2fsParser : IDisposable
         return blockAddress;
     }
 
-    /// <summary>
-    /// Reads a node block by nid through the bounded node-block cache, avoiding the repeated
-    /// full re-read of the same node when sequential reads walk the mapping chain per block.
-    /// <para>经有界节点块缓存按 nid 读取节点块，避免顺序读取逐块重走映射链时反复整块重读同一节点。</para>
-    /// </summary>
     private byte[] ReadNodeBlockCached(uint nid, string what)
     {
         lock (_streamLock)
@@ -826,8 +1335,10 @@ public sealed class F2fsParser : IDisposable
             {
                 _nodeBlockCache.Clear();
             }
+
             _nodeBlockCache[nid] = node;
         }
+
         return node;
     }
 
@@ -871,6 +1382,7 @@ public sealed class F2fsParser : IDisposable
         {
             return ReadIndirectAddress(inode.Nid[3], (int)(x / addressesPerNode), (int)(x % addressesPerNode), logicalBlock);
         }
+
         x -= perIndirect;
         var perDoubleIndirect = perIndirect * F2fsNode.AddrsPerBlock;
         if (x < perDoubleIndirect)
@@ -912,25 +1424,14 @@ public sealed class F2fsParser : IDisposable
         return ReadDnodeAddress(directNid, level2, logicalBlock);
     }
 
-    /// <summary>
-    /// Reads a double-indirect node, then a single-indirect node, then a direct node to resolve a data block address.
-    /// <para>读 double indirect 节点 → single indirect 节点 → direct 节点 → 数据块。</para>
-    /// </summary>
-    private long? ReadDoubleIndirectAddress(
-        uint doubleIndirectNid,
-        int level1,
-        int level2,
-        uint logicalBlock, int addressesPerNode)
+    private long? ReadDoubleIndirectAddress(uint doubleIndirectNid, int level1, int level2, uint logicalBlock, int addressesPerNode)
     {
         if (doubleIndirectNid == 0 || level1 < 0 || level1 >= F2fsNode.AddrsPerBlock)
         {
             return null;
         }
 
-        var doubleNode = ReadNodeBlockCached(
-            doubleIndirectNid,
-            $"Double indirect node {doubleIndirectNid} (logical {logicalBlock})");
-
+        var doubleNode = ReadNodeBlockCached(doubleIndirectNid, $"Double indirect node {doubleIndirectNid} (logical {logicalBlock})");
         var singleIndirectNid = BinaryPrimitives.ReadUInt32LittleEndian(doubleNode.AsSpan(level1 * 4, 4));
         if (singleIndirectNid == 0)
         {
@@ -939,28 +1440,50 @@ public sealed class F2fsParser : IDisposable
 
         var siLevel1 = level2 / addressesPerNode;
         var siLevel2 = level2 % addressesPerNode;
-
         return ReadIndirectAddress(singleIndirectNid, siLevel1, siLevel2, logicalBlock);
     }
 
-    private void WriteFileData(uint nid, F2fsInode inode, Stream output)
+    private void ValidateDataBlock(long address, string what)
     {
+        if (address < _superblock.MainBlkaddr || (ulong)address >= _dataBlockEnd)
+        {
+            throw new FileSystemCorruptedException($"{what} resolves to block {address} outside the main area.");
+        }
+    }
+
+    private long? MapDataBlock(F2fsInode inode, uint logicalBlock, string what)
+    {
+        var mapped = MapBlock(inode, logicalBlock);
+        if (mapped is null)
+        {
+            return null;
+        }
+
+        if (mapped == F2fsNode.CompressAddr)
+        {
+            throw new FileSystemCorruptedException($"{what} maps logical block {logicalBlock} to a compression marker.");
+        }
+
+        if (mapped == F2fsNode.NewAddr)
+        {
+            return null;
+        }
+
+        ValidateDataBlock(mapped.Value, $"{what} logical block {logicalBlock}");
+        return mapped;
+    }
+
+    private void WriteFileData(uint nid, F2fsInode inode, Stream output, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (inode.Size > (ulong)MaximumOutputBytes)
+        {
+            throw new FileSystemCorruptedException(
+                $"F2FS inode {nid} declares {inode.Size} bytes, above the {MaximumOutputBytes}-byte output budget.");
+        }
+
         if (inode.Size == 0)
         {
-            return;
-        }
-
-        if (inode.HasInlineData)
-        {
-            var node = ReadInodeNode(nid);
-            var inline = inode.ReadInlineBytes(node, inode.Size);
-            output.Write(inline);
-            return;
-        }
-
-        if (inode.IsCompressed)
-        {
-            WriteCompressedFileData(inode, output);
             return;
         }
 
@@ -974,22 +1497,32 @@ public sealed class F2fsParser : IDisposable
             throw new FileSystemCorruptedException("F2FS file data exceeds the supported block-mapping depth.");
         }
 
-        Core.Streams.MappedBlockCopy.Copy(_stream, output, checked((long)inode.Size), _blockSize,
-            logical => MapBlock(inode, logical));
+        using var capped = new Core.Streams.CappedWriteStream(output, MaximumOutputBytes, cancellationToken);
+        if (inode.HasInlineData)
+        {
+            if (inode.Size > (ulong)Math.Max(0, inode.MaxInlineData))
+            {
+                throw new FileSystemCorruptedException($"F2FS inline inode {nid} declares {inode.Size} bytes above its inline capacity.");
+            }
+
+            var node = ReadInodeNode(nid);
+            var inline = inode.ReadInlineBytes(node, inode.Size);
+            capped.Write(inline);
+            return;
+        }
+
+        if (inode.IsCompressed)
+        {
+            WriteCompressedFileData(nid, inode, capped, cancellationToken);
+            return;
+        }
+
+        Core.Streams.MappedBlockCopy.Copy(_stream, capped, checked((long)inode.Size), _blockSize,
+            logical => MapDataBlock(inode, logical, $"F2FS inode {nid}"), cancellationToken);
     }
 
-    /// <summary>
-    /// Compressed-file read path: reads cluster by cluster (cluster = 1 &lt;&lt; (log_cluster_size + 12) bytes).
-    /// Clusters are independent, so their decompression is pipelined across the workers selected by
-    /// <see cref="Core.FirmwareParallelism.Workers"/> while the bytes are still written in cluster order,
-    /// which keeps the extracted content bit-identical to the sequential run.
-    /// <para>压缩文件读路径：按压缩簇（1 &lt;&lt; (log_cluster_size + 12) 字节）逐簇读取。各簇相互独立，
-    /// 因此其解压按 <see cref="Core.FirmwareParallelism.Workers"/> 选定的工作者数量流水线化，而字节仍按簇顺序写出，
-    /// 从而保证解出的内容与串行执行逐位一致。</para>
-    /// </summary>
-    private void WriteCompressedFileData(F2fsInode inode, Stream output)
+    private void WriteCompressedFileData(uint nid, F2fsInode inode, Stream output, CancellationToken cancellationToken)
     {
-
         var logShift = inode.LogClusterSize + 12;
         if (logShift is < 14 or > 20)
         {
@@ -1006,10 +1539,9 @@ public sealed class F2fsParser : IDisposable
 
         var blockSize = _blockSize;
         var remaining = (long)inode.Size;
-        var blockCount = (uint)((remaining + blockSize - 1) / blockSize);
+        var blockCount = checked((uint)((remaining + blockSize - 1) / blockSize));
         var algorithm = MapCompressAlgorithm(inode.CompressAlgorithm);
-
-        var clusterCount = (int)((blockCount + (uint)clusterPages - 1) / (uint)clusterPages);
+        var clusterCount = checked((int)((blockCount + (uint)clusterPages - 1) / (uint)clusterPages));
         var workers = Core.FirmwareParallelism.BudgetedWorkers(
             bytesPerWorker: ResolveCompressedClusterWorkerBytes(clusterSize, blockSize),
             budgetBytes: Core.FirmwareParallelism.WorkerMemoryBudgetBytes,
@@ -1023,8 +1555,8 @@ public sealed class F2fsParser : IDisposable
         {
             for (var index = 0; index < clusterCount; index++)
             {
-                var pending = GatherCompressedCluster(
-                    inode, index, clusterPages, clusterSize, blockSize, blockCount, remaining);
+                cancellationToken.ThrowIfCancellationRequested();
+                var pending = GatherCompressedCluster(nid, inode, index, clusterPages, clusterSize, blockSize, blockCount, remaining);
                 if (pending is null)
                 {
                     break;
@@ -1034,6 +1566,7 @@ public sealed class F2fsParser : IDisposable
                 var decoded = item.IsCompressed
                     ? DecompressGatheredCluster(item, algorithm, clusterSize)
                     : item.Payload;
+                cancellationToken.ThrowIfCancellationRequested();
                 output.Write(decoded, 0, item.WriteLength);
                 remaining -= item.WriteLength;
             }
@@ -1044,12 +1577,12 @@ public sealed class F2fsParser : IDisposable
         var slots = new GatheredCluster?[workers];
         for (var cluster = 0; cluster < clusterCount; cluster += workers)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var batch = Math.Min(workers, clusterCount - cluster);
             var gathered = 0;
             for (var slot = 0; slot < batch; slot++)
             {
-                var pending = GatherCompressedCluster(
-                    inode, cluster + slot, clusterPages, clusterSize, blockSize, blockCount, remaining);
+                var pending = GatherCompressedCluster(nid, inode, cluster + slot, clusterPages, clusterSize, blockSize, blockCount, remaining);
                 if (pending is null)
                 {
                     break;
@@ -1069,20 +1602,29 @@ public sealed class F2fsParser : IDisposable
             if (degrees > 1)
             {
                 var pending = slots;
-                Parallel.For(0, gathered, new ParallelOptions { MaxDegreeOfParallelism = degrees }, slot =>
+                try
                 {
-                    var item = pending[slot]!.Value;
-                    pending[slot] = item with
+                    Parallel.For(0, gathered, new ParallelOptions { MaxDegreeOfParallelism = degrees, CancellationToken = cancellationToken }, slot =>
                     {
-                        Payload = item.IsCompressed
-                            ? DecompressGatheredCluster(item, algorithm, clusterSize)
-                            : item.Payload,
-                    };
-                });
+                        var item = pending[slot]!.Value;
+                        pending[slot] = item with
+                        {
+                            Payload = item.IsCompressed
+                                ? DecompressGatheredCluster(item, algorithm, clusterSize)
+                                : item.Payload,
+                        };
+                    });
+                }
+                catch (AggregateException ex) when (ex.InnerExceptions.Count == 1)
+                {
+                    ExceptionDispatchInfo.Capture(ex.InnerExceptions[0]).Throw();
+                    throw;
+                }
             }
 
             for (var slot = 0; slot < gathered; slot++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var item = slots[slot]!.Value;
                 output.Write(item.Payload, 0, item.WriteLength);
             }
@@ -1094,26 +1636,11 @@ public sealed class F2fsParser : IDisposable
         }
     }
 
-    /// <summary>
-    /// Reads the payload blocks of one cluster without decompressing it, returning the staged payload so
-    /// the CPU-bound decode can later run on a worker while every image read stays on the calling thread.
-    /// <para>读取一个簇的载荷块而不解压，返回暂存的载荷，使后续 CPU 密集的解码可在工作者线程上执行，
-    /// 而所有镜像读取仍留在调用线程。</para>
-    /// </summary>
-    /// <param name="inode">Inode describing the compressed file. <para>描述该压缩文件的 inode。</para></param>
-    /// <param name="index">Zero-based cluster index within the file. <para>文件内的零基簇索引。</para></param>
-    /// <param name="clusterPages">Pages spanning one cluster. <para>一个簇跨越的页数。</para></param>
-    /// <param name="clusterSize">Uncompressed cluster size in bytes. <para>未压缩簇的字节大小。</para></param>
-    /// <param name="blockSize">Filesystem block size in bytes. <para>文件系统块大小（字节）。</para></param>
-    /// <param name="blockCount">Total logical blocks in the file. <para>文件逻辑块总数。</para></param>
-    /// <param name="remaining">Uncompressed bytes still owed to the file before this cluster.
-    /// <para>本簇之前文件尚欠的未压缩字节数。</para></param>
-    /// <returns>The staged cluster, or <see langword="null"/> when the file is already complete.
-    /// <para>暂存的簇；文件已完整时返回 <see langword="null"/>。</para></returns>
-    private GatheredCluster? GatherCompressedCluster(F2fsInode inode, int index, int clusterPages, int clusterSize,
+    private GatheredCluster? GatherCompressedCluster(uint nid, F2fsInode inode, int index, int clusterPages, int clusterSize,
         int blockSize, uint blockCount, long remaining)
     {
-        var logical = (uint)(index * clusterPages);
+        _readCancellation.ThrowIfCancellationRequested();
+        var logical = checked((uint)(index * clusterPages));
         var clusterBlocks = (int)Math.Min(clusterPages, blockCount - logical);
         var writeLength = (int)Math.Min(clusterSize, remaining);
         if (clusterBlocks <= 0 || writeLength <= 0)
@@ -1122,25 +1649,31 @@ public sealed class F2fsParser : IDisposable
         }
 
         var physical = MapBlock(inode, logical);
-        if (physical != uint.MaxValue - 1)
+        if (physical != (long)F2fsNode.CompressAddr)
         {
             var clusterBuffer = new byte[clusterSize];
             var page = 0;
             while (page < clusterBlocks)
             {
-                var blkAddr = MapBlock(inode, logical + (uint)page);
-                if (blkAddr is null or 0 or uint.MaxValue)
+                _readCancellation.ThrowIfCancellationRequested();
+                var mapped = MapDataBlock(inode, logical + (uint)page, $"F2FS compressed inode {nid}");
+                if (mapped is null)
                 {
                     page++;
                     continue;
                 }
 
-                var first = (uint)blkAddr;
+                var first = (uint)mapped.Value;
                 var run = 1;
                 while (page + run < clusterBlocks
                        && MapBlock(inode, logical + (uint)(page + run)) == first + (long)run)
                 {
                     run++;
+                }
+
+                if ((ulong)first + (ulong)run > _dataBlockEnd)
+                {
+                    throw new FileSystemCorruptedException($"F2FS inode {nid} cluster block run exceeds the main area.");
                 }
 
                 ReadBlockRunInto(first, clusterBuffer.AsSpan(page * blockSize, run * blockSize),
@@ -1151,32 +1684,56 @@ public sealed class F2fsParser : IDisposable
             return new GatheredCluster(clusterBuffer, logical, writeLength, false, Header: null);
         }
 
-        var firstAddress = MapBlock(inode, logical + 1);
-        if (firstAddress is null or <= 0 or >= uint.MaxValue - 1)
+        if (clusterBlocks <= 1)
+        {
+            throw new FileSystemCorruptedException($"F2FS compressed inode {nid} cluster at logical block {logical} has no payload capacity.");
+        }
+
+        var firstAddress = MapDataBlock(inode, logical + 1, $"F2FS compressed inode {nid}");
+        if (firstAddress is null)
+        {
             throw new FileSystemCorruptedException("F2FS compressed cluster has no payload block.");
-        var firstBlock = ReadBlockChecked((ulong)firstAddress, "Compressed cluster header");
+        }
+
+        var firstBlock = ReadBlockChecked((ulong)firstAddress.Value, "Compressed cluster header");
         var header = F2fsCompressedCluster.FromBytes(firstBlock);
         var compressedBytes = header.CompressedSize;
-        if (compressedBytes <= 0 || compressedBytes > (clusterPages - 1) * blockSize - F2fsCompressedCluster.HeaderSize)
+        if (compressedBytes <= 0 || compressedBytes > (clusterBlocks - 1) * blockSize - F2fsCompressedCluster.HeaderSize)
+        {
             throw new FileSystemCorruptedException("F2FS compressed cluster length exceeds its reserved blocks.");
+        }
+
         var compressed = new byte[compressedBytes];
         var headerPayload = firstBlock.AsSpan(F2fsCompressedCluster.HeaderSize);
         var copied = Math.Min(headerPayload.Length, compressedBytes);
         headerPayload[..copied].CopyTo(compressed);
         var blocksToRead = (F2fsCompressedCluster.HeaderSize + compressedBytes + blockSize - 1) / blockSize;
+        if (blocksToRead > clusterBlocks - 1)
+        {
+            throw new FileSystemCorruptedException("F2FS compressed cluster payload exceeds its reserved blocks.");
+        }
+
         var b = 1;
         while (b < blocksToRead && copied < compressedBytes)
         {
-            var blkAddr = MapBlock(inode, logical + 1 + (uint)b);
-            if (blkAddr is null or <= 0 or >= uint.MaxValue - 1)
+            _readCancellation.ThrowIfCancellationRequested();
+            var blkAddr = MapDataBlock(inode, logical + 1 + (uint)b, $"F2FS compressed inode {nid}");
+            if (blkAddr is null)
+            {
                 throw new FileSystemCorruptedException("F2FS compressed payload block is missing.");
+            }
 
-            var first = (uint)blkAddr;
+            var first = (uint)blkAddr.Value;
             var run = 1;
             while (b + run < blocksToRead
                    && MapBlock(inode, logical + 1 + (uint)(b + run)) == first + (long)run)
             {
                 run++;
+            }
+
+            if ((ulong)first + (ulong)run > _dataBlockEnd)
+            {
+                throw new FileSystemCorruptedException($"F2FS compressed inode {nid} payload run exceeds the main area.");
             }
 
             var runBytes = checked(run * blockSize);
@@ -1209,26 +1766,13 @@ public sealed class F2fsParser : IDisposable
         return new GatheredCluster(compressed, logical, writeLength, true, header);
     }
 
-    /// <summary>
-    /// Decompresses one gathered cluster. This is the only part of the cluster path that runs on a
-    /// worker thread: the image reads already happened on the calling thread, so no shared parser state
-    /// is touched here and no lock is needed.
-    /// <para>解压一个已收集的簇。这是簇路径中唯一在工作线程上执行的部分：镜像读取已发生在调用线程上，
-    /// 因此此处不触碰任何共享解析器状态，也无需加锁。</para>
-    /// </summary>
-    /// <param name="gathered">Cluster staged by <see cref="GatherCompressedCluster"/>.
-    /// <para>由 <see cref="GatherCompressedCluster"/> 暂存的簇。</para></param>
-    /// <param name="algorithm">Cluster codec selected by the inode. <para>inode 选定的簇编解码器。</para></param>
-    /// <param name="clusterSize">Uncompressed cluster size in bytes. <para>未压缩簇的字节大小。</para></param>
-    /// <returns>The decoded cluster bytes. <para>解码后的簇字节。</para></returns>
-    /// <exception cref="FileSystemCorruptedException">The cluster expands to an unexpected length.
-    /// <para>该簇展开为意外长度时抛出。</para></exception>
     private static byte[] DecompressGatheredCluster(GatheredCluster gathered, CompressionAlgorithm algorithm, int clusterSize)
     {
         var decompressed = F2fsCompression.DecompressCluster(gathered.Payload, algorithm, clusterSize, clusterSize);
-        if (decompressed.Length != clusterSize)
+        if (decompressed.Length < gathered.WriteLength || decompressed.Length > clusterSize)
         {
-            throw new FileSystemCorruptedException("F2FS compressed cluster has an incorrect decompressed length.");
+            throw new FileSystemCorruptedException(
+                $"F2FS compressed cluster has an invalid decompressed length {decompressed.Length} (expected at least {gathered.WriteLength}).");
         }
 
         return decompressed;
@@ -1238,66 +1782,25 @@ public sealed class F2fsParser : IDisposable
     /// A cluster whose payload blocks have already been read, together with the length the ordered writer
     /// needs. <para>载荷块已读取完毕的簇，连同顺序写出所需的长度。</para>
     /// </summary>
-    /// <param name="Payload">Bytes read for this cluster; a stored cluster carries its final content,
-    /// while a compressed cluster carries the still-encoded payload replaced after decoding.
-    /// <para>为该簇读取的字节；存储型簇承载最终内容，压缩型簇承载解码后将被替换的尚未解码载荷。</para></param>
-    /// <param name="Logical">Logical block where the cluster starts. <para>簇起始的逻辑块。</para></param>
-    /// <param name="WriteLength">Payload bytes this cluster contributes to the file.
-    /// <para>本簇对文件贡献的载荷字节数。</para></param>
-    /// <param name="IsCompressed">Whether <paramref name="Payload"/> still needs decompression.
-    /// <para><paramref name="Payload"/> 是否仍需解压。</para></param>
-    /// <param name="Header">Parsed cluster header for a compressed cluster; <see langword="null"/> for a
-    /// stored one. <para>压缩簇已解析的簇头；存储型簇为 <see langword="null"/>。</para></param>
     private readonly record struct GatheredCluster(byte[] Payload, uint Logical, int WriteLength,
         bool IsCompressed, F2fsCompressedCluster? Header);
 
-    /// <summary>
-    /// Estimates the worst-case bytes one worker holds while decoding a compressed cluster, used to cap
-    /// the worker count against a single aggregate memory budget.
-    /// <para>估算单个工作者解码一个压缩簇时最坏情况下占用的字节数，用于按单一内存预算限制工作者数量。</para>
-    /// </summary>
-    /// <param name="clusterSize">Uncompressed cluster size in bytes. <para>未压缩簇的字节大小。</para></param>
-    /// <param name="blockSize">Filesystem block size in bytes. <para>文件系统块大小（字节）。</para></param>
-    /// <returns>The per-worker byte estimate covering the compressed staging buffer, the staging block
-    /// and the decoded cluster. <para>每工作者的字节估算值，覆盖压缩暂存缓冲、暂存块与解压后的簇。</para></returns>
     private static long ResolveCompressedClusterWorkerBytes(int clusterSize, int blockSize)
         => checked(clusterSize * 2L + blockSize * 2L);
 
     /// <summary>
     /// Maps the algorithm id stored in the inode extra attributes: 0=LZO, 1=LZ4, 2=ZSTD, 3=LZORLE.
-    /// <para>把 inode extra attributes 中的算法 ID 映射为 CompressionAlgorithm：0=LZO、1=LZ4、2=ZSTD、3=LZORLE。</para>
+    /// <para>把 inode 扩展属性中的算法 ID 映射为 CompressionAlgorithm：0=LZO、1=LZ4、2=ZSTD、3=LZORLE。</para>
     /// </summary>
-    private static CompressionAlgorithm MapCompressAlgorithm(byte kernelAlgorithmId)
-        => kernelAlgorithmId switch
+    private static CompressionAlgorithm MapCompressAlgorithm(byte algorithmId)
+        => algorithmId switch
         {
+            0 => CompressionAlgorithm.Lzo,
             1 => CompressionAlgorithm.Lz4,
             2 => CompressionAlgorithm.Zstd,
-
-            0 or 3 => CompressionAlgorithm.Lzo,
-            _ => throw new FileSystemCorruptedException(
-                $"Unknown F2FS compression algorithm id {kernelAlgorithmId}."),
+            3 => CompressionAlgorithm.Lzorle,
+            _ => throw new FileSystemCorruptedException($"Unknown F2FS compression algorithm id {algorithmId}."),
         };
-
-    /// <summary>
-    /// Shared zero buffer for hole/zero writes, avoiding a fresh allocation per call.
-    /// <para>空洞/零写入的共享零缓冲，避免每次调用新分配。</para>
-    /// </summary>
-    private static readonly byte[] ZeroBuffer = new byte[1024 * 1024];
-
-    private static void WriteZeros(Stream output, int count)
-    {
-        if (count <= 0)
-        {
-            return;
-        }
-
-        while (count > 0)
-        {
-            var n = Math.Min(count, ZeroBuffer.Length);
-            output.Write(ZeroBuffer, 0, n);
-            count -= n;
-        }
-    }
 
     private byte[] ReadBlockChecked(ulong blockAddress, string what)
     {
@@ -1315,18 +1818,6 @@ public sealed class F2fsParser : IDisposable
         }
     }
 
-    /// <summary>
-    /// Reads a run of physically contiguous blocks directly into a destination span with one positioned
-    /// read, so a cluster whose pages are contiguous costs a single seek and syscall.
-    /// <para>以一次定位读取把一段物理连续块直接读入目标跨度，使页连续的簇只需一次 seek 与一次系统调用。</para>
-    /// </summary>
-    /// <param name="firstAddress">Physical block address of the first block in the run.
-    /// <para>该段首个块的物理块地址。</para></param>
-    /// <param name="destination">Destination receiving exactly the run's bytes.
-    /// <para>接收该段全部字节的目标跨度。</para></param>
-    /// <param name="what">Description used in the corruption message.
-    /// <para>损坏消息中使用的描述。</para></param>
-    /// <exception cref="FileSystemCorruptedException">The run lies outside the image. <para>该段越出镜像边界。</para></exception>
     private void ReadBlockRunInto(uint firstAddress, Span<byte> destination, string what)
     {
         var offset = checked((long)firstAddress * _blockSize);
