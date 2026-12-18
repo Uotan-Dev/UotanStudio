@@ -282,6 +282,10 @@ internal partial class ImageViewModel : Tool
     {
         var version = ++_refreshVersion;
         var context = ProjectContextService.Instance;
+        ImageEntryViewModel[] retained = IsPackMode
+            ? []
+            : [.. Images.Where(entry => !entry.IsDirectory
+                && ImageInputService.ParseFormatLabel(entry.Format) != ImageFormatKind.Unknown)];
         Images.Clear();
         SelectedImage = null;
 
@@ -296,6 +300,26 @@ internal partial class ImageViewModel : Tool
         {
             if (IsPackMode) await RefreshPackEntriesAsync(context, version);
             else await RefreshFileEntriesAsync(context, version, IsOutputMode);
+            if (version != _refreshVersion || !context.IsProjectOpen || IsPackMode)
+            {
+                return;
+            }
+
+            foreach (var entry in retained)
+            {
+                if (Images.Any(existing => string.Equals(existing.RelativePath, entry.RelativePath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var resolved = context.ResolvePath(entry.RelativePath);
+                if (resolved is null || !File.Exists(resolved))
+                {
+                    continue;
+                }
+
+                Images.Add(entry);
+            }
         }
         catch (Exception ex) { LogService.Instance.Write(LogLevel.Error, "Images", $"Refresh failed: {ex.Message}"); }
     }
@@ -530,9 +554,14 @@ internal partial class ImageViewModel : Tool
     /// <summary>
     /// Image-list refresh before the project-creation flow saves: re-scans images/ so manually
     /// registered container entries (zip and other unknown formats) are filtered and extracted
-    /// artifacts match the disk, keeping container entries out of the persisted project snapshot.
+    /// artifacts match the disk, keeping container entries out of the persisted project snapshot. Extracted
+    /// artifacts that were already registered with a recognized image format stay listed even when the scan's
+    /// unpack-mode filter would skip them, so raw partition images carved from a GPT disk remain visible and
+    /// persist in the snapshot.
     /// <para>工程创建流程保存前的镜像列表刷新：重新扫描 images/ 目录，使手动登记的容器条目
-    /// （zip 等未知格式）被过滤，提取产物与磁盘实际内容一致，避免把容器条目持久化进工程快照。</para>
+    /// （zip 等未知格式）被过滤，提取产物与磁盘实际内容一致，避免把容器条目持久化进工程快照。
+    /// 已按可识别镜像格式登记的提取产物即使被扫描的解包模式过滤条件跳过也保持显示，使从 GPT 整盘切出的
+    /// raw 分区镜像仍然可见并随工程快照持久化。</para>
     /// </summary>
     internal async Task RefreshAfterProjectCreationAsync()
     {

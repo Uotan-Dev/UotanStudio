@@ -209,13 +209,24 @@ public static class ContainerStructureAnalyzer
                 continue;
             }
 
-            if (IsGptDiskImageMember(entry, extension))
+            if (TryReadGptDiskImageLayout(entry, extension, out var gptLayout))
             {
                 hasCoreEntry = true;
-                entries.Add(new ContainerEntry(entry.FullName, extension.TrimStart('.'), (long)entry.Length, FromPayload: false)
+                foreach (var region in gptLayout.Regions)
                 {
-                    InnerFormat = "gpt"
-                });
+                    if (entries.Count >= MaximumVendorEntries)
+                    {
+                        isTruncated = true;
+                        break;
+                    }
+
+                    entries.Add(new ContainerEntry($"{entry.FullName}/{region.Name}", "img", region.ByteLength,
+                        FromPayload: false)
+                    {
+                        InnerFormat = region.IsGptTable ? "gpt" : null
+                    });
+                }
+
                 continue;
             }
 
@@ -282,49 +293,27 @@ public static class ContainerStructureAnalyzer
         => extension.Length > 1 && VendorBundleExtensions.Contains(extension[1..]);
 
     /// <summary>
-    /// Reports whether a ZIP member with a <c>.bin</c> extension is a real GPT whole-disk image, so the new-project
-    /// list can offer the disk image inside an archive such as a recovery package. The check is deliberately strict:
-    /// only the explicit <c>.bin</c> extension is probed, and only a bounded prefix whose primary header passes the
-    /// <see cref="GptReader"/> rules, whose partition entry array matches its CRC and which declares at least one
-    /// valid existing partition is accepted; any other archive member stays unlisted.
-    /// <para>判断扩展名为 <c>.bin</c> 的 ZIP 成员是否为真实 GPT 整盘镜像，使新建项目列表可以列出恢复包等归档中的
-    /// 整盘镜像。检查刻意保守：只探测显式的 <c>.bin</c> 扩展名，且只接受有界前缀中主头部通过 <see cref="GptReader"/>
-    /// 规则、分区条目数组与 CRC 相符并声明至少一个有效现存分区的成员；其它归档成员保持不列出。</para>
+    /// Reads the GPT layout of a ZIP member with a <c>.bin</c> extension so the new-project list can expand it into
+    /// the primary GPT image, one image per valid partition and the backup GPT image. The check is deliberately
+    /// strict: only the explicit <c>.bin</c> extension is probed, and only a bounded prefix whose primary header
+    /// passes the <see cref="GptReader"/> rules, whose partition entry array matches its CRC and which declares at
+    /// least one valid non-overlapping partition is accepted; any other archive member stays unlisted.
+    /// <para>读取扩展名为 <c>.bin</c> 的 ZIP 成员的 GPT 布局，使新建项目列表可把它展开为主 GPT 镜像、
+    /// 每个有效分区一份镜像以及备份 GPT 镜像。检查刻意保守：只探测显式的 <c>.bin</c> 扩展名，且只接受有界前缀中
+    /// 主头部通过 <see cref="GptReader"/> 规则、分区条目数组与 CRC 相符并声明至少一个有效且互不重叠分区的成员；
+    /// 其它归档成员保持不列出。</para>
     /// </summary>
     /// <param name="entry">ZIP member to probe. <para>待探测的 ZIP 成员。</para></param>
     /// <param name="extension">Member extension including the leading dot. <para>含前导点的成员扩展名。</para></param>
+    /// <param name="layout">The validated GPT layout when accepted. <para>通过校验时的 GPT 布局。</para></param>
     /// <returns><see langword="true"/> only for a validated GPT disk image member.
     /// <para>仅对通过校验的 GPT 整盘镜像成员为 <see langword="true"/>。</para></returns>
-    private static bool IsGptDiskImageMember(System.IO.Compression.ZipArchiveEntry entry, string extension)
+    private static bool TryReadGptDiskImageLayout(System.IO.Compression.ZipArchiveEntry entry, string extension,
+        out GptDiskLayout layout)
     {
-        if (entry.Length <= 0 || !string.Equals(extension, ".bin", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        try
-        {
-            using var stream = entry.Open();
-            var buffer = new byte[(int)Math.Min(GptHeaderProbe.MaximumProbeLength, entry.Length)];
-            var read = 0;
-            while (read < buffer.Length)
-            {
-                var count = stream.Read(buffer, read, buffer.Length - read);
-                if (count <= 0)
-                {
-                    break;
-                }
-
-                read += count;
-            }
-
-            return GptHeaderProbe.TryIdentify(buffer.AsSpan(0, read), entry.Length, out _);
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException
-            or UnauthorizedAccessException or ObjectDisposedException or ArgumentException)
-        {
-            return false;
-        }
+        layout = null!;
+        return string.Equals(extension, ".bin", StringComparison.OrdinalIgnoreCase)
+            && GptHeaderProbe.TryReadZipMemberLayout(entry, out layout);
     }
 
     /// <summary>

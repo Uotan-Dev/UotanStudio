@@ -96,20 +96,28 @@ public sealed class GptFormatHandler : IFormatHandler, IFormatProbeHints
         }
     }
 
-    /// <summary>Publishes the partition-entry manifest as a tab-separated <c>gpt-partitions.tsv</c> file in the output directory. Partition payloads are not carved; use the filesystem handlers on the raw partition ranges for content extraction, and <c>GptTableWriter</c> to write tables.
-    /// <para>在输出目录发布以制表符分隔的分区条目清单 <c>gpt-partitions.tsv</c>。不切除分区数据；内容提取请对原始分区 范围使用文件系统处理器，写入表请使用 <c>GptTableWriter</c>。</para></summary>
+    /// <summary>
+    /// Publishes the partition-entry manifest as a tab-separated <c>gpt-partitions.tsv</c> and carves the validated disk
+    /// image into <c>gpt_main.img</c> (protective MBR, primary header and entry array), one <c>.img</c> per partition
+    /// in ascending disk order, and <c>gpt_backup.img</c> (backup entry array and backup header). Each image is
+    /// published atomically; <c>options.SelectedEntries</c> restricts carving to the named images while the manifest
+    /// still lists every partition.
+    /// <para>在输出目录发布以制表符分隔的分区条目清单 <c>gpt-partitions.tsv</c>，并把已校验的整盘镜像切出
+    /// <c>gpt_main.img</c>（保护性 MBR、主头部与条目数组）、按磁盘顺序每个分区一份 <c>.img</c>，以及
+    /// <c>gpt_backup.img</c>（备份条目数组与备份头部）。每个镜像原子发布；<c>options.SelectedEntries</c> 可把切分
+    /// 限制在指定镜像名，而清单仍列出全部分区。</para>
+    /// </summary>
     /// <param name="filePath">Disk image file whose GPT pair must validate.
     /// <para>GPT 主备对必须校验通过的磁盘镜像文件。</para></param>
-    /// <param name="outputDirectory">Created on demand; receives the manifest via a temporary publication file.
-    /// <para>按需创建；经临时发布文件接收清单。</para></param>
-    /// <param name="options">Unpack options; <c>Overwrite</c> defaults to enabled and is the only option honoured here. May be <see langword="null"/>.
-    /// <para>解包选项；<c>Overwrite</c> 默认开启且是此处唯一生效的选项。可为 <see langword="null"/>。</para></param>
-    /// <param name="cancellationToken">Checked before reading and while emitting manifest lines; cancellation is rethrown and leaves the destination untouched.
-    /// <para>读取前与生成清单行时检查；取消会重新抛出且不改动目标。</para></param>
-    /// <returns>Success result naming the manifest, or a failure result for images without a valid GPT pair.
-    /// <para>成功结果指明清单文件；不含有效 GPT 主备对的镜像返回失败结果。</para></returns>
-    /// <exception cref="OperationCanceledException">Cancellation was requested before or during the read.
-    /// <para>读取之前或过程中请求了取消。</para></exception>
+    /// <param name="outputDirectory">Created on demand; receives the manifest and the carved images. <para>按需创建；接收清单与切出的镜像。</para></param>
+    /// <param name="options">Unpack options; <c>Overwrite</c>, <c>MaximumOutputBytes</c> and the optional entry selection are honoured. May be <see langword="null"/>.
+    /// <para>解包选项；<c>Overwrite</c>、<c>MaximumOutputBytes</c> 与可选条目选择生效。可为 <see langword="null"/>。</para></param>
+    /// <param name="cancellationToken">Checked before reading and while emitting manifest lines or copying regions; cancellation is rethrown.
+    /// <para>读取前以及生成清单行或复制区域时检查；取消会重新抛出。</para></param>
+    /// <returns>Success result naming the manifest and every carved image, or a failure result for images without a valid GPT pair.
+    /// <para>成功结果指明清单与所有切出的镜像；不含有效 GPT 主备对的镜像返回失败结果。</para></returns>
+    /// <exception cref="OperationCanceledException">Cancellation was requested before or during the read or copy.
+    /// <para>读取或复制之前或过程中请求了取消。</para></exception>
     public Task<FirmwareOpResult> UnpackAsync(string filePath, string outputDirectory,
         UnpackOptions? options = null, CancellationToken cancellationToken = default)
     {
@@ -128,12 +136,23 @@ public sealed class GptFormatHandler : IFormatHandler, IFormatProbeHints
                     writer.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                         $"{partition.Index}\t{partition.TypeId}\t{partition.Id}\t{partition.FirstLba}\t{partition.LastLba}\t{partition.Attributes}\t{partition.ByteOffset}\t{partition.ByteLength}\t{partition.Name}"));
                 }
+
                 writer.Flush();
                 output.Flush(flushToDisk: true);
             }, options?.Overwrite ?? true, cancellationToken);
+            var layout = GptDiskLayout.FromTable(table);
+            var selected = options?.CreateSelectedEntrySet();
+            var regions = selected is null
+                ? layout.Regions
+                : [.. layout.Regions.Where(region => selected.Contains(region.Name))];
+            var written = GptImageCarver.WriteFileRegions(filePath, outputDirectory, regions,
+                options?.Overwrite ?? true, options?.MaximumOutputBytes ?? new UnpackOptions().MaximumOutputBytes,
+                cancellationToken);
+            var entries = new List<string>(written.Count + 1) { manifestPath };
+            entries.AddRange(written);
             return Task.FromResult(FirmwareOpResult.Ok(
-                $"Wrote the GPT partition manifest for {table.Partitions.Count} entries to {manifestPath}.",
-                entries: [manifestPath],
+                $"Wrote the GPT partition manifest and carved {written.Count} image(s) from {table.Partitions.Count} partitions to {outputDirectory}.",
+                entries: entries,
                 metadata: BuildMetadata(table)));
         }
         catch (OperationCanceledException)

@@ -405,13 +405,11 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         {
             if (form.ContainerKind == ContainerKind.Zip && form.SelectedZipMembers.Length > 0)
             {
-                foreach (var member in form.SelectedZipMembers)
-                {
-                    var byteProgress = window.BeginByteProgress(_localizer.GetString("NewProject_Extracting"));
-                    var result = await Task.Run(() => ContainerEntryExtractor.ExtractAsync(
-                        containerPath, [member], fromPayloadOnly: false, outputDirectory: outputDirectory, byteProgress: byteProgress, cancellationToken: cancellationToken)).ConfigureAwait(true);
-                    extractedPaths.AddRange(result.OutputPaths);
-                }
+                var byteProgress = window.BeginByteProgress(_localizer.GetString("NewProject_Extracting"));
+                var zipMembers = form.SelectedZipMembers;
+                var result = await Task.Run(() => ContainerEntryExtractor.ExtractAsync(
+                    containerPath, zipMembers, fromPayloadOnly: false, outputDirectory: outputDirectory, byteProgress: byteProgress, cancellationToken: cancellationToken)).ConfigureAwait(true);
+                extractedPaths.AddRange(result.OutputPaths);
             }
 
             if (form.SelectedPartitions.Length > 0)
@@ -442,7 +440,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             .ToList();
         if (form.UnpackFully && extractedEntries.Count > 0)
         {
-            var unpackable = extractedEntries.Where(entry => entry.Format is not "raw").ToList();
+            var unpackable = extractedEntries.Where(entry => entry.Format is not "raw" and not "gpt").ToList();
             if (unpackable.Count > 0)
             {
                 await UnpackWithCreationProgressAsync(images, unpackable, true, window);

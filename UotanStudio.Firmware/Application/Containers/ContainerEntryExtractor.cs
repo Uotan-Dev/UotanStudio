@@ -1,8 +1,10 @@
 using System.Buffers;
+using System.IO.Compression;
 
 using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core;
 using UotanStudio.Diagnostics;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Lp;
 
 namespace UotanStudio.Firmware.Application.Containers;
@@ -545,7 +547,6 @@ public static class ContainerEntryExtractor
             return await ExtractPayloadAsync(containerPath, selectedNames, cancellationToken, outputDirectory, progress, byteProgress).ConfigureAwait(false);
         }
 
-        var outputDir = outputDirectory;
         var names = new HashSet<string>(selectedNames, StringComparer.OrdinalIgnoreCase);
         var outputNames = new List<string>();
         var outputPaths = new List<string>();
@@ -558,24 +559,101 @@ public static class ContainerEntryExtractor
             .ToArray();
         if (nestedUpdateNames.Length > 0)
         {
-            return await ExtractNestedUpdateBinAsync(archive, nestedUpdateNames, outputDirectory, progress, byteProgress,
+            var nested = await ExtractNestedUpdateBinAsync(archive, nestedUpdateNames, outputDirectory, progress, byteProgress,
                 maximumOutputBytes, cancellationToken).ConfigureAwait(false);
+            outputNames.AddRange(nested.Entries);
+            outputPaths.AddRange(nested.OutputPaths);
+            foreach (var name in nestedUpdateNames)
+            {
+                names.Remove(name);
+            }
+
+            if (names.Count == 0)
+            {
+                return new ContainerExtractionResult(outputNames, outputPaths);
+            }
+
+            long nestedBytes = 0;
+            foreach (var nestedPath in nested.OutputPaths)
+            {
+                if (File.Exists(nestedPath))
+                {
+                    nestedBytes += new FileInfo(nestedPath).Length;
+                }
+            }
+
+            maximumOutputBytes = Math.Max(0, maximumOutputBytes - nestedBytes);
+        }
+
+        var gptSelections = new List<(ZipArchiveEntry Entry, List<GptImageRegion> Regions)>();
+        foreach (var entry in archive.Entries)
+        {
+            if (string.IsNullOrEmpty(entry.Name)
+                || !string.Equals(Path.GetExtension(entry.FullName), ".bin", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var prefix = entry.FullName + "/";
+            if (!names.Any(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                || !GptHeaderProbe.TryReadZipMemberLayout(entry, out var layout))
+            {
+                continue;
+            }
+
+            var regions = new List<GptImageRegion>();
+            foreach (var name in names.Where(candidate => candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+            {
+                var imageName = name[prefix.Length..];
+                if (imageName.Length == 0 || imageName.Contains('/') || imageName.Contains('\\'))
+                {
+                    continue;
+                }
+
+                if (layout.TryGetRegion(imageName, out var region)
+                    && !regions.Any(existing => string.Equals(existing.Name, region.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    regions.Add(region);
+                    names.Remove(name);
+                }
+            }
+
+            if (regions.Count > 0)
+            {
+                gptSelections.Add((entry, regions));
+            }
         }
 
         var selectedEntries = archive.Entries.Where(entry => names.Contains(entry.FullName) && !string.IsNullOrEmpty(entry.Name)).ToArray();
-        if (selectedEntries.Length != names.Count) throw ErrorCodeTag.Tag(new InvalidDataException("A selected ZIP entry is missing or duplicated."), FirmwareErrorCodes.UnsupportedFormat);
-        var totalBytes = selectedEntries.Sum(entry => entry.Length);
-        if (totalBytes > maximumOutputBytes) throw ErrorCodeTag.Tag(new InvalidDataException("Selected ZIP entries exceed the extraction budget."), FirmwareErrorCodes.UnsupportedFormat);
+        if (selectedEntries.Length != names.Count)
+        {
+            throw ErrorCodeTag.Tag(new InvalidDataException("A selected ZIP entry is missing or duplicated."), FirmwareErrorCodes.UnsupportedFormat);
+        }
+
+        long totalBytes = 0;
+        foreach (var entry in selectedEntries)
+        {
+            totalBytes = checked(totalBytes + entry.Length);
+        }
+
+        foreach (var (_, regions) in gptSelections)
+        {
+            foreach (var region in regions)
+            {
+                totalBytes = checked(totalBytes + region.ByteLength);
+            }
+        }
+
+        if (totalBytes > maximumOutputBytes)
+        {
+            throw ErrorCodeTag.Tag(new InvalidDataException("Selected ZIP entries exceed the extraction budget."), FirmwareErrorCodes.UnsupportedFormat);
+        }
+
         long copiedBytes = 0;
         progress?.Report(0);
         byteProgress?.Report((0, totalBytes));
         foreach (var entry in selectedEntries)
         {
-            if (!names.Contains(entry.FullName) || string.IsNullOrEmpty(entry.Name))
-            {
-                continue;
-            }
-
             cancellationToken.ThrowIfCancellationRequested();
             var outputPath = BuildOutputPath(destinationDirectory, entry.Name);
             var temporary = outputPath + ".extract-" + Guid.NewGuid().ToString("N");
@@ -587,17 +665,93 @@ public static class ContainerEntryExtractor
                     await CopyWithProgressAsync(entryStream, output, entry.Length, copiedBytes, totalBytes, progress, cancellationToken, byteProgress).ConfigureAwait(false);
                     copiedBytes += entry.Length;
                 }
+
                 cancellationToken.ThrowIfCancellationRequested();
                 File.Move(temporary, outputPath);
             }
-            finally { File.Delete(temporary); }
+            finally
+            {
+                File.Delete(temporary);
+            }
+
             outputNames.Add(entry.FullName);
             outputPaths.Add(ResolveProducedPath(destinationDirectory, entry.FullName) ?? outputPath);
+        }
+
+        foreach (var (entry, regions) in gptSelections)
+        {
+            copiedBytes = await ExtractGptZipRegionsAsync(entry, regions, destinationDirectory, outputNames, outputPaths,
+                copiedBytes, totalBytes, progress, byteProgress, cancellationToken).ConfigureAwait(false);
         }
 
         progress?.Report(100);
         byteProgress?.Report((totalBytes, totalBytes));
         return new ContainerExtractionResult(outputNames, outputPaths);
+    }
+
+    /// <summary>
+    /// Streams selected GPT regions out of one compressed ZIP disk-image member in a single decompression pass. The
+    /// regions are copied in ascending byte order: gaps are skipped without buffering and each region is published
+    /// atomically under its own unique <c>.img</c> name.
+    /// <para>在单次解压中从一个压缩的 ZIP 整盘镜像成员切出所选 GPT 区域。区域按字节顺序复制：间隙经读取丢弃而不缓存，
+    /// 每个区域以各自唯一的 <c>.img</c> 名称原子发布。</para>
+    /// </summary>
+    /// <param name="entry">Compressed disk-image member. <para>压缩的整盘镜像成员。</para></param>
+    /// <param name="regions">Selected regions of the member. <para>成员中所选的区域。</para></param>
+    /// <param name="destinationDirectory">Directory that receives the carved images. <para>接收切出镜像的目录。</para></param>
+    /// <param name="outputNames">Result names appended for every written region. <para>每个写出区域追加的结果条目名。</para></param>
+    /// <param name="outputPaths">Result paths appended for every written region. <para>每个写出区域追加的结果路径。</para></param>
+    /// <param name="copiedBytes">Bytes already copied by earlier entries. <para>先前条目已复制的字节数。</para></param>
+    /// <param name="totalBytes">Total output bytes of the call. <para>本次调用的总输出字节数。</para></param>
+    /// <param name="progress">Optional percentage sink. <para>可选的百分比进度接收器。</para></param>
+    /// <param name="byteProgress">Optional cumulative byte sink. <para>可选的累计字节进度接收器。</para></param>
+    /// <param name="cancellationToken">Cancels reading between and inside regions. <para>在区域之间与内部读取时取消。</para></param>
+    /// <returns>The updated copied-byte count. <para>更新后的已复制字节数。</para></returns>
+    private static async Task<long> ExtractGptZipRegionsAsync(ZipArchiveEntry entry, IReadOnlyList<GptImageRegion> regions,
+        string destinationDirectory, List<string> outputNames, List<string> outputPaths, long copiedBytes, long totalBytes,
+        IProgress<double>? progress, IProgress<(long Processed, long Total)>? byteProgress, CancellationToken cancellationToken)
+    {
+        var ordered = regions.OrderBy(region => region.ByteOffset).ToArray();
+        await using var source = entry.Open();
+        long position = 0;
+        foreach (var region in ordered)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (region.ByteOffset < position || region.ByteOffset > entry.Length || region.ByteLength > entry.Length - region.ByteOffset)
+            {
+                throw new InvalidDataException("Selected GPT regions are out of order or outside the disk image.");
+            }
+
+            if (region.ByteOffset > position)
+            {
+                await SkipAsync(source, region.ByteOffset - position, cancellationToken).ConfigureAwait(false);
+                position = region.ByteOffset;
+            }
+
+            var outputPath = BuildOutputPath(destinationDirectory, region.Name);
+            var temporary = outputPath + ".extract-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous))
+                {
+                    await CopyWithProgressAsync(source, output, region.ByteLength, copiedBytes, totalBytes, progress, cancellationToken, byteProgress).ConfigureAwait(false);
+                    copiedBytes += region.ByteLength;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                File.Move(temporary, outputPath);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+
+            position += region.ByteLength;
+            outputNames.Add(entry.FullName + "/" + region.Name);
+            outputPaths.Add(outputPath);
+        }
+
+        return copiedBytes;
     }
 
     /// <summary>

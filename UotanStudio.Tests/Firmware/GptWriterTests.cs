@@ -192,7 +192,11 @@ public class GptWriterTests
         var unpack = await handler.UnpackAsync(source, output, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(unpack.Success);
         var manifest = Path.Combine(output, "gpt-partitions.tsv");
-        Assert.Equal([manifest], unpack.Entries);
+        Assert.Equal([manifest, Path.Combine(output, "gpt_main.img"), Path.Combine(output, "boot.img"),
+            Path.Combine(output, "gpt_backup.img")], unpack.Entries);
+        Assert.True(File.Exists(Path.Combine(output, "gpt_main.img")));
+        Assert.True(File.Exists(Path.Combine(output, "boot.img")));
+        Assert.True(File.Exists(Path.Combine(output, "gpt_backup.img")));
         var lines = await File.ReadAllLinesAsync(manifest, TestContext.Current.CancellationToken);
         Assert.Equal(2, lines.Length);
         Assert.Contains("boot", lines[1]);
