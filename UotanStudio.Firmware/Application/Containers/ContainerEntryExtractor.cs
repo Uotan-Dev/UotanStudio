@@ -549,7 +549,7 @@ public static class ContainerEntryExtractor
         var names = new HashSet<string>(selectedNames, StringComparer.OrdinalIgnoreCase);
         var outputNames = new List<string>();
         var outputPaths = new List<string>();
-        var destinationDirectory = Path.Combine(outputDirectory, Path.GetFileName(containerPath));
+        var destinationDirectory = ResolveZipDestinationDirectory(outputDirectory, containerPath);
 
         await using var stream = new FileStream(containerPath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
         using var archive = ZipContainer.OpenRead(stream);
@@ -698,6 +698,37 @@ public static class ContainerEntryExtractor
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>
+    /// Picks the directory that receives extracted ZIP members. The preferred name is the container file name under
+    /// the output directory; when that name is taken by a regular file (the create-project flow copies the container
+    /// into the images directory before extracting from the copy) the members go to a sibling
+    /// <c>&lt;stem&gt;_unpacked</c> directory instead, so the copied container and the extraction output never collide.
+    /// <para>选择接收 ZIP 提取成员的目标目录。首选名是输出目录下的容器文件名；当该名称已被普通文件占用时
+    /// （创建项目流程会先把容器复制进 images 目录再从副本提取），成员改放到同级的
+    /// <c>&lt;stem&gt;_unpacked</c> 目录，使已复制的容器与提取输出不会同名冲突。</para>
+    /// </summary>
+    /// <param name="outputDirectory">Directory that holds the extraction output. <para>承载提取输出的目录。</para></param>
+    /// <param name="containerPath">ZIP archive being extracted. <para>待提取的 ZIP 归档。</para></param>
+    /// <returns>The destination directory path; it may already exist and be reused. <para>目标目录路径；可以已存在并被复用。</para></returns>
+    private static string ResolveZipDestinationDirectory(string outputDirectory, string containerPath)
+    {
+        var fileName = Path.GetFileName(containerPath);
+        var preferred = Path.Combine(outputDirectory, fileName);
+        if (!File.Exists(preferred))
+        {
+            return preferred;
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(fileName) + "_unpacked";
+        var candidate = Path.Combine(outputDirectory, stem);
+        for (var index = 2; File.Exists(candidate); index++)
+        {
+            candidate = Path.Combine(outputDirectory, $"{stem}_{index}");
+        }
+
+        return candidate;
     }
 
     /// <summary>

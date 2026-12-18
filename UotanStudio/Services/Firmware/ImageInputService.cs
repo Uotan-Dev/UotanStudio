@@ -7,6 +7,7 @@ using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.BootImage;
 using UotanStudio.Firmware.Formats.BootImage.Formats;
 using UotanStudio.Firmware.Formats.Dat;
+using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Lp;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Sparse;
@@ -100,6 +101,9 @@ internal enum ImageFormatKind
 
     /// <summary>exFAT volume.<para>exFAT 卷。</para></summary>
     ExFat,
+
+    /// <summary>Whole-disk image carrying a GPT partition table.<para>携带 GPT 分区表的整盘镜像。</para></summary>
+    Gpt,
 
     /// <summary>HarmonyOS update.bin package.<para>HarmonyOS update.bin 升级包。</para></summary>
     UpdateBin,
@@ -222,6 +226,7 @@ internal sealed class ImageInputService
             return ImageFormatKind.Cpb;
         if (registered is not null && registered.FormatName == AmlogicFormatName)
             return ImageFormatKind.Amlogic;
+        if (registered is GptFormatHandler) return ImageFormatKind.Gpt;
         var extension = Path.GetExtension(filePath).ToLowerInvariant();
         switch (extension)
         {
@@ -341,6 +346,7 @@ internal sealed class ImageInputService
         ImageFormatKind.F2fs => "f2fs",
         ImageFormatKind.Fat => "fat",
         ImageFormatKind.ExFat => "exfat",
+        ImageFormatKind.Gpt => "gpt",
         ImageFormatKind.UpdateBin => "update.bin",
         ImageFormatKind.Boot => "boot",
         ImageFormatKind.InitBoot => "init_boot",
@@ -385,6 +391,7 @@ internal sealed class ImageInputService
         "f2fs" => ImageFormatKind.F2fs,
         "fat" => ImageFormatKind.Fat,
         "exfat" => ImageFormatKind.ExFat,
+        "gpt" => ImageFormatKind.Gpt,
         "update.bin" => ImageFormatKind.UpdateBin,
         "boot" => ImageFormatKind.Boot,
         "init_boot" => ImageFormatKind.InitBoot,
@@ -477,7 +484,7 @@ internal sealed class ImageInputService
         && (format is ImageFormatKind.WindowsIso or ImageFormatKind.WindowsWim or ImageFormatKind.WindowsEsd
             || ContainsFileSystem(path)
             || IsBootFamilyFormat(format)
-            || format is ImageFormatKind.UpdateBin or ImageFormatKind.Cpb or ImageFormatKind.Amlogic);
+            || format is ImageFormatKind.UpdateBin or ImageFormatKind.Cpb or ImageFormatKind.Amlogic or ImageFormatKind.Gpt);
 
     /// <summary>
     /// Decides whether an established label string names a boot-family format after it is parsed back

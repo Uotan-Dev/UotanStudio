@@ -274,5 +274,31 @@ public static partial class GptReader
         source.ReadExactly(destination);
     }
 
+    /// <summary>
+    /// Validates one primary GPT header block against a known capacity without reading the backup header, using the
+    /// same signature, revision, header CRC, identity and geometry rules as <see cref="Read"/>. The caller passes one
+    /// block of <paramref name="blockSize"/> bytes taken from LBA 1; the block is left restored on both outcomes.
+    /// <para>在已知容量的前提下校验一个主 GPT 头部块而不读取备份头部，沿用与 <see cref="Read"/> 相同的签名、
+    /// 修订号、头部 CRC、标识与几何规则。调用方传入取自 LBA 1 的一个 <paramref name="blockSize"/> 字节块；
+    /// 无论结果如何，该块都会恢复原样。</para>
+    /// </summary>
+    /// <param name="headerBlock">Header bytes starting at LBA 1. <para>从 LBA 1 开始的头部字节。</para></param>
+    /// <param name="blockSize">Logical block size. <para>逻辑块大小。</para></param>
+    /// <param name="blockCount">Device capacity in logical blocks. <para>以逻辑块计的设备容量。</para></param>
+    /// <returns><see langword="true"/> when the header validates; <see langword="false"/> otherwise.
+    /// <para>头部通过校验时为 <see langword="true"/>；否则为 <see langword="false"/>。</para></returns>
+    internal static bool TryValidatePrimaryHeader(Span<byte> headerBlock, int blockSize, ulong blockCount)
+    {
+        try
+        {
+            _ = ParseHeader(headerBlock, blockSize, blockCount, 1, null, null, null);
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or OverflowException)
+        {
+            return false;
+        }
+    }
+
     private sealed record Header(ulong First, ulong Last, Guid DiskId, ulong ArrayLba, uint Count, uint Size, uint ArrayCrc, uint HeaderSize, byte[] Sha256);
 }
