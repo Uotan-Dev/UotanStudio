@@ -80,12 +80,18 @@ public sealed partial class FirehoseProtocol
         var totalBytes = ValidateStorageRange(startSector, numSectors, physicalPartition);
         cancellationToken.ThrowIfCancellationRequested();
         var transferStarted = false;
+        var cleanRejection = false;
         try
         {
             var xml = FirehoseXmlBuilder.BuildRead(Configuration.SectorSize, numSectors, filename, physicalPartition,
                 startSector, slot: EffectiveSlot, pagesPerBlock: NandPagesPerBlockHint);
             var response = await SendCommandAndWaitResponseAsync(xml, cancellationToken,
                 skipResponseAcknowledgement: Configuration.SkipResponseOnReadWrite ? SkipResponseAcknowledgement(true) : null);
+            if (!response.IsAck || !response.IsRawMode)
+            {
+                cleanRejection = !response.IsRawMode;
+            }
+
             RequireRawMode(response, EdlErrorCode.ReadFailed);
             transferStarted = true;
             var outcome = await ReadRawPayloadToStreamAsync(destination, totalBytes, cancellationToken, progress,
@@ -109,7 +115,11 @@ public sealed partial class FirehoseProtocol
         }
         catch (Exception ex)
         {
-            _faulted = true;
+            if (!cleanRejection)
+            {
+                _faulted = true;
+            }
+
             RecordFailure(ex, transferStarted, payloadSent: false);
             throw;
         }

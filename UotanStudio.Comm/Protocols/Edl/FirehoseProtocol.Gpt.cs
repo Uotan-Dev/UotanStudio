@@ -130,7 +130,8 @@ public sealed partial class FirehoseProtocol
         var slot = Configuration.Slot;
         var geometry = await GetStorageGeometryOwnedAsync(physicalPartition, cancellationToken).ConfigureAwait(false);
         ValidateConfiguration();
-        var table = await GptReader.ReadWithPartitionEntryOverridesAsync(ReadBlocksAsync,
+        var table = await GptReader.ReadWithPartitionEntryOverridesAsync(
+            CreateGptBlockReader(physicalPartition, geometry.SectorSize, ValidateConfiguration),
             checked((int)geometry.SectorSize), (ulong)geometry.SectorCount, partitionEntryLba, partitionEntryCount,
             partitionEntrySize, cancellationToken).ConfigureAwait(false);
         ValidateConfiguration();
@@ -144,17 +145,77 @@ public sealed partial class FirehoseProtocol
                 throw new InvalidDataException("Firehose configuration does not match the GPT storage observation.");
             }
         }
+    }
 
-        async ValueTask ReadBlocksAsync(long offset, Memory<byte> destination, CancellationToken token)
+    /// <summary>
+    /// Creates the block reader used for GPT observations, converting GPT byte offsets into sector reads and
+    /// rejecting a configuration change before every block.
+    /// <para>创建 GPT 观测所用的块读取委托：把 GPT 字节偏移换算为扇区读取，并在每次读取前拒绝配置变更。</para>
+    /// </summary>
+    /// <param name="physicalPartition">The physical region or LUN being observed. <para>正在观测的物理区域或 LUN。</para></param>
+    /// <param name="sectorSize">The sector size the observation was planned with. <para>规划本次观测时采用的扇区大小。</para></param>
+    /// <param name="validateConfiguration">Rejects a configuration that no longer matches the observation.
+    /// <para>拒绝已不再匹配本次观测的配置。</para></param>
+    /// <returns>The block reader bound to the protocol instance. <para>绑定到本协议实例的块读取委托。</para></returns>
+    private GptBlockReader CreateGptBlockReader(int physicalPartition, long sectorSize, Action validateConfiguration)
+    {
+        return async (offset, destination, token) =>
         {
-            ValidateConfiguration();
+            validateConfiguration();
             using var output = new FixedBufferWriteStream(destination);
-            var response = await ReadToStreamCoreAsync(output, offset / geometry.SectorSize,
-                destination.Length / geometry.SectorSize, "gpt.bin", physicalPartition, token).ConfigureAwait(false);
+            var response = await ReadToStreamCoreAsync(output, offset / sectorSize,
+                destination.Length / sectorSize, "gpt.bin", physicalPartition, token).ConfigureAwait(false);
             if (!response.IsAck || output.Written != destination.Length)
             {
                 throw new FirehoseException("The GPT block read did not complete successfully.");
             }
+        };
+    }
+
+    /// <summary>
+    /// Derives the storage geometry of one LUN from its validated GPT when the programmer acknowledges
+    /// <c>getstorageinfo</c> without the <c>storage_info</c> JSON that carries block size and block count.
+    /// <para>当 programmer 确认 <c>getstorageinfo</c> 但未携带包含块大小与块数量的 <c>storage_info</c> JSON 时，
+    /// 从一个 LUN 已校验的 GPT 推导存储几何。</para>
+    /// </summary>
+    /// <param name="physicalPartition">The physical region or LUN to derive. <para>要推导的物理区域或 LUN。</para></param>
+    /// <param name="cancellationToken">Cancellation propagated to every read. <para>贯穿每次读取的取消令牌。</para></param>
+    /// <returns>The derived geometry, or <see langword="null"/> when the configured sector size is unusable or the
+    /// LUN carries no validated GPT. <para>推导出的几何；配置的扇区大小不可用或该 LUN 没有已校验的 GPT 时为
+    /// <see langword="null"/>。</para></returns>
+    private async Task<FirehoseStorageGeometry?> TryDeriveStorageGeometryOwnedAsync(int physicalPartition,
+        CancellationToken cancellationToken)
+    {
+        var sectorSize = Configuration.SectorSize;
+        if (sectorSize is <= 0 or > 65536)
+        {
+            return null;
+        }
+
+        try
+        {
+            var table = await GptReader.ReadWithDerivedCapacityAsync(
+                CreateGptBlockReader(physicalPartition, sectorSize, () =>
+                {
+                    if (Configuration.SectorSize != sectorSize)
+                    {
+                        throw new InvalidDataException(
+                            "Firehose configuration does not match the GPT storage observation.");
+                    }
+                }),
+                checked((int)sectorSize), cancellationToken).ConfigureAwait(false);
+            if (Configuration.SectorSize != sectorSize)
+            {
+                return null;
+            }
+
+            return new FirehoseStorageGeometry(physicalPartition, sectorSize, checked((long)table.BlockCount));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not ObjectDisposedException
+            && !RequiresReconnect)
+        {
+            Log($"The target reported no storage geometry for LUN {physicalPartition} and its GPT did not provide one ({ex.Message}).");
+            return null;
         }
     }
 }

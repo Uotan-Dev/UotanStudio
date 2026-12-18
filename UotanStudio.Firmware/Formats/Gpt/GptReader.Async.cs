@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Gpt;
@@ -41,6 +42,64 @@ public static partial class GptReader
     public static Task<GptTable> ReadAsync(GptBlockReader readBlocks, int blockSize, ulong blockCount,
         CancellationToken cancellationToken = default) =>
         ReadWithPartitionEntryOverridesAsync(readBlocks, blockSize, blockCount, null, null, null, cancellationToken);
+
+    /// <summary>
+    /// Reads and validates a GPT pair when the device capacity is not known beforehand, deriving the block count
+    /// from the primary header's alternate-LBA field before the full primary/backup validation.
+    /// <para>在事先不知道设备容量时读取并校验 GPT 主备对：先由主头部的备用 LBA 字段推导块数量，再执行完整的主备校验。</para>
+    /// </summary>
+    /// <param name="readBlocks">Exact reader of the selected device address space; no ownership is transferred.
+    /// <para>所选设备地址空间的精确读取委托；不转移任何所有权。</para></param>
+    /// <param name="blockSize">Explicit logical block size, a power of two from 512 through 65536.
+    /// <para>显式逻辑块大小，须为 512 至 65536 之间 2 的幂。</para></param>
+    /// <param name="cancellationToken">Cancellation propagated through every read.
+    /// <para>贯穿每次读取传递的取消令牌。</para></param>
+    /// <returns>A metadata snapshot whose <see cref="GptTable.BlockCount"/> is the derived capacity.
+    /// <para>元数据快照，其 <see cref="GptTable.BlockCount"/> 为推导出的容量。</para></returns>
+    /// <exception cref="ArgumentOutOfRangeException">The block size is outside the supported range.
+    /// <para>块大小超出支持范围。</para></exception>
+    /// <exception cref="InvalidDataException">The signature, revision, geometry, CRC, identities or entry arrays fail validation.
+    /// <para>签名、版本、几何、CRC、标识或条目数组未通过校验。</para></exception>
+    /// <exception cref="OperationCanceledException">The token was cancelled, including cancellation surfaced by <paramref name="readBlocks"/>.
+    /// <para>令牌已被取消，含由 <paramref name="readBlocks"/> 抛出的取消。</para></exception>
+    public static async Task<GptTable> ReadWithDerivedCapacityAsync(GptBlockReader readBlocks, int blockSize,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(readBlocks);
+        if (blockSize is < 512 or > 65536 || (blockSize & (blockSize - 1)) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(blockSize));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var header = new byte[blockSize];
+        await readBlocks(blockSize, header, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!header.AsSpan(0, 8).SequenceEqual("EFI PART"u8)
+            || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8)) != 0x10000)
+        {
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT signature or revision is unsupported."),
+                FirmwareErrorCodes.FileSystemCorrupted);
+        }
+
+        var alternate = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(32));
+        if (alternate < 2 || alternate >= ulong.MaxValue
+            || alternate + 1 > (ulong)long.MaxValue / (uint)blockSize)
+        {
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header identity, geometry or entry dimensions are invalid."),
+                FirmwareErrorCodes.FileSystemCorrupted);
+        }
+
+        var blockCount = alternate + 1;
+        if (blockCount < 6)
+        {
+            throw ErrorCodeTag.Tag(new InvalidDataException("The GPT header identity, geometry or entry dimensions are invalid."),
+                FirmwareErrorCodes.FileSystemCorrupted);
+        }
+
+        return await ReadWithPartitionEntryOverridesAsync(readBlocks, blockSize, blockCount, null, null, null,
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Reads and validates a GPT pair with operator-supplied partition-entry array dimensions.

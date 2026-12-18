@@ -276,8 +276,11 @@ public sealed partial class FirehoseProtocol
         return response;
     }
 
-    /// <summary>Queries validated physical capacity; missing or rejected geometry is never replaced with a default.
-    /// <para>查询经过校验的物理容量；缺失或被拒绝的几何信息绝不会被默认值替代。</para></summary>
+    /// <summary>Queries validated physical capacity. When the target acknowledges the query without the
+    /// <c>storage_info</c> JSON, the capacity is derived from the LUN's validated GPT; a rejected or silent query is
+    /// never replaced with a default.
+    /// <para>查询经过校验的物理容量。目标确认查询但未携带 <c>storage_info</c> JSON 时，容量由该 LUN 已校验的
+    /// GPT 推导；被拒绝或无应答的查询绝不会被默认值替代。</para></summary>
     /// <param name="physicalPartitionNumber">The physical region or LUN to query.
     /// <para>要查询的物理区域或 LUN。</para></param>
     /// <param name="cancellationToken">The operation cancellation token.<para>操作取消令牌。</para></param>
@@ -302,12 +305,39 @@ public sealed partial class FirehoseProtocol
     internal async Task<FirehoseStorageGeometry> GetStorageGeometryOwnedAsync(int physicalPartitionNumber,
         CancellationToken cancellationToken)
     {
-        var response = await GetStorageInfoCoreAsync(physicalPartitionNumber, cancellationToken).ConfigureAwait(false);
-        if (!response.IsAck || response.StorageGeometry is null)
+        FirehoseResponse response;
+        try
         {
-            throw new FirehoseException("The target did not acknowledge usable storage geometry for the requested partition.");
+            response = await GetStorageInfoCoreAsync(physicalPartitionNumber, cancellationToken).ConfigureAwait(false);
         }
-        return response.StorageGeometry;
+        catch (FirehoseException ex) when (!RequiresReconnect)
+        {
+            if (await TryDeriveStorageGeometryOwnedAsync(physicalPartitionNumber, cancellationToken)
+                    .ConfigureAwait(false) is { } fromMalformed)
+            {
+                Log($"The target returned malformed storage geometry for LUN {physicalPartitionNumber} ({ex.Message}); using the geometry derived from its validated GPT ({fromMalformed.SectorSize}-byte sectors, {fromMalformed.SectorCount} blocks).");
+                _lastGeometry = fromMalformed;
+                return fromMalformed;
+            }
+
+            throw;
+        }
+
+        if (response.IsAck && response.StorageGeometry is { } reported)
+        {
+            return reported;
+        }
+
+        if (response.IsAck
+            && await TryDeriveStorageGeometryOwnedAsync(physicalPartitionNumber, cancellationToken).ConfigureAwait(false)
+                is { } derived)
+        {
+            Log($"The target reported no storage_info JSON for LUN {physicalPartitionNumber}; using the geometry derived from its validated GPT ({derived.SectorSize}-byte sectors, {derived.SectorCount} blocks).");
+            _lastGeometry = derived;
+            return derived;
+        }
+
+        throw new FirehoseException("The target did not acknowledge usable storage geometry for the requested partition.");
     }
 
     /// <summary>

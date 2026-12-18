@@ -255,6 +255,66 @@ public class GptReaderTests
         }
     }
 
+    [Theory]
+    [InlineData(512)]
+    [InlineData(4096)]
+    public async Task ReadWithDerivedCapacityAsync_MatchingTables_ReturnsDerivedBlockCount(int blockSize)
+    {
+        var disk = CreateDisk(blockSize);
+
+        var table = await GptReader.ReadWithDerivedCapacityAsync(ReadBlocks, blockSize,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(128UL, table.BlockCount);
+        Assert.Equal("boot", Assert.Single(table.Partitions).Name);
+
+        ValueTask ReadBlocks(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            disk.AsMemory((int)offset, destination.Length).CopyTo(destination);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task ReadWithDerivedCapacityAsync_BrokenBackupHeader_Rejects()
+    {
+        var disk = CreateDisk(512);
+        disk[127 * 512] = 0;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => GptReader.ReadWithDerivedCapacityAsync(ReadBlocks, 512,
+            TestContext.Current.CancellationToken));
+
+        ValueTask ReadBlocks(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            disk.AsMemory((int)offset, destination.Length).CopyTo(destination);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task ReadWithDerivedCapacityAsync_HugeAlternateLba_RejectsAfterPrimaryRead()
+    {
+        var disk = CreateDisk(512);
+        BinaryPrimitives.WriteUInt64LittleEndian(disk.AsSpan(512 + 32), ulong.MaxValue);
+        FixHeader(disk.AsSpan(512, 512));
+        var reads = 0;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => GptReader.ReadWithDerivedCapacityAsync(ReadBlocks, 512,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, reads);
+
+        ValueTask ReadBlocks(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            reads++;
+            token.ThrowIfCancellationRequested();
+            disk.AsMemory((int)offset, destination.Length).CopyTo(destination);
+            return ValueTask.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task ReadAsync_MultipleBatchesAndDifferentPadding_MatchesSynchronousResult()
     {
