@@ -133,7 +133,7 @@ public static partial class FileSystemPreservation
             {
                 throw new FileSystemCorruptedException($"Rebuilt extended attributes differ for '{path}'.");
             }
-            VerifyInodeMetadata(expected.Metadata, found.Metadata, path);
+            VerifyInodeMetadata(expected.Metadata, found.Metadata, path, format);
             if (expected.Inode != 0 && (expected.Mode & 0xF000) != 0x4000)
             {
                 if (sourceLinks.TryGetValue(expected.Inode, out var target) && target != found.Inode
@@ -177,10 +177,29 @@ public static partial class FileSystemPreservation
         }
     }
 
-    private static void VerifyInodeMetadata(FileSystemInodeMetadata? expected, FileSystemInodeMetadata? actual, string path)
+    private static void VerifyInodeMetadata(FileSystemInodeMetadata? expected, FileSystemInodeMetadata? actual, string path,
+        string format)
     {
         if (expected is null)
         {
+            return;
+        }
+        if (format == "F2FS")
+        {
+            if (actual is null)
+            {
+                throw new FileSystemCorruptedException($"Rebuilt inode metadata is missing for '{path}'.");
+            }
+            if (path.Length == 0)
+            {
+                return;
+            }
+            if (expected.ModificationTime is { } expectedMtime
+                && (actual.ModificationTime is null || actual.ModificationTime.Seconds != expectedMtime.Seconds))
+            {
+                throw new FileSystemCorruptedException(
+                    $"Rebuilt inode timestamp differs for '{path}': mtime={expected.ModificationTime}/{actual.ModificationTime}.");
+            }
             return;
         }
         if (actual is null

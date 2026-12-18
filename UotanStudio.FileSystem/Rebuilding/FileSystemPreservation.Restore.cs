@@ -96,7 +96,7 @@ public static partial class FileSystemPreservation
         }
         var tables = FileSystemMetadataOverrides.LoadTables(metadata);
         ValidateInodeFlags(manifest.ParsedEntries, tables.Rebuild?.InnerFormat ?? format);
-        var plan = new FileSystemEditPlan(inputDirectory, manifest, projection, RepackMetadata.DetectPartitionName(metadata.SourceFileName));
+        var plan = new FileSystemEditPlan(inputDirectory, manifest, projection, RepackMetadata.DetectPartitionName(metadata.SourceFileName), format);
         if ((format == "F2FS" || tables.Rebuild?.InnerFormat == "F2FS")
             && RepackMetadata.PackingOverrides is { } explicitOptions
             && explicitOptions.TryGetValue("EnableCompression", out var enabled))
@@ -187,20 +187,20 @@ public static partial class FileSystemPreservation
     /// Builds the post-publish equivalence report. Byte identity streams the produced image against the source
     /// digest and length recorded in the preservation payload; structure and content reflect the verification
     /// that already ran; capacity compares the produced extent against the source filesystem baseline,
-    /// using the logical extent for sparse containers. The EROFS compression profile keys are inherited verbatim
-    /// so existing result consumers keep working. When the bounded rebuild search ran, its keys are overlaid
-    /// afterwards, except the keys that describe the published file (<c>RebuiltSize</c>,
-    /// <c>SourceFilesystemSize</c>, <c>FitsSourceFilesystemSize</c> and <c>SizeExcess</c>): those keep the
-    /// post-publish recomputation, because the search measured candidate streams in a temporary directory while
-    /// the report has to describe the image actually on disk. The search therefore overrides
-    /// <c>CompressionProfile</c>, <c>CompressionInference</c> and adds <c>CompressionAttempts</c>.
+    /// using the logical extent for sparse containers. The EROFS compression profile keys are inherited verbatim.
+    /// When the bounded rebuild search ran, its keys are overlaid afterwards, except the keys that describe the
+    /// published file (<c>RebuiltSize</c>, <c>SourceFilesystemSize</c>, <c>FitsSourceFilesystemSize</c> and
+    /// <c>SizeExcess</c>): those keep the post-publish recomputation, because the search measured candidate
+    /// streams in a temporary directory while the report has to describe the image actually on disk. The search
+    /// therefore overrides <c>CompressionProfile</c>, <c>CompressionInference</c> and adds
+    /// <c>CompressionAttempts</c>.
     /// <para>构建发布后的等价报告。字节一致性把产出镜像流式计入摘要并与保留负载记录的源摘要和长度比对；结构与
     /// 内容反映已经执行过的校验；容量把产出范围与源文件系统基线比较，稀疏容器使用逻辑范围。EROFS 压缩档案键
-    /// 保持原样继承，使既有结果消费方继续可用。有界重建搜索执行过后，其键会在最后叠加，但描述已发布文件的键
+    /// 按原样继承。有界重建搜索执行过后，其键会在最后叠加，但描述已发布文件的键
     /// （<c>RebuiltSize</c>、<c>SourceFilesystemSize</c>、<c>FitsSourceFilesystemSize</c> 与
-    /// <c>SizeExcess</c>）除外：这些值沿用发布后的重新计算，因为搜索测量的是临时目录里的候选流，而报告必须
+    /// <c>SizeExcess</c>）除外：这些值使用发布后的重新计算值，因为搜索测量的是临时目录里的候选流，而报告必须
     /// 描述磁盘上真正产出的镜像。因此搜索会覆盖 <c>CompressionProfile</c>、<c>CompressionInference</c>，
-    /// 并新增 <c>CompressionAttempts</c>。</para>
+    /// 并写入 <c>CompressionAttempts</c>。</para>
     /// </summary>
     /// <param name="format">Published filesystem format name. <para>已发布的文件系统格式名。</para></param>
     /// <param name="manifest">Preservation payload carrying the source digest and length.

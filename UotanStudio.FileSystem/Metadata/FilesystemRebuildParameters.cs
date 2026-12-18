@@ -20,14 +20,6 @@ internal sealed class RebuildParameters
     public int? SparseBlockSize { get; set; }
     /// <summary>Gets the inode size in bytes (EXT4).<para>获取 inode 大小（字节，EXT4）。</para></summary>
     public int? InodeSize { get; set; }
-    /// <summary>Gets the EXT4 casefold filename encoding ID, when enabled in the source. <para>获取 EXT4 大小写折叠文件名编码 ID（源中启用时）。</para></summary>
-    public ushort? Ext4Encoding { get; set; }
-    /// <summary>Gets the EXT4 casefold encoding flags. <para>获取 EXT4 大小写折叠编码标志。</para></summary>
-    public ushort Ext4EncodingFlags { get; set; }
-    /// <summary>Gets the captured EXT4 read-only policy.<para>获取捕获的 EXT4 只读策略。</para></summary>
-    public bool? Ext4ReadOnly { get; set; }
-    /// <summary>Gets whether the source EXT4 shares data blocks.<para>获取源 EXT4 是否共享数据块。</para></summary>
-    public bool? Ext4SharedBlocks { get; set; }
     /// <summary>Gets the raw filesystem UUID bytes (serialized as base64).<para>获取原始文件系统 UUID 字节（以 base64 序列化）。</para></summary>
     public byte[]? Uuid { get; set; }
     /// <summary>Gets the volume name.<para>获取卷名。</para></summary>
@@ -40,9 +32,9 @@ internal sealed class RebuildParameters
     public string? F2fsCompressionAlgorithm { get; set; }
     /// <summary>Gets the raw F2FS superblock feature word captured from the source image.
     /// <para>获取从源镜像采集的 F2FS 超级块特性字。</para></summary>
-    /// <value>The exact on-disk feature mask, or <see langword="null"/> when the source predates this
-    /// capture; a null value leaves the feature word to the builder's own derivation.
-    /// <para>磁盘上的特性掩码原值；源早于该采集字段时为 <see langword="null"/>，此时特性字由构建器推导。</para></value>
+    /// <value>The exact on-disk feature mask, or <see langword="null"/> when the field is absent; a null value
+    /// leaves the feature word to the builder's own derivation.
+    /// <para>磁盘上的特性掩码原值；字段缺失时为 <see langword="null"/>，此时特性字由构建器推导。</para></value>
     public uint? F2fsFeature { get; set; }
     /// <summary>Gets the superblock filename encoding id used by casefold.
     /// <para>获取大小写折叠使用的超级块文件名编码 id。</para></summary>
@@ -83,10 +75,9 @@ internal sealed class RebuildParameters
 }
 
 /// <summary>
-/// One superblock quota inode of the source F2FS image. The kernel reaches it through the superblock
-/// <c>qf_ino</c> table, not through a directory entry, so the inode and its data are carried separately
-/// from the directory tree.
-/// <para>源 F2FS 镜像的一个超级块 quota inode。内核经超级块 <c>qf_ino</c> 表而不是目录条目访问它，
+/// One superblock quota inode of the source F2FS image. The superblock <c>qf_ino</c> table, not a directory
+/// entry, refers to it, so the inode and its data are carried separately from the directory tree.
+/// <para>源 F2FS 镜像的一个超级块 quota inode。它由超级块 <c>qf_ino</c> 表而不是目录条目引用，
 /// 因此该 inode 及其数据与目录树分开携带。</para>
 /// </summary>
 internal sealed class F2fsQuotaInodeParameters
@@ -141,9 +132,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取主 LZ4 负载是否使用 HC 编码器。EROFS 磁盘格式不记录编码器身份，因此从实际镜像采集的源
     /// 不会携带有效值；调用方构造的保留快照可记录它，使还原保持相同的构建参数。</para>
     /// </summary>
-    /// <value>The recorded encoder identity, or <see langword="null"/> when the snapshot predates this
-    /// field or was captured from a real image; a null value is inferred from <see cref="CompressionLevel"/>.
-    /// <para>记录的编码器身份；快照早于该字段或来自真实镜像时为 <see langword="null"/>，
+    /// <value>The recorded encoder identity, or <see langword="null"/> when the field is absent or the source
+    /// image records none; a null value is inferred from <see cref="CompressionLevel"/>.
+    /// <para>记录的编码器身份；字段缺失或源镜像未记录时为 <see langword="null"/>，
     /// 此时按 <see cref="CompressionLevel"/> 推断。</para></value>
     public bool? Lz4HighCompression { get; set; }
     /// <summary>Gets whether uncompressed tail data may be stored inline.<para>获取未压缩尾部数据是否可内联存储。</para></summary>
@@ -176,10 +167,10 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取源镜像中观测到的去重维度解析后的 <c>ErofsDedupeMode</c> 成员名，使重建继续比较源所比较的
     /// 对象，而不是回落到整文件默认值。名称以文本保存，使文档不依赖语言环境。</para>
     /// </summary>
-    /// <value><c>WholeFile</c> or <c>Pcluster</c>, or <see langword="null"/> when the snapshot predates this
-    /// field; a null value is restored as <c>WholeFile</c>, which is the repository's existing behavior.
-    /// <para>取值为 <c>WholeFile</c> 或 <c>Pcluster</c>；快照早于该字段时为 <see langword="null"/>，
-    /// 此时还原为 <c>WholeFile</c>，即仓库既有行为。</para></value>
+    /// <value><c>WholeFile</c> or <c>Pcluster</c>, or <see langword="null"/> when the field is absent;
+    /// a null value is restored as <c>WholeFile</c>.
+    /// <para>取值为 <c>WholeFile</c> 或 <c>Pcluster</c>；字段缺失时为 <see langword="null"/>，
+    /// 此时还原为 <c>WholeFile</c>。</para></value>
     public string? DedupeMode { get; set; }
     /// <summary>Gets whether the metabox feature is enabled.<para>获取是否启用 metabox 特性。</para></summary>
     public bool Metabox { get; set; }
@@ -241,10 +232,10 @@ internal sealed class ErofsRebuildParameters
     /// 记录的负载才保持可复现。名称以文本保存，使文档不依赖语言环境。</para>
     /// </summary>
     /// <value><c>Lz4</c>, <c>Lzma</c>, <c>Deflate</c> or <c>Zstd</c>, or <see langword="null"/> when the source
-    /// metabox container carried no compression or when the snapshot predates this field; a null value leaves
-    /// the codec to the writer's own resolution.
-    /// <para>取值为 <c>Lz4</c>、<c>Lzma</c>、<c>Deflate</c> 或 <c>Zstd</c>；源 metabox 容器未压缩或快照早于该
-    /// 字段时为 <see langword="null"/>，此时编解码器由写入方自行解析。</para></value>
+    /// metabox container carried no compression or the field is absent; a null value leaves the codec to the
+    /// writer's own resolution.
+    /// <para>取值为 <c>Lz4</c>、<c>Lzma</c>、<c>Deflate</c> 或 <c>Zstd</c>；源 metabox 容器未压缩或字段缺失时为
+    /// <see langword="null"/>，此时编解码器由写入方自行解析。</para></value>
     public string? SourceMetaboxAlgorithm { get; set; }
     /// <summary>
     /// Gets the start block of the source image's metadata area (<c>s_meta_blkaddr</c>), so a rebuild places
@@ -253,9 +244,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取源镜像元数据区的起始块（<c>s_meta_blkaddr</c>），使重建把 inode 表放回源所用的同一独立
     /// 区块，而不是静默把元数据退回镜像头部之后。</para>
     /// </summary>
-    /// <value>The recorded block number, or <see langword="null"/> when the snapshot predates this field;
-    /// a null value is restored as no metadata zone, which is the repository's existing behavior.
-    /// <para>记录的块号；快照早于该字段时为 <see langword="null"/>，此时还原为无元数据区，即仓库既有行为。</para></value>
+    /// <value>The recorded block number, or <see langword="null"/> when the field is absent; a null value is
+    /// restored as no metadata zone.
+    /// <para>记录的块号；字段缺失时为 <see langword="null"/>，此时还原为无元数据区。</para></value>
     public uint? MetaBlkAddr { get; set; }
     /// <summary>
     /// Gets the number of extra 4-byte slots the source superblock reserved beyond its own structure
@@ -264,9 +255,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取源超级块在自身结构之外额外保留的 4 字节槽数量（<c>sb_extslots</c>），使重建保留同一尾部空间，
     /// 而不是把它压成零并移动超级块所指向的一切。</para>
     /// </summary>
-    /// <value>The recorded slot count, or <see langword="null"/> when the snapshot predates this field; a null
-    /// value is restored as no extra slots, which is the repository's existing behavior.
-    /// <para>记录的槽数量；快照早于该字段时为 <see langword="null"/>，此时还原为无额外槽，即仓库既有行为。</para></value>
+    /// <value>The recorded slot count, or <see langword="null"/> when the field is absent; a null value is
+    /// restored as no extra slots.
+    /// <para>记录的槽数量；字段缺失时为 <see langword="null"/>，此时还原为无额外槽。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public byte? SbExtSlots { get; set; }
     /// <summary>
@@ -275,9 +266,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取源超级块用于目录数据的块大小 log2（<c>dirblkbits</c>），它可能大于文件系统块大小。捕获该值使
     /// 重建不会假定两者相等。</para>
     /// </summary>
-    /// <value>The recorded log2, or <see langword="null"/> when the snapshot predates this field; a null value
-    /// is restored as the filesystem block size's own log2.
-    /// <para>记录的 log2；快照早于该字段时为 <see langword="null"/>，此时还原为文件系统块大小自身的 log2。</para></value>
+    /// <value>The recorded log2, or <see langword="null"/> when the field is absent; a null value is restored as
+    /// the filesystem block size's own log2.
+    /// <para>记录的 log2；字段缺失时为 <see langword="null"/>，此时还原为文件系统块大小自身的 log2。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public byte? DirBlkBits { get; set; }
     /// <summary>Gets the superblock epoch in seconds.<para>获取超级块 epoch（秒）。</para></summary>
@@ -300,9 +291,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取从已校验源超级块读出的原始 <c>s_feature_compat</c> 字，使重建声明源镜像的 compat 位而不是
     /// 写入方自行推导的位。</para>
     /// </summary>
-    /// <value>The exact on-disk compat mask, or <see langword="null"/> when the snapshot predates this field;
-    /// a null value leaves the compat word to the derived declaration.
-    /// <para>磁盘上的 compat 掩码原值；快照早于该字段时为 <see langword="null"/>，此时 compat 字回退到推导式
+    /// <value>The exact on-disk compat mask, or <see langword="null"/> when the field is absent; a null value
+    /// leaves the compat word to the derived declaration.
+    /// <para>磁盘上的 compat 掩码原值；字段缺失时为 <see langword="null"/>，此时 compat 字回退到推导式
     /// 声明。</para></value>
     public uint? FeatureCompat { get; set; }
     /// <summary>
@@ -312,11 +303,10 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取从已校验源超级块读出的原始 <c>s_feature_incompat</c> 字，与 <see cref="FeatureCompat"/>
     /// 共同构成重建镜像逐字声明的权威：写入方绝不添加源镜像未携带的位。</para>
     /// </summary>
-    /// <value>The captured on-disk incompat mask, or <see langword="null"/> when the snapshot predates this
-    /// field; a null value leaves the incompat word to the derived declaration. A rebuild replays the word
-    /// without adding a bit, and a bit the extraction could not honour is recorded in
-    /// <see cref="DroppedIncompatBits"/>.
-    /// <para>捕获的磁盘 incompat 掩码；快照早于该字段时为 <see langword="null"/>，此时 incompat 字回退到
+    /// <value>The captured on-disk incompat mask, or <see langword="null"/> when the field is absent; a null
+    /// value leaves the incompat word to the derived declaration. A rebuild replays the word without adding a
+    /// bit, and a bit the extraction could not honour is recorded in <see cref="DroppedIncompatBits"/>.
+    /// <para>捕获的磁盘 incompat 掩码；字段缺失时为 <see langword="null"/>，此时 incompat 字回退到
     /// 推导式声明。重建逐字重放该字且不新增任何位，解包阶段无法兑现的位记录在
     /// <see cref="DroppedIncompatBits"/> 中。</para></value>
     public uint? FeatureIncompat { get; set; }
@@ -326,9 +316,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取源镜像中观测到的 dot-omitted inode advise 维度解析后的 <c>ErofsTriStateFeature</c>
     /// 成员名。名称以文本保存，使文档不依赖语言环境。</para>
     /// </summary>
-    /// <value><c>Auto</c>, <c>Disabled</c> or <c>Enabled</c>, or <see langword="null"/> when the snapshot
-    /// predates this field; a null value leaves the dimension to the writer's own resolution.
-    /// <para>取值为 <c>Auto</c>、<c>Disabled</c> 或 <c>Enabled</c>；快照早于该字段时为
+    /// <value><c>Auto</c>, <c>Disabled</c> or <c>Enabled</c>, or <see langword="null"/> when the field is absent;
+    /// a null value leaves the dimension to the writer's own resolution.
+    /// <para>取值为 <c>Auto</c>、<c>Disabled</c> 或 <c>Enabled</c>；字段缺失时为
     /// <see langword="null"/>，此时该维度由写入方自行解析。</para></value>
     public string? DotOmitted { get; set; }
     /// <summary>
@@ -338,9 +328,9 @@ internal sealed class ErofsRebuildParameters
     /// <para>获取解包阶段观测到但无法兑现的 incompat 位：或布局策略要求源镜像从未声明的位，或写入方无法重新
     /// 输出该位背后的结构。它只是诊断信息；权威声明本身是 <see cref="FeatureIncompat"/>。</para>
     /// </summary>
-    /// <value>Raw <c>s_feature_incompat</c> mask of the unhonoured bits, or <see langword="null"/> when the
-    /// snapshot predates this field or replayed the source words exactly.
-    /// <para>未兑现位的原始 <c>s_feature_incompat</c> 掩码；快照早于该字段或已逐字重放源特性字时为
+    /// <value>Raw <c>s_feature_incompat</c> mask of the unhonoured bits, or <see langword="null"/> when the field
+    /// is absent or the source words were replayed exactly.
+    /// <para>未兑现位的原始 <c>s_feature_incompat</c> 掩码；字段缺失或已逐字重放源特性字时为
     /// <see langword="null"/>。</para></value>
     public uint? DroppedIncompatBits { get; set; }
     /// <summary>Gets the declared compression configuration records.<para>获取已声明的压缩配置记录。</para></summary>
@@ -349,13 +339,13 @@ internal sealed class ErofsRebuildParameters
     public List<ErofsRebuildInode> Inodes { get; set; } = [];
     /// <summary>Gets the source image's long xattr name prefix table, replayed so xattr names that needed a
     /// long prefix encode against the same table instead of registering new records. It is empty when the
-    /// source image declared no long prefixes, or when the snapshot predates this field.
-    /// <para>获取源镜像的长 xattr 名称前缀表；重放它使原本依赖长前缀的 xattr 名称按同一张表编码，而不是注册
-    /// 新记录。源镜像未声明长前缀、或快照早于该字段时为空表。</para></summary>
+    /// source image declared no long prefixes, or when the field is absent.
+    /// <para>获取源镜像的长 xattr 名称前缀表；重放它使依赖长前缀的 xattr 名称按同一张表编码，而不是注册
+    /// 新记录。源镜像未声明长前缀、或字段缺失时为空表。</para></summary>
     public List<ErofsRebuildXattrPrefix> XattrPrefixes { get; set; } = [];
     /// <summary>
-    /// Gets the bounded per-codec compression candidate estimates sampled from the live source parser at extraction. Empty when the rebuild optimizer was disabled, when the source declared no compression configuration record, or when the snapshot predates this field.
-    /// <para>获取解包时从在线源解析器采样的、按编解码器区分的有界压缩候选估计。重建优化器被关闭、源未声明压缩配置记录、或快照早于该字段时为空。</para>
+    /// Gets the bounded per-codec compression candidate estimates sampled from the live source parser at extraction. Empty when the rebuild optimizer was disabled, when the source declared no compression configuration record, or when the field is absent.
+    /// <para>获取解包时从在线源解析器采样的、按编解码器区分的有界压缩候选估计。重建优化器被关闭、源未声明压缩配置记录、或字段缺失时为空。</para>
     /// </summary>
     public List<ErofsRebuildCompressionEstimate> CompressionEstimates { get; set; } = [];
     /// <summary>
@@ -401,9 +391,9 @@ internal sealed class ErofsRebuildDevice
     /// 文本 tag——摘要型 tag 无法经文本往返。</para>
     /// </summary>
     /// <value>Standard base64 of the recorded tag, or <see langword="null"/> when the source recorded no tag or
-    /// the snapshot predates this field; a null value is omitted from the document, so the tag is left to
+    /// the field is absent; a null value is omitted from the document, so the tag is left to
     /// <see cref="Tag"/>.
-    /// <para>所记录 tag 的标准 base64；源未记录 tag 或快照早于该字段时为 <see langword="null"/>，空值不会写入
+    /// <para>所记录 tag 的标准 base64；源未记录 tag 或字段缺失时为 <see langword="null"/>，空值不会写入
     /// 文档，此时 tag 由 <see cref="Tag"/> 承担。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TagBase64 { get; set; }
@@ -423,12 +413,11 @@ internal sealed class ErofsRebuildInode
     /// <para>获取源 inode 记录的 <c>i_ino</c>。该字段是格式为 32 位 <c>stat</c> 兼容保留的，重建会重放它，
     /// 使输出发布源所发布的 inode 编号，而不是让每个重建 inode 编号都为零。</para>
     /// </summary>
-    /// <value>The recorded number, or <see langword="null"/> when the snapshot predates this field or the
-    /// source recorded zero; a null value keeps the rebuilt inode number zero, which is the repository's
-    /// existing behavior. A null value is omitted from the document, so a profile whose source recorded no
-    /// inode number keeps its existing document shape.
-    /// <para>记录的值；快照早于该字段或源记录为零时为 <see langword="null"/>，此时重建 inode 编号保持为零，
-    /// 即仓库既有行为。空值不会写入文档，因此源未记录 inode 编号的档案保持其既有的文档形态。</para></value>
+    /// <value>The recorded number, or <see langword="null"/> when the field is absent or the source recorded
+    /// zero; a null value keeps the rebuilt inode number zero. A null value is omitted from the document, so a
+    /// profile whose source recorded no inode number carries no inode number entry.
+    /// <para>记录的值；字段缺失或源记录为零时为 <see langword="null"/>，此时重建 inode 编号保持为零。
+    /// 空值不会写入文档，因此源未记录 inode 编号的档案不带该字段。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public uint? Ino { get; set; }
     /// <summary>Gets the image-absolute path of the inode, when known. The path is the stable
@@ -506,10 +495,10 @@ internal sealed class ErofsRebuildInode
     /// <para>获取分块源 inode 的完整 <c>chunkformat</c> 字，含选择 chunk 索引格式的高位（chunk 索引为
     /// <c>0x20</c>、48 位地址为 <c>0x40</c>），这些位无法由 <see cref="ChunkBits"/> 表达。</para>
     /// </summary>
-    /// <value>The recorded 16-bit word, or <see langword="null"/> when the snapshot predates this field; a null
-    /// value leaves the dimension to <see cref="ChunkBits"/>, which is the repository's existing behavior.
-    /// <para>记录的 16 位字；快照早于该字段时为 <see langword="null"/>，此时该维度由 <see cref="ChunkBits"/>
-    /// 承担，即仓库既有行为。</para></value>
+    /// <value>The recorded 16-bit word, or <see langword="null"/> when the field is absent; a null value leaves
+    /// the dimension to <see cref="ChunkBits"/>.
+    /// <para>记录的 16 位字；字段缺失时为 <see langword="null"/>，此时该维度由 <see cref="ChunkBits"/>
+    /// 承担。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ushort? ChunkFormat { get; set; }
     /// <summary>
@@ -520,9 +509,9 @@ internal sealed class ErofsRebuildInode
     /// 正是让分块重建保持同一可寻址布局的关键。</para>
     /// </summary>
     /// <value>Standard base64 of the index table bytes, or <see langword="null"/> when the source inode was not
-    /// chunk-based or the snapshot predates this field; a null value is omitted from the document, so a rebuilt
+    /// chunk-based or the field is absent; a null value is omitted from the document, so a rebuilt
     /// inode keeps the indexes derived from the layout.
-    /// <para>索引表字节的标准 base64；源 inode 非分块或快照早于该字段时为 <see langword="null"/>，空值不会写入
+    /// <para>索引表字节的标准 base64；源 inode 非分块或字段缺失时为 <see langword="null"/>，空值不会写入
     /// 文档，此时重建 inode 保留由布局推导出的索引。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ChunkIndexBase64 { get; set; }
@@ -532,9 +521,9 @@ internal sealed class ErofsRebuildInode
     /// <para>获取源 inode 的 <c>i_format</c> 位，含 <c>0x10</c> 一类 inode advise 位；这些位必须逐 inode 重放，
     /// 而不是为整幅镜像解析一次。</para>
     /// </summary>
-    /// <value>The recorded 16-bit format word, or <see langword="null"/> when the snapshot predates this field;
+    /// <value>The recorded 16-bit format word, or <see langword="null"/> when the field is absent;
     /// a null value leaves the format to the rebuild's own derivation.
-    /// <para>记录的 16 位格式字；快照早于该字段时为 <see langword="null"/>，此时格式由重建自行推导。</para></value>
+    /// <para>记录的 16 位格式字；字段缺失时为 <see langword="null"/>，此时格式由重建自行推导。</para></value>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ushort? SourceIFormat { get; set; }
     /// <summary>
@@ -575,8 +564,8 @@ internal sealed class ErofsRebuildInode
     /// 同一集合，并在请求共享时再次共享它。</para>
     /// </summary>
     /// <value>The recorded attributes in on-disk order, or <see langword="null"/> when the source inode carried
-    /// none or the snapshot predates this field.
-    /// <para>按磁盘顺序记录的属性；源 inode 未携带或快照早于该字段时为 <see langword="null"/>。</para></value>
+    /// none or the field is absent.
+    /// <para>按磁盘顺序记录的属性；源 inode 未携带或字段缺失时为 <see langword="null"/>。</para></value>
     public List<ErofsRebuildXattr>? Xattrs { get; set; }
 }
 

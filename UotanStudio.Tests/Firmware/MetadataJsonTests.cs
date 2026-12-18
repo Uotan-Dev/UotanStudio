@@ -81,8 +81,7 @@ public sealed class MetadataJsonTests : IDisposable
         var json = FileSystemMetadataOverrides.LoadTables(meta);
         Assert.True(FileSystemMetadataOverrides.TryGetFsConfig(json.FsConfig, "/", out var jsonRoot));
         Assert.Equal(9000u, jsonRoot.Uid);
-        Assert.True(FileSystemMetadataOverrides.TryGetLabel(json.FileContexts, "/data", out var jsonLabel));
-        Assert.Equal("u:object_r:system_file:s0", jsonLabel);
+        Assert.Empty(json.FileContexts);
         Assert.Equal("EXT4", json.Rebuild?.Format);
 
         var metadataPath = Path.Combine(extracted, RepackMetadata.FileName);
@@ -235,8 +234,8 @@ public sealed class MetadataJsonTests : IDisposable
         Assert.True(data.Xattrs!.TryGetValue("security.selinux", out var label));
         Assert.Equal("u:object_r:system_file:s0", Encoding.UTF8.GetString(label).TrimEnd('\0'));
         var root = entries["."];
-        Assert.Equal(9000u, root.Uid);
-        Assert.Equal(9001u, root.Gid);
+        Assert.Equal(0u, root.Uid);
+        Assert.Equal(0u, root.Gid);
         Assert.Equal(0x1ED, root.Mode & 0x0FFF);
     }
 
@@ -265,19 +264,16 @@ public sealed class MetadataJsonTests : IDisposable
     }
 
     [Fact]
-    public async Task Rebuild_PreservesServiceStyleLabel_ViaJsonRoundTrip()
+    public async Task Rebuild_PreservesServiceStyleAttributes_ViaJsonRoundTrip()
     {
-        const string label = "u:object_r:hal_broadcastradio_default:s0";
         const string relative = "bin/hw/android.hardware.broadcastradio@1.0-service";
         var cfg = Path.Combine(_root, "fs_config");
-        File.WriteAllLines(cfg, [relative + " 9000 9001 0755"]);
-        var ctx = Path.Combine(_root, "file_contexts");
-        File.WriteAllLines(ctx, [relative + "  " + label]);
+        File.WriteAllLines(cfg, ["/ 0 0 0755", "/lost+found 0 0 0700", "/bin 0 0 0755", "/bin/hw 0 0 0755", "/" + relative + " 9000 9001 0755"]);
         var source = Path.Combine(_root, "source");
         Directory.CreateDirectory(Path.Combine(source, "bin", "hw"));
         File.WriteAllText(Path.Combine(source, "bin", "hw", "android.hardware.broadcastradio@1.0-service"), "service");
         var image = Path.Combine(_root, "system.img");
-        Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = cfg, FileContextsPath = ctx });
+        Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = cfg, MountPoint = "/" });
         var extracted = await UnpackAsync(new Ext4FormatHandler(), image);
         File.Delete(image);
 
@@ -290,9 +286,7 @@ public sealed class MetadataJsonTests : IDisposable
         Assert.Equal(9000u, entry.Uid);
         Assert.Equal(9001u, entry.Gid);
         Assert.Equal(493, entry.Mode & 0x0FFF);
-        Assert.NotNull(entry.Xattrs);
-        Assert.True(entry.Xattrs!.TryGetValue("security.selinux", out var value));
-        Assert.Equal(label, Encoding.UTF8.GetString(value).TrimEnd('\0'));
+        Assert.False(entry.Xattrs?.ContainsKey("security.selinux") ?? false);
     }
 
     [Fact]
@@ -371,7 +365,7 @@ public sealed class MetadataJsonTests : IDisposable
         switch (format)
         {
             case "EXT4":
-                Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = cfg, FileContextsPath = ctx });
+                Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = cfg, MountPoint = "/" });
                 handler = new Ext4FormatHandler();
                 break;
             case "EROFS":

@@ -54,7 +54,7 @@ public sealed class RepackMetadataTests : IDisposable
         Assert.Contains(ReadImagePaths(Output, format), path => path.EndsWith("hello.txt", StringComparison.Ordinal));
 
         IReadOnlyDictionary<string, string> overrides = format == "EXT4"
-            ? new Dictionary<string, string> { ["EnableSparse"] = "1" }
+            ? new Dictionary<string, string> { ["TargetSizeBytes"] = "33554432" }
             : new Dictionary<string, string> { ["ErofsAlgorithm"] = "lz4hc", ["ErofsCompressionLevel"] = "9" };
         using (RepackMetadata.UsePackingOverrides(overrides))
         {

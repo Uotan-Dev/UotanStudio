@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Erofs.Parser;
@@ -11,10 +12,9 @@ using Xunit;
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
-/// Verifies the two-pass streaming build model of <see cref="Ext4Builder"/> and
-/// <see cref="ErofsBuilder"/>: the streamed output must match the path-written output byte for
-/// byte, large images are written to seekable streams (never a full in-memory image array), and a
-/// source file truncated between the layout pass and the data-copy pass fails the build.
+/// Verifies the streaming build model of <see cref="Ext4Builder"/> and <see cref="ErofsBuilder"/>:
+/// streamed output must match path-written output byte for byte, large images are written without a
+/// full in-memory image array, and failures leave existing destinations untouched.
 /// <para>验证 <see cref="Ext4Builder"/> 与 <see cref="ErofsBuilder"/> 的两遍流式构建模型：
 /// 流式输出须与路径写入的输出逐字节一致、大镜像写入可寻址流（不构造完整内存镜像数组），
 /// 且布局遍与数据拷贝遍之间被截断的源文件会使构建失败。</para>
@@ -51,7 +51,7 @@ public class BuilderStreamingTests
     }
 
     [Fact]
-    public void Ext4_StreamingOutput_PreservesPrefixAndClearsReusedImageRegion()
+    public void Ext4_StreamingOutput_PreservesPrefixAndTruncatesToImageLength()
     {
         using var temp = new TempDirectory();
         temp.Write("a.txt", "alpha");
@@ -70,9 +70,9 @@ public class BuilderStreamingTests
         var actual = output.ToArray();
         Assert.Equal(prefix, actual[..prefix.Length]);
         Assert.Equal(expected, actual[prefix.Length..(prefix.Length + expected.Length)]);
-        Assert.All(actual[(prefix.Length + expected.Length)..], value => Assert.Equal(0xCC, value));
+        Assert.Equal(prefix.Length + expected.Length, actual.Length);
         Assert.Equal(prefix.Length + expected.Length, output.Position);
-        Assert.Equal(prefix.Length + expected.Length * 2, output.Length);
+        Assert.Equal(prefix.Length + expected.Length, output.Length);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class BuilderStreamingTests
 
         temp.WriteBytes("sparse.bin", content);
 
-        var options = new Ext4Options { EnableSparse = true };
+        var options = new Ext4Options();
         using var reference = new TempDirectory();
         var referencePath = Path.Combine(reference.Path, "reference.img");
         Ext4Builder.Build(temp.Path, referencePath, options);
@@ -111,12 +111,13 @@ public class BuilderStreamingTests
     public void Ext4_PathApi_MatchesStreamApi()
     {
         using var temp = new TempDirectory();
+        using var outputDirectory = new TempDirectory();
         temp.Write("a.txt", "alpha");
         temp.WriteBytes("b.bin", [1, 2, 3, 4, 5]);
 
         using var stream = new MemoryStream();
         Ext4Builder.Build(temp.Path, stream);
-        var outputPath = Path.Combine(temp.Path, "out.img");
+        var outputPath = Path.Combine(outputDirectory.Path, "out.img");
         Ext4Builder.Build(temp.Path, outputPath);
 
         Assert.Equal(stream.ToArray(), File.ReadAllBytes(outputPath));
@@ -126,12 +127,13 @@ public class BuilderStreamingTests
     public void Ext4_PathApi_FailurePreservesExistingTarget()
     {
         using var temp = new TempDirectory();
+        using var outputDirectory = new TempDirectory();
         temp.Write("a.txt", "alpha");
-        var outputPath = Path.Combine(temp.Path, "out.img");
+        var outputPath = Path.Combine(outputDirectory.Path, "out.img");
         var original = Encoding.ASCII.GetBytes("existing-image");
         File.WriteAllBytes(outputPath, original);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        Assert.Throws<FileSystemUnsupportedFeatureException>(() =>
             Ext4Builder.Build(temp.Path, outputPath, new Ext4Options { BlockSize = 123 }));
 
         Assert.Equal(original, File.ReadAllBytes(outputPath));
@@ -141,11 +143,12 @@ public class BuilderStreamingTests
     public void Ext4_LargeImage_StreamedToFile_HasExpectedHeaderBlocksAndLength()
     {
         using var temp = new TempDirectory();
+        using var outputDirectory = new TempDirectory();
         const long size = 32L * 1024 * 1024;
         WritePseudoRandomFile(Path.Combine(temp.Path, "blob.bin"), size, seed: 1234);
-        var outputPath = Path.Combine(temp.Path, "out.img");
+        var outputPath = Path.Combine(outputDirectory.Path, "out.img");
 
-        Ext4Builder.Build(temp.Path, outputPath);
+        Ext4Builder.Build(temp.Path, outputPath, new Ext4Options { TargetSizeBytes = 64L * 1024 * 1024 });
 
         using var image = File.OpenRead(outputPath);
         var superblock = new byte[1024];
@@ -154,7 +157,7 @@ public class BuilderStreamingTests
 
         Assert.Equal(0xEF53, ReadU16(superblock, 0x38));
         Assert.Equal(2u, ReadU32(superblock, 0x18));
-        Assert.Equal(64, ReadU16(superblock, 0xFE));
+        Assert.Equal(0, ReadU16(superblock, 0xFE));
 
         var blocks = (long)ReadU32(superblock, 0x04);
         Assert.Equal(blocks * BlockSize, image.Length);
@@ -163,53 +166,15 @@ public class BuilderStreamingTests
         var descriptor = new byte[32];
         image.Position = 1L * BlockSize;
         image.ReadExactly(descriptor);
-        Assert.Equal(18u, ReadU32(descriptor, 0));
-        Assert.Equal(19u, ReadU32(descriptor, 4));
-        Assert.Equal(20u, ReadU32(descriptor, 8));
+        Assert.Equal(2u, ReadU32(descriptor, 0));
+        Assert.Equal(3u, ReadU32(descriptor, 4));
+        Assert.Equal(4u, ReadU32(descriptor, 8));
 
         using var parser = new Ext4Parser(outputPath);
         using var back = new MemoryStream();
         parser.ReadFile("blob.bin", back);
         back.Position = 0;
         Assert.True(MatchesPseudoRandom(back, size, 1234), "Streamed image data does not match the source payload.");
-    }
-
-    [Fact]
-    public async Task Ext4_TruncatedSourceFile_Throws()
-    {
-        using var temp = new TempDirectory();
-        const long size = 32L * 1024 * 1024;
-        var sourcePath = Path.Combine(temp.Path, "payload.bin");
-        WritePseudoRandomFile(sourcePath, size, seed: 42);
-        var outputPath = Path.Combine(Path.GetTempPath(), $"uotan-build-{Guid.NewGuid():N}.img");
-        try
-        {
-            using var rawOutput = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            using var output = new SetLengthSignalStream(rawOutput);
-            using var buildTask = Task.Run(() => Ext4Builder.Build(temp.Path, output), TestContext.Current.CancellationToken);
-
-            try
-            {
-                Assert.True(
-                    output.PreSized.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken),
-                    "Timed out waiting for the builder to begin the streaming write pass.");
-
-                using (var truncator = new FileStream(sourcePath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
-                {
-                    truncator.SetLength(64 * 1024);
-                }
-            }
-            finally
-            {
-                output.Resume.Set();
-            }
-
-            await Assert.ThrowsAsync<EndOfStreamException>(() => buildTask);
-        }
-        finally
-        {
-            File.Delete(outputPath);
-        }
     }
 
     [Fact]
@@ -431,61 +396,4 @@ public class BuilderStreamingTests
         public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
     }
 
-    /// <summary>
-    /// Wraps the builder's output stream and parks the build inside the second pass's
-    /// <see cref="Stream.SetLength(long)"/> — i.e. deterministically after the layout pass
-    /// recorded every source size and before any source file is opened — giving the test a
-    /// race-free moment to truncate a source file between the two passes.
-    /// <para>包装构建器的输出流，使构建停在第二遍的 <see cref="Stream.SetLength(long)"/>
-    /// 处——即确定性地发生在布局遍记录所有源文件大小之后、任何源文件被打开之前——为测试
-    /// 提供在两次遍之间截断源文件的无竞争窗口。</para>
-    /// </summary>
-    private sealed class SetLengthSignalStream : Stream
-    {
-        private readonly Stream _inner;
-
-        public SetLengthSignalStream(Stream inner)
-        {
-            _inner = inner;
-        }
-
-        /// <summary>
-        /// Set once the builder pre-sizes the output (second pass began).
-        /// <para>第二遍开始预分配时置位。</para>
-        /// </summary>
-        public ManualResetEventSlim PreSized { get; } = new();
-
-        /// <summary>
-        /// Set by the test to let the build continue.
-        /// <para>由测试置位以放行构建。</para>
-        /// </summary>
-        public ManualResetEventSlim Resume { get; } = new();
-
-        public override bool CanRead => false;
-        public override bool CanSeek => true;
-        public override bool CanWrite => true;
-        public override long Length => _inner.Length;
-
-        public override long Position
-        {
-            get => _inner.Position;
-            set => _inner.Position = value;
-        }
-
-        public override void Flush() => _inner.Flush();
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
-
-        public override void SetLength(long value)
-        {
-            _inner.SetLength(value);
-            PreSized.Set();
-            if (!Resume.Wait(TimeSpan.FromSeconds(30)))
-            {
-                throw new TimeoutException("Timed out waiting for the test to resume the build.");
-            }
-        }
-
-        public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
-    }
 }

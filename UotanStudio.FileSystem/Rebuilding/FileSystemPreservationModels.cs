@@ -20,12 +20,12 @@ internal sealed class PreservedInodeEntry
     /// <summary>Gets or sets the entry kind the capture recorded, as a locale-free member name: <c>File</c>,
     /// <c>Directory</c>, <c>Symlink</c>, <c>CharacterDevice</c>, <c>BlockDevice</c>, <c>Fifo</c> or <c>Socket</c>.
     /// It repeats the kind already carried by the high bits of <see cref="Mode"/> and exists so a rebuild never has
-    /// to infer a kind from how a host decided to represent the entry; a document that predates the field leaves it
-    /// <see langword="null"/> and the mode stays the only source.
+    /// to infer a kind from how a host decided to represent the entry; when the field is <see langword="null"/>, the
+    /// mode stays the only source.
     /// <para>获取或设置采集记录的条目类型，以不依赖语言环境的成员名表示：<c>File</c>、<c>Directory</c>、
     /// <c>Symlink</c>、<c>CharacterDevice</c>、<c>BlockDevice</c>、<c>Fifo</c> 或 <c>Socket</c>。它复述
-    /// <see cref="Mode"/> 高位已携带的类型，存在的原因是让重建永远不必从宿主如何表示该条目去推断类型；早于该
-    /// 字段的文档保持 <see langword="null"/>，此时模式仍是唯一来源。</para></summary>
+    /// <see cref="Mode"/> 高位已携带的类型，存在的原因是让重建永远不必从宿主如何表示该条目去推断类型；
+    /// 字段为 <see langword="null"/> 时，模式仍是唯一来源。</para></summary>
     public string? EntryType { get; set; }
 
     /// <summary>Gets or sets the identifier every path naming the same inode shares, or <see langword="null"/>
@@ -38,8 +38,8 @@ internal sealed class PreservedInodeEntry
     public int? HardlinkGroup { get; set; }
 
     /// <summary>Gets the identity the rebuild groups hard links by: the explicit group inside its own value
-    /// space, or the recorded source inode for a document that predates the group field; zero means no sibling.
-    /// <para>获取重建据以归并硬链接的标识：显式分组位于独立取值空间，早于该字段的文档则用记录的源 inode；
+    /// space, or the recorded source inode when the group field is absent; zero means no sibling.
+    /// <para>获取重建据以归并硬链接的标识：显式分组位于独立取值空间，字段缺失时用记录的源 inode；
     /// 零表示没有同级。</para></summary>
     internal ulong HardlinkIdentity
         => HardlinkGroup is { } group ? 1UL << 63 | (uint)group : Inode;
@@ -82,7 +82,7 @@ internal sealed class PreservedInodeEntry
 /// structured override tables with the verified capture record, so one JSON document carries every
 /// input a preserved rebuild needs and no sibling file or directory is written.
 /// <para>发布在解包元数据文件内的文件系统保留负载。它把结构化覆盖表与已校验的采集记录合并到
-/// 一处，使单个 JSON 文档即可承载受保留重建所需的全部输入，不再写出兄弟文件或目录。</para>
+/// 一处，使单个 JSON 文档即可承载受保留重建所需的全部输入，不写出兄弟文件或目录。</para>
 /// </summary>
 internal sealed class FileSystemPreservationData
 {

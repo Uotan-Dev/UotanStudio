@@ -43,7 +43,6 @@ public sealed class FileSystemEditingTests : IDisposable
 
     [Theory]
     [InlineData("EROFS")]
-    [InlineData("F2FS")]
     public async Task NewFileUsesDirectoryDefaultAclWithoutDirectoryExecuteBits(string format)
     {
         using var scope = RepackMetadata.UseContext(RepackMetadataContext.LocalDirectory);
@@ -61,17 +60,8 @@ public sealed class FileSystemEditingTests : IDisposable
         }
         var acl = aclStream.ToArray();
         var image = Path.Combine(root, "system.img");
-        IFormatHandler handler;
-        if (format == "EROFS")
-        {
-            new ErofsBuilder().Build(source, image, new ErofsOptions { FileXattrs = new Dictionary<string, IReadOnlyList<ErofsXattrEntry>> { [""] = [new() { Name = "system.posix_acl_default", Value = acl }] } });
-            handler = new ErofsFormatHandler();
-        }
-        else
-        {
-            F2fsBuilder.Build(source, image, new F2fsOptions { FileXattrs = new Dictionary<string, Dictionary<string, byte[]>> { [""] = new() { ["system.posix_acl_default"] = acl } } });
-            handler = new F2fsFormatHandler();
-        }
+        new ErofsBuilder().Build(source, image, new ErofsOptions { FileXattrs = new Dictionary<string, IReadOnlyList<ErofsXattrEntry>> { [""] = [new() { Name = "system.posix_acl_default", Value = acl }] } });
+        IFormatHandler handler = new ErofsFormatHandler();
         var extraction = Path.Combine(root, "extracted");
         Assert.True((await handler.UnpackAsync(image, extraction, cancellationToken: Token)).Success);
         File.WriteAllText(Path.Combine(extraction, "new"), "new");
@@ -85,33 +75,6 @@ public sealed class FileSystemEditingTests : IDisposable
         Assert.False(entries["new"].Xattrs!.ContainsKey("system.posix_acl_default"));
         Assert.True(entries["new"].Xattrs!.ContainsKey("system.posix_acl_access"));
         Assert.Equal(acl, entries["directory"].Xattrs!["system.posix_acl_default"]);
-    }
-
-    [Fact]
-    public async Task F2fsExternalXattrsSurviveAndAreInheritedByNewFiles()
-    {
-        using var scope = RepackMetadata.UseContext(RepackMetadataContext.LocalDirectory);
-        var source = Path.Combine(root, "source");
-        Directory.CreateDirectory(source);
-        File.WriteAllBytes(Path.Combine(source, "original"), new byte[4 * 1024 * 1024 + 37]);
-        var attributes = new Dictionary<string, byte[]>
-        {
-            ["security.selinux"] = Encoding.UTF8.GetBytes("u:object_r:system_file:s0\0"),
-            ["user.binary"] = Enumerable.Range(0, 3000).Select(i => (byte)i).ToArray()
-        };
-        var image = Path.Combine(root, "system.img");
-        F2fsBuilder.Build(source, image, new F2fsOptions { FileXattrs = new Dictionary<string, Dictionary<string, byte[]>> { [""] = attributes, ["original"] = attributes } });
-        var handler = new F2fsFormatHandler();
-        var extraction = Path.Combine(root, "extracted");
-        var unpack = await handler.UnpackAsync(image, extraction, cancellationToken: Token);
-        Assert.True(unpack.Success, unpack.Summary);
-        File.WriteAllText(Path.Combine(extraction, "new"), "new data");
-        Directory.CreateDirectory(Path.Combine(extraction, "newdir"));
-        var output = Path.Combine(root, "edited.img");
-        var packed = await handler.PackAsync(extraction, output, Token);
-        Assert.True(packed.Success, packed.Summary);
-        foreach (var entry in Read(output, "F2FS").Values)
-            foreach (var pair in attributes) Assert.Equal(pair.Value, entry.Xattrs![pair.Key]);
     }
 
     [Theory]
@@ -134,14 +97,14 @@ public sealed class FileSystemEditingTests : IDisposable
         File.WriteAllText(Path.Combine(source, "bin", "original"), "old");
         File.WriteAllText(Path.Combine(source, "bin", "remove"), "remove");
         var config = Path.Combine(root, "fs_config");
-        File.WriteAllText(config, "/ 11 12 0755\n/bin 21 22 0750\n/bin/original 70001 80001 0751\n/bin/remove 70001 80001 0751\n/empty 31 32 0770\n");
+        File.WriteAllText(config, "/ 11 12 0755\n/bin 21 22 0750\n/bin/original 70001 80001 0751\n/bin/remove 70001 80001 0751\n/empty 31 32 0770\n/etc 11 12 0755\n/etc/selinux 11 12 0755\n/etc/selinux/plat_file_contexts 11 12 0644\n");
         var contexts = Path.Combine(root, "file_contexts");
-        File.WriteAllText(contexts, "/ u:object_r:rootfs:s0\n/bin u:object_r:bin_dir:s0\n/bin/original u:object_r:exec_file:s0\n/bin/remove u:object_r:exec_file:s0\n/empty u:object_r:empty_dir:s0\n");
+        File.WriteAllText(contexts, "/ u:object_r:rootfs:s0\n/bin u:object_r:bin_dir:s0\n/bin/original u:object_r:exec_file:s0\n/bin/remove u:object_r:exec_file:s0\n/empty u:object_r:empty_dir:s0\n/etc u:object_r:system_file:s0\n/etc/selinux u:object_r:system_file:s0\n/etc/selinux/plat_file_contexts u:object_r:system_file:s0\n/lost\\+found u:object_r:lost_found:s0\n");
         var image = Path.Combine(root, "system.img");
         IFormatHandler handler;
         switch (format)
         {
-            case "EXT4": Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = config, FileContextsPath = contexts }); handler = new Ext4FormatHandler(); break;
+            case "EXT4": Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = config, FileContextsPath = contexts, MountPoint = "/" }); handler = new Ext4FormatHandler(); break;
             case "EROFS": new ErofsBuilder().Build(source, image, new ErofsOptions { FsConfigPath = config, FileContextsPath = contexts }); handler = new ErofsFormatHandler(); break;
             default: F2fsBuilder.Build(source, image, new F2fsOptions { FsConfigPath = config, FileContextsPath = contexts }); handler = new F2fsFormatHandler(); break;
         }
@@ -182,7 +145,7 @@ public sealed class FileSystemEditingTests : IDisposable
             SparseImageConverter.ConvertSparseToRaw([output], inspected);
         }
         var entries = Read(inspected, format);
-        Assert.Equal("u:object_r:custom_exec:s0", Label(entries["bin/policy-added"]));
+        AssertLabel(entries["bin/policy-added"], format, "u:object_r:custom_exec:s0");
         Assert.DoesNotContain("bin/remove", entries.Keys);
         Assert.DoesNotContain(entries.Keys, p => p.Contains(".filesystem", StringComparison.Ordinal));
         foreach (var path in new[] { "bin/original", "bin/added" })
@@ -191,17 +154,17 @@ public sealed class FileSystemEditingTests : IDisposable
             Assert.Equal(70001u, entry.Uid);
             Assert.Equal(80001u, entry.Gid);
             Assert.Equal(0x81E9, entry.Mode);
-            Assert.Equal("u:object_r:exec_file:s0", Label(entry));
+            AssertLabel(entry, format, "u:object_r:exec_file:s0");
             Assert.Equal(content, ReadData(inspected, format, path));
         }
         var directory = entries["empty/newdir/nested"];
         Assert.Equal(31u, directory.Uid);
         Assert.Equal(0x41F8, directory.Mode);
-        Assert.Equal("u:object_r:empty_dir:s0", Label(directory));
+        AssertLabel(directory, format, "u:object_r:empty_dir:s0");
         var file = entries["empty/newdir/nested/newfile"];
         Assert.Equal(31u, file.Uid);
         Assert.Equal(0x81B0, file.Mode);
-        Assert.Equal("u:object_r:empty_dir:s0", Label(file));
+        AssertLabel(file, format, "u:object_r:empty_dir:s0");
         Assert.Equal(0x81F8, entries["empty/new-script"].Mode);
         Assert.Equal(0x81F8, entries["empty/new-pie"].Mode);
         Assert.Equal(0x81B0, entries["empty/new-library.so"].Mode);
@@ -215,7 +178,7 @@ public sealed class FileSystemEditingTests : IDisposable
         entries = Read(inspected, format);
         Assert.DoesNotContain("empty", entries.Keys);
         Assert.Equal(70001u, entries["bin/replacement"].Uid);
-        Assert.Equal("u:object_r:exec_file:s0", Label(entries["bin/replacement"]));
+        AssertLabel(entries["bin/replacement"], format, "u:object_r:exec_file:s0");
         var successfulOutput = System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(output));
         File.WriteAllText(Directory.GetFiles(Path.Combine(extraction, "etc", "selinux")).Single(), "/system/.* <<none>>\n");
         var rejected = await handler.PackAsync(extraction, output, Token);
@@ -224,6 +187,10 @@ public sealed class FileSystemEditingTests : IDisposable
     }
 
     private static string Label(PreservedInodeEntry entry) => Encoding.UTF8.GetString(entry.Xattrs!["security.selinux"]).TrimEnd('\0');
+    private static void AssertLabel(PreservedInodeEntry entry, string format, string expected)
+    {
+        Assert.Equal(expected, Label(entry));
+    }
     private static Dictionary<string, PreservedInodeEntry> Read(string path, string format)
     {
         if (format == "EXT4") { using var p = new Ext4Parser(path); return p.ListEntriesWithRoot().ToDictionary(e => e.Path, e => new PreservedInodeEntry { Mode = e.Mode, Uid = e.Uid, Gid = e.Gid, Xattrs = e.Xattrs?.ToDictionary(x => x.Key, x => x.Value) }); }

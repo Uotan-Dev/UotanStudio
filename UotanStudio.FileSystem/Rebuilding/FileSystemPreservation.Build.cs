@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.FileSystem.Erofs;
@@ -106,39 +106,62 @@ public static partial class FileSystemPreservation
         {
             case "EXT4":
                 {
+                    RejectUnsupportedLegacyExt4Options(options);
                     var rebuildBlock = rebuild?.BlockSize ?? 4096;
                     if ((rebuildBlock & (rebuildBlock - 1)) != 0 || rebuildBlock is < 1024 or > 65536)
                         throw new FileSystemCorruptedException("Invalid EXT4 rebuild block size.");
-                    var capacityPolicy = ParseExt4CapacityPolicy(options);
-                    var blockSharingMode = options.ContainsKey("BlockSharingMode")
-                        ? ParseExt4BlockSharingMode(options)
-                        : rebuild?.Ext4SharedBlocks == true
-                            ? Ext4BlockSharingMode.ShareDuplicateData
-                            : Ext4BlockSharingMode.Independent;
-                    var ext4Options = new Ext4Options
+                    var mountPoint = options.GetValueOrDefault("MountPoint", "/system");
+                    var plan = FileSystemEditPlan.Current;
+                    if (plan is null && fsConfig.Count > 0)
                     {
-                        BlockSize = rebuildBlock,
-                        InodeSize = rebuild?.InodeSize ?? 256,
-                        CasefoldEncoding = rebuild?.Ext4Encoding,
-                        CasefoldEncodingFlags = rebuild?.Ext4EncodingFlags ?? 0,
-                        Uuid = rebuild?.Uuid,
-                        VolumeName = options.GetValueOrDefault("VolumeName", rebuild?.VolumeName ?? "UOTANSTUDIO"),
-                        EnableSparse = IsTrue(options.GetValueOrDefault("EnableSparse")),
-                        TargetSizeBytes = ParseTargetSize(options),
-                        CapacityMode = capacityPolicy == Ext4PreservedCapacityPolicy.Minimize
-                            ? Ext4CapacityMode.Minimize
-                            : Ext4CapacityMode.Default,
-                        ReadOnly = options.TryGetValue("ReadOnly", out var readOnly)
-                            ? IsTrue(readOnly)
-                            : rebuild?.Ext4ReadOnly == true || rebuild?.Ext4SharedBlocks == true,
-                        BlockSharingMode = blockSharingMode,
-                        CancellationToken = token,
-                    };
-                    ext4Options.FsConfig = fsConfig;
-                    ext4Options.FileContexts = fileContexts;
-                    var ext4Sink = MeterWrites(inputDirectory, output, buildingImage, token, out var ext4Meter);
-                    Ext4Builder.Build(inputDirectory, ext4Sink, ext4Options);
-                    ext4Meter?.Complete();
+                        throw new FileSystemUnsupportedFeatureException("EXT4 attribute edits require a preserved edit plan.");
+                    }
+
+                    var ext4FsConfig = plan is null ? null : CreateExt4FsConfig(plan, mountPoint, temporaryDirectory);
+                    var excludePaths = plan is null ? null : CollectExt4Exclusions(plan, inputDirectory);
+                    var fileXattrs = plan is null ? null : CollectExt4FileXattrs(plan);
+                    var fileMetadata = plan is null ? null : CollectExt4FileMetadata(plan);
+                    var renamedHostPaths = plan is null ? null : CollectExt4RenamedHostPaths(plan, inputDirectory);
+                    try
+                    {
+                        var ext4Options = new Ext4Options
+                        {
+                            BlockSize = rebuildBlock,
+                            InodeSize = rebuild?.InodeSize ?? 256,
+                            Profile = ParseExt4Profile(options),
+                            Features = OptionalPackingString(options, "Features"),
+                            Uuid = rebuild?.Uuid,
+                            VolumeName = options.GetValueOrDefault("VolumeName", rebuild?.VolumeName ?? "system"),
+                            TargetSizeBytes = ParseTargetSize(options),
+                            InodesCount = OptionalPackingUInt(options, "InodesCount"),
+                            InodeRatio = OptionalPackingInt(options, "InodeRatio"),
+                            ReservedBlocksPercent = OptionalPackingDouble(options, "ReservedBlocksPercent"),
+                            JournalBlocks = OptionalPackingInt(options, "JournalBlocks"),
+                            RaidStride = OptionalPackingInt(options, "RaidStride"),
+                            RaidStripeWidth = OptionalPackingLong(options, "RaidStripeWidth"),
+                            ReservedUid = OptionalPackingInt(options, "ReservedUid"),
+                            ReservedGid = OptionalPackingInt(options, "ReservedGid"),
+                            FlexBgSize = OptionalPackingInt(options, "FlexBgSize"),
+                            CopyHostExtendedAttributes = OptionalPackingBool(options, "CopyHostExtendedAttributes") ?? true,
+                            BuildTime = OptionalPackingLong(options, "BuildTime"),
+                            FsConfigPath = ext4FsConfig,
+                            FileContextsPath = FileSystemPackingOptions.NullIfEmpty(options, "FileContextsPath"),
+                            MountPoint = mountPoint,
+                            ExcludePaths = excludePaths,
+                            FileXattrs = fileXattrs,
+                            FileMetadata = fileMetadata,
+                            RenamedHostPaths = renamedHostPaths,
+                            CancellationToken = token,
+                        };
+                        var ext4Sink = MeterWrites(inputDirectory, output, buildingImage, token, out var ext4Meter);
+                        Ext4Builder.Build(inputDirectory, ext4Sink, ext4Options);
+                        ext4Meter?.Complete();
+                    }
+                    finally
+                    {
+                        TempFileHelper.SafeDelete(ext4FsConfig);
+                    }
+
                     break;
                 }
             case "EROFS":
@@ -236,8 +259,8 @@ public static partial class FileSystemPreservation
                     var declarationReport = new Dictionary<string, string>(StringComparer.Ordinal);
                     // The planner publishes to a path, so the stream target is fed from a staged image in the
                     // caller's temporary directory; the copy keeps every bounded-output check in force because it
-                    // writes through the same stream the picture would otherwise have been built into.
-                    // 规划器只按路径发布，因此流目标由调用方临时目录中的暂存镜像喂入；拷贝仍写进原本用于构建的同一条流，
+                    // writes through the same stream the build uses.
+                    // 规划器只按路径发布，因此流目标由调用方临时目录中的暂存镜像喂入；拷贝仍写进构建使用的同一条流，
                     // 使所有有界输出校验继续生效。
                     var staged = TempFileHelper.CreateScratchPathIn(temporaryDirectory, ".uotan-erofs-planned");
                     try
@@ -259,38 +282,48 @@ public static partial class FileSystemPreservation
                 }
             case "F2FS":
                 {
+                    var readOnlyProfile = rebuild?.F2fsFeature is { } sourceFeatureWord
+                        && (sourceFeatureWord & 0x4000) != 0;
                     var f2fsOptions = new F2fsOptions
                     {
-                        BlockSize = rebuild?.BlockSize ?? 4096,
-                        SegmentSize = rebuild?.SegmentSize ?? 2L * 1024 * 1024,
-                        Uuid = rebuild?.Uuid is { Length: 16 } uuid ? new Guid(uuid) : null,
-                        VolumeName = options.GetValueOrDefault("VolumeName", rebuild?.VolumeName ?? "f2fs"),
+                        BlockSize = rebuild?.BlockSize ?? OptionalPackingInt(options, "BlockSize") ?? 4096,
+                        SegmentSize = rebuild?.SegmentSize ?? OptionalPackingLong(options, "SegmentSize") ?? 2L * 1024 * 1024,
+                        Profile = ParseF2fsProfile(options),
+                        Features = ParseF2fsFeatures(options),
+                        Uuid = ParsePackingGuid(options, "Uuid")
+                            ?? (rebuild?.Uuid is { Length: 16 } uuid ? new Guid(uuid) : null),
+                        VolumeName = options.GetValueOrDefault("VolumeName", rebuild?.VolumeName ?? string.Empty),
+                        BuildTime = OptionalPackingLong(options, "BuildTime"),
+                        KernelVersion = OptionalPackingString(options, "KernelVersion"),
                         EnableCompression = options.TryGetValue("EnableCompression", out var compression)
                             ? IsTrue(compression)
                             : rebuild?.F2fsCompressionEnabled ?? false,
-                        CompressionAlgorithm = ParseF2fsCompressionAlgorithm(options, rebuild),
-                        CompressionLevel = IntegerOption(options, "CompressionLevel", 0),
+                        CompressionAlgorithm = ParseF2fsCompressionAlgorithm(options),
+                        CompressionLogClusterSize = OptionalPackingInt(options, "CompressionLogClusterSize") ?? 2,
+                        CompressionMinBlocks = OptionalPackingInt(options, "CompressionMinBlocks") ?? 1,
+                        CompressionReadOnly = OptionalPackingBool(options, "CompressionReadOnly") ?? false,
+                        CompressionIncludeExtensions = SplitPackingTokens(options, "CompressionIncludeExtensions"),
+                        CompressionExcludeExtensions = SplitPackingTokens(options, "CompressionExcludeExtensions"),
+                        ReadOnly = readOnlyProfile
+                            || (OptionalPackingBool(options, "ReadOnly") ?? false)
+                            || (OptionalPackingBool(options, "AndroidNativeProfile") ?? false),
+                        MountPoint = options.GetValueOrDefault("MountPoint", readOnlyProfile ? "/system" : "/"),
+                        RootUid = OptionalPackingUInt(options, "RootUid") ?? 0,
+                        RootGid = OptionalPackingUInt(options, "RootGid") ?? 0,
+                        FakeSeed = OptionalPackingBool(options, "FakeSeed") ?? true,
+                        Trimmed = OptionalPackingBool(options, "Trimmed") ?? true,
+                        OverprovisionPercent = OptionalPackingDouble(options, "OverprovisionPercent") ?? 0,
+                        LargeNatBitmap = OptionalPackingBool(options, "LargeNatBitmap") ?? false,
+                        Encoding = OptionalPackingString(options, "F2fsEncoding"),
+                        CasefoldDirectories = SplitPackingPaths(options, "CasefoldDirectories"),
+                        ColdExtensions = SplitPackingTokens(options, "ColdExtensions"),
+                        HotExtensions = SplitPackingTokens(options, "HotExtensions"),
+                        FsConfigPath = OptionalPackingString(options, "FsConfigPath"),
+                        FileContextsPath = OptionalPackingString(options, "FileContextsPath"),
                         CancellationToken = token,
                     };
                     f2fsOptions.FsConfig = fsConfig;
                     f2fsOptions.FileContexts = fileContexts;
-                    if (rebuild is not null)
-                    {
-                        f2fsOptions.SourceFeature = rebuild.F2fsFeature;
-                        f2fsOptions.SourceEncoding = rebuild.F2fsEncoding;
-                        f2fsOptions.SourceEncodingFlags = rebuild.F2fsEncodingFlags;
-                        f2fsOptions.SourceEncryptionLevel = rebuild.F2fsEncryptionLevel ?? 0;
-                        f2fsOptions.SourceEncryptPasswordSalt = rebuild.F2fsEncryptSalt;
-                        f2fsOptions.SourceHotExtensionCount = rebuild.F2fsHotExtensionCount;
-                        f2fsOptions.CasefoldDirectoriesPresent = rebuild.F2fsCasefoldDirectoriesPresent;
-                        f2fsOptions.VerityContentPresent = rebuild.F2fsVerityFilesPresent;
-                        f2fsOptions.QuotaInodes =
-                        [
-                            .. rebuild.F2fsQuotaInodes.Select(static quota => new F2fsQuotaInode(
-                                quota.Type, quota.Ino, quota.Mode, quota.Uid, quota.Gid, quota.Flags,
-                                quota.Metadata, quota.Content))
-                        ];
-                    }
 
                     var f2fsSink = MeterWrites(inputDirectory, output, buildingImage, token, out var f2fsMeter);
                     F2fsBuilder.Build(inputDirectory, f2fsSink, f2fsOptions);
@@ -299,9 +332,7 @@ public static partial class FileSystemPreservation
                     {
                         return new Dictionary<string, string>(StringComparer.Ordinal)
                         {
-                            ["F2fsFeature"] = $"0x{sourceFeature:X8}",
-                            ["F2fsDroppedFeatures"] = $"0x{f2fsOptions.DroppedFeatureBits:X8}",
-                            ["F2fsQuotaInodes"] = rebuild.F2fsQuotaInodes.Count.ToString(CultureInfo.InvariantCulture)
+                            ["F2fsFeature"] = $"0x{sourceFeature:X8}"
                         };
                     }
 
@@ -543,44 +574,280 @@ public static partial class FileSystemPreservation
 
     private static long? ParseTargetSize(IReadOnlyDictionary<string, string> options)
     {
-        if (!string.Equals(options.GetValueOrDefault("CapacityPolicy"), "Explicit", StringComparison.OrdinalIgnoreCase))
+        var value = options.GetValueOrDefault("TargetSizeBytes");
+        return string.IsNullOrEmpty(value)
+            ? null
+            : long.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static Ext4Profile ParseExt4Profile(IReadOnlyDictionary<string, string> options)
+    {
+        var value = options.GetValueOrDefault("Profile");
+        return value?.ToLowerInvariant() switch
+        {
+            null or "" or "system" => Ext4Profile.System,
+            "modern" => Ext4Profile.Modern,
+            _ => throw new FileSystemUnsupportedFeatureException($"EXT4 profile '{value}' is none of 'System' or 'Modern'."),
+        };
+    }
+
+    private static F2fsProfile ParseF2fsProfile(IReadOnlyDictionary<string, string> options)
+    {
+        var value = OptionalPackingString(options, "F2fsProfile");
+        if (value is null)
+        {
+            return F2fsProfile.Android;
+        }
+
+        return Enum.TryParse<F2fsProfile>(value, ignoreCase: true, out var profile) && Enum.IsDefined(profile)
+            ? profile
+            : throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS profile '{value}'.");
+    }
+
+    private static F2fsFeature ParseF2fsFeatures(IReadOnlyDictionary<string, string> options)
+        => OptionalPackingString(options, "F2fsFeatures") is { } value ? F2fsFeatures.Parse(value) : F2fsFeature.None;
+
+    private static CompressionAlgorithm ParseF2fsCompressionAlgorithm(IReadOnlyDictionary<string, string> options)
+    {
+        var value = OptionalPackingString(options, "CompressionAlgorithm");
+        if (value is null)
+        {
+            return CompressionAlgorithm.Lz4;
+        }
+
+        if (!Enum.TryParse<CompressionAlgorithm>(value, ignoreCase: true, out var algorithm)
+            || !Enum.IsDefined(algorithm)
+            || algorithm == CompressionAlgorithm.Lzorle)
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS compression algorithm '{value}'.");
+        }
+
+        return algorithm;
+    }
+
+    private static Guid? ParsePackingGuid(IReadOnlyDictionary<string, string> options, string key)
+    {
+        var value = OptionalPackingString(options, key);
+        if (value is null)
         {
             return null;
         }
 
-        var value = options.GetValueOrDefault("TargetSizeBytes");
-        return string.IsNullOrEmpty(value)
-            ? throw new FileSystemCorruptedException("EXT4 explicit capacity requires a target size in bytes.")
-            : long.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+        return Guid.TryParse(value, out var guid)
+            ? guid
+            : throw new FileSystemUnsupportedFeatureException($"Unsupported {key} value '{value}'.");
     }
 
-    private static Ext4PreservedCapacityPolicy ParseExt4CapacityPolicy(IReadOnlyDictionary<string, string> options)
+    private static IReadOnlyList<string>? SplitPackingTokens(IReadOnlyDictionary<string, string> options, string key)
     {
-        var value = options.GetValueOrDefault("CapacityPolicy", "Inherit");
-        return Enum.TryParse<Ext4PreservedCapacityPolicy>(value, ignoreCase: true, out var policy)
-            && Enum.IsDefined(policy)
-                ? policy
-                : throw new FileSystemUnsupportedFeatureException($"Unsupported EXT4 capacity policy '{value}'.");
-    }
-
-    private static Ext4BlockSharingMode ParseExt4BlockSharingMode(IReadOnlyDictionary<string, string> options)
-    {
-        if (!options.TryGetValue("BlockSharingMode", out var value))
+        if (OptionalPackingString(options, key) is not { } text)
         {
-            return Ext4BlockSharingMode.Independent;
+            return null;
         }
 
-        return Enum.TryParse<Ext4BlockSharingMode>(value, ignoreCase: true, out var mode)
-            && Enum.IsDefined(mode)
-                ? mode
-                : throw new FileSystemUnsupportedFeatureException($"Unsupported EXT4 block sharing mode '{value}'.");
+        var tokens = text.Split([',', ';', ' ', '\t', '\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return tokens.Length == 0 ? null : tokens;
     }
 
-    private enum Ext4PreservedCapacityPolicy
+    private static IReadOnlyList<string>? SplitPackingPaths(IReadOnlyDictionary<string, string> options, string key)
     {
-        Inherit,
-        Explicit,
-        Minimize,
+        if (OptionalPackingString(options, key) is not { } text)
+        {
+            return null;
+        }
+
+        var entries = text.Split([',', ';', '\r', '\n'],
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return entries.Length == 0 ? null : entries;
+    }
+
+    private static string? OptionalPackingString(IReadOnlyDictionary<string, string> options, string key)
+        => options.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+
+    private static int? OptionalPackingInt(IReadOnlyDictionary<string, string> options, string key)
+        => OptionalPackingString(options, key) is { } value
+            && int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : OptionalPackingString(options, key) is null
+                    ? null
+                    : throw new FileSystemUnsupportedFeatureException($"Option {key} has an invalid integer value '{options[key]}'.");
+
+    private static long? OptionalPackingLong(IReadOnlyDictionary<string, string> options, string key)
+        => OptionalPackingString(options, key) is { } value
+            && long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : OptionalPackingString(options, key) is null
+                    ? null
+                    : throw new FileSystemUnsupportedFeatureException($"Option {key} has an invalid integer value '{options[key]}'.");
+
+    private static uint? OptionalPackingUInt(IReadOnlyDictionary<string, string> options, string key)
+        => OptionalPackingString(options, key) is { } value
+            && uint.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : OptionalPackingString(options, key) is null
+                    ? null
+                    : throw new FileSystemUnsupportedFeatureException($"Option {key} has an invalid integer value '{options[key]}'.");
+
+    private static double? OptionalPackingDouble(IReadOnlyDictionary<string, string> options, string key)
+        => OptionalPackingString(options, key) is { } value
+            && double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : OptionalPackingString(options, key) is null
+                    ? null
+                    : throw new FileSystemUnsupportedFeatureException($"Option {key} has an invalid numeric value '{options[key]}'.");
+
+    private static bool? OptionalPackingBool(IReadOnlyDictionary<string, string> options, string key)
+    {
+        if (OptionalPackingString(options, key) is not { } value)
+        {
+            return null;
+        }
+
+        return bool.TryParse(value, out var parsed)
+            ? parsed
+            : value is "1" ? true : value is "0" ? false
+            : throw new FileSystemUnsupportedFeatureException($"Option {key} has an invalid boolean value '{value}'.");
+    }
+
+    private static void RejectUnsupportedLegacyExt4Options(IReadOnlyDictionary<string, string> options)
+    {
+        if (string.Equals(options.GetValueOrDefault("CapacityPolicy"), "Minimize", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new FileSystemUnsupportedFeatureException("EXT4 capacity minimization is not supported.");
+        }
+
+        if (IsTrue(options.GetValueOrDefault("EnableSparse")))
+        {
+            throw new FileSystemUnsupportedFeatureException("EXT4 sparse hole detection is not supported.");
+        }
+
+        if (IsTrue(options.GetValueOrDefault("ReadOnly")))
+        {
+            throw new FileSystemUnsupportedFeatureException("EXT4 read-only images are not supported.");
+        }
+
+        var sharing = options.GetValueOrDefault("BlockSharingMode");
+        if (!string.IsNullOrEmpty(sharing) && !string.Equals(sharing, "Independent", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new FileSystemUnsupportedFeatureException($"EXT4 block sharing mode '{sharing}' is not supported.");
+        }
+
+    }
+
+    private static string CreateExt4FsConfig(FileSystemEditPlan plan, string mountPoint, string temporaryDirectory)
+    {
+        var fsConfigPath = TempFileHelper.CreateScratchPathIn(temporaryDirectory, "ext4-fs-config", ".cfg");
+        var configBuilder = new StringBuilder();
+        var prefix = mountPoint == "/" ? string.Empty : mountPoint.TrimEnd('/');
+        foreach (var pair in plan.Entries.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
+        {
+            var imagePath = pair.Key;
+            var entry = pair.Value;
+            var configPath = imagePath.Length == 0 ? "/" : prefix + "/" + imagePath;
+            var mode = Convert.ToString(entry.Mode & 0x0FFF, 8).PadLeft(4, '0');
+            configBuilder.Append(configPath).Append(' ').Append(entry.Uid).Append(' ').Append(entry.Gid).Append(' ')
+                .AppendLine(mode);
+        }
+
+        configBuilder.AppendLine("/lost+found 0 0 0700");
+        File.WriteAllText(fsConfigPath, configBuilder.ToString(), new UTF8Encoding(false));
+        return fsConfigPath;
+    }
+
+    internal static IReadOnlySet<string>? CollectExt4Exclusions(FileSystemEditPlan plan, string root)
+    {
+        var excluded = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<(string FullPath, string RelativePath)>();
+        pending.Push((root, string.Empty));
+        while (pending.TryPop(out var directory))
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(directory.FullPath))
+            {
+                var name = Path.GetFileName(path);
+                var relativePath = directory.RelativePath.Length == 0 ? name : directory.RelativePath + "/" + name;
+                if (directory.RelativePath.Length == 0 && string.Equals(name, "lost+found", StringComparison.Ordinal))
+                {
+                    excluded.Add(relativePath);
+                    continue;
+                }
+
+                if (!plan.Includes(path))
+                {
+                    if (!plan.Entries.ContainsKey(relativePath))
+                    {
+                        excluded.Add(relativePath);
+                    }
+
+                    continue;
+                }
+
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.Directory) != 0 && (attributes & FileAttributes.ReparsePoint) == 0)
+                {
+                    pending.Push((path, relativePath));
+                }
+            }
+        }
+
+        return excluded.Count > 0 ? excluded : null;
+    }
+
+    internal static IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>>? CollectExt4FileXattrs(FileSystemEditPlan plan)
+    {
+        var result = new Dictionary<string, IReadOnlyDictionary<string, byte[]>>(StringComparer.Ordinal);
+        foreach (var pair in plan.Entries)
+        {
+            if (pair.Value.Xattrs is not { Count: > 0 } xattrs)
+            {
+                continue;
+            }
+
+            var filtered = xattrs
+                .ToDictionary(static attribute => attribute.Key,
+                    static attribute => attribute.Value.ToArray(), StringComparer.Ordinal);
+            if (filtered.Count > 0)
+            {
+                result[pair.Key] = filtered;
+            }
+        }
+
+        return result.Count > 0 ? result : null;
+    }
+
+    internal static IReadOnlyDictionary<string, FileSystemInodeMetadata>? CollectExt4FileMetadata(FileSystemEditPlan plan)
+    {
+        var result = new Dictionary<string, FileSystemInodeMetadata>(StringComparer.Ordinal);
+        foreach (var pair in plan.Entries)
+        {
+            if (pair.Value.Metadata is { } metadata)
+            {
+                result[pair.Key] = metadata;
+            }
+        }
+
+        return result.Count > 0 ? result : null;
+    }
+
+    internal static IReadOnlyDictionary<string, string>? CollectExt4RenamedHostPaths(FileSystemEditPlan plan, string root)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var fullRoot = Path.GetFullPath(root);
+        foreach (var imagePath in plan.Entries.Keys)
+        {
+            var hostRelative = Path.GetRelativePath(fullRoot, plan.HostPathOf(imagePath)).Replace('\\', '/');
+            if (hostRelative == ".")
+            {
+                hostRelative = string.Empty;
+            }
+
+            if (!string.Equals(hostRelative, imagePath, StringComparison.Ordinal))
+            {
+                result[hostRelative] = imagePath;
+            }
+        }
+
+        return result.Count > 0 ? result : null;
     }
 
     private static CompressionAlgorithm ParseF2fsCompressionAlgorithm(

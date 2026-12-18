@@ -325,10 +325,10 @@ public static partial class FileSystemPreservation
     /// <summary>
     /// Completes the manifest dimensions the format-specific capture leaves out: the explicit entry kind, and the
     /// hard-link group every path naming one inode shares. Groups are numbers assigned in document order and stay
-    /// unrelated to the source inode numbers, so a rebuild keeps the relationship without replaying them; a document
-    /// written before these fields leaves them empty and the mode plus the recorded inode are the fallback.
+    /// unrelated to the source inode numbers, so a rebuild keeps the relationship without replaying them; when these
+    /// fields are empty, the mode and the recorded inode are the fallback.
     /// <para>补全各格式采集都不填的清单维度：显式条目类型，以及同一 inode 的每个路径共享的硬链接分组。分组按文档顺序
-    /// 编号，与源 inode 编号无关，使重建维持该关系而不重放编号；早于这些字段的文档保持为空，模式与已记录的 inode 是
+    /// 编号，与源 inode 编号无关，使重建维持该关系而不重放编号；这些字段为空时，模式与已记录的 inode 是
     /// 回退。</para>
     /// </summary>
     /// <param name="entries">Entries the capture produced, completed in place.
@@ -456,8 +456,8 @@ internal sealed class ErofsPreservationCapture : IDisposable
     private ErofsPreservationSnapshot? _snapshot;
 
     /// <summary>
-    /// Publishes the snapshot the extraction produced, replacing and disposing an earlier one from a rejected
-    /// extraction pass. <para>发布解包产出的快照，替换并释放被否定的解包轮次留下的旧快照。</para>
+    /// Publishes the snapshot the extraction produced, replacing and disposing any snapshot already held from a
+    /// rejected extraction pass. <para>发布解包产出的快照，替换并释放被否定的解包轮次持有的快照。</para>
     /// </summary>
     /// <param name="snapshot">Frozen snapshot owned by this slot from now on.
     /// <para>自此刻起由本槽持有的冻结快照。</para></param>

@@ -116,7 +116,7 @@ internal static class FileSystemPackingOptions
     /// options. The feature edit script starts from
     /// <paramref name="inheritedWords"/> when the caller carries an inherited declaration and
     /// from the writer's own implied words otherwise; a key that is absent leaves the declaration untouched, so a
-    /// build without these keys stays byte-identical to one that never had them. A token outside the
+    /// build without these keys applies no declaration edits. A token outside the
     /// feature table or outside the layout-mode vocabulary fails the build rather than dropping the edit silently.
     /// The exclusion, hint and device-index keys hold one entry per line rather than a comma-separated list,
     /// because a regular expression or a path may contain a comma.
@@ -126,7 +126,7 @@ internal static class FileSystemPackingOptions
     /// <c>ErofsDedupeMode</c>、<c>ErofsSecondaryAlgorithm</c> 与 <c>ErofsSecondaryCompressionLevel</c> 打包键应用到
     /// 构建选项。调用方携带继承声明时以
     /// <paramref name="inheritedWords"/> 作为编辑基线，否则以写入方自行推导的隐含字作为基线；缺失的键不会改动
-    /// 声明，因此未带这些键的构建与从未有过这些键时逐字节一致。超出特性表或布局模式词表的记号会使构建
+    /// 声明，因此未带这些键的构建不会应用任何声明编辑。超出特性表或布局模式词表的记号会使构建
     /// 失败，而不是静默丢弃该次编辑。排除键、提示键与设备下标键每行一个条目而非逗号分隔，因为正则表达式或
     /// 路径可能包含逗号。</para>
     /// <para>The <c>ErofsUseExtentIndexes</c> key is not read: the planner derives the index form per inode from the
@@ -265,11 +265,11 @@ internal static class FileSystemPackingOptions
     }
 
     /// <summary>
-    /// Splits an exclusion packing key into entries, one per line. A comma separator cannot be used here the
-    /// way <c>ErofsFeatures</c> uses one, because a regular expression may legitimately contain a comma and
-    /// even a <c>/</c>-separated path, so a comma-separated list would silently cut a pattern in half.
-    /// <para>按行拆分排除类打包键，每行一个条目。此处不能照搬 <c>ErofsFeatures</c> 的逗号分隔：正则表达式
-    /// 合法地可能包含逗号、甚至包含以 <c>/</c> 分隔的路径，逗号分隔会把模式静默截断。</para>
+    /// Splits an exclusion packing key into entries, one per line. A comma separator cannot be used here,
+    /// because a regular expression may legitimately contain a comma and even a <c>/</c>-separated path, so a
+    /// comma-separated list would silently cut a pattern in half.
+    /// <para>按行拆分排除类打包键，每行一个条目。此处不能使用逗号分隔：正则表达式合法地可能包含逗号、甚至
+    /// 包含以 <c>/</c> 分隔的路径，逗号分隔会把模式静默截断。</para>
     /// </summary>
     /// <param name="value">Raw key text; entries are separated by LF or CRLF and surrounding whitespace of each
     /// entry is trimmed. <para>原始键文本；条目以 LF 或 CRLF 分隔，每条目首尾空白被裁剪。</para></param>
@@ -297,7 +297,7 @@ internal static class FileSystemPackingOptions
     /// packing key edits the declaration the image would otherwise carry. Both words come from the single
     /// derivation the builder itself uses; layout-implied bits stay out of the baseline because the builder
     /// reconciles them against the planned layout and reports them instead.
-    /// <para>推导未继承特性字时写入方对本组选项算出的声明基线，使打包键是在镜像原本将携带的声明上做编辑。
+    /// <para>推导未继承特性字时写入方对本组选项算出的声明基线，使打包键是在镜像将携带的声明上做编辑。
     /// 两个字都取自打包器自身使用的同一份推导；布局隐含位不进入基线：打包器会按实际规划的布局与声明对账
     /// 并另行报告结果。</para>
     /// </summary>
@@ -399,8 +399,8 @@ internal static class FileSystemPackingOptions
     }
 
     /// <summary>
-    /// Matches the boolean option spellings the rebuilding pipeline already accepts for flags.
-    /// <para>与重建流水线已接受的布尔选项写法保持一致。</para>
+    /// Reads the boolean option spellings accepted for flags by the rebuilding pipeline.
+    /// <para>读取重建流水线中标志位接受的布尔选项写法。</para>
     /// </summary>
     /// <param name="value">Raw option text. <para>原始选项文本。</para></param>
     /// <returns><see langword="true"/> for <c>1</c> or a value <see cref="bool"/> parses as

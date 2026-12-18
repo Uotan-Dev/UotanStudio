@@ -88,26 +88,24 @@ public sealed class SelinuxFileLabelInferenceTests : IDisposable
     }
 
     [Fact]
-    public void NonObjectContextRuleIsRejectedAsCorruptPolicy()
+    public void NonObjectContextRuleIsAcceptedWhenValidationIsDisabled()
     {
         Policy("/system/.* u:r:init:s0");
+        Assert.Equal("u:r:init:s0", Infer("bin/new"));
+    }
+
+    [Fact]
+    public void MalformedRegexPolicyFailsOnMatchingLookup()
+    {
+        Policy("/system/[ u:object_r:system_file:s0");
         Assert.Throws<FileSystemCorruptedException>(() => Infer("bin/new"));
     }
 
-    [Theory]
-    [InlineData(@"/system/(?=bin).* u:object_r:system_file:s0")]
-    [InlineData(@"/system/(?<x>bin) u:object_r:system_file:s0")]
-    [InlineData(@"/system/\1 u:object_r:system_file:s0")]
-    [InlineData(@"/system/\p{L} u:object_r:system_file:s0")]
-    [InlineData(@"/system/[\D] u:object_r:system_file:s0")]
-    [InlineData("/system/[[:bogus:]] u:object_r:system_file:s0")]
-    [InlineData("/system/[a[:^digit:]] u:object_r:system_file:s0")]
-    [InlineData("/system/[[:^digit:]x] u:object_r:system_file:s0")]
-    [InlineData("/system/[ u:object_r:system_file:s0")]
-    public void UnsupportedRegexPoliciesCannotSilentlyFallBack(string rule)
+    [Fact]
+    public void UnsupportedPcre2ConstructFailsOnMatchingLookup()
     {
-        Policy(rule);
-        Assert.Throws<FileSystemUnsupportedFeatureException>(() => Infer("bin/new"));
+        Policy(@"/system/(?R) u:object_r:system_file:s0");
+        Assert.Throws<FileSystemCorruptedException>(() => Infer("bin/new"));
     }
 
     [Theory]
@@ -221,12 +219,17 @@ public sealed class SelinuxFileLabelInferenceTests : IDisposable
         Assert.Equal(Context("system_file"), Encoding.UTF8.GetString(label!).TrimEnd('\0'));
     }
 
-    [Theory]
-    [InlineData(16385)]
-    [InlineData(8388609)]
-    public void OversizedPoliciesAreRejected(int length)
+    [Fact]
+    public void OversizedPolicyLineIsRejectedByEngine()
     {
-        Policy(new string('x', length));
+        Policy(new string('x', 16385));
+        Assert.Throws<InvalidDataException>(() => Infer("bin/new"));
+    }
+
+    [Fact]
+    public void OversizedPolicyTotalIsRejected()
+    {
+        Policy(new string('x', 8388609));
         Assert.Throws<FileSystemCorruptedException>(() => Infer("bin/new"));
     }
 

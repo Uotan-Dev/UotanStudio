@@ -221,11 +221,13 @@ public sealed class MetadataConsolidationTests : IDisposable
             "/            u:object_r:rootfs:s0",
             "/system/bin/sh    u:object_r:shell_exec:s0",
         ]);
-        var table = FileSystemMetadataOverrides.LoadFileContexts(contexts);
-        Assert.True(FileSystemMetadataOverrides.TryGetLabel(table, "/system/bin/sh", out var label));
-        Assert.Equal("u:object_r:shell_exec:s0", label);
-        Assert.True(FileSystemMetadataOverrides.TryGetLabel(table, string.Empty, out var root));
-        Assert.Equal("u:object_r:rootfs:s0", root);
+        var engine = SelinuxFileContexts.Open(contexts);
+        var label = engine.Lookup("/system/bin/sh", 0x81A4);
+        Assert.True(label.IsFound);
+        Assert.Equal("u:object_r:shell_exec:s0", label.Label);
+        var root = engine.Lookup("/", 0x41ED);
+        Assert.True(root.IsFound);
+        Assert.Equal("u:object_r:rootfs:s0", root.Label);
     }
 
     [Fact]
@@ -244,20 +246,18 @@ public sealed class MetadataConsolidationTests : IDisposable
     }
 
     [Fact]
-    public void Ext4Builder_ConsumesFsConfigAndFileContexts()
+    public void Ext4Builder_ConsumesFsConfig()
     {
         var staging = Path.Combine(_root, "staging");
         Directory.CreateDirectory(Path.Combine(staging, "bin"));
         File.WriteAllText(Path.Combine(staging, "bin", "sh"), "#!/system/bin/sh");
         var fsConfig = Path.Combine(_root, "in_fs_config");
         File.WriteAllLines(fsConfig, ["/ 0 0 0755 0", "/bin 0 2000 0750 0", "/bin/sh 1000 1001 0755 0"]);
-        var contexts = Path.Combine(_root, "in_file_contexts");
-        File.WriteAllLines(contexts, ["/bin/sh    u:object_r:shell_exec:s0"]);
 
         Ext4Builder.Build(staging, Image, new Ext4Options
         {
             FsConfigPath = fsConfig,
-            FileContextsPath = contexts,
+            MountPoint = "/",
         });
 
         using var parser = new Ext4Parser(Image);
@@ -267,9 +267,7 @@ public sealed class MetadataConsolidationTests : IDisposable
         Assert.Equal(1001u, sh.Gid);
         Assert.Equal(493, sh.Mode & 0x0FFF);
         Assert.Equal(0x8000, sh.Mode & 0xF000);
-        Assert.NotNull(sh.Xattrs);
-        Assert.True(sh.Xattrs!.TryGetValue("security.selinux", out var value));
-        Assert.Equal("u:object_r:shell_exec:s0", System.Text.Encoding.UTF8.GetString(value).TrimEnd('\0'));
+        Assert.False(sh.Xattrs?.ContainsKey("security.selinux") ?? false);
         var bin = Assert.Single(entries, e => e.Path == "bin");
         Assert.Equal(2000u, bin.Gid);
         Assert.Equal(488, bin.Mode & 0x0FFF);

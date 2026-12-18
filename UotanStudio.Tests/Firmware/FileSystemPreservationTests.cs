@@ -255,10 +255,19 @@ public sealed class FileSystemPreservationTests : IDisposable
         var image = Path.Combine(_root, "test.img");
         if (format == "EXT4")
         {
-            Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = config });
+            Ext4Builder.Build(source, image, new Ext4Options { FsConfigPath = config, MountPoint = "/" });
             using var parser = new Ext4Parser(image);
             foreach (var entry in parser.ListEntriesWithRoot())
             {
+                if (format == "EXT4" && entry.Path == "lost+found")
+                {
+                    Assert.Equal(0u, entry.Uid);
+                    Assert.Equal(0u, entry.Gid);
+                    Assert.Equal(0x1C0, entry.Mode & 0x0FFF);
+                    Assert.Equal(0x4000, entry.Mode & 0xF000);
+                    continue;
+                }
+
                 Assert.Equal(entry.Path == "." ? 70000u : 70001u, entry.Uid);
                 Assert.Equal(entry.Path == "." ? 80000u : 80001u, entry.Gid);
                 Assert.Equal(0, entry.Mode & 0x0FFF);

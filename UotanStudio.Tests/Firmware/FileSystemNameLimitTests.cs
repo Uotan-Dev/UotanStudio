@@ -121,9 +121,10 @@ public class FileSystemNameLimitTests
                 File.WriteAllText(Path.Combine(root, overLimitName), "超出名称上限的中文文件名");
                 var imagePath = Path.Combine(outputDirectory, "over-limit.ext4");
 
-                var builderError = Assert.Throws<InvalidOperationException>(() => Ext4Builder.Build(root, imagePath));
+                var builderError = Assert.Throws<ArgumentException>(() => Ext4Builder.Build(root, imagePath));
 
-                Assert.Contains("EXT4 file name is not representable", builderError.Message);
+                Assert.Contains("Directory entry name exceeds", builderError.Message);
+                Assert.Contains("255 UTF-8 bytes", builderError.Message);
                 Assert.False(File.Exists(imagePath));
                 Assert.Empty(Directory.GetFiles(outputDirectory));
             }
@@ -230,9 +231,9 @@ public class FileSystemNameLimitTests
                 File.WriteAllText(Path.Combine(root, overLimitName), "字节计数而非字符计数");
                 var imagePath = Path.Combine(outputDirectory, "units.ext4");
 
-                var builderError = Assert.Throws<InvalidOperationException>(() => Ext4Builder.Build(root, imagePath));
+                var builderError = Assert.Throws<ArgumentException>(() => Ext4Builder.Build(root, imagePath));
 
-                Assert.Contains($"{utf8ByteCount} UTF-8 bytes exceed the {NameLimitBytes}-byte name limit", builderError.Message);
+                Assert.Contains($"{NameLimitBytes} UTF-8 bytes", builderError.Message);
                 Assert.False(File.Exists(imagePath));
             }
             finally

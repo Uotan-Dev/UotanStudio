@@ -274,10 +274,10 @@ public static partial class FileSystemPreservation
 
     /// <summary>
     /// Copies every file from <paramref name="startIndex"/> onwards into <paramref name="temporary"/> with the
-    /// historical length/time verification, charging the bytes to the shared preparation counter. The caller
+    /// same length/time verification, charging the bytes to the shared preparation counter. The caller
     /// charges the pinned source itself when it takes the in-place path, so the preparation stage always
     /// reports the full source size instead of zero.
-    /// <para>把 <paramref name="startIndex"/> 起的每个文件按既有的长度/时间校验复制到
+    /// <para>把 <paramref name="startIndex"/> 起的每个文件按相同的长度/时间校验复制到
     /// <paramref name="temporary"/>，并把这批字节计入共享的准备计数器。调用方走就地路径时会自行计入被钉住的源，
     /// 因此准备阶段始终上报完整源大小而不是零。</para>
     /// </summary>
@@ -349,16 +349,40 @@ public static partial class FileSystemPreservation
         ExtractionFallbackNotes notes)
     {
         var metadata = result.Metadata;
+        var fallbackKeys = new List<(string Key, int Count)>(4);
         if (notes.SymlinkFallbacks > 0)
         {
-            var merged = new Dictionary<string, string>(metadata.Count + 1, StringComparer.Ordinal);
+            fallbackKeys.Add(("SymlinkFallbacks", notes.SymlinkFallbacks));
+        }
+
+        if (notes.HardlinkFallbacks > 0)
+        {
+            fallbackKeys.Add(("HardlinkFallbacks", notes.HardlinkFallbacks));
+        }
+
+        if (notes.SpecialFileFallbacks > 0)
+        {
+            fallbackKeys.Add(("SpecialFileFallbacks", notes.SpecialFileFallbacks));
+        }
+
+        if (notes.MetadataFallbacks > 0)
+        {
+            fallbackKeys.Add(("MetadataFallbacks", notes.MetadataFallbacks));
+        }
+
+        if (fallbackKeys.Count > 0)
+        {
+            var merged = new Dictionary<string, string>(metadata.Count + fallbackKeys.Count, StringComparer.Ordinal);
             foreach (var pair in metadata)
             {
                 merged[pair.Key] = pair.Value;
             }
 
-            merged["SymlinkFallbacks"] =
-                notes.SymlinkFallbacks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var (key, count) in fallbackKeys)
+            {
+                merged[key] = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
             metadata = merged;
         }
 
@@ -381,6 +405,9 @@ public static partial class FileSystemPreservation
     private sealed class ExtractionFallbackNotes
     {
         internal int SymlinkFallbacks;
+        internal int HardlinkFallbacks;
+        internal int SpecialFileFallbacks;
+        internal int MetadataFallbacks;
     }
 
     private static readonly AsyncLocal<ExtractionFallbackNotes?> ExtractionNotes = new();
@@ -404,6 +431,36 @@ public static partial class FileSystemPreservation
         if (ExtractionNotes.Value is { } notes)
         {
             Interlocked.Increment(ref notes.SymlinkFallbacks);
+        }
+    }
+
+    /// <summary>Records that one hard link had to be materialized as an independent file by the active unpack.
+    /// <para>记录活动解包中有一个硬链接不得不物化为独立文件。</para></summary>
+    internal static void RecordHardlinkFallback()
+    {
+        if (ExtractionNotes.Value is { } notes)
+        {
+            Interlocked.Increment(ref notes.HardlinkFallbacks);
+        }
+    }
+
+    /// <summary>Records that one special entry had to be materialized as a placeholder by the active unpack.
+    /// <para>记录活动解包中有一个特殊条目不得不物化为占位文件。</para></summary>
+    internal static void RecordSpecialFileFallback()
+    {
+        if (ExtractionNotes.Value is { } notes)
+        {
+            Interlocked.Increment(ref notes.SpecialFileFallbacks);
+        }
+    }
+
+    /// <summary>Records that one entry could not receive all host metadata in the active unpack.
+    /// <para>记录活动解包中有一个条目未能应用全部宿主元数据。</para></summary>
+    internal static void RecordMetadataFallback()
+    {
+        if (ExtractionNotes.Value is { } notes)
+        {
+            Interlocked.Increment(ref notes.MetadataFallbacks);
         }
     }
 }

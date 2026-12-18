@@ -22,7 +22,7 @@ internal sealed class FileSystemEditPlan
     internal IEnumerable<(string HostPath, PreservedInodeEntry Entry)> Files =>
         hostPaths.Select(pair => (Path.Combine(Root, pair.Key.Replace('/', Path.DirectorySeparatorChar)), entries[pair.Value]));
 
-    internal FileSystemEditPlan(string root, FileSystemPreservationData manifest, Dictionary<string, string> projection, string? partition = null)
+    internal FileSystemEditPlan(string root, FileSystemPreservationData manifest, Dictionary<string, string> projection, string? partition = null, string? format = null)
     {
         Root = Path.GetFullPath(root);
         var originals = manifest.ParsedEntries.ToDictionary(e => Normalize(e.Path), StringComparer.Ordinal);
@@ -96,7 +96,8 @@ internal sealed class FileSystemEditPlan
                 }
                 if (!directory) selected.Xattrs?.Remove("system.posix_acl_default");
                 selected.Xattrs?.Remove("security.selinux");
-                selinux ??= new SelinuxFileLabelInference(Root, originals, projection, partition, manifest.ImagePaths);
+                selinux ??= new SelinuxFileLabelInference(Root, originals, projection, partition, manifest.ImagePaths,
+                    format ?? manifest.Rebuild?.InnerFormat ?? manifest.Format);
                 if (selinux.Infer(image, directory, executable) is { } inferredLabel)
                 {
                     selected.Xattrs ??= new(StringComparer.Ordinal);
