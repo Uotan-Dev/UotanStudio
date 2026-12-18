@@ -57,6 +57,27 @@ public sealed class FirehoseLegacyGeometryTests
     }
 
     [Fact]
+    public async Task GetStorageGeometryAsync_ActualLegacyUfsLogs_IssuesReadAndLogsDerivedGeometry()
+    {
+        var disk = GptReaderTests.CreateDisk(SectorSize);
+        var transport = new LegacyFirehoseTransport(disk, SectorSize) { LegacyUfsLogs = true };
+        using var firehose = new FirehoseProtocol(transport);
+        firehose.Configuration.SectorSize = SectorSize;
+        var logs = new List<string>();
+        firehose.LogMessage += (_, message) => logs.Add(message);
+
+        var geometry = await firehose.GetStorageGeometryAsync(0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SectorSize, geometry.SectorSize);
+        Assert.Equal(128, geometry.SectorCount);
+        Assert.NotEmpty(transport.ReadCommandXmls);
+        Assert.Contains("SECTOR_SIZE_IN_BYTES=\"4096\"", transport.ReadCommandXmls[0], StringComparison.Ordinal);
+        Assert.Contains("physical_partition_number=\"0\"", transport.ReadCommandXmls[0], StringComparison.Ordinal);
+        Assert.Contains("start_sector=\"1\"", transport.ReadCommandXmls[0], StringComparison.Ordinal);
+        Assert.Contains(logs, entry => entry.Contains("no storage_info JSON", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task GetStorageGeometryAsync_LegacyTargetWithoutGpt_StillFailsWithoutFaulting()
     {
         var transport = new LegacyFirehoseTransport(new byte[SectorSize * 128], SectorSize);
@@ -96,6 +117,10 @@ public sealed class FirehoseLegacyGeometryTests
         internal HashSet<int> NakReadLuns { get; } = [];
 
         internal bool MalformedStorageInfoJson { get; init; }
+
+        internal bool LegacyUfsLogs { get; init; }
+
+        internal List<string> ReadCommandXmls { get; } = [];
 
         internal int ReadCommands { get; private set; }
 
@@ -161,6 +186,21 @@ public sealed class FirehoseLegacyGeometryTests
             if (xml.Contains("<getstorageinfo", StringComparison.Ordinal))
             {
                 GetStorageInfoCommands++;
+                if (LegacyUfsLogs)
+                {
+                    _responses.Enqueue(Encoding.UTF8.GetBytes(
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>"
+                        + "<data><log value=\"UFS fInitialized: 0x1\" /></data>"
+                        + "<data><log value=\"UFS Current LUN Number: = 0xd0\" /></data>"
+                        + "<data><log value=\"UFS Total Active LU: 0x6\" /></data>"
+                        + "<data><log value=\"UFS Raw Device Capacity: = 0x7734000\" /></data>"
+                        + "<data><log value=\"UFS Logical Block Size: 0x0\" /></data>"
+                        + "<data><log value=\"UFS LU Total Blocks: 0x0\" /></data>"
+                        + "<data><log value=\"UFS Inquiry Command Output: SAMSUNG KLUCG2K1EA-B0C1 0100 \" /></data>"
+                        + "<data><response value=\"ACK\" rawmode=\"false\" /></data>"));
+                    return Task.FromResult((long)length);
+                }
+
                 var log = MalformedStorageInfoJson
                     ? "{&quot;storage_info&quot;: {&quot;total_blocks&quot;: 999, &quot;block_size&quot;: 4096, &quot;spec_version&quot;:ae80}}"
                     : "UFS Logical Block Size: 0x0";
@@ -170,6 +210,7 @@ public sealed class FirehoseLegacyGeometryTests
             else if (xml.Contains("<read ", StringComparison.Ordinal))
             {
                 ReadCommands++;
+                ReadCommandXmls.Add(xml);
                 var lun = int.Parse(Regex.Match(xml, "physical_partition_number=\"(\\d+)\"").Groups[1].Value,
                     System.Globalization.CultureInfo.InvariantCulture);
                 if (NakReadLuns.Contains(lun))
