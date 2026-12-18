@@ -285,7 +285,7 @@ public sealed class SelinuxFileContextsTests : IDisposable
 
     private string WritePolicy(string name, params string[] lines)
     {
-        return temp.Write(name, string.Join("\n", lines) + "\n");
+        return temp.Write(name, string.Join("\n", lines.Select(line => line.Replace("\r\n", "\n"))) + "\n");
     }
 
     private static void WriteCString(BinaryWriter writer, string value)
@@ -347,11 +347,11 @@ public sealed class SelinuxFileContextsTests : IDisposable
     [Fact]
     public void Lookup_MatchesNativeMultiFilePrecedenceTable()
     {
-        var first = temp.Write("multi_a", MultiFirst + "\n");
-        var second = temp.Write("multi_b", MultiSecond + "\n");
-        var third = temp.Write("multi_c", MultiThird + "\n");
+        var first = temp.Write("multi_a", MultiFirst.Replace("\r\n", "\n") + "\n");
+        var second = temp.Write("multi_b", MultiSecond.Replace("\r\n", "\n") + "\n");
+        var third = temp.Write("multi_c", MultiThird.Replace("\r\n", "\n") + "\n");
         var engine = SelinuxFileContexts.Open([first, second, third]);
-        var rows = MultiTable.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var rows = MultiTable.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var failures = new List<string>();
         foreach (var row in rows)
         {
@@ -380,9 +380,9 @@ public sealed class SelinuxFileContextsTests : IDisposable
     [Fact]
     public void Lookup_MatchesNativeLibselinuxDifferentialTable()
     {
-        var policy = temp.Write("parity_file_contexts", NativeCorpus + "\n");
+        var policy = temp.Write("parity_file_contexts", NativeCorpus.Replace("\r\n", "\n") + "\n");
         var engine = SelinuxFileContexts.Open(policy);
-        var rows = NativeTable.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var rows = NativeTable.Replace("\r\n", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var failures = new List<string>();
         foreach (var row in rows)
         {

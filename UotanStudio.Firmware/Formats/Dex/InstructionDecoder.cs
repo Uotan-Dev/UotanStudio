@@ -376,6 +376,7 @@ internal static class InstructionDecoder
 /// </summary>
 internal sealed class InstructionOperandCache
 {
+    private readonly Lock _gate = new();
     private (int Strings, int Types, int Protos, int Fields, int Methods) _stamp;
     private TypeRefOperand?[] _types = [];
     private ProtoRefOperand?[] _protos = [];
@@ -386,15 +387,22 @@ internal sealed class InstructionOperandCache
 
     /// <summary>
     /// Resolves a <c>type_ids</c> reference, keeping the tolerant <c>"?"</c> descriptor of the index lookup.
-    /// <para>解析 <c>type_ids</c> 引用，保留索引查询原有的宽松 <c>"?"</c> 描述符行为。</para>
+    /// All cache reads and rebuilds are serialized by one private gate, so concurrent decoders of the same model
+    /// always observe an initialized table for the current stamp.
+    /// <para>解析 <c>type_ids</c> 引用，保留索引查询原有的宽松 <c>"?"</c> 描述符行为。
+    /// 所有缓存读取与重建都由同一个私有门锁串行化，使同一模型的并发解码器始终看到当前戳对应的已初始化表。</para>
     /// </summary>
     public TypeRefOperand ResolveType(DexFile dex, int index)
     {
-        if ((uint)index < (uint)dex.Types.Count)
+        lock (_gate)
         {
-            Sync(dex);
-            return _types[index] ??= new TypeRefOperand(dex.GetType(index));
+            if ((uint)index < (uint)dex.Types.Count)
+            {
+                Sync(dex);
+                return _types[index] ??= new TypeRefOperand(dex.GetType(index));
+            }
         }
+
         return new TypeRefOperand(dex.GetType(index));
     }
 
@@ -404,14 +412,17 @@ internal sealed class InstructionOperandCache
     /// </summary>
     public FieldRefOperand? ResolveField(DexFile dex, int index, bool descriptors)
     {
-        if ((uint)index >= (uint)dex.Fields.Count) return null;
-        Sync(dex);
-        var cache = descriptors ? _fieldDescriptors : _fieldNames;
-        if (cache[index] is { } cached) return cached;
-        var field = dex.Fields[index];
-        var owner = descriptors ? dex.GetType(field.ClassIndex) : dex.FormatType(field.ClassIndex);
-        var type = descriptors ? dex.GetType(field.TypeIndex) : dex.FormatType(field.TypeIndex);
-        return cache[index] = new FieldRefOperand(owner, dex.GetString(field.NameIndex), type);
+        lock (_gate)
+        {
+            if ((uint)index >= (uint)dex.Fields.Count) return null;
+            Sync(dex);
+            var cache = descriptors ? _fieldDescriptors : _fieldNames;
+            if (cache[index] is { } cached) return cached;
+            var field = dex.Fields[index];
+            var owner = descriptors ? dex.GetType(field.ClassIndex) : dex.FormatType(field.ClassIndex);
+            var type = descriptors ? dex.GetType(field.TypeIndex) : dex.FormatType(field.TypeIndex);
+            return cache[index] = new FieldRefOperand(owner, dex.GetString(field.NameIndex), type);
+        }
     }
 
     /// <summary>
@@ -420,31 +431,35 @@ internal sealed class InstructionOperandCache
     /// </summary>
     public MethodRefOperand? ResolveMethod(DexFile dex, int index, bool descriptors)
     {
-        if ((uint)index >= (uint)dex.Methods.Count) return null;
-        Sync(dex);
-        var cache = descriptors ? _methodDescriptors : _methodNames;
-        if (cache[index] is { } cached) return cached;
-        var method = dex.Methods[index];
-        var proto = dex.GetProto(method.ProtoIndex);
-        string[] parameters;
-        if (proto == null)
+        lock (_gate)
         {
-            parameters = [];
-        }
-        else
-        {
-            var indices = proto.ParameterTypeIndices;
-            parameters = new string[indices.Length];
-            for (var i = 0; i < indices.Length; i++)
+            if ((uint)index >= (uint)dex.Methods.Count) return null;
+            Sync(dex);
+            var cache = descriptors ? _methodDescriptors : _methodNames;
+            if (cache[index] is { } cached) return cached;
+            var method = dex.Methods[index];
+            var proto = dex.GetProto(method.ProtoIndex);
+            string[] parameters;
+            if (proto == null)
             {
-                parameters[i] = descriptors ? dex.GetType(indices[i]) : dex.FormatType(indices[i]);
+                parameters = [];
             }
+            else
+            {
+                var indices = proto.ParameterTypeIndices;
+                parameters = new string[indices.Length];
+                for (var i = 0; i < indices.Length; i++)
+                {
+                    parameters[i] = descriptors ? dex.GetType(indices[i]) : dex.FormatType(indices[i]);
+                }
+            }
+
+            var owner = descriptors ? dex.GetType(method.ClassIndex) : dex.FormatType(method.ClassIndex);
+            var returnType = proto == null
+                ? "?"
+                : descriptors ? dex.GetType(proto.ReturnTypeIndex) : dex.FormatType(proto.ReturnTypeIndex);
+            return cache[index] = new MethodRefOperand(owner, dex.GetString(method.NameIndex), returnType, parameters);
         }
-        var owner = descriptors ? dex.GetType(method.ClassIndex) : dex.FormatType(method.ClassIndex);
-        var returnType = proto == null
-            ? "?"
-            : descriptors ? dex.GetType(proto.ReturnTypeIndex) : dex.FormatType(proto.ReturnTypeIndex);
-        return cache[index] = new MethodRefOperand(owner, dex.GetString(method.NameIndex), returnType, parameters);
     }
 
     /// <summary>
@@ -455,11 +470,14 @@ internal sealed class InstructionOperandCache
     /// </summary>
     public ProtoRefOperand? ResolveProto(DexFile dex, int index)
     {
-        if ((uint)index >= (uint)dex.Protos.Count) return null;
-        Sync(dex);
-        if (_protos[index] is { } cached) return cached;
-        var proto = dex.Protos[index];
-        return _protos[index] = new ProtoRefOperand(dex.GetType(proto.ReturnTypeIndex), [.. proto.ParameterTypeIndices.Select(dex.GetType)]);
+        lock (_gate)
+        {
+            if ((uint)index >= (uint)dex.Protos.Count) return null;
+            Sync(dex);
+            if (_protos[index] is { } cached) return cached;
+            var proto = dex.Protos[index];
+            return _protos[index] = new ProtoRefOperand(dex.GetType(proto.ReturnTypeIndex), [.. proto.ParameterTypeIndices.Select(dex.GetType)]);
+        }
     }
 
     private void Sync(DexFile dex)
