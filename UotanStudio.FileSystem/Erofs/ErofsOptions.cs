@@ -74,12 +74,12 @@ public sealed class ErofsOptions
     /// floor, Zstandard take <c>min(1 MiB, pclusterblks_max &lt;&lt; 3)</c> rounded down to a power of two, and
     /// DEFLATE take its fixed 32 KiB window (its configuration record has no dictionary field). A positive
     /// MicroLZMA value must be 4096..8 MiB, a positive Zstandard value a power of two of 1024..1 MiB, and the
-    /// DEFLATE value either 0 or its fixed 32768-byte window (the in-box zlib engine always encodes that window,
+    /// DEFLATE value either 0 or its fixed 32768-byte window (the built-in DEFLATE engine always encodes that window,
     /// so a smaller record would understate the distances frames may use). LZ4 ignores it.
     /// <para>0（默认）使 MicroLZMA 取 <c>min(8 MiB, pclusterblks_max &lt;&lt; 2)</c> 且下限 32 KiB，Zstandard 取
     /// <c>min(1 MiB, pclusterblks_max &lt;&lt; 3)</c> 并向下取 2 的幂，DEFLATE 取固定 32 KiB 窗口（其配置记录无字典字段）。
     /// 正的 MicroLZMA 值须为 4096..8 MiB，正的 Zstandard 值须为 1024..1 MiB 的 2 的幂，DEFLATE 值须为 0 或其固定的
-    /// 32768 字节窗口（内置 zlib 引擎总是编码该窗口，记录更小的值会低估帧可能引用的距离）。LZ4 忽略该值。</para></value>
+    /// 32768 字节窗口（内置 DEFLATE 引擎总是编码该窗口，记录更小的值会低估帧可能引用的距离）。LZ4 忽略该值。</para></value>
     public int DictionarySize { get; set; }
 
     /// <summary>Explicit DEFLATE window bits or Zstandard window log; zero derives the recorded value.
@@ -106,13 +106,12 @@ public sealed class ErofsOptions
     /// 有界搜索），而不是快速的单哈希匹配器。</para>
     /// EROFS stores no encoder identity: the on-disk codec is LZ4 either way, and a reader only sees
     /// the resulting block, so this flag trades build time for density without changing the declared
-    /// algorithm. <see cref="CompressionLevel"/> selects the HC search depth over the full liblz4 range
-    /// 0..12 (<c>LZ4HC_CLEVEL_MAX</c>); levels 10..12 select the optimal parser and are accepted, though the
-    /// planner may then spend more time for a frame that is not smaller on every span.
+    /// algorithm. <see cref="CompressionLevel"/> selects the HC search depth over the range 0..12; levels 10..12
+    /// select the optimal parser and are accepted, though the planner may then spend more time for a frame that is
+    /// not smaller on every span.
     /// <para>EROFS 不记录编码器身份：磁盘上的编解码器始终是 LZ4，读取方只见最终数据块，因此该开关只用构建时间
-    /// 换取压缩率，不改变声明的算法。<see cref="CompressionLevel"/> 在 liblz4 的完整 0..12 区间
-    /// （<c>LZ4HC_CLEVEL_MAX</c>）选择 HC 搜索深度；10..12 选择最优解析器并被接受，只是规划器可能为并不更小的帧
-    /// 花费更多时间。</para>
+    /// 换取压缩率，不改变声明的算法。<see cref="CompressionLevel"/> 在 0..12 区间选择 HC 搜索深度；10..12 选择最优
+    /// 解析器并被接受，只是规划器可能为并不更小的帧花费更多时间。</para>
     /// </summary>
     /// <value>Off by default; when on, LZ4 payloads go through the LZ4HC encoder and
     /// <see cref="CompressionLevel"/> selects its search depth.
@@ -125,24 +124,28 @@ public sealed class ErofsOptions
     /// bytes but never the algorithm id.
     /// <para>要兑现的 DEFLATE 编码器名称。所有编码器都输出原始 DEFLATE 流并记录同一个磁盘算法，因此本选择只决定运行
     /// 哪个编码器实现；它改变输出字节，但绝不改变算法 id。</para></summary>
-    /// <value><see cref="ErofsDeflateEncoder.Kite"/> by default, the in-house <c>kite_deflate</c> encoder.
-    /// <see cref="ErofsDeflateEncoder.Zlib"/> selects the in-box zlib engine, and
-    /// <see cref="ErofsDeflateEncoder.LibDeflate"/> is accepted for callers that name it and currently routes
-    /// through the same in-box zlib engine.
-    /// <para>默认 <see cref="ErofsDeflateEncoder.Kite"/>，即内置的 <c>kite_deflate</c> 编码器。
-    /// <see cref="ErofsDeflateEncoder.Zlib"/> 选择内置 zlib 引擎，<see cref="ErofsDeflateEncoder.LibDeflate"/> 为兼容
-    /// 指明该名称的调用方而接受，当前经同一个内置 zlib 引擎实现。</para></value>
+    /// <value><see cref="ErofsDeflateEncoder.Kite"/> by default, the built-in DEFLATE encoder.
+    /// <see cref="ErofsDeflateEncoder.Zlib"/> selects the built-in DEFLATE engine, and
+    /// <see cref="ErofsDeflateEncoder.LibDeflate"/> is accepted for callers that name it and routes through the
+    /// same built-in DEFLATE engine.
+    /// <para>默认 <see cref="ErofsDeflateEncoder.Kite"/>，即内置 DEFLATE 编码器。
+    /// <see cref="ErofsDeflateEncoder.Zlib"/> 选择内置 DEFLATE 引擎，<see cref="ErofsDeflateEncoder.LibDeflate"/> 为兼容
+    /// 指明该名称的调用方而接受，当前经同一个内置 DEFLATE 引擎实现。</para></value>
     public ErofsDeflateEncoder DeflateEncoder { get; set; } = ErofsDeflateEncoder.Kite;
 
     /// <summary>Optional second on-disk compression algorithm, which turns the image into the two-algorithm form.
     /// <para>可选的第二种磁盘压缩算法，它把镜像变成双算法形态。</para></summary>
     /// <value><see langword="null"/> (the default) keeps a single-algorithm image. When set, it must differ from
-    /// <see cref="Algorithm"/>: every inode is planned with both codecs and the smaller plan wins, with the
-    /// secondary codec's rows written as <c>HEAD2</c> and the superblock declaring both algorithm bits plus the
-    /// <c>compr_head2</c> bit. Extent indexes cannot express <c>HEAD2</c>, so this forbids the extent form.
-    /// <para><see langword="null"/>（默认）保持单算法镜像。设置时须与 <see cref="Algorithm"/> 不同：每个 inode 用两种
-    /// 编解码器各规划一次并保留更小的规划，次编解码器的行写成 <c>HEAD2</c>，超级块同时声明两个算法位与
-    /// <c>compr_head2</c> 位。extent 索引无法表达 <c>HEAD2</c>，因此该选项禁止 extent 形态。</para></value>
+    /// <see cref="Algorithm"/> and requires <see cref="Compress"/>: every compressed extent is encoded with both
+    /// codecs and the better encoding wins, rows of the secondary codec are written as <c>HEAD2</c>, and the
+    /// superblock declares both algorithm bits plus the <c>compr_head2</c> bit and both configuration records.
+    /// Inline tails, the packed inode and the metadata-box container always use the primary codec. Encoded-frame
+    /// deduplication and <see cref="Dedup"/> / <see cref="ErofsDedupeMode.Pcluster"/> are refused with this option.
+    /// <para><see langword="null"/>（默认）保持单算法镜像。设置时须与 <see cref="Algorithm"/> 不同且要求
+    /// <see cref="Compress"/>：每个压缩 extent 用两种编解码器各编码一次并取更优结果，次编解码器的行写成
+    /// <c>HEAD2</c>，超级块同时声明两个算法位、<c>compr_head2</c> 位与两套配置记录。内联尾部、packed inode 与
+    /// 元数据盒容器始终使用主编解码器。该选项与编码帧去重以及 <see cref="Dedup"/> /
+    /// <see cref="ErofsDedupeMode.Pcluster"/> 互斥。</para></value>
     public ErofsCompressionAlgorithm? SecondaryAlgorithm { get; set; }
 
     /// <summary>Level applied to <see cref="SecondaryAlgorithm"/>, or <see langword="null"/> to reuse
@@ -353,6 +356,28 @@ public sealed class ErofsOptions
     public IReadOnlyList<string>? ExcludeRegexes { get; set; }
 
     /// <summary>
+    /// Image-relative paths that keep an entry and its descendants in the built image. When any include rule is
+    /// present, an entry survives only when it matches an include rule, lies beneath one, or is an ancestor needed to
+    /// reach a kept entry; exclude rules still remove entries after this filter.
+    /// <para>让条目及其后代保留在构建镜像中的镜像内相对路径。存在任一包含规则时，条目只有在命中包含规则、位于其下，
+    /// 或是到达保留条目所必需的祖先时才保留；排除规则仍在该过滤之后移除条目。</para>
+    /// </summary>
+    /// <value><see langword="null"/> or empty includes every entry that exclusions leave; an empty or whitespace
+    /// entry fails validation. <para>为 <see langword="null"/> 或空时包含排除后留下的所有条目；空或仅空白条目校验失败。</para></value>
+    public IReadOnlyList<string>? IncludePaths { get; set; }
+
+    /// <summary>
+    /// Regular expressions matched against image-relative paths to keep entries in the built image. With at least one
+    /// include rule present, exclusions are applied first and the include rules then prune the remaining tree while
+    /// preserving ancestor directories; an invalid pattern fails validation.
+    /// <para>用于在构建镜像中保留条目的正则表达式，匹配镜像内相对路径。存在任一包含规则时先应用排除规则，再由包含规则
+    /// 裁剪剩余目录树并保留祖先目录；无效模式校验失败。</para>
+    /// </summary>
+    /// <value><see langword="null"/> or empty adds no include rule.
+    /// <para>为 <see langword="null"/> 或空时不添加包含规则。</para></value>
+    public IReadOnlyList<string>? IncludeRegexes { get; set; }
+
+    /// <summary>
     /// Forces this uid on every inode after the scanned and fs_config-derived ownership.
     /// <para>在扫描与 fs_config 推导出的属主之后，把该 uid 强制应用到每个 inode。</para>
     /// </summary>
@@ -412,40 +437,64 @@ public sealed class ErofsOptions
     /// 为零。</para></value>
     public bool XattrNameFilter { get; set; } = true;
 
-    /// <summary>Reference count above which an extended attribute is stored once in the shared area instead of inline
-    /// (<c>-x#</c>, <c>inlinexattr_tolerance</c>). <para>属性被存进共享区而不是内联所需的引用计数阈值
-    /// （<c>-x#</c>，<c>inlinexattr_tolerance</c>）。</para></summary>
+    /// <summary>Reference count above which an extended attribute is stored once in the shared area instead of inline.
+    /// <para>属性被存进共享区而不是内联所需的引用计数阈值。</para></summary>
     /// <value><c>2</c> is the default and means an attribute repeated more than twice is shared; a negative
     /// value disables extended attributes for the whole build.
     /// <para><c>2</c> 是默认值，表示出现超过两次的属性会被共享；负值为整次构建关闭扩展属性。
     /// </para></value>
     public int InlineXattrTolerance { get; set; } = 2;
 
-    /// <summary>Whether extended attributes are skipped for the whole build (<c>--no-xattrs</c>).
-    /// <para>是否在整次构建中跳过扩展属性（<c>--no-xattrs</c>）。</para></summary>
+    /// <summary>Whether extended attributes are skipped for the whole build.
+    /// <para>是否在整次构建中跳过扩展属性。</para></summary>
     /// <value>When set, neither the host attributes nor <see cref="FileXattrs"/> reach the image.
     /// <para>置位后宿主属性与 <see cref="FileXattrs"/> 都不会进入镜像。</para></value>
     public bool DisableExtendedAttributes { get; set; }
 
-    /// <summary>Whether compressed inodes use the full 8-byte index rows instead of the compact 4-byte ones
-    /// (<c>-E legacy-compress</c>). <para>压缩 inode 是否使用 8 字节完整索引行而不是 4 字节紧凑行
-    /// （<c>-E legacy-compress</c>）。</para></summary>
+    /// <summary>Whether hard-linked paths in the source become separate inodes instead of sharing one inode.
+    /// <para>源中的硬链接路径是否成为独立 inode，而不是共享一个 inode。</para></summary>
+    /// <value>Off by default; when on, every path carries its own inode and link count. A source manifest
+    /// hard-link group is likewise not merged. <para>默认关闭；开启后每个路径拥有自己的 inode 与链接计数。源清单中的
+    /// 硬链接分组同样不再合并。</para></value>
+    public bool HardDereference { get; set; }
+
+    /// <summary>Whether whiteout entries are removed from the image and overlay metadata attributes are stripped from
+    /// every inode.
+    /// <para>是否从镜像中移除 whiteout 条目，并从每个 inode 去掉 overlay 元数据属性。</para></summary>
+    /// <value>Off by default; when on, whiteout entries are dropped instead of published, the directory that carried
+    /// them gets no origin attribute, and the <c>trusted.overlay.opaque</c>, <c>trusted.overlay.origin</c> and
+    /// <c>trusted.overlay.impure</c> attributes are removed. <para>默认关闭；开启后 whiteout 条目被丢弃而不是发布，
+    /// 承载它们的目录不写 origin 属性，并移除 <c>trusted.overlay.opaque</c>、<c>trusted.overlay.origin</c> 与
+    /// <c>trusted.overlay.impure</c> 属性。</para></value>
+    public bool StripOverlayMetadata { get; set; }
+
+    /// <summary>Whether names beginning with <c>.wh.</c> are interpreted as whiteout entries when a tar archive or an
+    /// incremental overlay directory is read. <para>读取 tar 归档或增量覆盖目录时，是否把以 <c>.wh.</c> 开头的名称
+    /// 解释为 whiteout 条目。</para></summary>
+    /// <value>Off by default; when on, a <c>.wh.</c> prefixed entry becomes a whiteout for the name that follows the prefix
+    /// and <c>.wh..wh..opq</c> marks the parent directory opaque. Ignored by a plain directory build.
+    /// <para>默认关闭；开启后 <c>.wh.&lt;name&gt;</c> 成为针对该名称的 whiteout，<c>.wh..wh..opq</c> 把父目录标记为不透明。
+    /// 普通目录构建忽略该选项。</para></value>
+    public bool AufsWhiteouts { get; set; }
+
+    /// <summary>Whether compressed inodes use the full 8-byte index rows instead of the compact 4-byte ones.
+    /// <para>压缩 inode 是否使用 8 字节完整索引行而不是 4 字节紧凑行。</para></summary>
     /// <value>Off by default: the writer picks the compact form unless deduplication, a wide logical cluster or this
     /// switch asks otherwise.
     /// <para>默认关闭：除非启用去重、逻辑簇过宽或本开关要求，索引一律取紧凑形态。
     /// </para></value>
     public bool UseLegacyCompressionIndexes { get; set; }
 
-    /// <summary>Whether the image declares the 48-bit layout (<c>-E 48bit</c>). <para>镜像是否声明 48 位布局
-    /// （<c>-E 48bit</c>）。</para></summary>
-    /// <value>Off by default. Setting it splits the pinned build time into an epoch plus a remainder, exactly like
-    /// <c>erofs_importer_init()</c>, and lets the planner choose the wide root nid and extend index forms.
-    /// <para>默认关闭。置位后会把固定的构建时间拆成纪元加余数（与 <c>erofs_importer_init()</c> 一致），并让规划器
-    /// 选用宽根 nid 与 extent 索引形态。</para></value>
+    /// <summary>Whether the image declares the 48-bit layout. <para>镜像是否声明 48 位布局。</para></summary>
+    /// <value>Off by default. Setting it splits the pinned build time into an epoch plus a remainder and lets the
+    /// planner choose the wide root nid and extent index forms. The builder also promotes the build automatically
+    /// when the source payload alone exhausts the 32-bit block address space or a metadata-box root requires it.
+    /// <para>默认关闭。置位后会把固定的构建时间拆成纪元加余数，并让规划器选用宽根 nid 与 extent 索引形态。
+    /// 当源负载单独耗尽 32 位块地址空间，或元数据盒根需要时，打包器也会自动提升为 48 位布局。</para></value>
     public bool Use48BitLayout { get; set; }
 
-    /// <summary>Whether directory contents are compressed too (<c>--zD</c>).
-    /// <para>目录内容是否也压缩（<c>--zD</c>）。</para></summary>
+    /// <summary>Whether directory contents are compressed too.
+    /// <para>目录内容是否也压缩。</para></summary>
     /// <value>Off by default. Requires <see cref="Compress"/>; each directory's payload is packed into the packed
     /// inode. <para>默认关闭。需要同时开启 <see cref="Compress"/>；每个目录的负载会打进 packed inode。</para></value>
     public bool CompressDirectories { get; set; }
@@ -480,24 +529,46 @@ public sealed class ErofsOptions
     public IReadOnlyList<int>? BlobDeviceIds { get; set; }
 
     /// <summary>Path the blob device file is written to when the image stores chunk data outside the primary
-    /// device (<c>--blobdev=X</c>). <para>当镜像把 chunk 数据存到主设备之外时，blob 设备文件的输出路径
-    /// （<c>--blobdev=X</c>）。</para></summary>
+    /// device. <para>当镜像把 chunk 数据存到主设备之外时，blob 设备文件的输出路径。</para></summary>
     /// <value>Required when <see cref="ChunkSize"/> is positive and chunk data must leave the image; without it the
     /// planner refuses the build instead of silently keeping the data inline.
     /// <para><see cref="ChunkSize"/> 为正且 chunk 数据必须离开镜像时必需；缺失时规划器拒绝构建，而不是静默把数据留在
     /// 镜像里。</para></value>
     public string? BlobDevicePath { get; set; }
 
+    /// <summary>Output paths of the blob device files, one per <see cref="BlobDeviceIds"/> entry in the same order.
+    /// <para>blob 设备文件的输出路径，按 <see cref="BlobDeviceIds"/> 的顺序每项一个。</para></summary>
+    /// <value>Required when <see cref="BlobDeviceIds"/> names more than one device; when it names exactly one device this
+    /// list may supply the path instead of <see cref="BlobDevicePath"/>. The paths must be distinct. Chunks are
+    /// assigned to the named devices in rotation as they are written.
+    /// <para><see cref="BlobDeviceIds"/> 指名多于一个设备时必需；只指名一个设备时可用本列表代替
+    /// <see cref="BlobDevicePath"/> 提供路径。各路径必须互不相同。chunk 按写入顺序轮流分配到这些设备。</para></value>
+    public IReadOnlyList<string>? BlobDevicePaths { get; set; }
+
+    /// <summary>Block multiple every data block address is aligned to. <para>每个数据块地址对齐到的块倍数。</para></summary>
+    /// <value>Zero or one disables alignment; a positive value rounds each allocated data block address up to a
+    /// multiple of that many filesystem blocks. When <see cref="ChunkSize"/> is set to a chunk smaller than this
+    /// multiple, alignment is ignored and a build warning is recorded.
+    /// <para>零或一关闭对齐；正值把每个已分配数据块地址向上取整到该数量的文件系统块倍数。当 <see cref="ChunkSize"/>
+    /// 所指 chunk 小于该块倍数时忽略对齐并记录一条构建警告。</para></value>
+    public int DataUnit { get; set; }
+
+    /// <summary>Block multiple the primary device size is rounded up to. <para>主设备大小向上取整到的块倍数。</para></summary>
+    /// <value>Zero or one leaves the size at the last allocated block; a positive value is rounded up to a power of
+    /// two and the published block count becomes a multiple of it. <para>零或一使大小止于最后一个已分配块；正值向上取整到
+    /// 2 的幂，发布的块数成为其倍数。</para></value>
+    public uint FileSystemAlignBlocks { get; set; }
+
     /// <summary>Inode record width to force.
     /// <para>强制使用的 inode 记录宽度。</para></summary>
     /// <value><see cref="ErofsInodeFormat.Auto"/> keeps the builder's existing size-driven choice.
-    /// <para><see cref="ErofsInodeFormat.Auto"/> 保持打包器既有的按尺寸选择行为。</para></value>
+    /// <para><see cref="ErofsInodeFormat.Auto"/> 保持打包器当前的按尺寸选择行为。</para></value>
     public ErofsInodeFormat InodeFormat { get; set; }
 
     /// <summary>Chunk index layout to force.
     /// <para>强制使用的 chunk 索引布局。</para></summary>
     /// <value><see cref="ErofsChunkIndexKind.Auto"/> keeps the existing address-range-driven choice.
-    /// <para><see cref="ErofsChunkIndexKind.Auto"/> 保持既有的按地址范围选择行为。</para></value>
+    /// <para><see cref="ErofsChunkIndexKind.Auto"/> 保持当前的按地址范围选择行为。</para></value>
     public ErofsChunkIndexKind ChunkIndexKind { get; set; }
 
     /// <summary>Per-path compression hints.
@@ -510,12 +581,12 @@ public sealed class ErofsOptions
 
     /// <summary>Selects what the dedupe pass compares.
     /// <para>选择去重阶段比较的对象。</para></summary>
-    /// <value>Defaults to <see cref="ErofsDedupeMode.WholeFile"/>, which keeps the repository's existing
-    /// whole-file content hash behavior gated by <see cref="Dedup"/>; <c>Pcluster</c> instead reuses encoded
-    /// pclusters on its own and without requiring <see cref="Dedup"/>.
-    /// <para>默认 <see cref="ErofsDedupeMode.WholeFile"/>，保持仓库既有的、由 <see cref="Dedup"/> 门控的整文件
-    /// 内容哈希行为；<c>Pcluster</c> 改为复用编码后的 pcluster，独立生效且不要求
-    /// <see cref="Dedup"/>。</para></value>
+    /// <value>Defaults to <see cref="ErofsDedupeMode.WholeFile"/>, which runs encoded-pcluster deduplication when
+    /// <see cref="Dedup"/> is set; <c>Pcluster</c> runs the same encoded-pcluster pass on its own without
+    /// requiring <see cref="Dedup"/>. Both modes compare encoded pclusters.
+    /// <para>默认 <see cref="ErofsDedupeMode.WholeFile"/>，在 <see cref="Dedup"/> 置位时执行编码后 pcluster 去重；
+    /// <c>Pcluster</c> 独立执行同一编码后 pcluster 去重阶段，不要求 <see cref="Dedup"/>。两种模式都比较编码后的
+    /// pcluster。</para></value>
     public ErofsDedupeMode DedupeMode { get; set; }
 
     /// <summary>
@@ -656,34 +727,38 @@ public sealed class ErofsOptions
     /// 携带源 inode 的重建会忽略它。</para></value>
     public bool TailPacking { get; set; } = true;
 
+    /// <summary>Whether uncompressed regular-file tails may be stored inline beside their inode record.
+    /// <para>未压缩常规文件的尾部是否允许内联存放在 inode 记录旁。</para></summary>
+    /// <value>On by default; when off, a regular file keeps the flat layout and its sub-block tail occupies its own
+    /// data block, while directories keep their inline tail. <para>默认开启；关闭后常规文件保持平坦布局、不足一块的尾部
+    /// 占用独立数据块，目录仍保留内联尾部。</para></value>
+    public bool InlineData { get; set; } = true;
+
     /// <summary>Stores the final compressed cluster beside its indexes when it fits in a metadata block.
     /// <para>当最后一个压缩簇能放入元数据块时，将其存放在索引旁。</para></summary>
-    /// <value>Off by default; enabling it publishes the <c>ztailpacking</c> incompat bit, which Linux 5.17
-    /// introduced. <para>默认关闭；开启它会发布 <c>ztailpacking</c> incompat 位，该位自 Linux 5.17 引入。</para></value>
+    /// <value>Off by default; enabling it publishes the <c>ztailpacking</c> incompat bit.
+    /// <para>默认关闭；开启它会发布 <c>ztailpacking</c> incompat 位。</para></value>
     public bool CompressedTailPacking { get; set; }
 
-    /// <summary>Upper bound on one decompressed extent in bytes (<c>-E max-extent-bytes=#</c>); <c>0</c> keeps the
-    /// default. <para>单个解压 extent 的字节上限（<c>-E max-extent-bytes=#</c>）；<c>0</c> 表示沿用默认值。</para></summary>
+    /// <summary>Upper bound on one decompressed extent in bytes; <c>0</c> keeps the
+    /// default. <para>单个解压 extent 的字节上限；<c>0</c> 表示沿用默认值。</para></summary>
     /// <value>A positive value caps the extent; a negative value forces non-aligned extents where the codec supports
     /// them. <para>正值限制 extent 长度；负值在编解码器支持时强制非对齐 extent。</para></value>
     public long MaxCompressedExtentSize { get; set; }
 
-    /// <summary>Timestamp policy of the build (<c>-T</c> alone, <c>--mkfs-time</c> or <c>--ignore-mtime</c>), or
-    /// <see langword="null"/> for the default: <c>TIMESTAMP_FIXED</c> when a build time is pinned,
-    /// <c>TIMESTAMP_NONE</c> otherwise. <para>构建的时间戳策略（单独 <c>-T</c>、<c>--mkfs-time</c> 或
-    /// <c>--ignore-mtime</c>）；为 <see langword="null"/> 时取默认：固定构建时间时 <c>TIMESTAMP_FIXED</c>，
+    /// <summary>Timestamp policy of the build, or <see langword="null"/> for the default: <c>TIMESTAMP_FIXED</c>
+    /// when a build time is pinned, <c>TIMESTAMP_NONE</c> otherwise.
+    /// <para>构建的时间戳策略；为 <see langword="null"/> 时取默认：固定构建时间时 <c>TIMESTAMP_FIXED</c>，
     /// 否则 <c>TIMESTAMP_NONE</c>。</para></summary>
-    /// <value><c>-T</c> applies the build time to every inode unless <c>--mkfs-time</c> keeps per-file times
-    /// (<see cref="Planner.ErofsTimestampPolicy.None"/>) or <c>--ignore-mtime</c> clamps future ones
-    /// (<see cref="Planner.ErofsTimestampPolicy.Clamping"/>). <para><c>-T</c> 会把构建时间应用到每个 inode，
-    /// 除非 <c>--mkfs-time</c> 要求保留逐文件时间（<see cref="Planner.ErofsTimestampPolicy.None"/>），或
-    /// <c>--ignore-mtime</c> 要求把未来的时间钳到构建时间（<see cref="Planner.ErofsTimestampPolicy.Clamping"/>）。
-    /// </para></value>
+    /// <value>A pinned build time applies to every inode unless <see cref="Planner.ErofsTimestampPolicy.None"/> keeps
+    /// per-file times or <see cref="Planner.ErofsTimestampPolicy.Clamping"/> clamps future ones to the build time.
+    /// <para>固定构建时间会应用到每个 inode，除非 <see cref="Planner.ErofsTimestampPolicy.None"/> 要求保留逐文件时间，或
+    /// <see cref="Planner.ErofsTimestampPolicy.Clamping"/> 要求把未来的时间钳到构建时间。</para></value>
     public Planner.ErofsTimestampPolicy? TimestampPolicy { get; set; }
 
-    /// <summary>Physical cluster size of the packed inode in bytes (<c>-E fragments=&lt;pcluster size&gt;</c>); <c>0</c>
-    /// keeps the build-wide pcluster size. <para>packed inode 的物理簇大小，单位字节
-    /// （<c>-E fragments=&lt;pcluster size&gt;</c>）；为 <c>0</c> 时沿用整次构建的 pcluster 大小。</para></summary>
+    /// <summary>Physical cluster size of the packed inode in bytes; <c>0</c>
+    /// keeps the build-wide pcluster size. <para>packed inode 的物理簇大小，单位字节；
+    /// 为 <c>0</c> 时沿用整次构建的 pcluster 大小。</para></summary>
     /// <value>Only meaningful with <see cref="Fragments"/>; the value is folded into blocks and stored as
     /// <c>pclustersize_packed</c>. <para>仅在 <see cref="Fragments"/> 为真时有意义；该值折算成块数并以
     /// <c>pclustersize_packed</c> 存放。</para></value>
@@ -697,9 +772,8 @@ public sealed class ErofsOptions
     /// <para>把填不满一个逻辑簇的数据存放在 packed fragment inode 里而不是专用块：先是较大文件的尾部，
     /// 若在 <see cref="AllFilesAsFragments"/> 也置位时还包括整文件不足一块的小文件。这正是
     /// <c>EROFS_FEATURE_INCOMPAT_FRAGMENTS</c> 所许可的磁盘布局。</para></summary>
-    /// <value>Off by default; enabling it publishes the <c>fragments</c> incompat bit, which Linux 6.1
-    /// introduced, and forces <see cref="TailPacking"/> off.
-    /// <para>默认关闭；开启会发布 <c>fragments</c> incompat 位（自 Linux 6.1 引入），并迫使
+    /// <value>Off by default; enabling it publishes the <c>fragments</c> incompat bit and forces
+    /// <see cref="TailPacking"/> off. <para>默认关闭；开启会发布 <c>fragments</c> incompat 位，并迫使
     /// <see cref="TailPacking"/> 关闭。</para></value>
     public bool Fragments { get; set; }
 
@@ -710,6 +784,14 @@ public sealed class ErofsOptions
     /// <value>Off by default; validation ignores it while <see cref="Fragments"/> is off.
     /// <para>默认关闭；<see cref="Fragments"/> 关闭时校验忽略它。</para></value>
     public bool AllFilesAsFragments { get; set; }
+
+    /// <summary>Which fragment payloads the fragment deduplication pass may reuse.
+    /// <para>fragment 去重阶段可复用的 fragment 负载范围。</para></summary>
+    /// <value>Defaults to <see cref="ErofsFragmentDedupeMode.Full"/>. <see cref="ErofsFragmentDedupeMode.Off"/> turns
+    /// fragment payload reuse off, and <see cref="ErofsFragmentDedupeMode.Inode"/> is rejected by the builder as
+    /// unsupported. <para>默认 <see cref="ErofsFragmentDedupeMode.Full"/>；<see cref="ErofsFragmentDedupeMode.Off"/> 关闭
+    /// fragment 负载复用，<see cref="ErofsFragmentDedupeMode.Inode"/> 由打包器以不支持拒绝。</para></value>
+    public ErofsFragmentDedupeMode FragmentDedupeMode { get; set; }
 
     /// <summary>Shares physical storage between files with identical content.
     /// <para>让内容相同的文件共享同一份物理数据。</para></summary>
@@ -736,9 +818,9 @@ public sealed class ErofsOptions
     /// Build-time warnings the builder recorded instead of silently discarding a rule the caller supplied.
     /// <para>打包器记录的构建期警告：调用方给出的规则被丢弃时不会静默，而是记录于此。</para>
     /// </summary>
-    /// <value>Empty until a build records a warning, such as a <c>--compress-hints</c> entry whose pattern the
+    /// <value>Empty until a build records a warning, such as a <see cref="CompressHints"/> entry whose pattern the
     /// engine rejects. It is a build statistic and is never stored on disk.
-    /// <para>构建记录警告前为空，例如 <c>--compress-hints</c> 条目中引擎拒绝的模式。它是构建统计量，
+    /// <para>构建记录警告前为空，例如 <see cref="CompressHints"/> 条目中引擎拒绝的模式。它是构建统计量，
     /// 绝不落盘。</para></value>
     internal IReadOnlyCollection<string> BuildWarnings => buildWarnings;
 
@@ -750,9 +832,9 @@ public sealed class ErofsOptions
 
     /// <summary>Places the compression configuration and part of the metadata in a metabox.
     /// <para>将压缩配置与部分元数据放入 metabox。</para></summary>
-    /// <value>Off by default; enabling it publishes the <c>metabox</c> incompat bit, which Linux 6.17
-    /// introduced, and forces <see cref="TailPacking"/> off.
-    /// <para>默认关闭；开启会发布 <c>metabox</c> incompat 位（自 Linux 6.17 引入），并迫使
+    /// <value>Off by default; enabling it publishes the <c>metabox</c> incompat bit and forces
+    /// <see cref="TailPacking"/> off.
+    /// <para>默认关闭；开启会发布 <c>metabox</c> incompat 位，并迫使
     /// <see cref="TailPacking"/> 关闭。</para></value>
     public bool Metabox { get; set; }
 
@@ -769,36 +851,35 @@ public sealed class ErofsOptions
     /// <para>调用方未要求必建容器时为 <see langword="false"/>；<see cref="Metabox"/> 关闭时它不起作用。</para></value>
     public bool MetaboxRequired { get; set; }
 
-    /// <summary>Physical cluster size of the metadata box in bytes (<c>-m#</c>), or <c>0</c> to follow
-    /// <see cref="BlockSize"/>. <para>元数据盒的物理簇大小，单位字节（<c>-m#</c>）；为 <c>0</c> 时取
+    /// <summary>Physical cluster size of the metadata box in bytes, or <c>0</c> to follow
+    /// <see cref="BlockSize"/>. <para>元数据盒的物理簇大小，单位字节；为 <c>0</c> 时取
     /// <see cref="BlockSize"/>。</para></summary>
     /// <value>Only meaningful together with <see cref="Metabox"/>; this value is folded into blocks and passed as
     /// <c>pclustersize_metabox</c>. <para>仅在 <see cref="Metabox"/> 为真时有意义；该值折算成块数并以
     /// <c>pclustersize_metabox</c> 传入。</para></value>
     public int MetaboxPclusterSize { get; set; }
 
-    /// <summary>Compression algorithm of the metadata box (<c>-m#:X</c>), or <see langword="null"/> to reuse the first
-    /// algorithm selected by the image itself. <para>元数据盒的压缩算法（<c>-m#:X</c>）；为 <see langword="null"/>
+    /// <summary>Compression algorithm of the metadata box, or <see langword="null"/> to reuse the first
+    /// algorithm selected by the image itself. <para>元数据盒的压缩算法；为 <see langword="null"/>
     /// 时沿用镜像自身选中的第一个算法。</para></summary>
     /// <value>Has no effect without <see cref="Metabox"/> or without <see cref="Compress"/>; an uncompressed build
     /// stores the metadata box verbatim. <para>没有 <see cref="Metabox"/> 或没有 <see cref="Compress"/> 时无效果；
     /// 未压缩构建会把元数据盒原样存放。</para></value>
     public ErofsCompressionAlgorithm? MetaboxAlgorithm { get; set; }
 
-    /// <summary>Whether inode records are placed into the metadata zone (<c>--MZ=i</c>).
-    /// <para>是否把 inode 记录放进元数据区（<c>--MZ=i</c>）。</para></summary>
+    /// <summary>Whether inode records are placed into the metadata zone.
+    /// <para>是否把 inode 记录放进元数据区。</para></summary>
     /// <value>Requires a build that reserves a metadata zone; the zone's start block becomes
-    /// <c>s_meta_blkaddr</c> once every record has moved there. <c>--MZ</c> without an argument sets this and
-    /// <see cref="DirectoryDataInMetazone"/> together. <para>需要本次构建预留元数据区；所有记录搬进去后，
-    /// 该区起始块成为 <c>s_meta_blkaddr</c>。不带参数的 <c>--MZ</c> 会同时置起本项与
-    /// <see cref="DirectoryDataInMetazone"/>。</para></value>
+    /// <c>s_meta_blkaddr</c> once every record has moved there.
+    /// <para>需要本次构建预留元数据区；所有记录搬进去后，
+    /// 该区起始块成为 <c>s_meta_blkaddr</c>。</para></value>
     public bool Metazone { get; set; }
 
-    /// <summary>Whether directory data blocks are also placed into the metadata zone (<c>--MZ=d</c>).
-    /// <para>目录数据块是否也放进元数据区（<c>--MZ=d</c>）。</para></summary>
-    /// <value>Requires <see cref="Metazone"/>; <c>--MZ=d</c> on its own is rejected with
+    /// <summary>Whether directory data blocks are also placed into the metadata zone.
+    /// <para>目录数据块是否也放进元数据区。</para></summary>
+    /// <value>Requires <see cref="Metazone"/>; without it the build is rejected with
     /// “inode metadata must be in the metadata zone if directory data is stored there”.
-    /// <para>需要同时置起 <see cref="Metazone"/>；单独使用 <c>--MZ=d</c> 会以
+    /// <para>需要同时置起 <see cref="Metazone"/>；否则会以
     /// “inode metadata must be in the metadata zone if directory data is stored there”报错。</para></value>
     public bool DirectoryDataInMetazone { get; set; }
 
@@ -832,18 +913,40 @@ public sealed class ErofsOptions
     public string? FsConfigPath { get; set; }
 
     /// <summary>
-    /// Optional path to an Android-style <c>file_contexts</c> file (<c>path label</c>) applied over
-    /// the source tree; matching entries are stored as <c>security.selinux</c> xattrs.
-    /// <para>可选的 Android 风格 <c>file_contexts</c> 文件路径（<c>path label</c>），
-    /// 命中的条目以 <c>security.selinux</c> xattr 写入镜像。</para>
+    /// Optional path to a <c>file_contexts</c> file evaluated by the shared SELinux label engine. A lookup that
+    /// finds a context stores <c>security.selinux</c> with the context bytes and no terminating NUL; an existing
+    /// source <c>security.selinux</c> attribute is dropped first, and a miss or <c>&lt;&lt;none&gt;&gt;</c> exclusion
+    /// writes no label.
+    /// <para>可选的 <c>file_contexts</c> 文件路径，由共享 SELinux 标签引擎求值。查找到上下文时以该上下文字节写入
+    /// <c>security.selinux</c> 且不带终止 NUL；已有源 <c>security.selinux</c> 属性会先被丢弃，未命中或被
+    /// <c>&lt;&lt;none&gt;&gt;</c> 排除时不写标签。</para>
     /// </summary>
-    /// <value><see langword="null"/> reads nothing from disk; a preloaded override table is still
-    /// applied and takes precedence over this path.
-    /// <para>为 <see langword="null"/> 时不从磁盘读取；预加载的覆盖表仍会生效并优先于本路径。</para></value>
+    /// <value><see langword="null"/> reads nothing from disk and leaves source labels untouched. When set, the
+    /// engine drives every inode and a preloaded <see cref="FileContexts"/> table is ignored; a missing or malformed
+    /// file, or a lookup error other than <c>ENOENT</c>, fails the build.
+    /// <para>为 <see langword="null"/> 时不从磁盘读取并保持源标签不变。设置后由引擎决定每个 inode 的标签，预加载的
+    /// <see cref="FileContexts"/> 表被忽略；文件缺失或格式错误，或查找遇到 <c>ENOENT</c> 以外的错误时构建失败。</para></value>
     public string? FileContextsPath { get; set; }
 
-    /// <summary>Preloaded override tables; when set they take precedence over the path-based sources above.
-    /// <para>预加载的覆盖表；设置后优先于上面按路径读取的来源。</para></summary>
+    /// <summary>
+    /// Optional target-path prefix for lookup paths. One trailing slash is dropped before use; a
+    /// <see langword="null"/> value looks up paths directly under the root.
+    /// <para>可选的目标路径查找前缀。使用前去掉一个尾随斜杠；为 <see langword="null"/> 时直接在根下查找路径。</para>
+    /// </summary>
+    /// <value>The prefix decorates both the SELinux file-contexts lookup path and the <c>fs_config</c> lookup key:
+    /// the root drops the prefix and every other path is looked up under it. The file-contexts part applies only
+    /// when <see cref="FileContextsPath"/> is set; the <c>fs_config</c> part applies whenever <see cref="FsConfig"/> or
+    /// <see cref="FsConfigPath"/> supplies a table.
+    /// <para>该前缀同时装饰 SELinux file-contexts 查找路径与 <c>fs_config</c> 查找键：根节点丢弃前缀，其余路径在其下
+    /// 查找。file-contexts 部分仅在设置 <see cref="FileContextsPath"/> 时生效；<c>fs_config</c> 部分在
+    /// <see cref="FsConfig"/> 或 <see cref="FsConfigPath"/> 提供表时生效。</para></value>
+    public string? MountPoint { get; set; }
+
+    /// <summary>Preloaded override tables. <see cref="FsConfig"/> takes precedence over <see cref="FsConfigPath"/>;
+    /// <see cref="FileContexts"/> holds exact-path preserved labels applied only when <see cref="FileContextsPath"/>
+    /// is unset, and never replaces a label an existing xattr already carries.
+    /// <para>预加载的覆盖表。<see cref="FsConfig"/> 优先于 <see cref="FsConfigPath"/>；<see cref="FileContexts"/>
+    /// 保存精确路径的保留标签，仅在未设置 <see cref="FileContextsPath"/> 时应用，且绝不替换已有 xattr 已携带的标签。</para></summary>
     internal IReadOnlyDictionary<string, Metadata.FsConfigEntry>? FsConfig { get; set; }
     internal IReadOnlyDictionary<string, string>? FileContexts { get; set; }
 
@@ -1111,9 +1214,9 @@ public sealed class ErofsOptions
     /// <summary>
     /// Derives the compat word for a fresh build. Only the superblock checksum is derived: the timestamp and
     /// xattr-filter compat bits describe source structures a fresh build does not inherit, and adding them
-    /// unasked would raise the minimum kernel version.
+    /// unasked would raise the minimum mounting version.
     /// <para>为全新构建推导 compat 字。只推导超级块校验和：时间戳与 xattr 过滤 compat 位描述的是全新构建
-    /// 并未继承的源结构，未经请求就添加会抬高最低内核版本。</para>
+    /// 并未继承的源结构，未经请求就添加会抬高最低挂载要求。</para>
     /// </summary>
     /// <returns>The derived <c>s_feature_compat</c> mask.
     /// <para>推导出的 <c>s_feature_compat</c> 掩码。</para></returns>
@@ -1162,16 +1265,12 @@ public sealed class ErofsOptions
     /// <para>每个子句都成立时为 <see langword="true"/>。未启用压缩的构建绝不旋转：该 advise 描述的是压缩 inode 的
     /// 原样 pcluster 布局，因此只在压缩布局生效时才有意义。</para></value>
     /// <remarks>
-    /// The dedupe clause cannot distinguish the <c>EROFS_DEDUPE_FORCE_ON</c> value from the two
-    /// dimensions this repository models, because <see cref="ErofsDedupeMode"/> carries only whole-file and
-    /// encoded-pcluster comparison and an explicitly requested whole-file dedupe is what
-    /// <c>EROFS_DEDUPE_FORCE_ON</c> names. The unaligned clause is the one that matters in practice: a build
-    /// that declares 48-bit block counts, or that pins the compressed extent size away from the block size,
-    /// rotates nothing, exactly as <c>lib/compress.c</c> declines to set the advise for that layout.
-    /// <para>去重子句无法把 <c>EROFS_DEDUPE_FORCE_ON</c> 与本仓库建模的两个维度区分开，因为
-    /// <see cref="ErofsDedupeMode"/> 只携带整文件比较与编码后 pcluster 比较，而显式请求的整文件去重正是
-    /// <c>EROFS_DEDUPE_FORCE_ON</c> 所指之物。真正起作用的是非对齐子句：声明 48 位块数、或把压缩 extent 大小
-    /// 钉到块大小之外的构建不会旋转任何内容，正如 <c>lib/compress.c</c> 拒绝为该布局置起该 advise。</para>
+    /// The dedupe clause follows the explicit whole-file dedupe request modeled by <see cref="ErofsDedupeMode"/>
+    /// together with <see cref="Dedup"/>; the unaligned clause is the one that matters in practice: a build that
+    /// declares 48-bit block counts, or that pins the compressed extent size away from the block size, rotates
+    /// nothing.
+    /// <para>去重子句遵循由 <see cref="ErofsDedupeMode"/> 与 <see cref="Dedup"/> 共同表达的显式整文件去重请求；
+    /// 真正起作用的是非对齐子句：声明 48 位块数、或把压缩 extent 大小钉到块大小之外的构建不会旋转任何内容。</para>
     /// </remarks>
     internal bool InterlacedPlainPclusters
         => Compress
@@ -1221,16 +1320,15 @@ internal enum ErofsFragmentShape
     /// <para>负载存放在自己的块或 pcluster 里，packed inode 中没有任何内容。</para></summary>
     None = 0,
 
-    /// <summary>The whole file lives in the packed inode, the shape <c>-E all-fragments</c> produces for
+    /// <summary>The whole file lives in the packed inode, the shape used for
     /// sub-block files and what <c>h_clusterbits</c> bit 7 marks.
-    /// <para>整个文件存放在 packed inode 里，即 <c>-E all-fragments</c> 为不足一块文件产生的形态，
+    /// <para>整个文件存放在 packed inode 里，即不足一块文件所采用的形态，
     /// 由 <c>h_clusterbits</c> 的第 7 位标记。</para></summary>
     WholeFile = 1,
 
     /// <summary>Whole clusters sit in the file's own blocks while the final partial cluster lives in the
-    /// packed inode, the tail fragment <c>-E fragments</c> produces.
-    /// <para>完整簇存放在文件自身的块里，最后不足一簇的部分存放在 packed inode 里，即
-    /// <c>-E fragments</c> 产生的尾部 fragment。</para></summary>
+    /// packed inode, the tail fragment shape.
+    /// <para>完整簇存放在文件自身的块里，最后不足一簇的部分存放在 packed inode 里，即尾部 fragment 形态。</para></summary>
     Tail = 2,
 }
 

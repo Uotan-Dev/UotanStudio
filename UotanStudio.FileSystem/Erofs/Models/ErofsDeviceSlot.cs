@@ -3,10 +3,11 @@ using System.Buffers.Binary;
 namespace UotanStudio.FileSystem.Erofs.Models;
 
 /// <summary>
-/// On-disk device slot (struct erofs_deviceslot, 128 bytes): tag[64], blocks_lo, uniaddr_lo,
-/// blocks_hi, uniaddr_hi, reserved[52]. The 48-bit accessors follow the INCOMPAT_48BIT layout.
-/// <para>磁盘设备槽位（struct erofs_deviceslot，128 字节）：tag[64]、blocks_lo、uniaddr_lo、
-/// blocks_hi、uniaddr_hi、reserved[52]。48 位访问器遵循 INCOMPAT_48BIT 布局。</para>
+/// On-disk device slot (struct erofs_deviceslot, 128 bytes): a 64-byte tag, low 32-bit halves and high
+/// 16-bit halves for the block count and unified start address, and 52 reserved bytes. The 48-bit accessors
+/// follow the 48-bit layout.
+/// <para>磁盘设备槽位（struct erofs_deviceslot，128 字节）：64 字节 tag、块数与统一起始地址各自的
+/// 低 32 位半部与高 16 位半部，以及 52 字节保留区。48 位访问器遵循 48 位布局。</para>
 /// </summary>
 internal sealed class ErofsDeviceSlot
 {
@@ -29,24 +30,23 @@ internal sealed class ErofsDeviceSlot
 
     public byte[] Tag { get; init; } = new byte[TagLength];
 
-    /// <summary>Total block count of this device (48-bit across blocks_lo/blocks_hi).<para>该设备的总块数（blocks_lo/blocks_hi 组成的 48 位）。</para></summary>
+    /// <summary>Total block count of this device (48-bit across the low and high halves).<para>该设备的总块数（低高半部组成的 48 位）。</para></summary>
     public ulong Blocks { get; init; }
 
-    /// <summary>Unified starting block of this device (48-bit across uniaddr_lo/uniaddr_hi).<para>该设备的统一起始块号（uniaddr_lo/uniaddr_hi 组成的 48 位）。</para></summary>
+    /// <summary>Unified starting block of this device (48-bit across the low and high halves).<para>该设备的统一起始块号（低高半部组成的 48 位）。</para></summary>
     public ulong UniAddr { get; init; }
 
-    /// <summary>Reads one device slot, honouring the image's 48-bit feature state. The reader folds
-    /// <c>blocks_hi</c>/<c>uniaddr_hi</c> in only while <c>INCOMPAT_48BIT</c> is declared, and those two words
-    /// otherwise sit in space the format reserves, so an image without the feature may carry arbitrary bytes
-    /// there that must be ignored rather than treated as an address extension.
-    /// <para>按镜像的 48 位特性状态读取一个设备槽位。仅在声明 <c>INCOMPAT_48BIT</c> 时才并入
-    /// <c>blocks_hi</c>/<c>uniaddr_hi</c>；未声明时这两个字位于格式保留的空间内，因此未携带该特性的镜像可以在
-    /// 其中存放任意字节，必须忽略它们而不是当作地址扩展。</para>
+    /// <summary>Reads one device slot, honouring the image's 48-bit feature state. The reader folds the high
+    /// halves in only while the 48-bit feature is declared, and those two words otherwise sit in space the
+    /// format reserves, so an image without the feature may carry arbitrary bytes there that must be ignored
+    /// rather than treated as an address extension.
+    /// <para>按镜像的 48 位特性状态读取一个设备槽位。仅在声明 48 位特性时才并入高半部；未声明时这两个字位于
+    /// 格式保留的空间内，因此未携带该特性的镜像可以在其中存放任意字节，必须忽略它们而不是当作地址扩展。</para>
     /// </summary>
     /// <param name="data">Slot bytes, at least <see cref="Size"/> long.
     /// <para>槽位字节，至少 <see cref="Size"/> 长。</para></param>
-    /// <param name="has48Bit">Whether the containing image declares <c>INCOMPAT_48BIT</c>.
-    /// <para>所属镜像是否声明 <c>INCOMPAT_48BIT</c>。</para></param>
+    /// <param name="has48Bit">Whether the containing image declares the 48-bit feature.
+    /// <para>所属镜像是否声明 48 位特性。</para></param>
     /// <returns>The decoded slot; the high halves are zero when <paramref name="has48Bit"/> is clear.
     /// <para>解码得到的槽位；<paramref name="has48Bit"/> 未置位时高半部为零。</para></returns>
     /// <exception cref="FormatException">The region is shorter than <see cref="Size"/>.

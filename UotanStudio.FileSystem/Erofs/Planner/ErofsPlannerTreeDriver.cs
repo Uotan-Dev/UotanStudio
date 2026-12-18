@@ -3,26 +3,23 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// Build switches of the mkfs tree walk: the subset of <c>erofs_importer_params</c> and <c>erofs_mkfs_btctx</c> that
-/// changes which jobs are queued and when their payload is written.
-/// <para>mkfs 目录树遍历的构建开关：<c>erofs_importer_params</c> 与 <c>erofs_mkfs_btctx</c> 中改变作业入队与
-/// 负载写出时机的子集。</para>
+/// Build switches of the tree walk: the flags that
+/// change which jobs are queued and when their payload is written.
+/// <para>目录树遍历的构建开关：改变作业入队与
+/// 负载写出时机的标志。</para>
 /// </summary>
 internal sealed class ErofsPlannerTreeOptions
 {
-    /// <summary>Whether directory data writes are deferred until the whole tree has been walked
-    /// (<c>params-&gt;grouped_dirdata</c>). <para>目录数据是否延后到整棵树遍历完成后再写
-    /// （<c>params-&gt;grouped_dirdata</c>）。</para></summary>
+    /// <summary>Whether directory data writes are deferred until the whole tree has been walked.
+    /// <para>目录数据是否延后到整棵树遍历完成后再写。</para></summary>
     internal bool GroupedDirectoryData { get; init; }
 
-    /// <summary>Whether the build is incremental, which leaves the root nid to the rebuild phase
-    /// (<c>ctx-&gt;incremental</c>). <para>构建是否为增量式；增量构建把根 nid 留给重建阶段
-    /// （<c>ctx-&gt;incremental</c>）。</para></summary>
+    /// <summary>Whether the build is incremental, which leaves the root nid to the rebuild phase.
+    /// <para>构建是否为增量式；增量构建把根 nid 留给重建阶段。</para></summary>
     internal bool Incremental { get; init; }
 
     /// <summary>Whether the tree comes from a source image instead of the host, which suppresses client-side
-    /// directory import (<c>ctx-&gt;rebuild</c>). <para>树是否来自源镜像而不是宿主；为真时不再从宿主导入目录
-    /// （<c>ctx-&gt;rebuild</c>）。</para></summary>
+    /// directory import. <para>树是否来自源镜像而不是宿主；为真时不再从宿主导入目录。</para></summary>
     internal bool Rebuild { get; init; }
 
 
@@ -31,28 +28,27 @@ internal sealed class ErofsPlannerTreeOptions
     /// 单个工作者。</para></summary>
     internal bool Asynchronous { get; init; }
 
-    /// <summary>Whether a regular file's data may not be inlined (<c>params-&gt;no_datainline</c>); the
-    /// value is mirrored into every node's record state. <para>常规文件的数据是否不得内联
-    /// （<c>params-&gt;no_datainline</c>）；该值被复制进每个节点的记录状态。</para></summary>
+    /// <summary>Whether a regular file's data may not be inlined; the
+    /// value is mirrored into every node's record state. <para>常规文件的数据是否不得内联；
+    /// 该值被复制进每个节点的记录状态。</para></summary>
     internal bool NoDataInline { get; init; }
 
-    /// <summary>Whether directories really omit their <c>.</c> entry (<c>params-&gt;dot_omitted</c>, only the
-    /// effect of <c>-E dot-omitted</c>). The directory module reads the flag from the inode rather than from
-    /// the options. It must stay <see langword="false"/> unless that option was requested: the shared
-    /// <c>EROFS_I_NLINK_1</c>/dot-omitted bit declared through <see cref="ErofsOptions.DotOmitted"/> is an advise
-    /// declaration for a capable target and never removes the <c>.</c> entry from the payload, which the official
-    /// default build still writes.
-    /// <para>目录是否真的省略 <c>.</c> 条目（<c>params-&gt;dot_omitted</c>，仅 <c>-E dot-omitted</c> 的效果）。
+    /// <summary>Whether directories really omit their <c>.</c> entry.
+    /// The directory module reads the flag from the inode rather than from the options. It must stay
+    /// <see langword="false"/> unless that option was requested: the shared nlink-one/dot-omitted bit declared
+    /// through <see cref="ErofsOptions.DotOmitted"/> is an advise declaration for a capable target and never
+    /// removes the <c>.</c> entry from the payload, which the default build still writes.
+    /// <para>目录是否真的省略 <c>.</c> 条目。
     /// 目录模块从 inode 而不是从选项读取该标志。除非请求了该选项，它必须保持 <see langword="false"/>：
-    /// <see cref="ErofsOptions.DotOmitted"/> 声明的 <c>EROFS_I_NLINK_1</c>/dot-omitted 位是对支持该位的目标的
-    /// advise 声明，从不删除负载里的 <c>.</c> 条目，官方默认构建仍会写出它。</para></summary>
+    /// <see cref="ErofsOptions.DotOmitted"/> 声明的共用单链接/省略点项位是对支持该位的目标的 advise 声明，
+    /// 从不删除负载里的 <c>.</c> 条目，默认构建仍会写出它。</para></summary>
     internal bool DotOmitted { get; init; }
 
-    /// <summary>Whether directories are handed to the compression module (<c>params-&gt;compress_dir</c>).
+    /// <summary>Whether directories are handed to the compression module.
     /// Without a compression planner a set value stops at the call point with
     /// <see cref="ErofsPlannerStatus.NotSupported"/>; with one, the directory payload still has to come through
     /// <see cref="IErofsDirectoryPayloadSource"/>, because the compression module cannot generate it.
-    /// <para>目录是否交给压缩模块（<c>params-&gt;compress_dir</c>）。没有压缩规划器时，置位会在调用点以
+    /// <para>目录是否交给压缩模块。没有压缩规划器时，置位会在调用点以
     /// <see cref="ErofsPlannerStatus.NotSupported"/> 停止；有压缩规划器时，目录负载仍必须经
     /// <see cref="IErofsDirectoryPayloadSource"/> 交出，因为压缩模块无法生成它。</para></summary>
     internal bool CompressDirectories { get; init; }
@@ -71,18 +67,18 @@ internal sealed class ErofsPlannerTreeOptions
 }
 
 /// <summary>
-/// The mkfs tree walk. It reproduces the observable allocation order by combining the directory chain of
+/// The planning tree walk. It reproduces the observable allocation order by combining the directory chain of
 /// <see cref="ErofsDirectoryQueue"/> with the FIFO of <see cref="ErofsMkfsJobQueue"/>: directories are visited
 /// depth-first in pre-order, jobs run in submission order, and a directory's record is reserved before its
 /// data blocks while a non-directory's data blocks come first.
-/// <para>mkfs 目录树遍历。它把 <see cref="ErofsDirectoryQueue"/> 的目录链与 <see cref="ErofsMkfsJobQueue"/> 的 FIFO
+/// <para>规划目录树遍历。它把 <see cref="ErofsDirectoryQueue"/> 的目录链与 <see cref="ErofsMkfsJobQueue"/> 的 FIFO
 /// 结合起来复现可观测的分配顺序：目录按深度优先前序访问、作业按提交顺序执行，目录的记录先于其数据块预留，
 /// 而非目录的数据块在前。</para>
 /// </summary>
 internal sealed class ErofsPlannerTreeDriver
 {
-    /// <summary>The <c>EROFS_INODE_DATALAYOUT_MAX</c> sentinel a prepared directory carries until it is turned into a
-    /// real layout. <para>已准备目录在变成真实布局之前携带的 <c>EROFS_INODE_DATALAYOUT_MAX</c> 哨兵。</para></summary>
+    /// <summary>The undecided-layout sentinel a prepared directory carries until it is turned into a real layout.
+    /// <para>已准备目录在变成真实布局之前携带的布局未决定哨兵。</para></summary>
     private const ErofsDataLayout DirectoryLayoutUndecided = (ErofsDataLayout)5;
 
     private readonly ErofsPlanContext _context;
@@ -149,9 +145,8 @@ internal sealed class ErofsPlannerTreeDriver
     /// <para>遍历触及的每个 inode 的逐节点记录状态。</para></summary>
     internal IReadOnlyDictionary<ErofsInode, ErofsInodeRecordState> RecordStates => _states;
 
-    /// <summary>Walks one host directory into the planned image (<c>erofs_mkfs_dump_tree</c> plus
-    /// <c>erofs_mkfs_handle_inode(root)</c>). <para>把一个宿主目录遍历进已规划的镜像
-    /// （<c>erofs_mkfs_dump_tree</c> 加上 <c>erofs_mkfs_handle_inode(root)</c>）。</para></summary>
+    /// <summary>Walks one host directory into the planned image.
+    /// <para>把一个宿主目录遍历进已规划的镜像。</para></summary>
     /// <param name="sourcePath">Host directory that becomes the image root.
     /// <para>作为镜像根的宿主目录。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or the first negative status.
@@ -172,9 +167,9 @@ internal sealed class ErofsPlannerTreeDriver
     }
 
     /// <summary>Walks an already imported tree, which is how a caller that collected the whole tree up front
-    /// (for the shared-xattr census) hands the same inode instances to the walk
-    /// (<c>erofs_mkfs_dump_tree</c>). <para>遍历一棵已导入的树，供需要先整树收集（共享 xattr 普查）的调用方把
-    /// 同一批 inode 实例交给遍历（<c>erofs_mkfs_dump_tree</c>）。</para></summary>
+    /// (for the shared-xattr census) hands the same inode instances to the walk.
+    /// <para>遍历一棵已导入的树，供需要先整树收集（共享 xattr 普查）的调用方把
+    /// 同一批 inode 实例交给遍历。</para></summary>
     /// <param name="root">Root of the imported tree. <para>已导入树的根。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or the first negative status.
     /// <para><see cref="ErofsPlannerStatus.Success"/> 或首个负状态。</para></returns>
@@ -244,10 +239,10 @@ internal sealed class ErofsPlannerTreeDriver
             _context.RootNid = ErofsNidAllocator.FixUpMetaBlockAddress(_context, rootHead, rootState.InMetabox);
             rootState.Nid = _context.RootNid;
             _root.Nid = _context.RootNid;
-            // sbi->meta_blkaddr starts at zero for a plain image and only moves when the root nid would not fit, so
-            // nothing moves it here. The planning context starts at -1 (the value that models a root record at
-            // offset 0), so the plain result is published once the root position proves it applies.
-            // 平坦镜像的 sbi->meta_blkaddr 从 0 开始，只在根 nid 装不下时移动，因此这里不改动它。规划上下文以 -1
+            // The metadata block address starts at zero for a plain image and only moves when the root nid would
+            // not fit, so nothing moves it here. The planning context starts at -1 (the value that models a root
+            // record at offset 0), so the plain result is published once the root position proves it applies.
+            // 平坦镜像的元数据块地址从 0 开始，只在根 nid 装不下时移动，因此这里不改动它。规划上下文以 -1
             // 起始（建模偏移 0 根记录的值），因此在根位置证明适用之后把平坦结果写回。
             if (!rootState.InMetabox && _context.MetaBlockAddress == -1)
             {
@@ -349,10 +344,9 @@ internal sealed class ErofsPlannerTreeDriver
             return _jobs.Go(new ErofsMkfsJob { Type = ErofsMkfsJobType.Nondirectory, Inode = state });
         }
 
-        // erofs_mkfs_import_localdir() runs inside erofs_prepare_dir_inode(); the entries must exist before
-        // the directory's link count and payload size are computed.
-        // erofs_mkfs_import_localdir() 在 erofs_prepare_dir_inode() 内运行；子项必须先存在，才能计算目录的
-        // 链接数与负载大小。
+        // Directory entries are imported before the directory's link count and payload size are computed;
+        // the entries must exist first.
+        // 目录子项在计算目录的链接数与负载大小之前导入；子项必须先存在。
         if (!_options.Rebuild)
         {
             status = _collector.CollectChildren(inode);
@@ -362,8 +356,8 @@ internal sealed class ErofsPlannerTreeDriver
             }
         }
 
-        // The directory module reads dot_omitted from the inode, not from the options.
-        // 目录模块从 inode 而不是从选项读取 dot_omitted。
+        // The directory module reads the dot-omitted flag from the inode, not from the options.
+        // 目录模块从 inode 而不是从选项读取省略点项标志。
         inode.DotOmitted = _options.DotOmitted;
         status = _directoryPlanner.PrepareDirectoryInode(_context, inode);
         if (ErofsPlannerStatus.Failed(status))
@@ -371,9 +365,9 @@ internal sealed class ErofsPlannerTreeDriver
             return status;
         }
 
-        // erofs_prepare_dir_inode() may widen the record after the width decision (the nlink > USHRT_MAX
-        // rule belongs to that function); mirror the width it decided into the record state.
-        // erofs_prepare_dir_inode() 可能在宽度判定之后拓宽记录（nlink > USHRT_MAX 规则属于该函数）；
+        // Directory preparation may widen the record after the width decision (the link count exceeding the
+        // 16-bit limit belongs to that step); mirror the width it decided into the record state.
+        // 目录准备可能在宽度判定之后拓宽记录（链接数超过 16 位上限的规则属于该步骤）；
         // 把它最终决定的宽度镜像进记录状态。
         if (inode.InodeISize != 0 && inode.InodeISize != state.InodeIsize)
         {
@@ -396,10 +390,8 @@ internal sealed class ErofsPlannerTreeDriver
 
         if (IsUndecidedLayout(inode.DataLayout))
         {
-            // erofs_mkfs_create_directory() switches the prepared directory to FLAT_INLINE and then lets
-            // erofs_begin_compress_dir() decide whether it keeps a compressed layout.
-            // erofs_mkfs_create_directory() 先把已准备目录改为 FLAT_INLINE，再由 erofs_begin_compress_dir()
-            // 决定它是否保持压缩布局。
+            // A directory starts as FLAT_INLINE, and the compression planner decides whether it keeps a compressed layout.
+            // 目录先采用 FLAT_INLINE，再由压缩规划器决定它是否保持压缩布局。
             inode.DataLayout = ErofsDataLayout.Inline;
             if (_options.CompressDirectories)
             {
@@ -419,10 +411,10 @@ internal sealed class ErofsPlannerTreeDriver
             state.Layout = inode.DataLayout;
             if (state.Layout == ErofsDataLayout.Compressed)
             {
-                // The inline-tail decision is keyed on is_inode_layout_compression(), which for the planned state is
+                // The inline-tail decision is keyed on the layout-compression flag, which for the planned state is
                 // this flag; forgetting it would flip a compressed directory back to the plain layout when it carries
                 // no inline data.
-                // 内联尾部判定依据 is_inode_layout_compression()，在规划状态中即本标志；漏置会在压缩目录没有内联数据
+                // 内联尾部判定依据布局压缩标志，在规划状态中即本标志；漏置会在压缩目录没有内联数据
                 // 时把它翻回平坦布局。
                 state.IsCompressed = true;
                 state.ExtentIsize = inode.ExtentISize;
@@ -518,16 +510,14 @@ internal sealed class ErofsPlannerTreeDriver
         {
             if (state.InlineHead is not null)
             {
-                // An inline compressed tail licenses Z_EROFS_FEATURE_INCOMPAT_ZTAILPACKING
-                // (erofs_prepare_inode_buffer()).
-                // 内联压缩尾部许可 Z_EROFS_FEATURE_INCOMPAT_ZTAILPACKING（erofs_prepare_inode_buffer()）。
+                // An inline compressed tail licenses the compressed-tail-packing feature bit.
+                // 内联压缩尾部许可压缩尾内联特性位。
                 _compressPlanner?.MarkZtailpacking();
             }
             else if (state.InlineSize > 0)
             {
-                // The tail did not fit beside the record, so it takes its own block
-                // (erofs_write_tail_end(), inode.c:1123-1173).
-                // 尾部没能放在记录旁，因此占用自己的块（erofs_write_tail_end()，inode.c:1123-1173）。
+                // The tail did not fit beside the record, so it takes its own block.
+                // 尾部没能放在记录旁，因此占用自己的块。
                 var tailStatus = _compressPlanner is null
                     ? ErofsPlannerStatus.NotSupported
                     : _compressPlanner.WriteCompressedTailEnd(_context, inode, state);
@@ -568,9 +558,9 @@ internal sealed class ErofsPlannerTreeDriver
             child.Nid = nid;
         }
 
-        // erofs_write_dir_file() hands a compressed directory to erofs_write_compress_dir() and keeps the
-        // unencoded writer for every other layout.
-        // erofs_write_dir_file() 把压缩目录交给 erofs_write_compress_dir()，其余布局仍走未编码写出器。
+        // A compressed directory is handed to the compression module, and every other layout keeps the
+        // unencoded writer.
+        // 压缩目录交给压缩模块，其余布局仍走未编码写出器。
         IErofsDirectoryPayloadSource? payloadSource = null;
         if (state.Layout == ErofsDataLayout.Compressed && _payloadPlanner is not null)
         {
@@ -614,9 +604,8 @@ internal sealed class ErofsPlannerTreeDriver
     }
 
     /// <summary>Plans one regular file through the compression module, falling back to the plain writer when the
-    /// compressed plan does not save space (<c>erofs_mkfs_job_write_file()</c>, inode.c:1501).
-    /// <para>经压缩模块规划一个常规文件；压缩方案不能节省空间时回退到平坦写出
-    /// （<c>erofs_mkfs_job_write_file()</c>，inode.c:1501）。</para></summary>
+    /// compressed plan does not save space.
+    /// <para>经压缩模块规划一个常规文件；压缩方案不能节省空间时回退到平坦写出。</para></summary>
     private int WriteCompressedFile(ErofsInode inode, ErofsInodeRecordState state)
     {
         var planner = _compressPlanner
@@ -627,19 +616,17 @@ internal sealed class ErofsPlannerTreeDriver
             return status;
         }
 
-        // erofs_mkfs_job_write_file() retries the whole file through erofs_write_unencoded_file(), which turns a
-        // --chunksize build into a chunk-based file instead of a flat one.
-        // erofs_mkfs_job_write_file() 会把整个文件改由 erofs_write_unencoded_file() 重写，而在 --chunksize 构建下
+        // A retry rewrites the whole file through the plain writer, which for a chunk-size build
+        // turns it into a chunk-based file instead of a flat one.
+        // 重试会把整个文件改由平坦写出方重写，而在启用 chunk 大小的构建下
         // 该入口产出 chunk-based 文件而不是平坦文件。
         return _chunkPlanner is null ? WriteFileData(inode, state) : WriteChunkedFile(inode, state);
     }
 
-    /// <summary>Plans one regular file as chunk-based (<c>erofs_blob_write_chunked_file()</c>): the chunk module stages
-    /// the chunks in the blob and fixes the layout, the extent size and the chunk format word, while the record keeps
-    /// no inline tail at all (<c>erofs_prepare_inode_buffer()</c> sends a chunk-based inode down the no-inline path).
-    /// <para>把一个常规文件按 chunk-based 规划（<c>erofs_blob_write_chunked_file()</c>）：chunk 模块把 chunk 暂存进 blob
-    /// 并确定布局、extent 尺寸与 chunk 格式字，而记录完全不带内联尾部（<c>erofs_prepare_inode_buffer()</c> 让
-    /// chunk-based inode 走无内联分支）。</para></summary>
+    /// <summary>Plans one regular file as chunk-based: the chunk module stages the chunks in the blob and fixes the
+    /// layout, the extent size and the chunk format word, while the record keeps no inline tail at all.
+    /// <para>把一个常规文件按 chunk-based 规划：chunk 模块把 chunk 暂存进 blob 并确定布局、extent 尺寸与
+    /// chunk 格式字，而记录完全不带内联尾部。</para></summary>
     /// <param name="inode">Regular file receiving the chunk layout. <para>接收 chunk 布局的常规文件。</para></param>
     /// <param name="state">Record state that mirrors the layout back into the recorder.
     /// <para>把布局镜像回记录器的记录状态。</para></param>
@@ -861,14 +848,14 @@ internal sealed class ErofsPlannerTreeDriver
 
     private bool IsRoot(ErofsInode inode) => ReferenceEquals(inode, _root);
 
-    // A prepared directory is marked with EROFS_INODE_DATALAYOUT_MAX (5); the directory module uses the last byte
+    // A prepared directory is marked with the undecided sentinel (5); the directory module uses the last byte
     // value (7) for the same sentinel, so every layout past the defined enum means undecided.
-    // 已准备目录用 EROFS_INODE_DATALAYOUT_MAX（5）标记；目录模块对同一哨兵使用最后一个字节值（7），
+    // 已准备目录用未决定哨兵（5）标记；目录模块对同一哨兵使用最后一个字节值（7），
     // 因此任何超出已定义枚举的布局都表示尚未决定。
     private static bool IsUndecidedLayout(ErofsDataLayout layout) => (byte)layout >= (byte)DirectoryLayoutUndecided;
 
-    /// <summary>Link in the single <c>next_dirwrite</c> chain the walk advances.
-    /// <para>遍历推进的唯一 <c>next_dirwrite</c> 链中的链接。</para></summary>
+    /// <summary>Link in the single directory-write chain the walk advances.
+    /// <para>遍历推进的唯一目录写出链中的链接。</para></summary>
     private sealed class DirectoryLink : IErofsDirectoryQueueNode
     {
         internal DirectoryLink(ErofsInode inode)

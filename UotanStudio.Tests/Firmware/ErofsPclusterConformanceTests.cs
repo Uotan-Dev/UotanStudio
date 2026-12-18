@@ -14,14 +14,13 @@ namespace UotanStudio.Tests.Firmware;
 /// <c>di_clusterofs</c> gives the logical start, the
 /// non-head <c>li_delta[1]</c> chain gives the logical length the index credits to the frame, and the physical
 /// length is the block count a reader can name. The named region is then stripped of its leading zero padding and
-/// decoded with the credited length as the destination size, which is the exact check that produced
-/// <c>failed to full decompress</c> in <c>fsck.erofs --extract</c> for rebuilt images that our own parser had no
-/// complaint about.
+/// decoded with the credited length as the destination size; this is the check a conformant reader applies
+/// when it rejects an image that a permissive parser accepts.
 /// <para>按合规读取方对已发出索引所使用的规则守护 EROFS pcluster 规划，而不是按写入方自认为的规则。
 /// 每个 extent 都从盘上逻辑簇索引行重新推导：头簇的
 /// <c>di_clusterofs</c> 给出逻辑起点，非头簇的 <c>li_delta[1]</c> 链给出索引记给该帧的逻辑长度，物理长度则为
-/// 读取方能够表明的块数。随后剥掉该块区的前导零填充，并以该逻辑长度作为目标缓冲大小做解压——这一步正是让
-/// 托管解析器毫无意见、却被 <c>fsck.erofs --extract</c> 报为 <c>failed to full decompress</c> 的检查。</para>
+/// 读取方能够表明的块数。随后剥掉该块区的前导零填充，并以该逻辑长度作为目标缓冲大小做解压；合规读取方
+/// 正是用这一检查拒绝宽松解析器接受的镜像。</para>
 /// </summary>
 public sealed class ErofsPclusterConformanceTests
 {

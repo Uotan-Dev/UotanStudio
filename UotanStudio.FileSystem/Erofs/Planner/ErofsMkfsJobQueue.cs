@@ -1,13 +1,11 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// The ordered job queue the mkfs tree walk feeds (<c>erofs_mkfs_go()</c>, <c>erofs_mkfs_flushjobs()</c>,
-/// <c>erofs_mkfs_push_pending_job()</c> and <c>erofs_mkfs_flush_pending_jobs()</c>). It exists so the order in
+/// The ordered job queue the planning tree walk feeds. It exists so the order in
 /// which inode records and data blocks are requested is a property of the walk, not of the allocator: a
 /// synchronous queue executes each job at the call site, an asynchronous one hands it to a FIFO that must be
 /// drained before any caller may read the counters the jobs advance.
-/// <para>mkfs 目录树遍历送入的有序作业队列（<c>erofs_mkfs_go()</c>、<c>erofs_mkfs_flushjobs()</c>、
-/// <c>erofs_mkfs_push_pending_job()</c> 与 <c>erofs_mkfs_flush_pending_jobs()</c>）。它存在的原因是：
+/// <para>规划目录树遍历送入的有序作业队列。它存在的原因是：
 /// inode 记录与数据块的申请顺序属于遍历的性质，而不是分配器的性质：同步队列在调用点直接执行作业，
 /// 异步队列把作业交给 FIFO，任何调用方在读取作业所推进的计数器之前都必须先排空该 FIFO。</para>
 /// </summary>
@@ -52,7 +50,7 @@ internal sealed class ErofsMkfsJobQueue
     /// <para>在分组目录数据列表中等待的作业数。</para></summary>
     internal int PendingCount => _pending.Count;
 
-    /// <summary>Submits one job (<c>erofs_mkfs_go()</c>). <para>提交一个作业（<c>erofs_mkfs_go()</c>）。</para></summary>
+    /// <summary>Submits one job. <para>提交一个作业。</para></summary>
     /// <param name="job">Job to run or enqueue. <para>待执行或入队的作业。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> when the job was enqueued, otherwise the status the
     /// callback returned. <para>作业已入队时为 <see cref="ErofsPlannerStatus.Success"/>，否则为回调返回的状态。</para></returns>
@@ -92,8 +90,8 @@ internal sealed class ErofsMkfsJobQueue
         return status;
     }
 
-    /// <summary>Defers one job into the grouped-directory-data list (<c>erofs_mkfs_push_pending_job()</c>).
-    /// <para>把作业延后到分组目录数据列表（<c>erofs_mkfs_push_pending_job()</c>）。</para></summary>
+    /// <summary>Defers one job into the grouped-directory-data list.
+    /// <para>把作业延后到分组目录数据列表。</para></summary>
     /// <param name="job">Job to defer. <para>待延后的作业。</para></param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="job"/> is
     /// <see langword="null"/>. <para><paramref name="job"/> 为 <see langword="null"/> 时抛出。</para></exception>

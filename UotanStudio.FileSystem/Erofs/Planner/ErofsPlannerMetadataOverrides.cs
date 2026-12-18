@@ -1,3 +1,4 @@
+using System.Text;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
 using UotanStudio.FileSystem.Metadata;
@@ -13,13 +14,24 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </summary>
 /// <remarks>
 /// <para>The tree is visited in pre-order so a parent is rewritten before its children, and each node is keyed by its
-/// image-relative path built from the parent links. This is the behaviour the former builder-resident helper provided,
-/// preserved byte for byte: the same ordering, the same path spelling and the same xattr encoding seed.</para>
-/// <para>目录树按前序遍历，使父节点先于子节点改写，每个节点用由父链构造的镜像内相对路径作为键。这与原先位于打包器内
-/// 的助手的行为逐字一致：同样的顺序、同样的路径写法与同样的 xattr 编码起点。</para>
+/// image-relative path built from the parent links. A configured <see cref="ErofsOptions.FileContextsPath"/> opens
+/// the shared SELinux context engine: the lookup key is the
+/// root-relative path prefixed by <see cref="ErofsOptions.MountPoint"/> when set, any source
+/// <c>security.selinux</c> attribute is dropped, and a found context is added without a terminating NUL at its
+/// sorted position. A preloaded exact-path table is only consulted when no engine is configured and never
+/// replaces a label an existing attribute already carries.</para>
+/// <para>目录树按前序遍历，使父节点先于子节点改写，每个节点用由父链构造的镜像内相对路径作为键。配置了
+/// <see cref="ErofsOptions.FileContextsPath"/> 时打开共享的 SELinux 上下文引擎：
+/// 查找键为根相对路径，设置了 <see cref="ErofsOptions.MountPoint"/> 时先加其前缀；
+/// 已有源 <c>security.selinux</c> 属性会被丢弃，命中的上下文以不带终止 NUL 的字节加入排序后的位置。预加载的精确
+/// 路径表只在未配置引擎时查询，且绝不替换已有属性携带的标签。</para>
 /// </remarks>
 internal static class ErofsPlannerMetadataOverrides
 {
+    /// <summary>Full name of the SELinux context attribute stored on disk.
+    /// <para>磁盘上保存的 SELinux 上下文属性全名。</para></summary>
+    private const string SelinuxXattrName = "security.selinux";
+
     /// <summary>
     /// Applies fs_config (uid/gid/mode) and file_contexts (security.selinux inline xattr) overrides from the
     /// Android-style metadata files onto the collected tree.
@@ -30,18 +42,36 @@ internal static class ErofsPlannerMetadataOverrides
     /// <para>已收集的目录树根；其父链由前序遍历重建。</para></param>
     /// <param name="options">Build options carrying the loaded tables or the paths to load them from.
     /// <para>携带已载入的表或待载入路径的构建选项。</para></param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="root"/> or <paramref name="options"/> is
+    /// <see langword="null"/>. <para><paramref name="root"/> 或 <paramref name="options"/> 为 <see langword="null"/>
+    /// 时抛出。</para></exception>
+    /// <exception cref="FileNotFoundException">The configured file-contexts path and its compiled companion do not
+    /// exist. <para>配置的 file-contexts 路径及其编译伴随文件均不存在。</para></exception>
+    /// <exception cref="InvalidDataException">The file-contexts file is malformed, a lookup failed with an error
+    /// other than <c>ENOENT</c>, or an attribute cannot be encoded.
+    /// <para>file-contexts 文件格式错误、查找遇到 <c>ENOENT</c> 以外的错误，或属性无法编码。</para></exception>
     internal static void Apply(ErofsInode root, ErofsOptions options)
     {
-        if (options.FsConfig is null && options.FileContexts is null
-            && options.FsConfigPath is null && options.FileContextsPath is null) return;
-        var fsConfig = options.FsConfig ??= FileSystemMetadataOverrides.LoadFsConfig(options.FsConfigPath);
-        var contexts = options.FileContexts ??= FileSystemMetadataOverrides.LoadFileContexts(options.FileContextsPath);
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(options);
+        var engine = options.FileContextsPath is { } fileContextsPath
+            ? SelinuxFileContexts.Open(fileContextsPath)
+            : null;
+        var preservedLabels = engine is null && options.FileContexts is { Count: > 0 } table ? table : null;
+        var fsConfig = options.FsConfig;
+        if (fsConfig is null && options.FsConfigPath is not null)
+        {
+            fsConfig = options.FsConfig ??= FileSystemMetadataOverrides.LoadFsConfig(options.FsConfigPath);
+        }
+
+        if (fsConfig is not { Count: > 0 } && engine is null && preservedLabels is null) return;
         var ordered = new List<ErofsInode>();
         CollectPreOrder(root, ordered);
         foreach (var node in ordered)
         {
             var relative = BuildImagePath(node);
-            if (fsConfig.Count > 0 && FileSystemMetadataOverrides.TryGetFsConfig(fsConfig, relative, out var entry))
+            if (fsConfig is { Count: > 0 }
+                && FileSystemMetadataOverrides.TryGetFsConfig(fsConfig, BuildFsConfigPath(relative, options.MountPoint), out var entry))
             {
                 node.Uid = entry.Uid;
                 node.Gid = entry.Gid;
@@ -49,23 +79,170 @@ internal static class ErofsPlannerMetadataOverrides
                 node.HasModeOverride = true;
             }
 
-            if (contexts.Count > 0 && node.XattrIbody.Length == 0 &&
-                FileSystemMetadataOverrides.TryGetLabel(contexts, relative, out var label))
+            if (engine is not null)
             {
-                List<ErofsXattrEntry> labelEntries =
-                [
-                    new ErofsXattrEntry
-                    {
-                        Name = "security.selinux",
-                        Value = FileSystemMetadataOverrides.ToSelinuxXattrValue(label),
-                        NameIndex = ErofsXattr.NameIndexSecurity,
-                    }
-                ];
-                BindXattrEncoding(node,
-                    ErofsXattr.Encode(labelEntries, PrefixSeed(options), NameFilterRequested(options)),
-                    labelEntries);
+                var lookupPath = BuildFileContextsPath(relative, options.MountPoint);
+                var result = engine.Lookup(lookupPath, node.Mode);
+                if (!result.IsFound && result.Status is not (SelinuxLookupStatus.NoMatch or SelinuxLookupStatus.Excluded))
+                {
+                    throw new InvalidDataException(
+                        $"SELinux file-contexts lookup failed for '{lookupPath}' ({result.Status}): " +
+                        (result.Diagnostic ?? "the lookup key is invalid."));
+                }
+
+                ApplyLabel(node, result.IsFound ? result.Label : null, options, replaceExisting: true);
+            }
+            else if (preservedLabels is not null && TryGetPreservedLabel(preservedLabels, relative, out var label))
+            {
+                ApplyLabel(node, label, options, replaceExisting: false);
             }
         }
+    }
+
+    /// <summary>
+    /// Merges one SELinux label into a node's attribute list, keeping every other attribute. Engine mode removes a
+    /// pre-existing <c>security.selinux</c> entry first and then adds the found label; preserved-table mode adds a
+    /// label only when the node carries no <c>security.selinux</c> entry yet. A changed list is sorted by key and
+    /// value bytes and re-encoded for the collection phase.
+    /// <para>把一个 SELinux 标签并入节点的属性表，保留其余全部属性。引擎模式先移除已有的
+    /// <c>security.selinux</c> 条目再加入命中的标签；保留表模式仅在节点尚无 <c>security.selinux</c> 条目时加入。
+    /// 发生变化后的列表按键后值字节序排序，并为收集阶段重新编码。</para>
+    /// </summary>
+    /// <param name="node">Node whose attributes change. <para>属性发生变化的节点。</para></param>
+    /// <param name="label">SELinux context to store, or <see langword="null"/> to store none.
+    /// <para>要保存的 SELinux 上下文；为 <see langword="null"/> 时不保存。</para></param>
+    /// <param name="options">Validated build options seeding the encoding prefixes and filter.
+    /// <para>为编码前缀与过滤字提供起点的经校验构建选项。</para></param>
+    /// <param name="replaceExisting">Whether an existing <c>security.selinux</c> entry is removed unconditionally,
+    /// even when no new label is available. <para>是否无条件移除已有的 <c>security.selinux</c> 条目，即使没有新标签。</para></param>
+    private static void ApplyLabel(ErofsInode node, string? label, ErofsOptions options, bool replaceExisting)
+    {
+        var entries = node.XattrEntries;
+        var present = false;
+        if (entries is { Count: > 0 })
+        {
+            foreach (var entry in entries)
+            {
+                if (string.Equals(entry.Name, SelinuxXattrName, StringComparison.Ordinal))
+                {
+                    present = true;
+                    break;
+                }
+            }
+        }
+
+        if (!replaceExisting && (present || label is null)) return;
+        if (replaceExisting && !present && label is null) return;
+        var merged = new List<ErofsXattrEntry>(entries?.Count ?? 0);
+        if (entries is { Count: > 0 })
+        {
+            foreach (var entry in entries)
+            {
+                if (replaceExisting && string.Equals(entry.Name, SelinuxXattrName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                merged.Add(entry);
+            }
+        }
+
+        if (label is not null)
+        {
+            merged.Add(new ErofsXattrEntry
+            {
+                Name = SelinuxXattrName,
+                Value = Encoding.UTF8.GetBytes(label),
+                NameIndex = ErofsXattr.NameIndexSecurity,
+            });
+        }
+
+        if (merged.Count == 0)
+        {
+            node.XattrEntries = null;
+            node.XattrIbody = [];
+            node.XattrPrefixes = null;
+            return;
+        }
+
+        ErofsHostXattrReader.SortEntries(merged);
+        BindXattrEncoding(node,
+            ErofsXattr.Encode(merged, PrefixSeed(options), NameFilterRequested(options)),
+            merged);
+    }
+
+    /// <summary>
+    /// Builds the full path the file-contexts engine receives:
+    /// <c>"/" + relative</c> without a mount point and <c>"/" + mountPoint + "/" + relative</c> with one. One
+    /// trailing slash of the mount point is dropped first.
+    /// <para>构造传给 file-contexts 引擎的完整路径：无挂载点时是
+    /// <c>"/" + relative</c>，有挂载点时是 <c>"/" + mountPoint + "/" + relative</c>。挂载点的一个尾随斜杠先去
+    /// 掉。</para>
+    /// </summary>
+    /// <param name="relative">Image-relative path, empty for the root. <para>镜像内相对路径，根为空字符串。</para></param>
+    /// <param name="mountPoint">Configured mount-point prefix, or <see langword="null"/> for no prefix.
+    /// <para>配置的挂载点前缀；为 <see langword="null"/> 时无前缀。</para></param>
+    /// <returns>The lookup key handed to the engine. <para>交给引擎的查找键。</para></returns>
+    private static string BuildFileContextsPath(string relative, string? mountPoint)
+    {
+        if (mountPoint is null) return "/" + relative;
+        var prefix = TrimOneTrailingSlash(mountPoint);
+        return "/" + prefix + "/" + relative;
+    }
+
+    /// <summary>
+    /// Builds the path the canned <c>fs_config</c> table is keyed by: without a mount point the image-relative path
+    /// itself, and with one the mount point joined in front, except that the root drops the mount point. The table
+    /// lookup normalizes both keys alike, so the joined text carries the same separators as the lookup path.
+    /// <para>构造 canned <c>fs_config</c> 表的查找路径：无挂载点时即镜像内相对路径；有挂载点时前置挂载点，
+    /// 但根节点丢弃挂载点。表查找对两侧
+    /// 键做同样规整，因此拼接文本带有与查找路径相同的分隔符。</para>
+    /// </summary>
+    /// <param name="relative">Image-relative path, empty for the root. <para>镜像内相对路径，根为空字符串。</para></param>
+    /// <param name="mountPoint">Configured mount-point prefix, or <see langword="null"/> for no prefix.
+    /// <para>配置的挂载点前缀；为 <see langword="null"/> 时无前缀。</para></param>
+    /// <returns>The path looked up in the fs_config table. <para>在 fs_config 表中查找的路径。</para></returns>
+    private static string BuildFsConfigPath(string relative, string? mountPoint)
+    {
+        if (mountPoint is null || relative.Length == 0) return relative;
+        return TrimOneTrailingSlash(mountPoint) + "/" + relative;
+    }
+
+    /// <summary>
+    /// Drops one trailing slash from the mount point.
+    /// <para>去掉挂载点的一个尾随斜杠。</para>
+    /// </summary>
+    /// <param name="mountPoint">Configured mount-point text. <para>配置的挂载点文本。</para></param>
+    /// <returns>The text without one trailing slash. <para>去掉一个尾随斜杠后的文本。</para></returns>
+    private static string TrimOneTrailingSlash(string mountPoint)
+        => mountPoint.Length > 0 && mountPoint[^1] == '/' ? mountPoint[..^1] : mountPoint;
+
+    /// <summary>
+    /// Looks up one image-relative path in a preloaded exact-path label table, normalizing backslashes and
+    /// surrounding slashes exactly like the preserved table keys and mapping <c>"."</c> to the root.
+    /// <para>在预加载的精确路径标签表中查找单个镜像内相对路径：与保留表键一样规整反斜杠与首尾斜杠，并把
+    /// <c>"."</c> 映射到根。</para>
+    /// </summary>
+    /// <param name="table">Preloaded label table keyed by normalized image path.
+    /// <para>以规整后的镜像路径为键的预加载标签表。</para></param>
+    /// <param name="relativePath">Image-relative path of the node. <para>节点的镜像内相对路径。</para></param>
+    /// <param name="label">Matched label when <see langword="true"/>; empty otherwise.
+    /// <para>返回 <see langword="true"/> 时为命中的标签；否则为空字符串。</para></param>
+    /// <returns><see langword="true"/> when the table carries an entry for the normalized path.
+    /// <para>表中有该规整路径的条目时返回 <see langword="true"/>。</para></returns>
+    private static bool TryGetPreservedLabel(IReadOnlyDictionary<string, string> table, string relativePath,
+        out string label)
+    {
+        var normalized = relativePath.Replace('\\', '/').Trim('/');
+        if (normalized == ".") normalized = string.Empty;
+        if (table.TryGetValue(normalized, out var found))
+        {
+            label = found;
+            return true;
+        }
+
+        label = string.Empty;
+        return false;
     }
 
     /// <summary>
@@ -161,10 +338,7 @@ internal static class ErofsPlannerMetadataOverrides
     {
         node.XattrIbody = encoding.Ibody;
         node.XattrEntries = [.. entries];
-        if (encoding.PrefixTable is { Count: > 0 } prefixes)
-        {
-            node.XattrPrefixes = [.. prefixes];
-        }
+        node.XattrPrefixes = encoding.PrefixTable is { Count: > 0 } prefixes ? [.. prefixes] : null;
     }
 
     /// <summary>

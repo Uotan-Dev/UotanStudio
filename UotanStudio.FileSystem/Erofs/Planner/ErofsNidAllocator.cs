@@ -10,7 +10,7 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 internal static class ErofsNidAllocator
 {
     /// <summary>Assigns the nid of one inode from its attached buffer head.
-    /// <para>由已附着的缓冲头为某个 inode 分配 nid（<c>erofs_lookupnid()</c>）。</para></summary>
+    /// <para>由已附着的缓冲头为某个 inode 分配 nid。</para></summary>
     /// <param name="context">Planning state holding the metadata base and the manager.
     /// <para>持有元数据基准与管理器的规划状态。</para></param>
     /// <param name="inodeHead">Head reserving the inode record, or <see langword="null"/> when the inode has no
@@ -43,9 +43,9 @@ internal static class ErofsNidAllocator
             var metaOffset = 0L;
             if (!inMetabox)
             {
-                // The metadata base is erofs_pos(sbi, meta_blkaddr) with a signed meta_blkaddr, so the
+                // The metadata base is the metadata block address shifted by the block size with a signed meta_blkaddr, so the
                 // not-yet-decided value -1 lands one block before the image start.
-                // 元数据基准以带符号的 meta_blkaddr 经 erofs_pos(sbi, meta_blkaddr) 计算，因此尚未决定的值 -1
+                // 元数据基准以带符号的 meta_blkaddr 经块大小位移计算，因此尚未决定的值 -1
                 // 落在镜像起点前一个块的位置。
                 metaOffset = (long)context.Position(unchecked((ulong)(long)context.MetaBlockAddress));
                 // The comparison is signed, and the guard belongs to the metadata zone (m2gr), not the metadata
@@ -81,8 +81,7 @@ internal static class ErofsNidAllocator
         else if (!context.Has48Bit && nid > ErofsLayoutConstants.MaxCompactRootNid)
         {
             // A 16-bit rootnid field cannot address this record, so the image keeps the nid it already
-            // published for the root. 16 位 rootnid 字段无法寻址该记录，因此镜像沿用已公布给根目录的
-            // nid（<c>sbi-&gt;root_nid</c>）。
+            // published for the root. 16 位 rootnid 字段无法寻址该记录，因此镜像沿用已公布给根目录的 nid。
             return context.RootNid;
         }
 
@@ -90,12 +89,11 @@ internal static class ErofsNidAllocator
     }
 
     /// <summary>
-    /// Fixes the metadata base from the root inode's position and returns the root nid
-    /// (<c>erofs_fixup_meta_blkaddr()</c>). When the root record would need a nid above 16 bits the metadata
-    /// area is moved forward so the root nid stays addressable; a metadata-box root instead promotes the image
-    /// to the 48-bit layout.
-    /// <para>按根 inode 的位置确定元数据基准并返回根 nid（<c>erofs_fixup_meta_blkaddr()</c>）。当根记录需要
-    /// 超过 16 位的 nid 时，元数据区被前移以保持根 nid 可寻址；元数据盒中的根则改为把镜像提升为 48 位布局。</para>
+    /// Fixes the metadata base from the root inode's position and returns the root nid. When the root record
+    /// would need a nid above 16 bits the metadata area is moved forward so the root nid stays addressable; a
+    /// metadata-box root instead promotes the image to the 48-bit layout.
+    /// <para>按根 inode 的位置确定元数据基准并返回根 nid。当根记录需要超过 16 位的 nid 时，元数据区被前移以保持
+    /// 根 nid 可寻址；元数据盒中的根则改为把镜像提升为 48 位布局。</para>
     /// </summary>
     /// <param name="context">Planning state whose <see cref="ErofsPlanContext.MetaBlockAddress"/> may be set.
     /// <para>其 <see cref="ErofsPlanContext.MetaBlockAddress"/> 可能被写入的规划状态。</para></param>
@@ -145,8 +143,8 @@ internal static class ErofsNidAllocator
         return ((offset - (ulong)metaOffset) >> ErofsLayoutConstants.SlotBits) | MetaboxBit(inMetabox);
     }
 
-    /// <summary>Byte position of a nid's inode slot (<c>erofs_iloc()</c> arithmetic on the metadata base).
-    /// <para>nid 所在 inode 槽的字节位置（以元数据基准计算的 <c>erofs_iloc()</c>）。</para></summary>
+    /// <summary>Byte position of a nid's inode slot, computed on the metadata base.
+    /// <para>nid 所在 inode 槽的字节位置，以元数据基准计算。</para></summary>
     /// <param name="context">Planning state holding the metadata base.
     /// <para>持有元数据基准的规划状态。</para></param>
     /// <param name="nid">Nid to locate; the metadata-box bit is masked off.

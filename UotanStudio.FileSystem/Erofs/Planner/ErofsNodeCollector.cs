@@ -21,59 +21,58 @@ public enum ErofsTimestampPolicy
     /// <para>把不早于构建时间的时间戳改为构建时间（<c>TIMESTAMP_CLAMPING</c>）。</para></summary>
     Clamping = 1,
 
-    /// <summary>Give every inode the build time (<c>TIMESTAMP_FIXED</c>, the effect of <c>-T</c>).
-    /// <para>给每个 inode 使用构建时间（<c>TIMESTAMP_FIXED</c>，即 <c>-T</c> 的效果）。</para></summary>
+    /// <summary>Give every inode the build time (the fixed-timestamp policy).
+    /// <para>给每个 inode 使用构建时间（固定时间戳策略）。</para></summary>
     Fixed = 2,
 }
 
 /// <summary>
-/// Import parameters of the tree collector: the subset of <c>erofs_importer_params</c> the import reads while a host
-/// directory is imported.
-/// <para>树收集器的导入参数：导入宿主目录时读取的 <c>erofs_importer_params</c> 子集。</para>
+/// Import parameters of the tree collector: the switches the import reads while a host directory is imported.
+/// <para>树收集器的导入参数：导入宿主目录时读取的开关。</para>
 /// </summary>
 internal sealed class ErofsNodeCollectOptions
 {
-    /// <summary>Whether every inode is owned by root (<c>--all-root</c>).
-    /// <para>是否把所有 inode 的属主设为 root（<c>--all-root</c>）。</para></summary>
+    /// <summary>Whether every inode is owned by root.
+    /// <para>是否把所有 inode 的属主设为 root。</para></summary>
     internal bool AllRoot { get; init; }
 
-    /// <summary>Forced owner id (<c>params-&gt;fixed_uid</c>), or <see langword="null"/> to keep the host id.
-    /// <para>强制属主 id（<c>params-&gt;fixed_uid</c>）；<see langword="null"/> 时保留宿主 id。</para></summary>
+    /// <summary>Forced owner id, or <see langword="null"/> to keep the host id.
+    /// <para>强制属主 id；<see langword="null"/> 时保留宿主 id。</para></summary>
     internal uint? FixedUid { get; init; }
 
-    /// <summary>Forced group id (<c>params-&gt;fixed_gid</c>), or <see langword="null"/> to keep the host id.
-    /// <para>强制属组 id（<c>params-&gt;fixed_gid</c>）；<see langword="null"/> 时保留宿主 id。</para></summary>
+    /// <summary>Forced group id, or <see langword="null"/> to keep the host id.
+    /// <para>强制属组 id；<see langword="null"/> 时保留宿主 id。</para></summary>
     internal uint? FixedGid { get; init; }
 
-    /// <summary>Value added to every owner id (<c>params-&gt;uid_offset</c>).
-    /// <para>加到每个属主 id 上的值（<c>params-&gt;uid_offset</c>）。</para></summary>
+    /// <summary>Value added to every owner id.
+    /// <para>加到每个属主 id 上的值。</para></summary>
     internal uint UidOffset { get; init; }
 
-    /// <summary>Value added to every group id (<c>params-&gt;gid_offset</c>).
-    /// <para>加到每个属组 id 上的值（<c>params-&gt;gid_offset</c>）。</para></summary>
+    /// <summary>Value added to every group id.
+    /// <para>加到每个属组 id 上的值。</para></summary>
     internal uint GidOffset { get; init; }
 
-    /// <summary>Whether hard links are dereferenced into distinct inodes (<c>params-&gt;hard_dereference</c>).
-    /// <para>是否把硬链接解引用为不同 inode（<c>params-&gt;hard_dereference</c>）。</para></summary>
+    /// <summary>Whether hard links are dereferenced into distinct inodes.
+    /// <para>是否把硬链接解引用为不同 inode。</para></summary>
     internal bool HardDereference { get; init; }
 
     /// <summary>Timestamp policy applied to the host time. <para>应用到宿主时间的时间戳策略。</para></summary>
     internal ErofsTimestampPolicy TimestampPolicy { get; init; } = ErofsTimestampPolicy.None;
 
-    /// <summary>Base of compact-inode timestamps (<c>sbi-&gt;epoch</c>).
-    /// <para>紧凑 inode 时间戳的基准（<c>sbi-&gt;epoch</c>）。</para></summary>
+    /// <summary>Base of compact-inode timestamps.
+    /// <para>紧凑 inode 时间戳的基准。</para></summary>
     internal ulong Epoch { get; init; }
 
-    /// <summary>Seconds added to the epoch for the build time (<c>sbi-&gt;build_time</c>).
-    /// <para>加在纪元上构成构建时间的秒数（<c>sbi-&gt;build_time</c>）。</para></summary>
+    /// <summary>Seconds added to the epoch for the build time.
+    /// <para>加在纪元上构成构建时间的秒数。</para></summary>
     internal uint BuildTime { get; init; }
 
-    /// <summary>Sub-second part shared by compact inodes (<c>sbi-&gt;fixed_nsec</c>).
-    /// <para>紧凑 inode 共用的亚秒部分（<c>sbi-&gt;fixed_nsec</c>）。</para></summary>
+    /// <summary>Sub-second part shared by compact inodes.
+    /// <para>紧凑 inode 共用的亚秒部分。</para></summary>
     internal uint FixedNanoseconds { get; init; }
 
-    /// <summary>Image-relative exclusion rules applied before a child is read (<c>erofs_is_exclude_path</c>).
-    /// <para>在读取子项之前应用的镜像内排除规则（<c>erofs_is_exclude_path</c>）。</para></summary>
+    /// <summary>Image-relative exclusion rules applied before a child is read.
+    /// <para>在读取子项之前应用的镜像内排除规则。</para></summary>
     internal ErofsExclusions Exclusions { get; init; } = ErofsExclusions.Empty;
 
     /// <summary>Absolute host paths to leave out, or <see langword="null"/> for none.
@@ -86,10 +85,10 @@ internal sealed class ErofsNodeCollectOptions
     /// fs_config、file contexts 或编辑计划。</para></summary>
     internal Action<ErofsInode, string>? InodeCollected { get; init; }
 
-    /// <summary>Whether each imported node reads its extended attributes from the host. Only Linux carries those
-    /// names through <c>llistxattr()</c>/<c>lgetxattr()</c>; every other host reports none.
-    /// <para>导入每个节点时是否从宿主读取其扩展属性。只有 Linux 经 <c>llistxattr()</c>/<c>lgetxattr()</c>
-    /// 提供这些名称；其他宿主一律报告为空。</para></summary>
+    /// <summary>Whether each imported node reads its extended attributes from the host. Only Linux exposes the
+    /// needed non-following calls; every other host reports none.
+    /// <para>导入每个节点时是否从宿主读取其扩展属性。只有 Linux 提供所需的不跟随符号链接调用；
+    /// 其他宿主一律报告为空。</para></summary>
     internal bool ReadHostXattrs { get; init; }
 
     /// <summary>Extended attributes to attach by image-relative path (the root is the empty string), on top of
@@ -228,11 +227,11 @@ internal sealed partial class ErofsNodeCollector
     /// 覆盖。</para></summary>
     /// <remarks>
     /// <para>The manifest is the authority for ownership and permissions, so a build that consumes one publishes the
-    /// recorded values even when the caller also supplied an override table for the same path. Importer parameters
-    /// such as <c>--all-root</c> and the uid/gid offsets are already folded into the recorded identity and stay in
+    /// recorded values even when the caller also supplied an override table for the same path. Import parameters
+    /// such as the root-owner override and the uid/gid offsets are already folded into the recorded identity and stay in
     /// force, because they were applied when the inode was created.</para>
     /// <para>清单是属主与权限的权威，因此消费清单的构建即使调用方对同一路径另外给出了覆盖表，也发布记录的值。
-    /// <c>--all-root</c> 与 uid/gid 偏移等导入参数已折进记录的身份并在创建 inode 时生效，因此继续有效。</para>
+    /// 属主全部设为 root 与 uid/gid 偏移等导入参数已折进记录的身份并在创建 inode 时生效，因此继续有效。</para>
     /// </remarks>
     internal void RestoreManifestIdentity()
     {
@@ -249,8 +248,9 @@ internal sealed partial class ErofsNodeCollector
         }
     }
 
-    /// <summary>Imports the build root from a host directory (<c>lstat</c> + <c>erofs_fill_inode</c>).
-    /// <para>从宿主目录导入构建根（<c>lstat</c> + <c>erofs_fill_inode</c>）。</para></summary>
+    /// <summary>Imports the build root from a host directory, reading the root's metadata without following a
+    /// symbolic link.
+    /// <para>从宿主目录导入构建根，并在不跟随符号链接的前提下读取根的元数据。</para></summary>
     /// <param name="sourcePath">Host directory that becomes the image root.
     /// <para>作为镜像根的宿主目录。</para></param>
     /// <param name="root">Receives the imported root inode. <para>接收导入的根 inode。</para></param>
@@ -264,11 +264,11 @@ internal sealed partial class ErofsNodeCollector
         return Capture(fullPath, string.Empty, string.Empty, null, out root);
     }
 
-    /// <summary>Imports the children of one directory into <see cref="ErofsInode.Children"/>
-    /// (<c>erofs_mkfs_import_localdir()</c>). The list ends up in name byte order, which is the order
-    /// <c>erofs_prepare_dir_file()</c> leaves it in after the merge sort; importing twice is a no-op.
-    /// <para>把单个目录的子项导入 <see cref="ErofsInode.Children"/>（<c>erofs_mkfs_import_localdir()</c>）。
-    /// 列表最终按名字字节序排列，即 <c>erofs_prepare_dir_file()</c> 归并排序后的顺序；重复导入不产生效果。</para></summary>
+    /// <summary>Imports the children of one directory into <see cref="ErofsInode.Children"/>.
+    /// The list ends up in name byte order, which is the order
+    /// the merge sort leaves it in; importing twice is a no-op.
+    /// <para>把单个目录的子项导入 <see cref="ErofsInode.Children"/>。
+    /// 列表最终按名字字节序排列，即归并排序后的顺序；重复导入不产生效果。</para></summary>
     /// <param name="directory">Directory whose host entries are imported.
     /// <para>待导入宿主表项的目录。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or a negative status.
@@ -447,9 +447,8 @@ internal sealed partial class ErofsNodeCollector
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Compares two entry names by their UTF-8 bytes, the order <c>erofs_dentry_mergesort()</c>
-    /// establishes with <c>memcmp()</c>. <para>按 UTF-8 字节比较两个条目名，即 <c>erofs_dentry_mergesort()</c>
-    /// 用 <c>memcmp()</c> 建立的顺序。</para></summary>
+    /// <summary>Compares two entry names by their UTF-8 bytes, the order the directory merge sort uses.
+    /// <para>按 UTF-8 字节比较两个条目名，即目录归并排序采用的顺序。</para></summary>
     /// <param name="left">Left name. <para>左侧名字。</para></param>
     /// <param name="right">Right name. <para>右侧名字。</para></param>
     /// <returns>A negative value, zero or a positive value as <paramref name="left"/> sorts before, equal
@@ -577,10 +576,8 @@ internal sealed partial class ErofsNodeCollector
         }
 
         // The shared-xattr census runs before the walk starts, so every attribute must already hang on the inode
-        // when the node is created rather than when the walk reaches it (inode.c:2104 scans inside the handler,
-        // but the census at xattr.c:789 reads the host tree first and sees the same values).
-        // 共享 xattr 普查在遍历开始前运行，因此属性必须在创建节点时而不是遍历到达时挂到 inode 上
-        // （inode.c:2104 在处理函数内扫描，而 xattr.c:789 的普查先读宿主树，看到的是同一组值）。
+        // when the node is created rather than when the walk reaches it.
+        // 共享 xattr 普查在遍历开始前运行，因此属性必须在创建节点时而不是遍历到达时挂到 inode 上。
         var xattrStatus = BindXattrs(inode, imagePath);
         if (ErofsPlannerStatus.Failed(xattrStatus))
         {
@@ -594,9 +591,10 @@ internal sealed partial class ErofsNodeCollector
     }
 
     /// <summary>Imports one entry from the manifest, where the recorded kind, identity, permissions, timestamp, link
-    /// target, device number, hard-link group and attributes replace everything <c>lstat()</c> would have said.
+    /// target, device number, hard-link group and attributes replace everything a host metadata probe would have
+    /// said.
     /// <para>从清单导入单个条目：记录的类型、身份、权限、时间戳、链接目标、设备号、硬链接归组与属性取代
-    /// <c>lstat()</c> 本会给出的全部内容。</para></summary>
+    /// 宿主元数据探测会给出的全部内容。</para></summary>
     /// <param name="fullPath">Host path assembled for the entry; a regular file must carry its content there.
     /// <para>为条目拼出的宿主路径；常规文件必须在该位置提供内容。</para></param>
     /// <param name="name">Entry name inside its parent. <para>在父目录中的条目名。</para></param>
@@ -643,8 +641,8 @@ internal sealed partial class ErofsNodeCollector
 
                 break;
             default:
-                // A directory, a device node, a FIFO and a socket all publish a zero size (inode.c:1341-1343).
-                // 目录、设备节点、FIFO 与套接字都发布零长度（inode.c:1341-1343）。
+                // A directory, a device node, a FIFO and a socket all publish a zero size.
+                // 目录、设备节点、FIFO 与套接字都发布零长度。
                 break;
         }
 
@@ -653,9 +651,9 @@ internal sealed partial class ErofsNodeCollector
         uid = unchecked(uid + _options.UidOffset);
         gid = unchecked(gid + _options.GidOffset);
 
-        // The recorded time enters the inheritance rule exactly as lstat() output does, so -T still stamps the build
-        // time on every inode and --ignore-mtime still clamps a future one.
-        // 记录的时间像 lstat() 输出一样进入继承规则，因此 -T 仍给每个 inode 印上构建时间，--ignore-mtime 仍把未来的
+        // The recorded time enters the inheritance rule as host metadata does, so a fixed timestamp policy still
+        // stamps the build time on every inode and an ignore-mtime policy still clamps a future one.
+        // 记录的时间与宿主元数据一样进入继承规则，因此固定时间戳策略仍给每个 inode 印上构建时间，忽略 mtime 策略仍把未来的
         // 时间钳到构建时间。
         var (mtime, mtimeNanoseconds) = ApplyTimestampPolicy(entry.MtimeSeconds, entry.MtimeNanoseconds);
         var mode = (entry.Mode & ErofsInode.ModeTypeMask) != 0
@@ -846,9 +844,9 @@ internal sealed partial class ErofsNodeCollector
     }
 
     /// <summary>Attaches the host attributes and the configured explicit mapping to one imported inode, the
-    /// union of <c>erofs_scan_file_xattrs()</c> (xattr.c:658) and the caller-supplied per-path entries.
-    /// <para>把宿主属性与配置的显式映射挂到单个已导入的 inode 上，即 <c>erofs_scan_file_xattrs()</c>
-    /// （xattr.c:658）与调用方按路径给出的条目的并集。</para></summary>
+    /// union of the host scan and the caller-supplied per-path entries.
+    /// <para>把宿主属性与配置的显式映射挂到单个已导入的 inode 上，即宿主扫描
+    /// 与调用方按路径给出的条目的并集。</para></summary>
     /// <param name="inode">Node that receives the attributes. <para>接收属性的节点。</para></param>
     /// <param name="imagePath">Image-relative path used to look up the explicit mapping.
     /// <para>用于查找显式映射的镜像内相对路径。</para></param>

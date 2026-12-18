@@ -46,13 +46,13 @@ public sealed partial class ErofsParser
     /// Reads the source compression contracts, inode timestamps, declared superblock feature words,
     /// dot-omitted advise dimension, device table and extended-superblock geometry for an edited rebuild. The
     /// declared feature words are replayed exactly: the rebuild neither adds a bit the source did not declare
-    /// nor infers a legacy baseline from the absence of modern signals. Device slot tags are captured as raw
+    /// nor infers a default baseline from the absence of optional signals. Device slot tags are captured as raw
     /// bytes, without UTF-8 decoding or NUL truncation, because that field holds digests, and the
     /// extended-superblock geometry <c>s_sb_extslots</c> together with <c>dirblkbits</c> is captured as well, so
     /// the compression configuration offset and the directory blocking unit the source used survive a rebuild.
     /// <para>读取编辑重建所需的源压缩契约、inode 时间戳、已声明的超级块特性字、目录省略 advise 维度、设备表
-    /// 与扩展超级块几何。已声明的特性字按原样重放：重建既不添加源未声明的位，也不因缺少现代迹象而推断 legacy
-    /// 基线。</para>
+    /// 与扩展超级块几何。已声明的特性字按原样重放：重建既不添加源未声明的位，也不因缺少可选迹象而推断
+    /// 默认基线。</para>
     /// <para>设备槽的 tag 按原始字节采集，不做 UTF-8 解码或 NUL 截断，因为该字段存放摘要；几何则采集
     /// <c>s_sb_extslots</c> 与 <c>dirblkbits</c>，使源所用的压缩配置区偏移与目录分块单位在重建后仍保持一致。</para>
     /// </summary>
@@ -468,7 +468,7 @@ public sealed partial class ErofsParser
     /// 都携带相同的 <c>device_id</c>，因此设备号取自
     /// 第一条表项，其余表项必须一致。记录的首块是磁盘原值：主镜像之外的设备保留其设备内相对块号，device 0 则
     /// 保留解包路径经设备表解析的文件系统范围内地址。保留式重建逐字重新输出这些值，这正是 blob 支撑的镜像
-    /// 能在不把负载迁移进主镜像的前提下被重建的原因。</para>
+    /// 能在不把负载转移进主镜像的前提下被重建的原因。</para>
     /// <para>解码得到的索引表也是该索引跨会话的来源：其表项数量与 chunk 格式字（决定 4 字节块映射还是 8 字节
     /// 索引形态，并携带 INDEXES 0x20 / 48BIT 0x40）合起来可逐字节复现磁盘上的索引表，供元数据文档记录。</para>
     /// </summary>

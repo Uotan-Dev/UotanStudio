@@ -1,10 +1,10 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// A directory the mkfs tree walk still has to process, linked through the single <c>next_dirwrite</c> field
-/// of <c>struct erofs_inode</c>. The inode module implements this interface on its own inode
+/// A directory the planning tree walk still has to process, linked through a single queue link.
+/// The inode module implements this interface on its own inode
 /// type; the planner only needs the link to reproduce the walk order.
-/// <para>mkfs 目录树遍历仍需处理的目录，经 <c>struct erofs_inode</c> 上唯一的 <c>next_dirwrite</c> 字段串联。
+/// <para>规划目录树遍历仍需处理的目录，经单条队列链接串联。
 /// inode 模块在自己的 inode 类型上实现该接口；规划器只需要这条链来复现遍历顺序。</para>
 /// </summary>
 internal interface IErofsDirectoryQueueNode
@@ -15,11 +15,10 @@ internal interface IErofsDirectoryQueueNode
 }
 
 /// <summary>
-/// The directory chain advance of <c>erofs_mkfs_dump_tree()</c> (<c>lib/inode.c</c>, the <c>head</c>/<c>last</c>
-/// splice). Each round takes the chain head, walks its children, and re-splices the chain so that the
+/// The directory chain advance of the tree walk. Each round takes the chain head, walks its children, and re-splices the chain so that the
 /// subdirectories found in this round precede the directories that were already waiting; the directory's own
 /// data job is submitted last.
-/// <para><c>erofs_mkfs_dump_tree()</c> 的目录链推进（<c>lib/inode.c</c> 的 <c>head</c>/<c>last</c> 拼接）。每轮取下
+/// <para>目录树遍历的目录链推进。每轮取下
 /// 链头、遍历其子项，并重新拼接链表使本轮发现的子目录排到已在等待的目录之前；该目录自身的数据作业最后提交。</para>
 /// </summary>
 /// <remarks>
@@ -47,9 +46,8 @@ internal static class ErofsDirectoryQueue
     }
 
     /// <summary>Splices this round's subdirectories in front of the directories already waiting and returns the
-    /// new chain head (the <c>last</c>-pointer splice ending <c>erofs_mkfs_dump_tree()</c>'s loop body).
-    /// <para>把本轮子目录拼到已在等待的目录之前，并返回新的链头（<c>erofs_mkfs_dump_tree()</c> 循环体末尾的
-    /// <c>last</c> 指针拼接）。</para></summary>
+    /// new chain head.
+    /// <para>把本轮子目录拼到已在等待的目录之前，并返回新的链头。</para></summary>
     /// <param name="directory">Directory just processed; its successor is re-spliced behind the batch.
     /// <para>刚处理完的目录；其后继被拼到批次之后。</para></param>
     /// <param name="subdirectories">Subdirectories found in this round, in the order they were handled.

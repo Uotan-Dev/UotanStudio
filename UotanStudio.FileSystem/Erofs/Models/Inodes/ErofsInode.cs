@@ -33,12 +33,12 @@ internal sealed class ErofsInode
     /// <para>扩展 inode 记录的字节数。</para></summary>
     internal const int ExtendedSize = 64;
 
-    /// <summary>Mask of the <c>EROFS_I_DATALAYOUT</c> bits inside <c>i_format</c>.
-    /// <para><c>i_format</c> 内 <c>EROFS_I_DATALAYOUT</c> 位的掩码。</para></summary>
+    /// <summary>Mask of the datalayout bits inside the inode format word.
+    /// <para>inode 格式字内 datalayout 位的掩码。</para></summary>
     internal const ushort DataLayoutMask = 0x7 << 1;
 
-    /// <summary>Shift of the <c>EROFS_I_DATALAYOUT</c> field inside <c>i_format</c>.
-    /// <para><c>i_format</c> 内 <c>EROFS_I_DATALAYOUT</c> 字段的位移。</para></summary>
+    /// <summary>Shift of the datalayout field inside the inode format word.
+    /// <para>inode 格式字内 datalayout 字段的位移。</para></summary>
     internal const int DataLayoutShift = 1;
 
     /// <summary>Raw <c>i_format</c> value of the flat layout. <para>平坦布局的原始 <c>i_format</c> 值。</para></summary>
@@ -60,58 +60,49 @@ internal sealed class ErofsInode
     /// <para>chunk-based 布局的原始 <c>i_format</c> 值。</para></summary>
     internal const ushort DataLayoutChunkBased = 4 << 1;
 
-    /// <summary>Bit marking the 64-byte extended record (<c>EROFS_I_VERSION</c>).
-    /// <para>标记 64 字节扩展记录的位（<c>EROFS_I_VERSION</c>）。</para></summary>
+    /// <summary>Bit marking the 64-byte extended record.
+    /// <para>标记 64 字节扩展记录的位。</para></summary>
     internal const ushort FlagExtended = 1;
 
-    /// <summary>Width of the <c>EROFS_I_DATALAYOUT</c> field inside <c>i_format</c>.
-    /// <para><c>i_format</c> 内 <c>EROFS_I_DATALAYOUT</c> 字段的位宽。</para></summary>
+    /// <summary>Width of the datalayout field inside the inode format word.
+    /// <para>inode 格式字内 datalayout 字段的位宽。</para></summary>
     internal const int DataLayoutBits = 3;
 
-    /// <summary>Bit that newer kernels define as <c>EROFS_I_NLINK_1_BIT</c> on a non-directory and
-    /// <c>EROFS_I_DOT_OMITTED_BIT</c> on a directory. The kernel derives <c>EROFS_I_ALL</c> from this bit, so an
-    /// inode carrying it stays inside what the kernel's <c>ifmt &amp; ~EROFS_I_ALL</c> check accepts; it is still
-    /// written only when the declaration targets a kernel that defines it.
-    /// <para>较新内核把它定义为非目录的 <c>EROFS_I_NLINK_1_BIT</c>、目录的 <c>EROFS_I_DOT_OMITTED_BIT</c>。内核由该位
-    /// 推导出 <c>EROFS_I_ALL</c>，因此携带它的 inode 仍在内核 <c>ifmt &amp; ~EROFS_I_ALL</c> 的接受范围内；但它仍只在
-    /// 声明针对定义了该位的内核时才写出。</para></summary>
+    /// <summary>Bit shared by two inode formats: the nlink-one marker on a non-directory and the
+    /// dot-omitted marker on a directory. The accepted-format mask is derived from this bit, so an inode
+    /// carrying it stays inside the format acceptance check; it is still written only when the layout
+    /// declares the shared bit.
+    /// <para>两种 inode 格式共用的位：非目录上的单链接标记与目录上的省略点项标记。格式接受掩码由该位推导，
+    /// 因此携带它的 inode 仍在格式接受范围内；但它仍只在布局声明该共用位时才写出。</para></summary>
     internal const ushort AdviseBitNlinkOneOrDotOmitted = 1 << 4;
 
-    /// <summary>Every <c>i_format</c> bit the kernel accepts (<c>EROFS_I_ALL</c>). It is computed from the
-    /// nlink-one bit rather than from the data-layout width, as
-    /// <c>((1 &lt;&lt; (EROFS_I_NLINK_1_BIT + 1)) - 1)</c>, which is <c>0x1F</c>; the kernel rejects any inode with
-    /// a bit outside it through <c>ifmt &amp; ~EROFS_I_ALL</c>, and the reader applies the same test while
-    /// reading. Deriving it from <see cref="AdviseBitNlinkOneOrDotOmitted"/> keeps the acceptance mask and the
-    /// bit the writer raises from ever disagreeing.
-    /// <para>内核接受的全部 <c>i_format</c> 位（<c>EROFS_I_ALL</c>）。该掩码由 nlink-one 位而非数据布局宽度推导，即
-    /// <c>((1 &lt;&lt; (EROFS_I_NLINK_1_BIT + 1)) - 1)</c>，结果为 <c>0x1F</c>；内核以 <c>ifmt &amp; ~EROFS_I_ALL</c>
-    /// 拒绝任何越界的 inode，读取方在读取时施加同一判定。由 <see cref="AdviseBitNlinkOneOrDotOmitted"/> 推导它，
-    /// 使接受掩码与写入方置起的位不可能出现分歧。</para></summary>
+    /// <summary>Every inode-format bit the format accepts. It is computed from the nlink-one bit rather
+    /// than from the data-layout width, giving <c>0x1F</c>; the validity check rejects any inode with a bit
+    /// outside it, and the reader applies the same test while reading. Deriving it from
+    /// <see cref="AdviseBitNlinkOneOrDotOmitted"/> keeps the acceptance mask and the bit the writer raises
+    /// from ever disagreeing.
+    /// <para>格式接受的全部 inode 格式位。该掩码由 nlink-one 位而非数据布局宽度推导，结果为 <c>0x1F</c>；
+    /// 有效性校验拒绝任何携带其外位的 inode，读取方在读取时施加同一判定。由
+    /// <see cref="AdviseBitNlinkOneOrDotOmitted"/> 推导它，使接受掩码与写入方置起的位不可能出现分歧。</para></summary>
     internal const ushort AdviseAll = (AdviseBitNlinkOneOrDotOmitted << 1) - 1;
 
-    /// <summary>Mask of chunk size log2 bits stored in the low half of a chunk-based <c>u</c> field
-    /// (<c>EROFS_CHUNK_FORMAT_BLKBITS_MASK</c>).
-    /// <para>chunk-based <c>u</c> 低半部存放的 chunk 大小 log2 位掩码
-    /// （<c>EROFS_CHUNK_FORMAT_BLKBITS_MASK</c>）。</para></summary>
+    /// <summary>Mask of chunk size log2 bits stored in the low half of a chunk-based addressing word.
+    /// <para>chunk-based 寻址字低半部存放的 chunk 大小 log2 位掩码。</para></summary>
     internal const ushort ChunkFormatBlkBitsMask = 0x001F;
 
-    /// <summary>Chunk-format bit selecting 8-byte index entries over the 4-byte block map
-    /// (<c>EROFS_CHUNK_FORMAT_INDEXES</c>).
-    /// <para>选择 8 字节索引表项而非 4 字节块映射的 chunk 格式位
-    /// （<c>EROFS_CHUNK_FORMAT_INDEXES</c>）。</para></summary>
+    /// <summary>Chunk-format bit selecting 8-byte index entries over the 4-byte block map.
+    /// <para>选择 8 字节索引表项而非 4 字节块映射的 chunk 格式位。</para></summary>
     internal const ushort ChunkFormatIndexes = 0x0020;
 
-    /// <summary>Chunk-format bit widening an index entry's start block to 48 bits
-    /// (<c>EROFS_CHUNK_FORMAT_48BIT</c>).
-    /// <para>把索引表项首块加宽到 48 位的 chunk 格式位（<c>EROFS_CHUNK_FORMAT_48BIT</c>）。</para></summary>
+    /// <summary>Chunk-format bit widening an index entry's start block to 48 bits.
+    /// <para>把索引表项首块加宽到 48 位的 chunk 格式位。</para></summary>
     internal const ushort ChunkFormat48Bit = 0x0040;
 
-    /// <summary>Every defined chunk-format bit (<c>EROFS_CHUNK_FORMAT_ALL</c>). The mask is derived as
-    /// <c>((EROFS_CHUNK_FORMAT_48BIT &lt;&lt; 1) - 1)</c>, and the reader rejects a chunk-based inode carrying any
-    /// bit outside it, so the test is stated once over the whole word instead of per sub-field.
-    /// <para>全部已定义的 chunk 格式位（<c>EROFS_CHUNK_FORMAT_ALL</c>）。该掩码按
-    /// <c>((EROFS_CHUNK_FORMAT_48BIT &lt;&lt; 1) - 1)</c> 推导，读取方拒绝任何携带其外位的 chunk-based inode，
-    /// 因此该判定针对整个字声明一次，而不是逐子域声明。</para></summary>
+    /// <summary>Every defined chunk-format bit. The mask is derived from <see cref="ChunkFormat48Bit"/>, and
+    /// the reader rejects a chunk-based inode carrying any bit outside it, so the test is stated once over
+    /// the whole word instead of per sub-field.
+    /// <para>全部已定义的 chunk 格式位。该掩码由 <see cref="ChunkFormat48Bit"/> 推导，读取方拒绝任何携带其外位
+    /// 的 chunk-based inode，因此该判定针对整个字声明一次，而不是逐子域声明。</para></summary>
     internal const ushort ChunkFormatAll = (ChunkFormat48Bit << 1) - 1;
 
     /// <summary>Size in bytes of one wide <c>erofs_inode_chunk_index</c> entry.
@@ -188,9 +179,9 @@ internal sealed class ErofsInode
     /// overloading <see cref="Name"/>; the inode record itself is still shared.
     /// <para><see cref="Children"/> 的条目名，每个子条目一个名字并与之位置对齐。硬链接由多个条目指名同一个
     /// inode，因此每个条目在此保留自己的名字，而不是挤占 <see cref="Name"/>；inode 记录本身仍只共享一份。</para></summary>
-    /// <value>Filled by the planner's host-tree importer and reordered with <see cref="Children"/>; empty for a tree
-    /// the legacy builder or the parser assembled, where each child's <see cref="Name"/> supplies its entry name.
-    /// <para>由规划器的宿主树导入器填充，并与 <see cref="Children"/> 一起重排；旧构建器或解析器组装的树为空，
+    /// <value>Filled by the planner's host-tree importer and reordered with <see cref="Children"/>; empty when
+    /// the parser assembled the tree, where each child's <see cref="Name"/> supplies its entry name.
+    /// <para>由规划器的宿主树导入器填充，并与 <see cref="Children"/> 一起重排；解析器组装的树为空，
     /// 此时每个子 inode 的 <see cref="Name"/> 即其条目名。</para></value>
     internal List<string> ChildEntryNames { get; } = [];
 
@@ -323,12 +314,12 @@ internal sealed class ErofsInode
 
     /// <summary>Whether the compact writer may set the shared nlink-one bit.
     /// <para>紧凑写入方是否可置起共用的 nlink-one 位。</para></summary>
-    /// <value><see langword="false"/> makes every nlink value use the wide field, which older kernels that
-    /// predate the bit require. The default is off because the bit is only defined by newer kernels, and a
-    /// kernel that does not define it rejects the inode even though <see cref="AdviseAll"/> covers the bit.
+    /// <value><see langword="false"/> makes every nlink value use the wide field, which layouts that do not
+    /// declare the shared bit require. The default is off because the bit is only valid where the layout
+    /// declares it, and a reader without that declaration rejects the inode even though <see cref="AdviseAll"/> covers the bit.
     /// The planner plans the nlink field per record and leaves the property at its default.
-    /// <para>为 <see langword="false"/> 时 nlink 一律使用宽字段，这是早于该位的内核所要求的。默认为关闭，因为该位只由
-    /// 较新内核定义，未定义它的内核即使该位落在 <see cref="AdviseAll"/> 之内也会拒绝该 inode。规划器逐记录规划
+    /// <para>为 <see langword="false"/> 时 nlink 一律使用宽字段，这是不声明该共用位的布局所要求的。默认为关闭，
+    /// 因为该位仅在布局声明它时才有效，未声明它的读取方即使该位落在 <see cref="AdviseAll"/> 之内也会拒绝该 inode。规划器逐记录规划
     /// nlink 字段，本属性保持默认值。</para></value>
     internal bool AllowNlinkOneBit { get; set; }
 
@@ -630,7 +621,7 @@ internal sealed class ErofsInode
     /// carried by the superblock's metadata block address are both outside the record.
     /// <para>源记录的元数据创建形态，在解码保留式源时记录：记录位于普通元数据区、METABOX 容器还是独立元数据区，
     /// 以及采用紧凑还是扩展宽度。该形态无法仅由记录字段重新推导，因为 nid 第 63 位承载的 METABOX 位置与超级块
-    /// 元数据块地址承载的 metazone 迁移都不在记录之内。</para></summary>
+    /// 元数据块地址承载的 metazone 重定位都不在记录之内。</para></summary>
     /// <value><see langword="null"/> on a node whose creation form was not recorded, in which case the rebuild
     /// derives the form instead. <para>未记录创建形态的节点为 <see langword="null"/>，重建对该节点改为推导该形态。</para></value>
     internal ErofsInodeMetadataCreationType? MetadataCreationType { get; set; }

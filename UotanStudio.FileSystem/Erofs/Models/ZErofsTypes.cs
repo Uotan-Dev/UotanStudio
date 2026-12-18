@@ -30,16 +30,18 @@ internal readonly struct ZErofsMapHeader
     public const ushort AdviseInlinePcluster = 0x0008;
 
     /// <summary>Flag selecting the interlaced physical layout for an uncompressed pcluster, which rotates its
-    /// bytes about the logical cluster boundary inside one block. A fragment build whose data is not unaligned
-    /// raises it. This reader honours the flag, but the managed planner emits only
-    /// block-aligned plain clusters and therefore never raises it, so an image carrying it is read correctly
-    /// while a rebuild emits the non-interlaced equivalent.
-    /// <para>为未压缩 pcluster 选择交错物理布局的标志，该布局把其字节绕逻辑簇边界在单个块内旋转。数据未非对齐的
-    /// fragment 构建会置起它。本读取方遵循该标志，但受管规划器只输出块对齐的 plain 簇，因此从不置起
-    /// 它；于是携带该标志的镜像可被正确读取，而重建会输出等价的非交错形态。</para></summary>
+    /// bytes about the logical cluster boundary inside one block. The reader honours the flag for plain
+    /// pclusters; the planner emits only block-aligned plain clusters and leaves it clear.
+    /// <para>为未压缩 pcluster 选择交错物理布局的标志，该布局把其字节绕逻辑簇边界在单个块内旋转。读取方对
+    /// plain pcluster 遵循该标志；规划器只输出块对齐的 plain 簇，因此不置起它。</para></summary>
     public const ushort AdviseInterlacedPcluster = 0x0010;
 
     public const ushort AdviseFragmentPcluster = 0x0020;
+
+    /// <summary>Every advise bit the compressed map header defines.
+    /// <para>压缩映射头定义的全部 advise 位。</para></summary>
+    public const ushort KnownAdviseMask = AdviseCompacted2B | AdviseBigPcluster1 | AdviseBigPcluster2
+        | AdviseInlinePcluster | AdviseInterlacedPcluster | AdviseFragmentPcluster;
 
     public const int ExtRecSizeBit = 1;
 
@@ -102,19 +104,17 @@ internal readonly struct ZErofsMapHeader
     public bool IsFragmentInode => (ClusterBits & FragmentInodeMask) != 0;
 
     /// <summary>Decodes the per-record size of an extent area from the <c>EXTRECSZ</c> field of its advise
-    /// word (<c>include/erofs_fs.h</c> <c>z_erofs_extent_recsize</c>).
-    /// <para>从 extent 区的 advise 字解出逐条记录字节数（<c>include/erofs_fs.h</c> 的
-    /// <c>z_erofs_extent_recsize</c>）。</para></summary>
+    /// word.
+    /// <para>从 extent 区的 advise 字解出逐条记录字节数。</para></summary>
     /// <param name="advise">Raw <c>h_advise</c> word of the extent map header.
     /// <para>extent 映射头的原始 <c>h_advise</c> 字。</para></param>
     /// <returns>One of 4, 8, 16 or 32 bytes per record. <para>每条记录 4、8、16 或 32 字节之一。</para></returns>
     public static int ExtentRecordSize(ushort advise)
         => 4 << ((advise >> ExtRecSizeBit) & ExtRecSizeMask);
 
-    /// <summary>Encodes the <c>Z_EROFS_ADVISE_EXTENTS</c> flag together with the <c>EXTRECSZ</c> field that
-    /// names a record size (<c>lib/compress.c</c> <c>z_erofs_write_extents</c>).
-    /// <para>把 <c>Z_EROFS_ADVISE_EXTENTS</c> 标志与指名记录字节数的 <c>EXTRECSZ</c> 字段一起编码
-    /// （<c>lib/compress.c</c> 的 <c>z_erofs_write_extents</c>）。</para></summary>
+    /// <summary>Encodes the extent-form advise flag together with the record-size field that names a record
+    /// size.
+    /// <para>把 extent 形态 advise 标志与指名记录字节数的记录尺寸字段一起编码。</para></summary>
     /// <param name="recordSize">One of 4, 8, 16 or 32 bytes per record.
     /// <para>每条记录 4、8、16 或 32 字节之一。</para></param>
     /// <returns>The advise word carrying the extent flag and the record-size field.
@@ -126,10 +126,8 @@ internal readonly struct ZErofsMapHeader
     /// Returns the start of an inode's extent area as the map header end rounded up to one record size.
     /// <para>返回 inode 的 extent 区起点，即映射头末端向上取整到一个记录尺寸。</para>
     /// </summary>
-    /// <param name="mapHeaderStart">Absolute byte offset of the eight-byte map header, i.e.
-    /// <c>Z_EROFS_MAP_HEADER_START(iloc + inode_isize + xattr_isize)</c>.
-    /// <para>八字节映射头的绝对字节偏移，即
-    /// <c>Z_EROFS_MAP_HEADER_START(iloc + inode_isize + xattr_isize)</c>。</para></param>
+    /// <param name="mapHeaderStart">Absolute byte offset of the eight-byte map header.
+    /// <para>八字节映射头的绝对字节偏移。</para></param>
     /// <param name="recordSize">One of 4, 8, 16 or 32 bytes per record.
     /// <para>每条记录 4、8、16 或 32 字节之一。</para></param>
     /// <returns>The absolute byte offset the extent area begins at.
@@ -152,10 +150,9 @@ internal readonly struct ZErofsMapHeader
         => checked((int)(AlignUp(indexBase + Size, recordSize) - indexBase));
 
     /// <summary>Total bytes an inode's extent metadata occupies after its map header, counting the area
-    /// offset, the eight-byte initial physical address of the four-byte form and every record
-    /// (<c>lib/compress.c</c> <c>z_erofs_write_extents</c>).
+    /// offset, the eight-byte initial physical address of the four-byte form and every record.
     /// <para>inode 的 extent 元数据在映射头之后占用的总字节数，含区偏移、四字节形态的八字节初始物理地址与
-    /// 全部记录（<c>lib/compress.c</c> 的 <c>z_erofs_write_extents</c>）。</para></summary>
+    /// 全部记录。</para></summary>
     /// <param name="indexBase">Byte offset of the map header relative to the inode's metadata base.
     /// <para>映射头相对 inode 元数据基点的字节偏移。</para></param>
     /// <param name="recordSize">One of 4, 8, 16 or 32 bytes per record.
@@ -258,12 +255,10 @@ internal readonly struct ZErofsLclusterIndex
     public const ushort LiD0CblkCnt = 1 << 11;
 
     /// <summary>
-    /// The only bits <c>di_advise</c> carries: the two low lcluster-type bits, bit 11
-    /// <c>Z_EROFS_LI_D0_CBLKCNT</c> and bit 15 <c>Z_EROFS_LI_PARTIAL_REF</c>
-    /// (<c>include/erofs_fs.h</c>). Bit 14 is not defined by the format.
-    /// <para><c>di_advise</c> 仅携带的位：低两位 lcluster 类型、第 11 位
-    /// <c>Z_EROFS_LI_D0_CBLKCNT</c> 与第 15 位 <c>Z_EROFS_LI_PARTIAL_REF</c>
-    /// （<c>include/erofs_fs.h</c>）。格式未定义第 14 位。</para>
+    /// The only bits the index advise word carries: the two low lcluster-type bits, bit 11 marking a
+    /// compressed block count and bit 15 marking a partial reference. Bit 14 is not defined by the format.
+    /// <para>索引 advise 字仅携带的位：低两位 lcluster 类型、第 11 位标记压缩块数、第 15 位标记部分引用。
+    /// 格式未定义第 14 位。</para>
     /// </summary>
     public const ushort KnownAdviseMask = LiTypeMask | LiD0CblkCnt | LiPartialRef;
 
@@ -320,10 +315,9 @@ internal readonly struct ZErofsLclusterIndex
 
     /// <summary>
     /// Payload of a NONHEAD <c>delta[0]</c> word that stores the compressed block count behind the
-    /// <see cref="LiD0CblkCnt"/> marker (<c>lib/zmap.c</c>); zero when the marker is clear, where the word
-    /// is an ordinary delta.
-    /// <para>NONHEAD 的 <c>delta[0]</c> 字在置有 <see cref="LiD0CblkCnt"/> 标记时其后的压缩块数量
-    /// （<c>lib/zmap.c</c>）；标记未置位时为零，此时该字是普通增量。</para>
+    /// <see cref="LiD0CblkCnt"/> marker; zero when the marker is clear, where the word is an ordinary delta.
+    /// <para>NONHEAD 的 <c>delta[0]</c> 字在置有 <see cref="LiD0CblkCnt"/> 标记时其后的压缩块数量；
+    /// 标记未置位时为零，此时该字是普通增量。</para>
     /// </summary>
     /// <param name="delta0">Raw NONHEAD <c>delta[0]</c> word.<para>NONHEAD 的原始 <c>delta[0]</c> 字。</para></param>
     /// <returns>The compressed block count when the marker is set, otherwise zero.

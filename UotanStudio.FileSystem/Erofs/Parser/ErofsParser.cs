@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.FileSystem.Erofs.Models;
 using UotanStudio.Hash.Crc32c;
@@ -145,18 +144,6 @@ public sealed partial class ErofsParser : IDisposable
     private const int CopyBufferSize = 1 << 20;
 
     /// <summary>
-    /// Write buffer used for one extracted payload. A pcluster-by-pcluster write through a default 4 KiB
-    /// buffer costs one syscall per block; this buffer coalesces sixteen blocks per write, which is what keeps
-    /// the parallel extractors from blocking in write calls. It stays below the 85 KiB large-object threshold
-    /// on purpose: the buffer is allocated per payload, so a larger one would turn every extraction into
-    /// large-object-heap churn.
-    /// <para>单个被解出负载使用的写缓冲。逐 pcluster 写入若走默认 4 KiB 缓冲，每个块就是一次系统调用；
-    /// 本缓冲把十六个块合并为一次写入，使并行解包不再阻塞在写调用上。它刻意保持在 85 KiB 大对象阈值之下：
-    /// 缓冲按负载分配，更大的缓冲会让每次解包都变成大对象堆抖动。</para>
-    /// </summary>
-    private const int ExtractWriteBufferSize = 1 << 16;
-
-    /// <summary>
     /// Bytes gathered per overlapped write chunk. The chunk is rented from the shared pool, so this size costs
     /// no large-object-heap allocation per file, and it is large enough that one write stays in flight while the
     /// next chunk is decoded.
@@ -181,6 +168,25 @@ public sealed partial class ErofsParser : IDisposable
     private const uint SuperblockChecksumSeed = 0x5045B54Au;
 
     private const long MaxMetadataComponentSize = 512L * 1024 * 1024;
+
+    /// <summary>Maximum length of a symlink target decoded into memory.
+    /// <para>解码入内存的符号链接目标最大长度。</para>
+    /// </summary>
+    private const int MaximumSymlinkTargetBytes = 1 << 20;
+
+    /// <summary>Default budget for entries visited by a directory walk when the caller supplies none.
+    /// <para>调用方未提供预算时目录遍历访问条目数的默认上限。</para></summary>
+    public const int DefaultMaximumEntries = 100_000;
+
+    /// <summary>Default budget for the summed character count of enumerated paths when the caller supplies none.
+    /// <para>调用方未提供预算时枚举路径总字符数的默认上限。</para></summary>
+    public const long DefaultMaximumPathCharacters = 16L * 1024 * 1024;
+
+    private const int MaximumEntriesCeiling = 1_000_000;
+
+    private const long MaximumPathCharactersCeiling = 64L * 1024 * 1024;
+
+    private const int MaximumDirectoryDepth = 1024;
 
     private const ulong NidMetaboxFlag = 1UL << 63;
 
@@ -209,8 +215,8 @@ public sealed partial class ErofsParser : IDisposable
     private UnifiedInode? _packedInode;
     private UnifiedInode? _rootInode;
 
-    /// <summary>Creates a parser from image bytes (the array is wrapped in a memory stream without copying; validates the magic at offset 1024).
-    /// <para>从镜像字节创建解析器（字节数组直接包装为内存流，不复制；校验偏移 1024 处的魔数）。</para></summary>
+    /// <summary>Creates a parser from image bytes with the default entry and path budgets (the array is wrapped in a memory stream without copying; validates the magic at offset 1024).
+    /// <para>从镜像字节创建解析器并采用默认条目与路径预算（字节数组直接包装为内存流，不复制；校验偏移 1024 处的魔数）。</para></summary>
     /// <param name="image">Complete EROFS image bytes; the parser reads through them for its whole lifetime.
     /// <para>完整的 EROFS 镜像字节；解析器整个生命周期都经由它们读取。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.
@@ -226,8 +232,8 @@ public sealed partial class ErofsParser : IDisposable
     {
     }
 
-    /// <summary>Creates a parser from a stream. The current position is treated as the image base; the stream is never closed, and a non-seekable stream is staged into a temporary file owned by the parser.
-    /// <para>从流创建解析器。流的当前 position 被视为镜像基址；解析器不关闭该流，不可寻址的流会 转存到解析器持有的临时文件。</para></summary>
+    /// <summary>Creates a parser from a stream with the default entry and path budgets. The current position is treated as the image base; the stream is never closed, and a non-seekable stream is staged into a temporary file owned by the parser.
+    /// <para>从流创建解析器并采用默认条目与路径预算。流的当前 position 被视为镜像基址；解析器不关闭该流，不可寻址的流会转存到解析器持有的临时文件。</para></summary>
     /// <param name="stream">Readable image stream covering the full EROFS image from its current position.
     /// <para>从当前 position 起覆盖完整 EROFS 镜像的可读流。</para></param>
     /// <exception cref="ArgumentException"><paramref name="stream"/> is not readable.
@@ -247,10 +253,10 @@ public sealed partial class ErofsParser : IDisposable
     /// <para>读取可寻址镜像，显式限定目录条目数与路径字符预算，读取可取消；不关闭传入的流。</para></summary>
     /// <param name="stream">Readable, seekable stream positioned at the image base.
     /// <para>定位在镜像基址处的可读写入流。</para></param>
-    /// <param name="maximumEntries">Positive budget for entries visited during directory enumeration.
-    /// <para>目录枚举中访问条目数的正整数预算。</para></param>
-    /// <param name="maximumPathCharacters">Positive budget for the summed length of enumerated paths.
-    /// <para>枚举路径总长度的正整数预算。</para></param>
+    /// <param name="maximumEntries">Positive budget for entries visited during directory enumeration; values above the implementation ceiling are clamped to it.
+    /// <para>目录枚举中访问条目数的正整数预算；高于实现上限的值会被截到上限。</para></param>
+    /// <param name="maximumPathCharacters">Positive budget for the summed length of enumerated paths; values above the implementation ceiling are clamped to it.
+    /// <para>枚举路径总长度的正整数预算；高于实现上限的值会被截到上限。</para></param>
     /// <param name="cancellationToken">Token observed by metadata reads and directory walks.
     /// <para>元数据读取与目录遍历所观察的取消令牌。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.
@@ -277,8 +283,8 @@ public sealed partial class ErofsParser : IDisposable
         return stream;
     }
 
-    /// <summary>Creates a parser from a file path (opens and owns a FileStream; disposing the parser closes the file).
-    /// <para>从文件路径创建解析器（内部打开并持有 FileStream；释放解析器即关闭文件）。</para></summary>
+    /// <summary>Creates a parser from a file path with the default entry and path budgets (opens and owns a FileStream; disposing the parser closes the file).
+    /// <para>从文件路径创建解析器并采用默认条目与路径预算（内部打开并持有 FileStream；释放解析器即关闭文件）。</para></summary>
     /// <param name="filePath">Existing path to an EROFS image file, opened for shared reading.
     /// <para>已存在的 EROFS 镜像文件路径，以共享读方式打开。</para></param>
     /// <exception cref="ArgumentException">The path is null, empty or whitespace.
@@ -299,8 +305,8 @@ public sealed partial class ErofsParser : IDisposable
     /// <returns>A parser that leaves the supplied stream open. <para>不会关闭传入流的解析器。</para></returns>
     public static ErofsParser OpenFlatDevice(Stream stream) => new(stream) { _flatDevice = true };
 
-    /// <summary>Creates a parser for a multi-device image from one stream per device id, with unlimited budgets.
-    /// <para>为多设备镜像创建解析器，每个设备 id 对应一条流，预算不受限。</para></summary>
+    /// <summary>Creates a parser for a multi-device image from one stream per device id with the default entry and path budgets.
+    /// <para>为多设备镜像创建解析器，每个设备 id 对应一条流，采用默认条目与路径预算。</para></summary>
     /// <param name="deviceStreams">Device streams indexed by device id; the count must equal the extra-device count in the superblock plus one. A stream is addressed by its own position as device base.
     /// <para>按设备 id 索引的流；数量必须等于超级块声明的额外设备数加一。每条流以其自身位置作为设备基址。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="deviceStreams"/> or one of its elements is null.
@@ -310,7 +316,7 @@ public sealed partial class ErofsParser : IDisposable
     /// <exception cref="FileSystemCorruptedException">The stream count differs from the on-disk device table.
     /// <para>流数量与磁盘设备表不一致。</para></exception>
     public ErofsParser(IReadOnlyList<Stream> deviceStreams)
-        : this(deviceStreams, int.MaxValue, long.MaxValue, default)
+        : this(deviceStreams, DefaultMaximumEntries, DefaultMaximumPathCharacters, default)
     {
     }
 
@@ -318,10 +324,10 @@ public sealed partial class ErofsParser : IDisposable
     /// <para>为多设备镜像创建带预算、可取消的解析器，每个设备 id 对应一条流。</para></summary>
     /// <param name="deviceStreams">Device streams indexed by device id; the count must equal the extra-device count in the superblock plus one.
     /// <para>按设备 id 索引的流；数量必须等于超级块声明的额外设备数加一。</para></param>
-    /// <param name="maximumEntries">Positive budget for entries visited during directory enumeration.
-    /// <para>目录枚举中访问条目数的正整数预算。</para></param>
-    /// <param name="maximumPathCharacters">Positive budget for the summed length of enumerated paths.
-    /// <para>枚举路径总长度的正整数预算。</para></param>
+    /// <param name="maximumEntries">Positive budget for entries visited during directory enumeration; values above the implementation ceiling are clamped to it.
+    /// <para>目录枚举中访问条目数的正整数预算；高于实现上限的值会被截到上限。</para></param>
+    /// <param name="maximumPathCharacters">Positive budget for the summed length of enumerated paths; values above the implementation ceiling are clamped to it.
+    /// <para>枚举路径总长度的正整数预算；高于实现上限的值会被截到上限。</para></param>
     /// <param name="cancellationToken">Token observed by metadata reads and directory walks.
     /// <para>元数据读取与目录遍历所观察的取消令牌。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="deviceStreams"/> or one of its elements is null.
@@ -352,15 +358,15 @@ public sealed partial class ErofsParser : IDisposable
         return streams;
     }
 
-    private ErofsParser(Stream stream, bool ownsStream, int maximumEntries = int.MaxValue,
-        long maximumPathCharacters = long.MaxValue, CancellationToken cancellationToken = default,
+    private ErofsParser(Stream stream, bool ownsStream, int maximumEntries = DefaultMaximumEntries,
+        long maximumPathCharacters = DefaultMaximumPathCharacters, CancellationToken cancellationToken = default,
         IReadOnlyList<Stream>? deviceStreams = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumEntries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPathCharacters);
         cancellationToken.ThrowIfCancellationRequested();
-        _maximumEntries = maximumEntries;
-        _maximumPathCharacters = maximumPathCharacters;
+        _maximumEntries = Math.Min(maximumEntries, MaximumEntriesCeiling);
+        _maximumPathCharacters = Math.Min(maximumPathCharacters, MaximumPathCharactersCeiling);
         _readCancellation = cancellationToken;
         ArgumentNullException.ThrowIfNull(stream);
         Stream? sourceToDisposeOnFailure = ownsStream ? stream : null;
@@ -427,6 +433,11 @@ public sealed partial class ErofsParser : IDisposable
                 : preliminarySuperblock;
 
             _superblock.Validate();
+            if (_superblock.ExtraDevices > 0 && !_superblock.HasDeviceTable)
+            {
+                throw new FileSystemCorruptedException("EROFS image declares extra devices without a device table.");
+            }
+
             if (_superblock.DirBlkBits != 0 && _superblock.DirBlkBits != _superblock.BlockSizeBits)
             {
                 throw new FileSystemUnsupportedFeatureException(
@@ -519,6 +530,74 @@ public sealed partial class ErofsParser : IDisposable
     /// <para>从构造时给定的基址（或转存临时副本的起点）到源末尾。</para></value>
     public long ImageSize => _imageSize;
 
+    /// <summary>Effective entry budget applied to directory enumeration.
+    /// <para>应用于目录枚举的实际条目预算。</para></summary>
+    /// <value>At most the implementation ceiling, even when the constructor received a larger value.
+    /// <para>即使构造器收到更大的值，也不会超过实现上限。</para></value>
+    public int MaximumEntries => _maximumEntries;
+
+    /// <summary>Effective path-character budget applied to directory enumeration.
+    /// <para>应用于目录枚举的实际路径字符预算。</para></summary>
+    /// <value>At most the implementation ceiling, even when the constructor received a larger value.
+    /// <para>即使构造器收到更大的值，也不会超过实现上限。</para></value>
+    public long MaximumPathCharacters => _maximumPathCharacters;
+
+    /// <summary>Decoded METABOX container bytes for maintenance inspection, or <see langword="null"/> when the
+    /// image declares no METABOX container.
+    /// <para>供维护检查读取的已解码 METABOX 容器字节；镜像未声明 METABOX 容器时为 <see langword="null"/>。</para></summary>
+    internal byte[]? MetaboxBytesForMaintenance => _metaboxData;
+
+    /// <summary>Writes a logical byte range of the packed inode for maintenance inspection, bounded by
+    /// <see cref="MaximumOutputBytes"/>.
+    /// <para>供维护检查写出 packed inode 的一个逻辑字节区间，受 <see cref="MaximumOutputBytes"/> 限制。</para></summary>
+    /// <param name="offset">Non-negative logical offset inside the packed inode.
+    /// <para>packed inode 内的非负逻辑偏移。</para></param>
+    /// <param name="length">Non-negative byte count to decode and write.
+    /// <para>要解码并写出的非负字节数。</para></param>
+    /// <param name="output">Stream receiving the decoded bytes. <para>接收解码字节的流。</para></param>
+    /// <exception cref="ArgumentNullException"><paramref name="output"/> is <see langword="null"/>.
+    /// <para><paramref name="output"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> or <paramref name="length"/> is negative.
+    /// <para><paramref name="offset"/> 或 <paramref name="length"/> 为负数。</para></exception>
+    /// <exception cref="FileSystemCorruptedException">The packed inode is absent or the range exceeds its size or
+    /// the output budget. <para>packed inode 缺失，或区间超出其大小或输出预算。</para></exception>
+    /// <exception cref="FileSystemUnsupportedFeatureException">The image declares extra devices but no device
+    /// streams were supplied. <para>镜像声明额外设备但未提供设备流。</para></exception>
+    /// <exception cref="OperationCanceledException">The parser's read token was signaled.
+    /// <para>解析器的读取令牌已被触发。</para></exception>
+    internal void WritePackedInodeRangeForMaintenance(long offset, long length, Stream output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        _readCancellation.ThrowIfCancellationRequested();
+        ValidateContentAccess();
+        WritePackedData(checked((ulong)offset), length, output);
+    }
+
+    /// <summary>Writes the logical data of one inode for maintenance inspection, bounded by
+    /// <see cref="MaximumOutputBytes"/>.
+    /// <para>供维护检查写出单个 inode 的逻辑数据，受 <see cref="MaximumOutputBytes"/> 限制。</para></summary>
+    /// <param name="nid">Inode number to decode. <para>要解码的 inode 编号。</para></param>
+    /// <param name="output">Stream receiving the decoded bytes. <para>接收解码字节的流。</para></param>
+    /// <exception cref="ArgumentNullException"><paramref name="output"/> is <see langword="null"/>.
+    /// <para><paramref name="output"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="FileSystemCorruptedException">The inode metadata or data is malformed or exceeds the output
+    /// budget. <para>inode 元数据或数据非法，或超出输出预算。</para></exception>
+    /// <exception cref="FileSystemUnsupportedFeatureException">The image declares extra devices but no device
+    /// streams were supplied, or the inode layout is unsupported.
+    /// <para>镜像声明额外设备但未提供设备流，或 inode 布局不受支持。</para></exception>
+    /// <exception cref="OperationCanceledException">The parser's read token was signaled.
+    /// <para>解析器的读取令牌已被触发。</para></exception>
+    internal void ReadInodeDataForMaintenance(ulong nid, Stream output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        _readCancellation.ThrowIfCancellationRequested();
+        ValidateContentAccess();
+        var inode = ReadInode(nid);
+        WriteFileData(nid, inode, output);
+    }
+
     /// <summary>Upper bound on bytes produced for one logical payload.
     /// <para>单个逻辑负载可产出的字节上限。</para></summary>
     /// <value>Defaults to the <see cref="Core.UnpackOptions.MaximumOutputBytes"/> the active preservation unpack
@@ -540,8 +619,8 @@ public sealed partial class ErofsParser : IDisposable
 
     /// <summary>Number of symlink entries materialized as text files because the host refused a real link.
     /// <para>因宿主拒绝真实链接而改用文本文件物化的符号链接条目数。</para></summary>
-    /// <value>The count accumulated by extraction calls on this parser; zero when every relative target became a link.
-    /// <para>本解析器各次解包累计的数量；当所有相对目标都建为链接时为零。</para></value>
+    /// <value>The count accumulated by extraction calls on this parser; zero when every target became a link.
+    /// <para>本解析器各次解包累计的数量；当所有目标都建为链接时为零。</para></value>
     public int SymlinkFallbacks => Volatile.Read(ref _symlinkFallbacks);
 
     private int _symlinkFallbacks;
@@ -565,6 +644,17 @@ public sealed partial class ErofsParser : IDisposable
     public string VolumeName => _superblock.VolumeName;
 
     internal ErofsSuperblock Superblock => _superblock;
+
+    private void ValidateContentAccess()
+    {
+        if (_superblock.ExtraDevices > 0 && !_flatDevice
+            && (_deviceStreams is null || _deviceStreams.Length != _superblock.ExtraDevices + 1
+                || _deviceStreams[1] is null))
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"EROFS image declares {_superblock.ExtraDevices} extra device(s); supply one stream per device before reading content.");
+        }
+    }
 
     /// <summary>
     /// Walks the directory tree and returns every inode entry — the root, directories (including
@@ -596,6 +686,7 @@ public sealed partial class ErofsParser : IDisposable
     public IReadOnlyList<ErofsFileEntry> EnumerateFiles()
     {
         _readCancellation.ThrowIfCancellationRequested();
+        ValidateContentAccess();
         _fileTable ??= EnumerateFilesCore();
         return _fileTable;
     }
@@ -615,6 +706,7 @@ public sealed partial class ErofsParser : IDisposable
         get
         {
             _readCancellation.ThrowIfCancellationRequested();
+            ValidateContentAccess();
             _fileTable ??= EnumerateFilesCore();
             return _rootInode;
         }
@@ -638,7 +730,14 @@ public sealed partial class ErofsParser : IDisposable
 
         var nid = FindFile(path);
         var inode = ReadInode(nid);
-        var length = checked((int)inode.Size);
+        var maximumLength = Math.Min(MaximumOutputBytes, int.MaxValue);
+        if (inode.Size > (ulong)maximumLength)
+        {
+            throw new FileSystemCorruptedException(
+                $"EROFS file '{path}' declared size {inode.Size} exceeds the output budget of {maximumLength} bytes.");
+        }
+
+        var length = (int)inode.Size;
         if (length == 0)
         {
             return [];
@@ -685,9 +784,9 @@ public sealed partial class ErofsParser : IDisposable
     private static bool IsSpecialFile(UnifiedInode inode)
         => inode.IsCharacterDevice || inode.IsBlockDevice || inode.IsFifo || inode.IsSocket;
 
-    /// <summary>Extracts all files to the output directory, materializing relative symlinks as real links where
-    /// the host allows and restoring the recorded modification times.
-    /// <para>将镜像中全部文件解包到输出目录；宿主允许时把相对符号链接建为真实链接，并还原记录的修改时间。</para></summary>
+    /// <summary>Extracts all files to the output directory, materializing symlinks, hard links and special entries
+    /// where the host allows and restoring the recorded metadata within host capabilities.
+    /// <para>将镜像中全部文件解包到输出目录；宿主允许时恢复符号链接、硬链接与特殊条目，并在宿主能力范围内还原记录的元数据。</para></summary>
     /// <param name="outputDirectory">Host directory receiving the tree; created when missing.
     /// <para>接收目录树的宿主目录；缺失时自动创建。</para></param>
     /// <param name="overwrite">When <see langword="false"/>, files already present on the host are skipped.
@@ -715,15 +814,21 @@ public sealed partial class ErofsParser : IDisposable
     /// <para><paramref name="outputDirectory"/> 为 null。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已被触发。</para></exception>
-    /// <remarks>Relative symlink targets become real links when the host allows it, and fall back to the
-    /// text-file form otherwise, which <see cref="SymlinkFallbacks"/> counts. Every regular file and directory
-    /// keeps the modification time the source inode recorded, with directories written after their children.
-    /// <para>相对符号链接目标在宿主允许时建为真实链接，否则回退为文本文件形式并由
-    /// <see cref="SymlinkFallbacks"/> 计数。每个常规文件与目录都保留源 inode 记录的修改时间，目录在其子项之后写入。</para></remarks>
+    /// <remarks>Symlink targets become real links when the host allows it, including absolute targets, and fall
+    /// back to the text-file form otherwise, which <see cref="SymlinkFallbacks"/> counts. Regular files sharing one
+    /// inode become hard links where the host allows and separate copies otherwise. Device, FIFO and socket entries
+    /// become host nodes where supported and empty placeholder files otherwise; the source metadata remains in the
+    /// image listing. Permissions, ownership, extended attributes and modification times are applied within host
+    /// capabilities, with directories written after their children.
+    /// <para>宿主允许时符号链接目标（含绝对目标）建为真实链接，否则回退为文本文件形式并由
+    /// <see cref="SymlinkFallbacks"/> 计数。共享同一 inode 的常规文件在宿主允许时建为硬链接，否则各自写出副本。
+    /// 设备、FIFO 与套接字在宿主支持时恢复为节点，否则写出空占位文件；源元数据仍保留在镜像清单中。
+    /// 权限、属主、扩展属性与修改时间在宿主能力范围内应用，目录在其子项之后写入。</para></remarks>
     public void ExtractToDirectory(string outputDirectory, IProgress<(long Processed, long Total)>? byteProgress,
         CancellationToken cancellationToken, bool overwrite = true, IProgress<(int processed, int total)>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(outputDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var outputExisted = Directory.Exists(outputDirectory);
         Directory.CreateDirectory(outputDirectory);
@@ -739,6 +844,7 @@ public sealed partial class ErofsParser : IDisposable
 
         foreach (var directory in _directoryPaths)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var resolved = hostPaths.Resolve(directory);
             if (!overwrite && Directory.Exists(resolved))
             {
@@ -746,12 +852,14 @@ public sealed partial class ErofsParser : IDisposable
                 continue;
             }
 
+            EnsureSafeHostPath(outputDirectory, resolved);
             Directory.CreateDirectory(resolved);
         }
         var firstSizes = entries.GroupBy(e => e.Path, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Size, StringComparer.Ordinal);
         var targets = new string[entries.Count];
         for (var index = 0; index < entries.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             targets[index] = hostPaths.Resolve(entries[index].Path);
         }
 
@@ -764,11 +872,13 @@ public sealed partial class ErofsParser : IDisposable
                 continue;
             }
 
-            totalBytes += candidate.IsSymlink
+            var entryBytes = candidate.IsSymlink
                 ? System.Text.Encoding.UTF8.GetByteCount(candidate.SymlinkTarget ?? string.Empty)
                 : candidate.IsSpecialFile ? 0L : firstSizes[candidate.Path];
+            totalBytes = totalBytes > long.MaxValue - entryBytes ? long.MaxValue : totalBytes + entryBytes;
         }
         var written = new bool[entries.Count];
+        var hostSpecial = new bool[entries.Count];
         var bytes = new Core.ExtractionByteCounter(totalBytes, byteProgress, cancellationToken);
         var totalCount = entries.Count;
         var processedCount = 0;
@@ -777,14 +887,30 @@ public sealed partial class ErofsParser : IDisposable
         var entryProgress = new Core.ProgressThrottle(totalCount, entrySink, cancellationToken);
         var groups = new List<List<int>>(entries.Count);
         var groupsByTarget = new Dictionary<string, List<int>>(comparer);
+        var groupsByInode = new Dictionary<ulong, List<int>>();
         for (var index = 0; index < entries.Count; index++)
         {
+            var entry = entries[index];
             var target = targets[index];
-            if (!groupsByTarget.TryGetValue(target, out var members))
+            var isRegularFile = !entry.IsSymlink && !entry.IsSpecialFile;
+            List<int>? members = null;
+            if (!groupsByTarget.TryGetValue(target, out members))
             {
-                members = new List<int>();
-                groupsByTarget.Add(target, members);
-                groups.Add(members);
+                if (isRegularFile && groupsByInode.TryGetValue(firstNids[entry.Path], out var inodeMembers))
+                {
+                    members = inodeMembers;
+                    groupsByTarget.Add(target, members);
+                }
+                else
+                {
+                    members = new List<int>();
+                    groupsByTarget.Add(target, members);
+                    groups.Add(members);
+                    if (isRegularFile)
+                    {
+                        groupsByInode[firstNids[entry.Path]] = members;
+                    }
+                }
             }
 
             members.Add(index);
@@ -795,31 +921,65 @@ public sealed partial class ErofsParser : IDisposable
             DecodeLaneBudget.EnterFile();
             try
             {
+                string? primaryTarget = null;
                 foreach (var index in group)
                 {
                     var entry = entries[index];
                     cancellationToken.ThrowIfCancellationRequested();
                     var target = targets[index];
+                    var nid = firstNids[entry.Path];
                     var parent = Path.GetDirectoryName(target);
                     if (!string.IsNullOrEmpty(parent) && createdParents.TryAdd(parent, true))
                     {
+                        EnsureSafeHostPath(outputDirectory, parent);
                         Directory.CreateDirectory(parent);
                     }
-                    if (overwrite || !File.Exists(target))
+
+                    var isRegularFile = !entry.IsSymlink && !entry.IsSpecialFile;
+                    if (isRegularFile)
+                    {
+                        if (primaryTarget is null)
+                        {
+                            primaryTarget = target;
+                            if (overwrite || !File.Exists(target))
+                            {
+                                ExtractFileAtomic(target, nid, overwrite, bytes, cancellationToken);
+                                written[index] = true;
+                            }
+                        }
+                        else if (string.Equals(target, primaryTarget, HostPathComparison))
+                        {
+                            if (overwrite)
+                            {
+                                bytes.Add(entry.Size);
+                            }
+                        }
+                        else if (overwrite || !File.Exists(target))
+                        {
+                            if (TryCreateHardLinkAlias(outputDirectory, target, primaryTarget, overwrite))
+                            {
+                                written[index] = true;
+                                bytes.Add(entry.Size);
+                            }
+                            else
+                            {
+                                ExtractFileAtomic(target, nid, overwrite, bytes, cancellationToken);
+                                written[index] = true;
+                            }
+                        }
+                    }
+                    else if (overwrite || !File.Exists(target))
                     {
                         if (entry.IsSymlink)
                         {
+                            EnsureSafeHostParentPath(outputDirectory, target);
                             written[index] = MaterializeSymlink(target, entry.SymlinkTarget, overwrite);
                             bytes.Add(System.Text.Encoding.UTF8.GetByteCount(entry.SymlinkTarget ?? string.Empty));
                         }
                         else if (entry.IsSpecialFile)
                         {
-                            Core.FileExtraction.WriteAtomic(target, _ => { }, overwrite);
-                            written[index] = true;
-                        }
-                        else
-                        {
-                            ExtractFileAtomic(target, firstNids[entry.Path], overwrite, bytes);
+                            EnsureSafeHostParentPath(outputDirectory, target);
+                            hostSpecial[index] = MaterializeSpecialFile(target, entry, overwrite);
                             written[index] = true;
                         }
                     }
@@ -840,16 +1000,15 @@ public sealed partial class ErofsParser : IDisposable
         });
         bytes.Complete();
         entryProgress.Complete();
-        RestoreModificationTimes(entries, targets, written, preservedDirectories, hostPaths, outputDirectory,
+        RestoreHostMetadata(entries, targets, written, hostSpecial, preservedDirectories, hostPaths, outputDirectory,
             cancellationToken);
     }
 
     /// <summary>
-    /// Materializes one symlink entry: a relative target becomes a real file or directory link, and every
-    /// other case keeps the historical text-file form, which is counted and reported through
-    /// <see cref="SymlinkFallbacks"/>.
-    /// <para>物化单个符号链接条目：相对目标建为真实的文件或目录链接，其余情况保留既有的文本文件形式，
-    /// 并经 <see cref="SymlinkFallbacks"/> 计数与上报。</para>
+    /// Materializes one symlink entry: its target becomes a real file or directory link when the host allows it,
+    /// and the text-file form is written and counted through <see cref="SymlinkFallbacks"/> when the host refuses.
+    /// <para>物化单个符号链接条目：宿主允许时把目标建为真实的文件或目录链接，宿主拒绝时写出文本文件形式并经
+    /// <see cref="SymlinkFallbacks"/> 计数与上报。</para>
     /// </summary>
     /// <param name="path">Host path of the link inside the output root. <para>输出根内该链接的宿主路径。</para></param>
     /// <param name="target">Stored symlink target text; <see langword="null"/> writes an empty file.
@@ -895,26 +1054,20 @@ public sealed partial class ErofsParser : IDisposable
     }
 
     /// <summary>
-    /// Creates a real symbolic link for a relative target, preferring a directory link when the resolved
-    /// target is a directory. An absolute target is refused so extraction never manufactures a link that
-    /// points outside the output root; a host that denies link creation reports <see langword="false"/> and
-    /// the caller falls back to the text-file form.
-    /// <para>为相对目标创建真实符号链接，解析后的目标为目录时优先建目录链接。绝对目标会被拒绝，使解包绝不
-    /// 制造指向输出根之外的链接；宿主拒绝创建链接时返回 <see langword="false"/>，由调用方回退到文本文件形式。</para>
+    /// Creates a real symbolic link for the stored target, including an absolute target, preferring a directory
+    /// link when the resolved target is a directory. A host that denies link creation reports
+    /// <see langword="false"/> and the caller falls back to the text-file form.
+    /// <para>为存储的目标创建真实符号链接（含绝对目标），解析后的目标为目录时优先建目录链接。宿主拒绝创建链接时
+    /// 返回 <see langword="false"/>，由调用方回退到文本文件形式。</para>
     /// </summary>
     /// <param name="path">Host path that receives the link. <para>接收链接的宿主路径。</para></param>
-    /// <param name="target">Stored relative target text. <para>存储的相对目标文本。</para></param>
+    /// <param name="target">Stored target text. <para>存储的目标文本。</para></param>
     /// <param name="overwrite">Whether an existing entry at <paramref name="path"/> may be replaced.
     /// <para>是否允许替换 <paramref name="path"/> 处已存在的条目。</para></param>
     /// <returns><see langword="true"/> when the link exists afterwards.
     /// <para>链接随后存在时为 <see langword="true"/>。</para></returns>
     private static bool TryCreateSymbolicLink(string path, string target, bool overwrite)
     {
-        if (Path.IsPathRooted(target))
-        {
-            return false;
-        }
-
         try
         {
             if (overwrite)
@@ -966,67 +1119,6 @@ public sealed partial class ErofsParser : IDisposable
         catch (NotSupportedException)
         {
             return false;
-        }
-    }
-
-    /// <summary>
-    /// Restores the modification time of every extracted file and, afterwards, of every directory deepest
-    /// first so a parent keeps the time the image recorded instead of the time the last child was written.
-    /// Symlinks and special files are skipped because setting their times would either follow the link or
-    /// is meaningless, and entries whose source recorded no timestamp are left with the host's value.
-    /// <para>还原每个已解出文件的修改时间，随后按由深到浅的顺序还原目录，使父目录保留镜像记录的时间而不是
-    /// 最后一个子项写入的时间。符号链接与特殊文件被跳过，因为设置其时间会跟随链接或本身无意义；源未记录时间戳
-    /// 的条目保留宿主值。</para>
-    /// </summary>
-    /// <param name="entries">Extracted file, symlink and special entries, in listing order.
-    /// <para>已解出的文件、符号链接与特殊条目，按清单顺序。</para></param>
-    /// <param name="targets">Host path of each entry, parallel to <paramref name="entries"/>.
-    /// <para>各条目的宿主路径，与 <paramref name="entries"/> 一一对应。</para></param>
-    /// <param name="written">Marks the entries this call actually wrote, so an existing target kept by
-    /// <c>overwrite: false</c> is never touched. <para>标记本次调用实际写出的条目，使 <c>overwrite: false</c>
-    /// 保留的既有目标绝不被改动。</para></param>
-    /// <param name="preservedDirectories">Directories that pre-existed and must keep their host timestamp.
-    /// <para>预先存在、必须保留宿主时间戳的目录。</para></param>
-    /// <param name="hostPaths">Path resolver that produced <paramref name="targets"/>.
-    /// <para>生成 <paramref name="targets"/> 的路径解析器。</para></param>
-    /// <param name="outputDirectory">Host directory that represents the image root, which the resolver does not
-    /// carry as an entry. <para>表示镜像根目录的宿主目录；解析器不把它作为条目携带。</para></param>
-    /// <param name="cancellationToken">Stops the pass between entries. <para>在条目之间中止该过程。</para></param>
-    private void RestoreModificationTimes(IReadOnlyList<ErofsFileEntry> entries, IReadOnlyList<string> targets,
-        IReadOnlyList<bool> written, IReadOnlySet<string> preservedDirectories,
-        Extraction.PortableExtractionPaths hostPaths, string outputDirectory, CancellationToken cancellationToken)
-    {
-        for (var index = 0; index < entries.Count; index++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var entry = entries[index];
-            if (!written[index] || entry.IsSymlink || entry.IsSpecialFile || !TryGetModificationTime(entry, out var time))
-            {
-                continue;
-            }
-
-            File.SetLastWriteTimeUtc(targets[index], time);
-        }
-
-        var directories = new List<(string Path, DateTime Time)>();
-        foreach (var entry in _directoryEntries)
-        {
-            if (TryGetModificationTime(entry, out var time))
-            {
-                var path = entry.Path == "."
-                    ? Path.GetFullPath(outputDirectory)
-                    : hostPaths.Resolve(entry.Path);
-                if (!preservedDirectories.Contains(path))
-                {
-                    directories.Add((path, time));
-                }
-            }
-        }
-
-        foreach (var (path, time) in directories.OrderByDescending(item => item.Path.Length))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Directory.SetLastWriteTimeUtc(path, time);
         }
     }
 
@@ -1134,7 +1226,7 @@ public sealed partial class ErofsParser : IDisposable
     /// </remarks>
     private byte[] ReadMetaboxData(ulong metaboxNid)
     {
-        var metaboxOffset = _superblock.GetInodeOffset(metaboxNid);
+        var metaboxOffset = GetImageInodeOffset(metaboxNid);
         if (metaboxOffset < 0 || metaboxOffset > _imageSize - 2)
             throw new FileSystemCorruptedException($"METABOX inode nid {metaboxNid} is out of range.");
 
@@ -1348,87 +1440,55 @@ public sealed partial class ErofsParser : IDisposable
     }
 
     /// <summary>
-    /// Writes one payload into <paramref name="path"/>. A payload up to <see cref="SmallExtractedFileBytes"/>
-    /// goes through a plain buffered file stream, because an overlapped writer costs more than such a payload can
-    /// overlap; a larger payload keeps the overlapped writer, so the next chunk is decoded while the previous
-    /// one is still being written. A failed direct write removes the partially created file, which keeps a failed
-    /// extraction from leaving a truncated target behind.
-    /// <para>把一个负载写入 <paramref name="path"/>。不大于 <see cref="SmallExtractedFileBytes"/> 的负载经普通
-    /// 缓冲文件流写出，因为重叠写入器的开销超过这类负载可重叠的传输量；更大的负载仍用重叠写入器，使上一块仍在
-    /// 写入时下一块已经在解码。直写失败时会删除已部分创建的文件，因此失败的解包不会留下被截断的目标文件。</para>
+    /// Writes one inode payload into an open staging stream. A payload up to <see cref="SmallExtractedFileBytes"/>
+    /// goes through the stream's own buffered writes; a larger payload uses the overlapped writer so the next chunk
+    /// is decoded while the previous one is still being written. The produced byte count must equal the size the
+    /// inode records.
+    /// <para>把一个 inode 负载写入已打开的暂存流。不大于 <see cref="SmallExtractedFileBytes"/> 的负载经流自身的
+    /// 缓冲写入写出；更大的负载使用重叠写入器，使上一块仍在写入时下一块已经在解码。产出的字节数必须等于 inode
+    /// 记录的大小。</para>
     /// </summary>
-    /// <param name="path">Destination file path. <para>目标文件路径。</para></param>
+    /// <param name="output">Open staging stream positioned at its start. <para>定位在起点、已打开的暂存流。</para></param>
     /// <param name="nid">Inode whose data is written. <para>写出其数据的 inode。</para></param>
     /// <param name="bytes">Shared byte counter receiving this payload's written bytes.
     /// <para>接收本负载已写字节的共享计数器。</para></param>
-    /// <param name="mode">Creation mode: <see cref="FileMode.CreateNew"/> for a target that must not exist,
-    /// <see cref="FileMode.Create"/> for a staging path the caller replaces. <para>创建模式：目标不得存在时用
-    /// <see cref="FileMode.CreateNew"/>，调用方随后替换的暂存路径用 <see cref="FileMode.Create"/>。</para></param>
-    private void WriteExtractedFile(string path, ulong nid, Core.ExtractionByteCounter bytes, FileMode mode)
+    private void WriteExtractedFileContents(FileStream output, ulong nid, Core.ExtractionByteCounter bytes)
     {
-        var created = false;
-        try
+        var inode = ReadInode(nid);
+        if (inode.Size > (ulong)MaximumOutputBytes)
         {
-            var inode = ReadInode(nid);
-            if (inode.Size <= SmallExtractedFileBytes)
-            {
-                using var small = new FileStream(path, mode, FileAccess.Write, FileShare.None,
-                    ExtractWriteBufferSize, FileOptions.SequentialScan);
-                created = mode == FileMode.CreateNew;
-                using var smallCounted = bytes.Wrap(small);
-                WriteFileData(nid, inode, smallCounted);
-                return;
-            }
+            throw new FileSystemCorruptedException(
+                $"EROFS inode nid {nid} size {inode.Size} exceeds the output budget of {MaximumOutputBytes} bytes.");
+        }
 
-            using var file = new FileStream(path, mode, FileAccess.Write, FileShare.None, 1,
-                FileOptions.SequentialScan);
-            created = mode == FileMode.CreateNew;
-            using var overlapped = new Core.Streams.OverlappedWriteStream(file, ExtractOverlappedChunkSize);
-            using var counted = bytes.Wrap(overlapped);
+        if (inode.Size <= SmallExtractedFileBytes)
+        {
+            using var counted = bytes.Wrap(output);
             WriteFileData(nid, inode, counted);
-        }
-        catch when (created)
-        {
-            try
-            {
-                File.Delete(path);
-            }
-            catch (IOException)
-            {
-            }
-
-            throw;
-        }
-    }
-
-    private void ExtractFileAtomic(string target, ulong nid, bool overwrite, Core.ExtractionByteCounter bytes)
-    {
-        if (!File.Exists(target))
-        {
-            WriteExtractedFile(target, nid, bytes, FileMode.CreateNew);
             return;
         }
 
-        var tempPath = TempFileHelper.CreateAdjacentPath(target);
-        try
-        {
-            WriteExtractedFile(tempPath, nid, bytes, FileMode.Create);
-            File.Move(tempPath, target, overwrite);
-        }
-        catch
-        {
-            try
-            {
-                File.Delete(tempPath);
-            }
-            catch
-            {
-
-            }
-
-            throw;
-        }
+        using var overlapped = new Core.Streams.OverlappedWriteStream(output, ExtractOverlappedChunkSize);
+        using var largeCounted = bytes.Wrap(overlapped);
+        WriteFileData(nid, inode, largeCounted);
     }
+
+    /// <summary>
+    /// Publishes one regular file atomically at <paramref name="target"/>, rejecting symbolic-link targets and
+    /// writing through an adjacent staging file that is cleaned up on failure.
+    /// <para>把单个常规文件原子发布到 <paramref name="target"/>，拒绝符号链接目标，并通过相邻暂存文件写出，
+    /// 失败时清理暂存文件。</para>
+    /// </summary>
+    /// <param name="target">Host destination path. <para>宿主目标路径。</para></param>
+    /// <param name="nid">Inode whose data is written. <para>写出其数据的 inode。</para></param>
+    /// <param name="overwrite">Whether an existing target is replaced. <para>是否替换已存在的目标。</para></param>
+    /// <param name="bytes">Shared byte counter receiving this payload's written bytes.
+    /// <para>接收本负载已写字节的共享计数器。</para></param>
+    /// <param name="cancellationToken">Token checked before publication. <para>发布前检查的取消令牌。</para></param>
+    private void ExtractFileAtomic(string target, ulong nid, bool overwrite, Core.ExtractionByteCounter bytes,
+        CancellationToken cancellationToken)
+        => Core.FileExtraction.WriteAtomic(target, output => WriteExtractedFileContents(output, nid, bytes),
+            overwrite, cancellationToken);
 
     private List<ErofsFileEntry> EnumerateFilesCore()
     {
@@ -1436,15 +1496,21 @@ public sealed partial class ErofsParser : IDisposable
         var result = new List<ErofsFileEntry>();
         var visitedDirectories = new HashSet<ulong>();
         var directories = new List<string>();
-        _rootInode = WalkDirectory(_superblock.RootNid64, string.Empty, visitedDirectories, result, directories);
+        _rootInode = WalkDirectory(_superblock.RootNid64, string.Empty, 0, visitedDirectories, result, directories);
         _directoryPaths = directories;
         return result;
     }
 
-    private UnifiedInode? WalkDirectory(ulong nid, string prefix, HashSet<ulong> visitedDirectories,
+    private UnifiedInode? WalkDirectory(ulong nid, string prefix, int depth, HashSet<ulong> visitedDirectories,
         List<ErofsFileEntry> result, List<string> directories)
     {
         _readCancellation.ThrowIfCancellationRequested();
+        if (depth > MaximumDirectoryDepth)
+        {
+            throw new FileSystemCorruptedException(
+                $"EROFS directory nesting depth exceeds the limit of {MaximumDirectoryDepth}.");
+        }
+
         if (!visitedDirectories.Add(nid))
         {
             if (RequireCompleteMetadata)
@@ -1488,7 +1554,7 @@ public sealed partial class ErofsParser : IDisposable
 
                 var directoryPath = candidatePath;
                 directories.Add(directoryPath);
-                var child = WalkDirectory(entry.Nid, directoryPath, visitedDirectories, result, directories);
+                var child = WalkDirectory(entry.Nid, directoryPath, depth + 1, visitedDirectories, result, directories);
                 if (child is not null)
                 {
                     child.Parent = inode;
@@ -1513,9 +1579,7 @@ public sealed partial class ErofsParser : IDisposable
 
                     try
                     {
-                        using var buffer = new MemoryStream();
-                        WriteFileData(entry.Nid, fileInode, buffer);
-                        fileEntry = fileEntry with { SymlinkTarget = ReadSymlinkTarget(buffer) };
+                        fileEntry = fileEntry with { SymlinkTarget = ReadSymlinkTarget(entry.Nid, fileInode) };
                     }
                     catch (Exception ex) when (!RequireCompleteMetadata && ex is InvalidDataException or FileSystemException or FormatException)
                     {
@@ -1536,11 +1600,11 @@ public sealed partial class ErofsParser : IDisposable
     }
 
     /// <summary>
-    /// Resolves the kind of a directory entry the way the kernel does: a compact dirent may leave
-    /// <c>d_type</c> unset (or raise a value the format does not define), and the inode mode is then the only
-    /// authority, so such an entry is decoded instead of being dropped from the walk.
-    /// <para>按内核方式解析目录条目的类型：紧凑 dirent 的 <c>d_type</c> 可能未设置（或置有格式未定义的值），
-    /// 此时 inode 模式是唯一权威，因此这类条目会被解码而不是从遍历中丢弃。</para>
+    /// Resolves the kind of a directory entry from a compact dirent: when <c>d_type</c> is unset
+    /// or carries a value the format does not define, the inode mode is the only authority, so such
+    /// an entry is decoded instead of being dropped from the walk.
+    /// <para>解析紧凑 dirent 的目录条目类型：<c>d_type</c> 未设置或携带格式未定义的值时，inode 模式是唯一权威，
+    /// 因此这类条目会被解码而不是从遍历中丢弃。</para>
     /// </summary>
     /// <param name="entry">Directory entry carrying the optional <c>d_type</c> hint.
     /// <para>携带可选 <c>d_type</c> 提示的目录条目。</para></param>
@@ -1597,6 +1661,19 @@ public sealed partial class ErofsParser : IDisposable
         return string.IsNullOrEmpty(target) ? null : target;
     }
 
+    private string? ReadSymlinkTarget(ulong nid, UnifiedInode inode)
+    {
+        if (inode.Size > MaximumSymlinkTargetBytes)
+        {
+            throw new FileSystemCorruptedException(
+                $"EROFS symlink target of nid {nid} exceeds the limit of {MaximumSymlinkTargetBytes} bytes.");
+        }
+
+        using var buffer = new MemoryStream(checked((int)inode.Size));
+        WriteFileData(nid, inode, buffer);
+        return ReadSymlinkTarget(buffer);
+    }
+
     private static string JoinPath(string prefix, string name)
         => prefix.Length == 0 ? name : prefix + "/" + name;
 
@@ -1631,7 +1708,7 @@ public sealed partial class ErofsParser : IDisposable
         {
 
             var metaboxResident = _hasMetabox && (nid & NidMetaboxFlag) != 0;
-            var ibodyOffset = checked((metaboxResident ? MetaboxOffset(nid) : _superblock.GetInodeOffset(nid)) + inode.OnDiskSize);
+            var ibodyOffset = checked((metaboxResident ? MetaboxOffset(nid) : GetImageInodeOffset(nid)) + inode.OnDiskSize);
             var ibody = metaboxResident
                 ? ReadMetaboxBytes(ibodyOffset, inode.XattrISize, "xattr ibody")
                 : ReadBytes(ibodyOffset, inode.XattrISize, "xattr ibody");
@@ -1805,7 +1882,7 @@ public sealed partial class ErofsParser : IDisposable
                 _metaboxData.AsSpan((int)slotOffset, metaboxInodeSize), nid, _superblock.BlockSizeBits, inMetabox: true));
         }
 
-        var offset = _superblock.GetInodeOffset(nid);
+        var offset = GetImageInodeOffset(nid);
         if (offset < 0 || offset > _imageSize - 2)
         {
             throw new FileSystemCorruptedException($"Inode nid {nid} is out of range.");
@@ -1824,12 +1901,37 @@ public sealed partial class ErofsParser : IDisposable
     }
 
     private long MetaboxOffset(ulong nid)
-        => checked((long)(nid & ~NidMetaboxFlag) * ErofsSuperblock.CompactInodeSize);
+    {
+        var slot = nid & ~NidMetaboxFlag;
+        if (slot > (ulong)long.MaxValue / ErofsSuperblock.CompactInodeSize)
+        {
+            throw new FileSystemCorruptedException($"METABOX inode slot 0x{slot:X16} is out of range.");
+        }
+
+        return checked((long)slot * ErofsSuperblock.CompactInodeSize);
+    }
 
     private bool IsMetaboxInode(ulong nid) => _hasMetabox && (nid & NidMetaboxFlag) != 0;
 
     private long InodeOffset(ulong nid)
-        => IsMetaboxInode(nid) ? MetaboxOffset(nid) : _superblock.GetInodeOffset(nid);
+        => IsMetaboxInode(nid) ? MetaboxOffset(nid) : GetImageInodeOffset(nid);
+
+    private long GetImageInodeOffset(ulong nid)
+    {
+        if (nid > (ulong)long.MaxValue / ErofsSuperblock.CompactInodeSize)
+        {
+            throw new FileSystemCorruptedException($"Inode nid {nid} is out of range.");
+        }
+
+        try
+        {
+            return checked(_superblock.MetadataByteOffset + (long)nid * ErofsSuperblock.CompactInodeSize);
+        }
+        catch (OverflowException)
+        {
+            throw new FileSystemCorruptedException($"Inode nid {nid} exceeds the addressable image range.");
+        }
+    }
 
     private long InodeMetadataLength(ulong nid)
         => IsMetaboxInode(nid) ? _metaboxData?.LongLength ?? 0 : _imageSize;
@@ -1936,7 +2038,7 @@ public sealed partial class ErofsParser : IDisposable
             var inline = done >= flatLength;
             var offset = inline
                 ? checked(((_hasMetabox && (nid & NidMetaboxFlag) != 0)
-                    ? MetaboxOffset(nid) : _superblock.GetInodeOffset(nid)) + inode.InlineDataOffset + done - flatLength)
+                    ? MetaboxOffset(nid) : GetImageInodeOffset(nid)) + inode.InlineDataOffset + done - flatLength)
                 : checked(flatStart + done);
             var block = inline && _hasMetabox && (nid & NidMetaboxFlag) != 0
                 ? ReadMetaboxBytes(offset, blockLength, "Directory data")

@@ -39,22 +39,19 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </remarks>
 internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattrAreaWriter
 {
-    /// <summary>Default <c>inlinexattr_tolerance</c> (<c>mkfs/main.c:291</c>): an attribute must appear on at
+    /// <summary>Default inline xattr sharing tolerance: an attribute must appear on at
     /// least three paths before it is moved into the shared area.
-    /// <para>默认的 <c>inlinexattr_tolerance</c>（<c>mkfs/main.c:291</c>）：属性至少出现在三条路径上才会被移入
+    /// <para>默认的内联 xattr 共享容差：属性至少出现在三条路径上才会被移入
     /// 共享区。</para></summary>
     internal const long DefaultInlineXattrTolerance = 2;
 
     /// <summary>Bytes digested per read while a fingerprint is computed, the 32 KiB buffer
-    /// <c>erofs_set_inode_fingerprint()</c> fills (inode.c:2005).
-    /// <para>计算指纹时每次读取的字节数，即 <c>erofs_set_inode_fingerprint()</c> 填充的 32 KiB 缓冲区
-    /// （inode.c:2005）。</para></summary>
+    /// the digest loop fills.
+    /// <para>计算指纹时每次读取的字节数，即摘要循环填充的 32 KiB 缓冲区。</para></summary>
     private const int FingerprintChunkBytes = 32768;
 
-    /// <summary>Value prefix every fingerprint carries, the literal <c>sha256:</c> that precedes the raw digest
-    /// (<c>erofs_set_inode_fingerprint()</c>, inode.c:1998 and 2016-2019).
-    /// <para>每个指纹携带的值前缀，即原始摘要之前的字面量 <c>sha256:</c>（<c>erofs_set_inode_fingerprint()</c>，
-    /// inode.c:1998 与 2016-2019）。</para></summary>
+    /// <summary>Value prefix every fingerprint carries, the literal <c>sha256:</c> that precedes the raw digest.
+    /// <para>每个指纹携带的值前缀，即原始摘要之前的字面量 <c>sha256:</c>。</para></summary>
     private static readonly byte[] FingerprintValuePrefix = "sha256:"u8.ToArray();
 
     private readonly ErofsXattrManager _manager = new();
@@ -93,25 +90,24 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     /// The sequence is enumerated only when <see cref="LoadSharedXattrs"/> runs, so it must be complete by then.
     /// <para>驱动收集顺序下的整棵树路径，每个文件系统路径一个元素，硬链接别名重复出现；共享属性普查会跳过根
     /// 自身。该序列只在 <see cref="LoadSharedXattrs"/> 运行时枚举，因此到那时必须完整。</para></param>
-    /// <param name="nameFilter">Whether each ibody carries an <c>h_name_filter</c> word
-    /// (<c>cfg.c_xattr_name_filter</c>). The switch has no default here on purpose: a caller that silently kept a
-    /// default would emit non-matching images, and the filter is part of the on-disk body.
-    /// <para>每个 ibody 是否携带 <c>h_name_filter</c> 字（<c>cfg.c_xattr_name_filter</c>）。此开关故意不给默认值：
-    /// 若调用方沿用某个默认值就会写出不匹配的镜像，而该过滤字是盘上内联体的一部分。</para></param>
-    /// <param name="inlineXattrTolerance">Attribute reference count above which an attribute is shared
-    /// (<c>mkfscfg.inlinexattr_tolerance</c>); negative or at least <see cref="int.MaxValue"/> disables sharing.
-    /// <para>属性被共享所需超过的引用计数（<c>mkfscfg.inlinexattr_tolerance</c>）；为负数或不小于
+    /// <param name="nameFilter">Whether each ibody carries a name filter word. The switch has no default here on
+    /// purpose: a caller that silently kept a default would emit non-matching images, and the filter is part of
+    /// the on-disk body.
+    /// <para>每个 ibody 是否携带名称过滤字。此开关故意不给默认值：若调用方沿用某个默认值就会写出不匹配的镜像，
+    /// 而该过滤字是盘上内联体的一部分。</para></param>
+    /// <param name="inlineXattrTolerance">Attribute reference count above which an attribute is shared;
+    /// negative or at least <see cref="int.MaxValue"/> disables sharing.
+    /// <para>属性被共享所需超过的引用计数；为负数或不小于
     /// <see cref="int.MaxValue"/> 时关闭共享。</para></param>
-    /// <param name="plainPrefixes">Whether the long-prefix table is forced into the main image
-    /// (<c>mkfs_plain_xattr_pfx</c>). With no metadata box and no fragments the plain branch wins anyway.
-    /// <para>是否强制把长前缀表放进主镜像（<c>mkfs_plain_xattr_pfx</c>）。没有元数据盒也没有 fragments 时本来就落到
-    /// 普通分支。</para></param>
+    /// <param name="plainPrefixes">Whether the long-prefix table is forced into the main image. With no metadata
+    /// box and no fragments the plain branch wins anyway.
+    /// <para>是否强制把长前缀表放进主镜像。没有元数据盒也没有 fragments 时本来就落到普通分支。</para></param>
     /// <param name="fragments">Whether the build enables fragments, which makes the packed inode the second carrier
-    /// of the prefix table before the plain main-image branch is considered (<c>params-&gt;fragments</c>). The packed
-    /// inode must be attached through <see cref="AttachPackedInode"/> before <see cref="FlushNamePrefixes"/> runs, and
-    /// must exist by then. <para>构建是否启用 fragments，它使 packed inode 成为前缀表在普通主镜像分支之前的第二个
-    /// 承载者（<c>params-&gt;fragments</c>）。packed inode 必须在 <see cref="FlushNamePrefixes"/> 运行前经
-    /// <see cref="AttachPackedInode"/> 附着，且那时必须已存在。</para></param>
+    /// of the prefix table before the plain main-image branch is considered. The packed inode must be attached
+    /// through <see cref="AttachPackedInode"/> before <see cref="FlushNamePrefixes"/> runs, and must exist by then.
+    /// <para>构建是否启用 fragments，它使 packed inode 成为前缀表在普通主镜像分支之前的第二个承载者。
+    /// packed inode 必须在 <see cref="FlushNamePrefixes"/> 运行前经 <see cref="AttachPackedInode"/> 附着，
+    /// 且那时必须已存在。</para></param>
     /// <param name="metadata">Metadata module that hosts the prefix table in the container when the image has a
     /// metadata box, or <see langword="null"/> for a plain image.
     /// <para>镜像拥有元数据盒时承载前缀表的元数据模块；普通镜像为 <see langword="null"/>。</para></param>
@@ -134,23 +130,21 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         _metadata = metadata;
     }
 
-    /// <summary>First block of the shared xattr area (<c>sbi-&gt;xattr_blkaddr</c>), or zero while no area was
-    /// reserved. <para>共享 xattr 区的首个块（<c>sbi-&gt;xattr_blkaddr</c>）；尚未预留任何区时为零。</para></summary>
+    /// <summary>First block of the shared xattr area, or zero while no area was reserved.
+    /// <para>共享 xattr 区的首个块；尚未预留任何区时为零。</para></summary>
     internal uint SharedXattrBlockAddress { get; private set; }
 
     /// <summary>Absolute byte position the shared xattr area starts at, which is where the caller writes
-    /// <see cref="SharedXattrArea"/> (<c>erofs_btell(bh, false)</c> of the dropped head).
-    /// <para>共享 xattr 区起始的绝对字节位置，即调用方写入 <see cref="SharedXattrArea"/> 的位置（被丢弃的头的
-    /// <c>erofs_btell(bh, false)</c>）。</para></summary>
+    /// <see cref="SharedXattrArea"/>.
+    /// <para>共享 xattr 区起始的绝对字节位置，即调用方写入 <see cref="SharedXattrArea"/> 的位置。</para></summary>
     internal ulong SharedXattrByteOffset { get; private set; }
 
     /// <summary>Serialized shared xattr entries, empty when nothing is shared.
     /// <para>序列化后的共享 xattr 条目；没有共享项时为空。</para></summary>
     internal ReadOnlyMemory<byte> SharedXattrArea => _sharedArea;
 
-    /// <summary>Superblock <c>xattr_prefix_start</c>, the absolute table byte position in four-byte units
-    /// (<c>sbi-&gt;xattr_prefix_start</c>). <para>超级块的 <c>xattr_prefix_start</c>，即以四字节为单位的表绝对
-    /// 字节位置（<c>sbi-&gt;xattr_prefix_start</c>）。</para></summary>
+    /// <summary>Superblock <c>xattr_prefix_start</c>, the absolute table byte position in four-byte units.
+    /// <para>超级块的 <c>xattr_prefix_start</c>，即以四字节为单位的表绝对字节位置。</para></summary>
     internal uint PrefixStartDword { get; private set; }
 
     /// <summary>Superblock <c>xattr_prefix_count</c>, the number of long-prefix records.
@@ -166,48 +160,42 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     /// <para>序列化后的长前缀表；未登记任何前缀时为空。</para></summary>
     internal ReadOnlyMemory<byte> PrefixTableBytes => _prefixTable;
 
-    /// <summary>Whether an exported ibody raised the compat <c>xattr_filter</c> bit
-    /// (<c>erofs_sb_set_xattr_filter()</c>). <para>是否有已导出的 ibody 置起了 compat <c>xattr_filter</c> 位
-    /// （<c>erofs_sb_set_xattr_filter()</c>）。</para></summary>
+    /// <summary>Whether an exported ibody raised the compat xattr-filter bit.
+    /// <para>是否有已导出的 ibody 置起了兼容 xattr 过滤位。</para></summary>
     internal bool RaisedXattrFilter { get; private set; }
 
     /// <summary>Whether the prefix table went through the plain branch and therefore advertised the compat
-    /// <c>plain_xattr_pfx</c> bit (<c>erofs_sb_set_plain_xattr_pfx()</c>).
-    /// <para>前缀表是否走了普通分支，并因此声明 compat <c>plain_xattr_pfx</c> 位
-    /// （<c>erofs_sb_set_plain_xattr_pfx()</c>）。</para></summary>
+    /// plain-xattr-prefix bit.
+    /// <para>前缀表是否走了普通分支，并因此声明兼容普通 xattr 前缀位。</para></summary>
     internal bool MarkedPlainXattrPrefix { get; private set; }
 
-    /// <summary>Whether a prefix table was written and therefore advertised the incompat
-    /// <c>xattr_prefixes</c> bit (<c>erofs_sb_set_xattr_prefixes()</c>).
-    /// <para>是否写出了前缀表，并因此声明 incompat <c>xattr_prefixes</c> 位
-    /// （<c>erofs_sb_set_xattr_prefixes()</c>）。</para></summary>
+    /// <summary>Whether a prefix table was written and therefore advertised the incompat xattr-prefixes bit.
+    /// <para>是否写出了前缀表，并因此声明不兼容 xattr 前缀位。</para></summary>
     internal bool MarkedXattrPrefixes { get; private set; }
 
     /// <summary>Whether the prefix table was appended to the packed inode's staged data and therefore required the
-    /// incompat <c>fragments</c> bit (<c>erofs_sb_set_fragments()</c>, xattr.c:898). The bit itself lives on the
-    /// compression module, which owns the packed inode (<c>erofs_flush_packed_inode()</c>, fragments.c:374), so the
+    /// incompat <c>fragments</c> bit. The bit itself lives on the
+    /// compression module, which owns the packed inode, so the
     /// caller raises it there once this property is set.
-    /// <para>前缀表是否被追加进 packed inode 的暂存数据，并因此需要 incompat <c>fragments</c> 位
-    /// （<c>erofs_sb_set_fragments()</c>，xattr.c:898）。该位本身属于拥有 packed inode 的压缩模块
-    /// （<c>erofs_flush_packed_inode()</c>，fragments.c:374），因此调用方在本属性置起后到那里补置该位。</para></summary>
+    /// <para>前缀表是否被追加进 packed inode 的暂存数据，并因此需要 incompat <c>fragments</c> 位。
+    /// 该位本身属于拥有 packed inode 的压缩模块，因此调用方在本属性置起后到那里补置该位。</para></summary>
     internal bool RaisedFragments { get; private set; }
 
-    /// <summary>Whether the ishare prefix was registered and therefore advertised the compat
-    /// <c>ishare_xattrs</c> bit (<c>erofs_sb_set_ishare_xattrs()</c>), i.e. the on-disk id assigned to it.
-    /// <para>是否登记了 ishare 前缀并因此声明 compat <c>ishare_xattrs</c> 位
-    /// （<c>erofs_sb_set_ishare_xattrs()</c>），即分配给它的盘上 id。</para></summary>
+    /// <summary>Whether the ishare prefix was registered and therefore advertised the compat ishare-xattrs
+    /// bit, i.e. the on-disk id assigned to it.
+    /// <para>是否登记了 ishare 前缀并因此声明兼容 ishare xattr 位，即分配给它的盘上 id。</para></summary>
     internal uint? IshareXattrPrefixId { get; private set; }
 
     /// <summary>Whole text of the ishare prefix registered by <see cref="SetIshareXattrPrefix"/>, which is also the
-    /// attribute name each fingerprint is written under (<c>sbi-&gt;ishare_xattr_prefix_id</c> resolved back to its
-    /// prefix text), or <see langword="null"/> while no fingerprints are recorded.
-    /// <para><see cref="SetIshareXattrPrefix"/> 登记的 ishare 前缀全文，同时也是每个指纹写出的属性名
-    /// （由 <c>sbi-&gt;ishare_xattr_prefix_id</c> 反解出的前缀文本）；尚未记录指纹时为 <see langword="null"/>。</para></summary>
+    /// attribute name each fingerprint is written under, or <see langword="null"/> while no fingerprints are
+    /// recorded.
+    /// <para><see cref="SetIshareXattrPrefix"/> 登记的 ishare 前缀全文，同时也是每个指纹写出的属性名；
+    /// 尚未记录指纹时为 <see langword="null"/>。</para></summary>
     private string? IsharePrefixText { get; set; }
 
-    /// <summary>Registers a long name prefix (<c>erofs_xattr_insert_name_prefix()</c>, xattr.c:1508); call this
+    /// <summary>Registers a long name prefix; call this
     /// while the build options are read, before <see cref="LoadSharedXattrs"/>.
-    /// <para>登记一条长名称前缀（<c>erofs_xattr_insert_name_prefix()</c>，xattr.c:1508）；在读取构建选项时调用，
+    /// <para>登记一条长名称前缀；在读取构建选项时调用，
     /// 早于 <see cref="LoadSharedXattrs"/>。</para>
     /// </summary>
     /// <param name="prefix">Whole prefix text, e.g. <c>user.mydata.</c>.
@@ -287,10 +275,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Digests exactly the file's data with SHA-256, streaming it so a large file is never buffered whole
-    /// (<c>erofs_set_inode_fingerprint()</c> reads <c>i_size</c> bytes in 32 KiB steps, inode.c:2004-2015).
-    /// <para>对文件数据本身精确计算 SHA-256 并流式读取，因此大文件不会整块驻留内存
-    /// （<c>erofs_set_inode_fingerprint()</c> 以 32 KiB 步长读取 <c>i_size</c> 字节，inode.c:2004-2015）。</para></summary>
+    /// <summary>Digests exactly the file's data with SHA-256, streaming it so a large file is never buffered whole.
+    /// <para>对文件数据本身精确计算 SHA-256 并流式读取，因此大文件不会整块驻留内存。</para></summary>
     /// <param name="inode">File whose bytes are digested. <para>待摘要其字节的文件。</para></param>
     /// <param name="digest">Receives the 32-byte digest. <para>接收 32 字节摘要。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/>, or <see cref="ErofsPlannerStatus.InputOutput"/> when the
@@ -333,11 +319,11 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         }
     }
 
-    /// <summary>Computes <c>i_xattr_icount</c> and the inline body size for one node
-    /// (<c>erofs_prepare_xattr_ibody()</c>, xattr.c:747): a twelve-byte header, four bytes per shared id up to
+    /// <summary>Computes <c>i_xattr_icount</c> and the inline body size for one node:
+    /// a twelve-byte header, four bytes per shared id up to
     /// <c>UCHAR_MAX</c> of them, and one entry-aligned record per remaining attribute, then grown towards the
     /// node's pre-existing <c>xattr_isize</c> when a rebuild replays a larger source body.
-    /// <para>为单个节点计算 <c>i_xattr_icount</c> 与内联体尺寸（<c>erofs_prepare_xattr_ibody()</c>，xattr.c:747）：
+    /// <para>为单个节点计算 <c>i_xattr_icount</c> 与内联体尺寸：
     /// 十二字节头、每个共享 id 四字节（最多 <c>UCHAR_MAX</c> 个），其余属性各一条按条目对齐的记录；重建回放更大的
     /// 源内联体时再向节点既有的 <c>xattr_isize</c> 增长。</para>
     /// </summary>
@@ -346,8 +332,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     /// <see cref="ErofsInode.XattrICount"/> afterwards. <para>待定内联体尺寸的节点；调用后它保存
     /// <see cref="ErofsInode.XattrISize"/> 与 <see cref="ErofsInode.XattrICount"/>。</para></param>
     /// <param name="incrementalRoot">Whether the node is an incremental build's root, where a source body that
-    /// no longer fits is a hard error (<c>noroom</c>). <para>该节点是否为增量构建的根；此时放不下的源内联体是硬
-    /// 错误（<c>noroom</c>）。</para></param>
+    /// does not fit is a hard error. <para>该节点是否为增量构建的根；此时放不下的源内联体是硬
+    /// 错误。</para></param>
     /// <returns>The inline body size in bytes, or <c>-ENOSPC</c> for a root whose body cannot keep its source
     /// size. <para>以字节计的内联体尺寸；根节点的内联体保不住源尺寸时为 <c>-ENOSPC</c>。</para></returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> or
@@ -362,11 +348,11 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             return prepared.Size;
         }
 
-        // erofs_mkfs_begin_nondirectory() adds the fingerprint before the job that sizes and writes the inline
+        // The fingerprint is added before the job that sizes and writes the inline
         // body, so the ibody that this method plans already contains it; the shared-xattr census ran earlier and
-        // therefore never shared it (inode.c:2030-2054, then inode.c:1553).
-        // erofs_mkfs_begin_nondirectory() 在定尺寸并写出内联体的作业之前添加指纹，因此本方法规划的内联体已包含它；
-        // 共享 xattr 普查更早运行，因此绝不会共享它（inode.c:2030-2054，随后 inode.c:1553）。
+        // therefore never shared it.
+        // 在定尺寸并写出内联体的作业之前添加指纹，因此本方法规划的内联体已包含它；
+        // 共享 xattr 普查更早运行，因此绝不会共享它。
         var fingerprint = PrepareInodeFingerprint(inode);
         if (ErofsPlannerStatus.Failed(fingerprint))
         {
@@ -374,8 +360,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         }
 
         // The source xattr_isize is kept as the target and the computed size grows towards it, which is how an
-        // incremental rebuild preserves room for entries that are no longer registered today.
-        // 保留源 xattr_isize 作为目标，并把算出的尺寸向它增长，增量重建由此保住今日不再登记的条目空间。
+        // incremental rebuild preserves room for entries that are not currently registered.
+        // 保留源 xattr_isize 作为目标，并把算出的尺寸向它增长，增量重建由此保住当前未登记的条目空间。
         var target = inode.XattrISize;
         var items = ResolveInodeItems(inode);
         var shared = new List<ErofsXattrItem>();
@@ -570,11 +556,11 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Attaches the packed inode a fragment build stages its payload in (<c>sbi-&gt;packedinode</c>). The
-    /// reference must be attached before <see cref="FlushNamePrefixes"/> runs, because the staged packed file exists
-    /// long before the prefix table is flushed.
-    /// <para>附着 fragment 构建暂存其负载的 packed inode（<c>sbi-&gt;packedinode</c>）。该引用必须在
-    /// <see cref="FlushNamePrefixes"/> 运行前附着，因为暂存的 packed 文件早在前缀表刷出之前就已存在。</para></summary>
+    /// <summary>Attaches the packed inode a fragment build stages its payload in. The reference must be attached
+    /// before <see cref="FlushNamePrefixes"/> runs, because the staged packed file exists long before the prefix
+    /// table is flushed.
+    /// <para>附着 fragment 构建暂存其负载的 packed inode。该引用必须在 <see cref="FlushNamePrefixes"/> 运行前附着，
+    /// 因为暂存的 packed 文件早在前缀表刷出之前就已存在。</para></summary>
     /// <param name="packed">Staged packed data of this build, or <see langword="null"/> when the build has none,
     /// which makes the packed carrier unavailable. <para>本次构建暂存的 packed 数据；构建没有它时为
     /// <see langword="null"/>，packed 承载方式因此不可用。</para></param>
@@ -653,10 +639,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         return WritePrefixTable(context, manager);
     }
 
-    /// <summary>Reserves the long-prefix table in one manager and writes it into that manager's store
-    /// (<c>erofs_xattr_flush_name_prefixes()</c>, <c>lib/xattr.c:912-960</c>).
-    /// <para>在某个管理器中预留长前缀表并写入该管理器的存储（<c>erofs_xattr_flush_name_prefixes()</c>，
-    /// <c>lib/xattr.c:912-960</c>）。</para></summary>
+    /// <summary>Reserves the long-prefix table in one manager and writes it into that manager's store.
+    /// <para>在某个管理器中预留长前缀表并写入该管理器的存储。</para></summary>
     /// <param name="context">Planning state of the image. <para>镜像的规划状态。</para></param>
     /// <param name="manager">Manager the table is reserved from. <para>用于预留该表的管理器。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or a negative status.
@@ -700,9 +684,9 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     }
 
     /// <summary>Measures the registered long-prefix records: the write position after the final
-    /// <c>round_up()</c> and the end of the last record's bytes, which differs by that final padding
-    /// (<c>xattr.c:944-950</c>). <para>度量已登记的长前缀记录：最后一条记录补齐后的写位置，以及该记录字节的末尾；
-    /// 二者相差的正是末尾那段补齐（<c>xattr.c:944-950</c>）。</para></summary>
+    /// alignment and the end of the last record's bytes, which differs by that final padding.
+    /// <para>度量已登记的长前缀记录：最后一条记录补齐后的写位置，以及该记录字节的末尾；
+    /// 二者相差的正是末尾那段补齐。</para></summary>
     /// <param name="start">Byte position the table begins at inside its carrier.
     /// <para>表在其承载者内起始的字节位置。</para></param>
     /// <returns>The rounded end and the exact end. <para>补齐后的末尾与精确末尾。</para></returns>
@@ -720,11 +704,9 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     }
 
     /// <summary>Serializes the registered long-prefix records, each padded to
-    /// <see cref="ErofsXattrFormat.EntrySize"/>, the block <c>erofs_xattr_flush_name_prefixes()</c> runs at
-    /// xattr.c:927-951. The padding stays zero, which is what the file hole after a short <c>erofs_io_pwrite()</c>
-    /// reads back as. <para>序列化已登记的长前缀记录，每条补齐到 <see cref="ErofsXattrFormat.EntrySize"/>，即
-    /// <c>erofs_xattr_flush_name_prefixes()</c> 在 xattr.c:927-951 执行的代码块。补齐字节保持为零，正是短
-    /// <c>erofs_io_pwrite()</c> 留下的空洞读回时的内容。</para></summary>
+    /// <see cref="ErofsXattrFormat.EntrySize"/>. The padding stays zero, which is what the file hole after a short
+    /// write reads back as. <para>序列化已登记的长前缀记录，每条补齐到 <see cref="ErofsXattrFormat.EntrySize"/>。
+    /// 补齐字节保持为零，正是短写留下的空洞读回时的内容。</para></summary>
     /// <param name="start">Byte position the table begins at inside its carrier; it only shifts where each record
     /// lands and never changes the bytes. <para>表在其承载者内起始的字节位置；它只决定每条记录落点，从不改变字节
     /// 本身。</para></param>
@@ -763,8 +745,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     /// 无法增长时为该区报告的状态。</para></returns>
     private int HostPrefixTableInPackedInode(ErofsPackedInode packed)
     {
-        // xattr.c:901 takes the current file position, not its length: a build that already staged fragments
-        // appends the table behind them. xattr.c:901 取的是当前文件位置而非文件长度：已经暂存过 fragment 的构建
+        // The table starts at the current file position, not its length: a build that already staged fragments
+        // appends the table behind them. 表从当前文件位置而非文件长度开始：已经暂存过 fragment 的构建
         // 把表追加在它们之后。
         var start = (ulong)packed.Staging.Position;
         if ((start >> 2) > uint.MaxValue)
@@ -786,13 +768,13 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             return appended;
         }
 
-        // lseek(vf->fd, offset, SEEK_SET) at xattr.c:962 leaves the position on the rounded end without extending
+        // Leaves the position on the rounded end without extending
         // the file, so the next fragment starts behind a zero hole.
-        // xattr.c:962 的 lseek(vf->fd, offset, SEEK_SET) 把位置留在补齐后的末尾而不扩展文件，因此下一个 fragment
+        // 把位置留在补齐后的末尾而不扩展文件，因此下一个 fragment
         // 从零洞之后开始。
         packed.Staging.Seek((long)rounded);
-        // Upstream is (u32)offset >> 2: the cast truncates first, then the shift publishes four-byte units.
-        // 以 (u32)offset >> 2 发布：先截断再右移，从而以四字节为单位。
+        // The offset is truncated and shifted right by two to publish four-byte units.
+        // 偏移先截断再右移两位，从而以四字节为单位发布。
         PrefixStartDword = (uint)start >> 2;
         PrefixCount = checked((byte)_manager.NamePrefixes.Count);
         PrefixTableByteOffset = start;
@@ -846,9 +828,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         }
 
         // A table hosted in the packed inode reached the image as the head of that inode's payload already, so there
-        // is nothing left to write here (xattr.c:899 writes it into the packed file instead of the main device).
-        // 承载于 packed inode 的表已作为该 inode 负载的开头进入镜像，因此这里无需再写
-        // （xattr.c:899 把它写进 packed 文件而不是主设备）。
+        // is nothing left to write here.
+        // 承载于 packed inode 的表已作为该 inode 负载的开头进入镜像，因此这里无需再写。
         if (_prefixTable.Length == 0 || _prefixHostedInPackedInode)
         {
             return ErofsPlannerStatus.Success;
@@ -857,10 +838,8 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         return (_prefixSink ?? sink).Write(PrefixTableByteOffset, _prefixTable);
     }
 
-    /// <summary>Registers every attribute of every path except the root
-    /// (<c>erofs_count_all_xattrs_from_path()</c>, xattr.c:789, which starts at the root's children).
-    /// <para>登记除根之外每条路径的所有属性（<c>erofs_count_all_xattrs_from_path()</c>，xattr.c:789，它从根的
-    /// 子项开始）。</para>
+    /// <summary>Registers every attribute of every path except the root, starting at the root's children.
+    /// <para>登记除根之外每条路径的所有属性，从根的子项开始。</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">Thrown when a registered entry cannot be represented, as
     /// reported by <see cref="ErofsXattrManager.GetOrAddItem"/>. <para>已登记条目无法表示时抛出，由

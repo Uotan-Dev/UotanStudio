@@ -2,27 +2,27 @@ namespace UotanStudio.FileSystem.Erofs.Models;
 
 /// <summary>
 /// Single source of truth mapping each <see cref="ErofsFeature"/> to its on-disk word, bit, feature
-/// name, oldest mounting kernel and writer capability. The name is the one the superblock summary prints,
+/// name, minimum mounting version and writer capability. The name is the one the superblock summary prints,
 /// and the table is the single bit-to-name mapping shared by the parser and the writer. Names that
-/// alias one bit share that bit's kernel floor, while capability belongs to the name: a bit the writer can
+/// alias one bit share that bit's mounting floor, while capability belongs to the name: a bit the writer can
 /// lay out through one name marks the other name <see cref="ErofsFeatureCapability.Contextual"/>, because
 /// whether that face is writable depends on fields the feature word does not carry.
-/// <para>把每个 <see cref="ErofsFeature"/> 映射到磁盘字、位、特性名、最老可挂载内核与写入方能力的唯一真值表。
-/// 特性名即超级块摘要打印的名称，该表是解析器与写入方共用的单一位到名称映射。共用一位的名称共享该位的内核下限，
+/// <para>把每个 <see cref="ErofsFeature"/> 映射到磁盘字、位、特性名、最低可挂载版本与写入方能力的唯一真值表。
+/// 特性名即超级块摘要打印的名称，该表是解析器与写入方共用的单一位到名称映射。共用一位的名称共享该位的挂载下限，
 /// 而能力归属于名称：写入方能经某个名称落盘的位，
 /// 会把另一个名称标为 <see cref="ErofsFeatureCapability.Contextual"/>，因为该面能否写出取决于特性字未携带的字段。</para>
 /// </summary>
 internal static class ErofsFeatureTable
 {
-    /// <summary>Oldest kernel that mounts a bitmap carrying MicroLZMA once <c>s_available_compr_algs</c>
+    /// <summary>Minimum mounting version for a bitmap carrying MicroLZMA once <c>s_available_compr_algs</c>
     /// raises the incompat floor.
-    /// <para>依据 <c>s_available_compr_algs</c> 抬高下限后，携带 MicroLZMA 的位图所能挂载的最老内核。</para></summary>
+    /// <para>依据 <c>s_available_compr_algs</c> 抬高下限后，携带 MicroLZMA 的位图所需的最低可挂载版本。</para></summary>
     private const int LzmaKernelFloor = 516;
 
-    /// <summary>Oldest kernel that mounts a bitmap carrying DEFLATE.<para>携带 DEFLATE 的位图所能挂载的最老内核。</para></summary>
+    /// <summary>Minimum mounting version for a bitmap carrying DEFLATE.<para>携带 DEFLATE 的位图所需的最低可挂载版本。</para></summary>
     private const int DeflateKernelFloor = 606;
 
-    /// <summary>Oldest kernel that mounts a bitmap carrying Zstandard.<para>携带 Zstandard 的位图所能挂载的最老内核。</para></summary>
+    /// <summary>Minimum mounting version for a bitmap carrying Zstandard.<para>携带 Zstandard 的位图所需的最低可挂载版本。</para></summary>
     private const int ZstdKernelFloor = 610;
 
     /// <summary>One row of the feature table.<para>特性表中的一行。</para></summary>
@@ -30,7 +30,7 @@ internal static class ErofsFeatureTable
     /// <param name="IsCompat">Whether the word is <c>s_feature_compat</c>.<para>该位属于 <c>s_feature_compat</c> 时为真。</para></param>
     /// <param name="Bit">Physical bit value.<para>物理位值。</para></param>
     /// <param name="Name">Feature name as printed in the superblock summary.<para>超级块摘要中输出的特性名。</para></param>
-    /// <param name="Kernel">Oldest mounting kernel, encoded as major * 100 + minor.<para>最老可挂载内核，编码为 major * 100 + minor。</para></param>
+    /// <param name="Kernel">Minimum mounting version, encoded as major * 100 + minor.<para>最低可挂载版本，编码为 major * 100 + minor。</para></param>
     /// <param name="Capability">Whether the managed writer can emit the structures this name stands for, given
     /// the bit it shares.<para>结合该名称所共用的位，受管写入方能否输出该名称所指的结构。</para></param>
     internal sealed record Descriptor(ErofsFeature Feature, bool IsCompat, uint Bit, string Name, int Kernel,
@@ -140,17 +140,17 @@ internal static class ErofsFeatureTable
     internal static string NameOf(ErofsFeature feature)
         => Row(feature).Name;
 
-    /// <summary>Kernel version text for one feature, formatted as a major.minor release.<para>单个特性的内核版本，格式为主版本.次版本。</para></summary>
+    /// <summary>Mounting version text for one feature, formatted as a major.minor release.<para>单个特性的挂载版本，格式为主版本.次版本。</para></summary>
     /// <param name="feature">Identifier to describe.<para>待描述的身份。</para></param>
-    /// <returns>A release such as <c>5.13</c>, or <c>any</c> for a compat feature with no kernel
-    /// floor.<para>形如 <c>5.13</c> 的发布号；无内核下限的 compat 特性返回 <c>any</c>。</para></returns>
+    /// <returns>A release such as <c>5.13</c>, or <c>any</c> for a compat feature with no mounting
+    /// floor.<para>形如 <c>5.13</c> 的发布号；无挂载下限的 compat 特性返回 <c>any</c>。</para></returns>
     internal static string DescribeKernel(ErofsFeature feature)
     {
         var kernel = Row(feature).Kernel;
         return kernel == 0 ? "any" : $"{kernel / 100}.{kernel % 100}";
     }
 
-    /// <summary>Oldest mounting kernel across declared words, as a major component.<para>声明字中最老可挂载内核的主版本。</para></summary>
+    /// <summary>Minimum mounting version across declared words, as a major component.<para>声明字中最低可挂载版本的主版本。</para></summary>
     /// <param name="compatBits">Declared compat word.<para>已声明的 compat 字。</para></param>
     /// <param name="incompatBits">Declared incompat word.<para>已声明的 incompat 字。</para></param>
     /// <returns>The major version, or zero when no incompat floor applies.
@@ -158,7 +158,7 @@ internal static class ErofsFeatureTable
     internal static int MinimumKernelMajor(uint compatBits, uint incompatBits)
         => MinimumKernel(incompatBits, 0, false) / 100;
 
-    /// <summary>Oldest mounting kernel across declared words, as a minor component.<para>声明字中最老可挂载内核的次版本。</para></summary>
+    /// <summary>Minimum mounting version across declared words, as a minor component.<para>声明字中最低可挂载版本的次版本。</para></summary>
     /// <param name="compatBits">Declared compat word.<para>已声明的 compat 字。</para></param>
     /// <param name="incompatBits">Declared incompat word.<para>已声明的 incompat 字。</para></param>
     /// <returns>The minor version, or zero when no incompat floor applies.
@@ -166,17 +166,16 @@ internal static class ErofsFeatureTable
     internal static int MinimumKernelMinor(uint compatBits, uint incompatBits)
         => MinimumKernel(incompatBits, 0, false) % 100;
 
-    /// <summary>Oldest mounting kernel of a decoded superblock, as a major component.<para>解码超级块的最老可挂载内核主版本。</para></summary>
-    /// <param name="compatBits">Decoded compat word. Compat rows carry no kernel floor, so the word cannot
-    /// raise the estimate.<para>解码得到的 compat 字。compat 行没有内核下限，因此该字不会抬高估计值。</para></param>
+    /// <summary>Minimum mounting version of a decoded superblock, as a major component.<para>解码超级块的最低可挂载版本主版本。</para></summary>
+    /// <param name="compatBits">Decoded compat word. Compat rows carry no mounting floor, so the word cannot
+    /// raise the estimate.<para>解码得到的 compat 字。compat 行没有挂载下限，因此该字不会抬高估计值。</para></param>
     /// <param name="incompatBits">Decoded incompat word.<para>解码得到的 incompat 字。</para></param>
     /// <param name="availableComprAlgs">The <c>s_available_compr_algs</c> bitmap. Each named algorithm raises
-    /// the floor: MicroLZMA to 5.16, DEFLATE to 6.6 and Zstandard to 6.10.<para>
-    /// <c>s_available_compr_algs</c> 位图。每个指名的算法各自抬高下限：MicroLZMA 至 5.16、DEFLATE 至 6.6、Zstandard
-    /// 至 6.10。</para></param>
+    /// the floor to that algorithm's minimum version recorded by the table.<para>
+    /// <c>s_available_compr_algs</c> 位图。每个指名的算法各自抬高下限至表中记录的对应最低版本。</para></param>
     /// <param name="hasCompressionConfigs">Whether compression configuration records follow the superblock. The
-    /// same two bytes hold the legacy LZ4 maximum distance while no records exist, so the bitmap raises no floor
-    /// unless it names records.<para>超级块之后是否紧跟压缩配置记录。无记录时同样两字节存放的是 legacy LZ4 最大距离，
+    /// same two bytes hold the LZ4 maximum distance while no records exist, so the bitmap raises no floor
+    /// unless it names records.<para>超级块之后是否紧跟压缩配置记录。无记录时同样两字节存放的是 LZ4 最大距离，
     /// 因此该位图在不指向记录时不抬高下限。</para></param>
     /// <returns>The major version, or zero when neither the incompat word nor the algorithm bitmap applies a
     /// floor.<para>主版本号；incompat 字与算法位图都无下限时为零。</para></returns>
@@ -184,9 +183,9 @@ internal static class ErofsFeatureTable
         bool hasCompressionConfigs)
         => MinimumKernel(incompatBits, availableComprAlgs, hasCompressionConfigs) / 100;
 
-    /// <summary>Oldest mounting kernel of a decoded superblock, as a minor component.<para>解码超级块的最老可挂载内核次版本。</para></summary>
-    /// <param name="compatBits">Decoded compat word, which carries no kernel
-    /// floor.<para>解码得到的 compat 字，不含内核下限。</para></param>
+    /// <summary>Minimum mounting version of a decoded superblock, as a minor component.<para>解码超级块的最低可挂载版本次版本。</para></summary>
+    /// <param name="compatBits">Decoded compat word, which carries no mounting
+    /// floor.<para>解码得到的 compat 字，不含挂载下限。</para></param>
     /// <param name="incompatBits">Decoded incompat word.<para>解码得到的 incompat 字。</para></param>
     /// <param name="availableComprAlgs">The <c>s_available_compr_algs</c> bitmap read as an algorithm set only
     /// when <paramref name="hasCompressionConfigs"/> holds.<para>仅当 <paramref name="hasCompressionConfigs"/>

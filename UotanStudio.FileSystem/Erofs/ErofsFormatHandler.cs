@@ -231,7 +231,7 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
     /// <summary>Unpacks the erofs image to the output directory.
     /// <para>将 erofs 镜像解包到输出目录。</para></summary>
     /// <param name="filePath">Source image; extraction runs against a private snapshot copy of it, so a concurrent change to this file fails the operation instead of mixing content versions.
-    /// <para>源镜像；解包针对其私有快照副本进行，因此对该文件的并发修改会使操作失败而不是混用两个版本的内容。</para></param>
+    /// <para>源镜像；解包针对其私有快照副本进行，因此对该文件的并发修改会使操作失败而不是混用两种内容。</para></param>
     /// <param name="outputDirectory">Destination tree; files are extracted with their image paths.
     /// <para>目标目录树；文件按镜像内路径解出。</para></param>
     /// <param name="options">Unpack options; <see langword="null"/> overwrites existing files and reports no byte progress. External device images are validated against the snapshot stage.
@@ -364,13 +364,18 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
                         summary += $" Compression sizing fit: {fits}.";
                     return FirmwareOpResult.Ok(summary, metadata: rebuildReport);
                 }
-                if (!Directory.Exists(inputPath))
+                var isDirectory = Directory.Exists(inputPath);
+                if (!isDirectory && (!File.Exists(inputPath) || !LooksLikeTarArchive(inputPath)))
                 {
-                    return FirmwareOpResult.Fail($"Input path is not a directory: '{inputPath}'.");
+                    return FirmwareOpResult.Fail($"Input path is not a directory or tar archive: '{inputPath}'.");
                 }
 
                 var builder = new ErofsBuilder();
-                var options = FileSystemPackingOptions.OptionsFor(inputPath, FormatName);
+                IReadOnlyDictionary<string, string> options = isDirectory
+                    ? FileSystemPackingOptions.OptionsFor(inputPath, FormatName)
+                    : new Dictionary<string, string>(
+                        RepackMetadata.PackingOverrides ?? new Dictionary<string, string>(StringComparer.Ordinal),
+                        StringComparer.Ordinal);
                 var selection = ErofsAlgorithmSelectors.ParseSelection(
                     options.TryGetValue("ErofsAlgorithm", out var selector) ? selector : null);
                 var compressionLevel = FileSystemPackingOptions.IntegerOption(options, "ErofsCompressionLevel",
@@ -384,9 +389,10 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
                     Lz4HighCompression = selection.Lz4HighCompression,
                     DeflateEncoder = selection.DeflateEncoder,
                     CompressionLevel = compressionLevel,
+                    MountPoint = options.TryGetValue("MountPoint", out var mountPoint) ? mountPoint : null,
                     CancellationToken = cancellationToken,
                 };
-                if (FileSystemPackingOptions.TryReadPreservedTables(inputPath) is { } preservedTables)
+                if (isDirectory && FileSystemPackingOptions.TryReadPreservedTables(inputPath) is { } preservedTables)
                 {
                     erofsOptions.FsConfig = preservedTables.FsConfig;
                     erofsOptions.FileContexts = preservedTables.FileContexts;
@@ -398,8 +404,16 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
                 }
 
                 FileSystemPackingOptions.ApplyErofsFeatureKeys(options, erofsOptions, inheritedWords: null);
+                ApplyAdditionalErofsOptions(options, erofsOptions);
 
-                builder.Build(inputPath, outputPath, erofsOptions, progressSink);
+                if (isDirectory)
+                {
+                    builder.Build(inputPath, outputPath, erofsOptions, progressSink);
+                }
+                else
+                {
+                    builder.BuildFromTar(inputPath, outputPath, erofsOptions, progressSink);
+                }
 
                 return FirmwareOpResult.Ok($"Packed '{inputPath}' into '{outputPath}' (EROFS).");
             }
@@ -412,5 +426,170 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
                 return FirmwareOpResult.Fail($"Failed to pack '{inputPath}': {ex.Message}");
             }
         }, cancellationToken);
+    }
+
+    /// <summary>Reports whether a file carries a tar archive: a tar or compressed-tar extension, a tar header magic
+    /// field at its fixed offset, or the magic of one of the compressed containers the tar source decodes.
+    /// <para>判断文件是否为 tar 归档：tar 或压缩 tar 扩展名、固定偏移处的 tar 头部魔数，或 tar 源可解码的某个压缩容器魔数。
+    /// </para></summary>
+    /// <param name="filePath">Existing file to inspect. <para>待检查的现存文件。</para></param>
+    /// <returns><see langword="true"/> for a tar archive candidate. <para>是 tar 归档候选时为 <see langword="true"/>。</para></returns>
+    private static bool LooksLikeTarArchive(string filePath)
+    {
+        var name = Path.GetFileName(filePath);
+        if (name.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tar.zst", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tzst", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".txz", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tar.bz2", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".tbz2", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        try
+        {
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var prefix = new byte[6];
+            var read = stream.Read(prefix, 0, prefix.Length);
+            if ((read >= 2 && prefix[0] == 0x1F && prefix[1] == 0x8B)
+                || (read >= 4 && prefix[0] == 0x28 && prefix[1] == 0xB5 && prefix[2] == 0x2F && prefix[3] == 0xFD)
+                || (read >= 6 && prefix[0] == 0xFD && prefix[1] == 0x37 && prefix[2] == 0x7A && prefix[3] == 0x58
+                    && prefix[4] == 0x5A && prefix[5] == 0x00)
+                || (read >= 3 && prefix[0] == (byte)'B' && prefix[1] == (byte)'Z' && prefix[2] == (byte)'h')
+                || (read >= 4 && prefix[0] == 0x04 && prefix[1] == 0x22 && prefix[2] == 0x4D && prefix[3] == 0x18))
+            {
+                return true;
+            }
+
+            Span<byte> magic = stackalloc byte[5];
+            if (stream.Length < 262)
+            {
+                return false;
+            }
+
+            stream.Position = 257;
+            stream.ReadExactly(magic);
+            return magic.SequenceEqual("ustar"u8);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Applies the EROFS packing keys beyond the shared feature keys: include rules, hard-link dereference,
+    /// inline-data policy, data unit and device alignment, fragment dedupe mode, overlay metadata handling and the
+    /// per-device blob paths. Absent keys leave the builder defaults untouched. <para>应用共享特性键之外的 EROFS 打包键：
+    /// 包含规则、硬链接解引用、内联数据策略、数据单元与设备对齐、fragment 去重模式、overlay 元数据处理以及逐设备 blob
+    /// 路径。缺失的键保持打包器默认值。</para></summary>
+    /// <param name="options">Merged packing option map. <para>已合并的打包选项映射。</para></param>
+    /// <param name="erofsOptions">Builder options receiving the values. <para>接收取值的构建选项。</para></param>
+    /// <exception cref="FileSystemUnsupportedFeatureException">A key carries a value outside its accepted forms.
+    /// <para>某个键携带了不在接受形式内的取值。</para></exception>
+    private static void ApplyAdditionalErofsOptions(IReadOnlyDictionary<string, string> options, ErofsOptions erofsOptions)
+    {
+        if (options.TryGetValue("ErofsIncludePath", out var includePaths))
+        {
+            erofsOptions.IncludePaths = SplitOptionEntries(includePaths);
+        }
+
+        if (options.TryGetValue("ErofsIncludeRegex", out var includeRegexes))
+        {
+            erofsOptions.IncludeRegexes = SplitOptionEntries(includeRegexes);
+        }
+
+        if (options.TryGetValue("ErofsHardDereference", out var hardDereference))
+        {
+            erofsOptions.HardDereference = ParseBooleanOption(hardDereference, "ErofsHardDereference");
+        }
+
+        if (options.TryGetValue("ErofsInlineData", out var inlineData))
+        {
+            erofsOptions.InlineData = ParseBooleanOption(inlineData, "ErofsInlineData");
+        }
+
+        if (options.TryGetValue("ErofsDataUnit", out var dataUnit))
+        {
+            erofsOptions.DataUnit = FileSystemPackingOptions.IntegerOption(options, "ErofsDataUnit", 0);
+        }
+
+        if (options.TryGetValue("ErofsFileSystemAlignBlocks", out var alignBlocks))
+        {
+            if (!uint.TryParse(alignBlocks, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out var parsedAlign))
+            {
+                throw new FileSystemUnsupportedFeatureException(
+                    $"Unsupported EROFS ErofsFileSystemAlignBlocks value '{alignBlocks}'; expected an unsigned integer.");
+            }
+
+            erofsOptions.FileSystemAlignBlocks = parsedAlign;
+        }
+
+        if (options.TryGetValue("ErofsFragmentDedupeMode", out var fragmentDedupe))
+        {
+            if (!Enum.TryParse<ErofsFragmentDedupeMode>(fragmentDedupe.Trim(), ignoreCase: true, out var mode)
+                || !Enum.IsDefined(mode))
+            {
+                throw new FileSystemUnsupportedFeatureException(
+                    $"Unsupported EROFS ErofsFragmentDedupeMode value '{fragmentDedupe}'.");
+            }
+
+            erofsOptions.FragmentDedupeMode = mode;
+        }
+
+        if (options.TryGetValue("ErofsStripOverlayMetadata", out var stripOverlay))
+        {
+            erofsOptions.StripOverlayMetadata = ParseBooleanOption(stripOverlay, "ErofsStripOverlayMetadata");
+        }
+
+        if (options.TryGetValue("ErofsAufsWhiteouts", out var aufsWhiteouts))
+        {
+            erofsOptions.AufsWhiteouts = ParseBooleanOption(aufsWhiteouts, "ErofsAufsWhiteouts");
+        }
+
+        if (options.TryGetValue("ErofsBlobDevicePaths", out var blobPaths))
+        {
+            erofsOptions.BlobDevicePaths = SplitOptionEntries(blobPaths);
+        }
+    }
+
+    /// <summary>Splits a packing value into one entry per line, trimming each entry. <para>把打包取值按行拆成条目并裁剪每项首尾空白。</para></summary>
+    /// <param name="value">Raw option text. <para>原始选项文本。</para></param>
+    /// <returns>The non-empty entries, or <see langword="null"/> when the text carries none.
+    /// <para>非空条目；文本不含条目时为 <see langword="null"/>。</para></returns>
+    private static IReadOnlyList<string>? SplitOptionEntries(string value)
+    {
+        var entries = value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return entries.Length == 0 ? null : entries;
+    }
+
+    /// <summary>Parses a boolean packing value from the accepted textual and numeric spellings.
+    /// <para>从接受的文本与数字写法解析布尔打包取值。</para></summary>
+    /// <param name="value">Raw option text. <para>原始选项文本。</para></param>
+    /// <param name="key">Packing key used in the failure message. <para>失败信息中使用的打包键。</para></param>
+    /// <returns>The parsed flag. <para>解析出的标志。</para></returns>
+    /// <exception cref="FileSystemUnsupportedFeatureException">The text is not a boolean spelling.
+    /// <para>文本不是布尔写法。</para></exception>
+    private static bool ParseBooleanOption(string value, string key)
+    {
+        var text = value.Trim();
+        if (text.Equals("true", StringComparison.OrdinalIgnoreCase) || text == "1"
+            || text.Equals("yes", StringComparison.OrdinalIgnoreCase) || text.Equals("on", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (text.Equals("false", StringComparison.OrdinalIgnoreCase) || text == "0"
+            || text.Equals("no", StringComparison.OrdinalIgnoreCase) || text.Equals("off", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        throw new FileSystemUnsupportedFeatureException(
+            $"Unsupported EROFS {key} value '{value}'; expected true or false.");
     }
 }

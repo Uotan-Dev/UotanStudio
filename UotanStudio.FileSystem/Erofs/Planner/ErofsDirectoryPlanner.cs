@@ -25,24 +25,23 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </remarks>
 internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
 {
-    /// <summary>Layout marker stored as <c>EROFS_INODE_DATALAYOUT_MAX</c>: compression planning has not decided the
-    /// directory layout yet, so it is replaced with the inline layout and the compressor is asked afterwards.
-    /// <see cref="ErofsDataLayout"/> has no named member for it because the value is not a layout; cast the field back
-    /// to compare. <para>以 <c>EROFS_INODE_DATALAYOUT_MAX</c> 存放的布局标记：压缩规划尚未决定目录布局，因此它会被
-    /// 换成内联布局，之后才询问压缩器。<see cref="ErofsDataLayout"/> 没有对应成员，因为该值不是布局；
-    /// 比较时把字段转回该类型即可。</para></summary>
+    /// <summary>Layout marker meaning compression planning has not decided the directory layout yet, so it is
+    /// replaced with the inline layout and the compressor is asked afterwards. <see cref="ErofsDataLayout"/> has no
+    /// named member for it because the value is not a layout; cast the field back to compare.
+    /// <para>表示压缩规划尚未决定目录布局的布局标记，因此它会被换成内联布局，之后才询问压缩器。
+    /// <see cref="ErofsDataLayout"/> 没有对应成员，因为该值不是布局；比较时把字段转回该类型即可。</para></summary>
     internal const ErofsDataLayout UndecidedLayout = (ErofsDataLayout)7;
 
-    /// <summary>Name bytes one directory entry may carry (<c>EROFS_NAME_LEN</c>, <c>include/erofs_fs.h:302</c>).
-    /// <para>单个目录项允许携带的名字字节数（<c>EROFS_NAME_LEN</c>，<c>include/erofs_fs.h:302</c>）。</para></summary>
+    /// <summary>Name bytes one directory entry may carry.
+    /// <para>单个目录项允许携带的名字字节数。</para></summary>
     private const int NameLengthLimit = 255;
 
-    /// <summary>Size of <c>struct erofs_dirent</c> (<c>include/erofs_fs.h:282-287</c>).
-    /// <para><c>struct erofs_dirent</c> 的字节数（<c>include/erofs_fs.h:282-287</c>）。</para></summary>
+    /// <summary>Size of <c>struct erofs_dirent</c>.
+    /// <para><c>struct erofs_dirent</c> 的字节数。</para></summary>
     private const int DirentSize = ErofsDirectoryEntry.DirentSize;
 
-    /// <summary>Byte step of the merge sort (<c>EROFS_DENTRY_MERGESORT_STEP</c>, <c>lib/inode.c:240</c>).
-    /// <para>归并排序的字节步长（<c>EROFS_DENTRY_MERGESORT_STEP</c>，<c>lib/inode.c:240</c>）。</para></summary>
+    /// <summary>Byte step of the merge sort.
+    /// <para>归并排序的字节步长。</para></summary>
     private const int MergeSortStep = 1;
 
     private readonly ErofsPlanContext _context;
@@ -110,17 +109,16 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             return status;
         }
 
-        // The root/incremental 48-bit fallback of inode.c:1973-1974 belongs to an incremental build.
-        // inode.c:1973-1974 的根/增量 48 位回退属于增量构建。
+        // The root/incremental 48-bit fallback belongs to an incremental build.
+        // 根/增量 48 位回退属于增量构建。
         directory.Nlink = linkCount;
 
         var width = ResolveInodeWidth(directory);
         if (linkCount > ushort.MaxValue && width == ErofsInode.CompactSize)
         {
             // Too many subdirectories for the compact 16-bit nlink: either widen the record or, when the dot
-            // entries are omitted anyway, publish nlink one instead (inode.c:1977-1987).
-            // 子目录数超出紧凑 16 位 nlink：要么拓宽记录，要么在本来省略点项时直接发布 nlink 一
-            // （inode.c:1977-1987）。
+            // entries are omitted anyway, publish nlink one instead.
+            // 子目录数超出紧凑 16 位 nlink：要么拓宽记录，要么在本来省略点项时直接发布 nlink 一。
             if (directory.DotOmitted)
             {
                 directory.InodeISize = ErofsInode.ExtendedSize;
@@ -159,8 +157,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         var dotOmitted = directory.DotOmitted;
         if (!dotOmitted)
         {
-            // "." points at the directory itself and ".." at its parent (inode.c:326-341).
-            // "." 指向目录自身，".." 指向其父目录（inode.c:326-341）。
+            // "." points at the directory itself and ".." at its parent.
+            // "." 指向目录自身，".." 指向其父目录。
             AddDentry(plan, ".", directory, ErofsInode.FileTypeDirectory, isDot: true);
         }
 
@@ -171,8 +169,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             MergeSort(plan.Head, 0);
         }
 
-        // erofs_prepare_dir_file(): nr_subdirs += 1 + !dot_omitted (inode.c:345).
-        // erofs_prepare_dir_file()：nr_subdirs += 1 + !dot_omitted（inode.c:345）。
+        // Count the dot entries: nr_subdirs += 1 + !dot_omitted.
+        // 统计点项：nr_subdirs += 1 + !dot_omitted。
         var remainingEntries = (ulong)plan.SubdirectoryCount + 1 + (dotOmitted ? 0UL : 1UL);
         var blockSize = (ulong)context.BlockSize;
         var size = 0UL;
@@ -182,8 +180,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             var entryLength = (ulong)dentry.NameLength + (ulong)DirentSize;
             if (context.BlockOffset(size) + entryLength > blockSize)
             {
-                // Entries never cross a block: the gap before the next block is added to i_size
-                // (inode.c:351-353). 条目不跨块：下一块之前的空余被计入 i_size（inode.c:351-353）。
+                // Entries never cross a block: the gap before the next block is added to i_size.
+                // 条目不跨块：下一块之前的空余被计入 i_size。
                 size = ErofsPlannerMath.RoundUpPowerOfTwo(size, blockSize);
             }
 
@@ -196,9 +194,9 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
 
         directory.Size = size;
 
-        // Any previously decided layout is invalidated with EROFS_INODE_DATALAYOUT_MAX, so compression planning knows
-        // it still has to run.
-        // 用 EROFS_INODE_DATALAYOUT_MAX 作废先前决定的布局，使压缩规划知道自己仍需运行。
+        // Any earlier layout decision is invalidated with the undecided marker, so compression planning knows it
+        // still has to run.
+        // 用未决定标记作废先前决定的布局，使压缩规划知道自己仍需运行。
         directory.DataLayout = UndecidedLayout;
         plan.Finalised = true;
 
@@ -240,18 +238,15 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 "The directory table is not finalized: prepare the directory before writing its payload.");
         }
 
-        // erofs_write_unencoded_data() reserves the payload through erofs_metadata_bmgr(sbi, in_metazone):
-        // params->dirdata_in_metazone sends a directory's blocks into the metadata zone.
-        // erofs_write_unencoded_data() 经 erofs_metadata_bmgr(sbi, in_metazone) 预留负载：
-        // params->dirdata_in_metazone 把目录的块送进元数据区。
+        // The directory payload reservation picks the manager that owns its blocks: sending directory data into the
+        // metadata zone routes a directory's blocks there.
+        // 目录负载的预留选择拥有其块的管理器：把目录数据送入元数据区即把目录的块路由到那里。
         var manager = _metadata?.DataManager(isDirectory: true) ?? ManagerOrThrow();
         var blockSize = context.BlockSize;
         if (state.IsCompressed)
         {
-            // erofs_write_dir_file() hands a compressed directory to erofs_write_compress_dir(), which belongs to the
-            // compression module (lib/inode.c:744-745).
-            // erofs_write_dir_file() 把压缩目录交给 erofs_write_compress_dir()，那属于压缩模块
-            // （lib/inode.c:744-745）。
+            // A compressed directory is handed to the compression module, which owns compressed directory output.
+            // 压缩目录交给压缩模块，压缩目录输出归该模块负责。
             return ErofsPlannerStatus.NotSupported;
         }
 
@@ -269,13 +264,15 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         var cursor = plan.Head.Next;
 
         // This combination cannot be built. A directory payload with its own blocks is allocated in the metadata zone,
-        // so the record claims device id 1 in i_blkaddr; the record itself lives in the metabox and is therefore
-        // flushed before the metazone start block is published, so the flush returns -EBUSY and the block stays pending
-        // forever. The box is then read at its unterminated file length and the image carries zeroed records (container
-        // size 21224 instead of 24576, i_mode read back as 0). Refusing is the only result that is a usable image.
-        // 该组合无法构建：目录负载自有数据块时被分配进元数据区，记录因此在 i_blkaddr 中声明设备号 1；而记录本身位于
-        // metabox，会在元数据区起始块发布之前被刷出，于是刷出返回 -EBUSY，该块永久留作待定。随后盒按其未终结的文件长度
-        // 读取，镜像中出现全零记录（容器 21224 而非 24576，i_mode 读回为 0）。拒绝是唯一仍产出可用镜像的结果。
+        // so the record claims device 1 in its flat block address; the record itself lives in the metabox and is
+        // therefore flushed before the metazone start block is published, so the flush reports the busy status and the
+        // block stays pending forever. The box is then read at its unterminated file length and the image carries
+        // zeroed records (container size 21224 instead of 24576, mode read back as 0). Refusing is the only result
+        // that is a usable image.
+        // 该组合无法构建：目录负载自有数据块时被分配进元数据区，记录因此在其平坦块地址中声明设备号 1；
+        // 而记录本身位于元数据盒，会在元数据区起始块发布之前被刷出，于是刷出返回忙碌状态，该块永久留作待定。
+        // 随后盒按其未终结的文件长度读取，镜像中出现全零记录（容器 21224 而非 24576，模式读回为 0）。
+        // 拒绝是唯一仍产出可用镜像的结果。
         if (blockCount != 0 && _metadata is { DirectoryDataInMetazone: true, HasMetabox: true })
         {
             throw new FileSystemUnsupportedFeatureException(
@@ -284,15 +281,13 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 + "Metabox together with DirectoryDataInMetazone for a directory larger than one block.");
         }
 
-        // erofs_write_unencoded_data(): idata_size = i_size % blksiz, then allocate the block-aligned prefix
-        // (lib/inode.c:662-668). erofs_write_unencoded_data()：idata_size = i_size % blksiz，然后分配按块对齐的
-        // 前缀（lib/inode.c:662-668）。
+        // Unencoded data: idata_size = i_size % blksiz, then allocate the block-aligned prefix.
+        // 未编码数据：idata_size = i_size % blksiz，然后分配按块对齐的前缀。
         var position = 0UL;
         if (blockCount == 0)
         {
-            // erofs_allocate_inode_bh_data() with nblocks == 0: the inode has only tail-end data
-            // (lib/inode.c:209-213). erofs_allocate_inode_bh_data() 在 nblocks == 0 时表示该 inode 只有尾部数据
-            // （lib/inode.c:209-213）。
+            // With nblocks == 0 the inode has only tail-end data.
+            // nblocks == 0 时表示该 inode 只有尾部数据。
             var empty = EnsureFlatIdata(directory);
             empty.BlockAddress = uint.MaxValue;
             empty.Blocks = 0;
@@ -322,16 +317,15 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 _metadata?.MarkMetazoneData(directory);
             }
 
-            // erofs_io_xcopy() writes at erofs_btell(bh, false) and advances block by block.
-            // erofs_io_xcopy() 从 erofs_btell(bh, false) 起逐块写出。
+            // Writes at the head's start position and advances block by block.
+            // 从头数据的起始位置逐块写出。
             position = manager.Tell(head, false);
             Ensure(position != ErofsLayoutConstants.NullAddress,
                 "The directory data position must be known before its payload is written.");
         }
 
-        // The dirwriter resolves the dot entries while it generates the first block, i.e. after the data block was
-        // allocated and pinned (lib/inode.c:547-565). 点项在 dirwriter 生成首个块时解析，即数据块已分配并钉住之后
-        // （lib/inode.c:547-565）。
+        // Dot entries are resolved while the first block is generated, i.e. after the data block was
+        // allocated and pinned. 点项在生成首个块时解析，即数据块已分配并钉住之后。
         ResolveDotEntryNids(context, directory, state, plan);
 
         if (blockCount != 0)
@@ -353,10 +347,9 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             }
         }
 
-        // The tail-end bytes stay in memory for erofs_write_tail_end(), which either inlines them behind the record
-        // or writes a tail block (lib/inode.c:692-703 and 1103-1184).
-        // 尾部字节留在内存中交给 erofs_write_tail_end()：要么内联到记录之后，要么写进尾块
-        // （lib/inode.c:692-703 与 1103-1184）。
+        // The tail-end bytes stay in memory, to be inlined behind the record
+        // or written into a tail block.
+        // 尾部字节留在内存中：要么内联到记录之后，要么写进尾块。
         if (inlineSize != 0)
         {
             Ensure(!ReferenceEquals(cursor, plan.Head),
@@ -416,8 +409,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         var inlineSize = size % blockSize;
         var blockCount = size / blockSize;
 
-        // erofs_dirwriter_vfread() resolves the dot entries while it generates the first block (inode.c:542-564).
-        // erofs_dirwriter_vfread() 在生成首个块时解析点项（inode.c:542-564）。
+        // Dot entries are resolved while the first block is generated.
+        // 在生成首个块时解析点项。
         ResolveDotEntryNids(context, directory, state, plan);
 
         var buffer = new byte[size];
@@ -444,10 +437,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Creates the dentry table of a directory from its imported child list
-    /// (<c>erofs_prepare_dir_inode()</c>'s count loop plus <c>erofs_mkfs_import_localdir()</c>).
-    /// <para>按目录已导入的子项表创建 dentry 表（<c>erofs_prepare_dir_inode()</c> 的计数循环加上
-    /// <c>erofs_mkfs_import_localdir()</c>）。</para></summary>
+    /// <summary>Creates the dentry table of a directory from its imported child list.
+    /// <para>按目录已导入的子项表创建 dentry 表。</para></summary>
     /// <param name="directory">Directory whose children become dentries. <para>其子项转成 dentry 的目录。</para></param>
     /// <param name="plan">Plan receiving the table. <para>接收该表的计划。</para></param>
     /// <exception cref="InvalidOperationException">Thrown when the entry names are not positionally aligned with
@@ -495,8 +486,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         }
     }
 
-    /// <summary>Appends one dentry to a directory table (<c>erofs_d_alloc()</c>, <c>lib/inode.c:174-197</c>).
-    /// <para>向目录表追加一个 dentry（<c>erofs_d_alloc()</c>，<c>lib/inode.c:174-197</c>）。</para></summary>
+    /// <summary>Appends one dentry to a directory table.
+    /// <para>向目录表追加一个 dentry。</para></summary>
     /// <param name="plan">Plan receiving the dentry. <para>接收该 dentry 的计划。</para></param>
     /// <param name="name">Entry name, already validated for a child entry. <para>条目名；子条目名已通过校验。</para></param>
     /// <param name="inode">Inode the entry names. <para>该条目指名的 inode。</para></param>
@@ -509,9 +500,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         ErofsBufferList.AddTail(dentry.Links, plan.Head);
     }
 
-    /// <summary>Reports whether a name is one of the dot entries (<c>is_dot_dotdot()</c>,
-    /// <c>include/erofs/internal.h:385-391</c>). <para>判断名称是否为点项（<c>is_dot_dotdot()</c>，
-    /// <c>include/erofs/internal.h:385-391</c>）。</para></summary>
+    /// <summary>Reports whether a name is one of the dot entries.</summary>
+    /// <para>判断名称是否为点项。</para>
     /// <param name="name">Entry name to test. <para>待测条目名。</para></param>
     /// <returns><see langword="true"/> for <c>.</c> and <c>..</c>. <para><c>.</c> 与 <c>..</c> 为
     /// <see langword="true"/>。</para></returns>
@@ -576,10 +566,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         }
     }
 
-    /// <summary>Resolves the nids of the two dot entries before the first block is generated
-    /// (<c>erofs_d_invalidate()</c> over the "." and ".." dentries, <c>lib/inode.c:424-433</c> and <c>526-573</c>).
-    /// <para>在生成首个块之前解析两个点项的 nid（对 "." 与 ".." dentry 执行 <c>erofs_d_invalidate()</c>，
-    /// <c>lib/inode.c:424-433</c> 与 <c>526-573</c>）。</para></summary>
+    /// <summary>Resolves the nids of the two dot entries before the first block is generated.</summary>
+    /// <para>在生成首个块之前解析两个点项的 nid。</para>
     /// <param name="context">Planning context owning the manager. <para>持有管理器的规划上下文。</para></param>
     /// <param name="directory">Directory being written. <para>正在写出的目录。</para></param>
     /// <param name="state">Record state of <paramref name="directory"/>. <para>该目录的记录状态。</para></param>
@@ -636,10 +624,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         return null;
     }
 
-    /// <summary>Generates one directory block into <paramref name="destination"/> and advances the cursor
-    /// (<c>erofs_dirwriter_vfread()</c>, <c>lib/inode.c:536-571</c>).
-    /// <para>生成一个目录块写入 <paramref name="destination"/> 并推进游标（<c>erofs_dirwriter_vfread()</c>，
-    /// <c>lib/inode.c:536-571</c>）。</para></summary>
+    /// <summary>Generates one directory block into <paramref name="destination"/> and advances the cursor.</summary>
+    /// <para>生成一个目录块写入 <paramref name="destination"/> 并推进游标。</para>
     /// <param name="context">Planning context supplying the block size. <para>提供块大小的规划上下文。</para></param>
     /// <param name="plan">Plan whose table feeds the block. <para>为该块提供条目的计划。</para></param>
     /// <param name="cursor">First dentry of the block; advanced past the entries the block accepted.
@@ -679,9 +665,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         cursor = current;
     }
 
-    /// <summary>Serializes a run of dentries and their name area into one block (<c>fill_dirblock()</c>,
-    /// <c>lib/inode.c:365-387</c>). <para>把一段 dentry 及其名字区序列化进一个块（<c>fill_dirblock()</c>，
-    /// <c>lib/inode.c:365-387</c>）。</para></summary>
+    /// <summary>Serializes a run of dentries and their name area into one block.</summary>
+    /// <para>把一段 dentry 及其名字区序列化进一个块。</para>
     /// <param name="destination">Block buffer. <para>块缓冲。</para></param>
     /// <param name="blockLength">Bytes of the block that belong to the payload.
     /// <para>属于负载的块字节数。</para></param>
@@ -712,9 +697,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         destination[namePosition..blockLength].Clear();
     }
 
-    /// <summary>Copies the inode's already resolved nid into one dentry (<c>erofs_d_invalidate()</c> without the
-    /// lookup, <c>lib/inode.c:428-432</c>). <para>把 inode 已解析的 nid 复制进某个 dentry（去掉查找的
-    /// <c>erofs_d_invalidate()</c>，<c>lib/inode.c:428-432</c>）。</para></summary>
+    /// <summary>Copies the inode's already resolved nid into one dentry without the lookup.</summary>
+    /// <para>把 inode 已解析的 nid 复制进某个 dentry，不经查找。</para>
     /// <param name="dentry">Entry whose nid is filled in. <para>待填入 nid 的条目。</para></param>
     /// <exception cref="InvalidOperationException">Thrown when the named inode still has no nid, which means the tree
     /// driver skipped the lookup that must precede this write. <para>被指名的 inode 仍无 nid 时抛出，表示树驱动漏掉了
@@ -734,9 +718,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         dentry.NidValid = true;
     }
 
-    /// <summary>Compares one byte of two names the way the merge sort's <c>memcmp()</c> of width one does
-    /// (<c>lib/inode.c:264-265</c>). <para>按归并排序宽度为一的 <c>memcmp()</c> 比较两个名字的某一字节
-    /// （<c>lib/inode.c:264-265</c>）。</para></summary>
+    /// <summary>Compares one byte of two names by unsigned byte order.</summary>
+    /// <para>按无符号字节序比较两个名字的某一字节。</para>
     /// <param name="left">Entry whose byte is subtracted. <para>其字节作为被减数的条目。</para></param>
     /// <param name="right">Entry whose byte is subtracted from. <para>其字节作为减数的条目。</para></param>
     /// <param name="index">Byte index inside the name. <para>名字内的字节下标。</para></param>
@@ -744,9 +727,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
     private static int CompareNameByte(Dentry left, Dentry right, int index)
         => NameByteAt(left, index) - NameByteAt(right, index);
 
-    /// <summary>Returns one byte of a name, treating everything past its last byte as the NUL padding
-    /// <c>erofs_d_alloc()</c> writes (<c>lib/inode.c:190</c>). <para>返回名字的某个字节，末字节之后按
-    /// <c>erofs_d_alloc()</c> 写入的 NUL 填充处理（<c>lib/inode.c:190</c>）。</para></summary>
+    /// <summary>Returns one byte of a name, treating everything past its last byte as NUL padding.</summary>
+    /// <para>返回名字的某个字节，末字节之后按 NUL 填充处理。</para>
     /// <param name="dentry">Entry whose name is read. <para>待读名字的条目。</para></param>
     /// <param name="index">Byte index inside the name. <para>名字内的字节下标。</para></param>
     /// <returns>The byte value, or zero past the end. <para>字节值；越界时为零。</para></returns>
@@ -760,10 +742,9 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
     /// root is marked. <para>inode 无父或父为自身时为 <see langword="true"/>，这是标记根的两种方式。</para></returns>
     private static bool IsRoot(ErofsInode inode) => inode.Parent is null || ReferenceEquals(inode.Parent, inode);
 
-    /// <summary>Returns the flat addressing state of an inode, replacing a compressed one the way a union member is
-    /// reinterpreted (<c>struct erofs_inode.u</c>). <para>返回 inode 的平坦寻址状态；必要时替换压缩状态，对应
-    /// <c>struct erofs_inode.u</c> 联合体成员的重新解释。</para></summary>
-    /// <param name="inode">Inode whose <c>u</c> field is addressed. <para>待寻址 <c>u</c> 字段的 inode。</para></param>
+    /// <summary>Returns the flat addressing state of an inode, replacing a compressed one as the union member is
+    /// reinterpreted. <para>返回 inode 的平坦寻址状态；必要时替换压缩状态，即联合体成员的重新解释。</para></summary>
+    /// <param name="inode">Inode whose union field is addressed. <para>待寻址联合字段的 inode。</para></param>
     /// <returns>The flat state stored in the inode. <para>存放在该 inode 中的平坦状态。</para></returns>
     private static ErofsFlatIdata EnsureFlatIdata(ErofsInode inode)
     {
@@ -889,8 +870,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             var pivot = EntryOf(great.Value);
             great.Value = great.Value!.Next;
 
-            // le[1] starts as the pivot alone and le[0] empty (inode.c:258-260).
-            // le[1] 起始只含枢轴，le[0] 为空（inode.c:258-260）。
+            // le[1] starts as the pivot alone and le[0] empty.
+            // le[1] 起始只含枢轴，le[0] 为空。
             var less = new ErofsListNode();
             var equal = new ErofsListNode();
             equal.Next = pivot.Links;
@@ -931,9 +912,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 }
 
                 // No run was separated, so the next byte decides: walk the equal bucket and move every entry it
-                // can order without a recursive call (inode.c:283-301).
-                // 没有分离出剩余段，因此由下一个字节决定：遍历相等桶，把下一字节即可定序的条目移走
-                // （inode.c:283-301）。
+                // can order without a recursive call.
+                // 没有分离出剩余段，因此由下一个字节决定：遍历相等桶，把下一字节即可定序的条目移走。
                 pivot = EntryOf(equal.Next);
                 var current = pivot.Links.Next;
                 while (!ReferenceEquals(current, equal))
@@ -1022,18 +1002,17 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             : (Dentry)node.Container!;
 
     /// <summary>
-    /// The planned entry table of one directory: the list the merge sort reorders plus the counts
-    /// <c>erofs_prepare_dir_inode()</c> derives from the imported children.
-    /// <para>单个目录的已规划条目表：归并排序重排的链表，以及 <c>erofs_prepare_dir_inode()</c> 由已导入子项得出的
-    /// 计数。</para>
+    /// The planned entry table of one directory: the list the merge sort reorders plus the counts derived from
+    /// the imported children.
+    /// <para>单个目录的已规划条目表：归并排序重排的链表，以及由已导入子项得出的计数。</para>
     /// </summary>
     private sealed class DirectoryPlan
     {
-        /// <summary>List head of the table (<c>dir-&gt;i_subdirs</c>). <para>表的链表头（<c>dir-&gt;i_subdirs</c>）。</para></summary>
+        /// <summary>List head of the table. <para>表的链表头。</para></summary>
         internal ErofsListNode Head { get; } = new();
 
-        /// <summary>Number of imported children (<c>nr_subdirs</c> before the dot entries are added).
-        /// <para>已导入子项的数量（加入点项之前的 <c>nr_subdirs</c>）。</para></summary>
+        /// <summary>Number of imported children before the dot entries are added.
+        /// <para>加入点项之前的已导入子项数量。</para></summary>
         internal int SubdirectoryCount { get; set; }
 
         /// <summary>Number of imported children that are directories, i.e. the links beyond <c>.</c> and <c>..</c>.
@@ -1044,16 +1023,15 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         /// <para>子项表是否已导入 dentry。</para></summary>
         internal bool ChildrenImported { get; set; }
 
-        /// <summary>Whether the dot entries were added, the table sorted and <c>i_size</c> computed.
-        /// <para>是否已加入点项、排序整表并算出 <c>i_size</c>。</para></summary>
+        /// <summary>Whether the dot entries were added, the table sorted and the directory size computed.
+        /// <para>是否已加入点项、排序整表并算出目录大小。</para></summary>
         internal bool Finalised { get; set; }
     }
 
     /// <summary>
-    /// One entry of a planned directory table (<c>struct erofs_dentry</c>). The encoding keeps the encoded name bytes,
-    /// the file type, the nid cache and the list links itself.
-    /// <para>已规划目录表中的一个条目（<c>struct erofs_dentry</c>）。本编码自行保存编码后的名字字节、文件类型、
-    /// nid 缓存与链表链接。</para>
+    /// One entry of a planned directory table. The encoding keeps the encoded name bytes, the file type, the nid
+    /// cache and the list links itself.
+    /// <para>已规划目录表中的一个条目。本编码自行保存编码后的名字字节、文件类型、nid 缓存与链表链接。</para>
     /// </summary>
     private sealed class Dentry
     {

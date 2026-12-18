@@ -13,8 +13,8 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </summary>
 internal interface IErofsPlannerByteSink
 {
-    /// <summary>Writes bytes at an absolute image position, extending the image when needed
-    /// (<c>erofs_io_pwrite</c>). <para>在绝对镜像位置写出字节，必要时扩展镜像（<c>erofs_io_pwrite</c>）。</para></summary>
+    /// <summary>Writes bytes at an absolute image position, extending the image when needed.
+    /// <para>在绝对镜像位置写出字节，必要时扩展镜像。</para></summary>
     /// <param name="position">Absolute byte position to write at. <para>写入的绝对字节位置。</para></param>
     /// <param name="data">Bytes to write. <para>待写出的字节。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or a negative status.
@@ -42,19 +42,17 @@ internal interface IErofsPlannerXattrAreaWriter
 }
 
 /// <summary>
-/// Build-time switches of the inode module: the subset of <c>erofs_importer_params</c> the record reservation, the
-/// tail write and the record-width decision read.
-/// <para>inode 模块的构建期开关：记录预留、尾部写出与记录宽度判定读取的 <c>erofs_importer_params</c> 子集。</para>
+/// Build-time switches of the inode module: the record reservation, the tail write and the record-width
+/// decision read these.
+/// <para>inode 模块的构建期开关：记录预留、尾部写出与记录宽度判定会读取这些开关。</para>
 /// </summary>
 internal sealed class ErofsInodePlannerOptions
 {
-    /// <summary>Force-inode-version option (<c>params-&gt;force_inodeversion</c>). <see cref="ErofsInodeFormat.Compact"/>
-    /// additionally implies <see cref="IgnoreMtime"/>, because the command line turns on <c>ignore_mtime</c> with the
-    /// same <c>-E</c> token (<c>mkfs/main.c:533-537</c>); a caller that builds the options itself has to reproduce
+    /// <summary>Force-inode-version option. <see cref="ErofsInodeFormat.Compact"/>
+    /// additionally implies <see cref="IgnoreMtime"/>; a caller that builds the options itself has to reproduce
     /// that pairing.
-    /// <para>强制 inode 形态的选项（<c>params-&gt;force_inodeversion</c>）。<see cref="ErofsInodeFormat.Compact"/> 还隐含
-    /// <see cref="IgnoreMtime"/>，因为命令行用同一个 <c>-E</c> 记号同时打开 <c>ignore_mtime</c>（<c>mkfs/main.c:533-537</c>）；
-    /// 自行构造选项的调用方必须复现这一配对。</para></summary>
+    /// <para>强制 inode 形态的选项。<see cref="ErofsInodeFormat.Compact"/> 还隐含
+    /// <see cref="IgnoreMtime"/>；自行构造选项的调用方必须复现这一配对。</para></summary>
     internal ErofsInodeFormat InodeFormat { get; init; } = ErofsInodeFormat.Auto;
 
     /// <summary>Whether a differing mtime is clamped to the epoch instead of widening the record
@@ -99,10 +97,10 @@ internal sealed class ErofsInodePlannerOptions
 /// </summary>
 internal sealed class ErofsInodePlanner : IErofsInodePlanner
 {
-    /// <summary>Byte offset of the extended record's <c>i_nb</c> slot, the four-byte-aligned word between
-    /// <c>i_mode</c> and <c>i_size</c> (<c>struct erofs_inode_extended</c>, erofs_fs.h:182).
-    /// <para>扩展记录 <c>i_nb</c> 槽的字节偏移，即 <c>i_mode</c> 与 <c>i_size</c> 之间的四字节对齐字
-    /// （<c>struct erofs_inode_extended</c>，erofs_fs.h:182）。</para></summary>
+    /// <summary>Byte offset of the extended record's block-address high-half slot, the four-byte-aligned word
+    /// between the mode and size fields (<c>struct erofs_inode_extended</c>).
+    /// <para>扩展记录的块地址高半部槽的字节偏移，即模式字段与大小字段之间的四字节对齐字
+    /// （<c>struct erofs_inode_extended</c>）。</para></summary>
     private const int BlockAddressHighHalfOffset = 6;
 
     private readonly ErofsInodePlannerOptions _options;
@@ -356,14 +354,13 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
                 $"The inode record of '{inode.FullPath}' must have a nid before it is written.");
         }
 
-        // erofs_iflush() writes the record through erofs_metadata_bmgr(sbi, inode->in_metabox)->vf: the image for a
-        // plain record, the container store for a box resident and the zone store for a zone resident.
-        // erofs_iflush() 经 erofs_metadata_bmgr(sbi, inode->in_metabox)->vf 写出记录：普通记录写镜像，盒常驻写容器
-        // 存储，区常驻写区存储。
+        // The record is written to the image for a plain record, to the container store for a box resident
+        // and to the zone store for a zone resident.
+        // 普通记录写镜像，盒常驻写容器存储，区常驻写区存储。
         var recordManager = ErofsMetaboxPlanner.OwnerOf(head, manager);
         var position = recordManager.Tell(head, false);
-        // erofs_iloc() uses base 0 for a metadata-box record and erofs_pos(meta_blkaddr) for every other one.
-        // erofs_iloc() 对元数据盒记录使用基准 0，对其余记录使用 erofs_pos(meta_blkaddr)。
+        // A metadata-box record uses base 0 and every other record uses the metadata block address shifted by the block size.
+        // 元数据盒记录使用基准 0，对其余记录使用经块大小位移的元数据块地址。
         var slot = state.InMetabox
             ? unchecked((state.Nid & ErofsLayoutConstants.NidMask) << ErofsLayoutConstants.SlotBits)
             : ErofsNidAllocator.GetSlotPosition(context, state.Nid);
@@ -373,8 +370,8 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
                 $"The reserved inode record at {position} does not match its nid slot at {slot}.");
         }
 
-        // erofs_inode_map_flat_blkaddr() runs before the record is serialized; -EBUSY leaves the whole block pending.
-        // erofs_inode_map_flat_blkaddr() 在记录序列化之前运行；-EBUSY 让整个块保持待定。
+        // Flat block-address mapping runs before the record is serialized; the busy status leaves the whole block pending.
+        // 平坦块地址映射在记录序列化之前运行；忙碌状态让整个块保持待定。
         int status;
         if (_options.Metadata is { } metadata)
         {
@@ -388,10 +385,9 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
         switch (state.Layout)
         {
             case ErofsDataLayout.ChunkBased:
-                // erofs_iflush() runs erofs_inode_fixup_chunkformat() before the record is serialized, so the chunk
-                // format word it may widen is already final; the index table itself is written further below.
-                // erofs_iflush() 在记录序列化之前运行 erofs_inode_fixup_chunkformat()，因此它可能拓宽的 chunk 格式字
-                // 在此已是终值；索引表本身在下方写出。
+                // The chunk format word is finalized before the record is serialized, so any widening has
+                // already happened; the index table itself is written further below.
+                // chunk 格式字在记录序列化之前已是终值；索引表本身在下方写出。
                 if (_options.ChunkPlanner is not { } chunkPlanner)
                 {
                     return ErofsPlannerStatus.NotSupported;
@@ -475,10 +471,10 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
 
         if (state.Layout == ErofsDataLayout.ChunkBased)
         {
-            // erofs_write_chunk_indexes(): the table starts at the record base rounded up to one entry, which is
-            // four bytes for the block map and eight for the chunk index, while the reservation above rounded the
-            // same offset up to eight bytes for the compressed extent area.
-            // erofs_write_chunk_indexes()：索引表自记录基点向一个表项取整处开始，块映射为四字节、chunk 索引为八字节，
+            // The chunk index table starts at the record base rounded up to one entry, which is four bytes for
+            // the block map and eight for the chunk index, while the reservation above rounded the same offset up
+            // to eight bytes for the compressed extent area.
+            // 索引表自记录基点向一个表项取整处开始，块映射为四字节、chunk 索引为八字节，
             // 而上方的预留为压缩 extent 区把同一偏移向八字节取整。
             var chunkPlanner = _options.ChunkPlanner
                 ?? throw new InvalidOperationException("A chunk-based record needs the chunk module to write its index.");
@@ -495,9 +491,9 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return WriteBytes(recordManager, position + tableOffset, table);
         }
 
-        // The compression metadata starts at the record base rounded up to eight bytes, exactly where
-        // erofs_iflush() puts inode->compressmeta; the bytes in between stay zero.
-        // 压缩元数据自记录基点向八字节取整处开始，正是 erofs_iflush() 放置 inode->compressmeta 的位置；
+        // The compression metadata starts at the record base rounded up to eight bytes;
+        // the bytes in between stay zero.
+        // 压缩元数据自记录基点向八字节取整处开始；
         // 两者之间的字节保持为零。
         var metaOffset = ErofsPlannerMath.RoundUpMultiple((ulong)(state.InodeIsize + state.XattrIsize), 8);
         var meta = new byte[state.ExtentIsize];
@@ -516,12 +512,13 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
     }
 
     /// <summary>
-    /// Writes the high half of the block address into the extended record's <c>i_nb</c> slot. An inode that carries no
-    /// data block keeps <c>EROFS_NULL_ADDR</c> in <c>i_u</c>, whose high half is all ones; only a filesystem that has
-    /// the 48-bit layout writes it, because a non-48-bit image keeps that slot cleared. A compressed inode stores its
-    /// block count in the union instead and a chunk-based inode its format word, so neither reaches this rule.
-    /// <para>把块地址的高半部写入扩展记录的 <c>i_nb</c> 槽。没有数据块的 inode 在 <c>i_u</c> 中保留
-    /// <c>EROFS_NULL_ADDR</c>，其高半部为全一；只有具备 48 位布局的文件系统才写出它，非 48 位镜像保持该槽清零。
+    /// Writes the high half of the block address into the extended record's block-address high-half slot. An
+    /// inode that carries no data block keeps the null block address in its union, whose high half is all ones;
+    /// only a filesystem that has the 48-bit layout writes it, because a non-48-bit image keeps that slot cleared.
+    /// A compressed inode stores its block count in the union instead and a chunk-based inode its format word,
+    /// so neither reaches this rule.
+    /// <para>把块地址的高半部写入扩展记录的块地址高半部槽。没有数据块的 inode 在联合体中保留空块地址，
+    /// 其高半部为全一；只有具备 48 位布局的文件系统才写出它，非 48 位镜像保持该槽清零。
     /// 压缩 inode 在该联合体中存放块数、chunk-based inode 存放格式字，二者都不会走到这条规则。</para>
     /// </summary>
     /// <param name="context">Planning state that knows the 48-bit layout. <para>知晓 48 位布局的规划状态。</para></param>
@@ -537,17 +534,16 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return;
         }
 
-        // EROFS_NULL_ADDR is -1ULL, so its high half is 0xFFFF and that is the value the slot receives.
-        // EROFS_NULL_ADDR 为 -1ULL，因此其高半部是 0xFFFF，也正是该槽收到的值。
+        // The null block address is all ones, so its high half is 0xFFFF and that is the value the slot receives.
+        // 空块地址为全一，因此其高半部是 0xFFFF，也正是该槽收到的值。
         BinaryPrimitives.WriteUInt16LittleEndian(record[BlockAddressHighHalfOffset..], ushort.MaxValue);
     }
 
-    /// <summary>Whether the inode's in-memory block address is <c>EROFS_NULL_ADDR</c>, the only value the
-    /// high-half rule reacts to (<c>inode-&gt;u.i_blkaddr &gt; UINT32_MAX</c> in inode.c:826). A device inode keeps
-    /// its device number in the same union, which is not an address and therefore never qualifies.
-    /// <para>该 inode 的内存块地址是否为 <c>EROFS_NULL_ADDR</c>，这是高半部规则唯一反应的取值
-    /// （inode.c:826 的 <c>inode-&gt;u.i_blkaddr &gt; UINT32_MAX</c>）。设备 inode 在同一联合体中存放设备号，那不是
-    /// 地址，因此永远不会命中。</para></summary>
+    /// <summary>Whether the inode's in-memory block address is the null block address, the only value the
+    /// high-half rule reacts to. A device inode keeps its device number in the same union, which is not an
+    /// address and therefore never qualifies.
+    /// <para>该 inode 的内存块地址是否为空块地址，这是高半部规则唯一反应的取值。
+    /// 设备 inode 在同一联合体中存放设备号，那不是地址，因此永远不会命中。</para></summary>
     /// <param name="inode">Inode to inspect. <para>待检查的 inode。</para></param>
     /// <param name="state">Record state carrying the layout. <para>携带布局的记录状态。</para></param>
     /// <returns><see langword="true"/> when the record addresses no data block and may carry the high half.

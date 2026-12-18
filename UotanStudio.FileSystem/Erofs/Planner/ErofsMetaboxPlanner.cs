@@ -9,42 +9,39 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </summary>
 internal sealed class ErofsMetadataPlanOptions
 {
-    /// <summary>Whether <c>-m#</c> requested the metadata box (<c>sbi-&gt;mxgr</c>).
-    /// <para>是否由 <c>-m#</c> 请求元数据盒（<c>sbi-&gt;mxgr</c>）。</para></summary>
+    /// <summary>Whether the metadata box was requested.
+    /// <para>是否请求元数据盒。</para></summary>
     internal bool Metabox { get; init; }
 
-    /// <summary>Whether the container is required even when no resident is selected (<c>-m</c> always is).
-    /// <para>即使没有常驻 inode 也要求建立容器（<c>-m</c> 总是如此）。</para></summary>
+    /// <summary>Whether the container is required even when no resident is selected.
+    /// <para>即使没有常驻 inode 也要求建立容器。</para></summary>
     internal bool MetaboxRequired { get; init; }
 
     /// <summary>Physical cluster size of the container in filesystem blocks (<c>pclusterblks_metabox</c>).
     /// <para>容器的物理簇大小，以文件系统块数计（<c>pclusterblks_metabox</c>）。</para></summary>
     internal int MetaboxPclusterBlocks { get; init; } = 1;
 
-    /// <summary>Codec the container is encoded with (<c>c_mkfs_metabox_algid</c>), or <see langword="null"/> for
-    /// the algorithm this build selected. <para>容器编码所用的编解码器（<c>c_mkfs_metabox_algid</c>）；为
+    /// <summary>Codec the container is encoded with, or <see langword="null"/> for
+    /// the algorithm this build selected. <para>容器编码所用的编解码器；为
     /// <see langword="null"/> 时取本次构建选中的算法。</para></summary>
     internal ErofsCompressionAlgorithm? MetaboxAlgorithm { get; init; }
 
-    /// <summary>Whether inode metadata lives in the metadata zone (<c>--MZ=i</c>, <c>mkfscfg.inode_metazone</c>).
-    /// <para>inode 元数据是否存放于元数据区（<c>--MZ=i</c>，<c>mkfscfg.inode_metazone</c>）。</para></summary>
+    /// <summary>Whether inode metadata lives in the metadata zone.
+    /// <para>inode 元数据是否存放于元数据区。</para></summary>
     internal bool Metazone { get; init; }
 
-    /// <summary>Whether directory data blocks also live in the metadata zone (<c>--MZ=d</c>,
-    /// <c>params-&gt;dirdata_in_metazone</c>). <para>目录数据块是否也存放于元数据区（<c>--MZ=d</c>，
-    /// <c>params-&gt;dirdata_in_metazone</c>）。</para></summary>
+    /// <summary>Whether directory data blocks also live in the metadata zone.
+    /// <para>目录数据块是否也存放于元数据区。</para></summary>
     internal bool DirectoryDataInMetazone { get; init; }
 }
 
 /// <summary>
-/// One metadata backing store: the managed stand-in for the temporary file <c>erofs_metamgr_init()</c> opens with
-/// <c>erofs_tmpfile()</c> and hands to <c>erofs_buffer_init()</c> as the manager's <c>vfile</c>. It is both the
-/// device the buffer manager pads through (<see cref="IErofsPlannerDevice"/>, <c>erofs_io_fallocate</c>) and the
-/// sink the inode module writes records through (<see cref="IErofsPlannerByteSink"/>, <c>erofs_io_pwrite</c>).
-/// <para>一个元数据后备存储：替代 <c>erofs_metamgr_init()</c> 用 <c>erofs_tmpfile()</c> 打开、并作为管理器
-/// <c>vfile</c> 交给 <c>erofs_buffer_init()</c> 的临时文件。它既是缓冲管理器填充块所用的设备
-/// （<see cref="IErofsPlannerDevice"/>，<c>erofs_io_fallocate</c>），也是 inode 模块写出记录所用的出口
-/// （<see cref="IErofsPlannerByteSink"/>，<c>erofs_io_pwrite</c>）。</para>
+/// One metadata backing store. It is both the
+/// device the buffer manager pads through (<see cref="IErofsPlannerDevice"/>) and the
+/// sink the inode module writes records through (<see cref="IErofsPlannerByteSink"/>).
+/// <para>一个元数据后备存储。它既是缓冲管理器填充块所用的设备
+/// （<see cref="IErofsPlannerDevice"/>），也是 inode 模块写出记录所用的出口
+/// （<see cref="IErofsPlannerByteSink"/>）。</para>
 /// </summary>
 internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByteSink, IDisposable
 {
@@ -64,8 +61,8 @@ internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByt
             1 << 16, FileOptions.None);
     }
 
-    /// <summary>Current length of the store, which is what <c>erofs_io_lseek(&amp;vf, 0, SEEK_END)</c> reports.
-    /// <para>存储的当前长度，正是 <c>erofs_io_lseek(&amp;vf, 0, SEEK_END)</c> 报告的值。</para></summary>
+    /// <summary>Current length of the store.
+    /// <para>存储的当前长度。</para></summary>
     internal ulong Length => (ulong)_stream.Length;
 
     /// <summary>Seekable stream the compression module reads a container body from.
@@ -213,15 +210,13 @@ internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByt
 /// </summary>
 internal sealed class ErofsMetaboxPlanner : IDisposable
 {
-    /// <summary>Value <c>sbi-&gt;meta_blkaddr</c> and <c>sbi-&gt;metazone_startblk</c> carry until the zone is
-    /// placed (<c>EROFS_META_NEW_ADDR</c>). <para>元数据区落位之前 <c>sbi-&gt;meta_blkaddr</c> 与
-    /// <c>sbi-&gt;metazone_startblk</c> 携带的值（<c>EROFS_META_NEW_ADDR</c>）。</para></summary>
+    /// <summary>Value the metadata block address and metazone start block carry until the zone is placed.
+    /// <para>元数据区落位之前，元数据块地址与元数据区起始块携带的占位值。</para></summary>
     private const uint NewAddress = uint.MaxValue;
 
-    /// <summary>Permission bits of the container inode: <c>erofs_tmpfile()</c> creates the body file with
-    /// <c>0666 &amp; ~umask</c>, and the reference mkfs runs with the usual <c>022</c> umask.
-    /// <para>容器 inode 的权限位：<c>erofs_tmpfile()</c> 以 <c>0666 &amp; ~umask</c> 创建本体文件，而参考 mkfs
-    /// 以常见的 <c>022</c> umask 运行。</para></summary>
+    /// <summary>Permission bits of the container inode: the body file is created with
+    /// <c>0666 &amp; ~umask</c>, which is <c>0644</c> under the usual <c>022</c> umask.
+    /// <para>容器 inode 的权限位：本体文件以 <c>0666 &amp; ~umask</c> 创建，在常见的 <c>022</c> umask 下为 <c>0644</c>。</para></summary>
     private const ushort ContainerMode = 0x81A4;
 
     private readonly ErofsPlanContext _context;
@@ -236,8 +231,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
 
     /// <summary>Creates the module for one image.
     /// <para>为单个镜像创建本模块。</para></summary>
-    /// <param name="context">Planning state of the image (<c>sbi</c>).
-    /// <para>镜像的规划状态（<c>sbi</c>）。</para></param>
+    /// <param name="context">Planning state of the image.
+    /// <para>镜像的规划状态。</para></param>
     /// <param name="options">Metadata box and zone switches. <para>元数据盒与元数据区开关。</para></param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.
     /// <para>任一参数为 <see langword="null"/> 时抛出。</para></exception>
@@ -249,21 +244,20 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         _options = options;
     }
 
-    /// <summary>Whether the image has a metadata zone (<c>sbi-&gt;m2gr</c>).
-    /// <para>镜像是否拥有元数据区（<c>sbi-&gt;m2gr</c>）。</para></summary>
+    /// <summary>Whether the image has a metadata zone.
+    /// <para>镜像是否拥有元数据区。</para></summary>
     internal bool HasMetazone => _metazoneManager is not null;
 
-    /// <summary>Whether the image has a metadata box (<c>sbi-&gt;mxgr</c>).
-    /// <para>镜像是否拥有元数据盒（<c>sbi-&gt;mxgr</c>）。</para></summary>
+    /// <summary>Whether the image has a metadata box.
+    /// <para>镜像是否拥有元数据盒。</para></summary>
     internal bool HasMetabox => _metaboxManager is not null;
 
-    /// <summary>Whether directory payload blocks are placed in the metadata zone
-    /// (<c>params-&gt;dirdata_in_metazone</c>). <para>目录负载块是否放置在元数据区
-    /// （<c>params-&gt;dirdata_in_metazone</c>）。</para></summary>
+    /// <summary>Whether directory payload blocks are placed in the metadata zone.
+    /// <para>目录负载块是否放置在元数据区。</para></summary>
     internal bool DirectoryDataInMetazone => HasMetazone && _options.DirectoryDataInMetazone;
 
-    /// <summary>Nid of the container inode (<c>sbi-&gt;metabox_nid</c>), decided by <see cref="FlushMetabox"/>.
-    /// <para>容器 inode 的 nid（<c>sbi-&gt;metabox_nid</c>），由 <see cref="FlushMetabox"/> 决定。</para></summary>
+    /// <summary>Nid of the container inode, decided by <see cref="FlushMetabox"/>.
+    /// <para>容器 inode 的 nid，由 <see cref="FlushMetabox"/> 决定。</para></summary>
     internal ulong MetaboxNid => _metaboxNid;
 
     /// <summary>Byte sink of the metadata zone, for modules that must write zone-resident payloads.
@@ -274,18 +268,17 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
     /// <para>元数据盒的字节出口，供必须写出容器内负载的模块使用。</para></summary>
     internal IErofsPlannerByteSink? MetaboxSink => SinkOf(_metaboxManager);
 
-    /// <summary>Buffer manager of the metadata zone (<c>sbi-&gt;m2gr-&gt;bmgr</c>), or <see langword="null"/>.
-    /// <para>元数据区的缓冲管理器（<c>sbi-&gt;m2gr-&gt;bmgr</c>），没有时为 <see langword="null"/>。</para></summary>
+    /// <summary>Buffer manager of the metadata zone, or <see langword="null"/>.
+    /// <para>元数据区的缓冲管理器，没有时为 <see langword="null"/>。</para></summary>
     internal ErofsBufferManager? MetazoneManager => _metazoneManager;
 
-    /// <summary>Buffer manager of the metadata box (<c>sbi-&gt;mxgr-&gt;bmgr</c>), or <see langword="null"/>.
-    /// <para>元数据盒的缓冲管理器（<c>sbi-&gt;mxgr-&gt;bmgr</c>），没有时为 <see langword="null"/>。</para></summary>
+    /// <summary>Buffer manager of the metadata box, or <see langword="null"/>.
+    /// <para>元数据盒的缓冲管理器，没有时为 <see langword="null"/>。</para></summary>
     internal ErofsBufferManager? MetaboxManager => _metaboxManager;
 
-    /// <summary>Creates the two metadata managers and publishes the state <c>erofs_metadata_init()</c> sets
-    /// (<c>sbi-&gt;meta_blkaddr = EROFS_META_NEW_ADDR</c> for a zone build). Idempotent.
-    /// <para>创建两个元数据管理器并发布 <c>erofs_metadata_init()</c> 设置的状态（元数据区构建把
-    /// <c>sbi-&gt;meta_blkaddr</c> 置为 <c>EROFS_META_NEW_ADDR</c>）。幂等。</para></summary>
+    /// <summary>Creates the two metadata managers and publishes the metadata address state, setting the
+    /// metadata block address to the zone-unplaced marker for a zone build. Idempotent.
+    /// <para>创建两个元数据管理器并发布元数据地址状态，元数据区构建把元数据块地址置为元数据区未落位标记。幂等。</para></summary>
     /// <returns><see cref="ErofsPlannerStatus.Success"/>; the creation itself cannot fail on this host.
     /// <para><see cref="ErofsPlannerStatus.Success"/>；在宿主上创建本身不会失败。</para></returns>
     internal int Initialize()
@@ -314,10 +307,10 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
             _context.HasMetadataBox = true;
             if (!_options.Metazone)
             {
-                // erofs_metadata_init() only seeds meta_blkaddr for a zone build; without a zone it stays the
+                // Only a zone build seeds the metadata block address; without a zone it stays the
                 // zero-initialised value, so every special record in the image manager is nid = offset / 32.
-                // erofs_metadata_init() 只为元数据区构建写入 meta_blkaddr；没有区时它保持零初始化值，因此镜像
-                // 管理器中的每个特殊记录都是 nid = 偏移 / 32。
+                // 只有元数据区构建才写入元数据块地址；没有区时它保持零初始化值，因此镜像管理器中的
+                // 每个特殊记录都是 nid = 偏移 / 32。
                 _context.MetaBlockAddress = 0;
             }
         }
@@ -325,9 +318,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Manager one inode record is reserved from
-    /// (<c>erofs_metadata_bmgr(sbi, inode-&gt;in_metabox) ?: sbi-&gt;bmgr</c>).
-    /// <para>某个 inode 记录从其预留的管理器（<c>erofs_metadata_bmgr(sbi, inode-&gt;in_metabox) ?: sbi-&gt;bmgr</c>）。</para></summary>
+    /// <summary>Manager one inode record is reserved from.
+    /// <para>某个 inode 记录从其预留的管理器。</para></summary>
     /// <param name="isSpecialIdentifier">Whether the source path is a special identifier, which never moves a
     /// record into the box. <para>源路径是否为特殊标识；这类记录永不进入盒。</para></param>
     /// <returns>The manager to reserve the record from. <para>用于预留记录的管理器。</para></returns>
@@ -341,9 +333,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         return _metazoneManager ?? MainManager();
     }
 
-    /// <summary>Manager a directory payload block is reserved from
-    /// (<c>erofs_allocate_inode_bh_data(..., in_metazone)</c>).
-    /// <para>目录负载块从其预留的管理器（<c>erofs_allocate_inode_bh_data(..., in_metazone)</c>）。</para></summary>
+    /// <summary>Manager a directory payload block is reserved from.
+    /// <para>目录负载块从其预留的管理器。</para></summary>
     /// <param name="isDirectory">Whether the inode is a directory.
     /// <para>该 inode 是否为目录。</para></param>
     /// <returns>The manager to reserve the payload block from. <para>用于预留负载块的管理器。</para></returns>
@@ -353,16 +344,16 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
             : MainManager();
 
     /// <summary>Records that an inode's payload blocks were reserved in the metadata zone, so the record has to
-    /// write the device id form and gain the zone start block when it is flushed
-    /// (<c>erofs_inode_map_flat_blkaddr()</c>). <para>记录某 inode 的负载块已预留进元数据区，因此其记录必须
-    /// 写成携带设备号的形态，并在刷出时加上元数据区起始块（<c>erofs_inode_map_flat_blkaddr()</c>）。</para></summary>
+    /// write the device id form and gain the zone start block when it is flushed.
+    /// <para>记录某 inode 的负载块已预留进元数据区，因此其记录必须写成携带设备号的形态，
+    /// 并在刷出时加上元数据区起始块。</para></summary>
     /// <param name="inode">Inode whose payload lives in the zone. <para>负载位于区内的 inode。</para></param>
     internal void MarkMetazoneData(ErofsInode inode) => _metazoneData.Add(inode);
 
     /// <summary>Resolves a zone-resident payload address into its absolute block after the zone was placed. Returns
     /// <see cref="ErofsPlannerStatus.DeviceBusy"/> while the zone start block is still undecided, which defers the
-    /// record (<c>-EBUSY</c>). <para>在元数据区落位后把区内负载地址解析为绝对块地址。区起始块尚未决定时返回
-    /// <see cref="ErofsPlannerStatus.DeviceBusy"/>，从而推迟该记录（<c>-EBUSY</c>）。</para></summary>
+    /// record. <para>在元数据区落位后把区内负载地址解析为绝对块地址。区起始块尚未决定时返回
+    /// <see cref="ErofsPlannerStatus.DeviceBusy"/>，从而推迟该记录。</para></summary>
     /// <param name="inode">Inode about to be serialized. <para>即将序列化的 inode。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/>, <see cref="ErofsPlannerStatus.DeviceBusy"/> or another
     /// negative status. <para><see cref="ErofsPlannerStatus.Success"/>、
@@ -381,7 +372,7 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
 
         if (_context.MetadataZoneStartBlock == NewAddress)
         {
-            // Returning -EBUSY here leaves the block pending in the flush. 在此返回 -EBUSY，刷出据此把该块留作待定。
+            // Returning the busy status here leaves the block pending in the flush. 在此返回忙碌状态，刷出据此把该块留作待定。
             return ErofsPlannerStatus.DeviceBusy;
         }
 
@@ -411,8 +402,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
     internal static IErofsPlannerByteSink? SinkOf(ErofsBufferManager? manager)
         => manager?.Context.Device as IErofsPlannerByteSink;
 
-    /// <summary>Writes through a manager's store (<c>erofs_io_pwrite(bmgr-&gt;vf, ...)</c>), doing nothing for a
-    /// dry run. <para>经某个管理器的存储写出（<c>erofs_io_pwrite(bmgr-&gt;vf, ...)</c>），试运行时不写任何字节。</para></summary>
+    /// <summary>Writes through a manager's store, doing nothing for a dry run.
+    /// <para>经某个管理器的存储写出，试运行时不写任何字节。</para></summary>
     /// <param name="manager">Manager whose store receives the bytes. <para>其存储接收字节的管理器。</para></param>
     /// <param name="position">Byte position inside the store. <para>存储内的字节位置。</para></param>
     /// <param name="data">Bytes to write. <para>待写出的字节。</para></param>
@@ -421,9 +412,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
     internal static int WriteThroughStore(ErofsBufferManager manager, ulong position, ReadOnlySpan<byte> data)
         => SinkOf(manager) is { } sink ? sink.Write(position, data) : ErofsPlannerStatus.Success;
 
-    /// <summary>Pins a head's block in its own manager, the point <c>erofs_lookupnid()</c> reaches through
-    /// <c>erofs_mapbh(NULL, bh-&gt;block)</c>. <para>在头所属的管理器中钉住其块，即 <c>erofs_lookupnid()</c> 经
-    /// <c>erofs_mapbh(NULL, bh-&gt;block)</c> 到达的点。</para></summary>
+    /// <summary>Pins a head's block in its own manager.
+    /// <para>在头所属的管理器中钉住其块。</para></summary>
     /// <param name="head">Head whose block is pinned. <para>待钉住其块的头。</para></param>
     internal void MapHead(ErofsBufferHead? head)
     {
@@ -435,16 +425,15 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         OwnerOf(head, MainManager()).MapBlock(head.Block);
     }
 
-    /// <summary>Builds and writes the container inode after the box was flushed
-    /// (<c>erofs_metabox_iflush()</c>, <c>lib/metabox.c:97</c>).
-    /// <para>在盒刷出之后构建并写出容器 inode（<c>erofs_metabox_iflush()</c>，<c>lib/metabox.c:97</c>）。</para></summary>
+    /// <summary>Builds and writes the container inode after the box was flushed.
+    /// <para>在盒刷出之后构建并写出容器 inode。</para></summary>
     /// <param name="inodePlanner">Inode module that reserves and serializes the container record.
     /// <para>预留并序列化容器记录的 inode 模块。</para></param>
     /// <param name="compressPlanner">Compression module that may encode the container body, or
     /// <see langword="null"/> for an uncompressed build. <para>可能编码容器本体的压缩模块；未压缩构建为
     /// <see langword="null"/>。</para></param>
-    /// <param name="fixedNanoseconds">Nanosecond part of the container timestamp (<c>sbi-&gt;fixed_nsec</c>).
-    /// <para>容器时间戳的纳秒部分（<c>sbi-&gt;fixed_nsec</c>）。</para></param>
+    /// <param name="fixedNanoseconds">Nanosecond part of the container timestamp.
+    /// <para>容器时间戳的纳秒部分。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or the first negative status.
     /// <para><see cref="ErofsPlannerStatus.Success"/> 或首个负状态。</para></returns>
     internal int FlushMetabox(IErofsInodePlanner inodePlanner, ErofsCompressPlanner? compressPlanner,
@@ -548,15 +537,14 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         MapHead(state.Head);
         _metaboxNid = ErofsNidAllocator.LookupNid(_context, state.Head, ErofsLayoutConstants.UnallocatedNid,
             inMetabox: false, isRoot: false);
-        // erofs_lookupnid() caches the value in inode->nid; the record writer installs it back on the state.
-        // erofs_lookupnid() 把该值缓存进 inode->nid；记录写出方把它装回状态。
+        // The lookup caches the value as the nid; the record writer installs it back on the state.
+        // 查找把该值缓存为 nid；记录写出方把它装回状态。
         state.Nid = _metaboxNid;
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Copies the zone into the image and publishes its block
-    /// (<c>erofs_metazone_flush()</c>, <c>lib/metabox.c:120</c>).
-    /// <para>把元数据区复制进镜像并发布其块地址（<c>erofs_metazone_flush()</c>，<c>lib/metabox.c:120</c>）。</para></summary>
+    /// <summary>Copies the zone into the image and publishes its block.
+    /// <para>把元数据区复制进镜像并发布其块地址。</para></summary>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or the first negative status.
     /// <para><see cref="ErofsPlannerStatus.Success"/> 或首个负状态。</para></returns>
     internal int FlushMetazone()
@@ -611,8 +599,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Disposes both stores and removes their backing files
-    /// (<c>erofs_metadata_exit()</c>). <para>释放两个存储并删除其后备文件（<c>erofs_metadata_exit()</c>）。</para></summary>
+    /// <summary>Disposes both stores and removes their backing files.
+    /// <para>释放两个存储并删除其后备文件。</para></summary>
     public void Dispose()
     {
         _metazoneStore?.Dispose();
@@ -622,9 +610,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
     }
 
     /// <summary>Writes the plain container body: the block-aligned prefix into a data block and the tail into the
-    /// record state (<c>erofs_write_unencoded_data()</c> over the container's backing file).
-    /// <para>写出明文容器本体：按块对齐的前缀写进数据块，尾部写进记录状态（对容器后备文件执行
-    /// <c>erofs_write_unencoded_data()</c>）。</para></summary>
+    /// record state, reading from the container's backing file.
+    /// <para>写出明文容器本体：按块对齐的前缀写进数据块，尾部写进记录状态，内容从容器后备文件读取。</para></summary>
     /// <param name="inode">Container inode. <para>容器 inode。</para></param>
     /// <param name="state">Record state of the container. <para>容器的记录状态。</para></param>
     /// <param name="store">Backing store holding the body. <para>持有本体的后备存储。</para></param>
@@ -695,8 +682,8 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Returns the image's main buffer manager (<c>sbi-&gt;bmgr</c>).
-    /// <para>返回镜像的主缓冲管理器（<c>sbi-&gt;bmgr</c>）。</para></summary>
+    /// <summary>Returns the image's main buffer manager.
+    /// <para>返回镜像的主缓冲管理器。</para></summary>
     /// <returns>The manager the planning context owns. <para>规划上下文拥有的管理器。</para></returns>
     /// <exception cref="InvalidOperationException">Thrown when the context has no manager.
     /// <para>上下文没有管理器时抛出。</para></exception>

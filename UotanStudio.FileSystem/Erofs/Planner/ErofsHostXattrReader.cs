@@ -5,16 +5,14 @@ using UotanStudio.FileSystem.Erofs.Models;
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// Reads one host file's extended attributes through <c>llistxattr()</c> and <c>lgetxattr()</c>, the entry points
-/// behind <c>erofs_scan_file_xattrs()</c> (xattr.c:658) and its <c>read_xattrs_from_file()</c> callee (xattr.c:453).
-/// The <c>l</c> forms never follow a symbolic link, so a link reports its own (usually empty) attribute set instead
+/// Reads one host file's extended attributes through the host's non-following listing and lookup calls.
+/// Those calls never follow a symbolic link, so a link reports its own (usually empty) attribute set instead
 /// of its target's. Only Linux exposes these names; every other host reports an empty set, which is what a host
 /// without extended attributes looks like anyway.
 /// <para>
-/// 通过 <c>llistxattr()</c> 与 <c>lgetxattr()</c> 读取单个宿主文件的扩展属性，即 <c>erofs_scan_file_xattrs()</c>
-/// （xattr.c:658）及其 <c>read_xattrs_from_file()</c>（xattr.c:453）背后的两个入口。带 <c>l</c> 的形式不跟随
-/// 符号链接，因此链接报告自己的（通常为空的）属性集，而不是目标的属性集。只有 Linux 提供这些名称；其他宿主一律
-/// 返回空集，这也正是没有扩展属性的宿主的形态。
+/// 通过宿主不跟随符号链接的扩展属性枚举与查询调用读取单个宿主文件的扩展属性。这些调用不跟随符号链接，
+/// 因此链接报告自己的（通常为空的）属性集，而不是目标的属性集。只有 Linux 提供这些名称；其他宿主一律返回空集，
+/// 这也正是没有扩展属性的宿主的形态。
 /// </para>
 /// </summary>
 /// <remarks>
@@ -27,18 +25,16 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </remarks>
 internal static unsafe partial class ErofsHostXattrReader
 {
-    /// <summary>Linux <c>ENODATA</c>, the errno both probes report for an attribute that does not exist.
-    /// <para>Linux 的 <c>ENODATA</c>，即两个探测在属性不存在时报告的 errno。</para></summary>
+    /// <summary>Host error code both probes report for an attribute that does not exist.
+    /// <para>两个探测在属性不存在时报告的宿主错误码。</para></summary>
     private const int ErrorNoData = 61;
 
-    /// <summary>Linux <c>ENOTSUP</c> (the same value as <c>EOPNOTSUPP</c>), which means the filesystem carries
-    /// no extended attributes at all. <para>Linux 的 <c>ENOTSUP</c>（与 <c>EOPNOTSUPP</c> 同值），表示该文件
-    /// 系统完全不携带扩展属性。</para></summary>
+    /// <summary>Host error code meaning the filesystem carries no extended attributes at all.
+    /// <para>表示该文件系统完全不携带扩展属性的宿主错误码。</para></summary>
     private const int ErrorNotSupported = 95;
 
-    /// <summary>Upper bound of one name list (<c>XATTR_LIST_MAX</c>), which keeps a hostile host from making the
-    /// reader allocate unbounded memory. <para>单个名称列表的上限（<c>XATTR_LIST_MAX</c>），防止恶意宿主让读取
-    /// 方分配无界内存。</para></summary>
+    /// <summary>Upper bound of one name list, which keeps a hostile host from making the reader allocate unbounded
+    /// memory. <para>单个名称列表的上限，防止恶意宿主让读取方分配无界内存。</para></summary>
     private const int MaxListBytes = 1 << 16;
 
     /// <summary>Upper bound of one value (<c>XATTR_SIZE_MAX</c>). <para>单个属性值的上限
@@ -73,8 +69,8 @@ internal static unsafe partial class ErofsHostXattrReader
         }
 
         // The sort key keeps the raw name bytes so a name that does not round-trip through UTF-8 is ordered the
-        // way the kernel reported it instead of the way the replacement characters happen to compare.
-        // 排序键保留原始名称字节，使无法经 UTF-8 往返的名称按内核报告的顺序排列，而不是按替换字符碰巧比较的结果。
+        // way the system reported it instead of the way the replacement characters happen to compare.
+        // 排序键保留原始名称字节，使无法经 UTF-8 往返的名称按系统报告的顺序排列，而不是按替换字符碰巧比较的结果。
         var ordered = new List<(byte[] Key, ErofsXattrEntry Entry)>(names.Count);
         foreach (var nameBytes in names)
         {
@@ -182,9 +178,9 @@ internal static unsafe partial class ErofsHostXattrReader
             var terminator = Array.IndexOf(buffer, (byte)0, cursor, limit - cursor);
             if (terminator < 0)
             {
-                // The kernel always terminates every name; stopping instead of reading past the list keeps a
+                // The system call always terminates every name; stopping instead of reading past the list keeps a
                 // malformed buffer from inventing an attribute.
-                // 内核总会终止每个名称；在此停止而不是越过列表继续读取，避免畸形缓冲区凭空造出属性。
+                // 系统调用总会终止每个名称；在此停止而不是越过列表继续读取，避免畸形缓冲区凭空造出属性。
                 break;
             }
 
@@ -266,10 +262,10 @@ internal static unsafe partial class ErofsHostXattrReader
     private static int CompareBuffers(ReadOnlySpan<byte> leftKey, ReadOnlySpan<byte> leftValue,
         ReadOnlySpan<byte> rightKey, ReadOnlySpan<byte> rightValue)
     {
-        // erofs_comp_xattritem() compares the whole key/value buffer (key, NUL, value) with memcmp() over the
-        // common length and then compares the two lengths. Key bytes never contain NUL, so an unequal key
-        // decides the order first; equal keys leave the values and the value lengths to compare.
-        // erofs_comp_xattritem() 先按公共长度用 memcmp() 比较整个键值缓冲区（键、NUL、值），再比较两个长度。
+        // Compares the whole key/value buffer (key, NUL, value) byte-wise over the common length and then compares
+        // the two lengths. Key bytes never contain NUL, so an unequal key decides the order first; equal keys leave
+        // the values and the value lengths to compare.
+        // 先按公共长度逐字节比较整个键值缓冲区（键、NUL、值），再比较两个长度。
         // 键字节不含 NUL，因此键不相等即决定顺序；键相等时再比较值与值长度。
         var common = Math.Min(leftKey.Length, rightKey.Length);
         for (var i = 0; i < common; i++)

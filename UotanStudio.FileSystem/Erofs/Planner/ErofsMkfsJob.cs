@@ -1,10 +1,10 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// One queued unit of the mkfs tree walk (<c>struct erofs_mkfs_jobitem</c>). The payload is either an inode or a
+/// One queued unit of the planning tree walk. The payload is either an inode or a
 /// non-directory context; they are kept as two nullable fields, of which exactly one is used according to
 /// <see cref="Type"/>.
-/// <para>mkfs 目录树遍历中的一个待执行单元（<c>struct erofs_mkfs_jobitem</c>）。载荷要么是 inode，要么是
+/// <para>规划目录树遍历中的一个待执行单元。载荷要么是 inode，要么是
 /// 非目录上下文；两者保留为可空字段，按 <see cref="Type"/> 只用其一。</para>
 /// </summary>
 internal sealed class ErofsMkfsJob

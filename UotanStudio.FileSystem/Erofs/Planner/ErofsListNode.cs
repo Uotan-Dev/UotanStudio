@@ -17,13 +17,13 @@ internal sealed class ErofsListNode
     /// (<c>list_head.next</c>). <para>环中的下一节点；本节点为末项时为链表头（<c>list_head.next</c>）。</para></summary>
     internal ErofsListNode Next { get; set; }
 
-    /// <summary>Previous node in the ring, or the list head when this node is the first entry
-    /// (<c>list_head.prev</c>). <para>环中的上一节点；本节点为首项时为链表头（<c>list_head.prev</c>）。</para></summary>
+    /// <summary>Previous node in the ring, or the list head when this node is the first entry.
+    /// <para>环中的上一节点；本节点为首项时为链表头。</para></summary>
     internal ErofsListNode Prev { get; set; }
 
-    /// <summary>The object embedding this node, standing in for the C <c>container_of()</c> arithmetic so a list
-    /// entry can be mapped back to its <see cref="ErofsBufferHead"/> or <see cref="ErofsBufferBlock"/>.
-    /// <para>内嵌本节点的对象，用于取代 C 的 <c>container_of()</c> 指针运算，使表项能映射回其
+    /// <summary>The object embedding this node, so a list entry can be mapped back to its
+    /// <see cref="ErofsBufferHead"/> or <see cref="ErofsBufferBlock"/> without pointer arithmetic.
+    /// <para>内嵌本节点的对象，使表项无需指针运算即可映射回其
     /// <see cref="ErofsBufferHead"/> 或 <see cref="ErofsBufferBlock"/>。</para></summary>
     internal object? Container { get; set; }
 }

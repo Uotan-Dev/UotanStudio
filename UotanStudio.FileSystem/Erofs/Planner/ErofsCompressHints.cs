@@ -4,23 +4,22 @@ using System.Text.RegularExpressions;
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// One match of the <c>--compress-hints</c> table: the physical cluster size in blocks the first matching rule
-/// selects, and the compression-configuration index that rule names (<c>struct erofs_compress_hints</c>).
+/// One match of the compress-hints table: the physical cluster size in blocks the first matching rule
+/// selects, and the compression-configuration index that rule names.
 /// <para>提示表的一次命中：首个命中规则选定的物理簇块数，以及该规则指名的压缩配置下标
-/// （<c>struct erofs_compress_hints</c>）。</para>
+/// 。</para>
 /// </summary>
-/// <param name="PclusterBlocks">Physical cluster size in blocks (<c>ch-&gt;physical_clusterblks</c>); zero keeps the
-/// file unencoded. <para>以块计的物理簇大小（<c>ch-&gt;physical_clusterblks</c>）；为零表示该文件不压缩。</para></param>
-/// <param name="ConfigurationIndex">Compression-configuration index the rule names (<c>ch-&gt;algorithmtype</c>, which
-/// is the ccfg number). <para>规则指名的压缩配置下标（<c>ch-&gt;algorithmtype</c>，即 ccfg 编号）。</para></param>
+/// <param name="PclusterBlocks">Physical cluster size in blocks; zero keeps the file unencoded.
+/// <para>以块计的物理簇大小；为零表示该文件不压缩。</para></param>
+/// <param name="ConfigurationIndex">Compression-configuration index the rule names (the configuration record
+/// number). <para>规则指名的压缩配置下标（配置记录编号）。</para></param>
 internal readonly record struct ErofsCompressHint(int PclusterBlocks, uint ConfigurationIndex)
 {
     /// <summary>Whether the matching rule keeps the file out of the compression module.
     /// <para>命中的规则是否让该文件不进入压缩模块。</para></summary>
     /// <value><see langword="true"/> when the rule named a zero physical cluster size, which is how
-    /// <c>z_erofs_apply_compress_hints()</c> reports an uncompressible file (compress_hints.c:77).
-    /// <para>规则给出的物理簇大小为零时为 <see langword="true"/>，这正是 <c>z_erofs_apply_compress_hints()</c>
-    /// 报告文件不可压缩的方式（compress_hints.c:77）。</para></value>
+    /// an uncompressible file is reported.
+    /// <para>规则给出的物理簇大小为零时为 <see langword="true"/>，这正是报告文件不可压缩的方式。</para></value>
     internal bool Disabled => PclusterBlocks == 0;
 }
 
@@ -54,8 +53,8 @@ internal readonly record struct ErofsCompressHint(int PclusterBlocks, uint Confi
 /// </remarks>
 internal sealed class ErofsCompressHintTable
 {
-    /// <summary>Largest number of compression configurations the format names (<c>EROFS_MAX_COMPR_CFGS</c>).
-    /// <para>格式能够表明的最大压缩配置数量（<c>EROFS_MAX_COMPR_CFGS</c>）。</para></summary>
+    /// <summary>Largest number of compression configurations the format names.
+    /// <para>格式能够表明的最大压缩配置数量。</para></summary>
     private const int MaxCompressConfigurations = 4;
 
     private readonly Rule[] _rules;
@@ -76,10 +75,8 @@ internal sealed class ErofsCompressHintTable
     /// <para>所有行都被跳过或未提供任何行时为 <see langword="true"/>。</para></value>
     internal bool IsEmpty => _rules.Length == 0;
 
-    /// <summary>Largest physical cluster size in blocks any accepted rule names, or zero without rules
-    /// (<c>max_pclusterblks</c> of <c>erofs_load_compress_hints()</c>).
-    /// <para>任何被接受规则指名的最大物理簇块数；没有规则时为零（<c>erofs_load_compress_hints()</c> 中的
-    /// <c>max_pclusterblks</c>）。</para></summary>
+    /// <summary>Largest physical cluster size in blocks any accepted rule names, or zero without rules.
+    /// <para>任何被接受规则指名的最大物理簇块数；没有规则时为零。</para></summary>
     /// <value>The build maximum pcluster is raised to this value when it exceeds the configured one, which is what
     /// makes the configuration records and the big-pcluster feature bit follow the hints.
     /// <para>该值超过已配置值时，本次构建的最大 pcluster 会被提升到它，配置记录与 big-pcluster 特性位因此跟随
@@ -212,8 +209,8 @@ internal sealed class ErofsCompressHintTable
 
         if (maximum > currentPclusterBlocks)
         {
-            // erofs_warn("update max pclustersize to %u blocks") (compress_hints.c:152-156).
-            // erofs_warn("update max pclustersize to %u blocks")（compress_hints.c:152-156）。
+            // Warn when a matching rule raises the maximum pcluster size.
+            // 命中规则抬高最大 pcluster 大小时发出警告。
             options.AddBuildWarning(
                 $"EROFS compress hints update the maximum pcluster size to {maximum} blocks.");
         }
@@ -225,14 +222,12 @@ internal sealed class ErofsCompressHintTable
     }
 
     /// <summary>
-    /// Reports whether any rule matches one image-relative path and returns the first match
-    /// (<c>z_erofs_apply_compress_hints()</c>, compress_hints.c:48).
-    /// <para>判断是否有规则命中某个镜像内相对路径并返回首个命中（<c>z_erofs_apply_compress_hints()</c>，
-    /// compress_hints.c:48）。</para>
+    /// Reports whether any rule matches one image-relative path and returns the first match.
+    /// <para>判断是否有规则命中某个镜像内相对路径并返回首个命中。</para>
     /// </summary>
-    /// <param name="imagePath">Image-relative path exactly as <c>erofs_fspath()</c> returns it: no leading slash,
+    /// <param name="imagePath">Image-relative path: no leading slash,
     /// <c>/</c> separators, or <see langword="null"/> for an unknown path.
-    /// <para>与 <c>erofs_fspath()</c> 完全一致的镜像内相对路径：没有前导斜杠、以 <c>/</c> 分隔；未知路径为
+    /// <para>镜像内相对路径：没有前导斜杠、以 <c>/</c> 分隔；未知路径为
     /// <see langword="null"/>。</para></param>
     /// <param name="hint">The first matching rule's outcome, or the default value when none matches.
     /// <para>首个命中规则的结果；无命中时为默认值。</para></param>
@@ -254,17 +249,17 @@ internal sealed class ErofsCompressHintTable
         return false;
     }
 
-    /// <summary>Whether a line is skipped without being parsed (<c>*buf == '#' || *buf == '\n'</c>).
-    /// <para>该行是否不经解析就被跳过（<c>*buf == '#' || *buf == '\n'</c>）。</para></summary>
+    /// <summary>Whether a line is skipped without being parsed: empty, a comment, or a newline-only line.
+    /// <para>该行是否不经解析就被跳过：空行、注释行或仅换行的行。</para></summary>
     private static bool IsSkipped(string line)
         => line.Length == 0 || line[0] == '#' || line[0] == '\n' || line == "\r";
 
     /// <summary>
-    /// Returns the next <c>strtok()</c> token, advancing the saved position the way the C library does: delimiters
-    /// are skipped, the token ends at the next delimiter, and the position resumes one character past it so a
-    /// shorter delimiter set in the following call does not re-skip that character.
-    /// <para>返回下一个 <c>strtok()</c> 记号，并按 C 库的方式推进保存位置：跳过分隔符，记号在下一个分隔符处结束，
-    /// 位置从该字符之后继续，因此后续调用使用更短的分隔符集时不会再次跳过该字符。</para>
+    /// Returns the next token, advancing the saved position: delimiters are skipped, the token ends at the
+    /// next delimiter, and the position resumes one character past it so a shorter delimiter set in the
+    /// following call does not re-skip that character.
+    /// <para>返回下一个记号并推进保存位置：跳过分隔符，记号在下一个分隔符处结束，位置从该字符之后继续，
+    /// 因此后续调用使用更短的分隔符集时不会再次跳过该字符。</para>
     /// </summary>
     /// <param name="text">Line being tokenized. <para>待切分的行。</para></param>
     /// <param name="position">Saved position; set past the returned token or to the line end when none remains.
@@ -304,10 +299,9 @@ internal sealed class ErofsCompressHintTable
     }
 
     /// <summary>
-    /// Reads the leading integer of a field the way <c>atoi()</c> does: optional blanks and sign, then digits,
-    /// stopping at the first other character and saturating instead of overflowing.
-    /// <para>按 <c>atoi()</c> 的方式读取字段开头的整数：可选空白与符号，随后是数字，遇到其他字符即停止，并在
-    /// 溢出处饱和而不回绕。</para>
+    /// Reads the leading integer of a field: optional blanks and sign, then digits, stopping at the first other
+    /// character and saturating instead of overflowing.
+    /// <para>读取字段开头的整数：可选空白与符号，随后是数字，遇到其他字符即停止，并在溢出处饱和而不回绕。</para>
     /// </summary>
     /// <param name="text">Field text. <para>字段文本。</para></param>
     /// <returns>The parsed value, or zero when the field starts with no digit.

@@ -18,9 +18,8 @@ namespace UotanStudio.FileSystem.Erofs.Planner;
 /// </remarks>
 internal static class ErofsInodeRecordAllocator
 {
-    /// <summary>Reserves a tail block for inline data that did not fit beside the record
-    /// (<c>erofs_prepare_tail_block()</c>). <para>为放不进记录旁的内联数据预留尾部块
-    /// （<c>erofs_prepare_tail_block()</c>）。</para></summary>
+    /// <summary>Reserves a tail block for inline data that did not fit beside the record.
+    /// <para>为放不进记录旁的内联数据预留尾部块。</para></summary>
     /// <param name="context">Planning state owning the manager. <para>持有管理器的规划状态。</para></param>
     /// <param name="inode">Record state whose data head or lazy flag is updated.
     /// <para>其数据头或延迟标志被更新的记录状态。</para></param>
@@ -61,20 +60,18 @@ internal static class ErofsInodeRecordAllocator
         }
         return ErofsPlannerStatus.Success;
     }
-    /// <summary>Decides the record width and stores it into the state
-    /// (<c>erofs_should_use_inode_extended()</c> plus the width assignment <c>erofs_mkfs_handle_inode()</c> does).
-    /// <para>决定记录宽度并写入状态（<c>erofs_should_use_inode_extended()</c> 加上
-    /// <c>erofs_mkfs_handle_inode()</c> 所做的宽度赋值）。</para></summary>
+    /// <summary>Decides the record width and stores it into the state.
+    /// <para>决定记录宽度并写入状态。</para></summary>
     /// <param name="context">Planning state supplying the 48-bit flag and the epoch.
     /// <para>提供 48 位标志与 epoch 的规划状态。</para></param>
     /// <param name="inode">Record state receiving <see cref="ErofsInodeRecordState.InodeIsize"/>.
     /// <para>接收 <see cref="ErofsInodeRecordState.InodeIsize"/> 的记录状态。</para></param>
     /// <param name="limits">Attributes that decide the width; its mtime may be clamped.
     /// <para>决定宽度的属性；其 mtime 可能被钳位。</para></param>
-    /// <param name="forceExtended"><c>EROFS_FORCE_INODE_EXTENDED</c> requested.
-    /// <para>请求了 <c>EROFS_FORCE_INODE_EXTENDED</c>。</para></param>
-    /// <param name="forceCompact"><c>EROFS_FORCE_INODE_COMPACT</c> requested.
-    /// <para>请求了 <c>EROFS_FORCE_INODE_COMPACT</c>。</para></param>
+    /// <param name="forceExtended">Whether the extended form was requested.
+    /// <para>是否请求了扩展形。</para></param>
+    /// <param name="forceCompact">Whether the compact form was requested.
+    /// <para>是否请求了紧凑形。</para></param>
     /// <param name="isPackedInode">Whether the inode lives in the shared packed inode, which never widens.
     /// <para>该 inode 是否位于共享 packed inode（永不拓宽）。</para></param>
     /// <param name="isSpecialIdentifier">Whether the source path is a special identifier such as
@@ -124,9 +121,8 @@ internal static class ErofsInodeRecordAllocator
         inode.InodeIsize = extended ? 64 : ErofsLayoutConstants.CompactInodeSize;
         return ErofsPlannerStatus.Success;
     }
-    /// <summary>Allocates the record with its optional inline tail and takes the inode serial number
-    /// (<c>erofs_prepare_inode_buffer()</c>). <para>分配记录及其可选内联尾部并取得 inode 序号
-    /// （<c>erofs_prepare_inode_buffer()</c>）。</para></summary>
+    /// <summary>Allocates the record with its optional inline tail and takes the inode serial number.
+    /// <para>分配记录及其可选内联尾部并取得 inode 序号。</para></summary>
     /// <param name="context">Planning state owning the manager and the serial counter.
     /// <para>持有管理器与序号计数器的规划状态。</para></param>
     /// <param name="inode">Record state updated with the head, inline head, layout, nid and serial.
@@ -158,10 +154,8 @@ internal static class ErofsInodeRecordAllocator
             inodesize = (int)ErofsPlannerMath.RoundUpMultiple((ulong)inodesize, 8) + inode.ExtentIsize;
         }
 
-        // A record enters the metadata box whenever the box exists, mirroring sbi->mxgr feeding
-        // erofs_metadata_bmgr(); a special identifier is never moved there.
-        // 只要元数据盒存在，记录就进入元数据盒，对应 sbi->mxgr 决定 erofs_metadata_bmgr() 的用法；
-        // 特殊标识永不被移入其中。
+        // A record enters the metadata box whenever the box exists; a special identifier is never moved there.
+        // 只要元数据盒存在，记录就进入元数据盒；特殊标识永不被移入其中。
         if (context.HasMetadataBox && !isSpecialIdentifier)
         {
             inode.InMetabox = true;

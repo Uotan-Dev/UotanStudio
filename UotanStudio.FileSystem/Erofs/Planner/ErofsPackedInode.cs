@@ -4,43 +4,41 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// One fragment recorded in the packed inode (<c>struct erofs_fragmentitem</c>): the fragment's full length, the
-/// position of its end inside the staged packed data (zero while it only lives in memory) and the retained tail bytes
-/// the matcher compares.
-/// <para>packed inode 中记录的一段 fragment（<c>struct erofs_fragmentitem</c>）：条目的完整长度、其在暂存 packed
-/// 数据中末端的偏移（仅存在于内存时为零），以及匹配器比较的保留尾部字节。</para>
+/// One fragment recorded in the packed inode: the fragment's full length, the position of its end inside the
+/// staged packed data (zero while it only lives in memory) and the retained tail bytes the matcher compares.
+/// <para>packed inode 中记录的一段 fragment：条目的完整长度、其在暂存 packed 数据中末端的偏移
+/// （仅存在于内存时为零），以及匹配器比较的保留尾部字节。</para>
 /// </summary>
 internal sealed class ErofsFragmentItem
 {
-    /// <summary>Tail bytes kept for matching (<c>fi-&gt;data</c>), at most
+    /// <summary>Tail bytes kept for matching, at most
     /// <see cref="ErofsPackedInode.InMemorySizeMax"/> bytes.
-    /// <para>用于匹配而保留的尾部字节（<c>fi-&gt;data</c>），至多 <see cref="ErofsPackedInode.InMemorySizeMax"/> 字节。</para></summary>
+    /// <para>用于匹配而保留的尾部字节，至多 <see cref="ErofsPackedInode.InMemorySizeMax"/> 字节。</para></summary>
     internal byte[] Data { get; set; } = [];
 
-    /// <summary>Full length of the fragment (<c>fi-&gt;length</c>).
-    /// <para>该 fragment 的完整长度（<c>fi-&gt;length</c>）。</para></summary>
+    /// <summary>Full length of the fragment.
+    /// <para>该 fragment 的完整长度。</para></summary>
     internal long Length { get; set; }
 
-    /// <summary>End of the fragment inside the staged packed data, or zero while it only lives in memory
-    /// (<c>fi-&gt;pos</c>). <para>该 fragment 在暂存 packed 数据中的末端；仅存在于内存时为零（<c>fi-&gt;pos</c>）。</para></summary>
+    /// <summary>End of the fragment inside the staged packed data, or zero while it only lives in memory.
+    /// <para>该 fragment 在暂存 packed 数据中的末端；仅存在于内存时为零。</para></summary>
     internal long Position { get; set; }
 
-    /// <summary>Whether the item is linked into a hash bucket (<c>!list_empty(&amp;fi-&gt;list)</c>).
-    /// <para>该条目是否已链入哈希桶（<c>!list_empty(&amp;fi-&gt;list)</c>）。</para></summary>
+    /// <summary>Whether the item is linked into a hash bucket.
+    /// <para>该条目是否已链入哈希桶。</para></summary>
     internal bool InBucket { get; set; }
 }
 
 /// <summary>
-/// One bucket of the fragment matcher (<c>struct erofs_fragment_bucket</c>): the planner builds single-threaded, so
-/// the list is the whole bucket. Entries keep insertion order because the matcher appends at the tail and scans from
-/// the head.
-/// <para>fragment 匹配器的一个桶（<c>struct erofs_fragment_bucket</c>）：规划器单线程构建，因此该表就是整个桶。
+/// One bucket of the fragment matcher: the planner builds single-threaded, so the list is the whole bucket.
+/// Entries keep insertion order because the matcher appends at the tail and scans from the head.
+/// <para>fragment 匹配器的一个桶：规划器单线程构建，因此该表就是整个桶。
 /// 条目保持插入顺序，因为匹配器在表尾追加并从表头扫描。</para>
 /// </summary>
 internal sealed class ErofsFragmentBucket
 {
-    /// <summary>Fragments whose tail hash lands in this bucket (<c>bk-&gt;hash</c>).
-    /// <para>尾部哈希落在本桶中的 fragment（<c>bk-&gt;hash</c>）。</para></summary>
+    /// <summary>Fragments whose tail hash lands in this bucket.
+    /// <para>尾部哈希落在本桶中的 fragment。</para></summary>
     internal List<ErofsFragmentItem> Items { get; } = [];
 }
 
@@ -52,21 +50,19 @@ internal sealed class ErofsPackedStaging
 {
     private byte[] _buffer = new byte[8192];
 
-    /// <summary>Length of the staged file, i.e. the end of the last byte ever written
-    /// (<c>fstat(epi-&gt;fd).st_size</c>), which is what the packed inode's size becomes.
-    /// <para>暂存文件的长度，即最后一个已写出字节的末尾（<c>fstat(epi-&gt;fd).st_size</c>）；packed inode 的尺寸就是它。</para></summary>
+    /// <summary>Length of the staged file, i.e. the end of the last byte ever written, which is what the packed
+    /// inode's size becomes.
+    /// <para>暂存文件的长度，即最后一个已写出字节的末尾；packed inode 的尺寸就是它。</para></summary>
     internal long Length { get; private set; }
 
-    /// <summary>Position the next write lands at (<c>lseek(epi-&gt;fd, 0, SEEK_CUR)</c>). It can sit past
-    /// <see cref="Length"/> after a seek over the padding of the long-prefix table, which is a hole until bytes are
-    /// written there. <para>下一次写入所在的位置（<c>lseek(epi-&gt;fd, 0, SEEK_CUR)</c>）。跳过长前缀表的补齐字节后，
-    /// 它可能落在 <see cref="Length"/> 之后；在写进字节之前那里是一个空洞。</para></summary>
+    /// <summary>Position the next write lands at. It can sit past <see cref="Length"/> after a seek over the
+    /// padding of the long-prefix table, which is a hole until bytes are written there.
+    /// <para>下一次写入所在的位置。跳过长前缀表的补齐字节后，它可能落在 <see cref="Length"/> 之后；
+    /// 在写进字节之前那里是一个空洞。</para></summary>
     internal long Position { get; private set; }
 
-    /// <summary>Appends bytes at the write position, zero-filling the hole a seek left behind
-    /// (<c>write(epi-&gt;fd, ...)</c> after <c>lseek(epi-&gt;fd, 0, SEEK_CUR)</c>).
-    /// <para>在写位置追加字节，并把 seek 留下的空洞按零填充（<c>lseek(epi-&gt;fd, 0, SEEK_CUR)</c> 之后的
-    /// <c>write(epi-&gt;fd, ...)</c>）。</para></summary>
+    /// <summary>Appends bytes at the write position, zero-filling the hole a seek left behind.
+    /// <para>在写位置追加字节，并把 seek 留下的空洞按零填充。</para></summary>
     /// <param name="data">Bytes to append. <para>待追加的字节。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or <see cref="ErofsPlannerStatus.Overflow"/> when the
     /// area would exceed the managed array limit. <para>成功，或该区将超过托管数组上限时的
@@ -108,16 +104,15 @@ internal sealed class ErofsPackedStaging
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Moves the write position without writing (<c>lseek(epi-&gt;fd, position, SEEK_SET)</c>), which never
-    /// extends the file: the skipped bytes stay a hole until the next append covers them.
-    /// <para>不写入而移动写位置（<c>lseek(epi-&gt;fd, position, SEEK_SET)</c>），它从不扩展文件：被跳过的字节在下一次
-    /// 追加覆盖之前一直是空洞。</para></summary>
+    /// <summary>Moves the write position without writing, which never extends the file: the skipped bytes stay a
+    /// hole until the next append covers them.
+    /// <para>不写入而移动写位置，它从不扩展文件：被跳过的字节在下一次追加覆盖之前一直是空洞。</para></summary>
     /// <param name="position">Absolute position the next write lands at.
     /// <para>下一次写入所在的绝对位置。</para></param>
     internal void Seek(long position) => Position = position < 0 ? 0 : position;
 
-    /// <summary>Reads staged bytes back (<c>pread(epi-&gt;fd, ...)</c>).
-    /// <para>读回已暂存的字节（<c>pread(epi-&gt;fd, ...)</c>）。</para></summary>
+    /// <summary>Reads staged bytes back.
+    /// <para>读回已暂存的字节。</para></summary>
     /// <param name="position">Absolute position inside the staged area. <para>暂存区内的绝对位置。</para></param>
     /// <param name="destination">Buffer receiving the bytes. <para>接收字节的缓冲区。</para></param>
     /// <returns>The number of bytes copied, or <see cref="ErofsPlannerStatus.Corrupted"/> when the range lies
@@ -161,11 +156,11 @@ internal sealed class ErofsPackedStaging
 /// </summary>
 internal interface IErofsFragmentSource
 {
-    /// <summary>Length of the source (<c>inode-&gt;i_size</c>). <para>源的长度（<c>inode-&gt;i_size</c>）。</para></summary>
+    /// <summary>Length of the source. <para>源的长度。</para></summary>
     long Length { get; }
 
-    /// <summary>Reads bytes at an absolute position (<c>erofs_io_pread</c>).
-    /// <para>读取绝对位置的字节（<c>erofs_io_pread</c>）。</para></summary>
+    /// <summary>Reads bytes at an absolute position.
+    /// <para>读取绝对位置的字节。</para></summary>
     /// <param name="position">Absolute position inside the source. <para>源内的绝对位置。</para></param>
     /// <param name="destination">Buffer receiving the bytes. <para>接收字节的缓冲区。</para></param>
     /// <returns>The number of bytes copied, or a negative status.
@@ -289,27 +284,27 @@ internal sealed class ErofsStreamFragmentSource : IErofsFragmentSource
 }
 
 /// <summary>
-/// The synthetic packed inode's build state (<c>struct erofs_packed_inode</c>): the staged packed data, the fragment
-/// hash table (present only for fragment builds) and the nid the packed inode ends up with.
-/// <para>合成 packed inode 的构建状态（<c>struct erofs_packed_inode</c>）：暂存的 packed 数据、fragment 哈希表
-/// （仅 fragment 构建存在）以及 packed inode 最终取得的 nid。</para>
+/// The synthetic packed inode's build state: the staged packed data, the fragment hash table (present only for
+/// fragment builds) and the nid the packed inode ends up with.
+/// <para>合成 packed inode 的构建状态：暂存的 packed 数据、fragment 哈希表（仅 fragment 构建存在）
+/// 以及 packed inode 最终取得的 nid。</para>
 /// </summary>
 internal sealed class ErofsPackedInode
 {
-    /// <summary>Source path the packed inode carries (<c>erofs_frags_packedname</c>).
-    /// <para>packed inode 携带的源路径（<c>erofs_frags_packedname</c>）。</para></summary>
+    /// <summary>Source path the packed inode carries.
+    /// <para>packed inode 携带的源路径。</para></summary>
     internal const string PackedName = "packed_file";
 
-    /// <summary>Largest fragment tail kept in memory (<c>EROFS_FRAGMENT_INMEM_SZ_MAX</c>).
-    /// <para>内存中保留的最大 fragment 尾部（<c>EROFS_FRAGMENT_INMEM_SZ_MAX</c>）。</para></summary>
+    /// <summary>Largest fragment tail kept in memory.
+    /// <para>内存中保留的最大 fragment 尾部。</para></summary>
     internal const int InMemorySizeMax = 256 * 1024;
 
-    /// <summary>Trailing bytes the tail hash covers (<c>EROFS_TOF_HASHLEN</c>).
-    /// <para>尾部哈希覆盖的尾随字节数（<c>EROFS_TOF_HASHLEN</c>）。</para></summary>
+    /// <summary>Trailing bytes the tail hash covers.
+    /// <para>尾部哈希覆盖的尾随字节数。</para></summary>
     internal const int TailHashLength = 64;
 
-    /// <summary>Number of fragment hash buckets (<c>FRAGMENT_HASHSIZE</c>).
-    /// <para>fragment 哈希桶数（<c>FRAGMENT_HASHSIZE</c>）。</para></summary>
+    /// <summary>Number of fragment hash buckets.
+    /// <para>fragment 哈希桶数。</para></summary>
     internal const int BucketCount = 65536;
 
     private readonly ErofsFragmentBucket[]? _buckets;
@@ -332,20 +327,20 @@ internal sealed class ErofsPackedInode
         }
     }
 
-    /// <summary>Staged packed data (<c>epi-&gt;fd</c>). <para>暂存的 packed 数据（<c>epi-&gt;fd</c>）。</para></summary>
+    /// <summary>Staged packed data. <para>暂存的 packed 数据。</para></summary>
     internal ErofsPackedStaging Staging { get; } = new();
 
     /// <summary>Whether the fragment hash table exists. <para>fragment 哈希表是否存在。</para></summary>
     internal bool HasFragmentTable => _buckets is not null;
 
-    /// <summary>Nid of the packed inode (<c>sbi-&gt;packed_nid</c>), zero until it is built.
-    /// <para>packed inode 的 nid（<c>sbi-&gt;packed_nid</c>），构建之前为零。</para></summary>
+    /// <summary>Nid of the packed inode, zero until it is built.
+    /// <para>packed inode 的 nid，构建之前为零。</para></summary>
     internal ulong Nid { get; set; }
 
-    /// <summary>Bucket a tail hash selects (<c>&amp;epi-&gt;bks[FRAGMENT_HASH(tofh)]</c>).
-    /// <para>尾部哈希所选的桶（<c>&amp;epi-&gt;bks[FRAGMENT_HASH(tofh)]</c>）。</para></summary>
-    /// <param name="tofh">Tail hash computed by <c>z_erofs_fragments_tofh()</c>.
-    /// <para><c>z_erofs_fragments_tofh()</c> 算出的尾部哈希。</para></param>
+    /// <summary>Bucket a tail hash selects.
+    /// <para>尾部哈希所选的桶。</para></summary>
+    /// <param name="tofh">Tail hash computed for the fragment tail.
+    /// <para>为 fragment 尾部算出的尾部哈希。</para></param>
     /// <returns>The bucket for that hash. <para>该哈希对应的桶。</para></returns>
     /// <exception cref="InvalidOperationException">Thrown when no fragment table was allocated.
     /// <para>未分配 fragment 表时抛出。</para></exception>
@@ -362,48 +357,46 @@ internal sealed class ErofsPackedInode
 /// </summary>
 /// <remarks>
 /// <para>The staged packed file exists for a fragment build before any codec is involved, so fragments without
-/// compression still carry the long-prefix table in that file, raise the fragments bit and point <c>packed_nid</c> at
-/// the resulting inode. Only the encoder is optional: with <c>sbi-&gt;available_compr_algs</c> zero the whole staged
+/// compression still carry the long-prefix table in that file, raise the fragments bit and point the packed nid at
+/// the resulting inode. Only the encoder is optional: with no compression algorithm available the whole staged
 /// area leaves as ordinary flat-inline payload. The fragment hash table is left out because a build without a codec
 /// can never commit a fragment: only the compression module packs file data, so the staged area holds nothing but the
 /// long-prefix table.</para>
 /// <para>暂存的 packed 文件在任何编解码器参与之前就为 fragment 构建存在，因此未压缩的 fragments 仍把长前缀表承载在
-/// 该文件里、置起 fragments 位并让 <c>packed_nid</c> 指向随之产生的 inode。可选的只有编码器：
-/// <c>sbi-&gt;available_compr_algs</c> 为零时整个暂存区按普通平坦内联负载写出。fragment 哈希表不在此分配，
+/// 该文件里、置起 fragments 位并让 packed nid 指向随之产生的 inode。可选的只有编码器：
+/// 没有可用压缩算法时整个暂存区按普通平坦内联负载写出。fragment 哈希表不在此分配，
 /// 因为没有编解码器就永远提交不了 fragment：只有压缩模块会打包文件数据，暂存区里除长前缀表之外没有别的内容。</para>
 /// </remarks>
 internal sealed class ErofsPackedInodePlanner
 {
     /// <summary>Creates the state of one build.
     /// <para>创建单次构建的状态。</para></summary>
-    /// <param name="fragmentTable">Whether the fragment hash table is allocated
-    /// (<c>params-&gt;fragments || params-&gt;compress_dir</c>), which only the compression module consults.
-    /// <para>是否分配 fragment 哈希表（<c>params-&gt;fragments || params-&gt;compress_dir</c>），
-    /// 而它只有压缩模块会用到。</para></param>
+    /// <param name="fragmentTable">Whether the fragment hash table is allocated,
+    /// which only the compression module consults.
+    /// <para>是否分配 fragment 哈希表，而它只有压缩模块会用到。</para></param>
     internal ErofsPackedInodePlanner(bool fragmentTable) => Inode = new ErofsPackedInode(fragmentTable);
 
-    /// <summary>Staged packed data of this build (<c>sbi-&gt;packedinode</c>).
-    /// <para>本次构建暂存的 packed 数据（<c>sbi-&gt;packedinode</c>）。</para></summary>
+    /// <summary>Staged packed data of this build.
+    /// <para>本次构建暂存的 packed 数据。</para></summary>
     internal ErofsPackedInode Inode { get; }
 
-    /// <summary>Incompat bits this build raised so far (<c>sbi-&gt;feature_incompat</c>), which for a build without
-    /// a codec is the fragments bit alone. <para>本次构建至今置起的 incompat 位（<c>sbi-&gt;feature_incompat</c>）；
+    /// <summary>Incompat bits this build raised so far, which for a build without
+    /// a codec is the fragments bit alone. <para>本次构建至今置起的 incompat 位；
     /// 对没有编解码器的构建而言只有 fragments 位。</para></summary>
     internal uint FeatureIncompat { get; private set; }
 
-    /// <summary>Nid of the packed inode (<c>sbi-&gt;packed_nid</c>), zero when no packed inode was written.
-    /// <para>packed inode 的 nid（<c>sbi-&gt;packed_nid</c>）；未写出 packed inode 时为零。</para></summary>
+    /// <summary>Nid of the packed inode, zero when no packed inode was written.
+    /// <para>packed inode 的 nid；未写出 packed inode 时为零。</para></summary>
     internal ulong PackedNid { get; private set; }
 
-    /// <summary>Raises the fragments feature (<c>erofs_sb_set_fragments()</c>), which a build without a codec only
-    /// reaches through the long-prefix table being hosted in the packed inode (<c>lib/xattr.c:898</c>).
-    /// <para>置起 fragments 特性（<c>erofs_sb_set_fragments()</c>）；没有编解码器的构建只在长前缀表被承载进
-    /// packed inode 时才会到达这里（<c>lib/xattr.c:898</c>）。</para></summary>
+    /// <summary>Raises the fragments feature, which a build without a codec only
+    /// reaches through the long-prefix table being hosted in the packed inode.
+    /// <para>置起 fragments 特性；没有编解码器的构建只在长前缀表被承载进
+    /// packed inode 时才会到达这里。</para></summary>
     internal void MarkFragments() => FeatureIncompat |= ErofsSuperblock.IncompatFragments;
 
-    /// <summary>Writes the synthetic packed inode once the tree is complete (<c>erofs_flush_packed_inode()</c>,
-    /// fragments.c:374). <para>整棵树完成后写出合成的 packed inode（<c>erofs_flush_packed_inode()</c>，
-    /// fragments.c:374）。</para></summary>
+    /// <summary>Writes the synthetic packed inode once the tree is complete.
+    /// <para>整棵树完成后写出合成的 packed inode。</para></summary>
     /// <param name="context">Planning state of the image. <para>镜像的规划状态。</para></param>
     /// <param name="inodePlanner">Record module that reserves and writes the packed inode.
     /// <para>预留并写出 packed inode 的记录模块。</para></param>
@@ -413,8 +406,8 @@ internal sealed class ErofsPackedInodePlanner
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(inodePlanner);
-        // fragments.c:380: no staged data or no fragments bit means there is nothing to publish at all.
-        // fragments.c:380：没有暂存数据或没有 fragments 位，就完全没有需要发布的内容。
+        // No staged data or no fragments bit means there is nothing to publish at all.
+        // 没有暂存数据或没有 fragments 位，就完全没有需要发布的内容。
         if ((FeatureIncompat & ErofsSuperblock.IncompatFragments) == 0)
         {
             return ErofsPlannerStatus.Success;
@@ -440,9 +433,9 @@ internal sealed class ErofsPackedInodePlanner
         }
 
         inode.InodeISize = state.InodeIsize;
-        // lib/inode.c:2386: the compression branch is what a codec licenses; without one the staged area is stored
+        // The compression branch is what a codec licenses; without one the staged area is stored
         // verbatim by the plain writer below.
-        // lib/inode.c:2386：编解码器许可的是压缩分支；没有它时暂存区由下方的明文写出方原样存放。
+        // 编解码器许可的是压缩分支；没有它时暂存区由下方的明文写出方原样存放。
         status = WritePlain(context, Inode, inode, state);
         if (ErofsPlannerStatus.Failed(status))
         {
@@ -455,18 +448,17 @@ internal sealed class ErofsPackedInodePlanner
             return status;
         }
 
-        // A plain flat-inline packed inode never raises ztailpacking: that bit belongs to erofs_prepare_inode_buffer()'s
-        // compressed branch, which this build does not enter.
-        // 明文的平坦内联 packed inode 绝不置起 ztailpacking：该位属于 erofs_prepare_inode_buffer() 的压缩分支，
-        // 而本次构建不会进入该分支。
+        // A plain flat-inline packed inode never raises the compressed-tail-packing feature: that bit belongs to the
+        // compressed branch of record preparation, which this build does not enter.
+        // 明文的平坦内联 packed inode 绝不置起压缩尾内联特性：该位属于记录准备的压缩分支，而本次构建不会进入该分支。
         status = inodePlanner.WriteTailEnd(context, inode, state);
         if (ErofsPlannerStatus.Failed(status))
         {
             return status;
         }
 
-        // sbi->packed_nid = erofs_lookupnid(inode) fixes the packed inode the moment it is fully reserved.
-        // sbi->packed_nid = erofs_lookupnid(inode) 在 packed inode 完全预留时立即固定它。
+        // Fix the packed inode the moment it is fully reserved.
+        // 在 packed inode 完全预留时立即固定它。
         var nid = ErofsNidAllocator.LookupNid(context, state.Head, state.Nid, state.InMetabox, false);
         state.Nid = nid;
         inode.Nid = nid;
@@ -475,9 +467,9 @@ internal sealed class ErofsPackedInodePlanner
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Creates the synthetic packed inode with the attributes <c>erofs_mkfs_build_special_from_fd()</c>
-    /// produces: a root-owned regular file of mode 0644 whose timestamp is the build time and whose size is the
-    /// staged length. <para>创建具有 <c>erofs_mkfs_build_special_from_fd()</c> 所产生属性的合成 packed inode：
+    /// <summary>Creates the synthetic packed inode with these attributes: a root-owned regular file of mode 0644
+    /// whose timestamp is the build time and whose size is the
+    /// staged length. <para>创建具有这些属性的合成 packed inode：
     /// root 所有、模式 0644 的常规文件，时间戳为构建时间，尺寸为暂存长度。</para></summary>
     /// <param name="context">Planning state supplying the timestamp. <para>提供时间戳的规划状态。</para></param>
     /// <param name="packed">Staged packed data whose length becomes the inode size.
@@ -487,12 +479,10 @@ internal sealed class ErofsPackedInodePlanner
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(packed);
-        // erofs_tmpfile() creates the staging file as mkstemp() + fchmod(0666 & ~umask), which is 0644 under
-        // the default umask of the reference build; erofs_fill_inode() then keeps nlink at one and
-        // erofs_should_use_inode_extended() forces the compact record for a packed inode (inode.c:1196).
-        // erofs_tmpfile() 以 mkstemp() + fchmod(0666 & ~umask) 创建暂存文件，在参考构建的默认 umask 下为 0644；
-        // erofs_fill_inode() 随后把 nlink 保持为一，erofs_should_use_inode_extended() 对 packed inode 强制紧凑
-        // 记录（inode.c:1196）。
+        // The staging file has mode 0644 under the usual umask; nlink stays one and
+        // the packed inode is forced to the compact record.
+        // 暂存文件在常见 umask 下模式为 0644；nlink 保持为一，
+        // 且 packed inode 强制使用紧凑记录。
         return new ErofsInode
         {
             IsPacked = true,
@@ -509,10 +499,10 @@ internal sealed class ErofsPackedInodePlanner
         };
     }
 
-    /// <summary>Stores the staged packed data verbatim (<c>erofs_write_unencoded_data()</c>, inode.c:636), which is
+    /// <summary>Stores the staged packed data verbatim, which is
     /// how a build without a codec carries its payload: full blocks as data blocks and the sub-block tail beside
-    /// the record, so the resulting inode is flat-inline. <para>按明文存放暂存的 packed 数据
-    /// （<c>erofs_write_unencoded_data()</c>，inode.c:636），没有编解码器的构建正是这样承载其负载：整块作为数据块、
+    /// the record, so the resulting inode is flat-inline. <para>按明文存放暂存的 packed 数据，
+    /// 没有编解码器的构建正是这样承载其负载：整块作为数据块、
     /// 不足一块的尾部放在记录旁，因此得到的 inode 是平坦内联布局。</para></summary>
     /// <param name="context">Planning state owning the buffer manager. <para>持有缓冲管理器的规划状态。</para></param>
     /// <param name="packed">Staged packed data whose bytes are written. <para>其字节被写出的暂存 packed 数据。</para></param>
@@ -535,10 +525,9 @@ internal sealed class ErofsPackedInodePlanner
         var blocks = size / blockSize;
         if (blocks == 0)
         {
-            // erofs_write_unencoded_data() records EROFS_NULL_ADDR as the block address when the whole payload fits
-            // in the tail, which is the eight-byte prefix table of a build that committed no fragment.
-            // 整个负载都装得进尾部时 erofs_write_unencoded_data() 记下 EROFS_NULL_ADDR 作为块地址；那正是没有提交
-            // 任何 fragment 的构建的 8 字节前缀表。
+            // The null block address is recorded when the whole payload fits in the tail, which is the eight-byte
+            // prefix table of a build that committed no fragment.
+            // 整个负载都装得进尾部时记下空块地址；那正是没有提交任何 fragment 的构建的 8 字节前缀表。
             inode.Idata = new ErofsFlatIdata { BlockAddress = uint.MaxValue };
         }
         else
@@ -598,8 +587,8 @@ internal sealed class ErofsPackedInodePlanner
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Writes bytes at an absolute image position (<c>erofs_dev_write()</c>).
-    /// <para>在绝对镜像位置写出字节（<c>erofs_dev_write()</c>）。</para></summary>
+    /// <summary>Writes bytes at an absolute image position.
+    /// <para>在绝对镜像位置写出字节。</para></summary>
     /// <param name="context">Planning state whose device receives the bytes.
     /// <para>其设备接收字节的规划状态。</para></param>
     /// <param name="position">Absolute byte position. <para>绝对字节位置。</para></param>

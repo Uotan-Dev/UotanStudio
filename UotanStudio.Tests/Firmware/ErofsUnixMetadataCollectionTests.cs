@@ -47,7 +47,25 @@ public class ErofsUnixMetadataCollectionTests
             Assert.Equal((ulong)(4096 / 512), slot.Blocks);
         }
 
-        using var parser = new ErofsParser(image);
-        Assert.Equal("payload", Encoding.UTF8.GetString(parser.ReadFileBytes("data.bin")));
+        using var primary = new MemoryStream(image, writable: false);
+        var streams = new Stream[descriptors.Length + 1];
+        streams[0] = primary;
+        try
+        {
+            for (var index = 0; index < descriptors.Length; index++)
+            {
+                streams[index + 1] = new MemoryStream(new byte[4096], writable: false);
+            }
+
+            using var parser = new ErofsParser(streams);
+            Assert.Equal("payload", Encoding.UTF8.GetString(parser.ReadFileBytes("data.bin")));
+        }
+        finally
+        {
+            for (var index = 1; index < streams.Length; index++)
+            {
+                streams[index]?.Dispose();
+            }
+        }
     }
 }

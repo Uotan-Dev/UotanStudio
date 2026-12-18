@@ -30,9 +30,9 @@ public enum ErofsChunkIndexKind
     /// <para>始终写出裸 32 位块映射；地址需要宽形态时显式报错。</para></summary>
     BlockMap = 1,
 
-    /// <summary>Always emit the 8-byte <c>erofs_inode_chunk_index</c> entries, which is what a device id or
+    /// <summary>Always emit the 8-byte entries, which is what a device id or
     /// a 48-bit start block requires.
-    /// <para>始终写出 8 字节 <c>erofs_inode_chunk_index</c> 表项，设备号或 48 位首块正需要该形态。</para></summary>
+    /// <para>始终写出 8 字节 表项，设备号或 48 位首块正需要该形态。</para></summary>
     Indexes = 2,
 }
 
@@ -41,14 +41,32 @@ public enum ErofsChunkIndexKind
 /// <para>选择去重阶段比较的对象，把整文件明文复用与编码后 pcluster 复用区分开。</para></summary>
 public enum ErofsDedupeMode
 {
-    /// <summary>Deduplicate whole files and whole-file fragment payloads by content hash, which is the
-    /// repository's existing behavior when <see cref="ErofsOptions.Dedup"/> is set.
-    /// <para>按内容哈希对整文件与整文件 fragment 负载去重，即仓库在 <see cref="ErofsOptions.Dedup"/> 置位时
-    /// 既有行为。</para></summary>
+    /// <summary>Deduplicate through the encoded-pcluster pass; this is also what the compression planner performs
+    /// when <see cref="ErofsOptions.Dedup"/> is set.
+    /// <para>通过编码后 pcluster 阶段去重；压缩规划器在 <see cref="ErofsOptions.Dedup"/> 置位时也执行该处理。</para></summary>
     WholeFile = 0,
 
     /// <summary>Deduplicate encoded pclusters, so two files that encode to the same frame share one physical
     /// extent and their index rows point at the same block address.
     /// <para>对编码后的 pcluster 去重，使编码结果相同的两个文件共享同一物理区间，其索引行指向同一块地址。</para></summary>
     Pcluster = 1,
+}
+
+/// <summary>Selects which fragment payloads the fragment deduplication pass may reuse.
+/// <para>选择 fragment 去重阶段可复用的 fragment 负载范围。</para></summary>
+public enum ErofsFragmentDedupeMode
+{
+    /// <summary>Reuse any earlier fragment payload whose bytes match, including a tail fragment of a larger file.
+    /// <para>复用任何字节匹配的当前 fragment 负载，包括较大文件的尾部 fragment。</para></summary>
+    Full = 0,
+
+    /// <summary>Disable fragment payload reuse.
+    /// <para>关闭 fragment 负载复用。</para></summary>
+    Off = 1,
+
+    /// <summary>Reuse fragment payloads only when the whole inode payload is identical. The builder currently
+    /// rejects this mode as unsupported; use <see cref="Full"/> or <see cref="Off"/>.
+    /// <para>仅当整个 inode 负载完全相同时复用 fragment 负载。打包器当前拒绝该模式；请使用
+    /// <see cref="Full"/> 或 <see cref="Off"/>。</para></summary>
+    Inode = 2,
 }

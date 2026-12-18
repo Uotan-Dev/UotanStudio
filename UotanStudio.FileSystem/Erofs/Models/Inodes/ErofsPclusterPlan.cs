@@ -56,10 +56,10 @@ internal sealed class ErofsPclusterPlan
     internal bool Fragment { get; set; }
 
     /// <summary>
-    /// Byte rotation this plain frame is stored with inside its single physical block, mirroring
-    /// <c>Z_EROFS_ADVISE_INTERLACED_PCLUSTER</c>: the stored block starts at the in-block offset that
+    /// Byte rotation this plain frame is stored with inside its single physical block, mirroring the
+    /// interlaced-pcluster advise flag: the stored block starts at the in-block offset that
     /// <see cref="SourceOffset"/> lands on and wraps at the block end.
-    /// <para>该原样帧在其单个物理块内按此字节旋转量存放，对应 <c>Z_EROFS_ADVISE_INTERLACED_PCLUSTER</c>：
+    /// <para>该原样帧在其单个物理块内按此字节旋转量存放，对应交错 pcluster 的 advise 标志：
     /// 存储块从 <see cref="SourceOffset"/> 落入的块内偏移开始，并在块尾回绕。</para>
     /// </summary>
     /// <value>The rotation in bytes, from <c>0</c> to <c>blockSize - 1</c>; <c>0</c> means the frame is stored

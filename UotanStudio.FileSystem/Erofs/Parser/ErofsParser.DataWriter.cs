@@ -13,9 +13,9 @@ using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 namespace UotanStudio.FileSystem.Erofs.Parser;
 
 /// <summary>
-/// EROFS parser part that copies inode data out of the image: it checks every offset and length against the image size, dispatches on the inline, flat, chunk-based and compressed layouts, and reports pcluster coverage deficits against the pre-5.13 decoding rules.
+/// EROFS parser part that copies inode data out of the image: it checks every offset and length against the image size, dispatches on the inline, flat, chunk-based and compressed layouts, and reports pcluster coverage deficits against the whole-cluster decoding rules.
 /// <para>EROFS 解析器的组成部分，负责把 inode 数据从镜像中取出：先用镜像大小校验每个偏移与长度，
-/// 再按 inline、flat、chunk-based 与压缩布局分派，并按 pre-5.13 解码规则报告 pcluster 的覆盖缺口。</para>
+/// 再按 inline、flat、chunk-based 与压缩布局分派，并按整簇解码规则报告 pcluster 的覆盖缺口。</para>
 /// </summary>
 public sealed partial class ErofsParser
 {
@@ -41,6 +41,15 @@ public sealed partial class ErofsParser
                 $"Inode nid {nid} is a special file (mode 0x{inode.Mode:X4}) with no data content.");
         }
 
+        if (inode.Size > (ulong)MaximumOutputBytes)
+        {
+            throw new FileSystemCorruptedException(
+                $"EROFS inode nid {nid} declared size {inode.Size} exceeds the output budget of {MaximumOutputBytes} bytes.");
+        }
+
+        var expectedLength = checked((long)inode.Size);
+        using var bounded = new CountingWriteStream(output, expectedLength, leaveOpen: true, _readCancellation);
+        output = bounded;
         switch (inode.DataLayout)
         {
             case UnifiedDataLayout.Inline:
@@ -60,6 +69,12 @@ public sealed partial class ErofsParser
             default:
 
                 throw new FileSystemUnsupportedFeatureException($"Unsupported EROFS data layout {inode.DataLayout} for inode nid {nid}.");
+        }
+
+        if (bounded.BytesWritten != expectedLength)
+        {
+            throw new FileSystemCorruptedException(
+                $"EROFS inode nid {nid} declared size {expectedLength} but produced {bounded.BytesWritten} bytes.");
         }
     }
 
@@ -89,7 +104,7 @@ public sealed partial class ErofsParser
             }
             else
             {
-                var tailStart = checked(_superblock.GetInodeOffset(nid) + inode.InlineDataOffset);
+                var tailStart = checked(GetImageInodeOffset(nid) + inode.InlineDataOffset);
                 CheckRange(tailStart, tailLength, "Tailpacked inline data");
                 CopyFromSource(output, tailStart, tailLength);
             }
@@ -110,8 +125,57 @@ public sealed partial class ErofsParser
     }
 
     /// <summary>
-    /// Reads a chunk-based file (EROFS_INODE_CHUNK_BASED): assembles data chunk by chunk from the chunk index table.
-    /// <para>读取 chunk-based 文件（EROFS_INODE_CHUNK_BASED）：按 chunk 索引表逐块拼接数据。</para>
+    /// Validates a compressed map header before any cluster is decoded: unknown advise bits or reserved cluster
+    /// bits are refused as unsupported, and a non-extent header must name defined algorithm ids.
+    /// <para>在任何簇被解码前校验压缩映射头：未知 advise 位或保留的簇位作为不受支持而拒绝，非 extent 映射头必须
+    /// 指名已定义的算法 id。</para>
+    /// </summary>
+    /// <param name="nid">Inode number owning the header. <para>拥有该映射头的 inode 编号。</para></param>
+    /// <param name="header">Decoded map header. <para>解码得到的映射头。</para></param>
+    /// <param name="hasExtents">Whether the header belongs to the extent layout, whose type byte carries the high
+    /// extent count instead of two algorithm ids. <para>映射头是否属于 extent 布局；该布局的类型字节承载 extent
+    /// 数量高位而不是两个算法 id。</para></param>
+    /// <exception cref="FileSystemUnsupportedFeatureException">The header sets an undefined advise or reserved
+    /// cluster bit, or names an algorithm id outside the defined range.
+    /// <para>映射头置有未定义的 advise 位或保留簇位，或指名的算法 id 超出已定义范围。</para></exception>
+    private static void ValidateCompressedMapHeader(ulong nid, ZErofsMapHeader header, bool hasExtents)
+    {
+        if (header.IsFragmentInode)
+        {
+            return;
+        }
+
+        var unknownAdvise = (ushort)(header.Advise & ~ZErofsMapHeader.KnownAdviseMask);
+        if (unknownAdvise != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"EROFS inode nid {nid} uses unsupported compressed map-header advise bits 0x{unknownAdvise:X4}.");
+        }
+
+        var reservedClusterBits = header.ClusterBits & 0x70;
+        if (reservedClusterBits != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"EROFS inode nid {nid} uses unsupported compressed map-header cluster-bits bits 0x{reservedClusterBits:X2}.");
+        }
+
+        if (hasExtents)
+        {
+            return;
+        }
+
+        var head1 = (int)header.Algorithm;
+        var head2 = (header.AlgorithmType >> 4) & ZErofsMapHeader.AlgorithmTypeMask;
+        if (head1 > (int)ErofsAlgorithm.Zstd || head2 > (int)ErofsAlgorithm.Zstd)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"EROFS inode nid {nid} uses unsupported compression algorithm ids {head1} and {head2}.");
+        }
+    }
+
+    /// <summary>
+    /// Reads a chunk-based file: assembles data chunk by chunk from the chunk index table.
+    /// <para>读取 chunk-based 文件：按 chunk 索引表逐块拼接数据。</para>
     /// </summary>
     private void WriteChunkData(ulong nid, UnifiedInode inode, Stream output)
     {
@@ -122,6 +186,12 @@ public sealed partial class ErofsParser
         }
 
         var chunkBlkBits = inode.ChunkFormatBlkBits;
+        if (chunkBlkBits > 31 - _superblock.BlockSizeBits)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"EROFS chunk size shift {chunkBlkBits} on nid {nid} exceeds the supported 31-bit block window.");
+        }
+
         var chunkSize = (long)_blockSize << chunkBlkBits;
         if ((inode.ChunkFormat & ~UnifiedInode.ChunkFormatAll) != 0 || (inode.Chunk48Bit && !inode.UsesChunkIndexes))
         {
@@ -375,6 +445,7 @@ public sealed partial class ErofsParser
         headerOffset = AlignUp(inodeLoc + inode.OnDiskSize + inode.XattrISize, 8);
         var headerBytes = ReadInodeMetadata(nid, headerOffset, ZErofsMapHeader.Size, "compressed map header");
         header = ZErofsMapHeader.FromBytes(headerBytes);
+        ValidateCompressedMapHeader(nid, header, header.HasExtents && inode.DataLayout == UnifiedDataLayout.Compressed);
 
         if (header.IsFragmentInode)
         {
@@ -622,6 +693,12 @@ public sealed partial class ErofsParser
     /// </summary>
     private void WriteInterlacedPlainLcluster(CompressedWriteContext context, ClusterIteration iteration, long dataStart)
     {
+        if (iteration.IsTailPacked)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"Interlaced plain pcluster {iteration.Lcn} of nid {context.Nid} is stored as an inline pcluster, which is not supported.");
+        }
+
         var llen = iteration.Llen;
         if (llen > _blockSize || llen < 0)
         {
@@ -817,11 +894,11 @@ public sealed partial class ErofsParser
     /// <summary>
     /// Decodes a pcluster whose index head marks the extent as a partial reference: the pcluster's plaintext
     /// continues past this extent, so the codec produces only the leading <see cref="EncodedPcluster.DecodedTarget"/>
-    /// bytes and accepts a frame that does not end there (<c>lib/decompress.c</c> <c>partial_decoding</c>).
-    /// Whole-file dedupe reuses another inode's pcluster this way.
+    /// bytes and accepts a frame that does not end there. Whole-file dedupe reuses another inode's pcluster this
+    /// way.
     /// <para>解码索引 head 把该 extent 标记为部分引用的 pcluster：其明文在本 extent 之后仍有剩余，因此编解码器只产出
-    /// 前 <see cref="EncodedPcluster.DecodedTarget"/> 字节，并接受不在此结束的帧
-    /// （<c>lib/decompress.c</c> 的 <c>partial_decoding</c>）。整文件去重正是以此复用另一 inode 的 pcluster。</para>
+    /// 前 <see cref="EncodedPcluster.DecodedTarget"/> 字节，并接受不在此结束的帧。整文件去重正是以此复用另一
+    /// inode 的 pcluster。</para>
     /// </summary>
     /// <param name="staged">Frame staged with its reference form. <para>已按其引用形态暂存的帧。</para></param>
     /// <returns>Bytes produced, which the caller compares against the staged target length.
@@ -944,7 +1021,7 @@ public sealed partial class ErofsParser
     /// <summary>
     /// Grows one pooled staging buffer to at least <paramref name="required"/> bytes, returning the
     /// previous array to the pool first; a buffer that is already large enough is kept untouched.
-    /// <para>把一个池化暂存缓冲扩大到至少 <paramref name="required"/> 字节，先归还旧数组；已经足够大的
+    /// <para>把一个池化暂存缓冲扩大到至少 <paramref name="required"/> 字节，先归还原数组；已经足够大的
     /// 缓冲保持不变。</para>
     /// </summary>
     private static void EnsureEncodedBuffer(ref byte[] buffer, int required)
@@ -1316,12 +1393,10 @@ public sealed partial class ErofsParser
     /// Returns the largest logical <c>clusterofs</c> among all compressed head lclusters, i.e. the
     /// greatest nonzero SourceOffset modulo the logical cluster size. Standards-conforming images
     /// place every head lcluster at its cluster start (clusterofs == 0); only byte-granular packing
-    /// (the dense planner) produces a non-zero clusterofs, which the legacy (pre-5.13) decoders
-    /// cannot address.
+    /// (the dense planner) produces a non-zero clusterofs, which whole-cluster decoders cannot address.
     /// <para>返回所有压缩 head lcluster 中最大的逻辑 clusterofs，即 SourceOffset 对逻辑簇大小取模的
     /// 最大值。符合规范的镜像把每个 head lcluster 放在其逻辑簇起点（clusterofs == 0）；只有按
-    /// 字节粒度打包（dense 规划器）才会产生非零 clusterofs，这是 legacy（pre-5.13）解码器
-    /// 无法寻址的布局。</para>
+    /// 字节粒度打包（dense 规划器）才会产生非零 clusterofs，整簇解码器无法寻址该布局。</para>
     /// </summary>
     internal int MaxCompressedClusterOfs()
     {
@@ -1367,16 +1442,14 @@ public sealed partial class ErofsParser
     }
 
     /// <summary>
-    /// Returns the largest shortfall, over all compressed pclusters, between the output a
-    /// legacy (pre-big-pcluster) decoder demands (covered whole logical clusters, unclamped by i_size) and
-    /// the bytes the stored stream actually decodes to. Zero is required for images that must
-    /// mount on legacy (pre-5.13) implementations; a positive value reproduces the device-side
-    /// "failed to decompress %d in[...] out[...]" corruption. Big-pcluster-aware decoders clamp
-    /// the final extent to i_size, so images using that layout can legitimately report a deficit.
-    /// <para>返回所有压缩 pcluster 中，“legacy（pre-big-pcluster）解码器要求的输出（覆盖的整逻辑簇数，不按
-    /// i_size 裁剪）”与“实际解压字节数”之间的最大缺口。需要在 legacy（pre-5.13）实现上挂载的镜像必须
-    /// 为 0；大于 0 即复现设备端 "failed to decompress %d in[...] out[...]" 故障。支持
-    /// big-pcluster 的解码器会把最后一个 extent 裁剪到 i_size，因此采用该布局的镜像出现缺口属正常。</para>
+    /// Returns the largest shortfall, over all compressed pclusters, between the whole-cluster output demanded
+    /// without clamping by i_size and the bytes the stored stream actually decodes to. Zero is required for
+    /// images whose every pcluster covers whole logical clusters; a positive value identifies a pcluster whose
+    /// decoded bytes stop before the covered clusters end. Big-pcluster-aware decoders clamp the final extent to
+    /// i_size, so images using that layout can legitimately report a deficit.
+    /// <para>返回所有压缩 pcluster 中，“覆盖整逻辑簇、不按 i_size 裁剪所要求的输出”与“实际解压字节数”之间的
+    /// 最大缺口。所有 pcluster 都覆盖整逻辑簇的镜像必须为 0；大于 0 表示某个 pcluster 的解码字节在覆盖区段结束
+    /// 之前停止。支持 big-pcluster 的解码器会把最后一个 extent 裁剪到 i_size，因此采用该布局的镜像出现缺口属正常。</para>
     /// </summary>
     internal int MaxPclusterKernelCoverageDeficit()
     {
@@ -1397,8 +1470,8 @@ public sealed partial class ErofsParser
     }
 
     /// <summary>Diagnostic companion to <see cref="MaxPclusterKernelCoverageDeficit"/> listing every
-    /// compressed extent whose legacy-expected output exceeds its decoded bytes.
-    /// <para><see cref="MaxPclusterKernelCoverageDeficit"/> 的诊断伴侣，列出所有 pre-5.13 期望输出大于实际
+    /// compressed extent whose whole-cluster expected output exceeds its decoded bytes.
+    /// <para><see cref="MaxPclusterKernelCoverageDeficit"/> 的诊断伴侣，列出所有整簇期望输出大于实际
     /// 解压字节数的压缩 extent。</para></summary>
     internal List<(string Path, int Expected, int Decoded)> PclusterKernelCoverageDeficits()
     {
@@ -2098,6 +2171,8 @@ public sealed partial class ErofsParser
             throw new FileSystemCorruptedException("Recursive EROFS packed inode reference.");
         }
 
+        ValidateCompressedMapHeader(nid, header, header.HasExtents && inode.DataLayout == UnifiedDataLayout.Compressed);
+
         if (inode.DataLayout == UnifiedDataLayout.Compressed && header.HasExtents)
         {
             using var extentScratch = new ExtentWriteScratch();
@@ -2121,6 +2196,8 @@ public sealed partial class ErofsParser
         }
 
         var advise = header.Advise;
+        var interlaced = (advise & ZErofsMapHeader.AdviseInterlacedPcluster) != 0;
+        var tailPacking = (advise & ZErofsMapHeader.AdviseInlinePcluster) != 0;
         var indexBase = headerOffset + ZErofsMapHeader.Size;
         var indexLength = inode.DataLayout == UnifiedDataLayout.CompactIndexes
             ? checked((long)totalIdx * CompactIndexSlotSize + CompactIndexWindowPadding)
@@ -2140,10 +2217,10 @@ public sealed partial class ErofsParser
             LclusterSize = lclusterSize,
             TotalIdx = totalIdx,
             CachedIndex = cachedIndex,
-            Interlaced = (advise & ZErofsMapHeader.AdviseInterlacedPcluster) != 0,
+            Interlaced = interlaced,
             BigPcluster1 = (advise & ZErofsMapHeader.AdviseBigPcluster1) != 0,
             BigPcluster2 = (advise & ZErofsMapHeader.AdviseBigPcluster2) != 0,
-            TailPacking = (advise & ZErofsMapHeader.AdviseInlinePcluster) != 0,
+            TailPacking = tailPacking,
             FragmentPcluster = (advise & ZErofsMapHeader.AdviseFragmentPcluster) != 0,
             Output = output,
             Observer = null,
@@ -2315,6 +2392,12 @@ public sealed partial class ErofsParser
         {
             throw new FileSystemCorruptedException(
                 $"Interlaced plain pcluster {iteration.Lcn} of nid {context.Nid} has length {iteration.Llen} > block size {_blockSize}.");
+        }
+
+        if (iteration.IsTailPacked)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"Interlaced plain pcluster {iteration.Lcn} of nid {context.Nid} is stored as an inline pcluster, which is not supported.");
         }
 
         var rawBlock = iteration.IsTailPacked && IsMetaboxInode(context.Nid)

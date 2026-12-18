@@ -19,7 +19,7 @@ namespace UotanStudio.FileSystem.Erofs;
 /// </summary>
 public enum ErofsCompressionAlgorithm
 {
-    /// <summary>LZ4 block format, the codec carried by legacy (pre-5.13) compatibility images. <para>LZ4 块格式，legacy（pre-5.13）兼容镜像所使用的编解码器。</para></summary>
+    /// <summary>LZ4 block format, the codec used for pclusters encoded with the LZ4 algorithm. <para>LZ4 块格式，用于以 LZ4 算法编码的 pcluster 的编解码器。</para></summary>
     Lz4 = 0,
 
     /// <summary>MicroLZMA stream without a size header or EOS marker. <para>不含大小头与 EOS 标记的 MicroLZMA 流。</para></summary>
@@ -183,8 +183,8 @@ internal static class ErofsCompression
         => CompressLz4(source, sourceIndex, sourceLength, target, targetIndex, targetLength, compressionLevel,
             highCompression: false);
 
-    /// <summary>Decompresses a single pcluster with LZ4, the pre-5.13 codec, returning the decompressed byte count.
-    /// <para>以 pre-5.13 编解码器 LZ4 解压单个 pcluster，返回解压字节数。</para></summary>
+    /// <summary>Decompresses a single pcluster with LZ4, returning the decompressed byte count.
+    /// <para>以 LZ4 解压单个 pcluster，返回解压字节数。</para></summary>
     /// <param name="source">Buffer holding the encoded LZ4 block.<para>存放 LZ4 编码块的缓冲区。</para></param>
     /// <param name="sourceIndex">Start index of the compressed range inside <paramref name="source"/>.
     /// <para><paramref name="source"/> 内压缩区间的起始索引。</para></param>
@@ -1312,8 +1312,8 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// Conservative LZMA alone-stream bound (13-byte header + input + 25% + 128, per liblzma's lzma_stream_buffer_bound).
-    /// <para>.lzma 流的保守压缩上界（13 字节头 + 输入 + 25% + 128，参考 liblzma lzma_stream_buffer_bound）。</para>
+    /// Conservative LZMA alone-stream bound (13-byte header + input + 25% + 128).
+    /// <para>.lzma 流的保守压缩上界（13 字节头 + 输入 + 25% + 128）。</para>
     /// </summary>
     private static int LzmaMaximumOutputSize(int length) => LzmaHeaderSize + length + (length >> 2) + 128;
 

@@ -1,10 +1,10 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
 /// <summary>
-/// Requested buffer kind, transcribed from the <c>DATA</c>/<c>META</c>/<c>INODE</c>/<c>DIRA</c>/<c>XATTR</c>/
-/// <c>DEVT</c> constants of <c>lib/liberofs_cache.h</c>. A requested kind selects an alignment and collapses to
+/// Requested buffer kind: <c>DATA</c>/<c>META</c>/<c>INODE</c>/<c>DIRA</c>/<c>XATTR</c>/
+/// <c>DEVT</c>. A requested kind selects an alignment and collapses to
 /// one of the two placement kinds (<see cref="Data"/> or <see cref="Meta"/>) that buffer blocks are bucketed by.
-/// <para>请求的缓冲种类，取自 <c>lib/liberofs_cache.h</c> 的 <c>DATA</c>/<c>META</c>/<c>INODE</c>/<c>DIRA</c>/
+/// <para>请求的缓冲种类：<c>DATA</c>/<c>META</c>/<c>INODE</c>/<c>DIRA</c>/
 /// <c>XATTR</c>/<c>DEVT</c> 常量。请求种类决定对齐，并归并到缓冲块分桶所用的两种放置种类之一
 /// （<see cref="Data"/> 或 <see cref="Meta"/>）。</para>
 /// </summary>

@@ -32,12 +32,12 @@ internal sealed class ErofsBufferManager
     private ulong _metadataBlockCount;
     private ErofsBufferBlock _lastMappedBlock;
 
-    /// <summary>Creates the buckets and the empty block list, mirroring <c>erofs_buffer_init()</c>.
-    /// <para>创建水位桶与空块链表，对应 <c>erofs_buffer_init()</c>。</para></summary>
+    /// <summary>Creates the buckets and the empty block list.
+    /// <para>创建水位桶与空块链表。</para></summary>
     /// <param name="context">Planning state the manager reads block geometry from.
     /// <para>管理器据此读取块几何的规划状态。</para></param>
-    /// <param name="startBlock">First block the manager may hand out (<c>tail_blkaddr</c> at creation).
-    /// <para>管理器可分配的首个块（创建时的 <c>tail_blkaddr</c>）。</para></param>
+    /// <param name="startBlock">First block the manager may hand out.
+    /// <para>管理器可分配的首个块。</para></param>
     private ErofsBufferManager(ErofsPlanContext context, ulong startBlock)
     {
         _context = context;
@@ -62,8 +62,8 @@ internal sealed class ErofsBufferManager
         _lastMappedBlock = _blockHead;
     }
 
-    /// <summary>Creates a manager and hands it to the context, which stores it in <c>sbi-&gt;bmgr</c>.
-    /// <para>创建管理器并交给上下文，由上下文存进 <c>sbi-&gt;bmgr</c>。</para></summary>
+    /// <summary>Creates a manager and hands it to the context, which stores it as its manager.
+    /// <para>创建管理器并交给上下文，由上下文保存为它的管理器。</para></summary>
     /// <param name="context">Planning state the manager serves. <para>管理器服务的规划状态。</para></param>
     /// <param name="startBlock">First block the manager may hand out; <c>0</c> for a fresh image and the
     /// image's block count for an incremental build. <para>管理器可分配的首个块；新镜像为 <c>0</c>，
@@ -80,24 +80,24 @@ internal sealed class ErofsBufferManager
         return manager;
     }
 
-    /// <summary>Planning state this manager advances (<c>bmgr-&gt;sbi</c>).
-    /// <para>本管理器推进的规划状态（<c>bmgr-&gt;sbi</c>）。</para></summary>
+    /// <summary>Planning state this manager advances.
+    /// <para>本管理器推进的规划状态。</para></summary>
     internal ErofsPlanContext Context => _context;
 
-    /// <summary>First block past every mapped block (<c>bmgr-&gt;tail_blkaddr</c>).
-    /// <para>所有已映射块之后的第一个块（<c>bmgr-&gt;tail_blkaddr</c>）。</para></summary>
+    /// <summary>First block past every mapped block.
+    /// <para>所有已映射块之后的第一个块。</para></summary>
     internal ulong TailBlockAddress => _tailBlockAddress;
 
-    /// <summary>Number of metadata blocks flushed or dropped so far (<c>bmgr-&gt;metablkcnt</c>).
-    /// <para>至今已刷出或丢弃的元数据块数（<c>bmgr-&gt;metablkcnt</c>）。</para></summary>
+    /// <summary>Number of metadata blocks flushed or dropped so far.
+    /// <para>至今已刷出或丢弃的元数据块数。</para></summary>
     internal ulong MetadataBlockCount => _metadataBlockCount;
 
-    /// <summary>Block multiple data blocks are aligned to (<c>bmgr-&gt;dsunit</c>); <c>0</c> or <c>1</c> disables
-    /// the alignment. <para>数据块对齐到的块倍数（<c>bmgr-&gt;dsunit</c>）；<c>0</c> 或 <c>1</c> 关闭该对齐。</para></summary>
+    /// <summary>Block multiple data blocks are aligned to; <c>0</c> or <c>1</c> disables
+    /// the alignment. <para>数据块对齐到的块倍数；<c>0</c> 或 <c>1</c> 关闭该对齐。</para></summary>
     internal int DataUnit { get; set; }
 
-    /// <summary>Byte position of a head's data, or of the end of its data (<c>erofs_btell()</c>).
-    /// <para>某个头数据的字节位置，或其数据末尾的位置（<c>erofs_btell()</c>）。</para></summary>
+    /// <summary>Byte position of a head's data, or of the end of its data.
+    /// <para>某个头数据的字节位置，或其数据末尾的位置。</para></summary>
     /// <param name="head">Attached head to locate. <para>待定位的已附着头。</para></param>
     /// <param name="end"><see langword="true"/> to report the end of the head's data, which is the offset of
     /// its successor in the block. <para><see langword="true"/> 表示报告该头数据的末尾，即块内其后继的偏移。</para></param>
@@ -119,8 +119,8 @@ internal sealed class ErofsBufferManager
         return _context.Position(block.BlockAddress) + offset;
     }
 
-    /// <summary>Grows the tail head of a block by a known size (<c>erofs_bh_balloon()</c>).
-    /// <para>按已知大小扩展块尾部的头（<c>erofs_bh_balloon()</c>）。</para></summary>
+    /// <summary>Grows the tail head of a block by a known size.
+    /// <para>按已知大小扩展块尾部的头。</para></summary>
     /// <param name="head">Head that must be the block's tail entry. <para>必须是块尾表项的那个头。</para></param>
     /// <param name="increment">Bytes to reserve beyond the head's current end.
     /// <para>在该头当前末尾之后预留的字节数。</para></param>
@@ -143,8 +143,8 @@ internal sealed class ErofsBufferManager
         return AttachInternal(block, null, increment, 1, 0, false);
     }
 
-    /// <summary>Allocates a buffer head of a requested kind (<c>erofs_balloc()</c>).
-    /// <para>按请求种类分配缓冲头（<c>erofs_balloc()</c>）。</para></summary>
+    /// <summary>Allocates a buffer head of a requested kind.
+    /// <para>按请求种类分配缓冲头。</para></summary>
     /// <param name="type">Kind of buffer wanted; drives both alignment and block kind.
     /// <para>所需缓冲的种类；同时决定对齐与块种类。</para></param>
     /// <param name="size">Bytes the buffer needs. <para>缓冲所需的字节数。</para></param>
@@ -201,8 +201,8 @@ internal sealed class ErofsBufferManager
         return head;
     }
 
-    /// <summary>Appends a buffer head behind an existing tail head of the same block (<c>erofs_battach()</c>).
-    /// <para>在同一个块的现有尾表项之后追加缓冲头（<c>erofs_battach()</c>）。</para></summary>
+    /// <summary>Appends a buffer head behind an existing tail head of the same block.
+    /// <para>在同一个块的现有尾表项之后追加缓冲头。</para></summary>
     /// <param name="head">Head that must currently be the block's tail entry.
     /// <para>当前必须是块尾表项的那个头。</para></param>
     /// <param name="type">Kind of the appended buffer; drives its alignment.
@@ -245,8 +245,7 @@ internal sealed class ErofsBufferManager
     }
 
     /// <summary>Pins every unmapped block up to and including the requested one, returning the tail block
-    /// address (<c>erofs_mapbh()</c>). <para>把直到并包含指定位块的所有未映射块钉住，并返回尾部块地址
-    /// （<c>erofs_mapbh()</c>）。</para></summary>
+    /// address. <para>把直到并包含指定位块的所有未映射块钉住，并返回尾部块地址。</para></summary>
     /// <param name="block">Last block to pin, or <see langword="null"/> to pin every pending block.
     /// <para>要钉住的最后一个块；为 <see langword="null"/> 时钉住所有待定块。</para></param>
     /// <returns>The block address to use for the next allocation.
@@ -276,16 +275,16 @@ internal sealed class ErofsBufferManager
         return _tailBlockAddress;
     }
 
-    /// <summary>Writes out every block allocated before the requested one (<c>erofs_bflush()</c>).
-    /// <para>写出在指定位块之前分配的所有块（<c>erofs_bflush()</c>）。</para></summary>
+    /// <summary>Writes out every block allocated before the requested one.
+    /// <para>写出在指定位块之前分配的所有块。</para></summary>
     /// <param name="block">Block that must stay pending, or <see langword="null"/> to flush everything.
     /// <para>必须保持待定的块；为 <see langword="null"/> 时刷出全部。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or the negative status of the first failing handler.
     /// <para><see cref="ErofsPlannerStatus.Success"/> 或首个失败处理器返回的负状态。</para></returns>
     internal int Flush(ErofsBufferBlock? block) => FlushInternal(block, false);
 
-    /// <summary>Drops one head and frees its block when that was the last buffer (<c>erofs_bdrop()</c>).
-    /// <para>丢弃一个头，并在它是最后一个缓冲时释放其块（<c>erofs_bdrop()</c>）。</para></summary>
+    /// <summary>Drops one head and frees its block when that was the last buffer.
+    /// <para>丢弃一个头，并在它是最后一个缓冲时释放其块。</para></summary>
     /// <param name="head">Head to drop. <para>待丢弃的头。</para></param>
     /// <param name="tryRevoke"><see langword="true"/> to roll the tail block address back when this drop
     /// empties the last block, which is how a reservation is undone.
@@ -332,8 +331,8 @@ internal sealed class ErofsBufferManager
         Ensure(ErofsBufferList.IsEmpty(_blockHead.Links), "Aborting must leave no buffer block behind.");
     }
 
-    /// <summary>Flushes one head, mapping <c>-EBUSY</c> into a deferral when the flush is not aborting.
-    /// <para>刷出一个头，并在非放弃刷出时把 <c>-EBUSY</c> 转成延后。</para></summary>
+    /// <summary>Flushes one head, turning the busy status into a deferral when the flush is not aborting.
+    /// <para>刷出一个头，并在非放弃刷出时把忙碌状态转成延后。</para></summary>
     /// <param name="head">Head to flush. <para>待刷出的头。</para></param>
     /// <param name="abort">Whether the image is being abandoned. <para>是否正在放弃镜像。</para></param>
     /// <param name="skip">Set when the head must survive this flush, which keeps its whole block pending.
@@ -364,8 +363,8 @@ internal sealed class ErofsBufferManager
         return ret;
     }
 
-    /// <summary>Writes out blocks in allocation order, stopping before the requested one
-    /// (<c>__erofs_bflush()</c>). <para>按分配顺序写出块，并在指定位块之前停止（<c>__erofs_bflush()</c>）。</para></summary>
+    /// <summary>Writes out blocks in allocation order, stopping before the requested one.
+    /// <para>按分配顺序写出块，并在指定位块之前停止。</para></summary>
     /// <param name="stop">Block to leave pending, or <see langword="null"/> to flush everything.
     /// <para>要保持待定的块；为 <see langword="null"/> 时刷出全部。</para></param>
     /// <param name="abort">Whether the image is being abandoned. <para>是否正在放弃镜像。</para></param>
@@ -428,8 +427,8 @@ internal sealed class ErofsBufferManager
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Pins one unmapped block to the tail (<c>__erofs_mapbh()</c>).
-    /// <para>把一个未映射块钉到尾部（<c>__erofs_mapbh()</c>）。</para></summary>
+    /// <summary>Pins one unmapped block to the tail.
+    /// <para>把一个未映射块钉到尾部。</para></summary>
     /// <param name="block">Block to pin. <para>待钉住的块。</para></param>
     private void MapBlockInternal(ErofsBufferBlock block)
     {
@@ -461,8 +460,8 @@ internal sealed class ErofsBufferManager
         }
     }
 
-    /// <summary>Frees a block that holds no buffer any more (<c>erofs_bfree()</c>).
-    /// <para>释放不再持有任何缓冲的块（<c>erofs_bfree()</c>）。</para></summary>
+    /// <summary>Frees a block that holds no buffer any more.
+    /// <para>释放不再持有任何缓冲的块。</para></summary>
     /// <param name="block">Block to free. <para>待释放的块。</para></param>
     private void FreeBlock(ErofsBufferBlock block)
     {
@@ -476,9 +475,8 @@ internal sealed class ErofsBufferManager
         ErofsBufferList.Delete(block.Links);
     }
 
-    /// <summary>Moves a block to the bucket of its new occupied tail length, or out of every bucket
-    /// (<c>erofs_update_bwatermeter()</c>). <para>把块移到其新占用尾部长度对应的桶，或移出所有桶
-    /// （<c>erofs_update_bwatermeter()</c>）。</para></summary>
+    /// <summary>Moves a block to the bucket of its new occupied tail length, or out of every bucket.
+    /// <para>把块移到其新占用尾部长度对应的桶，或移出所有桶。</para></summary>
     /// <param name="block">Block whose occupancy changed. <para>占用发生变化的块。</para></param>
     /// <param name="free">Whether the block leaves the buckets entirely. <para>块是否完全离开水位桶。</para></param>
     private void UpdateWatermark(ErofsBufferBlock block, bool free)
@@ -512,8 +510,8 @@ internal sealed class ErofsBufferManager
         SetBucketBit(block.Type, mapped, bucket);
     }
 
-    /// <summary>Finds the block that wastes the least space for a request
-    /// (<c>erofs_bfind_for_attach()</c>). <para>为请求找出浪费空间最少的块（<c>erofs_bfind_for_attach()</c>）。</para></summary>
+    /// <summary>Finds the block that wastes the least space for a request.
+    /// <para>为请求找出浪费空间最少的块。</para></summary>
     /// <param name="type">Placement kind of the request. <para>请求的放置种类。</para></param>
     /// <param name="size">Bytes the request needs. <para>请求所需的字节数。</para></param>
     /// <param name="inlineExt">Bytes of inline extension data that must stay in the same block.
@@ -625,8 +623,8 @@ internal sealed class ErofsBufferManager
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Walks the bucket bitmaps downwards from a starting bucket (<c>__find_next_bucket()</c>).
-    /// <para>从起始桶向下遍历桶位图（<c>__find_next_bucket()</c>）。</para></summary>
+    /// <summary>Walks the bucket bitmaps downwards from a starting bucket.
+    /// <para>从起始桶向下遍历桶位图。</para></summary>
     /// <param name="type">Placement kind being scanned. <para>正在扫描的放置种类。</para></param>
     /// <param name="mapped">Whether the mapped row is scanned. <para>是否扫描已映射行。</para></param>
     /// <param name="index">Cursor to advance; updated to the bucket found.
@@ -669,8 +667,8 @@ internal sealed class ErofsBufferManager
         return true;
     }
 
-    /// <summary>Returns the first set bucket bit at or after a position
-    /// (<c>erofs_find_next_bit()</c>). <para>返回该位置及之后第一个置位的桶位（<c>erofs_find_next_bit()</c>）。</para></summary>
+    /// <summary>Returns the first set bucket bit at or after a position.
+    /// <para>返回该位置及之后第一个置位的桶位。</para></summary>
     /// <param name="type">Placement kind whose row is scanned. <para>被扫描行所属的放置种类。</para></param>
     /// <param name="mapped">Whether the mapped row is scanned. <para>是否扫描已映射行。</para></param>
     /// <param name="bitCount">Exclusive upper bound of the scan. <para>扫描的上界（不含）。</para></param>
@@ -702,8 +700,8 @@ internal sealed class ErofsBufferManager
         return first < bitCount ? first : bitCount;
     }
 
-    /// <summary>Marks a bucket occupied in the bitmap (<c>erofs_set_bbktmap()</c>).
-    /// <para>在位图中把某个桶标记为已占用（<c>erofs_set_bbktmap()</c>）。</para></summary>
+    /// <summary>Marks a bucket occupied in the bitmap.
+    /// <para>在位图中把某个桶标记为已占用。</para></summary>
     /// <param name="type">Placement kind of the row. <para>该行的放置种类。</para></param>
     /// <param name="mapped">Whether the mapped row is updated. <para>是否更新已映射行。</para></param>
     /// <param name="bucket">Bucket index to mark. <para>待标记的桶下标。</para></param>
@@ -714,8 +712,8 @@ internal sealed class ErofsBufferManager
         _bucketMap[RowWordBase(type, mapped) + (bit / BitsPerLong)] |= 1UL << (bit % BitsPerLong);
     }
 
-    /// <summary>Clears a bucket in the bitmap (<c>erofs_clear_bbktmap()</c>).
-    /// <para>在位图中清除某个桶（<c>erofs_clear_bbktmap()</c>）。</para></summary>
+    /// <summary>Clears a bucket in the bitmap.
+    /// <para>在位图中清除某个桶。</para></summary>
     /// <param name="type">Placement kind of the row. <para>该行的放置种类。</para></param>
     /// <param name="mapped">Whether the mapped row is updated. <para>是否更新已映射行。</para></param>
     /// <param name="bucket">Bucket index to clear. <para>待清除的桶下标。</para></param>
@@ -726,8 +724,8 @@ internal sealed class ErofsBufferManager
         _bucketMap[RowWordBase(type, mapped) + (bit / BitsPerLong)] &= ~(1UL << (bit % BitsPerLong));
     }
 
-    /// <summary>Appends a request to a block, either for real or as a dry run (<c>__erofs_battach()</c>).
-    /// <para>把请求追加到某个块，实际追加或仅试算（<c>__erofs_battach()</c>）。</para></summary>
+    /// <summary>Appends a request to a block, either for real or as a dry run.
+    /// <para>把请求追加到某个块，实际追加或仅试算。</para></summary>
     /// <param name="block">Block receiving the request. <para>接收请求的块。</para></param>
     /// <param name="head">Head to attach, or <see langword="null"/> when only the block grows.
     /// <para>待附着的头；仅让块生长时为 <see langword="null"/>。</para></param>

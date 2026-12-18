@@ -23,15 +23,11 @@ internal sealed class ErofsFragmentPlanner
     private readonly ErofsPackedInode _packed;
     private readonly ErofsDedupeExtTable? _dedupeExt;
 
-    /// <summary>Creates the planner for one build (<c>erofs_packedfile_init()</c> plus the dedupe initialisation
-    /// of <c>erofs_importer_init()</c> and <c>mkfs/main.c</c>).
-    /// <para>为单次构建创建规划器（<c>erofs_packedfile_init()</c> 加上 <c>erofs_importer_init()</c> 与
-    /// <c>mkfs/main.c</c> 的去重初始化）。</para></summary>
+    /// <summary>Creates the planner for one build, including its dedupe initialisation.
+    /// <para>为单次构建创建规划器，并初始化其去重表。</para></summary>
     /// <param name="packed">Staged packed data this planner fills. <para>本规划器填充的暂存 packed 数据。</para></param>
-    /// <param name="fragmentDedupe">Whether <c>-E fragments</c> asked for encoded extent reuse
-    /// (<c>z_erofs_dedupe_ext_init()</c> runs for fragment builds).
-    /// <para><c>-E fragments</c> 是否要求编码 extent 复用（fragment 构建会运行
-    /// <c>z_erofs_dedupe_ext_init()</c>）。</para></param>
+    /// <param name="fragmentDedupe">Whether fragment builds asked for encoded extent reuse.
+    /// <para>fragment 构建是否要求编码 extent 复用。</para></param>
     internal ErofsFragmentPlanner(ErofsPackedInode packed, bool fragmentDedupe)
     {
         ArgumentNullException.ThrowIfNull(packed);
@@ -42,21 +38,20 @@ internal sealed class ErofsFragmentPlanner
         }
     }
 
-    /// <summary>Staged packed data this planner fills (<c>epi-&gt;fd</c>).
-    /// <para>本规划器填充的暂存 packed 数据（<c>epi-&gt;fd</c>）。</para></summary>
+    /// <summary>Staged packed data this planner fills.
+    /// <para>本规划器填充的暂存 packed 数据。</para></summary>
     internal ErofsPackedInode Packed => _packed;
 
-    /// <summary>The encoded extent table, or <see langword="null"/> without <c>-E fragments</c>
-    /// (<c>dupl_ext</c>). <para>编码 extent 表；未启用 <c>-E fragments</c> 时为 <see langword="null"/>
-    /// （<c>dupl_ext</c>）。</para></summary>
+    /// <summary>The encoded extent table, or <see langword="null"/> when fragment builds are not enabled.
+    /// <para>编码 extent 表；未启用 fragment 构建时为 <see langword="null"/>。</para></summary>
     internal ErofsDedupeExtTable? DedupeExt => _dedupeExt;
 
-    /// <summary>Computes the tail hash of one file (<c>z_erofs_fragments_tofh()</c>, fragments.c:56).
-    /// <para>计算单个文件的尾部哈希（<c>z_erofs_fragments_tofh()</c>，fragments.c:56）。</para></summary>
-    /// <param name="size">File length (<c>inode-&gt;i_size</c>). <para>文件长度（<c>inode-&gt;i_size</c>）。</para></param>
+    /// <summary>Computes the tail hash of one file.
+    /// <para>计算单个文件的尾部哈希。</para></summary>
+    /// <param name="size">File length. <para>文件长度。</para></param>
     /// <param name="source">File the tail is read from. <para>读取尾部的文件。</para></param>
-    /// <param name="fpos">Base offset of the payload (<c>ictx-&gt;fpos</c>).
-    /// <para>负载的基准偏移（<c>ictx-&gt;fpos</c>）。</para></param>
+    /// <param name="fpos">Base offset of the payload.
+    /// <para>负载的基准偏移。</para></param>
     /// <returns>The tail hash, <c>~0U</c> for a file that is too short, or zero when the hash is <c>~0U</c>.
     /// <para>尾部哈希；文件过短时为 <c>~0U</c>，哈希恰为 <c>~0U</c> 时为零。</para></returns>
     internal uint FragmentsTofh(ulong size, IErofsFragmentSource source, long fpos)
@@ -71,8 +66,8 @@ internal sealed class ErofsFragmentPlanner
         var read = source.ReadAt(fpos + (long)size - ErofsPackedInode.TailHashLength, dataToHash);
         if (read != ErofsPackedInode.TailHashLength)
         {
-            // A short read becomes -EIO, which the caller propagates as a build failure.
-            // 读取不足视为 -EIO，由调用方作为构建失败传播。
+            // A short read becomes the input/output failure status, which the caller propagates as a build failure.
+            // 读取不足视为输入输出失败状态，由调用方作为构建失败传播。
             throw new InvalidOperationException("The tail hash window could not be read from the source file.");
         }
 
@@ -80,14 +75,13 @@ internal sealed class ErofsFragmentPlanner
         return hash != uint.MaxValue ? hash : 0;
     }
 
-    /// <summary>Looks for an earlier fragment whose tail matches this file (<c>erofs_fragment_findmatch()</c>,
-    /// fragments.c:123), storing the match on the inode state. <para>查找尾部与本文件相同的既有 fragment
-    /// （<c>erofs_fragment_findmatch()</c>，fragments.c:123），并把命中写入 inode 状态。</para></summary>
+    /// <summary>Looks for an earlier fragment whose tail matches this file, storing the match on the inode state.
+    /// <para>查找尾部与本文件相同的既有 fragment，并把命中写入 inode 状态。</para></summary>
     /// <param name="state">Per-inode compression fields updated with the match.
     /// <para>写入命中结果的逐 inode 压缩字段。</para></param>
     /// <param name="source">File the tail is read from. <para>读取尾部的文件。</para></param>
-    /// <param name="fpos">Base offset of the payload (<c>ictx-&gt;fpos</c>).
-    /// <para>负载的基准偏移（<c>ictx-&gt;fpos</c>）。</para></param>
+    /// <param name="fpos">Base offset of the payload.
+    /// <para>负载的基准偏移。</para></param>
     /// <param name="tofh">Tail hash of this file. <para>本文件的尾部哈希。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or a negative status.
     /// <para><see cref="ErofsPlannerStatus.Success"/> 或负状态。</para></returns>
@@ -172,9 +166,8 @@ internal sealed class ErofsFragmentPlanner
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Extends a matched tail backwards through both files (<c>erofs_fragment_longmatch()</c>,
-    /// fragments.c:78). <para>在两个文件中反向延伸已匹配的尾部（<c>erofs_fragment_longmatch()</c>，
-    /// fragments.c:78）。</para></summary>
+    /// <summary>Extends a matched tail backwards through both files.
+    /// <para>在两个文件中反向延伸已匹配的尾部。</para></summary>
     /// <returns>The number of leading bytes of the tail that match. <para>尾部中匹配的前导字节数。</para></returns>
     private int LongMatch(ulong size, ErofsFragmentItem candidate, long matched, IErofsFragmentSource source,
         long fpos)
@@ -224,8 +217,8 @@ internal sealed class ErofsFragmentPlanner
         return (int)matched;
     }
 
-    /// <summary>Records one fragment (<c>erofs_fragment_pack()</c>, fragments.c:197).
-    /// <para>登记一段 fragment（<c>erofs_fragment_pack()</c>，fragments.c:197）。</para></summary>
+    /// <summary>Records one fragment.
+    /// <para>登记一段 fragment。</para></summary>
     /// <param name="state">Per-inode compression fields receiving the item.
     /// <para>接收该条目的逐 inode 压缩字段。</para></param>
     /// <param name="data">Fragment bytes, or the bytes ending at the fragment end (<c>pos</c> is <c>-1</c> for an
@@ -273,8 +266,8 @@ internal sealed class ErofsFragmentPlanner
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Moves a whole file into the packed inode (<c>erofs_pack_file_from_fd()</c>, fragments.c:237).
-    /// <para>把整个文件搬进 packed inode（<c>erofs_pack_file_from_fd()</c>，fragments.c:237）。</para></summary>
+    /// <summary>Moves a whole file into the packed inode.
+    /// <para>把整个文件搬进 packed inode。</para></summary>
     /// <param name="state">Per-inode compression fields receiving the item.
     /// <para>接收该条目的逐 inode 压缩字段。</para></param>
     /// <param name="source">File to copy. <para>待拷贝的文件。</para></param>
@@ -292,9 +285,9 @@ internal sealed class ErofsFragmentPlanner
             return ErofsPlannerStatus.Success;
         }
 
-        // fragments.c:335: the packed offset of a fragment is the current file position, which a build whose
+        // The packed offset of a fragment is the current file position, which a build whose
         // long-prefix table was hosted here leaves past the table's padding.
-        // fragments.c:335：fragment 的 packed 偏移是当前文件位置；长前缀表承载在此的构建会把它留在表的补齐字节之后。
+        // fragment 的 packed 偏移是当前文件位置；长前缀表承载在此的构建会把它留在表的补齐字节之后。
         var offset = _packed.Staging.Position;
         var buffer = new byte[1 << 16];
         var copied = 0L;
@@ -325,8 +318,8 @@ internal sealed class ErofsFragmentPlanner
         return Pack(state, tail, offset, size, tofh, true);
     }
 
-    /// <summary>Commits a fragment and fixes its packed offset (<c>erofs_fragment_commit()</c>, fragments.c:312).
-    /// <para>提交一段 fragment 并确定其 packed 偏移（<c>erofs_fragment_commit()</c>，fragments.c:312）。</para></summary>
+    /// <summary>Commits a fragment and fixes its packed offset.
+    /// <para>提交一段 fragment 并确定其 packed 偏移。</para></summary>
     /// <param name="state">Per-inode compression fields of the fragment owner.
     /// <para>fragment 所有者的逐 inode 压缩字段。</para></param>
     /// <param name="tofh">Tail hash of the owning file. <para>所属文件的尾部哈希。</para></param>
@@ -376,14 +369,13 @@ internal sealed class ErofsFragmentPlanner
     }
 }
 /// <summary>
-/// One inserted encoded pcluster (<c>struct z_erofs_dedupe_item</c>): the rolling hash, the two prefix hashes the
-/// matcher compares, the physical address the frame was written to and the bytes after the window.
-/// <para>一条已插入的编码 pcluster（<c>struct z_erofs_dedupe_item</c>）：滚动哈希、匹配器比较的两种前缀哈希、
-/// 该帧写入的物理地址，以及窗口之后的字节。</para>
+/// One inserted encoded pcluster: the rolling hash, the two prefix hashes the matcher compares, the physical
+/// address the frame was written to and the bytes after the window.
+/// <para>一条已插入的编码 pcluster：滚动哈希、匹配器比较的两种前缀哈希、该帧写入的物理地址，以及窗口之后的字节。</para>
 /// </summary>
 internal sealed class ErofsDedupeItem
 {
-    /// <summary>Rolling hash of the first window (<c>hash</c>). <para>首个窗口的滚动哈希（<c>hash</c>）。</para></summary>
+    /// <summary>Rolling hash of the first window. <para>首个窗口的滚动哈希。</para></summary>
     internal long Hash { get; set; }
 
     /// <summary>SHA-256 of the first window (<c>prefix_sha256</c>).
@@ -444,8 +436,8 @@ internal sealed class ErofsDedupeTable
     private int _windowSize;
     private long _rollingHashRemove;
 
-    /// <summary>Creates the empty table (<c>z_erofs_dedupe_init()</c> initialises the buckets).
-    /// <para>创建空表（<c>z_erofs_dedupe_init()</c> 初始化各桶）。</para></summary>
+    /// <summary>Creates the empty table and initialises its buckets.
+    /// <para>创建空表并初始化各桶。</para></summary>
     internal ErofsDedupeTable()
     {
         for (var index = 0; index < TreeSize; index++)
@@ -458,8 +450,8 @@ internal sealed class ErofsDedupeTable
     /// <para>窗口字节长度（<c>window_size</c>），去重关闭时为零。</para></summary>
     internal int WindowSize => _windowSize;
 
-    /// <summary>Initialises the rolling hash for one window length (<c>z_erofs_dedupe_init()</c>, dedupe.c:208).
-    /// <para>为给定窗口长度初始化滚动哈希（<c>z_erofs_dedupe_init()</c>，dedupe.c:208）。</para></summary>
+    /// <summary>Initialises the rolling hash for one window length.
+    /// <para>为给定窗口长度初始化滚动哈希。</para></summary>
     /// <param name="windowSize">Window length in bytes, which is the filesystem block size.
     /// <para>窗口字节长度，即文件系统块大小。</para></param>
     internal void Init(int windowSize)
@@ -468,18 +460,17 @@ internal sealed class ErofsDedupeTable
         _rollingHashRemove = CalcRemove(windowSize);
     }
 
-    /// <summary>Looks for an earlier frame that covers the bytes at or before the current position
-    /// (<c>z_erofs_dedupe_match()</c>, dedupe.c:83). <para>在前面查找覆盖当前位置之前字节的帧
-    /// （<c>z_erofs_dedupe_match()</c>，dedupe.c:83）。</para></summary>
+    /// <summary>Looks for an earlier frame that covers the bytes at or before the current position.
+    /// <para>在前面查找覆盖当前位置之前字节的帧。</para></summary>
     /// <param name="queue">Read queue the file was loaded into. <para>文件读入的读队列。</para></param>
-    /// <param name="start">First position the scan may look at (<c>ctx-&gt;start</c>).
-    /// <para>扫描可查看的首个位置（<c>ctx-&gt;start</c>）。</para></param>
-    /// <param name="end">End of the loaded bytes (<c>ctx-&gt;end</c>).
-    /// <para>已加载字节的末端（<c>ctx-&gt;end</c>）。</para></param>
-    /// <param name="current">Position of the pending extent start, updated on a match (<c>ctx-&gt;cur</c>).
-    /// <para>待定 extent 起点的位置，命中时更新（<c>ctx-&gt;cur</c>）。</para></param>
-    /// <param name="result">Matched extent description (<c>ctx-&gt;e</c>).
-    /// <para>命中的 extent 描述（<c>ctx-&gt;e</c>）。</para></param>
+    /// <param name="start">First position the scan may look at.
+    /// <para>扫描可查看的首个位置。</para></param>
+    /// <param name="end">End of the loaded bytes.
+    /// <para>已加载字节的末端。</para></param>
+    /// <param name="current">Position of the pending extent start, updated on a match.
+    /// <para>待定 extent 起点的位置，命中时更新。</para></param>
+    /// <param name="result">Matched extent description.
+    /// <para>命中的 extent 描述。</para></param>
     /// <returns><see langword="true"/> when a frame was reused. <para>复用了既有帧时为 <see langword="true"/>。</para></returns>
     internal bool Match(byte[] queue, int start, int end, ref int current, ErofsInMemExtent result)
     {
@@ -560,8 +551,8 @@ internal sealed class ErofsDedupeTable
         return false;
     }
 
-    /// <summary>Records one accepted frame for later files (<c>z_erofs_dedupe_insert()</c>, dedupe.c:152).
-    /// <para>为后续文件登记一个已接受的帧（<c>z_erofs_dedupe_insert()</c>，dedupe.c:152）。</para></summary>
+    /// <summary>Records one accepted frame for later files.
+    /// <para>为后续文件登记一个已接受的帧。</para></summary>
     /// <param name="extent">Extent that was just written. <para>刚写出的 extent。</para></param>
     /// <param name="originalData">Decoded bytes the extent covers. <para>该 extent 覆盖的解码字节。</para></param>
     /// <returns><see cref="ErofsPlannerStatus.Success"/> or a negative status.
@@ -603,8 +594,8 @@ internal sealed class ErofsDedupeTable
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Keeps or drops the frames one file inserted (<c>z_erofs_dedupe_commit()</c>, dedupe.c:192).
-    /// <para>保留或丢弃单个文件插入的帧（<c>z_erofs_dedupe_commit()</c>，dedupe.c:192）。</para></summary>
+    /// <summary>Keeps or drops the frames one file inserted.
+    /// <para>保留或丢弃单个文件插入的帧。</para></summary>
     /// <param name="drop">Whether the file fell back, so its frames are not in the image.
     /// <para>文件是否回退，因而其帧并不在镜像中。</para></param>
     internal void Commit(bool drop)
@@ -625,8 +616,8 @@ internal sealed class ErofsDedupeTable
         _subtree = null;
     }
 
-    /// <summary>Releases the table (<c>z_erofs_dedupe_exit()</c>, dedupe.c:221).
-    /// <para>释放整张表（<c>z_erofs_dedupe_exit()</c>，dedupe.c:221）。</para></summary>
+    /// <summary>Releases the table.
+    /// <para>释放整张表。</para></summary>
     internal void Exit()
     {
         Commit(true);
@@ -683,14 +674,13 @@ internal sealed class ErofsDedupeTable
 }
 
 /// <summary>
-/// One inserted encoded extent (<c>struct z_erofs_dedupe_ext_item</c>): the xxHash64 of the encoded bytes, the extent
-/// description and the bytes themselves, which are kept here instead of being read back from the device.
-/// <para>一条已插入的编码 extent（<c>struct z_erofs_dedupe_ext_item</c>）：编码字节的 xxHash64、extent 描述以及字节
-/// 本身——字节保留在内存中而不是从设备读回。</para>
+/// One inserted encoded extent: the xxHash64 of the encoded bytes, the extent description and the bytes
+/// themselves, which are kept here instead of being read back from the device.
+/// <para>一条已插入的编码 extent：编码字节的 xxHash64、extent 描述以及字节本身——字节保留在内存中而不是从设备读回。</para>
 /// </summary>
 internal sealed class ErofsDedupeExtItem
 {
-    /// <summary>xxHash64 of the encoded bytes (<c>xxh64</c>). <para>编码字节的 xxHash64（<c>xxh64</c>）。</para></summary>
+    /// <summary>xxHash64 of the encoded bytes. <para>编码字节的 xxHash64。</para></summary>
     internal ulong Xxh64 { get; set; }
 
     /// <summary>Description of the extent that was written (<c>e</c>).
@@ -718,8 +708,8 @@ internal sealed class ErofsDedupeExtTable
     private readonly List<ErofsDedupeExtItem>[] _table = new List<ErofsDedupeExtItem>[TableSize];
     private ErofsDedupeExtItem? _revokeList;
 
-    /// <summary>Creates the empty table (<c>z_erofs_dedupe_ext_init()</c>).
-    /// <para>创建空表（<c>z_erofs_dedupe_ext_init()</c>）。</para></summary>
+    /// <summary>Creates the empty table.
+    /// <para>创建空表。</para></summary>
     internal ErofsDedupeExtTable()
     {
         for (var index = 0; index < TableSize; index++)
@@ -728,8 +718,8 @@ internal sealed class ErofsDedupeExtTable
         }
     }
 
-    /// <summary>Records one written frame (<c>z_erofs_dedupe_ext_insert()</c>, dedupe_ext.c:16).
-    /// <para>登记一个已写出的帧（<c>z_erofs_dedupe_ext_insert()</c>，dedupe_ext.c:16）。</para></summary>
+    /// <summary>Records one written frame.
+    /// <para>登记一个已写出的帧。</para></summary>
     /// <param name="extent">Extent that was written. <para>已写出的 extent。</para></param>
     /// <param name="encoded">Bytes at its physical address. <para>其物理地址处的字节。</para></param>
     /// <param name="hash">xxHash64 of those bytes. <para>这些字节的 xxHash64。</para></param>
@@ -758,11 +748,11 @@ internal sealed class ErofsDedupeExtTable
         return ErofsPlannerStatus.Success;
     }
 
-    /// <summary>Looks for an earlier frame with the same bytes (<c>z_erofs_dedupe_ext_match()</c>,
-    /// dedupe_ext.c:35). <para>查找字节相同的既有帧（<c>z_erofs_dedupe_ext_match()</c>，dedupe_ext.c:35）。</para></summary>
+    /// <summary>Looks for an earlier frame with the same bytes.
+    /// <para>查找字节相同的既有帧。</para></summary>
     /// <param name="encoded">Bytes about to be written. <para>即将写出的字节。</para></param>
-    /// <param name="raw">Whether those bytes are a verbatim pcluster (<c>e-&gt;raw</c>).
-    /// <para>这些字节是否为原样 pcluster（<c>e-&gt;raw</c>）。</para></param>
+    /// <param name="raw">Whether those bytes are a verbatim pcluster.
+    /// <para>这些字节是否为原样 pcluster。</para></param>
     /// <param name="hash">xxHash64 of those bytes, always written. <para>这些字节的 xxHash64，总会写入。</para></param>
     /// <returns>The physical address of the matching frame, or zero. <para>匹配帧的物理地址；无匹配时为零。</para></returns>
     internal ulong Match(ReadOnlySpan<byte> encoded, bool raw, out ulong hash)
@@ -784,8 +774,8 @@ internal sealed class ErofsDedupeExtTable
         return 0;
     }
 
-    /// <summary>Keeps or drops the frames one file inserted (<c>z_erofs_dedupe_ext_commit()</c>, dedupe_ext.c:66).
-    /// <para>保留或丢弃单个文件插入的帧（<c>z_erofs_dedupe_ext_commit()</c>，dedupe_ext.c:66）。</para></summary>
+    /// <summary>Keeps or drops the frames one file inserted.
+    /// <para>保留或丢弃单个文件插入的帧。</para></summary>
     /// <param name="drop">Whether the file fell back, so its frames are not in the image.
     /// <para>文件是否回退，因而其帧并不在镜像中。</para></param>
     internal void Commit(bool drop)
@@ -801,8 +791,8 @@ internal sealed class ErofsDedupeExtTable
         _revokeList = null;
     }
 
-    /// <summary>Releases the table (<c>z_erofs_dedupe_ext_exit()</c>, dedupe_ext.c:89).
-    /// <para>释放整张表（<c>z_erofs_dedupe_ext_exit()</c>，dedupe_ext.c:89）。</para></summary>
+    /// <summary>Releases the table.
+    /// <para>释放整张表。</para></summary>
     internal void Exit()
     {
         Commit(true);
@@ -814,12 +804,10 @@ internal sealed class ErofsDedupeExtTable
 }
 
 /// <summary>
-/// The xxHash64 the dedupe tables use, matching the <c>xxh64(input, length, 0)</c> calls of <c>lib/dedupe.c</c>
-/// and <c>lib/dedupe_ext.c</c>. It is a dedupe filter only: a collision costs one extra SHA-256 or byte comparison
-/// and never changes the chosen layout, so no test vector is pinned here. <c>lib/liberofs_xxhash.h:21</c>.
-/// <para>去重表使用的 xxHash64，与 <c>lib/dedupe.c</c> 和 <c>lib/dedupe_ext.c</c> 中的
-/// <c>xxh64(input, length, 0)</c> 调用一致。它只作去重过滤器：碰撞只多花一次 SHA-256 或字节比较，绝不改变所选
-/// 布局，因此此处不钉测试向量。<c>lib/liberofs_xxhash.h:21</c>。</para>
+/// The xxHash64 the dedupe tables use, seeded with zero. It is a dedupe filter only: a collision costs one extra SHA-256 or byte comparison
+/// and never changes the chosen layout, so no test vector is pinned here.
+/// <para>去重表使用的 xxHash64，种子为零。它只作去重过滤器：碰撞只多花一次 SHA-256 或字节比较，绝不改变所选
+/// 布局，因此此处不钉测试向量。</para>
 /// </summary>
 internal static class ErofsXxh64
 {

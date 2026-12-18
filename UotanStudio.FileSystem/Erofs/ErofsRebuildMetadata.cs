@@ -502,10 +502,10 @@ internal static class ErofsRebuildMetadata
         options.DotOmitted = ErofsTriStateFeature.Auto;
 
         // The index width is decided per build while the source recorded it per inode, so the recorded per-inode
-        // shapes are the only evidence: the legacy wide form is planned only when a recorded compressed inode
+        // shapes are the only evidence: the wide form is planned only when a recorded compressed inode
         // actually used it, and an uncompressed source is unaffected because no index is written at all.
         // 索引宽度按构建决定，而源按 inode 记录，因此已记录的逐 inode 形态是唯一证据：只有当某个已记录的
-        // 压缩 inode 确实使用了旧式宽形态时才按它规划；未压缩的源不受影响，因为根本不写索引。
+        // 压缩 inode 确实使用了宽形态时才按它规划；未压缩的源不受影响，因为根本不写索引。
         options.UseLegacyCompressionIndexes = parameters.Inodes.Any(inode => inode.Compressed && !inode.CompactIndexes);
 
         // Compression is a property of the payload, not of the label: a source whose inodes carry no compressed payload
@@ -540,10 +540,10 @@ internal static class ErofsRebuildMetadata
         // 文件时间取自解包目录树，而那正是源记录的值，因为解包已还原它们。
         options.TimestampPolicy = Planner.ErofsTimestampPolicy.None;
 
-        // A long name prefix is expressible: the planner registers it exactly like --xattr-name-prefix, in table
+        // A long name prefix is expressible: the planner registers it in table
         // order, so a name that needed a record on the source still encodes against one. The ishare prefix is
         // registered by the ishare request itself instead of standing in this list.
-        // 长名称前缀是可表达的：规划器按表序像 --xattr-name-prefix 一样登记它，因此源上需要记录的属性名仍按记录编码。
+        // 长名称前缀是可表达的：规划器按表序登记它，因此源上需要记录的属性名仍按记录编码。
         // ishare 前缀由 ishare 请求本身登记，不进入本列表。
         if (parameters.XattrPrefixes is { Count: > 0 } prefixes)
         {
@@ -861,11 +861,11 @@ internal static class ErofsRebuildMetadata
     /// <summary>
     /// Rebuilds the map-header advise word of one preserved inode from the recorded shapes. Bit 0 is shared: it
     /// means <c>EXTENTS</c> under the compressed layout and <c>COMPACTED_2B</c> under the compact-index layout
-    /// (<c>include/erofs_fs.h</c> gives both the same value), so the bit is replayed as recorded and the layout
+    /// (both share the same value), so the bit is replayed as recorded and the layout
     /// decides how a reader interprets it. A profile without either entry keeps a zero advise word, which is what
     /// such a snapshot was captured with.
     /// <para>由记录的形态重建单个保留 inode 的映射头 advise 字。第 0 位是共用的：在压缩布局下表示
-    /// <c>EXTENTS</c>，在紧凑索引布局下表示 <c>COMPACTED_2B</c>（<c>include/erofs_fs.h</c> 给两者同一个值），
+    /// <c>EXTENTS</c>，在紧凑索引布局下表示 <c>COMPACTED_2B</c>（两者同值），
     /// 因此该位按记录重放，由布局决定读取方如何解释它。未记录任一项的档案保持零 advise 字，这正是该类快照被采集时
     /// 的语义。</para>
     /// </summary>
@@ -891,11 +891,9 @@ internal static class ErofsRebuildMetadata
     /// <summary>
     /// Serializes one chunk-based inode's index table to its raw on-disk bytes. The entry width follows the
     /// recorded chunk format word: the eight-byte index form stores the high 16 bits of the start block beside
-    /// the device id and the low 32 bits, while the four-byte block map stores the start block alone
-    /// (<c>include/erofs_fs.h</c>).
+    /// the device id and the low 32 bits, while the four-byte block map stores the start block alone.
     /// <para>把单个 chunk-based inode 的索引表序列化为其磁盘原始字节。表项宽度由记录的 chunk 格式字决定：8 字节
-    /// 索引形态把首块的高 16 位与设备号、低 32 位并列存放，4 字节块映射则只存放首块
-    /// （<c>include/erofs_fs.h</c>）。</para>
+    /// 索引形态把首块的高 16 位与设备号、低 32 位并列存放，4 字节块映射则只存放首块。</para>
     /// </summary>
     /// <param name="source">Decoded source inode. <para>已解码的源 inode。</para></param>
     /// <returns>The index table bytes as base64, or <see langword="null"/> when the inode is not chunk-based or

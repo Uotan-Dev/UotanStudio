@@ -12,20 +12,23 @@ public enum ErofsFeature : uint
     /// <summary>Incompat 0x00000001; compressed pclusters are right-aligned inside their blocks with zero
     /// padding in front. Accepted by Linux 5.4 and later.<para>incompat 0x00000001：压缩 pcluster 在块内右对齐、
     /// 前部为零填充。Linux 5.4 及以后接受。</para></summary>
+    /// <summary>Incompat 0x00000001; compressed pclusters are right-aligned inside their blocks with zero
+    /// padding in front.<para>incompat 0x00000001：压缩 pcluster 在块内右对齐、
+    /// 前部为零填充。</para></summary>
     Lz4ZeroPadding = 1 << 0,
     /// <summary>Incompat 0x00000002; the superblock is followed by compression configuration records.
-    /// Linux 5.13 and later.<para>incompat 0x00000002：超级块之后紧跟压缩配置记录。Linux 5.13 及以后。</para></summary>
+    /// <para>incompat 0x00000002：超级块之后紧跟压缩配置记录。</para></summary>
     CompressionConfigs = 1 << 1,
     /// <summary>Incompat 0x00000002; a pcluster may span more than one filesystem block. Linux 5.13 and
-    /// later.<para>incompat 0x00000002：单个 pcluster 可跨越多个文件系统块。Linux 5.13 及以后。</para></summary>
+    /// <para>incompat 0x00000002：单个 pcluster 可跨越多个文件系统块。</para></summary>
     BigPcluster = 1 << 2,
     /// <summary>Incompat 0x00000004; files are composed of fixed-size chunks addressed by a chunk index table
-    /// that follows the inode record. Linux 5.15 and later.<para>incompat 0x00000004：文件由定长块组成，
-    /// 由紧随 inode 记录之后的 chunk 索引表寻址。Linux 5.15 及以后。</para></summary>
+    /// that follows the inode record.<para>incompat 0x00000004：文件由定长块组成，
+    /// 由紧随 inode 记录之后的 chunk 索引表寻址。</para></summary>
     ChunkedFile = 1 << 3,
     /// <summary>Incompat 0x00000008; an extra-device table follows the superblock extension slots. Linux 5.16 and
-    /// later. This is the face of the shared bit the writer lays out, and it is licensed only by a layout that
-    /// carries extra-device slots.<para>incompat 0x00000008：超级块扩展槽之后是额外设备表。Linux 5.16 及以后。
+    /// This is the face of the shared bit the writer lays out, and it is licensed only by a layout that
+    /// carries extra-device slots.<para>incompat 0x00000008：超级块扩展槽之后是额外设备表。
     /// 这是共用位可由写入方落盘的一面，且只有携带额外设备槽位的布局才会置位。</para></summary>
     DeviceTable = 1 << 4,
     /// <summary>Incompat 0x00000008; the second compressed-inode head format shares this bit with the device
@@ -38,20 +41,19 @@ public enum ErofsFeature : uint
     /// 兑现该位。既无额外设备槽、又没有任何 HEAD2 行却声明该位的构建无法支撑它，会被拒绝。</para></summary>
     CompressionHead2 = 1 << 5,
     /// <summary>Incompat 0x00000010; the final compressed cluster is stored inline with its indexes. Linux 5.17
-    /// and later.<para>incompat 0x00000010：最后一个压缩簇与索引同块内联存放。Linux 5.17 及以后。</para></summary>
+    /// <para>incompat 0x00000010：最后一个压缩簇与索引同块内联存放。</para></summary>
     Ztailpacking = 1 << 6,
     /// <summary>Incompat 0x00000020; sub-block tails live in the packed inode. Linux 6.1 and
-    /// later.<para>incompat 0x00000020：不足一块的尾部存放在打包 inode 中。Linux 6.1 及以后。</para></summary>
+    /// <para>incompat 0x00000020：不足一块的尾部存放在打包 inode 中。</para></summary>
     Fragments = 1 << 7,
     /// <summary>Incompat 0x00000020; identical payloads share physical storage; shares the fragments
     /// bit.<para>incompat 0x00000020：相同负载共享物理存储，与 fragments 共用该位。</para></summary>
     Dedupe = 1 << 8,
     /// <summary>Incompat 0x00000040; an extended-attribute prefix table is present. Linux 6.4 and later.
-    /// <para>incompat 0x00000040：存在扩展属性前缀表。Linux 6.4 及以后。</para></summary>
+    /// <para>incompat 0x00000040：存在扩展属性前缀表。</para></summary>
     XattrPrefixes = 1 << 9,
     /// <summary>Incompat 0x00000080; 48-bit block counts and root inode fields are in use. Linux 6.15
-    /// and later.<para>incompat 0x00000080：使用 48 位块数与根 inode 字段。Linux 6.15
-    /// 及以后。</para></summary>
+    /// <para>incompat 0x00000080：使用 48 位块数与根 inode 字段。</para></summary>
     FortyEightBit = 1 << 10,
     /// <summary>Incompat 0x00000100; compression configuration and part of the metadata live in a
     /// metabox.<para>incompat 0x00000100：压缩配置与部分元数据存放在 metabox 中。</para></summary>
@@ -174,18 +176,18 @@ public readonly record struct ErofsFeatureSet(bool IsAuto, uint CompatBits, uint
         => new(false, compatBits, incompatBits);
 
     /// <summary>Major component of the oldest Linux release that can mount every declared incompat
-    /// feature.<para>可挂载全部已声明 incompat 特性的最老 Linux 主版本号。</para></summary>
+    /// feature.<para>可挂载全部已声明 incompat 特性的最低挂载版本的主版本号。</para></summary>
     /// <value>Zero when no incompat feature is declared or the declaration is derived; otherwise the
-    /// highest kernel floor among the declared incompat bits. A declaration carries no
+    /// highest mounting floor among the declared incompat bits. A declaration carries no
     /// <c>s_available_compr_algs</c> word, so the per-algorithm floors that word adds are outside
     /// this value; a decoded superblock reports those floors together with its feature words.
-    /// <para>未声明 incompat 特性或声明为推导时为零；否则为已声明 incompat 位中最高的内核下限。声明不携带
+    /// <para>未声明 incompat 特性或声明为推导时为零；否则为已声明 incompat 位中最高的挂载下限。声明不携带
     /// <c>s_available_compr_algs</c> 字，因此依据该字追加的逐算法下限不在本值之内；解码出的超级块会
     /// 把这些下限与特性字一并报告。</para></value>
     public int MinimumKernelMajor => ErofsFeatureTable.MinimumKernelMajor(CompatBits, IncompatBits);
 
     /// <summary>Minor component of the oldest Linux release that can mount every declared incompat
-    /// feature.<para>可挂载全部已声明 incompat 特性的最老 Linux 次版本号。</para></summary>
+    /// feature.<para>可挂载全部已声明 incompat 特性的最低挂载版本的次版本号。</para></summary>
     /// <value>Zero when no incompat feature is declared or the declaration is derived; otherwise the minor
     /// component paired with <see cref="MinimumKernelMajor"/>.
     /// <para>未声明 incompat 特性或声明为推导时为零；否则为与 <see cref="MinimumKernelMajor"/> 配对的次版本。</para></value>

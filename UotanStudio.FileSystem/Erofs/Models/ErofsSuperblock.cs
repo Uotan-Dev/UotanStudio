@@ -91,10 +91,10 @@ internal sealed class ErofsSuperblock
     /// Raw 16-bit word at the shared root-nid / block-count-high-half offset. Without <c>48bit</c> it is the
     /// root inode number, and with <c>48bit</c> it is the high half of the block count while the root moves to
     /// <see cref="RootNid8b"/>; the raw value is kept for both so <see cref="RootNid64"/> can fall back to it
-    /// when the wide field is zero, which is what <c>lib/super.c</c> does.
+    /// when the wide field is zero.
     /// <para>根 nid 与块计数高半部分共用偏移处的原始 16 位字。未声明 <c>48bit</c> 时它是根 inode 编号，声明后它是
     /// 块计数的高半部分而根移到 <see cref="RootNid8b"/>；两种情况都保留原始值，使 <see cref="RootNid64"/> 能在宽字段
-    /// 为零时回落到它，这正是 <c>lib/super.c</c> 的做法。</para>
+    /// 为零时回落到它。</para>
     /// </summary>
     public ushort RootNid { get; init; }
 
@@ -199,11 +199,11 @@ internal sealed class ErofsSuperblock
     public bool HasCompressionConfigs => (FeatureIncompat & IncompatCompressCfgs) != 0;
 
     /// <summary>
-    /// Major component of the oldest Linux release that can mount this image, estimated from the feature words:
-    /// the highest kernel floor among the incompat bits, raised per algorithm named in <see cref="AvailableComprAlgs"/>
-    /// once configuration records are present. Compat bits carry no kernel floor.
-    /// <para>可挂载该镜像的最老 Linux 主版本号，估算方式取自特性字：取 incompat 位中的最高内核下限，并在存在
-    /// 配置记录时按 <see cref="AvailableComprAlgs"/> 指名的算法逐项抬高。compat 位不含内核下限。</para>
+    /// Major component of the minimum mounting version for this image, estimated from the feature words:
+    /// the highest mounting floor among the incompat bits, raised per algorithm named in <see cref="AvailableComprAlgs"/>
+    /// once configuration records are present. Compat bits carry no mounting floor.
+    /// <para>可挂载该镜像的最低挂载版本的主版本号，估算方式取自特性字：取 incompat 位中的最高挂载下限，并在存在
+    /// 配置记录时按 <see cref="AvailableComprAlgs"/> 指名的算法逐项抬高。compat 位不含挂载下限。</para>
     /// </summary>
     /// <value>The major version, or zero when no floor applies.
     /// <para>主版本号；无下限适用时为零。</para></value>
@@ -211,9 +211,9 @@ internal sealed class ErofsSuperblock
         AvailableComprAlgs, HasCompressionConfigs);
 
     /// <summary>
-    /// Minor component of the oldest Linux release that can mount this image, paired with
+    /// Minor component of the minimum mounting version for this image, paired with
     /// <see cref="MinimumKernelMajor"/>.
-    /// <para>可挂载该镜像的最老 Linux 次版本号，与 <see cref="MinimumKernelMajor"/> 配对。</para>
+    /// <para>可挂载该镜像的最低挂载版本的次版本号，与 <see cref="MinimumKernelMajor"/> 配对。</para>
     /// </summary>
     /// <value>The minor version, or zero when no floor applies.
     /// <para>次版本号；无下限适用时为零。</para></value>

@@ -52,8 +52,8 @@ internal sealed class ErofsPlannerStagingDevice : IErofsPlannerDevice
             return ErofsPlannerStatus.InputOutput;
         }
 
-        // The whole padding is written through the zero buffer; a short write becomes -EIO.
-        // 全部填充经零缓冲写出；短写转为 -EIO。
+        // The whole padding is written through the zero buffer; a short write becomes the I/O failure status.
+        // 全部填充经零缓冲写出；短写转为输入输出失败状态。
         var remaining = length;
         while (remaining > 0)
         {

@@ -306,10 +306,10 @@ public sealed partial class ErofsParser
         public long Pblk { get; }
         public int CompressedBlocks { get; }
 
-        /// <summary>Whether a head lcluster marks its pcluster as only partially referenced by this inode
-        /// (<c>Z_EROFS_LI_PARTIAL_REF</c>), so the pcluster's plaintext continues past this extent.
-        /// <para>该 head lcluster 是否把其 pcluster 标记为仅被本 inode 部分引用
-        /// （<c>Z_EROFS_LI_PARTIAL_REF</c>），因此该 pcluster 的明文在本 extent 之后仍有剩余。</para></summary>
+        /// <summary>Whether a head lcluster marks its pcluster as only partially referenced by this inode, so
+        /// the pcluster's plaintext continues past this extent.
+        /// <para>该 head lcluster 是否把其 pcluster 标记为仅被本 inode 部分引用，因此该 pcluster 的明文在
+        /// 本 extent 之后仍有剩余。</para></summary>
         public bool PartialReference { get; }
 
         public LclusterEntry(byte type, int clusterOfs, uint delta0, uint delta1, long pblk, int compressedBlocks,

@@ -75,18 +75,16 @@ internal static class ErofsXattr
     public const byte NameIndexPosixAclDefault = 3;
     public const byte NameIndexTrusted = 4;
 
-    /// <summary>Name index 5 is declared by <c>EROFS_XATTR_INDEX_LUSTRE</c> but its slot in the name table is
-    /// empty, so it names no namespace and must neither be written nor resolved.
-    /// <para>名称索引 5 虽由 <c>EROFS_XATTR_INDEX_LUSTRE</c> 声明，但它在名称表中的槽位为空，因此它不指名任何命名空间，
+    /// <summary>Name index 5 is declared for the Lustre namespace but its slot in the name table is empty,
+    /// so it names no namespace and must neither be written nor resolved.
+    /// <para>名称索引 5 虽为 Lustre 命名空间声明，但它在名称表中的槽位为空，因此它不指名任何命名空间，
     /// 既不可写出也不可解析。</para></summary>
     public const byte ReservedNameIndex = 5;
 
     public const byte NameIndexSecurity = 6;
 
-    /// <summary>Highest name index the default prefix table defines, matching
-    /// <c>EROFS_XATTR_INDEX_SECURITY</c> (<c>include/erofs_fs.h</c>).
-    /// <para>默认前缀表定义的名称索引上限，与 <c>EROFS_XATTR_INDEX_SECURITY</c>
-    /// （<c>include/erofs_fs.h</c>）一致。</para></summary>
+    /// <summary>Highest name index the default prefix table defines, the security namespace index.
+    /// <para>默认前缀表定义的名称索引上限，即安全命名空间的索引。</para></summary>
     public const byte MaxNameIndex = NameIndexSecurity;
 
     private static readonly string[] DefaultPrefixes =
@@ -140,23 +138,21 @@ internal static class ErofsXattr
         return (0, prefix);
     }
 
-    /// <summary>Seed mixed with an entry's base prefix index before hashing its name into
-    /// <c>h_name_filter</c> (<c>EROFS_XATTR_FILTER_SEED</c>).
-    /// <para>把条目的基准前缀索引混入 <c>h_name_filter</c> 之前用于哈希其名称的种子
-    /// （<c>EROFS_XATTR_FILTER_SEED</c>）。</para></summary>
+    /// <summary>Seed mixed with an entry's base prefix index before hashing its name into the name filter
+    /// word.
+    /// <para>把条目的基准前缀索引混入名称过滤字之前用于哈希其名称的种子。</para></summary>
     internal const uint NameFilterSeed = 0x25BBE08F;
 
-    /// <summary>Bit count of the name filter, so the hash is taken modulo this many bits
-    /// (<c>EROFS_XATTR_FILTER_BITS</c>).
-    /// <para>名称过滤器的位数，哈希即依此取模（<c>EROFS_XATTR_FILTER_BITS</c>）。</para></summary>
+    /// <summary>Bit count of the name filter, so the hash is taken modulo this many bits.
+    /// <para>名称过滤器的位数，哈希即依此取模。</para></summary>
     internal const int NameFilterBits = 32;
 
     /// <summary>
     /// Builds the <c>h_name_filter</c> word for one inode's xattr names. A bit is raised for every name
-    /// the inode can answer, then complemented, because the kernel reads a raised bit as "definitely
-    /// absent" and uses that to skip lookups (<c>lib/xattr.c</c>).
+    /// the inode can answer, then complemented, because the format defines a raised bit as "definitely
+    /// absent" and lookups skip on it.
     /// <para>为单个 inode 的 xattr 名称构造 <c>h_name_filter</c> 字。可应答的每个名称置一位，随后取反，
-    /// 因为内核把置起的位读作"一定不存在"并据此跳过查找（<c>lib/xattr.c</c>）。</para>
+    /// 因为格式把置起的位定义为"一定不存在"并据此跳过查找。</para>
     /// </summary>
     /// <param name="namesAndBaseIndexes">Each xattr's full name paired with the built-in prefix index whose
     /// text its hash skips. <para>每个 xattr 的完整名称，以及其哈希所跳过的内置前缀文本的索引。</para></param>
@@ -715,8 +711,8 @@ internal static class ErofsXattr
         }
     }
 
-    /// <summary>Reads one erofs_xattr_entry (4-byte header + e_name + e_value) at offset in data and resolves its full name.
-    /// <para>在 data 的 offset 处读取一个 erofs_xattr_entry（4 字节头 + e_name + e_value），并解析出完整名称。</para></summary>
+    /// <summary>Reads one erofs_xattr_entry (4-byte header plus name and value bytes) at offset in data and resolves its full name.
+    /// <para>在 data 的 offset 处读取一个 erofs_xattr_entry（4 字节头加名称与值字节），并解析出完整名称。</para></summary>
     /// <param name="data">Buffer holding the record, an ibody or the shared xattr area.
     /// <para>容纳该记录的缓冲区，即 ibody 或共享 xattr 区。</para></param>
     /// <param name="offset">Byte offset of the 4-byte entry header inside <paramref name="data"/>; a negative offset, or one leaving fewer than 4 header bytes or fewer than name plus value bytes, fails the read.
@@ -825,10 +821,10 @@ internal static class ErofsXattr
         return result;
     }
 
-    /// <summary>Reads and resolves the shared xattr entry identified by sharedId from the shared xattr area (bytes starting at the superblock.xattr_blkaddr block).
-    /// <para>在共享 xattr 区（自 superblock.xattr_blkaddr 块起始的字节区）中按 sharedId 读取并解析 一个共享条目。</para></summary>
-    /// <param name="sharedArea">Shared xattr area bytes, read from the block addressed by the superblock's <c>xattr_blkaddr</c>.
-    /// <para>共享 xattr 区字节，取自超级块 <c>xattr_blkaddr</c> 所指的数据块。</para></param>
+    /// <summary>Reads and resolves the shared xattr entry identified by sharedId from the shared xattr area (bytes starting at the block the superblock designates as the shared area).
+    /// <para>在共享 xattr 区（自超级块指定的共享区起始块开始的字节区）中按 sharedId 读取并解析一个共享条目。</para></summary>
+    /// <param name="sharedArea">Shared xattr area bytes, read from the block the superblock designates as the shared area.
+    /// <para>共享 xattr 区字节，取自超级块指定的共享区数据块。</para></param>
     /// <param name="sharedId">Id slot from the ibody's shared id array; the record starts at <paramref name="sharedId"/> multiplied by 4 bytes.
     /// <para>来自 ibody 共享 id 数组的槽值；记录起始于 <paramref name="sharedId"/> 乘以 4 的字节处。</para></param>
     /// <param name="prefixTable">Long-prefix table forwarded to name resolution, or <see langword="null"/> when the image defines none.

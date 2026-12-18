@@ -1,11 +1,10 @@
 namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 /// <summary>
-/// Addressing state carried by a unified inode's <c>u</c> field: exactly one of the flat block
-/// address, the compressed block count or the chunk-based format plus index table
-/// (<c>struct erofs_inode.u</c>).
-/// <para>统一 inode 的 <c>u</c> 字段携带的寻址状态：平坦块地址、压缩块数量或
-/// chunk-based 格式加索引表三者恰取其一（<c>struct erofs_inode.u</c>）。</para>
+/// Addressing state carried by a unified inode's union: exactly one of the flat block address, the
+/// compressed block count or the chunk-based format plus index table.
+/// <para>统一 inode 的联合字段携带的寻址状态：平坦块地址、压缩块数量或 chunk-based 格式加索引表
+/// 三者恰取其一。</para>
 /// </summary>
 /// <remarks>
 /// The cases are positional: the first is the flat/inline state, the second the compressed state and
