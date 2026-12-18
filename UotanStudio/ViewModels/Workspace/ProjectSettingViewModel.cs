@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.FileSystem.Erofs;
-using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Messages;
 using UotanStudio.Pipeline.Projects;
@@ -34,9 +33,8 @@ internal partial class ProjectSettingViewModel : Tool
     internal static ProjectSettingViewModel EnsureInstance() => Instance ??= new();
 
     [ObservableProperty]
-    private bool typeEXT4 = false, typeF2FS = false, formatSPARSE = false, eXT4RO = false,
-        eXT4Compress = false, typeEROFS = true, formatRAW = true, eXT4RW = true,
-        eXT4NoCompress = true;
+    private bool typeEXT4 = false, typeF2FS = false, formatSPARSE = false,
+        typeEROFS = true, formatRAW = true;
     [ObservableProperty]
     private string selectedErofsAlgorithm = ErofsAlgorithmSelectors.Lz4HighCompression;
     [ObservableProperty]
@@ -56,13 +54,7 @@ internal partial class ProjectSettingViewModel : Tool
     [ObservableProperty]
     private long? f2fsAndroidImageSizeBytes;
     [ObservableProperty]
-    private string f2fsNativeWslDistribution = "";
-    [ObservableProperty]
-    private Ext4CapacityPolicy ext4CapacityPolicy = Ext4CapacityPolicy.Inherit;
-    [ObservableProperty]
     private long? ext4TargetSizeBytes;
-    [ObservableProperty]
-    private Ext4BlockSharingMode ext4BlockSharingMode;
     [ObservableProperty]
     private string sUPERSize = "9126805504", sUPERName = "qti_dynamic_partitions";
 
@@ -83,9 +75,6 @@ internal partial class ProjectSettingViewModel : Tool
 
     /// <summary>Whether an EROFS feature declaration edit should override the preserved source words.</summary>
     internal bool HasErofsFeatureOverride { get; private set; }
-
-    /// <summary>Whether EXT4 policy values should override preserved source parameters.</summary>
-    internal bool HasExt4PolicyOverride { get; private set; }
 
     /// <summary>Whether RAW/Android Sparse output was explicitly selected.</summary>
     internal bool HasImageFormatOverride { get; private set; }
@@ -139,14 +128,7 @@ internal partial class ProjectSettingViewModel : Tool
     {
         ImageType = TypeEXT4 ? "EXT4" : TypeF2FS ? "F2FS" : "EROFS",
         ImageFormat = FormatSPARSE ? "SPARSE" : "RAW",
-        Ext4ReadWrite = EXT4RW,
-        Ext4Compress = HasExt4PolicyOverride
-            ? Ext4CapacityPolicy == global::UotanStudio.Pipeline.Projects.Ext4CapacityPolicy.Minimize
-            : null,
-        Ext4CapacityPolicy = HasExt4PolicyOverride ? Ext4CapacityPolicy : null,
-        Ext4TargetSizeBytes = HasExt4PolicyOverride ? Ext4TargetSizeBytes : null,
-        Ext4ReadOnly = HasExt4PolicyOverride ? EXT4RO : null,
-        Ext4BlockSharingMode = HasExt4PolicyOverride ? Ext4BlockSharingMode.ToString() : null,
+        Ext4TargetSizeBytes = Ext4TargetSizeBytes,
         SparseOutput = HasImageFormatOverride ? FormatSPARSE : null,
         ErofsAlgorithm = SelectedErofsAlgorithm,
         ErofsCompLevel = EROFSComGrade,
@@ -158,7 +140,6 @@ internal partial class ProjectSettingViewModel : Tool
         F2fsCompressionLevel = HasF2fsCompressionOverride ? F2fsCompressionLevel : null,
         F2fsAndroidNativeProfile = HasF2fsAndroidProfileOverride ? F2fsAndroidNativeProfile : null,
         F2fsAndroidImageSizeBytes = HasF2fsAndroidProfileOverride ? F2fsAndroidImageSizeBytes : null,
-        F2fsNativeWslDistribution = HasF2fsAndroidProfileOverride ? F2fsNativeWslDistribution : null,
         BrCompLevel = BRComGrade,
         SuperSize = SUPERSize,
         SuperName = SUPERName
@@ -180,19 +161,6 @@ internal partial class ProjectSettingViewModel : Tool
             return;
         }
 
-        if (dto.Ext4CapacityPolicy is { } ext4Policy && !Enum.IsDefined(ext4Policy))
-        {
-            throw new InvalidDataException($"Unsupported EXT4 capacity policy '{ext4Policy}'.");
-        }
-
-        var blockSharingMode = Ext4BlockSharingMode.Independent;
-        if (dto.Ext4BlockSharingMode is { } blockSharingValue
-            && (!Enum.TryParse(blockSharingValue, ignoreCase: true, out blockSharingMode)
-                || !Enum.IsDefined(blockSharingMode)))
-        {
-            throw new InvalidDataException($"Unsupported EXT4 block sharing mode '{blockSharingValue}'.");
-        }
-
         _applyingDto = true;
         var isExt4 = string.Equals(dto.ImageType, "EXT4", StringComparison.OrdinalIgnoreCase);
         var isF2fs = string.Equals(dto.ImageType, "F2FS", StringComparison.OrdinalIgnoreCase);
@@ -206,25 +174,7 @@ internal partial class ProjectSettingViewModel : Tool
         FormatSPARSE = isSparse;
         HasImageFormatOverride = dto.SparseOutput.HasValue
             || string.Equals(dto.ImageFormat, "SPARSE", StringComparison.OrdinalIgnoreCase);
-        EXT4RO = !dto.Ext4ReadWrite;
-        EXT4RW = dto.Ext4ReadWrite;
-        EXT4NoCompress = dto.Ext4Compress != true;
-        EXT4Compress = dto.Ext4Compress == true;
-        Ext4CapacityPolicy = dto.Ext4CapacityPolicy ?? (dto.Ext4Compress == true
-            ? Ext4CapacityPolicy.Minimize
-            : Ext4CapacityPolicy.Inherit);
         Ext4TargetSizeBytes = dto.Ext4TargetSizeBytes;
-        Ext4BlockSharingMode = blockSharingMode;
-        HasExt4PolicyOverride = dto.Ext4CapacityPolicy.HasValue
-            || dto.Ext4TargetSizeBytes.HasValue
-            || dto.Ext4ReadOnly.HasValue
-            || dto.Ext4BlockSharingMode is not null
-            || dto.Ext4Compress.HasValue;
-        if (dto.Ext4ReadOnly.HasValue)
-        {
-            EXT4RO = dto.Ext4ReadOnly.Value;
-            EXT4RW = !dto.Ext4ReadOnly.Value;
-        }
 
         SelectedErofsAlgorithm = string.IsNullOrWhiteSpace(dto.ErofsAlgorithm)
             ? ErofsAlgorithmSelectors.Lz4HighCompression
@@ -239,10 +189,8 @@ internal partial class ProjectSettingViewModel : Tool
         F2fsCompressionLevel = dto.F2fsCompressionLevel ?? 0;
         F2fsAndroidNativeProfile = dto.F2fsAndroidNativeProfile ?? false;
         F2fsAndroidImageSizeBytes = dto.F2fsAndroidImageSizeBytes;
-        F2fsNativeWslDistribution = dto.F2fsNativeWslDistribution ?? "";
         HasF2fsAndroidProfileOverride = dto.F2fsAndroidNativeProfile.HasValue
-            || dto.F2fsAndroidImageSizeBytes.HasValue
-            || dto.F2fsNativeWslDistribution is not null;
+            || dto.F2fsAndroidImageSizeBytes.HasValue;
         HasF2fsCompressionOverride = dto.F2fsCompressionEnabled.HasValue
             || dto.F2fsCompressionAlgorithm is not null
             || dto.F2fsCompressionLevel.HasValue;
@@ -266,8 +214,6 @@ internal partial class ProjectSettingViewModel : Tool
 
     partial void OnF2fsAndroidImageSizeBytesChanged(long? value) => MarkF2fsAndroidProfileOverride();
 
-    partial void OnF2fsNativeWslDistributionChanged(string value) => MarkF2fsAndroidProfileOverride();
-
     private void MarkF2fsAndroidProfileOverride()
     {
         if (!_applyingDto)
@@ -275,29 +221,6 @@ internal partial class ProjectSettingViewModel : Tool
             HasF2fsAndroidProfileOverride = true;
         }
     }
-
-    partial void OnExt4CapacityPolicyChanged(Ext4CapacityPolicy value) => MarkExt4PolicyOverride();
-
-    partial void OnExt4TargetSizeBytesChanged(long? value) => MarkExt4PolicyOverride();
-
-    partial void OnExt4BlockSharingModeChanged(Ext4BlockSharingMode value) => MarkExt4PolicyOverride();
-
-    partial void OnEXT4CompressChanged(bool value)
-    {
-        if (_applyingDto)
-        {
-            return;
-        }
-
-        Ext4CapacityPolicy = value
-            ? Ext4CapacityPolicy.Minimize
-            : Ext4CapacityPolicy.Inherit;
-        MarkExt4PolicyOverride();
-    }
-
-    partial void OnEXT4ROChanged(bool value) => MarkExt4PolicyOverride();
-
-    partial void OnEXT4RWChanged(bool value) => MarkExt4PolicyOverride();
 
     partial void OnFormatSPARSEChanged(bool value) => MarkImageFormatOverride();
 
@@ -316,14 +239,6 @@ internal partial class ProjectSettingViewModel : Tool
         if (!_applyingDto)
         {
             HasF2fsCompressionOverride = true;
-        }
-    }
-
-    private void MarkExt4PolicyOverride()
-    {
-        if (!_applyingDto)
-        {
-            HasExt4PolicyOverride = true;
         }
     }
 

@@ -219,10 +219,8 @@ internal static class FileSystemBuildRunner
                 CreateErofsOptions(ErofsCompressionAlgorithm.Lzma, highCompression: false, level: 1))),
         new("erofs-plain", "erofs", "compress=false;blockSize=4096;uuid=zeros;buildTime=1700000000;volumeName=uotan-bench",
             (source, output) => new ErofsBuilder().Build(source, output, CreatePlainErofsOptions())),
-        new("ext4", "ext4", Ext4OptionsText(sparse: false),
-            (source, output) => Ext4Builder.Build(source, output, CreateExt4Options(sparse: false))),
-        new("ext4-sparse", "ext4", Ext4OptionsText(sparse: true),
-            (source, output) => Ext4Builder.Build(source, output, CreateExt4Options(sparse: true))),
+        new("ext4", "ext4", Ext4OptionsText(),
+            (source, output) => Ext4Builder.Build(source, output, CreateExt4Options())),
         new("f2fs", "f2fs", F2fsOptionsText(compress: false),
             (source, output) => F2fsBuilder.Build(source, output, CreateF2fsOptions(compress: false))),
         new("f2fs-lz4", "f2fs", F2fsOptionsText(compress: true),
@@ -242,8 +240,8 @@ internal static class FileSystemBuildRunner
             + ";maxPclusterSize=" + maxPclusterSize.ToString(CultureInfo.InvariantCulture)
             + ";uuid=zeros;buildTime=1700000000;volumeName=uotan-bench";
 
-    private static string Ext4OptionsText(bool sparse)
-        => "sparse=" + (sparse ? "true" : "false") + ";journal=false;uuid=zeros;volumeName=UOTAN-BENCH";
+    private static string Ext4OptionsText()
+        => "uuid=zeros;volumeName=UOTAN-BENCH;targetBytes=268435456";
 
     private static string F2fsOptionsText(bool compress)
         => "compress=" + (compress ? "true" : "false")
@@ -301,12 +299,11 @@ internal static class FileSystemBuildRunner
             VolumeName = "uotan-bench",
         };
 
-    private static Ext4Options CreateExt4Options(bool sparse) => new()
+    private static Ext4Options CreateExt4Options() => new()
     {
         Uuid = new byte[16],
         VolumeName = "UOTAN-BENCH",
-        IncludeJournal = false,
-        EnableSparse = sparse,
+        TargetSizeBytes = 256L * 1024 * 1024,
     };
 
     private static F2fsOptions CreateF2fsOptions(bool compress) => new()
@@ -314,8 +311,6 @@ internal static class FileSystemBuildRunner
         Uuid = new Guid("00000000-0000-0000-0000-000000000001"),
         VolumeName = "uotan-test",
         EnableCompression = compress,
-        CompressionAlgorithm = CompressionAlgorithm.Lz4,
-        CompressionLevel = 1,
     };
 
     private static Corpus CreateCorpus(string name, string path)

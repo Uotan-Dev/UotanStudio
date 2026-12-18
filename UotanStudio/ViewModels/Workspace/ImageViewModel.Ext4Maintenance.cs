@@ -1,5 +1,4 @@
 using UotanStudio.FileSystem.Ext4;
-using UotanStudio.FileSystem.Native;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Firmware;
@@ -26,15 +25,13 @@ internal partial class ImageViewModel
         var directory = Directory.CreateDirectory(project.OutputDir).FullName;
         var name = Path.GetFileNameWithoutExtension(source) + (repair ? ".repaired-min" : ".min") + ".img";
         var destination = Path.Combine(directory, GetUniqueFileName(directory, name));
-        var distro = ProjectSettingViewModel.EnsureInstance().F2fsNativeWslDistribution;
 
         IsOperating = true;
         ProgressPercent = -1;
         try
         {
             StatusText = LanguageService.Instance.GetString("Image_Ext4Maintaining");
-            await Ext4ImageMaintenance.MinimizeAsync(source, destination,
-                new NativeFileSystemTools(distro), repairBeforeResize: repair);
+            await Ext4ImageMaintenance.MinimizeAsync(source, destination, repairBeforeResize: repair);
             StatusText = string.Format(LanguageService.Instance.GetString("Image_Ext4Maintained"), destination);
             LogService.Instance.Write(LogLevel.Info, "Images", StatusText);
             if (CreateOutputOperation(HistoryOperationKind.SynthesizeImg,

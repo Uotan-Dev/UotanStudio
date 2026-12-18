@@ -124,32 +124,6 @@
 
       <StackPanel Classes="setting-field">
         <TextBlock Classes="field-label"
-                   Text="{DynamicResource Dock_EXT4Compress}" />
-        <WrapPanel Classes="radio-group">
-          <RadioButton IsChecked="{Binding EXT4NoCompress}">
-            <TextBlock Text="{DynamicResource Dock_NoCompress}" TextWrapping="NoWrap" />
-          </RadioButton>
-          <RadioButton IsChecked="{Binding EXT4Compress}">
-            <TextBlock Text="{DynamicResource Dock_Compress}" TextWrapping="NoWrap" />
-          </RadioButton>
-        </WrapPanel>
-      </StackPanel>
-
-      <StackPanel Classes="setting-field">
-        <TextBlock Classes="field-label"
-                   Text="{DynamicResource Dock_EXT4RW}" />
-        <WrapPanel Classes="radio-group">
-          <RadioButton IsChecked="{Binding EXT4RO}">
-            <TextBlock Text="RO" TextWrapping="NoWrap" />
-          </RadioButton>
-          <RadioButton IsChecked="{Binding EXT4RW}">
-            <TextBlock Text="RW" TextWrapping="NoWrap" />
-          </RadioButton>
-        </WrapPanel>
-      </StackPanel>
-
-      <StackPanel Classes="setting-field">
-        <TextBlock Classes="field-label"
                    Text="{DynamicResource Dock_F2FSCompLevel}" />
         <ComboBox ItemsSource="0123456789"
                   SelectedIndex="{Binding F2fsCompressionLevel}" />

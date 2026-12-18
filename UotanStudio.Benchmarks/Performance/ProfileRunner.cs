@@ -68,11 +68,18 @@ internal static class ProfileRunner
     private static ProfileReport ExecuteExt4(string workload, string root, int repeats, int files, int megabytes)
     {
         var source = BuildTree(Path.Combine(root, "tree"), files, megabytes);
+        long sourceBytes = 0;
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            sourceBytes += new FileInfo(file).Length;
+        }
+        var targetSize = Math.Max(16L * 1024 * 1024,
+            ((sourceBytes + Math.Max(4L * 1024 * 1024, sourceBytes / 4) + 4095) / 4096) * 4096);
         var options = new Ext4Options
         {
             Uuid = new byte[16],
             VolumeName = "UOTAN-BENCH",
-            IncludeJournal = false,
+            TargetSizeBytes = targetSize,
         };
 
         var image = Path.Combine(root, "image.ext4");

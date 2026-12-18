@@ -1,29 +1,6 @@
 namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
-/// Controls how an EXT4 output capacity is selected.
-/// <para>控制如何选择 EXT4 输出容量。</para>
-/// </summary>
-public enum Ext4CapacityPolicy
-{
-    /// <summary>
-    /// Keep the source image capacity; the builder receives no target size.
-    /// <para>保留源镜像容量；构建器不会收到目标大小。</para>
-    /// </summary>
-    Inherit,
-    /// <summary>
-    /// Use the exact byte capacity stored in <see cref="ProjectSettingsDto.Ext4TargetSizeBytes"/>.
-    /// <para>使用 <see cref="ProjectSettingsDto.Ext4TargetSizeBytes"/> 中存储的精确字节容量。</para>
-    /// </summary>
-    Explicit,
-    /// <summary>
-    /// Recompute the smallest capacity that fits the rebuilt content.
-    /// <para>重新计算可容纳重建内容的最小容量。</para>
-    /// </summary>
-    Minimize,
-}
-
-/// <summary>
 /// Image entry data transfer object, carrying the image's project-relative path and metadata.
 /// <para>镜像条目数据传输对象，承载镜像在项目内的相对路径与元信息。</para>
 /// </summary>
@@ -81,66 +58,14 @@ public sealed class ProjectSettingsDto
     public string ImageFormat { get; set; } = "RAW";
 
     /// <summary>
-    /// Whether EXT4 is read-write (<c>false</c> means read-only).
-    /// <para>EXT4 是否可读写（RO 时为 <c>false</c>）。</para>
+    /// Exact EXT4 capacity in bytes.
+    /// <para>精确的 EXT4 容量（字节）。</para>
     /// </summary>
     /// <value>
-    /// <see langword="true"/> builds a writable image; defaults to <see langword="true"/>.
-    /// <para><see langword="true"/> 表示构建可写镜像；默认为 <see langword="true"/>。</para>
-    /// </value>
-    public bool Ext4ReadWrite { get; set; } = true;
-
-    /// <summary>
-    /// Whether EXT4 is compressed.
-    /// <para>EXT4 是否压缩。</para>
-    /// </summary>
-    /// <value>
-    /// <see langword="true"/> marks the image as compressed, <see langword="false"/> as uncompressed,
-    /// and <see langword="null"/> stores no selection.
-    /// <para><see langword="true"/> 标记镜像为压缩，<see langword="false"/> 为未压缩，
-    /// <see langword="null"/> 表示未存储选择。</para>
-    /// </value>
-    public bool? Ext4Compress { get; set; }
-
-    /// <summary>
-    /// Explicit EXT4 capacity policy. Missing values are migrated from <see cref="Ext4Compress"/>.
-    /// <para>显式 EXT4 容量策略。缺失值由 <see cref="Ext4Compress"/> 迁移得到。</para>
-    /// </summary>
-    /// <value>
-    /// The stored policy, or <see langword="null"/> when the project saved only a compression flag.
-    /// <para>存储的策略；当工程仅保存了压缩标志时为 <see langword="null"/>。</para>
-    /// </value>
-    public Ext4CapacityPolicy? Ext4CapacityPolicy { get; set; }
-
-    /// <summary>
-    /// Exact EXT4 capacity when <see cref="Ext4CapacityPolicy"/> is <see cref="Ext4CapacityPolicy.Explicit"/>.
-    /// <para>当 <see cref="Ext4CapacityPolicy"/> 为 <see cref="Ext4CapacityPolicy.Explicit"/> 时的精确 EXT4 容量。</para>
-    /// </summary>
-    /// <value>
-    /// Byte size applied in explicit mode; <see langword="null"/> under the other policies.
-    /// <para>显式模式下应用的字节大小；其余策略下为 <see langword="null"/>。</para>
+    /// The target byte size, or <see langword="null"/> when unset.
+    /// <para>目标字节大小；未设置时为 <see langword="null"/>。</para>
     /// </value>
     public long? Ext4TargetSizeBytes { get; set; }
-
-    /// <summary>
-    /// Explicit EXT4 readonly selection. An absent value defers to the read/write field.
-    /// <para>显式的 EXT4 只读选择。缺失值以读写字段 <see cref="Ext4ReadWrite"/> 为准。</para>
-    /// </summary>
-    /// <value>
-    /// <see langword="true"/> mounts the image read-only; <see langword="null"/> defers to <see cref="Ext4ReadWrite"/>.
-    /// <para><see langword="true"/> 表示镜像只读挂载；<see langword="null"/> 时以 <see cref="Ext4ReadWrite"/> 为准。</para>
-    /// </value>
-    public bool? Ext4ReadOnly { get; set; }
-
-    /// <summary>
-    /// EXT4 data block sharing mode.
-    /// <para>EXT4 数据块共享模式。</para>
-    /// </summary>
-    /// <value>
-    /// An enum name parsed case-insensitively; <see langword="null"/> selects the independent mode.
-    /// <para>按大小写不敏感解析的枚举名；<see langword="null"/> 表示独立模式。</para>
-    /// </value>
-    public string? Ext4BlockSharingMode { get; set; }
 
     /// <summary>
     /// Explicit Android Sparse container output selection.
@@ -155,9 +80,9 @@ public sealed class ProjectSettingsDto
     /// <summary>
     /// EROFS compression algorithm: "lz4", "lz4hc", "lzma", "deflate" or "zstd". The default is the
     /// HC search because <see cref="ErofsCompLevel"/> only feeds that encoder; fast lz4 ignores the
-    /// level. Legacy "lz4"/"lz4hc" values remain valid.
+    /// level. The values "lz4" and "lz4hc" are also valid.
     /// <para>EROFS 压缩算法："lz4"、"lz4hc"、"lzma"、"deflate" 或 "zstd"。默认为 HC 搜索，因为
-    /// <see cref="ErofsCompLevel"/> 只作用于该编码器；快速 lz4 会忽略等级。旧的 "lz4"/"lz4hc" 值仍然有效。</para>
+    /// <see cref="ErofsCompLevel"/> 只作用于该编码器；快速 lz4 会忽略等级。"lz4"/"lz4hc" 值同样有效。</para>
     /// </summary>
     /// <value>
     /// The algorithm token; an empty or missing value restores the HC search default.
@@ -241,16 +166,6 @@ public sealed class ProjectSettingsDto
     /// <para>该配置构建时使用的字节容量；未设置时为 <see langword="null"/>。</para>
     /// </value>
     public long? F2fsAndroidImageSizeBytes { get; set; }
-
-    /// <summary>
-    /// WSL distribution containing f2fs-tools on Windows.
-    /// <para>Windows 上包含 f2fs-tools 的 WSL 发行版。</para>
-    /// </summary>
-    /// <value>
-    /// The distribution name used to run f2fs-tools; <see langword="null"/> when unset.
-    /// <para>用于运行 f2fs-tools 的发行版名称；未设置时为 <see langword="null"/>。</para>
-    /// </value>
-    public string? F2fsNativeWslDistribution { get; set; }
 
     /// <summary>
     /// SUPER partition size (string).

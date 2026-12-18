@@ -1,12 +1,12 @@
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Builder;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Firmware.Formats.Sparse;
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services.Firmware;
 using UotanStudio.Services.Projects;
 using UotanStudio.ViewModels.Workspace;
@@ -97,7 +97,7 @@ internal static class PackingService
                     if (targetFormat == metadata.FormatName
                         && !(targetFormat == "F2FS" && settings.HasF2fsCompressionOverride)
                         && !(targetFormat == "F2FS" && settings.HasF2fsAndroidProfileOverride)
-                        && !(targetFormat == "EXT4" && settings.HasExt4PolicyOverride)
+                        && !(targetFormat == "EXT4" && settings.Ext4TargetSizeBytes is not null)
                         && !(targetFormat == "EROFS" && settings.HasErofsFeatureOverride)
                         && !settings.HasImageFormatOverride)
                     {
@@ -173,22 +173,16 @@ internal static class PackingService
         {
             "EXT4" => new Dictionary<string, string>
             {
-                ["EnableSparse"] = settings.FormatSPARSE ? "1" : "0",
-                ["CapacityPolicy"] = settings.Ext4CapacityPolicy.ToString(),
                 ["TargetSizeBytes"] = settings.Ext4TargetSizeBytes?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
-                ["ReadOnly"] = settings.EXT4RO ? "1" : "0",
-                ["BlockSharingMode"] = settings.Ext4BlockSharingMode.ToString(),
             },
             "F2FS" => new Dictionary<string, string>
             {
-                ["EnableSparse"] = "1",
                 ["OutputSparseContainer"] = settings.FormatSPARSE ? "1" : "0",
                 ["EnableCompression"] = settings.F2fsCompressionEnabled ? "1" : "0",
                 ["CompressionAlgorithm"] = settings.SelectedF2fsCompressionAlgorithm,
-                ["CompressionLevel"] = settings.F2fsCompressionLevel.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["AndroidNativeProfile"] = settings.F2fsAndroidNativeProfile ? "1" : "0",
                 ["AndroidImageSizeBytes"] = settings.F2fsAndroidImageSizeBytes?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
-                ["NativeWslDistribution"] = settings.F2fsNativeWslDistribution,
+                ["MountPoint"] = settings.F2fsAndroidNativeProfile ? "/system" : "/",
             },
             _ => new Dictionary<string, string>
             {
@@ -214,28 +208,14 @@ internal static class PackingService
         System.Diagnostics.Stopwatch sw,
         IProgress<(long Processed, long Total)>? progress)
     {
-        if (settings.Ext4CapacityPolicy == Ext4CapacityPolicy.Explicit && settings.Ext4TargetSizeBytes is null)
-        {
-            throw new InvalidDataException("EXT4 explicit capacity requires a target size in bytes.");
-        }
-
         var options = new Ext4Options
         {
-            EnableSparse = settings.FormatSPARSE,
-            TargetSizeBytes = settings.Ext4CapacityPolicy == Ext4CapacityPolicy.Explicit
-                ? settings.Ext4TargetSizeBytes
-                : null,
-            CapacityMode = settings.Ext4CapacityPolicy == Ext4CapacityPolicy.Minimize
-                ? Ext4CapacityMode.Minimize
-                : Ext4CapacityMode.Default,
-            ReadOnly = settings.EXT4RO,
-            BlockSharingMode = settings.Ext4BlockSharingMode,
+            TargetSizeBytes = settings.Ext4TargetSizeBytes,
         };
 
         LogService.Instance.Write(LogLevel.Info, "Packing",
-            $"Building EXT4 image ({(settings.EXT4Compress ? "compressed" : "uncompressed")}, " +
-            $"{(settings.FormatSPARSE ? "sparse" : "raw")})  " +
-            $"正在构建 EXT4 镜像（{(settings.EXT4Compress ? "压缩" : "未压缩")}，{(settings.FormatSPARSE ? "稀疏" : "原始")}）");
+            $"Building EXT4 image ({(settings.FormatSPARSE ? "sparse" : "raw")})  " +
+            $"正在构建 EXT4 镜像（{(settings.FormatSPARSE ? "稀疏" : "原始")}）");
 
         Ext4Builder.Build(sourceDirectory, outputPath, options, progress);
         sw.Stop();
@@ -306,13 +286,11 @@ internal static class PackingService
         {
             F2fsBuilder.Build(sourceDirectory, rawOutput, new F2fsOptions
             {
-                EnableSparse = true,
                 EnableCompression = settings.F2fsCompressionEnabled,
-                CompressionAlgorithm = ParseF2fsCompressionAlgorithm(settings.SelectedF2fsCompressionAlgorithm),
-                CompressionLevel = settings.F2fsCompressionLevel,
-                AndroidNativeProfile = settings.F2fsAndroidNativeProfile,
-                AndroidImageSizeBytes = settings.F2fsAndroidImageSizeBytes,
-                NativeWslDistribution = settings.F2fsNativeWslDistribution,
+                CompressionAlgorithm = ResolveF2fsCompressionAlgorithm(settings.SelectedF2fsCompressionAlgorithm),
+                ReadOnly = settings.F2fsAndroidNativeProfile,
+                MountPoint = settings.F2fsAndroidNativeProfile ? "/system" : "/",
+                ImageSizeBytes = settings.F2fsAndroidImageSizeBytes,
             });
             if (settings.FormatSPARSE)
             {
@@ -335,9 +313,21 @@ internal static class PackingService
         return new FirmwareOperationResult { Success = true, Summary = summary };
     }
 
-    private static CompressionAlgorithm ParseF2fsCompressionAlgorithm(string value)
-        => Enum.TryParse<CompressionAlgorithm>(value, ignoreCase: true, out var algorithm)
-            && Enum.IsDefined(algorithm)
-            ? algorithm
-            : throw new InvalidDataException($"Unsupported F2FS compression algorithm '{value}'.");
+    private static CompressionAlgorithm ResolveF2fsCompressionAlgorithm(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return CompressionAlgorithm.Lz4;
+        }
+
+        if (!Enum.TryParse<CompressionAlgorithm>(value, ignoreCase: true, out var algorithm)
+            || !Enum.IsDefined(algorithm)
+            || algorithm == CompressionAlgorithm.Lzorle)
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported F2FS compression algorithm '{value}'.");
+        }
+
+        return algorithm;
+    }
+
 }

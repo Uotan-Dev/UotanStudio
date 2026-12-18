@@ -64,7 +64,7 @@ public class HotPathBenchmarks
         }
 
         using var ext4Image = new MemoryStream();
-        Ext4Builder.Build(ext4Source, ext4Image, new Ext4Options { IncludeJournal = false });
+        Ext4Builder.Build(ext4Source, ext4Image, new Ext4Options { TargetSizeBytes = 64L * 1024 * 1024 });
         _ext4Image = ext4Image.ToArray();
 
         var stage = Path.Combine(_root, "stage");
