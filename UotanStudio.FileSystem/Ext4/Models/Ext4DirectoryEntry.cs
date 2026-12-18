@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace UotanStudio.FileSystem.Ext4.Models;
 
@@ -62,7 +63,15 @@ internal readonly record struct Ext4DirectoryEntry
                 break;
             }
 
-            var name = Extraction.PortableExtractionPaths.NameEncoding.GetString(block.Slice(offset + 8, nameLength));
+            string name;
+            try
+            {
+                name = Extraction.PortableExtractionPaths.NameEncoding.GetString(block.Slice(offset + 8, nameLength));
+            }
+            catch (DecoderFallbackException ex)
+            {
+                throw new FileSystemCorruptedException("EXT4 directory entry name is not valid UTF-8.", ex);
+            }
             if (nameLength == 0)
             {
                 break;

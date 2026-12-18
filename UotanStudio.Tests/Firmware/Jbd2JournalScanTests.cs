@@ -1,25 +1,25 @@
 using System.Buffers.Binary;
 using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Ext4.Journal;
+using UotanStudio.Hash.Crc32c;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
 
 /// <summary>
 /// JBD2 journal scanning and replay tests. <see cref="Jbd2Parser.ScanTransactions"/> takes a block reader delegate,
-/// so the log is synthesized in memory instead of requiring a mounted or native-tool-produced image; these tests pin
-/// the four descriptor tag widths, escape restoration, revoke parsing, the rule that only a descriptor-bearing
-/// sequence commits, sequence breaks and the circular block walk, plus the revoke-over-write precedence in
-/// <see cref="TransactionReplayer"/> and the <see cref="JournalSuperblock"/> wire round-trip.
+/// so the log is synthesized in memory; these tests pin the descriptor tag layouts, escape restoration, revoke parsing,
+/// the rule that only a descriptor-bearing sequence commits, sequence breaks, circular block progression, block, tag
+/// and commit checksums, the revoke-over-write precedence in <see cref="TransactionReplayer"/> and the
+/// <see cref="JournalSuperblock"/> wire round-trip.
 /// <para>JBD2 日志扫描与重放测试。<see cref="Jbd2Parser.ScanTransactions"/> 接受块读取委托，
-/// 因此日志在内存中合成，无需挂载镜像或原生工具产出的镜像；本测试钉住四种描述符 tag 宽度、escape 还原、
-/// revoke 解析、"仅带描述符的序号才提交"这一规则、序号断裂与环形块推进，
-/// 以及 <see cref="TransactionReplayer"/> 中 revoke 优先于 write 的语义和 <see cref="JournalSuperblock"/>
-/// 的线格式往返。</para>
+/// 因此日志在内存中合成；本测试钉住描述符标签布局、escape 还原、revoke 解析、"仅带描述符的序号才提交"规则、
+/// 序号断裂、环形块推进、块/标签/提交校验和、<see cref="TransactionReplayer"/> 中 revoke 优先于写入的语义，
+/// 以及 <see cref="JournalSuperblock"/> 的线格式往返。</para>
 /// </summary>
 public class Jbd2JournalScanTests
 {
-    private const uint BlockSize = 128;
+    private const uint BlockSize = 1024;
     private const uint MaxLen = 16;
     private const uint EscapeFlag = 0x1;
     private const uint SameUuidFlag = 0x2;
@@ -44,6 +44,13 @@ public class Jbd2JournalScanTests
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x1C), start);
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x28), featureIncompat);
         BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x40), 1);
+        if ((featureIncompat & (FeatureIncompatCsumV2 | FeatureIncompatCsumV3)) != 0)
+        {
+            bytes[JournalSuperblock.ChecksumTypeOffset] = JournalSuperblock.ChecksumTypeCrc32c;
+            var crc = Crc32c.Compute(bytes, Crc32c.InitialSeed);
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(JournalSuperblock.ChecksumFieldOffset, 4), crc);
+        }
+
         return bytes;
     }
 
@@ -59,35 +66,109 @@ public class Jbd2JournalScanTests
         return block;
     }
 
-    private static byte[] Descriptor(uint sequence, (long BlockNumber, uint Flags)[] tags, int tagSize)
+    private static uint Seed(JournalSuperblock journal) => Crc32c.Compute(journal.Uuid, Crc32c.InitialSeed);
+
+    private static int TagSize(JournalSuperblock journal)
     {
-        var block = Header(BlockTypeDescriptor, sequence);
-        var offset = JournalSuperblock.HeaderSize;
-        foreach (var (blockNumber, flags) in tags)
+        if (journal.HasCsumV3)
         {
-            BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset), (uint)(blockNumber & 0xFFFF_FFFF));
-            BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset + 4), flags);
-            if (tagSize > 8)
+            return 16;
+        }
+
+        return 8 + (journal.Has64Bit ? 4 : 0) + (journal.HasCsumV2 ? 2 : 0);
+    }
+
+    private static byte[] Descriptor(JournalSuperblock journal, uint sequence,
+        params (long BlockNumber, uint Flags, byte[]? Data)[] tags)
+    {
+        var block = Header(BlockTypeDescriptor, sequence, (uint)BlockSize);
+        var seed = Seed(journal);
+        var tagSize = TagSize(journal);
+        var offset = JournalSuperblock.HeaderSize;
+        Span<byte> sequenceBytes = stackalloc byte[4];
+        foreach (var (blockNumber, flags, data) in tags)
+        {
+            if (journal.HasCsumV3)
             {
+                BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset), (uint)blockNumber);
+                BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset + 4), flags);
                 BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset + 8), (uint)(blockNumber >> 32));
+                if (journal.HasCsum)
+                {
+                    BinaryPrimitives.WriteUInt32BigEndian(sequenceBytes, sequence);
+                    var crc = Crc32c.Compute(sequenceBytes, seed);
+                    crc = Crc32c.Compute(data ?? Data(), crc);
+                    BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset + 12), crc);
+                }
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset), (uint)blockNumber);
+                if (journal.HasCsum)
+                {
+                    BinaryPrimitives.WriteUInt32BigEndian(sequenceBytes, sequence);
+                    var crc = Crc32c.Compute(sequenceBytes, seed);
+                    crc = Crc32c.Compute(data ?? Data(), crc);
+                    BinaryPrimitives.WriteUInt16BigEndian(block.AsSpan(offset + 4), (ushort)(crc & 0xFFFF));
+                }
+
+                BinaryPrimitives.WriteUInt16BigEndian(block.AsSpan(offset + 6), (ushort)flags);
+                if (journal.Has64Bit)
+                {
+                    BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(offset + 8), (uint)(blockNumber >> 32));
+                }
             }
 
             offset += tagSize;
+            if ((flags & SameUuidFlag) == 0)
+            {
+                offset += 16;
+            }
+
+            if ((flags & LastTagFlag) != 0)
+            {
+                break;
+            }
+        }
+
+        if (journal.HasCsum)
+        {
+            var tailOffset = (int)BlockSize - 4;
+            var crc = Crc32c.Compute(block.AsSpan(0, tailOffset), seed);
+            Span<byte> zeros = stackalloc byte[4];
+            crc = Crc32c.Compute(zeros, crc);
+            BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(tailOffset), crc);
         }
 
         return block;
     }
 
-    private static byte[] Revoke(uint sequence, long[] blocks, bool has64Bit)
+    private static byte[] Commit(JournalSuperblock journal, uint sequence)
     {
-        var block = Header(BlockTypeRevoke, sequence);
-        var entrySize = has64Bit ? 8 : 4;
+        var block = Header(BlockTypeCommit, sequence, (uint)BlockSize);
+        if (journal.HasCsum)
+        {
+            var seed = Seed(journal);
+            var crc = Crc32c.Compute(block.AsSpan(0, 16), seed);
+            Span<byte> zeros = stackalloc byte[4];
+            crc = Crc32c.Compute(zeros, crc);
+            crc = Crc32c.Compute(block.AsSpan(20, (int)BlockSize - 20), crc);
+            BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(16), crc);
+        }
+
+        return block;
+    }
+
+    private static byte[] Revoke(JournalSuperblock journal, uint sequence, long[] blocks)
+    {
+        var block = Header(BlockTypeRevoke, sequence, (uint)BlockSize);
+        var entrySize = journal.Has64Bit ? 8 : 4;
         BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(JournalSuperblock.HeaderSize),
             (uint)(JournalSuperblock.HeaderSize + sizeof(uint) + blocks.Length * entrySize));
         var offset = JournalSuperblock.HeaderSize + sizeof(uint);
         foreach (var blockNumber in blocks)
         {
-            if (has64Bit)
+            if (journal.Has64Bit)
             {
                 BinaryPrimitives.WriteUInt64BigEndian(block.AsSpan(offset), (ulong)blockNumber);
             }
@@ -97,6 +178,16 @@ public class Jbd2JournalScanTests
             }
 
             offset += entrySize;
+        }
+
+        if (journal.HasCsum)
+        {
+            var seed = Seed(journal);
+            var tailOffset = (int)BlockSize - 4;
+            var crc = Crc32c.Compute(block.AsSpan(0, tailOffset), seed);
+            Span<byte> zeros = stackalloc byte[4];
+            crc = Crc32c.Compute(zeros, crc);
+            BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(tailOffset), crc);
         }
 
         return block;
@@ -128,11 +219,12 @@ public class Jbd2JournalScanTests
     public void ScanTransactions_DescriptorDataCommit_ReturnsMappedBlock()
     {
         var journal = Superblock(start: 1, sequence: 7, featureIncompat: 0);
+        var data = Data();
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(7, [(BlockNumber: 42, Flags: LastTagFlag)], tagSize: 8),
-            [2] = Data(),
-            [3] = Header(BlockTypeCommit, 7)
+            [1] = Descriptor(journal, 7, (BlockNumber: 42, Flags: LastTagFlag, data)),
+            [2] = data,
+            [3] = Commit(journal, 7)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -144,41 +236,44 @@ public class Jbd2JournalScanTests
     }
 
     [Theory]
-    [InlineData(0x0u, 8, 42L)]
-    [InlineData(FeatureIncompat64Bit, 16, 0x1_0000_002AL)]
-    [InlineData(FeatureIncompatCsumV2, 16, 42L)]
-    [InlineData(FeatureIncompat64Bit | FeatureIncompatCsumV2, 24, 0x1_0000_002AL)]
-    [InlineData(FeatureIncompatCsumV3, 32, 0x1_0000_002AL)]
-    public void ScanTransactions_TagWidths_ReadBlockNumberFromMatchingLayout(uint featureIncompat, int tagSize, long expectedBlock)
+    [InlineData(0x0u, 42L)]
+    [InlineData(FeatureIncompat64Bit, 0x1_0000_002AL)]
+    [InlineData(FeatureIncompatCsumV2, 42L)]
+    [InlineData(FeatureIncompat64Bit | FeatureIncompatCsumV2, 0x1_0000_002AL)]
+    [InlineData(FeatureIncompatCsumV3, 42L)]
+    [InlineData(FeatureIncompatCsumV3 | FeatureIncompat64Bit, 0x1_0000_002AL)]
+    public void ScanTransactions_TagLayouts_ReadBlockNumberAndChecksums(uint featureIncompat, long expectedBlock)
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: featureIncompat);
+        var data = Data();
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(1, [(BlockNumber: expectedBlock, Flags: LastTagFlag)], tagSize),
-            [2] = Data(),
-            [3] = Header(BlockTypeCommit, 1)
+            [1] = Descriptor(journal, 1, (BlockNumber: expectedBlock, Flags: LastTagFlag, data)),
+            [2] = data,
+            [3] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
 
         Assert.Equal(expectedBlock, Assert.Single(transaction.BlockMap).Key);
+        Assert.Equal(0xAB, transaction.BlockMap[expectedBlock][0]);
     }
 
     [Fact]
-    public void ScanTransactions_SameUuidTag_UsesEightByteStride()
+    public void ScanTransactions_SameUuidTag_UsesCompactStride()
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: FeatureIncompatCsumV2);
-        var block = Header(BlockTypeDescriptor, 1);
-        BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(JournalSuperblock.HeaderSize), 11);
-        BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(JournalSuperblock.HeaderSize + 4), SameUuidFlag);
-        BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(JournalSuperblock.HeaderSize + 8), 22);
-        BinaryPrimitives.WriteUInt32BigEndian(block.AsSpan(JournalSuperblock.HeaderSize + 12), LastTagFlag);
+        var first = Data(fill: 0xAB);
+        var second = Data(fill: 0xCD);
+        var block = Descriptor(journal, 1,
+            (BlockNumber: 11, Flags: SameUuidFlag, first),
+            (BlockNumber: 22, Flags: SameUuidFlag | LastTagFlag, second));
         var blocks = new Dictionary<uint, byte[]>
         {
             [1] = block,
-            [2] = Data(fill: 0xAB),
-            [3] = Data(fill: 0xCD),
-            [4] = Header(BlockTypeCommit, 1)
+            [2] = first,
+            [3] = second,
+            [4] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -196,9 +291,9 @@ public class Jbd2JournalScanTests
         BinaryPrimitives.WriteUInt32BigEndian(escaped.AsSpan(0), JournalSuperblock.Magic ^ 0xFFFF_FFFF);
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(1, [(BlockNumber: 5, Flags: EscapeFlag | LastTagFlag)], tagSize: 8),
+            [1] = Descriptor(journal, 1, (BlockNumber: 5, Flags: EscapeFlag | LastTagFlag, escaped)),
             [2] = escaped,
-            [3] = Header(BlockTypeCommit, 1)
+            [3] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -214,9 +309,9 @@ public class Jbd2JournalScanTests
         BinaryPrimitives.WriteUInt32BigEndian(escaped.AsSpan(0), JournalSuperblock.Magic ^ 0xFFFF_FFFF);
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(1, [(BlockNumber: 5, Flags: LastTagFlag)], tagSize: 8),
+            [1] = Descriptor(journal, 1, (BlockNumber: 5, Flags: LastTagFlag, escaped)),
             [2] = escaped,
-            [3] = Header(BlockTypeCommit, 1)
+            [3] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -228,11 +323,12 @@ public class Jbd2JournalScanTests
     public void ScanTransactions_DeletedTag_SkipsBlockButConsumesJournalSlot()
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: 0);
+        var data = Data(fill: 0xCD);
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(1, [(BlockNumber: 5, Flags: DeletedFlag), (BlockNumber: 6, Flags: LastTagFlag)], tagSize: 8),
-            [3] = Data(fill: 0xCD),
-            [4] = Header(BlockTypeCommit, 1)
+            [1] = Descriptor(journal, 1, (BlockNumber: 5, Flags: DeletedFlag, null), (BlockNumber: 6, Flags: LastTagFlag, data)),
+            [3] = data,
+            [4] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -245,12 +341,13 @@ public class Jbd2JournalScanTests
     public void ScanTransactions_RevokeBlock_CollectsBlockNumbers()
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: 0);
+        var data = Data();
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Revoke(1, [9, 10], has64Bit: false),
-            [2] = Descriptor(1, [(BlockNumber: 3, Flags: LastTagFlag)], tagSize: 8),
-            [3] = Data(),
-            [4] = Header(BlockTypeCommit, 1)
+            [1] = Revoke(journal, 1, [9, 10]),
+            [2] = Descriptor(journal, 1, (BlockNumber: 3, Flags: LastTagFlag, data)),
+            [3] = data,
+            [4] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -263,12 +360,13 @@ public class Jbd2JournalScanTests
     public void ScanTransactions_SixtyFourBitRevokeEntries_ReadEightByteBlockNumbers()
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: FeatureIncompat64Bit);
+        var data = Data();
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Revoke(1, [0x2_0000_0001L], has64Bit: true),
-            [2] = Descriptor(1, [(BlockNumber: 3, Flags: LastTagFlag)], tagSize: 16),
-            [3] = Data(),
-            [4] = Header(BlockTypeCommit, 1)
+            [1] = Revoke(journal, 1, [0x2_0000_0001L]),
+            [2] = Descriptor(journal, 1, (BlockNumber: 3, Flags: LastTagFlag, data)),
+            [3] = data,
+            [4] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -280,12 +378,13 @@ public class Jbd2JournalScanTests
     public void ScanTransactions_CommitWithoutDescriptor_DoesNotEmitTransaction()
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: 0);
+        var data = Data();
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Header(BlockTypeCommit, 1),
-            [2] = Descriptor(2, [(BlockNumber: 4, Flags: LastTagFlag)], tagSize: 8),
-            [3] = Data(),
-            [4] = Header(BlockTypeCommit, 2)
+            [1] = Commit(journal, 1),
+            [2] = Descriptor(journal, 2, (BlockNumber: 4, Flags: LastTagFlag, data)),
+            [3] = data,
+            [4] = Commit(journal, 2)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -300,10 +399,10 @@ public class Jbd2JournalScanTests
         var journal = Superblock(start: 1, sequence: 5, featureIncompat: 0);
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(5, [(BlockNumber: 4, Flags: LastTagFlag)], tagSize: 8),
+            [1] = Descriptor(journal, 5, (BlockNumber: 4, Flags: LastTagFlag, Data())),
             [2] = Data(),
             [3] = Header(BlockTypeDescriptor, 9),
-            [4] = Header(BlockTypeCommit, 5)
+            [4] = Commit(journal, 5)
         };
 
         Assert.Empty(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -316,7 +415,7 @@ public class Jbd2JournalScanTests
         var blocks = new Dictionary<uint, byte[]>
         {
             [1] = Data(),
-            [2] = Header(BlockTypeCommit, 1)
+            [2] = Commit(journal, 1)
         };
 
         Assert.Empty(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -329,7 +428,7 @@ public class Jbd2JournalScanTests
         var blocks = new Dictionary<uint, byte[]>
         {
             [1] = new byte[JournalSuperblock.HeaderSize - 1],
-            [2] = Header(BlockTypeCommit, 1)
+            [2] = Commit(journal, 1)
         };
 
         Assert.Empty(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -340,11 +439,12 @@ public class Jbd2JournalScanTests
     {
         const uint maxLen = 4;
         var journal = Superblock(start: 3, sequence: 1, featureIncompat: 0, maxLen: maxLen);
+        var data = Data();
         var blocks = new Dictionary<uint, byte[]>
         {
-            [3] = Descriptor(1, [(BlockNumber: 7, Flags: LastTagFlag)], tagSize: 8),
-            [4] = Data(),
-            [1] = Header(BlockTypeCommit, 1)
+            [3] = Descriptor(journal, 1, (BlockNumber: 7, Flags: LastTagFlag, data)),
+            [1] = data,
+            [2] = Commit(journal, 1)
         };
 
         var transaction = Assert.Single(Jbd2Parser.ScanTransactions(journal, Reader(blocks)));
@@ -356,14 +456,16 @@ public class Jbd2JournalScanTests
     public void ScanTransactions_MultipleCommittedSequences_ReturnsOneTransactionEach()
     {
         var journal = Superblock(start: 1, sequence: 1, featureIncompat: 0);
+        var first = Data(fill: 0x11);
+        var second = Data(fill: 0x22);
         var blocks = new Dictionary<uint, byte[]>
         {
-            [1] = Descriptor(1, [(BlockNumber: 3, Flags: LastTagFlag)], tagSize: 8),
-            [2] = Data(fill: 0x11),
-            [3] = Header(BlockTypeCommit, 1),
-            [4] = Descriptor(2, [(BlockNumber: 4, Flags: LastTagFlag)], tagSize: 8),
-            [5] = Data(fill: 0x22),
-            [6] = Header(BlockTypeCommit, 2)
+            [1] = Descriptor(journal, 1, (BlockNumber: 3, Flags: LastTagFlag, first)),
+            [2] = first,
+            [3] = Commit(journal, 1),
+            [4] = Descriptor(journal, 2, (BlockNumber: 4, Flags: LastTagFlag, second)),
+            [5] = second,
+            [6] = Commit(journal, 2)
         };
 
         var transactions = Jbd2Parser.ScanTransactions(journal, Reader(blocks));
@@ -411,7 +513,7 @@ public class Jbd2JournalScanTests
     }
 
     [Fact]
-    public void Replay_RevokedBlockIsDropped_EvenWhenWrittenByALaterSequence()
+    public void Replay_RevokedBlockIsDropped_EvenWhenWrittenByTheSameTransaction()
     {
         var overlay = TransactionReplayer.Replay(
         [
@@ -422,6 +524,20 @@ public class Jbd2JournalScanTests
         Assert.False(overlay.TryGetBlock(5, out _));
         Assert.True(overlay.TryGetBlock(6, out _));
         Assert.Equal(1, overlay.Count);
+    }
+
+    [Fact]
+    public void Replay_LaterWriteAfterRevoke_IsReplayed()
+    {
+        var overlay = TransactionReplayer.Replay(
+        [
+            Transaction(1, new Dictionary<long, byte[]> { [5] = Data(fill: 0x11) }),
+            Transaction(2, new Dictionary<long, byte[]>(), [5L]),
+            Transaction(3, new Dictionary<long, byte[]> { [5] = Data(fill: 0x33) })
+        ]);
+
+        Assert.True(overlay.TryGetBlock(5, out var block));
+        Assert.Equal(0x33, block[0]);
     }
 
     [Fact]
@@ -471,7 +587,10 @@ public class Jbd2JournalScanTests
         Assert.True(parsed.HasCsumV3);
         Assert.Equal(JournalSuperblock.ChecksumTypeCrc32c, parsed.ChecksumType);
         Assert.NotEqual(0u, parsed.Checksum);
-        Assert.Equal(parsed.Checksum, BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(0x204, 4)));
+        Assert.Equal(parsed.Checksum, BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(JournalSuperblock.ChecksumFieldOffset, 4)));
+        Assert.True(parsed.VerifyChecksum(bytes));
+        bytes[JournalSuperblock.ChecksumFieldOffset] ^= 0xFF;
+        Assert.False(JournalSuperblock.FromBytes(bytes).VerifyChecksum(bytes));
     }
 
     [Theory]

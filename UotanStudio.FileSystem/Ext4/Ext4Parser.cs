@@ -1,16 +1,16 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.FileSystem.Ext4.Models;
 using UotanStudio.FileSystem.Metadata;
-using ZLinq;
 
 namespace UotanStudio.FileSystem.Ext4;
 
 /// <summary>
-/// Read-only parser for raw ext4 images. The image is treated as untrusted: superblock geometry, block size, feature flags, backup-group identity, group descriptor table size, inode numbers, directory depth, cycles and xattr values are bounds-checked before content is produced, and an optional JBD2 journal replay is folded in.
-/// <para>原始 ext4 镜像的只读解析器。镜像视为不可信输入：超级块几何、块大小、特性标志、备份组标识、组描述符表大小、inode 号、目录深度、环路与 xattr 值在产出内容前均做上限检查，并可选折叠 JBD2 日志重放。</para>
+/// Read-only parser for raw ext4 images. The image is treated as untrusted: superblock geometry, block size, feature flags, backup-group identity, group descriptor table size, inode numbers, directory depth, cycles, extend trees, xattr values, metadata checksums and journal replay are bounds-checked and verified before content is produced.
+/// <para>原始 ext4 镜像的只读解析器。镜像视为不可信输入：超级块几何、块大小、特性标志、备份组标识、组描述符表大小、inode 号、目录深度、环路、extent 树、xattr 值、元数据校验和与日志重放在产出内容前均做上限检查与校验。</para>
 /// </summary>
-public sealed class Ext4Parser : IDisposable
+public sealed partial class Ext4Parser : IDisposable
 {
     /// <summary>Classifies an entry found while walking the ext4 directory tree.
     /// <para>对 ext4 目录树遍历过程中发现的条目进行分类。</para></summary>
@@ -39,7 +39,7 @@ public sealed class Ext4Parser : IDisposable
     /// <param name="Uid">Owner user identifier from the inode. <para>来自 inode 的所有者用户 ID。</para></param>
     /// <param name="Gid">Owner group identifier from the inode. <para>来自 inode 的所有者组 ID。</para></param>
     /// <param name="Mode">Raw inode mode including the file-type bits. <para>含文件类型位的原始 inode 模式。</para></param>
-    /// <param name="DeviceId">Device number read from the inode's first non-zero direct block pointer slot; defined for device nodes only. <para>取自 inode 首个非零直接块指针槽的设备及；仅对设备节点有定义。</para></param>
+    /// <param name="DeviceId">Encoded device number for character and block device nodes, or zero for every other entry. <para>字符与块设备节点的设备号编码；其他条目的值为零。</para></param>
     /// <param name="Flags">Raw inode flags as stored in the image. <para>镜像中记录的原始 inode 标志。</para></param>
     public sealed record Ext4FileEntry(string Path, long Size, uint Inode, Ext4EntryKind Kind, string? SymlinkTarget = null, IReadOnlyDictionary<string, byte[]>? Xattrs = null, uint Uid = 0, uint Gid = 0, ushort Mode = 0, uint DeviceId = 0, uint Flags = 0)
     {
@@ -50,17 +50,56 @@ public sealed class Ext4Parser : IDisposable
         public FileSystemInodeMetadata? Metadata { get; init; }
     }
 
+    /// <summary>Default upper bound on directory entries visited by one parser instance.
+    /// <para>单个解析器实例访问目录条目数的默认上限。</para></summary>
+    public const int DefaultMaximumEntries = 100_000;
+
+    /// <summary>Default upper bound on the summed character length of all visited paths.
+    /// <para>全部已访问路径字符长度累计总和的默认上限。</para></summary>
+    public const long DefaultMaximumPathCharacters = 16L * 1024 * 1024;
+
+    private const int MaximumEntriesCeiling = 1_000_000;
+    private const long MaximumPathCharactersCeiling = 64L * 1024 * 1024;
     private const int SuperblockReadLength = 1024 + 1024;
     private const uint RootInodeNumber = 2;
     private const int MaxExtentLeafPointers = 12;
     private const long MaximumGroupDescriptorTableSize = 512L * 1024 * 1024;
     private const int MaxDirectoryDepth = 256;
+    private const int MaxSymlinkTargetBytes = 64 * 1024;
+    private const int MaxCachedMetadataBlocks = 64;
+    private const uint MaximumJournalBlocks = 16_000_000;
 
-    private const uint FeatureIncompatEaInode = 0x0400;
+    private const uint SupportedIncompatFeatures = Ext4Superblock.IncompatFiletype
+        | Ext4Superblock.IncompatRecover
+        | Ext4Superblock.IncompatExtents
+        | Ext4Superblock.Incompat64Bit
+        | Ext4Superblock.IncompatFlexBg
+        | Ext4Superblock.IncompatEaInode
+        | Ext4Superblock.IncompatCsumSeed
+        | Ext4Superblock.IncompatLargedir
+        | Ext4Superblock.IncompatInlineData;
 
-    private const uint FeatureRoCompatMetadataCsum = 0x0400;
+    private const uint SupportedRoCompatFeatures = Ext4Superblock.RoCompatSparseSuper
+        | Ext4Superblock.RoCompatLargeFile
+        | Ext4Superblock.RoCompatBtreeDir
+        | Ext4Superblock.RoCompatHugeFile
+        | Ext4Superblock.RoCompatGdtCsum
+        | Ext4Superblock.RoCompatDirNlink
+        | Ext4Superblock.RoCompatExtraIsize
+        | Ext4Superblock.RoCompatQuota
+        | Ext4Superblock.RoCompatMetadataCsum
+        | Ext4Superblock.RoCompatReadOnly
+        | Ext4Superblock.RoCompatProject;
 
-    private const int MaxXattrValueSize = 64 * 1024;
+    private const uint UnsupportedInodeFlags = 0x0000_0004
+        | 0x0000_0200
+        | 0x0000_0400
+        | 0x0000_0800
+        | 0x0010_0000
+        | 0x0100_0000
+        | 0x0400_0000
+        | 0x0800_0000
+        | 0x4000_0000;
 
     private static readonly uint[] SparseSuperGroupBases = [3, 5, 7];
 
@@ -84,74 +123,140 @@ public sealed class Ext4Parser : IDisposable
     private int _blockSize;
     private int _inodeSize;
     private byte[] _inodeBuffer = [];
+    private uint _checksumSeed;
+    private bool _metadataChecksum;
     private readonly Dictionary<string, Ext4FileEntry> _entries = new(StringComparer.Ordinal);
     private bool _walked;
-    private readonly int _maximumEntries = int.MaxValue;
-    private readonly long _maximumPathCharacters = long.MaxValue;
+    private readonly int _maximumEntries;
+    private readonly long _maximumPathCharacters;
+    private readonly long _maximumOutputBytes;
     private readonly CancellationToken _readCancellation;
     private int _visitedEntries;
     private long _pathCharacters;
     private Journal.JournalOverlay _journalOverlay = Journal.JournalOverlay.Empty;
+    private int _symlinkFallbacks;
+    private int _hardlinkFallbacks;
+    private int _specialFileFallbacks;
+    private int _metadataFallbacks;
 
     private long _cacheTick;
 
-    /// <summary>
-    /// Bounded cache of metadata blocks (indirect pointer blocks and extent index/leaf blocks)
-    /// that are re-read once per logical block during sequential file reads. When over capacity a
-    /// single least-recently-used block is evicted; parser instances are single-threaded by usage model.
-    /// <para>元数据块（间接指针块与 extent 索引/叶子块）的有界缓存——顺序读取大文件时这些块
-    /// 会被逐逻辑块重复读取；超容量时按最近最少使用逐出一个块。解析器实例按现有使用模型为单线程。</para>
-    /// </summary>
     private readonly Dictionary<ulong, (byte[] Data, long Stamp)> _metadataBlockCache = new();
 
     /// <summary>
-    /// Maximum number of metadata blocks retained in <see cref="_metadataBlockCache"/>.
-    /// <para><see cref="_metadataBlockCache"/> 保留的元数据块数量上限。</para>
-    /// </summary>
-    private const int MaxCachedMetadataBlocks = 64;
-
-    /// <summary>
-    /// Opens an ext4 image file for parsing.
-    /// <para>打开 ext4 镜像文件进行解析。</para>
+    /// Opens an ext4 image file for parsing with the default finite entry, path and output budgets.
+    /// <para>使用默认有限条目、路径与输出预算打开 ext4 镜像文件进行解析。</para>
     /// </summary>
     /// <param name="imagePath">
     /// Path to a readable raw ext4 image; the file is opened for shared reading and stays open until <see cref="Dispose"/>.
     /// <para>可读的 ext4 原始镜像路径；文件以共享读方式打开，直到 <see cref="Dispose"/> 才关闭。</para>
     /// </param>
+    /// <exception cref="ArgumentException"><paramref name="imagePath"/> is blank.
+    /// <para><paramref name="imagePath"/> 为空白。</para></exception>
     public Ext4Parser(string imagePath)
+        : this(imagePath, DefaultMaximumEntries, DefaultMaximumPathCharacters,
+            Rebuilding.FileSystemPreservation.RequestedMaximumOutputBytes, CancellationToken.None)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
-        _stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
-        Initialize();
     }
 
     /// <summary>
-    /// Parses an ext4 image from an existing stream (ownership is transferred).
-    /// <para>从既有流解析 ext4 镜像（所有权转移）。</para>
+    /// Opens an ext4 image file with explicit entry, path and output budgets and cancellable reads.
+    /// <para>按显式的条目、路径与输出预算打开 ext4 镜像文件，读取过程可取消。</para>
+    /// </summary>
+    /// <param name="imagePath">Path to a readable raw ext4 image; the file is opened for shared reading and closed by <see cref="Dispose"/>.
+    /// <para>可读的 ext4 原始镜像路径；文件以共享读方式打开并由 <see cref="Dispose"/> 关闭。</para></param>
+    /// <param name="maximumEntries">Positive upper bound on visited directory entries; larger values are clamped to one million.
+    /// <para>已访问目录条目数的正整数上限；更大的取值会被限制到一百万。</para></param>
+    /// <param name="maximumPathCharacters">Positive upper bound on the accumulated total of all entry path lengths; larger values are clamped to 64 million.
+    /// <para>所有条目路径长度累计总和的正整数上限；更大的取值会被限制到六千四百万。</para></param>
+    /// <param name="maximumOutputBytes">Positive byte ceiling applied to one file read and to the cumulative output of one extraction.
+    /// <para>单次文件读取与单次解包累计输出共同使用的正字节上限。</para></param>
+    /// <param name="cancellationToken">Cancels initialization and every subsequent metadata or content read; an already-cancelled token throws immediately.
+    /// <para>取消初始化及其后所有元数据/内容读取；传入已取消的令牌会立即抛出。</para></param>
+    /// <exception cref="FileSystemCorruptedException">The image is truncated, corrupted, fails a metadata checksum, or has inconsistent structures.
+    /// <para>镜像被截断、损坏、未通过元数据校验和，或结构不一致。</para></exception>
+    /// <exception cref="FileSystemUnsupportedFeatureException">The image uses an ext4 feature or inode flag that cannot be read with correct semantics.
+    /// <para>镜像使用了无法按正确语义读取的 ext4 特性或 inode 标志。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was already signalled.
+    /// <para><paramref name="cancellationToken"/> 已被触发。</para></exception>
+    public Ext4Parser(string imagePath, int maximumEntries, long maximumPathCharacters, long maximumOutputBytes,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumEntries);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPathCharacters);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumOutputBytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        _stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024,
+            FileOptions.SequentialScan);
+        _maximumEntries = Math.Min(maximumEntries, MaximumEntriesCeiling);
+        _maximumPathCharacters = Math.Min(maximumPathCharacters, MaximumPathCharactersCeiling);
+        _maximumOutputBytes = maximumOutputBytes;
+        _readCancellation = cancellationToken;
+        try
+        {
+            Initialize();
+        }
+        catch
+        {
+            _stream.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Parses an ext4 image from an existing stream with the default finite entry, path and output budgets; ownership is transferred and the stream is closed by <see cref="Dispose"/>.
+    /// <para>使用默认有限条目、路径与输出预算从既有流解析 ext4 镜像；所有权转移并由 <see cref="Dispose"/> 关闭流。</para>
     /// </summary>
     /// <param name="stream">
-    /// Readable, seekable image stream with unbounded entry and path budgets; it is closed by <see cref="Dispose"/>.
-    /// <para>条目与路径预算不受限制的可读、可寻址镜像流；由 <see cref="Dispose"/> 负责关闭。</para>
+    /// Readable, seekable image stream; a non-readable or non-seekable stream throws <see cref="ArgumentException"/>.
+    /// <para>可读、可寻址的镜像流；不可读或不可寻址的流抛出 <see cref="ArgumentException"/>。</para>
     /// </param>
-    public Ext4Parser(Stream stream) : this(stream, int.MaxValue, long.MaxValue, CancellationToken.None)
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.
+    /// <para><paramref name="stream"/> 为 <see langword="null"/>。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="stream"/> is not readable or not seekable.
+    /// <para><paramref name="stream"/> 不可读或不可寻址。</para></exception>
+    public Ext4Parser(Stream stream)
+        : this(stream, DefaultMaximumEntries, DefaultMaximumPathCharacters,
+            Rebuilding.FileSystemPreservation.RequestedMaximumOutputBytes, CancellationToken.None)
     {
     }
 
-    /// <summary>Parses a stream with explicit directory-entry/path budgets and cancellable metadata/content reads.
-    /// <para>按显式的目录条目/路径预算解析流，元数据与内容读取可取消。</para></summary>
+    /// <summary>Parses a stream with explicit finite entry/path budgets and cancellable metadata/content reads.
+    /// <para>按显式的有限条目/路径预算解析流，元数据与内容读取可取消。</para></summary>
     /// <param name="stream">Readable and seekable stream; ownership transfers and it is closed by <see cref="Dispose"/>. A non-readable or non-seekable stream throws <see cref="ArgumentException"/>.
     /// <para>可读且可寻址的流；所有权转移并由 <see cref="Dispose"/> 关闭。流不可读或不可寻址时抛出 <see cref="ArgumentException"/>。</para></param>
-    /// <param name="maximumEntries">Positive upper bound on visited directory entries; exceeding it during a walk throws <see cref="FileSystemCorruptedException"/>.
-    /// <para>已访问目录条目数的正整数上限；遍历中超出时抛出 <see cref="FileSystemCorruptedException"/>。</para></param>
-    /// <param name="maximumPathCharacters">Positive upper bound on the accumulated total of all entry path lengths.
-    /// <para>所有条目路径长度累计总和的正整数上限。</para></param>
+    /// <param name="maximumEntries">Positive upper bound on visited directory entries; larger values are clamped to one million; exceeding it during a walk throws <see cref="FileSystemCorruptedException"/>.
+    /// <para>已访问目录条目数的正整数上限；更大的取值会被限制到一百万；遍历中超出时抛出 <see cref="FileSystemCorruptedException"/>。</para></param>
+    /// <param name="maximumPathCharacters">Positive upper bound on the accumulated total of all entry path lengths; larger values are clamped to 64 million.
+    /// <para>所有条目路径长度累计总和的正整数上限；更大的取值会被限制到六千四百万。</para></param>
     /// <param name="cancellationToken">Cancels initialization and every subsequent metadata or content read; an already-cancelled token throws immediately.
     /// <para>取消初始化及其后所有元数据/内容读取；传入已取消的令牌会立即抛出。</para></param>
     public Ext4Parser(Stream stream, int maximumEntries, long maximumPathCharacters, CancellationToken cancellationToken)
+        : this(stream, maximumEntries, maximumPathCharacters,
+            Rebuilding.FileSystemPreservation.RequestedMaximumOutputBytes, cancellationToken)
+    {
+    }
+
+    /// <summary>Parses a stream with explicit finite entry, path and output budgets and cancellable metadata/content reads.
+    /// <para>按显式的有限条目、路径与输出预算解析流，元数据与内容读取可取消。</para></summary>
+    /// <param name="stream">Readable and seekable stream; ownership transfers and it is closed by <see cref="Dispose"/>. A non-readable or non-seekable stream throws <see cref="ArgumentException"/>.
+    /// <para>可读且可寻址的流；所有权转移并由 <see cref="Dispose"/> 关闭。流不可读或不可寻址时抛出 <see cref="ArgumentException"/>。</para></param>
+    /// <param name="maximumEntries">Positive upper bound on visited directory entries; larger values are clamped to one million; exceeding it during a walk throws <see cref="FileSystemCorruptedException"/>.
+    /// <para>已访问目录条目数的正整数上限；更大的取值会被限制到一百万；遍历中超出时抛出 <see cref="FileSystemCorruptedException"/>。</para></param>
+    /// <param name="maximumPathCharacters">Positive upper bound on the accumulated total of all entry path lengths; larger values are clamped to 64 million.
+    /// <para>所有条目路径长度累计总和的正整数上限；更大的取值会被限制到六千四百万。</para></param>
+    /// <param name="maximumOutputBytes">Positive byte ceiling applied to one file read and to the cumulative output of one extraction.
+    /// <para>单次文件读取与单次解包累计输出共同使用的正字节上限。</para></param>
+    /// <param name="cancellationToken">Cancels initialization and every subsequent metadata or content read; an already-cancelled token throws immediately.
+    /// <para>取消初始化及其后所有元数据/内容读取；传入已取消的令牌会立即抛出。</para></param>
+    public Ext4Parser(Stream stream, int maximumEntries, long maximumPathCharacters, long maximumOutputBytes,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumEntries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPathCharacters);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumOutputBytes);
         cancellationToken.ThrowIfCancellationRequested();
         if (!stream.CanRead || !stream.CanSeek)
         {
@@ -159,10 +264,19 @@ public sealed class Ext4Parser : IDisposable
         }
 
         _stream = stream;
-        _maximumEntries = maximumEntries;
-        _maximumPathCharacters = maximumPathCharacters;
+        _maximumEntries = Math.Min(maximumEntries, MaximumEntriesCeiling);
+        _maximumPathCharacters = Math.Min(maximumPathCharacters, MaximumPathCharactersCeiling);
+        _maximumOutputBytes = maximumOutputBytes;
         _readCancellation = cancellationToken;
-        Initialize();
+        try
+        {
+            Initialize();
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Total filesystem size derived from the superblock.
@@ -195,18 +309,51 @@ public sealed class Ext4Parser : IDisposable
     /// <para>可寻址的 inode 上界；inode 编号范围为 1 到该值。</para></value>
     public uint InodeCount => _superblock.InodesCount;
 
-    /// <summary>
-    /// Cached counts computed once after the directory walk, replacing the per-call LINQ
-    /// full-table scan.
-    /// <para>目录遍历后一次性缓存的计数，替代每次调用的 LINQ 全表遍历。</para>
-    /// </summary>
+    /// <summary>Effective upper bound on directory entries visited by this parser.
+    /// <para>本解析器实际采用的已访问目录条目数上限。</para></summary>
+    /// <value>The requested positive budget clamped to one million.
+    /// <para>请求的正预算被限制到一百万后的取值。</para></value>
+    public int MaximumEntries => _maximumEntries;
+
+    /// <summary>Effective upper bound on the accumulated character length of all visited paths.
+    /// <para>本解析器实际采用的已访问路径字符长度累计上限。</para></summary>
+    /// <value>The requested positive budget clamped to 64 million characters.
+    /// <para>请求的正预算被限制到六千四百万字符后的取值。</para></value>
+    public long MaximumPathCharacters => _maximumPathCharacters;
+
+    /// <summary>Byte ceiling applied to one file read and to the cumulative output of one extraction.
+    /// <para>单次文件读取与单次解包累计输出使用的字节上限。</para></summary>
+    /// <value>The positive value supplied at construction, or the active unpack budget when the default constructor overload was used.
+    /// <para>构造时提供的正值；使用默认构造重载时取当前解包预算。</para></value>
+    public long MaximumOutputBytes => _maximumOutputBytes;
+
+    /// <summary>Number of symbolic link entries materialized as plain files because the host could not create a link or the target was absolute.
+    /// <para>因宿主无法创建链接或目标为绝对路径而物化为普通文件的符号链接条目数。</para></summary>
+    /// <value>Accumulated by extraction calls on this parser; zero when every eligible link was created.
+    /// <para>本解析器各次解包累计的数量；所有符合条件的链接都创建成功时为零。</para></value>
+    public int SymlinkFallbacks => Volatile.Read(ref _symlinkFallbacks);
+
+    /// <summary>Number of hard link entries written as independent files because the host could not create a link.
+    /// <para>因宿主无法创建链接而写成独立文件的硬链接条目数。</para></summary>
+    /// <value>Accumulated by extraction calls on this parser; zero when every hard link was created.
+    /// <para>本解析器各次解包累计的数量；所有硬链接都创建成功时为零。</para></value>
+    public int HardlinkFallbacks => Volatile.Read(ref _hardlinkFallbacks);
+
+    /// <summary>Number of special node entries written as empty placeholder files because the host could not create the node.
+    /// <para>因宿主无法创建节点而写成空占位文件的特殊节点条目数。</para></summary>
+    /// <value>Accumulated by extraction calls on this parser; zero when every special node was created.
+    /// <para>本解析器各次解包累计的数量；所有特殊节点都创建成功时为零。</para></value>
+    public int SpecialFileFallbacks => Volatile.Read(ref _specialFileFallbacks);
+
+    /// <summary>Number of extracted entries for which at least one attempted mode, ownership, timestamp or extended-attribute application failed.
+    /// <para>至少一项已尝试的模式、属主、时间戳或扩展属性应用失败的已解出条目数。</para></summary>
+    /// <value>Accumulated on hosts where the attribute kind can be attempted; operations outside the host capability are not counted.
+    /// <para>在可尝试该属性类别的宿主上累计；超出宿主能力的操作不计入。</para></value>
+    public int MetadataFallbacks => Volatile.Read(ref _metadataFallbacks);
+
     private int? _fileCountCache;
     private int? _directoryCountCache;
 
-    /// <summary>
-    /// Ensures the directory tree has been walked once before reading cached counters.
-    /// <para>读取缓存计数前确保目录树已遍历一次。</para>
-    /// </summary>
     private void EnsureWalked()
     {
         if (!_walked)
@@ -246,85 +393,519 @@ public sealed class Ext4Parser : IDisposable
 
     private void Initialize()
     {
-        _stream.Position = 0;
         var prefix = new byte[SuperblockReadLength];
-        _stream.ReadExactly(prefix);
-        _superblock = Ext4Superblock.FromBytes(prefix);
-        _blockSize = checked((int)_superblock.BlockSize);
-        if (_blockSize is not (1024 or 2048 or 4096 or 8192 or 16384 or 32768 or 65536))
+        try
         {
-            throw new FileSystemUnsupportedFeatureException($"Unsupported ext4 block size {_blockSize}.");
+            _stream.Position = 0;
+            _stream.ReadExactly(prefix);
+        }
+        catch (EndOfStreamException ex)
+        {
+            throw new FileSystemCorruptedException("ext4 image is too small to hold a superblock.", ex);
         }
 
-        const uint supportedIncompat = 0x0001 | 0x0002 | 0x0004
-            | 0x0040 | 0x0080 | 0x0200 | 0x0400
-            | 0x2000 | 0x4000 | 0x8000 | 0x10000 | 0x20000;
-
-        var unsupportedIncompat = _superblock.FeatureIncompat & ~supportedIncompat;
-        if (unsupportedIncompat != 0)
-        {
-            throw new FileSystemUnsupportedFeatureException($"ext4 image has unsupported incompatible features: 0x{unsupportedIncompat:X8}.");
-        }
-        if ((_superblock.FeatureIncompat & 0x20000) != 0 && _superblock.Encoding != 1)
-        {
-            throw new NotSupportedException($"Unsupported EXT4 casefold encoding id {_superblock.Encoding}.");
-        }
-
-        _inodeSize = _superblock.InodeSize == 0 ? 256 : _superblock.InodeSize;
+        var initial = Ext4Superblock.FromBytes(prefix);
+        ValidateGeometry(initial, out _blockSize);
+        ValidateFeatures(initial);
+        Ext4Checksums.ValidateSuperblockChecksum(prefix, initial);
+        _superblock = initial;
+        _checksumSeed = Ext4Checksums.ComputeSeed(initial);
+        _metadataChecksum = initial.HasMetadataCsum;
+        _inodeSize = ResolveInodeSize(initial, _blockSize);
         _inodeBuffer = new byte[_inodeSize];
-        var descSize = _superblock.EffectiveDescSize;
-        var groupCount = checked((int)((_superblock.BlocksCount + _superblock.BlocksPerGroup - 1) / _superblock.BlocksPerGroup));
-        if (groupCount <= 0)
+        ValidateOrphanState(initial);
+        var descSize = initial.EffectiveDescSize;
+        var groupCount = GetGroupCount(initial);
+        _groups = ReadGroupDescriptors(initial, descSize, groupCount, useOverlay: false, validateChecksums: false);
+
+        _journalOverlay = ReplayJournalIfNeeded();
+        _metadataBlockCache.Clear();
+
+        var finalPrefix = ReadSuperblockBytes(prefix);
+        var finalSuperblock = Ext4Superblock.FromBytes(finalPrefix);
+        ValidateGeometry(finalSuperblock, out var finalBlockSize);
+        if (finalBlockSize != _blockSize
+            || finalSuperblock.InodesCount != initial.InodesCount
+            || finalSuperblock.BlocksCount != initial.BlocksCount
+            || finalSuperblock.BlocksPerGroup != initial.BlocksPerGroup
+            || finalSuperblock.InodesPerGroup != initial.InodesPerGroup
+            || finalSuperblock.FirstDataBlock != initial.FirstDataBlock
+            || finalSuperblock.EffectiveDescSize != descSize
+            || ResolveInodeSize(finalSuperblock, _blockSize) != _inodeSize)
+        {
+            throw new FileSystemCorruptedException("ext4 journal replay changed the filesystem geometry.");
+        }
+
+        ValidateFeatures(finalSuperblock);
+        Ext4Checksums.ValidateSuperblockChecksum(finalPrefix, finalSuperblock);
+        _superblock = finalSuperblock;
+        _checksumSeed = Ext4Checksums.ComputeSeed(finalSuperblock);
+        _metadataChecksum = finalSuperblock.HasMetadataCsum;
+        ValidateOrphanState(finalSuperblock);
+        _groups = ReadGroupDescriptors(finalSuperblock, descSize, groupCount, useOverlay: true, validateChecksums: _metadataChecksum);
+        ValidateBitmapChecksums();
+        _metadataBlockCache.Clear();
+    }
+
+    private static void ValidateGeometry(Ext4Superblock superblock, out int blockSize)
+    {
+        if (superblock.LogBlockSize > 6)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"Unsupported ext4 block size exponent {superblock.LogBlockSize}.");
+        }
+
+        var candidate = 1024L << (int)superblock.LogBlockSize;
+        if (candidate is not (1024 or 2048 or 4096 or 8192 or 16384 or 32768 or 65536))
+        {
+            throw new FileSystemUnsupportedFeatureException($"Unsupported ext4 block size {candidate}.");
+        }
+
+        blockSize = (int)candidate;
+        if (superblock.BlocksCount == 0 || superblock.InodesCount == 0)
+        {
+            throw new FileSystemCorruptedException("ext4 superblock declares zero blocks or inodes.");
+        }
+
+        if (superblock.BlocksPerGroup == 0 || superblock.InodesPerGroup == 0)
+        {
+            throw new FileSystemCorruptedException("ext4 superblock declares a zero blocks/inodes-per-group count.");
+        }
+
+        if (superblock.BlocksCount > (ulong)(long.MaxValue / blockSize))
+        {
+            throw new FileSystemCorruptedException("ext4 filesystem byte size overflows.");
+        }
+
+        if (superblock.FirstDataBlock >= superblock.BlocksCount)
+        {
+            throw new FileSystemCorruptedException("ext4 first data block lies outside the filesystem.");
+        }
+
+        if ((ulong)superblock.BlocksPerGroup > (ulong)blockSize * 8
+            || (ulong)superblock.InodesPerGroup > (ulong)blockSize * 8)
+        {
+            throw new FileSystemCorruptedException("ext4 blocks or inodes per group exceed the bitmap capacity.");
+        }
+
+        if (superblock.InodeSize != 0
+            && (superblock.InodeSize < 128 || superblock.InodeSize > blockSize || (superblock.InodeSize & 3) != 0))
+        {
+            throw new FileSystemCorruptedException($"ext4 superblock has invalid inode size {superblock.InodeSize}.");
+        }
+
+        if (superblock.InodeSize == 0 && 256 > blockSize)
+        {
+            throw new FileSystemCorruptedException("ext4 default inode size exceeds the block size.");
+        }
+
+        if (superblock.DescSize != 0
+            && (superblock.DescSize < 32 || superblock.DescSize > blockSize || (superblock.DescSize & 3) != 0))
+        {
+            throw new FileSystemCorruptedException($"ext4 superblock has invalid group descriptor size {superblock.DescSize}.");
+        }
+
+        var groups = GetGroupCount(superblock);
+        if (groups <= 0)
         {
             throw new FileSystemCorruptedException("ext4 image has no block groups.");
         }
 
+        if (superblock.HasSparseSuper2)
+        {
+            if (superblock.FirstDataBlock != 0)
+            {
+                throw new FileSystemCorruptedException(
+                    $"ext4 sparse_super2 requires s_first_data_block to be 0, found {superblock.FirstDataBlock}.");
+            }
+
+            if (superblock.BackupGroup1 >= (uint)groups || superblock.BackupGroup2 >= (uint)groups)
+            {
+                throw new FileSystemCorruptedException(
+                    $"ext4 sparse_super2 backup group ids {superblock.BackupGroup1} and {superblock.BackupGroup2} exceed the {groups} block groups of the image.");
+            }
+        }
+    }
+
+    private static int GetGroupCount(Ext4Superblock superblock)
+    {
+        var blocksPerGroup = (ulong)superblock.BlocksPerGroup;
+        var count = superblock.BlocksCount / blocksPerGroup
+            + (superblock.BlocksCount % blocksPerGroup != 0 ? 1UL : 0UL);
+        if (count == 0 || count > int.MaxValue)
+        {
+            throw new FileSystemCorruptedException("ext4 block group count is invalid.");
+        }
+
+        return (int)count;
+    }
+
+    private static int ResolveInodeSize(Ext4Superblock superblock, int blockSize)
+    {
+        var size = superblock.InodeSize == 0 ? 256 : superblock.InodeSize;
+        if (size < 128 || size > blockSize || (size & 3) != 0)
+        {
+            throw new FileSystemCorruptedException($"ext4 inode size {size} is invalid.");
+        }
+
+        return size;
+    }
+
+    private static void ValidateFeatures(Ext4Superblock superblock)
+    {
+        if ((superblock.FeatureIncompat & Ext4Superblock.IncompatCompression) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 compression is not supported.");
+        }
+
+        if ((superblock.FeatureIncompat & Ext4Superblock.IncompatJournalDev) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 external journal devices are not supported.");
+        }
+
+        if ((superblock.FeatureIncompat & Ext4Superblock.IncompatMmp) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 MMP is not supported.");
+        }
+
+        if ((superblock.FeatureIncompat & 0x0010) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 meta_bg is not supported.");
+        }
+
+        if ((superblock.FeatureIncompat & Ext4Superblock.IncompatDirData) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 directory data in directory entries is not supported.");
+        }
+
+        if ((superblock.FeatureIncompat & Ext4Superblock.IncompatEncrypt) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 encryption is not supported.");
+        }
+
+        if ((superblock.FeatureIncompat & Ext4Superblock.IncompatCasefold) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 casefold is not supported.");
+        }
+
+        if ((superblock.FeatureCompat & Ext4Superblock.CompatFastCommit) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 fast commit is not supported.");
+        }
+
+        if ((superblock.FeatureRoCompat & Ext4Superblock.RoCompatHasSnapshot) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 snapshots are not supported.");
+        }
+
+        if ((superblock.FeatureRoCompat & Ext4Superblock.RoCompatBigalloc) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 bigalloc is not supported.");
+        }
+
+        if ((superblock.FeatureRoCompat & Ext4Superblock.RoCompatReplica) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 replica is not supported.");
+        }
+
+        if ((superblock.FeatureRoCompat & Ext4Superblock.RoCompatSharedBlocks) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 shared blocks are not supported.");
+        }
+
+        if ((superblock.FeatureRoCompat & Ext4Superblock.RoCompatVerity) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 verity is not supported.");
+        }
+
+        if ((superblock.FeatureRoCompat & Ext4Superblock.RoCompatOrphanPresent) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 orphan_present is not supported.");
+        }
+
+        var unsupportedIncompat = superblock.FeatureIncompat & ~SupportedIncompatFeatures;
+        if (unsupportedIncompat != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"ext4 image has unsupported incompatible features: 0x{unsupportedIncompat:X8}.");
+        }
+
+        var unsupportedRoCompat = superblock.FeatureRoCompat & ~SupportedRoCompatFeatures;
+        if (unsupportedRoCompat != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"ext4 image has unsupported read-only compatible features: 0x{unsupportedRoCompat:X8}.");
+        }
+    }
+
+    private static void ValidateOrphanState(Ext4Superblock superblock)
+    {
+        var pending = superblock.LastOrphan != 0
+            || (superblock.State & 0x0004) != 0
+            || superblock.HasOrphanPresent;
+        if (superblock.HasOrphanFile)
+        {
+            if (superblock.OrphanFileInum == 0 || superblock.OrphanFileInum > superblock.InodesCount)
+            {
+                throw new FileSystemCorruptedException("ext4 orphan file inode number is invalid.");
+            }
+
+            if (superblock.NeedsRecovery)
+            {
+                throw new FileSystemUnsupportedFeatureException("ext4 orphan file recovery is not supported.");
+            }
+
+            if (pending)
+            {
+                throw new FileSystemUnsupportedFeatureException("ext4 pending orphan recovery is not supported.");
+            }
+        }
+        else if (pending)
+        {
+            throw new FileSystemUnsupportedFeatureException("ext4 pending orphan inode recovery is not supported.");
+        }
+    }
+
+    private Ext4BlockGroup[] ReadGroupDescriptors(Ext4Superblock superblock, int descSize, int groupCount,
+        bool useOverlay, bool validateChecksums)
+    {
+        var gdtOffset = checked((long)(superblock.FirstDataBlock + 1) * _blockSize);
         var gdtLength = checked((long)groupCount * descSize);
-
-        if (_superblock.HasSparseSuper2)
+        if (gdtLength > MaximumGroupDescriptorTableSize || gdtOffset < 0
+            || gdtOffset > _stream.Length || gdtLength > _stream.Length - gdtOffset)
         {
-            if (_superblock.FirstDataBlock != 0)
-            {
-                throw new FileSystemCorruptedException(
-                    $"ext4 sparse_super2 requires s_first_data_block to be 0, found {_superblock.FirstDataBlock}.");
-            }
-
-            if (_superblock.BackupGroup1 >= groupCount || _superblock.BackupGroup2 >= groupCount)
-            {
-                throw new FileSystemCorruptedException(
-                    $"ext4 sparse_super2 backup group ids {_superblock.BackupGroup1} and {_superblock.BackupGroup2} exceed the {groupCount} block groups of the image.");
-            }
+            throw new FileSystemCorruptedException(
+                "ext4 group descriptor table exceeds the image bounds or supported metadata limit.");
         }
 
-        var gdtOffset = checked((_superblock.FirstDataBlock + 1) * _blockSize);
-        if (gdtLength > MaximumGroupDescriptorTableSize || gdtLength > _stream.Length - gdtOffset)
+        var descriptorsPerBlock = _blockSize / descSize;
+        if (descriptorsPerBlock <= 0)
         {
-            throw new FileSystemCorruptedException("ext4 group descriptor table exceeds the image bounds or supported metadata limit.");
+            throw new FileSystemCorruptedException("ext4 group descriptors exceed the filesystem block size.");
         }
-        _groups = new Ext4BlockGroup[groupCount];
-        var descriptorsPerRead = Math.Min(groupCount, Math.Max(1, 65536 / descSize));
-        var gdtBytes = new byte[checked(descriptorsPerRead * descSize)];
-        _stream.Position = gdtOffset;
-        for (var first = 0; first < groupCount; first += descriptorsPerRead)
+
+        var groups = new Ext4BlockGroup[groupCount];
+        var baseBlock = (ulong)(gdtOffset / _blockSize);
+        var remaining = groupCount;
+        var group = 0;
+        long blockIndex = 0;
+        while (remaining > 0)
         {
-            var count = Math.Min(descriptorsPerRead, groupCount - first);
-            _stream.ReadExactly(gdtBytes.AsSpan(0, count * descSize));
+            var block = useOverlay
+                ? ReadMetadataBlock(baseBlock + (ulong)blockIndex)
+                : ReadStreamBlock(baseBlock + (ulong)blockIndex);
+            var count = Math.Min(descriptorsPerBlock, remaining);
             for (var i = 0; i < count; i++)
-                _groups[first + i] = Ext4BlockGroup.FromBytes(gdtBytes.AsSpan(i * descSize, descSize), descSize);
+            {
+                var descriptor = block.AsSpan(i * descSize, descSize);
+                if (validateChecksums)
+                {
+                    Ext4Checksums.ValidateGroupDescriptorChecksum(group, descriptor, descSize, _checksumSeed);
+                }
+
+                groups[group++] = Ext4BlockGroup.FromBytes(descriptor, descSize);
+            }
+
+            remaining -= count;
+            blockIndex++;
         }
 
-        if ((_superblock.FeatureCompat & 0x4) != 0 && (_superblock.FeatureIncompat & 0x4) != 0)
+        return groups;
+    }
+
+    private byte[] ReadSuperblockBytes(byte[] original)
+    {
+        var result = (byte[])original.Clone();
+        if (_blockSize == 1024)
         {
-            try
+            if (_journalOverlay.TryGetBlock(1, out var overlayBlock))
             {
-                _journalOverlay = ReplayJournal();
-            }
-            catch (Exception ex)
-            {
+                if (overlayBlock.Length < 1024)
+                {
+                    throw new FileSystemCorruptedException("ext4 journal overlay superblock block is truncated.");
+                }
 
-                System.Diagnostics.Debug.WriteLine($"ext4 journal replay failed: {ex.Message}");
+                overlayBlock.AsSpan(0, 1024).CopyTo(result.AsSpan(1024, 1024));
             }
         }
+        else if (_journalOverlay.TryGetBlock(0, out var block))
+        {
+            var copy = Math.Min(block.Length, result.Length);
+            block.AsSpan(0, copy).CopyTo(result);
+        }
+
+        return result;
+    }
+
+    private void ValidateBitmapChecksums()
+    {
+        if (!_metadataChecksum)
+        {
+            return;
+        }
+
+        var descSize = _superblock.EffectiveDescSize;
+        var hasHigh = descSize >= 64;
+        var blockBitmapBytes = checked((int)(_superblock.BlocksPerGroup / 8));
+        var inodeBitmapBytes = checked((int)((_superblock.InodesPerGroup + 7) / 8));
+        if (blockBitmapBytes <= 0 || inodeBitmapBytes <= 0
+            || blockBitmapBytes > _blockSize || inodeBitmapBytes > _blockSize)
+        {
+            throw new FileSystemCorruptedException("ext4 bitmap size exceeds one block or is empty.");
+        }
+
+        for (var group = 0; group < _groups.Length; group++)
+        {
+            var descriptor = _groups[group];
+            if ((descriptor.Flags & Ext4BlockGroup.FlagBlockUninit) == 0)
+            {
+                var bitmap = ReadMetadataBlock(descriptor.BlockBitmap);
+                var stored = (uint)descriptor.BlockBitmapChecksumLo
+                    | (hasHigh ? (uint)descriptor.BlockBitmapChecksumHi << 16 : 0u);
+                if (!Ext4Checksums.BitmapChecksumMatches(bitmap, blockBitmapBytes, stored, hasHigh, _checksumSeed))
+                {
+                    throw new FileSystemCorruptedException(
+                        $"EXT4 block bitmap checksum mismatch in block group {group}.");
+                }
+            }
+
+            if ((descriptor.Flags & Ext4BlockGroup.FlagInodeUninit) == 0)
+            {
+                var bitmap = ReadMetadataBlock(descriptor.InodeBitmap);
+                var stored = (uint)descriptor.InodeBitmapChecksumLo
+                    | (hasHigh ? (uint)descriptor.InodeBitmapChecksumHi << 16 : 0u);
+                if (!Ext4Checksums.BitmapChecksumMatches(bitmap, inodeBitmapBytes, stored, hasHigh, _checksumSeed))
+                {
+                    throw new FileSystemCorruptedException(
+                        $"EXT4 inode bitmap checksum mismatch in block group {group}.");
+                }
+            }
+        }
+    }
+
+    private Journal.JournalOverlay ReplayJournalIfNeeded()
+    {
+        var superblock = _superblock;
+        var needsRecovery = superblock.NeedsRecovery;
+        if (needsRecovery && !superblock.HasJournal)
+        {
+            throw new FileSystemCorruptedException(
+                "ext4 image requires journal recovery but does not declare a journal.");
+        }
+
+        if (!superblock.HasJournal)
+        {
+            return Journal.JournalOverlay.Empty;
+        }
+
+        if (superblock.JournalInum == 0)
+        {
+            if (superblock.JournalDev != 0)
+            {
+                if (needsRecovery)
+                {
+                    throw new FileSystemUnsupportedFeatureException("External journal recovery is not supported.");
+                }
+
+                return Journal.JournalOverlay.Empty;
+            }
+
+            throw new FileSystemCorruptedException("ext4 image declares a journal but names no journal inode.");
+        }
+
+        if (superblock.JournalDev != 0 && needsRecovery)
+        {
+            throw new FileSystemUnsupportedFeatureException("External journal recovery is not supported.");
+        }
+
+        var journalInode = ReadInode(superblock.JournalInum);
+        if (!journalInode.IsRegularFile || journalInode.Size <= 0 || journalInode.Size % _blockSize != 0)
+        {
+            throw new FileSystemCorruptedException($"ext4 journal inode {superblock.JournalInum} is invalid.");
+        }
+
+        var journalSize = journalInode.Size;
+        if (journalSize > PartitionSize)
+        {
+            throw new FileSystemCorruptedException("ext4 journal inode exceeds the filesystem size.");
+        }
+
+        var firstPhysical = MapBlock(journalInode, 0);
+        if (firstPhysical is null)
+        {
+            throw new FileSystemCorruptedException("ext4 journal inode maps no superblock block.");
+        }
+
+        var jsbBlock = new byte[_blockSize];
+        ReadBlockTo((ulong)firstPhysical, jsbBlock, jsbBlock.Length);
+        var jsb = Journal.JournalSuperblock.FromBytes(jsbBlock);
+        Journal.Jbd2Parser.ValidateSuperblock(jsb);
+        if (!jsb.VerifyChecksum(jsbBlock))
+        {
+            throw new FileSystemCorruptedException("JBD2 journal superblock checksum mismatch.");
+        }
+
+        if (jsb.BlockSize != (uint)_blockSize)
+        {
+            throw new FileSystemCorruptedException(
+                $"JBD2 journal block size {jsb.BlockSize} does not match filesystem block size {_blockSize}.");
+        }
+
+        if (!needsRecovery)
+        {
+            if (!jsb.IsEmpty)
+            {
+                throw new FileSystemCorruptedException(
+                    "ext4 journal contains recovery data but the filesystem does not request recovery.");
+            }
+
+            return Journal.JournalOverlay.Empty;
+        }
+
+        if (jsb.IsEmpty)
+        {
+            return Journal.JournalOverlay.Empty;
+        }
+
+        if (jsb.MaxLen < 2 || jsb.MaxLen > MaximumJournalBlocks
+            || (long)jsb.MaxLen * _blockSize > journalSize)
+        {
+            throw new FileSystemCorruptedException("JBD2 journal length exceeds the journal inode.");
+        }
+
+        var transactions = Journal.Jbd2Parser.ScanTransactions(jsb, blockNumber =>
+        {
+            if (blockNumber == 0 || blockNumber >= jsb.MaxLen)
+            {
+                throw new FileSystemCorruptedException(
+                    $"JBD2 journal block {blockNumber} lies outside the journal log.");
+            }
+
+            var physical = MapBlock(journalInode, blockNumber);
+            if (physical is null)
+            {
+                throw new FileSystemCorruptedException(
+                    $"JBD2 journal block {blockNumber} is not mapped by the journal inode.");
+            }
+
+            var blockData = new byte[_blockSize];
+            ReadBlockTo(checked((ulong)physical), blockData, blockData.Length);
+            return blockData;
+        });
+
+        foreach (var transaction in transactions)
+        {
+            foreach (var blockNumber in transaction.BlockMap.Keys)
+            {
+                if (blockNumber < 0 || (ulong)blockNumber >= superblock.BlocksCount)
+                {
+                    throw new FileSystemCorruptedException(
+                        $"JBD2 replayed block {blockNumber} lies outside the filesystem.");
+                }
+            }
+        }
+
+        return Journal.TransactionReplayer.Replay(transactions);
     }
 
     /// <summary>
@@ -340,18 +921,22 @@ public sealed class Ext4Parser : IDisposable
         {
             return true;
         }
+
         if (_superblock.HasSparseSuper2)
         {
             return group == _superblock.BackupGroup1 || group == _superblock.BackupGroup2;
         }
+
         if (!_superblock.HasSparseSuper)
         {
             return false;
         }
+
         if (group is 1 or 3 or 5 or 7)
         {
             return true;
         }
+
         foreach (var @base in SparseSuperGroupBases)
         {
             for (var power = @base; power <= group && power <= uint.MaxValue / @base; power *= @base)
@@ -362,6 +947,7 @@ public sealed class Ext4Parser : IDisposable
                 }
             }
         }
+
         return false;
     }
 
@@ -383,33 +969,50 @@ public sealed class Ext4Parser : IDisposable
         return [.. _entries.Values];
     }
 
-    /// <summary>Includes root inode metadata without changing the file-browser listing contract.
-    /// <para>在保留文件浏览器列表现有契约的同时，附带根 inode 的元数据。</para>
+    /// <summary>Returns the root inode metadata together with the file-browser listing; <see cref="ListFiles"/> is unchanged.
+    /// <para>返回文件浏览器列表并附带根 inode 的元数据；<see cref="ListFiles"/> 保持不变。</para>
     /// </summary>
     /// <returns>The root entry under path <c>"."</c> followed by the <see cref="ListFiles"/> snapshot.
     /// <para>以 <c>"."</c> 为路径的根条目，其后跟随 <see cref="ListFiles"/> 的快照。</para></returns>
     public IReadOnlyList<Ext4FileEntry> ListEntriesWithRoot()
     {
         var entries = ListFiles();
+        return [CreateRootEntry(), .. entries];
+    }
+
+    private Ext4FileEntry CreateRootEntry()
+    {
         var root = ReadInode(RootInodeNumber);
-        var xattrs = MergeXattrs(ParseInlineXattrs(_inodeBuffer, _inodeSize), ReadExternalXattrBlock(root));
-        return [new Ext4FileEntry(".", root.Size, RootInodeNumber, Ext4EntryKind.Directory, Xattrs: xattrs, Uid: root.Uid, Gid: root.Gid, Mode: root.Mode, Flags: root.Flags) { Metadata = root.Metadata }, .. entries];
+        if (!root.IsDirectory)
+        {
+            throw new FileSystemCorruptedException("ext4 root inode is not a directory.");
+        }
+
+        var xattrs = MergeXattrs(
+            ParseInlineXattrs(_inodeBuffer, _inodeSize),
+            ReadExternalXattrBlock(root));
+        return new Ext4FileEntry(".", root.Size, RootInodeNumber, Ext4EntryKind.Directory,
+            Xattrs: xattrs, Uid: root.Uid, Gid: root.Gid, Mode: root.Mode, Flags: root.Flags)
+        {
+            Metadata = root.Metadata,
+        };
     }
 
     /// <summary>
     /// Writes the full content of the file at path to output, zero-filling sparse holes.
-    /// <para>将 path 处文件的完整内容写入 output， 稀疏洞补零；符号链接输出其目标字节。</para>
+    /// <para>将 path 处文件的完整内容写入 output，稀疏洞补零；符号链接输出其目标字节。</para>
     /// </summary>
     /// <param name="path">Exact stored path as returned by <see cref="ListFiles"/>; a missing path throws <see cref="FileNotFoundException"/> and a directory is rejected with <see cref="InvalidOperationException"/>.
     /// <para>必须是 <see cref="ListFiles"/> 返回的精确存储路径；路径不存在时抛出 <see cref="FileNotFoundException"/>，目录会以 <see cref="InvalidOperationException"/> 拒绝。</para></param>
     /// <param name="output">Writable destination stream written at its current position; it is never flushed or closed here.
     /// <para>按当前位置写入的可写目标流；本方法不刷新也不关闭它。</para></param>
+    /// <exception cref="FileSystemCorruptedException">The content exceeds <see cref="MaximumOutputBytes"/>, or a metadata checksum or extent structure is invalid.
+    /// <para>内容超过 <see cref="MaximumOutputBytes"/>，或元数据校验和、extent 结构非法。</para></exception>
     public void ReadFile(string path, Stream output)
     {
         _readCancellation.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(output);
         var entry = FindEntry(path);
-
         if (entry.Kind == Ext4EntryKind.Directory)
         {
             throw new InvalidOperationException($"Cannot read a directory as a file: '{path}'.");
@@ -417,10 +1020,26 @@ public sealed class Ext4Parser : IDisposable
 
         if (entry.Kind == Ext4EntryKind.Symlink)
         {
-            var symlinkInode = ReadInode(entry.Inode);
-            var targetBytes = Encoding.UTF8.GetBytes(ReadSymlinkTarget(symlinkInode) ?? string.Empty);
+            var targetBytes = ReadSymlinkTargetBytes(ReadInode(entry.Inode));
+            if (targetBytes.Length > _maximumOutputBytes)
+            {
+                throw new FileSystemCorruptedException(
+                    $"EXT4 symlink target exceeds the {_maximumOutputBytes}-byte output budget.");
+            }
+
             output.Write(targetBytes);
             return;
+        }
+
+        if (Ext4HostRestore.IsSpecialNode(entry.Mode))
+        {
+            return;
+        }
+
+        if (entry.Size > _maximumOutputBytes)
+        {
+            throw new FileSystemCorruptedException(
+                $"EXT4 file '{path}' of {entry.Size} bytes exceeds the {_maximumOutputBytes}-byte output budget.");
         }
 
         if (entry.Size == 0)
@@ -431,12 +1050,13 @@ public sealed class Ext4Parser : IDisposable
         var inode = ReadInode(entry.Inode);
         if (inode.HasInlineData)
         {
-            var length = (int)Math.Min(entry.Size, inode.InlineData.Length);
-            if (length > 0)
+            if (entry.Size > inode.InlineData.Length)
             {
-                output.Write(inode.InlineData, 0, length);
+                throw new FileSystemCorruptedException(
+                    $"EXT4 inline file '{path}' exceeds its inline capacity.");
             }
 
+            output.Write(inode.InlineData, 0, (int)entry.Size);
             return;
         }
 
@@ -448,7 +1068,7 @@ public sealed class Ext4Parser : IDisposable
     /// <para>将整个文件系统树提取到 outputDirectory。</para>
     /// </summary>
     /// <param name="outputDirectory">Host directory that receives the tree; created when absent. <para>接收目录树的主机目录；不存在时创建。</para></param>
-    /// <param name="overwrite">When <c>false</c>, host files that already exist are skipped. <para>为 <c>false</c> 时跳过主机上已存在的文件。</para></param>
+    /// <param name="overwrite">When <c>false</c>, host entries that already exist are skipped. <para>为 <c>false</c> 时跳过主机上已存在的条目。</para></param>
     /// <param name="progress">Reports processed/total entry counts; <see langword="null"/> disables reporting. <para>报告 已处理条目数/总条目数；<see langword="null"/> 表示不报告。</para></param>
     public void ExtractToDirectory(string outputDirectory, bool overwrite = true, IProgress<(int processed, int total)>? progress = null)
         => ExtractToDirectory(outputDirectory, null, CancellationToken.None, overwrite, progress);
@@ -457,66 +1077,22 @@ public sealed class Ext4Parser : IDisposable
     /// <para>带字节计量与取消的提取，取消粒度可深入单个大文件的写入过程。</para>
     /// </summary>
     /// <param name="outputDirectory">Host directory that receives the tree; created when absent. <para>接收目录树的主机目录；不存在时创建。</para></param>
-    /// <param name="byteProgress">Receives counted output bytes against the estimated total; symlink entries contribute their UTF-8 target length. <para>接收相对估算总量的已计输出字节；符号链接条目按其目标的 UTF-8 长度计入。</para></param>
+    /// <param name="byteProgress">Receives counted output bytes against the estimated total; symbolic links contribute their UTF-8 target length and special nodes contribute nothing. <para>接收相对估算总量的已计输出字节；符号链接按其目标的 UTF-8 长度计入，特殊节点不计入。</para></param>
     /// <param name="cancellationToken">Checked before each entry and inside content writes; extraction is not rolled back on cancellation. <para>在每个条目前及内容写入过程中检查；取消时不回滚已提取内容。</para></param>
-    /// <param name="overwrite">When <c>false</c>, host files that already exist are skipped. <para>为 <c>false</c> 时跳过主机上已存在的文件。</para></param>
+    /// <param name="overwrite">When <c>false</c>, host entries that already exist are skipped. <para>为 <c>false</c> 时跳过主机上已存在的条目。</para></param>
     /// <param name="progress">Reports processed/total entry counts; <see langword="null"/> disables reporting. <para>报告 已处理条目数/总条目数；<see langword="null"/> 表示不报告。</para></param>
+    /// <remarks>
+    /// Relative symbolic links become real host links when the host allows it and otherwise become text files, counted by <see cref="SymlinkFallbacks"/>. Hard-linked regular files become host hard links when possible and otherwise become independent files, counted by <see cref="HardlinkFallbacks"/>. Character devices, block devices, FIFOs and sockets are recreated when the host allows it and otherwise become empty placeholder files, counted by <see cref="SpecialFileFallbacks"/>. Modes, ownership, timestamps and extended attributes are applied within the host capabilities, with failures per entry counted by <see cref="MetadataFallbacks"/>; the source image remains the authoritative record for preserved rebuilds.
+    /// <para>相对符号链接在宿主允许时建为真实链接，否则写成文本文件并计入 <see cref="SymlinkFallbacks"/>。硬链接常规文件在可行时建为宿主硬链接，否则写成独立文件并计入 <see cref="HardlinkFallbacks"/>。字符设备、块设备、FIFO 与套接字在宿主允许时重建，否则写成空占位文件并计入 <see cref="SpecialFileFallbacks"/>。模式、属主、时间戳与扩展属性在宿主能力范围内应用，逐条目失败计入 <see cref="MetadataFallbacks"/>；源镜像仍是保留重建的权威记录。</para>
+    /// </remarks>
+    /// <exception cref="FileSystemCorruptedException">The cumulative output would exceed <see cref="MaximumOutputBytes"/>, or a source structure or metadata checksum is invalid.
+    /// <para>累计输出将超过 <see cref="MaximumOutputBytes"/>，或源结构、元数据校验和非法。</para></exception>
     public void ExtractToDirectory(string outputDirectory, IProgress<(long Processed, long Total)>? byteProgress,
         CancellationToken cancellationToken, bool overwrite = true, IProgress<(int processed, int total)>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
-        Directory.CreateDirectory(outputDirectory);
-
-        var entries = ListFiles();
-        var totalCount = entries.Count;
-        var hostPaths = new Extraction.PortableExtractionPaths(outputDirectory, entries.Select(entry => entry.Path));
-        var totalBytes = entries.AsValueEnumerable().Where(e => e.Kind != Ext4EntryKind.Directory
-                && (e.Kind == Ext4EntryKind.Symlink || overwrite || !File.Exists(hostPaths.Resolve(e.Path))))
-            .Sum(e => e.Kind == Ext4EntryKind.Symlink ? Encoding.UTF8.GetByteCount(e.SymlinkTarget ?? string.Empty)
-                : (e.Mode & 0xF000) == 0x8000 ? e.Size : 0L);
-        var bytes = new Core.ExtractionByteCounter(totalBytes, byteProgress, cancellationToken);
-        var processedCount = 0;
-        foreach (var entry in entries)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var targetPath = hostPaths.Resolve(entry.Path);
-            if (entry.Kind == Ext4EntryKind.Directory)
-            {
-                Directory.CreateDirectory(targetPath);
-                processedCount++;
-                progress?.Report((processedCount, totalCount));
-                continue;
-            }
-
-            var parentDirectory = Path.GetDirectoryName(targetPath);
-            if (!string.IsNullOrEmpty(parentDirectory))
-            {
-                Directory.CreateDirectory(parentDirectory);
-            }
-
-            if (entry.Kind == Ext4EntryKind.Symlink)
-            {
-                Core.FileExtraction.WriteAtomic(targetPath,
-                    output => { using var counted = bytes.Wrap(output); counted.Write(Encoding.UTF8.GetBytes(entry.SymlinkTarget ?? string.Empty)); }, overwrite);
-
-                processedCount++;
-                progress?.Report((processedCount, totalCount));
-                continue;
-            }
-
-            if (File.Exists(targetPath) && !overwrite)
-            {
-                processedCount++;
-                progress?.Report((processedCount, totalCount));
-                continue;
-            }
-
-            Core.FileExtraction.WriteAtomic(targetPath, output => { using var counted = bytes.Wrap(output); ReadFile(entry.Path, counted); }, overwrite);
-
-            processedCount++;
-            progress?.Report((processedCount, totalCount));
-        }
-        bytes.Complete();
+        _readCancellation.ThrowIfCancellationRequested();
+        ExtractToDirectoryCore(outputDirectory, byteProgress, cancellationToken, overwrite, progress);
     }
 
     /// <summary>
@@ -543,7 +1119,6 @@ public sealed class Ext4Parser : IDisposable
     private void WalkDirectory(uint dirInode, string prefix, HashSet<uint> visitedDirectories, int depth)
     {
         _readCancellation.ThrowIfCancellationRequested();
-
         if (depth > MaxDirectoryDepth)
         {
             throw new FileSystemCorruptedException($"ext4 directory tree exceeds the maximum depth of {MaxDirectoryDepth}.");
@@ -551,26 +1126,74 @@ public sealed class Ext4Parser : IDisposable
 
         if (!visitedDirectories.Add(dirInode))
         {
-
             throw new FileSystemCorruptedException($"ext4 directory cycle detected at inode {dirInode}.");
         }
 
         var inode = ReadInode(dirInode);
-        var blockCount = inode.HasInlineData ? 2u : (uint)((inode.Size + _blockSize - 1) / _blockSize);
-        for (var logical = 0u; logical < blockCount; logical++)
+        if (!inode.IsDirectory)
+        {
+            throw new FileSystemCorruptedException($"ext4 directory inode {dirInode} is not a directory.");
+        }
+
+        long blockCount;
+        if (inode.HasInlineData)
+        {
+            blockCount = 2;
+        }
+        else
+        {
+            if (inode.Size < 0)
+            {
+                throw new FileSystemCorruptedException($"ext4 directory inode {dirInode} has a negative size.");
+            }
+
+            blockCount = (inode.Size + _blockSize - 1) / _blockSize;
+            if (blockCount > (long)_superblock.BlocksCount || blockCount > uint.MaxValue)
+            {
+                throw new FileSystemCorruptedException($"ext4 directory inode {dirInode} exceeds the filesystem block count.");
+            }
+        }
+
+        for (long logical = 0; logical < blockCount; logical++)
         {
             byte[] block;
+            int blockLength;
             if (inode.HasInlineData)
             {
-                block = logical == 0 ? inode.InlineData.AsSpan(4, 56).ToArray() : inode.InlineData.AsSpan(60).ToArray();
+                if (inode.InlineData.Length < 60)
+                {
+                    throw new FileSystemCorruptedException($"ext4 inline directory inode {dirInode} has no inline area.");
+                }
+
+                if (logical == 0)
+                {
+                    block = inode.InlineData.AsSpan(4, 56).ToArray();
+                    blockLength = 56;
+                }
+                else
+                {
+                    block = inode.InlineData.AsSpan(60).ToArray();
+                    blockLength = block.Length;
+                }
             }
             else
             {
-                var physical = MapBlock(inode, logical);
-                if (physical is null) continue;
+                var physical = MapBlock(inode, (uint)logical);
+                if (physical is null)
+                {
+                    continue;
+                }
+
                 block = ReadBlock((ulong)physical);
+                blockLength = _blockSize;
+                if (_metadataChecksum)
+                {
+                    Ext4Checksums.ValidateDirectoryBlockChecksum(block, inode.InodeNumber,
+                        inode.Metadata.Generation, _checksumSeed);
+                }
             }
-            foreach (var entry in Ext4DirectoryEntry.Enumerate(block))
+
+            foreach (var entry in Ext4DirectoryEntry.Enumerate(block.AsSpan(0, blockLength)))
             {
                 _readCancellation.ThrowIfCancellationRequested();
                 if (entry.Inode == 0 || entry.Name.Length == 0)
@@ -593,6 +1216,7 @@ public sealed class Ext4Parser : IDisposable
                 {
                     throw new FileSystemCorruptedException("ext4 directory enumeration exceeds its entry or path budget.");
                 }
+
                 _visitedEntries++;
                 _pathCharacters += childPath.Length;
                 var child = ReadInode(entry.Inode);
@@ -601,8 +1225,18 @@ public sealed class Ext4Parser : IDisposable
                     ReadExternalXattrBlock(child));
                 var kind = ClassifyKind(entry.FileType, child);
                 var symlinkTarget = kind == Ext4EntryKind.Symlink ? ReadSymlinkTarget(child) : null;
+                var deviceId = Ext4HostRestore.IsDeviceNode(child.Mode)
+                    ? child.BlockPointers[0] != 0 ? child.BlockPointers[0] : child.BlockPointers[1]
+                    : 0u;
+                if (!_entries.TryAdd(childPath, new Ext4FileEntry(childPath, child.Size, entry.Inode, kind,
+                        symlinkTarget, childXattrs, child.Uid, child.Gid, child.Mode, deviceId, child.Flags)
+                {
+                    Metadata = child.Metadata,
+                }))
+                {
+                    throw new FileSystemCorruptedException($"Duplicate ext4 directory entry path '{childPath}'.");
+                }
 
-                _entries[childPath] = new Ext4FileEntry(childPath, child.Size, entry.Inode, kind, symlinkTarget, childXattrs, child.Uid, child.Gid, child.Mode, child.BlockPointers[0] != 0 ? child.BlockPointers[0] : child.BlockPointers[1], child.Flags) { Metadata = child.Metadata };
                 if (kind == Ext4EntryKind.Directory)
                 {
                     WalkDirectory(entry.Inode, childPath, visitedDirectories, depth + 1);
@@ -623,13 +1257,8 @@ public sealed class Ext4Parser : IDisposable
     private static bool IsSafeName(string name)
         => !name.Contains('/') && !name.Contains('\0') && name != "." && name != "..";
 
-    /// <summary>
-    /// Parses inline extended attributes (xattrs) from an inode's extra space.
-    /// <para>从 inode 的额外空间解析内联扩展属性（xattr）。</para>
-    /// </summary>
     private Dictionary<string, byte[]>? ParseInlineXattrs(byte[] inodeRaw, int inodeSize)
     {
-
         if (inodeSize <= 132)
         {
             return null;
@@ -651,10 +1280,6 @@ public sealed class Ext4Parser : IDisposable
         return ReadXattrEntries(inodeRaw.AsSpan(0, inodeSize).ToArray(), xattrStart + 4, xattrStart + 4);
     }
 
-    /// <summary>
-    /// Merges inline and external xattr dictionaries into a single read-only result.
-    /// <para>将内联与外部 xattr 字典合并为单一只读结果。</para>
-    /// </summary>
     private static IReadOnlyDictionary<string, byte[]>? MergeXattrs(
         Dictionary<string, byte[]>? inline,
         Dictionary<string, byte[]>? external)
@@ -667,19 +1292,19 @@ public sealed class Ext4Parser : IDisposable
         var merged = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         if (inline is not null)
         {
-            foreach (var kv in inline)
+            foreach (var pair in inline)
             {
-                merged[kv.Key] = kv.Value;
+                merged[pair.Key] = pair.Value;
             }
         }
 
         if (external is not null)
         {
-            foreach (var kv in external)
+            foreach (var pair in external)
             {
-                if (!merged.TryAdd(kv.Key, kv.Value))
+                if (!merged.TryAdd(pair.Key, pair.Value))
                 {
-                    throw new FileSystemCorruptedException($"Duplicate EXT4 xattr: {kv.Key}");
+                    throw new FileSystemCorruptedException($"Duplicate EXT4 xattr: {pair.Key}");
                 }
             }
         }
@@ -687,10 +1312,6 @@ public sealed class Ext4Parser : IDisposable
         return merged;
     }
 
-    /// <summary>
-    /// Reads the external extended attribute block pointed to by the inode's Ext4Inode.FileAcl field.
-    /// <para>读取由 inode 的 Ext4Inode.FileAcl 字段指向的外部扩展属性块。</para>
-    /// </summary>
     private Dictionary<string, byte[]>? ReadExternalXattrBlock(Ext4Inode inode)
     {
         if (inode.FileAcl == 0)
@@ -698,96 +1319,171 @@ public sealed class Ext4Parser : IDisposable
             return null;
         }
 
-        var block = ReadBlock(inode.FileAcl);
+        var blockNumber = inode.FileAcl;
+        if (blockNumber >= _superblock.BlocksCount)
+        {
+            throw new FileSystemCorruptedException(
+                $"EXT4 external xattr block {blockNumber} lies outside the filesystem.");
+        }
 
+        var block = ReadBlock(blockNumber);
         var magic = BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(0, 4));
         if (magic != Ext4Xattr.Magic)
         {
             throw new FileSystemCorruptedException("Invalid EXT4 external xattr magic.");
         }
+
         if (BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(8)) != 1
             || BinaryPrimitives.ReadUInt32LittleEndian(block.AsSpan(4)) == 0)
         {
             throw new FileSystemCorruptedException("Invalid EXT4 external xattr block header.");
         }
-        return ReadXattrEntries(block, 32, 0);
+
+        if (_metadataChecksum)
+        {
+            Ext4Checksums.ValidateXattrBlockChecksum(block, blockNumber, _checksumSeed);
+        }
+
+        return ReadXattrEntries(block, Ext4Xattr.ExternalHeaderSize, 0);
     }
 
     private Dictionary<string, byte[]>? ReadXattrEntries(byte[] bytes, int first, int valueBase)
     {
-        var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var pending = new List<(string Name, uint Inode, int Absolute, int Size)>();
         var position = first;
-        var firstValue = bytes.Length;
         while (position <= bytes.Length - 4)
         {
             _readCancellation.ThrowIfCancellationRequested();
             if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(position)) == 0)
             {
-                if (position + 4 > firstValue)
-                {
-                    throw new FileSystemCorruptedException("EXT4 xattr entries overlap their values.");
-                }
-                return result.Count == 0 ? null : result;
+                var entriesEnd = position + 4;
+                return MaterializeXattrEntries(pending, bytes, entriesEnd);
             }
-            if (position > bytes.Length - 16)
+
+            if (position > bytes.Length - Ext4Xattr.EntryHeaderSize)
             {
                 throw new FileSystemCorruptedException("Truncated EXT4 xattr entry.");
             }
+
             var nameLength = bytes[position];
-            var entryLength = (16 + nameLength + 3) & ~3;
+            var entryLength = (Ext4Xattr.EntryHeaderSize + nameLength + 3) & ~3;
             if (entryLength > bytes.Length - position)
             {
                 throw new FileSystemCorruptedException("Truncated EXT4 xattr name.");
             }
-            var name = ResolveXattrName(bytes[position + 1], Encoding.UTF8.GetString(bytes, position + 16, nameLength));
+
+            var nameIndex = bytes[position + 1];
+            string suffix;
+            try
+            {
+                suffix = Extraction.PortableExtractionPaths.NameEncoding.GetString(
+                    bytes.AsSpan(position + Ext4Xattr.EntryHeaderSize, nameLength));
+            }
+            catch (DecoderFallbackException ex)
+            {
+                throw new FileSystemCorruptedException("EXT4 xattr name is not valid UTF-8.", ex);
+            }
+
+            var name = ResolveXattrName(nameIndex, suffix);
             var offset = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(position + 2));
             var inode = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(position + 4));
             var size = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(position + 8));
-            if (size > MaxXattrValueSize)
+            if (size > Ext4Xattr.MaxValueSize)
             {
                 throw new FileSystemCorruptedException("EXT4 xattr value exceeds the supported 64 KiB limit.");
             }
-            byte[] value;
+
+            int absolute;
             if (inode != 0)
             {
-                if ((_superblock.FeatureIncompat & FeatureIncompatEaInode) == 0 || offset != 0)
+                if (!_superblock.HasEaInode || offset != 0)
                 {
                     throw new FileSystemCorruptedException("Invalid EXT4 EA inode reference.");
                 }
-                value = ReadEaInodeValue(inode, size);
+
+                absolute = -1;
             }
             else
             {
-                var absolute = valueBase + offset;
-                if (size != 0 && (absolute < first || absolute > bytes.Length || size > bytes.Length - absolute))
+                var candidate = (long)valueBase + offset;
+                if (size != 0 && (candidate < first || candidate > bytes.Length || size > bytes.Length - candidate))
                 {
                     throw new FileSystemCorruptedException("EXT4 xattr value exceeds its container.");
                 }
+
+                absolute = candidate >= 0 && candidate <= bytes.Length ? (int)candidate : -1;
+                if (size != 0 && absolute < 0)
+                {
+                    throw new FileSystemCorruptedException("EXT4 xattr value exceeds its container.");
+                }
+            }
+
+            pending.Add((name, inode, absolute, (int)size));
+            position += entryLength;
+        }
+
+        throw new FileSystemCorruptedException("Missing EXT4 xattr entry terminator.");
+    }
+
+    private Dictionary<string, byte[]>? MaterializeXattrEntries(
+        List<(string Name, uint Inode, int Absolute, int Size)> pending, byte[] bytes, int entriesEnd)
+    {
+        if (pending.Count == 0)
+        {
+            return null;
+        }
+
+        var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var ranges = new List<(int Start, int End)>();
+        foreach (var (name, inode, absolute, size) in pending)
+        {
+            byte[] value;
+            if (inode != 0)
+            {
+                value = ReadEaInodeValue(inode, (uint)size);
+            }
+            else
+            {
                 if (size != 0)
                 {
-                    firstValue = Math.Min(firstValue, absolute);
+                    if (absolute < entriesEnd || absolute < 0 || absolute > bytes.Length
+                        || size > bytes.Length - absolute)
+                    {
+                        throw new FileSystemCorruptedException("EXT4 xattr value overlaps its entries or exceeds its container.");
+                    }
+
+                    ranges.Add((absolute, absolute + size));
+                    value = bytes.AsSpan(absolute, size).ToArray();
                 }
-                value = size == 0 ? [] : bytes.AsSpan(absolute, (int)size).ToArray();
+                else
+                {
+                    value = [];
+                }
             }
+
             if (!result.TryAdd(name, value))
             {
                 throw new FileSystemCorruptedException($"Duplicate EXT4 xattr: {name}");
             }
-            position += entryLength;
         }
-        throw new FileSystemCorruptedException("Missing EXT4 xattr entry terminator.");
+
+        ranges.Sort(static (left, right) => left.Start.CompareTo(right.Start));
+        for (var i = 1; i < ranges.Count; i++)
+        {
+            if (ranges[i].Start < ranges[i - 1].End)
+            {
+                throw new FileSystemCorruptedException("EXT4 xattr values overlap.");
+            }
+        }
+
+        return result;
     }
 
-    /// <summary>
-    /// Builds the full xattr name from the name_index byte and the entry name suffix.
-    /// <para>根据 name_index 字节与条目名称后缀构建完整 xattr 名称。</para>
-    /// </summary>
     private static string ResolveXattrName(byte nameIndex, string suffix)
     {
         if (nameIndex < XattrNameIndexPrefixes.Length)
         {
             var prefix = XattrNameIndexPrefixes[nameIndex];
-
             if (nameIndex is 2 or 3)
             {
                 return prefix;
@@ -799,10 +1495,6 @@ public sealed class Ext4Parser : IDisposable
         throw new NotSupportedException($"Unknown EXT4 xattr namespace index {nameIndex}.");
     }
 
-    /// <summary>
-    /// Reads the value data from a dedicated ea_inode when a large xattr value is stored in its own inode.
-    /// <para>当大型 xattr 值存于其自身 inode 时，从专用 ea_inode 读取值数据。</para>
-    /// </summary>
     private byte[] ReadEaInodeValue(uint eaInodeNumber, uint expectedSize)
     {
         if (eaInodeNumber == 0)
@@ -811,11 +1503,12 @@ public sealed class Ext4Parser : IDisposable
         }
 
         var eaInode = ReadInode(eaInodeNumber);
-        if (eaInode.Size != expectedSize || eaInode.Size > MaxXattrValueSize
-            || (eaInode.Flags & 0x0020_0000) == 0)
+        if (!eaInode.IsRegularFile || eaInode.Size != expectedSize || eaInode.Size > Ext4Xattr.MaxValueSize
+            || (eaInode.Flags & Ext4Inode.FlagEaInode) == 0)
         {
-            throw new FileSystemCorruptedException("Invalid EXT4 EA inode size or flags.");
+            throw new FileSystemCorruptedException("Invalid EXT4 EA inode size, mode or flags.");
         }
+
         var size = checked((int)eaInode.Size);
         if (size <= 0)
         {
@@ -829,23 +1522,54 @@ public sealed class Ext4Parser : IDisposable
 
     private string? ReadSymlinkTarget(Ext4Inode inode)
     {
-        if (inode.IsSymlink && !inode.HasExtents && inode.Size < 60)
-        {
+        var bytes = ReadSymlinkTargetBytes(inode);
+        return Encoding.UTF8.GetString(bytes);
+    }
 
-            return Encoding.UTF8.GetString(inode.BlockData, 0, (int)inode.Size);
+    private byte[] ReadSymlinkTargetBytes(Ext4Inode inode)
+    {
+        if (inode.Size < 0 || inode.Size > MaxSymlinkTargetBytes)
+        {
+            throw new FileSystemCorruptedException($"EXT4 symlink target size {inode.Size} is invalid.");
         }
 
-        using var ms = new MemoryStream();
-        ReadInodeContent(inode, inode.Size, ms);
-        return Encoding.UTF8.GetString(ms.ToArray());
+        var size = (int)inode.Size;
+        if (inode.HasInlineData)
+        {
+            if (size > inode.InlineData.Length)
+            {
+                throw new FileSystemCorruptedException("EXT4 inline symlink target exceeds its inline capacity.");
+            }
+
+            return inode.InlineData.AsSpan(0, size).ToArray();
+        }
+
+        if (!inode.HasExtents && inode.BlocksLo == 0 && size <= 60)
+        {
+            return inode.BlockData.AsSpan(0, size).ToArray();
+        }
+
+        using var ms = new MemoryStream(size);
+        ReadInodeContent(inode, size, ms);
+        return ms.ToArray();
     }
 
     private void ReadInodeContent(Ext4Inode inode, long size, Stream output)
     {
         _readCancellation.ThrowIfCancellationRequested();
+        if (size < 0)
+        {
+            throw new FileSystemCorruptedException("EXT4 inode declares a negative size.");
+        }
+
         if (inode.HasInlineData)
         {
-            var length = (int)Math.Min(size, inode.InlineData.Length);
+            if (size > inode.InlineData.Length)
+            {
+                throw new FileSystemCorruptedException("EXT4 inline file size exceeds the inline capacity.");
+            }
+
+            var length = (int)size;
             if (length > 0)
             {
                 output.Write(inode.InlineData, 0, length);
@@ -854,21 +1578,20 @@ public sealed class Ext4Parser : IDisposable
             return;
         }
 
-        if (!_journalOverlay.HasOverlay)
+        var blockCount = (size + _blockSize - 1) / _blockSize;
+        if (blockCount > (long)_superblock.BlocksCount)
         {
-            Core.Streams.MappedBlockCopy.Copy(_stream, output, size, _blockSize, logical => MapBlock(inode, logical), _readCancellation);
-            return;
+            throw new FileSystemCorruptedException("EXT4 file extent exceeds the filesystem block count.");
         }
 
-        var blockCount = (uint)((size + _blockSize - 1) / _blockSize);
-        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(_blockSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(_blockSize);
         try
         {
             var remaining = size;
-            for (var logical = 0u; logical < blockCount; logical++)
+            for (var logical = 0L; logical < blockCount; logical++)
             {
                 _readCancellation.ThrowIfCancellationRequested();
-                var physical = MapBlock(inode, logical);
+                var physical = MapBlock(inode, checked((uint)logical));
                 buffer.AsSpan(0, _blockSize).Clear();
                 if (physical is not null)
                 {
@@ -882,7 +1605,7 @@ public sealed class Ext4Parser : IDisposable
         }
         finally
         {
-            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
@@ -890,7 +1613,8 @@ public sealed class Ext4Parser : IDisposable
     {
         if (inodeNumber == 0 || inodeNumber > _superblock.InodesCount)
         {
-            throw new FileSystemCorruptedException($"ext4 inode number {inodeNumber} is out of range (1..{_superblock.InodesCount}).");
+            throw new FileSystemCorruptedException(
+                $"ext4 inode number {inodeNumber} is out of range (1..{_superblock.InodesCount}).");
         }
 
         var group = (int)(((long)inodeNumber - 1) / _superblock.InodesPerGroup);
@@ -900,16 +1624,37 @@ public sealed class Ext4Parser : IDisposable
                 $"ext4 inode number {inodeNumber} maps outside the {_groups.Length} block groups.");
         }
 
+        var inodeTable = _groups[group].InodeTable;
+        if (inodeTable >= _superblock.BlocksCount)
+        {
+            throw new FileSystemCorruptedException(
+                $"ext4 inode table for inode {inodeNumber} lies outside the filesystem bounds.");
+        }
+
         var localIndex = ((long)inodeNumber - 1) % _superblock.InodesPerGroup;
-        var offset = checked((long)_groups[group].InodeTable * _blockSize + localIndex * _inodeSize);
-        if (offset < 0 || offset > _stream.Length - _inodeSize)
+        var offset = checked((long)inodeTable * _blockSize + localIndex * _inodeSize);
+        if (offset < 0 || offset > _stream.Length - _inodeSize
+            || offset > PartitionSize - _inodeSize)
         {
             throw new FileSystemCorruptedException(
                 $"ext4 inode table for inode {inodeNumber} lies outside the image bounds.");
         }
 
-        ReadExactlyAt(offset, _inodeBuffer);
-        return Ext4Inode.FromBytes(_inodeBuffer, _inodeSize);
+        ReadImageBytes(offset, _inodeBuffer);
+        var inode = Ext4Inode.FromBytes(_inodeBuffer, _inodeSize) with { InodeNumber = inodeNumber };
+        if ((inode.Flags & UnsupportedInodeFlags) != 0)
+        {
+            throw new FileSystemUnsupportedFeatureException(
+                $"EXT4 inode {inodeNumber} uses unsupported flags 0x{inode.Flags & UnsupportedInodeFlags:X8}.");
+        }
+
+        if (_metadataChecksum)
+        {
+            Ext4Checksums.ValidateInodeChecksum(_inodeBuffer, _inodeSize, inodeNumber,
+                inode.Metadata.Generation, _checksumSeed);
+        }
+
+        return inode;
     }
 
     private byte[] ReadBlock(ulong physicalBlock)
@@ -926,6 +1671,7 @@ public sealed class Ext4Parser : IDisposable
         {
             EvictLeastRecentlyUsedMetadataBlock();
         }
+
         _metadataBlockCache[physicalBlock] = (buffer, ++_cacheTick);
         return buffer;
     }
@@ -942,41 +1688,129 @@ public sealed class Ext4Parser : IDisposable
                 oldestKey = key;
             }
         }
+
         _metadataBlockCache.Remove(oldestKey);
+    }
+
+    private byte[] ReadMetadataBlock(ulong physicalBlock)
+    {
+        var buffer = new byte[_blockSize];
+        ReadBlockTo(physicalBlock, buffer, buffer.Length);
+        return buffer;
+    }
+
+    private byte[] ReadStreamBlock(ulong physicalBlock)
+    {
+        var buffer = new byte[_blockSize];
+        ReadStreamBlockTo(physicalBlock, buffer);
+        return buffer;
+    }
+
+    private void ReadStreamBlockTo(ulong physicalBlock, byte[] buffer)
+    {
+        if (physicalBlock >= _superblock.BlocksCount)
+        {
+            throw new FileSystemCorruptedException(
+                $"ext4 block {physicalBlock} lies outside the filesystem bounds.");
+        }
+
+        var offset = PhysicalOffset(physicalBlock);
+        ReadStreamAt(offset, buffer);
     }
 
     private void ReadBlockTo(ulong physicalBlock, byte[] buffer, int length)
     {
+        if (physicalBlock >= _superblock.BlocksCount)
+        {
+            throw new FileSystemCorruptedException(
+                $"ext4 block {physicalBlock} lies outside the filesystem bounds.");
+        }
 
         if (_journalOverlay.TryGetBlock((long)physicalBlock, out var overlayData))
         {
-            overlayData.AsSpan(0, Math.Min(overlayData.Length, length)).CopyTo(buffer.AsSpan(0, length));
+            if (length < 0 || overlayData.Length < length)
+            {
+                throw new FileSystemCorruptedException("ext4 journal overlay block is truncated.");
+            }
+
+            overlayData.AsSpan(0, length).CopyTo(buffer.AsSpan(0, length));
             return;
         }
 
-        var offset = checked((long)physicalBlock * _blockSize);
-        _readCancellation.ThrowIfCancellationRequested();
-        if (offset < 0 || offset > _stream.Length || length > _stream.Length - offset)
-        {
-            throw new FileSystemCorruptedException(
-                $"ext4 read range at {offset} of {length} bytes lies outside the image (length {_stream.Length}).");
-        }
-
-        _stream.Position = offset;
-        _stream.ReadExactly(buffer.AsSpan(0, length));
+        var offset = PhysicalOffset(physicalBlock);
+        ReadStreamAt(offset, buffer.AsSpan(0, length));
     }
 
-    private void ReadExactlyAt(long offset, byte[] buffer)
+    private long PhysicalOffset(ulong physicalBlock)
+    {
+        if (physicalBlock > (ulong)(long.MaxValue / _blockSize))
+        {
+            throw new FileSystemCorruptedException("ext4 physical block offset overflows.");
+        }
+
+        return checked((long)physicalBlock * _blockSize);
+    }
+
+    private void ReadStreamAt(long offset, Span<byte> destination)
     {
         _readCancellation.ThrowIfCancellationRequested();
-        if (offset < 0 || offset > _stream.Length || buffer.Length > _stream.Length - offset)
+        if (offset < 0 || offset > _stream.Length || destination.Length > _stream.Length - offset)
         {
             throw new FileSystemCorruptedException(
-                $"ext4 read range at {offset} of {buffer.Length} bytes lies outside the image (length {_stream.Length}).");
+                $"ext4 read range at {offset} of {destination.Length} bytes lies outside the image (length {_stream.Length}).");
         }
 
         _stream.Position = offset;
-        _stream.ReadExactly(buffer);
+        try
+        {
+            _stream.ReadExactly(destination);
+        }
+        catch (EndOfStreamException ex)
+        {
+            throw new FileSystemCorruptedException("ext4 read was truncated by the image.", ex);
+        }
+    }
+
+    private void ReadImageBytes(long offset, Span<byte> destination)
+    {
+        _readCancellation.ThrowIfCancellationRequested();
+        if (offset < 0 || offset > _stream.Length || destination.Length > _stream.Length - offset)
+        {
+            throw new FileSystemCorruptedException(
+                $"ext4 read range at {offset} of {destination.Length} bytes lies outside the image (length {_stream.Length}).");
+        }
+
+        var copied = 0;
+        while (copied < destination.Length)
+        {
+            var absolute = offset + copied;
+            var block = (ulong)(absolute / _blockSize);
+            var within = (int)(absolute % _blockSize);
+            var chunk = Math.Min(destination.Length - copied, _blockSize - within);
+            if (_journalOverlay.TryGetBlock((long)block, out var overlayData))
+            {
+                if (within + chunk > overlayData.Length)
+                {
+                    throw new FileSystemCorruptedException("ext4 journal overlay block is truncated.");
+                }
+
+                overlayData.AsSpan(within, chunk).CopyTo(destination.Slice(copied, chunk));
+            }
+            else
+            {
+                _stream.Position = absolute;
+                try
+                {
+                    _stream.ReadExactly(destination.Slice(copied, chunk));
+                }
+                catch (EndOfStreamException ex)
+                {
+                    throw new FileSystemCorruptedException("ext4 read was truncated by the image.", ex);
+                }
+            }
+
+            copied += chunk;
+        }
     }
 
     private long? MapBlock(Ext4Inode inode, uint logicalBlock)
@@ -986,9 +1820,16 @@ public sealed class Ext4Parser : IDisposable
             return null;
         }
 
-        return inode.HasExtents
-            ? Ext4Extent.Resolve(inode.BlockData, logicalBlock, ReadBlock)
-            : MapIndirect(inode, logicalBlock);
+        if (inode.HasExtents)
+        {
+            Action<ulong, ReadOnlySpan<byte>>? validate = _metadataChecksum
+                ? (_, block) => Ext4Checksums.ValidateExtentBlockChecksum(block, inode.InodeNumber,
+                    inode.Metadata.Generation, _checksumSeed)
+                : null;
+            return Ext4Extent.Resolve(inode.BlockData, logicalBlock, ReadBlock, validate);
+        }
+
+        return MapIndirect(inode, logicalBlock);
     }
 
     private long? MapIndirect(Ext4Inode inode, uint logicalBlock)
@@ -1059,63 +1900,5 @@ public sealed class Ext4Parser : IDisposable
         var data = ReadBlock(blockNumber);
         var address = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(index * 4, 4));
         return address == 0 ? null : address;
-    }
-
-    /// <summary>
-    /// Replays the ext4 journal (JBD2) log and returns a dirty-block overlay.
-    /// <para>重放 ext4 journal（JBD2）日志，返回脏块覆盖层。</para>
-    /// </summary>
-    private Journal.JournalOverlay ReplayJournal()
-    {
-        var journalIno = _superblock.JournalInum;
-        if (journalIno == 0)
-        {
-            return Journal.JournalOverlay.Empty;
-        }
-
-        var journalInode = ReadInode(journalIno);
-        var journalSize = journalInode.Size;
-        if (journalSize <= 0)
-        {
-            return Journal.JournalOverlay.Empty;
-        }
-
-        var jsbBlock = new byte[_blockSize];
-        var firstPhysical = MapBlock(journalInode, 0);
-        if (firstPhysical is null)
-        {
-            return Journal.JournalOverlay.Empty;
-        }
-
-        ReadExactlyAt(checked((long)firstPhysical * _blockSize), jsbBlock);
-        var jsb = Journal.JournalSuperblock.FromBytes(jsbBlock);
-        if (jsb.IsEmpty || jsb.MaxLen == 0)
-        {
-            return Journal.JournalOverlay.Empty;
-        }
-
-        var journalBlocks = new Dictionary<uint, ulong>();
-        for (uint i = 0; i <= jsb.MaxLen && i * _blockSize < journalSize; i++)
-        {
-            var phys = MapBlock(journalInode, i);
-            if (phys is not null)
-            {
-                journalBlocks[i] = (ulong)phys;
-            }
-        }
-
-        var transactions = Journal.Jbd2Parser.ScanTransactions(jsb, blockNr =>
-        {
-            if (!journalBlocks.TryGetValue(blockNr, out var physBlock))
-            {
-                return new byte[_blockSize];
-            }
-
-            var data = new byte[_blockSize];
-            ReadExactlyAt(checked((long)physBlock * _blockSize), data);
-            return data;
-        });
-
-        return Journal.TransactionReplayer.Replay(transactions);
     }
 }

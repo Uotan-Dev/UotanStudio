@@ -19,11 +19,11 @@ public sealed class Ext4FormatHandler : IFormatHandler, IRepackMetadataProvider,
     /// <summary>
     /// Free-block floor below which a packed image is reported as short of write headroom. A freshly built image
     /// reserves room for directory blocks, extent-tree growth and journal records before the first file lands, and
-    /// a default-capacity build routinely finishes with only a couple of dozen free blocks, where Linux already
-    /// fails the very first creation with ENOSPC; 256 blocks (1 MiB at the default 4 KiB block size, 64 KiB at the
-    /// 1 KiB minimum) is the smallest margin that still covers a directory split plus a few extents.
+    /// a default-capacity build routinely finishes with only a couple of dozen free blocks, where the mounted
+    /// filesystem already fails the very first creation with ENOSPC; 256 blocks (1 MiB at the default 4 KiB block
+    /// size, 64 KiB at the 1 KiB minimum) is the smallest margin that still covers a directory split plus a few extents.
     /// <para>低于该空闲块数时，打包结果会被标记为写余量不足。新建镜像在第一个文件落地之前还要为目录块、extent
-    /// 树增长和日志记录留空间，而默认容量构建常常只剩几十个空闲块，此时 Linux 挂载后第一次创建就会返回
+    /// 树增长和日志记录留空间，而默认容量构建常常只剩几十个空闲块，此时挂载后第一次创建就会返回
     /// ENOSPC；256 块（默认 4 KiB 块大小时为 1 MiB，1 KiB 最小块大小时为 64 KiB）是能覆盖一次目录分裂与若干
     /// extent 的最小余量。</para>
     /// </summary>
@@ -295,29 +295,9 @@ public sealed class Ext4FormatHandler : IFormatHandler, IRepackMetadataProvider,
                 return Task.FromResult(FirmwareOpResult.Fail(
                     "Explicit EXT4 overrides for a preserved extraction are not supported yet; refusing a fresh rebuild that could discard source metadata."));
             }
-            var capacityPolicy = ParseCapacityPolicy(options);
-            var targetSize = options.TryGetValue("TargetSizeBytes", out var targetValue) && targetValue.Length > 0
-                ? long.Parse(targetValue, System.Globalization.CultureInfo.InvariantCulture)
-                : (long?)null;
-            if (capacityPolicy == Ext4PackingCapacityPolicy.Explicit && targetSize is null)
-            {
-                return Task.FromResult(FirmwareOpResult.Fail("EXT4 explicit capacity requires a target size in bytes."));
-            }
+            RejectUnsupportedLegacyOptions(options);
             var progressSink = progress is null ? null : FileSystemByteProgress.ForStage(progress, FileSystemWorkStage.BuildingImage);
-            Ext4Builder.Build(inputPath, outputPath, new Ext4Options
-            {
-                BlockSize = FileSystemPackingOptions.IntegerOption(options, "BlockSize", 4096),
-                FsConfigPath = FileSystemPackingOptions.NullIfEmpty(options, "FsConfigPath"),
-                FileContextsPath = FileSystemPackingOptions.NullIfEmpty(options, "FileContextsPath"),
-                EnableSparse = IsTrue(options, "EnableSparse"),
-                TargetSizeBytes = capacityPolicy == Ext4PackingCapacityPolicy.Explicit ? targetSize : null,
-                CapacityMode = capacityPolicy == Ext4PackingCapacityPolicy.Minimize
-                    ? Ext4CapacityMode.Minimize
-                    : Ext4CapacityMode.Default,
-                ReadOnly = IsTrue(options, "ReadOnly"),
-                BlockSharingMode = ParseBlockSharingMode(options),
-                CancellationToken = cancellationToken,
-            }, progressSink);
+            Ext4Builder.Build(inputPath, outputPath, BuildOptions(options, cancellationToken), progressSink);
             return Task.FromResult(WithWriteHeadroomWarning(
                 FirmwareOpResult.Ok(
                     $"Packed EXT4 image '{inputPath}' -> '{outputPath}' ({new FileInfo(outputPath).Length} bytes).",
@@ -390,32 +370,140 @@ public sealed class Ext4FormatHandler : IFormatHandler, IRepackMetadataProvider,
     private static bool IsTrue(IReadOnlyDictionary<string, string> options, string key)
         => options.TryGetValue(key, out var value) && value is "1" or "true" or "True";
 
-    private static Ext4PackingCapacityPolicy ParseCapacityPolicy(IReadOnlyDictionary<string, string> options)
+    internal static Ext4Options BuildOptions(IReadOnlyDictionary<string, string> options, CancellationToken cancellationToken)
     {
-        var value = options.GetValueOrDefault("CapacityPolicy", "Inherit");
-        return Enum.TryParse<Ext4PackingCapacityPolicy>(value, ignoreCase: true, out var policy)
-            && Enum.IsDefined(policy)
-                ? policy
-                : throw new FileSystemUnsupportedFeatureException($"Unsupported EXT4 capacity policy '{value}'.");
+        var profile = ParseProfile(OptionString(options, "Profile"));
+        return new Ext4Options
+        {
+            BlockSize = OptionalInteger(options, "BlockSize") ?? 4096,
+            InodeSize = OptionalInteger(options, "InodeSize") ?? 256,
+            Profile = profile,
+            Features = FileSystemPackingOptions.NullIfEmpty(options, "Features"),
+            VolumeName = OptionString(options, "VolumeName") ?? "system",
+            MountPoint = OptionString(options, "MountPoint") ?? "/system",
+            TargetSizeBytes = OptionalLong(options, "TargetSizeBytes"),
+            InodesCount = OptionalUInt(options, "InodesCount"),
+            InodeRatio = OptionalInteger(options, "InodeRatio"),
+            ReservedBlocksPercent = OptionalDouble(options, "ReservedBlocksPercent"),
+            JournalBlocks = OptionalInteger(options, "JournalBlocks"),
+            RaidStride = OptionalInteger(options, "RaidStride"),
+            RaidStripeWidth = OptionalLong(options, "RaidStripeWidth"),
+            ReservedUid = OptionalInteger(options, "ReservedUid"),
+            ReservedGid = OptionalInteger(options, "ReservedGid"),
+            FlexBgSize = OptionalInteger(options, "FlexBgSize"),
+            CopyHostExtendedAttributes = OptionalBoolean(options, "CopyHostExtendedAttributes") ?? true,
+            BuildTime = OptionalLong(options, "BuildTime"),
+            FsConfigPath = FileSystemPackingOptions.NullIfEmpty(options, "FsConfigPath"),
+            FileContextsPath = FileSystemPackingOptions.NullIfEmpty(options, "FileContextsPath"),
+            CancellationToken = cancellationToken,
+        };
     }
 
-    private static Ext4BlockSharingMode ParseBlockSharingMode(IReadOnlyDictionary<string, string> options)
+    private static string? OptionString(IReadOnlyDictionary<string, string> options, string key)
+        => options.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+
+    private static int? OptionalInteger(IReadOnlyDictionary<string, string> options, string key)
     {
-        if (!options.TryGetValue("BlockSharingMode", out var value))
+        var value = OptionString(options, key);
+        if (value is null)
         {
-            return Ext4BlockSharingMode.Independent;
+            return null;
         }
 
-        return Enum.TryParse<Ext4BlockSharingMode>(value, ignoreCase: true, out var mode)
-            && Enum.IsDefined(mode)
-                ? mode
-                : throw new FileSystemUnsupportedFeatureException($"Unsupported EXT4 block sharing mode '{value}'.");
+        return int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : throw new FileSystemUnsupportedFeatureException($"EXT4 option {key} has an invalid integer value '{value}'.");
     }
 
-    private enum Ext4PackingCapacityPolicy
+    private static long? OptionalLong(IReadOnlyDictionary<string, string> options, string key)
     {
-        Inherit,
-        Explicit,
-        Minimize,
+        var value = OptionString(options, key);
+        if (value is null)
+        {
+            return null;
+        }
+
+        return long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : throw new FileSystemUnsupportedFeatureException($"EXT4 option {key} has an invalid integer value '{value}'.");
+    }
+
+    private static uint? OptionalUInt(IReadOnlyDictionary<string, string> options, string key)
+    {
+        var value = OptionString(options, key);
+        if (value is null)
+        {
+            return null;
+        }
+
+        return uint.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : throw new FileSystemUnsupportedFeatureException($"EXT4 option {key} has an invalid integer value '{value}'.");
+    }
+
+    private static double? OptionalDouble(IReadOnlyDictionary<string, string> options, string key)
+    {
+        var value = OptionString(options, key);
+        if (value is null)
+        {
+            return null;
+        }
+
+        return double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : throw new FileSystemUnsupportedFeatureException($"EXT4 option {key} has an invalid numeric value '{value}'.");
+    }
+
+    private static bool? OptionalBoolean(IReadOnlyDictionary<string, string> options, string key)
+    {
+        var value = OptionString(options, key);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value is "1" or "true" or "True" or "TRUE")
+        {
+            return true;
+        }
+
+        if (value is "0" or "false" or "False" or "FALSE")
+        {
+            return false;
+        }
+
+        throw new FileSystemUnsupportedFeatureException($"EXT4 option {key} has an invalid boolean value '{value}'.");
+    }
+
+    private static Ext4Profile ParseProfile(string? value) => value?.ToLowerInvariant() switch
+    {
+        null or "" or "system" => Ext4Profile.System,
+        "modern" => Ext4Profile.Modern,
+        _ => throw new FileSystemUnsupportedFeatureException(
+            $"EXT4 profile '{value}' is none of 'System' or 'Modern'."),
+    };
+
+    private static void RejectUnsupportedLegacyOptions(IReadOnlyDictionary<string, string> options)
+    {
+        if (string.Equals(options.GetValueOrDefault("CapacityPolicy"), "Minimize", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new FileSystemUnsupportedFeatureException("EXT4 capacity minimization is not supported by the planner.");
+        }
+
+        if (IsTrue(options, "EnableSparse"))
+        {
+            throw new FileSystemUnsupportedFeatureException("EXT4 sparse hole detection is not supported by the planner.");
+        }
+
+        if (IsTrue(options, "ReadOnly"))
+        {
+            throw new FileSystemUnsupportedFeatureException("EXT4 read-only images are not supported by the planner; use the read-only feature token instead.");
+        }
+
+        var sharing = options.GetValueOrDefault("BlockSharingMode");
+        if (!string.IsNullOrEmpty(sharing) && !string.Equals(sharing, "Independent", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new FileSystemUnsupportedFeatureException($"EXT4 block sharing mode '{sharing}' is not supported by the planner.");
+        }
     }
 }

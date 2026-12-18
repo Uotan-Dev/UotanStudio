@@ -64,8 +64,12 @@ public class Ext4ExternalXattrTests
             var entries = parser.ListFiles();
             var paths = new SortedSet<string>(entries.Select(static e => e.Path));
 
-            var expected = new SortedSet<string> { "a.txt", "b.txt", "sub", "sub/c.txt" };
+            var expected = new SortedSet<string> { "a.txt", "b.txt", "lost+found", "sub", "sub/c.txt" };
             Assert.Equal(expected, paths);
+            var lostAndFound = Assert.Single(entries, static e => e.Path == "lost+found");
+            Assert.Equal(Ext4Parser.Ext4EntryKind.Directory, lostAndFound.Kind);
+            Assert.Equal(0x4000, lostAndFound.Mode & 0xF000);
+            Assert.Equal(0x1C0, lostAndFound.Mode & 0x0FFF);
         }
         finally
         {
@@ -93,7 +97,9 @@ public class Ext4ExternalXattrTests
             var entries = parser.ListFiles();
 
             var actualPaths = new SortedSet<string>(entries.Select(static e => e.Path));
+            expectedFiles.Add("lost+found");
             Assert.Equal(expectedFiles, actualPaths);
+            Assert.Equal(Ext4Parser.Ext4EntryKind.Directory, Assert.Single(entries, static e => e.Path == "lost+found").Kind);
         }
         finally
         {

@@ -157,7 +157,11 @@ public class Ext4DirentNameBoundTests
                 .Select(static entry => entry.Path)
                 .OrderBy(static path => path, StringComparer.Ordinal)
                 .ToArray();
-            Assert.Equal(new[] { "中文文件名.txt", "子目录", "子目录/内部文件.bin" }, paths);
+            Assert.Equal(new[] { "lost+found", "中文文件名.txt", "子目录", "子目录/内部文件.bin" }, paths);
+            var lostAndFound = Assert.Single(parser.ListFiles(), static entry => entry.Path == "lost+found");
+            Assert.Equal(Ext4Parser.Ext4EntryKind.Directory, lostAndFound.Kind);
+            Assert.Equal(0x4000, lostAndFound.Mode & 0xF000);
+            Assert.Equal(0x1C0, lostAndFound.Mode & 0x0FFF);
 
             using var sink = new MemoryStream();
             parser.ReadFile("中文文件名.txt", sink);

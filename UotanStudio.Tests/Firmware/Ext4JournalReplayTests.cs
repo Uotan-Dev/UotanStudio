@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using UotanStudio.FileSystem;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Ext4.Journal;
@@ -12,12 +13,12 @@ namespace UotanStudio.Tests.Firmware;
 /// <c>s_start = 0</c>) and leaves INCOMPAT_RECOVER unset, so every builder image short-circuits to an empty overlay.
 /// These tests flip the recovery bit, locate the log through its journal superblock magic, plant a dirty superblock
 /// plus a descriptor/data/commit triple over a real file block, and assert the parser returns the journaled bytes
-/// rather than the on-disk ones. They also pin the deliberate degradation: a log that cannot be parsed is swallowed
-/// and the image falls back to its on-disk content instead of failing.
+/// rather than the on-disk ones. A log that cannot be validated or replayed is rejected fail-closed instead of
+/// silently falling back to on-disk content.
 /// <para>ext4 日志恢复端到端测试。<c>Ext4Builder</c> 产出的是干净日志（空日志超级块，<c>s_start = 0</c>）
 /// 且不置 INCOMPAT_RECOVER，因此每个构建镜像都短路为空覆盖层。本测试翻转恢复位、经日志超级块魔数定位日志、
 /// 在真实文件块上植入脏超级块与描述符/数据/提交三元组，并断言解析器返回日志后字节而非磁盘原字节。
-/// 同时钉住刻意的降级行为：无法解析的日志被吞掉，镜像回退到磁盘内容而不是失败。</para>
+/// 无法校验或重放的日志按 fail-closed 拒绝，而不是静默回退到磁盘内容。</para>
 /// </summary>
 public class Ext4JournalReplayTests
 {
@@ -56,7 +57,7 @@ public class Ext4JournalReplayTests
         Directory.CreateDirectory(source);
         File.WriteAllBytes(Path.Combine(source, FileName), DiskContent);
         var image = Path.Combine(directory, "image.ext4");
-        Ext4Builder.Build(source, image, new Ext4Options { BlockSize = BlockSize, IncludeJournal = true });
+        Ext4Builder.Build(source, image);
         return image;
     }
 
@@ -239,7 +240,7 @@ public class Ext4JournalReplayTests
     }
 
     [Fact]
-    public void ReadFile_UnparsableJournalSuperblock_DegradesToDiskContentWithoutThrowing()
+    public void ReadFile_UnparsableJournalSuperblock_ThrowsFileSystemCorruptedException()
     {
         using var temp = new TempDirectory();
         var image = File.ReadAllBytes(BuildImageWithFile(temp.Path));
@@ -248,11 +249,11 @@ public class Ext4JournalReplayTests
         SetIncompatRecover(image);
         image.AsSpan(journalStart * BlockSize, JournalSuperblock.SerializedSize).Clear();
 
-        Assert.Equal(DiskContent, ReadFile(image));
+        Assert.Throws<FileSystemCorruptedException>(() => ReadFile(image));
     }
 
     [Fact]
-    public void ReadFile_DirtyJournalWithZeroLogLength_DegradesToDiskContentWithoutThrowing()
+    public void ReadFile_DirtyJournalWithZeroLogLength_ThrowsFileSystemCorruptedException()
     {
         using var temp = new TempDirectory();
         var image = File.ReadAllBytes(BuildImageWithFile(temp.Path));
@@ -264,7 +265,7 @@ public class Ext4JournalReplayTests
         WriteDirtySuperblock(image, journalStart, start: 1, sequence: 1, maxLen: JournalLogBlocks);
         BinaryPrimitives.WriteUInt32BigEndian(image.AsSpan(journalStart * BlockSize + 0x10), 0);
 
-        Assert.Equal(DiskContent, ReadFile(image));
+        Assert.Throws<FileSystemCorruptedException>(() => ReadFile(image));
     }
 
     [Fact]
@@ -276,7 +277,7 @@ public class Ext4JournalReplayTests
         var targetBlock = LocateFileDataBlock(image);
 
         SetIncompatRecover(image);
-        JournaledContent.CopyTo(image, (journalStart + 2) * BlockSize);
+        JournaledContent.CopyTo(image, (journalStart + 1) * BlockSize);
         WriteDirtySuperblock(image, journalStart, start: 1, sequence: 1, maxLen: JournalLogBlocks);
 
         Assert.Equal(DiskContent, ReadFile(image));

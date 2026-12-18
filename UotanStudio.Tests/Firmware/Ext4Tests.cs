@@ -44,7 +44,7 @@ public class Ext4Tests
             var image = InMemoryImage.Ext4(root);
             using var parser = new Ext4Parser(new MemoryStream(image, writable: false));
 
-            var expected = new SortedSet<string> { "hello.txt", "blob.bin", "subdir", "subdir/inner.txt", "large.bin" };
+            var expected = new SortedSet<string> { "hello.txt", "blob.bin", "subdir", "subdir/inner.txt", "large.bin", "lost+found" };
             if (hasSymlink)
             {
                 expected.Add("link");
@@ -78,7 +78,7 @@ public class Ext4Tests
     }
 
     [Fact]
-    public void BuildWithSparse_ReadsHolesBackAsZeros()
+    public void BuildWithZeroHoles_ReadsHolesBackAsZeros()
     {
         var root = CreateTempDirectory();
         try
@@ -88,7 +88,7 @@ public class Ext4Tests
             Encoding.ASCII.GetBytes("sparse tail\n", content.AsSpan(BlockSize * 2));
             File.WriteAllBytes(Path.Combine(root, "sparse.bin"), content);
 
-            var image = InMemoryImage.Ext4(root, new Ext4Options { EnableSparse = true });
+            var image = InMemoryImage.Ext4(root);
             using var parser = new Ext4Parser(new MemoryStream(image, writable: false));
 
             var readBack = ReadFile(parser, "sparse.bin");
@@ -168,15 +168,16 @@ public class Ext4Tests
             Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(1024 + 24, 4)));
 
             var gdtOffset = BlockSize;
-            Assert.Equal(18u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(gdtOffset, 4)));
-            Assert.Equal(19u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(gdtOffset + 4, 4)));
-            Assert.Equal(20u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(gdtOffset + 8, 4)));
+            Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(gdtOffset, 4)));
+            Assert.Equal(3u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(gdtOffset + 4, 4)));
+            Assert.Equal(4u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(gdtOffset + 8, 4)));
+            Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(image.AsSpan(1024 + 254, 2)));
 
             Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(2048, 4)));
 
             using var parser = new Ext4Parser(new MemoryStream(image, writable: false));
             var paths = parser.ListFiles().Select(static e => e.Path).OrderBy(static p => p, StringComparer.Ordinal).ToArray();
-            Assert.Equal(new[] { "a.txt", "sub", "sub/b.txt" }, paths);
+            Assert.Equal(new[] { "a.txt", "lost+found", "sub", "sub/b.txt" }, paths);
         }
         finally
         {
@@ -275,7 +276,7 @@ public class Ext4Tests
     }
 
     [Fact]
-    public void Build_TinyPartition_YieldsSmallImageWithSaneBlockGroupSize()
+    public void Build_DefaultCapacity_YieldsSixteenMiBImageAndRoundTripsPayload()
     {
         var root = CreateTempDirectory();
         try
@@ -287,11 +288,12 @@ public class Ext4Tests
 
             var image = InMemoryImage.Ext4(root);
 
-            Assert.True(image.LongLength < 16L * 1024 * 1024, $"image too large: {image.LongLength}");
+            Assert.Equal(16L * 1024 * 1024, image.LongLength);
             var blocksPerGroup = BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(1024 + 32, 4));
             var totalBlocks = BinaryPrimitives.ReadUInt32LittleEndian(image.AsSpan(1024 + 4, 4));
-            Assert.InRange(blocksPerGroup, 8u, 32768u);
+            Assert.Equal(32768u, blocksPerGroup);
             Assert.Equal((uint)(image.Length / 4096), totalBlocks);
+            Assert.Equal(4096u, totalBlocks);
 
             using var parser = new Ext4Parser(new MemoryStream(image, writable: false));
             Assert.Contains(parser.ListFiles(), static e => e.Path == "payload.bin");

@@ -5,11 +5,25 @@ namespace UotanStudio.FileSystem.Ext4.Models;
 
 internal sealed record Ext4Inode
 {
-    private const uint FlagExtents = 0x0008_0000;
+    internal const uint FlagExtents = 0x0008_0000;
 
-    private const uint FlagInlineData = 0x1000_0000;
+    internal const uint FlagInlineData = 0x1000_0000;
+
+    internal const uint FlagCompression = 0x0000_0004;
+
+    internal const uint FlagEncrypted = 0x0000_0800;
+
+    internal const uint FlagVerity = 0x0010_0000;
+
+    internal const uint FlagEaInode = 0x0020_0000;
+
+    internal const uint FlagSnapshot = 0x0100_0000;
+
+    internal const uint FlagCasefold = 0x4000_0000;
 
     public ushort Mode { get; init; }
+
+    public uint InodeNumber { get; init; }
 
     public ushort UidLo { get; init; }
 
@@ -88,10 +102,15 @@ internal sealed record Ext4Inode
             pointers[i] = BinaryPrimitives.ReadUInt32LittleEndian(data[(40 + i * 4)..(44 + i * 4)]);
         }
 
-        var hasInline = (BinaryPrimitives.ReadUInt32LittleEndian(data[32..36]) & FlagInlineData) != 0;
+        var rawFlags = BinaryPrimitives.ReadUInt32LittleEndian(data[32..36]);
+        var hasInline = (rawFlags & FlagInlineData) != 0;
         byte[] inlineData = [];
         if (hasInline)
         {
+            if ((rawFlags & FlagExtents) != 0)
+            {
+                throw new FileSystemCorruptedException("EXT4 inline data inode also declares extents.");
+            }
 
             var value = FindInlineDataValue(data[..inodeSize]);
             inlineData = new byte[60 + value.Length];
@@ -113,7 +132,7 @@ internal sealed record Ext4Inode
             SizeLo = BinaryPrimitives.ReadUInt32LittleEndian(data[4..8]),
             SizeHigh = BinaryPrimitives.ReadUInt32LittleEndian(data[108..112]),
             BlocksLo = BinaryPrimitives.ReadUInt32LittleEndian(data[28..32]),
-            Flags = BinaryPrimitives.ReadUInt32LittleEndian(data[32..36]),
+            Flags = rawFlags,
             BlockData = data[40..100].ToArray(),
             BlockPointers = pointers,
             LinksCount = BinaryPrimitives.ReadUInt16LittleEndian(data[26..28]),
@@ -157,30 +176,102 @@ internal sealed record Ext4Inode
 
     private static ReadOnlySpan<byte> FindInlineDataValue(ReadOnlySpan<byte> inode)
     {
-        if (inode.Length < 132) throw new FileSystemCorruptedException("EXT4 inline data requires inode xattrs.");
-        var extra = BinaryPrimitives.ReadUInt16LittleEndian(inode[128..]);
-        var header = 128 + extra;
-        if (header > inode.Length - 4 || BinaryPrimitives.ReadUInt32LittleEndian(inode[header..]) != Ext4Xattr.Magic)
-            throw new FileSystemCorruptedException("EXT4 inline data has no inode xattr header.");
-        var first = header + 4;
-        for (var pos = first; pos <= inode.Length - 16;)
+        if (inode.Length < 132)
         {
-            if (BinaryPrimitives.ReadUInt32LittleEndian(inode[pos..]) == 0) break;
+            throw new FileSystemCorruptedException("EXT4 inline data requires inode xattrs.");
+        }
+
+        var extra = BinaryPrimitives.ReadUInt16LittleEndian(inode[128..]);
+        if (extra < 4 || extra > inode.Length - 128 - 4)
+        {
+            throw new FileSystemCorruptedException("EXT4 inline data has an invalid extra inode size.");
+        }
+
+        var header = 128 + extra;
+        if (BinaryPrimitives.ReadUInt32LittleEndian(inode[header..]) != Ext4Xattr.Magic)
+        {
+            throw new FileSystemCorruptedException("EXT4 inline data has no inode xattr header.");
+        }
+
+        var first = header + 4;
+        var pos = first;
+        var found = false;
+        var valueOffset = 0;
+        var valueSize = 0u;
+        while (true)
+        {
+            if (pos > inode.Length - 4)
+            {
+                throw new FileSystemCorruptedException("EXT4 inline data has no xattr terminator.");
+            }
+
+            if (BinaryPrimitives.ReadUInt32LittleEndian(inode[pos..]) == 0)
+            {
+                pos += 4;
+                break;
+            }
+
+            if (pos > inode.Length - 16)
+            {
+                throw new FileSystemCorruptedException("Truncated EXT4 inline xattr entry.");
+            }
+
             var nameLength = inode[pos];
             var entrySize = (16 + nameLength + 3) & ~3;
-            if (entrySize > inode.Length - pos) throw new FileSystemCorruptedException("Truncated EXT4 inline xattr entry.");
+            if (entrySize > inode.Length - pos)
+            {
+                throw new FileSystemCorruptedException("Truncated EXT4 inline xattr entry.");
+            }
+
             if (inode[pos + 1] == 7 && inode.Slice(pos + 16, nameLength).SequenceEqual("data"u8))
             {
-                var valueOffset = first + BinaryPrimitives.ReadUInt16LittleEndian(inode[(pos + 2)..]);
+                if (found)
+                {
+                    throw new FileSystemCorruptedException("Duplicate EXT4 system.data xattr.");
+                }
+
                 var valueInode = BinaryPrimitives.ReadUInt32LittleEndian(inode[(pos + 4)..]);
-                var valueSize = BinaryPrimitives.ReadUInt32LittleEndian(inode[(pos + 8)..]);
-                if (valueInode != 0 || valueOffset > inode.Length || valueSize > inode.Length - valueOffset)
+                valueOffset = BinaryPrimitives.ReadUInt16LittleEndian(inode[(pos + 2)..]);
+                valueSize = BinaryPrimitives.ReadUInt32LittleEndian(inode[(pos + 8)..]);
+                if (valueInode != 0 || valueSize > Ext4Xattr.MaxValueSize || (valueOffset & 3) != 0)
+                {
                     throw new FileSystemCorruptedException("EXT4 system.data exceeds the inode bounds.");
-                return inode.Slice(valueOffset, (int)valueSize);
+                }
+
+                found = true;
             }
+
             pos += entrySize;
         }
-        throw new FileSystemCorruptedException("EXT4 inline data has no system.data xattr.");
+
+        if (!found)
+        {
+            throw new FileSystemCorruptedException("EXT4 inline data has no system.data xattr.");
+        }
+
+        var entriesEnd = pos - first;
+        if (valueOffset != 0 && valueOffset < entriesEnd)
+        {
+            throw new FileSystemCorruptedException("EXT4 system.data overlaps the inode xattr entries.");
+        }
+
+        if (valueSize == 0)
+        {
+            if (valueOffset != 0 && first + valueOffset > inode.Length)
+            {
+                throw new FileSystemCorruptedException("EXT4 system.data exceeds the inode bounds.");
+            }
+
+            return [];
+        }
+
+        var absolute = first + valueOffset;
+        if (absolute > inode.Length || valueSize > inode.Length - absolute)
+        {
+            throw new FileSystemCorruptedException("EXT4 system.data exceeds the inode bounds.");
+        }
+
+        return inode.Slice(absolute, (int)valueSize);
     }
 
     /// <summary>

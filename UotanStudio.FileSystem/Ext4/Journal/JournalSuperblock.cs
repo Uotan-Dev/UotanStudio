@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4.Journal;
 
@@ -7,9 +8,13 @@ internal sealed class JournalSuperblock
 {
     public const uint Magic = 0xC03B3998;
 
+    public const uint BlockTypeSuperblockV1 = 3;
+
     public const uint BlockTypeSuperblockV2 = 4;
 
-    public const byte ChecksumTypeCrc32c = 1;
+    public const byte ChecksumTypeCrc32c = 4;
+
+    public const uint FeatureCompatChecksum = 0x1;
 
     public const uint FeatureIncompatRevoke = 0x1;
 
@@ -25,9 +30,15 @@ internal sealed class JournalSuperblock
 
     public const int HeaderSize = 12;
 
-    public const int MinimumSize = 0x204 + 4;
+    public const int MinimumSize = 1024;
 
-    public const int SerializedSize = 0x208;
+    public const int SerializedSize = 1024;
+
+    public const int ChecksumFieldOffset = 0xFC;
+
+    public const int ChecksumTypeOffset = 0x50;
+
+    public const int NumFcBlocksOffset = 0x54;
 
     public uint HeaderMagic { get; init; }
 
@@ -53,6 +64,8 @@ internal sealed class JournalSuperblock
 
     public uint FeatureRoCompat { get; init; }
 
+    public uint NumFcBlocks { get; init; }
+
     public byte[] Uuid { get; init; } = [];
 
     public byte ChecksumType { get; init; }
@@ -68,6 +81,12 @@ internal sealed class JournalSuperblock
     public bool HasAsyncCommit => (FeatureIncompat & FeatureIncompatAsyncCommit) != 0;
 
     public bool HasRevoke => (FeatureIncompat & FeatureIncompatRevoke) != 0;
+
+    public bool HasFastCommit => (FeatureIncompat & FeatureIncompatFastCommit) != 0;
+
+    public bool HasChecksumCompat => (FeatureCompat & FeatureCompatChecksum) != 0;
+
+    public bool HasCsum => HasCsumV2 || HasCsumV3;
 
     public bool IsEmpty => Start == 0;
 
@@ -99,29 +118,30 @@ internal sealed class JournalSuperblock
             throw new ArgumentException("Journal UUID must be 16 bytes.", nameof(uuid));
         }
 
-        return new JournalSuperblock
-        {
-            HeaderMagic = Magic,
-            HeaderBlockType = BlockTypeSuperblockV2,
-            HeaderSequence = 0,
-            BlockSize = blockSize,
-            MaxLen = maxLen,
-            First = 1,
-            Sequence = 1,
-            Start = 0,
-            Errno = 0,
-            FeatureCompat = 0,
-            FeatureIncompat = checksumV3 ? FeatureIncompatCsumV3 : 0u,
-            FeatureRoCompat = 0,
-            Uuid = uuid is { Length: 16 } ? (byte[])uuid.Clone() : RandomNumberGenerator.GetBytes(16),
-            ChecksumType = checksumV3 ? ChecksumTypeCrc32c : (byte)0,
-            Checksum = 0,
-        };
+        var realUuid = uuid is { Length: 16 } ? (byte[])uuid.Clone() : RandomNumberGenerator.GetBytes(16);
+        var data = new byte[SerializedSize];
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0, 4), Magic);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4, 4), BlockTypeSuperblockV2);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x0C, 4), blockSize);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x10, 4), maxLen);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x14, 4), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x18, 4), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x1C, 4), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x24, 4), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x28, 4), checksumV3 ? FeatureIncompatCsumV3 : 0u);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x2C, 4), 0);
+        realUuid.CopyTo(data, 0x30);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x40, 4), 1);
+        data[ChecksumTypeOffset] = checksumV3 ? ChecksumTypeCrc32c : (byte)0;
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(NumFcBlocksOffset, 4), 0);
+        var checksum = checksumV3 ? ComputeChecksum(data) : 0u;
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(ChecksumFieldOffset, 4), checksum);
+        return FromBytes(data);
     }
 
     /// <summary>
-    /// Serializes the journal superblock to a 0x208-byte big-endian buffer.
-    /// <para>把日志超级块序列化为 0x208 字节的大端序缓冲。</para>
+    /// Serializes the journal superblock to a 1024-byte big-endian buffer.
+    /// <para>把日志超级块序列化为 1024 字节的大端序缓冲。</para>
     /// </summary>
     public byte[] ToBytes()
     {
@@ -145,33 +165,59 @@ internal sealed class JournalSuperblock
         }
 
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x40, 4), 1);
-        data[0x50] = ChecksumType;
-
-        if (HasCsumV3)
+        data[ChecksumTypeOffset] = ChecksumType;
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(NumFcBlocksOffset, 4), NumFcBlocks);
+        if (HasCsum)
         {
-
-
-            var crc = Crc32c(data.AsSpan(0, 0x204), Hash.Crc32c.Crc32c.InitialSeed);
-            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x204, 4), crc);
+            var crc = ComputeChecksum(data);
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(ChecksumFieldOffset, 4), crc);
         }
 
         return data;
     }
 
     /// <summary>
-    /// Computes CRC32c from the given register seed (crc32c_le convention: no final XOR).
-    /// <para>以指定寄存器 seed 计算 CRC32c（crc32c_le 约定：无最终异或）。</para>
+    /// Verifies the journal superblock checksum stored in the raw block when checksum v2 or v3 is enabled.
+    /// <para>启用 v2 或 v3 校验和时校验原始块中存储的日志超级块校验和。</para>
     /// </summary>
-    private static uint Crc32c(ReadOnlySpan<byte> data, uint seed) => Hash.Crc32c.Crc32c.Compute(data, seed);
+    /// <param name="rawBlock">Raw journal block starting at the journal superblock; the first 1024 bytes hold the record.
+    /// <para>从日志超级块起始的原始日志块；前 1024 字节承载该记录。</para></param>
+    /// <returns><see langword="true"/> when no checksum feature is enabled or the stored checksum matches; otherwise <see langword="false"/>.
+    /// <para>未启用校验和特性或存储的校验和匹配时为 <see langword="true"/>，否则为 <see langword="false"/>。</para></returns>
+    public bool VerifyChecksum(ReadOnlySpan<byte> rawBlock)
+    {
+        if (!HasCsum)
+        {
+            return true;
+        }
+
+        if (rawBlock.Length < SerializedSize || ChecksumType != ChecksumTypeCrc32c)
+        {
+            return false;
+        }
+
+        var stored = BinaryPrimitives.ReadUInt32BigEndian(rawBlock[ChecksumFieldOffset..]);
+        return stored == ComputeChecksum(rawBlock[..SerializedSize]);
+    }
+
+    private static uint ComputeChecksum(ReadOnlySpan<byte> superblock)
+    {
+        var crc = Crc32c.Compute(superblock[..ChecksumFieldOffset], Crc32c.InitialSeed);
+        Span<byte> zeros = stackalloc byte[4];
+        crc = Crc32c.Compute(zeros, crc);
+        return Crc32c.Compute(superblock[(ChecksumFieldOffset + 4)..SerializedSize], crc);
+    }
 
     /// <summary>
     /// Parses a JBD2 journal superblock from raw bytes (big-endian).
     /// <para>从原始字节解析 JBD2 日志超级块（大端序）。</para>
     /// </summary>
-    /// <param name="data">Raw journal superblock bytes, at least <see cref="MinimumSize"/> long, holding the JBD2 magic, a superblock block type of 3 or 4, the big-endian descriptor fields, the 16-byte UUID at 0x30, the checksum type at 0x50 and the checksum at 0x204.
-    /// <para>原始日志超级块字节，长度至少为 <see cref="MinimumSize"/>，依次包含 JBD2 魔数、块类型 3 或 4、大端序描述符字段、0x30 处的 16 字节 UUID、0x50 处的校验和类型与 0x204 处的校验和。</para></param>
-    /// <returns>Parsed superblock carrying the descriptor fields, the UUID read from 0x30, the checksum type from 0x50 and the stored checksum; <see cref="IsEmpty"/> reports whether the journal points at any data.
-    /// <para>解析出的超级块，含描述符字段、0x30 读出的 UUID、0x50 的校验和类型与存储的校验和；<see cref="IsEmpty"/> 反映日志是否指向数据。</para></returns>
+    /// <param name="data">Raw journal superblock bytes, at least 1024 bytes long.
+    /// <para>原始日志超级块字节，长度至少为 1024 字节。</para></param>
+    /// <returns>Parsed superblock carrying the descriptor fields, the UUID, the checksum type and the stored checksum; <see cref="IsEmpty"/> reports whether the journal points at any data.
+    /// <para>解析出的超级块，含描述符字段、UUID、校验和类型与存储的校验和；<see cref="IsEmpty"/> 反映日志是否指向数据。</para></returns>
+    /// <exception cref="FileSystemCorruptedException">The bytes are truncated, the magic is invalid, or the block type is not a superblock.
+    /// <para>字节被截断、魔数非法，或块类型不是超级块。</para></exception>
     public static JournalSuperblock FromBytes(ReadOnlySpan<byte> data)
     {
         if (data.Length < MinimumSize)
@@ -187,13 +233,33 @@ internal sealed class JournalSuperblock
         }
 
         var blockType = BinaryPrimitives.ReadUInt32BigEndian(data[4..8]);
-        if (blockType is not (3 or 4))
+        if (blockType is not (BlockTypeSuperblockV1 or BlockTypeSuperblockV2))
         {
             throw new FileSystemCorruptedException($"Invalid JBD2 superblock block type: {blockType} (expected 3 or 4).");
         }
 
-        var checksumType = data.Length > 0x50 ? data[0x50] : (byte)0;
-        var uuid = data.Length >= 0x40 ? data[0x30..0x40].ToArray() : [];
+        if (blockType == BlockTypeSuperblockV1)
+        {
+            return new JournalSuperblock
+            {
+                HeaderMagic = magic,
+                HeaderBlockType = blockType,
+                HeaderSequence = BinaryPrimitives.ReadUInt32BigEndian(data[8..12]),
+                BlockSize = BinaryPrimitives.ReadUInt32BigEndian(data[0x0C..0x10]),
+                MaxLen = BinaryPrimitives.ReadUInt32BigEndian(data[0x10..0x14]),
+                First = BinaryPrimitives.ReadUInt32BigEndian(data[0x14..0x18]),
+                Sequence = BinaryPrimitives.ReadUInt32BigEndian(data[0x18..0x1C]),
+                Start = BinaryPrimitives.ReadUInt32BigEndian(data[0x1C..0x20]),
+                Errno = BinaryPrimitives.ReadUInt32BigEndian(data[0x20..0x24]),
+                FeatureCompat = 0,
+                FeatureIncompat = 0,
+                FeatureRoCompat = 0,
+                NumFcBlocks = 0,
+                Uuid = [],
+                ChecksumType = 0,
+                Checksum = 0,
+            };
+        }
 
         return new JournalSuperblock
         {
@@ -209,11 +275,10 @@ internal sealed class JournalSuperblock
             FeatureCompat = BinaryPrimitives.ReadUInt32BigEndian(data[0x24..0x28]),
             FeatureIncompat = BinaryPrimitives.ReadUInt32BigEndian(data[0x28..0x2C]),
             FeatureRoCompat = BinaryPrimitives.ReadUInt32BigEndian(data[0x2C..0x30]),
-            Uuid = uuid,
-            ChecksumType = checksumType,
-            Checksum = data.Length >= 0x208
-                ? BinaryPrimitives.ReadUInt32BigEndian(data[0x204..0x208])
-                : 0u,
+            Uuid = data[0x30..0x40].ToArray(),
+            ChecksumType = data[ChecksumTypeOffset],
+            NumFcBlocks = BinaryPrimitives.ReadUInt32BigEndian(data[NumFcBlocksOffset..]),
+            Checksum = BinaryPrimitives.ReadUInt32BigEndian(data[ChecksumFieldOffset..]),
         };
     }
 }

@@ -51,7 +51,10 @@ public sealed class Ext4PatchReadLimitsTests : IDisposable
         Ext4Builder.Build(source, image);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var parser = new Ext4Parser(File.OpenRead(image), 10, 1000, cancellation.Token);
-        Assert.Single(parser.ListFiles());
+        var listed = parser.ListFiles();
+        Assert.Equal(2, listed.Count);
+        Assert.Contains(listed, static entry => entry.Path == "file");
+        Assert.Contains(listed, static entry => entry.Path == "lost+found" && entry.Kind == Ext4Parser.Ext4EntryKind.Directory);
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(parser.ListFiles);
     }

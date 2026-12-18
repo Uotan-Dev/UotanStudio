@@ -1,7 +1,5 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using UotanStudio.Core;
-using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.Tests.TestInfrastructure;
@@ -28,7 +26,7 @@ public sealed class Ext4CapacityHeadroomTests
     private const int GroupFreeBlocksHighOffset = 44;
 
     [Fact]
-    public void Build_DefaultCapacityImage_ClampsRootReservationBelowFreeBlocks()
+    public void Build_DefaultCapacityImage_ReservesOnePercentOfBlocks()
     {
         using var temp = new TempDirectory();
         var image = BuildImage(PopulatedSource(temp, "tight"), new Ext4Options
@@ -39,8 +37,8 @@ public sealed class Ext4CapacityHeadroomTests
         var reservedBlocks = ReadReservedBlocksCount(image);
 
         Assert.True(freeBlocks > 0);
-        Assert.True(freeBlocks * 20UL < ReadTotalBlocksCount(image));
-        Assert.Equal(freeBlocks - 1, reservedBlocks);
+        Assert.Equal(ReadTotalBlocksCount(image) / 100UL, reservedBlocks);
+        Assert.True(freeBlocks > reservedBlocks);
     }
 
     [Fact]
@@ -62,7 +60,7 @@ public sealed class Ext4CapacityHeadroomTests
     }
 
     [Fact]
-    public void Build_ExplicitCapacityImage_KeepsFivePercentRootReservation()
+    public void Build_ExplicitCapacityImage_KeepsOnePercentRootReservation()
     {
         using var temp = new TempDirectory();
         var image = BuildImage(PopulatedSource(temp, "slack"), new Ext4Options
@@ -74,8 +72,8 @@ public sealed class Ext4CapacityHeadroomTests
         var freeBlocks = ReadFreeBlocksCount(image);
 
         Assert.Equal(2048UL, totalBlocks);
-        Assert.True(freeBlocks > totalBlocks / 20UL);
-        Assert.Equal(totalBlocks / 20UL, ReadReservedBlocksCount(image));
+        Assert.True(freeBlocks > totalBlocks / 100UL);
+        Assert.Equal(totalBlocks / 100UL, ReadReservedBlocksCount(image));
         Assert.Equal(freeBlocks, SumFreeBlocksFromGroupBitmaps(image));
         Assert.Equal(freeBlocks, SumFreeBlocksFromGroupDescriptors(image));
     }
@@ -85,6 +83,7 @@ public sealed class Ext4CapacityHeadroomTests
     {
         using var temp = new TempDirectory();
         var source = PopulatedSource(temp, "packtight");
+        temp.WriteBytes("packtight/dense.bin", DensePayload(10 * 1024 * 1024 + 256 * 1024));
         var output = Path.Combine(temp.Path, "packtight.img");
 
         var result = await new Ext4FormatHandler().PackAsync(source, output, TestContext.Current.CancellationToken);
@@ -97,75 +96,38 @@ public sealed class Ext4CapacityHeadroomTests
         Assert.True(result.Metadata.TryGetValue("LowWriteHeadroomBlocks", out var reported));
         Assert.Equal(freeBlocks.ToString(CultureInfo.InvariantCulture), reported);
         Assert.Equal(freeBlocks, SumFreeBlocksFromGroupBitmaps(image));
-        Assert.Equal(freeBlocks, ReadReservedBlocksCount(image) + 1);
+        Assert.Equal(freeBlocks, SumFreeBlocksFromGroupDescriptors(image));
+        Assert.Equal(ReadReservedBlocksCount(image), ReadTotalBlocksCount(image) / 100UL);
     }
 
     [Fact]
-    public async Task PackAsync_ExplicitCapacityImage_OmitsLowWriteHeadroomMetadata()
+    public async Task PackAsync_DefaultCapacityImage_WithHeadroom_OmitsLowWriteHeadroomMetadata()
     {
         using var temp = new TempDirectory();
         var source = PopulatedSource(temp, "packslack");
-        await new RepackMetadata
-        {
-            FormatName = "EROFS",
-            SourceFileName = "system.img",
-            SourceLength = 8L * 1024 * 1024,
-            CanPackDirectory = true,
-            PackingOptions =
-            {
-                ["BlockSize"] = "4096",
-                ["CapacityPolicy"] = "Explicit",
-                ["TargetSizeBytes"] = (8L * 1024 * 1024).ToString(CultureInfo.InvariantCulture),
-            },
-        }.SaveAsync(source, TestContext.Current.CancellationToken);
         var output = Path.Combine(temp.Path, "packslack.img");
 
-        FirmwareOpResult result;
-        using (RepackMetadata.UseContext(RepackMetadataContext.LocalDirectory))
-        using (RepackMetadata.UsePackingOverrides(new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["CapacityPolicy"] = "Explicit",
-            ["TargetSizeBytes"] = (8L * 1024 * 1024).ToString(CultureInfo.InvariantCulture),
-        }))
-        {
-            result = await new Ext4FormatHandler().PackAsync(source, output, TestContext.Current.CancellationToken);
-        }
+        var result = await new Ext4FormatHandler().PackAsync(source, output, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.Summary);
         var image = File.ReadAllBytes(output);
         var freeBlocks = ReadFreeBlocksCount(image);
-        Assert.Equal(2048UL, ReadTotalBlocksCount(image));
+        Assert.Equal(4096UL, ReadTotalBlocksCount(image));
         Assert.True(freeBlocks > ReadReservedBlocksCount(image));
         Assert.False(result.Metadata.ContainsKey("LowWriteHeadroomBlocks"));
         Assert.Equal(freeBlocks, SumFreeBlocksFromGroupBitmaps(image));
+        Assert.Equal(freeBlocks, SumFreeBlocksFromGroupDescriptors(image));
     }
 
-    [Fact]
-    public void Grow_AppendedGroups_KeepFreeCountersAndReservationConsistent()
+    private static byte[] DensePayload(int length)
     {
-        using var temp = new TempDirectory();
-        var source = PopulatedSource(temp, "growslack");
-        var imagePath = Path.Combine(temp.Path, "growslack.img");
-        Ext4Builder.Build(source, imagePath, new Ext4Options
+        var payload = new byte[length];
+        for (var index = 0; index < payload.Length; index++)
         {
-            TargetSizeBytes = 8L * 1024 * 1024,
-            CancellationToken = TestContext.Current.CancellationToken,
-        });
-        var blocksBefore = ReadTotalBlocksCount(File.ReadAllBytes(imagePath));
-
-        Ext4Builder.Grow(imagePath, (long)(blocksBefore * 2));
-        var image = File.ReadAllBytes(imagePath);
-        var freeBlocks = ReadFreeBlocksCount(image);
-
-        Assert.True(ReadTotalBlocksCount(image) > blocksBefore);
-        Assert.True(freeBlocks > ReadTotalBlocksCount(image) / 20UL);
-        Assert.True(ReadReservedBlocksCount(image) <= freeBlocks);
-        Assert.Equal(freeBlocks, SumFreeBlocksFromGroupDescriptors(image));
-        Assert.Equal(freeBlocks, SumFreeBlocksFromGroupBitmaps(image));
-        for (var group = 0; group < GroupCount(image); group++)
-        {
-            Assert.Equal(FreeBlocksFromGroupDescriptor(image, group), FreeBlocksFromGroupBitmap(image, group));
+            payload[index] = (byte)((index * 31 + 7) % 250 + 1);
         }
+
+        return payload;
     }
 
     private static string PopulatedSource(TempDirectory temp, string name)
@@ -212,7 +174,15 @@ public sealed class Ext4CapacityHeadroomTests
     }
 
     private static int GroupDescriptorOffset(byte[] image, int group)
-        => BlockSize(image) + group * (int)ReadUInt16(image, SuperblockOffset + DescriptorSizeOffset);
+    {
+        var descriptorSize = ReadUInt16(image, SuperblockOffset + DescriptorSizeOffset);
+        if (descriptorSize == 0)
+        {
+            descriptorSize = 32;
+        }
+
+        return BlockSize(image) + group * descriptorSize;
+    }
 
     private static ulong SumFreeBlocksFromGroupDescriptors(byte[] image)
     {

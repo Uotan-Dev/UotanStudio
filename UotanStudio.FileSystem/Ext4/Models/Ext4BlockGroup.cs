@@ -28,6 +28,16 @@ internal sealed record Ext4BlockGroup
 
     public ushort UsedDirsCountHi { get; init; }
 
+    public ushort Flags { get; init; }
+
+    public ushort BlockBitmapChecksumLo { get; init; }
+
+    public ushort InodeBitmapChecksumLo { get; init; }
+
+    public ushort BlockBitmapChecksumHi { get; init; }
+
+    public ushort InodeBitmapChecksumHi { get; init; }
+
     public ulong BlockBitmap => ((ulong)BlockBitmapHi << 32) | BlockBitmapLo;
 
     public ulong InodeBitmap => ((ulong)InodeBitmapHi << 32) | InodeBitmapLo;
@@ -35,6 +45,10 @@ internal sealed record Ext4BlockGroup
     public ulong InodeTable => ((ulong)InodeTableHi << 32) | InodeTableLo;
 
     public ushort Checksum { get; init; }
+
+    public const ushort FlagInodeUninit = 0x0001;
+
+    public const ushort FlagBlockUninit = 0x0002;
 
     /// <summary>
     /// Parses one group descriptor. data must be at least descSize bytes; 64-bit fields are only read when descSize is 64 or greater.
@@ -62,6 +76,9 @@ internal sealed record Ext4BlockGroup
             FreeBlocksCountLo = BinaryPrimitives.ReadUInt16LittleEndian(data[12..14]),
             FreeInodesCountLo = BinaryPrimitives.ReadUInt16LittleEndian(data[14..16]),
             UsedDirsCountLo = BinaryPrimitives.ReadUInt16LittleEndian(data[16..18]),
+            Flags = BinaryPrimitives.ReadUInt16LittleEndian(data[18..20]),
+            BlockBitmapChecksumLo = BinaryPrimitives.ReadUInt16LittleEndian(data[24..26]),
+            InodeBitmapChecksumLo = BinaryPrimitives.ReadUInt16LittleEndian(data[26..28]),
             Checksum = BinaryPrimitives.ReadUInt16LittleEndian(data[30..32]),
         };
 
@@ -75,6 +92,8 @@ internal sealed record Ext4BlockGroup
                 FreeBlocksCountHi = BinaryPrimitives.ReadUInt16LittleEndian(data[44..46]),
                 FreeInodesCountHi = BinaryPrimitives.ReadUInt16LittleEndian(data[46..48]),
                 UsedDirsCountHi = BinaryPrimitives.ReadUInt16LittleEndian(data[48..50]),
+                BlockBitmapChecksumHi = BinaryPrimitives.ReadUInt16LittleEndian(data[56..58]),
+                InodeBitmapChecksumHi = BinaryPrimitives.ReadUInt16LittleEndian(data[58..60]),
             };
         }
 
