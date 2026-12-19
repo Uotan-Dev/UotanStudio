@@ -485,6 +485,10 @@ internal static class DocumentOpenRegistry
         new(EditorOpenMode.APP, static (path, _, _, _) =>
             DocumentFormatPolicy.IsApplicationPackage(path)),
 
+        new(EditorOpenMode.APP, static (_, _, detection, _) =>
+            detection is { Confidence: not DetectionConfidence.ExtensionOnly }
+            && IsAndroidPackageFormatName(detection.Handler.FormatName)),
+
         new(EditorOpenMode.Dex, static (path, _, _, _) =>
         {
             var ext = Path.GetExtension(path);
@@ -517,15 +521,13 @@ internal static class DocumentOpenRegistry
         new(EditorOpenMode.Firmware, static (path, header, detection, _) =>
             header is not null && DocumentFormatPolicy.IsZipMagic(header)
             && detection is not null
-            && !string.Equals(detection.Handler.FormatName, "Android Package (APK)", StringComparison.Ordinal)
-            && !DocumentFormatPolicy.IsApkExtension(Path.GetExtension(path))
-            && !DocumentFormatPolicy.IsHarmonyApplicationPackage(path)
+            && !IsAndroidPackageFormatName(detection.Handler.FormatName)
+            && !DocumentFormatPolicy.IsApplicationPackage(path)
             && !DocumentFormatPolicy.IsJarExtension(Path.GetExtension(path))),
 
         new(EditorOpenMode.FileSystem, static (path, header, _, _) =>
             header is not null && DocumentFormatPolicy.IsZipMagic(header)
-            && !DocumentFormatPolicy.IsApkExtension(Path.GetExtension(path))
-            && !DocumentFormatPolicy.IsHarmonyApplicationPackage(path)
+            && !DocumentFormatPolicy.IsApplicationPackage(path)
             && !DocumentFormatPolicy.IsJarExtension(Path.GetExtension(path))),
 
         new(EditorOpenMode.FileSystem, static (_, header, _, _) =>
@@ -611,6 +613,12 @@ internal static class DocumentOpenRegistry
         FirmwareFormatRegistry.RegisterAll();
         return FormatDetector.DetectDetailed(path);
     }
+
+    private static bool IsAndroidPackageFormatName(string? formatName) =>
+        formatName is "Android Package (APK)"
+            or "Android Package Set (XAPK)"
+            or "Android App Bundle Set (APKS)"
+            or "Android App Bundle (AAB)";
 
     /// <summary>
     /// Extension and file-name routing table, evaluated entry by entry in list order.

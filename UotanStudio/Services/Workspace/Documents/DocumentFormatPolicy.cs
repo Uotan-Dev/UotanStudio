@@ -6,6 +6,7 @@ using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.F2fs;
 using UotanStudio.Firmware.Application.Formats;
+using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Avb;
 using UotanStudio.Firmware.Formats.BootImage;
 using UotanStudio.Firmware.Formats.DeviceTree;
@@ -151,6 +152,91 @@ public static class DocumentFormatPolicy
         ext is not null && ext.Equals(".apk", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Whether the extension is an XAPK/APKM package-set one.
+    /// <para>是否为 XAPK/APKM 包集合扩展名。</para>
+    /// </summary>
+    /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
+    /// <returns><see langword="true"/> for <c>.xapk</c> or <c>.apkm</c>.<para>为 <c>.xapk</c> 或 <c>.apkm</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsXapkExtension(string? ext) =>
+        ext is not null
+        && (ext.Equals(".xapk", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".apkm", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether the extension is an APKS package-set one.
+    /// <para>是否为 APKS 包集合扩展名。</para>
+    /// </summary>
+    /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
+    /// <returns><see langword="true"/> for <c>.apks</c>.<para>为 <c>.apks</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsApksExtension(string? ext) =>
+        ext is not null && ext.Equals(".apks", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the extension is an Android App Bundle (AAB) one.
+    /// <para>是否为 Android App Bundle（AAB）扩展名。</para>
+    /// </summary>
+    /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
+    /// <returns><see langword="true"/> for <c>.aab</c>.<para>为 <c>.aab</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsAabExtension(string? ext) =>
+        ext is not null && ext.Equals(".aab", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the extension is a split application package set (XAPK, APKM or APKS).
+    /// <para>是否为拆分应用包集合扩展名（XAPK、APKM 或 APKS）。</para>
+    /// </summary>
+    /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
+    /// <returns><see langword="true"/> for <c>.xapk</c>, <c>.apkm</c> or <c>.apks</c>.<para>为 <c>.xapk</c>、<c>.apkm</c> 或 <c>.apks</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsAndroidPackageSetExtension(string? ext) =>
+        IsXapkExtension(ext) || IsApksExtension(ext);
+
+    /// <summary>
+    /// Whether the extension is any supported Android application package (APK, split package set or Android App Bundle).
+    /// <para>是否为受支持的 Android 应用包扩展名（APK、拆分应用包集合或 Android App Bundle）。</para>
+    /// </summary>
+    /// <param name="ext">Extension with or without the leading dot.<para>带或不带前导点的扩展名。</para></param>
+    /// <returns><see langword="true"/> for <c>.apk</c>, <c>.xapk</c>, <c>.apkm</c>, <c>.apks</c> or <c>.aab</c>.<para>为 <c>.apk</c>、<c>.xapk</c>、<c>.apkm</c>、<c>.apks</c> 或 <c>.aab</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsAndroidPackageExtension(string? ext) =>
+        IsApkExtension(ext) || IsAndroidPackageSetExtension(ext) || IsAabExtension(ext);
+
+    /// <summary>
+    /// Whether the file on disk carries an Android application package (APK, XAPK, APKM, APKS or AAB) by content.
+    /// <para>磁盘文件按内容是否为 Android 应用包（APK、XAPK、APKM、APKS 或 AAB）。</para>
+    /// </summary>
+    /// <param name="path">Candidate file path.<para>候选文件路径。</para></param>
+    /// <returns><see langword="true"/> when the package parser recognizes the content; missing or unreadable files return <see langword="false"/>.
+    /// <para>包解析器识别内容时返回 <see langword="true"/>；缺失或不可读文件返回 <see langword="false"/>。</para></returns>
+    public static bool IsAndroidPackageContent(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return false;
+        }
+
+        var extension = Path.GetExtension(path);
+        if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
+            || IsJarExtension(extension)
+            || IsHarmonyApplicationExtension(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            var header = FormatDetector.ReadHeader(path, 4);
+            if (!IsZipMagic(header))
+            {
+                return false;
+            }
+
+            return AndroidPackageParser.DetectKind(path) != AndroidPackageKind.None;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Whether the path names a supported HarmonyOS application package by extension.
     /// <para>路径按扩展名是否为受支持的 HarmonyOS 应用包。</para>
     /// </summary>
@@ -181,18 +267,19 @@ public static class DocumentFormatPolicy
         HapParser.IsApplicationContainer(path);
 
     /// <summary>
-    /// Whether the path holds any supported application package, Android APK or HarmonyOS app package.
+    /// Whether the path holds any supported application package: Android APK, XAPK, APKM, APKS or AAB, or a HarmonyOS app package.
     /// QQ renames sent APK files to <c>*.apk.1</c>, which is recognized here as well.
-    /// <para>路径是否为受支持的应用包，包括 Android APK 与 HarmonyOS 应用包；QQ 发送时改名的
+    /// <para>路径是否为受支持的应用包，包括 Android APK、XAPK、APKM、APKS、AAB 与 HarmonyOS 应用包；QQ 发送时改名的
     /// <c>*.apk.1</c> 同样视为 APK。</para>
     /// </summary>
     /// <param name="path">Candidate file path.<para>候选文件路径。</para></param>
-    /// <returns><see langword="true"/> for APK (including QQ's <c>*.apk.1</c>), HAP, HSP and APP containers.
-    /// <para>对 APK（含 QQ 的 <c>*.apk.1</c>）、HAP、HSP 与 APP 容器返回 <see langword="true"/>。</para></returns>
+    /// <returns><see langword="true"/> for APK (including QQ's <c>*.apk.1</c>), XAPK, APKM, APKS, AAB, HAP, HSP and APP containers.
+    /// <para>对 APK（含 QQ 的 <c>*.apk.1</c>）、XAPK、APKM、APKS、AAB、HAP、HSP 与 APP 容器返回 <see langword="true"/>。</para></returns>
     public static bool IsApplicationPackage(string? path) =>
-        IsApkExtension(Path.GetExtension(path ?? string.Empty))
+        IsAndroidPackageExtension(Path.GetExtension(path ?? string.Empty))
         || IsRenamedApkPath(path)
-        || IsHarmonyApplicationPackage(path);
+        || IsHarmonyApplicationPackage(path)
+        || IsAndroidPackageContent(path);
 
     private static bool IsRenamedApkPath(string? path) =>
         path is not null

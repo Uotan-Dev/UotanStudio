@@ -162,15 +162,16 @@ internal static class MiscToolFactory
 
     internal static McpServerTool CreateApkVerifySignatures(PathSandbox sandbox) =>
         McpServerTool.Create(
-            ([Description("APK file path inside the sandbox.")] string path,
+            ([Description("Android package (APK/XAPK/APKS/APKM/AAB) file path inside the sandbox.")] string path,
              CancellationToken cancellationToken = default) => ToolGuard.RunAsync(
                 token => MiscToolHandlers.ApkVerifySignaturesAsync(sandbox, path, token), cancellationToken),
             new McpServerToolCreateOptions
             {
                 Name = "apk_verify_signatures",
-                Description = "Verify the v1/v2/v3 APK signature schemes for real: recompute entry and "
-                    + "content digests, check the CMS and block signatures against the signer "
-                    + "certificates, and report one status per scheme.",
+                Description = "Verify Android package signatures (APK, XAPK, APKS, APKM, AAB) for real: recompute "
+                    + "entry and content digests, check the CMS and block signatures against the signer "
+                    + "certificates, and report one status per scheme; split package sets verify every inner APK "
+                    + "and AAB reports its v1 JAR signature.",
                 ReadOnly = true,
                 Idempotent = true,
                 OpenWorld = false,
@@ -443,7 +444,7 @@ internal static class MiscToolHandlers
         {
             var resolved = sandbox.Resolve(path, mustExist: true);
             GuardMetaSize(resolved);
-            var verification = ApkSignatureVerifier.Verify(resolved, cancellationToken);
+            var verification = ApkSignatureVerifier.VerifyPackage(resolved, cancellationToken);
             var status = new Dictionary<string, string>
             {
                 ["v1"] = verification.V1.ToString(),

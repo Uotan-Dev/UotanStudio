@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Fastboot;
+using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Terminal;
@@ -482,13 +483,51 @@ internal static class TerminalCliCommandDispatcher
 
                     if (string.IsNullOrWhiteSpace(apkArg))
                     {
-                        await invocation.WriteStderrLineAsync("adb install: usage: adb install [-r] [-d] [-g] [-t] <apk>", ct)
+                        await invocation.WriteStderrLineAsync(
+                            "adb install: usage: adb install [-r] [-d] [-g] [-t] <apk|xapk|apks|apkm|aab>", ct)
                             .ConfigureAwait(false);
                         return 1;
                     }
 
-                    var device = ResolveTarget(gateway, DeviceProtocolKind.Adb, serial, transportFilter);
+                    var extension = Path.GetExtension(apkArg);
+                    var isAab = extension.Equals(".aab", StringComparison.OrdinalIgnoreCase);
+                    var claimsPackageSet = extension.Equals(".xapk", StringComparison.OrdinalIgnoreCase)
+                        || extension.Equals(".apks", StringComparison.OrdinalIgnoreCase)
+                        || extension.Equals(".apkm", StringComparison.OrdinalIgnoreCase);
+                    if (isAab || claimsPackageSet)
+                    {
+                        var packagePath = ResolveLocalPath(invocation.WorkingDirectory, apkArg);
+                        var packageKind = AndroidPackageParser.DetectKind(packagePath);
+                        if (isAab)
+                        {
+                            if (packageKind != AndroidPackageKind.Aab)
+                            {
+                                await invocation.WriteStderrLineAsync(
+                                    $"adb install: '{apkArg}' is not a valid Android App Bundle (AAB).", ct)
+                                    .ConfigureAwait(false);
+                                return 1;
+                            }
+                        }
+                        else if (packageKind is not (AndroidPackageKind.Xapk or AndroidPackageKind.Apks or AndroidPackageKind.Aab))
+                        {
+                            await invocation.WriteStderrLineAsync(
+                                $"adb install: '{apkArg}' is not a valid XAPK/APKS/APKM package.", ct).ConfigureAwait(false);
+                            return 1;
+                        }
+
+                        return await InstallPackageSetAsync(
+                            gateway, invocation, serial, transportFilter, packagePath, flags, ct).ConfigureAwait(false);
+                    }
+
                     var localPath = ResolveLocalPath(invocation.WorkingDirectory, apkArg);
+                    var localKind = AndroidPackageParser.DetectKind(localPath);
+                    if (localKind is AndroidPackageKind.Aab or AndroidPackageKind.Xapk or AndroidPackageKind.Apks)
+                    {
+                        return await InstallPackageSetAsync(
+                            gateway, invocation, serial, transportFilter, localPath, flags, ct).ConfigureAwait(false);
+                    }
+
+                    var device = ResolveTarget(gateway, DeviceProtocolKind.Adb, serial, transportFilter);
                     var remoteTemp = $"/data/local/tmp/uotan_{Guid.NewGuid():N}.apk";
                     await gateway.PushAdbFileAsync(device, localPath, remoteTemp, ct).ConfigureAwait(false);
                     try
@@ -554,6 +593,113 @@ internal static class TerminalCliCommandDispatcher
                         ct).ConfigureAwait(false);
                     return 1;
                 }
+        }
+    }
+
+    private static async Task<int> InstallPackageSetAsync(
+        ITerminalDeviceGateway gateway,
+        TerminalCliInvocation invocation,
+        string? serial,
+        DeviceTransportKind? transportFilter,
+        string packagePath,
+        IReadOnlyList<string> flags,
+        CancellationToken ct)
+    {
+        var stagingDirectory = Path.Combine(Path.GetTempPath(), "uotan-adb-install-" + Guid.NewGuid().ToString("N"));
+        var remotePaths = new List<string>();
+        var remoteArguments = new List<string>();
+        DetectedDevice? device = null;
+        try
+        {
+            device = ResolveTarget(gateway, DeviceProtocolKind.Adb, serial, transportFilter);
+            var profile = await QueryDeviceProfileAsync(gateway, device, ct).ConfigureAwait(false);
+            var effectiveProfile = ReferenceEquals(profile, AndroidDeviceProfile.Unknown) ? null : profile;
+            IReadOnlyList<string> apks;
+            try
+            {
+                apks = await AndroidPackageInstaller.ExtractInstallableApksAsync(
+                    packagePath, stagingDirectory, effectiveProfile, null, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException
+                or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                await invocation.WriteStderrLineAsync(
+                    $"adb install: '{packagePath}' is not a valid Android package set: {exception.Message}", ct)
+                    .ConfigureAwait(false);
+                return 1;
+            }
+
+            if (apks.Count == 0)
+            {
+                await invocation.WriteStderrLineAsync(
+                    $"adb install: '{packagePath}' contains no installable APK.", ct).ConfigureAwait(false);
+                return 1;
+            }
+
+            var remoteToken = Guid.NewGuid().ToString("N");
+            for (var index = 0; index < apks.Count; index++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var remotePath = $"/data/local/tmp/uotan_{remoteToken}_{index}.apk";
+                remotePaths.Add(remotePath);
+                remoteArguments.Add($"'{remotePath}'");
+                await gateway.PushAdbFileAsync(device, apks[index], remotePath, ct).ConfigureAwait(false);
+            }
+
+            var pmArgs = flags.Count > 0 ? string.Join(' ', flags) + " " : string.Empty;
+            var (stdout, stderr, exitCode) = await gateway.RunAdbShellCommandAsync(
+                device, $"pm install-multiple {pmArgs}{string.Join(' ', remoteArguments)}", ct).ConfigureAwait(false);
+            await invocation.WriteStdoutAsync(stdout, ct).ConfigureAwait(false);
+            await invocation.WriteStderrAsync(stderr, ct).ConfigureAwait(false);
+            return exitCode;
+        }
+        finally
+        {
+            if (device is not null && remotePaths.Count > 0)
+            {
+                try
+                {
+                    await gateway.RunAdbShellCommandAsync(
+                        device, $"rm -f {string.Join(' ', remoteArguments)}", CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            TryDeleteDirectory(stagingDirectory);
+        }
+    }
+
+    private static async Task<AndroidDeviceProfile> QueryDeviceProfileAsync(
+        ITerminalDeviceGateway gateway,
+        DetectedDevice device,
+        CancellationToken ct)
+    {
+        try
+        {
+            var (stdout, _, exitCode) = await gateway.RunAdbShellCommandAsync(
+                device, AndroidDeviceProfile.GetpropProbeCommand, ct).ConfigureAwait(false);
+            if (exitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+            {
+                return AndroidDeviceProfile.Unknown;
+            }
+
+            return AndroidDeviceProfile.ParseGetpropOutput(stdout);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return AndroidDeviceProfile.Unknown;
         }
     }
 
@@ -1187,6 +1333,20 @@ internal static class TerminalCliCommandDispatcher
         return result;
     }
 
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
     private static Task WriteAdbHelpAsync(TerminalCliInvocation invocation, CancellationToken ct)
         => invocation.WriteStdoutLineAsync(
             """
@@ -1197,7 +1357,7 @@ internal static class TerminalCliCommandDispatcher
               shell [command...]            Run a remote shell command or interactive shell
               push <local> <remote>         Copy local file to device
               pull <remote> [local]         Copy device file to local path
-              install [-r|-d|-g|-t] <apk>   Push and install an APK
+              install [-r|-d|-g|-t] <apk|xapk|apks|apkm|aab>  Push and install an APK, package set, or AAB (converted to split APKs)
               uninstall [-k] <package>      Uninstall a package
               logcat [-c | args...]         Clear or dump logcat
               reboot [mode]                 Reboot device (system/bootloader/recovery/fastboot/edl)

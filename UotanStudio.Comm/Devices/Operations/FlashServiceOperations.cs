@@ -4,6 +4,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Bootrom;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
+using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Comm.Devices.Operations;
@@ -394,8 +395,14 @@ public static class FlashServiceOperations
     }
 
     /// <summary>
-    /// Pushes an image to the device's temporary directory and runs the command that installs an APK or applies an
-    /// update package. <para>把镜像推送到设备的临时目录，并执行安装 APK 或应用更新包的命令。</para>
+    /// Pushes an image to the device's temporary directory and runs the command that installs an Android package
+    /// (APK or split package set: XAPK, APKS, APKM, AAB) or applies an update package. Split package sets and AAB
+    /// bundles query the device profile and install every APK reported by
+    /// <c>AndroidPackageInstaller.ExtractInstallableApksAsync</c> through one <c>pm install-multiple -r</c> command.
+    /// <para>把镜像推送到设备的临时目录，并执行安装 Android 包（APK 或 XAPK、APKS、APKM、AAB
+    /// 拆分包集合）或应用更新包的命令。拆分包集合与 AAB 会查询设备画像，并把
+    /// <c>AndroidPackageInstaller.ExtractInstallableApksAsync</c> 报告的每个 APK 经一条 <c>pm install-multiple -r</c>
+    /// 命令安装。</para>
     /// </summary>
     /// <param name="session">Connected ADB session the caller's lease opened.
     /// <para>调用方租约打开的已连接 ADB 会话。</para></param>
@@ -411,8 +418,9 @@ public static class FlashServiceOperations
     /// <para><paramref name="imagePath"/> 为空白。</para></exception>
     /// <exception cref="FileNotFoundException"><paramref name="imagePath"/> does not exist.
     /// <para><paramref name="imagePath"/> 不存在。</para></exception>
-    /// <exception cref="FlashServiceOperationException">The device rejected the install command.
-    /// <para>设备拒绝了安装命令。</para></exception>
+    /// <exception cref="FlashServiceOperationException">The device rejected the install command, or an XAPK/APKS/APKM/AAB
+    /// file carries no valid installable package content.
+    /// <para>设备拒绝了安装命令，或 XAPK/APKS/APKM/AAB 文件不包含有效的可安装包内容。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     public static async Task InstallOnlineAsync(IAdbDeviceSession session, string imagePath,
@@ -426,6 +434,31 @@ public static class FlashServiceOperations
             throw new FileNotFoundException("The image was not found: " + imagePath, imagePath);
         }
 
+        var extension = Path.GetExtension(imagePath);
+        var isZip = extension.Equals(".zip", StringComparison.OrdinalIgnoreCase);
+        var kind = isZip ? AndroidPackageKind.None : DetectAndroidPackageKind(imagePath);
+        var isAab = extension.Equals(".aab", StringComparison.OrdinalIgnoreCase);
+        if (isAab && kind != AndroidPackageKind.Aab)
+        {
+            throw new FlashServiceOperationException(FlashServiceFailure.DeviceCommandRejected,
+                "The file is not a valid Android App Bundle (AAB): " + imagePath);
+        }
+
+        var claimsPackageSet = extension.Equals(".xapk", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".apks", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".apkm", StringComparison.OrdinalIgnoreCase);
+        if (claimsPackageSet && kind == AndroidPackageKind.None)
+        {
+            throw new FlashServiceOperationException(FlashServiceFailure.DeviceCommandRejected,
+                "The file is not a valid Android package set: " + imagePath);
+        }
+
+        if (kind is AndroidPackageKind.Xapk or AndroidPackageKind.Apks or AndroidPackageKind.Aab)
+        {
+            await InstallPackageSetAsync(session, imagePath, progress, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         var fileName = Path.GetFileName(imagePath);
         var remotePath = TemporaryDirectory + fileName;
         progress?.Report(new FlashServiceProgress(FlashServiceStage.AdbPush, AdbPartition, 30));
@@ -434,7 +467,8 @@ public static class FlashServiceOperations
             await sync.PushAsync(imagePath, remotePath, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
-        var isPackage = string.Equals(Path.GetExtension(fileName), ".apk", StringComparison.OrdinalIgnoreCase);
+        var isPackage = kind == AndroidPackageKind.Apk
+            || extension.Equals(".apk", StringComparison.OrdinalIgnoreCase);
         var command = isPackage ? $"pm install -r \"{remotePath}\"" : $"apply update \"{remotePath}\"";
         progress?.Report(new FlashServiceProgress(FlashServiceStage.AdbCommand, AdbPartition, 70,
             Detail: command));
@@ -444,6 +478,156 @@ public static class FlashServiceOperations
             var standardError = Encoding.UTF8.GetString(result.Stderr).Trim();
             throw new FlashServiceOperationException(FlashServiceFailure.DeviceCommandRejected, standardError,
                 result.ExitCode);
+        }
+    }
+
+    private static AndroidPackageKind DetectAndroidPackageKind(string path)
+    {
+        try
+        {
+            return AndroidPackageParser.DetectKind(path);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException
+            or UnauthorizedAccessException or ArgumentException or NotSupportedException or OverflowException)
+        {
+            return AndroidPackageKind.None;
+        }
+    }
+
+    private static async Task InstallPackageSetAsync(IAdbDeviceSession session, string imagePath,
+        IProgress<FlashServiceProgress>? progress, CancellationToken cancellationToken)
+    {
+        var stagingDirectory = Path.Combine(Path.GetTempPath(), "uotan-package-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stagingDirectory);
+        var remotePaths = new List<string>();
+        try
+        {
+            var profile = await QueryDeviceProfileAsync(session, cancellationToken).ConfigureAwait(false);
+            var effectiveProfile = ReferenceEquals(profile, AndroidDeviceProfile.Unknown) ? null : profile;
+            IReadOnlyList<string> apks;
+            try
+            {
+                apks = await AndroidPackageInstaller.ExtractInstallableApksAsync(
+                    imagePath, stagingDirectory, effectiveProfile, null, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException
+                or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                throw new FlashServiceOperationException(FlashServiceFailure.DeviceCommandRejected,
+                    exception.Message);
+            }
+
+            if (apks.Count == 0)
+            {
+                throw new FlashServiceOperationException(FlashServiceFailure.DeviceCommandRejected,
+                    "The package contains no installable APK.");
+            }
+
+            var remoteToken = Guid.NewGuid().ToString("N");
+            for (var index = 0; index < apks.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var remotePath = $"{TemporaryDirectory}uotan_{remoteToken}_{index}.apk";
+                remotePaths.Add(remotePath);
+                progress?.Report(new FlashServiceProgress(FlashServiceStage.AdbPush, AdbPartition,
+                    20 + (int)(40L * (index + 1) / apks.Count)));
+                await using (var sync = session.CreateSyncClient())
+                {
+                    await sync.PushAsync(apks[index], remotePath, cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+
+            var command = "pm install-multiple -r " + BuildQuotedArguments(remotePaths);
+            progress?.Report(new FlashServiceProgress(FlashServiceStage.AdbCommand, AdbPartition, 70,
+                Detail: command));
+            var result = await session.ExecuteCommandAsync(command, cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0)
+            {
+                var standardError = Encoding.UTF8.GetString(result.Stderr).Trim();
+                throw new FlashServiceOperationException(FlashServiceFailure.DeviceCommandRejected, standardError,
+                    result.ExitCode);
+            }
+        }
+        finally
+        {
+            await RemoveRemoteFilesBestEffortAsync(session, remotePaths).ConfigureAwait(false);
+            TryDeleteDirectory(stagingDirectory);
+        }
+    }
+
+    private static async Task<AndroidDeviceProfile> QueryDeviceProfileAsync(IAdbDeviceSession session,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await session.ExecuteCommandAsync(
+                AndroidDeviceProfile.GetpropProbeCommand, cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0 || result.Stdout.Length == 0)
+            {
+                return AndroidDeviceProfile.Unknown;
+            }
+
+            return AndroidDeviceProfile.ParseGetpropOutput(Encoding.UTF8.GetString(result.Stdout));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return AndroidDeviceProfile.Unknown;
+        }
+    }
+
+    private static string BuildQuotedArguments(IReadOnlyList<string> paths)
+    {
+        var builder = new StringBuilder();
+        foreach (var path in paths)
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append(' ');
+            }
+
+            builder.Append('"').Append(path).Append('"');
+        }
+
+        return builder.ToString();
+    }
+
+    private static async Task RemoveRemoteFilesBestEffortAsync(IAdbDeviceSession session, List<string> remotePaths)
+    {
+        if (remotePaths.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await session.ExecuteCommandAsync("rm -f " + BuildQuotedArguments(remotePaths), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (Exception)
+        {
         }
     }
 

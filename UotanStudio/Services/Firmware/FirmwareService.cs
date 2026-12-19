@@ -454,10 +454,10 @@ public sealed class FirmwareService
         }
     }
 
-    /// <summary>Signs an APK with user-provided key material (v1/v2/v3). The input file is not modified.
-    /// <para>使用用户提供的密钥材料签署 APK（v1/v2/v3）。不修改输入文件。</para></summary>
-    /// <param name="inputApk">Input APK path.<para>输入 APK 路径。</para></param>
-    /// <param name="outputApk">Output signed APK path.<para>输出已签名 APK 路径。</para></param>
+    /// <summary>Signs an APK, XAPK, APKS or APKM package with user-provided key material (v1/v2/v3); split package sets re-sign every inner APK. The input file is not modified.
+    /// <para>使用用户提供的密钥材料签署 APK、XAPK、APKS 或 APKM 包（v1/v2/v3）；拆分包集合会逐个重签内层 APK。不修改输入文件。</para></summary>
+    /// <param name="inputApk">Input Android package path.<para>输入 Android 包路径。</para></param>
+    /// <param name="outputApk">Output signed package path.<para>输出已签名包路径。</para></param>
     /// <param name="keyPath">Private key file (PKCS#8/PKCS#1, PEM or DER).
     /// <para>私钥文件（PKCS#8/PKCS#1，PEM 或 DER）。</para></param>
     /// <param name="certPath">Certificate file (PEM/DER/PFX).<para>证书文件（PEM/DER/PFX）。</para></param>
@@ -492,8 +492,19 @@ public sealed class FirmwareService
                     EnableV2 = enableV2,
                     EnableV3 = enableV3,
                 };
-                UotanStudio.Firmware.Formats.Apk.Signing.ApkSigner.Sign(
+                var packageKind = AndroidPackageParser.DetectKind(inputApk);
+                UotanStudio.Firmware.Formats.Apk.Signing.AndroidPackageSigner.Sign(
                     inputApk, outputApk, keyMaterial, options, cancellationToken);
+
+                if (packageKind == AndroidPackageKind.Aab)
+                {
+                    return new FirmwareOperationResult
+                    {
+                        Success = true,
+                        Summary = "AAB signed (v1)  AAB 已签名（v1）",
+                        Entries = [outputApk],
+                    };
+                }
 
                 List<string> schemes = [];
                 if (enableV1) { schemes.Add("v1"); }

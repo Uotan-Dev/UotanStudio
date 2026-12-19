@@ -10,14 +10,14 @@ Windows x64、Debug 配置下的当前基线：
 | --- | --- |
 | 全量 `slnx` 构建 | 0 警告 0 错误 |
 | 格式化校验 | `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes` 通过 |
-| 全量测试 `dotnet test --solution UotanStudio.slnx --no-restore` | 9290 通过 / 0 失败 / 0 跳过 |
+| 全量测试 `dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --no-restore -c Debug` | 9493 通过 / 0 失败 / 0 跳过 |
 | EXT4 文件系统测试 | 222/222 通过；字节基准 9/9 一致（见“EXT4 镜像与能力”） |
 | EROFS 文件系统测试 | 494/494 通过；字节基准 28/28 一致（见“EROFS 镜像与能力”） |
 | F2FS 文件系统测试 | 249/249 通过；Android 基线 12/12 一致（见“F2FS 镜像与能力”） |
 | 托管维护工具测试 | EXT4 24、EROFS 42、F2FS 29 通过（见“托管维护工具”） |
 | SELinux file_contexts 引擎与三格式标签 | 引擎 140、EXT4 13、F2FS 14、EROFS 14 通过（见“SELinux file_contexts 引擎”） |
 | 本机客户机内核挂载/读写/一致性检查矩阵 | 18/18 通过（6 个 x86_64 内核 × 3 文件系统；见“本机客户机内核往返挂载矩阵”） |
-| NativeAOT win-x64 发布 | exit 0；27 条既有 Avalonia Dock IL2026 警告，文件系统相关 0 条 |
+| NativeAOT win-x64 发布 | exit 0（本机缺 Windows SDK 基础库，发布时以临时 `LIB` 指向 NuGet `Microsoft.Windows.SDK.CPP.x64` 解出的 `um`/`ucrt` 库）；27 条既有 Avalonia Dock IL2026 警告，无新增 AOT/裁剪警告 |
 
 ## EXT4 镜像与能力
 
@@ -62,6 +62,23 @@ Windows x64、Debug 配置下的当前基线：
 **读取与解压**：checkpoint 选择与校验、NAT journal/版本位图、checkpoint 错误/禁用/调整容量标志处理；脏 checkpoint 在无 fsync 前滚数据、无畸形孤儿列表且孤儿不可达时接受，需要前滚时明确拒绝；孤儿 inode 不进入可见树。LZO/LZ4/Zstd/LZO-RLE 解码与算法 ID 识别、未知算法/特性/多设备/zoned/设备别名拒绝；允许 encrypt/verity/casefold 的元数据与列举，encrypt/verity 内容读取明确拒绝；公共预算与 `MaximumOutputBytes` 限制输出。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr，失败时回退并记录 `SymlinkFallbacks`/`HardlinkFallbacks`（及共享元数据计数）。
 
 **当前边界**：LZO-RLE 构建明确拒绝（读取支持）；非 4096 块、多设备、zoned、设备别名、sparse 输出、write hint 不支持并明确拒绝；Linux/macOS 宿主 statx/xattr/设备节点/符号链接的实际系统调用路径未在当前 Windows 环境运行验证；保留重建按全局压缩选项重新压缩，不逐文件重放源 inode 压缩 flags/level；`cp_payload>0`/`nat_bits_blocks>1` 等超大容量路径未做大规模实测；脏 checkpoint 需要 fsync 前滚或孤儿回收时拒绝；维护的 quota 重建受现有配额文件容量限制。真实设备/arm64 内核未验证。
+
+## Android 应用包（APK / XAPK / APKS / AAB）
+
+`Formats/Apk` 统一实现 APK、XAPK/APKM（根级 `manifest.json` 或 `info.json` 与内层 APK）、APKS（根级 `toc.pb` 与 `splits/`、`standalones/`、`instant/`、`universal.apk`）与 AAB（根级 `BundleConfig.pb`、aapt2 proto XML 清单与 `resources.pb`）的检测、元数据聚合、解包、重打包、签名、验签与托管安装准备；`Formats/Xapk`、`Formats/Apks`、`Formats/Aab` 提供处理器并注册。AAB→APK split 全托管、不调用 Java/bundletool/aapt2：`AabProtoXmlConverter` 将 proto 清单及 res XML 转为二进制 AXML（含属性 `resource_id` 资源映射与 typed value），`AabResourceTableConverter` 解析完整 `resources.pb`（Item/复杂值/Configuration）生成 64 字节配置的 ARSC 并计算 TypeSpec flags，按设备 SDK/语言/密度裁剪配置并收集引用文件；`AabApkConverter` 将每个 AAB 模块转为同签名 split APK（base + feature/资源模块，保留模块资源包 ID，无 dex 模块补 `hasCode=false`，过滤 ABI lib，未提供密钥时生成临时 RSA2048 密钥并清理）。`AndroidPackageInstaller` 对 XAPK/APKS 按设备画像裁剪 config split（ABI/密度/语言/SDK，保留 base 与 feature master，不混 `instant/`；清单 `split` 为空时按 `split_config.`/`config.` 文件名保守回退；standalones 按设备 ABI 顺序），对 AAB 返回转换后的 split 集。宿主 `FlashServiceOperations.InstallOnlineAsync` 与终端 `adb install` 对 XAPK/APKS/AAB 查询设备 getprop 画像（失败回退 Unknown/null 不阻断），逐 APK push 后 `pm install-multiple -r`；APP 编辑器允许 AAB 安装。AAB 容器签名仅 JAR v1（`AndroidPackageSigner` 关闭 v2/v3，无 APK Signing Block），v1 验签支持 SHA-1/SHA-256/SHA-384/SHA-512 主段/段/条目摘要。
+
+真实样本位于仓库外 `D:\Firmware\split-apk-samples`（来源与 SHA-256 见该目录 `README.md`）：APKPure 风格 `sample-filepeek.xapk`、APKMirror 风格 `tier1_multiabi.xapk`、由真实 AAB 经 bundletool 1.18.3 生成的未签名/已签名/universal `.apks`，以及真实已签名 AAB `install-time-permanent-modules.aab` 与 `watch-face-from-tool.aab`。托管转换/裁剪/安装集独立验证工程共 **6108 项检查通过、0 失败**，样本 8 项哈希前后一致：
+
+- `sample-filepeek.xapk`：`io.filepeek.sample` 1.0(1)、SDK 24/34、`arm64-v8a`、2 个权限、v1、外层 4 条/内层 2 个 APK；安装集无 profile 2 个、arm64 2 个、x86_64/x86-only 仅 base。
+- `tier1_multiabi.xapk`：`com.example.blint.fixtures` 1.0(1)、SDK 24/35、5 个 ABI、v1/v2/v3、外层 7 条/内层 6 个 APK；config APK 清单 `split` 为空时经文件名回退，arm64 2 个（base+arm64-v8a）、x86_64 2 个（base+x86_64）、x86 2 个（base+x86）。
+- bundletool APKS：`com.google.android.samples.dynamicfeatures.ondemand` 1.0(1)、SDK 24/28、181 个内层 APK（82 instant + 99 splits）；无 profile 选 99 个，profile arm64-v8a/xxhdpi/en/zh 选 8 个（与 oracle 一致：assets-master、assets-xxhdpi、base-master、base-en、base-zh、base-xxhdpi、java-master、java-xxhdpi），profile mdpi/pl 选 8 个；已签名样本保持原字节与签名；universal 为 1 个。
+- `install-time-permanent-modules.aab`：label `On Demand Sample`、SDK 24/28/28、图标 `base/res/mipmap-mdpi-v4/ic_launcher.png`（2060 B）、v1；样本自带签名陈旧（`BundleConfig.pb` 摘要不匹配），原始 `VerifyPackage` 为 V1=Invalid，重签后 V1=Valid、V2/V3=NotPresent。托管转换为 4 个 split（base/assets/initialInstall/java），base 大小无裁剪 3,502,991 B、profileA（arm64-v8a/480dpi/en/zh）2,770,978 B、profileB（arm64-v8a/160dpi/pl）2,704,495 B；base ARSC rows/files 无裁剪 4762/496、A 2297/291、B 2120/291；`string/app_name` 默认值正确且 pl 仅在 profileB 保留；全部 split V1/V2/V3 Valid、同签名者。
+- `watch-face-from-tool.aab`：`com.watchfacestudio.testinstall`、label `TestInstall`、1.0.0(10000001)、min 30/compile 33（base 清单无 targetSdk）、5 个 ABI、12 个权限、图标 `base/res/drawable-nodpi-v4/preview.png`（32114 B）、v1 原始 Valid。托管转换为 base/runtime 2 个 split；runtime 大小无裁剪 17,622,702 B、profileA 9,336,265 B、profileB 8,930,150 B；runtime ARSC rows/files 无裁剪 18756/760、A 5211/602、B 4387/602；`res/raw/watchface.xml` 为 928 B 纯文本 raw XML，原样保留未被误转 AXML；profile 下 lib 仅保留 arm64-v8a；全部 split V1/V2/V3 Valid、同签名者。
+- 两个 AAB 解包/重打包条目内容与元数据一致（564/875 条）；托管转换输出无临时密钥残留；源码静态检查未在生产路径出现 Process.Start/ProcessStartInfo 或 Java/bundletool/aapt2 外部调用。
+
+仓库内测试：`AabResourceConverterTests` 6、`AabApkConverterTests` 10、`AabFormatTests` 14、`AabHostPolicyTests` 30、`AabInstallTests` 10、`AabTerminalInstallTests` 5、`TerminalAdbInstallPackageSetTests` 9、`AndroidPackageInstallTests` 7、`AndroidPackageHostPolicyTests` 49、`AndroidPackageParserTests` 11、`XapkFormatTests` 10、`ApksFormatTests` 10、`AndroidPackageContainerIntegrationTests` 8；全量测试 9493/9493 通过。
+
+**当前边界**：AAB 安装转换为每模块一个 split APK（base + feature/资产模块），不复刻 bundletool 的 config split 粒度；资源裁剪按配置在模块 APK 内完成，不生成 config split。宿主/Comm/终端默认用临时 RSA2048 密钥为 AAB 转换出的 split 签名（调用方可传入 `ApkSignerKeyMaterial` 固定密钥），因此重复安装同一 AAB 且未提供固定密钥时可能因签名变化需要先卸载。未在真实 Android 设备上执行 `pm install-multiple`、启动、运行时资源解析/渲染验证，安装命令仅由 fake ADB/gateway 与离线 APK/ARSC/AXML 校验覆盖；XAPK OBB 扩展安装未实现；AAB StyledString 降级为纯文本、Macro 忽略（真实样本未出现），自适应 XML 图标引用链未展开；`watch-face-from-tool.aab` 的 base 清单未声明 targetSdk（bundletool 输出同样无），因此 TargetSdk=0；未做大型容器性能基准；APKS 安装集按设备画像过滤 split，不重写 split 内部资源。
 
 ## SELinux file_contexts 引擎
 

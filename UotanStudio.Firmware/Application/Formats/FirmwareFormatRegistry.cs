@@ -56,6 +56,9 @@ public static class FirmwareFormatRegistry
             Register(new UotanStudio.Firmware.Formats.AXml.AXmlFormatHandler());
             Register(new UotanStudio.Firmware.Formats.Arsc.ArscFormatHandler());
             Register(new UotanStudio.Firmware.Formats.Apk.ApkFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Xapk.XapkFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Apks.ApksFormatHandler());
+            Register(new UotanStudio.Firmware.Formats.Aab.AabFormatHandler());
 
             Register(new global::UotanStudio.Firmware.Formats.DeviceTree.DtFormatHandler());
 

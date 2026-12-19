@@ -82,6 +82,9 @@ CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身�
 | 格式 | 内部职责归属 |
 | --- | --- |
 | `Formats/Apk` | `Signing` 签名与密钥材料；根层解析、模型与重打包 |
+| `Formats/Xapk` | XAPK/APKM 包集合处理器（`manifest.json`/`info.json` 外层校验、解包与重打包）；元数据聚合与签名由 `Formats/Apk` 提供 |
+| `Formats/Apks` | APKS（bundletool `toc.pb`）包集合处理器；安装集选择、签名与验签由 `Formats/Apk` 提供 |
+| `Formats/Aab` | Android App Bundle（AAB）处理器；proto XML 清单与 `resources.pb` 解析、v1-only JAR 签名/验签与安装拒绝由 `Formats/Apk` 协同 |
 | `Formats/AXml` / `Formats/Arsc` | 解析、写入、模型；字符串池归 `Formats/AXml` |
 | `Formats/Dex` | `Models` 格式模型、`Smali` 汇编与反汇编、`Decompile` 反编译、`Obfuscation` 重命名与字符串解密 |
 | `Formats/Avb` | `Signing` 签名、`Verification` 验证；根层头部与描述符模型 |

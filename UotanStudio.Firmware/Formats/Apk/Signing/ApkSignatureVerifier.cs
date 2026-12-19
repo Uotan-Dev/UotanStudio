@@ -1,8 +1,11 @@
+using System.Buffers;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 
 using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;
@@ -125,6 +128,165 @@ public static class ApkSignatureVerifier
             SignerSubjects = subjects,
             Problems = problems
         };
+    }
+
+    /// <summary>Verifies an APK directly, or verifies every inner APK of an XAPK/APKS container and aggregates the per-scheme results.
+    /// <para>直接校验 APK，或校验 XAPK/APKS 容器的每个内层 APK 并聚合逐方案结果。</para></summary>
+    /// <param name="path">Existing APK, XAPK or APKS path; the file is only read.
+    /// <para>已存在的 APK、XAPK 或 APKS 路径；文件只读。</para></param>
+    /// <param name="cancellationToken">Cancels archive scanning, inner extraction and entry hashing.
+    /// <para>取消归档扫描、内层提取与条目哈希。</para></param>
+    /// <returns>The per-scheme result. For containers, each scheme is Invalid when any inner APK is Invalid, otherwise Unsupported when any is Unsupported, otherwise Valid when any is Valid, otherwise NotPresent; inner problems are prefixed with the inner entry name.
+    /// <para>逐方案结果。容器中任一内层 APK 为 Invalid 时该方案为 Invalid，否则任一为 Unsupported 时为 Unsupported，否则任一为 Valid 时为 Valid，否则为 NotPresent；内层问题带内层条目前缀。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null or white space.
+    /// <para><paramref name="path"/> 为 null 或空白。</para></exception>
+    /// <exception cref="FileNotFoundException">The file does not exist. <para>文件不存在。</para></exception>
+    /// <exception cref="InvalidDataException">The file is not a readable ZIP container or exceeds an archive or entry bound.
+    /// <para>文件不是可读的 ZIP 容器，或超出归档或条目上限。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.
+    /// <para><paramref name="cancellationToken"/> 被取消。</para></exception>
+    public static ApkSignatureVerification VerifyPackage(string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException($"Android package not found: {path}", path);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var kind = AndroidPackageParser.DetectKind(path);
+        if (kind is not (AndroidPackageKind.Xapk or AndroidPackageKind.Apks))
+        {
+            return Verify(path, cancellationToken);
+        }
+        if (new FileInfo(path).Length > AndroidPackageLimits.MaximumArchiveBytes)
+        {
+            throw new InvalidDataException($"Android package exceeds the {AndroidPackageLimits.MaximumArchiveBytes}-byte archive limit: {path}.");
+        }
+
+        var results = new List<(string EntryName, ApkSignatureVerification Result)>();
+        using (var archive = ZipContainer.OpenRead(path, AndroidPackageLimits.ReadOptions))
+        {
+            foreach (var entry in archive.Entries)
+            {
+                if (!AndroidPackageEntries.IsApk(entry))
+                {
+                    continue;
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                var tempPath = TempFileHelper.CreateScratchPath("uotan-apk-verify", ".apk");
+                try
+                {
+                    AndroidPackageEntries.ExtractToFile(entry, tempPath, cancellationToken);
+                    ApkSignatureVerification verification;
+                    try
+                    {
+                        verification = Verify(tempPath, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or OverflowException)
+                    {
+                        verification = new ApkSignatureVerification
+                        {
+                            V1 = ApkSchemeStatus.Invalid,
+                            V2 = ApkSchemeStatus.Invalid,
+                            V3 = ApkSchemeStatus.Invalid,
+                            Problems = [$"signature verification failed: {ex.Message}"]
+                        };
+                    }
+                    results.Add((entry.FullName, verification));
+                }
+                finally
+                {
+                    TempFileHelper.SafeDelete(tempPath);
+                }
+            }
+        }
+        return AggregateContainerVerification(results);
+    }
+
+    private static ApkSignatureVerification AggregateContainerVerification(IReadOnlyList<(string EntryName, ApkSignatureVerification Result)> results)
+    {
+        var problems = new List<string>();
+        var subjects = new List<string>();
+        var seenSubjects = new HashSet<string>(StringComparer.Ordinal);
+        int? v3MinSdk = null;
+        int? v3MaxSdk = null;
+        var anyV3 = false;
+        var allV3Protected = true;
+        var v1Statuses = new List<ApkSchemeStatus>(results.Count);
+        var v2Statuses = new List<ApkSchemeStatus>(results.Count);
+        var v3Statuses = new List<ApkSchemeStatus>(results.Count);
+        foreach (var (entryName, result) in results)
+        {
+            v1Statuses.Add(result.V1);
+            v2Statuses.Add(result.V2);
+            v3Statuses.Add(result.V3);
+            foreach (var problem in result.Problems)
+            {
+                problems.Add($"{entryName}: {problem}");
+            }
+            foreach (var subject in result.SignerSubjects)
+            {
+                if (seenSubjects.Add(subject))
+                {
+                    subjects.Add(subject);
+                }
+            }
+            if (result.V3 != ApkSchemeStatus.NotPresent)
+            {
+                anyV3 = true;
+                allV3Protected &= result.V3HasProtectionAttribute;
+                if (result.V3MinSdk is { } min)
+                {
+                    v3MinSdk = v3MinSdk is { } currentMin ? Math.Min(currentMin, min) : min;
+                }
+                if (result.V3MaxSdk is { } max)
+                {
+                    v3MaxSdk = v3MaxSdk is { } currentMax ? Math.Max(currentMax, max) : max;
+                }
+            }
+        }
+        return new ApkSignatureVerification
+        {
+            V1 = AggregateScheme(v1Statuses),
+            V2 = AggregateScheme(v2Statuses),
+            V3 = AggregateScheme(v3Statuses),
+            SignerSubjects = subjects,
+            Problems = problems,
+            V3MinSdk = v3MinSdk,
+            V3MaxSdk = v3MaxSdk,
+            V3HasProtectionAttribute = anyV3 && allV3Protected
+        };
+    }
+
+    private static ApkSchemeStatus AggregateScheme(IReadOnlyList<ApkSchemeStatus> statuses)
+    {
+        var anyValid = false;
+        var anyUnsupported = false;
+        var anyInvalid = false;
+        foreach (var status in statuses)
+        {
+            if (status == ApkSchemeStatus.Invalid)
+            {
+                anyInvalid = true;
+            }
+            else if (status == ApkSchemeStatus.Unsupported)
+            {
+                anyUnsupported = true;
+            }
+            else if (status == ApkSchemeStatus.Valid)
+            {
+                anyValid = true;
+            }
+        }
+        if (anyInvalid)
+        {
+            return ApkSchemeStatus.Invalid;
+        }
+        if (anyUnsupported)
+        {
+            return ApkSchemeStatus.Unsupported;
+        }
+        return anyValid ? ApkSchemeStatus.Valid : ApkSchemeStatus.NotPresent;
     }
 
     /// <summary>Verifies the v2 and v3 signing-block schemes and appends per-scheme problems.
@@ -337,9 +499,9 @@ public static class ApkSignatureVerifier
     /// <para>校验 v1（JAR）方案：逐条目摘要对照 MANIFEST.MF、段摘要对照 .SF，以及分离式 CMS 签名。</para></summary>
     private static ApkSchemeStatus VerifyV1Scheme(Stream stream, List<string> problems, List<string> subjects, CancellationToken cancellationToken)
     {
-        byte[]? manifestBytes = null;
-        string? signatureFileEntry = null;
-        string? cmsEntry = null;
+        byte[]? manifestBytes;
+        string? signatureFileEntry;
+        string? cmsEntry;
         using (var archive = ZipContainer.OpenRead(stream, leaveOpen: true))
         {
             var manifestEntry = archive.Entries.FirstOrDefault(e => string.Equals(e.FullName, "META-INF/MANIFEST.MF", StringComparison.OrdinalIgnoreCase));
@@ -347,11 +509,10 @@ public static class ApkSignatureVerifier
             {
                 return ApkSchemeStatus.NotPresent;
             }
-            using (var input = manifestEntry.Open())
-            using (var buffer = new MemoryStream())
+            manifestBytes = ReadV1Entry(manifestEntry, problems);
+            if (manifestBytes is null)
             {
-                input.CopyTo(buffer);
-                manifestBytes = buffer.ToArray();
+                return ApkSchemeStatus.Invalid;
             }
             var signatureFile = archive.Entries.FirstOrDefault(e => ApkEntryStripper.IsV1SignatureEntry(e.FullName)
                 && e.FullName.EndsWith(".SF", StringComparison.OrdinalIgnoreCase));
@@ -366,46 +527,228 @@ public static class ApkSignatureVerifier
             cmsEntry = certificateBlock?.FullName;
         }
 
-        byte[] sfBytes;
+        byte[]? sfBytes = null;
         using (var archive = ZipContainer.OpenRead(stream, leaveOpen: true))
         {
             var entry = archive.Entries.First(e => string.Equals(e.FullName, signatureFileEntry, StringComparison.OrdinalIgnoreCase));
-            using var input = entry.Open();
-            using var buffer = new MemoryStream();
-            input.CopyTo(buffer);
-            sfBytes = buffer.ToArray();
+            sfBytes = ReadV1Entry(entry, problems);
+        }
+        if (sfBytes is null)
+        {
+            return ApkSchemeStatus.Invalid;
         }
 
         var manifest = ApkV1ManifestFile.Parse(manifestBytes);
         var signatureFileSections = ApkV1ManifestFile.Parse(sfBytes);
-        IReadOnlyDictionary<string, string> mainAttributes = signatureFileSections.FirstOrDefault(s => s.Name is null)?.Attributes
+        var mainSection = signatureFileSections.FirstOrDefault(s => s.Name is null);
+        IReadOnlyDictionary<string, string> mainAttributes = mainSection?.Attributes
             ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var manifestDigest = Convert.FromBase64String(mainAttributes.GetValueOrDefault("SHA-256-Digest-Manifest", string.Empty));
-        if (manifestDigest.Length > 0)
+        var invalid = false;
+        var unsupported = false;
+
+        foreach (var pair in mainAttributes)
         {
-            var computed = Sha256.ComputeHash(manifestBytes);
-            if (!computed.AsSpan().SequenceEqual(manifestDigest))
+            if (!TryGetDigestAlgorithm(pair.Key, "-Digest-Manifest", out var algorithm))
             {
+                continue;
+            }
+            if (!IsSupportedDigest(algorithm))
+            {
+                unsupported = true;
+                problems.Add($"v1: unsupported digest algorithm {algorithm}");
+                continue;
+            }
+            if (!TryDecodeBase64(pair.Value, out var expected))
+            {
+                invalid = true;
+                problems.Add($"v1: invalid base64 in {pair.Key}");
+                continue;
+            }
+            var computed = ComputeDigest(algorithm, manifestBytes);
+            if (computed is null || !computed.AsSpan().SequenceEqual(expected))
+            {
+                invalid = true;
                 problems.Add("v1: MANIFEST.MF does not match the .SF whole-file digest");
             }
         }
 
-        var entryDigests = manifest.Where(s => s.Name is not null).ToDictionary(s => s.Name!, s => s.Attributes.GetValueOrDefault("SHA-256-Digest", string.Empty));
-        var verifiedEntries = 0;
+        var manifestMain = manifest.FirstOrDefault(s => s.Name is null);
+        if (manifestMain is not null)
+        {
+            foreach (var pair in mainAttributes)
+            {
+                if (!TryGetDigestAlgorithm(pair.Key, "-Digest-Manifest-Main-Attributes", out var algorithm))
+                {
+                    continue;
+                }
+                if (!IsSupportedDigest(algorithm))
+                {
+                    unsupported = true;
+                    problems.Add($"v1: unsupported digest algorithm {algorithm}");
+                    continue;
+                }
+                if (!TryDecodeBase64(pair.Value, out var expected))
+                {
+                    invalid = true;
+                    problems.Add($"v1: invalid base64 in {pair.Key}");
+                    continue;
+                }
+                var computed = ComputeDigest(algorithm, manifestMain.RawBytes);
+                if (computed is null || !computed.AsSpan().SequenceEqual(expected))
+                {
+                    invalid = true;
+                    problems.Add("v1: MANIFEST.MF main attributes do not match the .SF digest");
+                }
+            }
+        }
+
+        var manifestSections = new Dictionary<string, ApkV1ManifestSection>(StringComparer.Ordinal);
+        foreach (var section in manifest)
+        {
+            if (section.Name is not null && !manifestSections.ContainsKey(section.Name))
+            {
+                manifestSections.Add(section.Name, section);
+            }
+        }
+
+        foreach (var section in signatureFileSections)
+        {
+            if (section.Name is null)
+            {
+                continue;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!manifestSections.TryGetValue(section.Name, out var manifestSection))
+            {
+                invalid = true;
+                problems.Add($"v1: .SF references missing manifest section {section.Name}");
+                continue;
+            }
+            var sawDigest = false;
+            foreach (var pair in section.Attributes)
+            {
+                if (!TryGetDigestAlgorithm(pair.Key, "-Digest", out var algorithm))
+                {
+                    continue;
+                }
+                sawDigest = true;
+                if (!IsSupportedDigest(algorithm))
+                {
+                    unsupported = true;
+                    problems.Add($"v1: unsupported digest algorithm {algorithm} for section {section.Name}");
+                    continue;
+                }
+                if (!TryDecodeBase64(pair.Value, out var expected))
+                {
+                    invalid = true;
+                    problems.Add($"v1: invalid base64 in {pair.Key} for section {section.Name}");
+                    continue;
+                }
+                var computed = ComputeDigest(algorithm, manifestSection.RawBytes);
+                if (computed is null || !computed.AsSpan().SequenceEqual(expected))
+                {
+                    invalid = true;
+                    problems.Add($"v1: manifest section digest mismatch for {section.Name}");
+                }
+            }
+            if (!sawDigest)
+            {
+                invalid = true;
+                problems.Add($"v1: .SF section has no digest for {section.Name}");
+            }
+        }
+
         var failedEntries = 0;
         using (var archive = ZipContainer.OpenRead(stream, leaveOpen: true))
         {
             foreach (var zipEntry in archive.Entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (ApkEntryStripper.IsV1SignatureEntry(zipEntry.FullName)) continue;
-                if (!entryDigests.TryGetValue(zipEntry.FullName, out var expectedBase64)) continue;
-                var expected = Convert.FromBase64String(expectedBase64);
-                byte[] computed;
+                if (ApkEntryStripper.IsV1SignatureEntry(zipEntry.FullName))
+                {
+                    continue;
+                }
+                if (!manifestSections.TryGetValue(zipEntry.FullName, out var section))
+                {
+                    continue;
+                }
+                var algorithms = new List<(string Algorithm, byte[] Expected)>();
+                var missingDigest = true;
+                foreach (var pair in section.Attributes)
+                {
+                    if (!TryGetDigestAlgorithm(pair.Key, "-Digest", out var algorithm))
+                    {
+                        continue;
+                    }
+                    missingDigest = false;
+                    if (!IsSupportedDigest(algorithm))
+                    {
+                        unsupported = true;
+                        problems.Add($"v1: unsupported digest algorithm {algorithm} for entry {zipEntry.FullName}");
+                        continue;
+                    }
+                    if (!TryDecodeBase64(pair.Value, out var expected))
+                    {
+                        failedEntries++;
+                        problems.Add($"v1: invalid base64 digest for entry {zipEntry.FullName}");
+                        continue;
+                    }
+                    algorithms.Add((algorithm, expected));
+                }
+                if (missingDigest)
+                {
+                    failedEntries++;
+                    problems.Add($"v1: entry digest mismatch for {zipEntry.FullName}");
+                    continue;
+                }
+                if (algorithms.Count == 0)
+                {
+                    continue;
+                }
+                var entryFailed = false;
                 try
                 {
                     using var input = zipEntry.Open();
-                    computed = Sha256.ComputeHash(input);
+                    var buffer = ArrayPool<byte>.Shared.Rent(81920);
+                    var accumulators = new List<(DigestAccumulator Accumulator, byte[] Expected)>(algorithms.Count);
+                    try
+                    {
+                        foreach (var (algorithm, expected) in algorithms)
+                        {
+                            var accumulator = CreateAccumulator(algorithm);
+                            if (accumulator is not null)
+                            {
+                                accumulators.Add((accumulator, expected));
+                            }
+                        }
+                        int read;
+                        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var span = buffer.AsSpan(0, read);
+                            foreach (var (accumulator, _) in accumulators)
+                            {
+                                accumulator.Append(span);
+                            }
+                        }
+                        foreach (var (accumulator, expected) in accumulators)
+                        {
+                            var computed = accumulator.GetHashAndReset();
+                            if (!computed.AsSpan().SequenceEqual(expected))
+                            {
+                                entryFailed = true;
+                                problems.Add($"v1: entry digest mismatch for {zipEntry.FullName}");
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        foreach (var (accumulator, _) in accumulators)
+                        {
+                            accumulator.Dispose();
+                        }
+                        ArrayPool<byte>.Shared.Return(buffer);
+                    }
                 }
                 catch (InvalidDataException ex)
                 {
@@ -413,14 +756,9 @@ public static class ApkSignatureVerifier
                     problems.Add($"v1: entry data cannot be read for {zipEntry.FullName} ({ex.Message})");
                     continue;
                 }
-                if (computed.AsSpan().SequenceEqual(expected))
-                {
-                    verifiedEntries++;
-                }
-                else
+                if (entryFailed)
                 {
                     failedEntries++;
-                    problems.Add($"v1: entry digest mismatch for {zipEntry.FullName}");
                 }
             }
         }
@@ -434,21 +772,26 @@ public static class ApkSignatureVerifier
         {
             return ApkSchemeStatus.Invalid;
         }
-        return failedEntries == 0 ? ApkSchemeStatus.Valid : ApkSchemeStatus.Invalid;
+        if (invalid || failedEntries > 0)
+        {
+            return ApkSchemeStatus.Invalid;
+        }
+        return unsupported ? ApkSchemeStatus.Unsupported : ApkSchemeStatus.Valid;
     }
 
     /// <summary>Checks the detached CMS signature over the .SF bytes and collects the signer subject.
     /// <para>校验对 .SF 字节的分离式 CMS 签名并收集签名者主题。</para></summary>
     private static bool VerifyV1Cms(Stream stream, string cmsEntryName, byte[] sfBytes, List<string> subjects, List<string> problems)
     {
-        byte[] cmsBytes;
+        byte[]? cmsBytes;
         using (var archive = ZipContainer.OpenRead(stream, leaveOpen: true))
         {
             var entry = archive.Entries.First(e => string.Equals(e.FullName, cmsEntryName, StringComparison.OrdinalIgnoreCase));
-            using var input = entry.Open();
-            using var buffer = new MemoryStream();
-            input.CopyTo(buffer);
-            cmsBytes = buffer.ToArray();
+            cmsBytes = ReadV1Entry(entry, problems);
+        }
+        if (cmsBytes is null)
+        {
+            return false;
         }
         try
         {
@@ -467,4 +810,94 @@ public static class ApkSignatureVerifier
             return false;
         }
     }
+
+    private static byte[]? ReadV1Entry(ZipArchiveEntry entry, List<string> problems)
+    {
+        if (entry.Length < 0 || entry.Length > MaximumV1MetadataBytes)
+        {
+            problems.Add($"v1: entry {entry.FullName} exceeds the {MaximumV1MetadataBytes}-byte limit");
+            return null;
+        }
+        try
+        {
+            using var input = entry.Open();
+            using var buffer = new MemoryStream((int)Math.Min(entry.Length, int.MaxValue));
+            var chunk = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = input.Read(chunk, 0, chunk.Length)) > 0)
+            {
+                total += read;
+                if (total > MaximumV1MetadataBytes)
+                {
+                    problems.Add($"v1: entry {entry.FullName} exceeds the {MaximumV1MetadataBytes}-byte limit");
+                    return null;
+                }
+                buffer.Write(chunk, 0, read);
+            }
+            return buffer.ToArray();
+        }
+        catch (InvalidDataException ex)
+        {
+            problems.Add($"v1: entry {entry.FullName} cannot be read ({ex.Message})");
+            return null;
+        }
+    }
+
+    private static bool TryGetDigestAlgorithm(string attributeName, string suffix, out string algorithm)
+    {
+        if (!attributeName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) || attributeName.Length <= suffix.Length)
+        {
+            algorithm = string.Empty;
+            return false;
+        }
+        algorithm = attributeName[..^suffix.Length];
+        return true;
+    }
+
+    private static string NormalizeDigestName(string algorithm)
+        => algorithm.Replace("-", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+
+    private static bool IsSupportedDigest(string algorithm)
+        => NormalizeDigestName(algorithm) is "SHA1" or "SHA256" or "SHA384" or "SHA512";
+
+    private static DigestAccumulator? CreateAccumulator(string algorithm)
+        => NormalizeDigestName(algorithm) switch
+        {
+            "SHA1" => Sha1.CreateAccumulator(),
+            "SHA256" => Sha256.CreateAccumulator(),
+            "SHA384" => Sha384.CreateAccumulator(),
+            "SHA512" => Sha512.CreateAccumulator(),
+            _ => null
+        };
+
+    private static byte[]? ComputeDigest(string algorithm, ReadOnlySpan<byte> data)
+        => NormalizeDigestName(algorithm) switch
+        {
+            "SHA1" => Sha1.ComputeHash(data),
+            "SHA256" => Sha256.ComputeHash(data),
+            "SHA384" => Sha384.ComputeHash(data),
+            "SHA512" => Sha512.ComputeHash(data),
+            _ => null
+        };
+
+    private static bool TryDecodeBase64(string? text, out byte[] bytes)
+    {
+        bytes = [];
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+        try
+        {
+            bytes = Convert.FromBase64String(text.Trim());
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private const int MaximumV1MetadataBytes = 64 * 1024 * 1024;
 }

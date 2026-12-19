@@ -53,7 +53,7 @@ public static class ApkParser
     /// <exception cref="FileNotFoundException">No file exists at <paramref name="apkPath"/>. <para><paramref name="apkPath"/> 处没有文件。</para></exception>
     /// <exception cref="InvalidDataException">The ZIP is malformed, or the manifest entry exceeds its read limit. <para>ZIP 结构非法，或清单条目超出读取上限。</para></exception>
     /// <exception cref="AXmlException">The embedded binary-XML manifest cannot be parsed. <para>内嵌的二进制 XML 清单无法解析。</para></exception>
-    internal static ApkInfo AnalyzeForUnpack(string apkPath)
+    public static ApkInfo AnalyzeForUnpack(string apkPath)
         => AnalyzeCore(apkPath, preferredLanguage: null, includeResourceMetadata: false);
 
     private static ApkInfo AnalyzeCore(string apkPath, string? preferredLanguage, bool includeResourceMetadata)
@@ -215,6 +215,7 @@ public static class ApkParser
         }
 
         info.PackageName = Attr("package") ?? string.Empty;
+        info.SplitName = Attr("split") ?? string.Empty;
         info.ApplicationName = Attr("label") ?? string.Empty;
         info.VersionName = Attr("versionName") ?? string.Empty;
         info.VersionCode = ParseLong(Attr("versionCode"));

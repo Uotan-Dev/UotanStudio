@@ -46,7 +46,7 @@ public partial class APPSigningWindow : Window
             var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 AllowMultiple = false,
-                FileTypeFilter = [new FilePickerFileType("APK") { Patterns = ["*.apk"] }]
+                FileTypeFilter = [new FilePickerFileType("Android Package") { Patterns = ["*.apk", "*.xapk", "*.apks", "*.apkm", "*.aab"] }]
             });
             if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
             {
@@ -72,7 +72,7 @@ public partial class APPSigningWindow : Window
             {
                 fileName = string.IsNullOrWhiteSpace(vm.FilePath)
                     ? "signed.apk"
-                    : Path.GetFileNameWithoutExtension(vm.FilePath) + "-signed.apk";
+                    : APPEditorViewModel.BuildSignedOutputFileName(vm.FilePath);
             }
             vm.SigningOutputPath = Path.Combine(folder, fileName);
         }

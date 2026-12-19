@@ -173,10 +173,17 @@ public partial class APPEditorViewModel : Document, ITool
     {
     }
 
+    /// <summary>Whether the loaded Android package is an Android App Bundle (AAB); install converts it to split APKs.
+    /// <para>当前加载的 Android 包是否为 Android App Bundle（AAB）；安装时会转换为 split APK。</para></summary>
+    public bool IsAndroidBundle => string.Equals(_info?.FormatName, "Android App Bundle (AAB)", StringComparison.Ordinal)
+        || DocumentFormatPolicy.IsAabExtension(Path.GetExtension(FilePath ?? string.Empty));
+
     /// <summary>
     /// Gets whether the install action has a valid APK and an online selected ADB device.
-    /// Fastboot, recovery and bootrom devices cannot receive an APK install command.
-    /// <para>获取安装操作是否具备有效 APK 与在线的已选 ADB 设备；Fastboot、recovery 与 bootrom 设备无法接收 APK 安装命令。</para>
+    /// Fastboot, recovery and bootrom devices cannot receive an APK install command; Android App Bundles install through the
+    /// same ADB package-set path after conversion.
+    /// <para>获取安装操作是否具备有效 APK 与在线的已选 ADB 设备；Fastboot、recovery 与 bootrom 设备无法接收 APK 安装命令；
+    /// Android App Bundle 经同一 ADB 包集合路径转换后安装。</para>
     /// </summary>
     public bool CanInstall => !IsInstalling
         && IsAndroidApplication
@@ -199,6 +206,7 @@ public partial class APPEditorViewModel : Document, ITool
 
     public void RefreshInstallAvailability()
     {
+        OnPropertyChanged(nameof(IsAndroidBundle));
         OnPropertyChanged(nameof(CanInstall));
         OnPropertyChanged(nameof(CanSignHap));
         OnPropertyChanged(nameof(CanInstallHap));
@@ -346,7 +354,7 @@ public partial class APPEditorViewModel : Document, ITool
         IsAndroidApplication = !IsHarmonyApplication;
         SigningOutputPath = IsHarmonyApplication
             ? string.Empty
-            : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFileNameWithoutExtension(path) + "-signed.apk");
+            : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, BuildSignedOutputFileName(path));
         Title = Path.GetFileName(path);
         RefreshInstallAvailability();
 
@@ -382,7 +390,7 @@ public partial class APPEditorViewModel : Document, ITool
 
     private async Task LoadAPPAsync(string path)
     {
-        var info = await Task.Run(() => ApkParser.Analyze(path, LanguageService.Instance.CurrentLanguage), default).ConfigureAwait(true);
+        var info = await Task.Run(() => AndroidPackageParser.Analyze(path, LanguageService.Instance.CurrentLanguage), default).ConfigureAwait(true);
 
         _info = info;
         _hapInfo = null;
@@ -399,7 +407,7 @@ public partial class APPEditorViewModel : Document, ITool
         MinimumSystemDisplay = info.MinSdkVersion > 0 ? info.MinSdkVersion.ToString() : "-";
         SdkDisplay = $"min {info.MinSdkVersion} / target {info.TargetSdkVersion} / compile {info.CompileSdkVersion}";
         var verification = await Task.Run(
-            () => UotanStudio.Firmware.Formats.Apk.Signing.ApkSignatureVerifier.Verify(path, default),
+            () => UotanStudio.Firmware.Formats.Apk.Signing.ApkSignatureVerifier.VerifyPackage(path, default),
             default).ConfigureAwait(true);
         SigningStateDisplay = FormatSignatureVerification(info.SigningSchemes, verification);
         HardeningStateDisplay = info.HardeningProvider is { Length: > 0 } provider
@@ -530,6 +538,31 @@ public partial class APPEditorViewModel : Document, ITool
             index++;
         }
         return $"{value:0.##} {units[index]}";
+    }
+
+    /// <summary>
+    /// Builds the default signed-output file name, preserving the source package extension for
+    /// XAPK, APKS and APKM inputs and using <c>.apk</c> otherwise.
+    /// <para>生成默认的已签名输出文件名：XAPK、APKS 与 APKM 保留源包扩展名，其余使用 <c>.apk</c>。</para>
+    /// </summary>
+    /// <param name="sourcePath">Source package path.<para>源包路径。</para></param>
+    /// <returns>The signed file name without a directory.<para>不含目录的已签名文件名。</para></returns>
+    internal static string BuildSignedOutputFileName(string? sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath))
+        {
+            return "signed.apk";
+        }
+
+        var signedExtension = Path.GetExtension(sourcePath).ToLowerInvariant() switch
+        {
+            ".xapk" => ".xapk",
+            ".apks" => ".apks",
+            ".apkm" => ".apkm",
+            ".aab" => ".aab",
+            _ => ".apk",
+        };
+        return Path.GetFileNameWithoutExtension(sourcePath) + "-signed" + signedExtension;
     }
 
     /// <summary>

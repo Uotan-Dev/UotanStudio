@@ -7,6 +7,30 @@ namespace UotanStudio.Firmware.Formats.Apk;
 public sealed class ApkInfo
 {
     /// <summary>
+    /// Display name of the analyzed package format, set to the owning format handler label.
+    /// <para>所分析包格式的显示名称，取所属格式处理器的标签。</para>
+    /// </summary>
+    /// <value>Defaults to <c>Android Package (APK)</c>; container analyzers set their own label.
+    /// <para>默认值为 <c>Android Package (APK)</c>；容器分析器会设置各自的标签。</para></value>
+    public string FormatName { get; set; } = "Android Package (APK)";
+
+    /// <summary>
+    /// Value of the manifest root <c>split</c> attribute.
+    /// <para>清单根元素 <c>split</c> 属性的值。</para>
+    /// </summary>
+    /// <value>The split name; empty for a base APK or when the manifest is absent.
+    /// <para>分包名称；基础 APK 或清单缺失时为空。</para></value>
+    public string SplitName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Archive-relative paths of the inner APK entries when the package is a container; all outer <c>.apk</c> entries sorted ordinally.
+    /// <para>包为容器时各内层 APK 条目的归档内相对路径；即全部外层 <c>.apk</c> 条目按序数排序。</para>
+    /// </summary>
+    /// <value>Mutable list sorted ordinally; empty for a single APK.
+    /// <para>按序数排序的可变列表；单个 APK 时为空。</para></value>
+    public List<string> SplitApkPaths { get; } = [];
+
+    /// <summary>
     /// Path the APK was read from, stored exactly as supplied.
     /// <para>读取 APK 时使用的路径，按传入原样保存。</para>
     /// </summary>
@@ -134,7 +158,7 @@ public sealed class ApkInfo
     public string Describe()
     {
         var sb = new System.Text.StringBuilder();
-        sb.Append("Android Package (APK)");
+        sb.Append(FormatName);
         if (PackageName.Length > 0)
         {
             sb.Append(" | package: ").Append(PackageName);
@@ -146,6 +170,10 @@ public sealed class ApkInfo
         sb.Append(" | abis: ").Append(Abis.Count);
         sb.Append(" | permissions: ").Append(Permissions.Count);
         sb.Append(" | entries: ").Append(EntryCount);
+        if (SplitApkPaths.Count > 0)
+        {
+            sb.Append(" | splits: ").Append(SplitApkPaths.Count);
+        }
         return sb.ToString();
     }
 }

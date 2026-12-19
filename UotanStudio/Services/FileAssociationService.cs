@@ -42,6 +42,10 @@ public static partial class FileAssociationService
     {
         [".apk"] = "apk",
         [".apk.1"] = "apk",
+        [".xapk"] = "apk",
+        [".apks"] = "apk",
+        [".apkm"] = "apk",
+        [".aab"] = "apk",
         [".arsc"] = "arsc",
         [".dex"] = "dex",
         [".hap"] = "hap",
@@ -85,7 +89,7 @@ public static partial class FileAssociationService
         ".ext4", ".erofs", ".f2fs", ".qcn",
         ".pac", ".ops", ".ofp", ".ozip", ".nb0", ".dz", ".kdz", ".app", ".sin",
         ".mpk", ".cpb", ".ntpi", ".ruu", ".ftf",
-        ".apk", ".apk.1", ".hap", ".dex", ".arsc", ".prop", ".rc",
+        ".apk", ".apk.1", ".xapk", ".apks", ".apkm", ".aab", ".hap", ".dex", ".arsc", ".prop", ".rc",
         ".logcat"
     ];
 
