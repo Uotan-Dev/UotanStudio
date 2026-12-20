@@ -1068,49 +1068,52 @@ internal static class AabResourceTableConverter
 
     private static List<ProtoConfigValue> PruneConfigValues(List<ProtoConfigValue> values, AabResourcePruneOptions prune)
     {
-        var kept = new List<ProtoConfigValue>();
-        foreach (var value in values)
+        var compatible = values.Where(value => MatchesSdkAndLanguage(value.Config!, prune)).ToList();
+        if (compatible.Count == 0)
         {
-            if (Matches(value.Config!, prune))
-            {
-                kept.Add(value);
-            }
+            return [SelectFallbackConfig(values, prune)];
         }
 
-        if (kept.Count > 0)
+        if (prune.DensityDpi <= 0)
         {
-            return kept;
+            return compatible;
         }
 
-        var languageFiltered = values.Where(value => MatchesSdkAndLanguage(value.Config!, prune)).ToList();
-        var candidates = languageFiltered.Count > 0 ? languageFiltered : values;
-        ProtoConfigValue? best = null;
-        foreach (var candidate in candidates)
+        var kept = compatible.Where(value => IsDensityNeutral(value.Config!.Density)).ToList();
+        var explicitDensity = compatible.Where(value => !IsDensityNeutral(value.Config!.Density))
+            .OrderBy(value => Math.Abs((long)value.Config!.Density - prune.DensityDpi))
+            .ThenByDescending(value => value.Config!.Density)
+            .FirstOrDefault();
+        if (explicitDensity is not null)
         {
-            var config = candidate.Config!;
-            if (config.Density == 0)
-            {
-                best = candidate;
-                break;
-            }
-
-            if (config.Density is 0xfffe or 0xffff && best is null)
-            {
-                best = candidate;
-            }
+            kept.Add(explicitDensity);
         }
 
-        if (best is null)
-        {
-            best = candidates.OrderBy(value => prune.DensityDpi > 0 ? Math.Abs((int)value.Config!.Density - prune.DensityDpi) : 0).First();
-        }
-
-        kept.Add(best);
         return kept;
     }
 
-    private static bool Matches(ConfigInfo config, AabResourcePruneOptions prune)
-        => MatchesSdkAndLanguage(config, prune) && MatchesDensity(config, prune);
+    private static ProtoConfigValue SelectFallbackConfig(List<ProtoConfigValue> values, AabResourcePruneOptions prune)
+    {
+        foreach (var value in values)
+        {
+            if (value.Config!.Density == 0)
+            {
+                return value;
+            }
+        }
+
+        var neutral = values.FirstOrDefault(value => value.Config!.Density is 0xfffe or 0xffff);
+        if (neutral is not null)
+        {
+            return neutral;
+        }
+
+        return values.OrderBy(value => prune.DensityDpi > 0 ? Math.Abs((long)value.Config!.Density - prune.DensityDpi) : 0)
+            .ThenByDescending(value => value.Config!.Density)
+            .First();
+    }
+
+    private static bool IsDensityNeutral(int density) => density == 0 || density is 0xfffe or 0xffff;
 
     private static bool MatchesSdkAndLanguage(ConfigInfo config, AabResourcePruneOptions prune)
     {
@@ -1140,28 +1143,6 @@ internal static class AabResourceTableConverter
         }
 
         return true;
-    }
-
-    private static bool MatchesDensity(ConfigInfo config, AabResourcePruneOptions prune)
-    {
-        if (prune.DensityDpi <= 0 || config.Density == 0 || config.Density is 0xfffe or 0xffff)
-        {
-            return true;
-        }
-
-        return DensityBucket(config.Density) == DensityBucket(prune.DensityDpi);
-    }
-
-    private static int DensityBucket(int density)
-    {
-        if (density <= 0) return 0;
-        if (density <= 140) return 120;
-        if (density <= 200) return 160;
-        if (density <= 213) return 213;
-        if (density <= 280) return 240;
-        if (density <= 360) return 320;
-        if (density <= 480) return 480;
-        return 640;
     }
 
     private static void CollectFiles(ProtoValue value, HashSet<string> files, HashSet<string> protoXml)

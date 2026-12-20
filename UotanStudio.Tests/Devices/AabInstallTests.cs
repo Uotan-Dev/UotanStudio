@@ -162,7 +162,7 @@ public class AabInstallTests
 
         Assert.Equal(1, session.ProbeCalls);
         Assert.Equal(
-            ["base.apk", "config.arm64_v8a.apk", "config.armeabi_v7a.apk", "config.xxhdpi.apk", "config.zh.apk", "config.v34.apk"],
+            ["base.apk", "config.arm64_v8a.apk", "config.xxhdpi.apk", "config.zh.apk", "config.v34.apk"],
             session.Pushes.Select(push => Path.GetFileName(push.LocalPath)).ToArray());
         var install = Assert.Single(session.Commands, command =>
             command.Command.StartsWith("pm install-multiple -r ", StringComparison.Ordinal));

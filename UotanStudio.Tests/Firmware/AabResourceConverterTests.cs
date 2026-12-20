@@ -122,6 +122,22 @@ public class AabResourceConverterTests
     }
 
     [Fact]
+    public void ConvertResources_With500Dpi_KeepsClosest480DensityConfig()
+    {
+        var entry = Entry(0, "banner",
+            ConfigValue(ConfigDensity(320), ValueFile("res/drawable-xhdpi/banner.png", 1)),
+            ConfigValue(ConfigDensity(480), ValueFile("res/drawable-xxhdpi/banner.png", 1)),
+            ConfigValue(ConfigDensity(640), ValueFile("res/drawable-xxxhdpi/banner.png", 1)));
+        var resources = Table(Package(0x7f, "com.example.demo", Type(2, "drawable", entry)));
+        var options = new AabResourcePruneOptions { DensityDpi = 500, SdkVersion = 34 };
+        var result = AabResourceTableConverter.Convert(resources, options, TestContext.Current.CancellationToken);
+        var table = ArscParser.Parse(result.ArscBytes);
+        var type = Assert.Single(table.Packages[0].Types);
+        Assert.Equal("d480", type.ConfigDescription);
+        Assert.Equal(["res/drawable-xxhdpi/banner.png"], result.ReferencedFiles);
+    }
+
+    [Fact]
     public void ConvertResources_TruncatedInput_ThrowsInvalidData()
     {
         Assert.Throws<InvalidDataException>(() => AabResourceTableConverter.Convert([0x12, 0x7f], null, TestContext.Current.CancellationToken));

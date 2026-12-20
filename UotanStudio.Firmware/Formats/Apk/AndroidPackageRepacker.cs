@@ -136,6 +136,7 @@ internal static class AndroidPackageRepacker
         var hasApk = false;
         var hasRootManifest = false;
         var hasRootToc = false;
+        var hasRootSaiMeta = false;
         var hasRootBundleConfig = false;
         var hasBaseProtoManifest = false;
         foreach (var file in files)
@@ -161,6 +162,11 @@ internal static class AndroidPackageRepacker
             {
                 hasRootToc = true;
             }
+            if (file.EntryName.Equals("meta.sai_v1.json", StringComparison.OrdinalIgnoreCase)
+                || file.EntryName.Equals("meta.sai_v2.json", StringComparison.OrdinalIgnoreCase))
+            {
+                hasRootSaiMeta = true;
+            }
             if (file.EntryName.Equals("BundleConfig.pb", StringComparison.OrdinalIgnoreCase))
             {
                 hasRootBundleConfig = true;
@@ -170,9 +176,9 @@ internal static class AndroidPackageRepacker
         {
             throw new InvalidDataException("XAPK input must contain a root manifest.json or info.json and at least one .apk file.");
         }
-        if (kind == AndroidPackageKind.Apks && (!hasRootToc || !hasApk))
+        if (kind == AndroidPackageKind.Apks && (!(hasRootToc || hasRootSaiMeta) || !hasApk))
         {
-            throw new InvalidDataException("APKS input must contain a root toc.pb and at least one .apk file.");
+            throw new InvalidDataException("APKS input must contain a root toc.pb, meta.sai_v1.json or meta.sai_v2.json and at least one .apk file.");
         }
         if (kind == AndroidPackageKind.Aab && (!hasRootBundleConfig || !hasBaseProtoManifest))
         {

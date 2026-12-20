@@ -6,6 +6,12 @@ using UotanStudio.Firmware.Formats.Apk;
 
 namespace UotanStudio.Firmware.Formats.Apks;
 
+/// <summary>
+/// Handles APKS containers: bundletool archives marked by a root <c>toc.pb</c> and Split APKs Installer (SAI)
+/// archives marked by root <c>meta.sai_v1.json</c> or <c>meta.sai_v2.json</c>.
+/// <para>处理 APKS 容器：以根级 <c>toc.pb</c> 标识的 bundletool 归档，以及以根级 <c>meta.sai_v1.json</c>
+/// 或 <c>meta.sai_v2.json</c> 标识的 Split APKs Installer（SAI）归档。</para>
+/// </summary>
 internal sealed class ApksFormatHandler : PackableFormatHandlerBase
 {
     public override string FormatName => "Android App Bundle Set (APKS)";

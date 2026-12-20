@@ -152,6 +152,68 @@ internal static class XapkJsonReader
     internal static XapkJsonMetadata? ReadInfo(ZipArchive archive, CancellationToken cancellationToken)
         => Read(archive, "info.json", info: true, cancellationToken);
 
+    internal static XapkJsonMetadata? ReadSai(ZipArchive archive, CancellationToken cancellationToken)
+    {
+        var v2 = ReadSaiFile(archive, "meta.sai_v2.json", cancellationToken);
+        var v1 = ReadSaiFile(archive, "meta.sai_v1.json", cancellationToken);
+        if (v2 is null)
+        {
+            return v1;
+        }
+        if (v1 is null)
+        {
+            return v2;
+        }
+        return new XapkJsonMetadata
+        {
+            PackageName = FirstNonEmpty(v2.PackageName, v1.PackageName),
+            ApplicationName = FirstNonEmpty(v2.ApplicationName, v1.ApplicationName),
+            VersionName = FirstNonEmpty(v2.VersionName, v1.VersionName),
+            VersionCode = v2.VersionCode != 0 ? v2.VersionCode : v1.VersionCode,
+            MinSdkVersion = v2.MinSdkVersion != 0 ? v2.MinSdkVersion : v1.MinSdkVersion,
+            TargetSdkVersion = v2.TargetSdkVersion != 0 ? v2.TargetSdkVersion : v1.TargetSdkVersion,
+        };
+    }
+
+    private static XapkJsonMetadata? ReadSaiFile(ZipArchive archive, string name, CancellationToken cancellationToken)
+    {
+        var entry = AndroidPackageEntries.FindRootEntry(archive, name);
+        if (entry is null)
+        {
+            return null;
+        }
+        try
+        {
+            if (entry.Length < 0 || entry.Length > AndroidPackageLimits.MaximumJsonBytes)
+            {
+                return null;
+            }
+            var bytes = AndroidPackageEntries.ReadEntryBytes(entry, AndroidPackageLimits.MaximumJsonBytes, cancellationToken);
+            using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 64 });
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+            var root = document.RootElement;
+            return new XapkJsonMetadata
+            {
+                PackageName = ReadText(root, "package"),
+                ApplicationName = ReadText(root, "label"),
+                VersionName = ReadText(root, "version_name"),
+                VersionCode = ReadLong(root, "version_code"),
+                MinSdkVersion = ReadLong(root, "min_sdk"),
+                TargetSdkVersion = ReadLong(root, "target_sdk"),
+            };
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or JsonException or NotSupportedException or ArgumentException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static string? FirstNonEmpty(string? first, string? second)
+        => !string.IsNullOrEmpty(first) ? first : !string.IsNullOrEmpty(second) ? second : null;
+
     private static XapkJsonMetadata? Read(ZipArchive archive, string name, bool info, CancellationToken cancellationToken)
     {
         var entry = AndroidPackageEntries.FindRootEntry(archive, name);
@@ -176,8 +238,8 @@ internal static class XapkJsonReader
             if (info)
             {
                 metadata.PackageName = ReadText(root, "pname");
-                metadata.ApplicationName = ReadText(root, "label");
-                metadata.VersionName = ReadText(root, "versionname");
+                metadata.ApplicationName = ReadText(root, "label") ?? ReadText(root, "app_name");
+                metadata.VersionName = ReadText(root, "versionname") ?? ReadText(root, "release_version");
                 metadata.VersionCode = ReadLong(root, "versioncode");
                 ReadStringArray(root, "arches", metadata.Arches);
             }

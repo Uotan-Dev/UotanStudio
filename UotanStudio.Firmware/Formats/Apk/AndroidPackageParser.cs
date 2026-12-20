@@ -25,8 +25,8 @@ public enum AndroidPackageKind
     /// <para>根级含 manifest.json 或 info.json 且至少包含一个内层 APK 的 ZIP 容器。</para></summary>
     Xapk,
 
-    /// <summary>A ZIP container with a root toc.pb and at least one inner APK.
-    /// <para>根级含 toc.pb 且至少包含一个内层 APK 的 ZIP 容器。</para></summary>
+    /// <summary>A ZIP container with a root toc.pb or SAI meta file (meta.sai_v1.json/meta.sai_v2.json) and at least one inner APK.
+    /// <para>根级含 toc.pb 或 SAI 元数据文件（meta.sai_v1.json/meta.sai_v2.json）且至少包含一个内层 APK 的 ZIP 容器。</para></summary>
     Apks,
 
     /// <summary>An Android App Bundle with a root BundleConfig.pb and base/manifest/AndroidManifest.xml.
@@ -50,12 +50,12 @@ public static class AndroidPackageParser
     /// <param name="path">Candidate package path; missing, unreadable, oversized, malformed or non-ZIP files are rejected without throwing.
     /// <para>候选包路径；缺失、不可读、超大、损坏或非 ZIP 文件会被拒绝且不抛异常。</para></param>
     /// <returns>
-    /// <see cref="AndroidPackageKind.Apks"/> when a root <c>toc.pb</c> and at least one <c>.apk</c> entry exist;
+    /// <see cref="AndroidPackageKind.Apks"/> when a root <c>toc.pb</c>, <c>meta.sai_v1.json</c> or <c>meta.sai_v2.json</c> and at least one <c>.apk</c> entry exist;
     /// otherwise <see cref="AndroidPackageKind.Xapk"/> when a root <c>manifest.json</c> or <c>info.json</c> and at least one <c>.apk</c> entry exist;
     /// otherwise <see cref="AndroidPackageKind.Aab"/> when a root <c>BundleConfig.pb</c> and <c>base/manifest/AndroidManifest.xml</c> exist;
     /// otherwise <see cref="AndroidPackageKind.Apk"/> when a root <c>AndroidManifest.xml</c> or <c>resources.arsc</c> exists;
     /// otherwise <see cref="AndroidPackageKind.None"/>.
-    /// <para>根级存在 <c>toc.pb</c> 且至少一个 <c>.apk</c> 条目时为 <see cref="AndroidPackageKind.Apks"/>；
+    /// <para>根级存在 <c>toc.pb</c>、<c>meta.sai_v1.json</c> 或 <c>meta.sai_v2.json</c> 且至少一个 <c>.apk</c> 条目时为 <see cref="AndroidPackageKind.Apks"/>；
     /// 否则根级存在 <c>manifest.json</c> 或 <c>info.json</c> 且至少一个 <c>.apk</c> 条目时为 <see cref="AndroidPackageKind.Xapk"/>；
     /// 否则根级存在 <c>BundleConfig.pb</c> 且存在 <c>base/manifest/AndroidManifest.xml</c> 时为 <see cref="AndroidPackageKind.Aab"/>；
     /// 否则根级存在 <c>AndroidManifest.xml</c> 或 <c>resources.arsc</c> 时为 <see cref="AndroidPackageKind.Apk"/>；
@@ -78,6 +78,7 @@ public static class AndroidPackageParser
 
             using var archive = ZipContainer.OpenRead(path, AndroidPackageLimits.ReadOptions);
             var hasToc = false;
+            var hasSaiMeta = false;
             var hasManifestJson = false;
             var hasInfoJson = false;
             var hasAndroidManifest = false;
@@ -98,6 +99,11 @@ public static class AndroidPackageParser
                     if (name.Equals("toc.pb", StringComparison.OrdinalIgnoreCase))
                     {
                         hasToc = true;
+                    }
+                    else if (name.Equals("meta.sai_v1.json", StringComparison.OrdinalIgnoreCase)
+                        || name.Equals("meta.sai_v2.json", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasSaiMeta = true;
                     }
                     else if (name.Equals("manifest.json", StringComparison.OrdinalIgnoreCase))
                     {
@@ -132,7 +138,7 @@ public static class AndroidPackageParser
                 }
             }
 
-            if (hasToc && hasApk)
+            if ((hasToc || hasSaiMeta) && hasApk)
             {
                 return AndroidPackageKind.Apks;
             }
@@ -499,6 +505,9 @@ public static class AndroidPackageParser
 
         var manifestJson = XapkJsonReader.ReadManifest(archive, cancellationToken);
         var infoJson = XapkJsonReader.ReadInfo(archive, cancellationToken);
+        var saiMeta = kind == AndroidPackageKind.Apks
+            ? XapkJsonReader.ReadSai(archive, cancellationToken)
+            : null;
         var analyzed = new List<InnerApk>(apkEntries.Count);
         foreach (var entry in apkEntries)
         {
@@ -547,7 +556,7 @@ public static class AndroidPackageParser
             }
         }
 
-        Aggregate(info, archive, analyzed, baseInfo, manifestJson, infoJson, cancellationToken);
+        Aggregate(info, archive, analyzed, baseInfo, manifestJson, infoJson, saiMeta, cancellationToken);
         return info;
     }
 
@@ -640,7 +649,7 @@ public static class AndroidPackageParser
     }
 
     private static void Aggregate(ApkInfo info, ZipArchive archive, IReadOnlyList<InnerApk> analyzed, ApkInfo? baseInfo,
-        XapkJsonMetadata? manifest, XapkJsonMetadata? infoJson, CancellationToken cancellationToken)
+        XapkJsonMetadata? manifest, XapkJsonMetadata? infoJson, XapkJsonMetadata? saiMeta, CancellationToken cancellationToken)
     {
         if (baseInfo is not null)
         {
@@ -657,27 +666,34 @@ public static class AndroidPackageParser
 
         if (info.PackageName.Length == 0)
         {
-            info.PackageName = FirstNonEmpty(manifest?.PackageName, infoJson?.PackageName) ?? string.Empty;
+            info.PackageName = FirstNonEmpty(manifest?.PackageName, infoJson?.PackageName)
+                ?? saiMeta?.PackageName
+                ?? string.Empty;
         }
         if (info.VersionName.Length == 0)
         {
-            info.VersionName = FirstNonEmpty(manifest?.VersionName, infoJson?.VersionName) ?? string.Empty;
+            info.VersionName = FirstNonEmpty(manifest?.VersionName, infoJson?.VersionName)
+                ?? saiMeta?.VersionName
+                ?? string.Empty;
         }
         if (info.VersionCode == 0)
         {
-            info.VersionCode = manifest is { VersionCode: > 0 } ? manifest.VersionCode : infoJson?.VersionCode ?? 0;
+            info.VersionCode = manifest is { VersionCode: > 0 } ? manifest.VersionCode
+                : infoJson is { VersionCode: > 0 } ? infoJson.VersionCode
+                : saiMeta?.VersionCode ?? 0;
         }
         if (info.MinSdkVersion == 0)
         {
-            info.MinSdkVersion = manifest?.MinSdkVersion ?? 0;
+            info.MinSdkVersion = manifest is { MinSdkVersion: > 0 } ? manifest.MinSdkVersion : saiMeta?.MinSdkVersion ?? 0;
         }
         if (info.TargetSdkVersion == 0)
         {
-            info.TargetSdkVersion = manifest?.TargetSdkVersion ?? 0;
+            info.TargetSdkVersion = manifest is { TargetSdkVersion: > 0 } ? manifest.TargetSdkVersion : saiMeta?.TargetSdkVersion ?? 0;
         }
         if (info.ApplicationName.Length == 0 || info.ApplicationName.StartsWith('@'))
         {
-            var label = FirstNonEmpty(manifest?.ApplicationName, infoJson?.ApplicationName);
+            var label = FirstNonEmpty(manifest?.ApplicationName, infoJson?.ApplicationName)
+                ?? saiMeta?.ApplicationName;
             if (!string.IsNullOrEmpty(label))
             {
                 info.ApplicationName = label;

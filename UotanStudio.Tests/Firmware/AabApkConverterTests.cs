@@ -110,7 +110,7 @@ public class AabApkConverterTests : IDisposable
         var unfiltered = await AndroidPackageInstaller.ExtractInstallableApksAsync(xapk, Path.Combine(_root, "unfiltered"), cancellationToken);
 
         Assert.Equal(
-            ["base.apk", "config.arm64_v8a.apk", "config.zh.apk", "config.xxhdpi.apk", "config.v33.apk", "config.anydpi.apk", "config.ldrtl.apk", "legacy_split_config.arm64-v8a.apk"],
+            ["base.apk", "config.arm64_v8a.apk", "config.zh.apk", "config.xxhdpi.apk", "config.v33.apk", "config.anydpi.apk", "config.ldrtl.apk"],
             filtered.Select(Path.GetFileName));
         Assert.Equal(splits.Select(split => split.File), unfiltered.Select(Path.GetFileName));
         foreach (var path in filtered)
@@ -181,7 +181,7 @@ public class AabApkConverterTests : IDisposable
         var result = await AndroidPackageInstaller.ExtractInstallableApksAsync(apks, Path.Combine(_root, "filtered-apks"), profile, null, cancellationToken);
 
         Assert.Equal(
-            ["base-master.apk", "feature.apk", "config.arm64_v8a.apk", "config.en.apk", "custom-arm64.apk"],
+            ["base-master.apk", "feature.apk", "config.arm64_v8a.apk", "config.en.apk", "config.mdpi.apk", "custom-arm64.apk"],
             result.Select(Path.GetFileName));
         Assert.False(File.Exists(Path.Combine(_root, "filtered-apks", "instant", "instant-base.apk")));
     }
@@ -215,6 +215,76 @@ public class AabApkConverterTests : IDisposable
         Assert.Equal(["app-arm64-v8a.apk"], withoutProfile.Select(Path.GetFileName));
         Assert.Equal(["base-master.apk"], universalResult.Select(Path.GetFileName));
         Assert.Equal(["universal.apk"], universalOnlyResult.Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task ExtractInstallableApks_SaiRootLevelApks_SelectsBestConfigSplitsAndValidates()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var apks = Path.Combine(_root, "sai-root.apks");
+        AndroidPackageTestFixtures.CreateZipFile(apks,
+            ("toc.pb", [1, 2, 3]),
+            ("meta.sai_v2.json", "{}"u8.ToArray()),
+            ("base.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9)),
+            ("split_config.arm64_v8a.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9, splitName: "config.arm64_v8a", abi: "arm64-v8a")),
+            ("split_config.x86_64.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9, splitName: "config.x86_64", abi: "x86_64")),
+            ("split_config.zh.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9, splitName: "config.zh")),
+            ("split_config.en.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9, splitName: "config.en")),
+            ("split_config.hdpi.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9, splitName: "config.hdpi")),
+            ("split_config.xxhdpi.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.sai", versionCode: 9, splitName: "config.xxhdpi")));
+        var profile = new AndroidDeviceProfile
+        {
+            SupportedAbis = ["arm64-v8a"],
+            DensityDpi = 480,
+            Languages = ["zh-cn", "zh"],
+            SdkVersion = 33
+        };
+
+        var filtered = await AndroidPackageInstaller.ExtractInstallableApksAsync(apks, Path.Combine(_root, "sai-root-filtered"), profile, null, cancellationToken);
+        var all = await AndroidPackageInstaller.ExtractInstallableApksAsync(apks, Path.Combine(_root, "sai-root-all"), cancellationToken);
+
+        Assert.Equal(
+            ["base.apk", "split_config.arm64_v8a.apk", "split_config.zh.apk", "split_config.xxhdpi.apk"],
+            filtered.Select(Path.GetFileName));
+        Assert.Equal(
+            ["base.apk", "split_config.arm64_v8a.apk", "split_config.x86_64.apk", "split_config.zh.apk", "split_config.en.apk", "split_config.hdpi.apk", "split_config.xxhdpi.apk"],
+            all.Select(Path.GetFileName));
+        foreach (var path in filtered)
+        {
+            Assert.True(File.Exists(path), path);
+        }
+    }
+
+    [Fact]
+    public async Task ExtractInstallableApks_InvalidSplitSets_ThrowInvalidDataException()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var duplicateBase = Path.Combine(_root, "duplicate-base.apks");
+        AndroidPackageTestFixtures.CreateZipFile(duplicateBase,
+            ("toc.pb", [1, 2, 3]),
+            ("splits/base-master.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.duplicate")),
+            ("splits/extra-base.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.duplicate")));
+        var duplicateException = await Assert.ThrowsAsync<InvalidDataException>(() => AndroidPackageInstaller.ExtractInstallableApksAsync(duplicateBase, Path.Combine(_root, "duplicate-out"), null, null, cancellationToken));
+        Assert.Contains("multiple base APKs", duplicateException.Message, StringComparison.Ordinal);
+        Assert.Contains("splits/extra-base.apk", duplicateException.Message, StringComparison.Ordinal);
+
+        var packageMismatch = Path.Combine(_root, "package-mismatch.apks");
+        AndroidPackageTestFixtures.CreateZipFile(packageMismatch,
+            ("toc.pb", [1, 2, 3]),
+            ("splits/base-master.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.first", versionCode: 1)),
+            ("splits/config.arm64_v8a.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.second", versionCode: 1, splitName: "config.arm64_v8a", abi: "arm64-v8a")));
+        var packageException = await Assert.ThrowsAsync<InvalidDataException>(() => AndroidPackageInstaller.ExtractInstallableApksAsync(packageMismatch, Path.Combine(_root, "package-out"), null, null, cancellationToken));
+        Assert.Contains("package mismatch", packageException.Message, StringComparison.Ordinal);
+        Assert.Contains("splits/config.arm64_v8a.apk", packageException.Message, StringComparison.Ordinal);
+
+        var missingManifest = Path.Combine(_root, "missing-manifest.apks");
+        AndroidPackageTestFixtures.CreateZipFile(missingManifest,
+            ("toc.pb", [1, 2, 3]),
+            ("splits/base-master.apk", AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.nomanifest")),
+            ("splits/config.en.apk", CreateZipBytes(("classes.dex", [1, 2, 3]))));
+        var missingException = await Assert.ThrowsAsync<InvalidDataException>(() => AndroidPackageInstaller.ExtractInstallableApksAsync(missingManifest, Path.Combine(_root, "missing-out"), null, null, cancellationToken));
+        Assert.Contains("splits/config.en.apk", missingException.Message, StringComparison.Ordinal);
+        Assert.Contains("does not contain AndroidManifest.xml", missingException.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -425,6 +495,19 @@ public class AabApkConverterTests : IDisposable
         {
             WriteStoredEntry(archive, "AndroidManifest.xml", manifest);
             WriteStoredEntry(archive, "classes.dex", "dex"u8.ToArray());
+        }
+        return memory.ToArray();
+    }
+
+    private static byte[] CreateZipBytes(params (string Name, byte[] Content)[] entries)
+    {
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in entries)
+            {
+                WriteStoredEntry(archive, name, content);
+            }
         }
         return memory.ToArray();
     }

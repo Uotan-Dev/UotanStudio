@@ -127,7 +127,7 @@ public sealed class TerminalAdbInstallPackageSetTests
         Assert.Equal(0, result.ExitCode);
         Assert.Single(gateway.ProbeCalls);
         Assert.Equal(
-            ["base.apk", "config.arm64_v8a.apk", "config.armeabi_v7a.apk", "config.xxhdpi.apk", "config.zh.apk", "config.v34.apk"],
+            ["base.apk", "config.arm64_v8a.apk", "config.xxhdpi.apk", "config.zh.apk", "config.v34.apk"],
             gateway.Pushes.Select(push => Path.GetFileName(push.LocalPath)).ToArray());
         Assert.Equal(2, gateway.ShellCalls.Count);
         var install = gateway.ShellCalls[0];

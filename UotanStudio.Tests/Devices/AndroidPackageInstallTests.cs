@@ -175,17 +175,7 @@ public class AndroidPackageInstallTests
     private static string CreateApk(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
-        using (var entry = archive.CreateEntry("AndroidManifest.xml").Open())
-        {
-            entry.Write([0x03, 0x00, 0x08, 0x00]);
-        }
-
-        using (var entry = archive.CreateEntry("resources.arsc").Open())
-        {
-            entry.Write([0x02, 0x00, 0x0C, 0x00]);
-        }
-
+        File.WriteAllBytes(path, AndroidPackageTestFixtures.CreateApkBytes(packageName: "com.example.demo"));
         return path;
     }
 
@@ -203,8 +193,13 @@ public class AndroidPackageInstallTests
 
     private static string CreateXapk(TempDirectory temp, string fileName)
     {
-        var baseApk = CreateApk(Path.Combine(temp.Path, "inner-base.apk"));
-        var splitApk = CreateApk(Path.Combine(temp.Path, "inner-split.apk"));
+        var baseApk = Path.Combine(temp.Path, "inner-base.apk");
+        File.WriteAllBytes(baseApk, AndroidPackageTestFixtures.CreateApkBytes(
+            packageName: "com.example.demo", versionName: "1.0", versionCode: 1));
+        var splitApk = Path.Combine(temp.Path, "inner-split.apk");
+        File.WriteAllBytes(splitApk, AndroidPackageTestFixtures.CreateApkBytes(
+            packageName: "com.example.demo", versionName: "1.0", versionCode: 1,
+            splitName: "config.arm64_v8a", abi: "arm64-v8a"));
         var path = Path.Combine(temp.Path, fileName);
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var writer = new StreamWriter(archive.CreateEntry("manifest.json").Open(), new UTF8Encoding(false)))
@@ -231,10 +226,20 @@ public class AndroidPackageInstallTests
 
     private static string CreateApks(TempDirectory temp, string fileName)
     {
-        var baseApk = CreateApk(Path.Combine(temp.Path, "apks-base.apk"));
-        var splitApk = CreateApk(Path.Combine(temp.Path, "apks-split.apk"));
-        var instantApk = CreateApk(Path.Combine(temp.Path, "apks-instant.apk"));
-        var standaloneApk = CreateApk(Path.Combine(temp.Path, "apks-standalone.apk"));
+        var baseApk = Path.Combine(temp.Path, "apks-base.apk");
+        File.WriteAllBytes(baseApk, AndroidPackageTestFixtures.CreateApkBytes(
+            packageName: "com.example.apks", versionName: "1.0", versionCode: 1));
+        var splitApk = Path.Combine(temp.Path, "apks-split.apk");
+        File.WriteAllBytes(splitApk, AndroidPackageTestFixtures.CreateApkBytes(
+            packageName: "com.example.apks", versionName: "1.0", versionCode: 1,
+            splitName: "config.arm64_v8a", abi: "arm64-v8a"));
+        var instantApk = Path.Combine(temp.Path, "apks-instant.apk");
+        File.WriteAllBytes(instantApk, AndroidPackageTestFixtures.CreateApkBytes(
+            packageName: "com.example.apks", versionName: "1.0", versionCode: 1,
+            splitName: "instant-master"));
+        var standaloneApk = Path.Combine(temp.Path, "apks-standalone.apk");
+        File.WriteAllBytes(standaloneApk, AndroidPackageTestFixtures.CreateApkBytes(
+            packageName: "com.example.apks", versionName: "1.0", versionCode: 1));
         var path = Path.Combine(temp.Path, fileName);
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var entry = archive.CreateEntry("toc.pb").Open())
