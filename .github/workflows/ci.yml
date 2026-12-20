@@ -62,6 +62,8 @@ permissions:
   actions: read
 
 env:
+  APP_NAME: "UotanStudio"
+  EXE_NAME: "UotanStudio.Desktop"
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
