@@ -202,14 +202,73 @@ internal sealed class ImageInputService
     internal static string DetectFormat(string filePath) => GetFormatLabel(ProbeFormat(filePath));
 
     /// <summary>
+    /// Determines whether a path names an existing regular file, rejecting symbolic links, other reparse
+    /// points and directories.
+    /// <para>判断路径是否为现有普通文件，拒绝符号链接、其他重解析点与目录。</para>
+    /// </summary>
+    /// <param name="filePath">Path to test. <para>待测试的路径。</para></param>
+    /// <returns><see langword="true"/> for an existing regular file. <para>现有普通文件时为 <see langword="true"/>。</para></returns>
+    internal static bool IsRegularFile(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var attributes = File.GetAttributes(filePath);
+            return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0;
+        }
+        catch (Exception ex) when (IsFileAccessException(ex))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Determines whether a path names a regular file that can be opened for reading.
+    /// <para>判断路径是否为可打开读取的普通文件。</para>
+    /// </summary>
+    /// <param name="filePath">Path to test. <para>待测试的路径。</para></param>
+    /// <returns><see langword="true"/> for a readable regular file. <para>可读普通文件时为 <see langword="true"/>。</para></returns>
+    internal static bool IsReadableRegularFile(string filePath)
+    {
+        if (!IsRegularFile(filePath))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var stream = File.Open(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return true;
+        }
+        catch (Exception ex) when (IsFileAccessException(ex))
+        {
+            return false;
+        }
+    }
+
+    private static bool IsFileAccessException(Exception exception)
+        => exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Security.SecurityException;
+
+    /// <summary>
     /// Probes the image format from extension hints and magic numbers found in a 1082-byte header,
-    /// reporting the unknown identity when nothing matches.
-    /// <para>结合扩展名线索与 1082 字节头部中的魔数探测镜像格式，未命中任何特征时记为未知标识。</para>
+    /// reporting the unknown identity when nothing matches. Missing paths, unreadable paths, directories
+    /// and symbolic links or other reparse points return <see cref="ImageFormatKind.Unknown"/> without throwing.
+    /// <para>结合扩展名线索与 1082 字节头部中的魔数探测镜像格式，未命中任何特征时记为未知标识。
+    /// 路径不存在、不可读、为目录或为符号链接/其他重解析点时直接返回 <see cref="ImageFormatKind.Unknown"/> 而不抛出异常。</para>
     /// </summary>
     /// <param name="filePath">Path of the file to probe. <para>待探测的文件路径。</para></param>
-    /// <returns>The detected format identity. <para>探测得到的格式标识。</para></returns>
+    /// <returns>The detected format identity, or <see cref="ImageFormatKind.Unknown"/> when the path is not a readable regular file. <para>探测得到的格式标识；路径不是可读普通文件时为 <see cref="ImageFormatKind.Unknown"/>。</para></returns>
     internal static ImageFormatKind ProbeFormat(string filePath)
     {
+        if (!IsReadableRegularFile(filePath))
+        {
+            return ImageFormatKind.Unknown;
+        }
+
         var windowsKind = WindowsImageProbe.Detect(filePath);
         if (windowsKind is WindowsImageKind.Iso) return ImageFormatKind.WindowsIso;
         if (windowsKind is WindowsImageKind.Wim) return ImageFormatKind.WindowsWim;

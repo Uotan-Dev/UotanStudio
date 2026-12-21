@@ -472,31 +472,28 @@ internal partial class ImageViewModel
     /// <summary>
     /// Scans the unpacked directory root and first-level subdirectories for nested images that can be
     /// unpacked further; <c>unknown</c>/<c>raw</c> formats and files outside the project are skipped.
+    /// Only regular files are considered, so symbolic links, other reparse points and directories cannot
+    /// abort the scan.
     /// <para>扫描解包目录根层与一级子目录，收集可继续解包的嵌套镜像条目；
-    /// <c>unknown</c>/<c>raw</c> 格式与工程外的文件被跳过。</para>
+    /// <c>unknown</c>/<c>raw</c> 格式与工程外的文件被跳过。只处理常规文件，因此符号链接、其他重解析点与目录
+    /// 不会中断扫描。</para>
     /// </summary>
+    /// <param name="directory">The unpacked directory to scan. <para>待扫描的解包目录。</para></param>
+    /// <returns>The nested image entries. <para>嵌套镜像条目。</para></returns>
     private static List<ImageEntryViewModel> CollectNestedImages(string directory)
+        => CollectNestedImages(directory, ProjectContextService.Instance.RelativePath);
+
+    /// <summary>
+    /// Scans the unpacked directory for nested images using the supplied project-relative path resolver.
+    /// <para>使用给定的工程相对路径解析器扫描解包目录中的嵌套镜像。</para>
+    /// </summary>
+    /// <param name="directory">The unpacked directory to scan. <para>待扫描的解包目录。</para></param>
+    /// <param name="relativePath">Maps an absolute file path to a project-relative path, or null when it is outside the project. <para>把绝对文件路径映射为工程相对路径；工程外返回 null。</para></param>
+    /// <returns>The nested image entries found in regular files. <para>在常规文件中找到的嵌套镜像条目。</para></returns>
+    internal static List<ImageEntryViewModel> CollectNestedImages(string directory, Func<string, string?> relativePath)
     {
         List<ImageEntryViewModel> nested = [];
-        if (!Directory.Exists(directory)) return nested;
-
-        List<string> candidates = [];
-        try
-        {
-            candidates.AddRange(Directory.EnumerateFiles(directory));
-            foreach (var sub in Directory.EnumerateDirectories(directory))
-            {
-                candidates.AddRange(Directory.EnumerateFiles(sub));
-            }
-        }
-        catch (Exception ex)
-        {
-            LogService.Instance.Write(LogLevel.Warn, "Images", $"Nested image scan failed for {directory}: {ex.Message}  嵌套镜像扫描失败：{ex.Message}");
-            return nested;
-        }
-
-        var context = ProjectContextService.Instance;
-        foreach (var file in candidates)
+        foreach (var file in EnumerateRegularNestedFiles(directory))
         {
             var format = ImageInputService.ProbeFormat(file);
             if (format is ImageFormatKind.Unknown or ImageFormatKind.Raw)
@@ -504,7 +501,7 @@ internal partial class ImageViewModel
                 continue;
             }
 
-            var relative = context.RelativePath(file);
+            var relative = relativePath(file);
             if (relative is null) continue;
             nested.Add(new ImageEntryViewModel
             {
@@ -515,5 +512,72 @@ internal partial class ImageViewModel
             });
         }
         return nested;
+    }
+
+    /// <summary>
+    /// Enumerates regular files in the directory root and its first-level regular subdirectories,
+    /// skipping symbolic links, other reparse points and directories; enumeration failures are logged
+    /// per directory and do not abort the remaining scan.
+    /// <para>枚举目录根层与一级常规子目录中的常规文件，跳过符号链接、其他重解析点与目录；
+    /// 枚举失败按目录记日志，不中断其余扫描。</para>
+    /// </summary>
+    /// <param name="directory">The unpacked directory to scan. <para>待扫描的解包目录。</para></param>
+    /// <returns>The regular file paths to probe. <para>待探测的常规文件路径。</para></returns>
+    internal static List<string> EnumerateRegularNestedFiles(string directory)
+    {
+        List<string> candidates = [];
+        if (!Directory.Exists(directory))
+        {
+            return candidates;
+        }
+
+        AddRegularFiles(directory, candidates);
+        try
+        {
+            foreach (var sub in Directory.EnumerateDirectories(directory))
+            {
+                if (IsRegularDirectory(sub))
+                {
+                    AddRegularFiles(sub, candidates);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogService.Instance.Write(LogLevel.Warn, "Images", $"Nested image scan failed for {directory}: {ex.Message}  嵌套镜像扫描失败：{ex.Message}");
+        }
+
+        return candidates;
+    }
+
+    private static void AddRegularFiles(string sourceDirectory, List<string> candidates)
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(sourceDirectory))
+            {
+                if (ImageInputService.IsRegularFile(file))
+                {
+                    candidates.Add(file);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogService.Instance.Write(LogLevel.Warn, "Images", $"Nested image scan failed for {sourceDirectory}: {ex.Message}  嵌套镜像扫描失败：{ex.Message}");
+        }
+    }
+
+    private static bool IsRegularDirectory(string path)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == FileAttributes.Directory;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+        {
+            return false;
+        }
     }
 }

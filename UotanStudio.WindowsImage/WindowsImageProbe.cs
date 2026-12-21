@@ -44,14 +44,27 @@ public static class WindowsImageProbe
 
     /// <summary>Detects a container from a file path. <para>从文件路径检测容器。</para></summary>
     /// <param name="path">The input path. <para>输入路径。</para></param>
-    /// <returns>The detected kind. <para>检测得到的容器类型。</para></returns>
+    /// <returns>The detected kind, or <see cref="WindowsImageKind.Unknown"/> when the path is missing, unreadable, a directory, a symbolic link or another reparse point. <para>检测得到的容器类型；路径不存在、不可读、为目录、符号链接或其他重解析点时返回 <see cref="WindowsImageKind.Unknown"/>。</para></returns>
     public static WindowsImageKind Detect(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        using var stream = File.OpenRead(path);
-        var kind = Detect(stream);
-        return kind == WindowsImageKind.Wim && string.Equals(Path.GetExtension(path), ".esd", StringComparison.OrdinalIgnoreCase)
-            ? WindowsImageKind.Esd
-            : kind;
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            {
+                return WindowsImageKind.Unknown;
+            }
+
+            using var stream = File.OpenRead(path);
+            var kind = Detect(stream);
+            return kind == WindowsImageKind.Wim && string.Equals(Path.GetExtension(path), ".esd", StringComparison.OrdinalIgnoreCase)
+                ? WindowsImageKind.Esd
+                : kind;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or System.Security.SecurityException)
+        {
+            return WindowsImageKind.Unknown;
+        }
     }
 }
