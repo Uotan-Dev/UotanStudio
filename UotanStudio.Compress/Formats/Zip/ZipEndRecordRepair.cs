@@ -105,16 +105,20 @@ internal static class ZipEndRecordRepair
             return stream;
         }
 
-        var archive = new byte[(int)length];
-        stream.Position = 0;
-        stream.ReadExactly(archive);
         var endIndex = checked((int)endOffset);
-        BinaryPrimitives.WriteUInt16LittleEndian(new Span<byte>(archive, endIndex + 8, 2), (ushort)actualEntries);
-        BinaryPrimitives.WriteUInt16LittleEndian(new Span<byte>(archive, endIndex + 10, 2), (ushort)actualEntries);
-        BinaryPrimitives.WriteUInt16LittleEndian(new Span<byte>(archive, endIndex + 20, 2),
-            (ushort)(tailLength - end - EndRecordLength));
-        BinaryPrimitives.WriteUInt32LittleEndian(new Span<byte>(archive, endIndex + 16, 4), (uint)actualOffset);
-        return new MemoryStream(archive, writable: false);
+        Span<byte> entryCount = stackalloc byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(entryCount, (ushort)actualEntries);
+        Span<byte> comment = stackalloc byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(comment, (ushort)(tailLength - end - EndRecordLength));
+        Span<byte> offsetBytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(offsetBytes, (uint)actualOffset);
+        return new PatchedReadOnlyStream(stream, length,
+        [
+            (endIndex + 8, entryCount.ToArray()),
+            (endIndex + 10, entryCount.ToArray()),
+            (endIndex + 20, comment.ToArray()),
+            (endIndex + 16, offsetBytes.ToArray())
+        ]);
     }
 
     private static int FindEndRecord(byte[] tail)
@@ -169,5 +173,103 @@ internal static class ZipEndRecordRepair
         }
 
         return cursor == directory.Length ? count : -1;
+    }
+
+    private sealed class PatchedReadOnlyStream(Stream source, long length, (long Offset, byte[] Bytes)[] patches) : Stream
+    {
+        private readonly Stream _source = source ?? throw new ArgumentNullException(nameof(source));
+        private readonly long _length = length >= 0 ? length : throw new ArgumentOutOfRangeException(nameof(length));
+        private readonly (long Offset, byte[] Bytes)[] _patches = patches ?? throw new ArgumentNullException(nameof(patches));
+        private long _position;
+        private bool _disposed;
+
+        public override bool CanRead => !_disposed;
+        public override bool CanSeek => !_disposed;
+        public override bool CanWrite => false;
+        public override long Length => _length;
+        public override long Position
+        {
+            get => _position;
+            set => Seek(value, SeekOrigin.Begin);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_position >= _length || buffer.IsEmpty)
+            {
+                return 0;
+            }
+
+            var wanted = (int)Math.Min(buffer.Length, _length - _position);
+            if (_source.Position != _position)
+            {
+                _source.Position = _position;
+            }
+
+            var read = _source.Read(buffer[..wanted]);
+            if (read > 0)
+            {
+                ApplyPatches(_position, buffer[..read]);
+                _position += read;
+            }
+
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var target = origin switch
+            {
+                SeekOrigin.Begin => offset,
+                SeekOrigin.Current => checked(_position + offset),
+                SeekOrigin.End => checked(_length + offset),
+                _ => throw new ArgumentOutOfRangeException(nameof(origin))
+            };
+            if (target < 0 || target > _length)
+            {
+                throw new IOException("The requested position is outside the stream.");
+            }
+
+            _position = target;
+            return target;
+        }
+
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Write(ReadOnlySpan<byte> buffer) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && !_disposed)
+            {
+                _disposed = true;
+                _source.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private void ApplyPatches(long start, Span<byte> destination)
+        {
+            var end = start + destination.Length;
+            foreach (var (offset, bytes) in _patches)
+            {
+                var overlapStart = Math.Max(start, offset);
+                var overlapEnd = Math.Min(end, offset + bytes.Length);
+                if (overlapStart >= overlapEnd)
+                {
+                    continue;
+                }
+
+                var sourceIndex = (int)(overlapStart - offset);
+                var count = (int)(overlapEnd - overlapStart);
+                bytes.AsSpan(sourceIndex, count).CopyTo(destination[(int)(overlapStart - start)..]);
+            }
+        }
     }
 }

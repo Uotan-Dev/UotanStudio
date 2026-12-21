@@ -78,11 +78,6 @@ public static class ZipContainer
         ArgumentNullException.ThrowIfNull(stream);
         ValidateOptions(options);
         var prepared = ZipEndRecordRepair.Prepare(stream);
-        if (!ReferenceEquals(prepared, stream) && !leaveOpen)
-        {
-            stream.Dispose();
-        }
-
         var archive = new ZipArchive(prepared, ZipArchiveMode.Read, leaveOpen);
         try
         {

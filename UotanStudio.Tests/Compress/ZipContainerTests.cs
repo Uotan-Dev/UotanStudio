@@ -250,6 +250,39 @@ public sealed class ZipContainerTests
     }
 
     [Fact]
+    public void OpenRead_StaleEntryCountLargeArchive_RepairsWithBoundedAllocation()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "large-repair.app");
+        using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+        using (var archive = ZipContainer.Create(stream))
+        {
+            using var entry = archive.CreateEntry("payload.bin", CompressionLevel.NoCompression).Open();
+            entry.Write(new byte[32 * 1024 * 1024]);
+        }
+
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite))
+        {
+            Span<byte> staleCount = stackalloc byte[2];
+            BinaryPrimitives.WriteUInt16LittleEndian(staleCount, 1);
+            stream.Position = stream.Length - 22 + 8;
+            stream.Write(staleCount);
+            stream.Write(staleCount);
+        }
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        using (var archive = ZipContainer.OpenRead(path))
+        {
+            var entry = Assert.Single(archive.Entries);
+            Assert.Equal("payload.bin", entry.FullName);
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        Assert.True(allocated < 8 * 1024 * 1024,
+            $"Expected bounded repair allocation below 8 MiB but observed {allocated} bytes.");
+    }
+
+    [Fact]
     public void Create_ExistingFile_ThrowsIOExceptionAndKeepsContent()
     {
         using var temp = new TempDirectory();
