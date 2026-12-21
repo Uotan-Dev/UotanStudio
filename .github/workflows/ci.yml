@@ -74,10 +74,10 @@ jobs:
     runs-on: windows-2025
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
 
@@ -118,7 +118,7 @@ jobs:
       appimage_matrix: ${{ steps.resolve.outputs.appimage_matrix }}
       appimage_ready: ${{ steps.resolve.outputs.appimage_ready }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Resolve matrix and version
         id: resolve
@@ -276,7 +276,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -298,7 +298,7 @@ jobs:
 
       - name: Setup .NET
         if: ${{ !contains(matrix.rid, 'musl') }}
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
 
@@ -427,7 +427,7 @@ jobs:
     env:
       CROSS_IMAGE: ${{ matrix.cross_image }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -881,9 +881,9 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1011,13 +1011,19 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install create-dmg
-        run: brew install create-dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v1.3.0 \
+            https://github.com/create-dmg/create-dmg.git "$RUNNER_TEMP/create-dmg"
+          chmod +x "$RUNNER_TEMP/create-dmg/create-dmg"
+          echo "$RUNNER_TEMP/create-dmg" >> "$GITHUB_PATH"
 
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1070,7 +1076,7 @@ jobs:
           <dict>
             <key>CFBundleName</key><string>UotanStudio</string>
             <key>CFBundleDisplayName</key><string>UotanStudio</string>
-            <key>CFBundleIdentifier</key><string>cn.uotan.uotanstudio.desktop</string>
+            <key>CFBundleIdentifier</key><string>cn.uotan.studio</string>
             <key>CFBundleExecutable</key><string>UotanStudio.Desktop</string>
             <key>CFBundleIconFile</key><string>UOTAN_STUDIO</string>
             <key>CFBundleIconName</key><string>UOTAN_STUDIO1024</string>
@@ -1181,9 +1187,9 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1259,7 +1265,7 @@ jobs:
           install -Dm 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" \
             "$pkg/usr/share/pixmaps/uotanstudio.png"
 
-          cat > "$pkg/usr/share/applications/uotanstudio.desktop" <<'DESKTOP'
+          cat > "$pkg/usr/share/applications/cn.uotan.studio.desktop" <<'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=UotanStudio
@@ -1311,9 +1317,9 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1418,7 +1424,7 @@ jobs:
           MIME
           cp -R . %{buildroot}/opt/$APP_NAME/
           chmod +x %{buildroot}/opt/$APP_NAME/$EXE_NAME
-          cat > %{buildroot}/usr/share/applications/uotanstudio.desktop <<'DESKTOP'
+          cat > %{buildroot}/usr/share/applications/cn.uotan.studio.desktop <<'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=UotanStudio
@@ -1434,7 +1440,7 @@ jobs:
 
           %files
           /opt/$APP_NAME
-          /usr/share/applications/uotanstudio.desktop
+          /usr/share/applications/cn.uotan.studio.desktop
           /usr/share/mime/packages/uotanstudio.xml
           /usr/share/pixmaps/uotanstudio.png
 
@@ -1465,9 +1471,9 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1535,7 +1541,7 @@ jobs:
           </mime-info>
           MIME
           tar -czf "$work/build/uotanstudio.tar.gz" -C publish .
-          cat > "$work/build/uotanstudio.desktop" <<'DESKTOP'
+          cat > "$work/build/cn.uotan.studio.desktop" <<'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=UotanStudio
@@ -1566,8 +1572,8 @@ jobs:
             install -Dm 644 "\$startdir"/uotanstudio.png \\
               "\$pkgdir"/usr/share/pixmaps/uotanstudio.png
             install -Dm 644 "\$startdir"/uotanstudio.xml "\$pkgdir"/usr/share/mime/packages/uotanstudio.xml
-            install -m 644 "\$startdir"/uotanstudio.desktop \\
-              "\$pkgdir"/usr/share/applications/uotanstudio.desktop
+            install -m 644 "\$startdir"/cn.uotan.studio.desktop \\
+              "\$pkgdir"/usr/share/applications/cn.uotan.studio.desktop
           }
           APKBUILD
 
@@ -1614,9 +1620,9 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1642,7 +1648,7 @@ jobs:
           mkdir -p "$work/out" "$work/build"
           install -m 644 "$GITHUB_WORKSPACE/build/icons/uotan-studio-1024.png" "$work/build/uotanstudio.png"
           tar -czf "$work/build/uotanstudio.tar.gz" -C publish .
-          cat > "$work/build/uotanstudio.desktop" <<'DESKTOP'
+          cat > "$work/build/cn.uotan.studio.desktop" <<'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=UotanStudio
@@ -1679,8 +1685,8 @@ jobs:
             chmod +x "\$pkgdir"/opt/UotanStudio/UotanStudio.Desktop
             install -Dm 644 "\$startdir"/uotanstudio.png \\
               "\$pkgdir"/usr/share/pixmaps/uotanstudio.png
-            install -Dm 644 "\$startdir"/uotanstudio.desktop \\
-              "\$pkgdir"/usr/share/applications/uotanstudio.desktop
+            install -Dm 644 "\$startdir"/cn.uotan.studio.desktop \\
+              "\$pkgdir"/usr/share/applications/cn.uotan.studio.desktop
           }
           PKGBUILD
 
@@ -1715,9 +1721,9 @@ jobs:
     env:
       VER: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Download build artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
@@ -1795,7 +1801,7 @@ jobs:
           </mime-info>
           MIME
 
-          cat > "$appdir/uotanstudio.desktop" <<'DESKTOP'
+          cat > "$appdir/cn.uotan.studio.desktop" <<'DESKTOP'
           [Desktop Entry]
           Type=Application
           Name=UotanStudio
@@ -1806,7 +1812,11 @@ jobs:
           Terminal=false
           MimeType=application/x-uotanstudio-uotan;application/x-uotanstudio-uotanfw;application/x-uotanstudio-uotannode;application/x-uotanstudio-img;application/x-uotanstudio-bin;application/x-uotanstudio-dat;application/x-uotanstudio-lz4;application/x-uotanstudio-br;application/x-uotanstudio-dtb;application/x-uotanstudio-dtbo;application/x-uotanstudio-dts;application/x-uotanstudio-dtsi;application/x-uotanstudio-ext4;application/x-uotanstudio-erofs;application/x-uotanstudio-f2fs;application/x-uotanstudio-qcn;application/x-uotanstudio-pac;application/x-uotanstudio-ops;application/x-uotanstudio-ofp;application/x-uotanstudio-ozip;application/x-uotanstudio-nb0;application/x-uotanstudio-dz;application/x-uotanstudio-kdz;application/x-uotanstudio-app;application/x-uotanstudio-sin;application/x-uotanstudio-mpk;application/x-uotanstudio-cpb;application/x-uotanstudio-ntpi;application/x-uotanstudio-ruu;application/x-uotanstudio-ftf;application/x-uotanstudio-apk;application/x-uotanstudio-hap;application/x-uotanstudio-dex;application/x-uotanstudio-arsc;application/x-uotanstudio-prop;application/x-uotanstudio-rc;application/x-uotanstudio-logcat;
           DESKTOP
-          install -Dm 644 "$appdir/uotanstudio.desktop" "$appdir/usr/share/applications/uotanstudio.desktop"
+          install -Dm 644 "$appdir/cn.uotan.studio.desktop" \
+            "$appdir/usr/share/applications/cn.uotan.studio.desktop"
+          install -Dm 644 "$GITHUB_WORKSPACE/build/linux/cn.uotan.studio.appdata.xml" \
+            "$appdir/usr/share/metainfo/cn.uotan.studio.appdata.xml"
+          chmod -R a+rX "$appdir"
 
           tool="$RUNNER_TEMP/${{ matrix.tool_asset }}"
           curl -fsSL --retry 3 -o "$tool" \
@@ -1861,12 +1871,12 @@ jobs:
       contents: write
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           path: dist
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/*/*
           generate_release_notes: true

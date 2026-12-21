@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>cn.uotan.studio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>UotanStudio</name>
+  <summary>Firmware flashing, device communication and image toolkit</summary>
+  <description>
+    <p>UotanStudio is a desktop toolkit for Android firmware, flashing packages, flashing tools and device communication.</p>
+  </description>
+  <launchable type="desktop-id">cn.uotan.studio.desktop</launchable>
+  <url type="homepage">https://github.com/uotan-dev/uotanstudio</url>
+  <developer id="cn.uotan.studio"><name>UotanStudio</name></developer>
+  <content_rating type="oars-1.1"/>
+</component>

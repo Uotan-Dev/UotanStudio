@@ -18,7 +18,7 @@ public static partial class FileAssociationService
 {
     private const string ClassesRoot = @"Software\Classes";
     private const string WindowsIconCacheDirectory = @"UotanStudio\FileAssociations";
-    private const string MacBundleIdentifier = "cn.uotan.uotanstudio.desktop";
+    private const string MacBundleIdentifier = "cn.uotan.studio";
     private const string DesktopEntryId = "uotanstudio";
     private const int RegSz = 1;
     private const int RegOptionNonVolatile = 0;
