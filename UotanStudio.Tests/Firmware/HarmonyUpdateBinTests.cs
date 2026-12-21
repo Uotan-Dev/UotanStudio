@@ -1,7 +1,10 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text;
+using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
+using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 using UotanStudio.Tests.TestInfrastructure;
@@ -431,5 +434,76 @@ public sealed class HarmonyUpdateBinTests
         }
 
         Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void ForwardSeekableStream_ReadAcrossCacheBoundary_PreservesBytes()
+    {
+        var expected = Enumerable.Range(0, 32).Select(static value => (byte)value).ToArray();
+        using var source = new MemoryStream(expected);
+        using var stream = new ForwardSeekableStream(source, expected.Length, maximumCacheBytes: 8);
+        var actual = new byte[expected.Length];
+
+        for (var offset = 0; offset < actual.Length;)
+        {
+            var read = stream.Read(actual, offset, Math.Min(5, actual.Length - offset));
+            Assert.True(read > 0);
+            offset += read;
+        }
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void ForwardSeekableStream_ForwardSeekBeyondCache_SkipsWithoutBuffering()
+    {
+        var expected = Enumerable.Range(0, 64).Select(static value => (byte)value).ToArray();
+        using var source = new MemoryStream(expected);
+        using var stream = new ForwardSeekableStream(source, expected.Length, maximumCacheBytes: 8);
+        var actual = new byte[16];
+
+        stream.Position = 48;
+        var read = stream.Read(actual, 0, actual.Length);
+
+        Assert.Equal(actual.Length, read);
+        Assert.Equal(expected.AsSpan(48, 16).ToArray(), actual);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_ZipWrappedUpdateBin_StreamsLargeComponentsAtDataOffset()
+    {
+        using var temp = new TempDirectory();
+        var boot = CreatePattern(300 * 1024, 1);
+        var skipped = CreatePattern(700 * 1024, 2);
+        var system = CreatePattern(300 * 1024, 3);
+        var package = HarmonyUpdateBinFixture.Build(HarmonyUpdateBinLayout.L2,
+            [("boot", 0, boot), ("cache", 0, skipped), ("system", 0, system)]);
+        var zipPath = Path.Combine(temp.Path, "update_full_base2.zip");
+        using (var archive = ZipContainer.Create(zipPath))
+        {
+            var entry = archive.CreateEntry("update.bin", CompressionLevel.Optimal);
+            using var entryStream = entry.Open();
+            entryStream.Write(package);
+        }
+        var outputDirectory = Path.Combine(temp.Path, "out");
+
+        var result = await ContainerEntryExtractor.ExtractAsync(zipPath,
+            ["update.bin/boot.img", "update.bin/system.img"], outputDirectory: outputDirectory,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, result.OutputPaths.Count);
+        Assert.Equal(boot, await File.ReadAllBytesAsync(result.OutputPaths[0], TestContext.Current.CancellationToken));
+        Assert.Equal(system, await File.ReadAllBytesAsync(result.OutputPaths[1], TestContext.Current.CancellationToken));
+    }
+
+    private static byte[] CreatePattern(int length, int seed)
+    {
+        var bytes = new byte[length];
+        for (var index = 0; index < bytes.Length; index++)
+        {
+            bytes[index] = (byte)(index * 31 + seed);
+        }
+
+        return bytes;
     }
 }

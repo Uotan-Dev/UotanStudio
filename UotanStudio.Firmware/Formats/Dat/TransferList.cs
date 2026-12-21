@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Dat;
@@ -151,12 +152,14 @@ public sealed class TransferList
 /// <summary>Parses transfer-list versions 1 through 4. <para>解析传输列表版本 1 至 4。</para></summary>
 internal static class TransferListParser
 {
+    private const int MaximumLineLength = 256 * 1024;
+
     /// <summary>Parses a transfer-list file. <para>解析传输列表文件。</para></summary>
     /// <param name="path">Path to the transfer-list text file, opened for reading.
     /// <para>待只读打开的传输列表文本文件路径。</para></param>
     /// <returns>The parsed transfer list. <para>解析后的传输列表。</para></returns>
-    /// <exception cref="InvalidDataException">The file content is truncated or malformed.
-    /// <para>文件内容被截断或格式非法。</para></exception>
+    /// <exception cref="InvalidDataException">The file content is truncated, malformed, or contains a line longer than the supported limit.
+    /// <para>文件内容被截断、格式非法，或包含超过支持上限的行。</para></exception>
     public static TransferList Parse(string path) { using var reader = File.OpenText(path); return Parse(reader); }
     /// <summary>Parses a transfer list from text. <para>从文本解析传输列表。</para></summary>
     /// <param name="reader">Text reader positioned at the version line; consumed to the end and left open.
@@ -166,24 +169,102 @@ internal static class TransferListParser
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.
     /// <para><paramref name="reader"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="InvalidDataException">A header line is missing, the version is outside 1 through 4,
-    /// or a command line violates the version's field grammar, ranges, hashes or stash coverage.
-    /// <para>头部行缺失、版本超出 1 至 4，或命令行违反该版本的字段语法、区间、摘要或暂存覆盖规则。</para></exception>
+    /// a command line violates the version's field grammar, ranges, hashes or stash coverage, or any line exceeds the
+    /// length limit before a line break is found.
+    /// <para>头部行缺失、版本超出 1 至 4、命令行违反该版本的字段语法、区间、摘要或暂存覆盖规则，或任意一行在找到换行前超过长度上限。</para></exception>
     public static TransferList Parse(TextReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
-        string RequiredLine() => reader.ReadLine()?.Trim() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Truncated transfer-list header."), FirmwareErrorCodes.PayloadCorrupted);
+        var lines = new BoundedLineReader(reader);
+        string RequiredLine() => lines.ReadLine()?.Trim() ?? throw ErrorCodeTag.Tag(new InvalidDataException("Truncated transfer-list header."), FirmwareErrorCodes.PayloadCorrupted);
         var version = checked((int)Number(RequiredLine()));
         if (version is < 1 or > 4) throw ErrorCodeTag.Tag(new InvalidDataException("Unsupported transfer-list version."), FirmwareErrorCodes.PayloadCorrupted);
         var blocks = Number(RequiredLine());
         var stashEntries = version >= 2 ? checked((int)Number(RequiredLine())) : 0;
         var stashBlocks = version >= 2 ? Number(RequiredLine()) : 0;
         var commands = new List<TransferListCommand>();
-        while (reader.ReadLine() is { } line)
+        while (lines.ReadLine() is { } line)
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             commands.Add(ParseCommand(line, version));
         }
         return new TransferList(version, blocks, stashEntries, stashBlocks, commands);
+    }
+
+    private sealed class BoundedLineReader(TextReader reader)
+    {
+        private readonly char[] _buffer = new char[4096];
+        private readonly StringBuilder _line = new();
+        private int _offset;
+        private int _count;
+        private bool _eof;
+
+        public string? ReadLine()
+        {
+            _line.Clear();
+            while (true)
+            {
+                var next = NextChar();
+                if (next < 0)
+                {
+                    return _line.Length == 0 ? null : _line.ToString();
+                }
+
+                if (next == '\n')
+                {
+                    return _line.ToString();
+                }
+
+                if (next == '\r')
+                {
+                    if (PeekChar() == '\n')
+                    {
+                        _offset++;
+                    }
+
+                    return _line.ToString();
+                }
+
+                if (_line.Length >= MaximumLineLength)
+                {
+                    throw ErrorCodeTag.Tag(new InvalidDataException("Transfer-list line exceeds the supported length limit."), FirmwareErrorCodes.PayloadCorrupted);
+                }
+
+                _line.Append((char)next);
+            }
+        }
+
+        private int PeekChar()
+        {
+            if (_offset >= _count)
+            {
+                if (_eof)
+                {
+                    return -1;
+                }
+
+                _count = reader.Read(_buffer, 0, _buffer.Length);
+                _offset = 0;
+                if (_count <= 0)
+                {
+                    _eof = true;
+                    return -1;
+                }
+            }
+
+            return _buffer[_offset];
+        }
+
+        private int NextChar()
+        {
+            var next = PeekChar();
+            if (next >= 0)
+            {
+                _offset++;
+            }
+
+            return next;
+        }
     }
 
     private static TransferListCommand ParseCommand(string line, int version)

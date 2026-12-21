@@ -774,6 +774,7 @@ public static class ContainerEntryExtractor
             StringComparer.OrdinalIgnoreCase);
         using var source = new global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.ForwardSeekableStream(entry.Open(), entry.Length);
         var package = global::UotanStudio.Firmware.Formats.HarmonyUpdateBin.HarmonyUpdateBinReader.Read(source, entry.Length, cancellationToken);
+        source.Position = package.DataOffset;
         var selected = package.Components.Where(component =>
             requested.Contains(component.Name) || requested.Contains(component.OutputName)).ToArray();
         if (selected.Length != requested.Count)

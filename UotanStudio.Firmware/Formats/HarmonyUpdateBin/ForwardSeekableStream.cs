@@ -3,14 +3,20 @@ using System.Buffers;
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
 /// <summary>
-/// Provides a seekable view over a forward-only stream with a bounded sliding cache.
-/// <para>通过有界滑动缓存，为前向流提供可定位视图。</para>
+/// Provides a seekable view over a forward-only stream with a bounded sliding cache. Forward seeks beyond the
+/// cached window discard the skipped source bytes instead of buffering them, and a read may span window
+/// refills without losing its starting position.
+/// <para>通过有界滑动缓存，为前向流提供可定位视图。超出缓存窗口的前向定位会丢弃被跳过的源字节而不是把它们缓冲，
+/// 一次读取跨过窗口重填时也不会丢失起始位置。</para>
 /// </summary>
-internal sealed class ForwardSeekableStream(Stream source, long length, long maximumCacheBytes = HarmonyUpdateBinReader.MaximumMetadataLength)
+internal sealed class ForwardSeekableStream(Stream source, long length, long maximumCacheBytes = 256 * 1024)
     : Stream
 {
+    private const int CopyBufferBytes = 64 * 1024;
+
     private readonly Stream _source = source ?? throw new ArgumentNullException(nameof(source));
     private readonly MemoryStream _cache = new();
+    private readonly byte[] _buffer = ArrayPool<byte>.Shared.Rent(CopyBufferBytes);
     private readonly long _length = length >= 0 ? length : throw new ArgumentOutOfRangeException(nameof(length));
     private readonly long _maximumCacheBytes = maximumCacheBytes > 0 ? maximumCacheBytes : throw new ArgumentOutOfRangeException(nameof(maximumCacheBytes));
     private long _cacheStart;
@@ -18,18 +24,29 @@ internal sealed class ForwardSeekableStream(Stream source, long length, long max
     private long _position;
     private bool _disposed;
 
+    /// <inheritdoc/>
     public override bool CanRead => !_disposed && _source.CanRead;
+
+    /// <inheritdoc/>
     public override bool CanSeek => !_disposed;
+
+    /// <inheritdoc/>
     public override bool CanWrite => false;
+
+    /// <inheritdoc/>
     public override long Length => _length;
+
+    /// <inheritdoc/>
     public override long Position
     {
         get => _position;
         set => Seek(value, SeekOrigin.Begin);
     }
 
+    /// <inheritdoc/>
     public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
 
+    /// <inheritdoc/>
     public override int Read(Span<byte> buffer)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -39,18 +56,52 @@ internal sealed class ForwardSeekableStream(Stream source, long length, long max
         }
 
         var wanted = (int)Math.Min(buffer.Length, _length - _position);
-        EnsureCached(checked(_position + wanted));
-        if (_position < _cacheStart)
+        var total = 0;
+        while (total < wanted)
         {
-            throw new IOException("The requested position is outside the bounded cache.");
+            if (_position < _cacheStart)
+            {
+                throw new IOException("The requested position is outside the bounded cache.");
+            }
+
+            var cacheEnd = _cacheStart + _cache.Length;
+            if (_position < cacheEnd)
+            {
+                _cache.Position = _position - _cacheStart;
+                var take = (int)Math.Min(wanted - total, cacheEnd - _position);
+                var read = _cache.Read(buffer.Slice(total, take));
+                _position += read;
+                total += read;
+                continue;
+            }
+
+            if (_cache.Length >= _maximumCacheBytes)
+            {
+                _cache.SetLength(0);
+                _cacheStart = _sourcePosition;
+            }
+
+            var room = (int)Math.Min(_maximumCacheBytes - _cache.Length, _length - _sourcePosition);
+            if (room <= 0)
+            {
+                throw new IOException("The requested position is outside the bounded cache.");
+            }
+
+            var count = _source.Read(_buffer, 0, Math.Min(_buffer.Length, room));
+            if (count <= 0)
+            {
+                throw new EndOfStreamException("The nested update.bin entry ended before the requested range.");
+            }
+
+            _cache.Position = _cache.Length;
+            _cache.Write(_buffer, 0, count);
+            _sourcePosition += count;
         }
 
-        _cache.Position = _position - _cacheStart;
-        var read = _cache.Read(buffer[..wanted]);
-        _position += read;
-        return read;
+        return total;
     }
 
+    /// <inheritdoc/>
     public override long Seek(long offset, SeekOrigin origin)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -65,77 +116,62 @@ internal sealed class ForwardSeekableStream(Stream source, long length, long max
         {
             throw new IOException("The requested position is outside the stream.");
         }
+
         if (target < _cacheStart)
         {
             throw new IOException("The requested position is outside the bounded cache.");
         }
-        if (target > _cacheStart + _cache.Length)
+
+        var cacheEnd = _cacheStart + _cache.Length;
+        if (target > cacheEnd)
         {
-            EnsureCached(target);
+            SkipSourceTo(target);
+            _cache.SetLength(0);
+            _cacheStart = _sourcePosition;
         }
 
         _position = target;
         return target;
     }
 
+    /// <inheritdoc/>
     public override void Flush() { }
+
+    /// <inheritdoc/>
     public override void SetLength(long value) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    /// <inheritdoc/>
     public override void Write(ReadOnlySpan<byte> buffer) => throw new NotSupportedException();
 
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (disposing && !_disposed)
         {
             _disposed = true;
+            ArrayPool<byte>.Shared.Return(_buffer);
             _cache.Dispose();
             _source.Dispose();
         }
+
         base.Dispose(disposing);
     }
 
-    private void EnsureCached(long required)
+    private void SkipSourceTo(long target)
     {
-        if (required <= _cacheStart + _cache.Length)
+        while (_sourcePosition < target)
         {
-            return;
-        }
-        if (_position < _cacheStart)
-        {
-            throw new IOException("The requested position is outside the bounded cache.");
-        }
-
-        var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
-        try
-        {
-            while (_sourcePosition < required)
+            var wanted = (int)Math.Min(_buffer.Length, target - _sourcePosition);
+            var read = _source.Read(_buffer, 0, wanted);
+            if (read <= 0)
             {
-                if (_cache.Length >= _maximumCacheBytes)
-                {
-                    _cache.SetLength(0);
-                    _cacheStart = _sourcePosition;
-                }
-
-                var remainingCache = _maximumCacheBytes - _cache.Length;
-                var wanted = (int)Math.Min(buffer.Length, Math.Min(required - _sourcePosition, remainingCache));
-                if (wanted <= 0)
-                {
-                    continue;
-                }
-
-                var read = _source.Read(buffer, 0, wanted);
-                if (read <= 0)
-                {
-                    throw new EndOfStreamException("The nested update.bin entry ended before the requested range.");
-                }
-                _cache.Position = _cache.Length;
-                _cache.Write(buffer, 0, read);
-                _sourcePosition += read;
+                throw new EndOfStreamException("The nested update.bin entry ended before the requested range.");
             }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
+
+            _sourcePosition += read;
         }
     }
 }

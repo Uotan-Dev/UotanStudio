@@ -16,6 +16,11 @@ namespace UotanStudio.Firmware.Formats.Mtk;
 internal sealed class MtkFormatHandler : IReadonlyFormatHandler
 {
     private const long MaximumManifestBytes = 16L * 1024 * 1024;
+    private const long MaximumProbeBytes = 64L * 1024 * 1024;
+    private const int ManifestProbeChunkBytes = 64 * 1024;
+    private const string ScatterYamlMarker = "MTK_PLATFORM_CFG";
+    private const string ScatterXmlMarker = "<scatter";
+    private const int MarkerOverlap = 15;
 
     /// <summary>Display name of the MediaTek description formats.
     /// <para>MediaTek 描述格式的显示名称。</para></summary>
@@ -276,17 +281,60 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
             return MtkKind.None;
         }
 
-        var probeLength = (int)Math.Min(stream.Length, 64L * 1024 * 1024);
-        var probe = new byte[probeLength];
+        var probeLength = (int)Math.Min(stream.Length, MaximumProbeBytes);
         stream.Position = 0;
-        stream.ReadExactly(probe, 0, probeLength);
-        var text = Encoding.UTF8.GetString(probe);
-        if (text.Contains("MTK_PLATFORM_CFG", StringComparison.Ordinal))
+        return FindManifestKind(stream, probeLength);
+    }
+
+    private static MtkKind FindManifestKind(Stream stream, int byteLimit)
+    {
+        if (byteLimit <= 0)
+        {
+            return MtkKind.None;
+        }
+
+        var bytes = new byte[ManifestProbeChunkBytes];
+        var carry = new char[MarkerOverlap];
+        var window = new char[MarkerOverlap + Encoding.UTF8.GetMaxCharCount(bytes.Length)];
+        var decoder = Encoding.UTF8.GetDecoder();
+        var carryLength = 0;
+        var remaining = byteLimit;
+        while (remaining > 0)
+        {
+            var read = stream.Read(bytes, 0, Math.Min(bytes.Length, remaining));
+            if (read <= 0)
+            {
+                break;
+            }
+
+            remaining -= read;
+            carry.AsSpan(0, carryLength).CopyTo(window);
+            var charCount = decoder.GetChars(bytes, 0, read, window, carryLength, flush: remaining == 0);
+            var total = carryLength + charCount;
+            var detected = DetectMarker(window.AsSpan(0, total));
+            if (detected != MtkKind.None)
+            {
+                return detected;
+            }
+
+            var tail = Math.Min(MarkerOverlap, total);
+            window.AsSpan(total - tail, tail).CopyTo(carry);
+            carryLength = tail;
+        }
+
+        carry.AsSpan(0, carryLength).CopyTo(window);
+        var trailing = decoder.GetChars(bytes, 0, 0, window, carryLength, flush: true);
+        return DetectMarker(window.AsSpan(0, carryLength + trailing));
+    }
+
+    private static MtkKind DetectMarker(ReadOnlySpan<char> text)
+    {
+        if (text.IndexOf(ScatterYamlMarker, StringComparison.Ordinal) >= 0)
         {
             return MtkKind.ScatterYaml;
         }
 
-        if (text.Contains("<scatter", StringComparison.OrdinalIgnoreCase))
+        if (text.IndexOf(ScatterXmlMarker, StringComparison.OrdinalIgnoreCase) >= 0)
         {
             return MtkKind.ScatterXml;
         }

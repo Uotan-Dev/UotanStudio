@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.Sparse;
@@ -14,6 +15,7 @@ namespace UotanStudio.Firmware.Formats.Dat;
 internal sealed class DatFormatHandler : IFormatHandler
 {
     private static readonly string[] DataFileSuffixes = DatFileSet.DataSuffixes;
+    private const int TransferListHeaderProbeBytes = 4096;
 
     /// <summary>Display name of the handled format. <para>所处理格式的显示名称。</para></summary>
     /// <value>The fixed label <c>Android DAT (transfer list)</c>. <para>固定标签 <c>Android DAT (transfer list)</c>。</para></value>
@@ -550,47 +552,68 @@ internal sealed class DatFormatHandler : IFormatHandler
     }
 
     /// <summary>
-    /// Bounded structural probe for transfer-list text: the first line must be a positive integer version and the second a non-negative block count; v2+ also requires the two stash-count lines.
-    /// <para>transfer list 文本的有界结构探测：首行为正整数版本号、第二行为非负块数；v2+ 还要求两个暂存计数行。</para>
+    /// Bounded structural probe for transfer-list text: reads at most <see cref="TransferListHeaderProbeBytes"/> leading bytes and requires a positive integer version line, a non-negative block count line, and for v2+ the two non-negative stash-count lines; unterminated lines beyond the prefix and non-numeric or non-ASCII lines are rejected.
+    /// <para>transfer list 文本的有界结构探测：至多读取 <see cref="TransferListHeaderProbeBytes"/> 个起始字节，要求首行为正整数版本号、第二行为非负块数，v2+ 还要求两个非负暂存计数行；超出前缀的未终止行以及非数字或非 ASCII 行会被拒绝。</para>
     /// </summary>
     private static bool LooksLikeTransferList(string path)
     {
         try
         {
-            using var reader = new StreamReader(
-                new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan));
-            if (reader.ReadLine() is not { } versionLine
-                || !int.TryParse(versionLine, NumberStyles.None, CultureInfo.InvariantCulture, out var version)
+            Span<byte> prefix = stackalloc byte[TransferListHeaderProbeBytes];
+            var filled = 0;
+            bool reachedEnd;
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan))
+            {
+                while (filled < prefix.Length)
+                {
+                    var read = stream.Read(prefix[filled..]);
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    filled += read;
+                }
+
+                reachedEnd = filled < prefix.Length || stream.Position >= stream.Length;
+            }
+
+            var header = prefix[..filled];
+            if (header.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
+            {
+                header = header[3..];
+            }
+
+            var cursor = 0;
+            if (!TryReadHeaderLine(header, ref cursor, reachedEnd, out var versionLine)
+                || !int.TryParse(Encoding.ASCII.GetString(versionLine), NumberStyles.None, CultureInfo.InvariantCulture, out var version)
                 || version < 1)
             {
                 return false;
             }
 
-            if (reader.ReadLine() is not { } blocksLine
-                || !long.TryParse(blocksLine, NumberStyles.None, CultureInfo.InvariantCulture, out var newBlocks)
+            if (!TryReadHeaderLine(header, ref cursor, reachedEnd, out var blocksLine)
+                || !long.TryParse(Encoding.ASCII.GetString(blocksLine), NumberStyles.None, CultureInfo.InvariantCulture, out var newBlocks)
                 || newBlocks < 0)
             {
                 return false;
             }
 
-            if (version >= 2)
+            if (version < 2)
             {
-                if (reader.ReadLine() is not { } stashLine
-                    || !int.TryParse(stashLine, NumberStyles.None, CultureInfo.InvariantCulture, out var stashEntries)
-                    || stashEntries < 0)
-                {
-                    return false;
-                }
-
-                if (reader.ReadLine() is not { } maxStashLine
-                    || !long.TryParse(maxStashLine, NumberStyles.None, CultureInfo.InvariantCulture, out var maxStash)
-                    || maxStash < 0)
-                {
-                    return false;
-                }
+                return true;
             }
 
-            return true;
+            if (!TryReadHeaderLine(header, ref cursor, reachedEnd, out var stashLine)
+                || !int.TryParse(Encoding.ASCII.GetString(stashLine), NumberStyles.None, CultureInfo.InvariantCulture, out var stashEntries)
+                || stashEntries < 0)
+            {
+                return false;
+            }
+
+            return TryReadHeaderLine(header, ref cursor, reachedEnd, out var maxStashLine)
+                && long.TryParse(Encoding.ASCII.GetString(maxStashLine), NumberStyles.None, CultureInfo.InvariantCulture, out var maxStash)
+                && maxStash >= 0;
         }
         catch (IOException)
         {
@@ -600,5 +623,37 @@ internal sealed class DatFormatHandler : IFormatHandler
         {
             return false;
         }
+    }
+
+    private static bool TryReadHeaderLine(ReadOnlySpan<byte> header, ref int cursor, bool reachedEnd, out ReadOnlySpan<byte> line)
+    {
+        line = default;
+        if (cursor >= header.Length)
+        {
+            return false;
+        }
+
+        var start = cursor;
+        while (cursor < header.Length && header[cursor] != (byte)'\n' && header[cursor] != (byte)'\r')
+        {
+            cursor++;
+        }
+
+        line = header[start..cursor];
+        if (cursor < header.Length)
+        {
+            if (header[cursor] == (byte)'\r' && cursor + 1 < header.Length && header[cursor + 1] == (byte)'\n')
+            {
+                cursor += 2;
+            }
+            else
+            {
+                cursor += 1;
+            }
+
+            return true;
+        }
+
+        return reachedEnd;
     }
 }

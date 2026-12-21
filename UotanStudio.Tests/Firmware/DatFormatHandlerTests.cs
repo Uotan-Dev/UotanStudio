@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
@@ -22,6 +23,7 @@ namespace UotanStudio.Tests.Firmware;
 public class DatFormatHandlerTests
 {
     private const string DatFormatName = "Android DAT (transfer list)";
+    private const long LargeProbeFileBytes = 256L * 1024 * 1024;
 
     [Fact]
     public void Detect_TransferListFromDatWriter_ReturnsDatHandler()
@@ -332,6 +334,107 @@ public class DatFormatHandlerTests
         Assert.True((await new DatFormatHandler().UnpackAsync(list, unpackDir, new UnpackOptions(),
             TestContext.Current.CancellationToken)).Success);
         Assert.Equal(replacement, File.ReadAllBytes(Path.Combine(unpackDir, "system.img")));
+    }
+
+    [Fact]
+    public void CanHandle_LargeZeroFilledImageWithoutNewline_RejectsWithBoundedAllocation()
+    {
+        using var temp = new TempDirectory();
+        var warmupPath = temp.WriteBytes("warmup.img", new byte[64]);
+        var largePath = CreateZeroFilledFile(temp, "userdata.img", LargeProbeFileBytes);
+        var handler = new DatFormatHandler();
+        Assert.False(handler.CanHandle(warmupPath));
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var started = Stopwatch.StartNew();
+        var accepted = handler.CanHandle(largePath);
+        started.Stop();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        Assert.False(accepted);
+        Assert.True(allocated < 1024 * 1024,
+            $"Expected bounded probing allocation below 1 MiB but observed {allocated} bytes.");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5),
+            $"Expected bounded probing time but observed {started.Elapsed}.");
+    }
+
+    [Fact]
+    public void Detect_LargeZeroFilledImageWithoutNewline_DoesNotSelectDatWithBoundedAllocation()
+    {
+        FirmwareFormatRegistry.RegisterAll();
+        using var temp = new TempDirectory();
+        var warmupPath = temp.WriteBytes("warmup.img", new byte[64]);
+        var largePath = CreateZeroFilledFile(temp, "userdata.img", LargeProbeFileBytes);
+        _ = FormatDetector.Detect(warmupPath);
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var started = Stopwatch.StartNew();
+        var handler = FormatDetector.Detect(largePath);
+        started.Stop();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        Assert.NotEqual(DatFormatName, handler?.FormatName);
+        Assert.True(allocated < 16 * 1024 * 1024,
+            $"Expected bounded detection allocation below 16 MiB but observed {allocated} bytes.");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(10),
+            $"Expected bounded detection time but observed {started.Elapsed}.");
+    }
+
+    [Fact]
+    public void Parse_LargeTransferListWithoutNewline_ThrowsWithBoundedAllocation()
+    {
+        using var temp = new TempDirectory();
+        var warmupPath = temp.Write("warmup.transfer.list", "1\n1\n");
+        var largePath = CreateZeroFilledFile(temp, "huge.transfer.list", LargeProbeFileBytes);
+        Assert.Equal(1, TransferListParser.Parse(warmupPath).Version);
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var started = Stopwatch.StartNew();
+        var error = Assert.Throws<InvalidDataException>(() => TransferListParser.Parse(largePath));
+        started.Stop();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        Assert.Contains("length limit", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(allocated < 8 * 1024 * 1024,
+            $"Expected bounded parse allocation below 8 MiB but observed {allocated} bytes.");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5),
+            $"Expected bounded parse time but observed {started.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task ReadMetadata_LargeTransferListWithoutNewline_FailsWithShortSummary()
+    {
+        using var temp = new TempDirectory();
+        var largePath = CreateZeroFilledFile(temp, "huge.transfer.list", LargeProbeFileBytes);
+        var handler = new DatFormatHandler();
+        var started = Stopwatch.StartNew();
+        var result = await handler.ReadMetadataAsync(largePath, TestContext.Current.CancellationToken);
+        started.Stop();
+
+        Assert.False(result.Success);
+        Assert.Contains("Failed to read DAT metadata", result.Summary);
+        Assert.True(result.Summary.Length < 1024,
+            $"Expected a short failure summary but observed {result.Summary.Length} characters.");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5),
+            $"Expected bounded metadata probing time but observed {started.Elapsed}.");
+    }
+
+    [Fact]
+    public void CanHandle_TransferListWithCrLfHeader_IsDat()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write("system.transfer.list", "2\r\n2\r\n0\r\n0\r\n");
+
+        Assert.True(new DatFormatHandler().CanHandle(path));
+    }
+
+    private static string CreateZeroFilledFile(TempDirectory temp, string name, long length)
+    {
+        var path = Path.Combine(temp.Path, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        stream.SetLength(length);
+        return path;
     }
 
     private static byte[] BuildPattern(int size, int factor)

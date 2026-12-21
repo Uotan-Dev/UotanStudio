@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using UotanStudio.Firmware.Formats.Mtk;
 using Xunit;
 
@@ -207,5 +208,41 @@ public sealed class MediaTekFormatHandlerTests : IDisposable
         var result = await new MtkFormatHandler().ReadMetadataAsync(path, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
+    }
+
+    [Fact]
+    public void CanHandle_LargeBinaryWithoutMarkers_RejectsWithBoundedAllocation()
+    {
+        var handler = new MtkFormatHandler();
+        var warmupPath = Path.Combine(_root, "warmup.img");
+        File.WriteAllBytes(warmupPath, new byte[64]);
+        Assert.False(handler.CanHandle(warmupPath));
+        var largePath = Path.Combine(_root, "firmware.img");
+        using (var stream = new FileStream(largePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+        {
+            stream.SetLength(128L * 1024 * 1024);
+        }
+
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var started = Stopwatch.StartNew();
+        var accepted = handler.CanHandle(largePath);
+        started.Stop();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
+        Assert.False(accepted);
+        Assert.True(allocated < 1024 * 1024,
+            $"Expected bounded probing allocation below 1 MiB but observed {allocated} bytes.");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(5),
+            $"Expected bounded probing time but observed {started.Elapsed}.");
+    }
+
+    [Fact]
+    public async Task CanHandle_MarkerAcrossTextProbeChunkBoundary_Accepts()
+    {
+        var path = Path.Combine(_root, "offset_scatter.txt");
+        await File.WriteAllTextAsync(path, new string('a', 65530) + "MTK_PLATFORM_CFG" + Environment.NewLine,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(new MtkFormatHandler().CanHandle(path));
     }
 }
