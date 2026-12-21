@@ -54,7 +54,7 @@
     <PackageVersion Include="CryptoBase" Version="11.0.0" />
     <PackageVersion Include="CryptoBase.Abstractions" Version="11.0.0" />
     <PackageVersion Include="CryptoBase.X509" Version="11.0.0" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="DiffPlex" Version="1.9.0" />
     <PackageVersion Include="SshSharp" Version="1.3.0" />
     <PackageVersion Include="FluentFTP" Version="55.1.0" />
