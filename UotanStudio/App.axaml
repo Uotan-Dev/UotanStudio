@@ -7,6 +7,8 @@
              xmlns:devices="using:UotanStudio.ViewModels.Shell.Devices"
              xmlns:ui="using:UotanStudio.UiAbstractions"
              xmlns:dock="using:Dock.Avalonia.Controls"
+             xmlns:edit="using:AvaloniaEdit"
+             xmlns:behaviors="using:UotanStudio.Views.Behaviors"
              x:Class="UotanStudio.App"
              Name="UotanStudio"
              RequestedThemeVariant="Default">
@@ -175,6 +177,13 @@
         </Style>
         <Style Selector="TreeView.smooth-scroll /template/ ScrollViewer">
             <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
+        </Style>
+        <!-- AvaloniaEdit/Tint 编辑器保留原生 ScrollViewer 模板（ILogicalScrollable 同步不变），
+             仅用 attached behavior 平滑滚轮驱动的 Offset。 -->
+        <!-- AvaloniaEdit/Tint editors keep the stock ScrollViewer template (ILogicalScrollable sync unchanged);
+             an attached behavior only smooths the wheel-driven Offset. -->
+        <Style Selector="edit|TextEditor /template/ ScrollViewer">
+            <Setter Property="behaviors:EditorSmoothScrollBehavior.IsSmoothScrollEnabled" Value="True" />
         </Style>
     </Application.Styles>
 </Application>
