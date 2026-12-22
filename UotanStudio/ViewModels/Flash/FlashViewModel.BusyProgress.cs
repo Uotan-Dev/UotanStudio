@@ -13,8 +13,8 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
-    private readonly ProgressMeter _busyByteMeter = new();
-    private readonly ProgressMeter _busyPercentMeter = new();
+    private readonly ProgressMeter _busyByteMeter;
+    private readonly ProgressMeter _busyPercentMeter;
 
     /// <summary>Byte weight per row for the current busy scope, resolved once because file probes are expensive.
     /// <para>当前忙碌范围内每行的字节权重，只解析一次以避免反复探测文件。</para></summary>
@@ -23,6 +23,9 @@ public sealed partial class FlashViewModel
     /// <summary>Whether a source outside the row grid feeds the byte meter, so row-derived samples must not override it.
     /// <para>行列表之外的来源是否正在向字节计量器供数；此时不得用行推导样本覆盖它。</para></summary>
     private bool _busyManualTransfer;
+
+    private static (ProgressMeter Byte, ProgressMeter Percent) CreateBusyMeters(TimeProvider clock)
+        => (new ProgressMeter(clock), new ProgressMeter(clock));
 
     /// <summary>The localized speed and remaining-time line shown under the busy caption; empty when not measurable.
     /// <para>忙碌文案下方显示的本地化速度与剩余时间行；不可度量时为空。</para></summary>
@@ -162,7 +165,7 @@ public sealed partial class FlashViewModel
                     break;
                 case FlashRowState.Failed:
                 case FlashRowState.Skipped:
-                    done += (long)(weight * (Math.Clamp(row.Percent, 0, 100) / 100d));
+                    done += RowDoneBytes(row, weight);
                     break;
                 case FlashRowState.Running:
                     if (row.IsIndeterminate || row.Percent < 0)
@@ -171,7 +174,7 @@ public sealed partial class FlashViewModel
                     }
 
                     running = true;
-                    done += (long)(weight * (Math.Clamp(row.Percent, 0, 100) / 100d));
+                    done += RowDoneBytes(row, weight);
                     break;
             }
         }
@@ -179,6 +182,11 @@ public sealed partial class FlashViewModel
         done = Math.Clamp(done, 0L, total);
         return running && total > 0;
     }
+
+    private static long RowDoneBytes(FlashPartitionEntry row, long weight)
+        => row.TransferredBytes > 0
+            ? Math.Clamp(row.TransferredBytes, 0L, weight)
+            : (long)(weight * (Math.Clamp(row.Percent, 0, 100) / 100d));
 
     private long ResolveTransferWeight(FlashPartitionEntry row)
     {

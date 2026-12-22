@@ -526,7 +526,8 @@ public static class BackupService
 
             var percent = 10 + (int)Math.Clamp(value * 85 / totalBytes, 0, 85);
             BackupService.Report(progress, displayName, percent,
-                FlashLogText.Format("Flash_Progress_EdlReadBytes", value, totalBytes, displayName));
+                FlashLogText.Format("Flash_Progress_EdlReadBytes", value, totalBytes, displayName),
+                value, totalBytes);
         }
     }
 
@@ -567,10 +568,13 @@ public static class BackupService
     /// <param name="partition">The partition being reported, or null when not partition-specific. <para>正在上报的分区；非分区级时为 null。</para></param>
     /// <param name="percent">The progress percent, 0 to 100. <para>进度百分比（0 到 100）。</para></param>
     /// <param name="status">The status text. <para>状态文本。</para></param>
-    private static void Report(IProgress<BackupProgress>? progress, string? partition, int percent, string status)
+    /// <param name="bytes">Exact bytes completed so far. <para>已完成的精确字节数。</para></param>
+    /// <param name="totalBytes">Exact total bytes of the transfer. <para>本次传输的精确总字节数。</para></param>
+    private static void Report(IProgress<BackupProgress>? progress, string? partition, int percent, string status,
+        long bytes = 0, long totalBytes = 0)
     {
         if (!ProgressThrottle.ShouldReport(partition, percent, status, Environment.TickCount64)) return;
-        progress?.Report(new BackupProgress(partition, percent, status));
+        progress?.Report(new BackupProgress(partition, percent, status, bytes, totalBytes));
         WeakReferenceMessenger.Default.Send(new BackupProgressMessage(partition, percent, status));
     }
 }
@@ -619,7 +623,12 @@ public sealed class BackupResult
 /// <param name="partition">The partition being processed, or null. <para>正在处理的分区，可为 null。</para></param>
 /// <param name="percent">The progress percent. <para>进度百分比。</para></param>
 /// <param name="status">The status text. <para>状态文本。</para></param>
-public sealed class BackupProgress(string? partition, int percent, string status)
+/// <param name="bytes">Exact bytes completed so far, or 0 when the source only reports percentages.
+/// <para>已完成的精确字节数；来源只上报百分比时为 0。</para></param>
+/// <param name="totalBytes">Exact total bytes of the transfer, or 0 when unknown.
+/// <para>本次传输的精确总字节数；未知时为 0。</para></param>
+public sealed class BackupProgress(string? partition, int percent, string status,
+    long bytes = 0, long totalBytes = 0)
 {
     /// <summary>
     /// Gets the partition being processed; null when not partition-specific.
@@ -641,4 +650,18 @@ public sealed class BackupProgress(string? partition, int percent, string status
     /// </summary>
     /// <value>The status text. <para>状态文本。</para></value>
     public string Status { get; } = status;
+
+    /// <summary>
+    /// Gets the exact bytes completed so far, or 0 when unavailable.
+    /// <para>获取已完成的精确字节数；不可用时为 0。</para>
+    /// </summary>
+    /// <value>The completed byte count. <para>已完成的字节数。</para></value>
+    public long Bytes { get; } = bytes;
+
+    /// <summary>
+    /// Gets the exact total bytes of the transfer, or 0 when unavailable.
+    /// <para>获取本次传输的精确总字节数；不可用时为 0。</para>
+    /// </summary>
+    /// <value>The total byte count. <para>总字节数。</para></value>
+    public long TotalBytes { get; } = totalBytes;
 }

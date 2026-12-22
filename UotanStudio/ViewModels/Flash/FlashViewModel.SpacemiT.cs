@@ -344,6 +344,7 @@ public sealed partial class FlashViewModel
             if (!indeterminate)
             {
                 row.Percent = percent;
+                row.TransferredBytes = update.BytesCompleted ?? 0;
                 if (update.BytesTotal is { } transferTotal)
                 {
                     row.TransferBytes = transferTotal;
@@ -358,6 +359,11 @@ public sealed partial class FlashViewModel
         {
             if (scrolls)
             {
+                if (update is { BytesCompleted: { } stagedDone, BytesTotal: { } stagedTotal } && stagedTotal > 0)
+                {
+                    ReportBusyTransfer(stagedDone, stagedTotal);
+                }
+
                 return;
             }
 

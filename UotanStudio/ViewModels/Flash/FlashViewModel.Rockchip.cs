@@ -918,9 +918,16 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
+            var progress = new Progress<RockchipProgress>(update =>
+            {
+                if (update.Total > 0)
+                {
+                    ReportBusyTransfer(update.Completed, update.Total);
+                }
+            });
             var written = await App.DeviceMonitor.RunRkdlAsync(device,
                 session => RockchipOperations.ReadLbaRangeToFileAsync(session, address, sectors, path,
-                    progress: null, cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
+                    progress, cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
             AppendLog($"{_localizer.GetString("Flash_RkLbaRead")}: {FormatByteSize(written)}");
         }
         catch (OperationCanceledException) { AppendLog(_localizer.GetString("Flash_Canceled")); }
@@ -969,9 +976,16 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
+            var progress = new Progress<RockchipProgress>(update =>
+            {
+                if (update.Total > 0)
+                {
+                    ReportBusyTransfer(update.Completed, update.Total);
+                }
+            });
             var written = await App.DeviceMonitor.RunRkdlAsync(device,
                 session => RockchipOperations.WriteLbaFromFileAsync(session, address, path,
-                    progress: null, cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
+                    progress, cancellationToken: cancellation.Token), cancellation.Token).ConfigureAwait(true);
             AppendLog($"{_localizer.GetString("Flash_RkLbaWrite")}: {FormatByteSize(written)}");
         }
         catch (OperationCanceledException) { AppendLog(_localizer.GetString("Flash_Canceled")); }

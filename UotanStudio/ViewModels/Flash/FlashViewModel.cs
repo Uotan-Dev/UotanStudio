@@ -128,10 +128,18 @@ public sealed partial class FlashPartitionEntry : ObservableObject
     /// <summary>
     /// Bytes the current run transfers for this row, taken from the staged image or the phase total it reports; 0 when
     /// the run has not established a measurable length, which excludes the row from the aggregate transfer speed.
-    /// <para>本次运行为该行传输的字节数，取自暂存镜像或阶段上报的总量；运行尚未确定可度量长度时为 0，该行不参与
+    /// <para>本次运行为该行传输的总字节数，取自暂存镜像或阶段上报的总量；运行尚未确定可度量长度时为 0，该行不参与
     /// 汇总传输速度。</para>
     /// </summary>
     public long TransferBytes { get; set; }
+
+    /// <summary>
+    /// Exact bytes transferred so far for the running row; 0 when the source only reports percentages. Preferred over
+    /// percentage-derived bytes for throughput measurement so large partitions retain a smooth speed reading.
+    /// <para>当前运行中行已传输的精确字节数；来源只上报百分比时为 0。测速时优先于按百分比推算的字节数，
+    /// 使大分区也能保持平滑的速度显示。</para>
+    /// </summary>
+    public long TransferredBytes { get; set; }
 
     /// <summary>The partition offset or sector offset. <para>分区偏移量或扇区偏移。</para></summary>
     [ObservableProperty]
@@ -334,12 +342,16 @@ public sealed partial class FlashViewModel : ObservableObject
     /// <para>本地化字符串查询；为 null 时使用共享语言服务。</para></param>
     /// <param name="log">Unified log sink; null uses the shared log service.
     /// <para>统一日志接收端；为 null 时使用共享日志服务。</para></param>
-    internal FlashViewModel(IFlashService flashService, ILocalizer? localizer = null, IUnifiedLog? log = null)
+    /// <param name="clock">Clock backing the busy progress meter; null uses the system clock.
+    /// <para>忙碌进度计量器使用的时钟；为 null 时使用系统时钟。</para></param>
+    internal FlashViewModel(IFlashService flashService, ILocalizer? localizer = null, IUnifiedLog? log = null,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(flashService);
         _flashService = flashService;
         _localizer = localizer ?? LanguageService.Instance;
         _log = log ?? LogService.Instance;
+        (_busyByteMeter, _busyPercentMeter) = CreateBusyMeters(clock ?? TimeProvider.System);
         Partitions.CollectionChanged += OnPartitionsChanged;
         LoadSectionExpansion();
         LoadEdlSignatureSetting();

@@ -852,6 +852,11 @@ public sealed partial class FlashViewModel
         }
 
         SetRowsQueued(mapped);
+        for (var index = 0; index < mapped.Count; index++)
+        {
+            mapped[index].TransferBytes = requests[index].Length;
+        }
+
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
@@ -866,15 +871,28 @@ public sealed partial class FlashViewModel
                     return;
                 }
 
-                row.TransferBytes = report.BytesCompleted;
+                if (row.State is not FlashRowState.Running)
+                {
+                    SetRowRunning(row, "Flash_Status_Flashing");
+                }
+
+                row.TransferBytes = report.Total;
+                row.TransferredBytes = report.BytesCompleted;
                 var percent = (int)Math.Clamp(report.BytesCompleted * 100d / report.Total, 0d, 100d);
                 if (percent != row.Percent)
                 {
                     row.Percent = percent;
                 }
+
+                UpdateOverall();
             });
             await App.DeviceMonitor.ReadUnisocPartitionsAsync(device, requests, progress,
                 cancellation.Token).ConfigureAwait(true);
+            foreach (var row in mapped)
+            {
+                SetRowFinished(row, success: true);
+            }
+
             foreach (var request in requests)
             {
                 AppendLog(string.Format(CultureInfo.InvariantCulture,

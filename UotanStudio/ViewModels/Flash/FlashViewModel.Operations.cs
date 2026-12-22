@@ -1868,6 +1868,7 @@ public sealed partial class FlashViewModel
                     row.TransferBytes = totalBytes;
                     var progress = new Progress<long>(done =>
                     {
+                        row.TransferredBytes = done;
                         if (totalBytes > 0)
                         {
                             var percent = (int)Math.Clamp(done * 100d / totalBytes, 0d, 100d);
@@ -2983,7 +2984,7 @@ public sealed partial class FlashViewModel
         }
     }
 
-    private void SetRowsQueued(IReadOnlyList<FlashPartitionEntry> rows)
+    internal void SetRowsQueued(IReadOnlyList<FlashPartitionEntry> rows)
     {
         _overallRows = [.. rows];
         var language = _localizer;
@@ -2992,6 +2993,8 @@ public sealed partial class FlashViewModel
             row.State = FlashRowState.Queued;
             row.Percent = 0;
             row.IsIndeterminate = false;
+            row.TransferBytes = 0;
+            row.TransferredBytes = 0;
             row.StatusText = language.GetString("Flash_Status_Queued");
         }
 
@@ -3002,6 +3005,8 @@ public sealed partial class FlashViewModel
     {
         row.State = FlashRowState.Running;
         row.Percent = 0;
+        row.IsIndeterminate = false;
+        row.TransferredBytes = 0;
         row.StatusText = _localizer.GetString(textKey);
     }
 
@@ -3894,6 +3899,7 @@ public sealed partial class FlashViewModel
                     var percent = (int)Math.Clamp(update.BytesWritten * 100d / update.TotalBytes, 0d, 100d);
                     chunkRunning.Percent = percent;
                     chunkRunning.TransferBytes = update.TotalBytes;
+                    chunkRunning.TransferredBytes = update.BytesWritten;
                     UpdateOverall();
                     if (progressThrottle.ShouldReport(update.EntryKey, percent, "Flash_Status_Flashing",
                             Environment.TickCount64))
@@ -4614,6 +4620,7 @@ public sealed partial class FlashViewModel
                                         if (chunk.TotalBytes > 0)
                                         {
                                             row.TransferBytes = chunk.TotalBytes;
+                                            row.TransferredBytes = chunk.BytesWritten;
                                         }
 
                                         var percent = chunk.TotalBytes > 0
@@ -5847,11 +5854,13 @@ public sealed partial class FlashViewModel
             SetRowsQueued(selected);
             var readbackProgress = new Progress<BackupProgress>(update =>
             {
-                if (readbackRow is null)
+                if (readbackRow is null || update.TotalBytes <= 0)
                 {
                     return;
                 }
 
+                readbackRow.TransferBytes = update.TotalBytes;
+                readbackRow.TransferredBytes = update.Bytes;
                 readbackRow.Percent = Math.Clamp(update.Percent, 0, 100);
                 UpdateOverall();
             });
@@ -6071,6 +6080,7 @@ public sealed partial class FlashViewModel
             if (update.TotalBytes > 0)
             {
                 row.TransferBytes = update.TotalBytes;
+                row.TransferredBytes = update.ProcessedBytes;
             }
             row.StatusText = update.Phase switch
             {
@@ -6741,8 +6751,10 @@ public sealed partial class FlashViewModel
                     token.ThrowIfCancellationRequested();
                     var partition = table.FindPartition(row.Name);
                     SetRowRunning(row, "Flash_Status_Flashing");
+                    row.TransferBytes = partition.ByteLength;
                     var progress = new Progress<long>(value =>
                     {
+                        row.TransferredBytes = value;
                         row.Percent = partition.ByteLength > 0
                             ? (int)Math.Clamp(value * 100L / partition.ByteLength, 0L, 100L)
                             : 0;
