@@ -187,7 +187,21 @@ internal static partial class WinUSBFinder
             return winDev;
         }
 
-        UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice WinUSB open failed for [{path}] - reported with metadata only.");
+        var libusbDev = new Libusb0Device
+        {
+            DevicePath = path,
+            VendorId = vid ?? 0,
+            ProductId = pid ?? 0,
+            SerialNumber = serial
+        };
+        if (libusbDev.CreateHandle() == 0)
+        {
+            UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice opened [{path}] through libusb0.sys.");
+            return libusbDev;
+        }
+
+        libusbDev.Dispose();
+        UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice WinUSB and libusb0 open failed for [{path}] - reported with metadata only.");
         return AttachEnumeratedSerial(winDev, serial);
     }
 
@@ -249,6 +263,25 @@ internal static partial class WinUSBFinder
 
                     UsbTrace.LogFormatted($"WinUSBFinder: opened [{path}] through the remembered rockusb.sys backend.");
                     return rockusb;
+                }
+
+            case BackendLibusb0:
+                {
+                    var libusb = new Libusb0Device
+                    {
+                        DevicePath = path,
+                        VendorId = vid ?? 0,
+                        ProductId = pid ?? 0,
+                        SerialNumber = serial
+                    };
+                    if (libusb.CreateHandle() != 0)
+                    {
+                        libusb.Dispose();
+                        return null;
+                    }
+
+                    UsbTrace.LogFormatted($"WinUSBFinder: opened [{path}] through the remembered libusb0.sys backend.");
+                    return libusb;
                 }
 
             default:

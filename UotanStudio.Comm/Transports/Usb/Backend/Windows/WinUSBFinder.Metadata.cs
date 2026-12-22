@@ -545,11 +545,13 @@ internal static partial class WinUSBFinder
     /// <para>返回设备实际使用的后端简称，用于扫描诊断日志。</para>
     /// </summary>
     /// <param name="device">The opened device. <para>已打开的设备。</para></param>
-    /// <returns><c>Rockusb</c>, <c>WinUSB</c> or <c>Legacy</c>. <para><c>Rockusb</c>、<c>WinUSB</c> 或 <c>Legacy</c>。</para></returns>
+    /// <returns><c>Rockusb</c>, <c>WinUSB</c>, <c>Libusb0</c> or <c>Legacy</c>.
+    /// <para><c>Rockusb</c>、<c>WinUSB</c>、<c>Libusb0</c> 或 <c>Legacy</c>。</para></returns>
     private static string AttachedBackendName(UsbDevice device)
         => device switch
         {
             RockusbDevice => BackendRockusb,
+            Libusb0Device => BackendLibusb0,
             WinUSBDevice => BackendWinUsb,
             _ => BackendLegacy
         };

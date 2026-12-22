@@ -443,5 +443,11 @@ internal enum UsbDeviceType
     /// HarmonyOS USB backend through the USB Manager service.
     /// <para>鸿蒙 USB 后端（经 USB Manager 服务）。</para>
     /// </summary>
-    Harmony = 7
+    Harmony = 7,
+
+    /// <summary>
+    /// Windows libusb-win32 (libusb0.sys) backend.
+    /// <para>Windows libusb-win32（libusb0.sys）后端。</para>
+    /// </summary>
+    Libusb0 = 8
 }

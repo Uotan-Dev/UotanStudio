@@ -22,6 +22,10 @@ internal static partial class WinUSBFinder
     /// <summary>Backend tag recorded for an interface opened through the legacy driver.
     /// <para>经 legacy 驱动打开的接口所记录的后端标记。</para></summary>
     internal const string BackendLegacy = "Legacy";
+
+    /// <summary>Backend tag recorded for an interface served by <c>libusb0.sys</c> (libusb-win32).
+    /// <para>由 <c>libusb0.sys</c>（libusb-win32）服务的接口所记录的后端标记。</para></summary>
+    internal const string BackendLibusb0 = "Libusb0";
     private const int InterfaceDetailCbSizeX64 = 8;
     private const int InterfaceDetailCbSizeX86 = 6;
     private const int InterfaceDetailPathOffset = 4;

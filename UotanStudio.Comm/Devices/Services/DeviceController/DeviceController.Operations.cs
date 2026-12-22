@@ -205,6 +205,24 @@ public sealed partial class DeviceController
             _settled.TryGet(id, out settled);
         }
 
+        // An earlier operation on the same stable key may already have settled this endpoint. Reusing that
+        // device avoids a second exclusive USB handle (which libusb0.sys refuses to claim) and keeps the
+        // single-writer endpoint reservation intact.
+        if (settled is null && _settled is not null)
+        {
+            foreach (var candidate in _settled.Snapshot)
+            {
+                if (candidate.Kind == request.Kind &&
+                    candidate.State == DeviceSettledState.Settled &&
+                    (string.Equals(candidate.Endpoint.Address, request.DeviceKey, StringComparison.Ordinal) ||
+                     string.Equals(candidate.Endpoint.UsbInfo?.DeviceKey, request.DeviceKey, StringComparison.Ordinal)))
+                {
+                    settled = candidate;
+                    break;
+                }
+            }
+        }
+
         if (settled is null)
         {
             var lease = OpenLeaseByKeyAsync(request.DeviceKey, request.Kind, null, cancellationToken)

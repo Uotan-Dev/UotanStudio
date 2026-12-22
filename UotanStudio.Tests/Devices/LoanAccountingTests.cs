@@ -117,6 +117,32 @@ public sealed class LoanAccountingTests
         Assert.Equal(0, fixture.Settled.ActiveBorrows);
     }
 
+    [Fact(Timeout = 20000)]
+    public async Task OperationsRunAsync_RepeatedByDeviceKey_ReusesSettledLease()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var fixture = new Fixture();
+        fixture.Controller.SettleLease(fixture.Lease, DeviceSessionKind.Adb);
+        var observed = new List<DeviceLease>();
+
+        for (var index = 0; index < 2; index++)
+        {
+            var completed = await fixture.Controller.Operations.RunAsync(
+                new DeviceOperationRequest { DeviceKey = "test-key", Kind = DeviceSessionKind.Adb },
+                (lease, _) =>
+                {
+                    observed.Add(lease);
+                    return Task.FromResult(true);
+                },
+                cancellationToken);
+            Assert.True(completed);
+        }
+
+        Assert.Equal(2, observed.Count);
+        Assert.All(observed, lease => Assert.Same(fixture.Lease, lease));
+        Assert.Equal(0, fixture.Settled.ActiveBorrows);
+    }
+
     [Fact]
     public async Task Lease_AttachOwnerCalledTwice_RunsEveryOwnerExactlyOnce()
     {

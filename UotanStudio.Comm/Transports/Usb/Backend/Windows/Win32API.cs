@@ -46,6 +46,13 @@ internal static partial class Win32API
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool DeviceIoControl(IntPtr device, uint code,
+                                          IntPtr inBuffer, uint inBufferSize,
+                                          IntPtr outBuffer, uint outBufferSize,
+                                          IntPtr bytesReturned, ref OVERLAPPED overlapped);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CloseHandle(IntPtr handle);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
