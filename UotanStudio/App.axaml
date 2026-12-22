@@ -25,6 +25,12 @@
                 <ResourceInclude Source="avares://UotanStudio/Themes/SmoothScrollViewer.axaml"/>
             </ResourceDictionary.MergedDictionaries>
             <FontFamily x:Key="MonospaceFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
+            <!-- Semi 主题自带的 DefaultFontFamily/SemiFontFamilyRegular 是含 Microsoft YaHei/Segoe UI 的系统字族堆栈，
+                 且其控件主题直接绑定到 TemplatedControl.FontFamily；这里用随包 MiSans 覆盖，避免解析系统字体。
+                 CodeFontFamily 同样从 Semi 主题的 Cascadia Code/Consolas 栈改为随包 JetBrains Mono。 -->
+            <FontFamily x:Key="SemiFontFamilyRegular">fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
+            <FontFamily x:Key="DefaultFontFamily">fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
+            <FontFamily x:Key="CodeFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
             <converters:IntEqualConverter x:Key="IntEqualConverter" />
             <converters:AssetImageConverter x:Key="AssetImageConverter" />
             <converters:StringNotNullOrEmptyConverter x:Key="StringNotNullOrEmptyConverter" />

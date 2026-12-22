@@ -1,9 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
-using SkiaSharp;
 using UotanStudio.Assets;
 
 namespace UotanStudio.Fonts;
@@ -12,8 +10,11 @@ namespace UotanStudio.Fonts;
 /// A font collection that decodes a bundled variable face from either the <see cref="AssetCatalog.MiSans"/> or the
 /// <see cref="AssetCatalog.JetBrainsMono"/> bundle into memory once at startup and serves every requested weight by
 /// pinning the variable <c>wght</c> axis.
+/// Pinned weight instances are produced through <see cref="GlyphTypeface.WithVariations"/> so they share the
+/// parsed glyph and variation tables with the source face instead of each holding a full copy.
 /// <para>启动时把随包可变字形从 <see cref="AssetCatalog.MiSans"/> 或 <see cref="AssetCatalog.JetBrainsMono"/> 资源包
-/// 一次性解码到内存，并按请求的字重固定可变字形的 <c>wght</c> 轴来提供全部字重。</para>
+/// 一次性解码到内存，并按请求的字重固定可变字形的 <c>wght</c> 轴来提供全部字重。固定字重的实例经
+/// <see cref="GlyphTypeface.WithVariations"/> 生成，因此与源字形共享已解析的字形表和变体表，而不是每份各持有一份完整副本。</para>
 /// </summary>
 /// <remarks>
 /// Variable faces declare a standard 400 default. The override below maps each requested weight onto
@@ -180,24 +181,11 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
         }
 
         var wght = Math.Clamp((int)weight, _minimumWeight, _maximumWeight);
-        glyphTypeface = _variedFaces.GetOrAdd((baseFace.Style, wght), static (key, face) =>
-        {
-            var baseSkia = SkiaTypefaceAccessor.GetSKTypeface(face.PlatformTypeface);
-            var clonedSkia = baseSkia.Clone([new SKFontVariationPositionCoordinate { Axis = WghtAxisTag, Value = key.Weight }]);
-            var platformTypeface = (IPlatformTypeface)SkiaTypefaceAccessor.Create(clonedSkia, FontSimulations.None);
-            return new GlyphTypeface(platformTypeface, FontSimulations.None);
-        }, baseFace);
+        glyphTypeface = _variedFaces.GetOrAdd(
+            (baseFace.Style, wght),
+            static (key, face) => face.WithVariations(
+                new FontVariationSettings([new FontVariation(WghtAxisTag, key.Weight)])),
+            baseFace);
         return true;
-    }
-
-    private static class SkiaTypefaceAccessor
-    {
-        [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-        [return: UnsafeAccessorType("Avalonia.Skia.SkiaTypeface, Avalonia.Skia")]
-        public static extern object Create(SKTypeface typeface, FontSimulations fontSimulations);
-
-        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_SKTypeface")]
-        public static extern SKTypeface GetSKTypeface(
-            [UnsafeAccessorType("Avalonia.Skia.SkiaTypeface, Avalonia.Skia")] object platformTypeface);
     }
 }

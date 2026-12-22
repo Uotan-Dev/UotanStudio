@@ -11,7 +11,7 @@
                WindowStartupLocation="CenterScreen"
                WindowDecorations="BorderOnly">
     <!-- Ursa 主题启动窗：Logo + 应用名 + 启动状态文本；进度条为确定态，由合成层补间动画平滑填充，不随阶段跳变。
-         字体使用 SplashFontFamily（平台默认字体），因为此时内嵌 MiSans 资源尚未解压。 -->
+         字体使用 SplashFontFamily（随包 MiSans 集合，由宿主在创建启动窗前注册）。 -->
     <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Bottom" Margin="24,0,24,20" Spacing="8">
             <TextBlock Text="{Binding StatusText}"
