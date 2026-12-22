@@ -16,7 +16,7 @@ namespace UotanStudio.Comm.Protocols.Ftdi;
 /// they are not documented FTDI APIs.
 /// <para>下列控制码与缓冲区布局是已在真机验证的设备接口契约，而非 FTDI 公开文档化的 API。</para>
 /// </remarks>
-internal static class FtdiVendorIoctl
+internal static partial class FtdiVendorIoctl
 {
     private const uint GenericRead = 0x80000000;
     private const uint GenericWrite = 0x40000000;
@@ -223,7 +223,7 @@ internal static class FtdiVendorIoctl
     /// <para>打开一个端点，执行厂商初始化序列并读取芯片身份块，其中带有厂商驱动分配的序列号与描述。</para></summary>
     public static VendorHandle Open(FtdiVendorEndpoint endpoint)
     {
-        var handle = CreateFileA(endpoint.Path, GenericRead | GenericWrite, FileShareRead | FileShareWrite,
+        var handle = CreateFileW(endpoint.Path, GenericRead | GenericWrite, FileShareRead | FileShareWrite,
             IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
         if (handle == IntPtr.Zero || handle == new IntPtr(-1))
         {
@@ -397,36 +397,36 @@ internal static class FtdiVendorIoctl
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 1)] public string DevicePath;
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
-    private static extern nint CreateFileA(string fileName, uint access, uint shareMode, IntPtr security,
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreateFileW(string fileName, uint access, uint shareMode, IntPtr security,
         uint disposition, uint flags, IntPtr template);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeviceIoControl(nint device, uint code, IntPtr inBuffer, uint inBufferSize,
+    private static partial bool DeviceIoControl(nint device, uint code, IntPtr inBuffer, uint inBufferSize,
         IntPtr outBuffer, uint outBufferSize, out uint bytesReturned, IntPtr overlapped);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CloseHandle(nint handle);
+    private static partial bool CloseHandle(nint handle);
 
-    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", SetLastError = true)]
-    private static extern nint SetupDiGetClassDevs(ref Guid classGuid, IntPtr enumerator, IntPtr parent, uint flags);
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", SetLastError = true)]
+    private static partial nint SetupDiGetClassDevs(ref Guid classGuid, IntPtr enumerator, IntPtr parent, uint flags);
 
-    [DllImport("setupapi.dll", EntryPoint = "SetupDiEnumDeviceInterfaces", SetLastError = true)]
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiEnumDeviceInterfaces", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetupDiEnumDeviceInterfaces(nint deviceInfoSet, IntPtr deviceInfoData,
+    private static partial bool SetupDiEnumDeviceInterfaces(nint deviceInfoSet, IntPtr deviceInfoData,
         ref Guid interfaceClassGuid, uint memberIndex, ref SpDeviceInterfaceData deviceInterfaceData);
 
-    [DllImport("setupapi.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+    [LibraryImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInterfaceDetailA", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetupDiGetDeviceInterfaceDetail(nint deviceInfoSet,
+    private static partial bool SetupDiGetDeviceInterfaceDetail(nint deviceInfoSet,
         ref SpDeviceInterfaceData deviceInterfaceData, IntPtr deviceInterfaceDetailData,
         uint deviceInterfaceDetailDataSize, ref uint requiredSize, IntPtr deviceInfoData);
 
-    [DllImport("setupapi.dll", SetLastError = true)]
+    [LibraryImport("setupapi.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
+    private static partial bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
 }
 
 /// <summary>One vendor-driver endpoint: a channel of an FTDI bridge addressed by its USB interface path.</summary>

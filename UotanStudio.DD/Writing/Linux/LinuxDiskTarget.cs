@@ -7,7 +7,7 @@ namespace UotanStudio.DD.Writing.Linux;
 /// Writes directly to a Linux block device after unmounting its mounted partitions.
 /// <para>卸载已挂载分区后直接写入 Linux 块设备。</para>
 /// </summary>
-internal sealed class LinuxDiskTarget : IDiskTarget
+internal sealed partial class LinuxDiskTarget : IDiskTarget
 {
     private const int MntDetach = 2;
     private const int ErrorNoEntry = 2;
@@ -114,6 +114,6 @@ internal sealed class LinuxDiskTarget : IDiskTarget
             $"Linux could not unmount \"{mountPoint}\" (errno {error}). Detach it manually before flashing.");
     }
 
-    [DllImport("libc", SetLastError = true, CharSet = CharSet.Ansi)]
-    private static extern int umount2(string target, int flags);
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int umount2(string target, int flags);
 }

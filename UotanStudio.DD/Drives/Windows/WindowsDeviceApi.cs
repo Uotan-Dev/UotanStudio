@@ -10,7 +10,7 @@ namespace UotanStudio.DD.Drives.Windows;
 /// Minimal Win32 device helpers shared by the Windows scanner and writer.
 /// <para>Windows 扫描器与写入器共用的最小 Win32 设备辅助方法。</para>
 /// </summary>
-internal static class WindowsDeviceApi
+internal static partial class WindowsDeviceApi
 {
     internal const uint GenericRead = 0x80000000;
     internal const uint GenericWrite = 0x40000000;
@@ -107,12 +107,18 @@ internal static class WindowsDeviceApi
     /// <para>带尾分隔符的卷 GUID 路径。</para></param>
     /// <returns>Mount points such as <c>C:\</c>, or an empty list.
     /// <para>形如 <c>C:\</c> 的挂载点，或空列表。</para></returns>
-    internal static IReadOnlyList<string> GetVolumeMountPoints(string volumeName)
+    internal static unsafe IReadOnlyList<string> GetVolumeMountPoints(string volumeName)
     {
         var buffer = new char[512];
         while (true)
         {
-            if (GetVolumePathNamesForVolumeNameW(volumeName, buffer, (uint)buffer.Length, out var required))
+            uint required;
+            bool succeeded;
+            fixed (char* pointer = buffer)
+            {
+                succeeded = GetVolumePathNamesForVolumeNameW(volumeName, pointer, (uint)buffer.Length, out required);
+            }
+            if (succeeded)
             {
                 var paths = new List<string>();
                 var index = 0;
@@ -359,24 +365,27 @@ internal static class WindowsDeviceApi
         return Encoding.ASCII.GetString(buffer, offset, end - offset).Trim();
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr FindFirstVolumeW(StringBuilder volumeName, uint bufferLength);
+    [LibraryImport("kernel32.dll", EntryPoint = "FindFirstVolumeW", SetLastError = true)]
+    private static unsafe partial IntPtr FindFirstVolumeW(char* volumeName, uint bufferLength);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool FindNextVolumeW(IntPtr findHandle, StringBuilder volumeName, uint bufferLength);
+    [LibraryImport("kernel32.dll", EntryPoint = "FindNextVolumeW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool FindNextVolumeW(IntPtr findHandle, char* volumeName, uint bufferLength);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool FindVolumeClose(IntPtr findHandle);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool FindVolumeClose(IntPtr findHandle);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool GetVolumePathNamesForVolumeNameW(
+    [LibraryImport("kernel32.dll", EntryPoint = "GetVolumePathNamesForVolumeNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool GetVolumePathNamesForVolumeNameW(
         string volumeName,
-        [Out] char[] buffer,
+        char* buffer,
         uint bufferLength,
         out uint returnLength);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateFileW(
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr CreateFileW(
         string fileName,
         uint desiredAccess,
         uint shareMode,
@@ -385,8 +394,19 @@ internal static class WindowsDeviceApi
         uint flagsAndAttributes,
         IntPtr templateFile);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool DeviceIoControl(
+    [LibraryImport("kernel32.dll", EntryPoint = "DeviceIoControl", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool DeviceIoControlNative(
+        SafeFileHandle device,
+        uint ioControlCode,
+        byte* inBuffer,
+        uint inBufferSize,
+        byte* outBuffer,
+        uint outBufferSize,
+        out uint bytesReturned,
+        IntPtr overlapped);
+
+    private static unsafe bool DeviceIoControl(
         SafeFileHandle device,
         uint ioControlCode,
         byte[]? inBuffer,
@@ -394,23 +414,62 @@ internal static class WindowsDeviceApi
         byte[]? outBuffer,
         uint outBufferSize,
         out uint bytesReturned,
-        IntPtr overlapped);
+        IntPtr overlapped)
+    {
+        fixed (byte* inPointer = inBuffer)
+        fixed (byte* outPointer = outBuffer)
+        {
+            return DeviceIoControlNative(device, ioControlCode, inPointer, inBufferSize, outPointer, outBufferSize,
+                out bytesReturned, overlapped);
+        }
+    }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint GetDriveTypeW(string rootPathName);
+    [LibraryImport("kernel32.dll", EntryPoint = "GetDriveTypeW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetDriveTypeW(string rootPathName);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool GetDiskFreeSpaceExW(
+    [LibraryImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetDiskFreeSpaceExW(
         string directoryName,
         out ulong freeBytesAvailable,
         out ulong totalNumberOfBytes,
         out ulong totalNumberOfFreeBytes);
 
-    internal static IntPtr FindFirstVolume(StringBuilder volumeName, uint bufferLength) =>
-        FindFirstVolumeW(volumeName, bufferLength);
+    internal static unsafe IntPtr FindFirstVolume(StringBuilder volumeName, uint bufferLength)
+    {
+        var buffer = new char[bufferLength];
+        IntPtr handle;
+        fixed (char* pointer = buffer)
+        {
+            handle = FindFirstVolumeW(pointer, bufferLength);
+        }
+        if (handle.ToInt64() != -1)
+        {
+            AppendVolumeName(volumeName, buffer);
+        }
+        return handle;
+    }
 
-    internal static bool FindNextVolume(IntPtr findHandle, StringBuilder volumeName, uint bufferLength) =>
-        FindNextVolumeW(findHandle, volumeName, bufferLength);
+    internal static unsafe bool FindNextVolume(IntPtr findHandle, StringBuilder volumeName, uint bufferLength)
+    {
+        var buffer = new char[bufferLength];
+        bool found;
+        fixed (char* pointer = buffer)
+        {
+            found = FindNextVolumeW(findHandle, pointer, bufferLength);
+        }
+        if (found)
+        {
+            AppendVolumeName(volumeName, buffer);
+        }
+        return found;
+    }
+
+    private static void AppendVolumeName(StringBuilder volumeName, char[] buffer)
+    {
+        var end = Array.IndexOf(buffer, '\0');
+        volumeName.Clear().Append(buffer, 0, end >= 0 ? end : buffer.Length);
+    }
 
     internal static void CloseVolumeEnumeration(IntPtr findHandle) => FindVolumeClose(findHandle);
 }

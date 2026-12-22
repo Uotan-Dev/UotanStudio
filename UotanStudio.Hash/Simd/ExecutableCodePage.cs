@@ -21,7 +21,7 @@ namespace UotanStudio.Hash.Simd;
 /// 以满足规范级一致性。所有方法在非 Linux 平台或 libc 辅助函数不可用时返回 <see langword="false"/>，
 /// 调用方此时必须保留标量软件内核。</para>
 /// </remarks>
-internal static unsafe class ExecutableCodePage
+internal static unsafe partial class ExecutableCodePage
 {
     private const int ProtectionReadWrite = 0x3;
     private const int ProtectionReadExecute = 0x5;
@@ -29,23 +29,23 @@ internal static unsafe class ExecutableCodePage
     private const int RiscVFlushIcacheSyscallNumber = 259;
     private static readonly IntPtr MapFailed = new(-1);
 
-    [DllImport("libc", SetLastError = true)]
-    private static extern IntPtr mmap(IntPtr address, nuint length, int protection, int flags, int fileDescriptor, long offset);
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial IntPtr mmap(IntPtr address, nuint length, int protection, int flags, int fileDescriptor, long offset);
 
-    [DllImport("libc", SetLastError = true)]
-    private static extern int munmap(IntPtr address, nuint length);
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int munmap(IntPtr address, nuint length);
 
-    [DllImport("libc", SetLastError = true)]
-    private static extern int memfd_create(string name, uint flags);
+    [LibraryImport("libc", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int memfd_create(string name, uint flags);
 
-    [DllImport("libc", SetLastError = true)]
-    private static extern int ftruncate(int fileDescriptor, long length);
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int ftruncate(int fileDescriptor, long length);
 
-    [DllImport("libc", SetLastError = true)]
-    private static extern int close(int fileDescriptor);
+    [LibraryImport("libc", SetLastError = true)]
+    private static partial int close(int fileDescriptor);
 
-    [DllImport("libc", SetLastError = false)]
-    private static extern long syscall(long number, long argument1, long argument2, long argument3);
+    [LibraryImport("libc", SetLastError = false)]
+    private static partial long syscall(long number, long argument1, long argument2, long argument3);
 
     /// <summary>
     /// Reads back the executable alias and compares it with the written machine code; a mismatch means the

@@ -23,15 +23,15 @@ namespace UotanStudio.Hash.Simd;
 /// 多字母扩展不在 <c>AT_HWCAP</c> 中，这两项从 <c>/proc/cpuinfo</c> 的 <c>isa</c> 行解析。
 /// 其余架构上所有方法返回 <see langword="false"/>。</para>
 /// </remarks>
-internal static class NativeCpuFeatures
+internal static partial class NativeCpuFeatures
 {
     private const ulong AuxiliaryHardwareCapabilities = 16;
     private const ulong LoongArchLsxBit = 1UL << 4;
     private const ulong LoongArchLasxBit = 1UL << 5;
     private const ulong RiscVVectorBit = 1UL << ('V' - 'A');
 
-    [DllImport("libc", SetLastError = false)]
-    private static extern ulong getauxval(ulong type);
+    [LibraryImport("libc", SetLastError = false)]
+    private static partial ulong getauxval(ulong type);
 
     /// <summary>
     /// Reports whether the LoongArch64 host advertises LSX and LASX.
