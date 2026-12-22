@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using UotanStudio.Services;
 using UotanStudio.ViewModels;
 using UotanStudio.ViewModels.Editors;
@@ -106,6 +107,56 @@ public class FileAssociationServiceTests
         Assert.Equal(AppIconKind.File, new FileManagerEntryViewModel("kernel.logcat", "/kernel.logcat", 1, FileEntryKind.File).IconKind);
         Assert.Equal(AppIconKind.File, new FileManagerEntryViewModel("unknown.zzz", "/unknown.zzz", 1, FileEntryKind.File).IconKind);
         Assert.Equal(AppIconKind.Folder, new FileManagerEntryViewModel("system", "/system", 0, FileEntryKind.Directory).IconKind);
+    }
+
+    [Fact]
+    public void ExplorerIconPalette_AllBrushes_AreImmutableAcrossThreads()
+    {
+        IBrush[] brushes =
+        [
+            ExplorerIconPalette.Folder,
+            ExplorerIconPalette.Image,
+            ExplorerIconPalette.Firmware,
+            ExplorerIconPalette.DeviceTree,
+            ExplorerIconPalette.Android,
+            ExplorerIconPalette.Code,
+            ExplorerIconPalette.Resource,
+            ExplorerIconPalette.Markup,
+            ExplorerIconPalette.Json,
+            ExplorerIconPalette.Script,
+            ExplorerIconPalette.Archive,
+            ExplorerIconPalette.Security,
+            ExplorerIconPalette.Media,
+            ExplorerIconPalette.Document,
+            ExplorerIconPalette.Pdf,
+        ];
+
+        Assert.All(brushes, brush => Assert.IsAssignableFrom<IImmutableBrush>(brush));
+    }
+
+    [Fact]
+    public void FileManagerEntry_BuiltOnWorkerThread_ExposesBrushUsableOnOtherThread()
+    {
+        FileManagerEntryViewModel? entry = null;
+        Exception? failure = null;
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                entry = new FileManagerEntryViewModel("modem_a.img", "/modem_a.img", 146800640, FileEntryKind.File);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        worker.Start();
+        worker.Join();
+
+        Assert.Null(failure);
+        Assert.NotNull(entry);
+        _ = entry.IconBrush.Transform;
+        Assert.Same(ExplorerIconPalette.Document, entry.IconBrush);
     }
 
     [Fact]

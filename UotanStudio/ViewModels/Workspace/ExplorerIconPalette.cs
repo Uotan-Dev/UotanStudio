@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 
 namespace UotanStudio.ViewModels.Workspace;
 
@@ -6,10 +7,13 @@ namespace UotanStudio.ViewModels.Workspace;
 /// Explorer icon palette: one fixed colour per file family,
 /// shared by the file-tree nodes and the context menu. The colours are mid-tone so they
 /// stay legible in both the light and dark themes and therefore do not change with the theme.
+/// Brushes are immutable so view models built on worker threads can hand them to the UI thread
+/// without binding a thread-affine <see cref="AvaloniaObject"/> to the worker dispatcher.
 /// Display-only; no format or ownership decision uses them.
 /// <para>资源管理器图标配色：每个文件家族一个固定色，
 /// 由文件树节点与右键菜单共用。颜色取中等明度，在浅色与深色主题下都可辨识，因此不随后续主题切换重算，
-/// 这些颜色只用于展示，不参与任何格式或归属判定。</para>
+/// 画刷使用不可变实例，使工作线程构造的视图模型可以把画刷交给 UI 线程，而不会被绑定到工作线程的
+/// <see cref="AvaloniaObject"/> 调度器。这些颜色只用于展示，不参与任何格式或归属判定。</para>
 /// </summary>
 public static class ExplorerIconPalette
 {
@@ -103,5 +107,5 @@ public static class ExplorerIconPalette
     /// </summary>
     public static IBrush Pdf { get; } = Create("#E05252");
 
-    private static IBrush Create(string hexColor) => new SolidColorBrush(Color.Parse(hexColor));
+    private static IBrush Create(string hexColor) => new ImmutableSolidColorBrush(Color.Parse(hexColor));
 }
