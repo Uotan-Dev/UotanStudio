@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;

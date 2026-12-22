@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;

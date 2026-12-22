@@ -2,7 +2,6 @@ using System.Buffers;
 using System.IO.Compression;
 using System.Text.Json;
 using UotanStudio.Compress.Formats.Zip;
-using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Shared.AndroidMeta;
 
 namespace UotanStudio.Firmware.Formats.Apk;
