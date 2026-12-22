@@ -294,6 +294,7 @@ internal static partial class LinuxUsbAPI
     public const int EACCES = 13;
     public const int EBUSY = 16;
     public const int ENODEV = 19;
+    public const int ENOTTY = 25;
     public const int EPIPE = 32;
     public const int ESHUTDOWN = 108;
     public const int ETIMEDOUT = 110;

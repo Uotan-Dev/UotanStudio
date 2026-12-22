@@ -90,7 +90,7 @@ internal static class LinuxUsbFinder
     internal static void ReportBusy(string path)
     {
         Interlocked.Increment(ref _busyCount);
-        UsbTrace.Log($"LinuxUsbFinder: interface busy on '{path}' (EBUSY) - another process (e.g. adb server) may have claimed it.");
+        UsbTrace.Log($"LinuxUsbFinder: interface busy on '{path}' (EBUSY) - another usbfs client (e.g. adb server, fwupd.service) may have claimed it.");
     }
 
     public static List<UsbDevice> FindDevice(UsbDeviceFilter? filter = null, string? usbfsRoot = null)

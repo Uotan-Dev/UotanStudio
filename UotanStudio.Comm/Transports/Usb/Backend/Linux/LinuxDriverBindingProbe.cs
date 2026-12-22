@@ -104,6 +104,64 @@ internal static class LinuxDriverBindingProbe
             null, null, ports);
     }
 
+    /// <summary>
+    /// Reads the driver name bound to one interface of a usbfs device from sysfs. This is used before the
+    /// legacy process-agnostic disconnect request so it never detaches a <c>usbfs</c> claim owned by another
+    /// process. Returns <see langword="null"/> both when no driver is bound and when the mapping cannot be
+    /// established, and callers must treat the unknown case as unsafe.
+    /// <para>从 sysfs 读取 usbfs 设备某个接口绑定的驱动名。该读取用于旧式进程无关断开请求之前，使它绝不摘下其他进程
+    /// 持有的 <c>usbfs</c> 申请。未绑定驱动或无法建立映射时都返回 <see langword="null"/>，调用方必须把未知情况视为不安全。</para>
+    /// </summary>
+    /// <param name="devicePath">The usbfs path, such as <c>/dev/bus/usb/005/010</c>.
+    /// <para>usbfs 路径，例如 <c>/dev/bus/usb/005/010</c>。</para></param>
+    /// <param name="interfaceId">The interface number whose driver binding is read.
+    /// <para>要读取驱动绑定的接口号。</para></param>
+    /// <param name="devicesRoot">The sysfs USB devices root; injectable for tests.
+    /// <para>sysfs USB 设备根；可注入以便测试。</para></param>
+    /// <returns>The bound driver name, or <see langword="null"/> when unbound or not provable.
+    /// <para>已绑定驱动名；未绑定或无法证明时为 <see langword="null"/>。</para></returns>
+    internal static string? ReadInterfaceDriverName(
+        string? devicePath,
+        byte interfaceId,
+        string devicesRoot = LinuxSysfsTopology.DefaultDevicesRoot)
+    {
+        if (!TryParseUsbfs(devicePath, out var bus, out var address) ||
+            !TryListDirectories(devicesRoot, out var deviceDirectories))
+        {
+            return null;
+        }
+
+        foreach (var deviceDirectory in deviceDirectories)
+        {
+            if (LinuxSysfsTopology.ParseDecimalInt(LinuxSysfsTopology.ReadAttribute(deviceDirectory, "busnum")) != bus ||
+                LinuxSysfsTopology.ParseDecimalInt(LinuxSysfsTopology.ReadAttribute(deviceDirectory, "devnum")) != address)
+            {
+                continue;
+            }
+
+            if (!TryListDirectories(deviceDirectory, out var interfaceDirectories))
+            {
+                return null;
+            }
+
+            foreach (var interfaceDirectory in interfaceDirectories)
+            {
+                var name = Path.GetFileName(interfaceDirectory);
+                if (!LinuxSysfsTopology.IsInterfaceDirectoryName(name) ||
+                    LinuxSysfsTopology.ParseInterfaceNumber(name) != interfaceId)
+                {
+                    continue;
+                }
+
+                return LinuxSysfsTopology.ReadDriverName(interfaceDirectory);
+            }
+
+            return null;
+        }
+
+        return null;
+    }
+
     private static bool TryParseUsbfs(string? path, out int bus, out int address)
     {
         bus = 0;

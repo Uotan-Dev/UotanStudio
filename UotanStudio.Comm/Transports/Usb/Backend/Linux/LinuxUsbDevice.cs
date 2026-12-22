@@ -207,22 +207,59 @@ internal class LinuxUsbDevice : UsbDevice
     }
 
     /// <summary>
+    /// Reports whether a failed <c>USBDEVFS_DISCONNECT_CLAIM</c> may fall back to the wrapped
+    /// <c>USBDEVFS_DISCONNECT</c> request. Only an <c>ENOTTY</c> answer from a kernel that predates the
+    /// disconnect-and-claim ioctl justifies the fallback; every other errno is a decision about this interface
+    /// (for example <c>EBUSY</c> when <c>usbfs</c> already holds it) that the fallback must not override.
+    /// <para>判断一次失败的 <c>USBDEVFS_DISCONNECT_CLAIM</c> 是否可以回退到包装后的
+    /// <c>USBDEVFS_DISCONNECT</c> 请求。只有早于断开并申请 ioctl 的内核返回 <c>ENOTTY</c> 才构成回退理由；
+    /// 其余 errno 都是内核对本接口作出的判定（例如 <c>usbfs</c> 已持有时返回 <c>EBUSY</c>），回退不得推翻该判定。</para>
+    /// </summary>
+    /// <param name="disconnectClaimErrno">The errno reported by <c>USBDEVFS_DISCONNECT_CLAIM</c>.
+    /// <para><c>USBDEVFS_DISCONNECT_CLAIM</c> 报告的 errno。</para></param>
+    /// <returns><see langword="true"/> only for <see cref="ENOTTY"/>.
+    /// <para>仅当为 <see cref="ENOTTY"/> 时返回 <see langword="true"/>。</para></returns>
+    internal static bool ShouldFallBackToLegacyDisconnect(int disconnectClaimErrno)
+        => disconnectClaimErrno == ENOTTY;
+
+    /// <summary>
+    /// Reports whether the legacy process-agnostic <c>USBDEVFS_DISCONNECT</c> request may be sent for an
+    /// interface whose sysfs driver binding is <paramref name="boundDriverName"/>. The legacy request also
+    /// detaches the <c>usbfs</c> driver, which would release another process's claim (for example fwupd's
+    /// fastboot probe or an adb server); only a named non-<c>usbfs</c> kernel driver is safe to detach.
+    /// <para>当某接口在 sysfs 中的驱动绑定为 <paramref name="boundDriverName"/> 时，判断是否允许发送进程无关的旧式
+    /// <c>USBDEVFS_DISCONNECT</c> 请求。旧式请求同样会摘下 <c>usbfs</c> 驱动，从而释放其他进程的申请（例如
+    /// fwupd 的 fastboot 探测或 adb server）；只有具名的非 <c>usbfs</c> 内核驱动才能安全摘下。</para>
+    /// </summary>
+    /// <param name="boundDriverName">The driver name read from the interface's sysfs <c>driver</c> link, or
+    /// <see langword="null"/> when it could not be determined. <para>从接口 sysfs <c>driver</c> 链接读到的驱动名；
+    /// 无法确定时为 <see langword="null"/>。</para></param>
+    /// <returns><see langword="true"/> only for a known kernel driver other than <c>usbfs</c>.
+    /// <para>仅当是已知且不为 <c>usbfs</c> 的内核驱动时返回 <see langword="true"/>。</para></returns>
+    internal static bool IsLegacyDisconnectTarget(string? boundDriverName)
+        => !string.IsNullOrWhiteSpace(boundDriverName) &&
+            !string.Equals(boundDriverName, "usbfs", StringComparison.Ordinal);
+
+    /// <summary>
     /// Detaches whichever kernel driver holds one interface and claims it for this descriptor in a single
     /// request, so a device the kernel bound at probe time becomes usable.
     /// <para>摘下占用某接口的内核驱动并在同一次请求中把该接口申请给当前描述符，使内核在探测时绑定的设备可用。</para>
     /// </summary>
     /// <remarks>
     /// <c>USBDEVFS_DISCONNECT_CLAIM</c> carries the <c>EXCEPT_DRIVER</c> flag naming <c>usbfs</c>, so a claim
-    /// this descriptor already owns is left untouched instead of failing the request. Kernels older than the
-    /// ioctl report <c>ENOTTY</c>; the wrapped <c>USBDEVFS_DISCONNECT</c> request is the documented fallback and
-    /// the following claim decides the outcome either way, so both failures are only logged.
-    /// <para><c>USBDEVFS_DISCONNECT_CLAIM</c> 携带指明 <c>usbfs</c> 的 <c>EXCEPT_DRIVER</c> 标志，因此本描述符已持有的
-    /// 申请会原样保留而不是令请求失败。早于该 ioctl 的内核返回 <c>ENOTTY</c>；包装后的 <c>USBDEVFS_DISCONNECT</c>
-    /// 请求是有据可依的回退，且无论哪一步失败都由随后的申请决定结果，因此两者失败只记录日志。</para>
+    /// held through <c>usbfs</c> by this descriptor or another process is left untouched instead of being
+    /// detached. Only kernels older than the ioctl report <c>ENOTTY</c>; only then does the wrapped
+    /// <c>USBDEVFS_DISCONNECT</c> fallback run, and only after sysfs proves the bound driver is a kernel driver
+    /// rather than <c>usbfs</c>, because the legacy request releases <c>usbfs</c> claims process-agnostically.
+    /// <para><c>USBDEVFS_DISCONNECT_CLAIM</c> 携带指明 <c>usbfs</c> 的 <c>EXCEPT_DRIVER</c> 标志，因此本描述符或其他进程
+    /// 经 <c>usbfs</c> 持有的申请会原样保留而不是被摘下。只有早于该 ioctl 的内核返回 <c>ENOTTY</c>；也只有此时才运行
+    /// 包装后的 <c>USBDEVFS_DISCONNECT</c> 回退，并且要先由 sysfs 证明绑定的是内核驱动而不是 <c>usbfs</c>，因为旧式请求会
+    /// 进程无关地释放 <c>usbfs</c> 申请。</para>
     /// </remarks>
     /// <param name="interfaceId">The interface whose bound driver is detached. <para>要摘下驱动的接口。</para></param>
     private void DetachKernelDriver(byte interfaceId)
     {
+        int disconnectClaimErrno;
         unsafe
         {
             var disconnectClaim = new Usbdevfs_disconnect_claim
@@ -243,10 +280,31 @@ internal class LinuxUsbDevice : UsbDevice
                 return;
             }
 
-            var claimErrno = Marshal.GetLastWin32Error();
-            UsbTrace.Log($"LinuxUsbDevice: USBDEVFS_DISCONNECT_CLAIM on interface {interfaceId} of '{DevicePath}' failed (errno {claimErrno}); falling back to the wrapped USBDEVFS_DISCONNECT request.");
+            disconnectClaimErrno = Marshal.GetLastWin32Error();
         }
 
+        if (!ShouldFallBackToLegacyDisconnect(disconnectClaimErrno))
+        {
+            if (disconnectClaimErrno == EBUSY)
+            {
+                UsbTrace.Log($"LinuxUsbDevice: interface {interfaceId} on '{DevicePath}' is already claimed through usbfs by another process (errno EBUSY); its claim is left untouched.");
+            }
+            else
+            {
+                UsbTrace.Log($"LinuxUsbDevice: USBDEVFS_DISCONNECT_CLAIM on interface {interfaceId} of '{DevicePath}' failed (errno {disconnectClaimErrno}); the interface is left untouched.");
+            }
+
+            return;
+        }
+
+        var boundDriverName = LinuxDriverBindingProbe.ReadInterfaceDriverName(DevicePath, interfaceId);
+        if (!IsLegacyDisconnectTarget(boundDriverName))
+        {
+            UsbTrace.Log($"LinuxUsbDevice: interface {interfaceId} of '{DevicePath}' is bound to '{boundDriverName ?? "<unknown>"}'; refusing the legacy USBDEVFS_DISCONNECT fallback.");
+            return;
+        }
+
+        UsbTrace.Log($"LinuxUsbDevice: USBDEVFS_DISCONNECT_CLAIM is unsupported (errno {disconnectClaimErrno}); detaching kernel driver '{boundDriverName}' on interface {interfaceId} of '{DevicePath}' through the wrapped USBDEVFS_DISCONNECT request.");
         var request = new Usbdevfs_ioctl
         {
             Ifno = interfaceId,
