@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
+using UotanStudio.Compress.Processor.Lzms;
 using UotanStudio.Hash.Digests;
-using UotanStudio.WindowsImage.Lzms;
 using UotanStudio.WindowsImage.Wim;
 using Xunit;
 

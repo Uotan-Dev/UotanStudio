@@ -1,7 +1,7 @@
 
 // Licensed under MIT OR Apache-2.0; see the accompanying license files.
 
-namespace UotanStudio.WindowsImage.Lzms;
+namespace UotanStudio.Compress.Processor.Lzms;
 
 internal static class LzmsX86Filter
 {

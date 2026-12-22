@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using UotanStudio.Compress.Shared.IO;
+using UotanStudio.Compress.Shared.Streams;
 
 namespace UotanStudio.Compress.Processor.Deflate;
 
@@ -80,6 +81,42 @@ public static class RawDeflateCodec
         ArgumentNullException.ThrowIfNull(source);
 
         return new DeflateStream(source, CompressionMode.Decompress, leaveOpen: true);
+    }
+
+    /// <summary>
+    /// Opens a raw DEFLATE encoder whose bytes reproduce the compressor parameters recorded by a format, including
+    /// the zlib strategy the in-box encoder cannot express.
+    /// <para>打开一个原始 DEFLATE 编码器，其输出复现格式记录的压缩器参数，包括内置编码器无法表达的 zlib 策略。</para>
+    /// </summary>
+    /// <param name="destination">Writable sink receiving the encoded stream; it is left open when the returned stream is disposed.
+    /// <para>接收编码字节的可写目标；释放返回流时保持打开。</para></param>
+    /// <param name="compressionLevel">zlib-style level from <c>-1</c> (encoder default) through <c>0</c> to <c>9</c>; <c>-1</c> maps to the default level <c>6</c>.
+    /// <para>zlib 风格压缩等级，取值从 <c>-1</c>（编码器默认）经 <c>0</c> 到 <c>9</c>；<c>-1</c> 映射为默认等级 <c>6</c>。</para></param>
+    /// <param name="compressionStrategy">Numeric zlib strategy: <c>0</c> default, <c>1</c> filtered, <c>2</c> Huffman-only.
+    /// <para>数值形式的 zlib 策略：<c>0</c> 默认、<c>1</c> filtered、<c>2</c> 仅 Huffman。</para></param>
+    /// <returns>A writable raw DEFLATE encoder stream; disposing it finalizes the stream without closing <paramref name="destination"/>.
+    /// <para>可写的原始 DEFLATE 编码器流；释放它时会完成编码流而不关闭 <paramref name="destination"/>。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="destination"/> is <see langword="null"/>.
+    /// <para><paramref name="destination"/> 为 <see langword="null"/>。</para></exception>
+    /// <remarks>
+    /// IMGDIFF2 patches record both the level and the strategy and the applier must reproduce the exact compressed
+    /// bytes of the recorded chunk. The in-box encoder cannot express the recorded strategy at these levels, so this
+    /// entry is backed by the SharpCompress encoder the library already carries for bzip2; callers outside this
+    /// library still depend only on this facade.
+    /// <para>IMGDIFF2 补丁同时记录等级与策略，应用端必须复现记录块完全相同的压缩字节。内置编码器在这些等级上无法表达
+    /// 记录的策略，因此该入口由本库为 bzip2 已携带的 SharpCompress 编码器实现；库外调用方仍然只依赖本门面。</para>
+    /// </remarks>
+    public static Stream CreateExactEncodingStream(Stream destination, int compressionLevel, int compressionStrategy)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        return new SharpCompress.Compressors.Deflate.DeflateStream(
+            new NonDisposingStream(destination),
+            SharpCompress.Compressors.CompressionMode.Compress,
+            (SharpCompress.Compressors.Deflate.CompressionLevel)(compressionLevel == -1 ? 6 : compressionLevel))
+        {
+            Strategy = (SharpCompress.Compressors.Deflate.CompressionStrategy)compressionStrategy,
+        };
     }
 }
 

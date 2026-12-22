@@ -1,7 +1,7 @@
 
 // Licensed under MIT OR Apache-2.0; see the accompanying license files.
 
-namespace UotanStudio.WindowsImage.Lzms;
+namespace UotanStudio.Compress.Processor.Lzms;
 
 /// <summary>Decodes raw LZMS blocks. <para>解码原始 LZMS 块。</para></summary>
 public sealed class LzmsDecoder
@@ -25,7 +25,14 @@ public sealed class LzmsDecoder
         DecompressIntoCore(input, output);
     }
 
-    internal void DecompressSolidInto(ReadOnlySpan<byte> input, Span<byte> output) => DecompressIntoCore(input, output);
+    /// <summary>
+    /// Decompresses one raw block with the x86 filter history carried across solid resources, so the first block
+    /// does not reset the filter state.
+    /// <para>使用跨固实资源保留的 x86 过滤器历史解压一个原始块，因此首块不会重置过滤器状态。</para>
+    /// </summary>
+    /// <param name="input">The compressed block. <para>压缩块。</para></param>
+    /// <param name="output">The destination with the exact uncompressed size. <para>大小与未压缩数据完全相同的目标缓冲区。</para></param>
+    public void DecompressSolidInto(ReadOnlySpan<byte> input, Span<byte> output) => DecompressIntoCore(input, output);
 
     private void DecompressIntoCore(ReadOnlySpan<byte> input, Span<byte> output)
     {

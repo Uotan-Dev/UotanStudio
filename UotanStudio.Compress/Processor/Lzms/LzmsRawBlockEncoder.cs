@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace UotanStudio.WindowsImage.Lzms;
+namespace UotanStudio.Compress.Processor.Lzms;
 
 internal ref struct LzmsRawBlockEncoder
 {

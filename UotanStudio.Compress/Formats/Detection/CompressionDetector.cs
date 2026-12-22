@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Compress.Formats.Detection;
@@ -82,6 +83,69 @@ public static class CompressionDetector
     }
 
     /// <summary>
+    /// Detects a container from short signatures used when a format scans candidate buffers for compression
+    /// headers. Unlike <see cref="Detect(ReadOnlySpan{byte})"/>, it requires four bytes, accepts the bare
+    /// <c>5D 00 00</c> LZMA prefix and the four-byte LZOP signature without validating the full header, and never
+    /// guesses zlib.
+    /// <para>按格式扫描候选缓冲区压缩头时使用的短签名检测。与 <see cref="Detect(ReadOnlySpan{byte})"/> 不同，
+    /// 它要求至少四个字节，接受裸 <c>5D 00 00</c> LZMA 前缀与四字节 LZOP 签名而不校验完整头，并且不猜测 zlib。</para>
+    /// </summary>
+    /// <param name="data">Leading bytes of the candidate buffer; fewer than four bytes yield
+    /// <see cref="CompressionFormat.None"/>. <para>候选缓冲区的前导字节；不足四字节返回 <see cref="CompressionFormat.None"/>。</para></param>
+    /// <returns>The matching container format, or <see cref="CompressionFormat.None"/> when no signature applies.
+    /// <para>匹配到的容器格式；无签名匹配时为 <see cref="CompressionFormat.None"/>。</para></returns>
+    public static CompressionFormat DetectShortMagic(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 4)
+        {
+            return CompressionFormat.None;
+        }
+
+        if (data[0] == 0x1F && data[1] == 0x8B)
+        {
+            return CompressionFormat.Gzip;
+        }
+
+        if (data[0] == 0x02 && data[1] == 0x21 && data[2] == 0x4C && data[3] == 0x18)
+        {
+            return CompressionFormat.Lz4Legacy;
+        }
+
+        if (data[0] == 0x04 && data[1] == 0x22 && data[2] == 0x4D && data[3] == 0x18)
+        {
+            return CompressionFormat.Lz4;
+        }
+
+        if (data.Length >= 6 && data[0] == 0xFD && data[1] == 0x37 && data[2] == 0x7A
+            && data[3] == 0x58 && data[4] == 0x5A && data[5] == 0x00)
+        {
+            return CompressionFormat.Xz;
+        }
+
+        if (data[0] == (byte)'B' && data[1] == (byte)'Z' && data[2] == (byte)'h')
+        {
+            return CompressionFormat.Bzip2;
+        }
+
+        if (data[0] == 0x28 && data[1] == 0xB5 && data[2] == 0x2F && data[3] == 0xFD)
+        {
+            return CompressionFormat.Zstd;
+        }
+
+        if (data[0] == 0x89 && data[1] == 0x4C && data[2] == 0x5A && data[3] == 0x4F)
+        {
+            return CompressionFormat.Lzop;
+        }
+
+        if (data[0] == 0x0B && data[1] == 0x0A)
+        {
+            return CompressionFormat.Brotli;
+        }
+
+        return data[0] == 0x5D && data[1] == 0x00 && data[2] == 0x00 ? CompressionFormat.Lzma : CompressionFormat.None;
+    }
+
+    /// <summary>
     /// Reads the stream head to detect the compression format; restores the position when the stream is seekable.
     /// <para>读取流头部检测压缩格式；若流可定位则恢复原位置。</para>
     /// </summary>
@@ -154,7 +218,7 @@ public static class CompressionDetector
             return false;
         }
 
-        var dictSize = (uint)(data[1] | (data[2] << 8) | (data[3] << 16) | (data[4] << 24));
+        var dictSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(1, 4));
         return dictSize != 0 && (dictSize & (dictSize - 1)) == 0 && dictSize is >= 4096 and <= 0x8000000;
     }
 

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using UotanStudio.Hash.Crc32Ieee;
 
-namespace UotanStudio.WindowsImage.Lzms;
+namespace UotanStudio.Compress.Processor.Lzms;
 
 /// <summary>Reads and writes bounded Windows Compression API LZMS buffers. <para>读写有界 Windows Compression API LZMS 缓冲区。</para></summary>
 public static class LzmsBufferCodec

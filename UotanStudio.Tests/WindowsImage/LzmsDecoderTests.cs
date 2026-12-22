@@ -1,4 +1,4 @@
-using UotanStudio.WindowsImage.Lzms;
+using UotanStudio.Compress.Processor.Lzms;
 using Xunit;
 
 namespace UotanStudio.Tests.WindowsImage;

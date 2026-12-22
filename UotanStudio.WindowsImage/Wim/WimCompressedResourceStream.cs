@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
+using UotanStudio.Compress.Processor.Lzms;
 using UotanStudio.Hash.Digests;
 using UotanStudio.WindowsImage.Compression;
-using UotanStudio.WindowsImage.Lzms;
 
 namespace UotanStudio.WindowsImage.Wim;
 

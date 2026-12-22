@@ -1,4 +1,4 @@
-namespace UotanStudio.WindowsImage.Lzms;
+namespace UotanStudio.Compress.Processor.Lzms;
 
 internal static class LzmsProbabilityEncoder
 {
