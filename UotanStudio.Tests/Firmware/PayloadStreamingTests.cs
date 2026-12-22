@@ -24,7 +24,7 @@ public class PayloadStreamingTests
         {
             Assert.Throws<OperationCanceledException>(() =>
                 OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096,
-                    new object(), new object(), cancellation.Token));
+                    new Lock(), new Lock(), cancellation.Token));
         }
         finally
         {
@@ -44,14 +44,14 @@ public class PayloadStreamingTests
         using var payloadStream = new PausingReadStream(payload, secondReadReached, allowSecondRead);
         var operation = CreateOperation(InstallOperation.Types.Type.Replace, payload, 4096,
             new Extent { StartBlock = 0, NumBlocks = 128 });
-        var writeLock = new object();
+        var writeLock = new Lock();
         using var output = CreateTemporaryFile(payload.Length, out var path);
         var replaceTask = Task.CompletedTask;
         var competingOperation = Task.CompletedTask;
         try
         {
             replaceTask = Task.Factory.StartNew(() => OperationProcessor.ProcessOperation(
-                operation, output, payloadStream, 0, 4096, writeLock, new object(), TestContext.Current.CancellationToken),
+                operation, output, payloadStream, 0, 4096, writeLock, new Lock(), TestContext.Current.CancellationToken),
                 TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
             Assert.True(secondReadReached.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
@@ -96,7 +96,7 @@ public class PayloadStreamingTests
         using var output = CreateTemporaryFile(12288, out var path);
         try
         {
-            OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096, new object(), new object(), TestContext.Current.CancellationToken);
+            OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096, new Lock(), new Lock(), TestContext.Current.CancellationToken);
             output.Position = 0;
             var first = new byte[4096];
             output.ReadExactly(first);
@@ -127,7 +127,7 @@ public class PayloadStreamingTests
         try
         {
             Assert.ThrowsAny<Exception>(() =>
-                OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096, new object(), new object(), TestContext.Current.CancellationToken));
+                OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096, new Lock(), new Lock(), TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -150,7 +150,7 @@ public class PayloadStreamingTests
         try
         {
             Assert.Throws<PayloadUnsupportedOperationException>(() =>
-                OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096, new object(), new object(), TestContext.Current.CancellationToken));
+                OperationProcessor.ProcessOperation(operation, output, payloadStream, 0, 4096, new Lock(), new Lock(), TestContext.Current.CancellationToken));
         }
         finally
         {

@@ -33,7 +33,7 @@ public class PayloadReadPerformanceTests
         };
         operation.DstExtents.Add(new Extent { NumBlocks = (ulong)expected.Length / 4096 });
 
-        OperationProcessor.ProcessOperation(operation, output, input, 0, 4096, new object(), new object(), TestContext.Current.CancellationToken);
+        OperationProcessor.ProcessOperation(operation, output, input, 0, 4096, new Lock(), new Lock(), TestContext.Current.CancellationToken);
 
         output.Position = 0;
         Assert.Equal(SHA256.HashData(expected), SHA256.HashData(output));

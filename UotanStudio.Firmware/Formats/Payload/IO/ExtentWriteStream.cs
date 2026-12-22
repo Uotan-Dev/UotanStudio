@@ -8,7 +8,7 @@ internal sealed class ExtentWriteStream : Stream
     private readonly Stream _output;
     private readonly (long Offset, long Length)[] _extents;
     private readonly bool _requireExactLength;
-    private readonly object _syncRoot;
+    private readonly Lock _syncRoot;
     private readonly SafeFileHandle? _file;
     private readonly long _length;
     private readonly PartitionByteProgress? _byteProgress;
@@ -20,7 +20,7 @@ internal sealed class ExtentWriteStream : Stream
     /// Initializes an extent-mapped, strictly bounded write stream.
     /// <para>初始化按区间映射且严格有界的写入流。</para>
     /// </summary>
-    internal ExtentWriteStream(Stream output, IEnumerable<Extent> extents, uint blockSize, bool requireExactLength = false, object? syncRoot = null, PartitionByteProgress? byteProgress = null)
+    internal ExtentWriteStream(Stream output, IEnumerable<Extent> extents, uint blockSize, bool requireExactLength = false, Lock? syncRoot = null, PartitionByteProgress? byteProgress = null)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(extents);
@@ -31,7 +31,7 @@ internal sealed class ExtentWriteStream : Stream
 
         _output = output;
         _requireExactLength = requireExactLength;
-        _syncRoot = syncRoot ?? new object();
+        _syncRoot = syncRoot ?? new Lock();
         _byteProgress = byteProgress;
         if (output.GetType() == typeof(FileStream)) _file = ((FileStream)output).SafeFileHandle;
         try

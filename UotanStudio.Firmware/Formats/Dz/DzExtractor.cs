@@ -232,7 +232,7 @@ internal static class DzExtractor
         bool overwrite,
         CancellationToken cancellationToken)
     {
-        var readGate = new object();
+        var readGate = new Lock();
         Parallel.For(
             0, selected.Count,
             new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = cancellationToken },
@@ -263,7 +263,7 @@ internal static class DzExtractor
     }
 
     internal static void DecompressChunk(Stream source, DzChunk chunk, FileStream output,
-        object? readGate = null, CancellationToken cancellationToken = default)
+        Lock? readGate = null, CancellationToken cancellationToken = default)
     {
         using var data = new BoundedReadStream(source, chunk.DataOffset, chunk.Header.DataSize, leaveOpen: true, syncRoot: readGate);
         Span<byte> magic = stackalloc byte[4];

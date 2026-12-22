@@ -249,16 +249,7 @@ public static class FormatDetector
 
         using var fs = File.OpenRead(filePath);
         var buffer = new byte[count];
-        var read = 0;
-        while (read < count)
-        {
-            var n = fs.Read(buffer, read, count - read);
-            if (n <= 0)
-            {
-                break;
-            }
-            read += n;
-        }
+        var read = fs.ReadAtLeast(buffer, count, throwOnEndOfStream: false);
         if (read != count)
         {
             Array.Resize(ref buffer, read);

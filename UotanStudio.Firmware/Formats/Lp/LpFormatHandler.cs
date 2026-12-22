@@ -238,7 +238,7 @@ public sealed class LpFormatHandler : IFormatHandler, IRepackMetadataProvider, I
                 throw ErrorCodeTag.Tag(new InvalidDataException("Selected LP partition does not exist in the image."), FirmwareErrorCodes.FileSystemCorrupted);
 
             var written = 0;
-            var readGate = new object();
+            var readGate = new Lock();
             var progressGate = new Lock();
             var parallelOptions = new ParallelOptions
             {

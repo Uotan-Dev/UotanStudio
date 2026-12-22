@@ -46,7 +46,7 @@ internal sealed class SquashfsMetadataStream
         bool bigEndian,
         int compression,
         CancellationToken cancellationToken,
-        object readGate)
+        Lock readGate)
     {
         _bytesUsed = bytesUsed;
         _bigEndian = bigEndian;

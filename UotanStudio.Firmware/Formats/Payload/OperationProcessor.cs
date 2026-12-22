@@ -238,8 +238,8 @@ internal static class OperationProcessor
         Stream stream,
         ulong baseOffset,
         uint blockSize,
-        object writeLock,
-        object streamLock,
+        Lock writeLock,
+        Lock streamLock,
         CancellationToken cancellationToken = default,
         PartitionByteProgress? byteProgress = null,
         ZstdReplaceDecoder.ZstdDecodeContext? zstdContext = null)
@@ -296,7 +296,7 @@ internal static class OperationProcessor
             throw new PayloadUnsupportedOperationException($"Unsupported parallel operation type: {op.Type}", op.Type.ToString());
     }
 
-    private static void ProcessReplaceStream(InstallOperation op, Stream input, FileStream outFile, uint blockSize, object writeLock, CancellationToken cancellationToken, PartitionByteProgress? byteProgress = null, ZstdReplaceDecoder.ZstdDecodeContext? zstdContext = null)
+    private static void ProcessReplaceStream(InstallOperation op, Stream input, FileStream outFile, uint blockSize, Lock writeLock, CancellationToken cancellationToken, PartitionByteProgress? byteProgress = null, ZstdReplaceDecoder.ZstdDecodeContext? zstdContext = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var output = new ExtentWriteStream(outFile, op.DstExtents, blockSize, requireExactLength: true, syncRoot: writeLock, byteProgress: byteProgress);

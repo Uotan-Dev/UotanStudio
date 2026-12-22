@@ -25,7 +25,7 @@ public enum MtkDaRegionContent
 public sealed class MtkDaFile : IDisposable
 {
     private readonly FileStream _source;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private bool _disposed;
 
     private MtkDaFile(FileStream source, MtkDaContainer metadata)

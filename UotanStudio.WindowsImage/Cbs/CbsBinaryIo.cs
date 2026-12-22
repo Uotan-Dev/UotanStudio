@@ -107,16 +107,13 @@ internal static class CbsBinaryIo
         }
 
         var buffer = new byte[count];
-        var offset = 0;
-        while (offset < count)
+        try
         {
-            var read = stream.Read(buffer, offset, count - offset);
-            if (read == 0)
-            {
-                throw new EndOfStreamException("The CBS journal ended unexpectedly.");
-            }
-
-            offset += read;
+            stream.ReadExactly(buffer);
+        }
+        catch (EndOfStreamException)
+        {
+            throw new EndOfStreamException("The CBS journal ended unexpectedly.");
         }
 
         return buffer;

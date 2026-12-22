@@ -6,12 +6,12 @@ namespace UotanStudio.Core.Streams;
 internal sealed class IndependentReadStream : Stream
 {
     private readonly Stream _source;
-    private readonly object _gate;
+    private readonly Lock _gate;
     private readonly SafeFileHandle? _file;
     private readonly long _length;
     private long _position;
 
-    internal IndependentReadStream(Stream source, object gate)
+    internal IndependentReadStream(Stream source, Lock gate)
     {
         _source = source;
         _gate = gate;

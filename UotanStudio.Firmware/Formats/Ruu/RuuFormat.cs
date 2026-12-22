@@ -240,8 +240,8 @@ internal static class RuuFormat
             }
 
             var wanted = (int)Math.Min(Math.Min(buffer.Length, remaining), chunkRemaining);
-            var read = input.Read(buffer, 0, wanted);
-            if (read == 0)
+            var read = input.ReadAtLeast(buffer.AsSpan(0, wanted), wanted, throwOnEndOfStream: false);
+            if (read != wanted)
             {
                 throw ErrorCodeTag.Tag(new InvalidDataException("The RUU encrypted payload ended unexpectedly."), FirmwareErrorCodes.UnsupportedFormat);
             }

@@ -10,7 +10,7 @@ public sealed class BoundedReadStream : Stream
     private readonly long _start;
     private readonly long _length;
     private readonly bool _leaveOpen;
-    private readonly object? _syncRoot;
+    private readonly Lock? _syncRoot;
     private long _position;
     private bool _disposed;
 
@@ -30,7 +30,7 @@ public sealed class BoundedReadStream : Stream
     /// <para><c>inner</c> 不可读或不可定位。</para></exception>
     /// <exception cref="ArgumentOutOfRangeException"><c>length</c> is negative, or the window reaches past the end of <c>inner</c>.
     /// <para><c>length</c> 为负数，或窗口超出 <c>inner</c> 的末尾。</para></exception>
-    public BoundedReadStream(Stream inner, long length, bool leaveOpen = false, object? syncRoot = null)
+    public BoundedReadStream(Stream inner, long length, bool leaveOpen = false, Lock? syncRoot = null)
         : this(inner, inner?.Position ?? throw new ArgumentNullException(nameof(inner)), length, leaveOpen, syncRoot)
     {
     }
@@ -53,7 +53,7 @@ public sealed class BoundedReadStream : Stream
     /// <para><c>inner</c> 不可读或不可定位。</para></exception>
     /// <exception cref="ArgumentOutOfRangeException"><c>offset</c> or <c>length</c> is negative, or <c>offset</c> plus <c>length</c> exceeds the length of <c>inner</c>.
     /// <para><c>offset</c> 或 <c>length</c> 为负数，或两者之和超出 <c>inner</c> 的长度。</para></exception>
-    public BoundedReadStream(Stream inner, long offset, long length, bool leaveOpen = false, object? syncRoot = null)
+    public BoundedReadStream(Stream inner, long offset, long length, bool leaveOpen = false, Lock? syncRoot = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
         if (!inner.CanRead || !inner.CanSeek) throw new ArgumentException("The stream must be readable and seekable.", nameof(inner));

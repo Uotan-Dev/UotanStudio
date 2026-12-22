@@ -20,7 +20,7 @@ namespace UotanStudio.Firmware.Formats.Pac;
 public sealed class PacImage : IDisposable
 {
     private readonly FileStream _file;
-    private readonly object _syncRoot = new();
+    private readonly Lock _syncRoot = new();
     private bool _disposed;
 
     private PacImage(FileStream file, string productName, IReadOnlyList<PacEntry> entries)

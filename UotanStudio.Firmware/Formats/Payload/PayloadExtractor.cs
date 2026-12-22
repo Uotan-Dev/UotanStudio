@@ -114,7 +114,7 @@ internal class PayloadExtractor
     /// Dedicated lock objects keyed by the shared payload stream, so partitions extracting concurrently from one stream serialize on a gate that is never the stream itself.
     /// <para>以共享载荷流为键的专用锁对象，使并发提取同一流的分区在绝非流本身的门锁上串行化。</para>
     /// </summary>
-    private static readonly ConditionalWeakTable<Stream, object> SharedPayloadGates = new();
+    private static readonly ConditionalWeakTable<Stream, Lock> SharedPayloadGates = new();
 
     /// <summary>
     /// Returns the dedicated lock object shared by all partitions extracting from the given shared payload stream.
@@ -128,7 +128,7 @@ internal class PayloadExtractor
     /// The lock object shared for this stream.
     /// <para>该流共享的锁对象。</para>
     /// </returns>
-    private static object GetSharedPayloadGate(Stream stream) => SharedPayloadGates.GetValue(stream, static _ => new object());
+    private static Lock GetSharedPayloadGate(Stream stream) => SharedPayloadGates.GetValue(stream, static _ => new Lock());
 
     /// <summary>Extracts a single partition from the payload stream to an output file.
     /// <para>从载荷流中提取单个分区到输出文件。</para></summary>
@@ -248,7 +248,7 @@ internal class PayloadExtractor
         Directory.CreateDirectory(Path.GetDirectoryName(fullOutputPath)!);
 
         var ownPayload = openPayloadStream is not null;
-        var streamLock = ownPayload ? new object() : GetSharedPayloadGate(stream!);
+        var streamLock = ownPayload ? new Lock() : GetSharedPayloadGate(stream!);
 
         var parallelOps = new List<InstallOperation>();
         var sequentialOps = new List<InstallOperation>();
@@ -339,7 +339,7 @@ internal class PayloadExtractor
                     }
                 }
 
-                object writeLock = new();
+                Lock writeLock = new();
                 var parallelZstd = parallelOps.Any(op => op.Type == InstallOperation.Types.Type.ReplaceZstd);
                 if (parallelZstd && workers > Core.FirmwareParallelism.Workers)
                 {
@@ -1089,7 +1089,7 @@ internal class PayloadExtractor
         IReadOnlyList<InstallOperation> operations,
         string baseImagePath,
         Stream payload,
-        object streamLock,
+        Lock streamLock,
         FileStream output,
         ulong baseOffset,
         uint blockSize,

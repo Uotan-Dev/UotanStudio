@@ -30,7 +30,7 @@ internal sealed class SquashfsParser
     private readonly SquashfsMetadataStream _inodeTable;
     private readonly SquashfsMetadataStream _directoryTable;
     private readonly CancellationToken _cancellationToken;
-    private readonly object _readGate = new();
+    private readonly Lock _readGate = new();
     private readonly Lock _fragmentGate = new();
     private readonly Dictionary<int, (byte[] Data, LinkedListNode<int> Node)> _fragmentCache = [];
     private readonly LinkedList<int> _fragmentOrder = [];

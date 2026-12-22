@@ -32,7 +32,7 @@ public class VendorBootParser : IDisposable
     private const uint MaximumRamdiskTableEntries = 65_536;
     private const uint MaximumRamdiskTableSize = 64 * 1024 * 1024;
     private bool _disposed;
-    private readonly object _sourceLock = new();
+    private readonly Lock _sourceLock = new();
 
 
     private Stream? _sourceStream;
