@@ -1,4 +1,4 @@
-using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Services;
 
 namespace UotanStudio.Workflow.Nodes;
@@ -7,7 +7,7 @@ namespace UotanStudio.Workflow.Nodes;
 /// <param name="value">The nonlocalized value to persist.<para>要持久化的非本地化值。</para></param>
 /// <param name="resourcePrefix">Resource key prefix used to look up the display label when no explicit label is given.<para>未提供显式标签时用于查找显示标签的资源键前缀。</para></param>
 /// <param name="displayLabel">Optional explicit label, such as a resource file name, that takes precedence over the localized resource.<para>可选的显式标签（例如资源文件名），优先于本地化资源。</para></param>
-public sealed class NodePortChoice(string value, string resourcePrefix = "Node_Choice_", string? displayLabel = null) : INotifyPropertyChanged
+public sealed class NodePortChoice(string value, string resourcePrefix = "Node_Choice_", string? displayLabel = null) : ObservableObject
 {
     /// <summary>Nonlocalized value stored in workflow snapshots.<para>存入工作流快照的非本地化值。</para></summary>
     /// <value>The stable persisted option value.<para>稳定持久化的选项值。</para></value>
@@ -19,8 +19,5 @@ public sealed class NodePortChoice(string value, string resourcePrefix = "Node_C
         ? LanguageService.Instance.GetString(resourcePrefix + Value.Replace('-', '_'))
         : displayLabel;
 
-    /// <summary>Raised when a property value changes.<para>属性值发生变化时触发。</para></summary>
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    internal void RefreshLocalization() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayName)));
+    internal void RefreshLocalization() => OnPropertyChanged(nameof(DisplayName));
 }
