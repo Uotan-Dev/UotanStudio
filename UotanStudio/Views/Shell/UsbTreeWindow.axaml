@@ -167,7 +167,7 @@
           <TreeView.ItemTemplate>
             <TreeDataTemplate x:DataType="vm:UsbTreeNodeViewModel" ItemsSource="{Binding Children}">
               <StackPanel Orientation="Vertical" Spacing="1">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                   <TextBlock Classes="node-title" Text="{Binding DisplayText}" />
                   <TextBlock Grid.Column="1" Classes="node-meta" Text="{Binding MetaText}"
                              IsVisible="{Binding HasMeta}" />
@@ -175,6 +175,16 @@
                           IsVisible="{Binding HasProtocol}">
                     <TextBlock Classes="protocol-badge" Text="{Binding ProtocolText}" />
                   </Border>
+                  <!-- 仅带已识别协议且平台可配置的设备/接口行显示操作按钮；按配置状态二选一。 -->
+                  <!-- Only rows with a recognized protocol and configurable platform identity show an action; the two states are mutually exclusive. -->
+                  <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <Button Classes="node-action" Click="OnConfigureDeviceClick"
+                            Content="{DynamicResource UsbTree_ConfigureDevice}"
+                            IsVisible="{Binding CanConfigureDevice}" IsEnabled="{Binding !IsDriverBusy}" />
+                    <Button Classes="node-action" Click="OnUnconfigureDeviceClick"
+                            Content="{DynamicResource UsbTree_UnconfigureDevice}"
+                            IsVisible="{Binding CanUnconfigureDevice}" IsEnabled="{Binding !IsDriverBusy}" />
+                  </StackPanel>
                 </Grid>
                 <TextBlock Classes="node-meta" Text="{Binding DiagnosticsText}"
                            IsVisible="{Binding HasDiagnostics}" />

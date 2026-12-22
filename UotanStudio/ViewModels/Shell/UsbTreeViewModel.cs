@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Runtime.Versioning;
 using System.Text;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,6 +8,8 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
+using UotanStudio.Comm.Transports.Usb.Backend.Linux;
+using UotanStudio.Comm.Transports.Usb.Drivers;
 using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
@@ -14,15 +17,34 @@ using UotanStudio.Services.Devices;
 namespace UotanStudio.ViewModels.Shell;
 
 /// <summary>
+/// Outcome of one USB-tree driver configuration change, which decides whether the window shows a restart
+/// notice.
+/// <para>USB 树一次驱动配置变更的结果，决定窗口是否弹出重启提示。</para>
+/// </summary>
+public enum UsbDriverChangeOutcome
+{
+    /// <summary>The change did not complete. <para>变更未完成。</para></summary>
+    Failed,
+
+    /// <summary>The change completed and no restart is needed. <para>变更已完成且无需重启。</para></summary>
+    Completed,
+
+    /// <summary>The change was applied but the device needs a restart or a replug.
+    /// <para>变更已应用，但设备需要重启计算机或重新插拔。</para></summary>
+    RestartRequired
+}
+
+/// <summary>
 /// View model of the USB tree window: it reads the USB bus topology through the host device-monitor
 /// service, renders node texts against the reporting backend's capabilities, and supports selection,
-/// an Android-only filter, expand/collapse, text export and auto-refresh on device changes. The tree is
-/// strictly informational; the top bar pre-installs driver access for short-lived download ports before
-/// a device is attached. Reads always run on a background thread while UI state is updated on the UI
-/// thread only.
+/// an Android-only filter, expand/collapse, text export and auto-refresh on device changes. Eligible rows
+/// configure or remove device access on demand, while the top bar pre-installs driver access for
+/// short-lived download ports before a device is attached. Reads always run on a background thread while
+/// UI state is updated on the UI thread only.
 /// <para>USB 树窗口视图模型：经宿主设备监视服务读取 USB 总线拓扑，按后端能力生成节点文本，支持选择、
-/// 只看 Android 相关、展开/折叠、文本导出与设备变更自动刷新。树严格只作信息展示；顶栏在设备接入前为
-/// 短暂出现的下载端口预装驱动访问。读取一律在后台线程执行，界面状态只在 UI 线程更新。</para>
+/// 只看 Android 相关、展开/折叠、文本导出与设备变更自动刷新。符合条件的条目可按需配置或取消配置设备
+/// 访问，顶栏则在设备接入前为短暂出现的下载端口预装驱动访问。读取一律在后台线程执行，界面状态只在
+/// UI 线程更新。</para>
 /// </summary>
 public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
 {
@@ -41,6 +63,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     private int _visibleCount;
     private bool _rerunRequested;
     private bool _initialized;
+    private bool _driverConfigurationRunning;
     private volatile bool _disposed;
 
     /// <summary>The device interfaces offered by the signature pre-install selector.
@@ -158,7 +181,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// </returns>
     public Task RefreshAsync()
     {
-        if (_disposed)
+        if (_disposed || _driverConfigurationRunning)
         {
             return Task.CompletedTask;
         }
@@ -192,6 +215,244 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
             result.Capabilities.Backend.ToString(), BuildSummary()));
         AppendExportNodes(builder, Roots, 0);
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// Configures driver-side access for the node's device: Windows installs a freshly generated
+    /// self-signed WinUSB package, Linux installs the bundled udev rule on demand, and macOS captures the
+    /// device through its USB host helper. The node must offer the action and no operation may be running on
+    /// it; the configuration runs in the background, the status bar reports the outcome and the tree
+    /// refreshes on success.
+    /// <para>为该节点的设备配置驱动侧访问：Windows 安装新生成的自签名 WinUSB 包，Linux 按需安装随包 udev
+    /// 规则，macOS 经 USB 主机助手捕获设备。节点必须提供该操作且当前无进行中的操作；配置在后台执行，
+    /// 状态栏报告结果，成功后刷新树。</para>
+    /// </summary>
+    /// <param name="node">The tree node whose device is configured.<para>要被配置设备的树节点。</para></param>
+    /// <returns>The outcome of the configuration attempt.<para>配置尝试的结果。</para></returns>
+    public async Task<UsbDriverChangeOutcome> ConfigureDeviceAsync(UsbTreeNodeViewModel node)
+    {
+        if (node is null || !node.ShowDriverAction || node.IsDriverBusy || IsDriverOperationRunning || _disposed)
+        {
+            return UsbDriverChangeOutcome.Failed;
+        }
+
+        SetDriverOperationRunning(node, true);
+        var outcome = UsbDriverChangeOutcome.Failed;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                outcome = await ConfigureWinUsbAsync(node).ConfigureAwait(true);
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                outcome = await ConfigureUdevRuleAsync(node).ConfigureAwait(true);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                outcome = await ConfigureMacCaptureAsync(node).ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = Localized("UsbTree_ConfigurationFailed", ex.Message);
+            LogService.Instance.Write(LogLevel.Error, "UsbTree", $"Device configuration failed: {ex.Message}");
+        }
+        finally
+        {
+            SetDriverOperationRunning(node, false);
+        }
+
+        if (outcome is UsbDriverChangeOutcome.Completed or UsbDriverChangeOutcome.RestartRequired)
+        {
+            node.IsConfigured = true;
+            await RefreshAfterDriverChangeAsync().ConfigureAwait(true);
+        }
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// Unconfigures the node's device again: Windows removes the self-signed package and its certificate
+    /// so the device falls back to a system driver, and Linux removes the installed udev access rule. The
+    /// node must offer the action and no operation may be running on it; the removal runs in the background,
+    /// the status bar reports the outcome and the tree refreshes on success.
+    /// <para>取消该节点设备的配置：Windows 删除自签名包与其证书使设备回退系统驱动，Linux 移除已安装的 udev
+    /// 访问规则。节点必须提供该操作且当前无进行中的操作；移除在后台执行，状态栏报告结果，成功后刷新树。</para>
+    /// </summary>
+    /// <param name="node">The tree node whose configuration ends.<para>要结束配置的树节点。</para></param>
+    /// <returns>The outcome of the unconfiguration attempt.<para>取消配置尝试的结果。</para></returns>
+    public async Task<UsbDriverChangeOutcome> UnconfigureDeviceAsync(UsbTreeNodeViewModel node)
+    {
+        if (node is null || !node.ShowDriverAction || !node.IsConfigured || node.IsDriverBusy ||
+            IsDriverOperationRunning || _disposed)
+        {
+            return UsbDriverChangeOutcome.Failed;
+        }
+
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+        {
+            return UsbDriverChangeOutcome.Failed;
+        }
+
+        SetDriverOperationRunning(node, true);
+        StatusText = Localized("UsbTree_Unconfiguring", node.DisplayText);
+        var outcome = UsbDriverChangeOutcome.Failed;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var result = await Task.Run(() => _driverConfig.UninstallTakeover(node.Node.InstanceId))
+                    .ConfigureAwait(true);
+                outcome = result.Status switch
+                {
+                    WinUsbDriverOperationStatus.Succeeded => Unconfigured(node),
+                    WinUsbDriverOperationStatus.RestartRequired =>
+                        ReportRestartRequired(node, "Device unconfiguration", result.Message),
+                    WinUsbDriverOperationStatus.ElevationRequired => ElevationRequired(),
+                    _ => Failure(node, result.Message, result.Status.ToString(), "Device unconfiguration")
+                };
+            }
+            else
+            {
+                var result = await Task.Run(() => _driverConfig.UninstallUdevRule()).ConfigureAwait(true);
+                outcome = result.Status switch
+                {
+                    LinuxDeviceAccessStatus.Succeeded => Unconfigured(node),
+                    LinuxDeviceAccessStatus.ElevationRequired => ElevationRequired(udev: true),
+                    _ => Failure(node, result.Message, result.Status.ToString(),
+                        "udev access configuration", udev: true)
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = Localized("UsbTree_ConfigurationFailed", ex.Message);
+            LogService.Instance.Write(LogLevel.Error, "UsbTree", $"Device unconfiguration failed: {ex.Message}");
+        }
+        finally
+        {
+            SetDriverOperationRunning(node, false);
+        }
+
+        if (outcome is UsbDriverChangeOutcome.Completed or UsbDriverChangeOutcome.RestartRequired)
+        {
+            if (outcome == UsbDriverChangeOutcome.Completed)
+            {
+                node.IsConfigured = false;
+            }
+
+            await RefreshAfterDriverChangeAsync().ConfigureAwait(true);
+        }
+
+        return outcome;
+    }
+
+    private UsbDriverChangeOutcome ReportRestartRequired(UsbTreeNodeViewModel node, string operation,
+        string? detail)
+    {
+        StatusText = Localized("UsbTree_RestartRequiredStatus", node.DisplayText);
+        if (detail is { Length: > 0 })
+        {
+            LogService.Instance.Write(LogLevel.Warn, "UsbTree", $"{operation} needs a restart: {detail}");
+        }
+
+        return UsbDriverChangeOutcome.RestartRequired;
+    }
+
+    private async Task RefreshAfterDriverChangeAsync()
+    {
+        if (_monitorsDevices)
+        {
+            await App.DeviceMonitor.ForceFullRefreshAsync().ConfigureAwait(true);
+        }
+
+        await RefreshAsync().ConfigureAwait(true);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private async Task<UsbDriverChangeOutcome> ConfigureWinUsbAsync(UsbTreeNodeViewModel node)
+    {
+        if (node.Node.HardwareIds.Count == 0)
+        {
+            return UsbDriverChangeOutcome.Failed;
+        }
+
+        StatusText = Localized("UsbTree_Configuring", node.DisplayText);
+        var request = new WinUsbTakeoverRequest
+        {
+            InstanceId = node.Node.InstanceId,
+            HardwareId = node.Node.HardwareIds[0],
+            DeviceName = DescribeTakeoverDevice(node.Node)
+        };
+        var result = await Task.Run(() => _driverConfig.InstallTakeover(request)).ConfigureAwait(true);
+        return result.Status switch
+        {
+            WinUsbDriverOperationStatus.Succeeded => Completed(node),
+            WinUsbDriverOperationStatus.RestartRequired =>
+                ReportRestartRequired(node, "Device configuration", result.Message),
+            WinUsbDriverOperationStatus.ElevationRequired => ElevationRequired(),
+            _ => Failure(node, result.Message, result.Status.ToString(), "Device configuration")
+        };
+    }
+
+    private async Task<UsbDriverChangeOutcome> ConfigureMacCaptureAsync(UsbTreeNodeViewModel node)
+    {
+        StatusText = Localized("UsbTree_Configuring", node.DisplayText);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var (ok, message) = await MacUsbCaptureService.Default
+            .CaptureAsync(node.Node.InstanceId, timeout.Token).ConfigureAwait(true);
+        if (ok)
+        {
+            StatusText = Localized("UsbTree_Configured", node.DisplayText);
+            return UsbDriverChangeOutcome.Completed;
+        }
+
+        StatusText = Localized("UsbTree_ConfigurationFailed", message);
+        LogService.Instance.Write(LogLevel.Error, "UsbTree", $"macOS device capture failed: {message}");
+        return UsbDriverChangeOutcome.Failed;
+    }
+
+    private async Task<UsbDriverChangeOutcome> ConfigureUdevRuleAsync(UsbTreeNodeViewModel node)
+    {
+        StatusText = Localized("UsbTree_ConfiguringUdev", node.DisplayText);
+        var result = await Task.Run(() => _driverConfig.InstallUdevRule()).ConfigureAwait(true);
+        return result.Status switch
+        {
+            LinuxDeviceAccessStatus.Succeeded => Completed(node),
+            LinuxDeviceAccessStatus.ElevationRequired => ElevationRequired(udev: true),
+            _ => Failure(node, result.Message, result.Status.ToString(), "udev access configuration",
+                udev: true)
+        };
+    }
+
+    private UsbDriverChangeOutcome Completed(UsbTreeNodeViewModel node)
+    {
+        StatusText = OperatingSystem.IsLinux()
+            ? Localized("UsbTree_ConfiguredUdev", node.DisplayText)
+            : Localized("UsbTree_Configured", node.DisplayText);
+        return UsbDriverChangeOutcome.Completed;
+    }
+
+    private UsbDriverChangeOutcome Unconfigured(UsbTreeNodeViewModel node)
+    {
+        StatusText = Localized("UsbTree_Unconfigured", node.DisplayText);
+        return UsbDriverChangeOutcome.Completed;
+    }
+
+    private UsbDriverChangeOutcome ElevationRequired(bool udev = false)
+    {
+        StatusText = Localized(udev ? "UsbTree_UdevElevationRequired" : "UsbTree_ConfigurationElevationRequired");
+        return UsbDriverChangeOutcome.Failed;
+    }
+
+    private UsbDriverChangeOutcome Failure(UsbTreeNodeViewModel node, string? message, string status,
+        string operation, bool udev = false)
+    {
+        var detail = message is { Length: > 0 } text ? text : status;
+        StatusText = Localized(udev ? "UsbTree_UdevConfigurationFailed" : "UsbTree_ConfigurationFailed", detail);
+        LogService.Instance.Write(LogLevel.Error, "UsbTree", $"{operation} failed: {detail}");
+        return UsbDriverChangeOutcome.Failed;
     }
 
     /// <summary>
@@ -301,6 +562,8 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
             _debounce?.Dispose();
             _debounce = null;
         }
+
+        MacUsbCaptureService.Default.Release();
     }
 
     /// <summary>The refresh command. <para>刷新按钮命令。</para></summary>
@@ -501,6 +764,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
         }
 
         SelectedNode = FindById(Roots, selectedId);
+        RefreshDriverStates();
     }
 
     private UsbTreeNodeViewModel BuildNode(UsbTopologyBranch branch,
@@ -512,13 +776,141 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
             children[index] = BuildNode(branch.Children[index], capabilities, depth + 1);
         }
 
-        var node = new UsbTreeNodeViewModel(branch.Node, capabilities, children, depth);
+        var node = new UsbTreeNodeViewModel(branch.Node, capabilities, children, depth,
+            candidate => ConfigureDeviceAsync(candidate),
+            candidate => UnconfigureDeviceAsync(candidate));
+        var driverSupported = OperatingSystem.IsMacOS()
+            ? MacUsbCaptureService.Default.IsSupported
+            : _driverConfig.IsSupported;
+        node.ShowDriverAction = driverSupported &&
+            capabilities.Backend == DriverTopologyBackend &&
+            branch.Node.Kind is UsbTopologyNodeKind.Device or UsbTopologyNodeKind.Function &&
+            (OperatingSystem.IsWindows() ? branch.Node.HardwareIds.Count > 0 : true) &&
+            IsFilteredIn(branch.Node);
         if (_expandedById.TryGetValue(branch.Node.InstanceId, out var expanded))
         {
             node.IsExpanded = expanded;
         }
 
         return node;
+    }
+
+    private void RefreshDriverStates()
+    {
+        if (!_driverConfig.IsSupported || _disposed)
+        {
+            return;
+        }
+
+        List<UsbTreeNodeViewModel> configureNodes = [];
+        CollectDriverActionNodes(Roots, configureNodes);
+        if (configureNodes.Count == 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                var configured = _driverConfig.IsUdevRuleInstalled();
+                foreach (var driverNode in configureNodes)
+                {
+                    if (_disposed)
+                    {
+                        return;
+                    }
+
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!_disposed && !driverNode.IsDriverBusy)
+                        {
+                            driverNode.IsConfigured = configured;
+                        }
+                    });
+                }
+
+                return;
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            foreach (var driverNode in configureNodes)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                var takenOver = false;
+                try
+                {
+                    takenOver = _driverConfig.QueryState(driverNode.Node.InstanceId).IsTakeoverBinding;
+                }
+                catch (Exception ex)
+                {
+                    LogService.Instance.Write(LogLevel.Error, "UsbTree",
+                        $"USB driver state query failed: {ex.Message}");
+                    var failure = ex.Message;
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!_disposed)
+                        {
+                            StatusText = Localized("UsbTree_DriverStateRefreshFailed", failure);
+                        }
+                    });
+                    continue;
+                }
+
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_disposed && !driverNode.IsDriverBusy)
+                    {
+                        driverNode.IsConfigured = takenOver;
+                    }
+                });
+            }
+        });
+    }
+
+    private static void CollectDriverActionNodes(IReadOnlyList<UsbTreeNodeViewModel> nodes,
+        List<UsbTreeNodeViewModel> configureNodes)
+    {
+        foreach (var candidate in nodes)
+        {
+            if (candidate.ShowDriverAction)
+            {
+                configureNodes.Add(candidate);
+            }
+
+            CollectDriverActionNodes(candidate.Children, configureNodes);
+        }
+    }
+
+    /// <summary>
+    /// Toggles the "a driver operation is in flight" state and mirrors it onto every node that offers the
+    /// configuration action, so all of their row buttons disable at once. Reads are skipped while the state
+    /// is on, because a rebuild recreates the node view models and would drop the operation's own state.
+    /// <para>切换「有驱动操作进行中」状态，并同步到每个提供配置操作的节点，使其行按钮同时禁用。该状态开启时
+    /// 跳过读取，因为重建会重创节点视图模型并丢失操作自身的状态。</para>
+    /// </summary>
+    /// <param name="node">The node the operation runs on.<para>操作所在的节点。</para></param>
+    /// <param name="running">Whether the operation is in flight.<para>操作是否在进行中。</para></param>
+    private void SetDriverOperationRunning(UsbTreeNodeViewModel node, bool running)
+    {
+        _driverConfigurationRunning = running;
+        IsDriverOperationRunning = running;
+        var configureNodes = new List<UsbTreeNodeViewModel>();
+        CollectDriverActionNodes(Roots, configureNodes);
+        foreach (var candidate in configureNodes)
+        {
+            candidate.IsDriverBusy = running;
+        }
+
+        node.IsDriverBusy = running;
     }
 
     /// <summary>
@@ -532,6 +924,33 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// <returns><see langword="true"/> when the node carries a recognized protocol.
     /// <para>节点带有已识别协议时为 <see langword="true"/>。</para></returns>
     private static bool IsFilteredIn(UsbTopologyNode node) => node.Protocol is { Length: > 0 };
+
+    private static UsbTopologyBackendKind? DriverTopologyBackend =>
+        OperatingSystem.IsWindows() ? UsbTopologyBackendKind.WindowsPnp
+        : OperatingSystem.IsLinux() ? UsbTopologyBackendKind.LinuxSysfs
+        : OperatingSystem.IsMacOS() ? UsbTopologyBackendKind.MacOSIoRegistry
+        : null;
+
+    /// <summary>
+    /// Builds the device description the takeover INF publishes, naming the device mode the backend
+    /// recognized so Device Manager shows the mode instead of a generic WinUSB entry. Unrecognized modes
+    /// get no description and fall back to the hardware id.
+    /// <para>构建接管 INF 发布的设备描述，写明后端识别到的设备模式，使设备管理器显示该模式而不是笼统的
+    /// WinUSB 条目。未识别出模式时不提供描述，回退为硬件 ID。</para>
+    /// </summary>
+    /// <param name="node">The node being taken over.<para>要被接管的节点。</para></param>
+    /// <returns>The description, or <see langword="null"/> when the mode is unknown.
+    /// <para>设备描述；模式未知时为 <see langword="null"/>。</para></returns>
+    private static string? DescribeTakeoverDevice(UsbTopologyNode node) => node.Protocol switch
+    {
+        "rkdl" => "UotanStudio WinUSB (Rockchip RKDL)",
+        "mtk" => "UotanStudio WinUSB (MediaTek BROM)",
+        "edl" => "UotanStudio WinUSB (Qualcomm EDL)",
+        "fastboot" => "UotanStudio WinUSB (Fastboot)",
+        "adb" => "UotanStudio WinUSB (ADB)",
+        "hdc" => "UotanStudio WinUSB (HDC)",
+        _ => null
+    };
 
     private void RememberExpansion(IReadOnlyList<UsbTreeNodeViewModel> nodes)
     {

@@ -672,6 +672,75 @@
   <data name="UsbTree_Detail_InterfaceGuids" xml:space="preserve">
     <value>Device-interface GUIDs</value>
   </data>
+  <data name="UsbTree_ConfigureDevice" xml:space="preserve">
+    <value>Configure device</value>
+  </data>
+  <data name="UsbTree_ConfigureConfirmTitle" xml:space="preserve">
+    <value>Configure device access</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailMacCapture" xml:space="preserve">
+    <value>Terminate other drivers and exclusively capture this USB device for UotanStudio. The device resets when the application exits.</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailWinUsb" xml:space="preserve">
+    <value>This replaces the current driver of {0} with a self-signed WinUSB package so the device can be opened through WinUSB, and adds the signing certificate to the local machine trusted stores. Administrator rights are required.</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailUdev" xml:space="preserve">
+    <value>This installs an udev rule for {0} that grants every user read/write access to the device node and keeps claiming serial-driver modules away from it, then unbinds the driver currently holding the device and applies the rules. Authorization is requested in a separate prompt.</value>
+  </data>
+  <data name="UsbTree_UnconfigureDevice" xml:space="preserve">
+    <value>Cancel configuration</value>
+  </data>
+  <data name="UsbTree_UnconfigureConfirmTitle" xml:space="preserve">
+    <value>Cancel device access configuration</value>
+  </data>
+  <data name="UsbTree_UnconfigureDetailWinUsb" xml:space="preserve">
+    <value>This removes the self-signed WinUSB takeover package and its signing certificate for {0} so the device falls back to the system driver. Administrator rights are required.</value>
+  </data>
+  <data name="UsbTree_UnconfigureDetailUdev" xml:space="preserve">
+    <value>This removes the installed udev access rule so the device falls back to default permissions and driver binding. Authorization is requested in a separate prompt.</value>
+  </data>
+  <data name="UsbTree_Configuring" xml:space="preserve">
+    <value>Configuring device access for {0}...</value>
+  </data>
+  <data name="UsbTree_ConfiguringUdev" xml:space="preserve">
+    <value>Installing the bundled udev rule for {0}.</value>
+  </data>
+  <data name="UsbTree_ConfiguredUdev" xml:space="preserve">
+    <value>udev access rule installed for {0}.</value>
+  </data>
+  <data name="UsbTree_UdevElevationRequired" xml:space="preserve">
+    <value>The udev rule could not be installed because elevation was declined or unavailable.</value>
+  </data>
+  <data name="UsbTree_UdevConfigurationFailed" xml:space="preserve">
+    <value>udev access configuration failed: {0}</value>
+  </data>
+  <data name="UsbTree_Configured" xml:space="preserve">
+    <value>Device access configured for {0}</value>
+  </data>
+  <data name="UsbTree_ConfigurationElevationRequired" xml:space="preserve">
+    <value>Configuring a device requires administrator rights</value>
+  </data>
+  <data name="UsbTree_ConfigurationFailed" xml:space="preserve">
+    <value>Device configuration failed: {0}</value>
+  </data>
+  <data name="UsbTree_Unconfiguring" xml:space="preserve">
+    <value>Unconfiguring device access for {0}...</value>
+  </data>
+  <data name="UsbTree_Unconfigured" xml:space="preserve">
+    <value>Device access configuration removed for {0}</value>
+  </data>
+  <data name="UsbTree_RestartRequiredTitle" xml:space="preserve">
+    <value>Restart required</value>
+  </data>
+  <data name="UsbTree_RestartRequiredMessage" xml:space="preserve">
+    <value>The driver change is not finished yet. Restart the computer or unplug and plug the device again to complete it.</value>
+  </data>
+  <data name="UsbTree_RestartRequiredStatus" xml:space="preserve">
+    <value>{0} still needs a restart or a replug to finish the driver change</value>
+  </data>
+  <data name="UsbTree_DriverStateRefreshFailed" xml:space="preserve">
+    <value>Driver state query failed: {0}</value>
+  </data>
   <data name="UsbTree_SignatureInterface" xml:space="preserve">
     <value>Device interface</value>
   </data>

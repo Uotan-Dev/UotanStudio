@@ -12,22 +12,99 @@ using Xunit;
 namespace UotanStudio.Tests.Usb;
 
 /// <summary>
-/// Verifies that the USB tree stays a read-only information view, that driver access can be
-/// pre-installed by device interface without an attached chip, and that an FTDI card names the bridge
-/// chip rather than the serial device's descriptor string.
-/// <para>验证 USB 树保持只读信息视图，可按设备接口在无需接入芯片时预装驱动，且 FTDI 卡片显示桥接芯片型号
-/// 而非串口设备的描述符字符串。</para>
+/// Verifies that the USB tree owns no EEPROM editor, that eligible protocol rows offer device
+/// configuration while the top bar pre-installs driver access by device interface without an attached
+/// chip, and that an FTDI card names the bridge chip rather than the serial device's descriptor string.
+/// <para>验证 USB 树不含 EEPROM 编辑器，符合条件的协议条目提供设备配置操作而顶栏可在无需接入芯片时按设备接口
+/// 预装驱动，且 FTDI 卡片显示桥接芯片型号而非串口设备的描述符字符串。</para>
 /// </summary>
 public sealed class UsbTreeFtdiSelectionTests
 {
     [Fact]
-    public void Tree_ExposesNoEepromOrDeviceConfigurationSurface()
+    public void Tree_ExposesNoEepromSurface_ButOffersRowDeviceConfiguration()
     {
         Assert.Null(typeof(UsbTreeViewModel).GetProperty("Eeprom"));
         Assert.Null(typeof(UsbTreeViewModel).GetProperty("ShowEepromEditor"));
         Assert.Null(typeof(UsbTreeViewModel).GetProperty("HasEepromConfiguration"));
-        Assert.Null(typeof(UsbTreeNodeViewModel).GetProperty("CanConfigureDevice"));
-        Assert.Null(typeof(UsbTreeNodeViewModel).GetProperty("ShowDriverAction"));
+        Assert.NotNull(typeof(UsbTreeNodeViewModel).GetProperty("CanConfigureDevice"));
+        Assert.NotNull(typeof(UsbTreeNodeViewModel).GetProperty("CanUnconfigureDevice"));
+        Assert.NotNull(typeof(UsbTreeNodeViewModel).GetProperty("ShowDriverAction"));
+        Assert.NotNull(typeof(UsbTreeNodeViewModel).GetProperty("ConfigureDeviceCommand"));
+        Assert.NotNull(typeof(UsbTreeNodeViewModel).GetProperty("UnconfigureDeviceCommand"));
+    }
+
+    [Fact]
+    public void Node_ActionButtons_FollowShowDriverActionAndIsConfigured()
+    {
+        var node = new UsbTreeNodeViewModel(new UsbTopologyNode
+        {
+            InstanceId = @"USB\VID_0E8D&PID_0003\FASTBOOT",
+            Kind = UsbTopologyNodeKind.Device,
+            Protocol = "fastboot"
+        }, new UsbTopologyCapabilities { Backend = UsbTopologyBackendKind.WindowsPnp }, [], depth: 0);
+
+        Assert.False(node.CanConfigureDevice);
+        Assert.False(node.CanUnconfigureDevice);
+
+        node.ShowDriverAction = true;
+        Assert.True(node.CanConfigureDevice);
+        Assert.False(node.CanUnconfigureDevice);
+
+        node.IsConfigured = true;
+        Assert.False(node.CanConfigureDevice);
+        Assert.True(node.CanUnconfigureDevice);
+    }
+
+    [Fact]
+    public async Task Refresh_OffersDriverActionOnlyOnRecognizedProtocolNodes()
+    {
+        var root = new UsbTopologyNode
+        {
+            InstanceId = "ROOT_HUB",
+            Kind = UsbTopologyNodeKind.RootHub
+        };
+        var fastboot = new UsbTopologyNode
+        {
+            InstanceId = @"USB\VID_0E8D&PID_0003\FASTBOOT",
+            ParentInstanceId = "ROOT_HUB",
+            Kind = UsbTopologyNodeKind.Device,
+            Protocol = "fastboot",
+            HardwareIds = ["USB\\VID_0E8D&PID_0003"]
+        };
+        var unknown = new UsbTopologyNode
+        {
+            InstanceId = @"USB\VID_1234&PID_5678\OTHER",
+            ParentInstanceId = "ROOT_HUB",
+            Kind = UsbTopologyNodeKind.Device
+        };
+        var backend = OperatingSystem.IsWindows() ? UsbTopologyBackendKind.WindowsPnp
+            : OperatingSystem.IsLinux() ? UsbTopologyBackendKind.LinuxSysfs
+            : UsbTopologyBackendKind.MacOSIoRegistry;
+        var flat = new[] { root, fastboot, unknown };
+        var branches = new[]
+        {
+            new UsbTopologyBranch(root,
+            [
+                new UsbTopologyBranch(fastboot, []),
+                new UsbTopologyBranch(unknown, [])
+            ])
+        };
+        using var viewModel = new UsbTreeViewModel(
+            monitorDeviceChanges: false,
+            topologySource: () => new UsbTopologyResult(
+                new UsbTopologyCapabilities { Backend = backend }, branches, flat, TimeSpan.Zero),
+            driverConfig: new StubDriverConfig());
+
+        await viewModel.RefreshAsync();
+
+        var rootNode = Assert.Single(viewModel.Roots);
+        var children = rootNode.Children;
+        Assert.Equal(2, children.Count);
+        Assert.True(children[0].ShowDriverAction);
+        Assert.True(children[0].CanConfigureDevice);
+        Assert.False(children[1].ShowDriverAction);
+        Assert.False(children[1].CanConfigureDevice);
+        Assert.True(viewModel.IsSignatureInstallSupported == (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()));
     }
 
     [Fact]

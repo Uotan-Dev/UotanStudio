@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using UotanStudio.Composition;
 using UotanStudio.Services;
+using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels.Shell;
 
 namespace UotanStudio.Views.Shell;
@@ -90,4 +91,94 @@ public partial class UsbTreeWindow : Window
         }
     }
 
+    /// <summary>
+    /// Asks for the dangerous-operation confirmation and, when confirmed, configures the clicked row's
+    /// device access: on Linux through the udev access configuration with its authorization prompt, on
+    /// Windows through the self-signed WinUSB package, and on macOS through exclusive USB capture. A
+    /// restart notice is shown only when the operation reports that Windows still needs a restart or a
+    /// replug.
+    /// <para>弹出危险操作确认，确认后配置点击行对应的设备访问：Linux 上经带授权提示的 udev 访问配置，
+    /// Windows 上经自签名 WinUSB 包，macOS 上经 USB 独占捕获；只有操作明确报告仍需重启或重新插拔时
+    /// 才弹出重启提示。</para>
+    /// </summary>
+    private async void OnConfigureDeviceClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not UsbTreeNodeViewModel node)
+        {
+            return;
+        }
+
+        var detailKey = OperatingSystem.IsWindows()
+            ? "UsbTree_ConfigureDetailWinUsb"
+            : OperatingSystem.IsMacOS()
+                ? "UsbTree_ConfigureDetailMacCapture"
+                : "UsbTree_ConfigureDetailUdev";
+        if (!await ConfirmDeviceAccessChangeAsync(node, "UsbTree_ConfigureConfirmTitle", detailKey))
+        {
+            return;
+        }
+
+        var outcome = await _model.ConfigureDeviceAsync(node);
+        if (outcome == UsbDriverChangeOutcome.RestartRequired && OperatingSystem.IsWindows())
+        {
+            await ShowRestartRequiredAsync();
+        }
+    }
+
+    /// <summary>
+    /// Asks for the dangerous-operation confirmation and, when confirmed, removes the device access this
+    /// application configured for the clicked row. A restart notice is shown only when Windows reports
+    /// that the change still needs a restart or a replug.
+    /// <para>弹出危险操作确认，确认后移除本应用为点击行配置的设备访问；只有 Windows 明确报告仍需重启或
+    /// 重新插拔时才弹出重启提示。</para>
+    /// </summary>
+    private async void OnUnconfigureDeviceClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not UsbTreeNodeViewModel node ||
+            (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()))
+        {
+            return;
+        }
+
+        var detailKey = OperatingSystem.IsWindows()
+            ? "UsbTree_UnconfigureDetailWinUsb"
+            : "UsbTree_UnconfigureDetailUdev";
+        if (!await ConfirmDeviceAccessChangeAsync(node, "UsbTree_UnconfigureConfirmTitle", detailKey))
+        {
+            return;
+        }
+
+        var outcome = await _model.UnconfigureDeviceAsync(node);
+        if (outcome == UsbDriverChangeOutcome.RestartRequired && OperatingSystem.IsWindows())
+        {
+            await ShowRestartRequiredAsync();
+        }
+    }
+
+    private Task<bool> ConfirmDeviceAccessChangeAsync(UsbTreeNodeViewModel node, string titleKey,
+        string detailKey)
+    {
+        var language = LanguageService.Instance;
+        return DialogService.ConfirmDangerousAsync(this, new DangerousConfirmRequest
+        {
+            TabTitle = language.GetString("Menu_UsbTreeWindow"),
+            Title = language.GetString(titleKey),
+            Detail = language.GetString(detailKey, node.DisplayText),
+            DeviceIdentifier = node.Node.InstanceId
+        });
+    }
+
+    /// <summary>
+    /// Shows the restart notice when a device-configuration change cannot finish without a restart or a
+    /// replug; the dialog only informs the user and never restarts the computer on their behalf.
+    /// <para>设备配置变更需要重启或重新插拔才能完成时显示提示；弹窗仅作告知，不会代替用户重启计算机。</para>
+    /// </summary>
+    private Task ShowRestartRequiredAsync()
+    {
+        var language = LanguageService.Instance;
+        return DialogService.ShowAsync(this,
+            language.GetString("UsbTree_RestartRequiredTitle"),
+            language.GetString("UsbTree_RestartRequiredMessage"),
+            Ursa.Controls.MessageBoxIcon.Information);
+    }
 }

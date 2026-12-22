@@ -672,6 +672,75 @@
   <data name="UsbTree_Detail_InterfaceGuids" xml:space="preserve">
     <value>设备接口 GUID</value>
   </data>
+  <data name="UsbTree_ConfigureDevice" xml:space="preserve">
+    <value>配置设备</value>
+  </data>
+  <data name="UsbTree_ConfigureConfirmTitle" xml:space="preserve">
+    <value>配置设备访问</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailMacCapture" xml:space="preserve">
+    <value>终止该 USB 设备的其它驱动并由 UotanStudio 独占；应用退出时设备会复位。</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailWinUsb" xml:space="preserve">
+    <value>将把 {0} 当前的驱动替换为本应用生成的自签名 WinUSB 驱动包，使设备可通过 WinUSB 打开，并把签名证书加入本机受信任存储。需要管理员权限。</value>
+  </data>
+  <data name="UsbTree_ConfigureDetailUdev" xml:space="preserve">
+    <value>将为 {0} 写入 udev 规则，向所有用户授予设备节点读写权限并阻止抢占型串口驱动模块加载，同时解绑当前占用该设备的驱动并重新应用规则。授权将在单独的提示中请求。</value>
+  </data>
+  <data name="UsbTree_UnconfigureDevice" xml:space="preserve">
+    <value>取消配置</value>
+  </data>
+  <data name="UsbTree_UnconfigureConfirmTitle" xml:space="preserve">
+    <value>取消配置设备访问</value>
+  </data>
+  <data name="UsbTree_UnconfigureDetailWinUsb" xml:space="preserve">
+    <value>将移除本应用为 {0} 安装的自签名 WinUSB 接管驱动包与签名证书，使设备回退到系统驱动。需要管理员权限。</value>
+  </data>
+  <data name="UsbTree_UnconfigureDetailUdev" xml:space="preserve">
+    <value>将移除已安装的 udev 访问规则，使设备恢复默认权限与驱动绑定。授权将在单独的提示中请求。</value>
+  </data>
+  <data name="UsbTree_Configuring" xml:space="preserve">
+    <value>正在配置 {0} 的设备访问...</value>
+  </data>
+  <data name="UsbTree_ConfiguringUdev" xml:space="preserve">
+    <value>正在为 {0} 安装随包 udev 规则。</value>
+  </data>
+  <data name="UsbTree_ConfiguredUdev" xml:space="preserve">
+    <value>已为 {0} 安装 udev 访问规则。</value>
+  </data>
+  <data name="UsbTree_UdevElevationRequired" xml:space="preserve">
+    <value>提权被拒绝或不可用，无法安装 udev 规则。</value>
+  </data>
+  <data name="UsbTree_UdevConfigurationFailed" xml:space="preserve">
+    <value>udev 访问配置失败：{0}</value>
+  </data>
+  <data name="UsbTree_Configured" xml:space="preserve">
+    <value>已配置 {0} 的设备访问</value>
+  </data>
+  <data name="UsbTree_ConfigurationElevationRequired" xml:space="preserve">
+    <value>配置设备需要管理员权限</value>
+  </data>
+  <data name="UsbTree_ConfigurationFailed" xml:space="preserve">
+    <value>设备配置失败：{0}</value>
+  </data>
+  <data name="UsbTree_Unconfiguring" xml:space="preserve">
+    <value>正在取消配置 {0} 的设备访问...</value>
+  </data>
+  <data name="UsbTree_Unconfigured" xml:space="preserve">
+    <value>已取消配置 {0} 的设备访问</value>
+  </data>
+  <data name="UsbTree_RestartRequiredTitle" xml:space="preserve">
+    <value>需要重新启动计算机</value>
+  </data>
+  <data name="UsbTree_RestartRequiredMessage" xml:space="preserve">
+    <value>驱动变更尚未完成。请重新启动计算机，或拔下并重新插入设备以使其生效。</value>
+  </data>
+  <data name="UsbTree_RestartRequiredStatus" xml:space="preserve">
+    <value>{0} 仍需重启计算机或重新插拔设备才能完成驱动变更</value>
+  </data>
+  <data name="UsbTree_DriverStateRefreshFailed" xml:space="preserve">
+    <value>驱动状态查询失败：{0}</value>
+  </data>
   <data name="UsbTree_SignatureInterface" xml:space="preserve">
     <value>设备接口</value>
   </data>
