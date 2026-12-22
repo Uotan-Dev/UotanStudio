@@ -514,7 +514,7 @@ public partial class APPEditorViewModel : Document, ITool
         string Mark(string scheme, UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus status) => status switch
         {
             UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Valid => scheme + " ✓",
-            UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Invalid => scheme + " ✗",
+            UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Invalid => scheme + " ✕",
             UotanStudio.Firmware.Formats.Apk.Signing.ApkSchemeStatus.Unsupported => scheme + " ?",
             _ => presentSchemes.Contains(scheme) ? scheme + " ?" : scheme + " –"
         };
