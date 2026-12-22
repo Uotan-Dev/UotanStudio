@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
@@ -661,7 +662,7 @@ internal class IOKitUsbDevice : UsbDevice
                 return -1;
             }
 
-            BcdUsb = (ushort)(dd[2] | (dd[3] << 8));
+            BcdUsb = BinaryPrimitives.ReadUInt16LittleEndian(dd.AsSpan(2));
             Speed = UsbSpeedInference.FromBcdUsb(BcdUsb.Value);
 
             var serialIndex = dd[16];

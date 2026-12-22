@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.Nb0.Models;
@@ -48,7 +49,7 @@ public sealed class Nb0FormatHandler : IFormatHandler, IRepackMetadataProvider
             {
                 return false;
             }
-            var count = BitConverter.ToUInt32(countBytes);
+            var count = BinaryPrimitives.ReadUInt32LittleEndian(countBytes);
             if (count is 0 or > 1024)
             {
                 return false;
@@ -66,8 +67,8 @@ public sealed class Nb0FormatHandler : IFormatHandler, IRepackMetadataProvider
                 {
                     return false;
                 }
-                var offset = BitConverter.ToUInt32(entry[..4]);
-                var size = BitConverter.ToUInt32(entry, 4);
+                var offset = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(0, 4));
+                var size = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(4));
                 if ((long)offset + size > stream.Length - required)
                 {
                     return false;

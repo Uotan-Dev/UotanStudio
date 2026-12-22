@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using DiscUtils.Registry;
 using UotanStudio.WindowsImage.Boot;
@@ -484,8 +485,8 @@ public sealed class CbsOfflineTransaction : IDisposable
             RegistryValueType.String or RegistryValueType.ExpandString => Encoding.UTF8.GetBytes((string)value!),
             RegistryValueType.MultiString => Encoding.UTF8.GetBytes(string.Join("\0", (string[])value!)),
             RegistryValueType.Binary => (byte[])value!,
-            RegistryValueType.Dword or RegistryValueType.DwordBigEndian => BitConverter.GetBytes((int)value!),
-            RegistryValueType.Qword => BitConverter.GetBytes((long)value!),
+            RegistryValueType.Dword or RegistryValueType.DwordBigEndian => EncodeInt32((int)value!),
+            RegistryValueType.Qword => EncodeInt64((long)value!),
             _ => throw new NotSupportedException("CBS rollback cannot journal registry value type " + type + " in pure managed code."),
         };
         if (bytes.Length > CbsBinaryIo.MaximumBlobBytes)
@@ -516,7 +517,7 @@ public sealed class CbsOfflineTransaction : IDisposable
             throw new InvalidDataException("A journaled DWord registry value is too short.");
         }
 
-        return BitConverter.ToInt32(data, 0);
+        return BinaryPrimitives.ReadInt32LittleEndian(data);
     }
 
     private static long DecodeInt64(byte[] data)
@@ -526,7 +527,21 @@ public sealed class CbsOfflineTransaction : IDisposable
             throw new InvalidDataException("A journaled QWord registry value is too short.");
         }
 
-        return BitConverter.ToInt64(data, 0);
+        return BinaryPrimitives.ReadInt64LittleEndian(data);
+    }
+
+    private static byte[] EncodeInt32(int value)
+    {
+        var bytes = new byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+        return bytes;
+    }
+
+    private static byte[] EncodeInt64(long value)
+    {
+        var bytes = new byte[sizeof(long)];
+        BinaryPrimitives.WriteInt64LittleEndian(bytes, value);
+        return bytes;
     }
 
     private static async Task AtomicCopyFileAsync(string source, string destination, CancellationToken cancellationToken)

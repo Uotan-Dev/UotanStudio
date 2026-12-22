@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Xml;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
@@ -263,8 +264,8 @@ internal static class QsbRawprogram
             return 0;
         }
 
-        var totalBlocks = (uint)BitConverter.ToInt32(header, 1028);
-        var logBlockSize = BitConverter.ToInt32(header, 1048);
+        var totalBlocks = (uint)BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(1028));
+        var logBlockSize = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(1048));
         if (logBlockSize is < 0 or > 16)
         {
             return 0;

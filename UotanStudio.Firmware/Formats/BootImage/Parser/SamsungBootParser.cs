@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 using UotanStudio.Core;
@@ -103,7 +104,7 @@ public class SamsungBootParser : IDisposable
         }
 
 
-        var headerOrExtra = BitConverter.ToUInt32(data, 40);
+        var headerOrExtra = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(40));
         return headerOrExtra > 4;
     }
 

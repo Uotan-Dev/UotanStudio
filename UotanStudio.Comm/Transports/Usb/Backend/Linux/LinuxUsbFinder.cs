@@ -1,8 +1,9 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
-using static UotanStudio.Comm.Transports.Usb.Backend.Linux.LinuxUsbAPI;
+using static UotanStudio.Comm.Transports.Usb.Backend.Linux.LinuxUsbAPI;
 
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Linux;
@@ -283,10 +284,10 @@ internal static class LinuxUsbFinder
             return null;
         }
 
-        var idVendor = (ushort)(desc[8] | (desc[9] << 8));
-        var idProduct = (ushort)(desc[10] | (desc[11] << 8));
+        var idVendor = BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(8));
+        var idProduct = BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(10));
         var iSerialNumber = desc[16];
-        var bcdUsb = (ushort)(desc[2] | (desc[3] << 8));
+        var bcdUsb = BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(2));
 
         if (filter?.VendorId is ushort filterVid && idVendor != filterVid)
         {
@@ -348,7 +349,7 @@ internal static class LinuxUsbFinder
                     {
                         var addr = desc[ept_pos + 2];
                         var attr = desc[ept_pos + 3];
-                        var maxPacket = (ushort)(desc[ept_pos + 4] | (desc[ept_pos + 5] << 8));
+                        var maxPacket = BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(ept_pos + 4));
                         endpoints.Add(new UsbEndpointInfo
                         {
                             EndpointAddress = addr,

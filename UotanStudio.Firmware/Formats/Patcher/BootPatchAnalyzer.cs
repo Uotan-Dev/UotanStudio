@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -433,7 +434,7 @@ public static class BootPatchAnalyzer
     internal static string DetectElfArchitecture(byte[] data)
     {
         if (data.Length < 20 || data[0] != 0x7f || data[1] != (byte)'E' || data[2] != (byte)'L' || data[3] != (byte)'F') return "unknown";
-        var machine = BitConverter.ToUInt16(data, 18);
+        var machine = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(18));
         return machine switch { 183 => "arm64", 40 => "arm32", 62 => "x64", 3 => "x86", 8 => "mips", 10 => "mips64", _ => $"elf-{machine}" };
     }
 

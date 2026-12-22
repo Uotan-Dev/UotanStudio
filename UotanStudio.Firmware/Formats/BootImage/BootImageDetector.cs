@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Firmware.Formats.BootImage.Formats;
 using UotanStudio.Firmware.Formats.BootImage.Models;
@@ -321,7 +322,7 @@ public static class BootImageDetector
 
             if (data.Length >= 44)
             {
-                var headerVersion = BitConverter.ToUInt32(data, 40);
+                var headerVersion = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(40));
                 result.Metadata["type"] = "aosp";
                 result.Metadata["version"] = headerVersion.ToString();
             }
@@ -505,9 +506,9 @@ public static class BootImageDetector
                data[4] == 0x42 && data[5] == 0x4f && data[6] == 0x4f && data[7] == 0x54;
     }
 
-    private static bool IsMtkFormat(byte[] data) => data.Length >= 4 && BitConverter.ToUInt32(data, 0) == 0x58881688;
+    private static bool IsMtkFormat(byte[] data) => data.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(data) == 0x58881688;
 
-    private static bool IsDhtbFormat(byte[] data) => data.Length >= 4 && BitConverter.ToUInt32(data, 0) == 0x42484444;
+    private static bool IsDhtbFormat(byte[] data) => data.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(data) == 0x42484444;
 
     private static bool IsTegraBlob(byte[] data)
     {
@@ -520,7 +521,7 @@ public static class BootImageDetector
         return magic == "NVDA";
     }
 
-    private static bool IsPayload(byte[] data) => data.Length >= 4 && BitConverter.ToUInt32(data, 0) == 0x55417243u;
+    private static bool IsPayload(byte[] data) => data.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(data) == 0x55417243u;
 
     /// <summary>
     /// Samsung PXA uses the standard ANDROID! magic, but offset 40 holds the extra section size (typically &gt; 4) instead of a header version.
@@ -539,7 +540,7 @@ public static class BootImageDetector
             return false;
         }
 
-        var headerOrExtra = BitConverter.ToUInt32(data, 40);
+        var headerOrExtra = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(40));
         return headerOrExtra > 4;
     }
 

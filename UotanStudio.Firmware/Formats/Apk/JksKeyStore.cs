@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
@@ -154,7 +155,7 @@ internal static class JksKeyStoreReader
     {
         const int size = 4;
         if (offset > data.Length - size) throw new EndOfStreamException("JKS data ended prematurely.");
-        var value = (data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3];
+        var value = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(offset));
         offset += size;
         return value;
     }
@@ -163,8 +164,7 @@ internal static class JksKeyStoreReader
     {
         const int size = 8;
         if (offset > data.Length - size) throw new EndOfStreamException("JKS data ended prematurely.");
-        long value = 0;
-        for (var i = 0; i < size; i++) value = (value << 8) | data[offset + i];
+        var value = BinaryPrimitives.ReadInt64BigEndian(data.AsSpan(offset));
         offset += size;
         return value;
     }
@@ -173,7 +173,7 @@ internal static class JksKeyStoreReader
     {
         const int size = 2;
         if (offset > data.Length - size) throw new EndOfStreamException("JKS data ended prematurely.");
-        var value = (data[offset] << 8) | data[offset + 1];
+        var value = BinaryPrimitives.ReadInt16BigEndian(data.AsSpan(offset));
         offset += size;
         return value;
     }
@@ -279,14 +279,15 @@ public static class JksKeyStoreWriter
                 void WriteHashedInt16(int value)
                 {
                     writer.WriteBEInt16(value);
-                    Span<byte> bytes = [(byte)(value >> 8), (byte)value];
+                    Span<byte> bytes = stackalloc byte[2];
+                    BinaryPrimitives.WriteInt16BigEndian(bytes, (short)value);
                     digest.Append(bytes);
                 }
                 void WriteHashedInt64(long value)
                 {
                     writer.WriteBEInt64(value);
                     Span<byte> bytes = stackalloc byte[8];
-                    for (var i = 0; i < 8; i++) bytes[i] = (byte)(value >> ((7 - i) * 8));
+                    BinaryPrimitives.WriteInt64BigEndian(bytes, value);
                     digest.Append(bytes);
                 }
                 void WriteHashed(ReadOnlySpan<byte> bytes)
@@ -358,10 +359,7 @@ public static class JksKeyStoreWriter
 
     private static byte[] WriteBEBytes(byte[] target, int value)
     {
-        target[0] = (byte)(value >> 24);
-        target[1] = (byte)(value >> 16);
-        target[2] = (byte)(value >> 8);
-        target[3] = (byte)value;
+        BinaryPrimitives.WriteInt32BigEndian(target, value);
         return target;
     }
 
@@ -410,20 +408,22 @@ file static class JksBigEndianWriterExtensions
     {
         internal void WriteBEInt32(int value)
         {
-            Span<byte> bytes = [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+            Span<byte> bytes = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(bytes, value);
             writer.Write(bytes);
         }
 
         internal void WriteBEInt16(int value)
         {
-            Span<byte> bytes = [(byte)(value >> 8), (byte)value];
+            Span<byte> bytes = stackalloc byte[2];
+            BinaryPrimitives.WriteInt16BigEndian(bytes, (short)value);
             writer.Write(bytes);
         }
 
         internal void WriteBEInt64(long value)
         {
             Span<byte> bytes = stackalloc byte[8];
-            for (var i = 0; i < 8; i++) bytes[i] = (byte)(value >> ((7 - i) * 8));
+            BinaryPrimitives.WriteInt64BigEndian(bytes, value);
             writer.Write(bytes);
         }
     }

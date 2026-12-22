@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using UotanStudio.Firmware.Formats.Nb0.Models;
 
@@ -125,7 +126,7 @@ public static class Nb0Parser
 
         var buffer = new byte[Nb0EntryHeader.StructSize];
         await stream.ReadExactlyAsync(buffer.AsMemory(0, 4), cancellationToken).ConfigureAwait(false);
-        var rawCount = BitConverter.ToUInt32(buffer, 0);
+        var rawCount = BinaryPrimitives.ReadUInt32LittleEndian(buffer);
         if (rawCount > int.MaxValue)
         {
             throw new Nb0CorruptedException($"Entry count exceeds maximum supported value: {rawCount}");
@@ -172,7 +173,7 @@ public static class Nb0Parser
     {
         var stream = reader.BaseStream;
         var countBytes = reader.ReadBytes(4);
-        var rawCount = BitConverter.ToUInt32(countBytes, 0);
+        var rawCount = BinaryPrimitives.ReadUInt32LittleEndian(countBytes);
         if (rawCount > int.MaxValue)
         {
             throw new Nb0CorruptedException($"Entry count exceeds maximum supported value: {rawCount}");

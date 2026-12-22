@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using UotanStudio.Paths;
@@ -572,7 +573,7 @@ internal static class NodeDataUtil
             int i => i,
             long l => (int)l,
             string s when int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) => i,
-            byte[] bytes when bytes.Length >= sizeof(int) => BitConverter.ToInt32(bytes, 0),
+            byte[] bytes when bytes.Length >= sizeof(int) => BinaryPrimitives.ReadInt32LittleEndian(bytes),
             _ when int.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) => i,
             _ => fallback
         };
@@ -590,7 +591,7 @@ internal static class NodeDataUtil
             null => fallback,
             double d => d,
             float f => f,
-            byte[] bytes when bytes.Length >= sizeof(double) => BitConverter.ToDouble(bytes, 0),
+            byte[] bytes when bytes.Length >= sizeof(double) => BinaryPrimitives.ReadDoubleLittleEndian(bytes),
             _ when double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) => d,
             _ => fallback
         };

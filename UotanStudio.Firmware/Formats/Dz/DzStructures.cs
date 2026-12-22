@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 using UotanStudio.Core.Text;
@@ -43,11 +44,11 @@ internal static class DzConstants
 
 /// <summary>
 /// Fixed 512-byte header at the start of an LG DZ package: device identification, the declared chunk
-/// count and the package digest fields. Multi-byte integers are decoded through <c>BitConverter</c>,
-/// so they follow the host byte order. Byte fields are stored verbatim; only the first
+/// count and the package digest fields. Multi-byte integers are decoded as little-endian, and byte fields are
+/// stored verbatim; only the first
 /// <see cref="Size"/> bytes of the input are consumed.
-/// <para>DZ 包起始处固定的 512 字节头：设备标识、声明的块数量以及包摘要字段。多字节整数通过
-/// <c>BitConverter</c> 解码，因此遵循宿主机字节序。字节字段按原样保存，输入中仅使用前
+/// <para>DZ 包起始处固定的 512 字节头：设备标识、声明的块数量以及包摘要字段。多字节整数按小端解码，
+/// 字节字段按原样保存，输入中仅使用前
 /// <see cref="Size"/> 字节。</para>
 /// </summary>
 internal sealed class DzFileHeader
@@ -215,25 +216,25 @@ internal sealed class DzFileHeader
         var header = new DzFileHeader();
         var offset = 0;
         header.Header = buffer.AsSpan(offset, 4).ToArray(); offset += 4;
-        header.FormatMajor = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        header.FormatMinor = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        header.Reserved0 = BitConverter.ToUInt32(buffer, offset); offset += 4;
+        header.FormatMajor = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        header.FormatMinor = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        header.Reserved0 = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
         header.Device = buffer.AsSpan(offset, 32).ToArray(); offset += 32;
         header.Version = buffer.AsSpan(offset, 144).ToArray(); offset += 144;
-        header.ChunkCount = BitConverter.ToUInt32(buffer, offset); offset += 4;
+        header.ChunkCount = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
         header.Md5 = buffer.AsSpan(offset, 16).ToArray(); offset += 16;
-        header.Unknown0 = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        header.Reserved1 = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        header.Reserved4 = BitConverter.ToUInt16(buffer, offset); offset += 2;
+        header.Unknown0 = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        header.Reserved1 = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        header.Reserved4 = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(offset)); offset += 2;
         header.Unknown1 = buffer.AsSpan(offset, 16).ToArray(); offset += 16;
         header.Unknown2 = buffer.AsSpan(offset, 50).ToArray(); offset += 50;
         header.BuildType = buffer.AsSpan(offset, 20).ToArray(); offset += 20;
         header.Unknown3 = buffer.AsSpan(offset, 4).ToArray(); offset += 4;
         header.AndroidVer = buffer.AsSpan(offset, 10).ToArray(); offset += 10;
         header.OldDateCode = buffer.AsSpan(offset, 10).ToArray(); offset += 10;
-        header.Reserved5 = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        header.Unknown4 = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        header.Unknown5 = BitConverter.ToUInt64(buffer, offset); offset += 8;
+        header.Reserved5 = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        header.Unknown4 = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        header.Unknown5 = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(offset)); offset += 8;
         header.Pad = buffer.AsSpan(offset, 164).ToArray();
         return header;
     }
@@ -279,9 +280,9 @@ internal sealed class DzFileHeader
 /// <summary>
 /// Fixed 512-byte header of one DZ chunk: the slice and chunk names, the compressed payload length,
 /// the expected decompressed size, the target start sector and the verification fields. Multi-byte
-/// integers are decoded through <c>BitConverter</c>, so they follow the host byte order.
+/// integers are decoded as little-endian.
 /// <para>DZ 单个块固定的 512 字节头：切片名与块名、压缩负载长度、期望的解压大小、目标起始扇区
-/// 以及校验字段。多字节整数通过 <c>BitConverter</c> 解码，因此遵循宿主机字节序。</para>
+/// 以及校验字段。多字节整数按小端解码。</para>
 /// </summary>
 public sealed class DzChunkHeader
 {
@@ -397,13 +398,13 @@ public sealed class DzChunkHeader
         chunk.Header = buffer.AsSpan(offset, 4).ToArray(); offset += 4;
         chunk.SliceName = buffer.AsSpan(offset, 32).ToArray(); offset += 32;
         chunk.ChunkName = buffer.AsSpan(offset, 64).ToArray(); offset += 64;
-        chunk.TargetSize = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        chunk.DataSize = BitConverter.ToUInt32(buffer, offset); offset += 4;
+        chunk.TargetSize = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        chunk.DataSize = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
         chunk.Md5 = buffer.AsSpan(offset, 16).ToArray(); offset += 16;
-        chunk.TargetAddr = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        chunk.TrimCount = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        chunk.Dev = BitConverter.ToUInt32(buffer, offset); offset += 4;
-        chunk.Crc32 = BitConverter.ToUInt32(buffer, offset); offset += 4;
+        chunk.TargetAddr = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        chunk.TrimCount = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        chunk.Dev = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
+        chunk.Crc32 = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(offset)); offset += 4;
         chunk.Pad = buffer.AsSpan(offset, 372).ToArray();
         return chunk;
     }
@@ -437,10 +438,9 @@ public sealed class DzChunkHeader
 
 /// <summary>
 /// One 272-byte entry of an LG KDZ partition table, laid out sequentially and packed with no padding:
-/// a 256-byte name followed by two 64-bit values decoded through <c>BitConverter</c>, so they follow
-/// the host byte order.
+/// a 256-byte name followed by two little-endian 64-bit values.
 /// <para>LG KDZ 分区表中 272 字节的一条记录，按顺序布局且无填充：前 256 字节为名称，随后是两个
-/// 通过 <c>BitConverter</c> 解码的 64 位值，因此遵循宿主机字节序。</para>
+/// 通过小端解码的 64 位值。</para>
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public struct KdzHeader
@@ -490,8 +490,8 @@ public struct KdzHeader
             : new KdzHeader
             {
                 Name = buffer.AsSpan(0, 256).ToArray(),
-                Length = BitConverter.ToUInt64(buffer, 256),
-                Offset = BitConverter.ToUInt64(buffer, 264)
+                Length = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(256)),
+                Offset = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(264))
             };
     }
 
