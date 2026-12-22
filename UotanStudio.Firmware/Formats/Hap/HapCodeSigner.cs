@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Globalization;
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
@@ -1284,50 +1284,40 @@ public static class HapCodeSigner
         AppendUInt32(output, checked((uint)size));
     }
 
-    /// <summary>Minimal DER primitives used by the code-sign CMS builder; SET OF values are DER-sorted while the
-    /// certificate set preserves insertion order. <para>code-sign CMS 构建器使用的最小 DER 原语集；
-    /// SET OF 按 DER 排序，而证书集合保持插入顺序。</para></summary>
+    /// <summary>DER encoding helpers used by the code-sign CMS builders, backed by <see cref="AsnWriter"/>.
+    /// <c>SET OF</c> values are DER-sorted while the implicit certificate set preserves insertion order.
+    /// <para>code-sign CMS 构建器使用的 DER 编码辅助，由 <see cref="AsnWriter"/> 承载；
+    /// <c>SET OF</c> 按 DER 排序，而隐式证书集保持插入顺序。</para></summary>
     internal static class Der
     {
-        internal static byte[] Combine(params byte[][] parts)
+        private static byte[] Encode(Action<AsnWriter> write)
         {
-            var total = 0;
-            foreach (var part in parts)
+            var writer = new AsnWriter(AsnEncodingRules.DER);
+            write(writer);
+            return writer.Encode();
+        }
+
+        private static void WriteEncodedValues(AsnWriter writer, params byte[][] values)
+        {
+            foreach (var value in values)
             {
-                checked
-                {
-                    total += part.Length;
-                }
+                writer.WriteEncodedValue(value);
             }
-
-            var output = new byte[total];
-            var offset = 0;
-            foreach (var part in parts)
-            {
-                part.CopyTo(output, offset);
-                offset += part.Length;
-            }
-
-            return output;
         }
 
-        internal static byte[] Tlv(byte tag, byte[] content)
+        internal static byte[] Sequence(params byte[][] parts) => Encode(writer =>
         {
-            var headerLength = 1 + LengthFieldSize(content.Length);
-            var output = new byte[headerLength + content.Length];
-            output[0] = tag;
-            WriteLength(output.AsSpan(1), content.Length);
-            content.CopyTo(output, headerLength);
-            return output;
-        }
+            writer.PushSequence();
+            WriteEncodedValues(writer, parts);
+            writer.PopSequence();
+        });
 
-        internal static byte[] Sequence(params byte[][] parts) => Tlv(0x30, Combine(parts));
-
-        internal static byte[] SetOf(params byte[][] parts)
+        internal static byte[] SetOf(params byte[][] parts) => Encode(writer =>
         {
-            Array.Sort(parts, CompareEncoded);
-            return Tlv(0x31, Combine(parts));
-        }
+            writer.PushSetOf();
+            WriteEncodedValues(writer, parts);
+            writer.PopSetOf();
+        });
 
         /// <summary>Re-encodes the concatenated members of a SET OF as the CMS implicit <c>[0]</c> constructed
         /// form. The wrapper tag replaces the SET tag, so the members are passed in already concatenated rather than
@@ -1335,7 +1325,13 @@ public static class HapCodeSigner
         /// <para>把 SET OF 的成员串接后重编码为 CMS 隐式 <c>[0]</c> 构造形态。外层标签替换 SET 标签，
         /// 因此成员必须是已串接的字节而不是完整的 SET OF —— 保留内层 SET 会让证书集多套一层 SEQUENCE。</para>
         /// </summary>
-        internal static byte[] ImplicitConstructedSet(params byte[][] members) => Tlv(0xA0, Combine(members));
+        internal static byte[] ImplicitConstructedSet(params byte[][] members) => Encode(writer =>
+        {
+            var tag = new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true);
+            writer.PushSequence(tag);
+            WriteEncodedValues(writer, members);
+            writer.PopSequence(tag);
+        });
 
         /// <summary>Re-tags a complete SET OF as the CMS implicit <c>[0]</c> constructed form by swapping only the
         /// outer tag, keeping the original length field and members intact.
@@ -1346,83 +1342,31 @@ public static class HapCodeSigner
         internal static byte[] RetagSetToContextZero(byte[] setOf)
         {
             ArgumentNullException.ThrowIfNull(setOf);
-            var output = (byte[])setOf.Clone();
-            output[0] = 0xA0;
-            return output;
+            var reader = new AsnReader(setOf, AsnEncodingRules.DER);
+            var members = reader.ReadSetOf();
+            var tag = new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true);
+            return Encode(writer =>
+            {
+                writer.PushSequence(tag);
+                while (members.HasData)
+                {
+                    writer.WriteEncodedValue(members.ReadEncodedValue().Span);
+                }
+                writer.PopSequence(tag);
+            });
         }
 
-        internal static byte[] ContextExplicit(byte tagNumber, byte[] content) => Tlv((byte)(0xA0 | tagNumber), content);
-
-        /// <summary>Strips the outer SET tag of an encoded SET OF and returns its member concatenation, ready for
-        /// the implicit <c>[0]</c> re-tagging. <para>剥离已编码 SET OF 的外层 SET 标签，返回成员串接字节，
-        /// 供隐式 <c>[0]</c> 重标注使用。</para>
-        /// </summary>
-        /// <param name="setOf">A complete SET OF value. <para>完整的 SET OF 值。</para></param>
-        /// <returns>The concatenated member bytes. <para>成员串接字节。</para></returns>
-        internal static byte[] Members(byte[] setOf)
+        internal static byte[] ContextExplicit(byte tagNumber, byte[] content) => Encode(writer =>
         {
-            ArgumentNullException.ThrowIfNull(setOf);
-            if (setOf.Length < 2)
-            {
-                throw new InvalidOperationException("The encoded SET OF is shorter than its header.");
-            }
+            var tag = new Asn1Tag(TagClass.ContextSpecific, tagNumber, isConstructed: true);
+            writer.PushSequence(tag);
+            writer.WriteEncodedValue(content);
+            writer.PopSequence(tag);
+        });
 
-            var lengthByte = setOf[1];
-            var headerLength = (lengthByte & 0x80) == 0 ? 2 : 2 + (lengthByte & 0x7F);
-            if (headerLength > setOf.Length)
-            {
-                throw new InvalidOperationException(
-                    "The encoded SET OF declares a length header beyond its own size. 已编码 SET OF 的长度头超出自身大小。");
-            }
+        internal static byte[] Oid(string dotted) => Encode(writer => writer.WriteObjectIdentifier(dotted));
 
-            return setOf[headerLength..];
-        }
-
-        internal static byte[] Oid(string dotted)
-        {
-            var parts = dotted.Split('.');
-            var body = new List<byte>(parts.Length)
-            {
-                (byte)(int.Parse(parts[0], CultureInfo.InvariantCulture) * 40
-                    + int.Parse(parts[1], CultureInfo.InvariantCulture)),
-            };
-            for (var index = 2; index < parts.Length; index++)
-            {
-                WriteBase128(body, ulong.Parse(parts[index], CultureInfo.InvariantCulture));
-            }
-
-            return Tlv(0x06, [.. body]);
-        }
-
-        internal static byte[] Integer(long value)
-        {
-            if (value == 0)
-            {
-                return [0x02, 0x01, 0x00];
-            }
-
-            Span<byte> scratch = stackalloc byte[9];
-            var length = 0;
-            var remaining = (ulong)value;
-            while (remaining != 0)
-            {
-                scratch[length++] = (byte)(remaining & 0xFF);
-                remaining >>= 8;
-            }
-
-            var body = new List<byte>(length + 1);
-            if ((scratch[length - 1] & 0x80) != 0)
-            {
-                body.Add(0);
-            }
-
-            for (var index = length - 1; index >= 0; index--)
-            {
-                body.Add(scratch[index]);
-            }
-
-            return Tlv(0x02, [.. body]);
-        }
+        internal static byte[] Integer(long value) => Encode(writer => writer.WriteInteger(value));
 
         internal static byte[] IntegerFromUnsignedBigEndian(ReadOnlySpan<byte> magnitude)
         {
@@ -1432,116 +1376,45 @@ public static class HapCodeSigner
                 start++;
             }
 
-            var body = magnitude[start..].ToArray();
-            if (body.Length == 0)
-            {
-                body = [0];
-            }
-            else if ((body[0] & 0x80) != 0)
-            {
-                body = [0, .. body];
-            }
-
-            return Tlv(0x02, body);
+            var trimmed = magnitude[start..].ToArray();
+            return trimmed.Length == 0
+                ? Integer(0)
+                : Encode(writer => writer.WriteIntegerUnsigned(trimmed));
         }
 
-        internal static byte[] OctetString(byte[] content) => Tlv(0x04, content);
+        internal static byte[] OctetString(byte[] content) => Encode(writer => writer.WriteOctetString(content));
 
-        internal static byte[] Utf8String(string value) => Tlv(0x0C, Encoding.UTF8.GetBytes(value));
+        internal static byte[] Utf8String(string value) => Encode(writer =>
+            writer.WriteCharacterString(UniversalTagNumber.UTF8String, value));
 
         internal static byte[] UtcTime(DateTime time)
         {
             var universal = time.ToUniversalTime();
-            if (universal.Year is < 1950 or >= 2050)
-            {
-                return Tlv(0x18, Encoding.ASCII.GetBytes(universal.ToString("yyyyMMddHHmmss'Z'", CultureInfo.InvariantCulture)));
-            }
-
-            return Tlv(0x17, Encoding.ASCII.GetBytes(universal.ToString("yyMMddHHmmss'Z'", CultureInfo.InvariantCulture)));
+            var value = new DateTimeOffset(universal);
+            return universal.Year is < 1950 or >= 2050
+                ? Encode(writer => writer.WriteGeneralizedTime(value, omitFractionalSeconds: true))
+                : Encode(writer => writer.WriteUtcTime(value));
         }
 
-        internal static byte[] RsaPssParameters(string digestOid, int saltLength)
+        internal static byte[] RsaPssParameters(string digestOid, int saltLength) => Encode(writer =>
         {
-            var hash = Sequence(Oid(digestOid), Tlv(0x05, []));
-            return Sequence(
-                hash,
-                Sequence(Oid("1.2.840.113549.1.1.8"), hash),
-                Integer(saltLength),
-                Integer(1));
-        }
+            writer.PushSequence();
+            WriteHashAlgorithm(writer, digestOid);
+            writer.PushSequence();
+            writer.WriteObjectIdentifier("1.2.840.113549.1.1.8");
+            WriteHashAlgorithm(writer, digestOid);
+            writer.PopSequence();
+            writer.WriteInteger(saltLength);
+            writer.WriteInteger(1);
+            writer.PopSequence();
+        });
 
-        private static int CompareEncoded(byte[] left, byte[] right)
+        private static void WriteHashAlgorithm(AsnWriter writer, string digestOid)
         {
-            var common = Math.Min(left.Length, right.Length);
-            for (var index = 0; index < common; index++)
-            {
-                var difference = left[index].CompareTo(right[index]);
-                if (difference != 0)
-                {
-                    return difference;
-                }
-            }
-
-            return left.Length.CompareTo(right.Length);
-        }
-
-        private static int LengthFieldSize(int length) => length switch
-        {
-            < 0x80 => 1,
-            <= 0xFF => 2,
-            <= 0xFFFF => 3,
-            <= 0xFFFFFF => 4,
-            _ => 5,
-        };
-
-        private static void WriteLength(Span<byte> output, int length)
-        {
-            switch (LengthFieldSize(length))
-            {
-                case 1:
-                    output[0] = (byte)length;
-                    break;
-                case 2:
-                    output[0] = 0x81;
-                    output[1] = (byte)length;
-                    break;
-                case 3:
-                    output[0] = 0x82;
-                    output[1] = (byte)(length >> 8);
-                    output[2] = (byte)length;
-                    break;
-                case 4:
-                    output[0] = 0x83;
-                    output[1] = (byte)(length >> 16);
-                    output[2] = (byte)(length >> 8);
-                    output[3] = (byte)length;
-                    break;
-                default:
-                    output[0] = 0x84;
-                    output[1] = (byte)(length >> 24);
-                    output[2] = (byte)(length >> 16);
-                    output[3] = (byte)(length >> 8);
-                    output[4] = (byte)length;
-                    break;
-            }
-        }
-
-        private static void WriteBase128(List<byte> output, ulong value)
-        {
-            Span<byte> scratch = stackalloc byte[10];
-            var length = 0;
-            scratch[length++] = (byte)(value & 0x7F);
-            value >>= 7;
-            while (value != 0)
-            {
-                scratch[length++] = (byte)((value & 0x7F) | 0x80);
-                value >>= 7;
-            }
-
-            for (var index = length - 1; index >= 0; index--)
-            {
-                output.Add(scratch[index]);
-            }
+            writer.PushSequence();
+            writer.WriteObjectIdentifier(digestOid);
+            writer.WriteNull();
+            writer.PopSequence();
         }
     }
 }

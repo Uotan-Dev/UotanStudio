@@ -173,27 +173,25 @@ public sealed class HapSignerMaterial : IDisposable
     {
         var certificates = new List<X509Certificate2>();
         var text = System.Text.Encoding.Latin1.GetString(bytes);
-        const string beginMarker = "-----BEGIN CERTIFICATE-----";
-        const string endMarker = "-----END CERTIFICATE-----";
         var position = 0;
         while (certificates.Count < MaximumChainCertificates)
         {
-            var begin = text.IndexOf(beginMarker, position, StringComparison.Ordinal);
-            if (begin < 0)
+            var remaining = text.AsSpan(position);
+            if (!PemEncoding.TryFind(remaining, out var fields))
             {
+                if (remaining.IndexOf("-----BEGIN ".AsSpan(), StringComparison.Ordinal) >= 0)
+                {
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The certificate chain PEM block is unterminated."), FirmwareErrorCodes.EntryInvalid);
+                }
+
                 break;
             }
 
-            var end = text.IndexOf(endMarker, begin, StringComparison.Ordinal);
-            if (end < 0)
-            {
-                throw ErrorCodeTag.Tag(new InvalidDataException("The certificate chain PEM block is unterminated."), FirmwareErrorCodes.EntryInvalid);
-            }
-
-            var body = text[(begin + beginMarker.Length)..end];
-            var der = Convert.FromBase64String(string.Concat(body.Where(IsBase64Character)));
+            var (locationOffset, locationLength) = fields.Location.GetOffsetAndLength(remaining.Length);
+            var (base64Offset, base64Length) = fields.Base64Data.GetOffsetAndLength(remaining.Length);
+            var der = Convert.FromBase64String(remaining.Slice(base64Offset, base64Length).ToString());
             certificates.Add(X509CertificateLoader.LoadCertificate(der));
-            position = end + endMarker.Length;
+            position += locationOffset + locationLength;
         }
 
         if (certificates.Count == 0)
@@ -238,9 +236,6 @@ public sealed class HapSignerMaterial : IDisposable
 
         return certificates;
     }
-
-    private static bool IsBase64Character(char value)
-        => char.IsAsciiLetterOrDigit(value) || value is '+' or '/' or '=';
 
     /// <inheritdoc />
     public void Dispose()

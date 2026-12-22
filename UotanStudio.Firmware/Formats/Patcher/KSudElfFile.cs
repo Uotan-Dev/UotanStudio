@@ -219,7 +219,7 @@ public sealed class ElfFile
         return outSections;
     }
 
-    internal static readonly Encoding EncodingLatin1 = Encoding.GetEncoding("ISO-8859-1");
+    internal static readonly Encoding EncodingLatin1 = Encoding.Latin1;
 
     /// <summary>
     /// Rebuilds load-time pointer values from the relocation table and returns a patched byte copy.

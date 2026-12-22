@@ -220,12 +220,12 @@ public sealed class KeyLibraryService
     private static X509Certificate2 LoadPemCertificate(string pemPath)
     {
         var text = File.ReadAllText(pemPath);
-        var start = text.IndexOf("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal);
-        var headerEnd = text.IndexOf('\n', start);
-        var end = text.IndexOf("-----END CERTIFICATE-----", start, StringComparison.Ordinal);
-        if (start < 0 || headerEnd < 0 || end < 0) throw new InvalidDataException("证书 PEM 格式错误。");
-        var base64 = string.Concat(text[(headerEnd + 1)..end].Where(static c => !char.IsWhiteSpace(c)));
-        return X509CertificateLoader.LoadCertificate(Convert.FromBase64String(base64));
+        if (!PemEncoding.TryFind(text, out var fields) || text[fields.Label] != "CERTIFICATE")
+        {
+            throw new InvalidDataException("证书 PEM 格式错误。");
+        }
+
+        return X509CertificateLoader.LoadCertificate(Convert.FromBase64String(text[fields.Base64Data]));
     }
 
     /// <summary>Exports the publisher public key as base64 SubjectPublicKeyInfo and checks it against the recorded fingerprint.

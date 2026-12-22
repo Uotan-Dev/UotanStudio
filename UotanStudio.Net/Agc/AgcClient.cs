@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Security.Authentication;
 using System.Text;
@@ -272,8 +273,8 @@ public static class AgcClient
         ArgumentException.ThrowIfNullOrWhiteSpace(appId);
         ArgumentNullException.ThrowIfNull(signedAttributes);
         ArgumentNullException.ThrowIfNull(provisionSha256);
-        var payload = Convert.ToBase64String(signedAttributes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var provisionHash = Convert.ToBase64String(provisionSha256).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payload = Base64Url.EncodeToString(signedAttributes);
+        var provisionHash = Base64Url.EncodeToString(provisionSha256);
         var requestBody = JsonSerializer.Serialize(
             new AgcRemoteSignPayload(appId, payload, provisionHash, "IDE"),
             AgcJsonContext.Default.AgcRemoteSignPayload);

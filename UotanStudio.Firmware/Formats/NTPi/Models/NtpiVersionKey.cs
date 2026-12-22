@@ -96,13 +96,5 @@ public static class NtpiVersionRegistry
         MajorMinorIndex[(major, minor)] = keys;
     }
 
-    private static byte[] HexToBytes(string hex)
-    {
-        var result = new byte[hex.Length / 2];
-        for (var i = 0; i < result.Length; i++)
-        {
-            result[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
-        }
-        return result;
-    }
+    private static byte[] HexToBytes(string hex) => Convert.FromHexString(hex);
 }

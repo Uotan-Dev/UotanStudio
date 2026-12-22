@@ -153,23 +153,12 @@ public sealed class ApkSignerKeyMaterial : IDisposable
         }
 
         var text = System.Text.Encoding.ASCII.GetString(bytes);
-        const string begin = "-----BEGIN ";
-        const string end = "-----END ";
-        var start = text.IndexOf(begin, StringComparison.Ordinal);
-        if (start < 0)
+        if (!PemEncoding.TryFind(text, out var fields))
         {
             throw new CryptographicException($"No PEM block or DER key found in '{path}'. '{path}'");
         }
 
-        var lineEnd = text.IndexOf('\n', start);
-        var stop = text.IndexOf(end, start + 1, StringComparison.Ordinal);
-        if (lineEnd < 0 || stop < 0)
-        {
-            throw new CryptographicException($"Malformed PEM block in '{path}'. '{path}'");
-        }
-
-        var base64 = string.Concat(text[(lineEnd + 1)..stop].Where(static c => !char.IsWhiteSpace(c)));
-        return Convert.FromBase64String(base64);
+        return Convert.FromBase64String(text[fields.Base64Data]);
     }
 
     private static bool TryImport(Action import)
@@ -202,23 +191,12 @@ public sealed class ApkSignerKeyMaterial : IDisposable
         }
 
         var pem = System.Text.Encoding.ASCII.GetString(bytes);
-        const string begin = "-----BEGIN CERTIFICATE-----";
-        const string end = "-----END CERTIFICATE-----";
-        var start = pem.IndexOf(begin, StringComparison.Ordinal);
-        if (start < 0)
+        if (!PemEncoding.TryFind(pem, out var fields) || pem[fields.Label] != "CERTIFICATE")
         {
             throw new CryptographicException($"No certificate found in '{path}'. '{path}'");
         }
 
-        var lineEnd = pem.IndexOf('\n', start);
-        var stop = pem.IndexOf(end, start, StringComparison.Ordinal);
-        if (lineEnd < 0 || stop < 0)
-        {
-            throw new CryptographicException($"Malformed certificate PEM in '{path}'. '{path}'");
-        }
-
-        var base64 = string.Concat(pem[(lineEnd + 1)..stop].Where(static c => !char.IsWhiteSpace(c)));
-        return X509CertificateLoader.LoadCertificate(Convert.FromBase64String(base64));
+        return X509CertificateLoader.LoadCertificate(Convert.FromBase64String(pem[fields.Base64Data]));
     }
 
     /// <summary>

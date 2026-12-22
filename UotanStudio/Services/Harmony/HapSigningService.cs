@@ -1,8 +1,10 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Agc;
@@ -35,9 +37,10 @@ public sealed record HapSigningOutcome(string PackagePath, bool SignedNow, strin
 /// <para>材料位于 <c>&lt;数据根&gt;/harmony/hap-signing/&lt;包名&gt;/</c>。私钥本地生成、只有 CSR 上送 AGC；
 /// 证书链与 Profile 以文件形式返回。材料有效时重复运行不会访问网络。</para>
 /// </remarks>
-internal sealed class HapSigningService
+internal sealed partial class HapSigningService
 {
-    private static readonly Regex UdidPattern = new("[0-9A-Fa-f]{32,}", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    [GeneratedRegex("[0-9A-Fa-f]{32,}", RegexOptions.CultureInvariant)]
+    private static partial Regex UdidPattern();
     private static readonly TimeSpan UdidTimeout = TimeSpan.FromSeconds(10);
 
     private readonly AgcSessionService _sessions = new();
@@ -211,12 +214,7 @@ internal sealed class HapSigningService
         return new HapSigningOutcome(output, SignedNow: true, bundleName);
     }
 
-    private static byte[] DecodeBase64Url(string value)
-    {
-        var padded = value.Replace('-', '+').Replace('_', '/');
-        padded = padded.PadRight(padded.Length + ((4 - padded.Length % 4) % 4), '=');
-        return Convert.FromBase64String(padded);
-    }
+    private static byte[] DecodeBase64Url(string value) => Base64Url.DecodeFromChars(value);
 
     private async Task<HapSigningOutcome> EnsureAppSignedAsync(string appPath, DetectedDevice device,
         IProgress<string>? progress, CancellationToken cancellationToken)
@@ -382,7 +380,7 @@ internal sealed class HapSigningService
     {
         var output = await App.DeviceMonitor.HdcShellAsync(device, "bm get --udid", cancellationToken)
             .ConfigureAwait(false);
-        var matches = UdidPattern.Matches(output);
+        var matches = UdidPattern().Matches(output);
         if (matches.Count == 0)
         {
             throw new InvalidOperationException($"The device did not report a UDID: {output.Trim()}.");

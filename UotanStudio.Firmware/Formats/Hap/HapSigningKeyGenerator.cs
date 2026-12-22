@@ -101,11 +101,7 @@ public static class HapSigningKeyGenerator
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 
-    private static string BuildLegacyCsrPem(byte[] csr)
-    {
-        var body = Convert.ToBase64String(csr, Base64FormattingOptions.InsertLineBreaks);
-        return $"-----BEGIN NEW CERTIFICATE REQUEST-----\n{body}\n-----END NEW CERTIFICATE REQUEST-----\n";
-    }
+    private static string BuildLegacyCsrPem(byte[] csr) => PemEncoding.WriteString("NEW CERTIFICATE REQUEST", csr);
 
     private static void TryDelete(string path)
     {

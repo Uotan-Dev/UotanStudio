@@ -379,20 +379,7 @@ public sealed partial class UsbTreeEepromViewModel : ObservableObject
             return;
         }
 
-        var bytes = _service.BuildImage(_original, _configuration, ChipInfo);
-        var builder = new System.Text.StringBuilder(bytes.Length * 3);
-        for (var offset = 0; offset < bytes.Length; offset += 16)
-        {
-            builder.Append(offset.ToString("X4")).Append("  ");
-            for (var column = 0; column < 16 && offset + column < bytes.Length; column++)
-            {
-                builder.Append(bytes[offset + column].ToString("X2")).Append(' ');
-            }
-
-            builder.AppendLine();
-        }
-
-        RawHex = builder.ToString();
+        RawHex = FtdiUserArea.FormatHex(_service.BuildImage(_original, _configuration, ChipInfo));
     }
 
     private void RefreshUserArea()

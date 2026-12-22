@@ -230,7 +230,8 @@ internal sealed class QcnXmlContainer
 
     private static byte[] DecodeHex(string text, long declaredLength, string streamName)
     {
-        var digits = new List<char>(text.Length);
+        var digits = new char[text.Length];
+        var length = 0;
         foreach (var c in text)
         {
             if (char.IsWhiteSpace(c))
@@ -238,36 +239,30 @@ internal sealed class QcnXmlContainer
                 continue;
             }
 
-            if (!IsHexDigit(c))
+            if (!char.IsAsciiHexDigit(c))
             {
                 throw new InvalidQcnFormatException($"Stream '{streamName}' carries a non-hex character '{c}' in its Value.");
             }
 
-            digits.Add(c);
+            digits[length++] = c;
         }
 
-        if ((digits.Count & 1) != 0)
+        if ((length & 1) != 0)
         {
             throw new InvalidQcnFormatException($"Stream '{streamName}' carries an odd number of hex digits.");
         }
 
-        if (digits.Count / 2 != declaredLength)
+        if (length / 2 != declaredLength)
         {
-            throw new InvalidQcnFormatException($"Stream '{streamName}' declares {declaredLength} bytes but its Value carries {digits.Count / 2}.");
+            throw new InvalidQcnFormatException($"Stream '{streamName}' declares {declaredLength} bytes but its Value carries {length / 2}.");
         }
 
-        var bytes = new byte[digits.Count / 2];
-        for (var i = 0; i < bytes.Length; i++)
-        {
-            bytes[i] = (byte)((HexValue(digits[2 * i]) << 4) | HexValue(digits[2 * i + 1]));
-        }
-
-        return bytes;
+        return Convert.FromHexString(digits.AsSpan(0, length));
     }
 
     private static string EncodeHex(ReadOnlySpan<byte> bytes)
     {
-        const string digits = "0123456789ABCDEF";
+        var hex = Convert.ToHexString(bytes);
         var builder = new StringBuilder(bytes.Length * 3);
         for (var i = 0; i < bytes.Length; i++)
         {
@@ -276,16 +271,11 @@ internal sealed class QcnXmlContainer
                 builder.Append(' ');
             }
 
-            builder.Append(digits[bytes[i] >> 4]).Append(digits[bytes[i] & 0x0F]);
+            builder.Append(hex.AsSpan(i * 2, 2));
         }
 
         return builder.ToString();
     }
-
-    private static bool IsHexDigit(char c) =>
-        c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F';
-
-    private static int HexValue(char c) => c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10;
 
     private sealed record QcnXmlStream(string Name, string FullPath, XElement Element, byte[] Content);
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using UotanStudio.Core.IO;
 using UotanStudio.Paths;
 
 namespace UotanStudio.Services;
@@ -906,12 +907,7 @@ public static partial class FileAssociationService
         }
     }
 
-    private static string EscapeXml(string value) => value
-        .Replace("&", "&amp;", StringComparison.Ordinal)
-        .Replace("<", "&lt;", StringComparison.Ordinal)
-        .Replace(">", "&gt;", StringComparison.Ordinal)
-        .Replace("\"", "&quot;", StringComparison.Ordinal)
-        .Replace("'", "&apos;", StringComparison.Ordinal);
+    private static string EscapeXml(string value) => System.Security.SecurityElement.Escape(value) ?? string.Empty;
 
     private static string EscapeDesktopValue(string value) => value
         .Replace("\\", "\\\\", StringComparison.Ordinal)
