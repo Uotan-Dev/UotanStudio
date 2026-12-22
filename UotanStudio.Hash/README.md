@@ -52,7 +52,7 @@ ARM SVE intrinsic 在 BCL 中仍标记为实验性（SYSLIB5003），抑制只�
 
 ## 转发边界
 
-`UotanStudio.Hash` 之外不得出现下列调用，由 `UotanStudio.Tests/Firmware/Architecture/HashBoundaryGuardTests.cs` 全仓扫描把关：`System.IO.Hashing` 的 using 与限定调用、`MD5`/`SHA1`/`SHA256`/`SHA384`/`SHA512` 的 `HashData`/`Create`、`IncrementalHash.CreateHash`，以及本地 CRC 多项式表常量。`System.IO.Hashing` 包也只允许在本库的 csproj 中声明。
+`UotanStudio.Hash` 之外不得出现下列调用，由 `UotanStudio.Tests/Architecture/CompressionHashBoundaryGuardTests.cs` 全仓扫描把关：`System.IO.Hashing` 的 using 与限定调用、`MD5`/`SHA1`/`SHA256`/`SHA384`/`SHA512` 的 `HashData`/`Create`、`IncrementalHash.CreateHash`，以及本地 CRC 多项式表常量。`System.IO.Hashing` 包也只允许在本库的 csproj 中声明。
 
 转发范围限于**摘要与校验和**。不转发的部分留在 BCL：`RSA`/`ECDsa`/`DSA` 签名与验签、作为签名参数传递的 `HashAlgorithmName`、`HMAC*`、`RandomNumberGenerator`、`Aes` 与其它厂商加解密、`CryptographicOperations` 定时比较。边写边算哈希的流包装位于 `UotanStudio.Core/Core/Streams/`，不在本库。
 

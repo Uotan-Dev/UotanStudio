@@ -1,6 +1,6 @@
 using System.Buffers;
-using System.IO.Hashing;
 using UotanStudio.Compress.Processor.Lz4.Internal;
+using UotanStudio.Hash.Xxh32;
 using static UotanStudio.Compress.Processor.Lz4.Internal.LZ4FrameEncoder;
 
 namespace UotanStudio.Compress.Processor.Lz4;
@@ -35,7 +35,7 @@ public sealed class LZ4FrameCompressor : IDisposable
     private long _windowPos;
     private long _blockStart;
     private long _totalIn;
-    private readonly XxHash32 _contentHash = new();
+    private readonly Xxh32Accumulator _contentHash = new();
 
     // frame state, once the header is written (more than one block)
     private bool _headerWritten;
@@ -294,7 +294,7 @@ public sealed class LZ4FrameCompressor : IDisposable
         }
 
         int size = PendingSize > 0 ? CompressPendingBlock(dst) : 0;
-        return size + WriteFooter(dst.Slice(size), in _prefs, _contentHash.GetCurrentHashAsUInt32());
+        return size + WriteFooter(dst.Slice(size), in _prefs, _contentHash.GetCurrentHash());
     }
 
     /// <summary>Gives the buffers and the LZ4 state back to their pools (the frame is completed or abandoned).</summary>

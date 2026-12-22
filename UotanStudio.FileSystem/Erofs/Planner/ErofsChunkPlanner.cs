@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
+using UotanStudio.Hash.Digests;
 using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
@@ -690,7 +690,7 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
         {
             var zeros = new byte[chunkSize];
             Span<byte> digest = stackalloc byte[DigestSize];
-            SHA256.HashData(zeros, digest);
+            _ = Sha256.ComputeHash(zeros, digest);
             _deviceChunks[(new BlobDigest(digest), 0)] = new ErofsBlobChunk(0, ErofsLayoutConstants.NullAddress,
                 (ulong)chunkSize, -1);
         }
@@ -712,7 +712,7 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
     private ErofsBlobChunk? GetChunk(ReadOnlySpan<byte> data)
     {
         Span<byte> digest = stackalloc byte[DigestSize];
-        SHA256.HashData(data, digest);
+        _ = Sha256.ComputeHash(data, digest);
         var key = new BlobDigest(digest);
         if (_options.Dedupe && _deviceChunks.TryGetValue((key, _currentDeviceId), out var duplicated))
         {

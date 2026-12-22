@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 
 namespace UotanStudio.Compress.Processor.Lz4;
 
@@ -319,16 +320,9 @@ public static class LZ4LegacyFrame
         output.Write(header);
     }
 
-    private static int ReadLe32(ReadOnlySpan<byte> value)
-        => value[0] | (value[1] << 8) | (value[2] << 16) | (value[3] << 24);
+    private static int ReadLe32(ReadOnlySpan<byte> value) => BinaryPrimitives.ReadInt32LittleEndian(value);
 
-    private static void WriteLe32(Span<byte> destination, int value)
-    {
-        destination[0] = (byte)value;
-        destination[1] = (byte)(value >> 8);
-        destination[2] = (byte)(value >> 16);
-        destination[3] = (byte)(value >> 24);
-    }
+    private static void WriteLe32(Span<byte> destination, int value) => BinaryPrimitives.WriteInt32LittleEndian(destination, value);
 
     private static int ReadUpTo(Stream input, Span<byte> destination)
     {

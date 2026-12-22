@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.IO.Compression;
+using UotanStudio.Compress.Processor.Brotli;
 using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Diff;
@@ -7,9 +7,9 @@ namespace UotanStudio.Firmware.Formats.Diff;
 /// <summary>
 /// Read-only, non-seekable stream that decompresses a Brotli stream with strict framing: trailing
 /// bytes after the final block, a truncated stream, or a corrupt stream all throw
-/// <see cref="InvalidDataException"/>, unlike the tolerant <see cref="BrotliStream"/> decoder.
+/// <see cref="InvalidDataException"/>, unlike the tolerant <see cref="System.IO.Compression.BrotliStream"/> decoder.
 /// <para>只读且不可 seek 的流，以严格帧语义解压 Brotli 流：最终块之后的尾随字节、被截断的流或损坏的流
-/// 均抛出 <see cref="InvalidDataException"/>，与宽容的 <see cref="BrotliStream"/> 解码器不同。</para>
+/// 均抛出 <see cref="InvalidDataException"/>，与宽容的 <see cref="System.IO.Compression.BrotliStream"/> 解码器不同。</para>
 /// </summary>
 /// <param name="input">
 /// Source stream containing exactly one complete Brotli stream.
@@ -17,10 +17,7 @@ namespace UotanStudio.Firmware.Formats.Diff;
 /// </param>
 public sealed class StrictBrotliReadStream(Stream input) : Stream
 {
-    private BrotliDecoder _decoder;
-    private readonly byte[] _buffer = new byte[64 * 1024];
-    private int _offset;
-    private int _count;
+    private readonly BrotliStreamDecoder _decoder = new(input ?? throw new ArgumentNullException(nameof(input)));
     private bool _finished;
 
     /// <summary>
@@ -37,13 +34,11 @@ public sealed class StrictBrotliReadStream(Stream input) : Stream
         if (buffer.IsEmpty || _finished) return 0;
         while (true)
         {
-            if (_count == 0) { _offset = 0; _count = input.Read(_buffer); }
-            var status = _decoder.Decompress(_buffer.AsSpan(_offset, _count), buffer, out var consumed, out var written);
-            _offset += consumed; _count -= consumed;
+            var status = _decoder.Decode(buffer, out var consumed, out var written);
             if (status == OperationStatus.InvalidData) throw ErrorCodeTag.Tag(new InvalidDataException("Invalid Brotli patch stream."), FirmwareErrorCodes.PayloadCorrupted);
             if (status == OperationStatus.Done)
             {
-                if (_count != 0 || input.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("Trailing bytes in Brotli patch stream."), FirmwareErrorCodes.PayloadCorrupted);
+                if (_decoder.HasTrailingInput()) throw ErrorCodeTag.Tag(new InvalidDataException("Trailing bytes in Brotli patch stream."), FirmwareErrorCodes.PayloadCorrupted);
                 _finished = true; return written;
             }
             if (written > 0) return written;

@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.IO.Hashing;
+using UotanStudio.Hash.Xxh32;
 
 namespace UotanStudio.Compress.Processor.Lz4.Internal;
 
@@ -56,7 +56,7 @@ internal ref struct SpanFrameOutput(Span<byte> destination) : IFrameOutput
 
     public void Commit(int decoded) => _op += decoded;
 
-    public readonly uint ContentChecksum() => XxHash32.HashToUInt32(_dst.Slice(_frameStart, _op - _frameStart), 0);
+    public readonly uint ContentChecksum() => Xxh32.Compute(_dst.Slice(_frameStart, _op - _frameStart), 0);
 
     public readonly void EndFrame()
     {
@@ -89,7 +89,7 @@ internal ref struct BufferWriterFrameOutput(IBufferWriter<byte> writer, long max
     private bool _independent;
     private bool _checksum;
     private int _maxBlockSize;
-    private XxHash32? _hash;
+    private Xxh32Accumulator? _hash;
 
     private Span<byte> _target;   // Whole : the frame content ; Direct : the current block
     private int _op;              // Whole : decoded size ; Window : end of the decoded data in _window
@@ -131,7 +131,7 @@ internal ref struct BufferWriterFrameOutput(IBufferWriter<byte> writer, long max
 
         if (_checksum)
         {
-            _hash ??= new XxHash32();
+            _hash ??= new Xxh32Accumulator();
             _hash.Reset();
         }
 
@@ -215,7 +215,7 @@ internal ref struct BufferWriterFrameOutput(IBufferWriter<byte> writer, long max
     }
 
     public readonly uint ContentChecksum() =>
-        _mode == Mode.Whole ? XxHash32.HashToUInt32(_target.Slice(0, _op), 0) : _hash!.GetCurrentHashAsUInt32();
+        _mode == Mode.Whole ? Xxh32.Compute(_target.Slice(0, _op), 0) : _hash!.GetCurrentHash();
 
     public void EndFrame()
     {
@@ -299,7 +299,7 @@ internal struct ArrayFrameOutput(int limit) : IFrameOutput
 
     public void Commit(int decoded) => _written += decoded;
 
-    public readonly uint ContentChecksum() => XxHash32.HashToUInt32(_buffer.AsSpan(_frameStart, _written - _frameStart), 0);
+    public readonly uint ContentChecksum() => Xxh32.Compute(_buffer.AsSpan(_frameStart, _written - _frameStart), 0);
 
     public readonly void EndFrame()
     {

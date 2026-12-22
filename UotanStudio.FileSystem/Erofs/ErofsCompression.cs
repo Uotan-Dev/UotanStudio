@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Numerics;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Processor.Deflate;
 using UotanStudio.Compress.Processor.KiteDeflate;
 using UotanStudio.Compress.Processor.Lz4;
 using UotanStudio.Compress.Processor.Zstd;
@@ -1120,10 +1120,10 @@ internal static class ErofsCompression
         try
         {
             using var raw = new MemoryStream(buffer, 0, buffer.Length, writable: true, publiclyVisible: false);
-            using (var deflate = new DeflateStream(raw, DeflateEncoderOptions(compressionLevel, windowBits),
-                       leaveOpen: true))
+            using (var input = new MemoryStream(source, sourceIndex, sourceLength, writable: false))
             {
-                deflate.Write(source, sourceIndex, sourceLength);
+                RawDeflateCodec.Compress(input, raw, compressionLevel,
+                    windowBits is > 0 and < 15 ? RawDeflateStrategy.HuffmanOnly : RawDeflateStrategy.Default);
             }
 
             var produced = checked((int)raw.Position);
@@ -1148,26 +1148,6 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// Builds the raw DEFLATE encoder options: the clamped level plus the Huffman-only strategy used for
-    /// ZLIB4C semi-compressed pclusters, which request a reduced window size.
-    /// <para>构建原始 DEFLATE 编码器选项：截断后的等级，以及 ZLIB4C 半压缩 pcluster 传入缩小窗口时
-    /// 请求的 Huffman-only 策略。</para>
-    /// </summary>
-    /// <param name="compressionLevel">Requested level, clamped to the 0-9 range the encoder accepts.
-    /// <para>请求的等级，截断到编码器接受的 0-9 区间。</para></param>
-    /// <param name="windowBits">Validated window size; a value in 1-14 selects Huffman-only encoding.
-    /// <para>已校验的窗口大小；取值 1-14 时选择 Huffman-only 编码。</para></param>
-    /// <returns>Options producing a raw DEFLATE stream. <para>产生原始 DEFLATE 流的选项。</para></returns>
-    private static ZLibCompressionOptions DeflateEncoderOptions(int compressionLevel, int windowBits)
-        => new()
-        {
-            CompressionLevel = ErofsCompressionLevel.ResolveDeflateLevel(compressionLevel),
-            CompressionStrategy = windowBits is > 0 and < 15
-                ? ZLibCompressionStrategy.HuffmanOnly
-                : ZLibCompressionStrategy.Default,
-        };
-
-    /// <summary>
     /// DEFLATE decompression accepting a raw DEFLATE stream (no zlib header, RFC 1951).
     /// <para>DEFLATE 解压，接受原始 DEFLATE 流（无 zlib 头，RFC 1951）。</para>
     /// </summary>
@@ -1189,7 +1169,7 @@ internal static class ErofsCompression
         try
         {
             using var input = new MemoryStream(source, sourceIndex, sourceLength, writable: false);
-            using var inflater = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
+            using var inflater = RawDeflateCodec.CreateDecompressionStream(input);
             var written = 0;
             while (written < targetLength)
             {

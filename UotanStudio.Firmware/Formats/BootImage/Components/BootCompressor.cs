@@ -1,7 +1,6 @@
 using UotanStudio.Compress;
+using UotanStudio.Compress.Formats.Detection;
 using UotanStudio.Compress.Models.Definitions;
-using UotanStudio.Compress.Processor.Lzop;
-using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 
 namespace UotanStudio.Firmware.Formats.BootImage.Components;
@@ -38,55 +37,19 @@ public static class BootCompressor
     /// <returns>The container whose magic matched, otherwise <c>CompressionType.None</c>.
     /// <para>魔数匹配的容器类型，否则为 <c>CompressionType.None</c>。</para></returns>
     internal static CompressionType Detect(ReadOnlySpan<byte> data)
-    {
-        if (data.Length < 4)
+        => CompressionDetector.DetectShortMagic(data) switch
         {
-            return CompressionType.None;
-        }
-
-        if (data[0] == 0x1F && data[1] == 0x8B)
-        {
-            return CompressionType.Gzip;
-        }
-
-        if (data[0] == 0x02 && data[1] == 0x21 && data[2] == 0x4C && data[3] == 0x18)
-        {
-            return CompressionType.Lz4Legacy;
-        }
-
-        if (data[0] == 0x04 && data[1] == 0x22 && data[2] == 0x4D && data[3] == 0x18)
-        {
-            return CompressionType.Lz4;
-        }
-
-        if (data.Length >= 6 && data[0] == 0xFD && data[1] == 0x37 && data[2] == 0x7A
-            && data[3] == 0x58 && data[4] == 0x5A && data[5] == 0x00)
-        {
-            return CompressionType.Xz;
-        }
-
-        if (data[0] == (byte)'B' && data[1] == (byte)'Z' && data[2] == (byte)'h')
-        {
-            return CompressionType.Bzip2;
-        }
-
-        if (data[0] == 0x28 && data[1] == 0xB5 && data[2] == 0x2F && data[3] == 0xFD)
-        {
-            return CompressionType.Zstd;
-        }
-
-        if (data[0] == 0x89 && data[1] == 0x4C && data[2] == 0x5A && data[3] == 0x4F)
-        {
-            return CompressionType.Lzop;
-        }
-
-        if (data[0] == 0x0B && data[1] == 0x0A)
-        {
-            return CompressionType.Brotli;
-        }
-
-        return data[0] == 0x5D && data[1] == 0x00 && data[2] == 0x00 ? CompressionType.Lzma : CompressionType.None;
-    }
+            CompressionFormat.Gzip => CompressionType.Gzip,
+            CompressionFormat.Lz4Legacy => CompressionType.Lz4Legacy,
+            CompressionFormat.Lz4 => CompressionType.Lz4,
+            CompressionFormat.Xz => CompressionType.Xz,
+            CompressionFormat.Bzip2 => CompressionType.Bzip2,
+            CompressionFormat.Zstd => CompressionType.Zstd,
+            CompressionFormat.Lzop => CompressionType.Lzop,
+            CompressionFormat.Brotli => CompressionType.Brotli,
+            CompressionFormat.Lzma => CompressionType.Lzma,
+            _ => CompressionType.None,
+        };
 
     /// <summary>Decompresses data, or returns null when unsupported or on failure.
     /// <para>解压数据；失败或格式不受支持时返回 null。</para></summary>
@@ -119,7 +82,7 @@ public static class BootCompressor
                 case CompressionType.Xz:
                     return CompressionService.Decompress(data, CompressionFormat.Xz);
                 case CompressionType.Zstd:
-                    return ZstdCompressor.Instance.Decompress(data);
+                    return CompressionService.Decompress(data, CompressionFormat.Zstd);
                 case CompressionType.Brotli:
                     return CompressionService.Decompress(data, CompressionFormat.Brotli);
                 case CompressionType.Lz4:
@@ -133,7 +96,7 @@ public static class BootCompressor
                 case CompressionType.Lzma:
                     return CompressionService.Decompress(data, CompressionFormat.Lzma);
                 case CompressionType.Lzop:
-                    return LzopCompressor.Instance.Decompress(data);
+                    return CompressionService.Decompress(data, CompressionFormat.Lzop);
 
                 default:
                     return null;

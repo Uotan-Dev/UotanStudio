@@ -5,7 +5,7 @@
 ## 边界
 
 - 本库是最底层叶子库，只依赖 BCL 与 `System.IO.Hashing`，不得引用任何其他业务项目。
-- 全仓库生产代码必须经本库公共契约计算校验和与摘要；调用方不得 `using System.IO.Hashing`、不得调用 `MD5`/`SHA*`/`IncrementalHash` 哈希入口，也不得自带 CRC 多项式表。`HashBoundaryGuardTests` 负责全仓扫描。
+- 全仓库生产代码必须经本库公共契约计算校验和与摘要；调用方不得 `using System.IO.Hashing`、不得调用 `MD5`/`SHA*`/`IncrementalHash` 哈希入口，也不得自带 CRC 多项式表。`CompressionHashBoundaryGuardTests` 负责全仓扫描。
 - 本库是仓库内唯一可以声明 `System.IO.Hashing` 包的项目。签名与验签、作为签名参数的 `HashAlgorithmName`、HMAC、随机数生成、AES 等厂商加解密、定时比较不在本库转发范围。
 - `InternalsVisibleTo` 只给 `UotanStudio.Tests` 与 `UotanStudio.Benchmarks`；其余消费方经公共契约调用。
 
@@ -33,6 +33,6 @@
 
 ```text
 dotnet build UotanStudio.Hash/UotanStudio.Hash.csproj --nologo
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Firmware.Architecture.HashBoundaryGuardTests --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Architecture.CompressionHashBoundaryGuardTests --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Firmware --minimum-expected-tests 1
 ```

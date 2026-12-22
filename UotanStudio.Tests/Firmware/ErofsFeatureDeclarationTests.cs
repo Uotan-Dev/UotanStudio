@@ -123,6 +123,23 @@ public sealed class ErofsFeatureDeclarationTests
         Assert.Equal(0x32D153FFu, Xxh32.Compute("abc"u8, 0));
     }
 
+    [Fact]
+    public void Xxh32Accumulator_ChunkedAppendAndReset_MatchOneShotHash()
+    {
+        var input = Enumerable.Range(0, 1000).Select(index => (byte)(index * 31)).ToArray();
+        var accumulator = new Xxh32Accumulator(1234);
+        accumulator.Append(input.AsSpan(0, 333));
+        accumulator.Append(input.AsSpan(333, 0));
+        accumulator.Append(input.AsSpan(333, 667));
+
+        Assert.Equal(Xxh32.Compute(input, 1234), accumulator.GetCurrentHash());
+
+        accumulator.Reset();
+        accumulator.Append(input);
+
+        Assert.Equal(Xxh32.Compute(input, 1234), accumulator.GetCurrentHash());
+    }
+
     private static ErofsSuperblock ReadSuperblock(byte[] image)
     {
         var superblock = new byte[ErofsSuperblock.SuperblockSize + ErofsSuperblock.ExtSlotSize];

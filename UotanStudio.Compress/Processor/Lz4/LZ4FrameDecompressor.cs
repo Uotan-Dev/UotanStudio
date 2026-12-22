@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using UotanStudio.Compress.Processor.Lz4.Internal;
+using UotanStudio.Hash.Xxh32;
 using static UotanStudio.Compress.Processor.Lz4.Internal.LZ4FrameEncoder;
 
 namespace UotanStudio.Compress.Processor.Lz4;
@@ -57,7 +57,7 @@ public sealed class LZ4FrameDecompressor : IDisposable
     private bool _hasFrameInfo;
     private int _maxBlockSize;
     private ulong _remaining;          // content size not decoded yet (frames with a content size)
-    private XxHash32? _contentHash;
+    private Xxh32Accumulator? _contentHash;
     private uint _skipRemaining;
 
     // current block : header, then data and checksum, gathered into _block unless received whole
@@ -357,7 +357,7 @@ public sealed class LZ4FrameDecompressor : IDisposable
                     }
 
                     _smallCount = 0;
-                    if (BinaryPrimitives.ReadUInt32LittleEndian(_small) != _contentHash!.GetCurrentHashAsUInt32())
+                    if (BinaryPrimitives.ReadUInt32LittleEndian(_small) != _contentHash!.GetCurrentHash())
                     {
                         throw Error(LZ4FrameStatus.ContentChecksumInvalid);
                     }
@@ -407,7 +407,7 @@ public sealed class LZ4FrameDecompressor : IDisposable
         _remaining = _header.ContentSize;
         if (_header.ContentChecksum)
         {
-            _contentHash ??= new XxHash32();
+            _contentHash ??= new Xxh32Accumulator();
             _contentHash.Reset();
         }
 
@@ -449,7 +449,7 @@ public sealed class LZ4FrameDecompressor : IDisposable
     private void DecodeBlock(ReadOnlySpan<byte> data, Span<byte> destination, IBufferWriter<byte>? writer, ref int written)
     {
         ReadOnlySpan<byte> block = data.Slice(0, _blockSize);
-        if (_header.BlockChecksum && XxHash32.HashToUInt32(block, 0) != BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(_blockSize)))
+        if (_header.BlockChecksum && Xxh32.Compute(block, 0) != BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(_blockSize)))
         {
             throw Error(LZ4FrameStatus.BlockChecksumInvalid);
         }

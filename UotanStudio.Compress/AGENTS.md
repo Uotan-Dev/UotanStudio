@@ -15,7 +15,7 @@
   - `Shared/<Area>/` → `UotanStudio.Compress.Shared.<Area>`
   不要移动目录后留下旧命名空间。
 - 本库只拥有通用算法选择、压缩参数、流与文件编排、容器编解码；归档成员、文件系统簇、OTA、启动镜像、厂商容器语义留在 `UotanStudio.Firmware`，不要在这里复制。
-- 通用压缩只在 `UotanStudio.Compress` 内实现：其他生产工程不得直接 `new GZipStream`、`DeflateStream`、`ZLibStream` 或 `BrotliStream`，必须经本库门面。保留的 BCL 例外与理由集中登记在本文件与 `README.md` 的例外一节；该边界允许列表当前没有守卫测试，新增例外需经评审并同步文档。第三方编解码库（`LZ4.Managed`、`SharpCompress`、`Lzma.Net`）是本库的实现细节，生产工程不得直连其类型；固件格式域直接使用第三方编码器的路径与理由登记在 `README.md` 的例外一节。`SharpCompress` 仅用于 IMGDIFF2 应用端逐字节复现补丁记录的 DEFLATE 输出（`UotanStudio.Firmware/Formats/Diff/ImageDeltaPatch.cs`：内置 `DeflateStream` 在记录夹具上产出 160 字节，补丁记录为 87/86 字节）；归档浏览由 `RecursiveAI.OneArchive` 承担。
+- 所有压缩实现只在 `UotanStudio.Compress` 内：其他生产工程不得直接 `new ZipArchive`/`new GZipStream`/`DeflateStream`/`ZLibStream`/`BrotliStream`/`BrotliDecoder` 或调用 `ZipFile.*`，必须经本库门面或本库公开的格式域原语（不设例外）。第三方编解码库（`SharpCompress`、`Lzma.Net`、`ZopfliSharp`、`LTRData.DiscUtils.Core`）是本库的实现细节，生产工程不得直连其类型；`SharpCompress` 仅用于 IMGDIFF2 应用端逐字节复现补丁记录的原始 DEFLATE 输出（经 `RawDeflateCodec.CreateExactEncodingStream` 暴露），归档浏览由 `RecursiveAI.OneArchive` 承担。该边界由 `UotanStudio.Tests/Architecture/CompressionHashBoundaryGuardTests.cs` 全仓扫描守护。
 - ZIP 容器的构造与打开统一经 `Formats/Zip/ZipContainer`；其他生产工程不得直接 `new ZipArchive` 或调用 `ZipFile.Open*`，条目路径规范化与可选上限由该门面提供；该边界当前没有守卫测试，`UotanStudio.Tests/Compress/ZipContainerTests.cs` 只覆盖门面自身行为。
 
 ## 分层

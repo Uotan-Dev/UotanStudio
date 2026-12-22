@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.IO.Hashing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using UotanStudio.Hash.Xxh32;
 using static UotanStudio.Compress.Processor.Lz4.Internal.LZ4FrameEncoder;
 
 namespace UotanStudio.Compress.Processor.Lz4.Internal;
@@ -102,7 +102,7 @@ internal static class LZ4FrameDecoder
         }
 
         // check header
-        byte hc = (byte)(XxHash32.HashToUInt32(src.Slice(4, header.HeaderSize - 5), 0) >> 8);
+        byte hc = (byte)(Xxh32.Compute(src.Slice(4, header.HeaderSize - 5), 0) >> 8);
         if (hc != src[header.HeaderSize - 1])
         {
             return LZ4FrameStatus.HeaderChecksumInvalid;
@@ -369,7 +369,7 @@ internal static class LZ4FrameDecoder
 
             ReadOnlySpan<byte> block = src.Slice(ip, blockSize);
             if (header.BlockChecksum
-                && XxHash32.HashToUInt32(block, 0) != BinaryPrimitives.ReadUInt32LittleEndian(src.Slice(ip + blockSize)))
+                && Xxh32.Compute(block, 0) != BinaryPrimitives.ReadUInt32LittleEndian(src.Slice(ip + blockSize)))
             {
                 return LZ4FrameStatus.BlockChecksumInvalid;
             }

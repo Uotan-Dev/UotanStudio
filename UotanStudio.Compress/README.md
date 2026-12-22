@@ -47,7 +47,7 @@
 
 `Processor/Lz4/Lz4BlockCodec`、`Processor/Zstd/ZstdBlockCodec`、`Processor/Lzop/Lzo1x`、`Processor/Deflate/PuffDeflateCodec` 与 `Processor/KiteDeflate/KiteDeflateCodec` 是给文件系统/Payload/差分用的格式域裸原语，因 `UotanStudio.Firmware` 与 `UotanStudio.FileSystem` 直接调用而保持 public；它们不属于宿主的通用压缩门面：`Lz4BlockCodec` 保持负值返回约定（目标容量不足与数据损坏是两个不同的谓词，调用方分别处理），`ZstdBlockCodec` 的簇读取由调用方声明解码长度，因此不依赖尺寸提示；它压/解两个方向都运行在运行时内置的托管 zstd 引擎（`System.IO.Compression` 的 `ZstandardEncoder`/`ZstandardDecoder`）之上，写帧前重置会话并声明源长度，使引擎收窄窗口并记录内容尺寸，而托管引擎在解码过程中不查看任何窗口上限，所以窗口上限仍由 `Processor/Zstd/ZstdFrameHeader` 的帧头读取在本库内执行。
 
-`KiteDeflateCodec` 按定长输出语义工作：`Compress` 返回写入字节数并给出本次吃掉的 `consumed`，目标预算不足时 `consumed` 小于源长度，调用方必须把 `consumed != source.Length` 当作「帧放不下」而不是成功；`MaximumOutputSize` 给出保证整段被编码的保守上界。它只产出原始 DEFLATE 流，没有解压入口，解压仍由 `DeflateStream` 或格式自身承担。
+`KiteDeflateCodec` 按定长输出语义工作：`Compress` 返回写入字节数并给出本次吃掉的 `consumed`，目标预算不足时 `consumed` 小于源长度，调用方必须把 `consumed != source.Length` 当作「帧放不下」而不是成功；`MaximumOutputSize` 给出保证整段被编码的保守上界。它只产出原始 DEFLATE 流，没有解压入口；解码使用 `RawDeflateCodec` 或格式自身的流读取逻辑。
 
 `Application/Files/CompressionFile` 提供 `CompressFile`、`CompressFileAsync`、`DecompressFile`、`DecompressFileAuto`、`DetectFile`，负责文件生命周期、取消、解压大小上限、进度上报和输出的原子发布；`CompressFileAsync` 把同步的纯 CPU 编码放到线程池，语义与同步重载完全一致。
 
@@ -69,36 +69,32 @@
 | bzip2 | `Processor/Bzip2/Bzip2Compressor.cs` | 压缩、解压 |
 | lzop / LZO | `Processor/Lzop/LzopCompressor.cs`、`Lzo1x.cs` | lzop 容器与 LZO 块编码分层 |
 | Zopfli | `Processor/Zopfli/ZopfliCompressor.cs` | 压缩走托管 `ZopfliSharp` 编码器（反复重试块切分，输出为普通 gzip 流），解压仍经 gzip 读取器；没有增量写出器，`CompressionOptions.ZopfliIterations` 默认 15 |
+| Xpress / Xpress Huffman / LZX | `Processor/Xpress/XpressCodec.cs`、`Processor/Lzx/LzxCodec.cs` | Windows 映像块解码，基于托管 DiscUtils 实现，供 WIM/ESD 读取使用 |
+| LZMS | `Processor/Lzms/LzmsDecoder.cs`、`LzmsEncoder.cs`、`LzmsBufferCodec.cs` | Windows WIM/ESD 的 LZMS 编解码与缓冲格式，独立托管实现 |
 
 各格式压缩方法均为 `Processor/<Format>/` 下实现能力接口的实例类（以 `Instance` 单例 / `CompressionMethods` 注册表消费），调用方统一经 `CompressionService` 与 `CompressionFile` 使用。`XzCompressor` 与 `Processor/Lzma` 只表达各自的容器/编码器契约，不解析归档成员，也不决定固件格式的块语义。
 
 ## 依赖方向
 
-本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics` 项目，以及 `SharpCompress`、`Lzma.Net`、`ZopfliSharp` 三个第三方包；LZ4 块、标准帧与 legacy 帧编解码已 vendored 在 `Processor/Lz4`（BSD-2，见同目录 `LICENSE.txt`/`VENDOR.md`）；zlib、zstd 与 gzip/deflate/Brotli 均由运行时内置的托管引擎提供，不占用包引用。`SharpCompress` 仅用于 `UotanStudio.Firmware` 的 IMGDIFF2 应用端逐字节复现补丁记录的 DEFLATE 输出（内置 `DeflateStream` 在记录夹具上的产出会超过补丁记录的目标缓冲区），该位点经传递依赖使用本库的包引用。
+本库引用 `UotanStudio.Hash`、`UotanStudio.Diagnostics`、`UotanStudio.Paths` 项目，以及 `SharpCompress`、`Lzma.Net`、`ZopfliSharp`、`LTRData.DiscUtils.Core` 四个第三方包；LZ4 块、标准帧与 legacy 帧编解码已 vendored 在 `Processor/Lz4`（BSD-2，见同目录 `LICENSE.txt`/`VENDOR.md`），LZMS 编解码 port 位于 `Processor/Lzms`（MIT OR Apache-2.0，许可证与归属见同目录）；zlib、zstd 与 gzip/deflate/Brotli 均由运行时内置的托管引擎提供，不占用包引用。`SharpCompress` 用于 IMGDIFF2 应用端逐字节复现补丁记录的原始 DEFLATE 输出（经 `RawDeflateCodec.CreateExactEncodingStream` 暴露）；`DiscUtils.Compression` 用于 Windows XPRESS/LZX 块解码（经 `XpressCodec`/`LzxCodec` 暴露）。
 
 本库不得引用 `UotanStudio.Firmware`：Firmware 反过来调用本库的压缩能力，反向引用会形成程序集环。该边界由 `UotanStudio.Tests/Architecture/ProjectReferenceDirectionGuardTests.cs` 守护。
 
 `UotanStudio.Core` 与本库是独立的低层项目。本库不引用 Core，以保持压缩边界稳定。因此本库保留最小的内部流/文件实现（位于 `Shared/IO` 与 `Shared/Streams`）：`ScratchFile` 提供临时刮擦路径、`ExactCopy` 提供精确字节复制、`AtomicFilePublish` 提供原子发布暂存、`ByteCountingReadStream` 与 `BoundedWriteStream` 提供计数与有界流包装。Core 中的通用实现服务于其上层消费者，不构成 Compress 的反向依赖。
 
-## 不在此项目内
+## 统一边界与格式域原语
 
-下列领域封装留在 `UotanStudio.Firmware`，本库不复制其语义：
+所有生产工程（包括文件系统、固件、Windows 映像与宿主）的压缩与解压都必须经本库完成，不设例外：
 
-- SquashFS、EROFS、F2FS 的块级压缩簇封装（`UotanStudio.FileSystem/Squashfs/SquashfsDecompression.cs`、`UotanStudio.FileSystem/Erofs/ErofsCompression.cs`、`UotanStudio.FileSystem/F2fs/F2fsCompression.cs`）。
-- boot 镜像组件封装（`BootSecurity/BootImage/Components/BootCompressor.cs`）。
-- Payload 压缩操作（`OtaDelta/Payload/**`）。
-- `.cpio.gz`、`.tar.xz` 等归档与压缩组合（`Archive/**`）。
-- NTPi 的 `Lzma2Compressor`，它还处理 `NTDECOMP` 头部约束。
-- `.dz` 厂商容器。
-- 格式处理器 `CompressFormatHandler`，位于 `UotanStudio.Firmware.Application.Formats`，实现 `IFormatHandler` 并走 `UotanStudio.Core.Repacking.RepackMetadata`，属于固件的组合层。
-
-下列固件路径直接使用第三方编码器或自带实现，不是因为漏接本库，而是本库当前不提供它们需要的控制；改动前请先确认这些前提仍然成立：
-
-- `UotanStudio.FileSystem/Erofs/ErofsCompression.cs`：MicroLZMA（经 `Processor/Lzma` 的 `LzmaEncoder`/`LzmaDecoder`，属性字节与取反字节由格式自己写）、带 `windowBits`/策略选择的裸 DEFLATE、无帧 LZ4 块、写入 `windowLog` 的 zstd 帧，以及按簇复用压缩上下文。本库只有容器/流级入口，没有裸块 span 编解码与这些参数。
-- `UotanStudio.FileSystem/F2fs/F2fsCompression.cs` 的 zstd 解压分支：依赖 `Unwrap(source, expectedSize)` 的尺寸提示并原样返回数组，本库的 span 解压返回写入字节数，替换会静默改变数组长度。
-- `BootSecurity/BootImage/Components/BootCompressor.cs` 的 `Detect`：它的魔数表与 `Formats/Detection/CompressionDetector` 有意不等价（空输入返回 `None` 而非抛异常、4 字节短路、`5D 00 00` 的裸 LZMA 判据、9 字节 lzop 魔数、额外的 `0B 0A` brotli 规则），且 `DecompressOrReturn` 依赖“未识别即原样返回”。解压分支已全部走本库。
-- `VendorFirmware/NTPi/Lzma2Compressor.cs`、`VendorFirmware/SonySin/SonySinFormatHandler.cs`、`OtaDelta/Diff/StrictBrotliReadStream.cs`、`OtaDelta/Payload/**` 的 zstd 字典与 `checksumFlag`/`windowLog` 设置：分别属于 `NTDECOMP` 成帧、厂商私有 LZ、严格帧校验（拒绝尾字节与截断）与载荷字典语义，本库不提供也不应提供这些语义。puffin 局部解压已统一到本库的 `PuffDeflateCodec`。
-- `Formats/Cpio/ArchiveBrowser.cs`（位于 `UotanStudio.Firmware`）的多格式归档浏览：经 `RecursiveAI.OneArchive` 归档层读取 ZIP/RAR/7z/TAR/CPIO/AR/CAB/ISO 等容器，条目上限由浏览会话自管；外层压缩流（`.tgz`/`.txz`/`.tzst` 等）仍经 `CompressionService.Decompress` 解压。该浏览入口不属于本库，本库仍只负责通用压缩与容器编解码。
+- 通用格式走 `CompressionService` / `CompressionFile` / `CompressionDetector`。
+- ZIP 容器走 `ZipContainer`，其他工程不得直接构造 `ZipArchive` 或调用 `ZipFile.*`。
+- 需要块级、裸流或参数化能力的格式域路径，使用本库公开的格式域原语而不是在外部直接调用 BCL 或第三方压缩库：
+  - 原始 DEFLATE：`Processor/Deflate/RawDeflateCodec`（含 `Compress`、`CreateDecompressionStream`，以及供 IMGDIFF2 逐字节复现记录的 `CreateExactEncodingStream`）。
+  - 裸 LZ4 块：`Processor/Lz4/Lz4BlockCodec`（span 编解码）与 `Processor/Lz4/Lz4BlockStreamingDecoder`（带 64 KiB 历史的流式解码，供 Sony SIN 等大块格式使用）。
+  - LZ4 帧、legacy 帧、LZO/lzop、Zstandard（含字典、窗口与校验标志）、Brotli（含 `BrotliStreamDecoder` 严格帧封装）、LZMA/MicroLZMA、bzip2、Xpress/LZX/LZMS 均由 `Processor/<Format>/` 的实现承担。
+- 格式域格式的头部/帧语义（如 EROFS 压缩配置记录、NTPi `NTDECOMP`、Payload 操作框架、`.dz` 容器、`.cpio.gz` 等归档组合）仍留在 `UotanStudio.Firmware`/`UotanStudio.FileSystem`，但不得在这些工程里直接调用 BCL 压缩流、`BrotliDecoder`、`ZipArchive` 构造函数或第三方编解码类型。
+- 归档浏览（`Formats/Cpio/ArchiveBrowser.cs`）的多格式容器读取经 `RecursiveAI.OneArchive` 归档层承担，外层压缩流仍经 `CompressionService` 解压；它属于归档层而非压缩编解码器。
+- 压缩与哈希边界均由 `UotanStudio.Tests/Architecture/CompressionHashBoundaryGuardTests.cs` 全仓扫描守护。
 
 ## bzip2 与多线程
 
@@ -112,7 +108,7 @@ bzip2 编解码由本库内的 vendored 实现承担，源码位于 `Processor/B
 
 ## 许可证
 
-bzip2 的实现是本库内的 vendored 源码（SharpZipLib v1.4.2，MIT），许可证见 `Processor/Bzip2/Internal/LICENSE.txt`。
+bzip2 的实现是本库内的 vendored 源码（SharpZipLib v1.4.2，MIT），许可证见 `Processor/Bzip2/Internal/LICENSE.txt`。LZMS 编解码器是独立托管实现，基于 `napbat/lzms`（0.1.0）并以 MIT OR Apache-2.0 分发，许可证与归属见 `Processor/Lzms/`。
 
 LZMA 编解码器全部由 `Lzma.Net`（0BSD，纯托管，无原生依赖、无 P/Invoke）提供，覆盖 `.lzma`（LZMA-alone）、MicroLZMA、XZ 容器与 LZMA2 分块；`ZopfliSharp`（Apache-2.0）提供 Zopfli 编码，采用反复重试块切分的重新打包策略。两者都是纯托管实现，不引入原生依赖，符合 NativeAOT 发布要求。
 

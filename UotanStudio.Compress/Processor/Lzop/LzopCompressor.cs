@@ -737,7 +737,7 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
                     t += 31 + input[ip++];
                 }
 
-                matchOffset = op - 1 - ((input[ip] | (input[ip + 1] << 8)) >> 2);
+                matchOffset = op - 1 - (BinaryPrimitives.ReadUInt16LittleEndian(input.AsSpan(ip, 2)) >> 2);
                 ip += 2;
             }
             else if (t >= 16)

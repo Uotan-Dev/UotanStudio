@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.IO.Hashing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using UotanStudio.Hash.Xxh32;
 
 namespace UotanStudio.Compress.Processor.Lz4.Internal;
 
@@ -164,7 +164,7 @@ internal static unsafe class LZ4FrameEncoder
             return 0;
         }
 
-        return pos + WriteFooter(dst.Slice(pos), in prefs, prefs.ContentChecksum ? XxHash32.HashToUInt32(src, 0) : 0);
+        return pos + WriteFooter(dst.Slice(pos), in prefs, prefs.ContentChecksum ? Xxh32.Compute(src, 0) : 0);
     }
 
     /// <summary>
@@ -198,7 +198,7 @@ internal static unsafe class LZ4FrameEncoder
         }
 
         int footer = WriteFooter(BufferWriterHelper.GetSpan(dst, prefs.FooterSize), in prefs,
-            prefs.ContentChecksum ? XxHash32.HashToUInt32(src, 0) : 0);
+            prefs.ContentChecksum ? Xxh32.Compute(src, 0) : 0);
         dst.Advance(footer);
         return total + footer;
     }
@@ -234,7 +234,7 @@ internal static unsafe class LZ4FrameEncoder
         }
 
         // Header CRC Byte
-        dst[pos] = (byte)(XxHash32.HashToUInt32(dst.Slice(headerStart, pos - headerStart), 0) >> 8);
+        dst[pos] = (byte)(Xxh32.Compute(dst.Slice(headerStart, pos - headerStart), 0) >> 8);
         return pos + 1;
     }
 
@@ -396,7 +396,7 @@ internal static unsafe class LZ4FrameEncoder
 
             if (_blockChecksum)
             {
-                uint crc32 = XxHash32.HashToUInt32(dst.Slice(BlockHeaderSize, cSize), 0);   // checksum of compressed data
+                uint crc32 = Xxh32.Compute(dst.Slice(BlockHeaderSize, cSize), 0);   // checksum of compressed data
                 BinaryPrimitives.WriteUInt32LittleEndian(dst.Slice(BlockHeaderSize + cSize), crc32);
             }
 

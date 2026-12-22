@@ -1,6 +1,4 @@
-using System.IO.Compression;
-
-using UotanStudio.Compress.Shared.Streams;
+using UotanStudio.Compress.Processor.Deflate;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 
@@ -154,7 +152,7 @@ internal static class ImageDeltaPatch
             using var expanded = BinaryDeltaPatch.CreateTemporaryStream();
             if (chunk.ExpandedLength > 0)
             {
-                using var decoder = new DeflateStream(sourceRange, CompressionMode.Decompress, leaveOpen: true);
+                using var decoder = RawDeflateCodec.CreateDecompressionStream(sourceRange);
                 BinaryDeltaPatch.CopyExactly(decoder, expanded, chunk.ExpandedLength);
                 if (decoder.ReadByte() != -1) throw ErrorCodeTag.Tag(new InvalidDataException("IMGDIFF2 source inflation length mismatch."), FirmwareErrorCodes.PayloadCorrupted);
             }
@@ -173,13 +171,12 @@ internal static class ImageDeltaPatch
     /// <remarks>
     /// A DEFLATE chunk stores its compressor parameters next to the patch, and the applier has to reproduce the very
     /// same compressed bytes because the assembled image is checked against the recorded target hash. The in-box
-    /// <see cref="DeflateStream"/> cannot honour that contract: on the recorded fixtures it emits
-    /// 160 bytes at the chunk's level 6 where the patch records 87, so this single site stays on
-    /// <see cref="SharpCompress.Compressors.Deflate.DeflateStream"/>, which the assembly already depends on for bzip2.
+    /// <see cref="System.IO.Compression.DeflateStream"/> cannot honour that contract: on the recorded fixtures it emits
+    /// 160 bytes at the chunk's level 6 where the patch records 87, so the encoder comes from the compression
+    /// library's exact raw-DEFLATE entry.
     /// <para>DEFLATE 数据块把压缩参数与补丁一并存储，应用端必须复现完全相同的压缩字节，因为组装后的镜像要与记录的目标
-    /// 哈希校验。内置的 <see cref="DeflateStream"/> 无法满足该契约：在记录的夹具上，数据块等级 6
-    /// 会输出 160 字节，而补丁记录的是 87 字节；因此此唯一位点保留
-    /// <see cref="SharpCompress.Compressors.Deflate.DeflateStream"/>，程序集本就为 bzip2 依赖它。</para>
+    /// 哈希校验。内置的 <see cref="System.IO.Compression.DeflateStream"/> 无法满足该契约：在记录的夹具上，数据块等级 6
+    /// 会输出 160 字节，而补丁记录的是 87 字节；因此编码器由压缩库的可复现原始 DEFLATE 入口提供。</para>
     /// </remarks>
     /// <param name="output">Destination the compressed bytes are written to. <para>压缩字节写入的目标。</para></param>
     /// <param name="level">Zlib level recorded in the chunk, or <c>-1</c> for the encoder default.
@@ -188,11 +185,5 @@ internal static class ImageDeltaPatch
     /// <returns>A raw DEFLATE encoder that leaves <paramref name="output"/> open when it is disposed.
     /// <para>释放时保持 <paramref name="output"/> 打开的原始 DEFLATE 编码器。</para></returns>
     private static Stream CreateDeflateEncoder(Stream output, int level, int strategy) =>
-        new SharpCompress.Compressors.Deflate.DeflateStream(
-            new NonDisposingStream(output),
-            SharpCompress.Compressors.CompressionMode.Compress,
-            (SharpCompress.Compressors.Deflate.CompressionLevel)(level == -1 ? 6 : level))
-        {
-            Strategy = (SharpCompress.Compressors.Deflate.CompressionStrategy)strategy
-        };
+        RawDeflateCodec.CreateExactEncodingStream(output, level, strategy);
 }

@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
-using System.IO.Hashing;
 using System.Runtime.InteropServices;
 using UotanStudio.Compress.Processor.Lz4.Internal;
+using UotanStudio.Hash.Xxh32;
 using static UotanStudio.Compress.Processor.Lz4.Internal.LZ4FrameEncoder;
 
 namespace UotanStudio.Compress.Processor.Lz4;
@@ -33,7 +33,7 @@ public sealed class LZ4FrameDecoderStream : Stream
     private LZ4FrameDecoder.Header _header;
     private int _maxBlockSize;
     private ulong _remaining;          // content size not decoded yet (frames with a content size)
-    private XxHash32? _contentHash;
+    private Xxh32Accumulator? _contentHash;
 
     // compressed block, and decoded data : _output[0.._readPos) history of linked blocks, [_readPos.._outputEnd) not read yet
     private byte[] _block = [];
@@ -437,7 +437,7 @@ public sealed class LZ4FrameDecoderStream : Stream
         _remaining = _header.ContentSize;
         if (_header.ContentChecksum)
         {
-            _contentHash ??= new XxHash32();
+            _contentHash ??= new Xxh32Accumulator();
             _contentHash.Reset();
         }
 
@@ -521,7 +521,7 @@ public sealed class LZ4FrameDecoderStream : Stream
 
     private static void CheckBlockChecksum(ReadOnlySpan<byte> data, ReadOnlySpan<byte> checksum)
     {
-        if (XxHash32.HashToUInt32(data, 0) != BinaryPrimitives.ReadUInt32LittleEndian(checksum))
+        if (Xxh32.Compute(data, 0) != BinaryPrimitives.ReadUInt32LittleEndian(checksum))
         {
             throw new InvalidDataException("LZ4 frame block checksum mismatch.");
         }
@@ -543,7 +543,7 @@ public sealed class LZ4FrameDecoderStream : Stream
         if (_header.ContentChecksum)
         {
             await ReadExactly(reader, _small.AsMemory(0, 4)).ConfigureAwait(false);
-            if (BinaryPrimitives.ReadUInt32LittleEndian(_small) != _contentHash!.GetCurrentHashAsUInt32())
+            if (BinaryPrimitives.ReadUInt32LittleEndian(_small) != _contentHash!.GetCurrentHash())
             {
                 throw new InvalidDataException("LZ4 frame content checksum mismatch.");
             }

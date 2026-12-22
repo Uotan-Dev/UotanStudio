@@ -9,7 +9,7 @@
 - 下载与 GitHub Release 能力由叶子库 `UotanStudio.Net` 提供；本库不在 Firmware 内新增网络下载、镜像选择或 Release 元数据解析逻辑。
 - `FirmwareArchitectureGuardTests` 冻结区域依赖基线并禁止依赖环；新增跨区域依赖必须同步更新该门禁。
 - 每个源文件的命名空间必须由目录推导，`Properties/` 除外：`Formats/<FormatName>/` 为 `UotanStudio.Firmware.Formats.<FormatName>`，`Shared/<Name>/` 为 `UotanStudio.Firmware.Shared.<Name>`。`FirmwareNamespaceFolderTests.cs` 会扫描整个固件树。
-- 通用压缩经 `UotanStudio.Compress` 的公共入口完成；只有 `CompressionImplementationBoundaryTests.cs` 允许列表中的格式领域例外可以直接使用 BCL 压缩流，新增例外要写明理由。SquashFS/EROFS/F2FS 的块级压缩簇、启动镜像组件、Payload 压缩操作、`.cpio.gz`/`.tar.xz` 组合仍归本项目的格式上下文。
+- 所有压缩与解压经 `UotanStudio.Compress` 的公共入口或公开格式域原语完成，不设例外，不得直接调用 BCL `System.IO.Compression` 或第三方压缩类型；校验和与摘要经 `UotanStudio.Hash` 完成。SquashFS/EROFS/F2FS 的块级压缩簇封装、启动镜像组件、Payload 压缩操作、`.cpio.gz`/`.tar.xz` 组合的格式语义留在本项目，但编解码实现与魔数检测只调用 `UotanStudio.Compress`。
 - 格式识别以 `Firmware.Formats.FormatRegistry.RegisterAll()` 注册的处理器为准；先按扩展名候选，再用内容校验确认。不要在文件管理器、交付列表或脚本生成器里另写后缀判断。
 - 新增格式：在 `Formats/<FormatName>/` 下建立目录并从 `FormatRegistry` 根下的三层基类（`FormatHandlerBase`／`ReadonlyFormatHandlerBase`／`PackableFormatHandlerBase`）派生处理器，在 `Formats/FormatRegistry` 中登记；命名按「通用格式用格式名、厂商专有格式用厂商+格式后缀」。
 
