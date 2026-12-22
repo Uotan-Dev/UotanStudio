@@ -1,7 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
-using UotanStudio.Services;
 using UotanStudio.ViewModels.Shell.Devices;
 
 namespace UotanStudio.Views.Shell;
@@ -123,52 +121,5 @@ public partial class DeviceWindow : Window
         if (SelectMenuDevice(sender) is null || DataContext is not DeviceViewModel vm) return;
         var command = getCommand(vm);
         if (command.CanExecute(parameter)) command.Execute(parameter);
-    }
-
-    /// <summary>
-    /// Lets the user pick the default Amlogic boot package and stores it through the view model, so the choice is
-    /// persisted with the other Amlogic preferences. A cancelled dialog or a provider that reports no local path
-    /// leaves the stored value untouched.
-    /// <para>让用户选择 Amlogic 默认引导包并经视图模型保存，使该选择与其它 Amlogic 偏好一并持久化。对话框被取消或
-    /// 提供方给不出本地路径时保持已存取值不变。</para>
-    /// </summary>
-    /// <param name="sender">The browse button. <para>浏览按钮。</para></param>
-    /// <param name="e">The click arguments. <para>点击事件参数。</para></param>
-    private async void OnSelectAmlogicBootPackageClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not DeviceViewModel viewModel)
-        {
-            return;
-        }
-
-        try
-        {
-            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
-            {
-                return;
-            }
-
-            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                AllowMultiple = false,
-                Title = LanguageService.Instance.GetString("Device_AmlogicBootPackage"),
-                FileTypeFilter =
-                [
-                    new FilePickerFileType("Amlogic boot package")
-                    {
-                        Patterns = ["*.img", "*.bin", "*.aml", "*.zip"],
-                    },
-                ],
-            });
-            if (files.FirstOrDefault()?.TryGetLocalPath() is { Length: > 0 } path)
-            {
-                viewModel.SetAmlogicBootPackagePath(path);
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            LogService.Instance.Write(LogLevel.Error, "DeviceManager",
-                $"Choosing the Amlogic boot package failed: {ex.Message}");
-        }
     }
 }

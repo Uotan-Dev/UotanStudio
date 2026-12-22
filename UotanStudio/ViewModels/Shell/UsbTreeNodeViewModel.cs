@@ -170,10 +170,10 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
 
     /// <summary>
     /// Whether this node or any descendant was classified as an Amlogic USB Burning endpoint (<c>amlogic</c>).
-    /// The tree paints that badge with its own accent so a worldcup or boot ROM port is told apart from the
-    /// debug-bridge and other boot-protocol rows at a glance.
-    /// <para>本节点或其任一后代是否被分类为晶晨 Amlogic USB 烧录端点（<c>amlogic</c>）。树用专属强调色绘制该徽章，
-    /// 使 worldcup 或 boot ROM 端口与调试桥及其它启动协议行一眼可辨。</para>
+    /// This lets the tree match a burning-status message reported by a device surface to its row; all protocol
+    /// badges now share one visual style, so the token no longer selects a distinct badge colour.
+    /// <para>本节点或其任一后代是否被分类为晶晨 Amlogic USB 烧录端点（<c>amlogic</c>）。据此把设备界面上报的烧录状态
+    /// 匹配到对应行；所有协议徽章现共用一种视觉样式，因此该标记不再决定单独的徽章颜色。</para>
     /// </summary>
     public bool HasAmlogicProtocol => _protocols.Contains(AmlogicProtocolToken, StringComparer.OrdinalIgnoreCase);
 
