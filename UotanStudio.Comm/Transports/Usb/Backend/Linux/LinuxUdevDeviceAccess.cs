@@ -43,13 +43,14 @@ public delegate LinuxDeviceAccessResult ElevatedScriptRunner(string script);
 /// Owns the single udev rule file UotanStudio installs on Linux. The rule grants every local user read/write
 /// access to this application's download and bootrom USB ports and clears their <c>MODALIAS</c>, so no claiming
 /// serial driver is requested automatically. Installation and removal both happen inside one elevated child
-/// process launched by <c>pkexec</c>; the host only reads the canonical rule text, checks whether the installed
-/// file still matches it, and maps the child's exit state. There are no per-device rules: one install covers every
-/// supported port, and the settings card owns the install/remove action.
+/// process launched by <c>pkexec</c>, or by <c>/bin/sh</c> directly when the process already runs as root;
+/// the host only reads the canonical rule text, checks whether the installed file still matches it, and maps the
+/// child's exit state. There are no per-device rules: one install covers every supported port, and the USB tree
+/// and settings card own the install/remove actions.
 /// <para>持有 UotanStudio 在 Linux 上安装的唯一 udev 规则文件。该规则授予所有本地用户对本应用下载与启动 USB
 /// 端口的读写权限并清空其 <c>MODALIAS</c>，避免自动请求抢占型串口驱动。安装与移除都在 <c>pkexec</c> 启动的单个
-/// 提权子进程内完成；宿主只读取规范规则文本、检查已安装文件是否与其一致，并映射子进程退出状态。不存在按设备规则：
-/// 一次安装覆盖全部支持的端口，安装/移除动作由设置页卡片负责。</para>
+/// 提权子进程内完成；进程已以 root 运行时直接由 <c>/bin/sh</c> 执行。宿主只读取规范规则文本、检查已安装文件是否
+/// 与其一致，并映射子进程退出状态。不存在按设备规则：一次安装覆盖全部支持的端口，USB 树与设置页卡片负责安装与移除。</para>
 /// </summary>
 public static class LinuxUdevDeviceAccess
 {
@@ -65,9 +66,14 @@ public static class LinuxUdevDeviceAccess
     /// <para>程序集中随包的规范规则所对应的清单资源名。</para></summary>
     private const string RuleResourceName = "UotanStudio.Comm.Transports.Usb.Backend.Linux.51-uotan.rules";
 
-    /// <summary>The path of the default elevation launcher binary.
-    /// <para>默认提权启动器二进制的路径。</para></summary>
-    private const string PkExecPath = "/usr/bin/pkexec";
+    /// <summary>The absolute paths checked before falling back to <c>PATH</c> for <c>pkexec</c>.
+    /// <para>在回退到 <c>PATH</c> 之前依次检查的 <c>pkexec</c> 绝对路径。</para></summary>
+    private static readonly string[] PkExecCandidates =
+    [
+        "/usr/bin/pkexec",
+        "/bin/pkexec",
+        "/usr/local/bin/pkexec"
+    ];
 
     /// <summary>The cached canonical rule text. <para>缓存的规范规则文本。</para></summary>
     private static string? _ruleContent;
@@ -153,13 +159,14 @@ public static class LinuxUdevDeviceAccess
     }
 
     /// <summary>
-    /// Gets whether the default elevation launcher exists on this system, so a caller can decide whether the
-    /// rule installation can actually run here.
-    /// <para>获取系统上是否存在默认提权启动器，使调用方能判断规则的安装在此时能否实际执行。</para>
+    /// Gets whether the rule installation can actually run on this Linux system: either a <c>pkexec</c>
+    /// launcher is discoverable or the process already has root privileges.
+    /// <para>获取当前 Linux 系统能否实际执行规则安装：能找到 <c>pkexec</c> 提权启动器，或进程本身已具备 root 权限。</para>
     /// </summary>
-    /// <value><see langword="true"/> on Linux when <c>pkexec</c> is installed.
-    /// <para>Linux 上安装了 <c>pkexec</c> 时为 <see langword="true"/>。</para></value>
-    public static bool IsLauncherAvailable => OperatingSystem.IsLinux() && File.Exists(PkExecPath);
+    /// <value><see langword="true"/> on Linux when <c>pkexec</c> is available or the effective user is root.
+    /// <para>Linux 上可用 <c>pkexec</c> 或有效用户为 root 时为 <see langword="true"/>。</para></value>
+    public static bool IsLauncherAvailable => OperatingSystem.IsLinux() &&
+        (ResolveElevationLauncher() is not null || IsRoot());
 
     private static string LoadRuleContent()
     {
@@ -187,22 +194,25 @@ public static class LinuxUdevDeviceAccess
 
     private static LinuxDeviceAccessResult RunPkExec(string script)
     {
+        var launcher = ResolveElevationLauncher();
         var start = new ProcessStartInfo
         {
-            FileName = PkExecPath,
-            ArgumentList =
-            {
-                "/bin/sh",
-                "-c",
-                script,
-            },
+            FileName = launcher ?? "/bin/sh",
             UseShellExecute = false,
             RedirectStandardError = true,
         };
+        if (launcher is not null)
+        {
+            start.ArgumentList.Add("/bin/sh");
+        }
+
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add(script);
         using var process = Process.Start(start);
         if (process is null)
         {
-            return new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.Failed, "pkexec could not be started.");
+            return new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.Failed,
+                launcher is null ? "Elevated shell could not be started." : "pkexec could not be started.");
         }
 
         var stderr = process.StandardError.ReadToEnd();
@@ -213,5 +223,80 @@ public static class LinuxUdevDeviceAccess
             126 or 127 => new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.ElevationRequired, stderr),
             _ => new LinuxDeviceAccessResult(LinuxDeviceAccessStatus.Failed, stderr),
         };
+    }
+
+    private static string? ResolveElevationLauncher()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return null;
+        }
+
+        foreach (var candidate in PkExecCandidates)
+        {
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        var path = Environment.GetEnvironmentVariable("PATH");
+        if (path is null)
+        {
+            return null;
+        }
+
+        foreach (var directory in path.Split(Path.PathSeparator))
+        {
+            if (directory.Length == 0)
+            {
+                continue;
+            }
+
+            string candidate;
+            try
+            {
+                candidate = Path.Combine(directory, "pkexec");
+            }
+            catch (ArgumentException)
+            {
+                continue;
+            }
+
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsRoot()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return false;
+        }
+
+        try
+        {
+            foreach (var line in File.ReadLines("/proc/self/status"))
+            {
+                if (!line.StartsWith("Uid:", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                return fields.Length >= 3 && string.Equals(fields[2], "0", StringComparison.Ordinal);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        return false;
     }
 }

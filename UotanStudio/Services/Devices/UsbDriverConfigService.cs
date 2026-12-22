@@ -38,8 +38,10 @@ public interface IUsbDriverConfigService
 {
     /// <summary>
     /// Gets whether driver configuration is supported here: Windows with the takeover backend available, or
-    /// Linux with a usable privilege-escalation launcher for the udev access configuration.
-    /// <para>获取当前环境是否支持驱动配置：Windows 需驱动后端可用；Linux 需可用于 udev 访问配置的提权启动器。</para>
+    /// Linux where the udev access configuration is provided. Elevation availability is checked when an action
+    /// runs, so a missing launcher is reported as an operation failure rather than hiding the row action.
+    /// <para>获取当前环境是否支持驱动配置：Windows 需驱动后端可用；Linux 提供 udev 访问配置。提权能力在实际操作
+    /// 时检查，缺少启动器时按操作失败报告，而不是隐藏条目上的操作按钮。</para>
     /// </summary>
     /// <value><see langword="true"/> on a platform whose configuration backend is available.
     /// <para>平台配置后端可用时为 <see langword="true"/>。</para></value>
@@ -173,7 +175,7 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
     /// <summary>Whether driver configuration is supported here. <para>当前环境是否支持驱动配置。</para></summary>
     public bool IsSupported =>
         (OperatingSystem.IsWindows() && WinUsbDriverInstaller.IsSupported) ||
-        (OperatingSystem.IsLinux() && LinuxUdevDeviceAccess.IsLauncherAvailable);
+        OperatingSystem.IsLinux();
 
     /// <summary>Whether the process runs with an administrator token. <para>进程是否持有管理员令牌。</para></summary>
     public bool IsElevated => OperatingSystem.IsWindows() && WinUsbDriverInstaller.IsElevated;

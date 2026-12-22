@@ -56,6 +56,17 @@ public sealed class UsbTreeFtdiSelectionTests
     }
 
     [Fact]
+    public void DriverConfigSupport_MatchesTopBarPlatformGate()
+    {
+        using var viewModel = new UsbTreeViewModel(
+            monitorDeviceChanges: false,
+            topologySource: () => null,
+            driverConfig: new StubDriverConfig());
+
+        Assert.Equal(viewModel.IsSignatureInstallSupported, UsbDriverConfigService.Default.IsSupported);
+    }
+
+    [Fact]
     public async Task Refresh_OffersDriverActionOnlyOnRecognizedProtocolNodes()
     {
         var root = new UsbTopologyNode
