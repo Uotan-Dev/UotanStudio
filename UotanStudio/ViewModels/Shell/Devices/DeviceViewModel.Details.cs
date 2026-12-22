@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Unisoc;
+using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 
@@ -622,4 +623,113 @@ public partial class DeviceViewModel
         device.Slot = DevicePropertyReader.ParseSlot(info["slot"]);
     }
 
+    /// <summary>
+    /// Applies the USB topology device name (for example <c>GX-CHIP</c>) to every visible row, so the device
+    /// manager shows the system-reported name instead of falling back to a serial number. An unavailable topology
+    /// leaves the existing model/serial display untouched.
+    /// <para>把系统 USB 拓扑中的设备名称（例如 <c>GX-CHIP</c>）应用到每个可见行，使设备管理器优先显示系统上报的
+    /// 设备名而不是回退到序列号。拓扑不可用时保持原有型号/序列号显示不变。</para>
+    /// </summary>
+    /// <param name="topology">The topology read from the monitor. <para>从设备监视器读到的拓扑。</para></param>
+    internal void ApplyUsbDeviceNames(UsbTopologyResult? topology)
+    {
+        if (topology is null || topology.Roots.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<UsbTopologyNode> nodes;
+        try
+        {
+            nodes = UsbTopologyTree.Flatten(topology.Roots);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.Write(LogLevel.Debug, "DeviceManager",
+                $"Flattening USB topology for device names failed: {ex.Message}");
+            return;
+        }
+
+        foreach (var device in Devices)
+        {
+            device.UsbDeviceName = ResolveUsbDeviceName(device, nodes);
+        }
+    }
+
+    /// <summary>
+    /// Matches one device row to a USB topology node by vendor/product identity and serial number, preferring
+    /// the description (then friendly name) of a device node. Ambiguous matches without a serial match yield an
+    /// empty name so no row borrows another device's name.
+    /// <para>按厂商/产品标识与序列号把设备行匹配到 USB 拓扑节点，优先设备节点的描述（其次友好名）。缺少序列号
+    /// 匹配且候选不唯一时返回空名，避免某一行借用别的设备名称。</para>
+    /// </summary>
+    /// <param name="device">The device row to name. <para>要命名的设备行。</para></param>
+    /// <param name="nodes">The flattened USB topology nodes. <para>展平后的 USB 拓扑节点。</para></param>
+    /// <returns>The USB device name, or an empty string when no unambiguous match exists.
+    /// <para>USB 设备名称；没有唯一匹配时为空字符串。</para></returns>
+    internal static string ResolveUsbDeviceName(DeviceInfo device, IReadOnlyList<UsbTopologyNode> nodes)
+    {
+        var endpoint = device.Device;
+        if (endpoint.VendorId == 0 || nodes.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var candidates = new List<(UsbTopologyNode Node, string Name)>();
+        foreach (var node in nodes)
+        {
+            if (node.Kind is UsbTopologyNodeKind.Hub or UsbTopologyNodeKind.RootHub or UsbTopologyNodeKind.HostController)
+            {
+                continue;
+            }
+            if (node.VendorId is not ushort vendorId || vendorId != endpoint.VendorId)
+            {
+                continue;
+            }
+            if (endpoint.ProductId != 0 && node.ProductId is ushort productId && productId != endpoint.ProductId)
+            {
+                continue;
+            }
+
+            var name = FirstNonBlank(node.Description, node.FriendlyName);
+            if (name.Length > 0)
+            {
+                candidates.Add((node, name));
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var serial = device.SerialDisplay;
+        var serialMatches = candidates
+            .Where(entry => string.Equals(entry.Node.SerialNumber, serial, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (serialMatches.Count > 0)
+        {
+            return serialMatches.FirstOrDefault(entry => entry.Node.Kind == UsbTopologyNodeKind.Device).Name
+                ?? serialMatches[0].Name;
+        }
+
+        var distinctNames = candidates
+            .Select(entry => entry.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return distinctNames.Count == 1 ? distinctNames[0] : string.Empty;
+    }
+
+    private static string FirstNonBlank(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return string.Empty;
+    }
 }

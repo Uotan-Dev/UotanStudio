@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Services.Devices;
 using UotanStudio.ViewModels.Shell.Devices;
 using Xunit;
@@ -78,6 +79,108 @@ public sealed class DeviceListReconciliationTests
         Assert.Equal("serial-a", viewModel.Devices[0].Serial);
         Assert.Equal("serial-b", viewModel.Devices[1].Serial);
     }
+
+    [Fact]
+    public void UsbDeviceName_PrecedesModelAndSerial_InListTitleAndDisplayName()
+    {
+        using var viewModel = new DeviceViewModel(monitorDevices: false);
+        viewModel.ReconcileDevices([Group("usb:amlogic", "123456", DeviceProtocolKind.Amlogic, "usb:amlogic")]);
+        var device = viewModel.Devices[0];
+        device.Model = "ReportedModel";
+
+        device.UsbDeviceName = "GX-CHIP";
+
+        Assert.Equal("GX-CHIP", device.ListTitle);
+        Assert.StartsWith("GX-CHIP (", device.DisplayName, StringComparison.Ordinal);
+
+        device.UsbDeviceName = string.Empty;
+        Assert.Equal("ReportedModel", device.ListTitle);
+        Assert.StartsWith("ReportedModel (", device.DisplayName, StringComparison.Ordinal);
+
+        device.Model = string.Empty;
+        Assert.Equal("123456", device.ListTitle);
+    }
+
+    [Fact]
+    public void ResolveUsbDeviceName_MatchingSerialAndVidPid_ReturnsTopologyDescription()
+    {
+        using var viewModel = new DeviceViewModel(monitorDevices: false);
+        viewModel.ReconcileDevices([AmlogicGroup("usb:amlogic", "123456")]);
+        var device = viewModel.Devices[0];
+        var nodes = new[]
+        {
+            Node("hub", UsbTopologyNodeKind.Hub, 0x1B8E, 0xC003, null, "Generic Hub"),
+            Node("other", UsbTopologyNodeKind.Device, 0x1B8E, 0xC003, "654321", "Other Chip"),
+            Node("target", UsbTopologyNodeKind.Device, 0x1B8E, 0xC003, "123456", "GX-CHIP")
+        };
+
+        var resolved = DeviceViewModel.ResolveUsbDeviceName(device, nodes);
+
+        Assert.Equal("GX-CHIP", resolved);
+    }
+
+    [Fact]
+    public void ResolveUsbDeviceName_AmbiguousVidPidWithoutSerial_ReturnsEmpty()
+    {
+        using var viewModel = new DeviceViewModel(monitorDevices: false);
+        viewModel.ReconcileDevices([AmlogicGroup("usb:amlogic", "123456")]);
+        var device = viewModel.Devices[0];
+        var nodes = new[]
+        {
+            Node("one", UsbTopologyNodeKind.Device, 0x1B8E, 0xC003, null, "GX-CHIP"),
+            Node("two", UsbTopologyNodeKind.Device, 0x1B8E, 0xC003, null, "Other Chip")
+        };
+
+        var resolved = DeviceViewModel.ResolveUsbDeviceName(device, nodes);
+
+        Assert.Equal(string.Empty, resolved);
+    }
+
+    [Fact]
+    public void ApplyUsbDeviceNames_UniqueVidPidCandidate_SetsUsbDeviceName()
+    {
+        using var viewModel = new DeviceViewModel(monitorDevices: false);
+        viewModel.ReconcileDevices([AmlogicGroup("usb:amlogic", "123456")]);
+        var nodes = new[]
+        {
+            Node("target", UsbTopologyNodeKind.Device, 0x1B8E, 0xC003, null, "GX-CHIP")
+        };
+        var topology = new UsbTopologyResult(
+            new UsbTopologyCapabilities { Backend = UsbTopologyBackendKind.WindowsPnp },
+            UsbTopologyTree.Build(nodes),
+            nodes,
+            TimeSpan.Zero);
+
+        viewModel.ApplyUsbDeviceNames(topology);
+
+        Assert.Equal("GX-CHIP", viewModel.Devices[0].UsbDeviceName);
+        Assert.Equal("GX-CHIP", viewModel.Devices[0].ListTitle);
+    }
+
+    private static IReadOnlyList<DetectedDevice> AmlogicGroup(string key, string serial)
+        => [new DetectedDevice
+        {
+            Key = key,
+            Serial = serial,
+            Protocol = DeviceProtocolKind.Amlogic,
+            Transport = DeviceTransportKind.Usb,
+            State = "worldcup",
+            PhysicalId = key,
+            VendorId = 0x1B8E,
+            ProductId = 0xC003
+        }];
+
+    private static UsbTopologyNode Node(string instanceId, UsbTopologyNodeKind kind, ushort vendorId,
+        ushort productId, string? serialNumber, string? description)
+        => new()
+        {
+            InstanceId = instanceId,
+            Kind = kind,
+            VendorId = vendorId,
+            ProductId = productId,
+            SerialNumber = serialNumber,
+            Description = description
+        };
 
     private static IReadOnlyList<DetectedDevice> Group(string groupKey, string serial, DeviceProtocolKind protocol,
         string key, string? networkAlias = null, string state = "device")

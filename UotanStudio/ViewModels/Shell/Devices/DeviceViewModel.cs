@@ -694,8 +694,12 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             Volatile.Write(ref _lastObservedScanVersion, App.DeviceMonitor.CurrentScanVersion);
             var scanned = await Task.Run(() =>
                 DeviceMonitorService.GroupPhysicalDevices(App.DeviceMonitor.Scan())).ConfigureAwait(true);
+            var topology = await Task.Run(() => DeviceMonitorService.IsUsbTopologySupported
+                ? App.DeviceMonitor.ReadUsbTopology()
+                : null).ConfigureAwait(true);
 
             ReconcileDevices(scanned);
+            ApplyUsbDeviceNames(topology);
 
             ApplySelectionAfterScan(selectedKey);
 

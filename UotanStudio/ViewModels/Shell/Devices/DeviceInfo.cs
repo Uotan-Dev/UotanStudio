@@ -309,6 +309,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         {
             RestoreSystemDetails(previous.CaptureSystemDetails());
         }
+        if (UsbDeviceName.Length == 0)
+        {
+            UsbDeviceName = previous.UsbDeviceName;
+        }
     }
 
     /// <summary>
@@ -496,6 +500,25 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     } = FtdiFallbackModel(endpoints);
 
     /// <summary>
+    /// Human-readable USB device name from the system USB topology (for example <c>GX-CHIP</c>), preferred for
+    /// the list and detail headings over the protocol-reported model. Empty when no topology node matches.
+    /// <para>来自系统 USB 拓扑的可读设备名称（例如 <c>GX-CHIP</c>），在列表与详情标题中优先于协议上报的型号；
+    /// 没有匹配的拓扑节点时为空。</para>
+    /// </summary>
+    public string UsbDeviceName
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(ListTitle));
+                OnPropertyChanged(nameof(DisplayName));
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>
     /// System version (Android release or HarmonyOS full name).
     /// <para>系统版本（Android 为 ro.build.version.release，HarmonyOS 为 const.ohos.fullname）。</para>
     /// </summary>
@@ -513,15 +536,21 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public string DisplayName => $"{DisplayIdentity} ({StateLabel})";
 
     /// <summary>
-    /// Identity in front of the state: the model the target reports, otherwise the hardware serial, and for
-    /// a DNS-SD instance without a model the dialable address or the shortened instance name.
-    /// <para>状态前显示的标识：优先目标上报的型号，其次硬件序列号；无型号的 DNS-SD 实例用可拨号地址或
-    /// 缩短后的实例名。</para>
+    /// Identity in front of the state: the USB device name, then the model the target reports, otherwise the
+    /// hardware serial, and for a DNS-SD instance without a name or model the dialable address or the shortened
+    /// instance name.
+    /// <para>状态前显示的标识：优先 USB 设备名称，其次目标上报的型号，再其次硬件序列号；无名称与型号的
+    /// DNS-SD 实例用可拨号地址或缩短后的实例名。</para>
     /// </summary>
     private string DisplayIdentity
     {
         get
         {
+            if (!string.IsNullOrEmpty(UsbDeviceName))
+            {
+                return UsbDeviceName;
+            }
+
             if (!string.IsNullOrEmpty(Model))
             {
                 return Model;
@@ -603,10 +632,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
            string.Equals(state, "fastboot", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Device list entry title: the model when known, otherwise the serial.
-    /// <para>设备列表条目标题：优先型号，型号未知时回退序列号。</para>
+    /// Device list entry title: the USB device name when known, then the model, otherwise the serial.
+    /// <para>设备列表条目标题：优先 USB 设备名称，其次型号，都未知时回退序列号。</para>
     /// </summary>
-    public string ListTitle => string.IsNullOrEmpty(Model) ? SerialDisplay : Model;
+    public string ListTitle => !string.IsNullOrEmpty(UsbDeviceName) ? UsbDeviceName
+        : !string.IsNullOrEmpty(Model) ? Model : SerialDisplay;
 
     /// <summary>
     /// Device list entry subtitle: serial plus state for the entry's second row.
