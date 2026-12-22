@@ -171,7 +171,7 @@ internal sealed class CompressionPayloadStaging : IDisposable
     private FileStream Spill()
     {
         var file = new FileStream(
-            Path.Combine(Path.GetTempPath(), $"uotan-stage-{Guid.NewGuid():N}.tmp"),
+            IO.TempFileHelper.CreateScratchPath("uotan-stage", ".tmp"),
             FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16,
             FileOptions.DeleteOnClose | FileOptions.SequentialScan);
         try

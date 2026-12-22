@@ -95,7 +95,7 @@ internal static class SourceContainerMetadataService
         try
         {
             await File.WriteAllBytesAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
         }
         finally { TempFileHelper.SafeDelete(temporary); }
     }
@@ -233,7 +233,7 @@ internal static class SourceContainerMetadataService
             try
             {
                 await File.WriteAllBytesAsync(temporary, bytes).ConfigureAwait(false);
-                File.Move(temporary, path, overwrite: true);
+                AtomicPublish.Publish(temporary, path);
             }
             finally { TempFileHelper.SafeDelete(temporary); }
         }).ConfigureAwait(false);

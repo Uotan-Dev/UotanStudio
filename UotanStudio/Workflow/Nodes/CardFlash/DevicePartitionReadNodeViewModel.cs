@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using UotanStudio.Comm.Protocols.Fastboot;
+using UotanStudio.Core.IO;
 using UotanStudio.Services;
 using UotanStudio.Workflow.Execution;
 
@@ -98,7 +99,7 @@ public sealed class DevicePartitionReadNodeViewModel : FlowNodeViewModel
             }, context.CancellationToken), context.CancellationToken).ConfigureAwait(false);
 
             context.CancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
         }
         finally
         {

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
 using UotanStudio.Core;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Amlogic;
 using UotanStudio.Firmware.Formats.Gpt;
@@ -973,7 +974,7 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
         try
         {
             await File.WriteAllBytesAsync(temporary, bytes).ConfigureAwait(true);
-            File.Move(temporary, fullPath, overwrite: true);
+            AtomicPublish.Publish(temporary, fullPath);
         }
         finally
         {

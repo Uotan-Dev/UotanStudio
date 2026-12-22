@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Build;
+using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.VendorWorkflow;
@@ -312,7 +313,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             else
             {
                 var destination = Path.Combine(outputDirectory, fileName);
-                File.Move(temp, destination, overwrite: true);
+                AtomicPublish.Publish(temp, destination);
                 images.AddExtractedImage(destination);
             }
         }

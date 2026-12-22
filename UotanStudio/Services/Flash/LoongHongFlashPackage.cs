@@ -2,8 +2,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-
 using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Core.IO;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Fat;
@@ -303,7 +303,7 @@ public sealed class LoongHongFlashPackage
                 image.Flush(flushToDisk: true);
             }
 
-            File.Move(staging, destinationPath, overwrite: true);
+            AtomicPublish.Publish(staging, destinationPath);
             progress?.Report(new LoongHongProgress("done", null, plan.ImageSizeBytes, plan.ImageSizeBytes));
             return new LoongHongSynthesisResult(plan.ImageSizeBytes, plan.Entries.Count, plan.IncludedUserData);
         }

@@ -1,4 +1,5 @@
 using DiscUtils.Registry;
+using UotanStudio.Core.IO;
 using UotanStudio.WindowsImage.Boot;
 
 namespace UotanStudio.WindowsImage.Drivers;
@@ -33,7 +34,7 @@ public sealed class ManagedDriverInjector : IDriverInjector
             {
                 await CopyAtomicAsync(copy.SourcePath, temporary, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                File.Move(temporary, destination, overwrite: true);
+                AtomicPublish.Publish(temporary, destination);
             }
             finally { File.Delete(temporary); }
         }

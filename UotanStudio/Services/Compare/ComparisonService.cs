@@ -1,5 +1,6 @@
 using System.Text;
 using UotanStudio.Core;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Services.Compare;
@@ -157,7 +158,7 @@ internal sealed class ComparisonService(
         {
             File.WriteAllText(staging, builder.ToString(), encoding);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(staging, fullPath, overwrite: true);
+            AtomicPublish.Publish(staging, fullPath);
         }
         finally
         {

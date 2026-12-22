@@ -1,4 +1,5 @@
 using System.Globalization;
+using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.MtkPreloader;
@@ -164,7 +165,7 @@ public static class MtkPreloaderPatchService
                 File.Copy(sourcePath, backup, overwrite: false);
             }
 
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
             return new MtkPreloaderPatchResult(destination, backup, notes);
         }
         finally

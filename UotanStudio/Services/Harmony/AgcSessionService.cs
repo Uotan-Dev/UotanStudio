@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
+using UotanStudio.Core.IO;
 using UotanStudio.Net.Agc;
 
 namespace UotanStudio.Services.Harmony;
@@ -332,7 +333,7 @@ internal sealed class AgcSessionService
                 writer.WriteEndObject();
             }
 
-            File.Move(staged, SessionPath, overwrite: true);
+            AtomicPublish.Publish(staged, SessionPath);
         }
     }
 }

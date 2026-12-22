@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.WindowsImage.Boot;
 
 /// <summary>
@@ -165,7 +167,7 @@ public sealed class BcdEditSession : IDisposable
                 output.Flush(flushToDisk: true);
             }
 
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
         }
         finally
         {

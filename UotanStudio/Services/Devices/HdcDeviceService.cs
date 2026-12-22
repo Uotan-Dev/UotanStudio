@@ -3,6 +3,8 @@ using System.Text;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Hdc;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Services.Devices;
 
 /// <summary>OpenHarmony device operations routed through an HDC host channel.
@@ -292,7 +294,7 @@ internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = nu
             }, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (!File.Exists(temporary)) throw new IOException("HDC did not produce a regular file.");
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
             return result;
         }
         finally { Directory.Delete(staging, recursive: true); }

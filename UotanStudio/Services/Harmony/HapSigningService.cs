@@ -125,8 +125,8 @@ internal sealed partial class HapSigningService
                 File.WriteAllText(Path.Combine(materialDirectory, "debug.pwd"), password);
                 if (!string.Equals(generated.KeystorePath, keystorePath, StringComparison.OrdinalIgnoreCase))
                 {
-                    File.Move(generated.KeystorePath, keystorePath, overwrite: true);
-                    File.Move(generated.CsrPath, Path.Combine(materialDirectory, "debug.csr"), overwrite: true);
+                    AtomicPublish.Publish(generated.KeystorePath, keystorePath);
+                    AtomicPublish.Publish(generated.CsrPath, Path.Combine(materialDirectory, "debug.csr"));
                 }
             }
 
@@ -511,9 +511,9 @@ internal sealed partial class HapSigningService
     private static void WriteAtomic(string path, byte[] bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var staged = path + ".tmp";
+        var staged = TempFileHelper.CreateAdjacentPath(path);
         File.WriteAllBytes(staged, bytes);
-        File.Move(staged, path, overwrite: true);
+        AtomicPublish.Publish(staged, path);
     }
 }
 

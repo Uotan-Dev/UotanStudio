@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.AXml;
 using UotanStudio.Services;
 using UotanStudio.Services.Workspace;
@@ -294,7 +295,7 @@ public partial class ManifestEditorViewModel : Document, ITool, ICommandSaveable
 
             var outBytes = await Task.Run(() => AXmlWriter.Write(_doc), default).ConfigureAwait(true);
             await File.WriteAllBytesAsync(temporary, outBytes).ConfigureAwait(true);
-            File.Move(temporary, FilePath, overwrite: true);
+            AtomicPublish.Publish(temporary, FilePath);
             RawBytes = outBytes;
             IsDirty = false;
             CompileError = string.Empty;

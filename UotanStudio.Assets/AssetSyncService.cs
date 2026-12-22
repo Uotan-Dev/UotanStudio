@@ -347,7 +347,7 @@ public sealed class AssetSyncService
                     + $"解码后的资源 '{entry.Bundle}/{entry.Path}' 摘要为 {digest}，与目录记录的 {entry.Sha256} 不符。");
             }
 
-            File.Move(temporaryPath, targetPath, overwrite: true);
+            AssetAtomicFile.Publish(temporaryPath, targetPath);
         }
         finally
         {

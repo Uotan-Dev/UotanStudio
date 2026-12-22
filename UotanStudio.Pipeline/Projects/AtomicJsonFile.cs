@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using UotanStudio.Core.IO;
 
 namespace UotanStudio.Pipeline.Projects;
 
@@ -33,7 +34,7 @@ public static class AtomicJsonFile
             }
             await staged.PrepareFileAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
             return true;
         }
         finally

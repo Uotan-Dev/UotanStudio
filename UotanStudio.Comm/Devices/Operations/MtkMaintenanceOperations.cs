@@ -1,6 +1,7 @@
 using System.Buffers;
 using UotanStudio.Comm.Protocols.Common;
 using UotanStudio.Comm.Protocols.Mtk;
+using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.Firmware.Formats.Mtk;
 using UotanStudio.Hash.Digests;
@@ -1081,7 +1082,7 @@ public static class MtkMaintenanceOperations
             }
 
             ct.ThrowIfCancellationRequested();
-            File.Move(stagingPath, destination, overwrite: true);
+            AtomicPublish.Publish(stagingPath, destination);
             progress?.Report(new MtkMaintenanceProgress(region.Name, 100,
                 $"Published {length} bytes of the {family} region '{region.Name}' with SHA-256 {sha256Hex}."));
             return new MtkBulkReadRecord(family, verb, region.Name, destination, length, sha256Hex,
@@ -1500,7 +1501,7 @@ public static class MtkMaintenanceOperations
             }
 
             ct.ThrowIfCancellationRequested();
-            File.Move(stagingPath, destination, overwrite: true);
+            AtomicPublish.Publish(stagingPath, destination);
         }
         finally
         {
@@ -2004,7 +2005,7 @@ public static class MtkMaintenanceOperations
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(staging, destination, overwrite: true);
+            AtomicPublish.Publish(staging, destination);
         }
         finally
         {

@@ -63,7 +63,7 @@ public sealed class RecoveryRamdiskMergeService
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
             await File.WriteAllBytesAsync(temporary, packed, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, outputPath, true);
+            AtomicPublish.Publish(temporary, outputPath);
         }
         finally { try { if (File.Exists(temporary)) File.Delete(temporary); } catch { } }
         return new RecoveryRamdiskMergeResult(outputPath, sourceRaw.Length, recoveryRaw.Length, merged.Length,

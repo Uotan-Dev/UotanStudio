@@ -1,6 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Sunxi;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.AllwinnerImageWty;
 
 namespace UotanStudio.Comm.Devices.Services;
@@ -140,7 +141,7 @@ public sealed partial class DeviceController
                             token).ConfigureAwait(false);
                     }
 
-                    File.Move(temporary, request.DestinationPath, overwrite: true);
+                    AtomicPublish.Publish(temporary, request.DestinationPath);
                 }
                 catch
                 {

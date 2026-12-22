@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
 using UotanStudio.Comm.Protocols.Fastboot;
+using UotanStudio.Core.IO;
 using UotanStudio.Messages;
 using UotanStudio.Services.Devices;
 
@@ -432,7 +433,7 @@ public static class BackupService
         var totalBytes = checked(sectorCount * sectorSize);
         var read = await SessionStreamReadAsync(session, stagingPath, displayName, filename, physicalPartition,
             startSector, sectorCount, totalBytes, progress, stoppingProgress, ct).ConfigureAwait(false);
-        File.Move(read.tempPath, fullPath, true);
+        AtomicPublish.Publish(read.tempPath, fullPath);
 
         Report(progress, displayName, 100, FlashLogText.Format("Flash_Progress_EdlBackupDone", displayName));
         return new BackupResult

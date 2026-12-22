@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.WindowsImage.Wim.Repack;
@@ -151,7 +152,7 @@ public static class WimRepackService
                 await VerifyOutputAsync(tempPath, plan, cancellationToken).ConfigureAwait(false);
             }
 
-            File.Move(tempPath, fullPath, overwrite: true);
+            AtomicPublish.Publish(tempPath, fullPath);
             return new WimRepackResult
             {
                 OutputPath = fullPath,

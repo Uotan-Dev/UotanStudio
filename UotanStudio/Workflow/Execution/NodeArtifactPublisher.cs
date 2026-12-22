@@ -1,4 +1,5 @@
 using System.Text;
+using UotanStudio.Core.IO;
 using UotanStudio.Pipeline.Projects;
 
 namespace UotanStudio.Workflow.Execution;
@@ -64,7 +65,7 @@ internal static class NodeArtifactPublisher
                 length = output.Length;
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
             return length;
         }
         finally

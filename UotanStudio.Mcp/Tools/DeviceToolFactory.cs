@@ -4,9 +4,8 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Fastboot;
+using UotanStudio.Core.IO;
 using Path = System.IO.Path;
-
-
 
 namespace UotanStudio.Mcp.Tools;
 
@@ -445,7 +444,7 @@ internal static class DeviceToolHandlers
             try
             {
                 manager.PullAdbFile(serial, remotePath, tempPath, cancellationToken);
-                File.Move(tempPath, resolvedLocal, overwrite: true);
+                AtomicPublish.Publish(tempPath, resolvedLocal);
             }
             catch
             {

@@ -6,6 +6,7 @@ using System.Security.Principal;
 using System.Text;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using UotanStudio.Comm.Transports.Usb.Core;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Comm.Transports.Usb.Drivers;
 
@@ -288,7 +289,7 @@ public sealed class WinUsbDriverInstaller
                 "The takeover request must carry a device instance id and a hardware id.");
         }
 
-        var workDirectory = Path.Combine(Path.GetTempPath(), "UotanStudio.WinUsbTakeover",
+        var workDirectory = Path.Combine(PathRoots.TempRoot, "UotanStudio.WinUsbTakeover",
             Path.GetRandomFileName());
         try
         {
@@ -428,7 +429,7 @@ public sealed class WinUsbDriverInstaller
                 "At least one non-empty hardware id is required.");
         }
 
-        var workDirectory = Path.Combine(Path.GetTempPath(), "UotanStudio.WinUsbSignature",
+        var workDirectory = Path.Combine(PathRoots.TempRoot, "UotanStudio.WinUsbSignature",
             Path.GetRandomFileName());
         try
         {

@@ -78,7 +78,7 @@ public static class QcnWriter
             }
 
             await VerifyAsync(stagedPath, items, cancellationToken).ConfigureAwait(false);
-            File.Move(stagedPath, path, overwrite: true);
+            AtomicPublish.Publish(stagedPath, path);
             return patches;
         }
         catch

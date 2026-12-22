@@ -395,7 +395,7 @@ public static class F2fsImageMaintenance
             cancellationToken.ThrowIfCancellationRequested();
             if (repairBeforeResize)
             {
-                repairedSource = Path.Combine(Path.GetTempPath(), $"uotan-f2fs-repair-{Guid.NewGuid():N}.img");
+                repairedSource = TempFileHelper.CreateScratchPath("uotan-f2fs-repair", ".img");
                 var repairReport = RepairCore(sourcePath, repairedSource, cancellationToken);
                 if (!repairReport.IsClean)
                 {

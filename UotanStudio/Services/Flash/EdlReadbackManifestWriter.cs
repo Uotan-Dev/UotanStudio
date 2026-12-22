@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Services.Flash;
 
 /// <summary>
@@ -139,7 +141,7 @@ public static class EdlReadbackManifestWriter
         try
         {
             await File.WriteAllTextAsync(temporaryPath, content, cancellationToken).ConfigureAwait(false);
-            File.Move(temporaryPath, destinationPath, overwrite: true);
+            AtomicPublish.Publish(temporaryPath, destinationPath);
         }
         finally
         {

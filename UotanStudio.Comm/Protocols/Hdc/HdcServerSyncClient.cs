@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
@@ -212,7 +214,7 @@ public sealed class HdcServerSyncClient : Contracts.IHdcSyncClient
             using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 RecvStreamCore(remotePath, temp, output, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temp, destination, true);
+            AtomicPublish.Publish(temp, destination);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }

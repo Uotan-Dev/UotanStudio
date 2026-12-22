@@ -1,3 +1,5 @@
+using UotanStudio.Paths;
+
 namespace UotanStudio.Assets;
 
 /// <summary>
@@ -134,6 +136,6 @@ public static class AssetStore
         return new AssetStoreInstance(
             BundledManifest.Bundles,
             new EmbeddedAssetPayloadSource(assembly),
-            Path.Combine(Path.GetTempPath(), "UotanStudio", "assets"));
+            Path.Combine(PathRoots.TempRoot, "UotanStudio", "assets"));
     }
 }

@@ -76,7 +76,7 @@ internal sealed class SelinuxSwitchService
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
             await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temp, outputPath, true);
+            AtomicPublish.Publish(temp, outputPath);
         }
         finally { try { if (File.Exists(temp)) File.Delete(temp); } catch { } }
     }

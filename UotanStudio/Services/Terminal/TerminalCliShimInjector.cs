@@ -1,5 +1,7 @@
 using System.Text;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Services.Terminal;
 
 /// <summary>
@@ -283,7 +285,7 @@ internal static class TerminalCliShimInjector
         try
         {
             File.WriteAllText(tempPath, content, Utf8NoBom);
-            File.Move(tempPath, path, overwrite: true);
+            AtomicPublish.Publish(tempPath, path);
         }
         finally
         {

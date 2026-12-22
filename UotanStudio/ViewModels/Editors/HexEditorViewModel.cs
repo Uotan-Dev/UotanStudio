@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
+using UotanStudio.Core.IO;
 using UotanStudio.Services;
 using UotanStudio.Services.Workspace;
 
@@ -267,7 +268,7 @@ public partial class HexEditorViewModel : Document, ITool, ICommandSaveableDocum
         try
         {
             await File.WriteAllBytesAsync(temporary, RawBytes).ConfigureAwait(true);
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
             IsDirty = false;
             CompileError = string.Empty;
             LogService.Instance.Write(LogLevel.Info, "HexEditor", $"Saved {FilePath}");

@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
 /// <summary>Atomically writes the planner block store to the final image file.
@@ -44,7 +46,7 @@ internal static class Ext4PlannerImageWriter
                 }
                 stream.Flush(true);
             }
-            File.Move(tempPath, fullPath, true);
+            AtomicPublish.Publish(tempPath, fullPath);
         }
         catch
         {

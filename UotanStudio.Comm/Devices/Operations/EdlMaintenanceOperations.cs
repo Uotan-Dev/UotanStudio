@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Gpt;
 using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Firmware.Formats.Sparse.IO;
@@ -2122,7 +2123,7 @@ public static class EdlMaintenanceOperations
                 }
             }
 
-            File.Move(staging, destinationPath, overwrite: true);
+            AtomicPublish.Publish(staging, destinationPath);
             return read;
         }
         finally

@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization.Metadata;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>Stages metadata files and restores earlier files when publication throws. Not crash recovery.</summary>
@@ -39,7 +41,7 @@ internal sealed class ProjectFileTransaction : IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 if (file.Existed) File.Copy(file.Path, file.Backup, overwrite: false);
-                File.Move(file.Temporary, file.Path, overwrite: true);
+                AtomicPublish.Publish(file.Temporary, file.Path);
                 published.Add(file);
             }
         }

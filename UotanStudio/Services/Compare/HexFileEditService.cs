@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Services.Compare;
 
 /// <summary>
@@ -34,7 +36,7 @@ internal static class HexFileEditService
         {
             await File.WriteAllBytesAsync(temporary, snapshot, ct);
             ct.ThrowIfCancellationRequested();
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
         }
         finally
         {

@@ -3,6 +3,8 @@ using System.Text.Json;
 
 using UotanStudio.Compress.Formats.Zip;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
@@ -165,7 +167,7 @@ public static class VisualPluginBundle
                 file.Flush(flushToDisk: true);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
         }
         finally
         {

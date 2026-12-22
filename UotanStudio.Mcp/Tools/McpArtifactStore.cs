@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Mcp.Tools;
@@ -162,7 +163,7 @@ internal sealed class McpArtifactStore
             var json = JsonSerializer.Serialize(items, IndexTypeInfo);
             var tmp = _indexPath + ".tmp";
             File.WriteAllText(tmp, json);
-            File.Move(tmp, _indexPath, overwrite: true);
+            AtomicPublish.Publish(tmp, _indexPath);
         }
     }
 }

@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.WindowsImage.Cbs;
 
 /// <summary>Describes one offline CBS component installation request. <para>描述一个离线 CBS 组件安装请求。</para></summary>
@@ -44,7 +46,7 @@ public sealed class CbsComponentInstaller
                     await inputFile.CopyToAsync(output, BufferSize, cancellationToken).ConfigureAwait(false);
                     await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                 }
-                File.Move(temporary, destination, overwrite: true);
+                AtomicPublish.Publish(temporary, destination);
             }
             finally { File.Delete(temporary); }
         }

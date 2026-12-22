@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using UotanStudio.Core.IO;
 using UotanStudio.Pipeline.Delivery;
 using UotanStudio.Services;
 using UotanStudio.Services.Delivery;
@@ -189,7 +190,7 @@ public partial class DeliveryView
             { Title = LanguageService.Instance.GetString("Delivery_DynamicPartitionsFile"), SuggestedFileName = "dynamic_partitions_info.txt", DefaultExtension = "txt" });
             if (root != _deliveryRoot || _deliveryCancellation is not null || PackPayloadBox.IsChecked != true || file?.TryGetLocalPath() is not { } path) return;
             var temporary = path + "." + Guid.NewGuid().ToString("N");
-            try { await File.WriteAllTextAsync(temporary, text); File.Move(temporary, path, true); }
+            try { await File.WriteAllTextAsync(temporary, text); AtomicPublish.Publish(temporary, path); }
             finally { File.Delete(temporary); }
             if (root == _deliveryRoot && PackPayloadBox.IsChecked == true) DynamicPartitionsFileBox.Text = path;
         }

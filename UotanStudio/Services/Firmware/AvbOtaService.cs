@@ -492,7 +492,7 @@ public sealed class AvbOtaService
                 stagedPayload = TempFileHelper.CreateAdjacentPath(outputPath);
                 await PayloadPatcher.ReplaceAsync(
                     payload.PayloadPath, stagedPayload, replacements, payloadKey, cancellationToken).ConfigureAwait(false);
-                File.Move(stagedPayload, outputPath, overwrite: true);
+                AtomicPublish.Publish(stagedPayload, outputPath);
                 stagedPayload = null;
             }
 

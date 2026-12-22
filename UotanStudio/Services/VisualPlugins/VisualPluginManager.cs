@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UotanStudio.Core.IO;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services.Plugins;
 using UotanStudio.Workflow.Execution;
@@ -779,7 +780,7 @@ public sealed class VisualPluginManager
                     VisualPluginManagerJsonContext.Default.VisualPluginManagerState, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
-            File.Move(temporary, _statePath, true);
+            AtomicPublish.Publish(temporary, _statePath);
         }
         finally
         {

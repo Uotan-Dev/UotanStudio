@@ -188,7 +188,7 @@ public partial class QualcommImageViewModel : Document, ITool
             {
                 return;
             }
-            File.Move(temporary, target, overwrite: true);
+            AtomicPublish.Publish(temporary, target);
         }
         catch (OperationCanceledException)
         {

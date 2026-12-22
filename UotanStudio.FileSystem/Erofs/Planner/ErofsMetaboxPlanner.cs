@@ -1,3 +1,4 @@
+using UotanStudio.Core.IO;
 using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
@@ -56,7 +57,7 @@ internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByt
     internal ErofsMetadataStore(int blockSize)
     {
         _zeros = new byte[blockSize];
-        _path = Path.Combine(Path.GetTempPath(), $"uotan-erofs-metadata-{Guid.NewGuid():N}.tmp");
+        _path = TempFileHelper.CreateScratchPath("uotan-erofs-metadata", ".tmp");
         _stream = new FileStream(_path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite,
             1 << 16, FileOptions.None);
     }

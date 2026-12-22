@@ -1,5 +1,6 @@
 using System.Globalization;
 using UotanStudio.Core;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.CpbCrc16;
 
 namespace UotanStudio.Firmware.Formats.Cpb;
@@ -161,7 +162,7 @@ internal sealed class CpbFormatHandler : IReadonlyFormatHandler
                         mismatched.Add(image.Name);
                     }
 
-                    File.Move(staging, destination, overwrite: true);
+                    AtomicPublish.Publish(staging, destination);
                 }
                 finally
                 {

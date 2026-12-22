@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>Prepares a project copy beside its destination and rolls back caught publication failures.</summary>
@@ -115,7 +117,7 @@ internal sealed class ProjectSaveAsTransaction : IDisposable
             }
             Directory.Move(StagingRoot, RootDirectory);
             installedRoot = true;
-            File.Move(StagingSolution, SolutionPath, overwrite: true);
+            AtomicPublish.Publish(StagingSolution, SolutionPath);
             _committed = true;
         }
         catch

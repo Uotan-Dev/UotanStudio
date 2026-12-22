@@ -2,6 +2,8 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
@@ -253,7 +255,7 @@ public sealed class HdcAuthentication : IDisposable
         try
         {
             WriteKeyFile(temporary, BuildPublicKeyFileText(authentication._rsa));
-            try { File.Move(temporary, publicPath, overwrite: true); }
+            try { AtomicPublish.Publish(temporary, publicPath); }
             catch (IOException) when (PublicKeyFileMatches(publicPath, authentication._rsa)) { }
         }
         finally { File.Delete(temporary); }

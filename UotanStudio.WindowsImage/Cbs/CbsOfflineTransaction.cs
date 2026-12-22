@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using DiscUtils.Registry;
+using UotanStudio.Core.IO;
 using UotanStudio.WindowsImage.Boot;
 
 namespace UotanStudio.WindowsImage.Cbs;
@@ -557,7 +558,7 @@ public sealed class CbsOfflineTransaction : IDisposable
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
         }
         finally
         {
@@ -578,7 +579,7 @@ public sealed class CbsOfflineTransaction : IDisposable
                 output.Flush(flushToDisk: true);
             }
 
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
         }
         finally
         {

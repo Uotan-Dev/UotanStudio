@@ -856,7 +856,7 @@ public static partial class FileAssociationService
     {
         var temp = path + ".tmp";
         File.WriteAllText(temp, content);
-        File.Move(temp, path, overwrite: true);
+        AtomicPublish.Publish(temp, path);
     }
 
     private static void TryDelete(string path)

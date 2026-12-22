@@ -1,4 +1,5 @@
 using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
@@ -176,7 +177,7 @@ public sealed class HdcServerAppClient : Contracts.IHdcAppClient
         HdcAppClient.ValidateOptions(options);
         cancellationToken.ThrowIfCancellationRequested();
         using var archive = ZipContainer.OpenRead(path);
-        var staging = Path.Combine(Path.GetTempPath(), "uotan-hdc-install-" + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(PathRoots.TempRoot, "uotan-hdc-install-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {

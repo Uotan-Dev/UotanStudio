@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using UotanStudio.Comm.Protocols.Bootrom;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Devices.Operations;
 
 /// <summary>
@@ -1848,7 +1850,7 @@ public static class RockchipOperations
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(stagingPath, destination, overwrite: true);
+            AtomicPublish.Publish(stagingPath, destination);
         }
         finally
         {

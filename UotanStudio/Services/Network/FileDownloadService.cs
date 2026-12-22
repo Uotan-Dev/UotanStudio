@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Digests;
 using UotanStudio.Net.Http;
 
@@ -104,7 +105,7 @@ public static class FileDownloadService
                     }
                 }
                 timeout.Token.ThrowIfCancellationRequested();
-                File.Move(staging, destination, overwrite: true);
+                AtomicPublish.Publish(staging, destination);
             }
 
             return new FileDownloadResult(destination, source, new FileInfo(destination).Length);

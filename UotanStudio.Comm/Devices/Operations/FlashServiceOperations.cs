@@ -6,6 +6,7 @@ using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Sparse;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Comm.Devices.Operations;
 
@@ -497,7 +498,7 @@ public static class FlashServiceOperations
     private static async Task InstallPackageSetAsync(IAdbDeviceSession session, string imagePath,
         IProgress<FlashServiceProgress>? progress, CancellationToken cancellationToken)
     {
-        var stagingDirectory = Path.Combine(Path.GetTempPath(), "uotan-package-" + Guid.NewGuid().ToString("N"));
+        var stagingDirectory = Path.Combine(PathRoots.TempRoot, "uotan-package-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingDirectory);
         var remotePaths = new List<string>();
         try

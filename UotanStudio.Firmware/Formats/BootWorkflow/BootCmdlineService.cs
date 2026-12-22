@@ -99,7 +99,7 @@ public sealed class BootCmdlineService
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
             await File.WriteAllBytesAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, outputPath, true);
+            AtomicPublish.Publish(temporary, outputPath);
         }
         finally
         {

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Streaming;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Devices.Operations;
 
 /// <summary>
@@ -185,7 +187,7 @@ public static class EdlStreamingOperations
             }
 
             ct.ThrowIfCancellationRequested();
-            File.Move(stagingPath, destination, overwrite: true);
+            AtomicPublish.Publish(stagingPath, destination);
         }
         finally
         {

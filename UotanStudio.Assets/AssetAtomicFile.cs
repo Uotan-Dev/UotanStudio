@@ -2,6 +2,29 @@ namespace UotanStudio.Assets;
 
 internal static class AssetAtomicFile
 {
+    internal static void Publish(string stagedPath, string targetPath)
+    {
+        try
+        {
+            File.Move(stagedPath, targetPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(stagedPath))
+                {
+                    File.Delete(stagedPath);
+                }
+            }
+            catch
+            {
+            }
+
+            throw;
+        }
+    }
+
     internal static void Write(string path, ReadOnlySpan<byte> bytes)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))
@@ -11,7 +34,7 @@ internal static class AssetAtomicFile
         try
         {
             File.WriteAllBytes(temporaryPath, bytes);
-            File.Move(temporaryPath, path, overwrite: true);
+            Publish(temporaryPath, path);
         }
         finally
         {

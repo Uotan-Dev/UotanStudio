@@ -3,6 +3,7 @@ using System.Text;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Firmware.Formats.Apk;
+using UotanStudio.Paths;
 using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Terminal;
@@ -605,7 +606,7 @@ internal static class TerminalCliCommandDispatcher
         IReadOnlyList<string> flags,
         CancellationToken ct)
     {
-        var stagingDirectory = Path.Combine(Path.GetTempPath(), "uotan-adb-install-" + Guid.NewGuid().ToString("N"));
+        var stagingDirectory = Path.Combine(PathRoots.TempRoot, "uotan-adb-install-" + Guid.NewGuid().ToString("N"));
         var remotePaths = new List<string>();
         var remoteArguments = new List<string>();
         DetectedDevice? device = null;

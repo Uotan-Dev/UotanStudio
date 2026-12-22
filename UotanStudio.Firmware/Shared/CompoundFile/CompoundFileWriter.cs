@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Firmware.Shared.CompoundFile;
 
 /// <summary>
@@ -102,7 +104,7 @@ public static class CompoundFileWriter
             await BuildCoreAsync(staged, streams, cancellationToken).ConfigureAwait(false);
             await VerifyBuiltAsync(staged, streams, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Move(staged, path, overwrite: true);
+            AtomicPublish.Publish(staged, path);
         }
         finally
         {

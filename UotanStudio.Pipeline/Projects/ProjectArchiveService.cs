@@ -2,6 +2,8 @@ using System.IO.Compression;
 
 using UotanStudio.Compress.Formats.Zip;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
@@ -137,7 +139,7 @@ public static class ProjectArchiveService
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, outputPath, overwrite: true);
+            AtomicPublish.Publish(temporary, outputPath);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }

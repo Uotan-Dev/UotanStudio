@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UotanStudio.Core.IO;
 using UotanStudio.Paths;
 
 namespace UotanStudio.Pipeline.Projects;
@@ -296,7 +297,7 @@ public sealed class PublisherTrustStore
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporary, Path, overwrite: true);
+            AtomicPublish.Publish(temporary, Path);
         }
         finally
         {

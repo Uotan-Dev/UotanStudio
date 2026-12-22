@@ -15,7 +15,10 @@ public static class TempFileHelper
     /// </summary>
     public static string CreateTempFile()
     {
-        var path = Path.GetTempFileName();
+        var path = CreateScratchPath("uotan-temp");
+        using (new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+        }
         lock (SyncRoot)
         {
             TempFiles.Add(path);

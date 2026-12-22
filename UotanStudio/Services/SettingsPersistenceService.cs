@@ -943,7 +943,7 @@ public class SettingsPersistenceService
             try
             {
                 File.WriteAllText(tempPath, json);
-                File.Move(tempPath, _settingsFilePath, overwrite: true);
+                AtomicPublish.Publish(tempPath, _settingsFilePath);
             }
             catch
             {

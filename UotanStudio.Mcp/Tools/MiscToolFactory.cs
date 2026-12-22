@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using ModelContextProtocol.Server;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Firmware.Formats.AXml;
@@ -707,7 +708,7 @@ internal static class MiscToolHandlers
                 }
             }
 
-            File.Move(staging, resolved, overwrite: true);
+            AtomicPublish.Publish(staging, resolved);
             return new ToolResult(true,
                 $"Downloaded {new FileInfo(resolved).Length} bytes into {resolved}"
                     + (actual is null ? string.Empty : $" (sha256 {actual})"),
@@ -801,7 +802,7 @@ internal static class MiscToolHandlers
         try
         {
             await File.WriteAllTextAsync(temporary, content, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, fullPath, overwrite: true);
+            AtomicPublish.Publish(temporary, fullPath);
         }
         finally
         {

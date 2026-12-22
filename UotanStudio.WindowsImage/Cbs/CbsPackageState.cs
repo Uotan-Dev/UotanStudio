@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.WindowsImage.Cbs;
 
 /// <summary>Describes one package already installed in an offline image. <para>描述离线映像中已安装的一个包。</para></summary>
@@ -457,7 +459,7 @@ public sealed class CbsPackageStateStore
                 stream.Flush(flushToDisk: true);
             }
 
-            File.Move(temporary, full, overwrite: true);
+            AtomicPublish.Publish(temporary, full);
         }
         finally
         {

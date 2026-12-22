@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Protocols.Edl;
 
 /// <summary>
@@ -320,7 +322,7 @@ public sealed partial class SaharaProtocol
                 }
             }
 
-            File.Move(partialPath, targetPath, true);
+            AtomicPublish.Publish(partialPath, targetPath);
         }
         catch
         {

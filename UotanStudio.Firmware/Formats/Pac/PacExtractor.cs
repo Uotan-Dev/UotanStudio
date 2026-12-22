@@ -166,7 +166,7 @@ internal static class PacExtractor
                         remaining -= read;
                     }
                 }
-                File.Move(tempPath, fullPath, true);
+                AtomicPublish.Publish(tempPath, fullPath);
                 count++;
             }
             finally

@@ -477,7 +477,7 @@ public static class OtaZipPatchService
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, output, overwrite: true);
+            AtomicPublish.Publish(temporary, output);
             return new(output, [.. replacements.Keys], OuterSignatureInvalidated: true);
         }
         finally

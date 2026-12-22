@@ -2,6 +2,8 @@ using System.IO.Compression;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Processor.Zstd;
 
+using UotanStudio.Compress.Shared.IO;
+
 namespace UotanStudio.Compress.Application.Packs;
 
 /// <summary>
@@ -270,7 +272,7 @@ public static class AssetPack
                     source.CopyTo(destination);
                 }
 
-                File.Move(temporary, target, overwrite: true);
+                AtomicFilePublish.Publish(temporary, target);
             }
             finally
             {

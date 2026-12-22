@@ -1,3 +1,5 @@
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Protocols.Common;
 
 /// <summary>Publishes a completed storage read through a unique staging file beside its destination.</summary>
@@ -23,7 +25,7 @@ internal static class StorageFilePublisher
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(staging, destination, overwrite: true);
+            AtomicPublish.Publish(staging, destination);
         }
         finally
         {

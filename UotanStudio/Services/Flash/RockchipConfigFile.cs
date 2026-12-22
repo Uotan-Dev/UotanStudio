@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Services.Flash;
 
 /// <summary>
@@ -374,7 +376,7 @@ public static class RockchipConfigFile
         try
         {
             File.WriteAllBytes(temporary, image);
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
         }
         finally
         {

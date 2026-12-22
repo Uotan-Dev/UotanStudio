@@ -485,7 +485,7 @@ public sealed class KeyLibraryService
         try
         {
             Write(temporary, JsonSerializer.Serialize(key, KeyLibraryJsonContext.Default.ManagedKey));
-            File.Move(temporary, Path.Combine(directory, "key.json"), true);
+            AtomicPublish.Publish(temporary, Path.Combine(directory, "key.json"));
         }
         finally { File.Delete(temporary); }
     }
@@ -647,8 +647,8 @@ public sealed class KeyLibraryService
             {
                 Write(privateTemporary, ReadBounded(source));
                 Write(publicTemporary, publicBytes);
-                File.Move(privateTemporary, target, overwrite: true);
-                File.Move(publicTemporary, target + ".pub", overwrite: true);
+                AtomicPublish.Publish(privateTemporary, target);
+                AtomicPublish.Publish(publicTemporary, target + ".pub");
             }
             finally { CryptographicOperations.ZeroMemory(publicBytes); }
 

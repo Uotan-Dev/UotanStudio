@@ -65,7 +65,7 @@ internal static class HdcServerRemoteCommand
         var directory = string.IsNullOrWhiteSpace(requested) ? Environment.CurrentDirectory : requested;
         if (directory.Length == 0 || directory.Contains('"') || directory.Contains('\0'))
         {
-            directory = Path.GetTempPath();
+            directory = UotanStudio.Paths.PathRoots.TempRoot;
         }
 
         return directory.EndsWith(Path.DirectorySeparatorChar) ? directory : directory + Path.DirectorySeparatorChar;

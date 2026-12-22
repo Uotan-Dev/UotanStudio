@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using UotanStudio.Net.Http;
+using UotanStudio.Paths;
 
 namespace UotanStudio.Assets;
 
@@ -133,7 +134,7 @@ public sealed class HttpAssetSourceTransport : IAssetSourceTransport
         foreach (var source in sources)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var temporaryPath = Path.Combine(Path.GetTempPath(), "UotanStudio", "asset-source",
+            var temporaryPath = Path.Combine(PathRoots.TempRoot, "UotanStudio", "asset-source",
                 Guid.NewGuid().ToString("N") + ".part");
             try
             {

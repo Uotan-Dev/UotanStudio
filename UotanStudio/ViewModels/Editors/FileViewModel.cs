@@ -243,7 +243,7 @@ public partial class FileViewModel : Document, ITool, IEditable, ISaveableDocume
             await File.WriteAllTextAsync(temporary, text, _textEncoding);
             if (File.GetLastWriteTimeUtc(path) != _loadedWriteTime)
                 throw new IOException($"The file changed outside the editor: {path}");
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
             _loadedWriteTime = File.GetLastWriteTimeUtc(path);
             SetFileSize(new FileInfo(path).Length);
             if (FilePath == path && Text == text) IsDirty = false;
@@ -267,7 +267,7 @@ public partial class FileViewModel : Document, ITool, IEditable, ISaveableDocume
         {
             var text = Text;
             await File.WriteAllTextAsync(temporary, text, _textEncoding);
-            File.Move(temporary, path, overwrite: true);
+            AtomicPublish.Publish(temporary, path);
             FilePath = path;
             Title = Path.GetFileName(path);
             _loadedWriteTime = File.GetLastWriteTimeUtc(path);

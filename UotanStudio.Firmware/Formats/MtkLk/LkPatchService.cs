@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;
 
@@ -94,7 +95,7 @@ public static class LkPatchService
                 File.Copy(sourcePath, backup, overwrite: false);
             }
 
-            File.Move(temporary, destination, overwrite: true);
+            AtomicPublish.Publish(temporary, destination);
             return new LkPatchResult(destination, backup, changes);
         }
         finally

@@ -2,6 +2,8 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Unisoc;
 
+using UotanStudio.Core.IO;
+
 namespace UotanStudio.Comm.Devices.Services;
 
 /// <summary>
@@ -85,7 +87,7 @@ public sealed partial class DeviceController
                             request.Length));
                     }
 
-                    File.Move(temporary, request.DestinationPath, overwrite: true);
+                    AtomicPublish.Publish(temporary, request.DestinationPath);
                 }
                 catch
                 {

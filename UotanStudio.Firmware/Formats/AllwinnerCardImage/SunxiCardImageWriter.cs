@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Core.IO;
 using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerCardImage;
@@ -148,7 +149,7 @@ public static class SunxiCardImageWriter
                 image.Flush(flushToDisk: true);
             }
 
-            File.Move(staging, destinationPath, overwrite: true);
+            AtomicPublish.Publish(staging, destinationPath);
             return new SunxiCardBuildResult(totalBytes, partitions.Count,
                 input.BootPackagePath is null ? null : (long)BootPackageBlock * BlockSize);
         }

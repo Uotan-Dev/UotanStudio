@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Storage;
+using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Services.Flash;
@@ -131,7 +132,7 @@ internal static class MtkFlashAreaService
             }
 
             ct.ThrowIfCancellationRequested();
-            File.Move(stagingPath, destination, overwrite: true);
+            AtomicPublish.Publish(stagingPath, destination);
         }
         finally
         {

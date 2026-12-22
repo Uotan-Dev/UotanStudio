@@ -149,7 +149,7 @@ internal sealed class QcnXmlContainer
             await File.WriteAllBytesAsync(stagedPath, Encoding.Latin1.GetBytes(xml), cancellationToken).ConfigureAwait(false);
             var verify = await OpenAsync(stagedPath, cancellationToken).ConfigureAwait(false);
             Verify(verify.BuildDocument(), items);
-            File.Move(stagedPath, path, overwrite: true);
+            AtomicPublish.Publish(stagedPath, path);
             return patched;
         }
         catch

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 using UotanStudio.Comm.Protocols.Edl;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Gpt;
 
 namespace UotanStudio.Services.Flash;
@@ -296,7 +297,7 @@ internal static class EdlGptXmlPackageWriter
         {
             await File.WriteAllTextAsync(temporaryPath, document.Declaration + Environment.NewLine + document.Root,
                 new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
-            File.Move(temporaryPath, rawProgramPath, overwrite: true);
+            AtomicPublish.Publish(temporaryPath, rawProgramPath);
         }
         finally
         {

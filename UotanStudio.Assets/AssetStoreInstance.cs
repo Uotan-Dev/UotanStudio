@@ -284,7 +284,7 @@ internal sealed class AssetStoreInstance
         try
         {
             File.WriteAllBytes(temporaryPath, payload);
-            File.Move(temporaryPath, targetPath, overwrite: true);
+            AssetAtomicFile.Publish(temporaryPath, targetPath);
         }
         finally
         {

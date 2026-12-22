@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;
 using UotanStudio.Firmware.Formats.Dex;
@@ -547,7 +548,7 @@ public sealed class DexService
         try
         {
             await File.WriteAllTextAsync(temporary, content, Encoding.UTF8, ct).ConfigureAwait(false);
-            File.Move(temporary, fullPath, overwrite: true);
+            AtomicPublish.Publish(temporary, fullPath);
         }
         finally
         {
