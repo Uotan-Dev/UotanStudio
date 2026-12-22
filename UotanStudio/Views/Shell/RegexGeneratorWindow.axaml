@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
         CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
-        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
+        WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Styles>
     <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->

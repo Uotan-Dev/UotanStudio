@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="True"
         CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="32"
-        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
+        WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Resources>
     <!-- 卡片圆角与描边对齐设备管理器与密钥管理器 -->

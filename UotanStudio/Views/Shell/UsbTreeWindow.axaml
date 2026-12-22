@@ -9,7 +9,7 @@
         CanMaximize="False"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="32"
-        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, CloseButton"
+        WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, CloseButton"
         WindowDecorations="Full"
         Icon="/Assets/UotanStudio.ico"
         x:Class="UotanStudio.Views.Shell.UsbTreeWindow"
