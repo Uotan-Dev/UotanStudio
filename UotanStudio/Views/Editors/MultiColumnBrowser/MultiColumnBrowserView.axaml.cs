@@ -1072,6 +1072,41 @@ public partial class MultiColumnBrowserView : UserControl
     }
 
     /// <summary>
+    /// Export-patch button: first asks for the patch destination, then hands the chosen local path to the
+    /// document, which generates a BSDIFF40 patch from the left (original) file to the right (target) file.
+    /// <para>「导出补丁」按钮：先选择补丁输出路径，再把本地路径交给文档，由文档生成以左侧为原始文件、
+    /// 右侧为目标文件的 BSDIFF40 补丁。</para>
+    /// </summary>
+    private async void OnExportPatchClick(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage
+            || DataContext is not MultiColumnBrowserViewModel vm || !vm.CanExportPatch)
+        {
+            return;
+        }
+
+        try
+        {
+            var target = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = LanguageService.Instance.GetString("Compare_ExportPatchTitle"),
+                SuggestedFileName = $"{Path.GetFileNameWithoutExtension(vm.LeftPath)}.bsdiff",
+                DefaultExtension = "bsdiff",
+                FileTypeChoices = [new FilePickerFileType("bsdiff") { Patterns = ["*.bsdiff"] }],
+            });
+            if (target?.TryGetLocalPath() is { } path)
+            {
+                await vm.ExportPatchAsync(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            vm.ReportError(UserError.Describe(ex));
+            LogService.Instance.Write(LogLevel.Error, "Compare", ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Activates a row on double-click: directory rows expand or collapse; when comparison is active, file rows open
     /// their file comparison in a new tab (using text or hex view only); when comparison is inactive, file rows open
     /// in a new document tab with the matching editor (via <see cref="OpenDocumentRequestMessage"/>), matching Project Explorer behavior.

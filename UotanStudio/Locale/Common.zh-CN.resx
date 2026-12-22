@@ -2241,6 +2241,21 @@
   <data name="Compare_StopCompare" xml:space="preserve">
     <value>结束对比</value>
   </data>
+  <data name="Compare_ExportPatch" xml:space="preserve">
+    <value>导出补丁</value>
+  </data>
+  <data name="Compare_ExportPatchTitle" xml:space="preserve">
+    <value>保存补丁文件</value>
+  </data>
+  <data name="Compare_ExportPatchUnavailable" xml:space="preserve">
+    <value>导出补丁需要同时存在左右两个文件的对比。</value>
+  </data>
+  <data name="Compare_ExportPatchInvalidPath" xml:space="preserve">
+    <value>请选择有效的补丁文件路径。</value>
+  </data>
+  <data name="Compare_ExportPatchFailed" xml:space="preserve">
+    <value>导出补丁失败：{0}</value>
+  </data>
   <data name="Compare_GoUp" xml:space="preserve">
     <value>返回上一级</value>
   </data>

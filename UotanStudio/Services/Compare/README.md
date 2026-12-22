@@ -80,6 +80,12 @@ pointer press/move pair starts `DragDrop.DoDragDropAsync` with the row's full pa
 the payload (text format, validated as an existing path on drop), so dropping a row on
 another folder row copies it there.
 
+The toolbar's export-patch button appears only when a two-sided file comparison is ready. It first asks for a save
+path with the platform save picker, then passes that path to `MultiColumnBrowserViewModel.ExportPatchAsync`, which
+calls `DeltaEngine.GenerateDeltaAsync` with the left file as the source and the right file as the target. The result
+is a BSDIFF40 patch that reconstructs the right file when applied to the left one. Folder comparisons and single-side
+file comparisons cannot export; failures are shown in the view's error banner and logged separately.
+
 ## Behavior boundaries
 
 - A known firmware extension takes priority over a successful text probe.

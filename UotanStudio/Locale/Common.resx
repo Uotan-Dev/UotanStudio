@@ -2241,6 +2241,21 @@ Retry the save, or close without saving and lose the unsaved changes?</value>
   <data name="Compare_StopCompare" xml:space="preserve">
     <value>Stop Compare</value>
   </data>
+  <data name="Compare_ExportPatch" xml:space="preserve">
+    <value>Export Patch</value>
+  </data>
+  <data name="Compare_ExportPatchTitle" xml:space="preserve">
+    <value>Save Patch File</value>
+  </data>
+  <data name="Compare_ExportPatchUnavailable" xml:space="preserve">
+    <value>Exporting a patch requires a comparison with two existing files.</value>
+  </data>
+  <data name="Compare_ExportPatchInvalidPath" xml:space="preserve">
+    <value>Choose a valid patch file path.</value>
+  </data>
+  <data name="Compare_ExportPatchFailed" xml:space="preserve">
+    <value>Failed to export patch: {0}</value>
+  </data>
   <data name="Compare_GoUp" xml:space="preserve">
     <value>Go Up</value>
   </data>

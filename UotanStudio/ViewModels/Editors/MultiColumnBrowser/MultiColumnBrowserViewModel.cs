@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Dock.Model.Controls;
 using Dock.Model.Mvvm.Controls;
+using UotanStudio.Firmware.Formats.Diff;
 using UotanStudio.Messages;
 using UotanStudio.Services;
 using UotanStudio.Services.Compare;
@@ -237,6 +238,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
             OnPropertyChanged(nameof(IsFolderMode));
             OnPropertyChanged(nameof(IsTextMode));
             OnPropertyChanged(nameof(IsBinaryMode));
+            OnPropertyChanged(nameof(CanExportPatch));
             NotifyColumnsCompareState();
         }
     }
@@ -574,6 +576,16 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     public bool IsBinaryMode => Mode == CompareMode.Binary;
 
     /// <summary>
+    /// Whether a two-sided file comparison is ready to export a patch: both files must exist on disk, and no
+    /// load or export may be running. Folder and single-side comparisons cannot produce a patch.
+    /// <para>双侧文件对比是否可以导出补丁：两侧文件都必须存在于磁盘，且没有正在加载或导出。
+    /// 目录对比与单侧文件对比不能生成补丁。</para>
+    /// </summary>
+    public bool CanExportPatch => !IsBusy && IsComparing && !IsFolderMode
+        && _fileLeftPath.Length > 0 && _fileRightPath.Length > 0
+        && File.Exists(_fileLeftPath) && File.Exists(_fileRightPath);
+
+    /// <summary>
     /// The status-bar summary text (folder-status counts, or a file-diff summary).
     /// <para>状态栏汇总文本（目录对比的状态计数，或文件对比的差异汇总）。</para>
     /// </summary>
@@ -802,7 +814,13 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         SyncDirtyState();
     }
 
-    partial void OnIsComparingChanged(bool value) => UpdateTitle();
+    partial void OnIsComparingChanged(bool value)
+    {
+        UpdateTitle();
+        OnPropertyChanged(nameof(CanExportPatch));
+    }
+
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanExportPatch));
 
     private void OnLanguageChanged(object? sender, EventArgs e) => UpdateTitle();
 
@@ -1413,6 +1431,56 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     }
 
     /// <summary>
+    /// Exports a BSDIFF40 patch for the active two-sided file comparison: the left file is the original source,
+    /// the right file is the target, and the patch reconstructs the target when applied to the source. The output
+    /// path is supplied by the caller after the save-picker dialog; nothing is written until this method runs.
+    /// <para>为当前双侧文件对比导出 BSDIFF40 补丁：左侧文件是原始源，右侧文件是目标，补丁应用到源后可还原目标。
+    /// 输出路径由调用方在保存对话框确认后传入；调用本方法前不会写入任何文件。</para>
+    /// </summary>
+    /// <param name="outputPath">Destination patch file path. <para>补丁文件的输出路径。</para></param>
+    public async Task ExportPatchAsync(string outputPath)
+    {
+        if (!CanExportPatch)
+        {
+            ReportError(LanguageService.Instance.GetString("Compare_ExportPatchUnavailable"));
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(outputPath))
+        {
+            ReportError(LanguageService.Instance.GetString("Compare_ExportPatchInvalidPath"));
+            return;
+        }
+
+        IsBusy = true;
+        ClearError();
+        try
+        {
+            var result = await DeltaEngine.GenerateDeltaAsync(
+                _fileLeftPath, _fileRightPath, outputPath, CancellationToken.None);
+            if (!result.Success)
+            {
+                var reason = result.ErrorMessage ?? string.Empty;
+                ReportError(LanguageService.Instance.GetString("Compare_ExportPatchFailed", reason));
+                LogService.Instance.Write(LogLevel.Error, "Compare", $"Export patch failed: {reason}");
+                return;
+            }
+
+            LogService.Instance.Write(LogLevel.Info, "Compare",
+                $"Exported patch '{outputPath}' ({result.DiffLength} bytes) from '{_fileLeftPath}' to '{_fileRightPath}'.");
+        }
+        catch (Exception ex)
+        {
+            ReportError(LanguageService.Instance.GetString("Compare_ExportPatchFailed", UserError.Describe(ex)));
+            LogService.Instance.Write(LogLevel.Error, "Compare", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
     /// Builds the rows for browsing one file: text files by line (1-based numbers), binary files by firmware
     /// metadata (single side).
     /// <para>构建浏览一个文件所需的行：文本文件按行（1 起行号），二进制文件按固件元数据（单侧）。</para>
@@ -1623,6 +1691,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
 
         _fileLeftPath = File.Exists(_leftPath) ? _leftPath : string.Empty;
         _fileRightPath = File.Exists(_rightPath) ? _rightPath : string.Empty;
+        OnPropertyChanged(nameof(CanExportPatch));
         if (_fileLeftPath.Length == 0 && _fileRightPath.Length == 0)
         {
             ReportError(string.Format(
@@ -1837,6 +1906,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         DifferentCount = 0;
         LeftOnlyCount = 0;
         RightOnlyCount = 0;
+        OnPropertyChanged(nameof(CanExportPatch));
         NotifyColumnsDirtyState();
     }
 

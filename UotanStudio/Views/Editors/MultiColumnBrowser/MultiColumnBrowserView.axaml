@@ -478,6 +478,16 @@
               </FlyoutBase.AttachedFlyout>
               <avalonia:FolderAdd />
             </Button>
+            <!-- 双侧文件对比就绪时显示：先选补丁输出路径，再生成补丁（左=原始文件，右=目标文件）。 -->
+            <!-- Shown only for a ready two-sided file comparison: pick the patch destination first, then generate
+                 the patch (left = original file, right = target file). -->
+            <Button x:Name="ExportPatchButton" Classes="Small"
+                    Click="OnExportPatchClick"
+                    IsVisible="{Binding CanExportPatch}"
+                    ToolTip.Tip="{DynamicResource Compare_ExportPatch}"
+                    AutomationProperties.Name="{DynamicResource Compare_ExportPatch}">
+              <avalonia:FileExport />
+            </Button>
           </StackPanel>
         </Grid>
       </Border>
