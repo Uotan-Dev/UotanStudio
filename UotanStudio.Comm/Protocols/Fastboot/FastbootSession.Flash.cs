@@ -1,5 +1,5 @@
 using System.Globalization;
-
+using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Fastboot;
 
@@ -366,15 +366,52 @@ public sealed partial class FastbootSession
     /// <returns>The parsed reboot response. <para>解析后的 reboot 响应。</para></returns>
     public FastbootResponse Reboot(string? target = null)
     {
-        var response = ExecuteCommand(string.IsNullOrEmpty(target)
+        ThrowIfDisposed();
+        var command = string.IsNullOrEmpty(target)
             ? FastbootConstants.CommandReboot
-            : FastbootConstants.CommandReboot + "-" + target);
+            : FastbootConstants.CommandReboot + "-" + target;
+        SendCommand(command);
+        FastbootResponse response;
+        try
+        {
+            response = ReceiveResponse();
+        }
+        catch (UsbDeviceDisconnectedException)
+        {
+            // The command frame was fully written before the read failed: bootloaders such as this one
+            // reset the USB link while handling reboot and never send OKAY. The reset is the acknowledgement.
+            DisconnectAfterReboot();
+            response = new FastbootResponse { State = FastbootResponseState.Success };
+        }
+
+        if (!response.IsSuccess && !Transport.IsConnected)
+        {
+            DisconnectAfterReboot();
+            response = new FastbootResponse { State = FastbootResponseState.Success };
+        }
+
         if (response.IsSuccess && string.Equals(target, "fastboot", StringComparison.OrdinalIgnoreCase))
         {
             InvalidateVariableCache();
         }
 
         return response;
+    }
+
+    /// <summary>
+    /// Records that a reboot reset the link, so this session and the settled device holding it are not used again.
+    /// <para>记录一次重启已复位链路，使本会话及持有它的已稳定设备不再被复用。</para>
+    /// </summary>
+    private void DisconnectAfterReboot()
+    {
+        _pendingBytes.Clear();
+        try
+        {
+            Transport.Disconnect();
+        }
+        catch (Exception)
+        {
+        }
     }
 
     /// <summary>

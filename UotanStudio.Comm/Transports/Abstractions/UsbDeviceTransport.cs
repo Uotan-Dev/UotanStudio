@@ -86,6 +86,11 @@ internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTrans
         {
             return Session.ReadInto(buffer, offset, length, timeoutMs);
         }
+        catch (UsbDeviceDisconnectedException)
+        {
+            IsConnected = false;
+            throw;
+        }
         finally
         {
             EndRead();
@@ -109,6 +114,11 @@ internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTrans
         {
             return await Session.ReadIntoAsync(buffer, offset, length, timeoutMs, cancellationToken).ConfigureAwait(false);
         }
+        catch (UsbDeviceDisconnectedException)
+        {
+            IsConnected = false;
+            throw;
+        }
         finally
         {
             EndRead();
@@ -125,7 +135,17 @@ internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTrans
     /// <param name="timeoutMs">Timeout in milliseconds. <para>超时时间（毫秒）。</para></param>
     /// <returns>The number of bytes written. <para>实际写入的字节数。</para></returns>
     public long Write(byte[] data, int offset, int length, int timeoutMs)
-        => Session.Write(data, offset, length, timeoutMs);
+    {
+        try
+        {
+            return Session.Write(data, offset, length, timeoutMs);
+        }
+        catch (UsbDeviceDisconnectedException)
+        {
+            IsConnected = false;
+            throw;
+        }
+    }
 
     /// <summary>
     /// Writes up to <paramref name="length"/> bytes from a caller-provided buffer asynchronously.
@@ -137,8 +157,18 @@ internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTrans
     /// <param name="timeoutMs">Timeout in milliseconds. <para>超时时间（毫秒）。</para></param>
     /// <param name="cancellationToken">A cancellation token. <para>取消令牌。</para></param>
     /// <returns>A task that resolves to the number of bytes written. <para>返回实际写入字节数的任务。</para></returns>
-    public Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
-        => Session.WriteAsync(data, offset, length, timeoutMs, cancellationToken);
+    public async Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await Session.WriteAsync(data, offset, length, timeoutMs, cancellationToken).ConfigureAwait(false);
+        }
+        catch (UsbDeviceDisconnectedException)
+        {
+            IsConnected = false;
+            throw;
+        }
+    }
 
     /// <summary>
     /// Emits the terminating zero-length packet the BROM and preloader expect after a bulk download.

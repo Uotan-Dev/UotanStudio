@@ -3,6 +3,7 @@ using System.Diagnostics;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Comm.Protocols.Tegra;
 
 
@@ -371,7 +372,16 @@ public sealed partial class DeviceMonitorService
 
         if (_controller.TryBorrowSettled(selected.Id, SettledBorrowWait, out var settled) && settled is not null)
         {
-            return settled.Lease;
+            var settledLease = settled.Lease;
+            if (IsSettledLeaseReusable(settledLease))
+            {
+                return settledLease;
+            }
+
+            LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
+                $"Discarding the settled {device.Protocol} session for {device.Serial ?? device.Key}: its transport is disconnected.");
+            _controller.ReturnLoan(settledLease);
+            _controller.ReleaseSettledDeviceAsync(selected.Id).GetAwaiter().GetResult();
         }
 
         var lease = sessionKind is { } kind
@@ -382,6 +392,18 @@ public sealed partial class DeviceMonitorService
     }
 
     private static readonly TimeSpan SettledBorrowWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Checks whether a borrowed settled session is still usable. A Fastboot session whose transport reported a
+    /// disconnect (for example because the bootloader reset the link while rebooting) must be discarded and reopened
+    /// instead of being handed to the next operation.
+    /// <para>判断借用的已稳定会话是否仍可用。传输已报告断开的 Fastboot 会话（例如 bootloader 在重启时复位链路）
+    /// 必须被丢弃并重新打开，而不是交给下一项操作继续使用。</para>
+    /// </summary>
+    /// <param name="lease">The borrowed settled lease. <para>借用的已稳定租约。</para></param>
+    /// <returns><see langword="true"/> when the session can be reused. <para>会话可复用时为 <see langword="true"/>。</para></returns>
+    private static bool IsSettledLeaseReusable(DeviceLease lease)
+        => !lease.TryGetSession<FastbootSession>(out var fastboot) || fastboot.IsConnected;
 
     private static DeviceSessionKind SessionKindOf(DeviceProtocolKind protocol) => protocol switch
     {

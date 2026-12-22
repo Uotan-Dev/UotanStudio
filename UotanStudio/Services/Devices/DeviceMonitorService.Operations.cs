@@ -552,6 +552,7 @@ public sealed partial class DeviceMonitorService
             {
                 return false;
             }
+            ReleaseSettledFastbootDevice(device);
             RefreshAfterModeSwitch();
             return true;
         }
@@ -645,6 +646,29 @@ public sealed partial class DeviceMonitorService
         _controller.ResetUsbEnumerationCache();
         InvalidateUsbInventoryCache();
         ScheduleChange();
+    }
+
+    /// <summary>
+    /// Drops the settled Fastboot session of a device a reboot command just reset, so no later operation reuses its
+    /// dead USB handle.
+    /// <para>丢弃重启命令刚复位的设备的已稳定 Fastboot 会话，使后续操作不会复用其已失效的 USB 句柄。</para>
+    /// </summary>
+    /// <param name="device">The Fastboot device that accepted the reboot. <para>接受了重启命令的 Fastboot 设备。</para></param>
+    private void ReleaseSettledFastbootDevice(DetectedDevice device)
+    {
+        try
+        {
+            var endpoint = FindEndpoint(_controller.Snapshot, device, useAdbServer: false);
+            if (endpoint is not null)
+            {
+                _controller.ReleaseSettledDeviceAsync(endpoint.Id).GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
+                $"Releasing the settled Fastboot session for {device.Key} after reboot failed: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     /// <summary>
