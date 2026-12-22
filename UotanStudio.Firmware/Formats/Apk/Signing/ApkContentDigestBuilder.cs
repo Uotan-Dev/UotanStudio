@@ -19,7 +19,7 @@ internal sealed class ApkContentDigestBuilder : IDisposable
     private readonly string _hashName;
     private readonly int _maximumInFlight;
     private readonly List<byte[]> _chunkDigests = [];
-    private readonly List<Task<byte[]>> _pending = [];
+    private readonly Queue<Task<byte[]>> _pending = new();
     private byte[] _current;
     private int _currentLength;
     private bool _completed;
@@ -148,7 +148,7 @@ internal sealed class ApkContentDigestBuilder : IDisposable
             return;
         }
 
-        _pending.Add(Task.Run(() => HashChunk(buffer, length, returnBuffer: true)));
+        _pending.Enqueue(Task.Run(() => HashChunk(buffer, length, returnBuffer: true)));
         if (_pending.Count >= _maximumInFlight)
         {
             DrainFirstPending();
@@ -165,8 +165,7 @@ internal sealed class ApkContentDigestBuilder : IDisposable
 
     private void DrainFirstPending()
     {
-        var task = _pending[0];
-        _pending.RemoveAt(0);
+        var task = _pending.Dequeue();
         _chunkDigests.Add(task.GetAwaiter().GetResult());
     }
 

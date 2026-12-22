@@ -26,7 +26,8 @@ internal sealed class ErofsCompressionEstimate
     internal long SampleBytes { get; private set; }
     internal Candidate[] Candidates { get; }
     internal Candidate Inferred => Candidates.OrderByDescending(c => c.ExactMatches).ThenBy(c => c.Error).ThenBy(c => c.Level).First();
-    internal Candidate Smallest => Candidates.OrderBy(c => c.Bytes).ThenBy(c => c.Level).First();
+    internal Candidate Smallest => Candidates.MinBy(static c => (c.Bytes, c.Level))
+        ?? throw new InvalidOperationException("Sequence contains no elements.");
 
     /// <summary>Replays the candidate counters persisted at extraction so a rebuild without the source image
     /// selects exactly what the bounded source sampling inferred.

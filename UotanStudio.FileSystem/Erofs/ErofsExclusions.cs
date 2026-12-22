@@ -112,7 +112,7 @@ internal sealed class ErofsExclusions
             try
             {
                 acceptedRegexes.Add(new Regex(
-                    TranslatePosixPattern(pattern), RegexOptions.Compiled | RegexOptions.CultureInvariant));
+                    TranslatePosixPattern(pattern), RegexOptions.CultureInvariant));
             }
             catch (ArgumentException error)
             {

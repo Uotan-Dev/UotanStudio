@@ -7,7 +7,7 @@ namespace UotanStudio.ViewModels.Nodes;
 
 public partial class NodeEditorViewModel
 {
-    private readonly List<string> _favoriteNodeTypes = [];
+    private readonly LinkedList<string> _favoriteNodeTypes = new();
     private bool _toolboxPreferencesLoaded;
 
     /// <summary>Order in which the flat toolbox lists operations; it keeps related operations next to each other without grouping them.<para>平铺工具箱中操作的排列顺序，让同类操作相邻但不分组。</para></summary>
@@ -29,7 +29,10 @@ public partial class NodeEditorViewModel
         if (!_toolboxPreferencesLoaded)
         {
             var settings = SettingsPersistenceService.Instance.LoadSettings();
-            _favoriteNodeTypes.AddRange(settings.FavoriteNodeTypes.Take(256));
+            foreach (var typeKey in settings.FavoriteNodeTypes.Take(256))
+            {
+                _favoriteNodeTypes.AddLast(typeKey);
+            }
             _toolboxPreferencesLoaded = true;
         }
         ToolboxItems.Clear();
@@ -153,14 +156,17 @@ public partial class NodeEditorViewModel
     private void ToggleToolboxFavorite(NodeToolboxItem item)
     {
         _favoriteNodeTypes.Clear();
-        _favoriteNodeTypes.AddRange(SettingsPersistenceService.Instance.LoadSettings().FavoriteNodeTypes.Take(256));
+        foreach (var typeKey in SettingsPersistenceService.Instance.LoadSettings().FavoriteNodeTypes.Take(256))
+        {
+            _favoriteNodeTypes.AddLast(typeKey);
+        }
         if (!_favoriteNodeTypes.Remove(item.TypeKey))
         {
             if (_favoriteNodeTypes.Count >= 256)
             {
-                _favoriteNodeTypes.RemoveAt(0);
+                _favoriteNodeTypes.RemoveFirst();
             }
-            _favoriteNodeTypes.Add(item.TypeKey);
+            _favoriteNodeTypes.AddLast(item.TypeKey);
         }
         item.IsFavorite = _favoriteNodeTypes.Contains(item.TypeKey);
         SaveToolboxPreferences(settings => settings.FavoriteNodeTypes = [.. _favoriteNodeTypes]);

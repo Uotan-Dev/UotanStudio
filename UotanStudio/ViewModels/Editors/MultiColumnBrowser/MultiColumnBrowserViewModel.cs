@@ -73,7 +73,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     private bool _dirtyRight;
     private ObservableCollection<CompareRowViewModel>? _textRows;
     private CompareTextSlotModel? _textModel;
-    private readonly List<TextUndoEntry> _textUndo = [];
+    private readonly LinkedList<TextUndoEntry> _textUndo = new();
     private readonly List<TextUndoEntry> _textRedo = [];
     private DateTime _lastTextUndoUtc;
     private bool _lastTextUndoWasStructural;
@@ -462,13 +462,13 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         }
 
         var entry = new TextUndoEntry(_textModel.CaptureState(), leftSlot, rightSlot);
-        _textUndo.Add(entry);
+        _textUndo.AddLast(entry);
         _textUndoBytes += EstimateBytes(entry);
         _textRedo.Clear();
         while (_textUndo.Count > 1 && (_textUndo.Count > 100 || _textUndoBytes > MaxTextUndoBytes))
         {
-            _textUndoBytes -= EstimateBytes(_textUndo[0]);
-            _textUndo.RemoveAt(0);
+            _textUndoBytes -= EstimateBytes(_textUndo.First!.Value);
+            _textUndo.RemoveFirst();
         }
     }
 
@@ -497,8 +497,8 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
             return null;
         }
 
-        var entry = _textUndo[^1];
-        _textUndo.RemoveAt(_textUndo.Count - 1);
+        var entry = _textUndo.Last!.Value;
+        _textUndo.RemoveLast();
         _textRedo.Add(new TextUndoEntry(_textModel.CaptureState(), entry.LeftSlot, entry.RightSlot));
         _textModel.RestoreState(entry.Slots);
         _lastTextUndoWasStructural = true;
@@ -518,7 +518,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
 
         var entry = _textRedo[^1];
         _textRedo.RemoveAt(_textRedo.Count - 1);
-        _textUndo.Add(new TextUndoEntry(_textModel.CaptureState(), entry.LeftSlot, entry.RightSlot));
+        _textUndo.AddLast(new TextUndoEntry(_textModel.CaptureState(), entry.LeftSlot, entry.RightSlot));
         _textModel.RestoreState(entry.Slots);
         MarkDirty(leftSide: true);
         MarkDirty(leftSide: false);

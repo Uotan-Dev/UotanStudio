@@ -377,7 +377,7 @@ internal static class ErofsRebuildMetadata
             options.SourceCompressionOptions = codecs;
             if (!codecs.ContainsKey(options.Algorithm))
             {
-                options.Algorithm = codecs.Keys.OrderBy(algorithm => algorithm).First();
+                options.Algorithm = codecs.Keys.Min();
             }
         }
 

@@ -742,7 +742,7 @@ internal static class Ext4PlannerSpecialInodes
     {
         var inode = fs.ReadInode(dirIno);
         var extents = ParseInlineExtents(inode);
-        var lastExtent = extents.OrderBy(static e => e.Logical).LastOrDefault();
+        var lastExtent = extents.MaxBy(static e => e.Logical);
         if (extents.Count == 0)
         {
             throw new NotSupportedException("Expanding a directory without data blocks is not supported.");

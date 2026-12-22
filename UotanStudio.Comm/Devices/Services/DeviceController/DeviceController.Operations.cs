@@ -226,11 +226,11 @@ public sealed partial class DeviceController
     private sealed class LoanLedger
     {
         private readonly Lock _gate = new();
-        private readonly List<IDeviceLoan> _loans = [];
+        private readonly LinkedList<IDeviceLoan> _loans = new();
 
         internal LoanLedger(IDeviceLoan first)
         {
-            _loans.Add(first);
+            _loans.AddLast(first);
         }
 
         internal bool IsEmpty
@@ -248,7 +248,7 @@ public sealed partial class DeviceController
         {
             lock (_gate)
             {
-                _loans.Add(loan);
+                _loans.AddLast(loan);
             }
 
             return this;
@@ -263,8 +263,8 @@ public sealed partial class DeviceController
                     return null;
                 }
 
-                var loan = _loans[0];
-                _loans.RemoveAt(0);
+                var loan = _loans.First!.Value;
+                _loans.RemoveFirst();
                 return loan;
             }
         }
