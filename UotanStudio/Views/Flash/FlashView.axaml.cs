@@ -395,8 +395,6 @@ public partial class FlashView : UserControl
     private void OnEdlChooseSignatureClick(object? sender, RoutedEventArgs e) => _model.OnEdlChooseSignatureClick(sender, e);
     private void OnEdlClearSignatureClick(object? sender, RoutedEventArgs e) => _model.OnEdlClearSignatureClick(sender, e);
     private void OnEdlProgrammerPickChanged(object? sender, SelectionChangedEventArgs e) => _model.OnEdlProgrammerPickChanged(sender, e);
-    private void OnEdlReadbackClick(object? sender, RoutedEventArgs e) => _model.OnEdlReadbackClick(sender, e);
-    private void OnEdlEraseClick(object? sender, RoutedEventArgs e) => _model.OnEdlEraseClick(sender, e);
     private void OnEdlResetClick(object? sender, RoutedEventArgs e) => _model.OnEdlResetClick(sender, e);
     private void OnEdlReadLunClick(object? sender, RoutedEventArgs e) => _model.OnEdlReadLunClick(sender, e);
     private void OnEdlSetBootableClick(object? sender, RoutedEventArgs e) => _model.OnEdlSetBootableClick(sender, e);
@@ -420,16 +418,12 @@ public partial class FlashView : UserControl
     private void OnRkLbaReadClick(object? sender, RoutedEventArgs e) => _model.OnRkLbaReadClick(sender, e);
     private void OnRkLbaWriteClick(object? sender, RoutedEventArgs e) => _model.OnRkLbaWriteClick(sender, e);
     private void OnRkEraseSectorsClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseSectorsClick(sender, e);
-    private void OnRkReadPartitionsClick(object? sender, RoutedEventArgs e) => _model.OnRkReadPartitionsClick(sender, e);
     private void OnSunxiChooseFes1Click(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseFes1Click(sender, e);
     private void OnSunxiChooseUbootClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseUbootClick(sender, e);
     private void OnSunxiBootFesClick(object? sender, RoutedEventArgs e) => _model.OnSunxiBootFesClick(sender, e);
     private void OnSunxiChooseDtbClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseDtbClick(sender, e);
     private void OnSunxiChooseSysConfigClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseSysConfigClick(sender, e);
     private void OnSunxiChooseBoardConfigClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseBoardConfigClick(sender, e);
-    private void OnAmlogicChoosePackageClick(object? sender, RoutedEventArgs e) => _model.OnAmlogicChoosePackageClick(sender, e);
-    private void OnAmlogicRefreshStatusClick(object? sender, RoutedEventArgs e) => _model.OnAmlogicRefreshStatusClick(sender, e);
-    private void OnAmlogicStartFlashClick(object? sender, RoutedEventArgs e) => _model.OnAmlogicStartFlashClick(sender, e);
     private void OnNvidiaRebootBootloaderClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootBootloaderClick(sender, e);
     private void OnNvidiaRebootRecoveryClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootRecoveryClick(sender, e);
     private void OnNvidiaRebootForcedRecoveryClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootForcedRecoveryClick(sender, e);

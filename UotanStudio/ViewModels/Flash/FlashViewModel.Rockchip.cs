@@ -157,8 +157,6 @@ public sealed partial class FlashViewModel
             FlashControlGate.Section("RkEraseSectorsButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkExportConfigButton",
             FlashControlGate.Section("RkExportConfigButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkReadPartitionsButton",
-            FlashControlGate.Section("RkReadPartitionsButton", FlashDeviceMode.Rkdl));
     }
 
     /// <summary>
@@ -645,14 +643,10 @@ public sealed partial class FlashViewModel
     /// read, so a failed medium never appears in the log or the grid.
     /// <para>无法服务的介质静默跳过：遍历只报告真正读到的介质，失败的介质不会出现在日志或列表中。</para>
     /// </remarks>
-    internal async void OnRkReadPartitionsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    internal async Task RunRkPartitionTableAsync(DetectedDevice device)
     {
         if (_busy || _confirming) return;
-        if (SelectedDevice is not { Protocol: DeviceProtocolKind.Rkdl } device)
-        {
-            AppendLog(_localizer.GetString("Flash_DeviceNotConnected"));
-            return;
-        }
+        if (device.Protocol != DeviceProtocolKind.Rkdl) return;
 
         var language = _localizer;
         using var cancellation = new CancellationTokenSource();

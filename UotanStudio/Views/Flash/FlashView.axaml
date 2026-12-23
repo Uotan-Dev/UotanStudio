@@ -737,30 +737,14 @@
                                                        VerticalAlignment="Center" MaxLines="2" />
                                         </Button>
                                     </Grid>
-                                    <!-- 已有的 EDL 区域动作：回读、擦除、整区转储与复位。它们一直存在处理器，这里补上入口。 -->
-                                    <!-- Existing EDL region actions: read-back, erase, whole-region dump and reset. Their handlers already existed; this adds the entries. -->
+                                    <!-- EDL 整区动作：整区转储与复位；回读与擦除由上方通用按钮提供。 -->
+                                    <!-- EDL region actions: whole-region dump and reset; read-back and erase come from the shared buttons above. -->
                                     <WrapPanel ItemsAlignment="StretchAll" ItemSpacing="6" LineSpacing="6">
-                                        <Button Name="EdlReadbackButton" Classes="pane-action" MinWidth="110"
-                                                Click="OnEdlReadbackClick"
-                                                ToolTip.Tip="{DynamicResource Flash_EdlReadbackSelected}"
-                                                AutomationProperties.Name="{DynamicResource Flash_EdlReadbackSelected}">
-                                            <TextBlock Text="{DynamicResource Flash_EdlReadbackSelected}"
-                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                       VerticalAlignment="Center" MaxLines="2" />
-                                        </Button>
                                         <Button Name="EdlReadLunButton" Classes="pane-action" MinWidth="110"
                                                 Click="OnEdlReadLunClick"
                                                 ToolTip.Tip="{DynamicResource Flash_EdlReadLun}"
                                                 AutomationProperties.Name="{DynamicResource Flash_EdlReadLun}">
                                             <TextBlock Text="{DynamicResource Flash_EdlReadLun}"
-                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                       VerticalAlignment="Center" MaxLines="2" />
-                                        </Button>
-                                        <Button Name="EdlEraseButton" Classes="pane-action" MinWidth="110"
-                                                Click="OnEdlEraseClick"
-                                                ToolTip.Tip="{DynamicResource Flash_EdlErase}"
-                                                AutomationProperties.Name="{DynamicResource Flash_EdlErase}">
-                                            <TextBlock Text="{DynamicResource Flash_EdlErase}"
                                                        FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
                                                        VerticalAlignment="Center" MaxLines="2" />
                                         </Button>
@@ -1091,15 +1075,6 @@
                                                    FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
                                                    VerticalAlignment="Center" MaxLines="2" />
                                     </Button>
-                                    <Button Name="RkReadPartitionsButton" Classes="pane-action"
-                                            MinWidth="110"
-                                            Click="OnRkReadPartitionsClick"
-                                            ToolTip.Tip="{DynamicResource Flash_RkReadPartitions}"
-                                            AutomationProperties.Name="{DynamicResource Flash_RkReadPartitions}">
-                                        <TextBlock Text="{DynamicResource Flash_RkReadPartitions}"
-                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                   VerticalAlignment="Center" MaxLines="2" />
-                                    </Button>
                                 </WrapPanel>
                             </StackPanel>
                         </Expander>
@@ -1213,89 +1188,6 @@
                                            TextWrapping="Wrap" />
                                 <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
                                         Margin="0,2" />
-                                <TextBlock Text="{DynamicResource Flash_AmlogicStatus}" FontSize="12" Opacity="0.8" />
-                                <TextBlock Name="AmlogicStatusBox" Text="{Binding AmlogicStatusText}" FontSize="12"
-                                           TextWrapping="Wrap" MinHeight="18" />
-                                <Button Name="AmlogicRefreshStatusButton" Classes="pane-action" MinHeight="32"
-                                        Click="OnAmlogicRefreshStatusClick"
-                                        ToolTip.Tip="{DynamicResource Flash_AmlogicRefreshStatus}"
-                                        AutomationProperties.Name="{DynamicResource Flash_AmlogicRefreshStatus}">
-                                    <TextBlock Text="{DynamicResource Flash_AmlogicRefreshStatus}" FontSize="12"
-                                               TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
-                                               MaxLines="2" />
-                                </Button>
-                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
-                                        Margin="0,2" />
-                                <TextBlock Text="{DynamicResource Flash_AmlogicPackage}" FontSize="12" Opacity="0.8" />
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBox Grid.Column="0" Name="AmlogicPackageBox" Height="32"
-                                             VerticalContentAlignment="Center" IsReadOnly="True"
-                                             Text="{Binding AmlogicPackagePath}"
-                                             PlaceholderText="{DynamicResource Flash_AmlogicChoosePackage}"
-                                             AutomationProperties.Name="{DynamicResource Flash_AmlogicPackage}" />
-                                    <Button Grid.Column="1" Name="AmlogicChoosePackageButton" Classes="pane-action"
-                                            MinWidth="110" Click="OnAmlogicChoosePackageClick"
-                                            Content="{DynamicResource Flash_AmlogicChoosePackage}"
-                                            AutomationProperties.Name="{DynamicResource Flash_AmlogicChoosePackage}" />
-                                </Grid>
-                                <TextBlock Text="{Binding AmlogicPackageSummary}" FontSize="12" Opacity="0.8"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding AmlogicPackageSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                <TextBlock Text="{DynamicResource Flash_AmlogicPlan}" FontSize="12" Opacity="0.8" />
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="6,0,6,2">
-                                    <TextBlock Grid.Column="0" Text="{DynamicResource Flash_Select}" FontSize="11"
-                                               Opacity="0.7" />
-                                    <TextBlock Grid.Column="1" Text="{DynamicResource Flash_AmlogicPlanEntry}"
-                                               FontSize="11" Opacity="0.7" />
-                                    <TextBlock Grid.Column="2" Text="{DynamicResource Flash_Size}" FontSize="11"
-                                               Opacity="0.7" />
-                                </Grid>
-                                <Border Name="AmlogicPlanBox" CornerRadius="4" BorderThickness="1" MaxHeight="190"
-                                        Background="{DynamicResource TextBoxDefaultBackground}"
-                                        BorderBrush="{DynamicResource BorderBrush}">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                  HorizontalScrollBarVisibility="Disabled">
-                                        <ItemsControl Name="AmlogicPlanList" ItemsSource="{Binding AmlogicPlanEntries}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:FlashPartitionEntry">
-                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6"
-                                                          Margin="6,2">
-                                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                                  IsEnabled="{Binding !IsScriptStep}"
-                                                                  VerticalAlignment="Center" MinWidth="0"
-                                                                  Padding="0"
-                                                                  AutomationProperties.Name="{Binding FileName}" />
-                                                        <StackPanel Grid.Column="1" Spacing="0"
-                                                                    VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding FileName}" FontSize="12"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       ToolTip.Tip="{Binding FilePath}" />
-                                                            <WrapPanel ItemSpacing="8" LineSpacing="0">
-                                                                <TextBlock Text="{Binding Command}" FontSize="11"
-                                                                           Opacity="0.7" />
-                                                                <TextBlock Text="{Binding Offset}" FontSize="11"
-                                                                           Opacity="0.7" />
-                                                                <TextBlock Text="{Binding StatusText}" FontSize="11"
-                                                                           Opacity="0.7" />
-                                                            </WrapPanel>
-                                                        </StackPanel>
-                                                        <TextBlock Grid.Column="2" Text="{Binding Size}" FontSize="12"
-                                                                   Opacity="0.8" VerticalAlignment="Center" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </Border>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <CheckBox Name="AmlogicSelectAllBox"
-                                              Content="{DynamicResource Flash_SelectAll}"
-                                              IsChecked="{Binding IsAmlogicSelectAllChecked, Mode=TwoWay}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding AmlogicPlanSummary}" FontSize="12"
-                                               Opacity="0.8" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                </Grid>
-                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
-                                        Margin="0,2" />
                                 <WrapPanel ItemSpacing="12" LineSpacing="4">
                                     <CheckBox Name="AmlogicEraseBox"
                                               Content="{DynamicResource Flash_AmlogicErase}"
@@ -1307,16 +1199,6 @@
                                               Content="{DynamicResource Flash_AmlogicReboot}"
                                               IsChecked="{Binding AmlogicRebootAfterFlash, Mode=TwoWay}" />
                                 </WrapPanel>
-                                <Button Name="AmlogicStartFlashButton" Classes="pane-action" IsEnabled="False"
-                                        MinHeight="36" Click="OnAmlogicStartFlashClick"
-                                        ToolTip.Tip="{DynamicResource Flash_AmlogicStartFlash}"
-                                        AutomationProperties.Name="{DynamicResource Flash_AmlogicStartFlash}">
-                                    <TextBlock Text="{DynamicResource Flash_AmlogicStartFlash}" FontSize="12"
-                                               TextWrapping="Wrap" TextAlignment="Center"
-                                               VerticalAlignment="Center" MaxLines="2" />
-                                </Button>
-                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
-                                        Margin="0,2" />
                             </StackPanel>
                         </Expander>
                         <!-- 紫光展锐 Unisoc 分类 -->
@@ -1353,9 +1235,7 @@
                             <StackPanel Name="NvidiaPane" Spacing="8">
                                 <TextBlock Text="{DynamicResource Flash_TegraHint}" FontSize="12" Opacity="0.8"
                                            TextWrapping="Wrap" />
-                                <TextBlock Name="NvidiaStatusText" Text="{Binding TegraStatusText}" FontSize="12"
-                                           Opacity="0.8" TextWrapping="Wrap" />
-                                <TextBlock Name="NvidiaRcmHint" Text="{Binding TegraRcmHint}" FontSize="12"
+                                <TextBlock Name="NvidiaRcmHint" Text="{DynamicResource Flash_TegraRcmHint}" FontSize="12"
                                            Opacity="0.8" TextWrapping="Wrap" />
                                 <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
                                         Margin="0,2" />

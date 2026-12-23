@@ -1266,9 +1266,6 @@ Author: 暮间雾
   <data name="Flash_MtkSpeedFamilyUnsupported" xml:space="preserve">
     <value>Only the XFlash and Legacy download-agent families expose a transfer-speed negotiation.</value>
   </data>
-  <data name="Flash_MtkDevCtrlGroup" xml:space="preserve">
-    <value>Extended device control</value>
-  </data>
   <data name="Flash_MtkRamInfo" xml:space="preserve">
     <value>RAM info</value>
   </data>
@@ -3969,9 +3966,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_RkForceAddress" xml:space="preserve">
     <value>Force Address Write</value>
   </data>
-  <data name="Flash_RkReadPartitions" xml:space="preserve">
-    <value>Read Partitions</value>
-  </data>
   <data name="Flash_RkGptHeaderCrcMismatch" xml:space="preserve">
     <value>GPT header CRC mismatch</value>
   </data>
@@ -4210,19 +4204,13 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Amlogic</value>
   </data>
   <data name="Flash_AmlogicHint" xml:space="preserve">
-    <value>Amlogic USB burning: load an ampack container, tick the entries to write and start the burn. The plan lists the container's own entries.</value>
-  </data>
-  <data name="Flash_AmlogicStatus" xml:space="preserve">
-    <value>Device status</value>
+    <value>Amlogic USB burning: load an ampack container from the package bar, tick the entries in the partition list and flash the selected partitions. The device information read appears in the device status table.</value>
   </data>
   <data name="Flash_AmlogicStatusTimeout" xml:space="preserve">
     <value>Reading the device status timed out.</value>
   </data>
   <data name="Flash_AmlogicStatusFailed" xml:space="preserve">
     <value>Reading the device status failed:</value>
-  </data>
-  <data name="Flash_AmlogicRefreshStatus" xml:space="preserve">
-    <value>Read device status</value>
   </data>
   <data name="Flash_AmlogicStageBootRom" xml:space="preserve">
     <value>Boot ROM</value>
@@ -4242,9 +4230,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_AmlogicUsbAdnl" xml:space="preserve">
     <value>ADNL</value>
   </data>
-  <data name="Flash_AmlogicPasswordProtected" xml:space="preserve">
-    <value>password protected</value>
-  </data>
   <data name="Flash_AmlogicPasswordYes" xml:space="preserve">
     <value>Yes</value>
   </data>
@@ -4263,32 +4248,11 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_AmlogicInfo_Password" xml:space="preserve">
     <value>Password</value>
   </data>
-  <data name="Flash_AmlogicPackage" xml:space="preserve">
-    <value>ampack container</value>
-  </data>
-  <data name="Flash_AmlogicChoosePackage" xml:space="preserve">
-    <value>Choose ampack</value>
-  </data>
   <data name="Flash_AmlogicPackageSummary" xml:space="preserve">
     <value>{0} payload entries &#183; ampack v{1} &#183; {2}-byte alignment &#183; {3}</value>
   </data>
-  <data name="Flash_AmlogicPackageLoaded" xml:space="preserve">
-    <value>{0} entries loaded into the flash-package plan.</value>
-  </data>
   <data name="Flash_AmlogicPackageInvalid" xml:space="preserve">
     <value>{0} is not a usable ampack container: {1}</value>
-  </data>
-  <data name="Flash_AmlogicPlan" xml:space="preserve">
-    <value>Flash-package plan</value>
-  </data>
-  <data name="Flash_AmlogicPlanEntry" xml:space="preserve">
-    <value>Entry</value>
-  </data>
-  <data name="Flash_AmlogicPlanSummary" xml:space="preserve">
-    <value>{0} of {1} entries &#183; about {2}</value>
-  </data>
-  <data name="Flash_AmlogicPlanEmpty" xml:space="preserve">
-    <value>No container is loaded.</value>
   </data>
   <data name="Flash_AmlogicVerifyRecord" xml:space="preserve">
     <value>VERIFY</value>
@@ -4310,9 +4274,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   </data>
   <data name="Flash_AmlogicEraseOff" xml:space="preserve">
     <value>no</value>
-  </data>
-  <data name="Flash_AmlogicStartFlash" xml:space="preserve">
-    <value>Start burning</value>
   </data>
   <data name="Flash_AmlogicStartNeedsPackage" xml:space="preserve">
     <value>Load an ampack container first.</value>
@@ -4553,8 +4514,14 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_TegraHint" xml:space="preserve">
     <value>The three reboot targets the Tegra kernel implements. Force recovery is the software entry into RCM (APX): the boot ROM reads the forced-recovery bit as a request not to boot an image.</value>
   </data>
-  <data name="Flash_TegraRcmDetected" xml:space="preserve">
-    <value>RCM (APX) endpoint detected: {0}. The boot ROM is ready to receive a miniloader.</value>
+  <data name="Flash_TegraInfo_Stage" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="Flash_TegraInfo_Serial" xml:space="preserve">
+    <value>Serial</value>
+  </data>
+  <data name="Flash_TegraStageRcm" xml:space="preserve">
+    <value>RCM (APX)</value>
   </data>
   <data name="Flash_TegraRcmHint" xml:space="preserve">
     <value>An RCM boot ROM answers only the download protocol; no shared storage action can run against it. Use Force recovery to enter RCM from a running Android.</value>

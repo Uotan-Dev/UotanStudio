@@ -1266,9 +1266,6 @@
   <data name="Flash_MtkSpeedFamilyUnsupported" xml:space="preserve">
     <value>只有 XFlash 与 Legacy 下载代理家族提供传输速度协商。</value>
   </data>
-  <data name="Flash_MtkDevCtrlGroup" xml:space="preserve">
-    <value>扩展设备控制</value>
-  </data>
   <data name="Flash_MtkRamInfo" xml:space="preserve">
     <value>内存信息</value>
   </data>
@@ -3969,9 +3966,6 @@
   <data name="Flash_RkForceAddress" xml:space="preserve">
     <value>强制按地址写</value>
   </data>
-  <data name="Flash_RkReadPartitions" xml:space="preserve">
-    <value>读取设备分区表</value>
-  </data>
   <data name="Flash_RkGptHeaderCrcMismatch" xml:space="preserve">
     <value>GPT 头 CRC 不相符</value>
   </data>
@@ -4210,19 +4204,13 @@
     <value>晶晨 Amlogic</value>
   </data>
   <data name="Flash_AmlogicHint" xml:space="preserve">
-    <value>晶晨 USB 烧录：加载 ampack 烧录包、勾选要写入的条目，然后开始烧录。计划列出容器自身的条目。</value>
-  </data>
-  <data name="Flash_AmlogicStatus" xml:space="preserve">
-    <value>设备状态</value>
+    <value>晶晨 USB 烧录：从上方刷机包栏加载 ampack 烧录包，在分区列表中勾选要写入的条目，再刷入选中分区。读取的设备信息显示在设备状态表内。</value>
   </data>
   <data name="Flash_AmlogicStatusTimeout" xml:space="preserve">
     <value>读取设备状态超时。</value>
   </data>
   <data name="Flash_AmlogicStatusFailed" xml:space="preserve">
     <value>读取设备状态失败：</value>
-  </data>
-  <data name="Flash_AmlogicRefreshStatus" xml:space="preserve">
-    <value>读取设备状态</value>
   </data>
   <data name="Flash_AmlogicStageBootRom" xml:space="preserve">
     <value>Boot ROM</value>
@@ -4242,9 +4230,6 @@
   <data name="Flash_AmlogicUsbAdnl" xml:space="preserve">
     <value>ADNL</value>
   </data>
-  <data name="Flash_AmlogicPasswordProtected" xml:space="preserve">
-    <value>受密码保护</value>
-  </data>
   <data name="Flash_AmlogicPasswordYes" xml:space="preserve">
     <value>是</value>
   </data>
@@ -4263,32 +4248,11 @@
   <data name="Flash_AmlogicInfo_Password" xml:space="preserve">
     <value>密码保护</value>
   </data>
-  <data name="Flash_AmlogicPackage" xml:space="preserve">
-    <value>ampack 烧录包</value>
-  </data>
-  <data name="Flash_AmlogicChoosePackage" xml:space="preserve">
-    <value>选择 ampack</value>
-  </data>
   <data name="Flash_AmlogicPackageSummary" xml:space="preserve">
     <value>{0} 个负载条目 &#183; ampack v{1} &#183; {2} 字节对齐 &#183; {3}</value>
   </data>
-  <data name="Flash_AmlogicPackageLoaded" xml:space="preserve">
-    <value>已载入 {0} 项到烧录包计划。</value>
-  </data>
   <data name="Flash_AmlogicPackageInvalid" xml:space="preserve">
     <value>{0} 不是可用的 ampack 烧录包：{1}</value>
-  </data>
-  <data name="Flash_AmlogicPlan" xml:space="preserve">
-    <value>烧录包计划</value>
-  </data>
-  <data name="Flash_AmlogicPlanEntry" xml:space="preserve">
-    <value>条目</value>
-  </data>
-  <data name="Flash_AmlogicPlanSummary" xml:space="preserve">
-    <value>已选 {0}/{1} 项 &#183; 预估 {2}</value>
-  </data>
-  <data name="Flash_AmlogicPlanEmpty" xml:space="preserve">
-    <value>尚未加载烧录包。</value>
   </data>
   <data name="Flash_AmlogicVerifyRecord" xml:space="preserve">
     <value>VERIFY</value>
@@ -4310,9 +4274,6 @@
   </data>
   <data name="Flash_AmlogicEraseOff" xml:space="preserve">
     <value>否</value>
-  </data>
-  <data name="Flash_AmlogicStartFlash" xml:space="preserve">
-    <value>开始烧录</value>
   </data>
   <data name="Flash_AmlogicStartNeedsPackage" xml:space="preserve">
     <value>请先加载 ampack 烧录包。</value>
@@ -4553,8 +4514,14 @@
   <data name="Flash_TegraHint" xml:space="preserve">
     <value>Tegra 内核实现的三个重启目标。强制恢复就是从软件进入 RCM（APX）的入口：boot ROM 把强制恢复位读作"不启动镜像"的请求。</value>
   </data>
-  <data name="Flash_TegraRcmDetected" xml:space="preserve">
-    <value>检测到 RCM（APX）端点：{0}。boot ROM 已准备好接收 miniloader。</value>
+  <data name="Flash_TegraInfo_Stage" xml:space="preserve">
+    <value>阶段</value>
+  </data>
+  <data name="Flash_TegraInfo_Serial" xml:space="preserve">
+    <value>序列号</value>
+  </data>
+  <data name="Flash_TegraStageRcm" xml:space="preserve">
+    <value>RCM（APX）</value>
   </data>
   <data name="Flash_TegraRcmHint" xml:space="preserve">
     <value>RCM boot ROM 只应答下载协议，没有任何通用存储动作能作用于它。在运行中的 Android 上使用"强制恢复"即可进入 RCM。</value>

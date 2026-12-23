@@ -1,6 +1,6 @@
 using Avalonia.Interactivity;
-using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Services.Devices;
+using UotanStudio.UiAbstractions;
 
 namespace UotanStudio.ViewModels.Flash;
 
@@ -43,36 +43,6 @@ public sealed partial class FlashViewModel
     /// </summary>
     internal const string TegraRcmEntryTarget = TegraForcedRecoveryTarget;
 
-    /// <summary>Status line of the NVIDIA section. <para>NVIDIA 分类的状态行。</para></summary>
-    [ObservableProperty]
-    private string _tegraStatusText = string.Empty;
-
-    /// <summary>
-    /// Explains what the reboot targets do and which one reaches RCM, so the page does not present three targets as
-    /// interchangeable when one of them is the download-mode entry.
-    /// <para>说明各重启目标的作用以及哪一个能到达 RCM，使页面不会把三个目标呈现成可以互换 —— 其中一个正是下载模式入口。</para>
-    /// </summary>
-    [ObservableProperty]
-    private string _tegraRcmHint = string.Empty;
-
-    /// <summary>Whether the selected endpoint answered as a Tegra boot ROM (APX/RCM).
-    /// <para>所选端点是否以 Tegra boot ROM（APX/RCM）应答。</para></summary>
-    [ObservableProperty]
-    private bool _isTegraRcmEndpoint;
-
-    /// <summary>Whether the selected endpoint answered as the Tegra fastboot stage.
-    /// <para>所选端点是否以 Tegra fastboot 阶段应答。</para></summary>
-    [ObservableProperty]
-    private bool _isTegraFastbootStage;
-
-    /// <summary>
-    /// Whether the selected endpoint can answer a reboot request, which needs a live ADB shell rather than a
-    /// download port.
-    /// <para>所选端点能否应答重启请求；这需要一个活动的 ADB shell，而不是下载端口。</para>
-    /// </summary>
-    [ObservableProperty]
-    private bool _canRebootTegraTarget;
-
     /// <summary>
     /// NVIDIA section: the pane answers only on a Tegra endpoint, and each reboot target is an independent action
     /// that needs a live shell. The header stays present for every endpoint because a disabled entry is how the page
@@ -91,33 +61,46 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Publishes the NVIDIA readout for the selected endpoint: which Tegra stage the endpoint answered as, what that
-    /// stage allows, and how the forced-recovery target turns an Android endpoint into an RCM port.
-    /// <para>为所选端点发布 NVIDIA 读数：端点以哪个 Tegra 阶段应答、该阶段允许什么，以及"软件侧没有进入 RCM 的路径"
-    /// 这一固定事实。</para>
+    /// Publishes the NVIDIA readout for the selected endpoint into the shared device status table: which Tegra stage
+    /// the endpoint answered as and the endpoint identity the readout describes. The RCM hint is a constant note of
+    /// the section and stays in the page markup.
+    /// <para>为所选端点把 NVIDIA 读数发布到通用设备状态表：端点以哪个 Tegra 阶段应答，以及该读数所描述的端点标识。
+    /// RCM 提示是分类的固定说明，留在页面标记中。</para>
     /// </summary>
     internal void RefreshTegraDeviceStatus()
     {
         if (SelectedDevice is not { Protocol: DeviceProtocolKind.Tegra } device)
         {
-            IsTegraRcmEndpoint = false;
-            IsTegraFastbootStage = false;
-            CanRebootTegraTarget = false;
-            TegraStatusText = string.Empty;
-            TegraRcmHint = string.Empty;
             RefreshDeviceUiGate();
             return;
         }
 
-        IsTegraRcmEndpoint = true;
-        IsTegraFastbootStage = false;
-        CanRebootTegraTarget = false;
-        TegraStatusText = string.Format(
-            System.Globalization.CultureInfo.InvariantCulture,
-            _localizer.GetString("Flash_TegraRcmDetected"),
-            device.Serial);
-        TegraRcmHint = _localizer.GetString("Flash_TegraRcmHint");
+        ReplaceDeviceStatus(device.Key, BuildTegraStatusRows(device, _localizer));
         RefreshDeviceUiGate();
+    }
+
+    private static List<FlashDeviceStatusEntry> BuildTegraStatusRows(DetectedDevice device, ILocalizer language)
+    {
+        List<FlashDeviceStatusEntry> rows =
+        [
+            new()
+            {
+                Key = FlashDeviceStatusRowKeys.TegraInfo,
+                Name = language.GetString("Flash_TegraInfo_Stage"),
+                Value = language.GetString("Flash_TegraStageRcm"),
+            },
+        ];
+        if (device.Serial.Length > 0)
+        {
+            rows.Add(new FlashDeviceStatusEntry
+            {
+                Key = FlashDeviceStatusRowKeys.TegraInfo,
+                Name = language.GetString("Flash_TegraInfo_Serial"),
+                Value = device.Serial,
+            });
+        }
+
+        return rows;
     }
 
     /// <summary>

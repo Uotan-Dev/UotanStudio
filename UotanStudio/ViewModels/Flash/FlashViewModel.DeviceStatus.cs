@@ -86,6 +86,18 @@ public static class FlashDeviceStatusRowKeys
     /// <para>一次晶晨身份读取上报的字段，合并为同一分组。</para>
     /// </summary>
     public const string AmlogicInfo = "amlogic-info";
+
+    /// <summary>
+    /// The fields one NVIDIA Tegra APX/RCM recognition reported, folded into one group.
+    /// <para>一次 NVIDIA Tegra APX/RCM 识别上报的字段，合并为同一分组。</para>
+    /// </summary>
+    public const string TegraInfo = "tegra-info";
+
+    /// <summary>
+    /// The fields one MediaTek download-agent information read reported, folded into one group.
+    /// <para>一次联发科下载代理设备信息读取上报的字段，合并为同一分组。</para>
+    /// </summary>
+    public const string MtkInfo = "mtk-info";
 }
 
 public sealed partial class FlashViewModel

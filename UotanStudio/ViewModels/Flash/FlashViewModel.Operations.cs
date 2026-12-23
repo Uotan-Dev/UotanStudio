@@ -1790,10 +1790,6 @@ public sealed partial class FlashViewModel
         {
             OnEdlReadbackClick(sender, e);
         }
-        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Rkdl)
-        {
-            OnRkLbaReadClick(sender, e);
-        }
         else if (SelectedDevice?.Protocol == DeviceProtocolKind.Fastboot && IsSpacemiTSelected)
         {
             _ = RunSpacemiTReadbackAsync();
@@ -2394,6 +2390,7 @@ public sealed partial class FlashViewModel
                 RefreshSunxiDeviceStatus();
                 RefreshUnisocDeviceStatus();
                 RefreshAmlogicDeviceStatus();
+                RefreshTegraDeviceStatus();
             }
 
             UpdateObservedDeviceInfo();
@@ -2601,9 +2598,7 @@ public sealed partial class FlashViewModel
             FlashControlGate.Section("EdlRebootTargetBox", FlashDeviceMode.Edl));
         RegisterGate("EdlRebootTargetButton",
             FlashControlGate.Section("EdlRebootTargetButton", FlashDeviceMode.Edl));
-        RegisterGate("EdlReadbackButton", FlashControlGate.Section("EdlReadbackButton", FlashDeviceMode.Edl));
         RegisterGate("EdlReadLunButton", FlashControlGate.Section("EdlReadLunButton", FlashDeviceMode.Edl));
-        RegisterGate("EdlEraseButton", FlashControlGate.Section("EdlEraseButton", FlashDeviceMode.Edl));
         RegisterGate("EdlResetButton", FlashControlGate.Section("EdlResetButton", FlashDeviceMode.Edl));
         UpdateEdlRebootTargetOptions();
     }
@@ -3144,6 +3139,18 @@ public sealed partial class FlashViewModel
             return;
         }
 
+        if (SelectedDevice is { Protocol: DeviceProtocolKind.Amlogic } amlogic && !_busy && !_confirming)
+        {
+            await RefreshAmlogicDeviceTableAsync(amlogic);
+            return;
+        }
+
+        if (SelectedDevice is { Protocol: DeviceProtocolKind.Tegra } && !_busy && !_confirming)
+        {
+            RefreshTegraDeviceStatus();
+            return;
+        }
+
         if (SelectedDevice is { Protocol: DeviceProtocolKind.Mtk, Transport: DeviceTransportKind.Usb })
         {
             await RunMtkDeviceInfoAsync();
@@ -3205,20 +3212,24 @@ public sealed partial class FlashViewModel
 
     /// <summary>
     /// Reads the selected endpoint's partition table into the main partition list: on fastboot the device's own
-    /// <c>partition-size</c> keys replace what the page held, and on EDL the GPT of the region the LUN box names does,
-    /// so the grid describes the device rather than a package or folder layout. A loaded SpacemiT package is kept,
-    /// because its rows drive the boot-chain and storage actions and the read cannot render that package's script steps.
+    /// <c>partition-size</c> keys replace what the page held, on EDL the GPT of the region the LUN box names does, and
+    /// on Rockchip the loader walks every medium it can serve, so the grid describes the device rather than a package or
+    /// folder layout. A loaded SpacemiT package is kept, because its rows drive the boot-chain and storage actions and
+    /// the read cannot render that package's script steps.
     /// <para>把所选端点的分区表读入主分区列表：fastboot 上是设备自身的 <c>partition-size</c> 键、EDL 上是 LUN 框所指区域的
-    /// GPT 替换页面原有内容，使列表描述设备而不是刷机包或文件夹的布局。已加载的进迭时空包会保留，因为其条目驱动引导链与
-    /// 存储动作，而该读取无法呈现这个包的脚本步骤。</para>
+    /// GPT，瑞芯微上由 loader 遍历它能服务的每个介质，使列表描述设备而不是刷机包或文件夹的布局。已加载的进迭时空包会保留，
+    /// 因为其条目驱动引导链与存储动作，而该读取无法呈现这个包的脚本步骤。</para>
     /// </summary>
     /// <remarks>
     /// Fastboot enumerates its table over the same variable dump the information read uses; EDL reads its GPT through the
     /// same session path the named read-back uses, so the page's own table read is the only entry either protocol needs.
+    /// Rockchip reads its partition layout through the loader sweep that already backs the device's own table, so it uses
+    /// the same shared entry instead of a second button in the section.
     /// A fastboot read that produced no table leaves the grid untouched instead of emptying it, because an endpoint that
     /// refuses the variable dump has not proven the device carries no partitions.
     /// <para>fastboot 通过与信息读取相同的变量转储枚举分区表；EDL 经具名回读所用的同一条会话路径读取 GPT，因此两种协议都只需
-    /// 页面这个入口。fastboot 上没有读到分区表的读取不会清空列表而是原样保留，因为拒绝变量转储的端点并未证明设备没有分区。</para>
+    /// 页面这个入口；瑞芯微经已有的 loader 遍历读取设备自身表，因此同样使用这个通用入口而不是分类里第二个按钮。fastboot 上
+    /// 没有读到分区表的读取不会清空列表而是原样保留，因为拒绝变量转储的端点并未证明设备没有分区。</para>
     /// </remarks>
     /// <param name="sender">The read button. <para>读取按钮。</para></param>
     /// <param name="e">The routed click event. <para>点击路由事件。</para></param>
@@ -3244,6 +3255,12 @@ public sealed partial class FlashViewModel
         if (SelectedDevice is { Protocol: DeviceProtocolKind.Edl } edl)
         {
             await ReadEdlPartitionTableAsync(edl);
+            return;
+        }
+
+        if (SelectedDevice is { Protocol: DeviceProtocolKind.Rkdl } rkdl)
+        {
+            await RunRkPartitionTableAsync(rkdl);
             return;
         }
 
@@ -3599,35 +3616,39 @@ public sealed partial class FlashViewModel
     private async Task RunMtkDeviceInfoAsync()
     {
         var language = _localizer;
+        var deviceKey = SelectedDevice?.Key;
+        var epoch = BeginDeviceStatusRefresh();
+        List<FlashDeviceStatusEntry> rows = [];
+        var ran = false;
         await RunWithReadyMtkOperationAsync(async (session, token) =>
         {
+            ran = true;
             if (SelectedMtkProtocol != MtkDaProtocol.XFlash)
             {
                 AppendLog(language.GetString("Flash_MtkSpeedFamilyUnsupported"));
                 return;
             }
 
-            var label = language.GetString("Flash_MtkDevCtrlGroup");
             if (session.DeviceInfo is { } identity)
             {
                 if (identity.BlVersion is { } blVersion)
                 {
-                    AppendLog($"{label} · {language.GetString("Flash_MtkBlVersion")}: 0x{blVersion:X2}");
+                    rows.Add(MtkStatusRow(language, "Flash_MtkBlVersion", $"0x{blVersion:X2}"));
                 }
 
                 if (identity.BromVersion is { } bromVersion)
                 {
-                    AppendLog($"{label} · {language.GetString("Flash_MtkBromVersion")}: 0x{bromVersion:X2}");
+                    rows.Add(MtkStatusRow(language, "Flash_MtkBromVersion", $"0x{bromVersion:X2}"));
                 }
 
                 if (identity.Meid is { Length: > 0 } meid)
                 {
-                    AppendLog($"{label} · {language.GetString("Flash_MtkMeid")}: {Convert.ToHexString(meid)}");
+                    rows.Add(MtkStatusRow(language, "Flash_MtkMeid", Convert.ToHexString(meid)));
                 }
 
                 if (identity.Socid is { Length: > 0 } socid)
                 {
-                    AppendLog($"{label} · {language.GetString("Flash_MtkSocid")}: {Convert.ToHexString(socid)}");
+                    rows.Add(MtkStatusRow(language, "Flash_MtkSocid", Convert.ToHexString(socid)));
                 }
             }
 
@@ -3636,7 +3657,7 @@ public sealed partial class FlashViewModel
             {
                 try
                 {
-                    AppendLog($"{label} · {language.GetString(key)}: {await format(queryToken).ConfigureAwait(true)}");
+                    rows.Add(MtkStatusRow(language, key, await format(queryToken).ConfigureAwait(true)));
                 }
                 catch (Exception failure)
                 {
@@ -3645,15 +3666,15 @@ public sealed partial class FlashViewModel
             }
 
             var ram = await session.GetXFlashRamInfoAsync(token).ConfigureAwait(true);
-            AppendLog($"{label} · {language.GetString("Flash_MtkRamInfo")}: {ram}");
+            rows.Add(MtkStatusRow(language, "Flash_MtkRamInfo", ram.ToString()));
             var randomId = await session.GetXFlashRandomIdAsync(token).ConfigureAwait(true);
-            AppendLog($"{label} · {language.GetString("Flash_MtkRandomId")}: {Convert.ToHexString(randomId)}");
+            rows.Add(MtkStatusRow(language, "Flash_MtkRandomId", Convert.ToHexString(randomId)));
             var life = await session.GetXFlashStorageLifeCycleCheckAsync(token).ConfigureAwait(true);
-            AppendLog($"{label} · {language.GetString("Flash_MtkStorageLife")}: 0x{life:X8}");
+            rows.Add(MtkStatusRow(language, "Flash_MtkStorageLife", $"0x{life:X8}"));
             var expire = await session.GetXFlashExpireDateAsync(token).ConfigureAwait(true);
-            AppendLog($"{label} · {language.GetString("Flash_MtkExpireDate")}: {Convert.ToHexString(expire)}");
+            rows.Add(MtkStatusRow(language, "Flash_MtkExpireDate", Convert.ToHexString(expire)));
             var category = await session.GetXFlashPartitionTableCategoryAsync(token).ConfigureAwait(true);
-            AppendLog($"{label} · {language.GetString("Flash_MtkPartitionCategory")}: {category}");
+            rows.Add(MtkStatusRow(language, "Flash_MtkPartitionCategory", category.ToString()));
             await QueryAsync("Flash_MtkDaVersion",
                 async queryToken => await session.GetXFlashDownloadAgentVersionAsync(queryToken).ConfigureAwait(true),
                 token).ConfigureAwait(true);
@@ -3677,8 +3698,21 @@ public sealed partial class FlashViewModel
                 async queryToken => Convert.ToHexString(
                     await session.GetXFlashErrorDetailAsync(queryToken).ConfigureAwait(true)),
                 token).ConfigureAwait(true);
-        });
+        }).ConfigureAwait(true);
+
+        if (ran && deviceKey is { Length: > 0 } key && SelectedDevice?.Key == key &&
+            epoch == _rkStatusRefreshEpoch)
+        {
+            ReplaceDeviceStatus(key, rows);
+        }
     }
+
+    private static FlashDeviceStatusEntry MtkStatusRow(ILocalizer language, string nameKey, string value) => new()
+    {
+        Key = FlashDeviceStatusRowKeys.MtkInfo,
+        Name = language.GetString(nameKey),
+        Value = value,
+    };
 
     /// <summary>
     /// Dispatches the flash request to the protocol that owns it: MediaTek runs its own plan, an EDL target (or a
@@ -3738,7 +3772,7 @@ public sealed partial class FlashViewModel
         }
         else if (SelectedDevice?.Protocol == DeviceProtocolKind.Amlogic)
         {
-            OnAmlogicStartFlashClick(sender, e);
+            await RunAmlogicFlashAsync();
         }
         else
         {

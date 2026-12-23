@@ -55,19 +55,21 @@ internal sealed class FlashControlGate
 
     /// <summary>
     /// The shared flash action: every selected device offers it except HDC and the protocols whose own section drives
-    /// the package write (Allwinner, UNISOC and AMLogic); ADB additionally waits for a confirmed noninteractive root
-    /// shell, a Rockchip endpoint proven to be in mask ROM cannot receive a write, and an Allwinner endpoint offers it
-    /// only once an IMAGEWTY package is loaded and the endpoint answers as FES.
-    /// <para>通用烧录动作：除 HDC 与由各自分类驱动整包写入的协议（全志、紫光展锐与晶晨）外，任何已选设备都提供；ADB 还要
+    /// the package write (Allwinner and UNISOC); ADB additionally waits for a confirmed noninteractive root shell, a
+    /// Rockchip endpoint proven to be in mask ROM cannot receive a write, an Allwinner endpoint offers it only once an
+    /// IMAGEWTY package is loaded and the endpoint answers as FES, and an AMLogic endpoint offers it once its ampack
+    /// container is loaded.
+    /// <para>通用烧录动作：除 HDC 与由各自分类驱动整包写入的协议（全志与紫光展锐）外，任何已选设备都提供；ADB 还要
     /// 等待已确认的非交互 root shell，被证实处于 mask ROM 的瑞芯微端点不能接收写入，全志端点只在已加载 IMAGEWTY 包且端点以
-    /// FES 应答时提供。</para>
+    /// FES 应答时提供，晶晨端点只在已加载 ampack 容器后提供。</para>
     /// </summary>
     internal static FlashControlGate SharedFlash(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode != FlashDeviceMode.None &&
-            (context.Kind is not (FlashDeviceKind.Hdc or FlashDeviceKind.Sunxi or FlashDeviceKind.Unisoc or
+                (context.Kind is not (FlashDeviceKind.Hdc or FlashDeviceKind.Sunxi or FlashDeviceKind.Unisoc or
                 FlashDeviceKind.Amlogic) ||
                 (context.Mode == FlashDeviceMode.Sunxi && context.IsSunxiFes && context.HasSunxiPackage) ||
-                (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2 && context.HasUnisocPackage)) &&
+                (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2 && context.HasUnisocPackage) ||
+                (context.Mode == FlashDeviceMode.Amlogic && context.HasAmlogicPackage)) &&
             !(context.Mode == FlashDeviceMode.Rkdl && context.Stage == RockchipStage.Maskrom) &&
             !(context.Kind == FlashDeviceKind.Fastboot && context.IsSpacemiTFastboot &&
                 context.FastbootStage == SpacemiTBootStage.BromFdl) &&
@@ -118,16 +120,18 @@ internal sealed class FlashControlGate
 
     /// <summary>
     /// The read-back action, extended for the SpacemiT gadget and the Allwinner FES service: every protocol without
-    /// its own restricted kind still offers it, a SpacemiT fastboot endpoint offers it too once at least one
-    /// partition row is selected, because the read-back run then has a partition to pull with the device's
-    /// <c>oem read</c>, and an Allwinner endpoint offers it while it answers as FES, whose service pulls the
-    /// partitions back. Other devices keep the exact shared-storage behaviour.
-    /// <para>回读动作，并为进迭时空 gadget 与全志 FES 服务扩展：没有受限种类的协议照旧提供；进迭时空 fastboot
-    /// 端点在至少勾选一行分区时也提供，因为此时回读运行才有可用 <c>oem read</c> 拉取的分区；全志端点在以 FES
-    /// 应答期间提供，其服务负责拉回分区。其它设备保持与通用存储完全一致的行为。</para>
+    /// its own restricted kind except Rockchip still offers it (Rockchip reads LBA ranges through its own section
+    /// action), a SpacemiT fastboot endpoint offers it too once at least one partition row is selected, because the
+    /// read-back run then has a partition to pull with the device's <c>oem read</c>, and an Allwinner endpoint offers
+    /// it while it answers as FES, whose service pulls the partitions back. Other devices keep the exact
+    /// shared-storage behaviour.
+    /// <para>回读动作，并为进迭时空 gadget 与全志 FES 服务扩展：除瑞芯微外没有受限种类的协议照旧提供（瑞芯微经自己
+    /// 分类的 LBA 读取动作读扇区）；进迭时空 fastboot 端点在至少勾选一行分区时也提供，因为此时回读运行才有可用
+    /// <c>oem read</c> 拉取的分区；全志端点在以 FES 应答期间提供，其服务负责拉回分区。其它设备保持与通用存储完全
+    /// 一致的行为。</para>
     /// </summary>
     internal static FlashControlGate Readback(string name, bool busyDisabled = false) => new(name,
-        static context => IsSharedStorageOffered(context) ||
+        static context => (IsSharedStorageOffered(context) && context.Mode != FlashDeviceMode.Rkdl) ||
             (IsSpacemiTReadCapable(context) && context.HasSelectedPartitions) ||
             (context.Mode == FlashDeviceMode.Sunxi && context.IsSunxiFes) ||
             (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2),
@@ -136,16 +140,18 @@ internal sealed class FlashControlGate
     /// <summary>
     /// The device-info read: offered to every protocol whose information the page can actually read, which includes
     /// fastboot — that endpoint answers over <c>getvar</c> rather than the storage commands the shared read uses, and its
-    /// read is split by boot stage — and Allwinner, whose identity handshake answers the status table. HDC has no
+    /// read is split by boot stage — Allwinner, whose identity handshake answers the status table, and AMLogic, whose
+    /// burning status fills the same table, and NVIDIA Tegra, whose APX/RCM recognition fills it too. HDC has no
     /// information branch at all, and a Rockchip endpoint proven to be in mask ROM cannot answer the storage probes.
     /// <para>设备信息读取：提供给页面确实能读取其信息的每个协议，其中包含 fastboot——该端点用 <c>getvar</c> 而不是通用读取所用的
-    /// 存储命令应答，其读取还按启动阶段拆分——以及全志，其身份握手的应答填状态表。HDC 完全没有信息分支，被证实处于
-    /// mask ROM 的瑞芯微端点无法应答存储探测。</para>
+    /// 存储命令应答，其读取还按启动阶段拆分——全志，其身份握手的应答填状态表——以及晶晨，其烧录状态填入同一张表。
+    /// NVIDIA Tegra 的 APX/RCM 识别同样填入该表。HDC 完全没有信息分支，被证实处于 mask ROM 的瑞芯微端点无法应答存储探测。</para>
     /// </summary>
     internal static FlashControlGate InfoRead(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode != FlashDeviceMode.None &&
             (context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Fastboot ||
-                context.Mode is FlashDeviceMode.Sunxi or FlashDeviceMode.Unisoc) &&
+                context.Mode is FlashDeviceMode.Sunxi or FlashDeviceMode.Unisoc or FlashDeviceMode.Amlogic or
+                    FlashDeviceMode.Tegra) &&
             !(context.Mode == FlashDeviceMode.Rkdl && context.Stage == RockchipStage.Maskrom) &&
             !(context.Mode == FlashDeviceMode.Unisoc && !context.IsUnisocFdl2),
         busyDisabled);
@@ -153,15 +159,19 @@ internal sealed class FlashControlGate
     /// <summary>
     /// The partition-table read: offered on a fastboot endpoint, whose table is enumerated by the same variable dump
     /// this page already reads, on an EDL endpoint, whose table is read from the GPT of the region the LUN box
-    /// names, and on an Allwinner endpoint, whose table comes from the loaded IMAGEWTY plan or the vendor MBR its
-    /// FES service reads back. The SpacemiT BootROM download mode and the other protocols stay closed, because that
-    /// stage carries no table at all and the remaining protocols read theirs through the action their own section owns.
+    /// names, on an Allwinner endpoint, whose table comes from the loaded IMAGEWTY plan or the vendor MBR its
+    /// FES service reads back, and on a Rockchip endpoint whose stage is not proven mask ROM, whose table comes from
+    /// the loader sweep across the media it can serve. The SpacemiT BootROM download mode and the other protocols stay
+    /// closed, because that stage carries no table at all and the remaining protocols read theirs through the action
+    /// their own section owns.
     /// <para>分区表读取：在 fastboot 端点上提供，其分区表由本页已读取的同一份变量转储枚举；EDL 端点也提供，其分区表从
-    /// LUN 框所指区域的 GPT 读出；全志端点同样提供，其分区表来自已加载的 IMAGEWTY 计划或其 FES 服务回读的厂商 MBR。
-    /// 进迭时空 BootROM 下载模式与其它协议保持关闭，因为该阶段根本没有分区表，而其余协议都经各自分类拥有的动作读取。</para>
+    /// LUN 框所指区域的 GPT 读出；全志端点同样提供，其分区表来自已加载的 IMAGEWTY 计划或其 FES 服务回读的厂商 MBR；
+    /// 未被证实处于 mask ROM 的瑞芯微端点也提供，其分区表来自 loader 遍历它能服务的介质。进迭时空 BootROM 下载模式
+    /// 与其它协议保持关闭，因为该阶段根本没有分区表，而其余协议都经各自分类拥有的动作读取。</para>
     /// </summary>
     internal static FlashControlGate PartitionTableRead(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode is FlashDeviceMode.Edl or FlashDeviceMode.Sunxi ||
+            (context.Mode == FlashDeviceMode.Rkdl && context.Stage != RockchipStage.Maskrom) ||
             (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2) ||
             (context.Kind == FlashDeviceKind.Fastboot &&
                 !(context.IsSpacemiTFastboot && context.FastbootStage == SpacemiTBootStage.BromFdl)),
@@ -246,27 +256,6 @@ internal sealed class FlashControlGate
     internal static FlashControlGate Tegra(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode == FlashDeviceMode.Tegra &&
             context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Tegra,
-        busyDisabled);
-
-    /// <summary>
-    /// The AMLogic section and its controls: offered only to an AMLogic endpoint, which owns the only action set that
-    /// endpoint currently has, because its ampack write path is protocol-specific.
-    /// <para>晶晨分类及其控件：只提供给晶晨端点，该端点当前拥有的动作集合仅此一处，因为其 ampack 写入路径由该协议专用。</para>
-    /// </summary>
-    internal static FlashControlGate Amlogic(string name, bool busyDisabled = false) => new(name,
-        static context => context.Mode == FlashDeviceMode.Amlogic &&
-            context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Amlogic,
-        busyDisabled);
-
-    /// <summary>
-    /// The AMLogic package write: offered only while an AMLogic endpoint is selected and a container plan is loaded,
-    /// because the run reads the plan the pane published.
-    /// <para>晶晨整包写入：只在选中晶晨端点且已加载容器计划时提供，因为运行读取的正是面板发布的计划。</para>
-    /// </summary>
-    internal static FlashControlGate AmlogicPlan(string name, bool busyDisabled = false) => new(name,
-        static context => context.Mode == FlashDeviceMode.Amlogic &&
-            context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Amlogic &&
-            context.HasAmlogicPackage,
         busyDisabled);
 
     /// <summary>
