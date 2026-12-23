@@ -30,6 +30,7 @@ public sealed partial class FastbootSession
     /// 其余情况返回兜底值并在下次调用时重新查询。</para></returns>
     public long GetMaxDownloadSize()
     {
+        using var exchange = EnterExchange();
         if (_maxDownloadSize is long cached)
         {
             return cached;
@@ -109,6 +110,7 @@ public sealed partial class FastbootSession
     /// <para>会话已释放。</para></exception>
     public FastbootResponse DownloadData(Stream stream, long length, IProgress<long>? progress = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         if (length is <= 0 or > uint.MaxValue)
         {
@@ -351,6 +353,7 @@ public sealed partial class FastbootSession
     /// <para>会话已释放。</para></exception>
     public FastbootResponse UploadData(string command, Stream output, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();
         var response = ExecuteCommand(command, cancellationToken);
@@ -377,6 +380,7 @@ public sealed partial class FastbootSession
     /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
     public FastbootResponse UploadData(Stream output, long size, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         ReadDataPayload(size, output, progress, cancellationToken);
         return ReceiveResponse(cancellationToken: cancellationToken);
@@ -612,6 +616,7 @@ public sealed partial class FastbootSession
     /// <para>会话已释放。</para></exception>
     public FastbootResponse FetchToStream(string partition, Stream output, long offset = 0, long size = -1, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         if (string.IsNullOrEmpty(partition))
         {

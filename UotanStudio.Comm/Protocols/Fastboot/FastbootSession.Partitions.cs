@@ -20,6 +20,7 @@ public sealed partial class FastbootSession
     /// <para>设备报告 <c>yes</c> 时返回 <see langword="true"/>；<paramref name="partition"/> 为空时返回 <see langword="false"/>。肯定结果按分区缓存。</para></returns>
     public bool HasSlot(string partition)
     {
+        using var exchange = EnterExchange();
         if (string.IsNullOrEmpty(partition))
         {
             return false;
@@ -47,6 +48,7 @@ public sealed partial class FastbootSession
     /// <para>去除前导下划线后的活跃槽位后缀；设备未上报时为空。</para></returns>
     public string GetCurrentSlot()
     {
+        using var exchange = EnterExchange();
         var slot = GetVariable(FastbootConstants.VarCurrentSlot);
         return slot.StartsWith('_') ? slot[1..] : slot;
     }
@@ -67,6 +69,7 @@ public sealed partial class FastbootSession
     /// <returns>The slot-resolved partition name. <para>槽位解析后的分区名。</para></returns>
     public string ResolvePartition(string partition)
     {
+        using var exchange = EnterExchange();
         ArgumentException.ThrowIfNullOrEmpty(partition);
         return ResolvePartitionWithSlot(partition);
     }
@@ -123,7 +126,10 @@ public sealed partial class FastbootSession
     /// <param name="partition">Partition name to size. <para>要获取大小的分区名。</para></param>
     /// <returns>The parsed size in bytes, or 0 when unavailable. <para>解析出的字节大小；不可用时为 0。</para></returns>
     public long GetPartitionSizeLong(string partition)
-        => ParseDeviceSize(GetVariable(FastbootConstants.VarPartitionSizePrefix + partition));
+    {
+        using var exchange = EnterExchange();
+        return ParseDeviceSize(GetVariable(FastbootConstants.VarPartitionSizePrefix + partition));
+    }
 
     /// <summary>
     /// Parses a byte count reported by the device, accepting a decimal value or a
@@ -183,6 +189,7 @@ public sealed partial class FastbootSession
     /// Unknown/Data/Fail/Timeout 返回空值、<see langword="false"/> 与描述信息。</para></returns>
     public (string Value, bool Success, string? ErrorMessage) GetVarWithResult(string key, bool useCache = true)
     {
+        using var exchange = EnterExchange();
         if (useCache && _varCache.TryGetValue(key, out var cached))
         {
             return (cached, true, null);
@@ -219,7 +226,10 @@ public sealed partial class FastbootSession
     /// <returns>The parsed slot count, or 1 when the device does not report a valid value.
     /// <para>解析出的槽位数量；设备未报告有效值时返回 1。</para></returns>
     public int GetSlotCount()
-        => int.TryParse(GetVariable(FastbootConstants.VarSlotCount), out var count) ? count : 1;
+    {
+        using var exchange = EnterExchange();
+        return int.TryParse(GetVariable(FastbootConstants.VarSlotCount), out var count) ? count : 1;
+    }
 
     /// <summary>
     /// Checks whether the specified partition exists on the device.
@@ -228,8 +238,11 @@ public sealed partial class FastbootSession
     /// <param name="partition">Partition name to probe. <para>要探测的分区名。</para></param>
     /// <returns><see langword="true"/> when the device reports a non-zero partition size. <para>设备上报非零分区大小时返回 <see langword="true"/>。</para></returns>
     public bool PartitionExists(string partition)
-        => TryGetVar(FastbootConstants.VarPartitionSizePrefix + partition, out var res)
-           && !string.IsNullOrEmpty(res) && res != "0" && res != "0x0";
+    {
+        using var exchange = EnterExchange();
+        return TryGetVar(FastbootConstants.VarPartitionSizePrefix + partition, out var res)
+               && !string.IsNullOrEmpty(res) && res != "0" && res != "0x0";
+    }
 
     /// <summary>
     /// Gets the raw partition size string reported by the device (e.g. "0x4000000").
@@ -238,7 +251,10 @@ public sealed partial class FastbootSession
     /// <param name="partition">Partition name to size. <para>要获取大小的分区名。</para></param>
     /// <returns>The trimmed size string, or empty when unavailable. <para>去除首尾空白后的大小字符串；不可用时为空。</para></returns>
     public string GetPartitionSize(string partition)
-        => TryGetVar(FastbootConstants.VarPartitionSizePrefix + partition, out var v) ? v.Trim() : string.Empty;
+    {
+        using var exchange = EnterExchange();
+        return TryGetVar(FastbootConstants.VarPartitionSizePrefix + partition, out var v) ? v.Trim() : string.Empty;
+    }
 
     /// <summary>
     /// Gets the filesystem type of the specified partition.
@@ -248,7 +264,10 @@ public sealed partial class FastbootSession
     /// <returns>The trimmed filesystem type, or empty when the device does not report it.
     /// <para>去除首尾空白后的文件系统类型；设备未上报时为空。</para></returns>
     public string GetPartitionType(string partition)
-        => TryGetVar(FastbootConstants.VarPartitionTypePrefix + partition, out var v) ? v.Trim() : string.Empty;
+    {
+        using var exchange = EnterExchange();
+        return TryGetVar(FastbootConstants.VarPartitionTypePrefix + partition, out var v) ? v.Trim() : string.Empty;
+    }
 
     /// <summary>
     /// Checks whether the device is in userspace fastboot mode (fastbootd).
@@ -258,6 +277,7 @@ public sealed partial class FastbootSession
     /// <para>is-userspace 变量报告 <c>yes</c> 时返回 <see langword="true"/>；查询出错一律返回 <see langword="false"/>。</para></returns>
     public bool IsUserspace()
     {
+        using var exchange = EnterExchange();
         try
         {
             return GetVariable(FastbootConstants.VarIsUserspace, useCache: false) == "yes";
@@ -275,7 +295,10 @@ public sealed partial class FastbootSession
     /// <param name="partition">Partition name to probe. <para>要探测的分区名。</para></param>
     /// <returns><see langword="true"/> when the is-logical variable reports <c>yes</c>. <para>is-logical 变量报告 <c>yes</c> 时返回 <see langword="true"/>。</para></returns>
     public bool IsLogical(string partition)
-        => TryGetVar(FastbootConstants.VarIsLogicalPrefix + partition, out var v) && v == "yes";
+    {
+        using var exchange = EnterExchange();
+        return TryGetVar(FastbootConstants.VarIsLogicalPrefix + partition, out var v) && v == "yes";
+    }
 
     /// <summary>
     /// Checks whether a partition is logical, using preloaded metadata when it carries evidence,
@@ -298,9 +321,12 @@ public sealed partial class FastbootSession
     /// <returns><see langword="true"/> when the partition is known logical, answered from a non-empty preloaded set or, absent one, from a fresh <c>is-logical</c> query.
     /// <para>该分区为已知逻辑分区时返回 <see langword="true"/>；答案来自非空预加载集合，缺少此类集合时来自一次新的 <c>is-logical</c> 查询。</para></returns>
     public bool IsLogicalOptimized(string partition)
-        => _logicalPartitionsFromMetadata is { Count: > 0 } preloaded
+    {
+        using var exchange = EnterExchange();
+        return _logicalPartitionsFromMetadata is { Count: > 0 } preloaded
             ? preloaded.Contains(partition)
             : IsLogical(partition);
+    }
 
     /// <summary>
     /// Loads logical partition names from a super image metadata file for optimized flashing.
@@ -312,6 +338,7 @@ public sealed partial class FastbootSession
     /// </param>
     public void LoadLogicalPartitionsFromMetadata(string superImagePath)
     {
+        using var exchange = EnterExchange();
         if (!File.Exists(superImagePath))
         {
             _logicalPartitionsFromMetadata = null;

@@ -79,6 +79,7 @@ public sealed partial class FastbootSession
     internal void SendCommand(string command, int? timeoutMs)
     {
         ThrowIfDisposed();
+        using var exchange = EnterExchange();
         var cmdBytes = Encoding.UTF8.GetBytes(command);
         if (cmdBytes.Length > FastbootConstants.MaxCommandLength)
         {
@@ -198,6 +199,7 @@ public sealed partial class FastbootSession
     /// <para><paramref name="cancellationToken"/> 被取消。</para></exception>
     public FastbootResponse ReceiveResponse(int? timeoutMs = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         if (_preReadResponse is { } preRead)
         {

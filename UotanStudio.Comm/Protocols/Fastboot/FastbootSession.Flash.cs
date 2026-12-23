@@ -24,6 +24,7 @@ public sealed partial class FastbootSession
     /// <para>会话已释放。</para></exception>
     public FastbootResponse UpdateSuper(string partition, Stream metadataImage, bool wipe = false, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         if (string.IsNullOrEmpty(partition))
         {
@@ -64,6 +65,7 @@ public sealed partial class FastbootSession
     /// <returns>The parsed create-logical-partition response. <para>解析后的 create-logical-partition 响应。</para></returns>
     public FastbootResponse CreateLogicalPartition(string partition, long size)
     {
+        using var exchange = EnterExchange();
         var response = ExecuteCommand($"{FastbootConstants.CommandCreateLogicalPartition}{partition}:{size}");
         if (response.IsSuccess)
         {
@@ -81,6 +83,7 @@ public sealed partial class FastbootSession
     /// <returns>The parsed delete-logical-partition response. <para>解析后的 delete-logical-partition 响应。</para></returns>
     public FastbootResponse DeleteLogicalPartition(string partition)
     {
+        using var exchange = EnterExchange();
         var response = ExecuteCommand(FastbootConstants.CommandDeleteLogicalPartition + partition);
         if (response.IsSuccess)
         {
@@ -99,6 +102,7 @@ public sealed partial class FastbootSession
     /// <returns>The parsed resize-logical-partition response. <para>解析后的 resize-logical-partition 响应。</para></returns>
     public FastbootResponse ResizeLogicalPartition(string partition, long size)
     {
+        using var exchange = EnterExchange();
         var response = ExecuteCommand($"{FastbootConstants.CommandResizeLogicalPartition}{partition}:{size}");
         if (response.IsSuccess)
         {
@@ -261,6 +265,7 @@ public sealed partial class FastbootSession
     /// <para>会话已释放。</para></exception>
     public FastbootResponse Boot(Stream stream, long length, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         DownloadData(stream, length, progress, null, cancellationToken).ThrowIfFailed();
         return ExecuteCommand(FastbootConstants.CommandBoot);
@@ -340,6 +345,7 @@ public sealed partial class FastbootSession
     public FastbootResponse FlashPartition(string partition, Stream stream, long length, IProgress<long>? progress = null,
         CancellationToken cancellationToken = default, bool resolveSlot = true, FlashPartitionOptions? options = null)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         var target = resolveSlot ? ResolvePartitionWithSlot(partition) : partition;
         FlashPartitionPreflight.Validate(this, target, length, options ?? FlashPartitionOptions.Default, cancellationToken);
@@ -366,6 +372,7 @@ public sealed partial class FastbootSession
     /// <returns>The parsed reboot response. <para>解析后的 reboot 响应。</para></returns>
     public FastbootResponse Reboot(string? target = null)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         var command = string.IsNullOrEmpty(target)
             ? FastbootConstants.CommandReboot
@@ -430,6 +437,7 @@ public sealed partial class FastbootSession
     /// <returns>The parsed set-active response. <para>解析后的 set-active 响应。</para></returns>
     public FastbootResponse SetActiveSlot(string slot)
     {
+        using var exchange = EnterExchange();
         var response = ExecuteCommand(FastbootConstants.CommandSetActive + slot);
         if (response.IsSuccess)
         {

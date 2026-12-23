@@ -1135,10 +1135,7 @@ public sealed class SpacemiTFlasher
 
     private static FastbootResponse SendWithTimeout(
         FastbootSession session, string command, TimeSpan? timeout, CancellationToken cancellationToken)
-    {
-        session.SendCommand(command);
-        return session.ReceiveResponse((int?)timeout?.TotalMilliseconds, cancellationToken);
-    }
+        => session.ExecuteCommand(command, (int?)timeout?.TotalMilliseconds, cancellationToken);
 
     private string? ResolveTemplate(string template)
     {

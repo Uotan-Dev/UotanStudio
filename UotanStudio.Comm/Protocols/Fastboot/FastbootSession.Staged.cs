@@ -111,6 +111,7 @@ public sealed partial class FastbootSession
     /// <para>确认存在挂起合并但取消命令失败。</para></exception>
     public bool CancelSnapshotIfNeeded()
     {
+        using var exchange = EnterExchange();
         string status;
         try
         {
@@ -144,6 +145,7 @@ public sealed partial class FastbootSession
     /// <para>某分区无法擦除。</para></exception>
     public void WipeUserData()
     {
+        using var exchange = EnterExchange();
         foreach (var partition in new[] { "userdata", "cache", "metadata" })
         {
             ErasePartition(partition).ThrowIfFailed();

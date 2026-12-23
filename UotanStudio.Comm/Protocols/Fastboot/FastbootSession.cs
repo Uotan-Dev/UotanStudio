@@ -136,6 +136,14 @@ public sealed partial class FastbootSession : IProtocolSession
 
     private bool _disposed;
 
+    /// <summary>
+    /// Serializes every exchange on this session. Fastboot is strictly one request in flight, so two
+    /// callers sharing a settled lease must never interleave a command frame, payload chunk, or response read.
+    /// <para>串行化本会话上的每次交换。fastboot 严格同时只允许一条请求在途，因此共享已稳定租约的两个调用方
+    /// 绝不得交错命令帧、负载分块或响应读取。</para>
+    /// </summary>
+    private readonly Lock _exchangeGate = new();
+
     /// <summary>Protocol identifier reported to the host layer. <para>上报给宿主层的协议标识符。</para></summary>
     /// <value>Always the literal <c>fastboot</c>. <para>始终为字面量 <c>fastboot</c>。</para></value>
     public string ProtocolName => "fastboot";
@@ -181,9 +189,28 @@ public sealed partial class FastbootSession : IProtocolSession
     /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
     public FastbootResponse ExecuteCommand(string command, CancellationToken cancellationToken)
     {
+        using var exchange = EnterExchange();
         ThrowIfDisposed();
         SendCommand(command);
         return ReceiveResponse(cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// Sends one raw fastboot command and receives its response under the session exchange gate,
+    /// using an explicit response budget.
+    /// <para>在会话交换门内发送一条原始 fastboot 命令并接收其响应，且使用显式响应预算。</para>
+    /// </summary>
+    /// <param name="command">Raw command text as sent on the wire. <para>线上原样发送的命令文本。</para></param>
+    /// <param name="responseTimeoutMs">Response deadline in milliseconds; <see langword="null"/> keeps the session timeout.
+    /// <para>响应截止时间（毫秒）；为 <see langword="null"/> 时沿用会话超时。</para></param>
+    /// <param name="cancellationToken">Cancels the wait for the terminal frame. <para>取消对终止帧的等待。</para></param>
+    /// <returns>The parsed terminal response. <para>解析后的终态响应。</para></returns>
+    internal FastbootResponse ExecuteCommand(string command, int? responseTimeoutMs, CancellationToken cancellationToken)
+    {
+        using var exchange = EnterExchange();
+        ThrowIfDisposed();
+        SendCommand(command);
+        return ReceiveResponse(responseTimeoutMs, cancellationToken);
     }
 
     /// <summary>
@@ -199,6 +226,7 @@ public sealed partial class FastbootSession : IProtocolSession
     /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
     public string GetVariable(string key, bool useCache = true)
     {
+        using var exchange = EnterExchange();
         if (useCache && _varCache.TryGetValue(key, out var cached))
         {
             return cached;
@@ -245,6 +273,7 @@ public sealed partial class FastbootSession : IProtocolSession
     /// <exception cref="FastbootException">The device answered FAIL or the exchange timed out. <para>设备回答 FAIL 或交换超时。</para></exception>
     public Dictionary<string, string> GetAllVariables()
     {
+        using var exchange = EnterExchange();
         var response = ExecuteCommand(FastbootConstants.CommandGetVarAll);
         response.ThrowIfFailed();
 
@@ -294,6 +323,15 @@ public sealed partial class FastbootSession : IProtocolSession
             throw new ObjectDisposedException(nameof(FastbootSession));
         }
     }
+
+    /// <summary>
+    /// Enters the session-wide exchange gate. The gate is reentrant so a multi-command public operation
+    /// keeps its whole exchange sequence atomic while its nested calls acquire and release the same claim.
+    /// <para>进入会话级交换门。该门可重入，使多命令公共操作保持整段交换序列原子，而其嵌套调用
+    /// 获取并释放同一认领。</para>
+    /// </summary>
+    /// <returns>The held exchange scope; disposing it releases one claim. <para>持有的交换作用域；释放时归还一次认领。</para></returns>
+    private Lock.Scope EnterExchange() => _exchangeGate.EnterScope();
 
     /// <summary>
     /// Disposes the session and the underlying transport.
