@@ -160,6 +160,76 @@ public sealed class HapCodeSignerTests : IDisposable
     }
 
     [Fact]
+    public void PropertyBlock_SignsNativeLibAcrossMultiplePages()
+    {
+        var profile = CreateSignedProfile("com.uotan.pages", "dev-5", []);
+        using var material = CreateMaterial(profile);
+        var small = MinimalElf(8192);
+        var large = MinimalElf(600000);
+        var input = Path.Combine(_directory.Path, "unsigned.hap");
+        File.WriteAllBytes(input, BuildContainerBytes([
+            ("module.json", "{\"app\":{\"bundleName\":\"com.uotan.pages\"}}"u8.ToArray(), false),
+            ("libs/arm64-v8a/libsmall.so", small, true),
+            ("libs/arm64-v8a/liblarge.so", large, true),
+        ]));
+
+        var value = HapCodeSigner.BuildPropertyBlock(input, material, cancellationToken: TestContext.Current.CancellationToken);
+        var block = ParseCodeSignBlock(value, out _);
+        var header = ParseCodeSignHeader(block);
+        var nativeSegment = block.Slice(header.Segments[2].Offset, header.Segments[2].Size);
+        Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(nativeSegment.AsSpan(8)));
+        for (var index = 0; index < 2; index++)
+        {
+            var signInfoOffset = BinaryPrimitives.ReadUInt32LittleEndian(nativeSegment.AsSpan(12 + index * 16 + 8));
+            var signInfoLength = BinaryPrimitives.ReadUInt32LittleEndian(nativeSegment.AsSpan(12 + index * 16 + 12));
+            var signInfo = nativeSegment.Slice((int)signInfoOffset, (int)signInfoLength);
+            var cmsLength = BinaryPrimitives.ReadUInt32LittleEndian(signInfo.AsSpan(4));
+            var cms = signInfo.Slice(60, (int)cmsLength).ToArray();
+            VerifyCodeSignCms(cms, FsVerityDigestOf(index == 0 ? small : large), "DEBUG_LIB_ID", material);
+        }
+    }
+
+    [Fact]
+    public void PropertyBlock_SignsPageAlignedMultiLevelPrefix()
+    {
+        var profile = CreateSignedProfile("com.uotan.prefix", "dev-6", []);
+        using var material = CreateMaterial(profile);
+        var input = Path.Combine(_directory.Path, "prefix-unsigned.hap");
+        File.WriteAllBytes(input, BuildContainerBytes([
+            ("libs/arm64-v8a/librunnable.so", MinimalElf(600000), true),
+            (".pages.info", new byte[4055], true),
+            ("module.json", "{\"app\":{\"bundleName\":\"com.uotan.prefix\"}}"u8.ToArray(), false),
+        ]));
+        var output = Path.Combine(_directory.Path, "prefix-signed.hap");
+
+        HapSigner.Sign(input, output, material, new HapSigningOptions
+        {
+            CompatibleSdkVersion = 9,
+            Algorithm = HapDigestAlgorithm.EcdsaSha256,
+            IncludeCodeSign = true,
+        }, TestContext.Current.CancellationToken);
+
+        var signed = File.ReadAllBytes(output);
+        var property = ExtractPropertyBlockValue(signed);
+        var codeSignOffset = BinaryPrimitives.ReadUInt32LittleEndian(property.AsSpan(8));
+        var block = ParseCodeSignBlock(property, out _);
+        var header = ParseCodeSignHeader(block);
+        var hapSegment = block.Slice(header.Segments[1].Offset, header.Segments[1].Size);
+        var signInfo = hapSegment[4..];
+        var dataSize = (int)BinaryPrimitives.ReadUInt64LittleEndian(signInfo.AsSpan(12));
+        var cmsLength = (int)BinaryPrimitives.ReadUInt32LittleEndian(signInfo.AsSpan(4));
+        var cms = signInfo.Slice(60, cmsLength).ToArray();
+        var reference = FsVerityReference(signed[..dataSize]);
+        var treeOffset = (codeSignOffset + 68 + 4095) / 4096 * 4096;
+        VerifyCodeSignCms(cms, FsVerityDigestOfRoot(dataSize, reference.RootHash, 1, treeOffset), "DEBUG_LIB_ID", material);
+
+        var extensionOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(signInfo.AsSpan(56));
+        Assert.Equal((ulong)reference.Tree.Length, BinaryPrimitives.ReadUInt64LittleEndian(signInfo.AsSpan(extensionOffset + 8)));
+        Assert.Equal((ulong)treeOffset, BinaryPrimitives.ReadUInt64LittleEndian(signInfo.AsSpan(extensionOffset + 16)));
+        Assert.Equal(reference.RootHash, signInfo.Slice(extensionOffset + 24, 32).ToArray());
+    }
+
+    [Fact]
     public void PropertyBlock_RespectsOptions()
     {
         var profile = CreateSignedProfile("com.uotan.options", "dev-3", []);
@@ -421,19 +491,24 @@ public sealed class HapCodeSignerTests : IDisposable
 
     private static byte[] Sha256(byte[] data) => Sha256Hash(data);
 
-    private static byte[] Sha256Hash(byte[] data)
+    private static byte[] Sha256Hash(ReadOnlySpan<byte> data)
     {
         return System.Security.Cryptography.SHA256.HashData(data);
     }
 
     private static byte[] FsVerityDigestOf(byte[] content)
+        => FsVerityDigestOfRoot(content.Length, FsVerityReference(content).RootHash, 0, 0);
+
+    private static byte[] FsVerityDigestOfRoot(long fileSize, byte[] rootHash, long flags, long treeOffset)
     {
         var descriptor = new byte[256];
         descriptor[0] = 1;
         descriptor[1] = 1;
         descriptor[2] = 12;
-        BinaryPrimitives.WriteUInt64LittleEndian(descriptor.AsSpan(8), (ulong)content.Length);
-        Sha256(ZeroPadPage(content)).AsSpan().CopyTo(descriptor.AsSpan(16));
+        BinaryPrimitives.WriteUInt64LittleEndian(descriptor.AsSpan(8), (ulong)fileSize);
+        rootHash.AsSpan().CopyTo(descriptor.AsSpan(16));
+        BinaryPrimitives.WriteUInt64LittleEndian(descriptor.AsSpan(112), (ulong)flags);
+        BinaryPrimitives.WriteUInt64LittleEndian(descriptor.AsSpan(120), (ulong)treeOffset);
         return "FSVerity"u8.ToArray()
             .Concat(BitConverter.GetBytes((ushort)1))
             .Concat(BitConverter.GetBytes((ushort)32))
@@ -441,16 +516,62 @@ public sealed class HapCodeSignerTests : IDisposable
             .ToArray();
     }
 
-    private static byte[] ZeroPadPage(byte[] content)
+    private static (byte[] Tree, byte[] RootHash) FsVerityReference(byte[] content)
     {
-        var page = new byte[4096];
-        content.AsSpan().CopyTo(page);
-        return page;
+        if (content.Length == 0)
+        {
+            return ([], new byte[32]);
+        }
+
+        var pageCount = (content.Length + 4095) / 4096;
+        var leaves = new byte[pageCount * 32];
+        for (var index = 0; index < pageCount; index++)
+        {
+            var start = index * 4096;
+            var page = new byte[4096];
+            content.AsSpan(start, Math.Min(4096, content.Length - start)).CopyTo(page);
+            Sha256(page).CopyTo(leaves, index * 32);
+        }
+
+        if (content.Length <= 4096)
+        {
+            return ([], leaves[..32]);
+        }
+
+        var levels = new List<byte[]> { PadBlock(leaves) };
+        while (levels[^1].Length > 4096)
+        {
+            var current = levels[^1];
+            var next = new byte[current.Length / 4096 * 32];
+            for (var block = 0; block < current.Length / 4096; block++)
+            {
+                Sha256Hash(current.AsSpan(block * 4096, 4096)).CopyTo(next, block * 32);
+            }
+
+            levels.Add(PadBlock(next));
+        }
+
+        levels.Reverse();
+        var tree = levels.SelectMany(static level => level).ToArray();
+        return (tree, Sha256(tree[..4096]));
     }
 
-    private static byte[] MinimalElf()
+    private static byte[] PadBlock(byte[] level)
     {
-        var elf = new byte[128];
+        var paddedLength = (level.Length + 4095) / 4096 * 4096;
+        if (paddedLength == level.Length)
+        {
+            return level;
+        }
+
+        var padded = new byte[paddedLength];
+        level.CopyTo(padded, 0);
+        return padded;
+    }
+
+    private static byte[] MinimalElf(int length = 128)
+    {
+        var elf = new byte[length];
         elf[0] = 0x7F;
         elf[1] = (byte)'E';
         elf[2] = (byte)'L';

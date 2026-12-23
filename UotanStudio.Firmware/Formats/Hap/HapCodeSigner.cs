@@ -378,9 +378,11 @@ public static class HapCodeSigner
 
     private sealed record PageInfoFacts(long MapOffset, long MapSize);
 
-    /// <summary>Streaming fs-verity Merkle tree builder: page digests feed higher levels, the last page is
-    /// zero-padded, and the tree bytes order levels top-down.
-    /// <para>流式 fs-verity Merkle 树构建器：页摘要喂入上层，末页补零，树字节按自顶向下顺序排列。</para></summary>
+    /// <summary>Streaming fs-verity Merkle tree builder: page digests feed higher levels, the last page and each
+    /// level's block tail are zero-padded, the tree bytes order page-aligned levels top-down, and the root hash is
+    /// the digest of the top padded block.
+    /// <para>流式 fs-verity Merkle 树构建器：页摘要喂入上层，末页与各层块尾补零，树字节按页对齐的层级自顶向下
+    /// 排列，根哈希是顶层补齐块的摘要。</para></summary>
     private sealed class MerkleAccumulator
     {
         private readonly List<byte> _leaves = new();
@@ -432,21 +434,15 @@ public static class HapCodeSigner
                 return new FsVerityTree([], root);
             }
 
-            if (!retainTree)
-            {
-                var level = _leaves.ToArray();
-                while (level.Length > PageSize)
-                {
-                    level = HashLevel(level);
-                }
-
-                return new FsVerityTree([], Sha256.ComputeHash(level.AsSpan(0, PageSize)));
-            }
-
-            var levels = new List<byte[]> { _leaves.ToArray() };
+            var levels = new List<byte[]> { PadLevel(_leaves.ToArray()) };
             while (levels[^1].Length > PageSize)
             {
                 levels.Add(HashLevel(levels[^1]));
+            }
+
+            if (!retainTree)
+            {
+                return new FsVerityTree([], Sha256.ComputeHash(levels[^1]));
             }
 
             levels.Reverse();
@@ -461,22 +457,31 @@ public static class HapCodeSigner
             return new FsVerityTree(tree, Sha256.ComputeHash(tree.AsSpan(0, PageSize)));
         }
 
+        private static byte[] PadLevel(byte[] level)
+        {
+            var paddedLength = (level.Length + PageSize - 1) / PageSize * PageSize;
+            if (paddedLength == level.Length)
+            {
+                return level;
+            }
+
+            var padded = new byte[paddedLength];
+            level.CopyTo(padded, 0);
+            return padded;
+        }
+
         private static byte[] HashLevel(byte[] level)
         {
-            var chunkCount = (level.Length + PageSize - 1) / PageSize;
-            var paddedLength = (chunkCount * DigestSize + PageSize - 1) / PageSize * PageSize;
-            var output = new List<byte>(paddedLength) { Capacity = paddedLength };
+            var chunkCount = level.Length / PageSize;
+            var output = new byte[chunkCount * DigestSize];
             Span<byte> page = stackalloc byte[PageSize];
             for (var chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
             {
-                var start = chunkIndex * PageSize;
-                var length = Math.Min(PageSize, level.Length - start);
-                page.Fill(0);
-                level.AsSpan(start, length).CopyTo(page);
-                output.AddRange(Sha256.ComputeHash(page));
+                level.AsSpan(chunkIndex * PageSize, PageSize).CopyTo(page);
+                Sha256.ComputeHash(page, output.AsSpan(chunkIndex * DigestSize));
             }
 
-            return output.ToArray();
+            return PadLevel(output);
         }
     }
 
