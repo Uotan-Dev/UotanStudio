@@ -727,8 +727,9 @@ public static class AgcClient
         }
     }
 
-    /// <summary>Searches the body for the first string value under the given key.
-    /// <para>在响应体中按键搜索首个字符串值。</para></summary>
+    /// <summary>Searches the body for the first string value under the given key, looking through nested objects
+    /// and arrays depth-first with root-level keys checked first.
+    /// <para>在响应体中按键搜索首个字符串值：深度优先遍历嵌套对象与数组，根级键先匹配。</para></summary>
     /// <param name="body">Response body bytes. <para>响应体字节。</para></param>
     /// <param name="key">Key to search. <para>搜索的键。</para></param>
     /// <returns>The string value or <see langword="null"/>. <para>字符串值或 <see langword="null"/>。</para></returns>
@@ -736,7 +737,9 @@ public static class AgcClient
         => FindStringValue(body.ToArray().AsMemory(), key);
 
     /// <summary>Searches a memory slice directly for the first string value under the given key without
-    /// copying the response body. <para>直接在内存切片中按键搜索首个字符串值，不复制响应体。</para></summary>
+    /// copying the response body, looking through nested objects and arrays depth-first with root-level keys
+    /// checked first. <para>直接在内存切片中按键搜索首个字符串值，不复制响应体；深度优先遍历嵌套对象与数组，
+    /// 根级键先匹配。</para></summary>
     /// <param name="body">Response body bytes or a slice of a larger buffer.
     /// <para>响应体字节或更大缓冲区中的切片。</para></param>
     /// <param name="key">Key to search. <para>搜索的键。</para></param>
@@ -746,7 +749,43 @@ public static class AgcClient
     internal static string? FindStringValue(ReadOnlyMemory<byte> body, string key)
     {
         using var document = JsonDocument.Parse(body);
-        return TryFindString(document.RootElement, key, out var value) ? value : null;
+        return FindString(document.RootElement, key);
+    }
+
+    private static string? FindString(JsonElement element, string key)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                if (TryFindString(element, key, out var direct))
+                {
+                    return direct;
+                }
+
+                foreach (var property in element.EnumerateObject())
+                {
+                    var nested = FindString(property.Value, key);
+                    if (nested is not null)
+                    {
+                        return nested;
+                    }
+                }
+
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    var nested = FindString(item, key);
+                    if (nested is not null)
+                    {
+                        return nested;
+                    }
+                }
+
+                break;
+        }
+
+        return null;
     }
 
     private static bool TryFindString(JsonElement element, string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)

@@ -68,6 +68,19 @@ public sealed class AgcClientTests
     }
 
     [Fact]
+    public void FindStringValue_FindsNestedStringValues()
+    {
+        var body = Encoding.UTF8.GetBytes("""
+            {"ret":{"code":0},"value":{"certId":"c1","certObjectId":"obj-1","certFileUrl":"https://example.com/cert.cer"},"list":[{"reapplyUrl":"https://example.com/signed"}]}
+            """);
+        Assert.Equal("c1", AgcClient.FindStringValue(body, "certId"));
+        Assert.Equal("obj-1", AgcClient.FindStringValue(body, "certObjectId"));
+        Assert.Equal("https://example.com/cert.cer", AgcClient.FindStringValue(body, "certFileUrl"));
+        Assert.Equal("https://example.com/signed", AgcClient.FindStringValue(body, "reapplyUrl"));
+        Assert.Null(AgcClient.FindStringValue(body, "missing"));
+    }
+
+    [Fact]
     public void ParseTokenResponse_ExtractsIdentityRecursively()
     {
         var body = Encoding.UTF8.GetBytes("""
