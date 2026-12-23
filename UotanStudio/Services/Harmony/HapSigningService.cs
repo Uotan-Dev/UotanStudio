@@ -478,8 +478,9 @@ internal sealed partial class HapSigningService
         certificates = await AgcClient.ListCertificatesAsync(client, context, cancellationToken).ConfigureAwait(false);
         var certificate = certificates.FirstOrDefault(item => string.Equals(item.CertName, certName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException("The issued certificate is not listed on AGC.");
+        var listedObjectId = string.IsNullOrEmpty(certificate.CertObjectId) ? certificate.CertId : certificate.CertObjectId;
         var objectUrl = FindFileUrl(response.RawBody)
-            ?? $"agc://cert/{certificate.CertId}";
+            ?? $"agc://cert/{listedObjectId}";
         var downloadUrl = await AgcClient.ReapplyUrlAsync(client, context, objectUrl, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("AGC returned no signed download URL for the certificate.");
         var material = await DownloadMaterialAsync(client, context, downloadUrl, cancellationToken).ConfigureAwait(false);
