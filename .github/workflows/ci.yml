@@ -873,7 +873,7 @@ jobs:
   windows:
     name: MSIX ${{ matrix.rid }}
     needs: [prepare, build]
-    if: needs.prepare.outputs.windows_ready == 'true'
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.windows_ready == 'true' }}
     runs-on: windows-2025
     strategy:
       fail-fast: false
@@ -883,12 +883,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download build artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
 
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: pwsh
+        run: Write-Host "::notice::No AOT artifact for ${{ matrix.rid }}; skipping MSIX packaging for this target."
+
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -897,14 +905,13 @@ jobs:
           Expand-Archive $zip.FullName -DestinationPath publish
 
       - name: Build MSIX
+        if: steps.artifact.outcome == 'success'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $stage = Join-Path $env:RUNNER_TEMP 'msix'
           Copy-Item publish -Destination $stage -Recurse -Force
 
-          # Logos come from the packaging master icon; System.Drawing.Icon cannot decode
-          # the PNG-compressed 256px frame inside Assets\uotan.ico.
           Add-Type -AssemblyName System.Drawing
           $iconSource = Join-Path $env:GITHUB_WORKSPACE 'build\icons\uotan-studio-1024.png'
           if (-not (Test-Path $iconSource)) { throw "Missing packaging icon: $iconSource" }
@@ -991,6 +998,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'signtool failed' }
 
       - name: Upload MSIX
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-msix
@@ -1003,7 +1011,7 @@ jobs:
   macos:
     name: DMG ${{ matrix.rid }}
     needs: [prepare, build]
-    if: needs.prepare.outputs.macos_ready == 'true'
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.macos_ready == 'true' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -1013,7 +1021,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Download build artifact
+        id: artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
+          path: artifact
+
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: bash
+        run: echo "::notice::No AOT artifact for ${{ matrix.rid }}; skipping DMG packaging for this target."
+
       - name: Install create-dmg
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1022,13 +1044,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/create-dmg/create-dmg"
           echo "$RUNNER_TEMP/create-dmg" >> "$GITHUB_PATH"
 
-      - name: Download build artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
-          path: artifact
-
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1041,6 +1058,7 @@ jobs:
           tar -xzf "$src" -C publish
 
       - name: Build DMG
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1053,8 +1071,6 @@ jobs:
           chmod +x "$bin/$EXE_NAME"
           lipo "$bin/$EXE_NAME" -verify_arch "${{ matrix.arch }}"
 
-          # MacOS 是嵌套代码目录。把图标、许可证等作为资源封存，避免依赖扩展属性存储签名。
-          # 相对链接保留通过 AppContext.BaseDirectory 读取资源的路径。
           shopt -s dotglob
           for item in "$bin"/*; do
             if [[ -L "$item" || $(file -b "$item") == Mach-O* ]]; then
@@ -1065,7 +1081,6 @@ jobs:
           done
           shopt -u dotglob
 
-          # 应用图标：Assets.car 供 macOS 11+ 经 CFBundleIconName 取图，icns 作为旧系统兜底。
           install -m 644 build/macos/Assets.car "$resources/Assets.car"
           install -m 644 build/macos/UOTAN_STUDIO.icns "$resources/UOTAN_STUDIO.icns"
 
@@ -1115,7 +1130,6 @@ jobs:
 
           plutil -lint "$app/Contents/Info.plist"
 
-          # 先签原生库和辅助程序，主程序随整个 .app 最后签名。--deep 仅用于验签。
           find "$app/Contents" -type f ! -path "$bin/$EXE_NAME" -print0 |
             while IFS= read -r -d '' item; do
               if [[ $(file -b "$item") == Mach-O* ]]; then
@@ -1126,7 +1140,6 @@ jobs:
           codesign --force --sign - --timestamp=none "$app"
           codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
 
-          # DMG 布局：背景图 + 固定图标位置 + /Applications 快捷方式（拖拽安装）。
           stage="$RUNNER_TEMP/dmgstage"
           rm -rf "$stage"
           mkdir -p "$stage"
@@ -1147,7 +1160,6 @@ jobs:
             --no-internet-enable \
             --overwrite \
             "$dmg" "$stage"; then
-            # Finder 布局依赖 AppleScript，CI 上偶发失败；此时仍产出可用的 DMG（图标位置交给 Finder 默认排布）。
             echo "::warning::create-dmg 布局失败，回退为无自定义窗口布局的 DMG"
             rm -f "$RUNNER_TEMP"/rw.*.dmg
             create-dmg \
@@ -1162,13 +1174,13 @@ jobs:
           fi
           test -s "$dmg"
 
-          # 两条 create-dmg 路径都必须通过最终镜像内的整包验签。
           mount_dir=$(mktemp -d "$RUNNER_TEMP/verify-dmg.XXXXXX")
           hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
           trap 'hdiutil detach "$mount_dir"' EXIT
           codesign --verify --deep --strict --all-architectures --verbose=2 "$mount_dir/UotanStudio.app"
 
       - name: Upload DMG
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-dmg
@@ -1179,7 +1191,7 @@ jobs:
   deb:
     name: DEB ${{ matrix.rid }}
     needs: [prepare, build, cross]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' && needs.build.result == 'success' && (needs.cross.result == 'success' || needs.cross.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1189,12 +1201,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download build artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
 
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: bash
+        run: echo "::notice::No AOT artifact for ${{ matrix.rid }}; skipping DEB packaging for this target."
+
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1207,6 +1227,7 @@ jobs:
           tar -xzf "$src" -C publish
 
       - name: Build DEB
+        if: steps.artifact.outcome == 'success'
         shell: bash
         env:
           ARCH: ${{ matrix.arch_deb }}
@@ -1299,6 +1320,7 @@ jobs:
             "$RUNNER_TEMP/uotanstudio-$VER-${{ matrix.rid }}.deb"
 
       - name: Upload DEB package
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-deb
@@ -1309,7 +1331,7 @@ jobs:
   rpm:
     name: RPM ${{ matrix.rid }}
     needs: [prepare, build, cross]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' && needs.build.result == 'success' && (needs.cross.result == 'success' || needs.cross.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1319,12 +1341,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download build artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
 
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: bash
+        run: echo "::notice::No AOT artifact for ${{ matrix.rid }}; skipping RPM packaging for this target."
+
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1337,6 +1367,7 @@ jobs:
           tar -xzf "$src" -C publish
 
       - name: Build RPM
+        if: steps.artifact.outcome == 'success'
         shell: bash
         env:
           ARCH: ${{ matrix.arch_rpm }}
@@ -1453,6 +1484,7 @@ jobs:
           find "$RUNNER_TEMP/rpmbuild/RPMS" -name "*.rpm" -exec cp {} "$RUNNER_TEMP/" \;
 
       - name: Upload RPM package
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-rpm
@@ -1463,7 +1495,7 @@ jobs:
   alpine:
     name: APK ${{ matrix.rid }}
     needs: [prepare, build, cross]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.alpine_ready == 'true' && needs.build.result == 'success' && (needs.cross.result == 'success' || needs.cross.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.alpine_ready == 'true' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -1473,12 +1505,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download build artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
 
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: bash
+        run: echo "::notice::No AOT artifact for ${{ matrix.rid }}; skipping APK packaging for this target."
+
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1491,6 +1531,7 @@ jobs:
           tar -xzf "$src" -C publish
 
       - name: Build APK
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1600,6 +1641,7 @@ jobs:
           find "$work/out" -type f -ls
 
       - name: Upload APK
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-apk
@@ -1612,7 +1654,7 @@ jobs:
   arch:
     name: PACMAN ${{ matrix.rid }}
     needs: [prepare, build, cross]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' && needs.build.result == 'success' && (needs.cross.result == 'success' || needs.cross.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -1622,12 +1664,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download build artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
 
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: bash
+        run: echo "::notice::No AOT artifact for ${{ matrix.rid }}; skipping pacman packaging for this target."
+
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1640,6 +1690,7 @@ jobs:
           tar -xzf "$src" -C publish
 
       - name: Build pacman package
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1703,6 +1754,7 @@ jobs:
           find "$work/out" -type f -ls
 
       - name: Upload pacman package
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-pacman
@@ -1713,7 +1765,7 @@ jobs:
   appimage:
     name: AppImage ${{ matrix.rid }}
     needs: [prepare, build, cross]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' && needs.build.result == 'success' && (needs.cross.result == 'success' || needs.cross.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.linux_ready == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1723,12 +1775,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download build artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}
           path: artifact
 
+      - name: Skip packaging without an AOT binary
+        if: steps.artifact.outcome != 'success'
+        shell: bash
+        run: echo "::notice::No AOT artifact for ${{ matrix.rid }}; skipping AppImage packaging for this target."
+
       - name: Extract build artifact
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1741,6 +1801,7 @@ jobs:
           tar -xzf "$src" -C publish
 
       - name: Build AppImage
+        if: steps.artifact.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -1856,6 +1917,7 @@ jobs:
           test -s "$out/uotanstudio-$VER-${{ matrix.rid }}.AppImage"
 
       - name: Upload AppImage
+        if: steps.artifact.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: uotanstudio-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}-appimage
