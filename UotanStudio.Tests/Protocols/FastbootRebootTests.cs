@@ -59,6 +59,58 @@ public sealed class FastbootRebootTests
         Assert.Throws<UsbDeviceDisconnectedException>(() => session.GetVariable("product", useCache: false));
     }
 
+    [Fact]
+    public void Reboot_WithExplicitTimeout_AppliesItToWriteAndResponseWait()
+    {
+        var transport = new RebootDisconnectTransport(disconnectDuringRead: false, disconnectDuringWrite: false);
+        using var session = new FastbootSession(transport, timeoutMs: 2000);
+
+        var response = session.Reboot("recovery", TimeSpan.FromMilliseconds(50));
+
+        Assert.Equal(FastbootResponseState.Timeout, response.State);
+        Assert.Equal("reboot-recovery", transport.LastCommand);
+        Assert.Equal(50, transport.LastWriteTimeoutMs);
+        Assert.InRange(transport.LastReadTimeoutMs, 1, 50);
+    }
+
+    [Fact]
+    public void Reboot_WithoutExplicitTimeout_KeepsSessionTimeout()
+    {
+        var transport = new RebootDisconnectTransport(disconnectDuringRead: false, disconnectDuringWrite: false);
+        using var session = new FastbootSession(transport, timeoutMs: 50);
+
+        var response = session.Reboot();
+
+        Assert.Equal(FastbootResponseState.Timeout, response.State);
+        Assert.Equal("reboot", transport.LastCommand);
+        Assert.Equal(50, transport.LastWriteTimeoutMs);
+        Assert.InRange(transport.LastReadTimeoutMs, 1, 50);
+    }
+
+    [Fact]
+    public void Reboot_WithExplicitTimeout_DisconnectDuringResponse_IsReportedAsSuccess()
+    {
+        var transport = new RebootDisconnectTransport(disconnectDuringRead: true, disconnectDuringWrite: false);
+        using var session = new FastbootSession(transport, timeoutMs: 2000);
+
+        var response = session.Reboot("fastboot", TimeSpan.FromSeconds(1));
+
+        Assert.True(response.IsSuccess);
+        Assert.Equal("reboot-fastboot", transport.LastCommand);
+        Assert.False(session.IsConnected);
+    }
+
+    [Fact]
+    public void Reboot_WithNonPositiveTimeout_IsRejectedBeforeWriting()
+    {
+        var transport = new RebootDisconnectTransport(disconnectDuringRead: false, disconnectDuringWrite: false);
+        using var session = new FastbootSession(transport, timeoutMs: 2000);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.Reboot(null, TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.Reboot(null, TimeSpan.FromMilliseconds(-1)));
+        Assert.Null(transport.LastCommand);
+    }
+
     /// <summary>
     /// Reproduces the reboot reset seen on a real bootloader: the command frame is accepted and the USB link then
     /// disappears with no OKAY frame.
@@ -70,6 +122,10 @@ public sealed class FastbootRebootTests
         public bool IsConnected { get; private set; } = true;
 
         public string? LastCommand { get; private set; }
+
+        public int LastReadTimeoutMs { get; private set; }
+
+        public int LastWriteTimeoutMs { get; private set; }
 
         public void Connect() => IsConnected = true;
 
@@ -85,6 +141,7 @@ public sealed class FastbootRebootTests
 
         public long Write(byte[] data, int offset, int length, int timeoutMs)
         {
+            LastWriteTimeoutMs = timeoutMs;
             if (disconnectDuringWrite)
             {
                 throw new UsbDeviceDisconnectedException("USB device disconnected during write (native error: 0x13).", 19);
@@ -101,6 +158,7 @@ public sealed class FastbootRebootTests
 
         public int Read(byte[] buffer, int offset, int length, int timeoutMs)
         {
+            LastReadTimeoutMs = timeoutMs;
             if (disconnectDuringRead)
             {
                 throw new UsbDeviceDisconnectedException("USB device disconnected during read (native error: 0x6C).", 108);

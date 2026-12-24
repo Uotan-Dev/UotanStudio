@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Fastboot;
 
@@ -116,9 +117,16 @@ public sealed partial class FastbootSession
                     "and reconnect it.");
             }
 
+            if (!ResetTransportAfterCommandWriteFailure())
+            {
+                throw new FastbootException(FastbootResponseState.Fail,
+                    $"Short write: 0/{cmdBytes.Length}; the transport accepted no byte of the '{command}' command frame, " +
+                    "the device answered no probe, and resetting this USB backend would re-enumerate the device; " +
+                    "release and reopen the session instead of retrying.");
+            }
+
             CommTrace.Debug("fastboot",
                 $"command frame '{command}' was accepted for 0 of {cmdBytes.Length} bytes; resetting the transport and rewriting it once.");
-            ResetTransportAfterCommandWriteFailure();
         }
     }
 
@@ -170,18 +178,11 @@ public sealed partial class FastbootSession
     /// 设备可能的新上限一并失效。重置自身失败会被吞掉：本方法运行在一次已失败写入的恢复路径上，其自身的错误
     /// 不得掩盖正要上报给调用方的错误。</para>
     /// </remarks>
-    private void ResetTransportAfterCommandWriteFailure()
-    {
-        _pendingBytes.Clear();
-        InvalidateMaxDownloadSize();
-        try
-        {
-            Transport.Reset();
-        }
-        catch (Exception)
-        {
-        }
-    }
+    /// <returns><see langword="true"/> when the transport remained reusable for a retry; <see langword="false"/>
+    /// when the backend's reset would re-enumerate the device and the link was disconnected for the caller to reopen.
+    /// <para>传输仍可重试时为 <see langword="true"/>；后端复位会重新枚举设备、且已断开链路供调用方重新打开时为
+    /// <see langword="false"/>。</para></returns>
+    private bool ResetTransportAfterCommandWriteFailure() => ResetTransportAfterAbandonCore();
 
     /// <summary>Receives and parses a fastboot protocol response.
     /// <para>接收并解析 fastboot 协议响应。</para></summary>
@@ -213,6 +214,7 @@ public sealed partial class FastbootSession
         var timeoutTicks = (long)(Stopwatch.Frequency * (timeout / 1000.0));
         var textBytes = 0;
         StringBuilder? textBuffer = null;
+        var messageBounded = Transport.GetCapabilities().ShortReadIsMessageBoundary;
 
         var buffer = ArrayPool<byte>.Shared.Rent(FastbootConstants.ResponseBufferSize);
         try
@@ -224,7 +226,7 @@ public sealed partial class FastbootSession
                 var offset = 0;
                 while (true)
                 {
-                    var consumed = ConsumeFrame(_pendingBytes.Span, offset, response, ref textBuffer, ref textBytes);
+                    var consumed = ConsumeFrame(_pendingBytes.Span, offset, response, ref textBuffer, ref textBytes, messageBounded);
                     if (consumed == 0)
                     {
                         break;
@@ -325,10 +327,13 @@ public sealed partial class FastbootSession
     /// <param name="response">Response being assembled. <para>正在组装的响应。</para></param>
     /// <param name="textBuffer">Accumulated TEXT content. <para>累积的 TEXT 内容。</para></param>
     /// <param name="textBytes">Total TEXT bytes accumulated so far. <para>目前累积的 TEXT 字节总数。</para></param>
+    /// <param name="messageBounded">Whether each transport read delivers one complete response message, in which case
+    /// INFO/TEXT payloads need no padding delimiter and end at the read boundary. <para>每次传输读取是否送达一条完整应答消息；
+    /// 此时 INFO/TEXT 负载无需填充分隔符，直接结束于本次读取边界。</para></param>
     /// <returns>The number of bytes consumed by the frame, or 0 when more input is required.
     /// <para>该帧消费的字节数；需要更多输入时为 0。</para></returns>
     private static int ConsumeFrame(ReadOnlySpan<byte> pending, int offset, FastbootResponse response,
-        ref StringBuilder? textBuffer, ref int textBytes)
+        ref StringBuilder? textBuffer, ref int textBytes, bool messageBounded)
     {
         var available = pending.Length - offset;
         if (available < 4)
@@ -368,10 +373,23 @@ public sealed partial class FastbootSession
             }
 
             var contentStart = offset + 4;
-            var endIdx = FindInfoTextEnd(pending, contentStart);
-            if (endIdx < 0)
+            int endIdx;
+            int consumed;
+            if (messageBounded)
             {
-                return 0;
+                var nul = pending[contentStart..].IndexOf((byte)0);
+                endIdx = nul >= 0 ? contentStart + nul : pending.Length;
+                consumed = available;
+            }
+            else
+            {
+                endIdx = FindInfoTextEnd(pending, contentStart);
+                if (endIdx < 0)
+                {
+                    return 0;
+                }
+
+                consumed = SkipFramePadding(pending, endIdx) - offset;
             }
 
             var content = DecodeUtf8(pending, contentStart, endIdx);
@@ -395,7 +413,7 @@ public sealed partial class FastbootSession
             }
 
             response.State = isInfo ? FastbootResponseState.Info : FastbootResponseState.Text;
-            return SkipFramePadding(pending, endIdx) - offset;
+            return consumed;
         }
 
         var dataEnd = FindDataEnd(pending, offset + 4);
@@ -511,7 +529,7 @@ public sealed partial class FastbootSession
             return contentStart + delimiterIdx;
         }
 
-        for (var i = contentStart + 1; i <= pending.Length - 4; i++)
+        for (var i = contentStart; i <= pending.Length - 4; i++)
         {
             if (IsTerminalPrefixAt(pending, i) || IsPrefixAt(pending, i, 'I', 'N', 'F', 'O') || IsPrefixAt(pending, i, 'T', 'E', 'X', 'T'))
             {

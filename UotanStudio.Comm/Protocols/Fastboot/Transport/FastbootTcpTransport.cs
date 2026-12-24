@@ -10,12 +10,21 @@ namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 /// <para>基于 TCP 的 Fastboot 传输，实现 fastboot-over-TCP 线协议
 /// （"FB01" 握手与 8 字节大端长度前缀帧）。</para>
 /// </summary>
-internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCarrier
+internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCarrier, ICommTransportCapabilities
 {
     bool IRequestResponseCarrier.IsRequestResponse => false;
 
+    private static readonly TransportCapabilities Capabilities = new(
+        CarriesUtf8Text: false,
+        ShortReadIsMessageBoundary: true,
+        TimeoutMeansNoData: false,
+        ZeroReadMeansEof: false,
+        ReadCancellationIsCooperative: true,
+        SupportsZeroLengthWrite: false);
+
     private const int DefaultIoTimeoutMs = 10000;
     private const int HandshakeTimeoutMs = 30000;
+    private const int HandshakeReadTimeoutMs = 2000;
 
     private readonly SemaphoreSlim _ioLock = new(1, 1);
     private readonly FastbootTcpFrames _frames = new();
@@ -23,6 +32,8 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
     private TcpClient _client = CreateClient();
     private NetworkStream? _stream;
     private bool _disposed;
+
+    TransportCapabilities ICommTransportCapabilities.Capabilities => Capabilities;
 
     /// <summary>
     /// Gets the host address of the TCP connection.
@@ -159,11 +170,7 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
         _ioLock.Wait();
         try
         {
-            _stream?.Dispose();
-            _client.Dispose();
-            _stream = null;
-            _client = CreateClient();
-            _frames.Reset();
+            CloseConnectionUnderLock();
         }
         finally
         {
@@ -208,11 +215,14 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
             stream.ReadTimeout = timeoutMs;
             try
             {
-                return _frames.Read(stream, buffer, offset, length);
-            }
-            finally
-            {
+                var read = _frames.Read(stream, buffer, offset, length);
                 stream.ReadTimeout = previousTimeout;
+                return read;
+            }
+            catch (IOException)
+            {
+                CloseConnectionUnderLock();
+                throw;
             }
         }
         finally
@@ -283,11 +293,14 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
             stream.WriteTimeout = timeoutMs;
             try
             {
-                return _frames.Write(stream, data, offset, length);
-            }
-            finally
-            {
+                var written = _frames.Write(stream, data, offset, length);
                 stream.WriteTimeout = previousTimeout;
+                return written;
+            }
+            catch (IOException)
+            {
+                CloseConnectionUnderLock();
+                throw;
             }
         }
         finally
@@ -368,10 +381,11 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
 
             var stream = _client.GetStream();
             _stream = stream;
-            stream.ReadTimeout = DefaultIoTimeoutMs;
+            stream.ReadTimeout = HandshakeReadTimeoutMs;
             stream.WriteTimeout = DefaultIoTimeoutMs;
 
             FastbootTcpFrames.Handshake(stream);
+            stream.ReadTimeout = DefaultIoTimeoutMs;
         }
         catch
         {
@@ -425,6 +439,15 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
     /// 因此 Nagle 会把第二次写入推迟到第一次被确认之后，每条命令都多付一次往返。</para>
     /// </summary>
     private static TcpClient CreateClient() => new() { NoDelay = true };
+
+    private void CloseConnectionUnderLock()
+    {
+        _stream?.Dispose();
+        _stream = null;
+        _client.Dispose();
+        _client = CreateClient();
+        _frames.Reset();
+    }
 
     private NetworkStream GetConnectedStream()
     {

@@ -11,8 +11,16 @@ namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 /// <para>基于 UDP 的 Fastboot 传输，完整实现 Fastboot over Network 线协议
 /// （包头、序号、握手、基于超时的重传）。</para>
 /// </summary>
-internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCarrier
+internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCarrier, ICommTransportCapabilities
 {
+    private static readonly TransportCapabilities Capabilities = new(
+        CarriesUtf8Text: false,
+        ShortReadIsMessageBoundary: true,
+        TimeoutMeansNoData: false,
+        ZeroReadMeansEof: false,
+        ReadCancellationIsCooperative: true,
+        SupportsZeroLengthWrite: false);
+
     private readonly SemaphoreSlim _ioLock = new(1, 1);
     private readonly FastbootUdpPackets _packets;
     private readonly int _defaultTimeoutMs;
@@ -20,6 +28,8 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     private UdpClient? _client;
     private bool _connected;
     private bool _disposed;
+
+    TransportCapabilities ICommTransportCapabilities.Capabilities => Capabilities;
 
 
     /// <summary>
@@ -46,9 +56,9 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// </summary>
     /// <param name="host">IP address of the device. <para>设备的 IP 地址。</para></param>
     /// <param name="port">UDP port of the fastboot service; defaults to 5554. <para>fastboot 服务的 UDP 端口，默认 5554。</para></param>
-    /// <param name="timeoutMs">Per-transmission timeout in milliseconds; defaults to 1000. <para>单次传输超时（毫秒），默认 1000。</para></param>
-    /// <param name="maxTransmissionAttempts">Maximum transmission attempts per packet; defaults to 10. <para>每包最大传输尝试次数，默认 10。</para></param>
-    public FastbootUdpTransport(string host, int port = 5554, int timeoutMs = 1000, int maxTransmissionAttempts = 10)
+    /// <param name="timeoutMs">Per-transmission timeout in milliseconds; defaults to 500. <para>单次传输超时（毫秒），默认 500。</para></param>
+    /// <param name="maxTransmissionAttempts">Maximum transmission attempts per packet; defaults to 120. <para>每包最大传输尝试次数，默认 120。</para></param>
+    public FastbootUdpTransport(string host, int port = 5554, int timeoutMs = 500, int maxTransmissionAttempts = 120)
     {
         if (string.IsNullOrWhiteSpace(host))
         {
@@ -73,7 +83,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
         Host = host;
         Port = port;
         _defaultTimeoutMs = timeoutMs;
-        _packets = new FastbootUdpPackets(new IPEndPoint(IPAddress.Parse(host), port), maxTransmissionAttempts);
+        _packets = new FastbootUdpPackets(new IPEndPoint(IPAddress.Parse(host), port), maxTransmissionAttempts, timeoutMs);
         _client = new UdpClient();
 
         try
@@ -164,7 +174,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="buffer">The destination buffer. <para>目标缓冲区。</para></param>
     /// <param name="offset">The destination offset. <para>目标偏移量。</para></param>
     /// <param name="length">The maximum number of bytes to read. <para>最多读取的字节数。</para></param>
-    /// <param name="timeoutMs">Per-transmission timeout in milliseconds. <para>单次传输超时（毫秒）。</para></param>
+    /// <param name="timeoutMs">Deadline in milliseconds for the whole read; each transmission attempt waits the configured per-transmission timeout. <para>整个读取的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
     /// <returns>The number of bytes read. <para>实际读取的字节数。</para></returns>
     public int Read(byte[] buffer, int offset, int length, int timeoutMs)
     {
@@ -178,8 +188,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
         try
         {
             var client = GetClient();
-            client.Client.ReceiveTimeout = timeoutMs;
-            return _packets.Read(client, buffer, offset, length);
+            return _packets.Read(client, buffer, offset, length, timeoutMs);
         }
         finally
         {
@@ -194,7 +203,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="buffer">The destination buffer. <para>目标缓冲区。</para></param>
     /// <param name="offset">The destination offset. <para>目标偏移量。</para></param>
     /// <param name="length">The maximum number of bytes to read. <para>最多读取的字节数。</para></param>
-    /// <param name="timeoutMs">Per-transmission timeout in milliseconds. <para>单次传输超时（毫秒）。</para></param>
+    /// <param name="timeoutMs">Deadline in milliseconds for the whole read; each transmission attempt waits the configured per-transmission timeout. <para>整个读取的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
     /// <param name="cancellationToken">A cancellation token. <para>取消令牌。</para></param>
     /// <returns>A task that resolves to the number of bytes read. <para>返回实际读取字节数的任务。</para></returns>
     public Task<int> ReadAsync(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
@@ -207,7 +216,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="data">The data to write. <para>待写入数据。</para></param>
     /// <param name="offset">The offset into <paramref name="data"/> at which to start. <para><paramref name="data"/> 中的起始偏移量。</para></param>
     /// <param name="length">The number of bytes to write. <para>写入字节数。</para></param>
-    /// <param name="timeoutMs">Per-transmission timeout in milliseconds. <para>单次传输超时（毫秒）。</para></param>
+    /// <param name="timeoutMs">Deadline in milliseconds for the whole write; each transmission attempt waits the configured per-transmission timeout. <para>整个写入的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
     /// <returns>The number of bytes written. <para>实际写入的字节数。</para></returns>
     public long Write(byte[] data, int offset, int length, int timeoutMs)
     {
@@ -216,8 +225,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
         try
         {
             var client = GetClient();
-            client.Client.ReceiveTimeout = timeoutMs;
-            _packets.Write(client, data, offset, length);
+            _packets.Write(client, data, offset, length, timeoutMs);
             return length;
         }
         finally
@@ -233,7 +241,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="data">The data to write. <para>待写入数据。</para></param>
     /// <param name="offset">The offset into <paramref name="data"/> at which to start. <para><paramref name="data"/> 中的起始偏移量。</para></param>
     /// <param name="length">The number of bytes to write. <para>写入字节数。</para></param>
-    /// <param name="timeoutMs">Per-transmission timeout in milliseconds. <para>单次传输超时（毫秒）。</para></param>
+    /// <param name="timeoutMs">Deadline in milliseconds for the whole write; each transmission attempt waits the configured per-transmission timeout. <para>整个写入的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
     /// <param name="cancellationToken">A cancellation token. <para>取消令牌。</para></param>
     /// <returns>A task that resolves to the number of bytes written. <para>返回实际写入字节数的任务。</para></returns>
     public Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)

@@ -1,5 +1,4 @@
 using System.Buffers;
-using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Common;
 using UotanStudio.Comm.Transports.Abstractions;
 

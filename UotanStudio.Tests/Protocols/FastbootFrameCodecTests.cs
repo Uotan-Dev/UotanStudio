@@ -37,6 +37,28 @@ public sealed class FastbootFrameCodecTests
     }
 
     [Fact]
+    public void TryDecode_EmptyInfoFollowedByOkay_DecodesEmptyPayloadAndNextStatus()
+    {
+        var bytes = Encoding.ASCII.GetBytes("INFOOKAYdone");
+
+        Assert.True(FastbootFrameCodec.TryDecode(bytes, 0, out var info));
+        Assert.Equal(FastbootFrameKind.Info, info.Kind);
+        Assert.Equal(string.Empty, info.Content);
+        Assert.Equal(FastbootFrameKind.Okay, FastbootFrameCodec.Classify(bytes, 4));
+    }
+
+    [Fact]
+    public void TryDecode_UnknownStatusPrefix_DecodesTerminalUnknownFrame()
+    {
+        var bytes = Encoding.ASCII.GetBytes("NOPEboom");
+
+        Assert.True(FastbootFrameCodec.TryDecode(bytes, 0, out var decoded));
+        Assert.Equal(FastbootFrameKind.Unknown, decoded.Kind);
+        Assert.Equal("boom", decoded.Content);
+        Assert.True(decoded.IsTerminal);
+    }
+
+    [Fact]
     public void TryDecode_Utf8TerminalText_DecodesAcrossTheWholeContent()
     {
         var bytes = Encoding.UTF8.GetBytes("OKAY设备就绪\0");

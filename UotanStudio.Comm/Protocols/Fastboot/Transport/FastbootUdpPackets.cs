@@ -4,15 +4,18 @@ using System.Net.Sockets;
 
 namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 
-internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
+internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, int perAttemptTimeoutMs = 500)
 {
     private const int HeaderSize = 4;
     private const ushort HostMaxPacketSize = 8192;
     private const ushort MinPacketSize = 512;
+    private const int ConnectAttempts = 4;
+    private const int MaxErrorPayloadBytes = 4096;
 
     private int _sequence;
     private int _maxDataLength;
     private byte[] _sendBuffer = new byte[HeaderSize];
+    private readonly int _perAttemptTimeoutMs = perAttemptTimeoutMs;
 
     private enum PacketId : byte
     {
@@ -32,8 +35,7 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
 
     internal void Handshake(UdpClient client)
     {
-        var attempts = Math.Max(maxAttempts, 5);
-        var response = Exchange(client, PacketId.DeviceQuery, PacketFlag.None, 0, [], 0, 0, attempts, false, null, 0, 0, out _, out _);
+        var response = Exchange(client, PacketId.DeviceQuery, PacketFlag.None, 0, [], 0, 0, ConnectAttempts, false, null, 0, 0, out _, out _);
         if (response.Length < 2)
         {
             throw new IOException("Invalid query response from fastboot target.");
@@ -43,7 +45,7 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
         var init = new byte[4];
         BinaryPrimitives.WriteUInt16BigEndian(init.AsSpan(0, 2), 1);
         BinaryPrimitives.WriteUInt16BigEndian(init.AsSpan(2, 2), HostMaxPacketSize);
-        response = Exchange(client, PacketId.Initialization, PacketFlag.None, (ushort)_sequence, init, 0, 4, attempts, false, null, 0, 0, out var nextSequence, out _);
+        response = Exchange(client, PacketId.Initialization, PacketFlag.None, (ushort)_sequence, init, 0, 4, maxAttempts, false, null, 0, 0, out var nextSequence, out _);
         if (response.Length < 4)
         {
             throw new IOException("Invalid initialization response from fastboot target.");
@@ -65,15 +67,15 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
         _sequence = nextSequence;
     }
 
-    internal int Read(UdpClient client, byte[] output, int offset, int length)
+    internal int Read(UdpClient client, byte[] output, int offset, int length, int timeoutBudgetMs = 0)
     {
         Exchange(client, PacketId.Fastboot, PacketFlag.None, (ushort)_sequence, [], 0, 0, maxAttempts, false,
-            output, offset, length, out var next, out var written);
+            output, offset, length, out var next, out var written, timeoutBudgetMs);
         _sequence = next;
         return written;
     }
 
-    internal void Write(UdpClient client, byte[] data, int offset, int length)
+    internal void Write(UdpClient client, byte[] data, int offset, int length, int timeoutBudgetMs = 0)
     {
         var sent = 0;
         do
@@ -81,23 +83,21 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
             var chunk = Math.Min(length - sent, _maxDataLength);
             var flag = sent + chunk < length ? PacketFlag.Continuation : PacketFlag.None;
             Exchange(client, PacketId.Fastboot, flag, (ushort)_sequence, data, offset + sent, chunk, maxAttempts, true,
-                null, 0, 0, out var next, out _);
+                null, 0, 0, out var next, out _, timeoutBudgetMs);
             _sequence = next;
             sent += chunk;
         }
         while (sent < length);
     }
 
-    private static string BuildErrorMessage(byte[] response)
+    private static string BuildErrorMessage(List<byte>? payload)
     {
-        const int MaxErrorPayload = 256;
-        var payloadLength = Math.Min(response.Length - HeaderSize, MaxErrorPayload);
-        if (payloadLength <= 0)
+        if (payload is not { Count: > 0 })
         {
             return "Fastboot target returned an error response.";
         }
 
-        var message = System.Text.Encoding.ASCII.GetString(response, HeaderSize, payloadLength)
+        var message = System.Text.Encoding.ASCII.GetString(payload.ToArray())
             .TrimEnd('\0', '\r', '\n', ' ');
         return string.IsNullOrEmpty(message)
             ? "Fastboot target returned an error response."
@@ -107,9 +107,11 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
     private byte[] Exchange(
         UdpClient client, PacketId id, PacketFlag flag, ushort sequence, byte[] data, int offset, int length,
         int attempts, bool requireEmpty, byte[]? output, int outputOffset, int outputLength,
-        out ushort nextSequence, out int written)
+        out ushort nextSequence, out int written, int timeoutBudgetMs = 0)
     {
         List<byte>? collected = output is null && !requireEmpty ? [] : null;
+        List<byte>? errorPayload = null;
+        var deadline = timeoutBudgetMs > 0 ? Environment.TickCount64 + timeoutBudgetMs : long.MaxValue;
         written = 0;
         while (true)
         {
@@ -131,6 +133,13 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
             var valid = false;
             for (var attempt = 0; attempt < attempts; attempt++)
             {
+                var remaining = deadline - Environment.TickCount64;
+                if (remaining <= 0)
+                {
+                    break;
+                }
+
+                client.Client.ReceiveTimeout = (int)Math.Max(1, Math.Min(_perAttemptTimeoutMs, remaining));
                 client.Send(packet, packetSize, endpoint);
                 try
                 {
@@ -138,19 +147,54 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts)
                     {
                         IPEndPoint from = new(IPAddress.Any, 0);
                         var response = client.Receive(ref from);
-                        if (!from.Equals(endpoint) || response.Length < HeaderSize ||
-                            BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(2, 2)) != sequence ||
+                        if (!from.Equals(endpoint))
+                        {
+                            continue;
+                        }
+
+                        if (response.Length < HeaderSize)
+                        {
+                            throw new IOException("UDP protocol error: incomplete header.");
+                        }
+
+                        if (BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(2, 2)) != sequence ||
                             (response[0] != (byte)id && response[0] != (byte)PacketId.Error))
                         {
                             continue;
                         }
 
+                        var payloadLength = response.Length - HeaderSize;
                         if (response[0] == (byte)PacketId.Error)
                         {
-                            throw new IOException(BuildErrorMessage(response));
+                            if (payloadLength > 0)
+                            {
+                                if (payloadLength > MaxErrorPayloadBytes - (errorPayload?.Count ?? 0))
+                                {
+                                    throw new IOException("UDP protocol error: fastboot target reported an oversized error.");
+                                }
+
+                                errorPayload ??= new List<byte>(payloadLength);
+                                for (var i = HeaderSize; i < response.Length; i++)
+                                {
+                                    errorPayload.Add(response[i]);
+                                }
+                            }
+
+                            sequence = (ushort)((sequence + 1) & 0xFFFF);
+                            if ((response[1] & (byte)PacketFlag.Continuation) == 0)
+                            {
+                                nextSequence = sequence;
+                                throw new IOException(BuildErrorMessage(errorPayload));
+                            }
+
+                            id = PacketId.Error;
+                            flag = PacketFlag.None;
+                            offset = 0;
+                            length = 0;
+                            valid = true;
+                            break;
                         }
 
-                        var payloadLength = response.Length - HeaderSize;
                         if (payloadLength > 0)
                         {
                             if (requireEmpty)

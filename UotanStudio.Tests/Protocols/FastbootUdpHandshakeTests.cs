@@ -86,6 +86,114 @@ public sealed class FastbootUdpHandshakeTests
         }
     }
 
+    [Fact]
+    public async Task Handshake_ErrorResponseContinuation_AggregatesEveryErrorPacket()
+    {
+        using var server = new UdpClient(0);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, ((IPEndPoint)server.Client.LocalEndPoint!).Port);
+        using var client = new UdpClient();
+        client.Client.ReceiveTimeout = 5000;
+        client.Client.SendTimeout = 5000;
+        var packets = new FastbootUdpPackets(endpoint, maxAttempts: 2);
+
+        var serverTask = Task.Run(async () =>
+        {
+            var query = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdDeviceQuery, query.Buffer[0]);
+            SendReply(server, query.RemoteEndPoint, BuildPacket(PacketIdError, 1, 0, "first"u8));
+
+            var second = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdError, second.Buffer[0]);
+            Assert.Equal(1, BinaryPrimitives.ReadUInt16BigEndian(second.Buffer.AsSpan(2, 2)));
+            SendReply(server, second.RemoteEndPoint, BuildPacket(PacketIdError, 1, 1, " second"u8));
+
+            var third = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdError, third.Buffer[0]);
+            Assert.Equal(2, BinaryPrimitives.ReadUInt16BigEndian(third.Buffer.AsSpan(2, 2)));
+            SendReply(server, third.RemoteEndPoint, BuildPacket(PacketIdError, 0, 2, "third"u8));
+        }, TestContext.Current.CancellationToken);
+
+        try
+        {
+            var failure = Assert.Throws<IOException>(() => packets.Handshake(client));
+            Assert.Contains("first secondthird", failure.Message, StringComparison.Ordinal);
+            await serverTask;
+        }
+        catch
+        {
+            await UnblockServerAsync(server, serverTask);
+            throw;
+        }
+    }
+
+    [Fact]
+    public async Task Handshake_IncompleteHeaderResponse_ThrowsProtocolError()
+    {
+        using var server = new UdpClient(0);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, ((IPEndPoint)server.Client.LocalEndPoint!).Port);
+        using var client = new UdpClient();
+        client.Client.ReceiveTimeout = 5000;
+        client.Client.SendTimeout = 5000;
+        var packets = new FastbootUdpPackets(endpoint, maxAttempts: 2);
+
+        var serverTask = Task.Run(async () =>
+        {
+            var query = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdDeviceQuery, query.Buffer[0]);
+            SendReply(server, query.RemoteEndPoint, [0x01, 0x00]);
+        }, TestContext.Current.CancellationToken);
+
+        try
+        {
+            var failure = Assert.Throws<IOException>(() => packets.Handshake(client));
+            Assert.Contains("incomplete header", failure.Message, StringComparison.Ordinal);
+            await serverTask;
+        }
+        catch
+        {
+            await UnblockServerAsync(server, serverTask);
+            throw;
+        }
+    }
+
+    [Fact(Timeout = 10000)]
+    public async Task Handshake_LostInitializationResponse_RetransmitsAfterPerAttemptTimeout()
+    {
+        using var server = new UdpClient(0);
+        var endpoint = new IPEndPoint(IPAddress.Loopback, ((IPEndPoint)server.Client.LocalEndPoint!).Port);
+        using var client = new UdpClient();
+        client.Client.ReceiveTimeout = 5000;
+        client.Client.SendTimeout = 5000;
+        var packets = new FastbootUdpPackets(endpoint, maxAttempts: 5, perAttemptTimeoutMs: 200);
+
+        var serverTask = Task.Run(async () =>
+        {
+            var query = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdDeviceQuery, query.Buffer[0]);
+            SendReply(server, query.RemoteEndPoint, BuildPacket(PacketIdDeviceQuery, 0, 0, [0x00, 0x02]));
+
+            var firstInit = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdInitialization, firstInit.Buffer[0]);
+            Assert.Equal(2, BinaryPrimitives.ReadUInt16BigEndian(firstInit.Buffer.AsSpan(2, 2)));
+
+            var secondInit = await server.ReceiveAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(PacketIdInitialization, secondInit.Buffer[0]);
+            Assert.Equal(2, BinaryPrimitives.ReadUInt16BigEndian(secondInit.Buffer.AsSpan(2, 2)));
+            SendReply(server, secondInit.RemoteEndPoint, BuildPacket(PacketIdInitialization, 0, 2, [0x00, 0x01, 0x04, 0x00]));
+        }, TestContext.Current.CancellationToken);
+
+        try
+        {
+            packets.Handshake(client);
+            await serverTask;
+        }
+        catch
+        {
+            await UnblockServerAsync(server, serverTask);
+            throw;
+        }
+    }
+
     private static byte[] BuildPacket(byte id, byte flag, ushort sequence, ReadOnlySpan<byte> payload)
     {
         var packet = new byte[4 + payload.Length];

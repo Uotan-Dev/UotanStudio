@@ -46,16 +46,46 @@ public sealed class FastbootPayloadTerminationTests
         Assert.Equal(1, usb.ResetCount);
     }
 
+    [Fact]
+    public void GetVariable_WithBoundedTimeout_WhenUsbResetReenumerates_DisconnectsWithoutResetting()
+    {
+        var usb = new ScriptedUsbSession(512, resetReenumeratesDevice: true);
+        using var session = new FastbootSession(new UsbDeviceTransport(usb), timeoutMs: 2000);
+
+        var value = session.GetVariable("unlocked", useCache: false, timeoutMs: 50);
+
+        Assert.Equal(string.Empty, value);
+        Assert.Equal(0, usb.ResetCount);
+        Assert.False(session.IsConnected);
+    }
+
+    [Fact]
+    public void SendCommand_ZeroByteWrite_WhenUsbResetReenumerates_FailsWithoutResetting()
+    {
+        var usb = new ScriptedUsbSession(512, resetReenumeratesDevice: true, refuseWrites: true);
+        using var session = new FastbootSession(new UsbDeviceTransport(usb), timeoutMs: 50);
+
+        var failure = Assert.Throws<FastbootException>(() => session.SendCommand("download:00000004"));
+
+        Assert.Equal(0, usb.ResetCount);
+        Assert.False(session.IsConnected);
+        Assert.Contains("re-enumerate", failure.Message, StringComparison.Ordinal);
+    }
+
     private sealed class ScriptedUsbSession : IUsbDeviceSession
     {
         private readonly Queue<byte[]> _replies = new();
         private readonly ushort _maxPacketSize;
+        private readonly bool _resetReenumeratesDevice;
+        private readonly bool _refuseWrites;
         private long _payloadLength;
         private long _payloadRemaining;
 
-        public ScriptedUsbSession(ushort maxPacketSize)
+        public ScriptedUsbSession(ushort maxPacketSize, bool resetReenumeratesDevice = false, bool refuseWrites = false)
         {
             _maxPacketSize = maxPacketSize;
+            _resetReenumeratesDevice = resetReenumeratesDevice;
+            _refuseWrites = refuseWrites;
         }
 
         public int ZeroLengthPackets { get; private set; }
@@ -66,7 +96,7 @@ public sealed class FastbootPayloadTerminationTests
 
         public int DefaultTimeoutMs => 2000;
 
-        public bool ResetReenumeratesDevice => false;
+        public bool ResetReenumeratesDevice => _resetReenumeratesDevice;
 
         public UsbDeviceInfo DeviceInfo => CreateDeviceInfo();
 
@@ -108,6 +138,11 @@ public sealed class FastbootPayloadTerminationTests
 
         public long Write(byte[] data, int offset, int length, int timeoutMs)
         {
+            if (_refuseWrites)
+            {
+                return 0;
+            }
+
             if (_payloadRemaining > 0)
             {
                 var accepted = (int)Math.Min(_payloadRemaining, length);

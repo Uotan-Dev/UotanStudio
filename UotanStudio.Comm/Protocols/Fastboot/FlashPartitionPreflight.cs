@@ -2,13 +2,15 @@ namespace UotanStudio.Comm.Protocols.Fastboot;
 
 /// <summary>
 /// Runs the read-only device queries that gate a <c>flash:</c> before any payload is transferred.
-/// Every check is a getvar, so a rejected flash leaves the device byte-identical; the alternative is
-/// transferring a whole image only to have the bootloader reject the <c>flash:</c> that follows it.
+/// Every check is a getvar (the logical-target check may use a preloaded super metadata set instead),
+/// so a rejected flash leaves the device byte-identical; the alternative is transferring a whole image
+/// only to have the bootloader reject the <c>flash:</c> that follows it.
 /// A check only rejects on evidence the device affirmatively supplied: an unknown variable, a FAIL, a
 /// timeout or an unparsable answer all mean "no evidence" and let the flash proceed, because a
 /// bootloader that does not implement a variable must not turn into an unflashable device.
-/// <para>在传输任何负载之前执行用于门控 <c>flash:</c> 的只读设备查询。每项检查都是一次 getvar，因此被拒绝
-/// 的刷写会让设备保持逐字节不变；否则就要把整个镜像传完，才发现其后的 <c>flash:</c> 被 bootloader 拒绝。
+/// <para>在传输任何负载之前执行用于门控 <c>flash:</c> 的只读设备查询。每项检查都是一次 getvar（逻辑目标检查
+/// 可改用预加载的 super 元数据），因此被拒绝的刷写会让设备保持逐字节不变；否则就要把整个镜像传完，才发现其后的
+/// <c>flash:</c> 被 bootloader 拒绝。
 /// 检查只在设备明确给出证据时才拒绝：未知变量、FAIL、超时或无法解析的应答都表示“无证据”并放行刷写，
 /// 因为未实现某个变量的 bootloader 不应因此变成无法刷写的设备。</para>
 /// </summary>
@@ -48,7 +50,7 @@ internal static class FlashPartitionPreflight
         bool? logical = null;
         if (options.VerifyLogicalTarget && !session.IsUserspace())
         {
-            logical = session.IsLogical(target);
+            logical = session.IsLogicalOptimized(target);
             if (logical is true)
             {
                 throw new FastbootException(FastbootResponseState.Fail,

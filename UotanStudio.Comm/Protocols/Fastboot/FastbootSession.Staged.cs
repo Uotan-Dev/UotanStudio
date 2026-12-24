@@ -148,7 +148,7 @@ public sealed partial class FastbootSession
         using var exchange = EnterExchange();
         foreach (var partition in new[] { "userdata", "cache", "metadata" })
         {
-            ErasePartition(partition).ThrowIfFailed();
+            ExecuteCommand(FastbootConstants.CommandErase + partition).ThrowIfFailed();
         }
     }
 

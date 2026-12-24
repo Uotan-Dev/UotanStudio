@@ -14,6 +14,10 @@ public sealed partial class FastbootSession
     /// uncached so a later call retries instead of permanently resolving the partition to its slot-less name.
     /// <para>只有确认的 <c>yes</c> 才会缓存；瞬态失败（FAIL 应答、超时）不会写入缓存，后续调用会重试，
     /// 而不会把分区永久解析为无槽位名称。</para>
+    /// A name carrying a colon separator (for example <c>vendor_boot:default</c>) is probed by its first
+    /// token, matching the bootloader's slot suffix placement before the separator.
+    /// <para>带冒号分隔符的名称（如 <c>vendor_boot:default</c>）按首个词元探测，与 bootloader 把槽位后缀
+    /// 放在分隔符之前的规则一致。</para>
     /// </summary>
     /// <param name="partition">Partition name to probe. <para>要探测的分区名。</para></param>
     /// <returns><see langword="true"/> when the device reports <c>yes</c>; empty <paramref name="partition"/> returns <see langword="false"/>. Positive results are cached per partition.
@@ -26,14 +30,15 @@ public sealed partial class FastbootSession
             return false;
         }
 
-        if (_hasSlotCache.TryGetValue(partition, out var has))
+        var token = FirstPartitionToken(partition);
+        if (_hasSlotCache.TryGetValue(token, out var has))
         {
             return has;
         }
 
-        if (GetVariable(FastbootConstants.VarHasSlotPrefix + partition) == "yes")
+        if (GetVariable(FastbootConstants.VarHasSlotPrefix + token) == "yes")
         {
-            _hasSlotCache[partition] = true;
+            _hasSlotCache[token] = true;
             return true;
         }
 
@@ -67,6 +72,10 @@ public sealed partial class FastbootSession
     /// </summary>
     /// <param name="partition">The partition name to resolve. <para>待解析的分区名。</para></param>
     /// <returns>The slot-resolved partition name. <para>槽位解析后的分区名。</para></returns>
+    /// <exception cref="FastbootException">The partition is slot-capable but the device did not report the
+    /// current slot, so the resolved name cannot be determined safely.
+    /// <para>分区支持槽位但设备未上报当前槽位，无法安全确定解析后的名称。</para></exception>
+    /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
     public string ResolvePartition(string partition)
     {
         using var exchange = EnterExchange();
@@ -78,24 +87,45 @@ public sealed partial class FastbootSession
     /// Resolves the target partition name against A/B slots: a name that already carries an explicit
     /// slot suffix (e.g. <c>system_ext_a</c>) is flashed verbatim, so the compound base name is never
     /// re-split or re-suffixed; other slot-capable partitions get the current active slot appended.
-    /// Non-slot partitions are returned unchanged.
+    /// For a colon-qualified name only the first token receives the suffix (<c>vendor_boot_a:default</c>),
+    /// matching AOSP's partition-name rule. Non-slot partitions are returned unchanged; a slot-capable
+    /// partition whose current slot cannot be determined throws instead of silently losing its slot.
     /// <para>按 A/B 槽位解析目标分区名：已带显式槽位后缀的名（如 <c>system_ext_a</c>）按原样刷写，
     /// 绝不拆分或追加第二个后缀；其余支持槽位的分区追加当前活跃槽位；非槽位分区原样返回。</para>
+    /// <para>带冒号限定名称只给首个词元追加后缀（<c>vendor_boot_a:default</c>），与 AOSP 分区名规则一致。
+    /// 支持槽位但无法确定当前槽位的分区会抛出异常，而不是静默丢失槽位。</para>
     /// </summary>
     private string ResolvePartitionWithSlot(string partition)
     {
-        if (string.IsNullOrEmpty(partition) || HasSlotSuffix(partition))
+        if (string.IsNullOrEmpty(partition))
         {
             return partition;
         }
 
-        if (!HasSlot(partition))
+        var separator = partition.IndexOf(':');
+        var token = separator >= 0 ? partition[..separator] : partition;
+        if (HasSlotSuffix(token) || !HasSlot(token))
         {
             return partition;
         }
 
         var suffix = GetCurrentSlot();
-        return string.IsNullOrEmpty(suffix) ? partition : partition + "_" + suffix;
+        if (string.IsNullOrEmpty(suffix))
+        {
+            throw new FastbootException(FastbootResponseState.Fail,
+                $"failed to identify the current slot for slot-capable partition '{token}'.");
+        }
+
+        return separator >= 0
+            ? token + "_" + suffix + partition[separator..]
+            : partition + "_" + suffix;
+    }
+
+    /// <summary>Returns the partition-name token before any colon qualifier. <para>返回任何冒号限定符之前的分区名词元。</para></summary>
+    private static string FirstPartitionToken(string partition)
+    {
+        var separator = partition.IndexOf(':');
+        return separator >= 0 ? partition[..separator] : partition;
     }
 
     /// <summary>
@@ -115,8 +145,9 @@ public sealed partial class FastbootSession
     }
 
     /// <summary>
-    /// Gets the size of the specified partition in bytes (decimal or 0x-prefixed hex).
-    /// <para>以字节获取指定分区大小（十进制或 0x 前缀十六进制）。</para>
+    /// Gets the size of the specified partition in bytes, parsed as hexadecimal with or without a
+    /// <c>0x</c> prefix like AOSP's partition-size helper.
+    /// <para>以字节获取指定分区大小：像 AOSP 的分区大小辅助函数一样按十六进制解析（可带或不带 <c>0x</c> 前缀）。</para>
     /// Returns 0 when the device does not report the partition size or reports a malformed value; device
     /// replies are untrusted, so a non-numeric answer never surfaces as a parsing exception from a fetch
     /// or flash path.
@@ -132,9 +163,10 @@ public sealed partial class FastbootSession
     }
 
     /// <summary>
-    /// Parses a byte count reported by the device, accepting a decimal value or a
-    /// <c>0x</c>-prefixed hexadecimal one.
-    /// <para>解析设备上报的字节数，接受十进制值或 <c>0x</c> 前缀的十六进制值。</para>
+    /// Parses a byte count reported by the device as hexadecimal, with or without a <c>0x</c> prefix,
+    /// matching the AOSP partition-size helper that treats a bare value as implicit hexadecimal.
+    /// <para>将设备上报的字节数按十六进制解析（可带或不带 <c>0x</c> 前缀），与 AOSP 分区大小辅助函数
+    /// 把裸值视为隐式十六进制的规则一致。</para>
     /// </summary>
     /// <param name="value">Raw getvar payload; device replies are untrusted. <para>原始 getvar 负载；设备应答不可信。</para></param>
     /// <returns>The parsed byte count, or 0 when the value is empty, whitespace or not a number.
@@ -147,9 +179,14 @@ public sealed partial class FastbootSession
         }
 
         value = value.Trim();
-        return value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            ? long.TryParse(value[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hex) ? hex : 0
-            : long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var dec) ? dec : 0;
+        if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            value = value[2..];
+        }
+
+        return value is { Length: > 0 } && long.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : 0;
     }
 
     /// <summary>
@@ -223,12 +260,15 @@ public sealed partial class FastbootSession
     /// Gets the number of A/B slots on the device.
     /// <para>获取设备上的 A/B 槽位数量。</para>
     /// </summary>
-    /// <returns>The parsed slot count, or 1 when the device does not report a valid value.
-    /// <para>解析出的槽位数量；设备未报告有效值时返回 1。</para></returns>
+    /// <returns>The parsed slot count, or 0 when the device does not report a valid value, matching the
+    /// AOSP slot count helper used by its A/B support check.
+    /// <para>解析出的槽位数量；设备未报告有效值时返回 0，与 AOSP 的 A/B 支持判定所用槽位数量辅助函数一致。</para></returns>
     public int GetSlotCount()
     {
         using var exchange = EnterExchange();
-        return int.TryParse(GetVariable(FastbootConstants.VarSlotCount), out var count) ? count : 1;
+        return int.TryParse(GetVariable(FastbootConstants.VarSlotCount), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
+            ? count
+            : 0;
     }
 
     /// <summary>
@@ -361,13 +401,13 @@ public sealed partial class FastbootSession
     }
 
     /// <summary>
-    /// Checks whether the fastboot-info.txt version is supported (version ≤ 2).
-    /// <para>检查 fastboot-info.txt 版本是否受支持（版本 ≤ 2）。</para>
+    /// Checks whether the fastboot-info.txt version is supported (version ≤ 1, the AOSP host tool version).
+    /// <para>检查 fastboot-info.txt 版本是否受支持（版本 ≤ 1，即 AOSP 宿主工具版本）。</para>
     /// </summary>
     /// <param name="version">Version string to test; must parse as an unsigned integer. <para>待测的版本字符串；必须能解析为无符号整数。</para></param>
-    /// <returns><see langword="true"/> when <paramref name="version"/> parses and is at most 2. <para><paramref name="version"/> 可解析且不超过 2 时返回 <see langword="true"/>。</para></returns>
+    /// <returns><see langword="true"/> when <paramref name="version"/> parses and is at most 1. <para><paramref name="version"/> 可解析且不超过 1 时返回 <see langword="true"/>。</para></returns>
     public bool CheckFastbootInfoRequirements(string version)
-        => uint.TryParse(version, out var v) && v <= 2;
+        => uint.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var v) && v <= 1;
 
     /// <summary>
     /// Checks whether the specified partition name is a known vbmeta partition.

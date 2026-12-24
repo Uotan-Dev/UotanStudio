@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Fastboot;
 
@@ -189,6 +190,21 @@ public sealed partial class FastbootSession
             ResetTransportAfterAbandon();
         }
 
+        return MergeAccumulatedInfo(terminal, rawResponse);
+    }
+
+    /// <summary>
+    /// Carries the INFO lines delivered before a DATA frame onto the response that completes the same
+    /// command, matching the AOSP driver whose info sink spans the data phase.
+    /// <para>把 DATA 帧之前送达的 INFO 行并入完成同一条命令的响应，与 AOSP 驱动贯穿数据阶段的 info 收集一致。</para>
+    /// </summary>
+    private static FastbootResponse MergeAccumulatedInfo(FastbootResponse terminal, FastbootResponse dataPhase)
+    {
+        if (dataPhase.InfoLines.Count > 0)
+        {
+            terminal.InfoLines.InsertRange(0, dataPhase.InfoLines);
+        }
+
         return terminal;
     }
 
@@ -279,16 +295,51 @@ public sealed partial class FastbootSession
     /// negotiated max-download-size because a re-enumerated device may report a different limit. A
     /// reset that itself fails is swallowed: this runs on the recovery path of an already-failing
     /// operation, and its own error must not mask the error being reported to the caller.
+    /// A USB backend whose reset re-enumerates the device invalidates its session instead of keeping
+    /// the pipe reusable, so it is disconnected and the caller must release and reopen it.
     /// <para>在协议层无法排空的弃单下载之后恢复会话：重置传输（TCP/UDP 为重连，USB 为端口重置），丢弃
     /// 保留的响应字节以免过期负载被算到下一条命令头上，并使已协商的 max-download-size 失效，因为重新
     /// 枚举的设备可能上报不同上限。重置自身失败会被吞掉：本方法运行在一次已失败操作的恢复路径上，
-    /// 它自己的错误不得掩盖正要上报给调用方的错误。</para>
+    /// 它自己的错误不得掩盖正要上报给调用方的错误。复位会重新枚举设备的 USB 后端会使自身会话失效，
+    /// 无法继续复用管道，因此改为断开链路，调用方必须释放并重新打开会话。</para>
     /// </summary>
     private void ResetTransportAfterAbandon()
     {
         _pendingDownloadBytes = 0;
+        _ = ResetTransportAfterAbandonCore();
+    }
+
+    /// <summary>
+    /// Drops every piece of state a link reset invalidates and performs the reset when the backend
+    /// keeps its session usable afterwards. For a USB backend whose reset re-enumerates the device,
+    /// the session is unusable by contract, so the link is disconnected instead and the caller must
+    /// reopen it; a reset or disconnect failure is swallowed on these already-failing recovery paths.
+    /// <para>丢弃链路复位会使状态失效的全部缓存，并在后端复位后会话仍可用时执行复位。对复位会重新枚举
+    /// 设备的 USB 后端，按契约本会话已不可复用，因此改为断开链路，由调用方重新打开；复位或断开的失败
+    /// 在已失败的恢复路径上会被吞掉。</para>
+    /// </summary>
+    /// <returns><see langword="true"/> when the transport was reset and remains usable for a retry;
+    /// <see langword="false"/> when it was disconnected because its reset would invalidate the session.
+    /// <para>传输已复位且仍可重试时为 <see langword="true"/>；因复位会使会话失效而改为断开链路时为
+    /// <see langword="false"/>。</para></returns>
+    private bool ResetTransportAfterAbandonCore()
+    {
         _pendingBytes.Clear();
+        _preReadResponse = null;
         InvalidateMaxDownloadSize();
+        if (Transport.TryGetUsbSession(out var usb) && usb.ResetReenumeratesDevice)
+        {
+            try
+            {
+                Transport.Disconnect();
+            }
+            catch (Exception)
+            {
+            }
+
+            return false;
+        }
+
         try
         {
             Transport.Reset();
@@ -296,6 +347,8 @@ public sealed partial class FastbootSession
         catch (Exception)
         {
         }
+
+        return true;
     }
 
     /// <summary>
@@ -363,7 +416,7 @@ public sealed partial class FastbootSession
         }
 
         ReadDataPayload(response.DataSize, output, progress, cancellationToken);
-        return ReceiveResponse(cancellationToken: cancellationToken);
+        return MergeAccumulatedInfo(ReceiveResponse(cancellationToken: cancellationToken), response);
     }
 
     /// <summary>

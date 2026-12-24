@@ -40,8 +40,9 @@ public enum FastbootFrameKind
 /// <para>从线上字节解码一帧 fastboot 命令应答的结果。</para>
 /// </summary>
 /// <param name="Kind">The classified frame kind. <para>分类出的帧类型。</para></param>
-/// <param name="Content">The decoded frame payload: terminal OKAY/FAIL text or INFO/TEXT content.
-/// <para>解码出的帧负载：终止 OKAY/FAIL 文本或 INFO/TEXT 内容。</para></param>
+/// <param name="Content">The decoded frame payload: terminal OKAY/FAIL text, INFO/TEXT content, or the
+/// text following an unrecognized status prefix.
+/// <para>解码出的帧负载：终止 OKAY/FAIL 文本、INFO/TEXT 内容，或无法识别状态前缀之后的文本。</para></param>
 /// <param name="DataSize">The DATA size field in bytes; <see langword="null"/> for every other frame.
 /// <para>DATA 尺寸字段（字节）；其它帧为 <see langword="null"/>。</para></param>
 /// <param name="DataSizeStatus">Whether the DATA size field was valid, malformed, or out of range.
@@ -136,9 +137,11 @@ public static class FastbootFrameCodec
     /// <summary>
     /// Tries to decode one frame. INFO/TEXT frames need their terminating delimiter or the next status
     /// prefix before their payload can be decoded; DATA frames need a complete eight-digit field or a
-    /// delimiter. Terminal OKAY/FAIL frames use all remaining bytes as text up to the first NUL.
+    /// delimiter. Terminal OKAY/FAIL frames use all remaining bytes as text up to the first NUL. An
+    /// unrecognized four-byte prefix decodes as a terminal Unknown frame carrying the remaining text.
     /// <para>尝试解码一帧。INFO/TEXT 帧需要结束分隔符或下一个状态前缀才能解码负载；DATA 帧需要完整的
-    /// 八位字段或分隔符。终止 OKAY/FAIL 帧使用从首个 NUL 起的全部剩余字节作为文本。</para>
+    /// 八位字段或分隔符。终止 OKAY/FAIL 帧使用从首个 NUL 起的全部剩余字节作为文本。无法识别的四字节前缀
+    /// 解码为终止的 Unknown 帧，携带其余文本。</para>
     /// </summary>
     /// <param name="frame">The buffered response bytes. <para>已缓冲的应答字节。</para></param>
     /// <param name="offset">The position of the frame prefix. <para>帧前缀的位置。</para></param>
@@ -149,10 +152,17 @@ public static class FastbootFrameCodec
     public static bool TryDecode(ReadOnlySpan<byte> frame, int offset, out FastbootFrame result)
     {
         result = default;
+        if ((uint)offset > (uint)frame.Length || frame.Length - offset < 4)
+        {
+            return false;
+        }
+
         var kind = Classify(frame, offset);
         if (kind is FastbootFrameKind.Unknown)
         {
-            return false;
+            result = new FastbootFrame(kind, DecodeUtf8(frame[(offset + 4)..]), null,
+                FastbootFrame.DataSizeParseStatus.NotApplicable);
+            return true;
         }
 
         var contentStart = offset + 4;
@@ -264,7 +274,7 @@ public static class FastbootFrameCodec
             return start + delimiter;
         }
 
-        for (var i = start + 1; i <= frame.Length - 4; i++)
+        for (var i = start; i <= frame.Length - 4; i++)
         {
             if (Classify(frame, i) is not FastbootFrameKind.Unknown)
             {

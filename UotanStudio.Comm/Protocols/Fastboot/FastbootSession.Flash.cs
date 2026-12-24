@@ -357,10 +357,17 @@ public sealed partial class FastbootSession
     /// Erases the specified partition.
     /// <para>擦除指定分区。</para>
     /// </summary>
-    /// <param name="partition">Partition name to erase, used verbatim without slot resolution. <para>要擦除的分区名，原样使用而不做槽位解析。</para></param>
+    /// <param name="partition">Partition name to erase; resolved against A/B slots like AOSP's <c>erase</c> command, so an explicit slot suffix is kept and a slot-capable name receives the current slot. <para>要擦除的分区名；像 AOSP 的 <c>erase</c> 命令一样按 A/B 槽位解析：显式槽位后缀保持不变，支持槽位的分区追加当前槽位。</para></param>
     /// <returns>The parsed erase response. <para>解析后的 erase 响应。</para></returns>
+    /// <exception cref="FastbootException">The partition is slot-capable but the current slot cannot be determined. <para>分区支持槽位但无法确定当前槽位。</para></exception>
+    /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
     public FastbootResponse ErasePartition(string partition)
-        => ExecuteCommand(FastbootConstants.CommandErase + partition);
+    {
+        using var exchange = EnterExchange();
+        ThrowIfDisposed();
+        var target = ResolvePartitionWithSlot(partition);
+        return ExecuteCommand(FastbootConstants.CommandErase + target);
+    }
 
     /// <summary>
     /// Reboots the device. Optionally into a target (recovery, bootloader, fastbootd, etc.). A successful
@@ -370,18 +377,33 @@ public sealed partial class FastbootSession
     /// </summary>
     /// <param name="target">Reboot target suffix, or <see langword="null"/> for a plain reboot. <para>重启目标后缀；为 <see langword="null"/> 时执行普通重启。</para></param>
     /// <returns>The parsed reboot response. <para>解析后的 reboot 响应。</para></returns>
-    public FastbootResponse Reboot(string? target = null)
+    public FastbootResponse Reboot(string? target = null) => Reboot(target, timeout: null);
+
+    /// <summary>
+    /// Reboots the device with an explicit response timeout, optionally into a target. The command write
+    /// and the wait for the terminal frame both use <paramref name="timeout"/>; a link reset before the
+    /// bootloader answers is treated as a successful reboot exactly like <see cref="Reboot(string?)"/>.
+    /// <para>以显式响应超时重启设备，可指定目标。命令写入与等待终止帧都使用 <paramref name="timeout"/>；
+    /// bootloader 应答前链路复位，与 <see cref="Reboot(string?)"/> 一样视为重启成功。</para>
+    /// </summary>
+    /// <param name="target">Reboot target suffix, or <see langword="null"/> for a plain reboot. <para>重启目标后缀；为 <see langword="null"/> 时执行普通重启。</para></param>
+    /// <param name="timeout">Response timeout applied to the command write and the terminal-frame wait; <see langword="null"/> keeps the session timeout. Must be positive when specified. <para>应用于命令写入与终止帧等待的响应超时；为 <see langword="null"/> 时沿用会话超时。指定时必须为正数。</para></param>
+    /// <returns>The parsed reboot response. <para>解析后的 reboot 响应。</para></returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is zero, negative, or too large to express in milliseconds. <para><paramref name="timeout"/> 为零、负数或超出毫秒可表示范围。</para></exception>
+    /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
+    public FastbootResponse Reboot(string? target, TimeSpan? timeout)
     {
         using var exchange = EnterExchange();
         ThrowIfDisposed();
+        var timeoutMs = ResolveRebootTimeoutMs(timeout);
         var command = string.IsNullOrEmpty(target)
             ? FastbootConstants.CommandReboot
             : FastbootConstants.CommandReboot + "-" + target;
-        SendCommand(command);
+        SendCommand(command, timeoutMs);
         FastbootResponse response;
         try
         {
-            response = ReceiveResponse();
+            response = ReceiveResponse(timeoutMs);
         }
         catch (UsbDeviceDisconnectedException)
         {
@@ -401,6 +423,28 @@ public sealed partial class FastbootSession
         }
 
         return response;
+    }
+
+    private int ResolveRebootTimeoutMs(TimeSpan? timeout)
+    {
+        if (timeout is null)
+        {
+            return _timeoutMs;
+        }
+
+        var totalMilliseconds = timeout.Value.TotalMilliseconds;
+        if (totalMilliseconds > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeout), "Reboot timeout must be positive and fit in milliseconds.");
+        }
+
+        var timeoutMs = (int)totalMilliseconds;
+        if (timeoutMs <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeout), "Reboot timeout must be positive and fit in milliseconds.");
+        }
+
+        return timeoutMs;
     }
 
     /// <summary>
@@ -431,12 +475,13 @@ public sealed partial class FastbootSession
     /// Sets the active A/B slot.
     /// <para>设置活跃的 A/B 槽位。</para>
     /// </summary>
-    /// <param name="slot">Slot suffix to activate (for example <c>_a</c> or <c>_b</c>). <para>要激活的槽位后缀（如 <c>_a</c> 或 <c>_b</c>）。</para></param>
+    /// <param name="slot">Slot identifier to activate (for example <c>a</c> or <c>b</c>); one leading underscore is stripped so a raw <c>current-slot</c> value such as <c>_a</c> becomes the single-letter wire form AOSP accepts. <para>要激活的槽位标识（如 <c>a</c> 或 <c>b</c>）；会去除一个前导下划线，使原始 <c>current-slot</c> 值（如 <c>_a</c>）变成 AOSP 接受的单字母线协议形式。</para></param>
     /// <returns>The parsed set-active response. <para>解析后的 set-active 响应。</para></returns>
     public FastbootResponse SetActiveSlot(string slot)
     {
         using var exchange = EnterExchange();
-        var response = ExecuteCommand(FastbootConstants.CommandSetActive + slot);
+        var normalized = slot.StartsWith('_') ? slot[1..] : slot;
+        var response = ExecuteCommand(FastbootConstants.CommandSetActive + normalized);
         if (response.IsSuccess)
         {
             InvalidateVariableCache();

@@ -86,11 +86,8 @@ public static class FastbootStepService
                         {
                             throw new InvalidOperationException("Logical partition operations require fastbootd.");
                         }
-                        var slot = session.GetVariable("current-slot", useCache: false);
-                        var name = slot is "a" or "b" && !step.Partition.EndsWith("_a", StringComparison.Ordinal) &&
-                            !step.Partition.EndsWith("_b", StringComparison.Ordinal)
-                            ? step.Partition + "_" + slot
-                            : step.Partition;
+                        var name = ResolveLogicalPartitionName(step.Partition,
+                            session.GetVariable("current-slot", useCache: false));
                         ct.ThrowIfCancellationRequested();
                         if (step.Command == "create")
                         {
@@ -109,20 +106,10 @@ public static class FastbootStepService
                         }
                         break;
                     case "set_active":
-                        var target = step.Partition;
-                        if (target == "other")
-                        {
-                            target = session.GetVariable("current-slot", useCache: false) switch
-                            {
-                                "a" => "b",
-                                "b" => "a",
-                                _ => throw new InvalidOperationException("Cannot determine the other active slot.")
-                            };
-                        }
-                        if (target is not ("a" or "b"))
-                        {
-                            throw new InvalidDataException("Invalid slot.");
-                        }
+                        var target = string.Equals(step.Partition, "other", StringComparison.Ordinal)
+                            ? ResolveSetActiveTarget(step.Partition,
+                                session.GetVariable("current-slot", useCache: false))
+                            : ResolveSetActiveTarget(step.Partition, null);
                         ct.ThrowIfCancellationRequested();
                         session.SetActiveSlot(target).ThrowIfFailed();
                         break;
@@ -136,6 +123,55 @@ public static class FastbootStepService
             }, ct);
         }, ct);
     }
+
+    /// <summary>
+    /// Resolves the logical partition name from a base name and the normalized current slot: a slot-capable
+    /// base name receives <c>_a</c> or <c>_b</c>, while a name already carrying an explicit slot suffix is kept.
+    /// <para>由基础名与归一化后的当前槽位解析逻辑分区名：支持槽位的基础名追加 <c>_a</c> 或 <c>_b</c>，
+    /// 已带显式槽位后缀的名称则保持不变。</para>
+    /// </summary>
+    /// <param name="partition">Partition name from the flash step. <para>刷写步骤中的分区名。</para></param>
+    /// <param name="currentSlot">Raw value reported by <c>current-slot</c>. <para><c>current-slot</c> 上报的原始值。</para></param>
+    /// <returns>The logical partition name to address. <para>要寻址的逻辑分区名。</para></returns>
+    internal static string ResolveLogicalPartitionName(string partition, string? currentSlot)
+    {
+        var slot = FastbootSlotService.NormalizeSlot(currentSlot);
+        return slot is "a" or "b" &&
+               !partition.EndsWith("_a", StringComparison.Ordinal) &&
+               !partition.EndsWith("_b", StringComparison.Ordinal)
+            ? partition + "_" + slot
+            : partition;
+    }
+
+    /// <summary>
+    /// Resolves the <c>set_active</c> step target: <c>other</c> maps the normalized current slot to the other
+    /// one, and an explicit slot target is normalized before validation.
+    /// <para>解析 <c>set_active</c> 步骤目标：<c>other</c> 把归一化后的当前槽位映射到另一个槽位，
+    /// 显式槽位目标先归一化再校验。</para>
+    /// </summary>
+    /// <param name="partition">Target text from the flash step, including <c>other</c>. <para>刷写步骤中的目标文本，可为 <c>other</c>。</para></param>
+    /// <param name="currentSlot">Raw value reported by <c>current-slot</c>, used only for <c>other</c>.
+    /// <para><c>current-slot</c> 上报的原始值，仅在目标为 <c>other</c> 时使用。</para></param>
+    /// <returns>The normalized <c>a</c> or <c>b</c> target. <para>归一化后的 <c>a</c> 或 <c>b</c> 目标。</para></returns>
+    /// <exception cref="InvalidOperationException"><paramref name="partition"/> is <c>other</c> and the current slot is not recognized.
+    /// <para><paramref name="partition"/> 为 <c>other</c> 且当前槽位无法识别。</para></exception>
+    /// <exception cref="InvalidDataException">An explicit target is not a recognized slot. <para>显式目标不是可识别的槽位。</para></exception>
+    internal static string ResolveSetActiveTarget(string partition, string? currentSlot)
+    {
+        if (string.Equals(partition, "other", StringComparison.Ordinal))
+        {
+            return FastbootSlotService.NormalizeSlot(currentSlot) switch
+            {
+                "a" => "b",
+                "b" => "a",
+                _ => throw new InvalidOperationException("Cannot determine the other active slot.")
+            };
+        }
+
+        var target = FastbootSlotService.NormalizeSlot(partition);
+        return target is "a" or "b" ? target : throw new InvalidDataException("Invalid slot.");
+    }
+
     /// <summary>Reboots the Fastboot device to the specified target.
     /// <para>把 Fastboot 设备重启到指定目标。</para></summary>
     /// <param name="device">Fastboot device to reboot.<para>要重启的 Fastboot 设备。</para></param>
