@@ -58,8 +58,8 @@ public sealed class AmlogicDeviceSession
 
     /// <summary>
     /// Re-reads the status from the device: the identify exchange always runs, and the chip id is read only at the
-    /// boot-ROM stage because a raw-memory read wedges the SPL.
-    /// <para>重新从设备读取状态：始终执行身份交互；芯片 ID 只在 boot ROM 阶段读取，因为裸内存读会让 SPL 卡死。</para>
+    /// boot-ROM stage, which is the stage that exposes it.
+    /// <para>重新从设备读取状态：始终执行身份交互；芯片 ID 只在提供该信息的 boot ROM 阶段读取。</para>
     /// </summary>
     /// <param name="cancellationToken">Cancels the exchanges. <para>取消本次交互。</para></param>
     /// <returns>The refreshed status. <para>刷新后的状态。</para></returns>
@@ -170,12 +170,13 @@ public sealed class AmlogicDeviceSession
     public async Task RebootAsync(AmlogicRebootMode mode, CancellationToken cancellationToken = default)
     {
         var flag = mode == AmlogicRebootMode.PowerOff ? "0" : "1";
-        await _session.SendCommandAsync($"burn_complete {flag}", cancellationToken).ConfigureAwait(false);
         try
         {
+            await _session.SendCommandAsync($"burn_complete {flag}", cancellationToken).ConfigureAwait(false);
             await _session.LeaveStageAsync(mode, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or TimeoutException)
+        catch (Exception exception) when (exception is TimeoutException
+            || (exception is IOException and not AmlogicProtocolException))
         {
         }
     }

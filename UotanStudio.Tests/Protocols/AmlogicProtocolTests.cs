@@ -150,13 +150,29 @@ public sealed class AmlogicProtocolTests
     [Fact]
     public void BuildAmlcFinalPacket_WritesTheAmlsTrailer()
     {
-        var packet = AmlogicFrames.BuildAmlcFinalPacket(0x11, 0x22334455);
+        var chunk = new byte[512];
+        Random.Shared.NextBytes(chunk);
+
+        var packet = AmlogicFrames.BuildAmlcFinalPacket(0x11, 0x22334455, chunk);
 
         Assert.Equal(512, packet.Length);
         Assert.Equal("AMLS", Encoding.ASCII.GetString(packet, 0, 4));
         Assert.Equal(0x11u, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(4)));
         Assert.Equal(0x22334455u, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(8)));
         Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(12)));
+        Assert.Equal(chunk.AsSpan(16).ToArray(), packet.AsSpan(16).ToArray());
+    }
+
+    [Fact]
+    public void BuildAmlcFinalPacket_ZeroFillsBeyondAShortLastChunk()
+    {
+        var chunk = new byte[32];
+        Random.Shared.NextBytes(chunk);
+
+        var packet = AmlogicFrames.BuildAmlcFinalPacket(1, 2, chunk);
+
+        Assert.Equal(chunk.AsSpan(16).ToArray(), packet.AsSpan(16, 16).ToArray());
+        Assert.All(packet.AsSpan(32).ToArray(), static value => Assert.Equal(0, value));
     }
 
     [Fact]
@@ -189,18 +205,30 @@ public sealed class AmlogicProtocolTests
     }
 
     [Theory]
+    [InlineData("Continue:32", true, false)]
+    [InlineData("Continue:34", false, true)]
+    [InlineData("OK!!", false, false)]
+    [InlineData("success", false, false)]
+    public void ReplyMarkers_KeepTheMediaAndBulkBusyRepliesApart(string reply, bool mediaBusy, bool bulkBusy)
+    {
+        Assert.Equal(mediaBusy, AmlogicFrames.IsMediaBusy(reply));
+        Assert.Equal(bulkBusy, AmlogicFrames.IsBulkBusy(reply));
+        Assert.Equal(mediaBusy || bulkBusy, AmlogicFrames.IsContinue(reply));
+    }
+
+    [Theory]
     [InlineData(0x20, true)]
     [InlineData(0x11, true)]
     [InlineData(0x05, true)]
     [InlineData(0x30, true)]
     [InlineData(0x12, false)]
-    [InlineData(0x02, false)]
+    [InlineData(0x02, true)]
     [InlineData(0x32, false)]
     [InlineData(0x33, false)]
     [InlineData(0x35, false)]
     [InlineData(0x34, false)]
     [InlineData(0x50, false)]
-    public void StagePolicy_RejectsTheRequestsThatWedgeTheSpl(byte requestValue, bool allowed)
+    public void StagePolicy_MatchesTheMeasuredSplRequestMatrix(byte requestValue, bool allowed)
     {
         var request = (AmlogicRequest)requestValue;
 

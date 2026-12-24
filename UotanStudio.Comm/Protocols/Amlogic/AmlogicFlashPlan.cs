@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Comm.Protocols.Amlogic;
@@ -35,9 +37,22 @@ public sealed record AmlogicFlashEntry(string Name, string MainType, string SubT
 }
 
 /// <summary>
+/// The RAM addresses and platform id a GXL <c>platform.conf</c> entry declares.
+/// <para>GXL <c>platform.conf</c> 条目声明的 RAM 地址与平台编号。</para>
+/// </summary>
+/// <param name="Platform">Declared platform id. <para>声明的平台编号。</para></param>
+/// <param name="DdrLoad">DDR stage load address. <para>DDR 阶段加载地址。</para></param>
+/// <param name="DdrRun">DDR stage run address. <para>DDR 阶段运行地址。</para></param>
+/// <param name="UbootLoad">U-Boot stage load address. <para>U-Boot 阶段加载地址。</para></param>
+/// <param name="UbootRun">U-Boot stage run address. <para>U-Boot 阶段运行地址。</para></param>
+/// <param name="Bl2ParaAddress">BL2 parameter block address. <para>BL2 参数块地址。</para></param>
+internal sealed record AmlogicPlatformConfig(uint? Platform, uint? DdrLoad, uint? DdrRun, uint? UbootLoad,
+    uint? UbootRun, uint? Bl2ParaAddress);
+
+/// <summary>
 /// The flash plan of one Amlogic ampack image: the boot entries that are loaded into RAM, the storage partitions
-/// that are written through the media channel, and the SHA-1 records that verify them.
-/// <para>一个 Amlogic ampack 镜像的烧录计划：载入 RAM 的引导条目、经媒体通道写入的存储分区，以及校验它们的 SHA-1 记录。</para>
+/// and device-tree blobs that are written through the media channel, and the SHA-1 records that verify them.
+/// <para>一个 Amlogic ampack 镜像的烧录计划：载入 RAM 的引导条目、经媒体通道写入的存储分区与设备树 blob，以及校验它们的 SHA-1 记录。</para>
 /// </summary>
 /// <remarks>
 /// The plan only describes the host-side image; it owns no device session and no open file. Every payload read
@@ -53,6 +68,7 @@ public sealed class AmlogicFlashPlan
     /// <summary>Largest prefix read to classify a boot blob; both content signatures live inside it.
     /// <para>用于分类引导数据块所读取的最大前缀；两个内容签名都落在其中。</para></summary>
     private const int SignaturePrefixBytes = 32;
+    private const int MaximumPlatformConfigBytes = 64 * 1024;
 
     private readonly IReadOnlyList<AmlogicFlashEntry> _entries;
     private readonly Dictionary<string, (long Offset, long Length)> _payloadRanges;
@@ -62,7 +78,7 @@ public sealed class AmlogicFlashPlan
         IReadOnlyList<AmlogicFlashEntry> entries, IReadOnlyList<AmlogicFlashEntry> writableEntries,
         IReadOnlyList<string> ignoredEntries, IReadOnlyList<string> backupEntries,
         Dictionary<string, (long Offset, long Length)> payloadRanges,
-        Dictionary<string, AmlogicFlashEntry> verifyBySubType)
+        Dictionary<string, AmlogicFlashEntry> verifyBySubType, AmlogicPlatformConfig? platformConfig)
     {
         ImagePath = imagePath;
         Version = version;
@@ -75,6 +91,7 @@ public sealed class AmlogicFlashPlan
         BackupEntries = backupEntries;
         _payloadRanges = payloadRanges;
         _verifyBySubType = verifyBySubType;
+        PlatformConfig = platformConfig;
         BootEntries = [.. writableEntries.Where(static entry => entry.Kind == AmlogicFlashEntryKind.Bootloader)];
     }
 
@@ -114,6 +131,10 @@ public sealed class AmlogicFlashPlan
     /// range they reuse. <para>获取复用其他条目字节的条目。它们仍是可写目标，其上报区间即所复用的区间。</para>
     /// </summary>
     public IReadOnlyList<string> BackupEntries { get; }
+
+    /// <summary>Gets the GXL platform configuration values, or <see langword="null"/> when the image carries none.
+    /// <para>获取 GXL 平台配置值；镜像未携带时为 <see langword="null"/>。</para></summary>
+    internal AmlogicPlatformConfig? PlatformConfig { get; }
 
     /// <summary>Gets whether the caller confirmed that this plan may write the device.
     /// <para>获取调用方是否已确认本计划可以写入设备。</para></summary>
@@ -215,8 +236,110 @@ public sealed class AmlogicFlashPlan
                 $"The Amlogic image '{imagePath}' carries no boot or partition entry a flash run could act on.");
         }
 
+        AmlogicPlatformConfig? platformConfig = null;
+        foreach (var item in image.Entries)
+        {
+            if (!string.Equals(item.MainType, AmlogicConstants.ConfMainType, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(item.SubType, AmlogicConstants.PlatformSubType, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var range = ResolveRange(item, byId);
+            if (range.Offset < 0 || range.Length < 0 || range.Length > MaximumPlatformConfigBytes
+                || range.Offset > image.Length - range.Length)
+            {
+                throw new InvalidDataException(
+                    $"The Amlogic image '{imagePath}' platform configuration entry points outside the file.");
+            }
+
+            platformConfig = ParsePlatformConfig(await ReadPlatformConfigAsync(imagePath, range, cancellationToken)
+                .ConfigureAwait(false));
+            break;
+        }
+
         return new AmlogicFlashPlan(Path.GetFullPath(imagePath), image.Version, image.Alignment, image.Crc32,
-            image.Length, entries, writable, ignored, backups, payloadRanges, verifyBySubType);
+            image.Length, entries, writable, ignored, backups, payloadRanges, verifyBySubType, platformConfig);
+    }
+
+    private static async Task<string> ReadPlatformConfigAsync(string imagePath, (long Offset, long Length) range,
+        CancellationToken cancellationToken)
+    {
+        var bytes = new byte[range.Length];
+        await using var stream = new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read, 0x1000,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        stream.Position = range.Offset;
+        await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    private static AmlogicPlatformConfig ParsePlatformConfig(string text)
+    {
+        uint? platform = null;
+        uint? ddrLoad = null;
+        uint? ddrRun = null;
+        uint? ubootLoad = null;
+        uint? ubootRun = null;
+        uint? bl2ParaAddress = null;
+        foreach (var rawLine in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0 || line.StartsWith(';'))
+            {
+                continue;
+            }
+
+            var separator = line.IndexOf(':');
+            var equals = line.IndexOf('=');
+            if (separator < 0 || (equals >= 0 && equals < separator))
+            {
+                separator = equals;
+            }
+
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            var key = line[..separator].Trim();
+            var value = line[(separator + 1)..].Trim();
+            if (!TryParsePlatformNumber(value, out var number))
+            {
+                continue;
+            }
+
+            switch (key.ToLowerInvariant())
+            {
+                case "platform":
+                    platform = number;
+                    break;
+                case "ddrload":
+                    ddrLoad = number;
+                    break;
+                case "ddrrun":
+                    ddrRun = number;
+                    break;
+                case "ubootload":
+                    ubootLoad = number;
+                    break;
+                case "ubootrun":
+                    ubootRun = number;
+                    break;
+                case "bl2paraaddr":
+                    bl2ParaAddress = number;
+                    break;
+            }
+        }
+
+        return new AmlogicPlatformConfig(platform, ddrLoad, ddrRun, ubootLoad, ubootRun, bl2ParaAddress);
+    }
+
+    private static bool TryParsePlatformNumber(string text, out uint value)
+    {
+        value = 0;
+        var span = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? text.AsSpan(2) : text.AsSpan();
+        return span.Length > 0
+            && uint.TryParse(span, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
     }
 
     /// <summary>
@@ -424,6 +547,7 @@ public sealed class AmlogicFlashPlan
         }
 
         return string.Equals(item.MainType, AmlogicConstants.PartitionMainType, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(item.MainType, AmlogicConstants.DtbMainType, StringComparison.OrdinalIgnoreCase)
             ? AmlogicFlashEntryKind.Storage
             : null;
     }

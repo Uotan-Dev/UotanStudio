@@ -73,6 +73,37 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
+    /// Runs an Amlogic flash plan through the controller's staged session recovery, so a boot handoff that
+    /// re-enumerates the endpoint is followed into the v2_burning stage before storage is written. The USB inventory
+    /// cache is dropped afterwards because the endpoint changes shape.
+    /// <para>经控制器的分阶段会话恢复执行 Amlogic 烧录计划，使重新枚举端点的引导交接在写入存储之前继续进入
+    /// v2_burning 阶段。端点形态改变后丢弃 USB 清单缓存。</para>
+    /// </summary>
+    /// <param name="device">The selected Amlogic endpoint. <para>所选 Amlogic 端点。</para></param>
+    /// <param name="plan">Loaded flash plan to execute. <para>待执行的已加载烧录计划。</para></param>
+    /// <param name="options">Run scope, confirmation and completion action. <para>运行范围、确认与完成动作。</para></param>
+    /// <param name="progress">Optional progress sink. <para>可选进度接收器。</para></param>
+    /// <param name="cancellationToken">Cancels the run and reconnection waits. <para>取消运行与重连等待。</para></param>
+    /// <returns>A task completing once the staged run finished. <para>分阶段运行完成后完成的任务。</para></returns>
+    /// <exception cref="ArgumentException">The device is not an Amlogic endpoint. <para>设备不是 Amlogic 端点。</para></exception>
+    internal async Task FlashAmlogicAsync(DetectedDevice device, AmlogicFlashPlan plan, AmlogicFlashOptions options,
+        IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(options);
+        if (device.Protocol != DeviceProtocolKind.Amlogic)
+        {
+            throw new ArgumentException("An Amlogic target is required.", nameof(device));
+        }
+
+        CancelBackgroundEndpointWork(device);
+        await _controller.FlashAmlogicAsync(device.Key, plan, options, progress, cancellationToken)
+            .ConfigureAwait(false);
+        RefreshAfterModeSwitch();
+    }
+
+    /// <summary>
     /// Leaves the burning stage by rebooting the device into the installed system, which is how an Amlogic endpoint
     /// gets its final <c>burn_complete</c> answer. The endpoint re-enumerates afterwards, so the cached USB inventory
     /// is dropped and the next scan reports the new shape.

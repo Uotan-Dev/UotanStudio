@@ -145,18 +145,28 @@ internal static class AmlogicFrames
 
     /// <summary>
     /// Builds the 512-byte AMLC trailer that closes one handshake command: <c>AMLS</c>, the sequence, the summed
-    /// 32-bit media checksum of every chunk and a zero word.
-    /// <para>构造结束一条 AMLC 握手命令的 512 字节尾部：<c>AMLS</c>、序号、各分块 32 位媒体校验和之和与一个零字。</para>
+    /// 32-bit media checksum of every chunk, a zero word and a copy of bytes 16 through 512 of the last transferred
+    /// chunk, zero-filled when that chunk is shorter.
+    /// <para>构造结束一条 AMLC 握手命令的 512 字节尾部：<c>AMLS</c>、序号、各分块 32 位媒体校验和之和、一个零字，
+    /// 以及最后传输分块第 16 至 512 字节的拷贝；该分块较短时其余字节补零。</para>
     /// </summary>
     /// <param name="sequence">Sequence the command carried. <para>该命令携带的序号。</para></param>
     /// <param name="checksum">Summed checksum of the transferred chunks. <para>已传输分块的校验和之和。</para></param>
+    /// <param name="lastChunk">Bytes of the last chunk the command transferred, which seed the trailer tail.
+    /// <para>该命令最后传输的分块字节，用于填充尾部。</para></param>
     /// <returns>The trailer packet. <para>尾部数据包。</para></returns>
-    public static byte[] BuildAmlcFinalPacket(uint sequence, uint checksum)
+    public static byte[] BuildAmlcFinalPacket(uint sequence, uint checksum, ReadOnlySpan<byte> lastChunk)
     {
         var packet = new byte[AmlogicConstants.AmlcFinalPacket];
         "AMLS"u8.CopyTo(packet);
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(4), sequence);
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(8), checksum);
+        var length = Math.Min(lastChunk.Length, AmlogicConstants.AmlcFinalPacket);
+        if (length > AmlcPacketSize)
+        {
+            lastChunk[16..length].CopyTo(packet.AsSpan(16));
+        }
+
         return packet;
     }
 
@@ -184,12 +194,20 @@ internal static class AmlogicFrames
     /// <returns><see langword="true"/> for a reply starting with <c>OK!!</c>. <para>应答以 <c>OK!!</c> 开头时为 <see langword="true"/>。</para></returns>
     public static bool IsMediaComplete(string reply) => reply.StartsWith("OK!!", StringComparison.Ordinal);
 
+    /// <summary>Reports whether a decoded reply is the media channel's busy keep-alive. <para>报告解码后的应答是否为媒体通道的忙保活。</para></summary>
+    /// <param name="reply">Decoded reply. <para>解码后的应答。</para></param>
+    /// <returns><see langword="true"/> for <c>Continue:32</c>. <para>为 <c>Continue:32</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsMediaBusy(string reply) => reply.StartsWith("Continue:32", StringComparison.Ordinal);
+
+    /// <summary>Reports whether a decoded reply is the bulk command channel's busy keep-alive. <para>报告解码后的应答是否为批量命令通道的忙保活。</para></summary>
+    /// <param name="reply">Decoded reply. <para>解码后的应答。</para></param>
+    /// <returns><see langword="true"/> for <c>Continue:34</c>. <para>为 <c>Continue:34</c> 时返回 <see langword="true"/>。</para></returns>
+    public static bool IsBulkBusy(string reply) => reply.StartsWith("Continue:34", StringComparison.Ordinal);
+
     /// <summary>Reports whether a decoded reply is one of the two busy keep-alives. <para>报告解码后的应答是否为两种忙保活之一。</para></summary>
     /// <param name="reply">Decoded reply. <para>解码后的应答。</para></param>
     /// <returns><see langword="true"/> for <c>Continue:32</c> or <c>Continue:34</c>. <para>为 <c>Continue:32</c> 或 <c>Continue:34</c> 时返回 <see langword="true"/>。</para></returns>
-    public static bool IsContinue(string reply)
-        => reply.StartsWith("Continue:32", StringComparison.Ordinal)
-            || reply.StartsWith("Continue:34", StringComparison.Ordinal);
+    public static bool IsContinue(string reply) => IsMediaBusy(reply) || IsBulkBusy(reply);
 
     private const int AmlcPacketSize = 16;
 }
@@ -241,10 +259,25 @@ internal interface IAmlogicTransport
 }
 
 /// <summary>
+/// Transport that can reopen its interface handle between <c>WR_LARGE_MEM</c> controls. The SPL accepts one
+/// large-memory control per opened handle, so each 64 KiB piece runs on a fresh handle.
+/// <para>能在 <c>WR_LARGE_MEM</c> 控制之间重新打开接口句柄的传输。SPL 每个已打开句柄只接受一次大内存控制，
+/// 因此每个 64 KiB 片段都在新句柄上运行。</para>
+/// </summary>
+internal interface IAmlogicTransportRearm
+{
+    /// <summary>Reopens the interface handle before the next control can use it.
+    /// <para>在下一个控制使用接口句柄前重新打开它。</para></summary>
+    /// <param name="cancellationToken">Cancels the reopen. <para>取消重开。</para></param>
+    /// <returns>A task that completes after the interface is reopened. <para>接口重新打开后完成的任务。</para></returns>
+    Task RearmAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Adapter that runs the Amlogic session over an opened USB device session.
 /// <para>把 Amlogic 会话跑在已打开的 USB 设备会话之上的适配器。</para>
 /// </summary>
-internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicTransport
+internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicTransport, IAmlogicTransportRearm
 {
     /// <inheritdoc/>
     public ushort ProductId => session.DeviceInfo.ProductId;
@@ -304,4 +337,10 @@ internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicT
         destination.AsSpan(0, Math.Min(read, destination.Length)).CopyTo(buffer.Span);
         return read;
     }
+
+    /// <inheritdoc/>
+    public Task RearmAsync(CancellationToken cancellationToken)
+        => session is IUsbDeviceSessionReopenable reopenable
+            ? reopenable.ReopenAsync(cancellationToken)
+            : Task.CompletedTask;
 }

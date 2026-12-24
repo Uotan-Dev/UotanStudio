@@ -6,10 +6,11 @@ namespace UotanStudio.Comm.Protocols.Amlogic;
 /// </summary>
 /// <remarks>
 /// The stage decides which vendor requests are legal: the boot ROM answers only the raw memory and AMLC
-/// requests, the SPL (<c>aml_tiny_usbtool</c>) answers raw memory writes but wedges on reads, the media channel
-/// and the AMLC handshake, and only a <c>v2_burning</c> u-boot answers every request.
-/// <para>阶段决定哪些厂商请求合法：boot ROM 只应答裸内存与 AMLC 请求；SPL（<c>aml_tiny_usbtool</c>）应答裸内存写，但对读、
-/// 媒体通道与 AMLC 握手的请求会卡死；只有 <c>v2_burning</c> u-boot 应答全部请求。</para>
+/// requests, the SPL (<c>aml_tiny_usbtool</c>) answers raw memory reads and writes, large-memory writes, RUN and
+/// textual commands but has no media channel and cannot run the AMLC handshake, and only a <c>v2_burning</c>
+/// u-boot answers every request.
+/// <para>阶段决定哪些厂商请求合法：boot ROM 只应答裸内存与 AMLC 请求；SPL（<c>aml_tiny_usbtool</c>）应答裸内存读写、
+/// 大内存写、RUN 与文本命令，但没有媒体通道也不能执行 AMLC 握手；只有 <c>v2_burning</c> u-boot 应答全部请求。</para>
 /// </remarks>
 public enum AmlogicBootStage
 {
@@ -66,8 +67,9 @@ public enum AmlogicFlashEntryKind
     Bootloader = 0,
 
     /// <summary>
-    /// A storage partition entry (<c>PARTITION</c> main type), written through the media channel.
-    /// <para>存储分区条目（<c>PARTITION</c> 主类型），经媒体通道写入。</para>
+    /// A storage partition entry (<c>PARTITION</c> main type) or a device-tree blob (<c>dtb</c> main type),
+    /// written through the media channel.
+    /// <para>存储分区条目（<c>PARTITION</c> 主类型）或设备树 blob（<c>dtb</c> 主类型），经媒体通道写入。</para>
     /// </summary>
     Storage = 1,
 
@@ -92,9 +94,8 @@ public enum AmlogicFlashMode
     Partition = 0,
 
     /// <summary>
-    /// Load the image's boot entries into RAM and run them without writing storage; this is the only shape the
-    /// SPL supports.
-    /// <para>把镜像的引导条目载入 RAM 并运行，不写存储；这是 SPL 唯一支持的形态。</para>
+    /// Load the image's boot entries into RAM and run them without writing storage.
+    /// <para>把镜像的引导条目载入 RAM 并运行，不写存储。</para>
     /// </summary>
     BootImage = 1
 }
@@ -226,10 +227,10 @@ internal static class AmlogicConstants
     public const int CommandReplyBytes = 512;
 
     /// <summary>Timeout of a control transfer that carries a command. <para>承载命令的控制传输超时。</para></summary>
-    public const int ControlTimeoutMs = 5_000;
+    public const int ControlTimeoutMs = 50_000;
 
     /// <summary>Timeout of the boot-ROM identify exchange, which the boot ROM only answers inside its arrival window. <para>boot ROM 身份交互的超时；boot ROM 只在其到达窗口内应答。</para></summary>
-    public const int IdentifyTimeoutMs = 2_500;
+    public const int IdentifyTimeoutMs = 5_000;
 
     /// <summary>Timeout of one bulk streamed chunk. <para>单个批量流分块的超时。</para></summary>
     public const int BulkTimeoutMs = 30_000;
@@ -303,11 +304,26 @@ internal static class AmlogicConstants
     /// <summary>Main type of the storage partition entries. <para>存储分区条目的主类型。</para></summary>
     public const string PartitionMainType = "PARTITION";
 
+    /// <summary>Main type of a device-tree blob entry (<c>meson1.dtb</c>). <para>设备树 blob 条目（<c>meson1.dtb</c>）的主类型。</para></summary>
+    public const string DtbMainType = "dtb";
+
     /// <summary>Main type of the verify records. <para>校验记录的主类型。</para></summary>
     public const string VerifyMainType = "VERIFY";
 
+    /// <summary>Main type of a platform configuration entry. <para>平台配置条目的主类型。</para></summary>
+    public const string ConfMainType = "conf";
+
+    /// <summary>Sub type of the GXL platform configuration entry. <para>GXL 平台配置条目的子类型。</para></summary>
+    public const string PlatformSubType = "platform";
+
     /// <summary>Media name a storage partition download addresses. <para>存储分区下载所寻址的介质名。</para></summary>
     public const string StoreMedia = "store";
+
+    /// <summary>Media name a device-tree blob download addresses. <para>设备树 blob 下载所寻址的介质名。</para></summary>
+    public const string MemoryMedia = "mem";
+
+    /// <summary>Target name a device-tree blob download addresses. <para>设备树 blob 下载所寻址的目标名。</para></summary>
+    public const string DtbTarget = "dtb";
 
     /// <summary>Payload format of a plain entry. <para>普通条目的负载格式。</para></summary>
     public const string NormalFormat = "normal";
@@ -401,12 +417,12 @@ public sealed class AmlogicStageTransitionException : IOException
 /// <para>分类身份元组并判定某个阶段可以接收哪些请求。</para>
 /// </summary>
 /// <remarks>
-/// The matrix is measured, not inferred: the boot ROM answers the raw memory and AMLC requests, the SPL answers
-/// raw memory writes but wedges on raw reads, the media channel, the password request and the AMLC handshake, and
-/// a <c>v2_burning</c> u-boot answers everything. A wrong request at the SPL costs a physical power-cycle, so the
-/// check runs before the first byte of every request.
-/// <para>该矩阵来自实测而非推断：boot ROM 应答裸内存与 AMLC 请求；SPL 应答裸内存写，但对裸读、媒体通道、密码请求与 AMLC
-/// 握手会卡死；<c>v2_burning</c> u-boot 应答全部请求。在 SPL 上发错请求需要物理断电恢复，因此每次请求的首字节之前都会运行该检查。</para>
+/// The matrix follows the vendor flow: the boot ROM answers the raw memory and AMLC requests, the SPL answers
+/// raw memory reads and writes, large-memory writes, RUN and textual commands, while the media channel, password
+/// request and AMLC handshake wedge it, and a <c>v2_burning</c> u-boot answers everything. A wrong request at the
+/// SPL costs a physical power-cycle, so the check runs before the first byte of every request.
+/// <para>该矩阵与厂商流程一致：boot ROM 应答裸内存与 AMLC 请求；SPL 应答裸内存读写、大内存写、RUN 与文本命令，而对媒体通道、
+/// 密码请求与 AMLC 握手会卡死；<c>v2_burning</c> u-boot 应答全部请求。在 SPL 上发错请求需要物理断电恢复，因此每次请求的首字节之前都会运行该检查。</para>
 /// </remarks>
 internal static class AmlogicStagePolicy
 {
@@ -443,8 +459,8 @@ internal static class AmlogicStagePolicy
         AmlogicBootStage.BootRom => request is AmlogicRequest.IdentifyHost or AmlogicRequest.WriteMem
             or AmlogicRequest.ReadMem or AmlogicRequest.WriteLargeMem or AmlogicRequest.ReadLargeMem
             or AmlogicRequest.RunInAddr or AmlogicRequest.AmlcStart or AmlogicRequest.AmlcCommand,
-        AmlogicBootStage.Spl => request is AmlogicRequest.IdentifyHost or AmlogicRequest.WriteLargeMem
-            or AmlogicRequest.RunInAddr or AmlogicRequest.TplCommand,
+        AmlogicBootStage.Spl => request is AmlogicRequest.IdentifyHost or AmlogicRequest.ReadMem
+            or AmlogicRequest.WriteLargeMem or AmlogicRequest.RunInAddr or AmlogicRequest.TplCommand,
         AmlogicBootStage.V2Burning => true,
         _ => request is AmlogicRequest.IdentifyHost
     };

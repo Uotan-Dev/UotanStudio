@@ -46,8 +46,8 @@ public sealed partial class DeviceController
     /// <para>由 Windows 复用同一设备节点完成的阶段切换会保留旧端点 ID 与设备路径，而观测本身已经变化（loader 改写序列号，操作系统可能分配新的容器 ID）。因此 loader 策略把「仍在清单中，但同位置观测已报告不同身份」同样视为旧端点已被替代；否则等待永远看不到消失，即使替代端点已在快照中也会超时。</para></remarks>
     /// <param name="previous">The endpoint captured from the released lease.
     /// <para>从已释放租约捕获的端点。</para></param>
-    /// <param name="kind">The explicitly expected MTK, EDL, Fastboot or Rockchip bootrom session.
-    /// <para>显式预期的 MTK、EDL、Fastboot 或 Rockchip bootrom 会话。</para></param>
+    /// <param name="kind">The explicitly expected MTK, EDL, Fastboot, Amlogic or Rockchip bootrom session.
+    /// <para>显式预期的 MTK、EDL、Fastboot、Amlogic 或 Rockchip bootrom 会话。</para></param>
     /// <param name="identityPolicy">The required identity or connection-position evidence.
     /// <para>要求的身份或连接位置证据。</para></param>
     /// <param name="timeoutMs">The cooperative discovery and open deadline, from 1 ms through 24 hours.
@@ -80,12 +80,13 @@ public sealed partial class DeviceController
             DeviceSessionKind.Mtk => "mtk",
             DeviceSessionKind.Edl => "edl",
             DeviceSessionKind.Fastboot => "fastboot",
+            DeviceSessionKind.Amlogic => "amlogic",
             DeviceSessionKind.Bootrom => "rkdl",
-            _ => throw new NotSupportedException("Only explicitly selected MTK, EDL, Fastboot and Rockchip bootrom USB transitions are supported.")
+            _ => throw new NotSupportedException("Only explicitly selected MTK, EDL, Fastboot, Amlogic and Rockchip bootrom USB transitions are supported.")
         };
         var previousInfo = previous.UsbInfo;
         if (previous.Source != UsbDiscoverySource.SourceName || previous.Route != "direct-usb"
-            || previous.Protocol is not ("mtk" or "edl" or "fastboot" or "rkdl")
+            || previous.Protocol is not ("mtk" or "edl" or "fastboot" or "amlogic" or "rkdl")
             || previous.Usb is not { } usb || usb.Backend == UsbApiKind.Auto
             || previousInfo is null
             || previousInfo.SourceApiKind != usb.Backend || previous.Transport != usb.Backend.ToString()

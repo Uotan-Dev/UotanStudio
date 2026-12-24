@@ -70,6 +70,18 @@ internal sealed class AmlogicSession
         return _identify;
     }
 
+    /// <summary>Reopens the transport handle at the SPL so the next large-memory control gets a fresh handle.
+    /// <para>在 SPL 上重新打开传输句柄，使下一次大内存控制使用新句柄。</para></summary>
+    /// <param name="cancellationToken">Cancels the reopen. <para>取消重开。</para></param>
+    /// <returns>A task that completes after the handle was reopened. <para>句柄重开后完成的任务。</para></returns>
+    internal async Task RearmForSplAsync(CancellationToken cancellationToken)
+    {
+        if (Stage == AmlogicBootStage.Spl && _transport is IAmlogicTransportRearm rearmer)
+        {
+            await rearmer.RearmAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Streams a boot image into RAM with <c>WR_LARGE_MEM</c>. The payload is split into pieces of at most 64 KiB and
     /// each piece carries its own 16-bit one's-complement checksum; a whole-image checksum stalls the device after the
@@ -95,6 +107,9 @@ internal sealed class AmlogicSession
         var header = new byte[16];
         var completed = 0L;
         var sequence = 0u;
+        var rearmer = Stage == AmlogicBootStage.Spl && _transport is IAmlogicTransportRearm splRearm
+            ? splRearm
+            : null;
         while (completed < length)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -103,13 +118,14 @@ internal sealed class AmlogicSession
             var checksum = AmlogicChecksums.PieceSum(buffer.AsSpan(0, piece));
             AmlogicFrames.WriteLargeMemHeader(header, checked(address + (uint)completed), (uint)piece, checksum,
                 sequence);
-            var blocks = (piece + AmlogicConstants.LargeMemoryBlock - 1) / AmlogicConstants.LargeMemoryBlock;
+            var transferSize = Math.Min(AmlogicConstants.LargeMemoryBlock, piece);
+            var blocks = (piece + transferSize - 1) / transferSize;
             await _transport.ControlOutAsync((byte)AmlogicRequest.WriteLargeMem,
-                AmlogicConstants.LargeMemoryBlock, (ushort)blocks, header, AmlogicConstants.ControlTimeoutMs,
+                (ushort)transferSize, (ushort)blocks, header, AmlogicConstants.ControlTimeoutMs,
                 cancellationToken).ConfigureAwait(false);
             for (var sent = 0; sent < piece;)
             {
-                var chunk = Math.Min(AmlogicConstants.LargeMemoryBlock, piece - sent);
+                var chunk = Math.Min(transferSize, piece - sent);
                 var written = await _transport.BulkWriteAsync(buffer.AsMemory(sent, chunk),
                     AmlogicConstants.BulkTimeoutMs, cancellationToken).ConfigureAwait(false);
                 if (written != chunk)
@@ -124,6 +140,10 @@ internal sealed class AmlogicSession
             completed += piece;
             sequence++;
             progress?.Report(completed);
+            if (rearmer is not null)
+            {
+                await rearmer.RearmAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
@@ -208,8 +228,7 @@ internal sealed class AmlogicSession
             var requestType = cbw[17];
             if (requestType == 1)
             {
-                await _transport.BulkWriteAsync(okay, AmlogicConstants.BulkTimeoutMs, cancellationToken)
-                    .ConfigureAwait(false);
+                await WriteOkayAsync(okay, "the BL2 end reply", cancellationToken).ConfigureAwait(false);
                 return;
             }
 
@@ -230,15 +249,16 @@ internal sealed class AmlogicSession
                     Stage);
             }
 
-            await _transport.BulkWriteAsync(okay, AmlogicConstants.BulkTimeoutMs, cancellationToken)
-                .ConfigureAwait(false);
+            await WriteOkayAsync(okay, "the data request", cancellationToken).ConfigureAwait(false);
             fip.Position = offset;
             var completed = 0u;
             var checksum = 0u;
+            var lastChunk = 0;
             while (completed < dataSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var chunk = (int)Math.Min(AmlogicConstants.LargeMemoryPiece, dataSize - completed);
+                lastChunk = chunk;
                 await _transport.ControlOutAsync((byte)AmlogicRequest.AmlcCommand, (ushort)(completed >> 9),
                     (ushort)(chunk - 1), ReadOnlyMemory<byte>.Empty, AmlogicConstants.ControlTimeoutMs,
                     cancellationToken).ConfigureAwait(false);
@@ -270,7 +290,7 @@ internal sealed class AmlogicSession
             await _transport.ControlOutAsync((byte)AmlogicRequest.AmlcCommand, (ushort)(offset >> 9), 0x01FF,
                 ReadOnlyMemory<byte>.Empty, AmlogicConstants.ControlTimeoutMs, cancellationToken)
                 .ConfigureAwait(false);
-            var trailer = AmlogicFrames.BuildAmlcFinalPacket(sequence, checksum);
+            var trailer = AmlogicFrames.BuildAmlcFinalPacket(sequence, checksum, buffer.AsSpan(0, lastChunk));
             var trailerWritten = await _transport.BulkWriteAsync(trailer, AmlogicConstants.BulkTimeoutMs,
                 cancellationToken).ConfigureAwait(false);
             if (trailerWritten != trailer.Length)
@@ -402,7 +422,7 @@ internal sealed class AmlogicSession
             var read = await _transport.BulkReadAsync(buffer, AmlogicConstants.StatusTimeoutMs, cancellationToken)
                 .ConfigureAwait(false);
             var reply = AmlogicFrames.DecodeText(buffer.AsSpan(0, Math.Clamp(read, 0, buffer.Length)));
-            if (!AmlogicFrames.IsContinue(reply))
+            if (!AmlogicFrames.IsBulkBusy(reply))
             {
                 return reply;
             }
@@ -457,7 +477,7 @@ internal sealed class AmlogicSession
                     return;
                 }
 
-                if (!AmlogicFrames.IsContinue(reply))
+                if (!AmlogicFrames.IsMediaBusy(reply))
                 {
                     break;
                 }
@@ -468,6 +488,17 @@ internal sealed class AmlogicSession
 
         throw new AmlogicProtocolException(
             $"The media chunk at sequence {sequence} was not acknowledged after {AmlogicConstants.MediaAttempts} attempts.");
+    }
+
+    private async Task WriteOkayAsync(ReadOnlyMemory<byte> okay, string context, CancellationToken cancellationToken)
+    {
+        var written = await _transport.BulkWriteAsync(okay, AmlogicConstants.BulkTimeoutMs, cancellationToken)
+            .ConfigureAwait(false);
+        if (written != okay.Length)
+        {
+            throw new AmlogicStageTransitionException(
+                $"The USB backend accepted {written} of {okay.Length} AMLC acknowledgement bytes for {context}.", Stage);
+        }
     }
 
     private static async Task ReadExactlyAsync(Stream source, Memory<byte> destination,

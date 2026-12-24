@@ -314,13 +314,8 @@ public sealed partial class FlashViewModel
                 }
             });
 
-            await App.DeviceMonitor.RunAmlogicAsync(device,
-                async (session, lease, token) =>
-                {
-                    await session.FlashAsync(plan, options, progress, token).ConfigureAwait(false);
-                    return true;
-                },
-                cancellation.Token).ConfigureAwait(true);
+            await App.DeviceMonitor.FlashAmlogicAsync(device, plan, options, progress, cancellation.Token)
+                .ConfigureAwait(true);
             completed = true;
             IsOverallIndeterminate = false;
             OverallPercent = 100d;

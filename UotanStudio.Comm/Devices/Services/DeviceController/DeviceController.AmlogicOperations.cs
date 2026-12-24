@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Operations;
 using UotanStudio.Comm.Protocols.Amlogic;
 
@@ -11,6 +12,12 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public sealed partial class DeviceController
 {
+    private const int AmlogicReconnectPolicyTimeoutMs = 5_000;
+    private const int AmlogicReconnectPollAttempts = 60;
+    private const int AmlogicReconnectPollDelayMs = 250;
+    private const int MaximumAmlogicStageRuns = 3;
+    private static readonly TimeSpan AmlogicSettledBorrowWait = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Reads the burning status a status row shows: the identified stage, the version tuple and, at the boot-ROM
     /// stage, the chip id.
@@ -24,8 +31,13 @@ public sealed partial class DeviceController
         => RunAmlogicAsync(deviceKey, (session, token) => session.ReadStatusAsync(token), cancellationToken);
 
     /// <summary>
-    /// Runs one Amlogic flash plan against a settled endpoint, applying the given scope and confirmation.
-    /// <para>对已稳定端点执行一个 Amlogic 烧录计划，应用给定的范围与确认。</para>
+    /// Runs one Amlogic flash plan against a settled endpoint, applying the given scope and confirmation. A
+    /// partition run that starts in the boot ROM or SPL follows the USB re-enumeration through a fresh session
+    /// instead of returning the boot handoff as an error, so the storage phase runs only after identify reports
+    /// <c>v2_burning</c>.
+    /// <para>对已稳定端点执行一个 Amlogic 烧录计划，应用给定的范围与确认。从 boot ROM 或 SPL 开始的分区运行
+    /// 会经新会话跟随 USB 重枚举，而不是把引导交接作为错误返回，因此存储阶段只在身份识别报告
+    /// <c>v2_burning</c> 后执行。</para>
     /// </summary>
     /// <param name="deviceKey">Stable key of the endpoint. <para>端点的稳定键。</para></param>
     /// <param name="plan">Loaded plan to execute. <para>已加载的待执行计划。</para></param>
@@ -33,16 +45,190 @@ public sealed partial class DeviceController
     /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     /// <param name="cancellationToken">Cancels the operation and the plan work. <para>取消本次操作与计划工作。</para></param>
     /// <returns>A task completing when the stage work finished. <para>阶段工作完成后完成的任务。</para></returns>
-    public Task FlashAmlogicAsync(string deviceKey, AmlogicFlashPlan plan, AmlogicFlashOptions options,
+    public async Task FlashAmlogicAsync(string deviceKey, AmlogicFlashPlan plan, AmlogicFlashOptions options,
         IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceKey);
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(options);
-        return RunAmlogicAsync(deviceKey, async (session, token) =>
+        if (options.Mode != AmlogicFlashMode.Partition)
         {
-            await session.FlashAsync(plan, options, progress, token).ConfigureAwait(false);
-            return true;
-        }, cancellationToken);
+            await RunAmlogicAsync(deviceKey, async (session, token) =>
+            {
+                await session.FlashAsync(plan, options, progress, token).ConfigureAwait(false);
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        DeviceLease? lease = null;
+        try
+        {
+            lease = await LeaseAmlogicDeviceAsync(deviceKey, cancellationToken).ConfigureAwait(false);
+            for (var run = 1; run <= MaximumAmlogicStageRuns; run++)
+            {
+                if (!lease.TryGetSession<AmlogicDeviceSession>(out var session))
+                {
+                    throw new IOException("The selected device does not expose an Amlogic session.");
+                }
+
+                var previous = lease.Endpoint;
+                var locationChain = CaptureUsbLocationChain(previous.UsbInfo!);
+                try
+                {
+                    if (run > 1)
+                    {
+                        progress?.Report(new AmlogicFlashProgress("identify",
+                            $"Device re-enumerated in {session.Status.Stage}; continuing the flash.", 0, 0));
+                    }
+
+                    await session.FlashAsync(plan, options, progress, cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+                catch (AmlogicStageTransitionException transition) when (run < MaximumAmlogicStageRuns)
+                {
+                    progress?.Report(new AmlogicFlashProgress("identify",
+                        $"Stage {transition.Stage} completed its boot handoff; waiting for v2_burning re-enumeration.", 0, 0));
+                    ReturnLoan(lease);
+                    lease = null;
+                    await ReleaseSettledDeviceAsync(previous.Id, cancellationToken).ConfigureAwait(false);
+                    lease = await WaitForAmlogicReconnectAsync(previous, locationChain, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (lease is null)
+                    {
+                        throw new IOException(
+                            "The Amlogic device did not re-enumerate into the v2_burning stage after its boot handoff.",
+                            transition);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (lease is not null)
+            {
+                ReturnLoan(lease);
+            }
+        }
+    }
+
+    private async Task<DeviceLease> LeaseAmlogicDeviceAsync(string deviceKey, CancellationToken cancellationToken)
+    {
+        var settled = await EnsureSettledAsync(deviceKey, DeviceSessionKind.Amlogic, cancellationToken)
+            .ConfigureAwait(false);
+        if (TryBorrowSettled(settled.Id, AmlogicSettledBorrowWait, out var loan) && loan is not null)
+        {
+            return loan.Lease;
+        }
+
+        throw new IOException("The Amlogic device '" + deviceKey + "' is settled but cannot be borrowed.");
+    }
+
+    private async Task<DeviceLease?> WaitForAmlogicReconnectAsync(DeviceEndpoint previous, string? locationChain,
+        CancellationToken cancellationToken)
+    {
+        foreach (var policy in new[]
+        {
+            UsbReconnectIdentityPolicy.PhysicalLocation,
+            UsbReconnectIdentityPolicy.PhysicalPort,
+            UsbReconnectIdentityPolicy.Container
+        })
+        {
+            try
+            {
+                var lease = await WaitForUsbReconnectAsync(previous, DeviceSessionKind.Amlogic, policy,
+                    AmlogicReconnectPolicyTimeoutMs, cancellationToken, locationChain).ConfigureAwait(false);
+                if (AcceptAmlogicReplacement(lease) is { } accepted)
+                {
+                    return accepted;
+                }
+            }
+            catch (Exception exception) when (exception is NotSupportedException or TimeoutException)
+            {
+            }
+        }
+
+        for (var attempt = 1; attempt <= AmlogicReconnectPollAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (attempt > 1)
+            {
+                await Task.Delay(AmlogicReconnectPollDelayMs, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (await TryLeaseAmlogicEndpointAsync(previous, locationChain, cancellationToken).ConfigureAwait(false)
+                is { } lease)
+            {
+                return lease;
+            }
+        }
+
+        return null;
+    }
+
+    private DeviceLease? AcceptAmlogicReplacement(DeviceLease lease)
+    {
+        if (!lease.TryGetSession<AmlogicDeviceSession>(out var session)
+            || session.Status.Stage != AmlogicBootStage.V2Burning)
+        {
+            ReturnLoan(lease);
+            return null;
+        }
+
+        SettleAndBorrow(lease, DeviceSessionKind.Amlogic);
+        return lease;
+    }
+
+    private async Task<DeviceLease?> TryLeaseAmlogicEndpointAsync(DeviceEndpoint previous, string? locationChain,
+        CancellationToken cancellationToken)
+    {
+        DeviceLease? lease = null;
+        try
+        {
+            var snapshot = await RefreshAsync(cancellationToken).ConfigureAwait(false);
+            var expectedUsb = previous.Usb!;
+            var candidates = snapshot.Endpoints
+                .Where(endpoint => endpoint.Source == UsbDiscoverySource.SourceName
+                    && endpoint.Route == "direct-usb"
+                    && endpoint.Protocol == "amlogic"
+                    && endpoint.Transport == previous.Transport
+                    && endpoint.Usb is { } usb
+                    && usb.Backend == expectedUsb.Backend
+                    && usb.VendorId == expectedUsb.VendorId
+                    && usb.ProductId == expectedUsb.ProductId
+                    && endpoint.UsbInfo is { } info
+                    && (locationChain is null
+                        || string.Equals(CaptureUsbLocationChain(info), locationChain, StringComparison.Ordinal)))
+                .Take(2)
+                .ToArray();
+            if (candidates.Length != 1)
+            {
+                return null;
+            }
+
+            lease = await OpenAsync(snapshot, candidates[0].Id, DeviceSessionKind.Amlogic, cancellationToken)
+                .ConfigureAwait(false);
+            if (AcceptAmlogicReplacement(lease) is { } accepted)
+            {
+                lease = null;
+                return accepted;
+            }
+
+            lease = null;
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException
+            or TimeoutException or AmlogicProtocolException or NotSupportedException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (lease is not null)
+            {
+                ReturnLoan(lease);
+            }
+        }
     }
 
     /// <summary>

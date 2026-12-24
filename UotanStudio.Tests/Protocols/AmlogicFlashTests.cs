@@ -249,7 +249,73 @@ public sealed class AmlogicFlashTests
     }
 
     [Fact]
-    public async Task FlashAsync_AtTheSpl_FailsBeforeWritingStorage()
+    public async Task FlashAsync_WritesDtbEntryThroughMemoryMedia()
+    {
+        var path = WriteImage(includeDtb: true);
+        try
+        {
+            var plan = await AmlogicFlashPlan.LoadAsync(path, TestContext.Current.CancellationToken);
+            plan.ConfirmWrites();
+            var transport = new StageTransport(V2Identify);
+            var session = await AmlogicDeviceSession.OpenAsync(transport, TestContext.Current.CancellationToken);
+            var options = new AmlogicFlashOptions { FlashConfirmation = AmlogicFlashOptions.RequiredConfirmation };
+
+            await session.FlashAsync(plan, options, null, TestContext.Current.CancellationToken);
+
+            var commands = transport.ControlOuts
+                .Where(control => control.Request == 0x30)
+                .Select(control => Decode(control.Data))
+                .ToList();
+            Assert.Equal(new[]
+            {
+                "disk_initial 0",
+                "download store boot normal 0x200",
+                "download store system sparse 0x400",
+                "download store system_backup sparse 0x400",
+                "download mem dtb normal 0x200",
+                "save_setting",
+                "burn_complete 1",
+                "reset"
+            }, commands);
+            Assert.Equal(4, transport.ControlOuts.Count(control => control.Request == 0x32));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task FlashAsync_WhenBurnCompleteIsRejected_ReportsTheDeviceFailure()
+    {
+        var path = WriteImage();
+        try
+        {
+            var plan = await AmlogicFlashPlan.LoadAsync(path, TestContext.Current.CancellationToken);
+            plan.ConfirmWrites();
+            var transport = new StageTransport(V2Identify);
+            for (var index = 0; index < 5; index++)
+            {
+                transport.StatusReplies.Enqueue("success");
+            }
+
+            transport.StatusReplies.Enqueue("failed:refused");
+            var session = await AmlogicDeviceSession.OpenAsync(transport, TestContext.Current.CancellationToken);
+            var options = new AmlogicFlashOptions { FlashConfirmation = AmlogicFlashOptions.RequiredConfirmation };
+
+            var exception = await Assert.ThrowsAsync<AmlogicProtocolException>(() =>
+                session.FlashAsync(plan, options, null, TestContext.Current.CancellationToken));
+
+            Assert.Contains("failed:refused", exception.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task FlashAsync_AtTheSplWithoutPlatformConfig_FailsBeforeWritingStorage()
     {
         var path = WriteImage();
         try
@@ -260,8 +326,9 @@ public sealed class AmlogicFlashTests
             var session = await AmlogicDeviceSession.OpenAsync(transport, TestContext.Current.CancellationToken);
             var options = new AmlogicFlashOptions { FlashConfirmation = AmlogicFlashOptions.RequiredConfirmation };
 
-            await Assert.ThrowsAsync<AmlogicProtocolException>(() =>
+            var exception = await Assert.ThrowsAsync<AmlogicProtocolException>(() =>
                 session.FlashAsync(plan, options, null, TestContext.Current.CancellationToken));
+            Assert.Contains("platform.conf", exception.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(transport.ControlOuts, control => control.Request == 0x30);
             Assert.DoesNotContain(transport.ControlOuts, control => control.Request == 0x32);
         }
@@ -359,7 +426,86 @@ public sealed class AmlogicFlashTests
         return cbw;
     }
 
-    private static string WriteImage(bool sharedBootRange = true, uint alignment = 8)
+    [Fact]
+    public async Task LoadAsync_ReadsTheGxlPlatformConfigurationAddresses()
+    {
+        var path = WriteImage(includePlatformConfig: true);
+        try
+        {
+            var plan = await AmlogicFlashPlan.LoadAsync(path, TestContext.Current.CancellationToken);
+
+            Assert.NotNull(plan.PlatformConfig);
+            Assert.Equal(0x0811u, plan.PlatformConfig.Platform);
+            Assert.Equal(0xD9000000u, plan.PlatformConfig.DdrLoad);
+            Assert.Equal(0xD9000000u, plan.PlatformConfig.DdrRun);
+            Assert.Equal(0x0200C000u, plan.PlatformConfig.UbootLoad);
+            Assert.Equal(0xD9000000u, plan.PlatformConfig.UbootRun);
+            Assert.Equal(0xD900C000u, plan.PlatformConfig.Bl2ParaAddress);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task FlashAsync_AtTheSplLoadsUbootAndDdrThenRunsTheGxlHandoff()
+    {
+        var path = WriteImage(sharedBootRange: false, includePlatformConfig: true);
+        try
+        {
+            var plan = await AmlogicFlashPlan.LoadAsync(path, TestContext.Current.CancellationToken);
+            plan.ConfirmWrites();
+            var transport = new StageTransport(SplIdentify);
+            var memory = new byte[512];
+            BinaryPrimitives.WriteUInt32LittleEndian(memory, 0x7856EFAB);
+            BinaryPrimitives.WriteUInt32LittleEndian(memory.AsSpan(12), 0);
+            for (var offset = 0; offset < memory.Length; offset += 64)
+            {
+                transport.MemoryReads.Enqueue(memory.AsSpan(offset, 64).ToArray());
+            }
+
+            var session = await AmlogicDeviceSession.OpenAsync(transport, TestContext.Current.CancellationToken);
+            var options = new AmlogicFlashOptions { FlashConfirmation = AmlogicFlashOptions.RequiredConfirmation };
+
+            await Assert.ThrowsAsync<AmlogicStageTransitionException>(() =>
+                session.FlashAsync(plan, options, null, TestContext.Current.CancellationToken));
+
+            Assert.Equal(5, transport.ControlOuts.Count(control => control.Request == 0x11));
+            Assert.Equal(5, transport.BulkWrites.Count);
+            Assert.Equal(64, transport.BulkWrites[0].Length);
+            Assert.Equal(64, transport.BulkWrites[1].Length);
+            var ddrParameters = transport.BulkWrites[2];
+            Assert.Equal(100, ddrParameters.Length);
+            Assert.Equal(0x3412CDABu, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters));
+            Assert.Equal(0x200u, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters.AsSpan(4)));
+            Assert.Equal(0xC0E0u, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters.AsSpan(8)));
+            Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters.AsSpan(24)));
+            Assert.Equal(0x0200C000u, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters.AsSpan(28)));
+            Assert.Equal(64u, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters.AsSpan(32)));
+            Assert.Equal(0x434C4D41u, BinaryPrimitives.ReadUInt32LittleEndian(ddrParameters.AsSpan(36)));
+            Assert.Equal(64, transport.BulkWrites[3].Length);
+            var ubootParameters = transport.BulkWrites[4];
+            Assert.Equal(36, ubootParameters.Length);
+            Assert.Equal(0xC0E1u, BinaryPrimitives.ReadUInt32LittleEndian(ubootParameters.AsSpan(8)));
+            Assert.Equal(1u, BinaryPrimitives.ReadUInt32LittleEndian(ubootParameters.AsSpan(24)));
+            Assert.Equal(0x0200C000u, BinaryPrimitives.ReadUInt32LittleEndian(ubootParameters.AsSpan(28)));
+            Assert.Equal(64u, BinaryPrimitives.ReadUInt32LittleEndian(ubootParameters.AsSpan(32)));
+            var runs = transport.ControlOuts.Where(control => control.Request == 0x05).ToArray();
+            Assert.Equal(2, runs.Length);
+            Assert.All(runs, run =>
+                Assert.Equal(0xD9000010u, BinaryPrimitives.ReadUInt32LittleEndian(run.Data)));
+            Assert.DoesNotContain(transport.ControlOuts, control => control.Request == 0x30);
+            Assert.DoesNotContain(transport.ControlOuts, control => control.Request == 0x32);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static string WriteImage(bool sharedBootRange = true, uint alignment = 8, bool includeDtb = false,
+        bool includePlatformConfig = false)
     {
         const int headerSize = 64;
         const int recordSize = 576;
@@ -370,7 +516,7 @@ public sealed class AmlogicFlashTests
         "AMLC"u8.CopyTo(uboot);
         var boot = new byte[512];
         var system = new byte[1024];
-        var items = new (string Main, string Sub, byte[] Data, uint FileType, bool IsVerify, int ReuseIndex)[]
+        var items = new List<(string Main, string Sub, byte[] Data, uint FileType, bool IsVerify, int ReuseIndex)>
         {
             ("USB", "DDR", ddr, 0u, false, -1),
             ("USB", "UBOOT", uboot, 0u, false, sharedBootRange ? 0 : -1),
@@ -381,10 +527,22 @@ public sealed class AmlogicFlashTests
             ("UBOOT", "aml_sdc_burn", new byte[16], 0u, false, -1),
             ("PARTITION", "system_backup", system, 0xFEu, false, 3)
         };
-        var tableEnd = headerSize + (items.Length * recordSize);
-        var offsets = new long[items.Length];
+        if (includeDtb)
+        {
+            items.Add(("dtb", "meson1", new byte[512], 0u, false, -1));
+        }
+
+        if (includePlatformConfig)
+        {
+            items.Add(("conf", "platform", Encoding.ASCII.GetBytes(
+                "Platform:0x0811\nDDRLoad:0xd9000000\nDDRRun:0xd9000000\nUbootLoad:0x200c000\n"
+                + "UbootRun:0xd9000000\nbl2ParaAddr=0xd900c000\n"), 0u, false, -1));
+        }
+
+        var tableEnd = headerSize + (items.Count * recordSize);
+        var offsets = new long[items.Count];
         var position = (long)tableEnd;
-        for (var index = 0; index < items.Length; index++)
+        for (var index = 0; index < items.Count; index++)
         {
             if (items[index].ReuseIndex >= 0)
             {
@@ -402,8 +560,8 @@ public sealed class AmlogicFlashTests
         BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(8), 0x27B51956);
         BinaryPrimitives.WriteUInt64LittleEndian(image.AsSpan(12), (ulong)image.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(20), alignment);
-        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(24), (uint)items.Length);
-        for (var index = 0; index < items.Length; index++)
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(24), (uint)items.Count);
+        for (var index = 0; index < items.Count; index++)
         {
             var record = image.AsSpan(headerSize + (index * recordSize), recordSize);
             var item = items[index];
@@ -435,6 +593,8 @@ public sealed class AmlogicFlashTests
         public List<(byte Request, ushort Value, ushort Index, byte[] Data)> ControlOuts { get; } = [];
         public List<byte[]> BulkWrites { get; } = [];
         public Queue<byte[]> BulkReads { get; } = new();
+        public Queue<byte[]> MemoryReads { get; } = new();
+        public Queue<string> StatusReplies { get; } = new();
         public byte LastControlRequest { get; private set; }
 
         public Task<int> ControlOutAsync(byte request, ushort value, ushort index, ReadOnlyMemory<byte> data,
@@ -454,8 +614,8 @@ public sealed class AmlogicFlashTests
             byte[] source = request switch
             {
                 0x20 => identify,
-                0x31 => Encoding.ASCII.GetBytes("success"),
-                0x02 => Encoding.ASCII.GetBytes("G12A"),
+                0x31 => Encoding.ASCII.GetBytes(StatusReplies.Count > 0 ? StatusReplies.Dequeue() : "success"),
+                0x02 => MemoryReads.Count > 0 ? MemoryReads.Dequeue() : Encoding.ASCII.GetBytes("G12A"),
                 _ => throw new InvalidOperationException($"Unexpected control-in 0x{request:X2}.")
             };
             var length = Math.Min(source.Length, buffer.Length);

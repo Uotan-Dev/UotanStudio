@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace UotanStudio.Comm.Protocols.Amlogic;
 
 /// <summary>
@@ -19,6 +21,17 @@ internal sealed class AmlogicFlasher
     /// <summary>Bytes between two download progress reports, so a multi-gigabyte partition does not flood the sink.
     /// <para>两次下载进度上报之间的字节数，使数 GB 的分区不会淹没接收器。</para></summary>
     private const long ProgressStep = 4 * 1024 * 1024;
+
+    private const uint ParameterMagic = 0x3412CDAB;
+    private const uint ParameterHeader = 0x200;
+    private const uint ParameterDdrCommand = 0xC0E0;
+    private const uint ParameterUbootCommand = 0xC0E1;
+    private const uint ParameterReadyMagic = 0x7856EFAB;
+    private const int DdrParameterBytes = 100;
+    private const int UbootParameterBytes = 36;
+    private const int CheckParameterBytes = 64;
+    private const int CheckParameterAttempts = 20;
+    private const int CheckParameterDelayMs = 100;
 
     private readonly AmlogicFlashPlan _plan;
     private readonly AmlogicFlashOptions _options;
@@ -126,15 +139,169 @@ internal sealed class AmlogicFlasher
 
     private async Task RunSplAsync(IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken)
     {
-        if (_options.Mode != AmlogicFlashMode.BootImage)
+        if (_options.Mode == AmlogicFlashMode.BootImage)
         {
-            throw new AmlogicProtocolException(
-                "The SPL (2-4-0-0) runs aml_tiny_usbtool, which has no media channel: it cannot initialise "
-                + "storage, write a partition or answer a verification. Flash from a v2_burning u-boot, or catch "
-                + "the boot-ROM window and let the AMLC handshake load the FIP first.");
+            await LoadBootImageAsync(progress, cancellationToken).ConfigureAwait(false);
+            return;
         }
 
-        await LoadBootImageAsync(progress, cancellationToken).ConfigureAwait(false);
+        await RunSplHandoffAsync(progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task RunSplHandoffAsync(IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken)
+    {
+        var platform = _plan.PlatformConfig ?? throw new AmlogicProtocolException(
+            "The plan carries no platform.conf entry; the GXL SPL handoff needs its DDR and U-Boot load, run and "
+            + "BL2 parameter addresses.");
+        if (platform.DdrLoad is not { } ddrLoad
+            || platform.DdrRun is not { } ddrRun
+            || platform.UbootLoad is not { } ubootLoad
+            || platform.UbootRun is not { } ubootRun
+            || platform.Bl2ParaAddress is not { } parameterAddress)
+        {
+            throw new AmlogicProtocolException(
+                "The plan's platform.conf entry does not declare DDRLoad, DDRRun, UbootLoad, UbootRun and "
+                + "bl2ParaAddr, which the GXL SPL handoff addresses.");
+        }
+
+        if (ddrRun != ubootRun)
+        {
+            throw new AmlogicProtocolException(
+                $"The plan's platform.conf declares DDRRun 0x{ddrRun:X8} and UbootRun 0x{ubootRun:X8}; the GXL "
+                + "SPL handoff uses one RUN address and cannot choose between them.");
+        }
+
+        var ubootEntry = FindBootEntry("UBOOT");
+        var ddrEntry = FindBootEntry("DDR");
+        progress?.Report(new AmlogicFlashProgress("load",
+            $"GXL SPL handoff: loading '{ubootEntry.Name}' at 0x{ubootLoad:X8} and '{ddrEntry.Name}' at "
+            + $"0x{ddrLoad:X8} with BL2 parameters at 0x{parameterAddress:X8}.", 0, 0));
+
+        await WriteBootEntryAsync(ubootEntry, ubootLoad, progress, cancellationToken).ConfigureAwait(false);
+        await WriteBootEntryAsync(ddrEntry, ddrLoad, progress, cancellationToken).ConfigureAwait(false);
+        var ubootChecksum = await ComputeEntryWordSumAsync(ubootEntry, cancellationToken).ConfigureAwait(false);
+        var ddrParameters = BuildParameterBlock(ParameterDdrCommand, ubootLoad,
+            checked((uint)ubootEntry.SizeBytes), ubootChecksum, DdrParameterBytes);
+        await WriteParameterBlockAsync(parameterAddress, ddrParameters, "c0e0", progress, cancellationToken)
+            .ConfigureAwait(false);
+        await _session.RunAsync(ddrRun, cancellationToken).ConfigureAwait(false);
+        await WaitForParameterReadyAsync(parameterAddress, progress, cancellationToken).ConfigureAwait(false);
+
+        await WriteBootEntryAsync(ddrEntry, ddrLoad, progress, cancellationToken).ConfigureAwait(false);
+        var ubootParameters = BuildParameterBlock(ParameterUbootCommand, ubootLoad,
+            checked((uint)ddrEntry.SizeBytes), null, UbootParameterBytes);
+        await WriteParameterBlockAsync(parameterAddress, ubootParameters, "c0e1", progress, cancellationToken)
+            .ConfigureAwait(false);
+        progress?.Report(new AmlogicFlashProgress("romboot",
+            $"Starting the loaded U-Boot through the GXL SPL c0e1 handoff at 0x{ddrRun:X8}.", 0, 0));
+        await _session.RunAsync(ddrRun, cancellationToken).ConfigureAwait(false);
+
+        throw new AmlogicStageTransitionException(
+            "The GXL SPL accepted the c0e0 and c0e1 handoff parameters and started U-Boot, so the USB device "
+            + "re-enumerates: release this endpoint, wait for the re-enumerated v2_burning device and open it "
+            + "before the storage flash can run.", _session.Stage);
+    }
+
+    private AmlogicFlashEntry FindBootEntry(string subType)
+    {
+        foreach (var entry in _plan.BootEntries)
+        {
+            if (entry.SizeBytes > 0
+                && string.Equals(entry.SubType, subType, StringComparison.OrdinalIgnoreCase))
+            {
+                return entry;
+            }
+        }
+
+        throw new AmlogicProtocolException(
+            $"The plan carries no '{subType}' boot entry with a payload; the GXL SPL handoff needs both "
+            + "USB/U-Boot and USB/DDR.");
+    }
+
+    private async Task WriteBootEntryAsync(AmlogicFlashEntry entry, uint address,
+        IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken)
+    {
+        progress?.Report(new AmlogicFlashProgress("load",
+            $"Loading '{entry.Name}' ({entry.SizeBytes} bytes) at 0x{address:X8}.", 0, entry.SizeBytes));
+        await using var payload = _plan.OpenPayload(entry);
+        var relay = new ByteRelay(progress, "load", entry.Name, entry.SizeBytes);
+        await _session.WriteLargeMemoryAsync(address, payload, entry.SizeBytes, relay, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<uint> ComputeEntryWordSumAsync(AmlogicFlashEntry entry, CancellationToken cancellationToken)
+    {
+        if (entry.SizeBytes <= 0 || entry.SizeBytes > int.MaxValue)
+        {
+            throw new AmlogicProtocolException(
+                $"The boot entry '{entry.Name}' carries {entry.SizeBytes} bytes, which cannot be checksummed in "
+                + "one bounded buffer.");
+        }
+
+        var bytes = new byte[entry.SizeBytes];
+        await using (var payload = _plan.OpenPayload(entry))
+        {
+            await payload.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
+        }
+
+        return AmlogicChecksums.MediaSum(bytes);
+    }
+
+    private static byte[] BuildParameterBlock(uint command, uint loadAddress, uint size, uint? checksum,
+        int length)
+    {
+        var block = new byte[length];
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(0), ParameterMagic);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(4), ParameterHeader);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(8), command);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(24), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(28), loadAddress);
+        BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(32), size);
+        if (checksum is { } value)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(block.AsSpan(36), value);
+        }
+
+        return block;
+    }
+
+    private async Task WriteParameterBlockAsync(uint address, byte[] block, string name,
+        IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken)
+    {
+        progress?.Report(new AmlogicFlashProgress("load",
+            $"Writing the {block.Length}-byte {name} BL2 parameter block at 0x{address:X8}.", 0, block.Length));
+        await using var stream = new MemoryStream(block, writable: false);
+        await _session.WriteLargeMemoryAsync(address, stream, block.Length, null, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task WaitForParameterReadyAsync(uint address, IProgress<AmlogicFlashProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < CheckParameterAttempts; attempt++)
+        {
+            await _session.RearmForSplAsync(cancellationToken).ConfigureAwait(false);
+            var data = await _session.ReadMemoryAsync(address, CheckParameterBytes, cancellationToken)
+                .ConfigureAwait(false);
+            var magic = BinaryPrimitives.ReadUInt32LittleEndian(data);
+            var result = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12));
+            if (magic == ParameterReadyMagic && result == 0)
+            {
+                progress?.Report(new AmlogicFlashProgress("romboot",
+                    $"BL2 acknowledged the c0e0 parameter block at 0x{address:X8} with magic "
+                    + $"0x{magic:X8}.", 0, 0));
+                return;
+            }
+
+            if (attempt + 1 < CheckParameterAttempts)
+            {
+                await Task.Delay(CheckParameterDelayMs, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        throw new AmlogicProtocolException(
+            $"The GXL BL2 did not replace the c0e0 parameter magic at 0x{address:X8} with "
+            + $"0x{ParameterReadyMagic:X8}; the SPL handoff did not run and no storage write was sent.");
     }
 
     private async Task RunV2Async(IProgress<AmlogicFlashProgress>? progress, CancellationToken cancellationToken)
@@ -244,20 +411,23 @@ internal sealed class AmlogicFlasher
         if (entry.SizeBytes == 0)
         {
             progress?.Report(new AmlogicFlashProgress("skip",
-                $"Partition '{entry.SubType}' carries no payload; skipped.", 0, 0));
+                $"Entry '{entry.Name}' carries no payload; skipped.", 0, 0));
             return;
         }
 
-        var command = $"download {AmlogicConstants.StoreMedia} {entry.SubType} {entry.StorageFormat} "
+        var isDtb = string.Equals(entry.MainType, AmlogicConstants.DtbMainType, StringComparison.OrdinalIgnoreCase);
+        var media = isDtb ? AmlogicConstants.MemoryMedia : AmlogicConstants.StoreMedia;
+        var target = isDtb ? AmlogicConstants.DtbTarget : entry.SubType;
+        var command = $"download {media} {target} {entry.StorageFormat} "
             + $"0x{entry.SizeBytes:X}";
         progress?.Report(new AmlogicFlashProgress("download",
-            $"Starting '{entry.SubType}' ({entry.StorageFormat}, {entry.SizeBytes} bytes).", 0, entry.SizeBytes));
+            $"Starting '{entry.Name}' ({entry.StorageFormat}, {entry.SizeBytes} bytes).", 0, entry.SizeBytes));
         await _session.SendCommandAsync(command, cancellationToken).ConfigureAwait(false);
-        await RequireCommandSuccessAsync($"download {entry.SubType}", cancellationToken).ConfigureAwait(false);
+        await RequireCommandSuccessAsync($"download {entry.Name}", cancellationToken).ConfigureAwait(false);
 
         await using (var payload = _plan.OpenPayload(entry))
         {
-            var relay = new ByteRelay(progress, "download", entry.SubType, entry.SizeBytes);
+            var relay = new ByteRelay(progress, "download", entry.Name, entry.SizeBytes);
             await _session.MediaWriteAsync(payload, entry.SizeBytes, relay, cancellationToken).ConfigureAwait(false);
         }
 
@@ -306,13 +476,14 @@ internal sealed class AmlogicFlasher
         var flag = action == AmlogicRebootMode.PowerOff ? "0" : "1";
         progress?.Report(new AmlogicFlashProgress("complete",
             $"burn_complete {flag} ({(action == AmlogicRebootMode.PowerOff ? "power off" : "reboot")}).", 0, 0));
-        await _session.SendCommandAsync($"burn_complete {flag}", cancellationToken).ConfigureAwait(false);
         try
         {
+            await _session.SendCommandAsync($"burn_complete {flag}", cancellationToken).ConfigureAwait(false);
             await RequireCommandSuccessAsync("burn_complete", cancellationToken).ConfigureAwait(false);
             await _session.LeaveStageAsync(action, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or TimeoutException)
+        catch (Exception exception) when (exception is TimeoutException
+            || (exception is IOException and not AmlogicProtocolException))
         {
             progress?.Report(new AmlogicFlashProgress("complete",
                 $"The device dropped the link while leaving the burning stage: {exception.Message}", 0, 0));
@@ -357,7 +528,7 @@ internal sealed class AmlogicFlasher
                 && !_options.Partitions.Contains(entry.SubType, StringComparer.OrdinalIgnoreCase))
             {
                 progress?.Report(new AmlogicFlashProgress("skip",
-                    $"Partition '{entry.SubType}' is outside the selected scope; skipped.", 0, 0));
+                    $"Entry '{entry.Name}' is outside the selected scope; skipped.", 0, 0));
                 continue;
             }
 

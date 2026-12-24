@@ -111,6 +111,47 @@ public sealed class AmlogicSessionTests
     }
 
     [Fact]
+    public async Task WriteLargeMemory_UsesTheShortPieceAsItsBulkBlockLength()
+    {
+        var transport = new ScriptedTransport();
+        transport.ControlInReads.Enqueue(V2Identify);
+        var session = new AmlogicSession(transport);
+        await session.IdentifyAsync(TestContext.Current.CancellationToken);
+        var payload = new byte[100];
+        Random.Shared.NextBytes(payload);
+
+        await session.WriteLargeMemoryAsync(0xD900C000, new MemoryStream(payload), payload.Length, null,
+            TestContext.Current.CancellationToken);
+
+        var control = Assert.Single(transport.ControlOuts);
+        Assert.Equal(0x11, control.Request);
+        Assert.Equal(100, control.Value);
+        Assert.Equal(1, control.Index);
+        Assert.Equal(0xD900C000u, BinaryPrimitives.ReadUInt32LittleEndian(control.Data));
+        Assert.Equal(100u, BinaryPrimitives.ReadUInt32LittleEndian(control.Data.AsSpan(4)));
+        Assert.Equal(AmlogicChecksums.PieceSum(payload),
+            BinaryPrimitives.ReadUInt16LittleEndian(control.Data.AsSpan(8)));
+        Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(control.Data.AsSpan(12)));
+        var bulk = Assert.Single(transport.BulkWrites);
+        Assert.Equal(payload, bulk);
+    }
+
+    [Fact]
+    public async Task WriteLargeMemory_AtTheSpl_RearmsAfterEachPiece()
+    {
+        var transport = new ScriptedTransport();
+        transport.ControlInReads.Enqueue(SplIdentify);
+        var session = new AmlogicSession(transport);
+        await session.IdentifyAsync(TestContext.Current.CancellationToken);
+        var payload = new byte[0x12000];
+
+        await session.WriteLargeMemoryAsync(0xD9000000, new MemoryStream(payload), payload.Length, null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, transport.RearmCount);
+    }
+
+    [Fact]
     public async Task MediaWrite_SendsTheSequenceAtEightAndTheChecksumAtTwelve()
     {
         var transport = new ScriptedTransport { DefaultBulkReply = "OK!!" };
@@ -216,6 +257,8 @@ public sealed class AmlogicSessionTests
         Assert.Equal(0x21u, BinaryPrimitives.ReadUInt32LittleEndian(transport.BulkWrites[2].AsSpan(4)));
         Assert.Equal(16, transport.BulkWrites[3].Length);
         Assert.Equal("OKAY", Encoding.ASCII.GetString(transport.BulkWrites[3], 0, 4));
+        Assert.Equal(fip.AsSpan(16, 48).ToArray(), transport.BulkWrites[2].AsSpan(16, 48).ToArray());
+        Assert.All(transport.BulkWrites[2].AsSpan(64).ToArray(), static value => Assert.Equal(0, value));
     }
 
     [Fact]
@@ -229,6 +272,51 @@ public sealed class AmlogicSessionTests
 
         await Assert.ThrowsAsync<AmlogicStageTransitionException>(() =>
             session.AmlcBootAsync(new MemoryStream(new byte[128]), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task MediaWrite_TreatsContinue34AsAFailedAttemptInsteadOfBusy()
+    {
+        var transport = new ScriptedTransport { DefaultBulkReply = "Continue:34" };
+        transport.ControlInReads.Enqueue(V2Identify);
+        var session = new AmlogicSession(transport);
+        await session.IdentifyAsync(TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<AmlogicProtocolException>(() => session.MediaWriteAsync(new MemoryStream(new byte[512]),
+            512, null, TestContext.Current.CancellationToken));
+        Assert.Equal(AmlogicConstants.MediaAttempts, transport.ControlOuts.Count);
+    }
+
+    [Fact]
+    public async Task BulkCommand_ReturnsContinue32WithoutPolling()
+    {
+        var transport = new ScriptedTransport();
+        transport.ControlInReads.Enqueue(V2Identify);
+        transport.BulkReads.Enqueue(Encoding.ASCII.GetBytes("Continue:32"));
+        transport.BulkReads.Enqueue(Encoding.ASCII.GetBytes("success"));
+        var session = new AmlogicSession(transport);
+        await session.IdentifyAsync(TestContext.Current.CancellationToken);
+
+        var reply = await session.BulkCommandAsync("download get_status", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Continue:32", reply);
+        Assert.Single(transport.ControlOuts);
+    }
+
+    [Fact]
+    public async Task BulkCommand_PollsThroughContinue34UntilTheFinalReply()
+    {
+        var transport = new ScriptedTransport();
+        transport.ControlInReads.Enqueue(V2Identify);
+        transport.BulkReads.Enqueue(Encoding.ASCII.GetBytes("Continue:34"));
+        transport.BulkReads.Enqueue(Encoding.ASCII.GetBytes("success"));
+        var session = new AmlogicSession(transport);
+        await session.IdentifyAsync(TestContext.Current.CancellationToken);
+
+        var reply = await session.BulkCommandAsync("save_setting", TestContext.Current.CancellationToken);
+
+        Assert.Equal("success", reply);
+        Assert.Single(transport.ControlOuts);
     }
 
     [Fact]
@@ -254,7 +342,7 @@ public sealed class AmlogicSessionTests
         return cbw;
     }
 
-    private sealed class ScriptedTransport : IAmlogicTransport
+    private sealed class ScriptedTransport : IAmlogicTransport, IAmlogicTransportRearm
     {
         public ushort ProductId { get; set; } = 0xC003;
         public int BulkWriteLimit { get; set; } = int.MaxValue;
@@ -264,6 +352,7 @@ public sealed class AmlogicSessionTests
         public Queue<byte[]> ControlInReads { get; } = new();
         public Queue<byte[]> BulkReads { get; } = new();
         public byte LastControlRequest { get; private set; }
+        public int RearmCount { get; private set; }
 
         public Task<int> ControlOutAsync(byte request, ushort value, ushort index, ReadOnlyMemory<byte> data,
             int timeoutMs, CancellationToken cancellationToken)
@@ -304,6 +393,13 @@ public sealed class AmlogicSessionTests
             var length = Math.Min(source.Length, buffer.Length);
             source.AsSpan(0, length).CopyTo(buffer.Span);
             return Task.FromResult(length);
+        }
+
+        public Task RearmAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            RearmCount++;
+            return Task.CompletedTask;
         }
     }
 }
