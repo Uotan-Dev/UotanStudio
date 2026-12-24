@@ -15,8 +15,10 @@ internal static class HdcServerRemoteCommand
     private const string RemoteMarker = "remote";
 
     /// <summary>
-    /// Builds one remote-client command line with the supplied host directory appended as the <c>-cwd</c>
-    /// option. <para>构建一条 remote-client 命令行，并把给定宿主目录追加为 <c>-cwd</c> 选项。</para>
+    /// Builds one remote-client command line with the <c>remote -cwd</c> marker and supplied host directory
+    /// placed between the command words and the arguments, as the vendor client does.
+    /// <para>构建一条 remote-client 命令行：把 <c>remote -cwd</c> 标记与给定宿主目录放在命令词之后、参数之前，
+    /// 与 vendor 客户端一致。</para>
     /// </summary>
     /// <param name="command">Command words such as <c>file send</c>. <para>命令词，例如 <c>file send</c>。</para></param>
     /// <param name="hostDirectory">Host directory broadcast as the <c>-cwd</c> option; callers pass the directory of
@@ -25,7 +27,7 @@ internal static class HdcServerRemoteCommand
     /// <para>作为 <c>-cwd</c> 选项广播的宿主目录；调用方传入本次本地文件所在目录，使命令不依赖进程工作目录。
     /// 为 <see langword="null"/> 或空白时回退到进程工作目录。</para></param>
     /// <param name="arguments">Path or option arguments appended in order; empty strings are skipped.
-    /// <para>按顺序追加的路径或选项参数；空串会被跳过。</para></param>
+    /// <para>在标记之后按顺序追加的路径或选项参数；空串会被跳过。</para></param>
     /// <returns>The complete command text sent NUL-terminated to the host server.
     /// <para>以 NUL 结尾发送到宿主 server 的完整命令文本。</para></returns>
     /// <exception cref="ArgumentException">An argument contains a quote or NUL character.
@@ -33,13 +35,13 @@ internal static class HdcServerRemoteCommand
     internal static string Build(string command, string? hostDirectory, params ReadOnlySpan<string> arguments)
     {
         var builder = new StringBuilder(command);
+        builder.Append(' ').Append(RemoteMarker).Append(" -cwd ").Append('"').Append(HostDirectory(hostDirectory)).Append('"');
         foreach (var argument in arguments)
         {
             if (argument.Length == 0) continue;
             builder.Append(' ').Append(Quote(argument));
         }
 
-        builder.Append(' ').Append(RemoteMarker).Append(" -cwd ").Append('"').Append(HostDirectory(hostDirectory)).Append('"');
         return builder.ToString();
     }
 

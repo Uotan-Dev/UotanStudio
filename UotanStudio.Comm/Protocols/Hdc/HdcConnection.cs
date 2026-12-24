@@ -22,7 +22,7 @@ public sealed class HdcConnection : IDisposable
     /// Client version text sent in the handshake and advertised in <c>supportfeatures</c>.
     /// <para>握手中发送、并在 <c>supportfeatures</c> 中宣告的客户端版本文本。</para>
     /// </summary>
-    private const string ClientVersion = "Ver: 3.2.0f";
+    internal const string ClientVersion = "Ver: 3.3.0a";
 
     /// <summary>
     /// Timeout for channel-open acknowledgment in milliseconds.
@@ -353,8 +353,11 @@ public sealed class HdcConnection : IDisposable
             Name = "HDC message loop",
         };
         _messageThread.Start();
-        _heartbeatTimer = new Timer(static state => ((HdcConnection)state!).SendHeartbeat(), this,
-            HdcConstants.HeartbeatIntervalMs, HdcConstants.HeartbeatIntervalMs);
+        if (SupportsHeartbeat(_peerCapabilities))
+        {
+            _heartbeatTimer = new Timer(static state => ((HdcConnection)state!).SendHeartbeat(), this,
+                HdcConstants.HeartbeatIntervalMs, HdcConstants.HeartbeatIntervalMs);
+        }
     }
 
     /// <summary>
@@ -621,14 +624,55 @@ public sealed class HdcConnection : IDisposable
     /// </summary>
     /// <returns>The encoded capability TLV. <para>编码后的能力 TLV。</para></returns>
     private byte[] BuildHandshakeCapabilities()
+        => BuildHandshakeCapabilities(_transport is UsbDeviceTransport ? "USB" : "TCP", ResolveHostOsType());
+
+    /// <summary>
+    /// Encodes the capability TLV for one handshake: the RSA-3072-SHA512 auth declaration and the
+    /// <c>supportfeatures</c> value list, using the vendor connection-type and host-OS names.
+    /// <para>编码单次握手的能力 TLV：RSA-3072-SHA512 认证声明以及 <c>supportfeatures</c> 取值列表，
+    /// 采用 vendor 的连接类型与主机系统名称。</para>
+    /// </summary>
+    /// <param name="connectionType">Vendor connection name: <c>USB</c>, <c>TCP</c>, <c>UART</c> or <c>BT</c>.
+    /// <para>vendor 连接名称：<c>USB</c>、<c>TCP</c>、<c>UART</c> 或 <c>BT</c>。</para></param>
+    /// <param name="hostOs">Vendor host OS name such as <c>win</c>, <c>linux</c> or <c>mac</c>.
+    /// <para>vendor 主机系统名称，例如 <c>win</c>、<c>linux</c> 或 <c>mac</c>。</para></param>
+    /// <returns>The encoded capability TLV.<para>编码后的能力 TLV。</para></returns>
+    internal static byte[] BuildHandshakeCapabilities(string connectionType, string hostOs)
     {
-        var connectionType = _transport is UsbDeviceTransport ? "usb" : "tcp";
         Dictionary<string, string> capabilities = new(StringComparer.Ordinal)
         {
             ["authtype"] = "1",
-            ["supportfeatures"] = $"{ClientVersion},{connectionType},{ResolveHostOsType()},heartbeat",
+            ["supportfeatures"] = $"{ClientVersion},{connectionType},{hostOs},heartbeat",
         };
         return HdcCapabilities.Encode(capabilities);
+    }
+
+    /// <summary>
+    /// Reports whether the peer advertised the <c>heartbeat</c> feature in its authenticated capabilities.
+    /// The heartbeat timer is only armed when the peer's <c>supportfeatures</c> list contains it.
+    /// <para>判断对端是否在认证成功的能力集中宣告了 <c>heartbeat</c> 特性。只有对端
+    /// <c>supportfeatures</c> 列表包含该特性时才会启用心跳定时器。</para>
+    /// </summary>
+    /// <param name="capabilities">Capabilities decoded from the peer's successful authentication response.
+    /// <para>从对端认证成功响应解码出的能力集。</para></param>
+    /// <returns><see langword="true"/> when the peer advertised <c>heartbeat</c>; otherwise <see langword="false"/>.
+    /// <para>对端宣告 <c>heartbeat</c> 时为 <see langword="true"/>，否则为 <see langword="false"/>。</para></returns>
+    internal static bool SupportsHeartbeat(IReadOnlyDictionary<string, string> capabilities)
+    {
+        if (!capabilities.TryGetValue("supportfeatures", out var features))
+        {
+            return false;
+        }
+
+        foreach (var feature in features.Split(','))
+        {
+            if (feature == "heartbeat")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

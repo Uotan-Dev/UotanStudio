@@ -47,7 +47,7 @@ public sealed class HdcDeviceServices : Contracts.IHdcDeviceServices
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         var response = RunCommand("param get " + QuoteShellArgument(key)).Trim();
-        if (response.StartsWith($"Get parameter \"{key}\" fail!", StringComparison.Ordinal))
+        if (response.StartsWith($"Get parameter \"{key}\" fail", StringComparison.Ordinal))
             throw new IOException(response);
         return response;
     }

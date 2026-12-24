@@ -29,8 +29,10 @@ public sealed class HdcServerTransferTests
                 Assert.Equal(ConnectKey, connectKey);
                 var command = await ReadTextCommandAsync(stream, cancellationToken);
                 Assert.StartsWith("file send ", command, StringComparison.Ordinal);
-                Assert.Contains(source, command, StringComparison.Ordinal);
-                Assert.Contains(" " + remotePath + " remote -cwd \"", command, StringComparison.Ordinal);
+                var marker = command.IndexOf(" remote -cwd \"", StringComparison.Ordinal);
+                Assert.True(marker > 0);
+                Assert.True(command.IndexOf(source, StringComparison.Ordinal) > marker);
+                Assert.True(command.IndexOf(remotePath, StringComparison.Ordinal) > marker);
                 await WriteTaskFrameAsync(stream, HdcCommand.FileInit,
                     Encoding.UTF8.GetBytes(source + " " + remotePath), cancellationToken);
                 await AssertIdleSlaveTaskAsync(stream, cancellationToken);

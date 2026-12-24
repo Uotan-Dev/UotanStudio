@@ -64,13 +64,13 @@ public sealed class HdcRemoteProtocolTests
         var encoded = HdcCapabilities.Encode(new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["authtype"] = "1",
-            ["supportfeatures"] = "Ver: 3.2.0f,tcp,win,heartbeat",
+            ["supportfeatures"] = "Ver: 3.3.0a,USB,win,heartbeat",
         });
 
         var decoded = HdcCapabilities.Decode(encoded);
 
         Assert.Equal("1", decoded["authtype"]);
-        Assert.Equal("Ver: 3.2.0f,tcp,win,heartbeat", decoded["supportfeatures"]);
+        Assert.Equal("Ver: 3.3.0a,USB,win,heartbeat", decoded["supportfeatures"]);
     }
 
     [Fact]
