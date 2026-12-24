@@ -187,13 +187,15 @@ internal static partial class FtdiVendorIoctl
     /// <summary>
     /// Extracts the PnP instance segment from a device interface path such as
     /// <c>\\?\usb#vid_0403&amp;pid_6010&amp;mi_01#6&amp;1a2b&amp;0&amp;2#{guid}</c>. Every channel of one
-    /// bridge shares this segment, so it groups endpoints onto one physical chip without trusting serials.
+    /// bridge shares the segment prefix before its final interface index, so it groups endpoints onto one
+    /// physical chip without trusting serials.
     /// <para>从形如 <c>\\?\usb#vid_0403&amp;pid_6010&amp;mi_01#6&amp;1a2b&amp;0&amp;2#{guid}</c> 的设备接口
-    /// 路径中提取 PnP 实例段。一颗桥接芯片的所有通道共享该段，因此可在不依赖序列号的情况下把端点归到同一芯片。</para>
+    /// 路径中提取 PnP 实例段。一颗桥接芯片的所有通道共享最终接口索引之前的实例段前缀，因此可在不依赖
+    /// 序列号的情况下把端点归到同一芯片。</para>
     /// </summary>
     /// <param name="path">The interface path. <para>接口路径。</para></param>
-    /// <returns>The instance segment, or <see langword="null"/> when the path has no such segment.
-    /// <para>实例段；路径不含该段时为 <see langword="null"/>。</para></returns>
+    /// <returns>The shared chip instance key, or <see langword="null"/> when the path has no such segment.
+    /// <para>共享的芯片实例键；路径不含该段时为 <see langword="null"/>。</para></returns>
     internal static string? ParseInstanceId(string path)
     {
         var first = path.IndexOf('#');
@@ -209,7 +211,14 @@ internal static partial class FtdiVendorIoctl
         }
 
         var third = path.IndexOf('#', second + 1);
-        return third < 0 ? null : path[(second + 1)..third];
+        if (third < 0)
+        {
+            return null;
+        }
+
+        var instance = path[(second + 1)..third];
+        var separator = instance.LastIndexOf('&');
+        return separator > 0 ? instance[..separator] : instance;
     }
 
     /// <summary>Resolves a known interface path into an endpoint without opening it.

@@ -18,6 +18,14 @@ public sealed class FtdiVendorIoctlTests
     [Theory]
     [InlineData(ChannelAPath, ChannelBPath, true)]
     [InlineData(ChannelAPath, @"\\?\usb#vid_0403&pid_6010&mi_01#6&9999&0&2#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}", false)]
+    [InlineData(
+        @"\\?\usb#vid_0403&pid_6010&mi_00#a&27e111f9&0&0000#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}",
+        @"\\?\usb#vid_0403&pid_6010&mi_01#a&27e111f9&0&0001#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}",
+        true)]
+    [InlineData(
+        @"\\?\usb#vid_0403&pid_6010&mi_00#a&27e111f9&0&0000#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}",
+        @"\\?\usb#vid_0403&pid_6010&mi_01#a&27e111f9&1&0001#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}",
+        false)]
     public void ParseInstanceId_GroupsChannelsOfOneChipOnly(string first, string second, bool expected)
     {
         var firstKey = FtdiVendorIoctl.ParseInstanceId(first);
@@ -25,6 +33,15 @@ public sealed class FtdiVendorIoctlTests
 
         Assert.NotNull(firstKey);
         Assert.Equal(expected, string.Equals(firstKey, secondKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ParseInstanceId_RealChannelPath_DropsOnlyFinalInterfaceIndex()
+    {
+        var key = FtdiVendorIoctl.ParseInstanceId(
+            @"\\?\usb#vid_0403&pid_6010&mi_01#a&27e111f9&0&0001#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}");
+
+        Assert.Equal("a&27e111f9&0", key);
     }
 
     [Fact]

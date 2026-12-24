@@ -370,15 +370,17 @@ public sealed class FtdiEepromService : IFtdiEepromService
             var serial = string.Empty;
             var description = string.Empty;
             var family = endpoints[0].Family;
+            var devicePath = endpoints[0].Path;
             foreach (var endpoint in endpoints)
             {
                 try
                 {
                     using var handle = FtdiVendorIoctl.Open(endpoint);
-                    serial = handle.Serial;
-                    description = handle.Description;
                     var resolved = FtdiChipInfo.FamilyFromIds(group.Key.VendorId, group.Key.ProductId,
                         handle.ReadWord(3));
+                    serial = handle.Serial;
+                    description = handle.Description;
+                    devicePath = endpoint.Path;
                     family = resolved == FtdiChipFamily.Unknown ? endpoint.Family : resolved;
                     break;
                 }
@@ -401,7 +403,7 @@ public sealed class FtdiEepromService : IFtdiEepromService
                 SerialNumber = serial,
                 Description = description,
                 AccessPath = FtdiAccessPath.VendorIoctl,
-                DevicePath = endpoints[0].Path
+                DevicePath = devicePath
             });
         }
 

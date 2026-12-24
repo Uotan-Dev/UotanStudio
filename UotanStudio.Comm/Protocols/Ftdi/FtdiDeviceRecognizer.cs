@@ -16,9 +16,12 @@ public static class FtdiDeviceRecognizer
 
     /// <summary>
     /// Reports whether the pair belongs to an FTDI bridge whose configuration area follows the 93Cxx
-    /// layout. An FTDI pair that names no such layout (for example a hub or a HID bridge) is not claimed.
-    /// <para>报告该组合是否属于配置区遵循 93Cxx 布局的 FTDI 桥接芯片。不指向该布局的 FTDI 组合（例如集线器或
-    /// HID 桥接芯片）不被认领。</para>
+    /// layout. The recognized set covers every USB Serial Converter product id claimed by the official FTDI
+    /// CDM driver package plus the legacy ids this client already recognized; an FTDI pair that is not a USB
+    /// serial converter (for example the FT4222 or programmer-board ids) or carries no product id is not claimed.
+    /// <para>报告该组合是否属于配置区遵循 93Cxx 布局的 FTDI 桥接芯片。已识别集合覆盖官方 FTDI CDM 驱动包声明的
+    /// 全部 USB Serial Converter 产品 ID，以及本客户端此前已识别的旧 ID；不属于 USB 串口转换器的 FTDI 组合
+    /// （例如 FT4222 或编程板 ID）或缺少产品 ID 的组合不被认领。</para>
     /// </summary>
     /// <param name="vendorId">The USB vendor id. <para>USB 厂商 ID。</para></param>
     /// <param name="productId">The USB product id, or null when the node carries none. <para>USB 产品 ID；节点未携带时为 null。</para></param>
@@ -33,8 +36,11 @@ public static class FtdiDeviceRecognizer
 
         return product switch
         {
-            0x6001 or 0x6002 or 0x6003 or 0x6010 or 0x6011 or 0x6014 => true,
-            0x6030 or 0x6040 or 0x6041 or 0x6044 or 0x6045 or 0x6050 => true,
+            0x6001 or 0x6002 or 0x6003 or 0x6010 or 0x6011 or 0x6014 or 0x6015 => true,
+            >= 0x6030 and <= 0x603A => true,
+            >= 0x6040 and <= 0x6045 => true,
+            >= 0x6047 and <= 0x604F => true,
+            0x6050 => true,
             _ => false
         };
     }
@@ -46,8 +52,8 @@ public static class FtdiDeviceRecognizer
     /// </summary>
     /// <param name="vendorId">The USB vendor id. <para>USB 厂商 ID。</para></param>
     /// <param name="productId">The USB product id, or null when the node carries none. <para>USB 产品 ID；节点未携带时为 null。</para></param>
-    /// <returns>The family, or the unknown family when the pair is not an FTDI bridge.
-    /// <para>芯片系列；该组合不是 FTDI 桥接芯片时为未知系列。</para></returns>
+    /// <returns>The family, or the unknown family when the pair carries no known family mapping.
+    /// <para>芯片系列；该组合没有已知系列映射时为未知系列。</para></returns>
     public static FtdiChipFamily ResolveFamily(ushort vendorId, ushort? productId)
         => productId is ushort product
             ? FtdiChipInfo.FamilyFromIds(vendorId, product, null)

@@ -160,8 +160,8 @@ public sealed record FtdiChipInfo
     /// <param name="productId">The USB product id. <para>USB 产品 ID。</para></param>
     /// <param name="bcdDevice">The release number read from the area, or null when unread.
     /// <para>从配置区读到的版本号；未读取时为 null。</para></param>
-    /// <returns>The family, or the unknown family when the pair is not an EEPROM chip.
-    /// <para>芯片系列；该组合不是 EEPROM 芯片时为未知系列。</para></returns>
+    /// <returns>The family, or the unknown family when the pair carries no known family mapping.
+    /// <para>芯片系列；该组合没有已知系列映射时为未知系列。</para></returns>
     public static FtdiChipFamily FamilyFromIds(ushort vendorId, ushort productId, ushort? bcdDevice)
     {
         if (vendorId != FtdiConstants.VendorId)
