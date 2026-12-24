@@ -52,9 +52,9 @@ public static class UsbInterfaceCatalog
         }
 
         var tegra = new List<string>();
-        foreach (var deviceId in NvidiaRcmRule.RcmDeviceIds)
+        foreach (var productId in NvidiaRcmRule.KnownRcmProductIds)
         {
-            tegra.Add(HardwareId(NvidiaRcmRule.NvidiaVendorId, deviceId));
+            tegra.Add(HardwareId(NvidiaRcmRule.NvidiaVendorId, productId));
         }
 
         return

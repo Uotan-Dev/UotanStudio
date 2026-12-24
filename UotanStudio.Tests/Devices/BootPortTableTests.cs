@@ -175,7 +175,10 @@ public sealed class BootPortTableTests
     }
 
     [Theory]
+    [InlineData(0x05C6, 0x676C)]
     [InlineData(0x05C6, 0x901D)]
+    [InlineData(0x05C6, 0x9091)]
+    [InlineData(0x05C6, 0x9092)]
     [InlineData(0x1199, 0x9071)]
     [InlineData(0x1199, 0x9091)]
     [InlineData(0x2C7C, 0x0125)]

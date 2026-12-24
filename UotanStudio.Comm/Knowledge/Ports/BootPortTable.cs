@@ -148,15 +148,17 @@ internal static class BootPortTable
     /// </summary>
     /// <remarks>
     /// Diagnostic ports carry <see cref="BootPortStage.Unknown"/> because they answer a modem protocol rather than a
-    /// boot protocol: <c>05C6:901D</c>, <c>1199:9071</c>, <c>1199:9091</c>, <c>2C7C:0125</c>, <c>0846:68E2</c> and
-    /// <c>19D2:0016</c>. Qualcomm download ports, the Sony boot ROM ports, the Sierra/NETGEAR/ZTE download ports,
+    /// boot protocol: <c>05C6:676C</c>, <c>05C6:901D</c>, <c>05C6:9091</c>, <c>05C6:9092</c>, <c>1199:9071</c>,
+    /// <c>1199:9091</c>, <c>2C7C:0125</c>, <c>0846:68E2</c> and <c>19D2:0016</c>. Qualcomm download ports, the Sony
+    /// boot ROM ports, the Sierra/NETGEAR/ZTE download ports,
     /// the Allwinner FEL/FES pair, the UNISOC BOOT ROM pair and both Amlogic burning pairs carry
     /// <see cref="BootPortStage.BootRom"/>. MediaTek's
     /// preloader product IDs <c>0003</c> (boot ROM), <c>2000</c>, <c>2001</c>, <c>201D</c>, <c>20FF</c>, <c>3000</c>
     /// and <c>6000</c> mirror the port table this client replaced, which labelled <c>0003</c> as boot ROM and the
     /// remaining six as preloader ports.
     /// <para>诊断端口携带 <see cref="BootPortStage.Unknown"/>，因为它们应答的是调制解调器协议而非启动协议：
-    /// <c>05C6:901D</c>、<c>1199:9071</c>、<c>1199:9091</c>、<c>2C7C:0125</c>、<c>0846:68E2</c> 与 <c>19D2:0016</c>。
+    /// <c>05C6:676C</c>、<c>05C6:901D</c>、<c>05C6:9091</c>、<c>05C6:9092</c>、<c>1199:9071</c>、<c>1199:9091</c>、
+    /// <c>2C7C:0125</c>、<c>0846:68E2</c> 与 <c>19D2:0016</c>。
     /// 高通下载端口、索尼 boot ROM 端口、Sierra/NETGEAR/中兴下载端口、全志 FEL/FES 组合、紫光展锐 BOOT ROM 组合与两个 Amlogic 烧录组合携带
     /// <see cref="BootPortStage.BootRom"/>。联发科的 preloader 产品 ID <c>0003</c>（boot ROM）、<c>2000</c>、<c>2001</c>、
     /// <c>201D</c>、<c>20FF</c>、<c>3000</c> 与 <c>6000</c> 对应本客户端所替换的端口表，该表把 <c>0003</c> 标为 boot ROM、
@@ -188,7 +190,10 @@ internal static class BootPortTable
         new(QualcommVendorId, 0x9025, "edl", BootPortStage.BootRom, IsOemRebrand: false),
         new(QualcommVendorId, 0x9307, "edl", BootPortStage.BootRom, IsOemRebrand: false),
 
+        new(QualcommVendorId, 0x676C, "diag", BootPortStage.Unknown, IsOemRebrand: false),
         new(QualcommVendorId, 0x901D, "diag", BootPortStage.Unknown, IsOemRebrand: false),
+        new(QualcommVendorId, 0x9091, "diag", BootPortStage.Unknown, IsOemRebrand: false),
+        new(QualcommVendorId, 0x9092, "diag", BootPortStage.Unknown, IsOemRebrand: false),
         new(SierraVendorId, 0x9071, "diag", BootPortStage.Unknown, IsOemRebrand: false),
         new(SierraVendorId, 0x9091, "diag", BootPortStage.Unknown, IsOemRebrand: false),
         new(QuectelVendorId, 0x0125, "diag", BootPortStage.Unknown, IsOemRebrand: false),

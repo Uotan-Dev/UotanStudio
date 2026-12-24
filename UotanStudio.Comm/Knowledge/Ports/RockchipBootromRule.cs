@@ -19,8 +19,10 @@ internal static class RockchipBootromRule
     internal const ushort RockchipVendorId = 0x2207;
 
     /// <summary>
-    /// Product ids inside the boot ROM numeric range that carry a zero high byte and are therefore named
-    /// explicitly. <para>落在 boot ROM 数字区间内、高字节为零因而被显式列出的产品 ID。</para>
+    /// Curated product ids documented as Rockchip boot ROM or loader ports, used to enumerate concrete hardware
+    /// ids for driver pre-installation alongside the non-zero high byte rule.
+    /// <para>已记载为瑞芯微 boot ROM 或 loader 端口的精选产品 ID，用于在高字节非零规则之外为驱动预装枚举具体
+    /// 硬件 ID。</para>
     /// </summary>
     internal static readonly ushort[] KnownBootromProductIds =
     [

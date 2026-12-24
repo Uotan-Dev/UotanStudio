@@ -25,6 +25,13 @@ public class QualcommDiagPortClassifierTests
         => Assert.Equal("diag", UsbProtocolClassifier.Classify(0x05C6, 0x901D, null, null, null));
 
     [Theory]
+    [InlineData(0x676C)]
+    [InlineData(0x9091)]
+    [InlineData(0x9092)]
+    public void Classify_QualcommHandsetAndAndroidDiagPid_ReturnsDiag(ushort productId)
+        => Assert.Equal("diag", UsbProtocolClassifier.Classify(0x05C6, productId, null, null, null));
+
+    [Theory]
     [InlineData(0x1199, 0x9071)]
     [InlineData(0x1199, 0x9091)]
     [InlineData(0x2C7C, 0x0125)]

@@ -46,6 +46,34 @@ internal static class NvidiaRcmRule
     ];
 
     /// <summary>
+    /// The concrete 16-bit NVIDIA APX hardware product ids the official APX driver claims for the four RCM
+    /// device-id classes, each pairing a board high byte (0x70 through 0x7F) with one low-byte RCM device id.
+    /// <para>官方 APX 驱动为四个 RCM 设备 ID 类别声明的具体 16 位 NVIDIA APX 硬件产品 ID，每个由板级高字节
+    /// （0x70 至 0x7F）与一个低字节 RCM 设备 ID 组合而成。</para>
+    /// </summary>
+    /// <remarks>
+    /// The classifier matches these classes by low byte, so a hardware id used for a driver signature must carry
+    /// the real 16-bit product id rather than the bare low-byte device id.
+    /// <para>分类器按低字节匹配这些类别，因此用于驱动签名的硬件 ID 必须携带真实的 16 位产品 ID，而不是裸低字节设备 ID。</para>
+    /// </remarks>
+    internal static readonly ushort[] KnownRcmProductIds = BuildKnownRcmProductIds();
+
+    private static ushort[] BuildKnownRcmProductIds()
+    {
+        var productIds = new ushort[0x10 * RcmDeviceIds.Length];
+        var index = 0;
+        for (var highByte = 0x70; highByte <= 0x7F; highByte++)
+        {
+            foreach (var lowByte in RcmDeviceIds)
+            {
+                productIds[index++] = (ushort)((highByte << 8) | lowByte);
+            }
+        }
+
+        return productIds;
+    }
+
+    /// <summary>
     /// Reports whether a product id is an RCM device id once the low-byte mask is applied.
     /// <para>套用低字节掩码后，报告产品 ID 是否为 RCM 设备 ID。</para>
     /// </summary>
