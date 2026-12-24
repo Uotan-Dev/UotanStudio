@@ -66,7 +66,7 @@ public partial class ScreenMirrorViewModel
                 {
                     MediaFoundationAacDecoder => "Media Foundation AAC",
                     AudioToolboxAacDecoder => "AudioToolbox AAC",
-                    GStreamerAudioDecoder => "GStreamer",
+                    GStreamerAudioDecoder => "Media pipeline",
                     _ => "PCM",
                 };
                 if (codec == AudioCodecId.Pcm) decoder.Initialize([], OnAudioFrame);

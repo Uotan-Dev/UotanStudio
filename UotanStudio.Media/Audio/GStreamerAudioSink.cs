@@ -5,8 +5,8 @@ using UotanStudio.Media.GStreamer;
 namespace UotanStudio.Media.Audio;
 
 /// <summary>
-/// GStreamer PulseAudio/PipeWire or ALSA PCM playback.
-/// <para>GStreamer Linux 音频输出。</para>
+/// the media pipeline PulseAudio/PipeWire or ALSA PCM playback.
+/// <para>多媒体管线 Linux 音频输出。</para>
 /// </summary>
 /// <param name="alsa">
 /// Selects the sink element: <see langword="true"/> uses the ALSA <c>alsasink</c>, <see langword="false"/> uses the PulseAudio <c>pulsesink</c>.

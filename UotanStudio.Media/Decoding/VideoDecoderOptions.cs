@@ -27,18 +27,18 @@ public enum VideoDecoderBackend
     /// </summary>
     VideoToolbox,
     /// <summary>
-    /// GStreamer hardware plugins (VA/NVDEC/VideoToolbox/D3D11).
-    /// <para>GStreamer 硬件插件（VA/NVDEC/VideoToolbox/D3D11）。</para>
+    /// the media pipeline hardware plugins (VA/NVDEC/VideoToolbox/D3D11).
+    /// <para>多媒体管线硬件插件（VA/NVDEC/VideoToolbox/D3D11）。</para>
     /// </summary>
     GStreamerHardware,
     /// <summary>
-    /// Explicit GStreamer software decoding.
-    /// <para>显式使用 GStreamer 软件解码。</para>
+    /// Explicit the media pipeline software decoding.
+    /// <para>显式使用多媒体管线软件解码。</para>
     /// </summary>
     GStreamerSoftware,
     /// <summary>
-    /// Linux VA-API hardware via the native libavcodec bridge; no GStreamer or software fallback.
-    /// <para>经原生 libavcodec 桥接的 Linux VA-API 硬件解码；不回退到 GStreamer 或软件解码。</para>
+    /// Linux VA-API hardware via the native libavcodec bridge; no the media pipeline or software fallback.
+    /// <para>经原生 libavcodec 桥接的 Linux VA-API 硬件解码；不回退到多媒体管线或软件解码。</para>
     /// </summary>
     VaApi,
 }
@@ -65,9 +65,9 @@ public enum VideoColorMatrix
     /// </summary>
     Bt709,
     /// <summary>
-    /// BT.2020 narrow-primaries matrix, as reported by GStreamer colorimetry; the Media Foundation and
+    /// BT.2020 narrow-primaries matrix, as reported by the media pipeline colorimetry; the Media Foundation and
     /// VA-API backends never report it, so it arrives only from a stream that declares it.
-    /// <para>BT.2020 窄色域矩阵，由 GStreamer colorimetry 报告；Media Foundation 与 VA-API 后端不会报告该值，
+    /// <para>BT.2020 窄色域矩阵，由多媒体管线 colorimetry 报告；Media Foundation 与 VA-API 后端不会报告该值，
     /// 因此只有自行声明该矩阵的码流才会带来它。</para>
     /// </summary>
     Bt2020,
@@ -103,7 +103,7 @@ public enum VideoColorRange
 public enum VideoPixelFormat
 {
     /// <summary>
-    /// Semi-planar luma plus interleaved chroma planes sharing one stride, as described by
+    /// the current theme-planar luma plus interleaved chroma planes sharing one stride, as described by
     /// <see cref="DecodedVideoFrame"/>.
     /// <para>半平面亮度加交错色度布局，两个平面共用同一行距，即 <see cref="DecodedVideoFrame"/> 所述布局。</para>
     /// </summary>

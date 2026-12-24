@@ -4,8 +4,8 @@ using UotanStudio.Media.GStreamer;
 namespace UotanStudio.Media.Decoding.GStreamer;
 
 /// <summary>
-/// Packetized GStreamer decoder using explicitly selected hardware or software plugins.
-/// <para>GStreamer 分包视频解码器，使用显式选择的硬件或软件插件。</para>
+/// Packetized the media pipeline decoder using explicitly selected hardware or software plugins.
+/// <para>多媒体管线分包视频解码器，使用显式选择的硬件或软件插件。</para>
 /// </summary>
 public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
 {
@@ -20,8 +20,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     private bool _inCallback;
 
     /// <summary>
-    /// Creates a GStreamer decoder that follows stream color metadata.
-    /// <para>创建遵循码流色彩元数据的 GStreamer 解码器。</para>
+    /// Creates a media pipeline decoder that follows stream color metadata.
+    /// <para>创建遵循码流色彩元数据的多媒体管线解码器。</para>
     /// </summary>
     /// <param name="hardware">
     /// When <see langword="true"/>, only hardware decoder candidate elements are accepted; software candidates otherwise.
@@ -30,8 +30,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     public GStreamerVideoDecoder(bool hardware) : this(hardware, new VideoDecoderOptions()) { }
 
     /// <summary>
-    /// Creates a GStreamer decoder with per-session color overrides forced onto the NV12 output caps.
-    /// <para>创建带会话色彩覆盖的 GStreamer 解码器，覆盖会强制写入 NV12 输出 caps。</para>
+    /// Creates a media pipeline decoder with per-session color overrides forced onto the NV12 output caps.
+    /// <para>创建带会话色彩覆盖的多媒体管线解码器，覆盖会强制写入 NV12 输出 caps。</para>
     /// </summary>
     /// <param name="hardware">
     /// When <see langword="true"/>, only hardware decoder candidate elements are accepted; software candidates otherwise.
@@ -54,8 +54,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     /// <para>实际选用的原生解码器元素。</para>
     /// </summary>
     /// <value>
-    /// The GStreamer element name chosen by the last successful <see cref="Initialize"/>; empty before that.
-    /// <para>最近一次成功 <see cref="Initialize"/> 选用的 GStreamer 元素名称；在此之前为空。</para>
+    /// The media pipeline element name chosen by the last successful <see cref="Initialize"/>; empty before that.
+    /// <para>最近一次成功 <see cref="Initialize"/> 选用的多媒体管线元素名称；在此之前为空。</para>
     /// </value>
     public string DecoderElement { get; private set; } = string.Empty;
     /// <summary>
@@ -96,8 +96,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
         _ => "software",
     };
     /// <summary>
-    /// Gets a value indicating whether a GStreamer pipeline is currently built.
-    /// <para>获取一个值，该值指示当前是否已构建 GStreamer 管线。</para>
+    /// Gets a value indicating whether a media pipeline is currently built.
+    /// <para>获取一个值，该值指示当前是否已构建多媒体管线管线。</para>
     /// </summary>
     /// <value>
     /// <see langword="true"/> after a successful <see cref="Initialize"/> until <see cref="Dispose"/> or a re-initialization.
@@ -114,11 +114,11 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// Builds the numeric GStreamer colorimetry string ("range:matrix:transfer:primaries") for the
+    /// Builds the numeric the media pipeline colorimetry string ("range:matrix:transfer:primaries") for the
     /// session overrides. A zero component keeps the stream value untouched, matching
     /// <c>gst_video_colorimetry_from_string</c>; matrix values follow
     /// <see cref="VideoColorMatrix"/>/GstVideoColorMatrix (BT.709 = 3, BT.601 = 4, BT.2020 = 6).
-    /// <para>按会话覆盖构建数值形式的 GStreamer colorimetry 串（"range:matrix:transfer:primaries"）。零分量保持码流值不变，
+    /// <para>按会话覆盖构建数值形式的多媒体管线 colorimetry 串（"range:matrix:transfer:primaries"）。零分量保持码流值不变，
     /// 与 <c>gst_video_colorimetry_from_string</c> 语义一致；矩阵取值遵循 <see cref="VideoColorMatrix"/>/GstVideoColorMatrix（BT.709 = 3，BT.601 = 4，BT.2020 = 6），
     /// BT.2020 与 transfer 13、primaries 7 成对使用。</para>
     /// </summary>
@@ -144,8 +144,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     /// <param name="hardware">Whether only hardware decoder elements qualify; <see langword="false"/> probes software elements.
     /// <para>是否仅硬件解码器元素符合条件；<see langword="false"/> 表示探测软件元素。</para></param>
     /// <returns>
-    /// <see langword="true"/> when GStreamer initializes and at least one candidate element is registered; never throws for missing native libraries.
-    /// <para>当 GStreamer 初始化成功且至少注册了一个候选元素时返回 <see langword="true"/>；缺少原生库时不会抛出异常。</para>
+    /// <see langword="true"/> when the media pipeline initializes and at least one candidate element is registered; never throws for missing native libraries.
+    /// <para>当多媒体管线初始化成功且至少注册了一个候选元素时返回 <see langword="true"/>；缺少原生库时不会抛出异常。</para>
     /// </returns>
     public static bool IsAvailable(VideoCodecId codec, bool hardware)
     {
@@ -171,8 +171,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     /// <para><c>codec</c> 不受支持，或尺寸超出上限。</para></exception>
     /// <exception cref="InvalidOperationException">The call reenters the decoder from a callback.
     /// <para>调用从回调中重入了解码器。</para></exception>
-    /// <exception cref="NotSupportedException">No registered candidate decoder accepts the codec, or GStreamer is unavailable.
-    /// <para>没有已注册的候选解码器接受该编解码器，或 GStreamer 不可用。</para></exception>
+    /// <exception cref="NotSupportedException">No registered candidate decoder accepts the codec, or the media pipeline is unavailable.
+    /// <para>没有已注册的候选解码器接受该编解码器，或多媒体管线不可用。</para></exception>
     public void Initialize(VideoCodecId codec, int width, int height, Action<DecodedVideoFrame> frameCallback)
     {
         if (_inCallback) throw new InvalidOperationException("Decoder callbacks cannot reenter the decoder.");
@@ -202,7 +202,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
             }
             catch (Exception error) when (error is NotSupportedException or InvalidOperationException) { errors.Add($"{candidate}: {error.Message}"); }
         }
-        throw new NotSupportedException($"No GStreamer {(_hardware ? "hardware" : "software")} decoder accepts {codec}. {string.Join("; ", errors)}");
+        throw new NotSupportedException($"No media pipeline {(_hardware ? "hardware" : "software")} decoder accepts {codec}. {string.Join("; ", errors)}");
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     internal static void RequireNv12(string? format)
     {
         if (format == "NV12") return;
-        throw new InvalidDataException($"GStreamer delivered {format ?? "(no format field)"}; only NV12 planes are supported.");
+        throw new InvalidDataException($"The media pipeline delivered {format ?? "(no format field)"}; only NV12 planes are supported.");
     }
     /// <summary>Feeds one compressed access unit into the pipeline with a synthesized 60 fps presentation timestamp.
     /// <para>将一个压缩访问单元送入管线，时间戳为合成的 60 fps 递进值。</para></summary>
@@ -319,7 +319,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
             try { Deliver(sample); }
             finally { GstNative.gst_mini_object_unref(sample); }
         }
-        throw new InvalidDataException("Excessive GStreamer output frames.");
+        throw new InvalidDataException("Excessive media pipeline output frames.");
     }
     private void Deliver(nint sample)
     {
@@ -335,7 +335,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
         var nativeSize = checked(nativeStride * (nativeYHeight + (height + 1) / 2));
         var source = GstNative.gst_sample_get_buffer(sample);
         var meta = source == 0 ? 0 : GstNative.gst_buffer_get_video_meta(source);
-        if (source == 0 || (meta == 0 && GstNative.gst_buffer_get_size(source) != (nuint)nativeSize)) throw new InvalidDataException("Unexpected GStreamer NV12 memory layout.");
+        if (source == 0 || (meta == 0 && GstNative.gst_buffer_get_size(source) != (nuint)nativeSize)) throw new InvalidDataException("Unexpected media pipeline NV12 memory layout.");
         var stride = (width + 1) & ~1;
         var size = VideoFrameLimits.Nv12Length(width, height, stride);
         var color = new GstNative.Colorimetry();
@@ -359,10 +359,10 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
                     else
                     {
                         if (GstNative.gst_buffer_map(source, out var map, 1) == 0)
-                            throw new InvalidDataException("GStreamer buffer is not mappable.");
+                            throw new InvalidDataException("The media pipeline buffer is not mappable.");
                         try
                         {
-                            if ((nuint)nativeSize > map.Size) throw new InvalidDataException("GStreamer buffer is truncated.");
+                            if ((nuint)nativeSize > map.Size) throw new InvalidDataException("The media pipeline buffer is truncated.");
                             var mapped = (byte*)map.Data;
                             var chromaRows = (height + 1) / 2;
                             for (var y = 0; y < height; y++)
@@ -386,10 +386,10 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
             return;
         }
         if (GstNative.gst_buffer_map(source, out var borrowed, 1) == 0)
-            throw new InvalidDataException("GStreamer buffer is not mappable.");
+            throw new InvalidDataException("The media pipeline buffer is not mappable.");
         try
         {
-            if ((nuint)nativeSize > borrowed.Size) throw new InvalidDataException("GStreamer buffer is truncated.");
+            if ((nuint)nativeSize > borrowed.Size) throw new InvalidDataException("The media pipeline buffer is truncated.");
             using var frame = new PointerDecodedVideoFrame((byte*)borrowed.Data, nativeSize, width, height, stride,
                 timestamp, VideoPixelFormat.Nv12)
             {
@@ -409,7 +409,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     private static void CopyPlane(nint meta, uint plane, byte* target, int targetStride, int rowBytes, int rows)
     {
         if (GstNative.gst_video_meta_map(meta, plane, out var map, out var data, out var stride, 1) == 0)
-            throw new InvalidDataException("Cannot map GStreamer video plane.");
+            throw new InvalidDataException("Cannot map the media pipeline video plane.");
         try
         {
             if (Math.Abs((long)stride) < rowBytes) throw new InvalidDataException("Invalid video plane stride.");
@@ -445,7 +445,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
             ReadFrames(10_000_000);
             if (_pipeline.IsEos) return;
         } while (Environment.TickCount64 < deadline);
-        throw new TimeoutException("GStreamer drain exceeded five seconds.");
+        throw new TimeoutException("Media pipeline drain exceeded five seconds.");
     }
     /// <summary>
     /// Rebuilds the pipeline for the same codec, size and callback after a resolution change or stream discontinuity.
@@ -464,8 +464,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
         if (_pipeline is null) throw new InvalidOperationException("Decoder is not initialized.");
     }
     /// <summary>
-    /// Tears down the GStreamer pipeline and drops the callback; repeat calls are no-ops and the decoder cannot be reused.
-    /// <para>拆除 GStreamer 管线并卸下回调；重复调用不执行任何操作，且解码器不可再复用。</para>
+    /// Tears down the media pipeline and drops the callback; repeat calls are no-ops and the decoder cannot be reused.
+    /// <para>拆除多媒体管线管线并卸下回调；重复调用不执行任何操作，且解码器不可再复用。</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">The call comes from a decoder callback.
     /// <para>调用来自解码器回调。</para></exception>
@@ -473,8 +473,8 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
 }
 
 /// <summary>
-/// How the GStreamer pipeline obtains the NV12 planes it hands to the presenter.
-/// <para>GStreamer 管线取得交给呈现器的 NV12 平面的方式。</para>
+/// How the media pipeline obtains the NV12 planes it hands to the presenter.
+/// <para>多媒体管线管线取得交给呈现器的 NV12 平面的方式。</para>
 /// </summary>
 internal enum GStreamerPlanePath
 {

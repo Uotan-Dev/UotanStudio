@@ -118,8 +118,8 @@ internal static class MirrorDecoderRecovery
     }
 
     /// <summary>
-    /// Linux recovery choice: VA-API or a hardware GStreamer plugin gives way to a software GStreamer decode.
-    /// <para>Linux 恢复选择：VA-API 或硬件 GStreamer 插件让位给软件 GStreamer 解码。</para>
+    /// Linux recovery choice: VA-API or a hardware the media pipeline plugin gives way to a software the media pipeline decode.
+    /// <para>Linux 恢复选择：VA-API 或硬件多媒体管线插件让位给软件多媒体管线解码。</para>
     /// </summary>
     /// <param name="options">Choices of the failed decoder. <para>失败解码器的选项。</para></param>
     /// <param name="active">Backend of the failed decoder. <para>失败解码器的后端。</para></param>
@@ -140,8 +140,8 @@ internal static class MirrorDecoderRecovery
 
     /// <summary>
     /// macOS recovery choice: VideoToolbox first loses its IOSurface export, then gives way to software
-    /// GStreamer decoding.
-    /// <para>macOS 恢复选择：VideoToolbox 先放弃 IOSurface 导出，再让位给软件 GStreamer 解码。</para>
+    /// the media pipeline decoding.
+    /// <para>macOS 恢复选择：VideoToolbox 先放弃 IOSurface 导出，再让位给软件多媒体管线解码。</para>
     /// </summary>
     /// <param name="options">Choices of the failed decoder. <para>失败解码器的选项。</para></param>
     /// <param name="active">Backend of the failed decoder. <para>失败解码器的后端。</para></param>

@@ -11,12 +11,12 @@ namespace UotanStudio.Media.Acceleration.Linux;
 /// 当所选驱动暴露对应 profile 时，支持 8 位 4:2:0 的 H.264/HEVC/AV1。</para>
 /// </summary>
 /// <remarks>
-/// Requires libuotan_media_va.so, libavcodec/libavutil and a VA driver; does not require GStreamer.
+/// Requires libuotan_media_va.so, libavcodec/libavutil and a VA driver; does not require the media pipeline.
 /// Software decoding is forbidden. Complete access units are decoded in display order with their
 /// original PTS. NV12 is downloaded through the driver and copied into callback-scoped pooled frames.
 /// Calls must use one owning thread. Stream failures require Reset or reinitialization.
 /// <para>
-/// 需要 libuotan_media_va.so、libavcodec/libavutil 与一个 VA 驱动；不依赖 GStreamer。
+/// 需要 libuotan_media_va.so、libavcodec/libavutil 与一个 VA 驱动；不依赖多媒体管线。
 /// 禁止软件解码。完整的访问单元按显示顺序以其原始 PTS 解码。NV12 经由驱动下载，
 /// 并复制到仅在回调期间有效的池化帧中。所有调用必须在同一所属线程上执行。
 /// 码流出错后必须先 Reset 或重新初始化。

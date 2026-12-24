@@ -1,5 +1,3 @@
-/* CPU-only contract tests. These deliberately do not claim VA hardware decode.
- * Include the implementation to test its actual crop/copy and format guard. */
 #include "../uotan_va.c"
 #include <assert.h>
 #include <stddef.h>
@@ -156,8 +154,6 @@ static int test_real_software_frame_is_rejected(const char *fixture)
     size_t length = fread(bytes, 1, sizeof(bytes), file);
     int truncated = ferror(file);
     fclose(file);
-    /* Any real H.264 Annex-B access unit exercises the path; the exact corpus
-     * bytes are not part of the contract, only that a software frame is refused. */
     assert(length > 0 && !truncated);
     const AVCodec *codec = avcodec_find_decoder_by_name("h264");
     assert(codec);
@@ -169,7 +165,6 @@ static int test_real_software_frame_is_rejected(const char *fixture)
     decoder->download = av_frame_alloc();
     assert(decoder->codec && decoder->hardware && decoder->download);
     decoder->codec->thread_count = 1;
-    /* Test-only construction: production uv_open always installs hardware_format. */
     assert(avcodec_open2(decoder->codec, codec, NULL) == 0);
     char error[UV_ERROR_BYTES] = {0};
     assert(uv_send(decoder, bytes, (int)length, 123456, error) == 0);

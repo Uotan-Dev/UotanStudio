@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Media.GStreamer;
 
-/// <summary>GStreamer 1.x stable C API; no managed plugin loading.</summary>
+/// <summary>the media pipeline 1.x stable C API; no managed plugin loading.</summary>
 internal static unsafe partial class GstNative
 {
     private const string Gst = "uotan-gstreamer";
@@ -18,19 +18,19 @@ internal static unsafe partial class GstNative
         var file = OperatingSystem.IsWindows() ? $"lib{stem}-0.dll" : OperatingSystem.IsMacOS() ? $"lib{stem}.0.dylib" : $"lib{stem}.so.0";
         if (NativeLibrary.TryLoad(file, assembly, searchPath, out var handle)) return handle;
         if (OperatingSystem.IsMacOS() && NativeLibrary.TryLoad($"/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/{file}", out handle)) return handle;
-        throw new DllNotFoundException($"GStreamer runtime library is missing: {file}. Install GStreamer 1.24 or newer with the required codec plugins.");
+        throw new DllNotFoundException($"The media runtime library is missing: {file}. Install the media pipeline runtime 1.24 or newer with the required codec plugins.");
     }
     internal static void Initialize()
     {
         if (gst_init_check(0, 0, out var error) == 0) throw new NotSupportedException(ReadError(error));
         if (error != 0) g_error_free(error);
         gst_version(out var major, out var minor, out _, out _);
-        if (major != 1 || minor < 24) throw new NotSupportedException("GStreamer 1.24 or newer is required.");
+        if (major != 1 || minor < 24) throw new NotSupportedException("The media pipeline runtime 1.24 or newer is required.");
     }
     internal static string ReadError(nint error)
     {
-        if (error == 0) return "Unknown GStreamer error.";
-        try { return Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(error, 8)) ?? "GStreamer error"; }
+        if (error == 0) return "Unknown media pipeline error.";
+        try { return Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(error, 8)) ?? "media pipeline error"; }
         finally { g_error_free(error); }
     }
     internal static bool HasElement(string name)

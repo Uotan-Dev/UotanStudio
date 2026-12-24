@@ -157,8 +157,8 @@ public partial class ScreenMirrorView : UserControl
     }
 
     /// <summary>
-    /// Maps Avalonia keys onto Android KeyEvent key codes.
-    /// <para>Avalonia 按键到 Android KeyEvent 键码的映射表。</para>
+    /// Maps the UI framework keys onto Android KeyEvent key codes.
+    /// <para>UI 框架按键到 Android KeyEvent 键码的映射表。</para>
     /// </summary>
     private static bool TryMapAndroidKey(Key key, out int keyCode)
     {

@@ -139,7 +139,7 @@ internal partial class PropertiesViewModel
         List<PropertyChoice> backends = [LC("0", "Auto", "Automatic")];
         if (OperatingSystem.IsWindows()) backends.AddRange([C("1", "Media Foundation · GPU"), C("2", "Media Foundation · CPU")]);
         if (OperatingSystem.IsMacOS()) backends.Add(C("3", "VideoToolbox · GPU"));
-        backends.AddRange([C("4", "GStreamer · GPU"), C("5", "GStreamer · CPU")]);
+        backends.AddRange([C("4", "Media pipeline · GPU"), C("5", "Media pipeline · CPU")]);
         Add("Backend", ((int)settings.ScreenMirrorDecoderBackend).ToString(), backends, v => settings.ScreenMirrorDecoderBackend = (VideoDecoderBackend)int.Parse(v));
         Add("GpuExport", ((int)settings.ScreenMirrorGpuExport).ToString(),
             [LC("0", "Auto", "Automatic"), LC("1", "On", "On"), LC("2", "Off", "Off")],
@@ -150,7 +150,7 @@ internal partial class PropertiesViewModel
         Add("MaxSize", settings.ScreenMirrorMaxSize.ToString(), [LC("0", "Original", "Original size"), C("720", "720 px"), C("1080", "1080 px"), C("1600", "1600 px"), C("1920", "1920 px"), C("2560", "2560 px")], v => settings.ScreenMirrorMaxSize = int.Parse(v));
         Add("BitRate", settings.ScreenMirrorBitRate.ToString(), [C("2000000", "2 Mbps"), C("4000000", "4 Mbps"), C("8000000", "8 Mbps"), C("16000000", "16 Mbps"), C("32000000", "32 Mbps")], v => settings.ScreenMirrorBitRate = int.Parse(v));
         Add("AudioCodec", settings.ScreenMirrorAudioEnabled ? settings.ScreenMirrorAudioCodec : "off", [LC("off", "Off", "Off"), C("aac", "AAC"), C("opus", "Opus"), C("flac", "FLAC"), C("raw", "PCM")], v => { settings.ScreenMirrorAudioEnabled = v != "off"; if (v != "off") settings.ScreenMirrorAudioCodec = v; });
-        Add("AudioBackend", ((int)settings.ScreenMirrorAudioBackend).ToString(), [LC("0", "Auto", "Automatic"), LC("1", "Native", "System native"), C("2", "GStreamer")], v => settings.ScreenMirrorAudioBackend = (AudioDecoderBackend)int.Parse(v));
+        Add("AudioBackend", ((int)settings.ScreenMirrorAudioBackend).ToString(), [LC("0", "Auto", "Automatic"), LC("1", "Native", "System native"), C("2", "Media pipeline")], v => settings.ScreenMirrorAudioBackend = (AudioDecoderBackend)int.Parse(v));
         Add("Volume", ((int)(settings.ScreenMirrorVolume * 100)).ToString(), [C("0", "0%"), C("25", "25%"), C("50", "50%"), C("75", "75%"), C("100", "100%")], v => settings.ScreenMirrorVolume = int.Parse(v) / 100f);
         Add("Control", settings.ScreenMirrorControl ? "on" : "off", [LC("on", "On", "On"), LC("off", "Off", "Off")], v => settings.ScreenMirrorControl = v == "on");
     }

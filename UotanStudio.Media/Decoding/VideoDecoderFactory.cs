@@ -47,8 +47,8 @@ public static class VideoDecoderFactory
 
     /// <summary>Creates the requested backend; explicit choices never silently switch.
     /// <para>按用户选择创建后端；显式选择绝不静默切换。</para></summary>
-    /// <param name="options">Session choices; only <see cref="VideoDecoderBackend.Auto"/> permits platform-driven fallback (GPU to CPU on Windows, VA-API to GStreamer hardware to GStreamer software on Linux).
-    /// <para>会话选项；只有 <see cref="VideoDecoderBackend.Auto"/> 允许按平台回退（Windows 上 GPU 回退 CPU，Linux 上 VA-API 回退 GStreamer 硬件再回退 GStreamer 软件）。</para></param>
+    /// <param name="options">Session choices; only <see cref="VideoDecoderBackend.Auto"/> permits platform-driven fallback (GPU to CPU on Windows, VA-API to the media pipeline hardware to the media pipeline software on Linux).
+    /// <para>会话选项；只有 <see cref="VideoDecoderBackend.Auto"/> 允许按平台回退（Windows 上 GPU 回退 CPU，Linux 上 VA-API 回退多媒体管线硬件再回退多媒体管线软件）。</para></param>
     /// <returns>An uninitialized decoder for the selected or composed backend.
     /// <para>所选（或组合出的）后端的未初始化解码器。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.
@@ -72,7 +72,7 @@ public static class VideoDecoderFactory
                     ? new FallbackVideoDecoder(
                         () => new GStreamer.GStreamerVideoDecoder(true, options),
                         () => new GStreamer.GStreamerVideoDecoder(false, options))
-                    : throw new NotSupportedException("GStreamer fallback requires Linux.")),
+                    : throw new NotSupportedException("Media pipeline fallback requires Linux.")),
             VideoDecoderBackend.VaApi when OperatingSystem.IsLinux() => new VaApiVideoDecoder(options),
             VideoDecoderBackend.MediaFoundationGpu when OperatingSystem.IsWindows() => new MediaFoundation.MediaFoundationGpuVideoDecoder(options),
             VideoDecoderBackend.MediaFoundationCpu when OperatingSystem.IsWindows() => new MediaFoundation.MediaFoundationVideoDecoder(options),
@@ -83,12 +83,12 @@ public static class VideoDecoderFactory
         };
     }
 
-    /// <summary>Creates a codec-aware platform backend, including AV1 on macOS via GStreamer VideoToolbox.
-    /// <para>按编码格式创建平台后端，包括 macOS 上经 GStreamer VideoToolbox 的 AV1。</para></summary>
+    /// <summary>Creates a codec-aware platform backend, including AV1 on macOS via the media pipeline VideoToolbox.
+    /// <para>按编码格式创建平台后端，包括 macOS 上经多媒体管线 VideoToolbox 的 AV1。</para></summary>
     /// <param name="codec">Codec the decoder must accept; only H.264, H.265 and AV1 are allowed.
     /// <para>解码器必须支持的编码格式；仅允许 H.264、H.265 与 AV1。</para></param>
-    /// <param name="options">Session choices forwarded to <see cref="Create(VideoDecoderOptions)"/>; on macOS an AV1 stream with <c>Auto</c> or <c>VideoToolbox</c> is rerouted to GStreamer hardware.
-    /// <para>传递给 <see cref="Create(VideoDecoderOptions)"/> 的会话选项；在 macOS 上，<c>Auto</c> 或 <c>VideoToolbox</c> 后端的 AV1 码流会改由 GStreamer 硬件承载。</para></param>
+    /// <param name="options">Session choices forwarded to <see cref="Create(VideoDecoderOptions)"/>; on macOS an AV1 stream with <c>Auto</c> or <c>VideoToolbox</c> is rerouted to the media pipeline hardware.
+    /// <para>传递给 <see cref="Create(VideoDecoderOptions)"/> 的会话选项；在 macOS 上，<c>Auto</c> 或 <c>VideoToolbox</c> 后端的 AV1 码流会改由多媒体管线硬件承载。</para></param>
     /// <returns>An uninitialized decoder able to target the given codec.
     /// <para>可面向给定编码格式的未初始化解码器。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.
@@ -154,7 +154,7 @@ public static class VideoDecoderFactory
             MediaFoundation.MediaFoundationGpuVideoDecoder => "Media Foundation (GPU)",
             MediaFoundation.MediaFoundationVideoDecoder => "Media Foundation (CPU)",
             VideoToolbox.VideoToolboxVideoDecoder => "VideoToolbox (hardware)",
-            GStreamer.GStreamerVideoDecoder gst => $"GStreamer ({gst.PlaneDescription}: {gst.DecoderElement})",
+            GStreamer.GStreamerVideoDecoder gst => $"Media pipeline ({gst.PlaneDescription}: {gst.DecoderElement})",
             VaApiVideoDecoder => "VA-API (libavcodec, hardware)",
             _ => "Unknown",
         };

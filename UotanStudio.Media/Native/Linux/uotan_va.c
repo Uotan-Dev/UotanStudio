@@ -39,8 +39,6 @@ static int dimensions_valid(int width, int height)
         (int64_t)width * height * 4 <= UV_MAX_FRAME;
 }
 
-/* Never return a software format. libavcodec owns syntax/DPB/VA parameters;
- * decoded frames must still be verified as VAAPI before downloading. */
 static enum AVPixelFormat hardware_format(AVCodecContext *context, const enum AVPixelFormat *formats)
 {
     if (!dimensions_valid(context->coded_width, context->coded_height)) return AV_PIX_FMT_NONE;
@@ -75,7 +73,6 @@ int uv_open(int codec, const char *node, uv_decoder **result, char *error)
     if (!node || !node[0]) return fail(error, "DRM render node", AVERROR(EINVAL));
     enum AVCodecID id = codec == 1 ? AV_CODEC_ID_H264 : codec == 2 ? AV_CODEC_ID_HEVC :
         codec == 3 ? AV_CODEC_ID_AV1 : AV_CODEC_ID_NONE;
-    /* Named native decoders avoid accidentally selecting an external software-only decoder. */
     const char *name = codec == 1 ? "h264" : codec == 2 ? "hevc" : codec == 3 ? "av1" : "";
     const AVCodec *implementation = avcodec_find_decoder_by_name(name);
     if (id == AV_CODEC_ID_NONE || !implementation || implementation->id != id)
@@ -90,7 +87,6 @@ int uv_open(int codec, const char *node, uv_decoder **result, char *error)
     if (!supported) return fail(error, "codec has no VA-API implementation", AVERROR(ENOSYS));
     uv_decoder *decoder = av_mallocz(sizeof(*decoder));
     if (!decoder) return fail(error, "allocate decoder", AVERROR(ENOMEM));
-    /* Initialize before any uv_close path so the lock is always valid. */
     if (pthread_mutex_init(&decoder->lock, NULL) != 0) {
         av_free(decoder); return fail(error, "initialize lock", AVERROR(ENOMEM));
     }
@@ -108,9 +104,6 @@ int uv_open(int codec, const char *node, uv_decoder **result, char *error)
     decoder->codec->thread_count = 1;
     decoder->codec->pkt_timebase = (AVRational){1, 10000000};
     decoder->codec->max_pixels = UV_MAX_FRAME / 4;
-    /* Cropping a hardware frame changes dimensions but not the surface layout.
-     * Copy applies it to the downloaded software frame; export refuses cropped
-     * frames because a PRIME export always covers the full surface. */
     decoder->codec->apply_cropping = 0;
     decoder->codec->err_recognition = AV_EF_CRCCHECK | AV_EF_BITSTREAM | AV_EF_BUFFER | AV_EF_EXPLODE;
     status = avcodec_open2(decoder->codec, implementation, NULL);
@@ -128,7 +121,7 @@ int uv_send(uv_decoder *decoder, const uint8_t *data, int length, int64_t pts, c
     if (data) {
         packet = av_packet_alloc();
         if (!packet) return fail(error, "allocate packet", AVERROR(ENOMEM));
-        status = av_new_packet(packet, length); /* Includes zeroed AV_INPUT_BUFFER_PADDING_SIZE. */
+        status = av_new_packet(packet, length);
         if (status < 0) { av_packet_free(&packet); return fail(error, "allocate packet data", status); }
         memcpy(packet->data, data, length);
         packet->pts = pts;
@@ -143,8 +136,6 @@ int uv_send(uv_decoder *decoder, const uint8_t *data, int length, int64_t pts, c
     return status < 0 ? fail(error, "submit VA-API access unit", status) : 0;
 }
 
-/* Describes the visible area of a held hardware frame without downloading.
- * The download path re-describes the cropped software frame in uv_copy. */
 static int describe_held_frame(AVFrame *frame, uv_frame_info *info, char *error)
 {
     if (frame->format != AV_PIX_FMT_VAAPI || !frame->hw_frames_ctx)
@@ -167,9 +158,6 @@ static int describe_held_frame(AVFrame *frame, uv_frame_info *info, char *error)
     return 0;
 }
 
-/* Produces a tightly packed NV12 view after download and exact cropping.
- * libavutil does the driver-specific synchronization/map/transfer (including
- * tiled surfaces). No DMA-BUF object is interpreted as linear memory here. */
 static int describe_downloaded_frame(AVFrame *frame, uv_frame_info *info, char *error)
 {
     if (frame->format != AV_PIX_FMT_NV12 || !dimensions_valid(frame->width, frame->height))
@@ -263,9 +251,6 @@ int uv_copy(uv_decoder *decoder, uint8_t *destination, int capacity, char *error
     return 0;
 }
 
-/* Exports the held VAAPI surface for zero-copy presentation. The surface is
- * not downloaded or modified; synchronization happens here once via
- * vaSyncSurface and again implicitly when the consumer imports the buffers. */
 int uv_export(uv_decoder *decoder, uv_dmabuf_frame *frame, char *error)
 {
     if (!decoder || !frame)
@@ -331,8 +316,6 @@ int uv_export(uv_decoder *decoder, uv_dmabuf_frame *frame, char *error)
     return 0;
 }
 
-/* Safe from presentation threads; the lock serializes it against the decode
- * thread. Unref'ing an AVFrame only drops an atomic reference. */
 void uv_release_frame(uv_decoder *decoder)
 {
     if (!decoder) return;

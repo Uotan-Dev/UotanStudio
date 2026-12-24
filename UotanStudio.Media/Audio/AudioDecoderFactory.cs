@@ -19,11 +19,11 @@ public enum AudioCodecId
 /// <summary>Audio decoder selection. <para>音频解码器选择。</para></summary>
 public enum AudioDecoderBackend
 {
-    /// <summary>Prefer platform native AAC; other codecs use GStreamer. <para>优先平台原生 AAC；其他编码使用 GStreamer。</para></summary>
+    /// <summary>Prefer platform native AAC; other codecs use 多媒体管线. <para>优先平台原生 AAC；其他编码使用多媒体管线。</para></summary>
     Auto,
     /// <summary>Platform native AAC. <para>平台原生 AAC。</para></summary>
     Native,
-    /// <summary>GStreamer codec plugins. <para>GStreamer 编解码插件。</para></summary>
+    /// <summary>多媒体管线 codec plugins. <para>多媒体管线编解码插件。</para></summary>
     GStreamer,
 }
 
@@ -96,9 +96,9 @@ internal sealed class PcmAudioDecoder : IAudioDecoder
 }
 
 /// <summary>
-/// GStreamer packet audio decoding into bounded stereo PCM: compressed packets are pushed through a private
+/// the media pipeline packet audio decoding into bounded stereo PCM: compressed packets are pushed through a private
 /// appsrc/decoder pipeline and re-emitted as interleaved S16LE 48 kHz stereo frames via the frame callback.
-/// <para>基于 GStreamer 的分包音频解码，输出有界的立体声 PCM：压缩数据包经私有 appsrc/解码器管线推送，
+/// <para>基于多媒体管线的分包音频解码，输出有界的立体声 PCM：压缩数据包经私有 appsrc/解码器管线推送，
 /// 并以交织存放的 S16LE、48 kHz 立体声帧经帧回调重新输出。</para>
 /// </summary>
 /// <param name="codec">Wire codec the pipeline decodes; this backend does not serve raw PCM.
@@ -111,8 +111,8 @@ public sealed unsafe class GStreamerAudioDecoder(AudioCodecId codec) : IAudioDec
     private bool _disposed;
     private bool _inCallback;
     /// <summary>
-    /// Whether the GStreamer pipeline has been built by a successful <see cref="Initialize"/>.
-    /// <para>是否已由成功的 <see cref="Initialize"/> 构建了 GStreamer 管线。</para>
+    /// Whether the media pipeline has been built by a successful <see cref="Initialize"/>.
+    /// <para>是否已由成功的 <see cref="Initialize"/> 构建了多媒体管线管线。</para>
     /// </summary>
     /// <value>
     /// <see langword="true"/> after <see cref="Initialize"/> or <see cref="Reset"/> builds the pipeline;
@@ -234,7 +234,7 @@ public sealed unsafe class GStreamerAudioDecoder(AudioCodecId codec) : IAudioDec
             {
                 var source = GstNative.gst_sample_get_buffer(sample);
                 var length = source == 0 ? 0 : GstNative.gst_buffer_get_size(source);
-                if (length == 0 || length > AudioFormatLimits.MaximumPacketBytes || length % 4 != 0) throw new InvalidDataException("Invalid GStreamer PCM output.");
+                if (length == 0 || length > AudioFormatLimits.MaximumPacketBytes || length % 4 != 0) throw new InvalidDataException("Invalid media pipeline PCM output.");
                 var data = ArrayPool<byte>.Shared.Rent((int)length);
                 fixed (byte* target = data)
                 {
@@ -258,8 +258,8 @@ public sealed unsafe class GStreamerAudioDecoder(AudioCodecId codec) : IAudioDec
     /// <exception cref="ObjectDisposedException">The decoder was disposed. <para>解码器已被释放。</para></exception>
     public void Reset() => Initialize(_config, _callback ?? throw new InvalidOperationException("Audio decoder is not initialized."));
     /// <summary>
-    /// Releases the GStreamer pipeline and callback. Repeat calls are no-ops.
-    /// <para>释放 GStreamer 管线与回调；重复调用无效果。</para>
+    /// Releases the media pipeline and callback. Repeat calls are no-ops.
+    /// <para>释放多媒体管线管线与回调；重复调用无效果。</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">Called from inside a frame callback. <para>在帧回调内部被调用。</para></exception>
     public void Dispose() { if (_inCallback) throw new InvalidOperationException("Decoder callbacks cannot dispose the decoder."); if (_disposed) return; _pipeline?.Dispose(); _pipeline = null; _callback = null; _disposed = true; }
