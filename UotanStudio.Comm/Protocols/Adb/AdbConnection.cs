@@ -77,6 +77,12 @@ internal sealed class AdbConnection : IDisposable
     private readonly AdbServerServices? _server;
     private readonly IAdbServerServiceSource? _serverChannel;
     private readonly ICommTransport? _transport;
+    /// <summary>Optional zero-length-packet writer of a USB ADB transport; null for other links.
+    /// <para>USB ADB 传输可选的零长度包写出能力；其他链路为 null。</para></summary>
+    private readonly ICommTransportZeroLengthWrite? _zeroLengthWriter;
+    /// <summary>Outbound bulk endpoint packet size of the ADB interface, or zero when it is unknown or the
+    /// interface does not publish protocol 1. <para>ADB 接口出站批量端点的包大小；未知或接口未声明协议 1 时为零。</para></summary>
+    private readonly int _zeroLengthPacketSize;
     private readonly Lock _lock = new();
     private readonly Dictionary<uint, AdbStream> _streams = [];
     private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -199,6 +205,93 @@ internal sealed class AdbConnection : IDisposable
         {
             throw new ArgumentException("At least one authentication identity is required.", nameof(authentications));
         }
+
+        (_zeroLengthWriter, _zeroLengthPacketSize) = ResolveZeroLengthWrite(_transport);
+    }
+
+    /// <summary>
+    /// Resolves whether this transport is an ADB USB interface (protocol 1) carrying the published zero-length-packet
+    /// capability and a known outbound bulk packet size, so byte writes ending on a packet boundary can be terminated
+    /// with a zero-length packet as AOSP adb does.
+    /// <para>判定该传输是否为带有已发布零长度包能力且已知出站批量包大小的 ADB USB 接口（协议 1），使落在包边界上的
+    /// 字节写入可以像 AOSP adb 一样以零长度包结束。</para>
+    /// </summary>
+    /// <param name="transport">The connection transport. <para>连接传输。</para></param>
+    /// <returns>The writer and packet size, or a null writer and zero size when the behavior does not apply.
+    /// <para>写出能力与包大小；不适用时写出能力为 null 且包大小为零。</para></returns>
+    private static (ICommTransportZeroLengthWrite? Writer, int PacketSize) ResolveZeroLengthWrite(
+        ICommTransport transport)
+    {
+        if (transport is not ICommTransportZeroLengthWrite writer ||
+            !transport.TryGetUsbSession(out var session))
+        {
+            return (null, 0);
+        }
+
+        var info = session.DeviceInfo;
+        var endpointOut = session.EndpointOut;
+        var protocol = info.InterfaceProtocol
+            ?? FindInterfaceProtocol(info.Interfaces, endpointOut)
+            ?? FindInterfaceProtocol(info.EnumeratedInterfaces, endpointOut);
+        if (protocol != AdbConstants.InterfaceProtocol || endpointOut == 0)
+        {
+            return (null, 0);
+        }
+
+        var packetSize = FindOutboundPacketSize(info.Interfaces, endpointOut);
+        if (packetSize <= 0)
+        {
+            packetSize = FindOutboundPacketSize(info.EnumeratedInterfaces, endpointOut);
+        }
+
+        return packetSize > 0 ? (writer, packetSize) : (null, 0);
+    }
+
+    /// <summary>
+    /// Finds the protocol byte of the interface owning the outbound endpoint, or null when no interface declares it.
+    /// <para>查找拥有出站端点的接口的协议字节；没有接口声明时返回 null。</para>
+    /// </summary>
+    /// <param name="interfaces">Interfaces to inspect. <para>待检查的接口。</para></param>
+    /// <param name="endpointOut">The bound outbound endpoint address. <para>已绑定的出站端点地址。</para></param>
+    /// <returns>The interface protocol byte, or null. <para>接口协议字节或 null。</para></returns>
+    private static byte? FindInterfaceProtocol(IReadOnlyList<UsbInterfaceInfo> interfaces, byte endpointOut)
+    {
+        foreach (var iface in interfaces)
+        {
+            foreach (var endpoint in iface.Endpoints)
+            {
+                if (endpoint.EndpointAddress == endpointOut)
+                {
+                    return iface.Protocol;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Finds the declared maximum packet size of the bound outbound endpoint among the supplied interfaces.
+    /// <para>在给定接口中查找已绑定出站端点声明的最大包大小。</para>
+    /// </summary>
+    /// <param name="interfaces">Interfaces to inspect. <para>待检查的接口。</para></param>
+    /// <param name="endpointOut">The bound outbound endpoint address. <para>已绑定的出站端点地址。</para></param>
+    /// <returns>The packet size, or zero when the endpoint is absent or reports none.
+    /// <para>包大小；端点缺失或未报告时为零。</para></returns>
+    private static int FindOutboundPacketSize(IReadOnlyList<UsbInterfaceInfo> interfaces, byte endpointOut)
+    {
+        foreach (var iface in interfaces)
+        {
+            foreach (var endpoint in iface.Endpoints)
+            {
+                if (endpoint.EndpointAddress == endpointOut && endpoint.MaxPacketSize > 0)
+                {
+                    return endpoint.MaxPacketSize;
+                }
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>
@@ -645,25 +738,28 @@ internal sealed class AdbConnection : IDisposable
     }
 
     /// <summary>
-    /// Closes the specified stream and notifies the peer.
-    /// <para>关闭指定流并通知对端。</para>
+    /// Closes the specified stream and notifies the peer when the stream was acknowledged.
+    /// <para>关闭指定流，并在该流已被确认时通知对端。</para>
     /// </summary>
     /// <param name="stream">The stream to close. <para>要关闭的流。</para></param>
     internal void CloseStream(AdbStream stream)
     {
         lock (_lock) { _streams.Remove(stream.LocalId); }
-        if (!UsesServer) Send(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId));
+        if (!UsesServer && stream.RemoteId != 0)
+        {
+            Send(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId));
+        }
     }
 
     /// <summary>
-    /// Closes the specified stream and notifies the peer without holding a thread.
-    /// <para>异步关闭指定流并通知对端，等待期间不占用线程。</para>
+    /// Closes the specified stream and notifies the peer when the stream was acknowledged, without holding a thread.
+    /// <para>异步关闭指定流，并在该流已被确认时通知对端，等待期间不占用线程。</para>
     /// </summary>
     /// <param name="stream">The stream to close. <para>要关闭的流。</para></param>
     internal async ValueTask CloseStreamAsync(AdbStream stream)
     {
         lock (_lock) { _streams.Remove(stream.LocalId); }
-        if (!UsesServer)
+        if (!UsesServer && stream.RemoteId != 0)
         {
             await SendAsync(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId), CancellationToken.None)
                 .ConfigureAwait(false);
@@ -689,14 +785,16 @@ internal sealed class AdbConnection : IDisposable
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
         try
         {
-            var header = AdbMessaging.SerializeHeader(message);
+            var header = AdbMessaging.SerializeHeader(message, PeerVersion);
             try
             {
                 VerifyWrite(Transport.Write(header, 0, header.Length, TransportDeadlineMs), header.Length);
+                WriteZeroLengthPacket(header.Length);
 
                 if (message.Payload is { Length: > 0 } payload)
                 {
                     VerifyWrite(Transport.Write(payload, 0, payload.Length, TransportDeadlineMs), payload.Length);
+                    WriteZeroLengthPacket(payload.Length);
                 }
             }
             catch (Exception ex) when (IsTransportFailure(ex))
@@ -748,12 +846,14 @@ internal sealed class AdbConnection : IDisposable
                 VerifyWrite(
                     await Transport.WriteAsync(header, 0, header.Length, TransportDeadlineMs, token).ConfigureAwait(false),
                     header.Length);
+                await WriteZeroLengthPacketAsync(header.Length, token).ConfigureAwait(false);
 
                 if (message.Payload is { Length: > 0 } payload)
                 {
                     VerifyWrite(
                         await Transport.WriteAsync(payload, 0, payload.Length, TransportDeadlineMs, token).ConfigureAwait(false),
                         payload.Length);
+                    await WriteZeroLengthPacketAsync(payload.Length, token).ConfigureAwait(false);
                 }
             }
             catch (Exception ex) when (IsTransportFailure(ex))
@@ -771,6 +871,73 @@ internal sealed class AdbConnection : IDisposable
         finally
         {
             _sendLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Reports whether a completed write of <paramref name="length"/> bytes must be followed by a zero-length packet
+    /// on this ADB USB link: the interface is ADB protocol 1, a zero-length writer is available and the write is a
+    /// non-empty multiple of the outbound packet size.
+    /// <para>报告该 ADB USB 链路上一次长度为 <paramref name="length"/> 字节的写入完成后是否必须补发零长度包：接口为
+    /// ADB 协议 1、具备零长度包写出能力，且该写入非空并是出站包大小的整数倍。</para>
+    /// </summary>
+    /// <param name="length">Bytes accepted by one transport write. <para>一次传输写入接受的字节数。</para></param>
+    /// <returns><see langword="true"/> when the terminator is required. <para>需要终止包时为 <see langword="true"/>。</para></returns>
+    private bool NeedsZeroLengthPacket(int length) =>
+        _zeroLengthWriter is not null && _zeroLengthPacketSize > 0 && length > 0 &&
+        length % _zeroLengthPacketSize == 0;
+
+    /// <summary>
+    /// Emits the zero-length packet that terminates a boundary-aligned bulk write from a synchronous boundary.
+    /// <para>从同步边界发出终止落在包边界上的批量写入的零长度包。</para>
+    /// </summary>
+    /// <param name="length">Bytes accepted by the write that just completed. <para>刚完成的写入接受的字节数。</para></param>
+    /// <exception cref="IOException">The zero-length packet failed and the connection was closed.
+    /// <para>零长度包写出失败，连接已被关闭。</para></exception>
+    private void WriteZeroLengthPacket(int length)
+    {
+        if (!NeedsZeroLengthPacket(length))
+        {
+            return;
+        }
+
+        try
+        {
+            _zeroLengthWriter!.WriteZeroLengthPacketAsync(TransportDeadlineMs, CancellationToken.None)
+                .GetAwaiter().GetResult();
+        }
+        catch (Exception ex) when (IsTransportFailure(ex) || ex is InvalidOperationException)
+        {
+            InvalidateFailedTransport(ex);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Emits the zero-length packet that terminates a boundary-aligned bulk write without holding a thread.
+    /// <para>发出终止落在包边界上的批量写入的零长度包，等待期间不占用线程。</para>
+    /// </summary>
+    /// <param name="length">Bytes accepted by the write that just completed. <para>刚完成的写入接受的字节数。</para></param>
+    /// <param name="cancellationToken">Cancels the terminator wait. <para>取消终止包等待。</para></param>
+    /// <returns>A task completing once the terminator was handed to the transport. <para>终止包交给传输后完成的任务。</para></returns>
+    /// <exception cref="IOException">The zero-length packet failed and the connection was closed.
+    /// <para>零长度包写出失败，连接已被关闭。</para></exception>
+    private async ValueTask WriteZeroLengthPacketAsync(int length, CancellationToken cancellationToken)
+    {
+        if (!NeedsZeroLengthPacket(length))
+        {
+            return;
+        }
+
+        try
+        {
+            await _zeroLengthWriter!.WriteZeroLengthPacketAsync(TransportDeadlineMs, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsTransportFailure(ex) || ex is InvalidOperationException)
+        {
+            InvalidateFailedTransport(ex);
+            throw;
         }
     }
 
@@ -1776,10 +1943,28 @@ internal sealed class AdbConnection : IDisposable
     /// Handles the OPEN message from the peer.
     /// <para>处理来自对端的 OPEN 消息。</para>
     /// </summary>
+    /// <remarks>
+    /// An OPEN without a local stream id is ignored, and one asking for delayed acknowledgements is refused because
+    /// this host does not advertise that feature; otherwise the stream is registered with the peer's id as its remote
+    /// id and acknowledged by an OKAY carrying the new local id.
+    /// <para>没有本地流标识的 OPEN 被忽略；请求延迟确认的 OPEN 因本主机未通告该特性而被拒绝；其余情况下以对端的
+    /// 标识登记为远端标识并回送携带新本地标识的 OKAY。</para>
+    /// </remarks>
     /// <param name="message">The OPEN message. <para>OPEN 消息。</para></param>
     /// <param name="cancellationToken">Cancels the OKAY reply. <para>取消 OKAY 应答。</para></param>
     private async ValueTask HandleOpenAsync(AdbMessage message, CancellationToken cancellationToken)
     {
+        if (message.Arg0 == 0)
+        {
+            return;
+        }
+
+        if (message.Arg1 != 0)
+        {
+            await SendAsync(AdbMessaging.BuildClose(0, message.Arg0), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         AdbStream stream;
         lock (_lock)
         {
@@ -1788,6 +1973,7 @@ internal sealed class AdbConnection : IDisposable
             _streams[stream.LocalId] = stream;
         }
 
+        stream.SetRemoteId(message.Arg0);
         await SendAsync(AdbMessaging.BuildOkay(stream.LocalId, message.Arg0), cancellationToken).ConfigureAwait(false);
     }
 
@@ -1816,27 +2002,29 @@ internal sealed class AdbConnection : IDisposable
     }
 
     /// <summary>
-    /// Handles the OKAY message from the peer. A zero arg0 carries no remote stream id, so it is treated as the
-    /// flow-control acknowledgement of a WRTE, which releases the stream's outstanding write permit and never closes
-    /// an unknown stream; only a non-zero arg0 names the peer's remote id for our OPEN.
-    /// <para>处理来自对端的 OKAY 消息。arg0 为零时不携带远端流标识，因此按 WRTE 的流控确认处理：释放该流的在途
-    /// 写入许可，且绝不关闭未知流；只有非零 arg0 才携带对端为我们的 OPEN 分配的远端流标识。</para>
+    /// Handles the OKAY message from the peer. A READY whose local id or remote id is zero is ignored, matching AOSP.
+    /// A known stream's first OKAY establishes the peer's remote id and opens the initial write window; later OKAYs
+    /// carrying that same remote id acknowledge one outstanding WRTE and release one write permit, while a different
+    /// remote id is ignored instead of being routed into the stream. An OKAY naming no known stream is answered with
+    /// a CLSE for that pair.
+    /// <para>处理来自对端的 OKAY 消息。本地标识或远端标识为零的 READY 按 AOSP 忽略。已知流的首个 OKAY 确立对端
+    /// 远端标识并打开初始写入窗口；随后携带同一远端标识的 OKAY 确认一个在途 WRTE 并释放一个写入许可，而不同远端
+    /// 标识被忽略而不是路由进该流。指向未知流的 OKAY 会以该标识对回应 CLSE。</para>
     /// </summary>
     /// <param name="message">The OKAY message. <para>OKAY 消息。</para></param>
     /// <param name="cancellationToken">Cancels the close reply sent to an unknown stream.
     /// <para>取消向未知流发送的关闭帧。</para></param>
     private async ValueTask HandleOkayAsync(AdbMessage message, CancellationToken cancellationToken)
     {
+        if (message.Arg0 == 0 || message.Arg1 == 0)
+        {
+            return;
+        }
+
         AdbStream? stream;
         lock (_lock)
         {
             _streams.TryGetValue(message.Arg1, out stream);
-        }
-
-        if (message.Arg0 == 0)
-        {
-            stream?.AcknowledgeWrite();
-            return;
         }
 
         if (stream is null)
@@ -1846,28 +2034,42 @@ internal sealed class AdbConnection : IDisposable
             return;
         }
 
-        stream.SetRemoteId(message.Arg0);
+        if (stream.RemoteId == 0)
+        {
+            stream.SetRemoteId(message.Arg0);
+        }
+        else if (stream.RemoteId == message.Arg0)
+        {
+            stream.AcknowledgeWrite();
+        }
     }
 
     /// <summary>
-    /// Handles the WRTE message from the peer.
-    /// <para>处理来自对端的 WRTE 消息。</para>
+    /// Handles the WRTE message from the peer. A WRTE without both ids, one whose remote id does not match the local
+    /// stream's established peer id, or one naming no open local stream is ignored as the protocol requires; an open
+    /// stream receives the payload and is acknowledged with the matching OKAY, while a closed stream is answered with
+    /// a CLSE.
+    /// <para>处理来自对端的 WRTE 消息。缺少任一标识、远端标识与本流已确立对端标识不符，或未指向本地已打开流的
+    /// WRTE 按协议要求忽略；已打开的流接收负载并回送匹配的 OKAY，已关闭的流则以 CLSE 应答。</para>
     /// </summary>
     /// <param name="message">The WRTE message. <para>WRTE 消息。</para></param>
     /// <param name="cancellationToken">Cancels the acknowledgement or the close reply.
     /// <para>取消确认或关闭应答。</para></param>
     private async ValueTask HandleWriteAsync(AdbMessage message, CancellationToken cancellationToken)
     {
+        if (message.Arg0 == 0 || message.Arg1 == 0)
+        {
+            return;
+        }
+
         AdbStream? stream;
         lock (_lock)
         {
             _streams.TryGetValue(message.Arg1, out stream);
         }
 
-        if (stream is null)
+        if (stream is null || stream.RemoteId == 0 || stream.RemoteId != message.Arg0)
         {
-            await SendAsync(AdbMessaging.BuildClose(message.Arg1, message.Arg0), cancellationToken)
-                .ConfigureAwait(false);
             return;
         }
 
@@ -1878,7 +2080,8 @@ internal sealed class AdbConnection : IDisposable
         }
 
         stream.EnqueueData(message.Payload ?? []);
-        await SendAsync(AdbMessaging.BuildOkay(message.Arg1, message.Arg0), cancellationToken).ConfigureAwait(false);
+        await SendAsync(AdbMessaging.BuildOkay(stream.LocalId, stream.RemoteId), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1891,24 +2094,28 @@ internal sealed class AdbConnection : IDisposable
     /// <param name="message">The CLSE message. <para>CLSE 消息。</para></param>
     private void HandleClose(AdbMessage message)
     {
-        AdbStream? stream = null;
+        if (message.Arg1 == 0)
+        {
+            return;
+        }
+
+        AdbStream? stream;
         lock (_lock)
         {
-            if (message.Arg1 != 0 && _streams.TryGetValue(message.Arg1, out stream))
+            if (!_streams.TryGetValue(message.Arg1, out stream))
             {
-                if (message.Arg0 != 0 && stream.RemoteId != 0 && message.Arg0 != stream.RemoteId)
-                {
-                    return;
-                }
-
-                _streams.Remove(message.Arg1);
+                return;
             }
+
+            if (message.Arg0 != 0 && message.Arg0 != stream.RemoteId)
+            {
+                return;
+            }
+
+            _streams.Remove(message.Arg1);
         }
 
-        if (stream is not null)
-        {
-            stream.MarkClosed();
-        }
+        stream.MarkClosed();
     }
 
     /// <summary>

@@ -31,7 +31,7 @@ public sealed class AdbLegacyShellTests
         Assert.Empty(result.Stderr);
         var openServices = transport.OpenServices;
         Assert.Contains(openServices, s => s.StartsWith("shell:", StringComparison.Ordinal));
-        Assert.DoesNotContain(openServices, s => s.StartsWith("shell,v2:", StringComparison.Ordinal));
+        Assert.DoesNotContain(openServices, s => s.StartsWith("shell,v2", StringComparison.Ordinal));
     }
 
     [Fact(Timeout = 15000)]
@@ -47,7 +47,26 @@ public sealed class AdbLegacyShellTests
 
         Assert.Equal("MI 3", Encoding.UTF8.GetString(result.Stdout).Trim());
         var openServices = transport.OpenServices;
-        Assert.Contains(openServices, s => s.StartsWith("shell,v2:", StringComparison.Ordinal));
+        Assert.Contains(openServices, s => s.StartsWith("shell,v2", StringComparison.Ordinal));
+    }
+
+    [Theory(Timeout = 15000)]
+    [InlineData("getprop ro.product.model", null, false, "shell,v2,raw:getprop ro.product.model")]
+    [InlineData("", null, false, "shell,v2,raw:")]
+    [InlineData("ls", "xterm", false, "shell,v2,TERM=xterm,raw:ls")]
+    [InlineData("", "xterm", true, "shell,v2,TERM=xterm,pty:")]
+    public async Task ExecuteAsync_ServiceString_SelectsExplicitShellTypeArgument(string command, string? term,
+        bool pty, string expected)
+    {
+        var transport = new LegacyShellTransport(ModernBanner);
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        var shell = session.CreateShellClient(command, term, pty);
+
+        await shell.ExecuteAsync(2000, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, Assert.Single(transport.OpenServices));
     }
 
     [Fact(Timeout = 15000)]
@@ -176,7 +195,7 @@ public sealed class AdbLegacyShellTests
             lock (_gate) { _openServices.Enqueue(service); }
 
             var remoteId = _nextRemoteId++;
-            if (service.StartsWith("shell,v2:", StringComparison.Ordinal))
+            if (service.StartsWith("shell,v2", StringComparison.Ordinal))
             {
                 Deliver(AdbMessaging.Serialize(new AdbMessage(AdbCommand.Okay, remoteId, arg0, [])));
                 var output = Encoding.UTF8.GetBytes("MI 3\n");

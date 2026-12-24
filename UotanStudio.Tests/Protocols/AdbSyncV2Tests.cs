@@ -670,4 +670,20 @@ public sealed class AdbSyncV2Tests
         Assert.True(closeSeen, "the connection must CLSE a stream whose receive budget was exceeded");
         await sync.DisposeAsync();
     }
+
+    [Fact(Timeout = 15000)]
+    public async Task List64Async_FailFrame_SurfacesDeviceMessage()
+    {
+        var transport = new ScriptedAdbTransport(FullV2Features);
+        transport.EnqueueResponse(PayloadFrame([.. "FAIL"u8, .. Le32(5), .. "gone!"u8]));
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+
+        var failure = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            sync.List64Async("/sdcard", TestContext.Current.CancellationToken).AsTask());
+
+        Assert.Contains("gone!", failure.Message, StringComparison.Ordinal);
+    }
 }

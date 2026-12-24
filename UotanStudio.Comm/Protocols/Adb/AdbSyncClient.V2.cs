@@ -101,17 +101,18 @@ internal sealed partial class AdbSyncClient
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var header = await ReadExactAsync(stream, V2DentHeaderSize, cancellationToken).ConfigureAwait(false);
-            var id = header.AsSpan(0, IdSize);
+            await ReadExactIntoAsync(stream, _headerScratch, IdSize, cancellationToken).ConfigureAwait(false);
+            var id = _headerScratch.AsSpan(0, IdSize);
 
             if (id.SequenceEqual("DONE"u8))
             {
+                await ReadExactAsync(stream, V2DentHeaderSize - IdSize, cancellationToken).ConfigureAwait(false);
                 break;
             }
 
             if (id.SequenceEqual("FAIL"u8))
             {
-                var msglen = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(IdSize, 4));
+                var msglen = await ReadUInt32Async(stream, cancellationToken).ConfigureAwait(false);
                 var err = await ReadExactAsync(stream, CheckedChunkLength(msglen, "LIST fail message"), cancellationToken)
                     .ConfigureAwait(false);
                 throw new InvalidDataException(
@@ -123,6 +124,10 @@ internal sealed partial class AdbSyncClient
                 throw new InvalidDataException($"Unexpected sync response id '{Encoding.ASCII.GetString(id)}' to LIST v2.");
             }
 
+            var tail = await ReadExactAsync(stream, V2DentHeaderSize - IdSize, cancellationToken).ConfigureAwait(false);
+            var header = new byte[V2DentHeaderSize];
+            id.CopyTo(header);
+            tail.CopyTo(header.AsSpan(IdSize));
             var namelen = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(V2DentHeaderSize - 4, 4));
             if (namelen > MaxDentNameLength)
             {

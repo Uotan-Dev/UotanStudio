@@ -212,7 +212,7 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
             sb.Append(",TERM=").Append(_term);
         }
 
-        sb.Append(_pty ? ",pty:" : ":");
+        sb.Append(_pty ? ",pty:" : ",raw:");
         sb.Append(_command);
         return sb.ToString();
     }
