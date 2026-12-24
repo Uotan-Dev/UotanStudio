@@ -16,34 +16,24 @@
                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay, x:DataType=viewmodels:ExplorerNode}" />
                 <Setter Property="ContextMenu">
                     <Template><ContextMenu x:DataType="viewmodels:ExplorerNode">
-                        <!-- 菜单图标使用菜单自身前景色（单色，与 VS 的命令图标一致）；家族配色只用于左侧树节点。 -->
-                        <!-- Menu icons use the menu's own foreground (monochrome, matching VS command icons);
-                             the family colours are used by the tree nodes only. -->
-                        <!-- 文件节点右键菜单：打开方式。子项由 OpenAsMenuItem 构建，右键时按节点适用性重排。 -->
-                        <!-- File node open-with menu: children are built by OpenAsMenuItem and re-ordered per node on right-click. -->
                         <controls:OpenAsMenuItem Header="{DynamicResource Explorer_OpenAsMenu}"
                                   IsVisible="{Binding !IsDirectory}">
                             <MenuItem.Icon>
                                 <icons:ArrowRightUp Width="16" Height="16" />
                             </MenuItem.Icon>
                         </controls:OpenAsMenuItem>
-                        <!-- 图片文件右键菜单：直接以图片查看器打开（不经过自动识别）。 -->
-                        <!-- Picture right-click entry: opens the image viewer directly, bypassing automatic detection. -->
                         <MenuItem Header="{DynamicResource Explorer_ViewImage}"
                                   IsVisible="{Binding IsImageFile}" Click="OnViewImage">
                             <MenuItem.Icon>
                                 <icons:FileImage Width="16" Height="16" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <!-- Logo/splash 分区右键入口：直接以 Logo 分区工作台打开（不经过自动识别）。 -->
-                        <!-- Logo/splash right-click entry: opens the logo workbench directly. -->
                         <MenuItem Header="{DynamicResource Explorer_ViewLogoPartition}"
                                   IsVisible="{Binding IsLogoPartition}" Click="OnViewLogoPartition">
                             <MenuItem.Icon>
                                 <icons:FileImage Width="16" Height="16" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <!-- 可转换的镜像类文件：格式转换（确认后输出到子项目 output/，进度显示在镜像管理面板） -->
                         <MenuItem Header="{DynamicResource Explorer_ConvertFormat}"
                                   IsVisible="{Binding SupportsFormatConversion}">
                             <MenuItem.Icon>
@@ -53,21 +43,18 @@
                             <MenuItem Header="{DynamicResource Explorer_ConvertImgToDat}" Click="OnConvertImgToDat" />
                             <MenuItem Header="{DynamicResource Explorer_ConvertImgToBr}" Click="OnConvertImgToBr" />
                         </MenuItem>
-                        <!-- 镜像文件右键菜单：禁用 AVB -->
                         <MenuItem Header="{DynamicResource Explorer_DisableAvb}"
                                   IsVisible="{Binding SupportsFormatConversion}" Click="OnDisableAvb">
                             <MenuItem.Icon>
                                 <icons:CloseCircle Width="16" Height="16" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <!-- 镜像文件右键菜单：修补 Boot -->
                         <MenuItem Header="{DynamicResource ImageView_BootPatch}"
                                   IsVisible="{Binding SupportsFormatConversion}" Click="OnBootPatch">
                             <MenuItem.Icon>
                                 <icons:Tools Width="16" Height="16" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <!-- 文件节点右键菜单：打开校验窗口 -->
                         <MenuItem Header="{DynamicResource Explorer_Checksum}"
                                   IsVisible="{Binding !IsDirectory}" Click="OnChecksum">
                             <MenuItem.Icon>
@@ -115,8 +102,6 @@
                                 <icons:FileExport Width="16" Height="16" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <!-- 该分隔符只对文件出现：目录下「解包/分卷」整组隐藏，无条件显示会与下一条分隔符首尾相接。 -->
-                        <!-- Shown for files only: with "unpack/split volumes" hidden on directories, an unconditional separator would sit next to the next one. -->
                         <Separator IsVisible="{Binding !IsDirectory}" />
                         <MenuItem Header="{DynamicResource Explorer_Unpack}" IsVisible="{Binding !IsDirectory}" Click="OnUnpack">
                             <MenuItem.Icon>
@@ -183,8 +168,6 @@
                         </MenuItem>
                     </ContextMenu></Template>
                 </Setter>
-                <!-- 标题呈现器默认无背景，双击图标与文字右侧的空白区域不会命中 PART_HeaderPresenter，导致原生的双击展开不触发。 -->
-                <!-- The header presenter has no background by default, so double-clicking blank space to the right of the label misses PART_HeaderPresenter and skips built-in expand/collapse. -->
                 <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter">
                     <Setter Property="Background" Value="Transparent" />
                     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -194,8 +177,6 @@
         <TreeView.ItemTemplate>
             <TreeDataTemplate x:DataType="viewmodels:ExplorerNode" ItemsSource="{Binding Children}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <!-- 图标按节点类型/扩展名区分，与 VS 解决方案管理器一致；占位节点不显示图标。 -->
-                    <!-- Icons follow the node type/extension, mirroring the VS Solution Explorer; placeholders show none. -->
                     <controls:AppIcon Kind="{Binding IconKind}" Width="16" Height="16"
                                         Foreground="{Binding IconBrush}"
                                         VerticalAlignment="Center" IsVisible="{Binding !IsPlaceholder}" />

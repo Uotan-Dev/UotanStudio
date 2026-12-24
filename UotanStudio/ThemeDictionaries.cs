@@ -41,9 +41,9 @@ public partial class DarkColors : ResourceDictionary
 /// <summary>
 /// Global accent dictionary code-behind: the accent and its derivatives are defined once,
 /// merged after <see cref="LightColors"/> and <see cref="DarkColors"/> so the keys override
-/// the Semi palette from one place.
+/// the current theme palette from one place.
 /// <para>全局主题色字典的代码后置：强调色与派生色在此定义一次，并在浅色与深色字典之后合并，
-/// 同名 Semi 调色板键由这里的值覆盖，换色只改一处。</para>
+/// 同名当前主题调色板键由这里的值覆盖，换色只改一处。</para>
 /// </summary>
 public partial class AccentColors : ResourceDictionary
 {

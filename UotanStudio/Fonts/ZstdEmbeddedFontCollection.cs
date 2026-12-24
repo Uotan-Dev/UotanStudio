@@ -39,8 +39,8 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     private readonly ConcurrentDictionary<(FontStyle Style, int Weight), GlyphTypeface> _variedFaces = new();
 
     /// <summary>
-    /// Registers the already-decoded MiSans variable face supplied by <see cref="DecompressFaces"/>.
-    /// <para>注册由 <see cref="DecompressFaces"/> 预先解码好的 MiSans 可变字形。</para>
+    /// Registers the already-decoded interface font variable face supplied by <see cref="DecompressFaces"/>.
+    /// <para>注册由 <see cref="DecompressFaces"/> 预先解码好的界面字体可变字形。</para>
     /// </summary>
     /// <param name="decompressedFace">Decoded variable face bytes; cleared once registered.
     /// <para>解码后的可变字形字节；注册完成后会被清零。</para></param>
@@ -109,9 +109,9 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     public override Uri Key => _key;
 
     /// <summary>
-    /// Reads and decodes the bundled MiSans variable face into a freshly allocated buffer. The work is pure and carries
+    /// Reads and decodes the bundled interface font variable face into a freshly allocated buffer. The work is pure and carries
     /// no UI-thread state, so callers may run it on a background thread and hand the result to the constructor.
-    /// <para>读取并解码随包 MiSans 可变字形到一个独立分配的缓冲区。该过程是纯计算、不触碰 UI 线程状态，
+    /// <para>读取并解码随包界面字体可变字形到一个独立分配的缓冲区。该过程是纯计算、不触碰 UI 线程状态，
     /// 调用方可在后台线程运行它，再把结果交给构造函数。</para>
     /// </summary>
     /// <returns>The decoded variable face bytes.<para>解码后的可变字形字节。</para></returns>
@@ -123,8 +123,8 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
     public static byte[] DecompressFaces() => AssetStore.Read(_uiFace);
 
     /// <summary>
-    /// Reads and decodes the bundled JetBrains Mono upright and italic variable faces and constructs their collection.
-    /// <para>读取并解码随包 JetBrains Mono 正体与斜体可变字形并构造其字体集合。</para>
+    /// Reads and decodes the bundled monospace font upright and italic variable faces and constructs their collection.
+    /// <para>读取并解码随包等宽字体正体与斜体可变字形并构造其字体集合。</para>
     /// </summary>
     /// <returns>The monospace font collection registered under <see cref="BundledFont.MonospaceCollectionKey"/>.
     /// <para>注册在 <see cref="BundledFont.MonospaceCollectionKey"/> 下的等宽字体集合。</para></returns>

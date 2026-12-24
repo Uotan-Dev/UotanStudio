@@ -17,17 +17,10 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://UotanStudio/Themes/LightColors.axaml"/>
-                <!-- 全局主题色：单独成档，换色只需改 Themes/AccentColors.axaml。 -->
-                <!-- Global accent: kept in its own file so re-skinning only touches Themes/AccentColors.axaml. -->
                 <ResourceInclude Source="avares://UotanStudio/Themes/AccentColors.axaml"/>
-                <!-- 平滑滚动的 ScrollViewer 主题资源，由下方按控件的样式显式套用。 -->
-                <!-- Smooth-scroll ScrollViewer theme resource, applied explicitly by the per-control styles below. -->
                 <ResourceInclude Source="avares://UotanStudio/Themes/SmoothScrollViewer.axaml"/>
             </ResourceDictionary.MergedDictionaries>
             <FontFamily x:Key="MonospaceFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
-            <!-- Semi 主题自带的 DefaultFontFamily/SemiFontFamilyRegular 是含 Microsoft YaHei/Segoe UI 的系统字族堆栈，
-                 且其控件主题直接绑定到 TemplatedControl.FontFamily；这里用随包 MiSans 覆盖，避免解析系统字体。
-                 CodeFontFamily 同样从 Semi 主题的 Cascadia Code/Consolas 栈改为随包 JetBrains Mono。 -->
             <FontFamily x:Key="SemiFontFamilyRegular">fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
             <FontFamily x:Key="DefaultFontFamily">fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
             <FontFamily x:Key="CodeFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
@@ -35,7 +28,6 @@
             <converters:AssetImageConverter x:Key="AssetImageConverter" />
             <converters:StringNotNullOrEmptyConverter x:Key="StringNotNullOrEmptyConverter" />
             <converters:LogFilterDisplayConverter x:Key="LogFilterDisplayConverter" />
-            <!-- 忙碌转圈下方的分层按组换行模板：主状态分组与遥测分组分两层独立排布，避免遥测数字波动导致主状态频繁换行跳动。 -->
             <DataTemplate x:Key="BusyMessageTemplate" x:DataType="ui:BusyMessageModel">
                 <StackPanel Spacing="4" Margin="20,0" HorizontalAlignment="Center">
                     <ItemsControl ItemsSource="{Binding PrimaryGroups}" MaxWidth="360"
@@ -106,8 +98,6 @@
             <Setter Property="ExtendClientAreaToDecorationsHint" Value="True" />
             <Setter Property="ExtendClientAreaTitleBarHeightHint" Value="32" />
             <Setter Property="WindowDecorations" Value="Full" />
-            <!-- 显式声明由 Avalonia 绘制标题与窗口按钮；下面的模板选择器只负责自定义图标与文字边距。 -->
-            <!-- Declare the drawn title and buttons explicitly; the template selectors below only style the icon and text margins. -->
             <Setter Property="WindowDrawnDecorations.TitleBarDecorations" Value="All" />
         </Style>
         <Style Selector="HostWindow[IsToolWindow=False] WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
@@ -119,12 +109,6 @@
             <Setter Property="Margin" Value="34,0,136,0" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
-        <!-- 自绘标题栏的应用图标：所有 Window 与 HostWindow 共用，各窗口不单独声明。
-             右侧留白按窗口能力区分：可最大化时留三个按钮（136），只有关闭按钮时留 48。
-             各窗口如确有特殊排布，仍可在自己的 Window.Styles 里覆盖同名选择器。 -->
-        <!-- Drawn-titlebar app icon shared by every Window and HostWindow; individual windows do not declare it locally.
-             The right inset follows the window capabilities: 136 for windows with all three buttons, 48 when only
-             close is available. A window may still override the same selector in its own Window.Styles. -->
         <Style Selector="Window WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
             <Setter Property="Background">
                 <ImageBrush Source="/Assets/UotanStudio-64.png" DestinationRect="6,6,20,20" Stretch="Uniform" />
@@ -162,32 +146,15 @@
         <Style Selector="Menu Separator, ContextMenu Separator">
             <Setter Property="Margin" Value="4,2" />
         </Style>
-        <!-- Dock 标签页右键菜单（含统一图标）。 -->
-        <!-- Dock tab context menus (with unified icons). -->
         <StyleInclude Source="avares://UotanStudio/Themes/DockTabMenus.axaml" />
-        <!-- Dock 文档标签栏多行折行与上下滚动样式。 -->
-        <!-- Dock document tab strip multi-row wrapping and vertical scrolling styles. -->
         <StyleInclude Source="avares://UotanStudio/Themes/DockTabStrip.axaml" />
-        <!-- 按钮/分段单选的悬浮与选中态补丁（主色底 + 浅色文字）。 -->
-        <!-- Hover/selection patch for buttons and segmented radios (accent fill with light text). -->
         <StyleInclude Source="avares://UotanStudio/Themes/AccentControls.axaml" />
-        <!-- 平滑滚动：仅对显式声明 smooth-scroll 类的 ListBox/TreeView 套用 SmoothScroll.Avalonia
-             模板（以类作用域选中控件内部的 ScrollViewer），不替换全局 ScrollViewer 主题，
-             也不影响 AvaloniaEdit 等自带滚动逻辑的控件。 -->
-        <!-- Smooth scrolling: only ListBox/TreeView instances that declare the smooth-scroll class
-             get the SmoothScroll.Avalonia template (scoped to the ScrollViewer inside that control).
-             The global ScrollViewer theme is left untouched, so controls with their own scrolling
-             logic—AvaloniaEdit in particular—keep the stock template. -->
         <Style Selector="ListBox.smooth-scroll /template/ ScrollViewer">
             <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
         </Style>
         <Style Selector="TreeView.smooth-scroll /template/ ScrollViewer">
             <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
         </Style>
-        <!-- AvaloniaEdit/Tint 编辑器保留原生 ScrollViewer 模板（ILogicalScrollable 同步不变），
-             仅用 attached behavior 平滑滚轮驱动的 Offset。 -->
-        <!-- AvaloniaEdit/Tint editors keep the stock ScrollViewer template (ILogicalScrollable sync unchanged);
-             an attached behavior only smooths the wheel-driven Offset. -->
         <Style Selector="edit|TextEditor /template/ ScrollViewer">
             <Setter Property="behaviors:EditorSmoothScrollBehavior.IsSmoothScrollEnabled" Value="True" />
         </Style>

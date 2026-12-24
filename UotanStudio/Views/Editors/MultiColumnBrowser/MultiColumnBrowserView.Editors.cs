@@ -95,8 +95,8 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>取编辑器内部的滚动容器（AvaloniaEdit 未公开该部件，按可视树解析）。</summary>
-    /// Resolves the editor's inner scroll container (AvaloniaEdit does not expose the part, so the visual tree is used).
+    /// <summary>取编辑器内部的滚动容器（代码编辑器未公开该部件，按可视树解析）。</summary>
+    /// Resolves the editor's inner scroll container (the code editor does not expose the part, so the visual tree is used).
     private static ScrollViewer? ResolveEditorScrollViewer(TextEditor editor)
         => editor.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
 

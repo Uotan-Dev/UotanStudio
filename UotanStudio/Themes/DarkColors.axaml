@@ -22,17 +22,11 @@
     <SolidColorBrush x:Key="LogWarnBrush" Color="#E8B85E" />
     <SolidColorBrush x:Key="LogErrorBrush" Color="#FF8989" />
     <SolidColorBrush x:Key="LogFatalBrush" Color="#ED8CD0" />
-    <!-- VS 风格编辑器分隔轨道：默认状态也与页面背景保持清晰对比。 -->
-    <!-- VS-style editor splitter track with clear contrast in its resting state. -->
     <SolidColorBrush x:Key="EditorPaneSplitterBackgroundBrush" Color="#36363A" />
     <SolidColorBrush x:Key="EditorPaneSplitterGripBrush" Color="#D0D2D6" />
-    <!-- 二进制差异比对：差异行高亮画刷（深暖色）与前景画刷。 -->
-    <!-- Binary diff compare: diff-line highlight brush (dark warm) and its foreground. -->
     <SolidColorBrush x:Key="DiffBackgroundBrush" Color="#5A3A00" />
     <SolidColorBrush x:Key="DiffForegroundBrush" Color="#FFE1A8" />
 
-    <!-- 卡片/面板表面与描边画刷：视图通过 DynamicResource 引用，随浅色/深色主题切换。 -->
-    <!-- Card/panel surface and outline brushes referenced by views; they follow the light/dark theme. -->
     <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackground}" />
     <SolidColorBrush x:Key="NestedCardBackgroundBrush" Color="#1c1c1e" />
     <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource BorderForegroundColor}" />

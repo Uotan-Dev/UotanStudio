@@ -204,7 +204,6 @@
         <Border Grid.Row="1" Padding="20,14" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                 Background="{DynamicResource PageBackground}">
             <Grid ColumnDefinitions="*,Auto">
-                <!-- 进度条常驻显示；动态进度文字统一显示在转圈遮罩下方。 -->
                 <ProgressBar Name="OperationProgress" Minimum="0" Maximum="100" IsVisible="False"
                              Width="280" Margin="0,0,16,0"
                              FontSize="12"

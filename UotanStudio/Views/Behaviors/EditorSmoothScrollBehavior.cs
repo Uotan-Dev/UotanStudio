@@ -11,11 +11,11 @@ namespace UotanStudio.Views.Behaviors;
 
 /// <summary>
 /// Adds wheel-driven smooth scrolling to a <see cref="ScrollViewer"/> whose content implements
-/// <see cref="ILogicalScrollable"/> without replacing Avalonia's stock template or content presenter.
+/// <see cref="ILogicalScrollable"/> without replacing the UI framework's stock template or content presenter.
 /// The presenter keeps synchronizing viewport, extent and offset with the logical content; only the
 /// scroll-wheel offset updates are animated here.
 /// <para>为内容实现 <see cref="ILogicalScrollable"/> 的 <see cref="ScrollViewer"/> 增加滚轮驱动的平滑滚动，
-/// 不替换 Avalonia 原生模板或内容呈现器：呈现器继续与逻辑内容同步视口、范围与偏移，本行为只对滚轮产生的
+/// 不替换 UI 框架原生模板或内容呈现器：呈现器继续与逻辑内容同步视口、范围与偏移，本行为只对滚轮产生的
 /// 偏移更新做动画。</para>
 /// </summary>
 public static class EditorSmoothScrollBehavior
@@ -72,9 +72,9 @@ public static class EditorSmoothScrollBehavior
     }
 
     /// <summary>
-    /// Replicates the wheel inertia of SmoothScroll.Avalonia's interaction tracker: the wheel delta is
+    /// Replicates the wheel inertia of SmoothScroll.the UI framework's interaction tracker: the wheel delta is
     /// converted into an offset target and approached with the same 80 ms half-life decay.
-    /// <para>复刻 SmoothScroll.Avalonia 交互追踪器的滚轮惯性：把滚轮增量换算为偏移目标，
+    /// <para>复刻 SmoothScroll.UI 框架交互追踪器的滚轮惯性：把滚轮增量换算为偏移目标，
     /// 并按相同的 80 ms 半衰期衰减逼近目标。</para>
     /// </summary>
     internal sealed class SmoothScrollState

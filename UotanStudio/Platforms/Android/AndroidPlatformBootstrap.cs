@@ -10,10 +10,10 @@ namespace UotanStudio.Android;
 /// <para>每个进程公布一次共享传输层与路径契约所需的平台服务。</para>
 /// </summary>
 /// <remarks>
-/// Publishing happens before the Avalonia lifecycle completes, because services create their storage paths and probe
+/// Publishing happens before the UI framework lifecycle completes, because services create their storage paths and probe
 /// for devices during their own start-up. Failures are contained here: a host that cannot publish the JNI context keeps
 /// running with app-private roots and a USB transport that reports itself unavailable.
-/// <para>公布发生在 Avalonia 生命周期完成之前，因为各服务在自身启动期间会创建存储路径并探测设备。失败在此收敛：
+/// <para>公布发生在 UI 框架生命周期完成之前，因为各服务在自身启动期间会创建存储路径并探测设备。失败在此收敛：
 /// 无法公布 JNI 上下文的宿主仍以应用私有根继续运行，USB 传输报告自身不可用。</para>
 /// </remarks>
 internal static class AndroidPlatformBootstrap

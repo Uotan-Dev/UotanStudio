@@ -13,7 +13,6 @@
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*">
-    <!-- 顶栏：筛选与操作按钮 -->
     <Border Grid.Row="0" Name="TopBar" Padding="8,4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <controls:ResponsiveToolbar Spacing="8">
         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
@@ -74,7 +73,6 @@
         </Button>
       </controls:ResponsiveToolbar>
     </Border>
-    <!-- 日志编辑器 -->
     <edit:TextEditor Grid.Row="1" Name="LogEditor"
                      IsReadOnly="True" ShowLineNumbers="False" WordWrap="False"
                      FontFamily="{StaticResource MonospaceFontFamily}" FontSize="13"

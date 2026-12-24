@@ -11,11 +11,11 @@ namespace UotanStudio.Views.Controls;
 
 /// <summary>
 /// Hosts the icon selected by a runtime <see cref="AppIconKind"/> (explorer nodes, compare rows and generated
-/// menus). Most kinds use the Iconica vector control; the nine associated file formats use the raster artwork
+/// menus). Most kinds use the built-in icons vector control; the nine associated file formats use the raster artwork
 /// shipped with the application. A <see cref="Viewbox"/> scales the native 24-unit vector to the host size,
 /// while raster icons render as a plain <see cref="Image"/> with uniform stretching.
 /// <para>承载按运行时 <see cref="AppIconKind"/> 选择的图标（资源管理器节点、对比行与生成菜单）。
-/// 大多数标识使用 Iconica 矢量控件；九种已关联文件格式使用随应用分发的位图图案。
+/// 大多数标识使用内置图标矢量控件；九种已关联文件格式使用随应用分发的位图图案。
 /// <see cref="Viewbox"/> 把 24 单位矢量缩放到宿主尺寸，位图图标则以统一拉伸的 <see cref="Image"/> 渲染。</para>
 /// </summary>
 public sealed partial class AppIcon : ContentControl

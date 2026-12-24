@@ -10,13 +10,13 @@ namespace UotanStudio.Services.Ui;
 /// <remarks>
 /// <para>A window the caller already configured is shown with
 /// <see cref="Window.ShowDialog{TResult}(Window)"/> and every property the caller set (owner, startup
-/// location, sizing, taskbar flag, custom resources) therefore keeps applying. In Avalonia 12 that call only
+/// location, sizing, taskbar flag, custom resources) therefore keeps applying. In the current UI framework that call only
 /// creates and shows the window and returns a task: the UI message loop keeps running in the caller's
 /// dispatcher, the task completes when the window closes, and the close result travels through the window's
 /// own <see cref="Window.Close(object)"/> call. The desktop path consequently needs no completion source of
 /// its own and never re-enters a nested message loop.</para>
 /// <para>调用方已配置好的窗口用 <see cref="Window.ShowDialog{TResult}(Window)"/> 显示，因此调用方设置的每个属性
-/// （所有者、启动位置、尺寸、任务栏标志、自定义资源）都继续生效。在 Avalonia 12 中该调用只创建并显示窗口并
+/// （所有者、启动位置、尺寸、任务栏标志、自定义资源）都继续生效。在当前 UI 框架中该调用只创建并显示窗口并
 /// 返回一个任务：UI 消息循环仍在调用方的调度器里继续运行，任务在窗口关闭时完成，关闭结果经窗口自身的
 /// <see cref="Window.Close(object)"/> 调用传递。因此桌面路径不需要自备完成源，也绝不重入嵌套消息循环。</para>
 /// <para>Content that is not a window is hosted in a minimal native window, because the desktop host has no
@@ -25,9 +25,9 @@ namespace UotanStudio.Services.Ui;
 /// <para>不是窗口的内容会被承载到一个最小原生窗口中，因为桌面宿主没有可放置它的合成层。遮罩与对齐选项描述的是
 /// 进程内叠加层，原生窗口无法表达；见 <see cref="ModalOverlayOptions"/>。</para>
 /// <para>An invalid window state (closed owner, owner equal to the surface) still surfaces the
-/// <see cref="InvalidOperationException"/> Avalonia raises, exactly as the direct <c>ShowDialog</c> call did;
+/// <see cref="InvalidOperationException"/> the UI framework raises, exactly as the direct <c>ShowDialog</c> call did;
 /// only the missing-owner case degrades. Every member runs on the UI thread.</para>
-/// <para>非法的窗口状态（所有者已关闭、所有者与表面为同一窗口）仍会抛出 Avalonia 的
+/// <para>非法的窗口状态（所有者已关闭、所有者与表面为同一窗口）仍会抛出 UI 框架的
 /// <see cref="InvalidOperationException"/>，与直接调用 <c>ShowDialog</c> 时完全一致；只有缺少所有者的情况会降级。
 /// 所有成员都在 UI 线程上运行。</para>
 /// </remarks>

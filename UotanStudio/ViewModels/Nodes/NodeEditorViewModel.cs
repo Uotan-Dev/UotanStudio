@@ -1506,8 +1506,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// <para>断开连接器上的所有连接，由 NodifyEditor 的 DisconnectConnectorCommand 触发。</para>
-    /// Disconnects all connections on a connector, triggered by NodifyEditor's DisconnectConnectorCommand.
+    /// <para>断开连接器上的所有连接，由节点编辑器的 DisconnectConnectorCommand 触发。</para>
+    /// Disconnects all connections on a connector, triggered by the node editor's DisconnectConnectorCommand.
     /// </summary>
     /// <param name="connector">
     /// <para>要断开连接的连接器。</para>

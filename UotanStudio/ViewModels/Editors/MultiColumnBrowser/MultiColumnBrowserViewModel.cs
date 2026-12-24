@@ -1819,8 +1819,8 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     }
 
     /// <summary>
-    /// Loads a two-sided text comparison: a streamed DiffPlex line diff producing rows and a diff summary.
-    /// <para>加载双侧文本比较：流式 DiffPlex 行差异并生成对比行与差异汇总。</para>
+    /// Loads a two-sided text comparison: a streamed the diff library line diff producing rows and a diff summary.
+    /// <para>加载双侧文本比较：流式差异计算库行差异并生成对比行与差异汇总。</para>
     /// </summary>
     private async Task LoadTextBothSidesAsync(CancellationToken ct)
     {

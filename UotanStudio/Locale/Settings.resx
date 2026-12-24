@@ -583,13 +583,13 @@
     <value>Exporting {0} failed: {1}</value>
   </data>
   <data name="Toolbox_BundleFonts" xml:space="preserve">
-    <value>MiSans font</value>
+    <value>Bundled interface font</value>
   </data>
   <data name="Toolbox_BundleFontsHint" xml:space="preserve">
     <value>The interface font decoded into memory at startup.</value>
   </data>
   <data name="Toolbox_BundleJetBrainsMono" xml:space="preserve">
-    <value>JetBrains Mono font</value>
+    <value>Bundled monospace font</value>
   </data>
   <data name="Toolbox_BundleJetBrainsMonoHint" xml:space="preserve">
     <value>The monospace upright and italic faces decoded into memory at startup.</value>

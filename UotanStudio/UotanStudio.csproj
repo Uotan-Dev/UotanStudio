@@ -18,15 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Android platform sources stay in the repository but only compile when the host targets net11.0-android;
-         a net11.0 build leaves them out, so the desktop host needs no Android workload. -->
     <Compile Remove="Platforms\Android\**\*.cs" />
     <Compile Include="Platforms\Android\**\*.cs" Condition="'$(TargetFramework)' == 'net11.0-android'" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
-    <!-- The Android SDK imports Android.App / Android.Widget globally, which collides with Avalonia control names
-         (Application, Button, ProgressBar, Orientation, TextView). The host shell is Avalonia-only, so drop them. -->
     <Using Remove="Android.App" />
     <Using Remove="Android.Widget" />
   </ItemGroup>

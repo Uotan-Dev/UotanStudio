@@ -54,19 +54,19 @@ partial class NodeEditorView
     }
 
     /// <summary>
-    /// Routes every canvas press: the right button pans, a left press on a connector is left to NodifyM so connector
-    /// dragging still starts, and any other left press is taken over by the canvas gesture before NodifyM sees it.
+    /// Routes every canvas press: the right button pans, a left press on a connector is left to the node canvas engine so connector
+    /// dragging still starts, and any other left press is taken over by the canvas gesture before the node canvas engine sees it.
     /// The press, move, release and capture-loss handlers sit in the tunnel phase with handled events included, so
     /// the gesture state machine sees the whole gesture regardless of what the controls inside mark as handled.
-    /// <para>Routes every canvas press: the right button pans, a left press on a connector is left to NodifyM so connector
-    /// dragging still starts, and any other left press is taken over by the canvas gesture before NodifyM sees it.</para>
+    /// <para>Routes every canvas press: the right button pans, a left press on a connector is left to the node canvas engine so connector
+    /// dragging still starts, and any other left press is taken over by the canvas gesture before the node canvas engine sees it.</para>
     /// </summary>
     /// <remarks>
-    /// The handlers attach to the surface rather than NodifyEditor itself. The editor visual bounds are scaled and
+    /// The handlers attach to the surface rather than the node editor itself. The editor visual bounds are scaled and
     /// translated, so a press in the rendered blank area can otherwise bypass the editor route and fall through to
-    /// Nodify's left-pan logic.
-    /// <para>处理程序附着在 surface 上而不是 NodifyEditor 本身。编辑器的可视边界经过缩放与平移，
-    /// 否则落在渲染出的空白区域的按下会绕过编辑器路由，落入 Nodify 的左键平移逻辑。</para>
+    /// the node canvas engine's left-pan logic.
+    /// <para>处理程序附着在 surface 上而不是节点编辑器本身。编辑器的可视边界经过缩放与平移，
+    /// 否则落在渲染出的空白区域的按下会绕过编辑器路由，落入节点画布引擎的左键平移逻辑。</para>
     /// </remarks>
     private void AttachCanvasGestureHandlers()
     {
@@ -83,17 +83,17 @@ partial class NodeEditorView
     }
 
     /// <summary>
-    /// Decides who owns a canvas press. Marking the event handled here stops NodifyM's own node and connection selection
+    /// Decides who owns a canvas press. Marking the event handled here stops the node canvas engine's own node and connection selection
     /// clearing, its left-drag panning and its left box selection for exactly this gesture; connectors are deliberately
     /// left unhandled so a pending connection still starts. A right press is handled even when panning is disabled,
-    /// because NodifyM would otherwise clear the selection on a press that the status-bar hint promises is harmless.
-    /// <para>决定画布按下由谁处理：右键平移画布，连接器按下交还给 NodifyM，其余左键由画布手势接管。</para>
+    /// because the node canvas engine would otherwise clear the selection on a press that the status-bar hint promises is harmless.
+    /// <para>决定画布按下由谁处理：右键平移画布，连接器按下交还给节点画布引擎，其余左键由画布手势接管。</para>
     /// </summary>
     /// <remarks>
     /// The gesture origin is kept in the same surface space used by the selection overlay. GetPosition(Editor) is in
-    /// Nodify zoomed canvas coordinates, so using it for a screen-space threshold and then mixing it with
+    /// the node canvas engine zoomed canvas coordinates, so using it for a screen-space threshold and then mixing it with
     /// EditorSurface coordinates shifts the selection box whenever Zoom is not 1.
-    /// <para>手势起点保存在与选择框覆盖层相同的 surface 坐标空间中。GetPosition(Editor) 得到的是 Nodify
+    /// <para>手势起点保存在与选择框覆盖层相同的 surface 坐标空间中。GetPosition(Editor) 得到的是节点画布引擎
     /// 缩放画布坐标，把它用于屏幕空间的阈值判定再与 EditorSurface 坐标混用，会在 Zoom 不为 1 时使选择框偏移。</para>
     /// </remarks>
     /// <param name="sender">The editor that routed the event.</param>
@@ -482,7 +482,7 @@ partial class NodeEditorView
 
     /// <summary>
     /// Tells whether the pointer landed inside the editor surface, so a right press over the minimap or the status
-    /// overlay is still consumed here instead of reaching NodifyM and clearing the selection.
+    /// overlay is still consumed here instead of reaching the node canvas engine and clearing the selection.
     /// <para>Tells whether the pointer landed inside the editor surface.</para>
     /// </summary>
     /// <param name="e">The press arguments.</param>
@@ -521,9 +521,9 @@ partial class NodeEditorView
     }
 
     /// <summary>
-    /// The alignment guide draws a grab handle across the bottom edge of the editor; that strip keeps NodifyM's own
+    /// The alignment guide draws a grab handle across the bottom edge of the editor; that strip keeps the node canvas engine's own
     /// split drag so the guide can still be resized.
-    /// <para>The alignment guide draws a grab handle across the bottom edge of the editor; that strip keeps NodifyM's own
+    /// <para>The alignment guide draws a grab handle across the bottom edge of the editor; that strip keeps the node canvas engine's own
     /// split drag so the guide can still be resized.</para>
     /// </summary>
     /// <param name="e">The press arguments.</param>
@@ -549,8 +549,8 @@ partial class NodeEditorView
 
     /// <summary>
     /// Finds the connector under the pointer. The connector, including the socket drawn outside the node body, is
-    /// what makes a press a connector drag rather than a node drag, so it must reach NodifyM untouched.
-    /// <para>Finds the connector under the pointer. Its press must reach NodifyM untouched.</para>
+    /// what makes a press a connector drag rather than a node drag, so it must reach the node canvas engine untouched.
+    /// <para>Finds the connector under the pointer. Its press must reach the node canvas engine untouched.</para>
     /// </summary>
     /// <param name="source">The element the routed event was sent to.</param>
     internal static NodifyM.Avalonia.Controls.Connector? FindConnectorAt(object? source) =>

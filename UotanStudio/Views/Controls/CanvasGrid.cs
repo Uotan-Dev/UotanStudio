@@ -10,17 +10,17 @@ namespace UotanStudio.Views.Controls;
 /// </summary>
 /// <remarks>
 /// <para>
-/// NodifyM fills the whole editor template with an opaque canvas background, so a grid placed beside the editor is
+/// the node canvas engine fills the whole editor template with an opaque canvas background, so a grid placed beside the editor is
 /// always hidden; the editor's <c>GridLineTemplate</c> is the only backdrop that paints above that fill and below the
 /// nodes and connections. That slot also sits inside the editor's zoom transform, so this control draws in canvas
-/// units and lets the editor scale it, which keeps the grid aligned with the nodes at every zoom level. NodifyM's own
+/// units and lets the editor scale it, which keeps the grid aligned with the nodes at every zoom level. the node canvas engine's own
 /// grid line only repaints when its <c>OffsetX</c>/<c>OffsetY</c> change and never on zoom; every input here is
 /// registered with <c>AffectsRender</c>, so pan and zoom both repaint it.
 /// </para>
 /// <para>
-/// NodifyM 用不透明的画布底色铺满整个编辑器模板，因此放在编辑器旁边的网格总会被遮住；编辑器的
+/// 节点画布引擎用不透明的画布底色铺满整个编辑器模板，因此放在编辑器旁边的网格总会被遮住；编辑器的
 /// <c>GridLineTemplate</c> 是唯一既能画在底色之上、又位于节点与连线之下的背景槽位。该槽位同时处在编辑器的缩放变换内，
-/// 所以本控件按画布单位绘制、由编辑器负责缩放，使网格在任何缩放级别都与节点对齐。NodifyM 自带的网格线只在
+/// 所以本控件按画布单位绘制、由编辑器负责缩放，使网格在任何缩放级别都与节点对齐。节点画布引擎自带的网格线只在
 /// OffsetX/OffsetY 变化时刷新、缩放时从不刷新；这里每个输入都登记到 AffectsRender，平移与缩放都会重绘。
 /// </para>
 /// </remarks>

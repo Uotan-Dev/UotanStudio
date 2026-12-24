@@ -7,11 +7,11 @@ namespace UotanStudio.UiAbstractions;
 /// <para>Shell 可以呈现的表面，且无需知道宿主是否打开真实窗口。</para>
 /// </summary>
 /// <remarks>
-/// The content is exposed as the Avalonia <see cref="Control"/> base type only: the contract never
+/// The content is exposed as the UI framework <see cref="Control"/> base type only: the contract never
 /// mentions a project window type, so the same surface can be hosted inside a native window (desktop)
 /// or inside an in-process overlay (single-window). Implementations supply the title, decide whether
 /// the user may close the surface, and receive the close result exactly once.
-/// <para>内容只以 Avalonia <see cref="Control"/> 基类型暴露：契约从不提及项目的窗口类型，
+/// <para>内容只以 UI 框架 <see cref="Control"/> 基类型暴露：契约从不提及项目的窗口类型，
 /// 因此同一个表面既可以承载在原生窗口内（桌面），也可以承载在进程内叠加层中（单窗口）。
 /// 实现负责提供标题、决定用户能否关闭该表面，并恰好接收一次关闭结果。</para>
 /// </remarks>

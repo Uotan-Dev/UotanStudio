@@ -208,14 +208,14 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Decodes the bundled MiSans and JetBrains Mono faces and registers their font collections under
+    /// Decodes the bundled interface font and monospace font faces and registers their font collections under
     /// <see cref="BundledFont.CollectionKey"/> and <see cref="BundledFont.MonospaceCollectionKey"/>. Runs before
-    /// the first window is created because the global text style resolves MiSans; a missing family fails the splash
+    /// the first window is created because the global text style resolves interface font; a missing family fails the splash
     /// layout outright. A failure is logged only; the caller still shows the splash, whose text then falls back to
     /// whatever the platform can resolve.
-    /// <para>解码随包 MiSans 与 JetBrains Mono 字形，并在 <see cref="BundledFont.CollectionKey"/> 与
+    /// <para>解码随包界面字体与等宽字体字形，并在 <see cref="BundledFont.CollectionKey"/> 与
     /// <see cref="BundledFont.MonospaceCollectionKey"/> 下注册其字体集合。必须在第一个窗口创建前运行：
-    /// 全局文本样式会解析 MiSans 字体族，缺失会让启动窗布局直接失败。失败只记录日志，调用方仍会显示
+    /// 全局文本样式会解析界面字体字体族，缺失会让启动窗布局直接失败。失败只记录日志，调用方仍会显示
     /// 启动窗，此时其文本退回到平台可解析的字体。</para>
     /// </summary>
     private static void RegisterBundledFonts()

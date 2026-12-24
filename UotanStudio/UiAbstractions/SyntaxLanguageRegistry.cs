@@ -2,10 +2,9 @@ namespace UotanStudio.UiAbstractions;
 
 /// <summary>
 /// Syntax language registry, resolving TextMate syntax language ids by file extension for the document
-/// editor. The ids are the TextMate language ids that the Tint
-/// grammar map in <c>TintSyntaxColorizer</c> keys on.
+/// editor. The ids are the TextMate language ids that the syntax coloring engine in <c>TintSyntaxColorizer</c> keys on.
 /// <para>语法语言注册表，按文件扩展名解析 TextMate 语法语言标识，供文档编辑器选择语法高亮。标识为
-/// TextMate 语言标识，<c>TintSyntaxColorizer</c> 中的 Tint 语法映射也按这些标识索引。</para>
+/// TextMate 语言标识，<c>TintSyntaxColorizer</c> 中的语法着色引擎也按这些标识索引。</para>
 /// </summary>
 public static class SyntaxLanguageRegistry
 {

@@ -10,11 +10,11 @@ using AvaloniaEdit;
 namespace UotanStudio.Views.Controls;
 
 /// <summary>
-/// A code editor control built on the AvaloniaEdit <see cref="TextEditor"/>. Layout options are
-/// declared in <c>CodeEditor.axaml</c>; this file hosts the bindable-property bridging and the Tint
+/// A code editor control built on the code editor <see cref="TextEditor"/>. Layout options are
+/// declared in <c>CodeEditor.axaml</c>; this file hosts the bindable-property bridging and the syntax coloring engine
 /// syntax-highlighting logic.
-/// <para>基于 AvaloniaEdit <see cref="TextEditor"/> 的代码编辑器控件，布局选项在
-/// <c>CodeEditor.axaml</c> 中声明，本文件承载可绑定属性桥接与 Tint 语法高亮逻辑。</para>
+/// <para>基于代码编辑器 <see cref="TextEditor"/> 的代码编辑器控件，布局选项在
+/// <c>CodeEditor.axaml</c> 中声明，本文件承载可绑定属性桥接与语法着色引擎语法高亮逻辑。</para>
 /// </summary>
 public partial class CodeEditor : TextEditor
 {

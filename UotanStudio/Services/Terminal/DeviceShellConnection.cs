@@ -57,16 +57,16 @@ internal sealed class DeviceShellConnection : IPtyConnection
 
     /// <summary>
     /// Raised once the relay ends, carrying the exit code; the terminal session uses this because
-    /// Porta.Pty keeps the only constructor of <see cref="PtyExitedEventArgs"/> internal.
-    /// <para>转发结束时触发并携带退出码；由于 Porta.Pty 把 <see cref="PtyExitedEventArgs"/> 的唯一
+    /// the terminal native bridge keeps the only constructor of <see cref="PtyExitedEventArgs"/> internal.
+    /// <para>转发结束时触发并携带退出码；由于终端原生桥把 <see cref="PtyExitedEventArgs"/> 的唯一
     /// 构造函数设为 internal，终端会话改用本事件。</para>
     /// </summary>
     internal event EventHandler<int>? Exited;
 
     /// <summary>
-    /// Not raised: the framework event argument type cannot be constructed outside Porta.Pty, so
+    /// Not raised: the framework event argument type cannot be constructed outside the terminal native bridge, so
     /// completion is reported through <see cref="Exited"/>.
-    /// <para>不会触发：该框架事件参数类型无法在 Porta.Pty 之外构造，结束改由 <see cref="Exited"/> 报告。</para>
+    /// <para>不会触发：该框架事件参数类型无法在终端原生桥之外构造，结束改由 <see cref="Exited"/> 报告。</para>
     /// </summary>
     public event EventHandler<PtyExitedEventArgs>? ProcessExited
     {

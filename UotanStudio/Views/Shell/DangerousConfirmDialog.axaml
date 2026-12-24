@@ -41,18 +41,14 @@
     </Window.Styles>
 
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="24,40,24,20">
-        <!-- 标签：与调用方传入的 TabTitle 对应，用于提示操作所在模块 -->
         <TextBlock x:Name="TabTitleText" Grid.Row="0" Classes="tab-tag" Margin="0,0,0,6" />
 
-        <!-- 标题：由请求方提供的强警示句，例如"擦除整个用户区" -->
         <TextBlock x:Name="TitleText" Grid.Row="1"
                    FontSize="16" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,10" />
 
-        <!-- 详情：目标设备、分区/地址、字节数等 -->
         <TextBlock x:Name="DetailText" Grid.Row="2"
                    FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8" />
 
-        <!-- 设备标识（可选）：序列号或 loader build -->
         <Border x:Name="DevicePanel" Grid.Row="3"
                 IsVisible="False"
                 Margin="0,0,0,16"
@@ -70,7 +66,6 @@
             <CheckBox x:Name="AckCheckBox" Grid.Row="0" IsChecked="False"
                       Content="{DynamicResource DangerousConfirm_Ack}"
                       IsCheckedChanged="OnGateChanged" />
-            <!-- 提示：由调用方的确认口令填充，保证提示与闸门一致 -->
             <TextBlock x:Name="EnterHintText" Grid.Row="1" Classes="gate-hint" TextWrapping="Wrap" />
             <TextBox x:Name="ConfirmWordBox" Grid.Row="2"
                      HorizontalAlignment="Stretch" MinWidth="120" MinHeight="32"

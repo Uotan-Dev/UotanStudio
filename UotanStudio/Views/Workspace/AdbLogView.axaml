@@ -22,12 +22,9 @@
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,Auto,*">
-    <!-- 顶部错误提示条：与对比视图同一套单行样式与关闭按钮（加载/导出失败时出现）。 -->
-    <!-- Top error banner: same single-line styling and dismiss button as the Compare view (shown on load/export failure). -->
     <controls:EditorErrorBanner Grid.Row="0"
                                 Message="{Binding ErrorMessage, Mode=TwoWay}" />
 
-    <!-- 顶栏：筛选与操作按钮（仅实时 ADB 日志面板显示） -->
     <Border Grid.Row="1" Name="TopBar" IsVisible="False" Padding="8,4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <controls:ResponsiveToolbar Spacing="8">
         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
@@ -131,7 +128,6 @@
       </controls:ResponsiveToolbar>
     </Border>
 
-    <!-- 日志编辑器 -->
     <edit:TextEditor Grid.Row="2" Name="LogEditor"
                      IsReadOnly="True" ShowLineNumbers="False" WordWrap="False"
                      FontFamily="{StaticResource MonospaceFontFamily}" FontSize="13"

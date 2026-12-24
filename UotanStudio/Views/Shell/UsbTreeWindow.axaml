@@ -15,8 +15,6 @@
         x:Class="UotanStudio.Views.Shell.UsbTreeWindow"
         x:DataType="vm:UsbTreeViewModel">
   <Window.Styles>
-    <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->
-    <!-- Tool windows keep only the minimize and close buttons; reserve two caption buttons on the right. -->
     <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
       <Setter Property="Margin" Value="34,0,72,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -56,8 +54,6 @@
       <Setter Property="Opacity" Value="0.8" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <!-- 所有协议徽章统一使用主色填充与描边，与原先 Amlogic 端点的强调样式一致。 -->
-    <!-- Every protocol badge shares the same primary fill and stroke, matching the former Amlogic endpoint accent. -->
     <Style Selector="Border.protocol-badge">
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="5,1" />
@@ -92,11 +88,8 @@
     </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto" Margin="0,32,0,0">
-    <!-- 工具栏：过滤、展开折叠、文本导出与刷新 -->
     <Border Grid.Row="0" Padding="8,5" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <WrapPanel Grid.IsSharedSizeScope="True" Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
-        <!-- 未接入设备时按接口类型预装驱动签名；Windows 与 Linux 提供，macOS 隐藏。 -->
-        <!-- Pre-install a driver signature by interface type with no device attached; Windows and Linux only. -->
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
                     IsVisible="{Binding IsSignatureInstallSupported}">
           <TextBlock Classes="toolbar-label" Text="{DynamicResource UsbTree_SignatureInterface}" />
@@ -172,8 +165,6 @@
                           IsVisible="{Binding HasProtocol}">
                     <TextBlock Classes="protocol-badge" Text="{Binding ProtocolText}" />
                   </Border>
-                  <!-- 仅带已识别协议且平台可配置的设备/接口行显示操作按钮；按配置状态二选一。 -->
-                  <!-- Only rows with a recognized protocol and configurable platform identity show an action; the two states are mutually exclusive. -->
                   <StackPanel Grid.Column="3" Orientation="Horizontal">
                     <Button Classes="node-action" Click="OnConfigureDeviceClick"
                             Content="{DynamicResource UsbTree_ConfigureDevice}"

@@ -7,8 +7,6 @@
              mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="650"
              x:Class="UotanStudio.Views.Editors.LogoPartitionView"
              x:DataType="viewmodels:LogoPartitionViewModel">
-    <!-- Logo partition workbench: embedded images + preview + extraction and replacement. -->
-    <!-- Logo 分区工作台：内嵌图片、预览与提取替换。 -->
     <DockPanel>
         <controls:EditorErrorBanner DockPanel.Dock="Top"
                                     Message="{Binding ErrorMessage, Mode=TwoWay}" />
@@ -23,7 +21,6 @@
 
         <Grid RowDefinitions="*,Auto" Margin="16,8,16,16">
             <Grid Grid.Row="0" ColumnDefinitions="*,*" ColumnSpacing="16" Grid.IsSharedSizeScope="True">
-            <!-- 内嵌图片条目 -->
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" SharedSizeGroup="HeaderRow" />
@@ -114,7 +111,6 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 选中条目预览 -->
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" SharedSizeGroup="HeaderRow" />

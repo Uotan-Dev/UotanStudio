@@ -9,9 +9,9 @@ using Ursa.Controls;
 namespace UotanStudio.Views;
 
 /// <summary>
-/// Ursa-themed splash window: shows startup status (initial USB scan, etc.) and transitions
+/// the splash theme-themed splash window: shows startup status (initial USB scan, etc.) and transitions
 /// to the main window when closed.
-/// <para>Ursa 主题启动窗：应用启动期间显示状态（首次 USB 扫描等），关闭时过渡到主窗口。</para>
+/// <para>启动窗主题主题启动窗：应用启动期间显示状态（首次 USB 扫描等），关闭时过渡到主窗口。</para>
 /// </summary>
 public partial class MainSplashWindow : SplashWindow
 {
@@ -159,9 +159,9 @@ public partial class MainSplashWindow : SplashWindow
     }
 
     /// <summary>
-    /// Creates and returns the main window (called by the Ursa SplashWindow on close);
+    /// Creates and returns the main window (called by the splash theme SplashWindow on close);
     /// prefers the instance pre-built during the startup sequence to avoid transition jank.
-    /// <para>创建并返回主窗口（由 Ursa SplashWindow 在关闭时调用）；优先返回启动序列中
+    /// <para>创建并返回主窗口（由启动窗主题 SplashWindow 在关闭时调用）；优先返回启动序列中
     /// 预构建的实例，避免过渡到主窗体时卡顿。</para>
     /// </summary>
     protected override Task<Window?> CreateNextWindow()

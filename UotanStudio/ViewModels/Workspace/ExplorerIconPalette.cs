@@ -8,7 +8,7 @@ namespace UotanStudio.ViewModels.Workspace;
 /// shared by the file-tree nodes and the context menu. The colours are mid-tone so they
 /// stay legible in both the light and dark themes and therefore do not change with the theme.
 /// Brushes are immutable so view models built on worker threads can hand them to the UI thread
-/// without binding a thread-affine <see cref="AvaloniaObject"/> to the worker dispatcher.
+/// without binding a thread-affine UI object to the worker dispatcher.
 /// Display-only; no format or ownership decision uses them.
 /// <para>资源管理器图标配色：每个文件家族一个固定色，
 /// 由文件树节点与右键菜单共用。颜色取中等明度，在浅色与深色主题下都可辨识，因此不随后续主题切换重算，

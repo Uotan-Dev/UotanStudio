@@ -16,9 +16,9 @@ namespace UotanStudio.Services.Harmony;
 public sealed record AgcSessionState(string AccessToken, string UserId, string UserName, DateTimeOffset CreatedAtUtc, string? JwtToken = null);
 
 /// <summary>
-/// Manages the AGC login session: opens the DevEco-style browser login with a one-shot loopback callback, exchanges
+/// Manages the AGC login session: opens the browser login with a one-shot loopback callback, exchanges
 /// the returned <c>tempToken</c> for a long-lived JWT, and persists it under the application data root.
-/// <para>管理 AGC 登录会话：以 DevEco 风格打开浏览器登录并用一次性回环回调接住结果，换取长效 JWT，
+/// <para>管理 AGC 登录会话：以设备工具链风格打开浏览器登录并用一次性回环回调接住结果，换取长效 JWT，
 /// 持久化到应用数据根之下。</para>
 /// </summary>
 /// <remarks>

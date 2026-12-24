@@ -8,9 +8,6 @@
              x:Class="UotanStudio.Views.Editors.DexEditorView"
              x:DataType="viewmodels:DexEditorViewModel">
   <UserControl.Styles>
-    <!-- 顶栏紧凑样式：控件 20px 高 + 栏内边距 6,4，整条高度与 FileManager 编辑器顶栏一致（约 28px）。 -->
-    <!-- Compact top-bar styles: 20px controls with 6,4 strip padding, giving the same ~28px strip height
-         as the FileManager editor's top bar. -->
     <Style Selector="TextBlock.Small">
       <Setter Property="FontSize" Value="10" />
       <Setter Property="Opacity" Value="0.7" />
@@ -38,16 +35,9 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <!-- 顶部错误提示条：与对比视图同一套单行样式与关闭按钮。 -->
-    <!-- Top error banner: same single-line styling and dismiss button as the Compare view. -->
     <controls:EditorErrorBanner DockPanel.Dock="Top"
                                 Message="{Binding CompileError, Mode=TwoWay}" />
 
-    <!-- 顶部工具栏：反编译对所有 DEX 来源可用；条目/合并视图、资源与签名控件以及签名状态只在容器样式下出现。
-         本页不含文件路径行与「重建并保存」按钮（保存仍可通过菜单 / Ctrl+S 触发，命令与脏标记保留在视图模型）。
-         The top toolbar: decompilation is available for every DEX source; entry / merge view, resource and
-         signing controls plus the signing status only appear in container mode. This page has no file path row
-         and no "Rebuild & Save" button (saving stays available via the menu / Ctrl+S). -->
     <Border DockPanel.Dock="Top" Padding="6,4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <DockPanel LastChildFill="False">
         <TextBlock DockPanel.Dock="Right" Classes="Small"
@@ -119,7 +109,6 @@
       </DockPanel>
     </Border>
 
-    <!-- 全量反汇编文本（只读），后台加载时叠加忙碌动画 -->
     <Grid>
       <controls:CodeEditor x:Name="SourceEditor"
                            Text="{Binding Source, Mode=TwoWay}"

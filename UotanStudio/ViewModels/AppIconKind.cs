@@ -2,11 +2,11 @@ namespace UotanStudio.ViewModels;
 
 /// <summary>
 /// Semantic icon identifiers for icons chosen at runtime (explorer nodes, compare rows, generated menus and
-/// split-pane controls). Each identifier maps to one native Irihi Iconica TDesign icon in
-/// <see cref="Views.Controls.AppIconFactory"/>; static XAML uses the strongly-typed Iconica controls directly.
+/// split-pane controls). Each identifier maps to one native the built-in control library the built-in icons the built-in icon set icon in
+/// <see cref="Views.Controls.AppIconFactory"/>; static XAML uses the strongly-typed the built-in icons controls directly.
 /// <para>供运行时选择图标（资源管理器节点、对比行、生成菜单与分栏控件）使用的语义图标标识。
-/// 每个标识在 <see cref="Views.Controls.AppIconFactory"/> 中映射到一个 Irihi Iconica TDesign 原生图标；
-/// 静态 XAML 直接使用强类型的 Iconica 控件。</para>
+/// 每个标识在 <see cref="Views.Controls.AppIconFactory"/> 中映射到一个内置控件库内置图标内置图标集原生图标；
+/// 静态 XAML 直接使用强类型的内置图标控件。</para>
 /// </summary>
 public enum AppIconKind
 {

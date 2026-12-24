@@ -8,7 +8,6 @@
     x:Class="UotanStudio.Views.Workspace.PropertiesView"
     x:DataType="viewmodels:PropertiesViewModel">
   <Grid RowDefinitions="*,Auto">
-    <!-- 无选择占位 -->
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
                 IsVisible="{Binding !HasSelection}">
       <avalonia:Cursor Width="32" Height="32" Opacity="0.3"
@@ -39,7 +38,6 @@
         </Style>
       </DataGrid.Styles>
       <DataGrid.Columns>
-        <!-- DataGrid requires a finite initial maximum before it can be resized. -->
         <DataGridTemplateColumn Width="Auto" MaxWidth="10000">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="viewmodels:PropertiesViewModel+PropertyRow">

@@ -32,12 +32,12 @@ public sealed class OpenAsMenuItem : MenuItem
     private string? _path;
 
     /// <summary>
-    /// Keeps the entry styled as a plain <see cref="MenuItem"/>. Avalonia looks a control theme up by the
+    /// Keeps the entry styled as a plain <see cref="MenuItem"/>. the UI framework looks a control theme up by the
     /// element's style key, which defaults to the concrete type; a derived control therefore inherits no
     /// theme from its base unless it says so. Without this override the entry gets no <c>ControlTheme</c> —
     /// no template, no header presenter and no submenu — so it stays in the menu's item list while rendering
     /// nothing, which is exactly how a right-clicked file lost its "Open As" entry.
-    /// <para>让本入口继续按普通 <see cref="MenuItem"/> 取样式。Avalonia 以元素的样式键查找控件主题，该键默认取具体类型，
+    /// <para>让本入口继续按普通 <see cref="MenuItem"/> 取样式。UI 框架以元素的样式键查找控件主题，该键默认取具体类型，
     /// 派生控件若不声明就继承不到基类主题。没有该重写时入口拿不到 <c>ControlTheme</c>——
     /// 既无模板，也无标题呈现器与子菜单——它仍留在菜单项列表里却不渲染任何内容，
     /// 右键文件看不到「打开方式」正是由此产生。</para>
@@ -45,14 +45,14 @@ public sealed class OpenAsMenuItem : MenuItem
     protected override Type StyleKeyOverride => typeof(MenuItem);
 
     /// <summary>
-    /// Keeps the submenu from being clipped to the theme's fixed <c>MenuFlyoutMaxHeight</c> (Semi caps every
+    /// Keeps the submenu from being clipped to the theme's fixed <c>MenuFlyoutMaxHeight</c> (the current theme caps every
     /// menu flyout at 400px) when the screen has room for the whole list. The registry contributes
     /// twenty children, so the cap forces a scrollbar on ordinary desktop resolutions; the cap is
     /// recomputed from the screen working area each time the submenu opens, so the list shows in full when it
     /// fits and still scrolls when the window sits near a screen edge. The value is written to the entry's own
     /// resource dictionary because the popup border inside the <see cref="MenuItem"/> template resolves
     /// <c>MenuFlyoutMaxHeight</c> through the templated parent.
-    /// <para>屏幕有足够空间时，避免子菜单被主题固定的 <c>MenuFlyoutMaxHeight</c>（Semi 把所有菜单浮层限制在 400px）
+    /// <para>屏幕有足够空间时，避免子菜单被主题固定的 <c>MenuFlyoutMaxHeight</c>（当前主题把所有菜单浮层限制在 400px）
     /// 截断。注册表提供二十个子项，该上限会在常见桌面分辨率上强制出现滚动条；每次打开子菜单时按屏幕工作区
     /// 重新计算上限，使列表在放得下时完整显示、靠近屏幕边缘时仍然滚动。数值写入本入口自身的资源字典，因为
     /// <see cref="MenuItem"/> 模板里弹出层的边框会经模板化父级解析 <c>MenuFlyoutMaxHeight</c>。</para>

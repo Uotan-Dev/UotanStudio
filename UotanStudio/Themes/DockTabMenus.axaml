@@ -16,13 +16,6 @@
             <controls:ToolDockMenuItem Action="Close" />
         </MenuFlyout>
     </Styles.Resources>
-    <!-- 文档/工具标签页右键菜单：覆盖 Semi Dock 主题的默认菜单——
-         去掉方向性关闭（关闭左侧/右侧/上方/下方）、新建水平/垂直文档停靠区、布局模式，
-         并为保留项加上图标。命令仍走 Dock 工厂方法（Factory.Xxx + CommandParameter=当前停靠项）。 -->
-    <!-- Document/tool tab context menus: override the Semi Dock theme defaults by dropping the directional
-         closes, the new horizontal/vertical document dock entries and the layout-mode submenu, and by adding
-         icons to the remaining entries. Commands still call the Dock factory methods (Factory.Xxx with the
-         current dockable as CommandParameter). -->
     <Style Selector="dock|ToolChromeControl">
         <Setter Property="ToolFlyout" Value="{DynamicResource ToolChromeControlContextMenu}" />
     </Style>

@@ -13,7 +13,7 @@ namespace UotanStudio.Views.Behaviors;
 /// </summary>
 /// <remarks>
 /// On Windows and macOS the system owns the title bar, so pressing it drags the window and double-clicking it
-/// maximises, both for free. On Linux the decorations are drawn by Avalonia (<c>WindowDecorations=Full</c> plus
+/// maximises, both for free. On Linux the decorations are drawn by the UI framework (<c>WindowDecorations=Full</c> plus
 /// <c>EnableDrawnDecorations</c>), and the X11 backend converts a press on an element marked
 /// <c>ElementRole=TitleBar</c> into <c>_NET_WM_MOVERESIZE_MOVE</c> before the managed pipeline sees it
 /// (<c>X11Window.ScheduleInput</c>). That covers dragging, but it also means no managed code ever observes the
@@ -26,7 +26,7 @@ namespace UotanStudio.Views.Behaviors;
 /// is remembered and the drag starts only once the pointer actually moves past a small threshold; a press
 /// released without moving is left to the click counter, which turns a second press into a maximise.
 /// </para>
-/// <para>Windows 与 macOS 上标题栏归系统所有，按下即可拖动、双击即可最大化；Linux 上装饰由 Avalonia 自绘，
+/// <para>Windows 与 macOS 上标题栏归系统所有，按下即可拖动、双击即可最大化；Linux 上装饰由 UI 框架自绘，
 /// X11 后端会在事件进入托管层之前把 <c>ElementRole=TitleBar</c> 上的按下转成 <c>_NET_WM_MOVERESIZE_MOVE</c>，
 /// 拖动因此可用，但应用代码收不到按下，双击手势丢失。把按下交给应用自己的标题栏控件可以绕开该拦截，
 /// 代价是拖动也要自己补回。拖动不能在按下时立即启动：<see cref="Window.BeginMoveDrag"/> 会把指针交给窗口

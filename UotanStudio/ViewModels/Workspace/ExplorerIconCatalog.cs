@@ -4,11 +4,11 @@ using UotanStudio.Services;
 namespace UotanStudio.ViewModels.Workspace;
 
 /// <summary>
-/// File/directory icon catalog: maps a path to an Iconica TDesign glyph and a family colour. The explorer tree
+/// File/directory icon catalog: maps a path to an the built-in icons the built-in icon set glyph and a family colour. The explorer tree
 /// and the compare view's file columns share this single mapping instead of duplicating extension tables; it
 /// only picks the glyph and colour shown, and never feeds format detection, open-mode routing or partition
 /// ownership.
-/// <para>文件/目录图标目录：把路径映射到 Iconica TDesign 图标与家族配色。资源管理器树与对比视图的文件列
+/// <para>文件/目录图标目录：把路径映射到内置图标内置图标集图标与家族配色。资源管理器树与对比视图的文件列
 /// 共用同一份映射，避免复制扩展名判断；该映射只决定显示的图形与颜色，不参与文件格式判定、
 /// 打开方式路由或分区归属。</para>
 /// </summary>
@@ -57,6 +57,6 @@ public static class ExplorerIconCatalog
 /// A glyph paired with its family colour, so the extension is not re-resolved on every property access.
 /// <para>图标与家族配色的组合，避免每次访问属性时重复解析扩展名。</para>
 /// </summary>
-/// <param name="Kind">The semantic Iconica icon. <para>Iconica 语义图标。</para></param>
+/// <param name="Kind">The semantic 内置图标 icon. <para>内置图标语义图标。</para></param>
 /// <param name="Brush">The icon colour. <para>图标颜色。</para></param>
 public readonly record struct ExplorerIcon(AppIconKind Kind, IBrush Brush);

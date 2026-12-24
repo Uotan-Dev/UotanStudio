@@ -15,9 +15,9 @@ namespace UotanStudio.Views.Controls;
 
 /// <summary>
 /// Fills in icons for the Dock theme's own menus. The theme's context menus and header MenuFlyout are not
-/// ordinary controls and cannot be styled, so after the menu opens we match its resolved headers to Iconica icons.
+/// ordinary controls and cannot be styled, so after the menu opens we match its resolved headers to the built-in icons icons.
 /// <para>为 Dock 主题自带的菜单补齐图标。主题中的右键菜单与顶栏 MenuFlyout 不是普通控件、无法用样式覆盖，
-/// 因此菜单打开后按其已解析的标题匹配对应的 Iconica 图标。</para>
+/// 因此菜单打开后按其已解析的标题匹配对应的内置图标图标。</para>
 /// </summary>
 internal static class DockMenuIcons
 {

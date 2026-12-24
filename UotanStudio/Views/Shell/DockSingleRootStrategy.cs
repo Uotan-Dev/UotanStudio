@@ -10,9 +10,9 @@ namespace UotanStudio.Views.Shell;
 /// </summary>
 /// <remarks>
 /// <see cref="Desktop"/> is the default and hosts floating panes in native windows; <see cref="SingleRoot"/> is only
-/// reported when the Avalonia application lifetime is a single-view one, where presenting a <c>HostWindow</c> would
+/// reported when the UI framework application lifetime is a single-view one, where presenting a <c>HostWindow</c> would
 /// open a second top level the platform cannot show.
-/// <para><see cref="Desktop"/> 是默认值，浮动面板使用原生窗口；只有 Avalonia 应用生命周期为单视图时才会报告
+/// <para><see cref="Desktop"/> 是默认值，浮动面板使用原生窗口；只有 UI 框架应用生命周期为单视图时才会报告
 /// <see cref="SingleRoot"/>，因为此时呈现 <c>HostWindow</c> 会打开平台无法显示的第二顶层。</para>
 /// </remarks>
 public enum DockHostingMode

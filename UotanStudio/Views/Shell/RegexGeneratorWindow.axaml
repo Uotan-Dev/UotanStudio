@@ -12,8 +12,6 @@
         WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Styles>
-    <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->
-    <!-- Tool windows keep only the minimize and close buttons; reserve two caption buttons on the right. -->
     <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
       <Setter Property="Margin" Value="34,0,72,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -33,7 +31,6 @@
         RowDefinitions="Auto,*,Auto,Auto,Auto,Auto"
         ColumnDefinitions="*,Auto"
         RowSpacing="6" ColumnSpacing="10">
-    <!-- 原始数据 -->
     <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
                Text="{DynamicResource RegexGenerator_SourceData}"
                FontWeight="Medium" />
@@ -47,7 +44,6 @@
              Text="{Binding SourceText, Mode=TwoWay}"
              PlaceholderText="{DynamicResource RegexGenerator_SourceDataPlaceholder}" />
 
-    <!-- 查找内容 -->
     <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                Text="{DynamicResource RegexGenerator_FindContent}"
                FontWeight="Medium" />
@@ -71,7 +67,6 @@
             IsEnabled="{Binding CanGenerate}"
             Click="OnGenerateClick" />
 
-    <!-- 正则表达式：标题旁显示复制成功后的绿勾与「已复制」 -->
     <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
                 Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
       <TextBlock Text="{DynamicResource RegexGenerator_Pattern}" FontWeight="Medium"

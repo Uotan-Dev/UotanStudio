@@ -31,7 +31,7 @@ internal sealed record DocumentOpenDescriptor
     /// <value>The ascending menu position, or a negative value. <para>升序菜单位置，或为负值。</para></value>
     public int MenuOrder { get; init; } = -1;
 
-    /// <summary>The semantic Iconica icon for the menu entry; null when the entry is iconless. <para>菜单项的 Iconica 语义图标；无图标时为 null。</para></summary>
+    /// <summary>The semantic 内置图标 icon for the menu entry; null when the entry is iconless. <para>菜单项的内置图标语义图标；无图标时为 null。</para></summary>
     /// <value>The icon identifier, or null when iconless. <para>图标标识，无图标时为 null。</para></value>
     public AppIconKind? IconKind { get; init; }
 

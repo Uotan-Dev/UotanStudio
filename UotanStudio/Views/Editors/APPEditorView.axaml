@@ -35,8 +35,6 @@
   </UserControl.Styles>
 
   <DockPanel>
-    <!-- 顶部错误提示条：与对比视图同一套单行样式与关闭按钮。 -->
-    <!-- Top error banner: same single-line styling and dismiss button as the Compare view. -->
     <controls:EditorErrorBanner DockPanel.Dock="Top"
                                 Message="{Binding CompileError, Mode=TwoWay}" />
 

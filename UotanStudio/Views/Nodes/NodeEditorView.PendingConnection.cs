@@ -19,11 +19,11 @@ public partial class NodeEditorView
     }
 
     /// <summary>
-    /// Wraps a template and returns its first control on every build. NodifyM's pending-connection control subscribes
+    /// Wraps a template and returns its first control on every build. the node canvas engine's pending-connection control subscribes
     /// to the editor's connector events when its template is applied and never unsubscribes; a second template
     /// application would therefore keep the old control handling those events while the visible new control stays
     /// hidden, which stops connection dragging after the view is re-hosted.
-    /// <para>包装模板并在每次构建时返回第一次创建的控件。NodifyM 的待处理连线控件在应用模板时订阅编辑器的连接器事件且从不退订；
+    /// <para>包装模板并在每次构建时返回第一次创建的控件。节点画布引擎的待处理连线控件在应用模板时订阅编辑器的连接器事件且从不退订；
     /// 再次应用模板会让旧控件继续处理这些事件，而新的可见控件始终不显示，导致视图重新挂载后无法拖拽连线。</para>
     /// </summary>
     /// <param name="inner">The template that builds the pending-connection control.<para>构建待处理连线控件的模板。</para></param>

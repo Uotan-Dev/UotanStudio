@@ -145,8 +145,8 @@ internal static class ViewModelViewRegistry
 
     /// <summary>
     /// Creates every top-level tab page in one pass so the whole shell can be built while the splash is still
-    /// visible; callers must run this on the Avalonia UI thread and hand the result to <c>MainView</c>.
-    /// <para>一次性创建全部顶层页签，使整个外壳可以在启动窗仍可见时构建完成；调用方必须在 Avalonia UI 线程上执行，
+    /// visible; callers must run this on the UI framework UI thread and hand the result to <c>MainView</c>.
+    /// <para>一次性创建全部顶层页签，使整个外壳可以在启动窗仍可见时构建完成；调用方必须在 UI 框架 UI 线程上执行，
     /// 并把结果交给 <c>MainView</c>。</para>
     /// </summary>
     /// <returns>A snapshot containing one freshly created control per top-level page.

@@ -88,13 +88,9 @@
         <Style Selector="Button.favorite">
             <Setter Property="Foreground" Value="{DynamicResource AccentColor}" />
         </Style>
-        <!-- 风险标签仅 Destructive 使用错误色，其余等级沿用默认前景。 -->
-        <!-- The risk label uses the error brush only for Destructive; other levels keep the default foreground. -->
         <Style Selector="TextBlock.destructive">
             <Setter Property="Foreground" Value="{DynamicResource LogErrorBrush}" />
         </Style>
-        <!-- 彩色运行图标在禁用时使用次要文本色，明确区分当前可执行状态。 -->
-        <!-- Coloured run icons use the secondary text colour when disabled to make executability clear. -->
         <Style Selector="Button.node-run-action :is(avalonia|TDesignIconBase)">
             <Setter Property="Stroke1" Value="Green" />
         </Style>
@@ -107,10 +103,6 @@
         <Style Selector="Button.node-stop-action:disabled :is(avalonia|TDesignIconBase)">
             <Setter Property="Stroke1" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
-        <!-- 节点主体使用主题红的暖色系表面，标题和内容前景分别保持高对比度；
-             输入与输出列在卡片内左右均分且不保留中间留白列。 -->
-        <!-- Node surfaces use warm accent tones while header and content foregrounds remain high-contrast;
-             input and output columns split the card width evenly with no empty center column. -->
         <Style Selector="nodify|Node">
             <Setter Property="Background" Value="{DynamicResource NodeSurfaceBrush}" />
             <Setter Property="ContentBrush" Value="{DynamicResource NodeSurfaceBrush}" />
@@ -162,9 +154,6 @@
         <Style Selector="nodify|Node /template/ ContentPresenter#HeaderContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource NodeHeaderForegroundBrush}" />
         </Style>
-        <!-- 节点端口行与卡片底色统一，悬浮使用纯色背景（去掉默认渐变遮罩），端口圆点与已连接状态沿用主题色。 -->
-        <!-- Node port rows match the card surface, hover uses a solid highlight (no fade gradient),
-             and connector dots / connected state share the accent palette. -->
         <Style Selector="nodify|Connector">
             <Setter Property="Background" Value="{DynamicResource NodePortBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource NodeContentForegroundBrush}" />
@@ -203,7 +192,6 @@
             <Setter Property="Fill" Value="{DynamicResource NodePortConnectedBrush}" />
             <Setter Property="Stroke" Value="{DynamicResource NodePortConnectedBrush}" />
         </Style>
-        <!-- 连线与待处理连线主题色 -->
         <Style Selector="nodify|Connection">
             <Setter Property="Stroke" Value="{DynamicResource SemiColorPrimary}" />
         </Style>
@@ -227,15 +215,11 @@
         <Style Selector="nodify|NodeOutput:connected">
             <Setter Property="BorderBrush" Value="{DynamicResource NodePortConnectedBrush}" />
         </Style>
-        <!-- 全局预览小地图主题色 -->
         <Style Selector="nodify|NodifyEditorMinimap">
             <Setter Property="ViewportBorderBrush" Value="{DynamicResource SemiColorPrimary}" />
             <Setter Property="ViewportBrush" Value="{DynamicResource SemiColorPrimaryLight}" />
             <Setter Property="MapBorderBrush" Value="{DynamicResource BorderBrush}" />
         </Style>
-        <!-- 三栏之间的分隔线（圆角边缘 + 单侧投影）与拖动条，样式与交付页保持一致。 -->
-        <!-- Divider (rounded edge plus one-sided shadow) and drag handle between the three panes,
-             matching the delivery page. -->
         <Style Selector="controls|RoundedPaneDivider.pane-edge">
             <Setter Property="EdgeBrush" Value="{DynamicResource EditorPaneSplitterBackgroundBrush}" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -262,10 +246,6 @@
             <Setter Property="ResizeDirection" Value="Rows" />
             <Setter Property="Cursor" Value="SizeNorthSouth" />
         </Style>
-        <!-- 拖动条：自绘拖动逻辑（见代码后置），保证相邻两栏只在自身之间搬运宽度、
-             不牵动第三栏，也不会把任何一栏拖到最小宽度以下。 -->
-        <!-- Drag handles: the drag is handled in code-behind so that the two adjacent panes only trade width
-             between themselves, never touching the third pane or dropping below a pane minimum. -->
         <Style Selector="Border.splitter-handle">
             <Setter Property="Width" Value="9" />
             <Setter Property="Background" Value="Transparent" />
@@ -273,8 +253,6 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
-        <!-- 顶部工具栏的分组分隔线：1px 竖线，随组换行。 -->
-        <!-- Group divider in the top toolbar: a 1px vertical rule that wraps with its group. -->
         <Style Selector="Border.toolbar-separator">
             <Setter Property="Width" Value="1" />
             <Setter Property="Height" Value="20" />
@@ -285,9 +263,6 @@
         </Style>
     </UserControl.Styles>
     <DockPanel>
-        <!-- 节点项目标签条：解决方案登记的每个节点项目一个标签，点击切换活动画布，叉号关闭文档。 -->
-        <!-- Node project tab strip: one tab per node project the solution registers. Clicking switches the
-             active canvas; the cross closes that document. -->
         <Border DockPanel.Dock="Top" Padding="8,4"
                 IsVisible="{Binding HasOpenNodeProjects}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
@@ -315,16 +290,9 @@
             </ItemsControl>
         </Border>
 
-        <!-- 顶部工具栏：按功能分成左（图编辑）、中（执行控制）、右（视图、显示与删除）三栏；
-             组间用细分隔线分隔，分组在窄宽度下整组换行，不拆散组内按钮。 -->
-        <!-- Top toolbar: three functional columns - graph editing (left), execution control (center),
-             view, display and delete (right). Groups are separated by thin dividers and wrap as a unit
-             instead of splitting their buttons across lines. -->
         <Border DockPanel.Dock="Top" Padding="8,4"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid x:Name="EditorToolbar" ColumnDefinitions="*,Auto,*">
-                <!-- 左栏：文件与历史、模板与复合节点。 -->
-                <!-- Left column: file and history, templates and composite nodes. -->
                 <WrapPanel x:Name="ToolbarEditGroup" Grid.Column="0" Orientation="Horizontal"
                            ItemSpacing="8" LineSpacing="6"
                            VerticalAlignment="Center" Margin="0,2" IsEnabled="{Binding CanEditGraph}">
@@ -381,8 +349,6 @@
                     </StackPanel>
                 </WrapPanel>
 
-                <!-- 中栏：先校验与补丁预览，再运行与停止。 -->
-                <!-- Center column: validate and preview the patch first, then run and stop. -->
                 <WrapPanel x:Name="ToolbarRunGroup" Grid.Column="1" Orientation="Horizontal"
                            ItemSpacing="8" LineSpacing="6"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2">
@@ -411,9 +377,6 @@
                     </StackPanel>
                 </WrapPanel>
 
-                <!-- 右栏：缩放与视图导航、显示开关、窄面板开关，删除选中固定在最右侧。 -->
-                <!-- Right column: zoom and view navigation, display toggles, pane toggles when narrow,
-                     with delete pinned to the far right. -->
                 <WrapPanel x:Name="ToolbarViewGroup" Grid.Column="2" Orientation="Horizontal"
                            ItemSpacing="8" LineSpacing="6"
                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,2">
@@ -488,7 +451,6 @@
             </Grid>
         </Border>
 
-        <!-- 底部状态栏 -->
         <Border DockPanel.Dock="Bottom" Padding="8,4"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -562,14 +524,6 @@
             </StackPanel>
         </Expander>
 
-        <!-- 左中右三栏：始终按 1:4:1 比例分布，两侧保留最小宽度，
-             窗口变窄时三栏一起收缩而不是让两侧内容消失；栏间可拖动调整。 -->
-        <!-- Three panes always laid out 1:4:1 with minimum widths, so a narrow window shrinks all of them
-             instead of dropping the side content, and each pane border can be dragged. -->
-        <!-- 三栏的最小宽度写在列定义上（而不是子元素上），GridSplitter 才会在拖动时遵守，
-             左右两栏无法被直接拖没。 -->
-        <!-- Minimum widths live on the column definitions (not the children) so that GridSplitter honours
-             them while dragging and the side panes cannot be collapsed. -->
         <Grid Name="PaneLayout" ClipToBounds="True" RowDefinitions="*,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1*" MinWidth="200" />
@@ -578,7 +532,6 @@
                 <ColumnDefinition Width="1" />
                 <ColumnDefinition Width="1*" MinWidth="280" />
             </Grid.ColumnDefinitions>
-        <!-- 左侧工具箱面板 -->
         <Border x:Name="ToolboxPane" Grid.Column="0" BorderThickness="0">
             <DockPanel>
                 <TextBox DockPanel.Dock="Top" Margin="8,4" MinHeight="28"
@@ -587,8 +540,6 @@
                 <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Node_Toolbox}"
                            FontWeight="SemiBold" FontSize="13"
                            Margin="8,8,8,4" />
-                <!-- 内置工作流模板入口：折叠时仅占一行标题，展开后在有界滚动区内显示模板名称与说明。 -->
-                <!-- Official workflow templates: one collapsed header, expanding to a bounded scrollable list of names and summaries. -->
                 <Expander DockPanel.Dock="Top" Header="{DynamicResource Node_DefaultTemplateName}"
                           IsExpanded="False" Margin="4,0,4,4" Padding="4,2">
                     <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled"
@@ -633,7 +584,6 @@
                 PointerPressed="OnLeftSplitterPressed" PointerMoved="OnSplitterMoved"
                 PointerReleased="OnSplitterReleased" PointerCaptureLost="OnSplitterCaptureLost" />
 
-        <!-- 右侧属性面板 -->
         <Border x:Name="PropertiesPane" Grid.Column="4" BorderThickness="0">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Node_Properties}"
@@ -641,7 +591,6 @@
                            Margin="12,12,12,4" />
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="True">
                     <Grid IsEnabled="{Binding CanEditGraph}">
-                        <!-- 未选中节点时的占位提示 -->
                         <TextBlock Text="{DynamicResource Node_NoSelection}"
                                    FontSize="13"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
@@ -649,7 +598,6 @@
                                    Margin="0,20"
                                    IsVisible="{Binding SelectedNode, Converter={x:Static ObjectConverters.IsNull}}" />
 
-                        <!-- 选中节点后的属性面板 -->
                         <StackPanel Margin="12" Spacing="12"
                                     IsVisible="{Binding IsMultipleSelection}">
                             <TextBlock Text="{DynamicResource Node_BatchSelection}"
@@ -717,7 +665,6 @@
                             </Grid>
                             <Separator Margin="0,4" />
 
-                            <!-- 节点类别 -->
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_Category}"
                                            FontSize="11"
@@ -728,7 +675,6 @@
                                            FontSize="13" />
                             </Grid>
 
-                            <!-- 执行状态 -->
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_Status}"
                                            FontSize="11"
@@ -739,7 +685,6 @@
                                            FontSize="13" />
                             </Grid>
 
-                            <!-- 节点类型键 -->
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_Type}"
                                            FontSize="11"
@@ -750,7 +695,6 @@
                                             FontSize="13" TextWrapping="Wrap" />
                             </Grid>
 
-                            <!-- 位置 -->
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_Location}"
                                            FontSize="11"
@@ -765,7 +709,6 @@
                                 </TextBlock>
                             </Grid>
 
-                            <!-- 备注名 -->
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_CustomName}"
                                            FontSize="11"
@@ -778,7 +721,6 @@
 
                             <Separator Margin="0,4" />
 
-                            <!-- 工程镜像引用节点的镜像选择编辑区 -->
                             <StackPanel Spacing="4"
                                         IsVisible="{Binding SelectedNode.IsProjectImageNode}">
                                 <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
@@ -794,7 +736,6 @@
                                            Text="{DynamicResource Node_ProjImg_Hint}" TextWrapping="Wrap" />
                             </StackPanel>
 
-                            <!-- 输入端口：为 Text/Number/Boolean/Path 类型提供初始值编辑器 -->
                             <TextBlock Text="{DynamicResource Node_Prop_Inputs}"
                                        FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" />
@@ -809,7 +750,6 @@
                                                 <Run Text="• " />
                                                 <Run Text="{Binding LocalizedTitle}" />
                                             </TextBlock>
-                                            <!-- 文本 / 路径：文本框 + 路径浏览 -->
                                             <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto"
                                                   RowDefinitions="Auto" SizeChanged="OnPathEditorRowSizeChanged">
                                                 <TextBox Grid.Column="0" Classes="property-editor" Classes.multiline="{Binding IsMultiline}" MinHeight="{Binding EditorMinHeight}"
@@ -827,11 +767,9 @@
                                                         </DataTemplate>
                                                     </ComboBox.ItemTemplate>
                                                 </ComboBox>
-                                                <!-- 数值：数值框 -->
                                                 <NumericUpDown Grid.Column="0" Classes="property-editor"
                                                                Value="{Binding InitialNumberValue, Mode=TwoWay}"
                                                                IsVisible="{Binding CanEditNumber}" />
-                                                <!-- 布尔：开关 -->
                                                 <CheckBox Grid.Column="0" FontSize="13"
                                                           IsChecked="{Binding InitialBooleanValue, Mode=TwoWay}"
                                                           IsVisible="{Binding CanEditBoolean}"
@@ -854,7 +792,6 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- 输出端口 -->
                             <TextBlock Text="{DynamicResource Node_Prop_Outputs}"
                                        FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
@@ -885,10 +822,7 @@
                 PointerPressed="OnRightSplitterPressed" PointerMoved="OnSplitterMoved"
                 PointerReleased="OnSplitterReleased" PointerCaptureLost="OnSplitterCaptureLost" />
 
-        <!-- 中央画布与执行日志纵向分隔，日志只占中央栏宽度。 -->
-        <!-- The center canvas and execution log are vertically split so the log stays within the center pane. -->
         <Grid Grid.Column="2" x:Name="CenterPane" RowDefinitions="*,0,Auto" ClipToBounds="True">
-        <!-- 中央节点画布区域 - 使用 Grid 叠加小地图 -->
         <Grid Grid.Row="0" x:Name="EditorSurface"
               ClipToBounds="True"
               DragDrop.AllowDrop="True"
@@ -909,10 +843,6 @@
                                  VerticalAlignment="Stretch"
                                  x:Name="Editor">
 
-                <!-- 画布背景网格必须画在编辑器模板的网格槽位：该槽位位于编辑器的不透明底色之上、节点与连线之下。
-                     直接作为编辑器的兄弟控件时会被底色完全遮住。 -->
-                <!-- The backdrop grid fills the editor's grid-line slot: it paints above the editor's opaque background
-                     and below the nodes and connections. As a sibling behind the editor it is always hidden. -->
                 <nodify:NodifyEditor.GridLineTemplate>
                     <DataTemplate>
                         <controls:CanvasGrid Width="{Binding $parent[nodify:NodifyEditor].Bounds.Width}"
@@ -927,7 +857,6 @@
                     </DataTemplate>
                 </nodify:NodifyEditor.GridLineTemplate>
 
-                <!-- 节点模板 -->
                 <nodify:NodifyEditor.ItemTemplate>
                     <DataTemplate DataType="{x:Type nodeVm:FlowNodeViewModel}">
                         <nodify:Node Input="{Binding CanvasInputs}"
@@ -947,7 +876,6 @@
                                 <DataTemplate DataType="{x:Type nodeVm:NodeConnectorViewModel}">
                                     <nodify:NodeInput IsConnected="{Binding IsConnected}"
                                                       Anchor="{Binding Anchor, Mode=OneWayToSource}">
-                                        <!-- 端口类型徽章 + 标题 -->
                                         <nodify:NodeInput.Header>
                                             <StackPanel Orientation="Horizontal" Spacing="4">
                                                 <Border CornerRadius="3" Padding="4,1"
@@ -970,7 +898,6 @@
                                 <DataTemplate DataType="{x:Type nodeVm:NodeConnectorViewModel}">
                                     <nodify:NodeOutput IsConnected="{Binding IsConnected}"
                                                        Anchor="{Binding Anchor, Mode=OneWayToSource}">
-                                        <!-- 端口类型徽章 + 标题 -->
                                         <nodify:NodeOutput.Header>
                                             <StackPanel Orientation="Horizontal" Spacing="4">
                                                 <Border CornerRadius="3" Padding="4,1"
@@ -993,7 +920,6 @@
                     </DataTemplate>
                 </nodify:NodifyEditor.ItemTemplate>
 
-                <!-- 连接线模板 -->
                 <nodify:NodifyEditor.ConnectionTemplate>
                     <DataTemplate DataType="{x:Type nodeVm:NodeConnectionViewModel}">
                         <nodify:Connection Source="{Binding Source.Anchor}"
@@ -1002,7 +928,6 @@
                     </DataTemplate>
                 </nodify:NodifyEditor.ConnectionTemplate>
 
-                <!-- 待处理连接线模板（拖拽连线时显示） -->
                 <nodify:NodifyEditor.PendingConnectionTemplate>
                     <DataTemplate DataType="{x:Type nodeVm:PendingConnectionViewModel}">
                         <nodify:PendingConnection
@@ -1077,7 +1002,6 @@
                 </Border>
             </Canvas>
 
-            <!-- 小地图 - 作为叠加层放在 Grid 中，而非 NodifyEditor 的子元素 -->
             <Canvas IsHitTestVisible="False">
                 <Border x:Name="SelectionBox"
                         IsVisible="False"

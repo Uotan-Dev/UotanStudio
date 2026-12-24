@@ -4,9 +4,9 @@ namespace UotanStudio.Locale;
 
 /// <summary>
 /// Source-generated reactive locale manager for the common UI strings (tabs, dialogs, delivery,
-/// flash, firmware fields, compare, explorer, user-error summaries). The Irihi.Lingua generator
+/// flash, firmware fields, compare, explorer, user-error summaries). The built-in localization library generator
 /// fills one observable string property per key in <c>Locale/Common.resx</c> plus its culture variants.
-/// <para>通用界面文本（选项卡、对话框、交付、烧录、固件字段、对比、文件管理、用户错误摘要）的源生成响应式语言管理器。Irihi.Lingua 生成器按 <c>Locale/Common.resx</c> 及其语言变体中的每个键生成一个可观测字符串属性。</para>
+/// <para>通用界面文本（选项卡、对话框、交付、烧录、固件字段、对比、文件管理、用户错误摘要）的源生成响应式语言管理器。内置本地化库生成器按 <c>Locale/Common.resx</c> 及其语言变体中的每个键生成一个可观测字符串属性。</para>
 /// </summary>
 [LinguaManager("./Locale/Common.resx")]
 internal partial class CommonLocaleManager;

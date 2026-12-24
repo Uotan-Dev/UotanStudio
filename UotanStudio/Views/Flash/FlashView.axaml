@@ -98,10 +98,6 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <!-- 三份内容在同一网格中换位：宽屏为「日志 | 分区 | 操作」，窄屏把日志移到分区列表下方；
-         窗口高度不足时由外层 ScrollViewer 提供整页纵向滚动。 -->
-    <!-- One grid, three panes: wide screens use "log | partitions | actions", narrow screens move the log below the
-         list. The outer ScrollViewer scrolls the whole page when the window is shorter than the content. -->
     <Grid>
     <ScrollViewer Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                  AllowAutoHide="True">
@@ -204,8 +200,6 @@
                             </Button>
                         </StackPanel>
                     </Grid>
-                    <!-- 窄屏时总进度行在分区列表上方显示，宽屏时隐藏由日志区域下方展示。 -->
-                    <!-- In stacked layout the overall row is placed above the partitions; in wide layout it is shown under the log. -->
                     <ProgressBar Grid.Row="1" Name="PartitionOverallProgress" Margin="12,0,12,8"
                                  Minimum="0" Maximum="100" Height="20" CornerRadius="4"
                                  ShowProgressText="True" FontSize="12"
@@ -225,9 +219,6 @@
                                     </DataGridTemplateColumn.Header>
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate x:DataType="vm:FlashPartitionEntry">
-                                            <!-- Script-step rows stage their own file and run through the package
-                                                 actions, so their box is display-only. -->
-                                            <!-- 脚本步骤行自带暂存文件并随包动作执行，其复选框仅作展示。 -->
                                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                                       IsEnabled="{Binding !IsScriptStep}"
                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -296,8 +287,6 @@
                                 </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <!-- 空态覆盖在列表上：没有分区时提示先加载刷机包，而不是显示空表头。 -->
-                        <!-- Empty state overlays the grid so an unloaded package shows guidance instead of bare headers. -->
                         <StackPanel IsVisible="{Binding !HasVisiblePartitions}" IsHitTestVisible="False"
                                     HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="320">
                             <icons:ViewList Width="28" Height="28"
@@ -318,9 +307,6 @@
                                 <TextBlock Text="{Binding BusyStatsText}" IsVisible="{Binding HasBusyStats}"
                                            FontSize="14" Opacity="0.8" HorizontalAlignment="Center"
                                            TextAlignment="Center" TextWrapping="Wrap" />
-                                <!-- 中断后的收尾进度：取消 Firehose 读取无法停在任意字节，目标仍要发完已声明的负载。 -->
-                                <!-- Unwind progress after an interrupt: a cancelled Firehose read cannot stop at an
-                                     arbitrary byte, so the target still owes the payload it declared. -->
                                 <TextBlock Text="{Binding BusyStopText}" IsVisible="{Binding HasBusyStop}"
                                            FontSize="14" Opacity="0.9" HorizontalAlignment="Center"
                                            TextAlignment="Center" TextWrapping="Wrap" />
@@ -336,13 +322,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               AllowAutoHide="True">
                     <StackPanel Margin="12" Spacing="10">
-                        <!-- 通用操作标题 -->
                         <TextBlock Text="{DynamicResource Flash_GeneralOperations}" FontWeight="SemiBold" />
-                        <!-- 全协议通用功能 UI -->
                         <StackPanel Spacing="8">
-                            <!-- 通用动作固定为两列四行的按钮矩阵：每一行都由两个等宽按钮组成，按钮文字自动换行并居中。 -->
-                            <!-- The shared actions are a fixed two-column, four-row button matrix; each row holds two
-                                 equal-width buttons whose wrapped labels are centred. -->
                             <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,*"
                                   RowSpacing="6" ColumnSpacing="6" HorizontalAlignment="Stretch">
                                 <Button Grid.Row="0" Grid.Column="0" Name="LoadBootButton" Classes="pane-action"
@@ -452,9 +433,6 @@
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_GenerateFlashPlan}" />
                             </Grid>
-                            <!-- AVB 二级选项组跟随“禁用 AVB”复选框显隐：勾选后才展开命令选择框，取消勾选立刻收起。 -->
-                            <!-- The AVB option group follows its check box: the command selector appears once AVB
-                                 disabling is ticked and collapses again as soon as it is cleared. -->
                             <StackPanel Name="AvbOptionsPanel" Spacing="8"
                                         IsVisible="{Binding #DisableVBMetaBox.IsChecked}">
                                 <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}" Margin="0,2" />
@@ -464,9 +442,6 @@
                                           SelectedIndex="0"
                                           AutomationProperties.Name="{DynamicResource Avb_DisableCommandTitle}" />
                             </StackPanel>
-                            <!-- Root 二级选项组跟随“添加 Root”复选框显隐；组内自定义包入口与版本列表仍各自按所选来源置灰。 -->
-                            <!-- The root group follows its check box; inside it the custom-package entries and the
-                                 version list still follow the chosen source. -->
                             <StackPanel Name="RootOptionsPanel" Spacing="8"
                                         IsVisible="{Binding #AddRootBox.IsChecked}">
                                 <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}" Margin="0,2" />
@@ -548,7 +523,6 @@
                         <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}" />
                         <StackPanel Name="ProtocolPanelsHost" Spacing="10"
                                   behaviors:FlashProtocolDisplayBehavior.Display="{Binding FlashProtocolDisplay}">
-                        <!-- 高通 EDL 9008 协议分类 -->
                         <Expander Name="EdlExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Edl}" IsExpanded="{Binding IsEdlSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="EdlPane" Spacing="8">
@@ -640,9 +614,6 @@
                                         Click="OnEdlChooseProgrammerClick"
                                         Content="{DynamicResource Flash_EdlChooseCustomProgrammer}"
                                         AutomationProperties.Name="{DynamicResource Flash_EdlChooseCustomProgrammer}" />
-                                <!-- 签名文件只在 programmer 要求认证时使用：按 256 字节分块，初始化时依次尝试。 -->
-                                <!-- The signature file is only consumed when the programmer asks for authentication:
-                                     its 256-byte blocks are tried in order during initialization. -->
                                 <TextBlock Text="{DynamicResource Flash_EdlSignatureFile}" FontSize="12" Opacity="0.8" />
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                     <TextBox Name="EdlSignaturePathBox" Grid.Column="0" Height="32"
@@ -660,9 +631,6 @@
                                                 AutomationProperties.Name="{DynamicResource Flash_EdlSignatureClear}" />
                                     </Grid>
                                 </Grid>
-                                <!-- 下面三项是链路兼容开关：只在驱动或 programmer 表现出对应异常时勾选，默认全部关闭。 -->
-                                <!-- The three entries below are link-compatibility switches; enable them only when the
-                                     driver or programmer shows the matching failure, and all three stay off by default. -->
                                 <CheckBox Name="EdlQudRecoveryBox" Content="{DynamicResource Flash_EdlQudRecovery}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_EdlQudRecovery}" />
@@ -670,14 +638,9 @@
                                           Content="{DynamicResource Flash_EdlPendingCompletion}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_EdlPendingCompletion}" />
-                                <!-- 流式 DLOAD 只在命令模式、无 programmer 的目标上生效：勾选后初始化经 Sahara exec 切换到流式后端。 -->
-                                <!-- Streaming DLOAD only takes effect on a command-mode target with no programmer: when checked,
-                                     initialization switches to the streaming backend through the Sahara exec path. -->
                                 <CheckBox Name="EdlAllowStreamDloadBox" Content="{DynamicResource Flash_EdlAllowStreamDload}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_EdlAllowStreamDload}" />
-                                <!-- 跳过读写确认头只在少数不回填 ACK 的 loader 上才需要：默认关闭，保持严格等待响应。 -->
-                                <!-- The skip-response header is only needed by the few loaders that never acknowledge a read or write; it stays off so responses are awaited strictly. -->
                                 <CheckBox Name="EdlSkipResponseBox" Content="{DynamicResource Flash_EdlSkipResponse}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_EdlSkipResponse}" />
@@ -710,8 +673,6 @@
                                                        VerticalAlignment="Center" MaxLines="2" />
                                         </Button>
                                     </Grid>
-                                    <!-- 重启到指定目标模式：System/PowerOff/Edl 直接发 power，Recovery/Fastbootd 需要 misc 引导镜像。 -->
-                                    <!-- Reboot into a chosen target mode: System/PowerOff/Edl send power directly; Recovery/Fastbootd need a misc boot image. -->
                                     <TextBlock Text="{DynamicResource Flash_EdlRebootTarget}" FontSize="12"
                                                Opacity="0.8" />
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
@@ -737,8 +698,6 @@
                                                        VerticalAlignment="Center" MaxLines="2" />
                                         </Button>
                                     </Grid>
-                                    <!-- EDL 整区动作：整区转储与复位；回读与擦除由上方通用按钮提供。 -->
-                                    <!-- EDL region actions: whole-region dump and reset; read-back and erase come from the shared buttons above. -->
                                     <WrapPanel ItemsAlignment="StretchAll" ItemSpacing="6" LineSpacing="6">
                                         <Button Name="EdlReadLunButton" Classes="pane-action" MinWidth="110"
                                                 Click="OnEdlReadLunClick"
@@ -758,9 +717,6 @@
                                         </Button>
                                     </WrapPanel>
                                 </StackPanel>
-                                <!-- 回读清单两项由 OnEdlReadbackClick 消费；它们随 EDL 分类一起呈现，回读入口不可用时随同分类置灰而不隐藏。 -->
-                                <!-- The two read-back manifest boxes are consumed by OnEdlReadbackClick; they stay on the
-                                     page with the EDL section and turn unusable with it instead of disappearing. -->
                                 <CheckBox Name="EdlGenerateXmlBox" Content="{DynamicResource Flash_EdlGenerateXml}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_EdlGenerateXml}" />
@@ -769,7 +725,6 @@
                                           AutomationProperties.Name="{DynamicResource Flash_EdlGeneralizedXml}" />
                             </StackPanel>
                         </Expander>
-                        <!-- 联发科 MTK 协议分类 -->
                         <Expander Name="MtkExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Mtk}" IsExpanded="{Binding IsMtkSectionExpanded, Mode=TwoWay}">
                             <StackPanel Spacing="8">
@@ -792,8 +747,6 @@
                                         Content="{DynamicResource Flash_MtkEmiFile}"
                                         AutomationProperties.Name="{DynamicResource Flash_MtkEmiFile}" />
                                 <TextBlock Name="MtkEmiPathText" IsVisible="False" />
-                                <!-- 自动匹配由设备上报的硬件代码挑选 DA 条目，勾选后手数条目索引失效。 -->
-                                <!-- Auto-match lets the reported hardware code pick the DA entry; the counted index is ignored. -->
                                 <CheckBox Name="MtkAutoMatchBox" Content="{DynamicResource Flash_MtkAutoMatch}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkAutoMatch}" />
@@ -802,11 +755,6 @@
                                           HorizontalAlignment="Stretch"
                                           IsEnabled="{Binding !IsChecked, ElementName=MtkAutoMatchBox}"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkEntryIndex}" />
-                                <!-- Legacy 家族把这些参数的默认值写在线上：只有参考表与本芯片不同的专家用户才需要改，
-                                     因此整组随 expert 开关与家族选择出现，越界值由 Comm 再次拒绝。 -->
-                                <!-- The Legacy family puts these parameters' defaults on the wire; only an expert whose
-                                     reference table differs for this chip needs to change them, so the whole group follows
-                                     the expert switch and the family choice, and out-of-range values are refused again by Comm. -->
                                 <StackPanel Name="MtkLegacyParamsGroup" Spacing="8" >
                                 <TextBlock Text="{DynamicResource Flash_MtkLegacyGroup}" FontSize="12"
                                            FontWeight="SemiBold" Opacity="0.8" />
@@ -853,8 +801,6 @@
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkLegacyForceCharge}" />
                                 </StackPanel>
-                                <!-- 密钥目录可选；存在匹配的 sla_<hwcode>.pem 时才会应答 Boot ROM SLA 请求。 -->
-                                <!-- The key directory is optional; a Boot ROM SLA request is answered only with a matching sla_<hwcode>.pem. -->
                                 <TextBox Name="MtkKeyDirBox" Height="32" VerticalContentAlignment="Center"
                                          IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkKeyDirHint}"
                                          Text="{Binding #MtkKeyDirText.Text}"
@@ -864,8 +810,6 @@
                                         Content="{DynamicResource Flash_MtkKeyDir}"
                                         AutomationProperties.Name="{DynamicResource Flash_MtkKeyDir}" />
                                 <TextBlock Name="MtkKeyDirText" IsVisible="False" />
-                                <!-- 显式认证文件可选；选择后按 auth 文件约定随 E2 原样发送，优先于密钥目录。 -->
-                                <!-- The explicit auth file is optional; when selected it is sent verbatim with E2 per the auth-file convention and wins over the key directory. -->
                                 <TextBox Name="MtkAuthFileBox" Height="32" VerticalContentAlignment="Center"
                                          IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkAuthFileHint}"
                                          Text="{Binding #MtkAuthFileText.Text}"
@@ -875,8 +819,6 @@
                                         Content="{DynamicResource Flash_MtkAuthFile}"
                                         AutomationProperties.Name="{DynamicResource Flash_MtkAuthFile}" />
                                 <TextBlock Name="MtkAuthFileText" IsVisible="False" />
-                                <!-- 下载代理家族由本选择框决定，不做探测：XFlash 用于新芯片，Legacy 用于旧芯片，XML 用于按区域名寻址的 v6 代理。 -->
-                                <!-- The download-agent family is chosen here, never probed: XFlash for current chips, Legacy for legacy chips and XML for the region-named v6 agent. -->
                                 <TextBlock Text="{DynamicResource Flash_MtkProtocol}" FontSize="12" Opacity="0.8" />
                                 <ComboBox Name="MtkProtocolBox" Height="32" VerticalContentAlignment="Center"
                                           HorizontalAlignment="Stretch"
@@ -886,22 +828,11 @@
                                 <ComboBox Name="MtkStorageKindBox" Height="32" VerticalContentAlignment="Center"
                                           HorizontalAlignment="Stretch"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkStorageKind}" />
-                                <!-- 烧录页不自行探测设备：阶段默认取发现层给出的结果，发现层无法判定（接口元数据未观测）
-                                     时由这里显式声明，否则 preloader 与 BootROM 分组会永远不可达。 -->
-                                <!-- The flash page never probes: the stage defaults to what discovery reported, and when
-                                     discovery cannot decide (interface metadata unobserved) the user declares it here,
-                                     otherwise the preloader and BootROM groups would stay unreachable forever. -->
                                 <TextBlock Text="{DynamicResource Flash_MtkStage}" FontSize="12" Opacity="0.8" />
                                 <ComboBox Name="MtkStageBox" Height="32" VerticalContentAlignment="Center"
                                           HorizontalAlignment="Stretch"
                                           ItemTemplate="{StaticResource LocalizedOptionTemplate}"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkStage}" />
-                                <!-- 关机与两种启动模式切换都要先启动到存储就绪的代理，因此复用本面板的 DA/EMI 选择。 -->
-                                <!-- Every power and boot-mode request first boots a storage-ready agent, so it reuses this
-                                     pane's DA/EMI selection. -->
-                                <!-- XML 系统属性按精确键名查询且结果不做授权解释；查询是只读的，只有 XML 家族提供该通路。 -->
-                                <!-- An XML system property is queried by exact key and its result is never interpreted
-                                     as authorization; the query is read-only and only the XML family offers the path. -->
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                     <TextBox Name="MtkXmlPropertyBox" Height="32" VerticalContentAlignment="Center"
                                              PlaceholderText="{DynamicResource Flash_MtkXmlProperty}"
@@ -920,7 +851,6 @@
                             </StackPanel>
                             </StackPanel>
                         </Expander>
-                        <!-- 瑞芯微 Rockchip 分类 -->
                         <Expander Name="RkExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Rockchip}" IsExpanded="{Binding IsRockchipSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="RkPane" Spacing="8">
@@ -1078,7 +1008,6 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Expander>
-                        <!-- 全志 Sunxi 分类 -->
                         <Expander Name="SunxiExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Sunxi}" IsExpanded="{Binding IsSunxiSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="SunxiPane" Spacing="8">
@@ -1180,7 +1109,6 @@
                                         Margin="0,2" />
                             </StackPanel>
                         </Expander>
-                        <!-- 晶晨 Amlogic 分类 -->
                         <Expander Name="AmlogicExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Amlogic}" IsExpanded="{Binding IsAmlogicSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="AmlogicPane" Spacing="8">
@@ -1201,7 +1129,6 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Expander>
-                        <!-- 紫光展锐 Unisoc 分类 -->
                         <Expander Name="UnisocExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Unisoc}" IsExpanded="{Binding IsUnisocSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="UnisocPane" Spacing="8">
@@ -1229,7 +1156,6 @@
                             </StackPanel>
                         </Expander>
                         </StackPanel>
-                        <!-- NVIDIA Tegra 分类：重启目标矩阵与 RCM 下载链，均无法接入通用按钮 -->
                         <Expander Name="NvidiaExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Tegra}" IsExpanded="{Binding IsNvidiaSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="NvidiaPane" Spacing="8">
@@ -1260,7 +1186,6 @@
                                 </controls:JustifiedWrapPanel>
                             </StackPanel>
                         </Expander>
-                        <!-- 镜像操作分类 -->
                         <Expander Name="ImageExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Image}" IsExpanded="{Binding IsImageSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="ImagePane" Spacing="8">

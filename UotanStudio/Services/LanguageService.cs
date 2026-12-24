@@ -16,11 +16,11 @@ using UotanStudio.UiAbstractions;
 namespace UotanStudio.Services;
 
 /// <summary>
-/// Singleton facade over the Irihi.Lingua generated locale managers. Resolves bundled resource
+/// Singleton facade over the built-in localization library generated locale managers. Resolves bundled resource
 /// keys, switches cultures across every module manager, and mirrors the active values into one
-/// Avalonia <see cref="ResourceDictionary"/> so XAML <c>DynamicResource</c> lookups refresh on
+/// the UI framework <see cref="ResourceDictionary"/> so XAML <c>DynamicResource</c> lookups refresh on
 /// language change without swapping merged dictionaries. Theme application stays here as well.
-/// <para>基于 Irihi.Lingua 源生成语言管理器的单例门面：解析内置资源键、在所有模块管理器间切换区域性，并把当前值镜像进一个 Avalonia <see cref="ResourceDictionary"/>，使 XAML 的 <c>DynamicResource</c> 随语言切换刷新而无需替换合并字典。主题应用仍由本服务负责。</para>
+/// <para>基于内置本地化库源生成语言管理器的单例门面：解析内置资源键、在所有模块管理器间切换区域性，并把当前值镜像进 UI 框架的 <see cref="ResourceDictionary"/>，使 XAML 的 <c>DynamicResource</c> 随语言切换刷新而无需替换合并字典。主题应用仍由本服务负责。</para>
 /// </summary>
 public sealed class LanguageService : ILocalizer
 {
@@ -421,12 +421,12 @@ public sealed class LanguageService : ILocalizer
     /// <summary>
     /// Mirrors every active value into the locale dictionary and keeps it attached to the current
     /// application. A headless test session replaces <see cref="Application.Current"/> while the
-    /// abandoned instance still owns the previous dictionary, and Avalonia enforces one parent per
+    /// abandoned instance still owns the previous dictionary, and the UI framework enforces one parent per
     /// <see cref="ResourceDictionary"/>, so the bridge is replaced with a fresh instance whenever
     /// its owner is not the current application. Within one application the dictionary is
     /// detached only for the bulk value update and re-attached at its recorded index, so one
     /// culture switch fires exactly one resource-changed notification instead of one per key.
-    /// <para>把所有当前语言的值镜像进语言字典，并保持其挂在当前应用上。无头测试会话会替换 <see cref="Application.Current"/>，而被弃用的实例仍持有旧字典的所有权，且 Avalonia 强制每个 <see cref="ResourceDictionary"/> 只有一个父级，因此当字典的宿主不是当前应用时就更换一个新的桥实例。同一应用内批量赋值时先摘除、按原下标挂回，使每次语言切换只触发一次资源变更通知，而不是每键一次。</para>
+    /// <para>把所有当前语言的值镜像进语言字典，并保持其挂在当前应用上。无头测试会话会替换 <see cref="Application.Current"/>，而被弃用的实例仍持有旧字典的所有权，且 UI 框架强制每个 <see cref="ResourceDictionary"/> 只有一个父级，因此当字典的宿主不是当前应用时就更换一个新的桥实例。同一应用内批量赋值时先摘除、按原下标挂回，使每次语言切换只触发一次资源变更通知，而不是每键一次。</para>
     /// </summary>
     private void RefreshBridge()
     {

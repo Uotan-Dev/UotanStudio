@@ -10,10 +10,6 @@
         <Thickness x:Key="DocumentTabStripItemPadding">8,0,6,0</Thickness>
     </Styles.Resources>
 
-    <!-- Document tab strip styles: compact single row (26px), mouse wheel down or toggle button expands to multiple rows,
-         mouse wheel up or toggle button collapses to a single row, and indicator bar aligns flush with document top divider. -->
-    <!-- 文档标签栏样式：紧凑单行显示（26px），鼠标滚轮向下滚动或点击右侧按钮展开为多行，
-         滚轮向上滚动或点击右侧按钮收起为单行，并消除指示条与文档顶部水平分割线之间的空隙。 -->
     <Style Selector="dock|DocumentControl">
         <Setter Property="CloseTemplate">
             <DataTemplate x:DataType="core:IDockable">
@@ -67,14 +63,6 @@
                     <ContentPresenter Grid.Row="1" Grid.Column="2"
                                       Content="{TemplateBinding RightContent}"
                                       ContentTemplate="{TemplateBinding RightContentTemplate}" />
-                    <!-- PART_Panel 直接作为 Grid.Column="1" 的子元素，避免包裹 DockPanel。
-                         Dock.Avalonia 内部若检测到 PART_Panel.Parent 为 DockPanel，会在 Detach 期间注销
-                         Bounds 监听器且 Attach 时不再重新注册，导致面板最大化时 PART_Panel 仍残留小窗宽度的
-                         陈旧 MaxWidth，进而在全屏下产生首标签异常向右居中偏移的现象。 -->
-                    <!-- PART_Panel placed directly in Grid.Column="1" without an intermediate DockPanel wrapper.
-                         When PART_Panel.Parent is a DockPanel, Dock.Avalonia subscribes to Bounds on DockPanel,
-                         clears the observables on DetachedFromVisualTree and never reattaches them, leaving a
-                         stale MaxWidth from the small-window state that centers the tab host horizontally. -->
                     <Panel Name="PART_Panel"
                            Grid.Row="1"
                            Grid.Column="1"
@@ -184,16 +172,12 @@
         </Setter>
     </Style>
 
-    <!-- 默认单行状态：最大高度限制为单行（26px），必须指定 [Orientation=Horizontal] 以精确覆盖 Semi 默认样式 -->
-    <!-- Default single-row state: max height capped at 1 row (26px), with [Orientation=Horizontal] to override Semi theme. -->
     <Style Selector="dock|DocumentTabStrip[Orientation=Horizontal] /template/ ScrollViewer#PART_ScrollViewer">
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
         <Setter Property="MaxHeight" Value="{DynamicResource DocumentTabStripMinHeight}" />
     </Style>
 
-    <!-- 滚轮向下滚动展开的多行状态：具体最大高度由 DocumentTabStripWheelHandler 按容器高度与行高整数倍动态计算 -->
-    <!-- Expanded multi-row state: max height is computed dynamically by DocumentTabStripWheelHandler as an integer row multiple. -->
     <Style Selector="dock|DocumentTabStrip[Orientation=Horizontal].expanded /template/ ScrollViewer#PART_ScrollViewer">
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
@@ -205,8 +189,6 @@
         <Setter Property="Padding" Value="{DynamicResource DocumentTabStripItemPadding}" />
     </Style>
 
-    <!-- 文档标签行内操作按钮（固定 / 关闭）：默认隐藏不占视觉干扰，悬浮到对应标签时显示；已固定标签的固定按钮常显。 -->
-    <!-- Inline document tab action buttons (pin / close): hidden at rest, revealed on tab hover; pinned tabs keep pin visible. -->
     <Style Selector="dock|DocumentTabStripItem Button.doc-tab-action">
         <Setter Property="Width" Value="18" />
         <Setter Property="Height" Value="18" />

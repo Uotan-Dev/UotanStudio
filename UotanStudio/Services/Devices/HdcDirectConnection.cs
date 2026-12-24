@@ -85,9 +85,9 @@ internal static class HdcDirectConnection
         if (lease is null)
             throw new IOException(
                 $"HDC USB interface for {device.Serial} ({direct.Key}) could not be opened. "
-                + "Stop any other adb/hdc/DevEco process that may hold the interface, confirm the device is bound "
+                + "Stop any other adb/hdc/device toolchain process that may hold the interface, confirm the device is bound "
                 + "to WinUSB. "
-                + $"无法打开 HDC USB 接口；请停止占用该接口的其它 adb/hdc/DevEco 进程，确认设备绑定 WinUSB。");
+                + $"无法打开 HDC USB 接口；请停止占用该接口的其它 adb/hdc/设备工具链进程，确认设备绑定 WinUSB。");
         if (!lease.TryGetSession<HdcSession>(out var session))
         {
             lease.DisposeAsync().AsTask().GetAwaiter().GetResult();

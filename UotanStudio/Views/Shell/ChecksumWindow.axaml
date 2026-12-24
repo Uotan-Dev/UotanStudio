@@ -17,8 +17,6 @@
     <Style Selector="Button"><Setter Property="FontSize" Value="13" /></Style>
     <Style Selector="TextBox"><Setter Property="FontSize" Value="13" /><Setter Property="Height" Value="32" /><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
     <Style Selector="CheckBox"><Setter Property="FontSize" Value="13" /></Style>
-    <!-- 工具窗口只保留最小化与关闭按钮：按钮区按两个按钮计宽，标题文字同步留白。 -->
-    <!-- Tool windows keep only the minimize and close buttons: size the button area for two and inset the title text. -->
     <Style Selector="WindowDrawnDecorations /template/ StackPanel#PART_OverlayPanel">
       <Setter Property="MinWidth" Value="0" /><Setter Property="Width" Value="64" />
     </Style>
@@ -28,17 +26,10 @@
   </Window.Styles>
 
   <DockPanel>
-    <!-- 底部进度条：计算各项校验值期间显示不确定进度（与设备管理器一致）。 -->
-    <!-- Bottom progress bar: indeterminate while computing checksums, as in the device manager. -->
     <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" />
 
-    <!-- 文字与输入框统一上下布局：每个字段先标签、再（输入框 + 右侧按钮）。 -->
-    <!-- Every field is stacked label-above-input, with the action buttons to the right of the inputs. -->
-    <!-- 底部留出空白空间：窗口高度由 MinHeight 抬高，内容顶部对齐。 -->
-    <!-- Blank space is kept at the bottom: MinHeight raises the window, the content stays top-aligned. -->
     <StackPanel Margin="16,40,16,40" Spacing="14" IsEnabled="{Binding IsIdle}" Grid.IsSharedSizeScope="True">
 
-    <!-- 选择文件 -->
     <StackPanel Spacing="4">
       <TextBlock Text="{DynamicResource Checksum_ChooseFile}" />
       <Grid>
@@ -52,7 +43,6 @@
       </Grid>
     </StackPanel>
 
-    <!-- 算法勾选（整排居中）+ 右侧「校验」按钮 -->
     <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
@@ -70,7 +60,6 @@
               IsEnabled="{Binding CanVerify}" />
     </Grid>
 
-    <!-- 四排结果：文字 + 只读 TextBox + 复制 -->
     <StackPanel Spacing="4">
       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <TextBlock Text="MD5" VerticalAlignment="Center" />
@@ -159,7 +148,6 @@
       </Grid>
     </StackPanel>
 
-    <!-- 粘贴并校验：结论（绿勾/红叉）显示在标题文字旁，输入框与按钮在下一行 -->
     <StackPanel Spacing="4">
       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <TextBlock Text="{DynamicResource Checksum_PasteAndVerify}" VerticalAlignment="Center" />

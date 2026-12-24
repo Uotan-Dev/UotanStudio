@@ -12,20 +12,20 @@ using TintFontStyle = Tint.FontStyle;
 namespace UotanStudio.Views.Controls;
 
 /// <summary>
-/// Bridges the Tint tokenizer to AvaloniaEdit's line transformers: the document is tokenized with a
+/// Bridges the syntax coloring engine tokenizer to the code editor's line transformers: the document is tokenized with a
 /// TextMate grammar and theme, and each line's tokens become text-run foreground, typeface,
 /// decorations and background.
-/// <para>把 Tint 分词器接到 AvaloniaEdit 的行变换器上：用 TextMate 语法与主题对文档分词，
+/// <para>把语法着色引擎分词器接到代码编辑器的行变换器上：用 TextMate 语法与主题对文档分词，
 /// 并把每行 token 转换为文本运行的前景色、字体、装饰与背景。</para>
 /// </summary>
 /// <remarks>
-/// <para>AvaloniaEdit asks for lines in arbitrary order, while a TextMate tokenizer only advances
+/// <para>the code editor asks for lines in arbitrary order, while a TextMate tokenizer only advances
 /// forward from the previous line's state. The tokenization of the document's leading lines is
 /// therefore cached as a contiguous prefix: coloring line N tokenizes lines K+1..N only, where K is
 /// the number of lines already cached. An edit on line L drops the cache from L onward, because the
 /// edit changes the state entering that line. Blank lines are tokenized too: they can close a
 /// block comment or a heredoc, so skipping them would leave the following lines in a stale state.</para>
-/// <para>AvaloniaEdit 按任意顺序请求行，而 TextMate 分词器只能从上一行状态向前推进，因此这里把文档
+/// <para>代码编辑器按任意顺序请求行，而 TextMate 分词器只能从上一行状态向前推进，因此这里把文档
 /// 前若干行的分词结果按连续前缀缓存：为第 N 行着色时只分词第 K+1..N 行（K 为已缓存行数）。第 L 行发生
 /// 编辑时从 L 起丢弃缓存，因为编辑改变了进入该行的状态。空白行同样要分词：它可能结束块注释或 heredoc，
 /// 跳过会让后续行沿用过期状态。</para>
@@ -34,8 +34,8 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
 {
     /// <summary>
     /// Maps the language ids resolved by <see cref="UiAbstractions.SyntaxLanguageRegistry"/> to the
-    /// TextMate grammars bundled with Tint.
-    /// <para>把 <see cref="UiAbstractions.SyntaxLanguageRegistry"/> 解析出的语言标识映射到 Tint 内置的
+    /// TextMate grammars bundled with the syntax coloring engine.
+    /// <para>把 <see cref="UiAbstractions.SyntaxLanguageRegistry"/> 解析出的语言标识映射到语法着色引擎内置的
     /// TextMate 语法。</para>
     /// </summary>
     private static readonly Dictionary<string, IGrammarSource> s_grammarsByLanguageId =
@@ -409,8 +409,8 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
     }
 
     /// <summary>
-    /// Resolves a Tint color id to a cached brush for the current theme.
-    /// <para>把 Tint 颜色标识解析为当前主题下的缓存画刷。</para>
+    /// Resolves a syntax coloring engine color id to a cached brush for the current theme.
+    /// <para>把语法着色引擎颜色标识解析为当前主题下的缓存画刷。</para>
     /// </summary>
     private IBrush ResolveBrush(int colorId)
     {
@@ -441,10 +441,10 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
 
     /// <summary>
     /// Parses a color literal: <c>#RGB</c>, <c>#RGBA</c>, <c>#RRGGBB</c> or <c>#RRGGBBAA</c>.
-    /// The literal writes the alpha channel <em>last</em>, unlike Avalonia's <c>#AARRGGBB</c>, so it
+    /// The literal writes the alpha channel <em>last</em>, unlike the UI framework's <c>#AARRGGBB</c>, so it
     /// cannot be handed to <see cref="Color.Parse"/> unchanged.
     /// <para>解析颜色字面量：<c>#RGB</c>、<c>#RGBA</c>、<c>#RRGGBB</c> 或 <c>#RRGGBBAA</c>。
-    /// 该字面量把 alpha 写在<em>最后</em>，与 Avalonia 的 <c>#AARRGGBB</c> 不同，因此不能原样交给
+    /// 该字面量把 alpha 写在<em>最后</em>，与 UI 框架的 <c>#AARRGGBB</c> 不同，因此不能原样交给
     /// <see cref="Color.Parse"/>。</para>
     /// </summary>
     /// <param name="literal">The color literal from the theme.<para>来自主题的颜色字面量。</para></param>

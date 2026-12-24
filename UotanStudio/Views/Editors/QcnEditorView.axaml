@@ -33,11 +33,9 @@
     </Style>
   </UserControl.Styles>
   <Grid IsEnabled="{Binding !IsBusy}" RowDefinitions="Auto,Auto,*,Auto">
-    <!-- 错误提示条：与对比视图同一套单行样式与关闭按钮。 -->
     <controls:EditorErrorBanner Grid.Row="0"
                                 Message="{Binding CompileError, Mode=TwoWay}" />
 
-    <!-- 顶部摘要栏：文件版本 / 机型 / 条目统计。 -->
     <Border Grid.Row="1" Padding="12,4,12,0">
       <TextBlock Text="{Binding SourceDescription}"
                  VerticalAlignment="Center"
@@ -46,7 +44,6 @@
     </Border>
 
     <Grid Grid.Row="2" ColumnDefinitions="300,*">
-      <!-- 左：搜索 + NV 条目列表 -->
       <Border Grid.Column="0">
         <DockPanel Margin="12,6,12,12">
           <TextBox DockPanel.Dock="Top" Margin="0,0,0,6"
@@ -85,7 +82,6 @@
         </DockPanel>
       </Border>
 
-      <!-- 右：选中条目详情（结构化值 + 原始数据） -->
       <Border Grid.Column="1">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Margin="16,6,16,4" FontWeight="SemiBold" Opacity="0.85"
@@ -153,7 +149,6 @@
       </Border>
     </Grid>
 
-    <!-- 底部状态栏：编辑状态 -->
     <Border Grid.Row="3" Padding="12,4">
       <StackPanel Orientation="Horizontal" Spacing="12">
         <TextBlock Text="{Binding IsDirty, StringFormat='[*]'}"

@@ -38,11 +38,9 @@
     </Style>
   </UserControl.Styles>
   <Grid IsEnabled="{Binding !IsBusy}" RowDefinitions="Auto,Auto,*,Auto">
-    <!-- 错误提示条：与对比视图同一套单行样式与关闭按钮。 -->
     <controls:EditorErrorBanner Grid.Row="0"
                                 Message="{Binding CompileError, Mode=TwoWay}" />
 
-    <!-- 顶部摘要栏：头部长度与行数。 -->
     <Border Grid.Row="1" Padding="12,4,12,0">
       <TextBlock Text="{Binding SourceDescription}"
                  VerticalAlignment="Center"
@@ -51,7 +49,6 @@
     </Border>
 
     <Grid Grid.Row="2" ColumnDefinitions="*,340">
-      <!-- 左：下载项列表，列为名称 / 地址 / 路径 / 文件是否存在。 -->
       <Border Grid.Column="0">
         <DockPanel>
           <Grid DockPanel.Dock="Top" Margin="12,8,12,4" ColumnDefinitions="160,170,*,76" ColumnSpacing="8">
@@ -98,7 +95,6 @@
         </DockPanel>
       </Border>
 
-      <!-- 右：头部与选中行的原始尾块。 -->
       <Border Grid.Column="1" Padding="12,8,16,12">
         <ScrollViewer>
           <StackPanel Spacing="10">
@@ -132,7 +128,6 @@
       </Border>
     </Grid>
 
-    <!-- 底部状态栏：解析中提示。 -->
     <Border Grid.Row="3" Padding="12,4">
       <TextBlock Text="{Binding SourceDescription}" FontSize="12" Opacity="0.6"
                  TextTrimming="CharacterEllipsis" />

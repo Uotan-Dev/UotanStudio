@@ -583,13 +583,13 @@
     <value>导出 {0} 失败：{1}</value>
   </data>
   <data name="Toolbox_BundleFonts" xml:space="preserve">
-    <value>MiSans 字体</value>
+    <value>内嵌界面字体</value>
   </data>
   <data name="Toolbox_BundleFontsHint" xml:space="preserve">
     <value>启动时解码进内存的界面字体。</value>
   </data>
   <data name="Toolbox_BundleJetBrainsMono" xml:space="preserve">
-    <value>JetBrains Mono 字体</value>
+    <value>内嵌等宽字体</value>
   </data>
   <data name="Toolbox_BundleJetBrainsMonoHint" xml:space="preserve">
     <value>启动时解码进内存的等宽正体与斜体字形。</value>

@@ -49,11 +49,11 @@ public interface IShellPresenter
     /// 的 <see langword="default"/> 完成。</para>
     /// </returns>
     /// <remarks>
-    /// Unlike <see cref="Avalonia.Controls.Window.ShowDialog{TResult}"/>, the returned task never
+    /// Unlike the framework's <c>ShowDialog</c>, the returned task never
     /// re-enters the UI message loop: the caller returns to its message pump immediately and the
     /// surface settles the task when it closes. On a desktop host the implementation still opens a
     /// native modal window, so the observable behaviour there is unchanged.
-    /// <para>与 <see cref="Avalonia.Controls.Window.ShowDialog{TResult}"/> 不同，返回的任务不会重入 UI
+    /// <para>与框架的 <c>ShowDialog</c> 不同，返回的任务不会重入 UI
     /// 消息循环：调用方立即返回其消息泵，表面关闭时再由表面结算该任务。桌面宿主上实现仍会打开原生模态窗口，
     /// 因此那里的可观察行为保持不变。</para>
     /// </remarks>

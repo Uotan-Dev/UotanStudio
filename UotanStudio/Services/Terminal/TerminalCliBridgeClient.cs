@@ -7,10 +7,10 @@ namespace UotanStudio.Services.Terminal;
 /// Early-startup CLI bridge client invoked when the host executable is launched with
 /// <c>--terminal-cli-bridge &lt;tool&gt; [args...]</c> from a Unix terminal shim. Connects to the
 /// running host's <see cref="TerminalCliBridgeServer"/>, relays stdio and cancellation, and returns
-/// the remote exit code without initializing Avalonia or logging.
+/// the remote exit code without initializing the UI framework or logging.
 /// <para>当 Unix 终端垫片以 <c>--terminal-cli-bridge &lt;tool&gt; [args...]</c> 启动宿主可执行文件时调用的
 /// 启动早期 CLI 桥接客户端：连接运行中宿主的 <see cref="TerminalCliBridgeServer"/>，转发标准输入输出与取消信号，
-/// 并在不初始化 Avalonia 或日志系统的情况下返回远端退出码。</para>
+/// 并在不初始化 UI 框架或日志系统的情况下返回远端退出码。</para>
 /// </summary>
 public static class TerminalCliBridgeClient
 {

@@ -13,14 +13,14 @@ namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 public sealed class CompareRowViewModel : ObservableObject
 {
     /// <summary>
-    /// Tint brush for content that exists on the left only (orange, translucent so the theme shows through).
+    /// the syntax coloring engine brush for content that exists on the left only (orange, translucent so the theme shows through).
     /// Static shared brushes use immutable types to avoid dispatcher thread affinity.
     /// <para>仅左侧内容的淡色背景画刷（橙色调，半透明叠加可辨识）。静态共享画刷使用不可变类型以避免线程亲和性。</para>
     /// </summary>
     internal static readonly IBrush LeftOnlyTintBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x30, 0xE6, 0x7E, 0x22));
 
     /// <summary>
-    /// Tint brush for content that exists on the right only (blue, translucent so the theme shows through).
+    /// the syntax coloring engine brush for content that exists on the right only (blue, translucent so the theme shows through).
     /// Static shared brushes use immutable types to avoid dispatcher thread affinity.
     /// <para>仅右侧内容的淡色背景画刷（蓝色调，半透明叠加可辨识）。静态共享画刷使用不可变类型以避免线程亲和性。</para>
     /// </summary>

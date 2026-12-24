@@ -8,8 +8,8 @@ namespace UotanStudio.Services.Ui;
 
 /// <summary>
 /// Wraps a classic desktop application lifetime behind <see cref="IHostLifetime"/> so callers stop
-/// depending on the Avalonia desktop interface directly.
-/// <para>把经典桌面应用生命周期包装为 <see cref="IHostLifetime"/>，使调用方不直接依赖 Avalonia 的
+/// depending on the UI framework desktop interface directly.
+/// <para>把经典桌面应用生命周期包装为 <see cref="IHostLifetime"/>，使调用方不直接依赖 UI 框架的
 /// 桌面生命周期接口。</para>
 /// </summary>
 /// <remarks>
@@ -37,9 +37,9 @@ public sealed class DesktopHostLifetime : IHostLifetime
     }
 
     /// <summary>
-    /// Gets the wrapped Avalonia desktop lifetime, for the desktop-only call sites that must assign the
+    /// Gets the wrapped the UI framework desktop lifetime, for the desktop-only call sites that must assign the
     /// main window or subscribe to its exit event.
-    /// <para>获取被包装的 Avalonia 桌面生命周期，供必须设置主窗口或订阅退出事件的桌面专属调用点使用。</para>
+    /// <para>获取被包装的 UI 框架桌面生命周期，供必须设置主窗口或订阅退出事件的桌面专属调用点使用。</para>
     /// </summary>
     /// <value>The wrapped lifetime. <para>被包装的生命周期。</para></value>
     public IClassicDesktopStyleApplicationLifetime Lifetime => _lifetime;
@@ -80,9 +80,9 @@ public sealed class DesktopHostLifetime : IHostLifetime
 }
 
 /// <summary>
-/// Resolves the current <see cref="IHostLifetime"/> from Avalonia's application lifetime with an
+/// Resolves the current <see cref="IHostLifetime"/> from the UI framework's application lifetime with an
 /// explicit pattern match, caching one wrapper per lifetime instance.
-/// <para>以显式模式匹配从 Avalonia 的应用生命周期解析当前的 <see cref="IHostLifetime"/>，并为每个生命周期
+/// <para>以显式模式匹配从 UI 框架的应用生命周期解析当前的 <see cref="IHostLifetime"/>，并为每个生命周期
 /// 实例缓存一个包装器。</para>
 /// </summary>
 /// <remarks>
@@ -109,8 +109,8 @@ public static class HostLifetimeProvider
     /// Resolves the host lifetime for <paramref name="lifetime"/> without reading ambient application state.
     /// <para>在不读取周边应用状态的前提下，为 <paramref name="lifetime"/> 解析宿主生命周期。</para>
     /// </summary>
-    /// <param name="lifetime">The Avalonia lifetime to wrap; null yields null.
-    /// <para>要包装的 Avalonia 生命周期；为 null 时返回 null。</para></param>
+    /// <param name="lifetime">The UI framework lifetime to wrap; null yields null.
+    /// <para>要包装的 UI 框架生命周期；为 null 时返回 null。</para></param>
     /// <returns>The matching wrapper, or null when the lifetime is neither a desktop nor a single-view
     /// lifetime. <para>匹配的包装器；该生命周期既非桌面也非单视图时为 null。</para></returns>
     public static IHostLifetime? Resolve(IApplicationLifetime? lifetime)

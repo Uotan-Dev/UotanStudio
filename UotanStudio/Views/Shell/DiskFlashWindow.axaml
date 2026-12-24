@@ -12,15 +12,12 @@
         WindowDrawnDecorations.TitleBarDecorations="Title, MinimizeButton, CloseButton"
         WindowDecorations="Full" Icon="/Assets/UotanStudio.ico">
   <Window.Resources>
-    <!-- 卡片圆角与描边对齐设备管理器与密钥管理器 -->
     <CornerRadius x:Key="DriveCardCornerRadius">6</CornerRadius>
     <SolidColorBrush x:Key="DriveCardBackgroundBrush" Color="{DynamicResource CardBackground}" />
     <SolidColorBrush x:Key="DriveCardBorderBrush" Color="{DynamicResource BorderForegroundColor}" />
   </Window.Resources>
 
   <Window.Styles>
-    <!-- 工具窗口只保留最小化与关闭按钮，标题文字按两个按钮留出右侧间距。 -->
-    <!-- Tool windows keep only the minimize and close buttons; reserve two caption buttons on the right. -->
     <Style Selector="WindowDrawnDecorations[HasTitleBar=True] /template/ TextBlock">
       <Setter Property="Margin" Value="34,0,72,0" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -40,13 +37,11 @@
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="#D9534F" />
     </Style>
-    <!-- 模式徽标通用样式（对齐设备管理器） -->
     <Style Selector="Border.ModeChip">
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="6,1" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <!-- 驱动器列表条目卡片（对齐设备管理器条目卡片） -->
     <Style Selector="Border.DriveEntryCard">
       <Setter Property="CornerRadius" Value="{StaticResource DriveCardCornerRadius}" />
       <Setter Property="Padding" Value="12,10" />
@@ -73,13 +68,11 @@
   </Window.Styles>
 
   <Grid RowDefinitions="*,Auto" Margin="0,32,0,0">
-    <!-- 主内容区 -->
     <Grid Grid.Row="0"
           Margin="20,12,20,12"
           RowDefinitions="Auto,*,Auto,Auto"
           RowSpacing="10">
 
-      <!-- 镜像文件 -->
       <StackPanel Grid.Row="0" Spacing="4">
         <TextBlock Text="{DynamicResource DiskFlash_ImageFile}" FontWeight="Medium" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -102,7 +95,6 @@
                    IsVisible="{Binding HasImage}" />
       </StackPanel>
 
-      <!-- 目标驱动器 -->
       <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="6">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
           <TextBlock Grid.Column="0"
@@ -128,7 +120,6 @@
         </Grid>
 
         <Grid Grid.Row="1">
-          <!-- 空状态提示（对齐设备管理器） -->
           <StackPanel IsVisible="{Binding !HasDrives}"
                       HorizontalAlignment="Center" VerticalAlignment="Center"
                       Spacing="6">
@@ -139,7 +130,6 @@
                        TextAlignment="Center" TextWrapping="Wrap" MaxWidth="300" />
           </StackPanel>
 
-          <!-- 驱动器列表 -->
           <ListBox Name="DriveList" Classes="drive-list smooth-scroll"
                    Background="Transparent"
                    BorderThickness="0"
@@ -155,14 +145,12 @@
                         Classes.blocked="{Binding IsBlocked}"
                         PointerPressed="OnDriveCardPointerPressed">
                   <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
-                    <!-- 单选复选框：视图模型保证全表仅一行选中 -->
                     <CheckBox Grid.Column="0"
                               VerticalAlignment="Center"
                               Margin="0"
                               IsChecked="{Binding IsSelected, Mode=TwoWay}"
                               IsEnabled="{Binding IsWritable}" />
 
-                    <!-- 驱动器类型图标 -->
                     <Grid Grid.Column="1" Width="28" Height="28" VerticalAlignment="Center">
                       <icons:Usb Width="24" Height="24"
                                  Opacity="0.8"
@@ -174,25 +162,20 @@
                                              IsVisible="{Binding !Drive.IsRemovable}" />
                     </Grid>
 
-                    <!-- 驱动器信息 -->
                     <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
-                      <!-- 标题：显示名称 -->
                       <TextBlock Text="{Binding DisplayName}"
                                  FontWeight="Medium"
                                  FontSize="13"
                                  TextTrimming="CharacterEllipsis"
                                  ToolTip.Tip="{Binding DisplayName}" />
 
-                      <!-- 徽标栏：容量 + 类型 + 兼容性/阻塞发现 -->
                       <StackPanel Orientation="Horizontal" Spacing="6">
-                        <!-- 容量徽标 -->
                         <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}">
                           <TextBlock Text="{Binding SizeText}"
                                      FontSize="10"
                                      Foreground="{DynamicResource AccentHoverForeground}" />
                         </Border>
 
-                        <!-- 类型徽标（可移动 / 内置） -->
                         <Border Classes="ModeChip"
                                 Background="{DynamicResource SemiColorPrimaryLight}"
                                 BorderBrush="{DynamicResource SemiColorPrimaryPointerover}"
@@ -202,7 +185,6 @@
                                      Foreground="{DynamicResource SemiColorPrimaryPointerover}" />
                         </Border>
 
-                        <!-- 兼容性 / 阻塞问题徽标 -->
                         <Border Classes="ModeChip"
                                 Background="{DynamicResource SemiColorDangerLight}"
                                 BorderBrush="{DynamicResource SemiColorDanger}"
@@ -214,7 +196,6 @@
                         </Border>
                       </StackPanel>
 
-                      <!-- 副标题：设备路径与挂载点 -->
                       <TextBlock Text="{Binding Subtitle}"
                                  FontSize="12"
                                  Opacity="0.65"
@@ -229,7 +210,6 @@
         </Grid>
       </Grid>
 
-      <!-- 扫描未能读取的详细信息（例如容量需要管理员权限） -->
       <Border Grid.Row="2"
               IsVisible="{Binding HasScanDetail}"
               Margin="0,0,0,6"
@@ -244,7 +224,6 @@
                    TextWrapping="Wrap" />
       </Border>
 
-      <!-- 写入与确认选项：整行居中，确认框是开始烧录的前置条件 -->
       <StackPanel Grid.Row="3" Spacing="6" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Center"
@@ -255,7 +234,6 @@
           <CheckBox Content="{DynamicResource DiskFlash_AllowLargeDrive}"
                     IsChecked="{Binding AllowLargeDrive, Mode=TwoWay}"
                     IsEnabled="{Binding IsIdle}" />
-          <!-- -u 开关：仅在选中 LoongHong 烧录包时有意义，其它镜像保持隐藏。 -->
           <CheckBox Content="{DynamicResource DiskFlash_IncludeUserData}"
                     IsChecked="{Binding IncludeUserData, Mode=TwoWay}"
                     IsVisible="{Binding HasLoongHongPackage}"
@@ -267,7 +245,6 @@
       </StackPanel>
     </Grid>
 
-    <!-- 底栏：进度条、进度文字与操作按钮（按照修补Boot页面控件样式） -->
     <Border Grid.Row="1"
             Padding="20,14"
             BorderBrush="{DynamicResource BorderBrush}"

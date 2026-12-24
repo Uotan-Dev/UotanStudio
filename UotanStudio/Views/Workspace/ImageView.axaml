@@ -85,7 +85,6 @@
                           HorizontalAlignment="Stretch"
                           IsVisible="{Binding IsSubProjectVisible}" />
 
-                <!-- 镜像表格：当前行用于单文件操作，复选框用于批量选择。 -->
                 <DataGrid Grid.Row="2" Name="ImagesGrid"
                           ItemsSource="{Binding Images}"
                           SelectedItem="{Binding SelectedImage, Mode=TwoWay}"
@@ -220,11 +219,9 @@
             </Grid>
         </ursa:LoadingContainer>
 
-        <!-- 底部按钮区 -->
         <Border Grid.Row="1" Name="ImageOperationFooter" Padding="6" Background="{DynamicResource CardBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <StackPanel Spacing="5">
-                <!-- 进度条常驻显示；动态进度文字统一显示在转圈遮罩下方。 -->
                 <ProgressBar Minimum="0"
                              Maximum="100"
                              FontSize="12"

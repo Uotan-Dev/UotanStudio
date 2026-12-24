@@ -73,11 +73,11 @@ public partial class WorkspaceView : UserControl
     /// <summary>
     /// Determines whether the drag payload carries file/folder paths: checks the universal file
     /// format first (in-process drags), then probes <c>TryGetFiles</c> directly (matching what
-    /// Drop consumes; Avalonia 12's Win32 backend maps CF_HDROP to a <c>Universal</c>
+    /// Drop consumes; the current UI framework's Win32 backend maps CF_HDROP to a <c>Universal</c>
     /// <c>DataFormat.File</c>, which this catches), and finally scans the format list for the OS
     /// file-format name (<c>FileDrop</c> on Windows).
     /// <para>判定拖放数据是否携带文件/文件夹路径：先检查通用文件格式（应用内/进程内拖拽），
-    /// 再以 <c>TryGetFiles</c> 直接探测（与 Drop 消费一致；Avalonia 12 的 Win32 后端把
+    /// 再以 <c>TryGetFiles</c> 直接探测（与 Drop 消费一致；当前 UI 框架的 Win32 后端把
     /// CF_HDROP 映射为 <c>Universal</c> 的 <c>DataFormat.File</c>，此处可命中），最后扫描
     /// 格式列表中的系统文件格式名（Windows 为 <c>FileDrop</c>）。</para>
     /// </summary>

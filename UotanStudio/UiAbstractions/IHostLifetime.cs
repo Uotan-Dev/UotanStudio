@@ -10,10 +10,10 @@ namespace UotanStudio.UiAbstractions;
 /// </summary>
 /// <remarks>
 /// Every member is safe to call on a single-view host: it reports empty or does nothing instead of
-/// throwing. Resolution from Avalonia's lifetimes is an explicit pattern match performed by the
+/// throwing. Resolution from the UI framework's lifetimes is an explicit pattern match performed by the
 /// implementations, never reflection, so the contract stays NativeAOT safe.
 /// <para>在单视图宿主上，每个成员都可以安全调用：返回空值或不做任何事，而不是抛出异常。
-/// 从 Avalonia 生命周期解析由实现以显式模式匹配完成，绝不使用反射，因此该契约保持 NativeAOT 安全。</para>
+/// 从 UI 框架生命周期解析由实现以显式模式匹配完成，绝不使用反射，因此该契约保持 NativeAOT 安全。</para>
 /// </remarks>
 public interface IHostLifetime
 {

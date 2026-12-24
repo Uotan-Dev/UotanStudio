@@ -8,12 +8,9 @@
              x:Class="UotanStudio.Views.Editors.FileView"
              x:DataType="viewmodels:FileViewModel">
   <Grid RowDefinitions="Auto,*,Auto">
-    <!-- 顶部错误提示条：与对比视图同一套单行样式与关闭按钮（此窗口不含文件路径行）。 -->
-    <!-- Top error banner: same single-line styling and dismiss button as the Compare view (this window has no file path row). -->
     <controls:EditorErrorBanner Grid.Row="0"
                                 Message="{Binding CompileError, Mode=TwoWay}" />
 
-    <!-- 文本编辑器 -->
     <controls:CodeEditor Grid.Row="1" Name="Editor"
                          Text="{Binding Text, Mode=TwoWay}"
                          Language="{Binding Language}"
@@ -22,7 +19,6 @@
     <controls:HexViewer Grid.Row="1" Name="HexEditor" Data="{Binding RawBytes}"
                         IsVisible="{Binding IsBinary}" />
 
-    <!-- 底部状态栏 -->
     <Border Grid.Row="2" Padding="6,2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
             IsVisible="{Binding IsBinary}">
       <StackPanel Orientation="Horizontal" Spacing="12">

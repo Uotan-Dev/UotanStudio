@@ -1417,7 +1417,7 @@ public partial class MultiColumnBrowserView
 
     /// <summary>
 
-    /// Drag-over event: accepts copy drops of file/folder paths only (Avalonia 12's
+    /// Drag-over event: accepts copy drops of file/folder paths only (the current UI framework's
 
     /// <c>DataTransfer</c> payload with the <c>DataFormat.File</c> format).
 
@@ -1427,7 +1427,7 @@ public partial class MultiColumnBrowserView
 
     /// probes <c>TryGetFiles</c> directly, keeping the cursor in sync with what Drop consumes.
 
-    /// <para>拖拽悬停事件：仅接受文件/文件夹路径的复制拖放（Avalonia 12 的
+    /// <para>拖拽悬停事件：仅接受文件/文件夹路径的复制拖放（当前 UI 框架的
 
     /// <c>DataTransfer</c> 数据载体与 <c>DataFormat.File</c> 格式）。
 
