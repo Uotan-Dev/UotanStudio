@@ -73,9 +73,10 @@ public sealed class TegraFlasher
     /// <para><paramref name="rcmTransport"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="InvalidOperationException">The options or the plan do not validate, or the device reports an
     /// operating mode that forbids a download. <para>选项或计划未通过校验，或设备上报的操作模式禁止下载。</para></exception>
-    /// <exception cref="NotSupportedException">The device requires signed downloads and this run carries no signing
-    /// material; no byte of the affected payload is sent. <para>设备要求签名下载而本次运行没有签名材料；受影响负载的任何
-    /// 字节都不会发出。</para></exception>
+    /// <exception cref="NotSupportedException">The device reports ODM secure mode with PKC and the run downloads a
+    /// bootloader, which nv3p requires to be signed; this run carries no signing material and no bootloader payload
+    /// byte is sent. <para>设备上报带 PKC 的 ODM 安全模式且本次运行下载 bootloader，而 nv3p 要求其已签名；本次运行没有
+    /// 签名材料，bootloader 负载的任何字节都不会发出。</para></exception>
     /// <exception cref="TegraProtocolException">The device rejected a stage, answered a bad checksum, or violated the
     /// frame sequence. <para>设备拒绝了某个阶段、应答了错误校验和，或违反了帧序号。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.
@@ -139,7 +140,13 @@ public sealed class TegraFlasher
 
         using var session = new TegraRcmSession(transport);
         var forward = progress is null ? null : new RcmProgressForwarder(progress);
-        await session.DownloadMiniloaderAsync(image, chip, forward, cancellationToken).ConfigureAwait(false);
+        await session.DownloadMiniloaderAsync(
+                image,
+                chip,
+                _options.GetMiniloaderEntryAddress(chip),
+                forward,
+                cancellationToken)
+            .ConfigureAwait(false);
         Report(progress, "miniloader", "miniloader", image.Length, image.Length,
             "The miniloader download finished; the device is re-enumerating as an nv3p endpoint.");
     }
@@ -171,6 +178,14 @@ public sealed class TegraFlasher
         {
             throw new InvalidOperationException(
                 $"The device reports chip {info.Chip}, which is {info.Generation}, but the run targets {chip}.");
+        }
+
+        if (_options.BootloaderBinaryPath is not null
+            && info.OperatingMode == (uint)TegraOperatingMode.OdmSecurePkc)
+        {
+            throw new NotSupportedException(
+                "The device reports ODM secure mode with PKC (0x6); nv3p requires the bootloader's 256-byte RSA-PSS "
+                + "signature before the bootloader payload, and this run carries no signing material.");
         }
 
         await DownloadBctAsync(session, progress, cancellationToken).ConfigureAwait(false);

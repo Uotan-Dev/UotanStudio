@@ -217,10 +217,11 @@ public static class TegraRcmProtocol
     /// <param name="timeoutMs">Timeout in milliseconds for each read. <para>每次读取的超时时间（毫秒）。</para></param>
     /// <param name="cancellationToken">A cancellation token. <para>取消令牌。</para></param>
     /// <returns>
-    /// The parsed reply. A 4-byte reply is a bare status or version word; a 16-byte reply is an error record whose
-    /// text is read separately and bounded by <see cref="MaximumErrorMessageLength"/>.
-    /// <para>解析出的应答。4 字节应答是裸状态字或版本字；16 字节应答是错误记录，其文本另行读取并受
-    /// <see cref="MaximumErrorMessageLength"/> 限制。</para>
+    /// The parsed reply. A 4-byte reply is a bare status or version word and ends the read; a 16-byte reply is an
+    /// error record whose text is read separately and bounded by <see cref="MaximumErrorMessageLength"/>. A reply
+    /// carrying exactly four bytes never waits for the remaining twelve.
+    /// <para>解析出的应答。4 字节应答是裸状态字或版本字并立即结束读取；16 字节应答是错误记录，其文本另行读取并受
+    /// <see cref="MaximumErrorMessageLength"/> 限制。恰好四字节的应答绝不等待剩余十二字节。</para>
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="read"/> is <see langword="null"/>.
     /// <para><paramref name="read"/> 为 <see langword="null"/>。</para></exception>
@@ -259,6 +260,10 @@ public static class TegraRcmProtocol
             }
 
             total += readCount;
+            if (total == MinimumReplyLength)
+            {
+                break;
+            }
         }
 
         if (total < MinimumReplyLength)

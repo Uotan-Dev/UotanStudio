@@ -306,8 +306,11 @@ public sealed class TegraNv3pSession : IDisposable, ITegraDistinctSession
     }
 
     /// <summary>
-    /// Reads the status packet the nv3p service initiates with <c>NV3P_CMD_STATUS</c> and acknowledges it.
-    /// <para>读取 nv3p 服务以 <c>NV3P_CMD_STATUS</c> 主动发起的状念包并予以确认。</para>
+    /// Reads the status packet the nv3p service initiates with <c>NV3P_CMD_STATUS</c> and acknowledges it only when
+    /// its code is the success code; a non-success status is returned without acknowledgement, as the vendor client
+    /// aborts after reporting it.
+    /// <para>读取 nv3p 服务以 <c>NV3P_CMD_STATUS</c> 主动发起的状态包，且仅在其代码为成功码时予以确认；非成功状态
+    /// 直接返回而不确认，与厂商客户端上报后即中止的行为一致。</para>
     /// </summary>
     /// <param name="cancellationToken">Cancels the read. <para>取消本次读取。</para></param>
     /// <returns>The decoded status, which is returned even when its code is not the success code.
@@ -358,12 +361,15 @@ public sealed class TegraNv3pSession : IDisposable, ITegraDistinctSession
         await ReadExactlyAsync(footer, 0, footer.Length, "status checksum", cancellationToken).ConfigureAwait(false);
         VerifyChecksum(checksum, BinaryPrimitives.ReadUInt32LittleEndian(footer), "status packet");
 
-        await SendAckAsync(cancellationToken).ConfigureAwait(false);
-
         var text = DecodeStatusMessage(arguments);
         var code = BinaryPrimitives.ReadUInt32LittleEndian(arguments.AsSpan(TegraNv3pConstants.StatusStringLength));
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(
             arguments.AsSpan(TegraNv3pConstants.StatusStringLength + sizeof(uint)));
+        if (code == 0)
+        {
+            await SendAckAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return new TegraNv3pDeviceStatus(text, code, flags);
     }
 
@@ -533,45 +539,60 @@ public sealed class TegraNv3pSession : IDisposable, ITegraDistinctSession
         while (filled < destination.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_receivedPayloadRemaining == 0)
+            var shouldNack = true;
+            try
             {
-                var header = await ReadPacketHeaderAsync(cancellationToken).ConfigureAwait(false);
-                if (header.PacketType != TegraNv3pPacketType.Data)
+                if (_receivedPayloadRemaining == 0)
                 {
-                    await DrainAckAsync(header, cancellationToken).ConfigureAwait(false);
-                    throw new TegraProtocolException(
-                        $"Expected an nv3p data packet, but received packet type 0x{(uint)header.PacketType:X}.");
+                    var header = await ReadPacketHeaderAsync(cancellationToken).ConfigureAwait(false);
+                    if (header.PacketType != TegraNv3pPacketType.Data)
+                    {
+                        shouldNack = false;
+                        await DrainAckAsync(header, cancellationToken).ConfigureAwait(false);
+                        throw new TegraProtocolException(
+                            $"Expected an nv3p data packet, but received packet type 0x{(uint)header.PacketType:X}.");
+                    }
+
+                    var lengthBuffer = new byte[TegraNv3pConstants.DataPacketSize];
+                    await ReadExactlyAsync(lengthBuffer, 0, lengthBuffer.Length, "data length", cancellationToken)
+                        .ConfigureAwait(false);
+                    var declared = BinaryPrimitives.ReadUInt32LittleEndian(lengthBuffer);
+                    if (declared == 0 || declared > TegraNv3pConstants.MaximumDataPayloadLength)
+                    {
+                        throw new TegraProtocolException(
+                            $"The device declared a {declared}-byte data payload, outside the 1.."
+                            + $"{TegraNv3pConstants.MaximumDataPayloadLength} byte range.");
+                    }
+
+                    _receivedChecksum = unchecked(header.Checksum + TegraNv3pConstants.ComputeChecksum(lengthBuffer));
+                    _receivedPayloadRemaining = declared;
                 }
 
-                var lengthBuffer = new byte[TegraNv3pConstants.DataPacketSize];
-                await ReadExactlyAsync(lengthBuffer, 0, lengthBuffer.Length, "data length", cancellationToken)
+                var chunk = (int)Math.Min((uint)(destination.Length - filled), _receivedPayloadRemaining);
+                await ReadExactlyAsync(destination, filled, chunk, "data payload", cancellationToken)
                     .ConfigureAwait(false);
-                var declared = BinaryPrimitives.ReadUInt32LittleEndian(lengthBuffer);
-                if (declared == 0 || declared > TegraNv3pConstants.MaximumDataPayloadLength)
+                _receivedChecksum = unchecked(
+                    _receivedChecksum + TegraNv3pConstants.ComputeChecksum(destination.AsSpan(filled, chunk)));
+                filled += chunk;
+                _receivedPayloadRemaining -= (uint)chunk;
+                if (_receivedPayloadRemaining == 0)
                 {
-                    throw new TegraProtocolException(
-                        $"The device declared a {declared}-byte data payload, outside the 1.."
-                        + $"{TegraNv3pConstants.MaximumDataPayloadLength} byte range.");
+                    var footer = new byte[TegraNv3pConstants.FooterPacketSize];
+                    await ReadExactlyAsync(footer, 0, footer.Length, "data checksum", cancellationToken)
+                        .ConfigureAwait(false);
+                    VerifyChecksum(_receivedChecksum, BinaryPrimitives.ReadUInt32LittleEndian(footer), "data packet");
+                    _receivedChecksum = 0;
+                    await SendAckAsync(cancellationToken).ConfigureAwait(false);
                 }
-
-                _receivedChecksum = unchecked(header.Checksum + TegraNv3pConstants.ComputeChecksum(lengthBuffer));
-                _receivedPayloadRemaining = declared;
             }
-
-            var chunk = (int)Math.Min((uint)(destination.Length - filled), _receivedPayloadRemaining);
-            await ReadExactlyAsync(destination, filled, chunk, "data payload", cancellationToken).ConfigureAwait(false);
-            _receivedChecksum = unchecked(
-                _receivedChecksum + TegraNv3pConstants.ComputeChecksum(destination.AsSpan(filled, chunk)));
-            filled += chunk;
-            _receivedPayloadRemaining -= (uint)chunk;
-            if (_receivedPayloadRemaining == 0)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                var footer = new byte[TegraNv3pConstants.FooterPacketSize];
-                await ReadExactlyAsync(footer, 0, footer.Length, "data checksum", cancellationToken)
-                    .ConfigureAwait(false);
-                VerifyChecksum(_receivedChecksum, BinaryPrimitives.ReadUInt32LittleEndian(footer), "data packet");
-                _receivedChecksum = 0;
-                await SendAckAsync(cancellationToken).ConfigureAwait(false);
+                if (shouldNack)
+                {
+                    await TrySendNackAsync(TegraNv3pConstants.NackBadData, cancellationToken).ConfigureAwait(false);
+                }
+
+                throw;
             }
         }
     }
@@ -677,6 +698,25 @@ public sealed class TegraNv3pSession : IDisposable, ITegraDistinctSession
             packet.AsSpan(TegraNv3pConstants.BasicPacketSize + TegraNv3pConstants.AckPacketSize),
             NegativeChecksum(packet.AsSpan(0, TegraNv3pConstants.BasicPacketSize)));
         return WriteAllAsync(packet, cancellationToken);
+    }
+
+    private async Task TrySendNackAsync(uint code, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var packet = new byte[TegraNv3pConstants.BasicPacketSize + TegraNv3pConstants.NackPacketSize
+                + TegraNv3pConstants.FooterPacketSize];
+            WriteHeader(packet, TegraNv3pPacketType.Nack, _receivedSequence);
+            BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(TegraNv3pConstants.BasicPacketSize), code);
+            var covered = TegraNv3pConstants.BasicPacketSize + TegraNv3pConstants.NackPacketSize;
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                packet.AsSpan(covered),
+                NegativeChecksum(packet.AsSpan(0, covered)));
+            await WriteAllAsync(packet, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+        }
     }
 
     private static void WriteHeader(Span<byte> packet, TegraNv3pPacketType packetType, uint sequence)

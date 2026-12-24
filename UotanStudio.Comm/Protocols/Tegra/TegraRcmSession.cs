@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Tegra;
@@ -10,11 +11,14 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// 并下载把 boot ROM 变成 nv3p 端点的 miniloader。</para>
 /// </summary>
 /// <remarks>
-/// The session never signs a message on its own. A device in a secure operating mode rejects unsigned downloads,
-/// and signing needs material the host must supply, so the download methods throw until a key is configured rather
-/// than sending a frame the device will refuse.
-/// <para>本会话绝不自行对消息签名。运行在安全模式下的设备会拒绝未签名下载，而签名需要主机提供密钥材料，因此下载方法
-/// 在配置密钥之前直接抛出，而不是发出设备必然拒绝的帧。</para>
+/// Every host message carries the zero-key AES-CMAC the vendor tool computes over the signed region, so the download
+/// sends the same integrity marker as <c>tegrarcm</c>. The session never produces an RSA-PSS signature: that needs
+/// private key material the host has to supply, and the vendor tool also leaves the RSA fields zeroed when no key
+/// file is passed. A device in a secure operating mode therefore still rejects a download whose image requires an RSA
+/// signature.
+/// <para>每条主机消息都携带厂商工具对签名区计算的零密钥 AES-CMAC，因此下载发送与 <c>tegrarcm</c> 相同的完整性标记。
+/// 本会话绝不生成 RSA-PSS 签名：那需要主机提供的私钥材料，而厂商工具在未传密钥文件时同样把 RSA 字段留为零。因此，
+/// 运行在安全模式下的设备仍会拒绝需要 RSA 签名的镜像下载。</para>
 /// </remarks>
 public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
 {
@@ -23,10 +27,6 @@ public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
     /// <summary>Default per-read timeout in milliseconds.
     /// <para>默认的每次读取超时时间（毫秒）。</para></summary>
     public const int DefaultTimeoutMs = 10_000;
-
-    /// <summary>Largest payload one RCM download message carries.
-    /// <para>单条 RCM 下载消息携带的最大负载。</para></summary>
-    public const int MaximumDownloadChunkLength = 0x4000;
 
     private readonly int _timeoutMs;
     private bool _disposed;
@@ -67,8 +67,6 @@ public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
     /// <para>目标代际，用于选择消息布局。</para></param>
     /// <param name="cancellationToken">Cancels the exchange. <para>取消本次交互。</para></param>
     /// <returns>The packed version word. <para>打包后的版本字。</para></returns>
-    /// <exception cref="TegraProtocolException">The device reported a status instead of a version.
-    /// <para>设备上报了状态而不是版本。</para></exception>
     public Task<uint> QueryRcmVersionAsync(TegraChip chip, CancellationToken cancellationToken = default)
         => SendQueryAsync(chip, TegraRcmOpcode.QueryRcmVersion, cancellationToken);
 
@@ -107,24 +105,33 @@ public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
     }
 
     /// <summary>
-    /// Downloads the miniloader (<c>RCM_CMD_DL_MINILOADER</c>), which turns the boot ROM into the nv3p endpoint.
-    /// <para>下载 miniloader（<c>RCM_CMD_DL_MINILOADER</c>），把 boot ROM 变成 nv3p 端点。</para>
+    /// Downloads the miniloader (<c>RCM_CMD_DL_MINILOADER</c>) as one RCM message whose args carry the entry
+    /// address, which turns the boot ROM into the nv3p endpoint.
+    /// <para>以单条 RCM 消息下载 miniloader（<c>RCM_CMD_DL_MINILOADER</c>），其 <c>args</c> 携带入口地址，把 boot ROM
+    /// 变成 nv3p 端点。</para>
     /// </summary>
-    /// <param name="miniloader">The miniloader image. <para>miniloader 镜像。</para></param>
+    /// <param name="miniloader">The complete miniloader image, sent in a single message.
+    /// <para>完整的 miniloader 镜像，作为单条消息发送。</para></param>
     /// <param name="chip">The target generation. <para>目标代际。</para></param>
+    /// <param name="entryAddress">The entry address written as the first four bytes of the message args, which
+    /// the boot ROM jumps to; the vendor defaults are <see cref="TegraConstants.GetDefaultMiniloaderEntryAddress"/>.
+    /// <para>写入消息 <c>args</c> 前四字节的入口地址，boot ROM 会跳转到该地址；厂商默认值见
+    /// <see cref="TegraConstants.GetDefaultMiniloaderEntryAddress"/>。</para></param>
     /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     /// <param name="cancellationToken">Cancels the download. <para>取消本次下载。</para></param>
     /// <returns>A task that completes when the whole image was written and acknowledged.
     /// <para>整个镜像写出并得到应答时结束的任务。</para></returns>
-    /// <exception cref="ArgumentException"><paramref name="miniloader"/> is empty.
-    /// <para><paramref name="miniloader"/> 为空。</para></exception>
-    /// <exception cref="NotSupportedException">The run needs a signing key and none was configured.
-    /// <para>本次运行需要签名密钥但未配置。</para></exception>
-    /// <exception cref="TegraProtocolException">The device refused the download.
-    /// <para>设备拒绝本次下载。</para></exception>
+    /// <exception cref="ArgumentException"><paramref name="miniloader"/> is empty or larger than
+    /// <see cref="TegraRcmMessage.MaximumPayloadLength"/>, or <paramref name="chip"/> is
+    /// <see cref="TegraChip.Unknown"/>. <para><paramref name="miniloader"/> 为空或超过
+    /// <see cref="TegraRcmMessage.MaximumPayloadLength"/>，或 <paramref name="chip"/> 为
+    /// <see cref="TegraChip.Unknown"/>。</para></exception>
+    /// <exception cref="TegraProtocolException">The device refused the download with a non-zero status.
+    /// <para>设备以非零状态拒绝本次下载。</para></exception>
     public async Task DownloadMiniloaderAsync(
         ReadOnlyMemory<byte> miniloader,
         TegraChip chip,
+        uint entryAddress,
         IProgress<TegraRcmProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -134,23 +141,16 @@ public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
         }
 
         var total = miniloader.Length;
-        var sent = 0;
         progress?.Report(new TegraRcmProgress("download", 0, total,
             $"Downloading {total} bytes of miniloader."));
 
-        while (sent < total)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var chunkLength = Math.Min(MaximumDownloadChunkLength, total - sent);
-            var chunk = miniloader.Slice(sent, chunkLength);
-            var reply = await SendAsync(chip, TegraRcmOpcode.DownloadMiniloader, chunk,
-                ReadOnlyMemory<byte>.Empty, cancellationToken, messageLengthOverride: total)
-                .ConfigureAwait(false);
-            ThrowIfStatusError(reply, "The device refused the miniloader download");
-            sent += chunkLength;
-            progress?.Report(new TegraRcmProgress("download", sent, total,
-                $"Downloaded {sent} of {total} miniloader bytes."));
-        }
+        var arguments = new byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(arguments, entryAddress);
+        var reply = await SendAsync(chip, TegraRcmOpcode.DownloadMiniloader, miniloader, arguments, cancellationToken)
+            .ConfigureAwait(false);
+        ThrowIfStatusError(reply, "The device refused the miniloader download");
+        progress?.Report(new TegraRcmProgress("download", total, total,
+            $"Downloaded {total} of {total} miniloader bytes."));
 
         progress?.Report(new TegraRcmProgress("done", total, total, "Miniloader download complete."));
     }
@@ -164,7 +164,11 @@ public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
     {
         var reply = await SendAsync(chip, opcode, ReadOnlyMemory<byte>.Empty, ReadOnlyMemory<byte>.Empty,
             cancellationToken).ConfigureAwait(false);
-        ThrowIfStatusError(reply, $"The device refused the {opcode} query");
+        if (reply.Length == TegraRcmReply.ErrorRecordLength)
+        {
+            ThrowIfStatusError(reply, $"The device refused the {opcode} query");
+        }
+
         return reply.Value;
     }
 
@@ -173,8 +177,7 @@ public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
         TegraRcmOpcode opcode,
         ReadOnlyMemory<byte> payload,
         ReadOnlyMemory<byte> args,
-        CancellationToken cancellationToken,
-        int? messageLengthOverride = null)
+        CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         cancellationToken.ThrowIfCancellationRequested();

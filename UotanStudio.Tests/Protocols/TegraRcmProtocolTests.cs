@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using UotanStudio.Comm.Protocols.Tegra;
+using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
 namespace UotanStudio.Tests.Protocols;
@@ -153,5 +154,134 @@ public sealed class TegraRcmProtocolTests
     public void IsTegraRcmEndpoint_NvidiaVendorWithNonRcmProduct_IsRejected()
     {
         Assert.False(TegraConstants.IsTegraRcmEndpoint(TegraConstants.NvidiaVendorId, 0xD00D));
+    }
+
+    [Fact]
+    public async Task QueryVersionMethods_VendorVersionWords_AreReturnedInsteadOfTreatedAsErrors()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var transport = new ScriptedCommTransport();
+        transport.Enqueue(UInt32(0x0035_0001u));
+        transport.Enqueue(UInt32(0x0102_0304u));
+        transport.Enqueue(UInt32(0x0506_0708u));
+        using var session = new TegraRcmSession(transport);
+
+        var rcmVersion = await session.QueryRcmVersionAsync(TegraChip.Tegra114, cancellationToken);
+        var brVersion = await session.QueryBrVersionAsync(TegraChip.Tegra114, cancellationToken);
+        var bdVersion = await session.QueryBdVersionAsync(TegraChip.Tegra114, cancellationToken);
+
+        Assert.Equal(0x0035_0001u, rcmVersion);
+        Assert.Equal(0x0102_0304u, brVersion);
+        Assert.Equal(0x0506_0708u, bdVersion);
+        Assert.Equal(3, transport.Writes.Count);
+        Assert.Equal(3, transport.ReadCount);
+        var layout = TegraRcmHeaderLayout.For(TegraChip.Tegra114);
+        Assert.Equal((uint)TegraRcmOpcode.QueryRcmVersion,
+            BinaryPrimitives.ReadUInt32LittleEndian(transport.Writes[0].AsSpan(layout.OpcodeOffset)));
+        Assert.Equal((uint)TegraRcmOpcode.QueryBootRomVersion,
+            BinaryPrimitives.ReadUInt32LittleEndian(transport.Writes[1].AsSpan(layout.OpcodeOffset)));
+        Assert.Equal((uint)TegraRcmOpcode.QueryBootDeviceVersion,
+            BinaryPrimitives.ReadUInt32LittleEndian(transport.Writes[2].AsSpan(layout.OpcodeOffset)));
+    }
+
+    [Fact]
+    public async Task DownloadMiniloader_LargeImage_WritesOneFrameCarryingEntryArgsAndPayload()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var transport = new ScriptedCommTransport();
+        transport.Enqueue(UInt32(0));
+        var image = new byte[0x4000 + 13];
+        for (var index = 0; index < image.Length; index++)
+        {
+            image[index] = (byte)(index * 7);
+        }
+
+        using var session = new TegraRcmSession(transport);
+        await session.DownloadMiniloaderAsync(image, TegraChip.Tegra114, 0x4000_e000u, null, cancellationToken);
+
+        var frame = Assert.Single(transport.Writes);
+        var layout = TegraRcmHeaderLayout.For(TegraChip.Tegra114);
+        Assert.Equal(TegraRcmProtocol.GetFrameLength(TegraChip.Tegra114, image.Length), frame.Length);
+        Assert.Equal((uint)frame.Length, BinaryPrimitives.ReadUInt32LittleEndian(frame));
+        Assert.Equal((uint)TegraRcmOpcode.DownloadMiniloader,
+            BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(layout.OpcodeOffset)));
+        Assert.Equal((uint)image.Length,
+            BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(layout.PayloadLengthOffset)));
+        Assert.Equal(0x4000_e000u, BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(layout.ArgsOffset)));
+        Assert.All(frame.AsSpan(layout.ArgsOffset + 4, 44).ToArray(), value => Assert.Equal(0, value));
+        Assert.Equal(image, frame.AsSpan(layout.HeaderLength, image.Length).ToArray());
+        Assert.Equal(1, transport.ReadCount);
+    }
+
+    [Fact]
+    public async Task DownloadMiniloader_DeviceReportsNonZeroStatus_ThrowsWithReportedStatus()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var transport = new ScriptedCommTransport();
+        transport.Enqueue(UInt32(5));
+        using var session = new TegraRcmSession(transport);
+
+        var exception = await Assert.ThrowsAsync<TegraProtocolException>(() =>
+            session.DownloadMiniloaderAsync(new byte[] { 1, 2, 3 }, TegraChip.Tegra124, 0x4000_e000u, null,
+                cancellationToken));
+
+        Assert.Equal(5u, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReadResponseAsync_FourByteStatusWord_ReadsOnlyTheStatusWord()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var requests = new List<(int Offset, int Length)>();
+
+        var reply = await TegraRcmProtocol.ReadResponseAsync(
+            (buffer, offset, length, _, _) =>
+            {
+                requests.Add((offset, length));
+                BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(offset), 0u);
+                return ValueTask.FromResult(4);
+            },
+            1000,
+            cancellationToken);
+
+        Assert.Equal(4, reply.Length);
+        Assert.Equal(0u, reply.Value);
+        var request = Assert.Single(requests);
+        Assert.Equal(0, request.Offset);
+        Assert.Equal(16, request.Length);
+    }
+
+    [Fact]
+    public async Task ReadResponseAsync_ErrorRecord_ReadsTheRecordAndItsText()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var record = new byte[16];
+        BinaryPrimitives.WriteUInt32LittleEndian(record, 1u);
+        BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), (0x1234u << 16) | 4u);
+        var chunks = new Queue<byte[]>();
+        chunks.Enqueue(record);
+        chunks.Enqueue("fail"u8.ToArray());
+
+        var reply = await TegraRcmProtocol.ReadResponseAsync(
+            (buffer, offset, length, _, _) =>
+            {
+                var chunk = chunks.Dequeue();
+                var count = Math.Min(chunk.Length, length);
+                chunk.AsSpan(0, count).CopyTo(buffer.AsSpan(offset));
+                return ValueTask.FromResult(count);
+            },
+            1000,
+            cancellationToken);
+
+        Assert.Equal(16, reply.Length);
+        Assert.Equal((ushort)0x1234, reply.ErrorCode);
+        Assert.Equal((ushort)4, reply.MessageLength);
+    }
+
+    private static byte[] UInt32(uint value)
+    {
+        var bytes = new byte[sizeof(uint)];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, value);
+        return bytes;
     }
 }

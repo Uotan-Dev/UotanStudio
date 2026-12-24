@@ -297,13 +297,14 @@ public sealed class TegraRcmHeaderLayout
 /// <para>一条未签名的 RCM 消息：头部字段、可选负载以及尾随填充。</para>
 /// </summary>
 /// <remarks>
-/// This is a pure codec. It never touches USB and never signs: <see cref="Create"/> leaves the CMAC hash and the
-/// RSA-PSS signature zeroed, and the signing layer fills them in place inside <see cref="SignedData"/> before the
-/// frame goes on the wire. Device replies are not shaped like host messages, so they travel through
-/// <see cref="TegraRcmReply"/> instead.
-/// <para>本类型只是编解码器，不接触 USB，也不做任何签名：<see cref="Create"/> 把 CMAC 摘要与 RSA-PSS 签名留为
-/// 零，签名层在上线前于 <see cref="SignedData"/> 中就地填入。设备应答与主机消息形态不同，经
-/// <see cref="TegraRcmReply"/> 表示。</para>
+/// This is a pure codec. It never touches USB and never performs RSA-PSS signing: <see cref="Create"/> computes
+/// the zero-key AES-CMAC over <see cref="SignedData"/> that the vendor tool writes into every host message, and
+/// leaves the RSA modulus and RSA-PSS signature zeroed because those need a private key the caller has not
+/// supplied. Device replies are not shaped like host messages, so they travel through <see cref="TegraRcmReply"/>
+/// instead.
+/// <para>本类型只是编解码器，不接触 USB，也不执行 RSA-PSS 签名：<see cref="Create"/> 按厂商工具的做法对
+/// <see cref="SignedData"/> 计算零密钥 AES-CMAC 并写入每条主机消息，而 RSA 模数与 RSA-PSS 签名保持为零，因为那需要
+/// 调用方尚未提供的私钥。设备应答与主机消息形态不同，经 <see cref="TegraRcmReply"/> 表示。</para>
 /// </remarks>
 public sealed class TegraRcmMessage
 {
@@ -392,8 +393,8 @@ public sealed class TegraRcmMessage
     public byte[] Args => _frame.AsSpan(Layout.ArgsOffset, TegraConstants.ArgsLength).ToArray();
 
     /// <summary>
-    /// Gets a copy of the 16-byte AES-CMAC hash, which is all zeros for a message that has not been signed.
-    /// <para>获取 16 字节 AES-CMAC 摘要；未签名的消息全为零。</para>
+    /// Gets a copy of the 16-byte AES-CMAC hash, computed over <see cref="SignedData"/> with the fixed zero key.
+    /// <para>获取 16 字节 AES-CMAC 摘要，按固定零密钥对 <see cref="SignedData"/> 计算。</para>
     /// </summary>
     public byte[] CmacHash => _frame.AsSpan(Layout.CmacOffset, TegraConstants.AesBlockSize).ToArray();
 
@@ -409,7 +410,7 @@ public sealed class TegraRcmMessage
     /// Gets a copy of the RSA-PSS signature, or <see langword="null"/> when the layout has no modulus field. On
     /// rcm35 the 256-byte signature shares its union with the CMAC hash.
     /// <para>获取 RSA-PSS 签名的副本；布局无模数字段时为 <see langword="null"/>。rcm35 上 256 字节签名与 CMAC
-    /// 摘要共用同一区域。</para>
+    /// 摘要共用同一区域。新建的消息把该字段留为零；rcm35 上只有在 RSA-PSS 签名后，其字节才会覆盖 CMAC 摘要。</para>
     /// </summary>
     public byte[]? RsaSignature => Layout.HasRsaFields
         ? _frame.AsSpan(Layout.RsaSignatureOffset, TegraConstants.RsaModulusSize).ToArray()
@@ -450,9 +451,10 @@ public sealed class TegraRcmMessage
 
     /// <summary>
     /// Builds an unsigned host message: header fields are filled in, <c>args</c> is zero-padded, the payload is
-    /// copied, and both padding runs are filled with <see cref="TegraConstants.PaddingFillByte"/> followed by zeros.
-    /// <para>构建未签名的主机消息：填入头部字段、把 <c>args</c> 补零、复制负载，并以
-    /// <see cref="TegraConstants.PaddingFillByte"/> 加零填满头部与负载两段填充。</para>
+    /// copied, both padding runs are filled with <see cref="TegraConstants.PaddingFillByte"/> followed by zeros, and
+    /// the zero-key AES-CMAC is written over the signed region.
+    /// <para>构建主机消息：填入头部字段、把 <c>args</c> 补零、复制负载，以
+    /// <see cref="TegraConstants.PaddingFillByte"/> 加零填满头部与负载两段填充，并对签名区写入零密钥 AES-CMAC。</para>
     /// </summary>
     /// <param name="chip">The target chip generation, which selects the header layout.
     /// <para>目标芯片代际，用于选择头部布局。</para></param>
@@ -461,8 +463,8 @@ public sealed class TegraRcmMessage
     /// <para>命令参数，最多 48 字节；字段其余部分保持为零。</para></param>
     /// <param name="payload">The payload, at most <see cref="MaximumPayloadLength"/> bytes; empty for a message
     /// without a payload. <para>负载，最多 <see cref="MaximumPayloadLength"/> 字节；无负载消息传空。</para></param>
-    /// <returns>The serialisable message, with the CMAC hash and RSA signature left zeroed.
-    /// <para>可序列化的消息，CMAC 摘要与 RSA 签名留为零。</para></returns>
+    /// <returns>The serialisable message, with its CMAC hash computed and its RSA signature left zeroed.
+    /// <para>可序列化的消息，CMAC 摘要已计算、RSA 签名留为零。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="chip"/> is
     /// <see cref="TegraChip.Unknown"/>. <para><paramref name="chip"/> 为 <see cref="TegraChip.Unknown"/>。</para></exception>
     /// <exception cref="ArgumentException"><paramref name="args"/> is longer than 48 bytes, or
@@ -503,7 +505,11 @@ public sealed class TegraRcmMessage
         WritePadding(frame.AsSpan(layout.PaddingOffset, TegraConstants.HeaderPaddingLength));
         WritePadding(frame.AsSpan(layout.HeaderLength + payload.Length));
 
-        return new TegraRcmMessage(layout, frame, payload.Length);
+        var message = new TegraRcmMessage(layout, frame, payload.Length);
+        TegraAesCmac.ComputeZeroKey(
+            message.SignedData,
+            frame.AsSpan(layout.CmacOffset, TegraConstants.AesBlockSize));
+        return message;
     }
 
     /// <summary>

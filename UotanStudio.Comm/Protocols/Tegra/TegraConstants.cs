@@ -132,6 +132,32 @@ public static class TegraConstants
     public const uint RcmVersion40 = 0x00400001;
 
     /// <summary>
+    /// Entry address of the Tegra 2 miniloader (<c>TEGRA20_MINILOADER_ENTRY</c>), carried in the
+    /// <c>RCM_CMD_DL_MINILOADER</c> args.
+    /// <para>Tegra 2 miniloader 的入口地址（<c>TEGRA20_MINILOADER_ENTRY</c>），由 <c>RCM_CMD_DL_MINILOADER</c> 的
+    /// <c>args</c> 携带。</para>
+    /// </summary>
+    public const uint Tegra20MiniloaderEntryAddress = 0x40008000;
+
+    /// <summary>
+    /// Entry address of the Tegra 3 miniloader (<c>TEGRA30_MINILOADER_ENTRY</c>).
+    /// <para>Tegra 3 miniloader 的入口地址（<c>TEGRA30_MINILOADER_ENTRY</c>）。</para>
+    /// </summary>
+    public const uint Tegra30MiniloaderEntryAddress = 0x4000a000;
+
+    /// <summary>
+    /// Entry address of the Tegra 4 miniloader (<c>TEGRA114_MINILOADER_ENTRY</c>).
+    /// <para>Tegra 4 miniloader 的入口地址（<c>TEGRA114_MINILOADER_ENTRY</c>）。</para>
+    /// </summary>
+    public const uint Tegra114MiniloaderEntryAddress = 0x4000e000;
+
+    /// <summary>
+    /// Entry address of the Tegra K1 miniloader (<c>TEGRA124_MINILOADER_ENTRY</c>).
+    /// <para>Tegra K1 miniloader 的入口地址（<c>TEGRA124_MINILOADER_ENTRY</c>）。</para>
+    /// </summary>
+    public const uint Tegra124MiniloaderEntryAddress = 0x4000e000;
+
+    /// <summary>
     /// Packs a major and minor RCM version the way <c>NVBOOT_VERSION</c> does.
     /// <para>按 <c>NVBOOT_VERSION</c> 的方式打包主次 RCM 版本号。</para>
     /// </summary>
@@ -155,6 +181,27 @@ public static class TegraConstants
     /// <param name="version">The packed version word. <para>打包后的版本字。</para></param>
     /// <returns>The 16-bit minor version. <para>16 位次版本号。</para></returns>
     public static uint GetRcmVersionMinor(uint version) => version & 0xffff;
+
+    /// <summary>
+    /// Gets the entry address the vendor miniloader of a generation jumps to, which is the default
+    /// <c>RCM_CMD_DL_MINILOADER</c> argument for that generation.
+    /// <para>获取某代际厂商 miniloader 的跳转入口地址，即该代际 <c>RCM_CMD_DL_MINILOADER</c> 参数的默认值。</para>
+    /// </summary>
+    /// <param name="chip">The chip generation. <para>芯片代际。</para></param>
+    /// <returns>The entry address. <para>入口地址。</para></returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="chip"/> is <see cref="TegraChip.Unknown"/>.
+    /// <para><paramref name="chip"/> 为 <see cref="TegraChip.Unknown"/>。</para></exception>
+    public static uint GetDefaultMiniloaderEntryAddress(TegraChip chip) => chip switch
+    {
+        TegraChip.Tegra20 => Tegra20MiniloaderEntryAddress,
+        TegraChip.Tegra30 => Tegra30MiniloaderEntryAddress,
+        TegraChip.Tegra114 => Tegra114MiniloaderEntryAddress,
+        TegraChip.Tegra124 => Tegra124MiniloaderEntryAddress,
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(chip),
+            chip,
+            "An unknown Tegra chip has no default miniloader entry address; resolve the chip first."),
+    };
 
     /// <summary>
     /// Reports whether a vendor ID is NVIDIA's (<see cref="NvidiaVendorId"/>).
@@ -380,6 +427,25 @@ public static class TegraNv3pConstants
     /// <para>唯一的 nv3p 协议版本（<c>NV3P_VERSION</c>）。</para>
     /// </summary>
     public const uint ProtocolVersion = 1;
+
+    /// <summary>
+    /// NACK code <c>NV3P_NACK_SUCCESS</c>: no error, used by the vendor host as the initial last-NACK value.
+    /// <para>NACK 码 <c>NV3P_NACK_SUCCESS</c>：无错误，厂商主机用它作为最近 NACK 的初值。</para>
+    /// </summary>
+    public const uint NackSuccess = 0x1;
+
+    /// <summary>
+    /// NACK code <c>NV3P_NACK_BAD_CMD</c>: the device did not recognise the command.
+    /// <para>NACK 码 <c>NV3P_NACK_BAD_CMD</c>：设备无法识别该命令。</para>
+    /// </summary>
+    public const uint NackBadCommand = 0x2;
+
+    /// <summary>
+    /// NACK code <c>NV3P_NACK_BAD_DATA</c>: sent by the host when a received data packet fails its checksum or
+    /// carries an impossible length. <para>NACK 码 <c>NV3P_NACK_BAD_DATA</c>：主机在收到的数据包校验和失败或长度非法时
+    /// 发送该码。</para>
+    /// </summary>
+    public const uint NackBadData = 0x3;
 
     /// <summary>
     /// Header size of a basic packet: packet type, sequence and checksum (<c>NV3P_PACKET_SIZE_BASIC</c>).

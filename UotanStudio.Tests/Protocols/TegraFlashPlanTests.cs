@@ -98,6 +98,34 @@ public sealed class TegraFlashPlanTests
         Assert.Null(TegraBootloaderBundle.GetGenerationToken(TegraChip.Unknown));
     }
 
+    [Fact]
+    public void Options_MiniloaderEntryAddressZero_IsRejectedBeforeAnyWireIo()
+    {
+        var options = CreateValidOptions();
+        options.MiniloaderEntryAddress = 0;
+
+        var exception = Assert.Throws<InvalidOperationException>(options.Validate);
+
+        Assert.Contains("MiniloaderEntryAddress", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(TegraChip.Tegra20, 0x4000_8000u)]
+    [InlineData(TegraChip.Tegra30, 0x4000_a000u)]
+    [InlineData(TegraChip.Tegra114, 0x4000_e000u)]
+    [InlineData(TegraChip.Tegra124, 0x4000_e000u)]
+    public void Options_MiniloaderEntryAddress_DefaultsToVendorEntryOfChip(TegraChip chip, uint expected)
+    {
+        var options = CreateValidOptions();
+        options.Chip = chip;
+
+        Assert.Equal(expected, options.GetMiniloaderEntryAddress(chip));
+
+        options.MiniloaderEntryAddress = 0x4000_1234u;
+
+        Assert.Equal(0x4000_1234u, options.GetMiniloaderEntryAddress(chip));
+    }
+
     private static TegraFlashOptions CreateValidOptions()
     {
         var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "uotan-tegra-plan-tests");

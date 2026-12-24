@@ -71,6 +71,14 @@ public sealed class TegraFlashOptions
     /// <para>获取或设置经 RCM 发送的 miniloader 二进制路径。</para></summary>
     public string? MiniloaderPath { get; set; }
 
+    /// <summary>
+    /// Gets or sets the entry address the <c>RCM_CMD_DL_MINILOADER</c> args carry for the miniloader download. When
+    /// unset it defaults to the vendor entry address of <see cref="Chip"/>, and a configured value must be non-zero.
+    /// <para>获取或设置 miniloader 下载时 <c>RCM_CMD_DL_MINILOADER</c> 的 <c>args</c> 携带的入口地址。未设置时默认取
+    /// <see cref="Chip"/> 的厂商入口地址；显式设置的值必须非零。</para>
+    /// </summary>
+    public uint? MiniloaderEntryAddress { get; set; }
+
     /// <summary>Gets or sets the path of the boot configuration table sent over nv3p.
     /// <para>获取或设置经 nv3p 发送的引导配置表路径。</para></summary>
     public string? BctPath { get; set; }
@@ -113,10 +121,11 @@ public sealed class TegraFlashOptions
     /// <para>在任何设备 I/O 之前校验选项；被拒绝的运行绝不触线。</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">The confirmation phrase is missing or wrong, the chip generation is
-    /// undefined, the miniloader or the BCT is not configured or does not exist, the wipe phrase is missing while
-    /// <see cref="RewritesBootConfiguration"/> is set, or the completion mode is not a defined value.
-    /// <para>确认短语缺失或错误、芯片代际未定义、miniloader 或 BCT 未配置或不存在、
-    /// <see cref="RewritesBootConfiguration"/> 为真时缺少擦除短语，或完成模式不是已定义取值。</para></exception>
+    /// undefined, <see cref="MiniloaderEntryAddress"/> is zero, the miniloader or the BCT is not configured or does
+    /// not exist, the wipe phrase is missing while <see cref="RewritesBootConfiguration"/> is set, or the completion
+    /// mode is not a defined value. <para>确认短语缺失或错误、芯片代际未定义、<see cref="MiniloaderEntryAddress"/> 为零、
+    /// miniloader 或 BCT 未配置或不存在、<see cref="RewritesBootConfiguration"/> 为真时缺少擦除短语，或完成模式不是
+    /// 已定义取值。</para></exception>
     internal void Validate()
     {
         if (!string.Equals(FlashConfirmation, RequiredConfirmation, StringComparison.Ordinal))
@@ -129,6 +138,13 @@ public sealed class TegraFlashOptions
         {
             throw new InvalidOperationException(
                 $"Chip {Chip} is not a defined Tegra generation; resolve it from the RCM product ID first.");
+        }
+
+        if (MiniloaderEntryAddress is { } miniloaderEntry && miniloaderEntry == 0)
+        {
+            throw new InvalidOperationException(
+                "MiniloaderEntryAddress is either unset, so it defaults to the vendor entry of the chip, or a "
+                + "non-zero entry address.");
         }
 
         if (!Enum.IsDefined(CompletionMode))
@@ -180,6 +196,16 @@ public sealed class TegraFlashOptions
     /// </summary>
     internal uint EffectiveBootloaderEntryAddress
         => BootloaderEntryAddress ?? BootloaderLoadAddress ?? 0;
+
+    /// <summary>
+    /// Gets the entry address the miniloader download carries for a target generation: the configured override when
+    /// set, otherwise the vendor entry address of <paramref name="chip"/>.
+    /// <para>获取某目标代际的 miniloader 下载入口地址：设置了覆盖值时取该值，否则取 <paramref name="chip"/> 的厂商入口地址。</para>
+    /// </summary>
+    /// <param name="chip">The chip generation the run targets. <para>本次运行的目标芯片代际。</para></param>
+    /// <returns>The entry address. <para>入口地址。</para></returns>
+    internal uint GetMiniloaderEntryAddress(TegraChip chip)
+        => MiniloaderEntryAddress ?? TegraConstants.GetDefaultMiniloaderEntryAddress(chip);
 
     /// <summary>
     /// Rejects an unset, missing or empty file option before any wire byte moves.
