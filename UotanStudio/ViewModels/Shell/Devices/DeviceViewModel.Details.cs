@@ -33,6 +33,14 @@ public partial class DeviceViewModel
     private const int UnisocIdentityTimeoutMs = 5000;
 
     /// <summary>
+    /// Per-variable bound for optional fastboot detail queries, so a bootloader that ignores a variable
+    /// cannot stall enrichment or leave the endpoint wedged for the following flash operation.
+    /// <para>可选 fastboot 详情查询的单变量时限，使忽略某变量的 bootloader 无法拖住设备补全，也不能让
+    /// 端点在后续刷写操作前卡住。</para>
+    /// </summary>
+    private const int FastbootDetailQueryTimeoutMs = 1000;
+
+    /// <summary>
     /// Cooperative bound for the whole ADB detail query, so a slow device cannot hold the exclusive direct-USB
     /// endpoint long enough to block a mirror start.
     /// <para>整段 ADB 详情查询的协作式时限，使响应慢的设备无法长时间占住独占直连 USB 端点而阻塞投屏启动。</para>
@@ -467,11 +475,11 @@ public partial class DeviceViewModel
                             ? null
                             : new Dictionary<string, string>(StringComparer.Ordinal)
                             {
-                                ["product"] = session.GetVariable("product", useCache: false),
-                                ["bl"] = session.GetVariable("unlocked", useCache: false),
-                                ["slot"] = session.GetVariable("current-slot", useCache: false),
-                                ["userspace"] = session.GetVariable("is-userspace", useCache: false),
-                                ["variant"] = session.GetVariable("variant", useCache: false),
+                                ["product"] = session.GetVariable("product", useCache: false, timeoutMs: FastbootDetailQueryTimeoutMs),
+                                ["slot"] = session.GetVariable("current-slot", useCache: false, timeoutMs: FastbootDetailQueryTimeoutMs),
+                                ["userspace"] = session.GetVariable("is-userspace", useCache: false, timeoutMs: FastbootDetailQueryTimeoutMs),
+                                ["variant"] = session.GetVariable("variant", useCache: false, timeoutMs: FastbootDetailQueryTimeoutMs),
+                                ["bl"] = session.GetVariable("unlocked", useCache: false, timeoutMs: FastbootDetailQueryTimeoutMs),
                             };
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)

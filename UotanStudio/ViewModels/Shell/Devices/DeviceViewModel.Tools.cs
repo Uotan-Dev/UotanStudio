@@ -10,6 +10,13 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 public partial class DeviceViewModel
 {
     /// <summary>
+    /// Per-variable bound for the optional fastboot info readout so an ignored variable cannot block
+    /// the command for the session's full response timeout.
+    /// <para>可选 fastboot 信息读取的单变量时限，使被忽略的变量无法让命令阻塞整个会话响应超时。</para>
+    /// </summary>
+    private const int FastbootVariableQueryTimeoutMs = 1000;
+
+    /// <summary>
     /// Whether an ADB shell can be opened for the selected device (ADB-mode devices only).
     /// <para>是否可打开选中设备的 ADB Shell（仅 ADB 模式设备）。</para>
     /// </summary>
@@ -141,7 +148,7 @@ public partial class DeviceViewModel
                     {
                         try
                         {
-                            sb.AppendLine($"{name}={fb.GetVariable(name, useCache: false)}");
+                            sb.AppendLine($"{name}={fb.GetVariable(name, useCache: false, timeoutMs: FastbootVariableQueryTimeoutMs)}");
                         }
                         catch
                         {
