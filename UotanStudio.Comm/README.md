@@ -65,7 +65,7 @@ zero-dependency leaves that every upper layer may reference.
 | --- | --- | --- |
 | OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`, and `UsbBackendLayoutGuardTests` enforces both rules. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
-| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,SpacemiT,Tegra,Diag,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
+| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,WindowsPhone,SpacemiT,Tegra,Diag,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
 | Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds) plus the immutable observed-USB value types they expose (`UsbDeviceInfo`, `UsbEndpointDetails`, `UsbApiKind`, `PhysicalDeviceIdentity`). No internal dependencies. |
 | Routing | `Routing/` | TCP server liveness probes (`DebugBridgeRoute`), server endpoint facts (`DebugBridgeEndpoints`), the route epoch (`RouteEpoch`) and route-local identity correlation (`PhysicalObservationCorrelation`). Routed session opening stays in `Devices/Services/DebugBridgeSessionOpener`, which consumes this leaf. |
 | Knowledge | `Knowledge/` | Vendor, port and stage facts that upper layers read: the boot-port table (`BootPortTable`), its range rules (`RockchipBootromRule`, `NvidiaRcmRule`), the descriptor classifier (`UsbProtocolClassifier`) and the driver-binding observation (`DriverBindingObservation`). Data lives here once and consumers delegate to it; `KnowledgeLayerGuardTests` keeps the layer a leaf. |
@@ -85,7 +85,7 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
 A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
-(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`); the registry composes them as an explicit array, so
+(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`, `WindowsPhoneBringUpPolicy`); the registry composes them as an explicit array, so
 trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
 serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
 `ISerialArrivalPolicy` instead of teaching the controller about those bytes.
@@ -425,6 +425,35 @@ of the U-Boot blob), never by a file name.
 
 No real Amlogic device has been exercised. The implementation is covered by scripted-transport tests; hardware
 behaviour, timing and the SPL one-shot large-memory limit remain unverified here.
+
+## Windows Phone (Nokia Care Suite) notes
+
+A Lumia in normal mode exposes a composite device whose WPD/MTP function is MI_00, IpOverUsb is MI_01 and
+the Nokia Care Suite JSON-RPC (NewCombi) function is MI_03, or MI_04 on older combinations. Only the NewCombi
+function classifies as `windowsphone`; MI_01 and MI_02 never do. The known VID/PID pairs and their NewCombi
+interface number live once in `Knowledge/Ports/WindowsPhoneNormalModeTable.cs` (0x0421:0x0661, 0x0421:0x06FC and
+0x045E:0x0A00 at MI_03; 0x0421:0x0660, 0x0421:0x0713 and 0x045E:0x0A01 at MI_04). Windows enumerates each WinUSB
+function as its own device entry, and the metadata-only path hardcodes `Interfaces[0].InterfaceNumber` to 0, so
+the classifier reads the MI number from `DevicePath`/`DeviceInstanceId` (and only falls back to the observed
+interface list when the path carries no MI number) before consulting that table.
+
+`Protocols/WindowsPhone` builds every request as one ASCII JSON-RPC 2.0 object with `Utf8JsonWriter`
+(`jsonrpc`, `id`, `method`, then `params` with optional `SubscriptionId` before `MessageVersion: 0`), sends it
+on the leased bulk OUT pipe and reads the JSON response in bounded bulk IN reads (64 KiB per read, 16 reads and
+1 MiB in total). An `error` member, a missing object `result` or malformed JSON fails only that method:
+`WindowsPhoneDeviceSession.ReadInfoAsync` leaves that field at its default and continues with the others, while
+transport failures and cancellation propagate. The read-only methods are `ReadOperatorName`,
+`ReadManufacturerModelName`, `ReadProductCode`, `ReadSwVersion`, `ReadHwVersion`,
+`ReadSerialNumber` (SubscriptionId 0 and 1), `ReadPublicId`, `ReadBtId`, `ReadWlanMacAddress` (1 through 4),
+`ReadProductionDoneState`, `GetSecurityMode`, `ReadSimlockActive` and `GetUefiCertificateStatus`
+(`BootPolicy`, `Db`, `Dbx`, `Kek`, `Pk`). No write-side method is implemented.
+
+`DeviceSessionKind.WindowsPhone`, `ProtocolId.WindowsPhone` (`windowsphone`), the session factory and
+`WindowsPhoneBringUpPolicy` (USB only, no serial transport) are registered in the default sets.
+`DeviceController.QueryWindowsPhoneInfoAsync` borrows or brings up the settled endpoint for the read and returns
+it afterwards through the operation loan. A read-only probe on a Lumia 925 (0x0421:0x0661, MI_03 at bulk OUT
+0x09 / IN 0x88) returned every listed field; `SubscriptionId: 1` answers a JSON-RPC error on a single-SIM device,
+which leaves `SecondarySerialNumber` empty.
 
 ## GPT observation options
 
