@@ -29,7 +29,7 @@ public class DeviceProtocolMappingTests
     [InlineData(DeviceProtocolKind.Fastboot, "Fastboot")]
     [InlineData(DeviceProtocolKind.Edl, "EDL")]
     [InlineData(DeviceProtocolKind.Rkdl, "RKDL")]
-    [InlineData(DeviceProtocolKind.Mtk, "MTK")]
+    [InlineData(DeviceProtocolKind.Mtk, "MediaTek")]
     public void ProtocolLabel_KnownProtocol_ReportsItsDisplayName(DeviceProtocolKind protocol, string expected)
     {
         var device = new DetectedDevice
@@ -65,6 +65,26 @@ public class DeviceProtocolMappingTests
         DeviceProtocolKind protocol, string expected)
         => Assert.Equal(expected, DeviceMonitorService.ExpectedEndpointProtocol(protocol));
 
+    [Theory]
+    [InlineData(DeviceProtocolKind.Adb, "usb:adb", "Android")]
+    [InlineData(DeviceProtocolKind.Adb, "adb:serial", "ADB server")]
+    [InlineData(DeviceProtocolKind.Hdc, "usb:hdc", "HarmonyOS")]
+    [InlineData(DeviceProtocolKind.Hdc, "hdc:serial", "HDC server")]
+    [InlineData(DeviceProtocolKind.WindowsPhone, "usb:wp", "Windows Phone")]
+    public void DeviceInfoMode_DirectBridgesNamePlatformAndServerRoutesKeepTheirLabels(
+        DeviceProtocolKind protocol, string key, string expected)
+    {
+        var device = new DeviceInfo(new DetectedDevice
+        {
+            Key = key,
+            Serial = "test",
+            Protocol = protocol,
+            Transport = DeviceTransportKind.Usb
+        });
+
+        Assert.Equal(expected, device.Mode);
+    }
+
     [Fact]
     public void DeviceInfoMode_MtkDevice_ReportsLabelWithoutThrowing()
     {
@@ -78,7 +98,8 @@ public class DeviceProtocolMappingTests
         });
 
         Assert.True(device.IsMtk);
-        Assert.Equal("MTK", device.Mode);
+        Assert.Equal("MediaTek", device.Mode);
+        Assert.Equal("MediaTek", device.MtkBadge);
         Assert.Contains("brom", device.Device.DisplayName, StringComparison.Ordinal);
     }
 

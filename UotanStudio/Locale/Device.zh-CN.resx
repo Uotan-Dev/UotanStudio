@@ -259,7 +259,7 @@
     <value>RKDL 模式信息</value>
   </data>
   <data name="Device_MtkInfo" xml:space="preserve">
-    <value>MTK 模式信息</value>
+    <value>MediaTek 模式信息</value>
   </data>
   <data name="Device_MtkHardware" xml:space="preserve">
     <value>硬件代码</value>
@@ -338,6 +338,42 @@
   </data>
   <data name="Device_AmlogicVerifyAfterFlash" xml:space="preserve">
     <value>烧录后校验已写入块</value>
+  </data>
+  <data name="Device_WindowsPhoneInfo" xml:space="preserve">
+    <value>Windows Phone 信息</value>
+  </data>
+  <data name="Device_WpModel" xml:space="preserve">
+    <value>型号</value>
+  </data>
+  <data name="Device_WpProductCode" xml:space="preserve">
+    <value>产品代码</value>
+  </data>
+  <data name="Device_WpOperator" xml:space="preserve">
+    <value>运营商</value>
+  </data>
+  <data name="Device_WpSoftwareVersion" xml:space="preserve">
+    <value>软件版本</value>
+  </data>
+  <data name="Device_WpHardwareVersion" xml:space="preserve">
+    <value>硬件版本</value>
+  </data>
+  <data name="Device_WpSerialNumber" xml:space="preserve">
+    <value>IMEI</value>
+  </data>
+  <data name="Device_WpSecurityMode" xml:space="preserve">
+    <value>引导安全模式</value>
+  </data>
+  <data name="Device_WpSimLock" xml:space="preserve">
+    <value>SIM 锁</value>
+  </data>
+  <data name="Device_WpWlanMac" xml:space="preserve">
+    <value>WLAN MAC</value>
+  </data>
+  <data name="Device_WpBluetoothMac" xml:space="preserve">
+    <value>蓝牙 MAC</value>
+  </data>
+  <data name="Device_WpPublicId" xml:space="preserve">
+    <value>公共 ID</value>
   </data>
   <data name="Device_Serial" xml:space="preserve">
     <value>序列号</value>
@@ -977,5 +1013,8 @@
   </data>
   <data name="Device_FtdiCardLoading" xml:space="preserve">
     <value>正在载入 EEPROM 配置……</value>
+  </data>
+  <data name="Device_FtdiCardLoadFailed" xml:space="preserve">
+    <value>无法读取 EEPROM 配置。</value>
   </data>
 </root>

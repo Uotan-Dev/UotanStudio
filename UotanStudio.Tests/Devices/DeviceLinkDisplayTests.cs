@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Edl;
+using UotanStudio.Comm.Protocols.WindowsPhone;
 using UotanStudio.Services.Devices;
 using UotanStudio.ViewModels.Shell.Devices;
 using Xunit;
@@ -75,20 +76,22 @@ public class DeviceLinkDisplayTests
     }
 
     [Fact]
-    public void SelectedDeviceSerial_SelectedDeviceStateChanges_ShowsDisplaySerial()
+    public void SelectedDeviceTitle_ModelEnrichment_ShowsModelAndFallsBackToSerial()
     {
         using var viewModel = new DeviceViewModel(monitorDevices: false);
         var device = Create(DeviceProtocolKind.Adb, DeviceTransportKind.Usb, "device", "5xm0225c18001159");
-        device.Model = "Pixel 9";
         viewModel.Devices.Add(device);
         viewModel.SelectedDevice = device;
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
 
-        device.State = "offline";
+        Assert.Equal("5XM0225C18001159", viewModel.SelectedDeviceTitle);
 
-        Assert.Contains(nameof(DeviceViewModel.SelectedDeviceSerial), changed);
-        Assert.Equal("5XM0225C18001159", viewModel.SelectedDeviceSerial);
+        device.Model = "Pixel 9";
+
+        Assert.Contains(nameof(DeviceViewModel.SelectedDeviceTitle), changed);
+        Assert.Equal("Pixel 9", viewModel.SelectedDeviceTitle);
+        Assert.Equal("5XM0225C18001159", device.SerialDisplay);
     }
 
     [Theory]
@@ -126,10 +129,10 @@ public class DeviceLinkDisplayTests
     }
 
     [Theory]
-    [InlineData(EdlProtocolState.Sahara, "EDL · Sahara")]
-    [InlineData(EdlProtocolState.SaharaMemoryDebug, "EDL · Sahara · memory debug")]
-    [InlineData(EdlProtocolState.Firehose, "EDL · Firehose")]
-    [InlineData(EdlProtocolState.Streaming, "EDL · Streaming DLOAD")]
+    [InlineData(EdlProtocolState.Sahara, "Qualcomm · Sahara")]
+    [InlineData(EdlProtocolState.SaharaMemoryDebug, "Qualcomm · Sahara · memory debug")]
+    [InlineData(EdlProtocolState.Firehose, "Qualcomm · Firehose")]
+    [InlineData(EdlProtocolState.Streaming, "Qualcomm · Streaming DLOAD")]
     public void EdlBadge_VerifiedWireProtocol_AppendsTheReadableName(EdlProtocolState state, string expected)
     {
         var device = Create(DeviceProtocolKind.Edl, DeviceTransportKind.Usb, "edl");
@@ -142,8 +145,8 @@ public class DeviceLinkDisplayTests
     [Fact]
     public void EdlBadge_NoVerifiedProtocol_KeepsPlainLabel()
     {
-        Assert.Equal("EDL", Create(DeviceProtocolKind.Edl, DeviceTransportKind.Usb, "edl").EdlBadge);
-        Assert.Equal("EDL", Create(DeviceProtocolKind.Rkdl, DeviceTransportKind.Usb, "maskrom").EdlBadge);
+        Assert.Equal("Qualcomm", Create(DeviceProtocolKind.Edl, DeviceTransportKind.Usb, "edl").EdlBadge);
+        Assert.Equal("Qualcomm", Create(DeviceProtocolKind.Rkdl, DeviceTransportKind.Usb, "maskrom").EdlBadge);
     }
 
     [Fact]
@@ -157,7 +160,7 @@ public class DeviceLinkDisplayTests
 
         Assert.Contains(nameof(DeviceInfo.EdlBadge), changed);
         Assert.Contains(nameof(DeviceInfo.HasEdlProtocol), changed);
-        Assert.Equal("EDL · Firehose", device.EdlBadge);
+        Assert.Equal("Qualcomm · Firehose", device.EdlBadge);
     }
 
     [Fact]
@@ -168,7 +171,7 @@ public class DeviceLinkDisplayTests
         device.EdlProtocol = EdlProtocolState.Firehose;
 
         Assert.False(device.HasEdlProtocol);
-        Assert.Equal("EDL", device.EdlBadge);
+        Assert.Equal("Qualcomm", device.EdlBadge);
     }
 
     [Theory]
@@ -310,6 +313,57 @@ public class DeviceLinkDisplayTests
         Assert.Equal("5XM0225C18001159", device.SerialDisplay);
         Assert.Equal("device", device.ListSubtitle);
         Assert.Equal("5XM0225C18001159", device.ListTitle);
+    }
+
+    [Fact]
+    public void ListTitle_ModelKnown_ShowsModelWithSerialAndStateSubtitle()
+    {
+        var device = Create(DeviceProtocolKind.Adb, DeviceTransportKind.Usb, "device", "5xm0225c18001159");
+        device.Model = "Pixel 9";
+        device.UsbDeviceName = "USB Composite Device";
+
+        Assert.Equal("Pixel 9", device.ListTitle);
+        Assert.Equal("5XM0225C18001159 · device", device.ListSubtitle);
+        Assert.Equal("Pixel 9 (Android)", device.DisplayName);
+
+        device.Model = "--";
+
+        Assert.Equal("5XM0225C18001159", device.ListTitle);
+        Assert.Equal("device", device.ListSubtitle);
+    }
+
+    [Theory]
+    [InlineData(DeviceProtocolKind.Adb)]
+    [InlineData(DeviceProtocolKind.Hdc)]
+    [InlineData(DeviceProtocolKind.WindowsPhone)]
+    [InlineData(DeviceProtocolKind.Fastboot)]
+    [InlineData(DeviceProtocolKind.Edl)]
+    public void ListTitle_ProtocolModelKnown_UsesModel(DeviceProtocolKind protocol)
+    {
+        var device = Create(protocol, DeviceTransportKind.Usb, "device", "5xm0225c18001159");
+        device.Model = "Model X";
+
+        Assert.Equal("Model X", device.ListTitle);
+        Assert.Equal("5XM0225C18001159 · device", device.ListSubtitle);
+    }
+
+    [Fact]
+    public void WindowsPhoneInfo_ModelUpdate_RefreshesListTitleAndTopSelector()
+    {
+        using var viewModel = new DeviceViewModel(monitorDevices: false);
+        var device = Create(DeviceProtocolKind.WindowsPhone, DeviceTransportKind.Usb, "connected", "1234567890");
+        viewModel.Devices.Add(device);
+        viewModel.SelectedDevice = device;
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        device.ApplyWindowsPhoneInfo(new WindowsPhoneDeviceInfo { ManufacturerModelName = "Lumia 920" });
+
+        Assert.Contains(nameof(DeviceViewModel.SelectedDeviceTitle), changed);
+        Assert.Equal("Lumia 920", device.Model);
+        Assert.Equal("Lumia 920", device.ListTitle);
+        Assert.Equal("Lumia 920", viewModel.SelectedDeviceTitle);
+        Assert.Equal("1234567890 · connected", device.ListSubtitle);
     }
 
     [Fact]

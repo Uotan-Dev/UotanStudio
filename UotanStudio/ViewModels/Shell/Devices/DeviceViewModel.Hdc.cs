@@ -200,7 +200,13 @@ public partial class DeviceViewModel
             }
 
             await Parameter("const.product.brand", "hdc:brand", value => device.Brand = value);
-            await Parameter("const.product.model", "hdc:model", value => device.Model = value);
+            await Parameter("const.product.model", "hdc:model", value =>
+            {
+                if (!string.IsNullOrWhiteSpace(value) && value != "--")
+                {
+                    device.Model = value;
+                }
+            });
             await Parameter("const.product.name", "hdc:codename", value => device.CodeName = value);
             await Parameter("const.ohos.fullname", "hdc:systemversion", value => device.SystemVersion = value);
             await Parameter("const.ohos.apiversion", "hdc:sdk", value => device.SdkVersion = value);

@@ -140,13 +140,13 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Forwards a change of the selected device entry to the computed serial and detail text, so the top
+    /// Forwards a change of the selected device entry to the computed title and detail text, so the top
     /// selector and the detail panel follow later enrichment such as the detected slot.
-    /// <para>把选中设备条目的变更转发到计算出的序列号与详情文本，使顶部选择器与详情面板跟随槽位等后续补充信息。</para>
+    /// <para>把选中设备条目的变更转发到计算出的标题与详情文本，使顶部选择器与详情面板跟随槽位等后续补充信息。</para>
     /// </summary>
     private void OnSelectedDevicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        OnPropertyChanged(nameof(SelectedDeviceSerial));
+        OnPropertyChanged(nameof(SelectedDeviceTitle));
     }
 
     internal void NotifyConnectionChanged(DeviceInfo device)
@@ -176,7 +176,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private void NotifySelectedDeviceProperties()
     {
         OnPropertyChanged(nameof(ShowSelectPlaceholder));
-        OnPropertyChanged(nameof(SelectedDeviceSerial));
+        OnPropertyChanged(nameof(SelectedDeviceTitle));
         OnPropertyChanged(nameof(CanOpenAdbShell));
         OnPropertyChanged(nameof(CanFastbootReadInfo));
         OnPropertyChanged(nameof(CanRebootToFastbootd));
@@ -259,11 +259,12 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     public bool ShowSelectPlaceholder => HasDevices && !HasSelectedDevice;
 
     /// <summary>
-    /// Gets the display serial of the selected device (empty when none; keeps the top-bar
+    /// Gets the display title of the selected device (model when known, otherwise its serial; empty when none;
+    /// keeps the top-bar
     /// header binding free of null-path errors).
-    /// <para>获取当前选中设备用于显示的序列号（未选中时为空，供顶栏头部绑定避免空路径）。</para>
+    /// <para>获取当前选中设备用于显示的标题（已知型号时为型号，否则为序列号；未选中时为空，供顶栏头部绑定避免空路径）。</para>
     /// </summary>
-    public string SelectedDeviceSerial => SelectedDevice?.SerialDisplay ?? string.Empty;
+    public string SelectedDeviceTitle => SelectedDevice?.ListTitle ?? string.Empty;
 
     /// <summary>
     /// Selects the specified device (top-bar selector entry point, sharing the same
@@ -659,23 +660,55 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
 
     private async Task LoadFtdiConfigurationAsync(DeviceInfo card)
     {
-        if (card.HasFtdiConfiguration || _disposed)
+        if (card.HasFtdiConfiguration)
         {
             return;
         }
 
-        var descriptor = FtdiDeviceMatcher.Match(_ftdiEeprom.Enumerate(),
-            card.Device.VendorId == 0 ? null : card.Device.VendorId,
-            card.Device.ProductId == 0 ? null : card.Device.ProductId,
-            card.FtdiSerial, null);
-        if (descriptor is null)
+        if (_disposed)
         {
+            card.MarkFtdiConfigurationFailed();
             return;
         }
 
-        var editor = new UsbTreeEepromViewModel(_ftdiEeprom);
-        await editor.LoadAsync(descriptor).ConfigureAwait(true);
-        card.AttachFtdiConfiguration(editor);
+        try
+        {
+            var descriptor = FtdiDeviceMatcher.Match(_ftdiEeprom.Enumerate(),
+                card.Device.VendorId == 0 ? null : card.Device.VendorId,
+                card.Device.ProductId == 0 ? null : card.Device.ProductId,
+                card.FtdiSerial, null);
+            if (descriptor is null)
+            {
+                _log.Write(LogLevel.Warn, "DeviceManager",
+                    $"No FTDI configuration descriptor matched {card.Key} (serial '{card.FtdiSerial}').");
+                card.MarkFtdiConfigurationFailed();
+                return;
+            }
+
+            var editor = new UsbTreeEepromViewModel(_ftdiEeprom);
+            await editor.LoadAsync(descriptor).ConfigureAwait(true);
+            if (!editor.HasImage)
+            {
+                _log.Write(LogLevel.Warn, "DeviceManager",
+                    $"Reading the FTDI configuration for {card.Key} failed: {editor.StatusText}");
+                card.MarkFtdiConfigurationFailed();
+                return;
+            }
+
+            if (_disposed)
+            {
+                card.MarkFtdiConfigurationFailed();
+                return;
+            }
+
+            card.AttachFtdiConfiguration(editor);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.Write(LogLevel.Warn, "DeviceManager",
+                $"Loading the FTDI configuration for {card.Key} failed: {ex.GetType().Name}: {ex.Message}");
+            card.MarkFtdiConfigurationFailed();
+        }
     }
 
     private async Task RefreshDevicesCoreAsync()
@@ -713,6 +746,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
                 .Where(x => x.Protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Fastboot
                         or DeviceProtocolKind.Hdc or DeviceProtocolKind.Edl
                         or DeviceProtocolKind.Rkdl
+                        or DeviceProtocolKind.WindowsPhone
                     || (x.Protocol is DeviceProtocolKind.Mtk && x.State is "brom" or "preloader"))
                 .Where(ShouldEnrich)
                 .ToList();

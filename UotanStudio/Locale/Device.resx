@@ -259,7 +259,7 @@
     <value>RKDL Mode Information</value>
   </data>
   <data name="Device_MtkInfo" xml:space="preserve">
-    <value>MTK Mode Information</value>
+    <value>MediaTek Mode Information</value>
   </data>
   <data name="Device_MtkHardware" xml:space="preserve">
     <value>Hardware code</value>
@@ -338,6 +338,42 @@
   </data>
   <data name="Device_AmlogicVerifyAfterFlash" xml:space="preserve">
     <value>Verify written blocks after flashing</value>
+  </data>
+  <data name="Device_WindowsPhoneInfo" xml:space="preserve">
+    <value>Windows Phone Info</value>
+  </data>
+  <data name="Device_WpModel" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Device_WpProductCode" xml:space="preserve">
+    <value>Product code</value>
+  </data>
+  <data name="Device_WpOperator" xml:space="preserve">
+    <value>Operator</value>
+  </data>
+  <data name="Device_WpSoftwareVersion" xml:space="preserve">
+    <value>Software version</value>
+  </data>
+  <data name="Device_WpHardwareVersion" xml:space="preserve">
+    <value>Hardware version</value>
+  </data>
+  <data name="Device_WpSerialNumber" xml:space="preserve">
+    <value>IMEI</value>
+  </data>
+  <data name="Device_WpSecurityMode" xml:space="preserve">
+    <value>Bootloader security</value>
+  </data>
+  <data name="Device_WpSimLock" xml:space="preserve">
+    <value>SIM lock</value>
+  </data>
+  <data name="Device_WpWlanMac" xml:space="preserve">
+    <value>WLAN MAC</value>
+  </data>
+  <data name="Device_WpBluetoothMac" xml:space="preserve">
+    <value>Bluetooth MAC</value>
+  </data>
+  <data name="Device_WpPublicId" xml:space="preserve">
+    <value>Public ID</value>
   </data>
   <data name="Device_Serial" xml:space="preserve">
     <value>Serial</value>
@@ -977,5 +1013,8 @@
   </data>
   <data name="Device_FtdiCardLoading" xml:space="preserve">
     <value>Loading the EEPROM configuration...</value>
+  </data>
+  <data name="Device_FtdiCardLoadFailed" xml:space="preserve">
+    <value>Could not read the EEPROM configuration.</value>
   </data>
 </root>

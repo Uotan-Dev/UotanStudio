@@ -3782,6 +3782,7 @@ internal static class LocaleKeySets
         "Device_QuickFlash",
         "Device_DetailPlaceholder",
         "Device_FtdiCardLoading",
+        "Device_FtdiCardLoadFailed",
         "Device_List",
         "Device_DeviceInfo",
         "Device_FastbootInfo",
@@ -4041,6 +4042,18 @@ internal static class LocaleKeySets
         "Device_AmlogicPostFlashReboot",
         "Device_AmlogicPostFlashPowerOff",
         "Device_AmlogicVerifyAfterFlash",
+        "Device_WindowsPhoneInfo",
+        "Device_WpModel",
+        "Device_WpProductCode",
+        "Device_WpOperator",
+        "Device_WpSoftwareVersion",
+        "Device_WpHardwareVersion",
+        "Device_WpSerialNumber",
+        "Device_WpSecurityMode",
+        "Device_WpSimLock",
+        "Device_WpWlanMac",
+        "Device_WpBluetoothMac",
+        "Device_WpPublicId",
     ];
 
     internal static readonly string[] Interaction =

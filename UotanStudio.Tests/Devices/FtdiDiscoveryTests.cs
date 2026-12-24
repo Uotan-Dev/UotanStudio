@@ -19,6 +19,8 @@ public sealed class FtdiDiscoveryTests
     [InlineData(0x0403, 0x6010)]
     [InlineData(0x0403, 0x6014)]
     [InlineData(0x0403, 0x6001)]
+    [InlineData(0x0403, 0x6015)]
+    [InlineData(0x0403, 0x6042)]
     public void Classifier_NamesKnownBridge_Ftdi(ushort vendorId, ushort productId)
     {
         Assert.Equal("ftdi", UsbProtocolClassifier.Classify(vendorId, productId, null, null, null));
@@ -76,6 +78,97 @@ public sealed class FtdiDiscoveryTests
 
         Assert.Equal("FTDI", device.Brand);
         Assert.Equal("FT232H", device.Model);
+    }
+
+    [Fact]
+    public void FtdiDeviceCard_PrefersChipModelOverTopologyDeviceName()
+    {
+        var device = new DeviceInfo(CreateBridgeEndpoint(0x6010));
+        device.UsbDeviceName = "USB <-> Serial Converter";
+
+        Assert.Equal("FT2232", device.ListTitle);
+        Assert.Equal("FT2232 (bridge)", device.DisplayName);
+        Assert.Equal("FTDI · bridge", device.ListSubtitle);
+
+        device.Model = "FT2232H";
+
+        Assert.Equal("FT2232H", device.ListTitle);
+        Assert.Equal("FT2232H (bridge)", device.DisplayName);
+        Assert.Equal("FTDI · bridge", device.ListSubtitle);
+    }
+
+    [Fact]
+    public void FtdiSerial_PlaceholderConnectionsBeforePhysicalEndpoint_FindsRealSerial()
+    {
+        var port = CreateBridgeEndpoint(0x6010, "0000",
+            @"\\?\ftdibus#vid_0403+pid_6010+ft2232hlb#0000#{86e0d1e0-8089-11d0-9ce4-08003e301f73}",
+            "port", "usb-ftdi:0403:6010");
+        var child = CreateBridgeEndpoint(0x6010, "0403:6010",
+            @"\\?\usb#vid_0403&pid_6010&mi_00#a&27e111f9&0&0000#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}",
+            "mi00", "usb-ftdi:0403:6010");
+        var physical = CreateBridgeEndpoint(0x6010, "ft2232hl",
+            @"\\?\usb#vid_0403&pid_6010#ft2232hl#{a5dcbf10-6530-11d2-901f-00c04fb951ed}",
+            "usb", "usb-ftdi:0403:6010");
+        var device = new DeviceInfo([port, child, physical]);
+
+        Assert.Equal("ft2232hl", device.FtdiSerial);
+    }
+
+    [Fact]
+    public void EnsureFtdiConfiguration_NoLoader_MarksFailureWithoutLoadingState()
+    {
+        var device = new DeviceInfo(CreateBridgeEndpoint(0x6010));
+
+        device.EnsureFtdiConfiguration();
+
+        Assert.False(device.HasFtdiConfiguration);
+        Assert.False(device.IsLoadingFtdiConfiguration);
+        Assert.True(device.HasFtdiConfigurationFailed);
+    }
+
+    [Fact]
+    public void EnsureFtdiConfiguration_SubscribedRequest_StartsOnceAndFailureClearsLoading()
+    {
+        var device = new DeviceInfo(CreateBridgeEndpoint(0x6010));
+        var requests = 0;
+        device.FtdiConfigurationRequested += (_, _) => requests++;
+
+        device.EnsureFtdiConfiguration();
+        device.EnsureFtdiConfiguration();
+
+        Assert.Equal(1, requests);
+        Assert.True(device.IsLoadingFtdiConfiguration);
+        Assert.False(device.HasFtdiConfigurationFailed);
+
+        device.MarkFtdiConfigurationFailed();
+
+        Assert.False(device.IsLoadingFtdiConfiguration);
+        Assert.True(device.HasFtdiConfigurationFailed);
+    }
+
+    [Fact]
+    public void GroupPhysicalDevices_FtdiBridge_LeadsWithPhysicalUsbParent()
+    {
+        var port = CreateBridgeEndpoint(0x6010, "0000",
+            @"\\?\ftdibus#vid_0403+pid_6010+ft2232hlb#0000#{86e0d1e0-8089-11d0-9ce4-08003e301f73}",
+            "port", "usb-ftdi:0403:6010");
+        var child = CreateBridgeEndpoint(0x6010, "0403:6010",
+            @"\\?\usb#vid_0403&pid_6010&mi_00#a&27e111f9&0&0000#{219d0508-57a8-4ff5-97a1-bd86587c6c7e}",
+            "mi00", "usb-ftdi:0403:6010");
+        var physical = CreateBridgeEndpoint(0x6010, "ft2232hl",
+            @"\\?\usb#vid_0403&pid_6010#ft2232hl#{a5dcbf10-6530-11d2-901f-00c04fb951ed}",
+            "usb", "usb-ftdi:0403:6010");
+
+        var groups = DeviceMonitorService.GroupPhysicalDevices([port, child, physical]);
+        var group = Assert.Single(groups);
+
+        Assert.Same(physical, group[0]);
+        Assert.Equal(3, group.Count);
+        var card = new DeviceInfo(group);
+        Assert.Equal("ft2232hl", card.FtdiSerial);
+        Assert.Equal("FT2232", card.Model);
+        Assert.Equal("FT2232", card.ListTitle);
+        Assert.Equal("FT2232HL · bridge", card.ListSubtitle);
     }
 
     [Fact]
@@ -164,23 +257,29 @@ public sealed class FtdiDiscoveryTests
         Assert.True(device.HasDistinctVendorName);
     }
 
-    private static DetectedDevice CreateBridgeEndpoint(ushort productId) => new()
+    private static DetectedDevice CreateBridgeEndpoint(ushort productId, string serial = "FTDI",
+        string? path = null, string? key = null, string? physicalId = null)
     {
-        Key = $"USB\\VID_0403&PID_{productId:X4}\\FTDI",
-        Serial = "FTDI",
-        Protocol = DeviceProtocolKind.Ftdi,
-        Transport = DeviceTransportKind.Usb,
-        VendorId = 0x0403,
-        ProductId = productId,
-        State = "bridge",
-        Endpoint = new DeviceEndpoint
+        var identity = key ?? $"USB\\VID_0403&PID_{productId:X4}\\FTDI";
+        var devicePath = path ?? $"usb#vid_0403&pid_{productId:x4}#ftdi";
+        return new DetectedDevice
         {
-            Source = "usb",
-            Transport = "Native",
-            Address = $"USB\\VID_0403&PID_{productId:X4}\\FTDI",
-            Protocol = "ftdi",
-            Usb = new UsbEndpointDetails(UsbApiKind.Native, $"usb#vid_0403&pid_{productId:x4}#ftdi", 0x0403,
-                productId, null, null, null)
-        }
-    };
+            Key = identity,
+            Serial = serial,
+            PhysicalId = physicalId,
+            Protocol = DeviceProtocolKind.Ftdi,
+            Transport = DeviceTransportKind.Usb,
+            VendorId = 0x0403,
+            ProductId = productId,
+            State = "bridge",
+            Endpoint = new DeviceEndpoint
+            {
+                Source = "usb",
+                Transport = "Native",
+                Address = identity,
+                Protocol = "ftdi",
+                Usb = new UsbEndpointDetails(UsbApiKind.Native, devicePath, 0x0403, productId, null, null, null)
+            }
+        };
+    }
 }

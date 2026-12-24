@@ -5,6 +5,7 @@ using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Ftdi;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.SpacemiT;
+using UotanStudio.Comm.Protocols.WindowsPhone;
 using UotanStudio.Models;
 using UotanStudio.Services.Devices;
 
@@ -94,6 +95,18 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             AmlogicChipId = string.Empty;
             AmlogicUsbMode = string.Empty;
             AmlogicRequiresPassword = false;
+            WpModel = string.Empty;
+            WpProductCode = string.Empty;
+            WpOperator = string.Empty;
+            WpSoftwareVersion = string.Empty;
+            WpHardwareVersion = string.Empty;
+            WpSerialNumber = string.Empty;
+            WpSecurityMode = string.Empty;
+            WpSimLock = string.Empty;
+            WpProductionDone = string.Empty;
+            WpWlanMac = string.Empty;
+            WpBluetoothMac = string.Empty;
+            WpPublicId = string.Empty;
             EdlSerialPort = string.Empty;
             EdlSaharaVersion = string.Empty;
             EdlMaxCommandLength = string.Empty;
@@ -121,13 +134,17 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(IsAmlogic), nameof(AmlogicStage), nameof(HasAmlogicStage), nameof(AmlogicBadge),
                 nameof(AmlogicVersion), nameof(AmlogicChipId), nameof(HasAmlogicChipId), nameof(AmlogicUsbMode),
                 nameof(AmlogicRequiresPassword), nameof(HasAmlogicStatus),
+                nameof(IsWindowsPhone), nameof(HasWindowsPhoneInfo), nameof(WpModel), nameof(WpProductCode),
+                nameof(WpOperator), nameof(WpSoftwareVersion), nameof(WpHardwareVersion), nameof(WpSerialNumber),
+                nameof(WpSecurityMode), nameof(WpSimLock), nameof(WpProductionDone), nameof(WpWlanMac),
+                nameof(WpBluetoothMac), nameof(WpPublicId),
                 nameof(IsUsb), nameof(IsNetwork), nameof(IsSerial), nameof(CanManageConnection),
                 nameof(EdlProtocol), nameof(HasEdlProtocol), nameof(EdlBadge),
                 nameof(EdlSaharaVersion), nameof(EdlMaxCommandLength), nameof(EdlFirehoseVersion),
                 nameof(EdlProgrammer), nameof(EdlStorageType), nameof(EdlStorageSerial),
                 nameof(EdlStorageFirmware), nameof(EdlStorageManufacturer), nameof(EdlPageSize),
                 nameof(EdlSectorSize), nameof(EdlCapacity), nameof(EdlMaxPayload),
-                nameof(IsMtk), nameof(HasMtkInfo), nameof(MtkHardware), nameof(MtkFirmware),
+                nameof(IsMtk), nameof(MtkBadge), nameof(HasMtkInfo), nameof(MtkHardware), nameof(MtkFirmware),
                 nameof(MtkSecurityBits), nameof(MtkBootLoaderVersion), nameof(MtkBootRomVersion),
                 nameof(MtkMeidHex), nameof(MtkSocidHex)
             })
@@ -448,10 +465,18 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     }
 
     /// <summary>
-    /// Connection mode.
-    /// <para>连接模式（ADB/Fastboot/EDL/RKDL）。</para>
+    /// Badge text shown for the endpoint: direct ADB and HDC endpoints name their platform (Android, HarmonyOS),
+    /// server-managed routes keep the <c>ADB server</c> and <c>HDC server</c> labels, and every other protocol uses
+    /// its protocol label.
+    /// <para>端点显示的徽章文本：直连 ADB 与 HDC 端点显示平台名（Android、HarmonyOS），server 管理的路由保留
+    /// <c>ADB server</c> 与 <c>HDC server</c> 标签，其它协议使用协议标签。</para>
     /// </summary>
-    public string Mode => Device.ProtocolLabel;
+    public string Mode => Device.Protocol switch
+    {
+        DeviceProtocolKind.Adb when !Device.UsesServer => "Android",
+        DeviceProtocolKind.Hdc when !Device.UsesServer => "HarmonyOS",
+        _ => Device.ProtocolLabel
+    };
 
     /// <summary>
     /// The COM port number when the EDL endpoint uses the QDLoader serial-driver fallback;
@@ -482,9 +507,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     };
 
     /// <summary>
-    /// Device model (ro.product.model or fastboot product); an FTDI bridge shows its chip family until
-    /// the configuration area supplies the exact name.
-    /// <para>设备型号（ro.product.model 或 fastboot product）；FTDI 桥接芯片先显示芯片系列，配置区读取到后换成准确型号。</para>
+    /// Device model (ro.product.model or fastboot product); shown as the device entry title and top
+    /// selector label while known. An FTDI bridge shows its chip family until the configuration area
+    /// supplies the exact name.
+    /// <para>设备型号（ro.product.model 或 fastboot product）；已知时作为设备条目标题与顶栏选择器标签显示。
+    /// FTDI 桥接芯片先显示芯片系列，配置区读取到后换成准确型号。</para>
     /// </summary>
     public string Model
     {
@@ -493,6 +520,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         {
             if (SetProperty(ref field, value))
             {
+                OnPropertyChanged(nameof(ListTitle));
+                OnPropertyChanged(nameof(ListSubtitle));
                 OnPropertyChanged(nameof(DisplayName));
             }
         }
@@ -500,9 +529,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
     /// <summary>
     /// Human-readable USB device name from the system USB topology (for example <c>GX-CHIP</c>), shown in
-    /// <see cref="DisplayName"/> over the protocol-reported model. Empty when no topology node matches.
-    /// <para>来自系统 USB 拓扑的可读设备名称（例如 <c>GX-CHIP</c>），在 <see cref="DisplayName"/> 中优先于协议上报的型号；
-    /// 没有匹配的拓扑节点时为空。</para>
+    /// <see cref="DisplayName"/> only when no protocol model is known. Empty when no topology node matches.
+    /// <para>来自系统 USB 拓扑的可读设备名称（例如 <c>GX-CHIP</c>），仅在未知协议型号时用于
+    /// <see cref="DisplayName"/>；没有匹配的拓扑节点时为空。</para>
     /// </summary>
     public string UsbDeviceName
     {
@@ -534,24 +563,29 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public string DisplayName => $"{DisplayIdentity} ({StateLabel})";
 
     /// <summary>
-    /// Identity in front of the state: the USB device name, then the model the target reports, otherwise the
-    /// hardware serial, and for a DNS-SD instance without a name or model the dialable address or the shortened
-    /// instance name.
-    /// <para>状态前显示的标识：优先 USB 设备名称，其次目标上报的型号，再其次硬件序列号；无名称与型号的
-    /// DNS-SD 实例用可拨号地址或缩短后的实例名。</para>
+    /// Identity in front of the state: the protocol-reported model when known, otherwise the USB topology
+    /// name (never for an FTDI bridge, which falls back to its serial), otherwise the hardware serial, and
+    /// for a DNS-SD instance without a name or model the dialable address or the shortened instance name.
+    /// <para>状态前显示的标识：已知时优先协议上报的型号，其次 USB 拓扑名称（FTDI 桥接芯片不采用拓扑名称而回退序列号），
+    /// 再其次硬件序列号；无名称与型号的 DNS-SD 实例用可拨号地址或缩短后的实例名。</para>
     /// </summary>
     private string DisplayIdentity
     {
         get
         {
+            if (HasModelName)
+            {
+                return Model;
+            }
+
+            if (IsFtdiBridge)
+            {
+                return SerialDisplay;
+            }
+
             if (!string.IsNullOrEmpty(UsbDeviceName))
             {
                 return UsbDeviceName;
-            }
-
-            if (!string.IsNullOrEmpty(Model))
-            {
-                return Model;
             }
 
             if (!AdbTargetInfo.IsMdnsInstanceName(Serial))
@@ -585,6 +619,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 : IsRkdl ? RkdlStageLabel(State)
                 : IsUnisoc ? UnisocStateLabel(State)
                 : IsAmlogic ? AmlogicStateLabel(State)
+                : IsWindowsPhone ? WindowsPhoneStateLabel(State)
                 : State;
             return HasDetectedSlot && IsReadyState(State) ? $"{label} {Slot}" : label;
         }
@@ -630,17 +665,25 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
            string.Equals(state, "fastboot", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Device list entry title: the USB device name when known, then the model, otherwise the serial.
-    /// Always the display serial so two identical models stay distinguishable in the list.
-    /// <para>设备列表条目标题：始终显示序列号，使列表中的两台同型号设备仍可区分。</para>
+    /// Whether a usable protocol-reported model name exists for display; the placeholder text stays
+    /// undisclosed and falls back to the serial.
+    /// <para>是否存在可用于显示的协议上报型号名；占位文本不显示并回退序列号。</para>
     /// </summary>
-    public string ListTitle => SerialDisplay;
+    private bool HasModelName => !string.IsNullOrWhiteSpace(Model) && !string.Equals(Model, "--", StringComparison.Ordinal);
 
     /// <summary>
-    /// Device list entry subtitle: the current state for the entry's second row.
-    /// <para>设备列表条目副标题：当前状态，供条目第二行显示。</para>
+    /// Device list entry title: the model when known, otherwise the display serial.
+    /// <para>设备列表条目标题：已知型号时显示型号，否则显示序列号。</para>
     /// </summary>
-    public string ListSubtitle => State;
+    public string ListTitle => HasModelName ? Model : SerialDisplay;
+
+    /// <summary>
+    /// Device list entry subtitle: the serial plus state while the model is the title, otherwise only the
+    /// state so the serial is not repeated.
+    /// <para>设备列表条目副标题：标题为型号时显示序列号与状态，否则只显示状态以避免重复序列号。</para>
+    /// </summary>
+    public string ListSubtitle => !HasModelName ? State
+        : string.IsNullOrEmpty(State) ? SerialDisplay : $"{SerialDisplay} · {State}";
 
     /// <summary>
     /// Identity shown when a destructive action must name its exact target: the display name plus the
@@ -909,18 +952,18 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public bool HasEdlProtocol => IsEdl && EdlProtocol != EdlProtocolState.Unknown;
 
     /// <summary>
-    /// EDL badge text: appends the Sahara/Firehose mode after EDL once verified, using the readable
+    /// EDL badge text: appends the Sahara/Firehose mode after Qualcomm once verified, using the readable
     /// protocol name rather than the enum member name.
-    /// <para>EDL 徽章文本：已校验协议时在 EDL 后追加 Sahara/Firehose 模式，使用可读的协议名而非枚举成员名。</para>
+    /// <para>EDL 徽章文本：已校验协议时在 Qualcomm 后追加 Sahara/Firehose 模式，使用可读的协议名而非枚举成员名。</para>
     /// </summary>
-    public string EdlBadge => HasEdlProtocol ? $"EDL · {DescribeEdlProtocol(EdlProtocol)}" : "EDL";
+    public string EdlBadge => HasEdlProtocol ? $"Qualcomm · {DescribeEdlProtocol(EdlProtocol)}" : "Qualcomm";
 
     /// <summary>
     /// Maps a verified EDL wire protocol to the readable name shown in the badge.
     /// <para>把已验证的 EDL 线协议映射为徽章中显示的可读名称。</para>
     /// </summary>
     /// <param name="state">Verified wire protocol state.<para>已验证的线协议状态。</para></param>
-    /// <returns>Readable protocol name; <c>Unknown</c> maps to plain <c>EDL</c>.<para>可读协议名；<c>Unknown</c> 映射为纯 <c>EDL</c>。</para></returns>
+    /// <returns>Readable protocol name; <c>Unknown</c> maps to plain <c>Qualcomm</c>.<para>可读协议名；<c>Unknown</c> 映射为纯 <c>Qualcomm</c>。</para></returns>
     private static string DescribeEdlProtocol(EdlProtocolState state) => state switch
     {
         EdlProtocolState.Sahara => "Sahara",
@@ -1124,6 +1167,12 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public bool IsMtk => Device.Protocol == DeviceProtocolKind.Mtk;
 
     /// <summary>
+    /// MediaTek badge text shown for an MTK endpoint.
+    /// <para>MTK 端点显示的 MediaTek 徽章文本。</para>
+    /// </summary>
+    public string MtkBadge => "MediaTek";
+
+    /// <summary>
     /// Whether this entry belongs to an FTDI bridge whose per-channel behaviour is configurable. Such a
     /// bridge exposes no download protocol, so its card carries the channel configuration instead of a
     /// protocol page.
@@ -1141,12 +1190,47 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     }
 
     /// <summary>
-    /// The USB identity this card matches an FTDI descriptor against: the endpoint's serial number when it
-    /// reports one, otherwise nothing, so a card never claims another chip's configuration.
-    /// <para>本卡片据以匹配 FTDI 描述的 USB 身份：端点上报序列号时即该序列号，否则为空，使卡片绝不认领另一颗
-    /// 芯片的配置。</para>
+    /// The USB identity this card matches an FTDI descriptor against: the first usable serial reported by any
+    /// endpoint of this bridge, skipping empty, <c>UNKNOWN</c>, <c>0000</c> and vendor/product fallback text, so a
+    /// card never claims another chip's configuration.
+    /// <para>本卡片据以匹配 FTDI 描述的 USB 身份：取该桥接设备任一端点上报的首个可用序列号，跳过空值、<c>UNKNOWN</c>、
+    /// <c>0000</c> 与厂商/产品回退文本，使卡片绝不认领另一颗芯片的配置。</para>
     /// </summary>
-    public string FtdiSerial => Device.Serial;
+    public string FtdiSerial
+    {
+        get
+        {
+            foreach (var connection in Connections)
+            {
+                if (IsUsableFtdiSerial(connection.Serial))
+                {
+                    return connection.Serial;
+                }
+            }
+
+            return string.Empty;
+        }
+    }
+
+    private static bool IsUsableFtdiSerial(string? serial)
+    {
+        if (string.IsNullOrWhiteSpace(serial))
+        {
+            return false;
+        }
+
+        if (string.Equals(serial, "UNKNOWN", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(serial, "0000", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return !(serial.Length == 9 && serial[4] == ':' &&
+            ushort.TryParse(serial.AsSpan(0, 4), System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture, out _) &&
+            ushort.TryParse(serial.AsSpan(5, 4), System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture, out _));
+    }
 
     /// <summary>The channel and pin configuration shown on this entry's card, loaded on demand.
     /// <para>本条目卡片上显示的通道与引脚配置，按需载入。</para></summary>
@@ -1155,6 +1239,23 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <summary>Whether this card already carries a loaded FTDI configuration.
     /// <para>本卡片是否已带有载入的 FTDI 配置。</para></summary>
     public bool HasFtdiConfiguration => Eeprom is not null;
+
+    /// <summary>Whether the EEPROM configuration is currently being read for this card.
+    /// <para>本卡片当前是否正在读取 EEPROM 配置。</para></summary>
+    public bool IsLoadingFtdiConfiguration
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    /// <summary>Whether the last attempt to read this card's EEPROM configuration failed, so the card no
+    /// longer stays in the loading state.
+    /// <para>本卡片最近一次读取 EEPROM 配置是否失败，使卡片不再停留在载入状态。</para></summary>
+    public bool HasFtdiConfigurationFailed
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
 
     /// <summary>
     /// Raised when a selected entry first needs its FTDI configuration, so the area is read once rather
@@ -1169,6 +1270,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public void AttachFtdiConfiguration(UsbTreeEepromViewModel eeprom)
     {
         Eeprom = eeprom;
+        IsLoadingFtdiConfiguration = false;
+        HasFtdiConfigurationFailed = false;
         OnPropertyChanged(nameof(Eeprom));
         OnPropertyChanged(nameof(HasFtdiConfiguration));
 
@@ -1186,15 +1289,36 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
     /// <summary>
     /// Asks for the configuration to be loaded when this entry is selected. It is idempotent: an entry
-    /// that already has one keeps it.
-    /// <para>本条目被选中时请求载入配置。该请求是幂等的：已有配置的条目保持原样。</para>
+    /// that already has one keeps it, a load already in flight is not started twice, and a card with no
+    /// loader immediately records the failure instead of staying in the loading state.
+    /// <para>本条目被选中时请求载入配置。该请求是幂等的：已有配置的条目保持原样，进行中的载入不会重复启动，
+    /// 没有加载器的卡片会立即记录失败而不是停留在载入状态。</para>
     /// </summary>
     public void EnsureFtdiConfiguration()
     {
-        if (IsFtdiBridge && Eeprom is null)
+        if (!IsFtdiBridge || Eeprom is not null || IsLoadingFtdiConfiguration)
         {
-            FtdiConfigurationRequested?.Invoke(this, this);
+            return;
         }
+
+        if (FtdiConfigurationRequested is not { } handler)
+        {
+            MarkFtdiConfigurationFailed();
+            return;
+        }
+
+        HasFtdiConfigurationFailed = false;
+        IsLoadingFtdiConfiguration = true;
+        handler(this, this);
+    }
+
+    /// <summary>Clears the loading state and reports that this card's configuration could not be read.
+    /// <para>清除载入状态，并报告本卡片的配置无法读取。</para>
+    /// </summary>
+    internal void MarkFtdiConfigurationFailed()
+    {
+        IsLoadingFtdiConfiguration = false;
+        HasFtdiConfigurationFailed = Eeprom is null;
     }
 
     /// <summary>
@@ -1528,6 +1652,143 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         return AmlogicStageText is { Length: > 0 } stage ? $"{link} · {stage}" : link;
     }
 
+
+    /// <summary>
+    /// Whether this endpoint is a Windows Phone (Nokia Lumia) phone in normal mode.
+    /// <para>该端点是否为正常模式下的 Windows Phone（诺基亚 Lumia）手机。</para>
+    /// </summary>
+    public bool IsWindowsPhone => Device.Protocol == DeviceProtocolKind.WindowsPhone;
+
+    /// <summary>
+    /// Whether the Windows Phone information section belongs to this card. The section is present for every Windows
+    /// Phone endpoint because the Nokia Care Suite information interface is served in normal mode.
+    /// <para>本卡片的 Windows Phone 信息区是否属于该端点。每个 Windows Phone 端点都显示该区，因为 Nokia Care Suite
+    /// 信息接口在正常模式下提供。</para>
+    /// </summary>
+    public bool HasWindowsPhoneInfo => IsWindowsPhone;
+
+    /// <summary>
+    /// Model name the phone reported through the Nokia Care Suite information interface; empty until read.
+    /// <para>手机经 Nokia Care Suite 信息接口上报的型号名；读取前为空。</para>
+    /// </summary>
+    public string WpModel { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Product code the phone reported; empty until read.
+    /// <para>手机上报的产品代码；读取前为空。</para></summary>
+    public string WpProductCode { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Operator name the phone reported; empty until read.
+    /// <para>手机上报的运营商名称；读取前为空。</para></summary>
+    public string WpOperator { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Software/firmware version the phone reported; empty until read.
+    /// <para>手机上报的软件/固件版本；读取前为空。</para></summary>
+    public string WpSoftwareVersion { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Hardware version the phone reported; empty until read.
+    /// <para>手机上报的硬件版本；读取前为空。</para></summary>
+    public string WpHardwareVersion { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Serial number (IMEI) the phone reported; empty until read.
+    /// <para>手机上报的序列号（IMEI）；读取前为空。</para></summary>
+    public string WpSerialNumber { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Bootloader security mode the phone reported; empty until read.
+    /// <para>手机上报的引导安全模式；读取前为空。</para></summary>
+    public string WpSecurityMode { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>
+    /// SIM lock state rendered as the localized locked/unlocked text; empty when the phone did not report it.
+    /// <para>SIM 锁状态，显示为本地化的已锁定/已解锁文本；手机未上报时为空。</para>
+    /// </summary>
+    public string WpSimLock { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>
+    /// Whether the production mode finished, rendered as the localized yes/no text; empty when the phone did not
+    /// report it.
+    /// <para>生产模式是否已完成，显示为本地化的是/否文本；手机未上报时为空。</para>
+    /// </summary>
+    public string WpProductionDone { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>
+    /// WLAN MAC addresses the phone reported, upper-case hex separated by colons with multiple addresses joined by
+    /// commas; empty until read.
+    /// <para>手机上报的 WLAN MAC 地址，大写十六进制并以冒号分隔，多个地址以逗号连接；读取前为空。</para>
+    /// </summary>
+    public string WpWlanMac { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Bluetooth MAC address the phone reported, upper-case hex separated by colons; empty until read.
+    /// <para>手机上报的蓝牙 MAC 地址，大写十六进制并以冒号分隔；读取前为空。</para></summary>
+    public string WpBluetoothMac { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Public device id the phone reported, upper-case hex separated by colons; empty until read.
+    /// <para>手机上报的公共设备 ID，大写十六进制并以冒号分隔；读取前为空。</para></summary>
+    public string WpPublicId { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>
+    /// Publishes the information one Windows Phone read returned: identity, operator, firmware versions, bootloader
+    /// security, SIM lock, production state and network addresses. Absent strings display empty and absent nullable
+    /// flags stay empty; WLAN addresses join with commas and every address renders as upper-case hex separated by
+    /// colons. The reported model name also fills the generic model field. Called on the UI thread after the
+    /// background read completed.
+    /// <para>发布一次 Windows Phone 读取返回的信息：身份、运营商、固件版本、引导安全、SIM 锁、生产状态与网络地址。
+    /// 缺失的字符串显示为空，缺失的可空标记保持为空；WLAN 地址以逗号连接，所有地址渲染为大写十六进制并以冒号分隔。
+    /// 上报的型号名同时填入通用型号字段。后台读取完成后在 UI 线程调用。</para>
+    /// </summary>
+    /// <param name="info">The information the phone reported. <para>手机上报的信息。</para></param>
+    internal void ApplyWindowsPhoneInfo(WindowsPhoneDeviceInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        WpModel = info.ManufacturerModelName ?? string.Empty;
+        WpProductCode = info.ProductCode ?? string.Empty;
+        WpOperator = info.OperatorName ?? string.Empty;
+        WpSoftwareVersion = info.SoftwareVersion ?? string.Empty;
+        WpHardwareVersion = info.HardwareVersion ?? string.Empty;
+        WpSerialNumber = info.SerialNumber ?? string.Empty;
+        WpSecurityMode = info.SecurityMode ?? string.Empty;
+        WpSimLock = FormatWindowsPhoneFlag(info.SimLockActive, "Device_Locked", "Device_Unlocked");
+        WpProductionDone = FormatWindowsPhoneFlag(info.ProductionDone, "Explorer_Yes", "Explorer_No");
+        WpWlanMac = string.Join(", ", info.WlanMacAddresses
+            .Where(static address => address is { Length: > 0 })
+            .Select(static address => FormatWindowsPhoneAddress(address)));
+        WpBluetoothMac = FormatWindowsPhoneAddress(info.BluetoothAddress);
+        WpPublicId = FormatWindowsPhoneAddress(info.PublicId);
+        if (!string.IsNullOrWhiteSpace(info.ManufacturerModelName))
+        {
+            Model = info.ManufacturerModelName;
+        }
+
+        OnPropertyChanged(nameof(HasWindowsPhoneInfo));
+    }
+
+    /// <summary>Renders an optional reported flag as the localized true/false text; null stays empty.
+    /// <para>把可选上报标记渲染为本地化的真/假文本；null 保持为空。</para></summary>
+    /// <param name="value">The reported flag. <para>上报的标记。</para></param>
+    /// <param name="trueKey">Locale key shown for true. <para>为真时显示的本地化键。</para></param>
+    /// <param name="falseKey">Locale key shown for false. <para>为假时显示的本地化键。</para></param>
+    /// <returns>The localized value, or an empty string when no flag was reported. <para>本地化取值；未上报标记时为空字符串。</para></returns>
+    private static string FormatWindowsPhoneFlag(bool? value, string trueKey, string falseKey)
+        => value is { } flag ? Services.LanguageService.Instance.GetString(flag ? trueKey : falseKey) : string.Empty;
+
+    /// <summary>Renders a reported hardware address as upper-case hex bytes separated by colons; an empty address stays empty.
+    /// <para>把上报的硬件地址渲染为大写十六进制字节并以冒号分隔；空地址保持为空。</para></summary>
+    /// <param name="address">The reported address bytes. <para>上报的地址字节。</para></param>
+    /// <returns>The colon-separated upper-case address, or an empty string. <para>冒号分隔的大写地址；无地址时为空字符串。</para></returns>
+    private static string FormatWindowsPhoneAddress(byte[]? address)
+        => address is not { Length: > 0 }
+            ? string.Empty
+            : string.Join(':', address.Select(static value =>
+                value.ToString("X2", System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>
+    /// State text for a Windows Phone endpoint: the shared <c>connected</c> link token reads as a status instead of a
+    /// protocol name, and every other value stays as enumerated.
+    /// <para>Windows Phone 端点的状态文本：共享的 <c>connected</c> 链路标记显示为状态而不是协议名，其它取值保持枚举原文。</para>
+    /// </summary>
+    /// <param name="state">The enumerated link state. <para>枚举得到的链路状态。</para></param>
+    /// <returns>The display state text. <para>用于显示的状态文本。</para></returns>
+    private static string WindowsPhoneStateLabel(string state)
+        => string.Equals(state, "connected", StringComparison.OrdinalIgnoreCase) ? "Connected" : state;
 
     /// <summary>
     /// The MediaTek hardware code and subcode (<c>0x8A00 / 0x0001</c>); empty until queried.

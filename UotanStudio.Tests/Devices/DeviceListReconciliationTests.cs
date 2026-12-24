@@ -81,7 +81,7 @@ public sealed class DeviceListReconciliationTests
     }
 
     [Fact]
-    public void ListTitle_AlwaysShowsSerial_WhileDisplayNameKeepsName()
+    public void ListTitle_PrefersModel_ThenSerialAndDisplayNamePrefersModel()
     {
         using var viewModel = new DeviceViewModel(monitorDevices: false);
         viewModel.ReconcileDevices([Group("usb:amlogic", "123456", DeviceProtocolKind.Amlogic, "usb:amlogic")]);
@@ -90,15 +90,16 @@ public sealed class DeviceListReconciliationTests
 
         device.UsbDeviceName = "GX-CHIP";
 
+        Assert.Equal("ReportedModel", device.ListTitle);
+        Assert.StartsWith("ReportedModel (", device.DisplayName, StringComparison.Ordinal);
+
+        device.Model = string.Empty;
         Assert.Equal("123456", device.ListTitle);
         Assert.StartsWith("GX-CHIP (", device.DisplayName, StringComparison.Ordinal);
 
         device.UsbDeviceName = string.Empty;
         Assert.Equal("123456", device.ListTitle);
-        Assert.StartsWith("ReportedModel (", device.DisplayName, StringComparison.Ordinal);
-
-        device.Model = string.Empty;
-        Assert.Equal("123456", device.ListTitle);
+        Assert.StartsWith("123456 (", device.DisplayName, StringComparison.Ordinal);
     }
 
     [Fact]

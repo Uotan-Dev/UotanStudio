@@ -68,6 +68,7 @@ public partial class DeviceViewModel
         DeviceProtocolKind.Sunxi => EnrichSunxiInfoAsync(device),
         DeviceProtocolKind.Unisoc => EnrichUnisocInfoAsync(device),
         DeviceProtocolKind.Amlogic => EnrichAmlogicInfoAsync(device),
+        DeviceProtocolKind.WindowsPhone => EnrichWindowsPhoneInfoAsync(device),
         _ => Task.CompletedTask,
     };
 
@@ -116,6 +117,13 @@ public partial class DeviceViewModel
     private const int AmlogicStatusTimeoutMs = 8000;
 
     /// <summary>
+    /// Cooperative bound for the whole Windows Phone information read, so a quiet phone cannot hold the exclusive
+    /// direct-USB endpoint or the selected panel indefinitely.
+    /// <para>整段 Windows Phone 信息读取的协作式时限，使无应答的手机无法无限期占用独占直连 USB 端点或选中面板。</para>
+    /// </summary>
+    private const int WindowsPhoneDetailTimeoutMs = 8000;
+
+    /// <summary>
     /// Reads the burning stage, version tuple, USB identity shape and chip id of an Amlogic endpoint once, so the
     /// badge and the card show the stage the device is really in instead of a plain protocol label. The read only
     /// runs the identify exchange (plus the raw chip-id read the boot-ROM stage allows); it writes nothing and leaves
@@ -149,6 +157,43 @@ public partial class DeviceViewModel
         {
             _log.Write(LogLevel.Debug, "DeviceManager",
                 $"Amlogic status query for {endpoint.Key} failed: {exception.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Reads the identity, firmware versions, security state, SIM lock and network addresses of a Windows Phone
+    /// (Nokia Lumia) endpoint once, so the card shows what the phone reports instead of an empty section. The read is
+    /// read-only and runs on a worker thread under the background endpoint-work scope and the bounded timeout; a
+    /// failure or timeout only leaves a debug log. On success the card is updated on the UI thread and the endpoint is
+    /// marked enriched so the pass is not repeated.
+    /// <para>对 Windows Phone（诺基亚 Lumia）端点读取一次身份、固件版本、安全状态、SIM 锁与网络地址，使卡片显示手机上报的
+    /// 内容而不是空区。读取只读，在后台端点工作作用域与受限时限内于工作线程执行；失败或超时只留下调试日志。成功后回到 UI
+    /// 线程更新卡片，并把端点标记为已补全，避免重复遍历。</para>
+    /// </summary>
+    /// <param name="device">The device entry to enrich. <para>待丰富的设备条目。</para></param>
+    /// <returns>A task completing after the query or its bounded failure. <para>查询或其受限失败后完成的任务。</para></returns>
+    private async Task EnrichWindowsPhoneInfoAsync(DeviceInfo device)
+    {
+        var endpoint = device.Device;
+        using var background = App.DeviceMonitor.BeginBackgroundEndpointWork(endpoint);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(background.Token);
+        timeout.CancelAfter(WindowsPhoneDetailTimeoutMs);
+        try
+        {
+            var info = await Task.Run(() => App.DeviceMonitor.QueryWindowsPhoneInfoAsync(endpoint,
+                timeout.Token).GetAwaiter().GetResult(), timeout.Token).ConfigureAwait(true);
+            if (!ReferenceEquals(device.Device, endpoint))
+            {
+                return;
+            }
+
+            device.ApplyWindowsPhoneInfo(info);
+            MarkSelectedEndpointEnriched(device);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _log.Write(LogLevel.Debug, "DeviceManager",
+                $"Windows Phone information query for {endpoint.Key} failed: {exception.GetType().Name}: {exception.Message}");
         }
     }
 
@@ -589,7 +634,7 @@ public partial class DeviceViewModel
             device.DiskLevel = dLevel;
         }
 
-        if (info["model"] != "--")
+        if (!string.IsNullOrWhiteSpace(info["model"]) && info["model"] != "--")
         {
             device.Model = info["model"];
         }
@@ -607,7 +652,7 @@ public partial class DeviceViewModel
     private static void ApplyFastbootProperties(DeviceInfo device, Dictionary<string, string> info)
     {
         var lang = LanguageService.Instance;
-        if (info["product"] != "--")
+        if (!string.IsNullOrWhiteSpace(info["product"]) && info["product"] != "--")
         {
             device.Model = info["product"];
             device.CodeName = info["product"];

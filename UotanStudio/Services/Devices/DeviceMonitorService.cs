@@ -56,6 +56,13 @@ public enum DeviceProtocolKind
     /// 由会话握手区分。</para>
     /// </summary>
     Amlogic,
+    /// <summary>
+    /// Windows Phone (Nokia Lumia) normal mode; the Nokia Care Suite USB information interface exposes the
+    /// phone's identity, firmware versions, security state, SIM lock and network addresses.
+    /// <para>Windows Phone（诺基亚 Lumia）正常模式；Nokia Care Suite USB 信息接口提供手机身份、固件版本、
+    /// 安全状态、SIM 锁与网络地址。</para>
+    /// </summary>
+    WindowsPhone,
     /// <summary>FTDI EEPROM-backed bridge chip; it carries no download protocol but exposes an editable configuration area.<para>FTDI EEPROM 型桥接芯片；不承载下载协议，但提供可编辑的配置区。</para></summary>
     Ftdi,
 }
@@ -161,12 +168,13 @@ public sealed class DetectedDevice
         DeviceProtocolKind.Fastboot => "Fastboot",
         DeviceProtocolKind.Edl => "EDL",
         DeviceProtocolKind.Rkdl => "RKDL",
-        DeviceProtocolKind.Mtk => "MTK",
+        DeviceProtocolKind.Mtk => "MediaTek",
         DeviceProtocolKind.Diagnostic => "DIAG",
         DeviceProtocolKind.Sunxi => "Sunxi",
         DeviceProtocolKind.Unisoc => "Unisoc",
         DeviceProtocolKind.Tegra => "Tegra",
         DeviceProtocolKind.Amlogic => "Amlogic",
+        DeviceProtocolKind.WindowsPhone => "Windows Phone",
         DeviceProtocolKind.Ftdi => "FTDI",
         _ => throw new ArgumentOutOfRangeException(nameof(Protocol), Protocol, "Unexpected protocol kind.")
     };

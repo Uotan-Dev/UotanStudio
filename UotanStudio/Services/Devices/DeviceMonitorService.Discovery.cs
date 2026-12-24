@@ -305,6 +305,7 @@ public sealed partial class DeviceMonitorService
                     DeviceProtocolKind.Unisoc => "connected",
                     DeviceProtocolKind.Ftdi => "bridge",
                     DeviceProtocolKind.Amlogic => "connected",
+                    DeviceProtocolKind.WindowsPhone => "connected",
                     _ => string.Empty,
                 },
                 VendorId = info.VendorId,
@@ -563,6 +564,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Diagnostic => "diag",
         DeviceProtocolKind.Ftdi => "ftdi",
         DeviceProtocolKind.Amlogic => "amlogic",
+        DeviceProtocolKind.WindowsPhone => "windowsphone",
         _ => string.Empty
     };
 
@@ -585,6 +587,7 @@ public sealed partial class DeviceMonitorService
         "diag" => DeviceProtocolKind.Diagnostic,
         "ftdi" => DeviceProtocolKind.Ftdi,
         "amlogic" => DeviceProtocolKind.Amlogic,
+        "windowsphone" => DeviceProtocolKind.WindowsPhone,
         _ => null
     };
 
@@ -616,17 +619,40 @@ public sealed partial class DeviceMonitorService
 
     /// <summary>
     /// Puts the row carrying a dialable address first so a merged group defaults to the endpoint the
-    /// server lists directly; discovery order is kept when there is no alias.
-    /// <para>把带可拨号地址的行放到组首，使合并组默认使用 server 直接列出的端点；没有别名时保持发现顺序。</para>
+    /// server lists directly. For an FTDI bridge group the physical USB parent endpoint is put first so its
+    /// serial and identity name the card instead of a vendor COM-port or interface child; discovery order is
+    /// kept otherwise.
+    /// <para>把带可拨号地址的行放到组首，使合并组默认使用 server 直接列出的端点。FTDI 桥接设备组把物理 USB 父节点
+    /// 放到组首，使卡片的序列号与身份来自设备本身而不是厂商串口或接口子节点；其他情况保持发现顺序。</para>
     /// </summary>
     /// <param name="group">The device rows sharing one physical identity. <para>属于同一物理身份的设备行。</para></param>
     /// <returns>The reordered device rows. <para>重排后的设备行。</para></returns>
     private static IReadOnlyList<DetectedDevice> OrderGroupLeader(IReadOnlyList<DetectedDevice> group)
     {
         var alias = group.FirstOrDefault(device => device.NetworkAlias is not null)?.NetworkAlias;
-        return alias is null || group[0].Serial == alias
-            ? group
-            : [.. group.OrderBy(device => device.Serial == alias ? 0 : 1)];
+        if (alias is not null && group[0].Serial != alias)
+        {
+            return [.. group.OrderBy(device => device.Serial == alias ? 0 : 1)];
+        }
+
+        if (group.Count > 1 && group[0].Protocol == DeviceProtocolKind.Ftdi)
+        {
+            var physical = group.FirstOrDefault(IsFtdiPhysicalEndpoint);
+            if (physical is not null && !ReferenceEquals(physical, group[0]))
+            {
+                return [physical, .. group.Where(device => !ReferenceEquals(device, physical))];
+            }
+        }
+
+        return group;
+    }
+
+    private static bool IsFtdiPhysicalEndpoint(DetectedDevice device)
+    {
+        var path = device.Endpoint?.Usb?.Path;
+        return !string.IsNullOrEmpty(path) &&
+            path.StartsWith(@"\\?\usb#", StringComparison.OrdinalIgnoreCase) &&
+            !path.Contains("&mi_", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static IReadOnlyList<DetectedDevice> CoalesceSameEndpoint(IEnumerable<DetectedDevice> candidates)
@@ -824,6 +850,7 @@ public sealed partial class DeviceMonitorService
             "tegra" => DeviceProtocolKind.Tegra,
             "ftdi" => DeviceProtocolKind.Ftdi,
             "amlogic" => DeviceProtocolKind.Amlogic,
+            "windowsphone" => DeviceProtocolKind.WindowsPhone,
             _ => null
         };
 

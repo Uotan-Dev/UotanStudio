@@ -289,6 +289,10 @@
                                                         <TextBlock Text="{Binding Mode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                            IsVisible="{Binding IsWindowsPhone}">
+                                                        <TextBlock Text="{Binding Mode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                    </Border>
+                                                    <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                             IsVisible="{Binding IsFastboot}">
                                                         <TextBlock Text="{Binding FastbootBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
@@ -311,6 +315,10 @@
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                             IsVisible="{Binding IsAmlogic}">
                                                         <TextBlock Text="{Binding AmlogicBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                    </Border>
+                                                    <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                            IsVisible="{Binding IsMtk}">
+                                                        <TextBlock Text="{Binding MtkBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip"
                                                             Background="{DynamicResource SemiColorPrimaryLight}"
@@ -351,11 +359,15 @@
                             <Border Classes="InfoCard">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="8">
-                                        <TextBlock Text="{Binding SerialDisplay}" FontSize="15" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SerialDisplay}" />
+                                        <TextBlock Text="{Binding ListTitle}" FontSize="15" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ListTitle}" />
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                     IsVisible="{Binding HasSystemInfo}">
+                                                <TextBlock Text="{Binding Mode}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
+                                            </Border>
+                                            <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                    IsVisible="{Binding IsWindowsPhone}">
                                                 <TextBlock Text="{Binding Mode}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
                                             </Border>
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
@@ -381,6 +393,10 @@
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                     IsVisible="{Binding IsAmlogic}">
                                                 <TextBlock Text="{Binding AmlogicBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
+                                            </Border>
+                                            <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
+                                                    IsVisible="{Binding IsMtk}">
+                                                <TextBlock Text="{Binding MtkBadge}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
                                             </Border>
                                             <Border Classes="ModeChip"
                                                     Background="{DynamicResource SemiColorPrimaryLight}"
@@ -472,12 +488,80 @@
                                 </StackPanel>
                             </Border>
 
+                            <Border Classes="InfoCard" IsVisible="{Binding IsWindowsPhone}">
+                                <StackPanel>
+                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_WindowsPhoneInfo}" />
+                                    <Grid ColumnDefinitions="150,*"
+                                          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                                          RowSpacing="8">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpModel}" />
+                                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpModel}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpModel}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpProductCode}" />
+                                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpProductCode}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpProductCode}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpOperator}" />
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpOperator}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpOperator}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpSoftwareVersion}" />
+                                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpSoftwareVersion}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpSoftwareVersion}" />
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpHardwareVersion}" />
+                                        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpHardwareVersion}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpHardwareVersion}" />
+                                        <TextBlock Grid.Row="5" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpSerialNumber}" />
+                                        <SelectableTextBlock Grid.Row="5" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpSerialNumber}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpSerialNumber}" />
+                                        <TextBlock Grid.Row="6" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpSecurityMode}" />
+                                        <SelectableTextBlock Grid.Row="6" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpSecurityMode}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpSecurityMode}" />
+                                        <TextBlock Grid.Row="7" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpSimLock}" />
+                                        <SelectableTextBlock Grid.Row="7" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpSimLock}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpSimLock}" />
+                                        <TextBlock Grid.Row="8" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpWlanMac}" />
+                                        <SelectableTextBlock Grid.Row="8" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpWlanMac}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpWlanMac}" />
+                                        <TextBlock Grid.Row="9" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpBluetoothMac}" />
+                                        <SelectableTextBlock Grid.Row="9" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpBluetoothMac}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpBluetoothMac}" />
+                                        <TextBlock Grid.Row="10" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_WpPublicId}" />
+                                        <SelectableTextBlock Grid.Row="10" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding WpPublicId}" TextWrapping="Wrap"
+                                                             ToolTip.Tip="{Binding WpPublicId}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
                             <StackPanel Spacing="8" IsVisible="{Binding IsFtdiBridge}">
                                 <TextBlock Text="{DynamicResource UsbTree_SectionEeprom}"
                                            FontWeight="SemiBold" />
                                 <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
-                                           IsVisible="{Binding !HasFtdiConfiguration}"
+                                           IsVisible="{Binding IsLoadingFtdiConfiguration}"
                                            Text="{DynamicResource Device_FtdiCardLoading}" />
+                                <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                           IsVisible="{Binding HasFtdiConfigurationFailed}"
+                                           Text="{DynamicResource Device_FtdiCardLoadFailed}" />
                                 <ContentControl IsVisible="{Binding HasFtdiConfiguration}"
                                                 Content="{Binding Eeprom}">
                                     <ContentControl.ContentTemplate>

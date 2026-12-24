@@ -166,7 +166,7 @@ public partial class MainWindow : Window
                 _selectorDeviceItems.Add(item);
             }
 
-            item.Header = device.SerialDisplay;
+            item.Header = device.ListTitle;
             if (DeviceSelector.Items.IndexOf(item) == i + 1) continue;
             DeviceSelector.Items.Remove(item);
             DeviceSelector.Items.Insert(i + 1, item);
@@ -174,13 +174,13 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Keeps one selector entry's header in step with the device entry's display serial, including
-    /// changes that arrive after the item was created.
-    /// <para>让某个选择器条目的标题跟随设备条目的显示序列号变化，包括条目创建之后才到达的更新。</para>
+    /// Keeps one selector entry's header in step with the device entry's list title, including model
+    /// enrichment that arrives after the item was created.
+    /// <para>让某个选择器条目的标题跟随设备条目的列表标题变化，包括条目创建之后才到达的型号补充信息。</para>
     /// </summary>
     private void OnSelectorDevicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (null or nameof(DeviceInfo.SerialDisplay)) || sender is not DeviceInfo device)
+        if (e.PropertyName is not (null or nameof(DeviceInfo.ListTitle)) || sender is not DeviceInfo device)
         {
             return;
         }
@@ -192,7 +192,7 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            item.Header = device.SerialDisplay;
+            item.Header = device.ListTitle;
             return;
         }
     }

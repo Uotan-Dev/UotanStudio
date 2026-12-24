@@ -485,7 +485,7 @@
 							<TextBlock Grid.Column="1" Text="{DynamicResource Device_Select}"
 									   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
 									   IsVisible="{Binding DeviceVM.HasSelectedDevice, Converter={x:Static BoolConverters.Not}}" />
-							<TextBlock Grid.Column="1" Text="{Binding DeviceVM.SelectedDeviceSerial}"
+							<TextBlock Grid.Column="1" Text="{Binding DeviceVM.SelectedDeviceTitle}"
 									   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
 									   IsVisible="{Binding DeviceVM.HasSelectedDevice}" />
 							<avalonia:ChevronDown Grid.Column="2" Width="12" Height="12" />
