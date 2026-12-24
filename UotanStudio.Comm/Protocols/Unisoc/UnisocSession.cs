@@ -36,9 +36,11 @@ namespace UotanStudio.Comm.Protocols.Unisoc;
 /// <para>挂载上一个进程遗留的 FDL2，不执行 CHECK_BAUD 阶段检测。FDL2 在下载工具退出后仍然存活，而已运行的 FDL2
 /// 对新 CHECK_BAUD 以 UNSUPPORTED_COMMAND 应答，校验与启动阶段探测预期不符。会话先发一次 DISABLE_TRANSCODE
 ///（重复无害），随后直接暴露存储面。</para></param>
-/// <param name="TransferBaudRate">Optional serial rate negotiated with CHANGE_BAUD after FDL1 CONNECT (0 keeps
-/// the BootROM rate of 115200). Only serial transports can reconfigure.
-/// <para>在 FDL1 CONNECT 后通过 CHANGE_BAUD 协商的串口速率（0 表示保持 BootROM 的 115200）。仅串口传输可重配置。</para></param>
+/// <param name="TransferBaudRate">Optional serial rate negotiated with CHANGE_BAUD after FDL1 CONNECT;
+/// <c>0</c> selects the vendor default (921600 for the known high-speed FDL1 bases and no reconfiguration
+/// otherwise). Only serial transports can reconfigure.
+/// <para>在 FDL1 CONNECT 后通过 CHANGE_BAUD 协商的串口速率；<c>0</c> 选用厂商默认值（已知高速 FDL1 基址
+/// 使用 921600，其余不重配置）。仅串口传输可重配置。</para></param>
 public sealed record UnisocSessionOptions(
     int LoaderBlockSize = UnisocConstants.DefaultLoaderBlockSize,
     int StorageBlockSize = UnisocConstants.DefaultStorageBlockSize,
@@ -466,12 +468,17 @@ internal class UnisocSession : IDisposable
     /// <para>丢弃失败探测解析缓冲的字节；握手在阶段确认后调用它。</para></summary>
     protected internal void DiscardBuffered() => _parser.Clear();
 
-    /// <summary>Sends a command frame without awaiting any reply, for the CHECK_BAUD probe.
-    /// <para>发送命令帧而不等待应答，供 CHECK_BAUD 探测使用。</para></summary>
+    /// <summary>Sends one command frame without awaiting its reply, for stage handshakes that parse their own
+    /// reply; a write failure or cancellation faults the session.
+    /// <para>发送一条命令帧而不等待应答，供自行解析应答的阶段握手使用；写入失败或取消会使会话失效。</para></summary>
     /// <param name="command">Command number. <para>命令号。</para></param>
     /// <param name="payload">Payload bytes. <para>负载字节。</para></param>
     /// <param name="timeoutMilliseconds">Write timeout. <para>写入超时。</para></param>
     /// <param name="cancellationToken">Cancels the write. <para>取消写入。</para></param>
+    /// <exception cref="UnisocProtocolException">The session was already unusable.
+    /// <para>会话已不可用。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled; the
+    /// session has faulted. <para><paramref name="cancellationToken"/> 被触发；会话已失效。</para></exception>
     protected async Task SendCommandAsync(UnisocCommand command, ReadOnlyMemory<byte> payload,
         int timeoutMilliseconds, CancellationToken cancellationToken)
     {
@@ -481,7 +488,20 @@ internal class UnisocSession : IDisposable
         }
 
         var frame = UnisocFrames.EncodeCommand(command, payload.Span, _checksumKind, _transcode);
-        await _transport.WriteAsync(frame, cancellationToken, timeoutMilliseconds).ConfigureAwait(false);
+        try
+        {
+            await _transport.WriteAsync(frame, cancellationToken, timeoutMilliseconds).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Fault();
+            throw;
+        }
+        catch
+        {
+            Fault();
+            throw;
+        }
     }
 
     /// <summary>

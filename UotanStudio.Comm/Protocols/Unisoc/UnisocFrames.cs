@@ -262,7 +262,12 @@ internal sealed class UnisocFrameParser
                 continue;
             }
 
-            escaped = false;
+            if (escaped)
+            {
+                value ^= UnisocConstants.EscapeMask;
+                escaped = false;
+            }
+
             if (read >= declared || read >= raw.Length)
             {
                 return UnisocParseStatus.Malformed;
@@ -482,8 +487,9 @@ internal sealed class UnisocUsbTransport(IUsbDeviceSession session) : IUnisocTra
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Writes the buffer, emitting a ZLP after full out-max-packet multiples on 512-byte endpoints.
-    /// <para>写入缓冲区；512 字节端点上写满整倍数后补发 ZLP。</para></summary>
+    /// <summary>Writes the buffer; the adapter has no endpoint descriptor access, so it never appends a
+    /// zero-length packet after full-packet multiples.
+    /// <para>写入缓冲区；本适配器拿不到端点描述符，因此写满整包倍数后也不补发零长度包。</para></summary>
     /// <param name="data">Bytes to write. <para>待写入的字节。</para></param>
     /// <param name="cancellationToken">Cancels the write. <para>取消本次写入。</para></param>
     /// <param name="timeoutMilliseconds">Transfer timeout, or <see langword="null"/> for the session default.

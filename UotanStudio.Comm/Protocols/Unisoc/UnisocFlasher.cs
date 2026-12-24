@@ -211,7 +211,7 @@ public sealed class UnisocFlasher
                 continue;
             }
 
-            var partition = image.EraseOnly ? image.Partition : image.Name;
+            var partition = image.Partition.Length > 0 ? image.Partition : image.Name;
             if (!targetsByName.TryGetValue(partition, out var target))
             {
                 Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, image.Name, 0, image.Length,
@@ -219,15 +219,15 @@ public sealed class UnisocFlasher
                 continue;
             }
 
+            if (target.Name.Contains("nv", StringComparison.OrdinalIgnoreCase))
+            {
+                Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, image.Name, 0, 0,
+                    "NV partitions are never written or erased."));
+                continue;
+            }
+
             if (image.EraseOnly)
             {
-                if (target.Name.Contains("nv", StringComparison.OrdinalIgnoreCase))
-                {
-                    Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, image.Name, 0, 0,
-                        "NV partitions are never erased."));
-                    continue;
-                }
-
                 Report(new UnisocFlashProgress(UnisocFlashPhase.Erase, image.Name, 0, 0));
                 await storage.ErasePartitionAsync(target.Name, confirmation, cancellationToken)
                     .ConfigureAwait(false);
@@ -237,7 +237,7 @@ public sealed class UnisocFlasher
             if (options.Mode == UnisocFlashMode.PartitionErase)
             {
                 Report(new UnisocFlashProgress(UnisocFlashPhase.Erase, image.Name, 0, image.Length));
-                await storage.ErasePartitionAsync(image.Name, confirmation, cancellationToken)
+                await storage.ErasePartitionAsync(target.Name, confirmation, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -246,14 +246,14 @@ public sealed class UnisocFlasher
             if (preflight.TryGetValue(image.Name, out var externalStream))
             {
                 length = externalStream.Length;
-                await storage.WritePartitionAsync(image.Name, externalStream, length, confirmation,
+                await storage.WritePartitionAsync(target.Name, externalStream, length, confirmation,
                     cancellationToken, new ReportingProgress(this, image.Name, length)).ConfigureAwait(false);
             }
             else
             {
                 length = image.Length;
                 await using var packaged = plan.OpenImage(image);
-                await storage.WritePartitionAsync(image.Name, packaged, length, confirmation,
+                await storage.WritePartitionAsync(target.Name, packaged, length, confirmation,
                     cancellationToken, new ReportingProgress(this, image.Name, length)).ConfigureAwait(false);
             }
 

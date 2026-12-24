@@ -3,6 +3,7 @@ using System.Text;
 using UotanStudio.Comm.Protocols.Unisoc;
 using UotanStudio.Firmware.Formats.Pac;
 using UotanStudio.Hash.Crc16Arc;
+using UotanStudio.Hash.Sums;
 using UotanStudio.ViewModels.Flash;
 using Xunit;
 
@@ -425,6 +426,73 @@ public class UnisocFlashTests : IDisposable
         Assert.Equal(UnisocFlashOptions.ConfirmationPhrase, confirmed.Validate());
     }
 
+    [Fact]
+    public async Task Flash_SchemeIdDiffersFromPartition_ErasesAndWritesDevicePartitionAndSkipsNv()
+    {
+        var xml = Encoding.ASCII.GetBytes("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <BMAConfig>
+              <ProductList>
+                <Product name="ums512_1h10"><SchemeName>ums512_1h10</SchemeName><FlashTypeID>1</FlashTypeID></Product>
+              </ProductList>
+              <SchemeList>
+                <Scheme name="ums512_1h10">
+                  <File><ID>FDL</ID><Block><Base>0x00005500</Base></Block><Flag>1</Flag><CheckFlag>1</CheckFlag></File>
+                  <File><ID>FDL2</ID><Block><Base>0x9EFFFE00</Base></Block><Flag>1</Flag><CheckFlag>1</CheckFlag></File>
+                  <File><ID>BOOT</ID><Block id="boot"><Base>0x0</Base></Block><Type>CODE2</Type><Flag>1</Flag><CheckFlag>0</CheckFlag></File>
+                  <File><ID>CalInv</ID><Block id="calinv"><Base>0x0</Base></Block><Type>CODE2</Type><Flag>1</Flag><CheckFlag>0</CheckFlag></File>
+                </Scheme>
+              </SchemeList>
+            </BMAConfig>
+            """);
+        var path = WritePackage(
+            [
+                new PackageEntry("FDL", "fdl1.bin", PackagePayload(4)),
+                new PackageEntry("FDL2", "fdl2.bin", PackagePayload(4)),
+                new PackageEntry("XML", "scheme.xml", xml),
+                new PackageEntry("BOOT", "boot.img", PackagePayload(16)),
+                new PackageEntry("CalInv", "calinv.img", PackagePayload(8)),
+            ],
+            "ums512_1h10");
+        using var plan = UnisocFlashPlan.Load(path, TestContext.Current.CancellationToken);
+        var transport = new QueuedUnisocTransport();
+        transport.Enqueue(0xFE, [], transcode: true);
+        transport.Enqueue(0x80, [], transcode: true);
+        transport.Enqueue(0x84, [], transcode: false);
+        transport.Enqueue(0x80, [], transcode: false);
+        var records = new byte[2 * UnisocConstants.PartitionRecordSize];
+        WritePartitionRecord(records.AsSpan(0), "boot", 65536);
+        WritePartitionRecord(records.AsSpan(UnisocConstants.PartitionRecordSize), "calinv", 4096);
+        transport.Enqueue(0xBA, records, transcode: false);
+        transport.Enqueue(0x80, [], transcode: false);
+        transport.Enqueue(0x80, [], transcode: false);
+        transport.Enqueue(0x80, [], transcode: false);
+        transport.Enqueue(0x80, [], transcode: false);
+        var progress = new List<UnisocFlashProgress>();
+        var options = new UnisocFlashOptions
+        {
+            Mode = UnisocFlashMode.PartitionErase,
+            Completion = UnisocCompletionMode.Stay,
+            FlashConfirmation = UnisocFlashOptions.ConfirmationPhrase,
+        };
+
+        using var session = await UnisocDeviceSession.OpenAsync(transport, null, TestContext.Current.CancellationToken);
+        await new UnisocFlasher(session, new CollectFlashProgress(progress))
+            .ExecuteAsync(plan, options, null, TestContext.Current.CancellationToken);
+
+        var erase = Assert.Single(transport.WrittenFrames(UnisocCommand.EraseFlash));
+        Assert.Equal("boot", DecodePartitionName(erase));
+        var start = Assert.Single(transport.WrittenFrames(UnisocCommand.StartData));
+        Assert.Equal("boot", DecodePartitionName(start));
+        Assert.Equal(16u, BinaryPrimitives.ReadUInt32LittleEndian(start.AsSpan(72)));
+        var mids = transport.WrittenFrames(UnisocCommand.MidstData);
+        var expected = new byte[16];
+        Array.Fill(expected, (byte)0xA5);
+        Assert.Equal(expected, Assert.Single(mids));
+        var skip = Assert.Single(progress, entry => entry.Phase == UnisocFlashPhase.Skip && entry.Target == "CalInv");
+        Assert.Equal("NV partitions are never written or erased.", skip.Message);
+    }
+
     public void Dispose()
     {
         foreach (var file in _files)
@@ -752,6 +820,128 @@ public class UnisocFlashTests : IDisposable
         var payload = new byte[length];
         Array.Fill(payload, (byte)0xA5);
         return payload;
+    }
+
+    private static void WritePartitionRecord(Span<byte> destination, string name, uint size)
+    {
+        for (var i = 0; i < name.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(i * 2, 2), name[i]);
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(72), size);
+    }
+
+    private static string DecodePartitionName(byte[] payload)
+    {
+        var builder = new StringBuilder();
+        for (var i = 0; i < 35; i++)
+        {
+            var unit = BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(i * 2, 2));
+            if (unit == 0)
+            {
+                break;
+            }
+
+            builder.Append((char)unit);
+        }
+
+        return builder.ToString();
+    }
+
+    private sealed class CollectFlashProgress(List<UnisocFlashProgress> values) : IProgress<UnisocFlashProgress>
+    {
+        public void Report(UnisocFlashProgress value) => values.Add(value);
+    }
+
+    private sealed class QueuedUnisocTransport : IUnisocTransport
+    {
+        private readonly Queue<byte[]> _replies = new();
+        private readonly List<byte[]> _writes = [];
+        private byte[]? _pending;
+
+        public void Enqueue(ushort type, byte[] payload, bool transcode)
+        {
+            var raw = new byte[4 + payload.Length + 2];
+            BinaryPrimitives.WriteUInt16BigEndian(raw, type);
+            BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(2), (ushort)payload.Length);
+            payload.CopyTo(raw, 4);
+            BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(4 + payload.Length),
+                SprdChecksum16.Compute(raw.AsSpan(0, 4 + payload.Length)));
+            var frame = new List<byte> { UnisocConstants.HeaderByte };
+            foreach (var value in raw)
+            {
+                if (transcode && value is UnisocConstants.HeaderByte or UnisocConstants.EscapeByte)
+                {
+                    frame.Add(UnisocConstants.EscapeByte);
+                    frame.Add((byte)(value ^ UnisocConstants.EscapeMask));
+                }
+                else
+                {
+                    frame.Add(value);
+                }
+            }
+
+            frame.Add(UnisocConstants.HeaderByte);
+            _replies.Enqueue([.. frame]);
+        }
+
+        public IReadOnlyList<byte[]> WrittenFrames(UnisocCommand command)
+        {
+            var matches = new List<byte[]>();
+            foreach (var frame in _writes)
+            {
+                if (frame.Length >= 5 && frame[0] == UnisocConstants.HeaderByte &&
+                    BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(1)) == (ushort)command)
+                {
+                    var length = BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(3));
+                    var payload = new byte[length];
+                    frame.AsSpan(5, length).CopyTo(payload);
+                    matches.Add(payload);
+                }
+            }
+
+            return matches;
+        }
+
+        public Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken,
+            int? timeoutMilliseconds = null)
+        {
+            _writes.Add(data.ToArray());
+            return Task.CompletedTask;
+        }
+
+        public Task<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken,
+            int? timeoutMilliseconds = null)
+        {
+            byte[] source;
+            if (_pending is { } pending)
+            {
+                source = pending;
+                _pending = null;
+            }
+            else if (_replies.Count > 0)
+            {
+                source = _replies.Dequeue();
+            }
+            else
+            {
+                return Task.FromResult(0);
+            }
+
+            var count = Math.Min(source.Length, buffer.Length);
+            source.AsSpan(0, count).CopyTo(buffer.Span);
+            if (source.Length > count)
+            {
+                _pending = source[count..];
+            }
+
+            return Task.FromResult(count);
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     private string WritePackage(IReadOnlyList<PackageEntry> entries, string? productName = null)

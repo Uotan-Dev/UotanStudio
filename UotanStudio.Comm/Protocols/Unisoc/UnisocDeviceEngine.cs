@@ -18,11 +18,14 @@ namespace UotanStudio.Comm.Protocols.Unisoc;
 /// version, or the empty <c>UNSUPPORTED_COMMAND</c> of a running FDL2); a silent link allows one CONNECT query and
 /// one retried CHECK_BAUD handshake within the same budget. Any other reply, a malformed frame or budget
 /// exhaustion faults the session instead of guessing. Devices whose Boot ROM does not report <c>SPRD3</c> require
-/// correctly signed loaders; this class never bypasses signature checks.
+/// correctly signed loaders; this class never bypasses signature checks. A running FDL2 is attached by acknowledging
+/// <c>DISABLE_TRANSCODE</c> and switches to unescaped frames, and a second-stage exec reply whose loader metadata sets
+/// <c>bDisableHDLC</c> does the same.
 /// <para>阶段识别遵循强化的探测线：单字节 CHECK_BAUD 先按 CRC-16 解析（Boot ROM，含空 <c>VERIFY_ERROR</c> 修正线），
 /// 再按加性校验解析（FDL1 的版本帧，或已运行 FDL2 的空 <c>UNSUPPORTED_COMMAND</c>）；静默链路允许在同预算内做一次
 /// CONNECT 查询与一次带重试的 CHECK_BAUD 握手。其他应答、坏帧或预算耗尽都会使会话失效而不是继续猜测。Boot ROM
-/// 应答不是 <c>SPRD3</c> 的设备要求正确签名的加载器；本类不做任何签名绕过。</para>
+/// 应答不是 <c>SPRD3</c> 的设备要求正确签名的加载器；本类不做任何签名绕过。已运行的 FDL2 通过确认
+/// <c>DISABLE_TRANSCODE</c> 挂载并切换到未转义帧，二级执行应答的加载器元数据置位 <c>bDisableHDLC</c> 时同样处理。</para>
 /// </remarks>
 internal sealed class UnisocDeviceEngine : UnisocSession
 {
@@ -79,13 +82,7 @@ internal sealed class UnisocDeviceEngine : UnisocSession
             await transport.SendDownloadModeControlAsync(cancellationToken).ConfigureAwait(false);
             if (session.Options.AttachExistingFdl2)
             {
-                session.DiscardBuffered();
-                session.SetChecksumKind(UnisocChecksumKind.Sum);
-                await session.SendAndExpectAckAsync(UnisocCommand.DisableTranscode,
-                    ReadOnlyMemory<byte>.Empty, session.CommandTimeoutMs, cancellationToken).ConfigureAwait(false);
-                session.SetTranscodeDisabled();
-                session.DiscardBuffered();
-                session.Identity = new UnisocDeviceIdentity(UnisocBootStage.Fdl2, null, SecureBoot: false);
+                session.Identity = await session.AttachExistingFdl2Async(cancellationToken).ConfigureAwait(false);
                 return session;
             }
 
@@ -98,6 +95,22 @@ internal sealed class UnisocDeviceEngine : UnisocSession
             session.Dispose();
             throw;
         }
+    }
+
+    /// <summary>Attaches to an already-running FDL2 by turning off escape transcoding after its ACK; the
+    /// vendor stage detector sends no CONNECT on this line.
+    /// <para>通过关闭转义变换并等待确认来挂载已运行的 FDL2；厂商阶段探测在该线路上不发送 CONNECT。</para></summary>
+    /// <param name="cancellationToken">Cancels the exchange. <para>取消本次交互。</para></param>
+    /// <returns>The identified FDL2 identity. <para>识别出的 FDL2 身份。</para></returns>
+    private async Task<UnisocDeviceIdentity> AttachExistingFdl2Async(CancellationToken cancellationToken)
+    {
+        SetChecksumKind(UnisocChecksumKind.Sum);
+        DiscardBuffered();
+        await SendAndExpectAckAsync(UnisocCommand.DisableTranscode, ReadOnlyMemory<byte>.Empty,
+            Options.CommandTimeoutMs, cancellationToken).ConfigureAwait(false);
+        SetTranscodeDisabled();
+        DiscardBuffered();
+        return new UnisocDeviceIdentity(UnisocBootStage.Fdl2, null, SecureBoot: false);
     }
 
     private async Task<UnisocDeviceIdentity> IdentifyAsync(CancellationToken cancellationToken)
@@ -148,9 +161,7 @@ internal sealed class UnisocDeviceEngine : UnisocSession
 
             if ((UnisocReply)sumFrame.Type == UnisocReply.UnsupportedCommand && sumFrame.PayloadLength == 0)
             {
-                await ConnectAsync(UnisocChecksumKind.Sum, cancellationToken).ConfigureAwait(false);
-                DiscardBuffered();
-                return new UnisocDeviceIdentity(UnisocBootStage.Fdl2, null, SecureBoot: false);
+                return await AttachExistingFdl2Async(cancellationToken).ConfigureAwait(false);
             }
 
             Fault();
@@ -179,9 +190,7 @@ internal sealed class UnisocDeviceEngine : UnisocSession
     {
         await ConnectAsync(UnisocChecksumKind.Crc16, cancellationToken).ConfigureAwait(false);
         DiscardBuffered();
-        var open = version.Length == UnisocConstants.OpenBootRomVersion.Length + 1 &&
-            version.AsSpan(0, UnisocConstants.OpenBootRomVersion.Length)
-                .SequenceEqual(UnisocConstants.OpenBootRomVersion);
+        var open = version.AsSpan().SequenceEqual(UnisocConstants.OpenBootRomVersion);
         return new UnisocDeviceIdentity(UnisocBootStage.BootRom, version, SecureBoot: !open);
     }
 
@@ -216,9 +225,7 @@ internal sealed class UnisocDeviceEngine : UnisocSession
 
             if ((UnisocReply)reply.Type == UnisocReply.UnsupportedCommand && reply.PayloadLength == 0)
             {
-                await ConnectAsync(UnisocChecksumKind.Sum, cancellationToken).ConfigureAwait(false);
-                DiscardBuffered();
-                return new UnisocDeviceIdentity(UnisocBootStage.Fdl2, null, SecureBoot: false);
+                return await AttachExistingFdl2Async(cancellationToken).ConfigureAwait(false);
             }
 
             return null;
@@ -352,7 +359,77 @@ internal sealed class UnisocDeviceEngine : UnisocSession
             throw new UnisocProtocolException($"The device replied 0x{exec.Type:X4} to the second-stage exec.");
         }
 
+        if ((UnisocReply)exec.Type == UnisocReply.IncompatiblePartition && Transcode &&
+            DisableHdlcRequested(exec.Payload.AsSpan()))
+        {
+            await SendAndExpectAckAsync(UnisocCommand.DisableTranscode, ReadOnlyMemory<byte>.Empty,
+                Options.CommandTimeoutMs, cancellationToken).ConfigureAwait(false);
+            SetTranscodeDisabled();
+            DiscardBuffered();
+        }
+
         Identity = Identity with { Stage = UnisocBootStage.Fdl2 };
+    }
+
+    /// <summary>Reports whether a second-stage exec reply's loader metadata asks the host to turn escape
+    /// transcoding off: the <c>newt</c> TLV container (<c>type 0</c>, four-byte flag) or the legacy
+    /// <c>DA_INFO_T</c> record with <c>bDisableHDLC</c> set and a recognized version/length.
+    /// <para>报告二级执行应答的加载器元数据是否要求主机关闭转义变换：<c>newt</c> TLV 容器（<c>type 0</c>、
+    /// 4 字节标志）或版本/长度可识别的旧式 <c>DA_INFO_T</c> 记录中 <c>bDisableHDLC</c> 已置位。</para></summary>
+    /// <param name="metadata">The reply payload. <para>应答负载。</para></param>
+    /// <returns><see langword="true"/> when transcoding should be disabled. <para>应关闭转义时为
+    /// <see langword="true"/>。</para></returns>
+    private static bool DisableHdlcRequested(ReadOnlySpan<byte> metadata)
+    {
+        const uint NewtMagic = 0x7477656E;
+        if (metadata.Length >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(metadata) == NewtMagic)
+        {
+            var position = 4;
+            var disable = false;
+            while (position < metadata.Length)
+            {
+                if (metadata.Length - position < 4)
+                {
+                    return false;
+                }
+
+                var type = BinaryPrimitives.ReadUInt16LittleEndian(metadata[position..]);
+                var length = BinaryPrimitives.ReadUInt16LittleEndian(metadata[(position + 2)..]);
+                position += 4;
+                if (length > metadata.Length - position)
+                {
+                    return false;
+                }
+
+                if (type == 0)
+                {
+                    if (length != 4)
+                    {
+                        return false;
+                    }
+
+                    disable = BinaryPrimitives.ReadUInt32LittleEndian(metadata[position..]) == 1;
+                }
+
+                position += length;
+            }
+
+            return disable;
+        }
+
+        if (metadata.Length < 8)
+        {
+            return false;
+        }
+
+        var version = BinaryPrimitives.ReadUInt32LittleEndian(metadata);
+        var recognized = version switch
+        {
+            1u or 2u => metadata.Length is 8 or 12 or 16 or 20 or 256,
+            4u => metadata.Length == 256,
+            _ => false
+        };
+        return recognized && BinaryPrimitives.ReadUInt32LittleEndian(metadata[4..]) == 1;
     }
 
     private async Task UploadLoaderAsync(Stream loader, uint address, UnisocChecksumKind kind,
@@ -412,6 +489,11 @@ internal sealed class UnisocDeviceEngine : UnisocSession
     /// <para>转义已关闭。</para></exception>
     public async Task DisableTranscodeAsync(CancellationToken cancellationToken)
     {
+        if (!Transcode)
+        {
+            throw new InvalidOperationException("The transcode is already disabled.");
+        }
+
         await SendAndExpectAckAsync(UnisocCommand.DisableTranscode, ReadOnlyMemory<byte>.Empty, Options.CommandTimeoutMs, cancellationToken)
             .ConfigureAwait(false);
         SetTranscodeDisabled();

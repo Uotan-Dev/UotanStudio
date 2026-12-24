@@ -11,10 +11,13 @@ namespace UotanStudio.Comm.Protocols.Unisoc;
 /// Stage detection follows the hardened probe line of the engine: a single-byte CHECK_BAUD probe is parsed under
 /// CRC-16 and then under the additive checksum, with exactly one algorithm allowed to verify; a silent link allows
 /// one CONNECT query plus one retried CHECK_BAUD handshake within the probe budget. Boot ROMs that do not report
-/// <c>SPRD3</c> require correctly signed loaders; nothing here bypasses signature checks.
+/// <c>SPRD3</c> require correctly signed loaders; nothing here bypasses signature checks. Detecting a running FDL2
+/// or an FDL2 exec reply that requests it disables escape transcoding after the device acknowledges
+/// <c>DISABLE_TRANSCODE</c>, so later storage exchanges go out unescaped.
 /// <para>阶段识别遵循引擎的强化探测线：单字节 CHECK_BAUD 先按 CRC-16 解析、再按加性校验解析，只允许恰好一个算法
 /// 通过验证；静默链路在探测预算内允许一次 CONNECT 查询加一次带重试的 CHECK_BAUD 握手。不报告 <c>SPRD3</c> 的
-/// Boot ROM 要求正确签名的加载器；此处不做任何签名绕过。</para>
+/// Boot ROM 要求正确签名的加载器；此处不做任何签名绕过。识别到已运行的 FDL2 或要求关闭转义的 FDL2 执行应答时，
+/// 在设备确认 <c>DISABLE_TRANSCODE</c> 后关闭转义变换，后续存储交互以未转义帧发出。</para>
 /// </remarks>
 public sealed class UnisocDeviceSession : IDisposable
 {

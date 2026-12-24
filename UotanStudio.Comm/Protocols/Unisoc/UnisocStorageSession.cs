@@ -87,7 +87,7 @@ public sealed class UnisocStorageSession
             for (var offset = 0; offset < reply.PayloadLength; offset += UnisocConstants.PartitionRecordSize)
             {
                 var name = DecodeName(reply.Payload.AsSpan(offset, UnisocConstants.PartitionNameSize));
-                if (name.Length == 0 || name.Any(char.IsControl) ||
+                if (name is null || name.Length == 0 || name.Any(char.IsControl) ||
                     records.Any(record => string.Equals(record.Name, name, StringComparison.Ordinal)))
                 {
                     _session.Fault();
@@ -119,12 +119,16 @@ public sealed class UnisocStorageSession
     /// and entry arrays of both layouts.
     /// <para>从分区起点读取的字节数；默认窗口必须容纳两种布局的头部与条目数组。</para></param>
     /// <param name="cancellationToken">Cancels the read. <para>取消读取。</para></param>
-    /// <returns>The validated snapshot, or <see langword="null"/> when no GPT validates in the window.
-    /// <para>校验通过的快照；窗口内没有通过校验的 GPT 时为 <see langword="null"/>。</para></returns>
+    /// <returns>The validated snapshot, or <see langword="null"/> when no GPT validates in the window or the device
+    /// reports the <c>user_partition</c> query unavailable with an empty <c>OPERATION_FAILED</c> or
+    /// <c>UNSUPPORTED_COMMAND</c> reply. <para>校验通过的快照；窗口内没有通过校验的 GPT，或设备以空的
+    /// <c>OPERATION_FAILED</c>/<c>UNSUPPORTED_COMMAND</c> 应答表示 <c>user_partition</c> 查询不可用时为
+    /// <see langword="null"/>。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="windowBytes"/> is outside the bounds.
     /// <para><paramref name="windowBytes"/> 超出边界。</para></exception>
-    /// <exception cref="UnisocProtocolException">The device refused, the read failed, or more than one GPT copy
-    /// validated; the session has faulted. <para>设备拒绝、读取失败或有多份 GPT 副本通过校验；会话已失效。</para></exception>
+    /// <exception cref="UnisocProtocolException">The device refused with another reply, the read failed, or more
+    /// than one GPT copy validated; the session has faulted.
+    /// <para>设备以其他应答拒绝、读取失败或有多份 GPT 副本通过校验；会话已失效。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled.
     /// <para><paramref name="cancellationToken"/> 被触发。</para></exception>
     public async Task<UnisocGptSnapshot?> ReadGptAsync(int windowBytes, CancellationToken cancellationToken)
@@ -132,14 +136,11 @@ public sealed class UnisocStorageSession
         ArgumentOutOfRangeException.ThrowIfLessThan(windowBytes, 12 * 1024);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(windowBytes, MaximumGptWindowBytes);
         var window = new byte[windowBytes];
-        var filled = 0;
-        await ReadWindowAsync("user_partition", 0, windowBytes,
-            (chunk, _) =>
-            {
-                chunk.CopyTo(window.AsMemory(filled));
-                filled += chunk.Length;
-                return ValueTask.CompletedTask;
-            }, cancellationToken).ConfigureAwait(false);
+        if (!await ReadGptWindowAsync(window, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
         var copies = GptImageEditor.DescribeCopies(window);
         if (copies.Count == 0)
         {
@@ -166,6 +167,84 @@ public sealed class UnisocStorageSession
         }
 
         return new UnisocGptSnapshot(table, sectorSize);
+    }
+
+    /// <summary>Reads the fixed <c>user_partition</c> prefix window; an empty <c>OPERATION_FAILED</c> or
+    /// <c>UNSUPPORTED_COMMAND</c> reply to <c>READ_START</c> closes the read with <c>READ_END</c> and reports the
+    /// query unavailable instead of faulting, so the caller can fall back to the native table.
+    /// <para>读取固定的 <c>user_partition</c> 前缀窗口；<c>READ_START</c> 收到空的 <c>OPERATION_FAILED</c> 或
+    /// <c>UNSUPPORTED_COMMAND</c> 应答时以 <c>READ_END</c> 收尾并报告查询不可用而不判定失效，供调用方回退到原生分区表。</para></summary>
+    /// <param name="window">Destination window; bytes past the device reply stay zero.
+    /// <para>目标窗口；设备应答之后的字节保持为零。</para></param>
+    /// <param name="cancellationToken">Cancels the read. <para>取消读取。</para></param>
+    /// <returns><see langword="true"/> when the read started, including a zero-length prefix; <see langword="false"/>
+    /// when the device reports the query unavailable. <para>读取已开始时为 <see langword="true"/>（含空前缀）；
+    /// 设备报告查询不可用时为 <see langword="false"/>。</para></returns>
+    /// <exception cref="UnisocProtocolException">The device refused with another reply or the link failed; the
+    /// session has faulted. <para>设备以其他应答拒绝或链路失败；会话已失效。</para></exception>
+    private async Task<bool> ReadGptWindowAsync(byte[] window, CancellationToken cancellationToken)
+    {
+        const string name = "user_partition";
+        ValidateName(name);
+        var start = await _session.ExchangeAsync(UnisocCommand.ReadStart,
+            SelectPacket(name, (ulong)window.Length, mode64: false), _session.CommandTimeoutMs, cancellationToken)
+            .ConfigureAwait(false);
+        var startType = (UnisocReply)start.Type;
+        if ((startType is UnisocReply.OperationFailed or UnisocReply.UnsupportedCommand) && start.PayloadLength == 0)
+        {
+            await _session.SendAndExpectAckAsync(UnisocCommand.ReadEnd, ReadOnlyMemory<byte>.Empty,
+                _session.CommandTimeoutMs, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        if (startType != UnisocReply.Ack)
+        {
+            _session.Fault();
+            throw new UnisocProtocolException(
+                $"The device replied 0x{start.Type:X4} to the user_partition read.");
+        }
+
+        var buffer = new byte[_session.StorageBlockSize];
+        var midst = new byte[8];
+        var filled = 0;
+        while (filled < window.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunk = Math.Min(buffer.Length, window.Length - filled);
+            BinaryPrimitives.WriteUInt32LittleEndian(midst, (uint)chunk);
+            BinaryPrimitives.WriteUInt32LittleEndian(midst.AsSpan(4), (uint)filled);
+            var reply = await _session.ExchangeAsync(UnisocCommand.ReadMidst, midst,
+                _session.StorageChunkTimeoutMs, cancellationToken).ConfigureAwait(false);
+            if ((UnisocReply)reply.Type != UnisocReply.ReadFlash)
+            {
+                _session.Fault();
+                throw new UnisocProtocolException(
+                    $"The device replied 0x{reply.Type:X4} to a user_partition read chunk.");
+            }
+
+            var received = reply.Payload.Length;
+            if (received > chunk)
+            {
+                _session.Fault();
+                throw new UnisocProtocolException(
+                    $"The device returned {received} bytes for a {chunk}-byte user_partition read chunk.");
+            }
+
+            if (received > 0)
+            {
+                reply.Payload.AsSpan(0, received).CopyTo(window.AsSpan(filled));
+                filled += received;
+            }
+
+            if (received < chunk)
+            {
+                break;
+            }
+        }
+
+        await _session.SendAndExpectAckAsync(UnisocCommand.ReadEnd, ReadOnlyMemory<byte>.Empty,
+            _session.CommandTimeoutMs, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -463,22 +542,34 @@ public sealed class UnisocStorageSession
         }
     }
 
-    private static string DecodeName(ReadOnlySpan<byte> field)
+    /// <summary>Decodes one 72-byte UTF-16LE partition-name field; the NUL terminator must fall inside the 36 code
+    /// units so a name never fills the whole field, matching the vendor's bounded string reader.
+    /// <para>解码一个 72 字节 UTF-16LE 分区名字段；NUL 终止符必须落在 36 个码元范围内，名称不得占满整个字段，
+    /// 与厂商的有界字符串读取一致。</para></summary>
+    /// <param name="field">The fixed name field. <para>定长名称字段。</para></param>
+    /// <returns>The decoded name, or <see langword="null"/> when no NUL falls inside the field.
+    /// <para>解码出的名称；字段内没有 NUL 时为 <see langword="null"/>。</para></returns>
+    private static string? DecodeName(ReadOnlySpan<byte> field)
     {
         var units = new char[UnisocConstants.MaximumPartitionNameUnits];
         var count = 0;
-        while (count < UnisocConstants.MaximumPartitionNameUnits && count * 2 + 1 < field.Length)
+        for (var index = 0; index * 2 + 1 < field.Length; index++)
         {
-            var unit = BinaryPrimitives.ReadUInt16LittleEndian(field[(count * 2)..]);
+            var unit = BinaryPrimitives.ReadUInt16LittleEndian(field[(index * 2)..]);
             if (unit == 0)
             {
-                break;
+                return new string(units, 0, count);
+            }
+
+            if (count == units.Length)
+            {
+                return null;
             }
 
             units[count++] = (char)unit;
         }
 
-        return new string(units, 0, count);
+        return null;
     }
 
     private static byte[] SelectPacket(string name, ulong size, bool mode64)

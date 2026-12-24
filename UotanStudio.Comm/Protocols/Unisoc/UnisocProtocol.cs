@@ -46,9 +46,11 @@ internal static class UnisocConstants
     /// <para>原生分区表最后一条记录表示“剩余全部容量”的标记。</para></summary>
     public const uint RemainingCapacityMarker = 0xFFFFFFFF;
 
-    /// <summary>Boot ROM version reply that marks an unprotected boot ROM; any other reply means secure boot.
-    /// <para>标志未锁定 boot ROM 的版本应答；其他应答都表示启用了安全启动。</para></summary>
-    public static ReadOnlySpan<byte> OpenBootRomVersion => "SPRD3"u8;
+    /// <summary>Six-byte Boot ROM version reply (<c>SPRD3</c> plus its NUL terminator) that marks an unprotected
+    /// boot ROM; any other reply means secure boot.
+    /// <para>标志未锁定 boot ROM 的 6 字节版本应答（<c>SPRD3</c> 加 NUL 终止符）；其他应答都表示启用了
+    /// 安全启动。</para></summary>
+    public static ReadOnlySpan<byte> OpenBootRomVersion => "SPRD3\0"u8;
 
     /// <summary>Default chunk size for FDL1/FDL2 uploads. <para>FDL1/FDL2 上传的默认分块大小。</para></summary>
     public const int DefaultLoaderBlockSize = 528;

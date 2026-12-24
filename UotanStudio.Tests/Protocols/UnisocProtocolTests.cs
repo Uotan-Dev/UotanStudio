@@ -217,6 +217,9 @@ public class UnisocProtocolTests
 
         using var session = await UnisocDeviceSession.OpenAsync(transport, null, TestContext.Current.CancellationToken);
         Assert.Equal(UnisocBootStage.Fdl2, session.Stage);
+        var writes = transport.WrittenTypes();
+        Assert.Contains((ushort)UnisocCommand.DisableTranscode, writes);
+        Assert.DoesNotContain((ushort)UnisocCommand.Connect, writes);
     }
 
     [Fact]
@@ -354,7 +357,7 @@ public class UnisocProtocolTests
     public async Task DisableTranscode_AckThenFramesGoOutUnescaped()
     {
         var transport = new FakeTransport();
-        transport.Enqueue(broker => broker.Reply(0xFE, [], UnisocChecksumKind.Sum));
+        transport.Enqueue(broker => broker.Reply(0x81, "FDL1"u8.ToArray(), UnisocChecksumKind.Sum));
         transport.Enqueue(broker => broker.Reply(0x80, [], UnisocChecksumKind.Sum));
         using var session = await UnisocDeviceSession.OpenAsync(transport, null, TestContext.Current.CancellationToken);
 
