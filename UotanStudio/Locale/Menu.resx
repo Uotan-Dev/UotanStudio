@@ -418,15 +418,6 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="About_Close" xml:space="preserve">
     <value>Close</value>
   </data>
-  <data name="About_OpenSource" xml:space="preserve">
-    <value>Open Source Projects</value>
-  </data>
-  <data name="About_OpenRepository" xml:space="preserve">
-    <value>Repository</value>
-  </data>
-  <data name="About_OpenSourceNotice" xml:space="preserve">
-    <value>UotanStudio is distributed under GNU GPL-3.0. It uses or references the open-source projects listed below, each governed by its own license.&#10;MIT, BSD and Apache-2.0 components are compatible with GPL-3.0 and their notices are retained.&#10;The Semi.Avalonia.AvaloniaEdit and Semi.Avalonia.Dock themes are proprietary, closed-source packages under the IRIHI EULA and are not GPL-3.0-compatible.&#10;The MiSans fonts used in the interface are copyright Xiaomi Inc. and are used unmodified under the MiSans Font License.</value>
-  </data>
   <data name="About_Gc" xml:space="preserve">
     <value>Current GC</value>
   </data>
@@ -864,123 +855,6 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   </data>
   <data name="Plugin_Install" xml:space="preserve">
     <value>Install</value>
-  </data>
-  <data name="About_Project_Avalonia" xml:space="preserve">
-    <value>Cross-platform UI framework; the desktop shell, layout and rendering are built on Avalonia.</value>
-  </data>
-  <data name="About_Project_AvaloniaEdit" xml:space="preserve">
-    <value>Text editor control for Avalonia (code and text file viewing and editing).</value>
-  </data>
-  <data name="About_Project_Dock" xml:space="preserve">
-    <value>Docking layout system for Avalonia (workspace panel layout).</value>
-  </data>
-  <data name="About_Project_SemiAvalonia" xml:space="preserve">
-    <value>Semantic UI-styled Avalonia theme core and DataGrid styles; the AvaloniaEdit and Dock themes ship as separate proprietary packages.</value>
-  </data>
-  <data name="About_Project_SemiAvaloniaDataGrid" xml:space="preserve">
-    <value>Avalonia DataGrid styles for the Semi theme (MIT).</value>
-  </data>
-  <data name="About_Project_SemiAvaloniaAvaloniaEdit" xml:space="preserve">
-    <value>AvaloniaEdit styles for the Semi theme; proprietary and closed-source, distributed under the IRIHI EULA and incompatible with GPL-3.0.</value>
-  </data>
-  <data name="About_Project_SemiAvaloniaDock" xml:space="preserve">
-    <value>Dock.Avalonia styles for the Semi theme; proprietary and closed-source, distributed under the IRIHI EULA and incompatible with GPL-3.0.</value>
-  </data>
-  <data name="About_Project_IrihiUrsa" xml:space="preserve">
-    <value>Avalonia control library for dialogs, toasts and other advanced controls.</value>
-  </data>
-  <data name="About_Project_IrihiIconicaTDesign" xml:space="preserve">
-    <value>Native Avalonia icon control library (TDesign icon set, Apache-2.0; includes the TDesign MIT NOTICE).</value>
-  </data>
-  <data name="About_Project_NodifyMAvalonia" xml:space="preserve">
-    <value>Node editor control library (visual programming canvas).</value>
-  </data>
-  <data name="About_Project_IciclecreekTerminal" xml:space="preserve">
-    <value>Cross-platform terminal control offering terminal rendering, text selection and interactive input.</value>
-  </data>
-  <data name="About_Project_XTermNet" xml:space="preserve">
-    <value>Terminal VT/ANSI protocol parsing and screen buffer (pulled in transitively through Iciclecreek.Avalonia.Terminal).</value>
-  </data>
-  <data name="About_Project_PortaPty" xml:space="preserve">
-    <value>Process communication over Windows ConPTY and macOS/Linux PTYs.</value>
-  </data>
-  <data name="About_Project_CommunityToolkitMvvm" xml:space="preserve">
-    <value>MVVM toolkit (ObservableObject, RelayCommand and WeakReferenceMessenger; includes ThirdPartyNotices).</value>
-  </data>
-  <data name="About_Project_IrihiLingua" xml:space="preserve">
-    <value>Source generator turning resx files into strongly typed locale managers (build-time only, not shipped).</value>
-  </data>
-  <data name="About_Project_Jint" xml:space="preserve">
-    <value>Managed ECMAScript interpreter used by the sandboxed script engine (no native runtime).</value>
-  </data>
-  <data name="About_Project_QrCoder" xml:space="preserve">
-    <value>QR code generation library (wireless debugging pairing codes, managed PNG output).</value>
-  </data>
-  <data name="About_Project_MakaretuDnsMulticast" xml:space="preserve">
-    <value>mDNS/DNS-SD library (local network device discovery).</value>
-  </data>
-  <data name="About_Project_Tls" xml:space="preserve">
-    <value>Fully managed TLS and DTLS library (ADB TLS 1.3 transport and wireless pairing).</value>
-  </data>
-  <data name="About_Project_SharpCompress" xml:space="preserve">
-    <value>Compression and archive library (ZIP and other formats; bundles third-party 7-Zip, xz, bzip2, zlib and unRAR code).</value>
-  </data>
-  <data name="About_Project_Lz4Managed" xml:space="preserve">
-    <value>Fully managed C# port of LZ4 1.11 with block and frame formats, fast and high compression, streams and dictionaries.</value>
-  </data>
-  <data name="About_Project_LzmaSdk" xml:space="preserve">
-    <value>LZMA/LZMA2 decompression; the NuGet wrapper is MIT and the bundled 7-Zip LZMA SDK is public domain.</value>
-  </data>
-  <data name="About_Project_GoogleProtobuf" xml:space="preserve">
-    <value>Protocol Buffers serialization library (protobuf parsing for OTA payloads and more).</value>
-  </data>
-  <data name="About_Project_BsDiff" xml:space="preserve">
-    <value>.NET port of bsdiff binary diffing and patching; the port is MIT and the original bsdiff is BSD-2-Clause.</value>
-  </data>
-  <data name="About_Project_YamlDotNet" xml:space="preserve">
-    <value>YAML reading and writing library (device tree and configuration YAML parsing).</value>
-  </data>
-  <data name="About_Project_DiffPlex" xml:space="preserve">
-    <value>Text diffing library (line-level diff for the file compare service).</value>
-  </data>
-  <data name="About_Project_DiscUtils" xml:space="preserve">
-    <value>Fully managed FAT12/16/32 and exFAT volume implementation (FAT partition reading and writing).</value>
-  </data>
-  <data name="About_Project_ModelContextProtocolSdk" xml:space="preserve">
-    <value>Official MCP C# SDK (embedded MCP server; Apache-2.0).</value>
-  </data>
-  <data name="About_Project_DotNetRuntime" xml:space="preserve">
-    <value>.NET 10 runtime and base class library (NativeAOT single-file publishing; includes Microsoft THIRD-PARTY-NOTICES).</value>
-  </data>
-  <data name="About_Project_SkiaSharp" xml:space="preserve">
-    <value>Skia rendering backend for Avalonia; the managed layer is MIT and native Skia is BSD-3-Clause.</value>
-  </data>
-  <data name="About_Project_HarfBuzzSharp" xml:space="preserve">
-    <value>Native text shaping (OpenType) bindings shipped with the Avalonia rendering stack.</value>
-  </data>
-  <data name="About_Project_Angle" xml:space="preserve">
-    <value>OpenGL ES to Direct3D translation layer (native Windows GPU presentation library).</value>
-  </data>
-  <data name="About_Project_Oniguruma" xml:space="preserve">
-    <value>Native regular-expression library (editor syntax highlighting and search).</value>
-  </data>
-  <data name="About_Project_MicrosoftTerminal" xml:space="preserve">
-    <value>Native Windows ConPTY components (conpty.dll and OpenConsole.exe).</value>
-  </data>
-  <data name="About_Project_MiSansFont" xml:space="preserve">
-    <value>Interface font used under the MiSans Fonts IP license; files are unmodified and may not be redistributed or adapted separately.</value>
-  </data>
-  <data name="About_Project_JetBrainsMonoFont" xml:space="preserve">
-    <value>Monospace typeface used in code editors, hex viewer, logs, terminal, and technical tables (v2.304, SIL OFL 1.1).</value>
-  </data>
-  <data name="About_Project_AndroidUpdateBinary" xml:space="preserve">
-    <value>Pinned update-binary fallback for Recovery DAT packages (AOSP bootable/recovery, arm64 ELF).</value>
-  </data>
-  <data name="About_Project_Xunit" xml:space="preserve">
-    <value>Unit test framework (xunit.v3, project test suites).</value>
-  </data>
-  <data name="About_Project_BenchmarkDotNet" xml:space="preserve">
-    <value>Performance benchmarking framework (benchmark project).</value>
   </data>
   <data name="Menu_AvbTool" xml:space="preserve">
     <value>AVB tool</value>
