@@ -3,7 +3,6 @@ using System.Text;
 using UotanStudio.Archive;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
-using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Services;
 using UotanStudio.Services.Flash;
 using UotanStudio.Services.Workspace.Documents;

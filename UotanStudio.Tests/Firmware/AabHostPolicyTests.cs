@@ -5,7 +5,6 @@ using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Apk;
 using UotanStudio.Firmware.Formats.Apk.Signing;
-using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Firmware;

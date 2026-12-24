@@ -3,7 +3,6 @@ using UotanStudio.Archive.Models;
 using UotanStudio.Archive.Tar;
 using UotanStudio.Archive.Writing;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Formats.Tar;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
