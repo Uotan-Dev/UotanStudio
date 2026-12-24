@@ -115,6 +115,7 @@ public sealed class ClassifierBoundaryTests
     [InlineData(0xff, 0x50, 1, "hdc")]
     [InlineData(0xff, 0x42, 1, "adb")]
     [InlineData(0xff, 0x42, 3, "fastboot")]
+    [InlineData(0xDC, 0x02, 1, "adb")]
     public void ClassifyInterface_KnownTriple_AnswersDebugBridgeProtocol(byte interfaceClass,
         byte interfaceSubClass, byte interfaceProtocol, string expected)
     {
@@ -126,6 +127,8 @@ public sealed class ClassifierBoundaryTests
     [InlineData(0xff, 0x50, 0)]
     [InlineData(0xff, 0x42, 2)]
     [InlineData(0x08, 0x06, 0x50)]
+    [InlineData(0xDC, 0x02, 2)]
+    [InlineData(0xDC, 0x03, 1)]
     public void ClassifyInterface_UnknownTriple_AnswersNull(byte interfaceClass, byte interfaceSubClass,
         byte interfaceProtocol)
     {
@@ -147,6 +150,20 @@ public sealed class ClassifierBoundaryTests
             InterfaceNumber = 0,
             Class = 0xff,
             SubClass = 0x42,
+            Protocol = 0x01,
+        });
+
+        Assert.Equal("adb", UsbProtocolClassifier.Classify(device));
+    }
+
+    [Fact]
+    public void Classify_AdbDebugCableInterface_ReportsAdb()
+    {
+        var device = NewDevice(0x18D1, 0x4EE7, new UsbInterfaceInfo
+        {
+            InterfaceNumber = 0,
+            Class = 0xDC,
+            SubClass = 0x02,
             Protocol = 0x01,
         });
 

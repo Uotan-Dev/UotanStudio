@@ -121,6 +121,30 @@ internal partial class WinUSBDevice
                 Marshal.Copy(new byte[descriptorSize], 0, ptr, (int)descriptorSize);
             }
 
+            if (bytes_get >= 2)
+            {
+                var declaredLength = (uint)Marshal.ReadByte(ptr, 0);
+                if (declaredLength > bytes_get)
+                {
+                    if (declaredLength > maxDescriptorSize)
+                    {
+                        Marshal.FreeHGlobal(ptr);
+                        return -1;
+                    }
+
+                    Marshal.FreeHGlobal(ptr);
+                    ptr = Marshal.AllocHGlobal((int)declaredLength);
+                    Marshal.Copy(new byte[declaredLength], 0, ptr, (int)declaredLength);
+                    if (!WinUsb_GetDescriptor(usb, USB_STRING_DESCRIPTOR_TYPE,
+                        _usbDeviceDescriptor.ISerialNumber, 0x0409, ptr, declaredLength, out bytes_get))
+                    {
+                        var error = Marshal.GetLastWin32Error();
+                        Marshal.FreeHGlobal(ptr);
+                        return error;
+                    }
+                }
+            }
+
             if (bytes_get <= 2)
             {
                 Marshal.FreeHGlobal(ptr);

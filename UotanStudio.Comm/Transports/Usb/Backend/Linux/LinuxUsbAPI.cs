@@ -44,15 +44,18 @@ internal static partial class LinuxUsbAPI
     /// </summary>
     public const uint USBDEVFS_DISCONNECT = 0x5516;
 
+    public static uint USBDEVFS_IOCTL_X86_64 = 0xC0105512;
+    public static uint USBDEVFS_IOCTL_X86 = 0xC00C5512;
     /// <summary>
     /// <c>_IOWR('U', 18, struct usbdevfs_ioctl)</c>: forwards one interface-scoped request to the driver bound
     /// to that interface, which is how <see cref="USBDEVFS_DISCONNECT"/>, <c>USBDEVFS_CONNECT</c> and
-    /// <c>USBDEVFS_DISCONNECT_CLAIM</c> reach the kernel.
+    /// <c>USBDEVFS_DISCONNECT_CLAIM</c> reach the kernel. The request number encodes the managed struct size,
+    /// so the 32-bit kernel form uses 12 bytes instead of 16.
     /// <para><c>_IOWR('U', 18, struct usbdevfs_ioctl)</c>：把一个接口范围内的请求转发给绑定该接口的驱动，
     /// <see cref="USBDEVFS_DISCONNECT"/>、<c>USBDEVFS_CONNECT</c> 与 <c>USBDEVFS_DISCONNECT_CLAIM</c>
-    /// 正是由此抵达内核。</para>
+    /// 正是由此抵达内核。请求编号编码托管结构体大小，因此 32 位内核形式使用 12 字节而非 16 字节。</para>
     /// </summary>
-    public const uint USBDEVFS_IOCTL = 0xC0105512;
+    public static uint USBDEVFS_IOCTL => IntPtr.Size == 8 ? USBDEVFS_IOCTL_X86_64 : USBDEVFS_IOCTL_X86;
 
     /// <summary>
     /// <c>_IOR('U', 27, struct usbdevfs_disconnect_claim)</c>: detaches whichever driver holds the interface

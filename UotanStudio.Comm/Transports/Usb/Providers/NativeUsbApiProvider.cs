@@ -62,6 +62,7 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
                 new UsbBackendCapability { BackendName = "winusb", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
                 new UsbBackendCapability { BackendName = "rockusb", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
                 new UsbBackendCapability { BackendName = "winusb-legacy", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
+                new UsbBackendCapability { BackendName = "libusb0", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
                 new UsbBackendCapability { BackendName = "linux-usbfs", SupportsNativeAsyncIo = true, ResetReenumeratesDevice = false, HostForm = UsbHostForm.Desktop },
                 new UsbBackendCapability { BackendName = "macos-usbhost", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true, HostForm = UsbHostForm.Desktop },
                 new UsbBackendCapability { BackendName = "macos-iokit", SupportsNativeAsyncIo = false, ResetReenumeratesDevice = true, HostForm = UsbHostForm.Desktop },

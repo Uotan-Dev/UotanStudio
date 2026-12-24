@@ -588,6 +588,16 @@ internal sealed unsafe class RockusbDevice : UsbDevice
         => BulkTransfer(_bulkOutHandle, buffer, length, isWrite: true, timeoutMs);
 
     /// <summary>
+    /// Maps a managed millisecond timeout to the WaitForSingleObject budget; the negative infinite sentinel becomes
+    /// <c>INFINITE</c> instead of clamping to a zero-millisecond poll.
+    /// <para>把托管的毫秒超时映射为 WaitForSingleObject 预算；负的无限哨兵值变为 <c>INFINITE</c>，而不是钳制为 0 毫秒轮询。</para>
+    /// </summary>
+    /// <param name="timeoutMs">The managed timeout in milliseconds. <para>托管的毫秒超时。</para></param>
+    /// <returns>The wait budget, or <c>uint.MaxValue</c> (INFINITE) for an unbounded wait.
+    /// <para>等待预算；无期限等待时为 <c>uint.MaxValue</c>（INFINITE）。</para></returns>
+    internal static uint ToWaitTimeoutMs(int timeoutMs) => timeoutMs < 0 ? uint.MaxValue : (uint)timeoutMs;
+
+    /// <summary>
     /// Runs one bulk transfer on the handle bound to the direction's pipe, waiting no longer than the caller's timeout
     /// and cancelling the call when that budget expires. The driver itself has no bulk timeout, so this is the only
     /// bound on a device that stops answering.
@@ -628,7 +638,7 @@ internal sealed unsafe class RockusbDevice : UsbDevice
                     return UsbChunkResult.Fatal(error);
                 }
 
-                if (WaitForSingleObject(ioEvent, (uint)Math.Max(timeoutMs, 0)) != WAIT_OBJECT_0)
+                if (WaitForSingleObject(ioEvent, ToWaitTimeoutMs(timeoutMs)) != WAIT_OBJECT_0)
                 {
                     var address = (IntPtr)(&overlapped);
                     CancelIoEx(raw, address);

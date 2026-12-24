@@ -75,7 +75,8 @@ internal class IOKitUsbDevice : UsbDevice
 
         var readPipe = IOKitUsbAPI.GetDelegate<IOKitUsbAPI.ReadPipeTODelegate>(_interfaceInterface, IOKitUsbAPI.Offset_ReadPipeTO);
         var size = (uint)length;
-        var kr = readPipe(_interfaceInterface, _bulkIn, buffer, ref size, (uint)timeoutMs, (uint)timeoutMs);
+        var pipeTimeoutMs = ToPipeTimeoutMs(timeoutMs);
+        var kr = readPipe(_interfaceInterface, _bulkIn, buffer, ref size, pipeTimeoutMs, pipeTimeoutMs);
         return kr != IOKitUsbAPI.KIOReturnSuccess
             ? kr is IOKitUsbAPI.KIOReturnNoDevice or IOKitUsbAPI.KIOReturnNotResponding or IOKitUsbAPI.KIOReturnAborted
                 ? UsbChunkResult.Fatal(kr)
@@ -92,13 +93,23 @@ internal class IOKitUsbDevice : UsbDevice
         }
 
         var writePipe = IOKitUsbAPI.GetDelegate<IOKitUsbAPI.WritePipeTODelegate>(_interfaceInterface, IOKitUsbAPI.Offset_WritePipeTO);
-        var kr = writePipe(_interfaceInterface, _bulkOut, buffer, (uint)length, (uint)timeoutMs, (uint)timeoutMs);
+        var pipeTimeoutMs = ToPipeTimeoutMs(timeoutMs);
+        var kr = writePipe(_interfaceInterface, _bulkOut, buffer, (uint)length, pipeTimeoutMs, pipeTimeoutMs);
         return kr != IOKitUsbAPI.KIOReturnSuccess
             ? kr is IOKitUsbAPI.KIOReturnNoDevice or IOKitUsbAPI.KIOReturnNotResponding or IOKitUsbAPI.KIOReturnAborted
                 ? UsbChunkResult.Fatal(kr)
                 : kr == IOKitUsbAPI.KIOReturnTimeout ? UsbChunkResult.Timeout(kr) : UsbChunkResult.Error(kr)
             : UsbChunkResult.Success(length);
     }
+
+    /// <summary>
+    /// Maps a managed millisecond timeout to the IOKit pipe timeout; the infinite sentinel becomes <c>0</c>,
+    /// which ReadPipeTO/WritePipeTO define as waiting without a deadline.
+    /// <para>把托管的毫秒超时映射为 IOKit 管道超时；无限哨兵值变为 <c>0</c>，ReadPipeTO/WritePipeTO 将其定义为不设期限的等待。</para>
+    /// </summary>
+    /// <param name="timeoutMs">The managed timeout in milliseconds. <para>托管的毫秒超时。</para></param>
+    /// <returns>The IOKit timeout in milliseconds, or 0 for no timeout. <para>IOKit 毫秒超时；0 表示不设超时。</para></returns>
+    internal static uint ToPipeTimeoutMs(int timeoutMs) => timeoutMs < 0 ? 0u : (uint)timeoutMs;
 
     /// <inheritdoc/>
     protected override bool IsDisconnectionError(int nativeError)
@@ -153,7 +164,8 @@ internal class IOKitUsbDevice : UsbDevice
         {
             var ptr = new IntPtr(handle.AddrOfPinnedObject().ToInt64() + offset);
             var size = (uint)length;
-            var kr = readPipe(_interfaceInterface, _bulkIn, ptr, ref size, (uint)effectiveTimeoutMs, (uint)effectiveTimeoutMs);
+            var pipeTimeoutMs = ToPipeTimeoutMs(effectiveTimeoutMs);
+            var kr = readPipe(_interfaceInterface, _bulkIn, ptr, ref size, pipeTimeoutMs, pipeTimeoutMs);
             return kr != IOKitUsbAPI.KIOReturnSuccess
                 ? kr is IOKitUsbAPI.KIOReturnNoDevice or IOKitUsbAPI.KIOReturnNotResponding or IOKitUsbAPI.KIOReturnAborted
                     ? throw new UsbDeviceDisconnectedException($"USB device disconnected during read (error: 0x{kr:X}).", kr)
@@ -179,7 +191,6 @@ internal class IOKitUsbDevice : UsbDevice
 
         if (length == 0)
         {
-            WriteZlp(timeoutMs);
             return 0;
         }
 
@@ -196,7 +207,8 @@ internal class IOKitUsbDevice : UsbDevice
             {
                 var lenToSend = Math.Min(lenRemaining, maxLenToSend);
                 var ptr = new IntPtr(handle.AddrOfPinnedObject().ToInt64() + count);
-                var kr = writePipe(_interfaceInterface, _bulkOut, ptr, (uint)lenToSend, (uint)effectiveTimeoutMs, (uint)effectiveTimeoutMs);
+                var pipeTimeoutMs = ToPipeTimeoutMs(effectiveTimeoutMs);
+                var kr = writePipe(_interfaceInterface, _bulkOut, ptr, (uint)lenToSend, pipeTimeoutMs, pipeTimeoutMs);
                 if (kr == IOKitUsbAPI.KIOUSBPipeStalled)
                 {
                     var clear = IOKitUsbAPI.GetDelegate<IOKitUsbAPI.ClearPipeStallBothEndsDelegate>(
@@ -233,7 +245,8 @@ internal class IOKitUsbDevice : UsbDevice
 
         var effectiveTimeoutMs = UsbTransferPolicies.NormalizeTimeout(timeoutMs, PlatformDefaultTimeoutMs);
         var writePipe = IOKitUsbAPI.GetDelegate<IOKitUsbAPI.WritePipeTODelegate>(_interfaceInterface, IOKitUsbAPI.Offset_WritePipeTO);
-        var kr = writePipe(_interfaceInterface, _bulkOut, IntPtr.Zero, 0, (uint)effectiveTimeoutMs, (uint)effectiveTimeoutMs);
+        var pipeTimeoutMs = ToPipeTimeoutMs(effectiveTimeoutMs);
+        var kr = writePipe(_interfaceInterface, _bulkOut, IntPtr.Zero, 0, pipeTimeoutMs, pipeTimeoutMs);
         if (kr != IOKitUsbAPI.KIOReturnSuccess)
         {
             if (kr is IOKitUsbAPI.KIOReturnNoDevice or IOKitUsbAPI.KIOReturnNotResponding or IOKitUsbAPI.KIOReturnAborted)

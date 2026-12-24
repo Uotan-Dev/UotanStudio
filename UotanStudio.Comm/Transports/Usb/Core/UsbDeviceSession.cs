@@ -18,7 +18,8 @@ namespace UotanStudio.Comm.Transports.Usb.Core;
 /// 状态线程与传输线程）可以全双工运行：IN 端点上的阻塞读不会阻塞 OUT 端点上的写。
 /// 同向操作仍然严格串行，避免同一端点上的传输交错。</para>
 /// </summary>
-internal sealed class UsbDeviceSession(string apiName, UsbApiKind kind, UsbDevice device) : IUsbDeviceSession
+internal sealed class UsbDeviceSession(string apiName, UsbApiKind kind, UsbDevice device)
+    : IUsbDeviceSession, IUsbDeviceSessionReopenable
 {
     private readonly UsbDevice _device = device;
     private readonly SemaphoreSlim _readGate = new(1, 1);
@@ -27,6 +28,42 @@ internal sealed class UsbDeviceSession(string apiName, UsbApiKind kind, UsbDevic
     private int _disposed;
 
     public int DefaultTimeoutMs => _device.DefaultTimeoutMs;
+
+    /// <inheritdoc/>
+    public async Task ReopenAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_device is not IUsbDeviceReopenable reopenable)
+        {
+            throw new NotSupportedException("The USB backend cannot reopen the interface handle.");
+        }
+
+        await _controlGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _readGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    reopenable.Reopen();
+                }
+                finally
+                {
+                    _writeGate.Release();
+                }
+            }
+            finally
+            {
+                _readGate.Release();
+            }
+        }
+        finally
+        {
+            _controlGate.Release();
+        }
+    }
 
     /// <inheritdoc/>
     public bool ResetReenumeratesDevice => _device.ResetReenumeratesDevice;

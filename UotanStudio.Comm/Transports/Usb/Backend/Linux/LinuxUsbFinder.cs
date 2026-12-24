@@ -390,7 +390,7 @@ internal static class LinuxUsbFinder
             foreach (var ep in endpoints)
             {
                 var epType = ep.Attributes & 0x03;
-                if (epType is not 0x02 and not 0x03)
+                if (epType != 0x02)
                 {
                     continue;
                 }

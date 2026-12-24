@@ -17,7 +17,7 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 /// <para>通过系统 USB 驱动-win32 公开的 IOCTL 协议直接驱动绑定在 <c>libusb0.sys</c> 上的接口，不依赖外部原生 DLL。
 /// Amlogic 的 WorldCup Device 驱动在 Windows 上注册的是通用 USB 设备接口 GUID，无法经 WinUSB 打开，正是本后端的服务对象。</para>
 /// </summary>
-internal sealed class Libusb0Device : UsbDevice
+internal sealed class Libusb0Device : UsbDevice, IUsbDeviceReopenable
 {
     /// <summary>Size of the shared <c>libusb_request</c> header: timeout plus the 20-byte union.</summary>
     /// <para>共享 <c>libusb_request</c> 头的大小：超时字段加 20 字节联合体。</para>
@@ -476,6 +476,23 @@ internal sealed class Libusb0Device : UsbDevice
         finally
         {
             ReleaseHandle();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Reopen()
+    {
+        if (_disposed)
+        {
+            throw new UsbDeviceHandleClosedException("Device handle is closed.");
+        }
+
+        Dispose();
+        _disposed = false;
+        var result = CreateHandle();
+        if (result != 0)
+        {
+            throw new Win32Exception(result);
         }
     }
 

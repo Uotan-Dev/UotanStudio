@@ -104,16 +104,10 @@ internal static class AndroidUsbFinder
         byte bulkOut = 0;
         foreach (var source in record.Interfaces)
         {
-            var endpoints = new List<UsbEndpointInfo>(source.EndpointAddresses.Count);
-            foreach (var address in source.EndpointAddresses)
+            var endpoints = BuildEndpointInfos(source);
+            foreach (var endpoint in endpoints)
             {
-                endpoints.Add(new UsbEndpointInfo
-                {
-                    EndpointAddress = address,
-                    MaxPacketSize = 0,
-                    Attributes = 0,
-                    Interval = 0
-                });
+                var address = endpoint.EndpointAddress;
                 if (bulkIn == 0 && (address & 0x80) != 0)
                 {
                     bulkIn = address;
@@ -191,6 +185,30 @@ internal static class AndroidUsbFinder
         keep = true;
         device.PlatformRecord = record;
         return device;
+    }
+
+    /// <summary>
+    /// Projects one platform interface's endpoints, preserving the real maximum packet size the platform reports
+    /// so explicit zero-length-packet decisions see the endpoint's packet boundary.
+    /// <para>投影一个平台接口的端点，保留平台报告的真实最大包长，使显式零长度包判定能看到端点的包边界。</para>
+    /// </summary>
+    /// <param name="source">The platform interface record. <para>平台接口记录。</para></param>
+    /// <returns>The backend endpoint metadata. <para>后端端点元数据。</para></returns>
+    internal static List<UsbEndpointInfo> BuildEndpointInfos(AndroidUsbInterfaceRecord source)
+    {
+        var endpoints = new List<UsbEndpointInfo>(source.Endpoints.Count);
+        foreach (var endpoint in source.Endpoints)
+        {
+            endpoints.Add(new UsbEndpointInfo
+            {
+                EndpointAddress = endpoint.Address,
+                MaxPacketSize = endpoint.MaxPacketSize,
+                Attributes = 0,
+                Interval = 0
+            });
+        }
+
+        return endpoints;
     }
 
     /// <summary>

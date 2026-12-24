@@ -115,6 +115,33 @@ public sealed class DebugBridgeRouteTests : IDisposable
     }
 
     [Fact]
+    public void RequireDirectUsb_ServerOnly_RejectsAdbDebugCableInterface()
+    {
+        DebugBridgeRoute.ConfigureMode(DebugBridgeRouteMode.ServerOnly);
+
+        Assert.Throws<IOException>(() => DebugBridgeSessionOpener.RequireDirectUsb(0xDC, 0x02, 1, "SERIAL"));
+    }
+
+    [Theory]
+    [InlineData(0xDC, 0x02, 2)]
+    [InlineData(0xDC, 0x03, 1)]
+    public void RequireDirectUsb_NonDebugCableTriple_IsIgnored(byte interfaceClass, byte subclass, byte protocol)
+    {
+        DebugBridgeRoute.ConfigureMode(DebugBridgeRouteMode.ServerOnly);
+
+        DebugBridgeSessionOpener.RequireDirectUsb(interfaceClass, subclass, protocol, "SERIAL");
+    }
+
+    [Fact]
+    public void RequireDirectUsb_AutoWithoutServer_AllowsAdbDebugCableInterface()
+    {
+        DebugBridgeRoute.ConfigureMode(DebugBridgeRouteMode.Auto);
+        DebugBridgeRoute.SetAvailabilityForTests(false, false);
+
+        DebugBridgeSessionOpener.RequireDirectUsb(0xDC, 0x02, 1, "SERIAL");
+    }
+
+    [Fact]
     public void RequireDirectUsb_NonDebugInterface_IsIgnored()
     {
         DebugBridgeRoute.ConfigureMode(DebugBridgeRouteMode.ServerOnly);

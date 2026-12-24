@@ -167,8 +167,8 @@ internal static class UsbDeviceIdentity
     }
 
     /// <summary>
-    /// Builds a backend-independent physical identity key so the same physical device deduplicates across every native backend. Based on VID/PID, interface class, subclass and serial; the interface protocol is excluded so a mode change reports as metadata changed, not remove and add.
-    /// <para>构建与后端无关的物理标识键，使同一物理设备在所有原生后端之间去重。依据 VID/PID、接口 class/subclass 与序列号；排除接口 PROTOCOL，使模式变化报告为元数据变更而非删除加新增。</para>
+    /// Builds a backend-independent physical identity key so the same physical device deduplicates across every native backend. Based on VID/PID, interface class, subclass and serial; the interface protocol is excluded so a mode change reports as metadata changed, not remove and add. A Windows composite interface path additionally contributes its <c>&amp;mi_XX</c> interface number, so sibling interfaces that share the class/subclass triple and serial keep distinct keys.
+    /// <para>构建与后端无关的物理标识键，使同一物理设备在所有原生后端之间去重。依据 VID/PID、接口 class/subclass 与序列号；排除接口 PROTOCOL，使模式变化报告为元数据变更而非删除加新增。Windows 复合接口路径还会带上 <c>&amp;mi_XX</c> 接口号，使共享 class/subclass 三元组与序列号的同级接口保持不同键。</para>
     /// </summary>
     /// <param name="info">The device metadata. <para>设备元数据。</para></param>
     /// <returns>A backend-independent physical identity string. <para>与后端无关的物理标识字符串。</para></returns>
@@ -179,7 +179,7 @@ internal static class UsbDeviceIdentity
         var serial = string.IsNullOrEmpty(info.SerialNumber) || info.SerialNumber == "UNKNOWN"
             ? info.ApiName + ":" + NormalizeInterfacePath(info.DevicePath) : info.SerialNumber;
 
-        return string.Join("|",
+        var key = string.Join("|",
         [
             info.VendorId.ToString("X4"),
             info.ProductId.ToString("X4"),
@@ -187,6 +187,33 @@ internal static class UsbDeviceIdentity
             FormatHexByte(info.InterfaceSubClass),
             serial
         ]);
+        return ReadInterfaceNumber(info.DevicePath) is byte interfaceNumber
+            ? key + "|MI" + interfaceNumber.ToString("X2", CultureInfo.InvariantCulture)
+            : key;
+    }
+
+    /// <summary>
+    /// Reads the composite interface number embedded in a Windows device interface path
+    /// (<c>&amp;mi_XX</c>), so interfaces that share VID/PID, class/subclass and serial keep distinct
+    /// physical keys; the interface class GUID suffix never takes part.
+    /// <para>读取 Windows 设备接口路径中的复合接口号（<c>&amp;mi_XX</c>），使共享 VID/PID、class/subclass
+    /// 与序列号的接口保持不同物理键；接口类 GUID 后缀不参与。</para>
+    /// </summary>
+    private static byte? ReadInterfaceNumber(string? devicePath)
+    {
+        if (string.IsNullOrEmpty(devicePath))
+        {
+            return null;
+        }
+
+        var marker = devicePath.IndexOf("&mi_", StringComparison.OrdinalIgnoreCase);
+        if (marker < 0 || marker + 6 > devicePath.Length)
+        {
+            return null;
+        }
+
+        return byte.TryParse(devicePath.AsSpan(marker + 4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture,
+            out var interfaceNumber) ? interfaceNumber : null;
     }
 
     /// <summary>

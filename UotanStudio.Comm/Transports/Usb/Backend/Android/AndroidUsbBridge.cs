@@ -30,14 +30,23 @@ internal sealed record AndroidUsbDeviceRecord(
 /// <param name="Class">The interface class. <para>接口类代码。</para></param>
 /// <param name="SubClass">The interface subclass. <para>接口子类代码。</para></param>
 /// <param name="Protocol">The interface protocol. <para>接口协议代码。</para></param>
-/// <param name="EndpointAddresses">The endpoint addresses declared by the interface.
-/// <para>该接口声明的端点地址。</para></param>
+/// <param name="Endpoints">The endpoints declared by the interface, each with its address and maximum packet size.
+/// <para>该接口声明的端点，每个端点含地址与最大包长。</para></param>
 internal sealed record AndroidUsbInterfaceRecord(
     byte InterfaceNumber,
     byte Class,
     byte SubClass,
     byte Protocol,
-    IReadOnlyList<byte> EndpointAddresses);
+    IReadOnlyList<AndroidUsbEndpointRecord> Endpoints);
+
+/// <summary>
+/// One endpoint of an interface as the platform reports it.
+/// <para>平台报告的一个接口端点。</para>
+/// </summary>
+/// <param name="Address">The endpoint address including the direction bit. <para>含方向位的端点地址。</para></param>
+/// <param name="MaxPacketSize">The endpoint <c>wMaxPacketSize</c> reported by <c>UsbEndpoint.getMaxPacketSize()</c>.
+/// <para><c>UsbEndpoint.getMaxPacketSize()</c> 报告的端点 <c>wMaxPacketSize</c>。</para></param>
+internal sealed record AndroidUsbEndpointRecord(byte Address, ushort MaxPacketSize);
 
 /// <summary>
 /// Drives the platform's <c>android.hardware.usb</c> object graph through JNI.
@@ -111,6 +120,7 @@ internal static class AndroidUsbBridge
         public IntPtr GetEndpoint;
 
         public IntPtr GetEndpointAddress;
+        public IntPtr GetEndpointMaxPacketSize;
 
         public IntPtr GetFileDescriptor;
         public IntPtr CloseConnection;
@@ -175,6 +185,7 @@ internal static class AndroidUsbBridge
             GetEndpointCount = Resolve(env, iface, "getEndpointCount", "()I"),
             GetEndpoint = Resolve(env, iface, "getEndpoint", "(I)Landroid/hardware/usb/UsbEndpoint;"),
             GetEndpointAddress = Resolve(env, endpoint, "getAddress", "()I"),
+            GetEndpointMaxPacketSize = Resolve(env, endpoint, "getMaxPacketSize", "()I"),
             GetFileDescriptor = Resolve(env, connection, "getFileDescriptor", "()I"),
             CloseConnection = Resolve(env, connection, "close", "()V"),
             ClaimInterface = Resolve(env, connection, "claimInterface", "(Landroid/hardware/usb/UsbInterface;Z)Z"),
@@ -344,7 +355,7 @@ internal static class AndroidUsbBridge
 
             try
             {
-                var endpoints = new List<byte>();
+                var endpoints = new List<AndroidUsbEndpointRecord>();
                 var endpointCount = AndroidJniEnv.CallInt(env, iface, tables.GetEndpointCount);
                 for (var endpointIndex = 0; endpointIndex < endpointCount; endpointIndex++)
                 {
@@ -355,7 +366,10 @@ internal static class AndroidUsbBridge
                         continue;
                     }
 
-                    endpoints.Add((byte)AndroidJniEnv.CallInt(env, endpoint, tables.GetEndpointAddress));
+                    var address = (byte)AndroidJniEnv.CallInt(env, endpoint, tables.GetEndpointAddress);
+                    var maxPacketSize = (ushort)Math.Clamp(
+                        AndroidJniEnv.CallInt(env, endpoint, tables.GetEndpointMaxPacketSize), 0, ushort.MaxValue);
+                    endpoints.Add(new AndroidUsbEndpointRecord(address, maxPacketSize));
                     AndroidJniEnv.DeleteLocalRef(env, endpoint);
                 }
 

@@ -429,9 +429,25 @@ internal partial class WinUSBDevice : UsbDevice
     /// </summary>
     private void SetWritePipeTimeout(int timeoutMs) => SetPipeTimeout(_writeBulkID, timeoutMs, ref _configuredWritePipeTimeoutMs);
 
+    /// <summary>
+    /// Normalizes a managed timeout to the PIPE_TRANSFER_TIMEOUT value: the infinite sentinel becomes <c>0</c>
+    /// (no timeout), and zero or negative budgets fall back to the session default exactly as every chunk path
+    /// does, so a session option of zero cannot silently turn into an unbounded pipe wait.
+    /// <para>把托管超时规范化为 PIPE_TRANSFER_TIMEOUT 取值：无限哨兵变为 <c>0</c>（不设超时），
+    /// 零或负预算与所有分块路径一样回退到会话默认值，使会话选项取零时不会静默变成无期限管道等待。</para>
+    /// </summary>
+    /// <param name="timeoutMs">The requested timeout in milliseconds. <para>请求的毫秒超时。</para></param>
+    /// <param name="defaultTimeoutMs">The session default timeout. <para>会话默认超时。</para></param>
+    /// <returns>The PIPE_TRANSFER_TIMEOUT value in milliseconds. <para>PIPE_TRANSFER_TIMEOUT 的毫秒值。</para></returns>
+    internal static int ToPipeTimeoutMs(int timeoutMs, int defaultTimeoutMs)
+    {
+        var normalized = UsbTransferPolicies.NormalizeTimeout(timeoutMs, defaultTimeoutMs);
+        return normalized == UsbTransferPolicies.InfiniteTimeoutMs ? 0 : normalized;
+    }
+
     private void SetPipeTimeout(byte pipeId, int timeoutMs, ref int cache)
     {
-        var effective = timeoutMs == UsbTransferPolicies.InfiniteTimeoutMs ? 0 : timeoutMs;
+        var effective = ToPipeTimeoutMs(timeoutMs, DefaultTimeoutMs);
         if (effective < 0)
         {
             return;

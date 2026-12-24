@@ -176,6 +176,18 @@ internal static partial class UsbHostAPI
         return unchecked((int)code);
     }
 
+    /// <summary>
+    /// Converts a managed millisecond timeout to the seconds the IOUSBHost completion timeout takes; the infinite
+    /// sentinel becomes <c>0</c>, which the framework defines as waiting without a deadline, while every positive
+    /// budget stays its millisecond value.
+    /// <para>把托管的毫秒超时换算为 IOUSBHost 完成超时所需的秒数；无限哨兵值变为 <c>0</c>，框架将其定义为不设期限的等待，
+    /// 其余正数预算保持其毫秒值。</para>
+    /// </summary>
+    /// <param name="timeoutMs">The managed timeout in milliseconds. <para>托管的毫秒超时。</para></param>
+    /// <returns>The completion timeout in seconds. <para>完成超时（秒）。</para></returns>
+    internal static double ToTimeoutSeconds(int timeoutMs)
+        => timeoutMs <= 0 ? 0 : timeoutMs / 1000.0;
+
     /// <summary>Synchronous control transfer on the device's default endpoint (<c>sendDeviceRequest:data:bytesTransferred:completionTimeout:error:</c>).
     /// <para>设备默认端点上的同步控制传输。</para></summary>
     /// <param name="device">IOUSBHostDevice instance.<para>IOUSBHostDevice 实例。</para></param>
@@ -195,7 +207,7 @@ internal static partial class UsbHostAPI
             ulong bytesTransferred = 0;
             var ok = MsgSendBool_DeviceRequest(
                 device, SendDeviceRequestSel.Value, request, data,
-                ref bytesTransferred, timeoutMs / 1000.0, out var error);
+                ref bytesTransferred, ToTimeoutSeconds(timeoutMs), out var error);
             if (ok != 0)
             {
                 transferred = checked((int)bytesTransferred);
@@ -261,7 +273,7 @@ internal static partial class UsbHostAPI
             ulong bytesTransferred = 0;
             var ok = MsgSendBool_IO(
                 pipe, SendIoRequestSel.Value, data,
-                ref bytesTransferred, timeoutMs / 1000.0, out var error);
+                ref bytesTransferred, ToTimeoutSeconds(timeoutMs), out var error);
             if (ok != 0)
             {
                 transferred = checked((int)bytesTransferred);
@@ -323,7 +335,7 @@ internal static partial class UsbHostAPI
         ulong unused = 0;
         var ok = MsgSendBool_IO(
             pipe, SendIoRequestSel.Value, IntPtr.Zero,
-            ref unused, timeoutMs / 1000.0, out var error);
+            ref unused, ToTimeoutSeconds(timeoutMs), out var error);
         return ok != 0 ? Ok : ReadErrorCode(error);
     }
 
@@ -348,7 +360,7 @@ internal static partial class UsbHostAPI
             ulong bytesTransferred = 0;
             var ok = MsgSendBool_IO(
                 pipe, SendIoRequestSel.Value, data,
-                ref bytesTransferred, timeoutMs / 1000.0, out var error);
+                ref bytesTransferred, ToTimeoutSeconds(timeoutMs), out var error);
             if (ok != 0)
             {
                 transferred = checked((int)bytesTransferred);
@@ -401,7 +413,7 @@ internal static partial class UsbHostAPI
             ulong bytesTransferred = 0;
             var ok = MsgSendBool_Control(
                 pipe, SendControlRequestSel.Value, request, data,
-                ref bytesTransferred, timeoutMs / 1000.0, out var error);
+                ref bytesTransferred, ToTimeoutSeconds(timeoutMs), out var error);
             if (ok != 0)
             {
                 transferred = checked((int)bytesTransferred);

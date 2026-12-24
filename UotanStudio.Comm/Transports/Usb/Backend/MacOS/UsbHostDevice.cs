@@ -199,7 +199,6 @@ internal class UsbHostDevice : UsbDevice
 
         if (length == 0)
         {
-            WriteZlp(timeoutMs);
             return 0;
         }
 
@@ -469,6 +468,7 @@ internal class UsbHostDevice : UsbDevice
         {
             var descriptor = UsbHostAPI.GetInterfaceDescriptor(usbInterface);
             byte interfaceNumber = 0;
+            byte alternateSetting = 0;
             byte numEndpoints = 0;
             byte interfaceClass = 0;
             byte interfaceSubClass = 0;
@@ -476,6 +476,7 @@ internal class UsbHostDevice : UsbDevice
             if (descriptor != IntPtr.Zero)
             {
                 interfaceNumber = Marshal.ReadByte(descriptor, 2);
+                alternateSetting = Marshal.ReadByte(descriptor, 3);
                 numEndpoints = Marshal.ReadByte(descriptor, 4);
                 interfaceClass = Marshal.ReadByte(descriptor, 5);
                 interfaceSubClass = Marshal.ReadByte(descriptor, 6);
@@ -494,7 +495,7 @@ internal class UsbHostDevice : UsbDevice
 
             var config = UsbHostAPI.GetConfigurationDescriptor(usbInterface);
             UsbTrace.Log($"TryOpenInterface: configDescriptor={config}");
-            var endpoints = CollectEndpoints(usbInterface, interfaceNumber, numEndpoints);
+            var endpoints = CollectEndpoints(usbInterface, interfaceNumber, alternateSetting, numEndpoints);
             UsbTrace.Log($"TryOpenInterface: collected {endpoints.Count} endpoints");
             byte bulkIn = 0;
             byte bulkOut = 0;
@@ -569,7 +570,7 @@ internal class UsbHostDevice : UsbDevice
                     {
                         EndpointAddress = endpoint.Address,
                         Attributes = endpoint.Type,
-                        MaxPacketSize = 0
+                        MaxPacketSize = endpoint.MaxPacketSize
                     })]
                 }
             ];
@@ -584,50 +585,26 @@ internal class UsbHostDevice : UsbDevice
         }
     }
 
-    private static List<(byte Address, byte Type)> CollectEndpoints(IntPtr usbInterface, byte interfaceNumber, byte numEndpoints)
+    private static List<(byte Address, byte Type, ushort MaxPacketSize)> CollectEndpoints(IntPtr usbInterface,
+        byte interfaceNumber, byte alternateSetting, byte numEndpoints)
     {
-        var endpoints = new List<(byte Address, byte Type)>();
-
         var config = UsbHostAPI.GetConfigurationDescriptor(usbInterface);
         if (config != IntPtr.Zero)
         {
             var total = (int)Marshal.ReadInt16(config, 2);
             if (total is > 0 and <= 4096)
             {
-                var pos = 0;
-                var inTargetInterface = false;
-                while (pos + 2 <= total)
+                var descriptor = new byte[total];
+                Marshal.Copy(config, descriptor, 0, total);
+                var parsed = ParseEndpointDescriptors(descriptor, interfaceNumber, alternateSetting, numEndpoints);
+                if (parsed.Count > 0)
                 {
-                    var len = Marshal.ReadByte(config, pos);
-                    var type = Marshal.ReadByte(config, pos + 1);
-                    if (len < 2 || pos + len > total)
-                    {
-                        break;
-                    }
-
-                    if (type == UsbHostAPI.DescriptorTypeInterface)
-                    {
-                        inTargetInterface = len >= 9 && Marshal.ReadByte(config, pos + 2) == interfaceNumber;
-                    }
-                    else if (inTargetInterface && type == UsbHostAPI.DescriptorTypeEndpoint && len >= 7)
-                    {
-                        endpoints.Add((Marshal.ReadByte(config, pos + 2), Marshal.ReadByte(config, pos + 3)));
-                        if (endpoints.Count >= numEndpoints && numEndpoints > 0)
-                        {
-                            break;
-                        }
-                    }
-
-                    pos += len;
-                }
-
-                if (endpoints.Count > 0)
-                {
-                    return endpoints;
+                    return parsed;
                 }
             }
         }
 
+        var endpoints = new List<(byte Address, byte Type, ushort MaxPacketSize)>();
         for (byte address = 1; address <= 0x0F; address++)
         {
             foreach (var probe in new[] { address, (byte)(address | 0x80) })
@@ -641,13 +618,64 @@ internal class UsbHostDevice : UsbDevice
                 try
                 {
                     var reported = UsbHostAPI.GetPipeEndpointAddress(pipe);
-                    endpoints.Add(((byte)reported, 0x02));
+                    endpoints.Add(((byte)reported, 0x02, 0));
                 }
                 finally
                 {
                     UsbHostAPI.ReleasePipe(pipe);
                 }
             }
+        }
+
+        return endpoints;
+    }
+
+    /// <summary>
+    /// Reads the endpoints of one interface from its configuration descriptor, including each endpoint
+    /// descriptor's <c>wMaxPacketSize</c>, so the published metadata carries the real packet boundary the
+    /// explicit zero-length-packet decision depends on.
+    /// <para>从配置描述符读取一个接口的端点，包含每个端点描述符的 <c>wMaxPacketSize</c>，使公布的元数据带有
+    /// 显式零长度包判定所依赖的真实包边界。</para>
+    /// </summary>
+    /// <param name="configuration">The raw configuration descriptor bytes. <para>原始配置描述符字节。</para></param>
+    /// <param name="interfaceNumber">The interface whose endpoints to collect. <para>要收集端点的接口号。</para></param>
+    /// <param name="alternateSetting">The active alternate setting of that interface. <para>该接口当前激活的备用设置。</para></param>
+    /// <param name="numEndpoints">The endpoint count to stop at; zero collects the whole interface.
+    /// <para>停止收集的端点数量；零表示收集该接口的全部端点。</para></param>
+    /// <returns>The endpoints in descriptor order with their address, transfer type and maximum packet size.
+    /// <para>按描述符顺序排列的端点，含地址、传输类型与最大包长。</para></returns>
+    internal static List<(byte Address, byte Type, ushort MaxPacketSize)> ParseEndpointDescriptors(
+        ReadOnlySpan<byte> configuration, byte interfaceNumber, byte alternateSetting, byte numEndpoints)
+    {
+        var endpoints = new List<(byte Address, byte Type, ushort MaxPacketSize)>();
+        var total = configuration.Length;
+        var pos = 0;
+        var inTargetInterface = false;
+        while (pos + 2 <= total)
+        {
+            var len = configuration[pos];
+            var type = configuration[pos + 1];
+            if (len < 2 || pos + len > total)
+            {
+                break;
+            }
+
+            if (type == UsbHostAPI.DescriptorTypeInterface)
+            {
+                inTargetInterface = len >= 9 && configuration[pos + 2] == interfaceNumber
+                    && configuration[pos + 3] == alternateSetting;
+            }
+            else if (inTargetInterface && type == UsbHostAPI.DescriptorTypeEndpoint && len >= 7)
+            {
+                endpoints.Add((configuration[pos + 2], configuration[pos + 3],
+                    BinaryPrimitives.ReadUInt16LittleEndian(configuration[(pos + 4)..])));
+                if (endpoints.Count >= numEndpoints && numEndpoints > 0)
+                {
+                    break;
+                }
+            }
+
+            pos += len;
         }
 
         return endpoints;
