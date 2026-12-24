@@ -555,10 +555,12 @@ public sealed partial class RkdlSession
 
     /// <summary>
     /// Reads a CSW from the bulk IN endpoint and validates signature + tag (UFI_CHECK_SIGN).
-    /// When <paramref name="recovery"/> is set, a mismatching CSW is drained up to 16 KB with
-    /// up to three attempts.
+    /// When <paramref name="recovery"/> is set, a first response that does not validate starts a drain of
+    /// up to 16 KB, while each short read during that drain consumes one of three attempts, matching the
+    /// vendor <c>RKU_ClearBuffer</c> loop.
     /// <para>从 bulk IN 端点读取 CSW 并校验签名与标签（UFI_CHECK_SIGN）。
-    /// 当 <paramref name="recovery"/> 开启时，不匹配的 CSW 最多清空 16 KB、重试 3 次。</para>
+    /// 当 <paramref name="recovery"/> 开启时，首次响应未通过校验会开始最多 16 KB 的清空读取，
+    /// 清空期间每次短读消耗三次尝试中的一次，与厂商 <c>RKU_ClearBuffer</c> 循环一致。</para>
     /// </summary>
     /// <param name="tag">The CBW tag the CSW must echo. <para>CSW 必须回显的 CBW 标签。</para></param>
     /// <param name="recovery">Whether to drain and retry on a mismatch. <para>不匹配时是否清空并重试。</para></param>
@@ -567,20 +569,37 @@ public sealed partial class RkdlSession
     private RkdlCsw ReadCsw(uint tag, bool recovery = false, int? timeoutMs = null)
     {
         var buffer = new byte[RkdlFrame.CswLength];
-        var tryCount = recovery ? 3 : 1;
+        var n = Transport.Read(buffer, 0, buffer.Length, timeoutMs ?? _timeoutMs);
+        if (n == buffer.Length && RkdlCsw.TryParse(buffer, tag, out var csw))
+        {
+            CommTrace.Payload("rkdl", $"CSW in, tag 0x{tag:X8}", buffer);
+            return csw!;
+        }
+
+        CommTrace.Payload("rkdl", $"CSW in, {n} B without a matching tag 0x{tag:X8}", buffer.AsSpan(0, n));
+        if (!recovery)
+        {
+            CommTrace.Error("rkdl", $"CSW validation failed for tag 0x{tag:X8}: signature or tag mismatch after {n} B.");
+            throw new RkdlException(RkdlError.TransferFailed, "CSW validation failed (signature or tag mismatch).");
+        }
+
+        var tryCount = 3;
         var totalRead = 0;
         while (tryCount > 0 && totalRead < 16 * 1024)
         {
-            var n = Transport.Read(buffer, 0, buffer.Length, timeoutMs ?? _timeoutMs);
+            n = Transport.Read(buffer, 0, buffer.Length, timeoutMs ?? _timeoutMs);
             totalRead += n;
-            if (n == buffer.Length && RkdlCsw.TryParse(buffer, tag, out var csw))
+            if (n == buffer.Length && RkdlCsw.TryParse(buffer, tag, out csw))
             {
                 CommTrace.Payload("rkdl", $"CSW in, tag 0x{tag:X8}", buffer);
                 return csw!;
             }
 
             CommTrace.Payload("rkdl", $"CSW in, {n} B without a matching tag 0x{tag:X8}", buffer.AsSpan(0, n));
-            tryCount--;
+            if (n != buffer.Length)
+            {
+                tryCount--;
+            }
         }
         CommTrace.Error("rkdl", $"CSW validation failed for tag 0x{tag:X8}: signature or tag mismatch after {totalRead} B.");
         throw new RkdlException(RkdlError.TransferFailed, "CSW validation failed (signature or tag mismatch).");

@@ -224,9 +224,11 @@ public static class RkdlConstants
     public const ushort BcdUsbLoaderBit = 0x0001;
 
     /// <summary>
-    /// Product IDs known to belong to the Rockchip boot ROM product range, used only where the generic
-    /// <c>pid &gt;&gt; 8 != 0</c> rule cannot decide.
-    /// <para>已知属于瑞芯微 boot ROM 产品区间的产品 ID，只在通用规则 <c>pid &gt;&gt; 8 != 0</c> 无法判定时使用。</para>
+    /// Curated product IDs documented as Rockchip boot ROM or loader ports, exposed for enumerating concrete
+    /// hardware IDs alongside the generic <c>pid &gt;&gt; 8 != 0</c> range rule. Every listed ID has a non-zero
+    /// high byte, so the range rule already accepts it.
+    /// <para>已记载为瑞芯微 boot ROM 或 loader 端口的精选产品 ID，与通用 <c>pid &gt;&gt; 8 != 0</c> 区间规则并列，
+    /// 用于枚举具体硬件 ID。列出的每个 ID 高字节均非零，因此区间规则已经接受它们。</para>
     /// </summary>
     /// <remarks>
     /// This table lists both mask ROM and loader product IDs and therefore says nothing about the stage; the stage is

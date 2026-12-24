@@ -110,19 +110,16 @@ public sealed partial class RkdlSession
     internal void InvalidateFlashGeometry() => _flashInfo = null;
 
     /// <summary>
-    /// Rejects an addressing range that the device geometry cannot hold, so a partition offset or a
-    /// parameter-table value that exceeds the media is refused before any command reaches the device.
-    /// <para>拒绝设备几何无法容纳的寻址范围，使超出介质的分区偏移或 parameter 表取值在任何命令到达设备
-    /// 之前就被拒绝。</para>
-    /// Both arguments are expressed in the 32-bit <c>dwAddress</c> wire units the rockusb CBWCB
-    /// carries, which <see cref="EraseLBA"/> documents as 512-byte sectors and which
-    /// <see cref="EraseBlocks(uint, uint, bool)"/> fills from its block arguments verbatim. This repository carries no
-    /// verified erase-block-to-sector ratio, so no unit conversion is applied here; see the
-    /// unverified-boundary note on <see cref="EraseBlocks(uint, uint, bool)"/>.
-    /// <para>两个参数都以 rockusb CBWCB 承载的 32 位 <c>dwAddress</c> 线上单位表示；
-    /// <see cref="EraseLBA"/> 把它们记录为 512 字节扇区，<see cref="EraseBlocks(uint, uint, bool)"/> 则把自己的块参数
-    /// 原样填入。本仓库没有可核对的擦除块与扇区比例，因此此处不做单位换算；见
-    /// <see cref="EraseBlocks(uint, uint, bool)"/> 上的未验证边界说明。</para>
+    /// Rejects an addressing range in 512-byte LBA sectors that the device geometry cannot hold, so a
+    /// partition offset or a parameter-table value that exceeds the media is refused before any command
+    /// reaches the device.
+    /// <para>拒绝设备几何无法容纳的 512 字节 LBA 扇区寻址范围，使超出介质的分区偏移或 parameter 表取值在
+    /// 任何命令到达设备之前就被拒绝。</para>
+    /// Both arguments are counted in the 512-byte sectors <c>dwAddress</c> and <c>usLength</c> carry for
+    /// the LBA commands; erase-block commands address media blocks and validate against the block count
+    /// instead.
+    /// <para>两个参数都以 LBA 命令的 <c>dwAddress</c> 与 <c>usLength</c> 承载的 512 字节扇区计数；
+    /// 擦除块命令寻址介质块，改为按块数校验。</para>
     /// </summary>
     /// <param name="address">The first addressed unit, as a signed value so a negative argument is
     /// rejected rather than cast. <para>首个被寻址的单位，用有符号值以便负参数被拒绝而非被转型。</para></param>
@@ -308,19 +305,16 @@ public sealed partial class RkdlSession
     /// <see cref="RkdlConstants.MaxEraseBlocksPerCommand"/> 个块。</para>
     /// </summary>
     /// <remarks>
-    /// The range is validated against the device geometry before the first command is written, and
+    /// ERASE_NORMAL and ERASE_FORCE address erase blocks, not 512-byte sectors: the vendor
+    /// <c>RKU_EraseBlock</c> loop walks <c>uiBlockNum</c>, the block count decoded from
+    /// <see cref="RkFlashInfo.SectorCount"/> divided by <see cref="RkFlashInfo.BlockSizeSectors"/>.
+    /// The range is validated against that block count before the first command is written, and
     /// the running position is accumulated in 64 bits with a checked add, so a range that would pass
     /// the 32-bit wire address cannot wrap back to the start of the media and erase it again.
-    /// Unverified boundary: this repository carries no verified erase-block-to-sector ratio, so the
-    /// block arguments are passed to <c>cbwcb.dwAddress</c> verbatim and are validated in those same wire
-    /// units. Whether a given device counts ERASE_NORMAL addresses in erase blocks rather than 512-byte
-    /// sectors can only be settled on real hardware; a device that counts in erase blocks therefore
-    /// accepts a narrower range here than it physically has.
-    /// <para>在写出第一条命令前，范围会对照设备几何校验；运行位置以 64 位累加并做 checked 加法，因此一个
-    /// 能通过 32 位线上地址的范围不可能回绕到介质起点再擦一遍。
-    /// 未验证边界：本仓库没有可核对的擦除块与扇区比例，因此块参数原样填入 <c>cbwcb.dwAddress</c>，
-    /// 并按同样的线上单位校验。某台设备究竟按擦除块还是按 512 字节扇区计 ERASE_NORMAL 地址，只能在
-    /// 真机上确认；按擦除块计数的设备在此会接受比其物理容量更窄的范围。</para>
+    /// <para>ERASE_NORMAL 与 ERASE_FORCE 寻址的是擦除块而非 512 字节扇区：厂商 <c>RKU_EraseBlock</c>
+    /// 循环遍历 <c>uiBlockNum</c>，即 <see cref="RkFlashInfo.SectorCount"/> 除以
+    /// <see cref="RkFlashInfo.BlockSizeSectors"/> 解码出的块数。范围在写出第一条命令前按该块数校验；
+    /// 运行位置以 64 位累加并做 checked 加法，因此能通过 32 位线上地址的范围不会回绕到介质起点再擦一遍。</para>
     /// </remarks>
     /// <param name="blockPos">The first block to erase. <para>起始块号。</para></param>
     /// <param name="blockCount">The number of blocks to erase. <para>要擦除的块数。</para></param>
@@ -328,9 +322,10 @@ public sealed partial class RkdlSession
     /// <returns>The number of blocks inside chunks the device answered with CSW status 1, the
     /// <c>ERR_FOUND_BAD_BLOCK</c> code the erase path tolerates.
     /// <para>设备以 CSW 状态 1 应答的分块所含块数，即擦除路径容忍的 <c>ERR_FOUND_BAD_BLOCK</c>。</para></returns>
-    /// <exception cref="RkdlException">The session is disposed, the range exceeds the device geometry
-    /// or cannot be read because READ_FLASH_INFO failed, or a CSW reported a status other than 0 or 1.
-    /// <para>会话已释放、范围超出设备几何或因 READ_FLASH_INFO 失败而无法读取几何，或 CSW 报告的状态既不是 0 也不是 1。</para></exception>
+    /// <exception cref="RkdlException">The session is disposed, the reported erase-block geometry is
+    /// unusable or unreadable, the range exceeds the reported block count, or a CSW reported a status
+    /// other than 0 or 1.
+    /// <para>会话已释放、报告的擦除块几何不可用或无法读取、范围超出报告的块数，或 CSW 报告的状态既不是 0 也不是 1。</para></exception>
     public int EraseBlocks(uint blockPos, uint blockCount, bool force = false)
         => EraseBlocks(blockPos, blockCount, force, lun: 0, ucFlashCs: 0);
 
@@ -352,13 +347,27 @@ public sealed partial class RkdlSession
     /// <returns>The number of blocks inside chunks the device answered with CSW status 1, the
     /// <c>ERR_FOUND_BAD_BLOCK</c> code the erase path tolerates.
     /// <para>设备以 CSW 状态 1 应答的分块所含块数，即擦除路径容忍的 <c>ERR_FOUND_BAD_BLOCK</c>。</para></returns>
-    /// <exception cref="RkdlException">The session is disposed, the range exceeds the device geometry
-    /// or cannot be read because READ_FLASH_INFO failed, or a CSW reported a status other than 0 or 1.
-    /// <para>会话已释放、范围超出设备几何或因 READ_FLASH_INFO 失败而无法读取几何，或 CSW 报告的状态既不是 0 也不是 1。</para></exception>
+    /// <exception cref="RkdlException">The session is disposed, the reported erase-block geometry is
+    /// unusable or unreadable, the range exceeds the reported block count, or a CSW reported a status
+    /// other than 0 or 1.
+    /// <para>会话已释放、报告的擦除块几何不可用或无法读取、范围超出报告的块数，或 CSW 报告的状态既不是 0 也不是 1。</para></exception>
     public int EraseBlocks(uint blockPos, uint blockCount, bool force, byte lun, byte ucFlashCs)
     {
         ThrowIfDisposed();
-        ValidateLbaRange(blockPos, blockCount);
+        var geometry = RequireFlashGeometry();
+        var deviceBlocks = geometry.BlockCount;
+        if (geometry.BlockSizeSectors <= 0 || deviceBlocks is <= 0 or > uint.MaxValue)
+        {
+            throw new RkdlException(RkdlError.FlashInfoFailed,
+                $"READ_FLASH_INFO reported an unusable erase-block geometry ({deviceBlocks} blocks of {geometry.BlockSizeSectors} sectors), so erase-block addressing is refused.");
+        }
+
+        if ((ulong)blockPos + blockCount > (ulong)deviceBlocks)
+        {
+            throw new RkdlException(RkdlError.InvalidParameter,
+                $"Erase block range [{blockPos}, +{blockCount}) exceeds the {deviceBlocks} blocks the device reports.");
+        }
+
         var opcode = force ? RkdlCommand.EraseForce : RkdlCommand.EraseNormal;
         long position = blockPos;
         long remaining = blockCount;

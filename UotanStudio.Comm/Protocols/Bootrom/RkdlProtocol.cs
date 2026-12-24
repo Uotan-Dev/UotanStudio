@@ -342,6 +342,10 @@ internal static class RkdlGpt
     /// <summary>GPT header signature "EFI PART" (0x5452415020494645). <para>GPT 头签名 "EFI PART"（0x5452415020494645）。</para></summary>
     public const ulong HeaderSignature = 0x5452415020494645UL;
 
+    /// <summary>Length of the GPT header structure in bytes (<c>sizeof(gpt_header)</c>).
+    /// <para>GPT 头结构的字节长度（<c>sizeof(gpt_header)</c>）。</para></summary>
+    public const int HeaderLength = 92;
+
     /// <summary>
     /// Builds the 33-sector backup GPT from a 34-sector master GPT image.
     /// <para>从 34 扇区的主 GPT 镜像构建 33 扇区的备份 GPT。</para>
@@ -371,8 +375,9 @@ internal static class RkdlGpt
 
         BinaryPrimitives.WriteUInt32LittleEndian(backup.AsSpan(headerOff + 16), 0);
         var headerSize = BinaryPrimitives.ReadUInt32LittleEndian(backup.AsSpan(headerOff + 12));
+        var headerBytes = (int)Math.Min(headerSize, (uint)RkdlConstants.SectorSize);
         BinaryPrimitives.WriteUInt32LittleEndian(backup.AsSpan(headerOff + 16),
-            RkdlCrc.Crc32(backup.AsSpan(headerOff, (int)headerSize)));
+            RkdlCrc.Crc32(backup.AsSpan(headerOff, headerBytes)));
 
         return backup;
     }
@@ -408,7 +413,7 @@ internal static class RkdlGpt
         BinaryPrimitives.WriteUInt64LittleEndian(masterGpt.AsSpan(hdr + 32), (ulong)totalSectors - 1);
         BinaryPrimitives.WriteUInt64LittleEndian(masterGpt.AsSpan(hdr + 48), (ulong)totalSectors - 34);
 
-        var numEntries = BinaryPrimitives.ReadUInt32LittleEndian(masterGpt.AsSpan(hdr + 80));
+        var numEntries = Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(masterGpt.AsSpan(hdr + 80)), 128u);
         var lastEntryIndex = -1;
         for (var i = 0; i < (int)numEntries; i++)
         {
@@ -423,19 +428,18 @@ internal static class RkdlGpt
         if (lastEntryIndex >= 0)
         {
             var entryOff = (2 * RkdlConstants.SectorSize) + (lastEntryIndex * 128);
-            var endingLba = BinaryPrimitives.ReadUInt64LittleEndian(masterGpt.AsSpan(entryOff + 48));
+            var endingLba = BinaryPrimitives.ReadUInt64LittleEndian(masterGpt.AsSpan(entryOff + 40));
             if (endingLba == oldDiskSize - 34)
             {
-                BinaryPrimitives.WriteUInt64LittleEndian(masterGpt.AsSpan(entryOff + 48), (ulong)totalSectors - 34);
+                BinaryPrimitives.WriteUInt64LittleEndian(masterGpt.AsSpan(entryOff + 40), (ulong)totalSectors - 34);
                 BinaryPrimitives.WriteUInt32LittleEndian(masterGpt.AsSpan(hdr + 88),
                     RkdlCrc.Crc32(masterGpt.AsSpan(2 * RkdlConstants.SectorSize, 128 * 128)));
             }
         }
 
         BinaryPrimitives.WriteUInt32LittleEndian(masterGpt.AsSpan(hdr + 16), 0);
-        var headerSize = BinaryPrimitives.ReadUInt32LittleEndian(masterGpt.AsSpan(hdr + 12));
         BinaryPrimitives.WriteUInt32LittleEndian(masterGpt.AsSpan(hdr + 16),
-            RkdlCrc.Crc32(masterGpt.AsSpan(hdr, (int)headerSize)));
+            RkdlCrc.Crc32(masterGpt.AsSpan(hdr, HeaderLength)));
 
         var rebuilt = BuildBackupGpt(masterGpt);
         Array.Copy(rebuilt, backupGpt, rebuilt.Length);
