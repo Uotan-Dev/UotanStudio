@@ -8,8 +8,8 @@ using UotanStudio.Diagnostics;
 namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
-/// Read-only view over a FAT12/FAT16/FAT32 volume image, decoding through the managed DiscUtils FAT implementation behind bounded-input guards: a structural boot-record check, an allocation-table ceiling, directory walk limits, and per-file extent validation against the real image length.
-/// <para>FAT12/FAT16/FAT32 卷镜像的只读视图，磁盘解码委托给托管的 DiscUtils FAT 实现，并加有不可信输入约束：结构化引导记录校验、文件分配表上限、目录遍历限制，以及按镜像真实长度逐文件校验区间。</para>
+/// Read-only view over a FAT12/FAT16/FAT32 volume image, decoding through the managed the managed filesystem implementation FAT implementation behind bounded-input guards: a structural boot-record check, an allocation-table ceiling, directory walk limits, and per-file extent validation against the real image length.
+/// <para>FAT12/FAT16/FAT32 卷镜像的只读视图，磁盘解码委托给托管的托管文件系统实现 FAT 实现，并加有不可信输入约束：结构化引导记录校验、文件分配表上限、目录遍历限制，以及按镜像真实长度逐文件校验区间。</para>
 /// </summary>
 public sealed class FatParser : IDisposable
 {

@@ -308,10 +308,6 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
             _context.HasMetadataBox = true;
             if (!_options.Metazone)
             {
-                // Only a zone build seeds the metadata block address; without a zone it stays the
-                // zero-initialised value, so every special record in the image manager is nid = offset / 32.
-                // 只有元数据区构建才写入元数据块地址；没有区时它保持零初始化值，因此镜像管理器中的
-                // 每个特殊记录都是 nid = 偏移 / 32。
                 _context.MetaBlockAddress = 0;
             }
         }
@@ -373,7 +369,6 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
 
         if (_context.MetadataZoneStartBlock == NewAddress)
         {
-            // Returning the busy status here leaves the block pending in the flush. 在此返回忙碌状态，刷出据此把该块留作待定。
             return ErofsPlannerStatus.DeviceBusy;
         }
 
@@ -538,8 +533,6 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         MapHead(state.Head);
         _metaboxNid = ErofsNidAllocator.LookupNid(_context, state.Head, ErofsLayoutConstants.UnallocatedNid,
             inMetabox: false, isRoot: false);
-        // The lookup caches the value as the nid; the record writer installs it back on the state.
-        // 查找把该值缓存为 nid；记录写出方把它装回状态。
         state.Nid = _metaboxNid;
         return ErofsPlannerStatus.Success;
     }

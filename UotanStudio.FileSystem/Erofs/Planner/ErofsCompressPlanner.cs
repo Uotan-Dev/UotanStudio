@@ -486,18 +486,12 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         _secondaryCompressor = secondaryCompressor;
         if (_options.Fragments || _options.CompressDirectories)
         {
-            //  creates the staged packed file for fragment builds and for compressed
-            // directories; only the fragment table depends on the fragments switch.
-            //  为 fragment 构建与压缩目录创建暂存的 packed 文件；只有 fragment 表取决于
-            // fragments 开关。
             _packed = new ErofsPackedInode(_options.Fragments || _options.CompressDirectories);
             _fragments = new ErofsFragmentPlanner(_packed, _options.Fragments);
         }
 
         if (_options.DedupePclusters)
         {
-            // The table runs regardless of the packed file, with the block size as the
-            // window. 无论是否存在 packed 文件都会运行，窗口为块大小。
             _dedupe = new ErofsDedupeTable();
             _dedupe.Init(context.BlockSize);
         }
@@ -534,8 +528,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         if (_options.PclusterBlocksPacked > _options.PclusterBlocksMax)
         {
-            //: the packed inode may not outgrow the declared pcluster maximum.
-            //：packed inode 的 pcluster 不得超过声明的上限。
             return ErofsPlannerStatus.InvalidArgument;
         }
 
@@ -548,16 +540,11 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         if ((available & ~(1 << 0)) != 0)
         {
-            // A codec other than LZ4 needs the configuration records that name it.
-            // LZ4 之外的编解码器需要指名它的配置记录。
             FeatureIncompat |= ErofsSuperblock.IncompatCompressCfgs;
         }
 
         if (_options.PclusterBlocksMax > 1)
         {
-            // Z_EROFS_ADVISE_BIG_PCLUSTER_1 shares the COMPR_CFGS bit, which is why an LZ4 build with -C still
-            // writes a configuration record.
-            // Z_EROFS_ADVISE_BIG_PCLUSTER_1 与 COMPR_CFGS 共用同一位，这正是带 -C 的 LZ4 构建仍会写出配置记录的原因。
             FeatureIncompat |= ErofsSuperblock.IncompatBigPcluster;
         }
 
@@ -682,10 +669,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     private ErofsBufferHead? AppendMicroLzmaRecord(ErofsBufferManager manager, ErofsBufferHead head,
         ErofsPclusterCompressor compressor, out int status)
     {
-        // 14 bytes of record plus the 2-byte length field, which  writes as the size of
-        // the payload struct; the format field and the reserved tail stay zero.
-        // 记录本体 14 字节加 2 字节长度字段， 写入的正是负载结构体大小；format 字段与保留
-        // 尾部保持为零。
         var record = new byte[16];
         BinaryPrimitives.WriteUInt16LittleEndian(record, 14);
         BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(2), (uint)compressor.DictionarySize);
@@ -701,8 +684,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     private ErofsBufferHead? AppendZstdRecord(ErofsBufferManager manager, ErofsBufferHead head,
         ErofsPclusterCompressor compressor, out int status)
     {
-        // 6 bytes of record plus the 2-byte length field; windowlog is ilog2(dict_size) - 10.
-        // 记录本体 6 字节加 2 字节长度字段；windowlog 为 ilog2(dict_size) - 10。
         var record = new byte[8];
         BinaryPrimitives.WriteUInt16LittleEndian(record, 6);
         record[3] = (byte)Math.Max(0,
@@ -760,15 +741,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(inode);
         ArgumentNullException.ThrowIfNull(state);
-        //  runs before the compression context exists: a rule
-        // whose pcluster size is zero keeps this file out of the module altogether, so the caller writes it
-        // plainly instead, and a rule that names a size replaces the build default for this one file.
-        //  在压缩上下文存在之前运行：pcluster 为零的规则让该文件
-        // 完全不进入本模块，由调用方按平坦写出；指名大小的规则只为这一个文件替换构建默认值。
-        // The synthetic packed inode and the metabox container are built by
-        //, which never asks the rule table, so they keep their own geometry.
-        // 合成的 packed inode 与元数据盒容器由  构建，它从不查规则表，因此二者
-        // 保持各自的几何。
         var hintBlocks = 0;
         if (!_options.Hints.IsEmpty && !inode.IsPacked && !inode.IsMetaboxContainer
             && _options.Hints.TryMatch(ImagePathOf(inode), out var hint))
@@ -1079,10 +1051,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         plan.FragmentSlot = planner.FragmentsTofh(plan.State.Size, source, plan.FilePosition);
         if (SerializedCompression(plan) && _options.FragmentDedupe)
         {
-            //  only looks tails up here when the file is compressed on the calling
-            // thread (no multi-threaded build, or all-fragments); the multi-threaded path defers it to the segment.
-            //  只在调用线程压缩文件时在此查找尾部（无多线程构建或 all-fragments）；
-            // 多线程路径把它推迟到段。
             var status = planner.FindMatch(plan.State, source, plan.FilePosition, plan.FragmentSlot);
             if (ErofsPlannerStatus.Failed(status))
             {
@@ -1123,17 +1091,11 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         var start = _context.Position(manager.MapBlock(head.Block));
         plan.SegmentCount = CountSegments(plan);
         EnsureBuffers();
-        // A fragment build stages the frames of one segment in memory before they are merged, because an encoded
-        // extent may only be reused after that segment was compressed.
-        // fragment 构建把单个段的帧先暂存在内存中再合并，因为只有该段全部压缩之后才能复用编码 extent。
         var buffered = UsesBufferedDataArea();
         var pstart = start;
         var total = 0UL;
         for (var index = 0; index < plan.SegmentCount; index++)
         {
-            // The last segment takes whatever the fragment phase left of the file, exactly like the schedule
-            //  builds. 最后一段承担 fragment 阶段之后剩余的文件字节，与
-            //  排出的分段计划一致。
             var remaining = index + 1 == plan.SegmentCount
                 ? plan.State.Size - plan.State.FragmentSize - ((ulong)index * SegmentSize)
                 : (ulong)SegmentSize;
@@ -1160,10 +1122,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             plan.Extents.AddRange(segment.Extents);
             if (buffered)
             {
-                // Merge starts where the reserved data area currently ends, exactly like
-                //  seeds cur->ctx.pstart before.
-                // 合并从预留数据区当前的末尾开始，与  在
-                // 之前设置 cur->ctx.pstart 一致。
                 segment.Pstart = pstart;
                 status = MergeSegment(plan, segment, segment.MemBuffer!);
                 segment.MemBuffer = null;
@@ -1188,11 +1146,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     /// <returns>The segment count, at least one. <para>段数，至少为一。</para></returns>
     private int CountSegments(ErofsCompressedFilePlan plan)
     {
-        // Only the multi-threaded writer slices a file; the serialized writer always uses one segment. An
-        // all-fragments build packs every regular file whole, so only the synthetic packed inode still reaches the
-        // multi-threaded writer and keeps its segments.
-        // 只有多线程写出方切分文件；串行写出方始终使用一个段。all-fragments 构建把每个常规文件整份打包，因此只有
-        // 合成的 packed inode 仍进入多线程写出方并保留分段。
         if (_options.DedupePclusters || (_options.AllFragments && !plan.IsPackedInode && !plan.IsMetaboxInode))
         {
             return 1;
@@ -1245,8 +1198,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         if (plan.State.IdataSize != 0)
         {
-            // The final pcluster's block is not part of the data area: its bytes were kept inline.
-            // 最后一个 pcluster 的块不属于数据区：其字节已内联保存。
             ptotal -= (ulong)_context.BlockSize;
         }
 
@@ -1254,8 +1205,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             _options.NoZCompact, plan.Deduplicated);
         var legacyMetaSize = indexes.LegacySize;
 
-        // The compressed form must save space over the plain one, or the caller writes the payload plainly.
-        // 压缩形态必须比平坦形态更省空间，否则调用方按平坦负载写出。
         if (plan.State.FragmentSize == 0
             && ptotal + (ulong)plan.State.IdataSize + (ulong)legacyMetaSize >= plan.State.Size)
         {
@@ -1300,18 +1249,11 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         plan.State.CompressedBlocks = _context.BlockRoundUp(ptotal);
         if (plan.State.FragmentSize != 0 && plan.State.Size <= plan.State.FragmentSize)
         {
-            // The whole file is one fragment: a single 64-bit packed offset with bit 63 raised replaces the map
-            // header and its indexes. 整个文件就是一段 fragment：一个置起第 63 位的 64 位
-            // packed 偏移取代映射头及其索引。
             if (plan.State.Size < plan.State.FragmentSize)
             {
                 return ErofsPlannerStatus.Corrupted;
             }
 
-            // Only the first eight bytes of the buffer the index writer just produced are overwritten, so the bytes
-            // behind them (the extent prefix a 48-bit build may have written there) stay in the image.
-            // 索引写出方刚产出的缓冲只有前八字节被覆写，因此其后的字节（48 位构建可能写在那里的 extent 前缀）
-            // 仍会进入镜像。
             var metadata = new byte[ErofsCompressIndexWriter.LegacyMapHeaderSize];
             indexes.Buffer.AsSpan(0, Math.Min(indexes.Buffer.Length, metadata.Length)).CopyTo(metadata);
             BinaryPrimitives.WriteUInt64LittleEndian(metadata, plan.State.FragmentOff | (1UL << 63));
@@ -1357,8 +1299,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             && segment.SegmentIndex >= plan.SegmentCount - 1;
         if (fragments && !SerializedCompression(plan) && plan.State.FragmentSize == 0 && _options.FragmentDedupe)
         {
-            // The multi-threaded writer looks the tail up while it compresses the last segment
-            //. 多线程写出方在压缩最后一段时查找尾部。
             var found = _fragments!.FindMatch(plan.State, plan.FragmentSource!, plan.FilePosition, plan.FragmentSlot);
             if (ErofsPlannerStatus.Failed(found))
             {
@@ -1375,9 +1315,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         segment.Pstart = pstart;
         segment.Poff = 0;
-        // A segment of a multi-threaded build reads its own window of the file, while the single-threaded writer
-        // keeps reading sequentially; both reach the same bytes. 多线程构建的段读取自己的文件窗口，单线程写出方则
-        // 顺序读取；两者读到相同字节。
         var readPosition = offset < 0 ? 0L : offset;
         while (segment.Remaining != 0)
         {
@@ -1416,8 +1353,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         if (fragments && plan.State.FragmentSize != 0 && !plan.FragmentEmitted)
         {
-            // Generate an extra extent for the tail fragment the lookup matched.
-            // 为查找命中的尾部 fragment 生成额外 extent。
             CommitExtent(segment, new ErofsInMemExtent
             {
                 Length = (int)plan.State.FragmentSize,
@@ -1523,8 +1458,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
                 if (delta != 0)
                 {
-                    // A big pcluster must keep room for the block count of the shortened extent.
-                    // 大 pcluster 必须为被缩短 extent 的块计数留出空间。
                     if (extent.Plen > blockSize
                         && (segment.ClusterOfs & lclusterMask) + extent.Length - delta < 2 * (lclusterMask + 1))
                     {
@@ -1572,9 +1505,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             return 0;
         }
 
-        // Without encoded-pcluster reuse, or for the packed inode whose fragments are already deduplicated, the
-        // pending extent is simply committed. 未启用编码 pcluster 复用，或对 fragment 已去重的 packed inode，
-        // 直接提交待定 extent。
         CommitExtent(segment, pivot);
         segment.Pivot = null;
         return 0;
@@ -1641,25 +1571,17 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     {
         if (plan.IsMetaboxInode)
         {
-            // selects the metadata-box container pcluster size.
-            // 选择元数据盒容器的 pcluster 大小。
             var metaboxBlocks = plan.PclusterBlocksOverride > 0
                 ? plan.PclusterBlocksOverride
                 : _options.PclusterBlocksDefault;
             return metaboxBlocks << _context.BlockBits;
         }
 
-        // A packed inode compresses with its own pcluster size.
-        // packed inode 用它自己的 pcluster 尺寸压缩。
         if (plan.IsPackedInode && _options.PclusterBlocksPacked > 0)
         {
             return _options.PclusterBlocksPacked << _context.BlockBits;
         }
 
-        // The hint table is consulted only after the packed inode and the metabox container were decided, which
-        // is the order  tests them.
-        // 只有在 packed inode 与元数据盒容器都已决定之后才查提示表，这正是  测试它们的
-        // 顺序。
         if (plan.HintPclusterBlocks > 0)
         {
             return plan.HintPclusterBlocks << _context.BlockBits;
@@ -1698,9 +1620,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         var length = segment.Tail - segment.Head;
         var isLastSegment = segment.SegmentIndex + 1 >= plan.SegmentCount;
         var final = segment.Remaining == 0;
-        //  clears the fragment flag for the metabox inode, so its
-        // tail is never packed into the shared fragment area.  对 metabox inode 清除
-        // fragment 标志，因此它的尾部永不打包进共享 fragment 区。
         var mayPacking = _options.Fragments && isLastSegment && final && !plan.IsPackedInode && !plan.IsMetaboxInode;
         var dataUnaligned = plan.DataUnaligned;
         var mayInline = _options.Ztailpacking && !dataUnaligned && isLastSegment && final && !mayPacking;
@@ -1718,9 +1637,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
             if (mayPacking && plan.State.FragmentSize != 0 && !plan.FixDedupedFragment)
             {
-                // The remaining bytes fit one pcluster, so the matched fragment is read back and recompressed
-                // together with them. 剩余字节能装进一个 pcluster，因此把已匹配的 fragment
-                // 读回并与它们一起重压。
                 segment.Pclustersize = RoundUpToBlock(length);
                 return RefillDedupedFragment(segment);
             }
@@ -1747,10 +1663,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         int written;
         if (dataUnaligned && _compressor is IErofsWholeBufferPclusterCompressor wholeBuffer)
         {
-            // A codec with a whole-buffer encoder records the exact frame length, so the span is offered whole
-            // and a frame that does not fit becomes -ENOSPC, which the no-gain branch below turns into an
-            // uncompressed extent. 带整缓冲编码器的编解码器记录精确帧长度，因此整段一次性
-            // 提供，放不下的帧成为 -ENOSPC，由下方的无收益分支写成未压缩 extent。
             var offered = segment.Queue.AsSpan(segment.Head, sourceSize);
             written = wholeBuffer.Compress(offered, destination[..segment.Pclustersize]);
             if (secondary is IErofsWholeBufferPclusterCompressor secondaryWhole)
@@ -1767,9 +1679,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         }
         else
         {
-            // A codec without a whole-buffer encoder answers with the unsupported status and the loop retries with
-            // the aligned path, so the local flag is cleared exactly at that point.
-            // 没有整缓冲编码器时返回不支持状态，循环改以对齐路径重试，因此本地标志就在该处清除。
             dataUnaligned = false;
             var offered = segment.Queue.AsSpan(segment.Head, offeredLength);
             written = _compressor.CompressDestSize(offered, destination[..segment.Pclustersize], ref sourceSize);
@@ -1795,8 +1704,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         {
             compressedSize = written;
             extent.AlgorithmFormat = algorithmFormat;
-            // Even a smaller frame is no real gain unless it stays inside one block for the inline tail.
-            // 即使帧更小，除非能留在一个块内供内联尾部使用，也算不上真实收益。
             ret = !dataUnaligned && !(mayInline && extent.Length == length && written < blockSize)
                 ? RoundUpToBlock(written)
                 : written;
@@ -1863,8 +1770,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         if (!dataUnaligned && mayPacking && length == extent.Length && (compressedSize & (blockSize - 1)) != 0
             && segment.Tail < QueueSize)
         {
-            // Space is left for the last round: read the fragment back and top the pcluster up.
-            // 最后一轮仍有余量：把 fragment 读回并补齐该 pcluster。
             segment.Pclustersize = RoundUpToBlock(compressedSize);
             return RefillDedupedFragment(segment);
         }
@@ -1889,9 +1794,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             return ErofsPlannerStatus.Corrupted;
         }
 
-        // Zero padding goes in front of the frame when the image declares lz4 0padding, and behind it
-        // otherwise; both spellings fill exactly e->plen bytes.
-        // 镜像声明 lz4 0padding 时零填充在帧前，否则在帧后；两种写法都正好填满 e->plen 字节。
         var leading = HasLz4ZeroPadding() ? extent.Plen - compressedSize : 0;
         var trailing = extent.Plen - compressedSize - leading;
         var stored = StoreCompressedFrame(segment, destination, compressedSize, leading, trailing, extent.Plen);
@@ -2151,10 +2053,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             return ErofsPlannerStatus.NotSupported;
         }
 
-        // The whole directory payload becomes one fragment, so the inode claims the fragment advise and the
-        // image declares fragments before any byte of the payload is written.
-        // 整个目录负载成为一段 fragment，因此 inode 先声明 fragment advise，镜像在写出任何负载字节之前就声明
-        // fragments。
         inode.ZAdvise |= ZErofsMapHeader.AdviseFragmentPcluster;
         MarkFragments();
         inode.DataLayout = ErofsDataLayout.Compressed;
@@ -2187,9 +2085,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         if (payload is null || _fragments is null)
         {
-            //  starts from the dirwriter stream, which the directory module has to hand
-            // over as bytes; without that seam the payload cannot be packed faithfully.
-            //  从 dirwriter 流开始，目录模块必须以字节交出；没有该接缝就无法忠实打包负载。
             return ErofsPlannerStatus.NotSupported;
         }
 
@@ -2218,8 +2113,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             return status;
         }
 
-        // A whole-file fragment writes the packed offset with bit 63 raised.
-        // 整文件 fragment 把 packed 偏移连同第 63 位一起写出。
         var metadata = new byte[ErofsCompressIndexWriter.LegacyMapHeaderSize];
         BinaryPrimitives.WriteUInt64LittleEndian(metadata, fragmentState.FragmentOff | (1UL << 63));
         _compressMeta[inode] = metadata;
@@ -2425,8 +2318,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         {
             if (extent.Pstart != ErofsLayoutConstants.NullAddress)
             {
-                // An extent that already carries a physical address was deduplicated by the rolling-hash table.
-                // 已带物理地址的 extent 由滚动哈希表去重。
                 continue;
             }
 
@@ -2434,8 +2325,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             pstart += (ulong)extent.Plen;
             if (extent.Inlined || extent.Plen == 0)
             {
-                // No staged bytes belong to this extent: an inline tail or a fragment reference.
-                // 暂存缓冲中没有属于该 extent 的字节：内联尾部或 fragment 引用。
                 continue;
             }
 
@@ -2518,8 +2407,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             status = WriteCompressedFile(context, inode, state);
             if (status == Fallback)
             {
-                //  rewinds the staging file and stores it verbatim.
-                //  会把暂存文件倒回开头并按明文存放。
                 status = ErofsPackedInodePlanner.WritePlain(context, _packed, inode, state);
             }
         }
@@ -2541,11 +2428,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 
         if (state.IsCompressed && state.InlineHead is not null)
         {
-            //  raises ztailpacking for every compressed inode that keeps its final
-            // pcluster inline, the packed inode included; a plain packed inode that stores its tail inline uses
-            // the flat-inline layout instead and raises nothing.
-            //  为每个保留末尾 pcluster 内联的压缩 inode 置起 ztailpacking，packed
-            // inode 也不例外；但把尾部内联存放的明文 packed inode 改用平坦内联布局，不置起任何特性位。
             MarkZtailpacking();
         }
 
@@ -2555,8 +2437,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
             return status;
         }
 
-        // The packed inode is fixed the moment it is fully reserved.
-        // 在 packed inode 完全预留时立即固定它。
         var nid = ErofsNidAllocator.LookupNid(context, state.Head, state.Nid, state.InMetabox, false);
         state.Nid = nid;
         inode.Nid = nid;

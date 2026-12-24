@@ -252,10 +252,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             return ErofsPlannerStatus.Success;
         }
 
-        // The attribute is added once per inode object; a hard link reuses the inode instance and is skipped by the
-        // walk's visited set, so this guard only keeps a repeated call from writing the entry twice.
-        // 每个 inode 对象只添加一次属性；硬链接复用同一 inode 实例并被遍历的已访问集合跳过，因此本守卫只是避免重复
-        // 调用把条目写两遍。
         if (!_fingerprinted.Add(inode))
         {
             return ErofsPlannerStatus.Success;
@@ -348,20 +344,12 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             return prepared.Size;
         }
 
-        // The fingerprint is added before the job that sizes and writes the inline
-        // body, so the ibody that this method plans already contains it; the shared-xattr census ran earlier and
-        // therefore never shared it.
-        // 在定尺寸并写出内联体的作业之前添加指纹，因此本方法规划的内联体已包含它；
-        // 共享 xattr 普查更早运行，因此绝不会共享它。
         var fingerprint = PrepareInodeFingerprint(inode);
         if (ErofsPlannerStatus.Failed(fingerprint))
         {
             return fingerprint;
         }
 
-        // The source xattr_isize is kept as the target and the computed size grows towards it, which is how an
-        // incremental rebuild preserves room for entries that are not currently registered.
-        // 保留源 xattr_isize 作为目标，并把算出的尺寸向它增长，增量重建由此保住当前未登记的条目空间。
         var target = inode.XattrISize;
         var items = ResolveInodeItems(inode);
         var shared = new List<ErofsXattrItem>();
@@ -439,8 +427,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
 
         if (plan.Size == 0)
         {
-            // Only a non-zero xattr_isize has a body; a node without xattrs owns none.
-            // 只有非零 xattr_isize 才有内联体；没有属性的节点没有内联体。
             return ErofsPlannerStatus.Success;
         }
 
@@ -496,8 +482,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Nothing is counted when sharing is switched off by the option value.
-        // 选项值关闭共享时，统计任何东西之前就直接返回。
         if (_inlineXattrTolerance < 0 || _inlineXattrTolerance >= int.MaxValue)
         {
             return ErofsPlannerStatus.Success;
@@ -545,9 +529,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             offset = ErofsXattrFormat.NextAlign(offset, item);
         }
 
-        // The bytes are kept for the caller instead of being written straight to the device, because the planner
-        // device only pads; the position is recorded here.
-        // 字节保留给调用方而不是直接写入设备，因为规划器设备只负责填充；此处只记录位置。
         head.Operations = ErofsBufferOps.DropDirectly;
         manager.Drop(head, false);
         _sharedArea = buffer;
@@ -604,9 +585,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         {
             if (context.HasMetadataBox)
             {
-                // The table is allocated through the metadata-box manager and written into that manager's vfile, so
-                // the table is container-relative.
-                // 该表经元数据盒管理器分配并写进该管理器的 vfile，因此表相对容器定位。
                 if (_metadata?.MetaboxManager is not { } boxManager)
                 {
                     return ErofsPlannerStatus.NotSupported;
@@ -617,10 +595,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
 
             if (_fragments)
             {
-                // The table is appended to the packed file and the position seeks back past it, so the packed inode's
-                // payload starts with the table and every later fragment offset lands behind it.
-                // 表被追加到 packed 文件并定位回表尾，packed inode 的负载因此以表开头，之后每个 fragment 偏移都落在
-                // 它之后。
                 return _packedInode is { } packed
                     ? HostPrefixTableInPackedInode(packed)
                     : ErofsPlannerStatus.NotSupported;
@@ -664,8 +638,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         var buffer = BuildPrefixTable(start);
         var offset = start + (ulong)buffer.Length;
 
-        // The published value is (u32)offset >> 2: the cast truncates first, then the shift publishes four-byte units.
-        // 发布值为 (u32)offset >> 2：先截断再右移，从而以四字节为单位发布。
         PrefixStartDword = (uint)start >> 2;
         PrefixCount = checked((byte)_manager.NamePrefixes.Count);
         var ballooned = manager.Balloon(head, offset - start);
@@ -745,9 +717,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
     /// 无法增长时为该区报告的状态。</para></returns>
     private int HostPrefixTableInPackedInode(ErofsPackedInode packed)
     {
-        // The table starts at the current file position, not its length: a build that already staged fragments
-        // appends the table behind them. 表从当前文件位置而非文件长度开始：已经暂存过 fragment 的构建
-        // 把表追加在它们之后。
         var start = (ulong)packed.Staging.Position;
         if ((start >> 2) > uint.MaxValue)
         {
@@ -756,25 +725,13 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
 
         var buffer = BuildPrefixTable(start);
         var (rounded, exact) = PrefixTableExtent(start);
-        // Each record's exact bytes are written and the position then moves to its rounded offset, while the reported
-        // length is the bytes actually written: the padding after the final record is a hole the file only gains once
-        // something is written there. A packed inode carrying nothing but the table is therefore shorter than the
-        // rounded end, and that is the length to read.
-        // 每条记录按精确字节写出，随后位置移到补齐后的偏移，而可报告的长度是实际已写字节：最后一条记录之后的补齐字节是
-        // 一个空洞，只有往里写东西之后文件才得到它。因此只承载该表的 packed inode 比补齐后的末尾更短，读到的正是该长度。
         var appended = packed.Staging.Append(buffer.AsSpan(0, (int)(exact - start)));
         if (ErofsPlannerStatus.Failed(appended))
         {
             return appended;
         }
 
-        // Leaves the position on the rounded end without extending
-        // the file, so the next fragment starts behind a zero hole.
-        // 把位置留在补齐后的末尾而不扩展文件，因此下一个 fragment
-        // 从零洞之后开始。
         packed.Staging.Seek((long)rounded);
-        // The offset is truncated and shifted right by two to publish four-byte units.
-        // 偏移先截断再右移两位，从而以四字节为单位发布。
         PrefixStartDword = (uint)start >> 2;
         PrefixCount = checked((byte)_manager.NamePrefixes.Count);
         PrefixTableByteOffset = start;
@@ -809,8 +766,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         ArgumentNullException.ThrowIfNull(context);
         if (context.Device is null)
         {
-            // A dry run plans the areas without touching an image.
-            // 试运行只规划区域，不触碰镜像。
             return ErofsPlannerStatus.Success;
         }
 
@@ -827,9 +782,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             }
         }
 
-        // A table hosted in the packed inode reached the image as the head of that inode's payload already, so there
-        // is nothing left to write here.
-        // 承载于 packed inode 的表已作为该 inode 负载的开头进入镜像，因此这里无需再写。
         if (_prefixTable.Length == 0 || _prefixHostedInPackedInode)
         {
             return ErofsPlannerStatus.Success;

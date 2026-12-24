@@ -180,13 +180,6 @@ public class ErofsFormatConformanceTests
         var blockSize = superblock.BlockSize;
         var total = (int)inode.Size;
         var payload = new byte[total];
-        // A flat-inline directory is "flat blocks followed by the sub-block tail stored beside the inode
-        // record": the full blocks are addressed through u.i_blkaddr and only the sub-block tail sits at the
-        // record (erofs_map_blocks() reports that part as EROFS_MAP_META). A directory that fits one block has no
-        // full blocks at all, keeps EROFS_NULL_ADDR in u.i_blkaddr, and its whole payload is that tail.
-        // 平坦内联目录是“平坦块 + 存放在 inode 记录旁的不完整块尾部”：完整块经 u.i_blkaddr 寻址，只有尾部在
-        // 记录旁（erofs_map_blocks() 把那部分报为 EROFS_MAP_META）。整份负载不足一块的目录没有完整块，
-        // u.i_blkaddr 保持 EROFS_NULL_ADDR，整份负载都是尾部。
         var inlineLayout = inode.DataLayout == ErofsDataLayout.Inline;
         var fullBlocks = inlineLayout ? total / blockSize : (total + blockSize - 1) / blockSize;
         var tail = inlineLayout ? total % blockSize : 0;

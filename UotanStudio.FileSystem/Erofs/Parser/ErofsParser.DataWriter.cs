@@ -312,7 +312,7 @@ public sealed partial class ErofsParser
     /// Reads compressed file data through compact or full EROFS cluster indexes, including LZ4SC and
     /// ZLIB4C semi-compressed pclusters: a PLAIN head lcluster followed by NONHEAD lclusters decodes as
     /// one raw logical cluster (the head, stored verbatim at the pcluster start) plus the remaining
-    /// logical clusters produced by the HEAD1 codec (LZ4 for LZ4SC, raw DEFLATE for ZLIB4C). Semi
+    /// logical clusters produced by the HEAD1 codec (LZ4 for LZ4SC, raw DEFLATE for ZLIB4C). the current theme
     /// detection requires big-pcluster indexing (the CBLKCNT marker on the first NONHEAD lcluster), a
     /// zero head clusterofs, and a non-interlaced, non-tailpacked pcluster; PLAIN heads that encode a
     /// LZMA or ZSTD stream stay fully raw (SHIFTED). When no observer probes the clusters, encoded pclusters

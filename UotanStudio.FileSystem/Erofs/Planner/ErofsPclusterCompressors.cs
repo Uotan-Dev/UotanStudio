@@ -88,8 +88,6 @@ internal sealed class ErofsLz4PclusterCompressor : ErofsPclusterCompressor
             : Lz4BlockCodec.EncodeFastDestSize(source, destination, out consumed, 1);
         if (written <= 0)
         {
-            // An empty answer from the destination-size encoder maps to the fault status.
-            // 目标尺寸编码器的空答案映射为故障状态。
             return ErofsPlannerStatus.Fault;
         }
 
@@ -138,8 +136,6 @@ internal sealed class ErofsKiteDeflatePclusterCompressor : ErofsPclusterCompress
         var written = KiteDeflateCodec.Compress(source, destination, _level, _dictionarySize, out var consumed);
         if (written <= 0)
         {
-            // The deflate wrapper reports the fault status for a negative or empty answer.
-            // deflate 包装对负值或空答案报故障状态。
             return ErofsPlannerStatus.Fault;
         }
 

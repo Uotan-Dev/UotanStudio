@@ -66,8 +66,6 @@ internal sealed class ErofsFragmentPlanner
         var read = source.ReadAt(fpos + (long)size - ErofsPackedInode.TailHashLength, dataToHash);
         if (read != ErofsPackedInode.TailHashLength)
         {
-            // A short read becomes the input/output failure status, which the caller propagates as a build failure.
-            // 读取不足视为输入输出失败状态，由调用方作为构建失败传播。
             throw new InvalidOperationException("The tail hash window could not be read from the source file.");
         }
 
@@ -139,8 +137,6 @@ internal sealed class ErofsFragmentPlanner
             long extentLength = length;
             if (length >= window)
             {
-                // The short window matched completely, so the comparison continues into the packed data.
-                // 短窗口完全匹配，因此比较继续延伸到 packed 数据中。
                 extentLength = LongMatch(state.Size, candidate, window, source, fpos);
             }
 
@@ -181,8 +177,6 @@ internal sealed class ErofsFragmentPlanner
         {
             if (!inMemory && position <= total - matched)
             {
-                // An in-memory item must never reach past its own bytes.
-                // 仅存在于内存的条目绝不会越过自己的字节范围。
                 return (int)matched;
             }
 
@@ -285,9 +279,6 @@ internal sealed class ErofsFragmentPlanner
             return ErofsPlannerStatus.Success;
         }
 
-        // The packed offset of a fragment is the current file position, which a build whose
-        // long-prefix table was hosted here leaves past the table's padding.
-        // fragment 的 packed 偏移是当前文件位置；长前缀表承载在此的构建会把它留在表的补齐字节之后。
         var offset = _packed.Staging.Position;
         var buffer = new byte[1 << 16];
         var copied = 0L;
@@ -575,8 +566,6 @@ internal sealed class ErofsDedupeTable
         {
             if (candidate.PrefixXxh64 == item.PrefixXxh64)
             {
-                // A candidate whose window hashes the same is skipped, because it would never be useful.
-                // 窗口哈希相同的候选被跳过，因为它永远不会有额外收益。
                 return ErofsPlannerStatus.Success;
             }
         }

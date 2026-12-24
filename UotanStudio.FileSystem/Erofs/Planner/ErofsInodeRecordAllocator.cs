@@ -44,8 +44,6 @@ internal static class ErofsInodeRecordAllocator
             var ballooned = manager.Balloon(dataHead, (ulong)context.BlockSize);
             if (ballooned != context.BlockSize)
             {
-                // The block must be able to grow by exactly one block.
-                // 该块必须能恰好长出一个块。
                 return ErofsPlannerStatus.InputOutput;
             }
         }
@@ -102,8 +100,6 @@ internal static class ErofsInodeRecordAllocator
         {
             if (ignoreMtime)
             {
-                // The width decision clamps the timestamp to the epoch instead of widening the record.
-                // 宽度判定改为把时间戳钳到 epoch，而不是拓宽记录。
                 limits.Mtime = (long)context.Epoch;
                 extended = forceExtended
                     || limits.Size > uint.MaxValue
@@ -154,15 +150,11 @@ internal static class ErofsInodeRecordAllocator
             inodesize = (int)ErofsPlannerMath.RoundUpMultiple((ulong)inodesize, 8) + inode.ExtentIsize;
         }
 
-        // A record enters the metadata box whenever the box exists; a special identifier is never moved there.
-        // 只要元数据盒存在，记录就进入元数据盒；特殊标识永不被移入其中。
         if (context.HasMetadataBox && !isSpecialIdentifier)
         {
             inode.InMetabox = true;
         }
 
-        // Decide whether the record may carry its tail inline at all.
-        // 决定记录是否可以携带内联尾部。
         var tryInline = inode.Layout != ErofsDataLayout.Flat
             && inode.Layout != ErofsDataLayout.ChunkBased;
         if (tryInline && !inode.IsCompressed)
@@ -174,8 +166,6 @@ internal static class ErofsInodeRecordAllocator
             }
             else if (inode.InlineSize == 0)
             {
-                // Block-aligned payloads are plain even though the inline attempt would succeed.
-                // 块对齐的负载使用平坦布局，尽管内联尝试本会成功。
                 inode.Layout = ErofsDataLayout.Flat;
             }
         }
@@ -186,8 +176,6 @@ internal static class ErofsInodeRecordAllocator
             head = manager.Allocate(ErofsBufferType.Inode, (ulong)inodesize, (uint)inode.InlineSize, out var status);
             if (status == ErofsPlannerStatus.NoSpace)
             {
-                // No block can hold record plus tail: give up inlining and reserve a separate tail block.
-                // 没有块能同时容纳记录与尾部：放弃内联，另预留一个尾部块。
                 if (!inode.IsCompressed)
                 {
                     inode.Layout = ErofsDataLayout.Flat;
@@ -241,9 +229,6 @@ internal static class ErofsInodeRecordAllocator
         head.FsPrivate = inode.Owner ?? inode;
         head.Operations = recordWriter;
         inode.Head = head;
-        // The serial number is taken here, at the moment the record is reserved; the same call also fixes
-        // the position the nid is later derived from.
-        // 序号在此取得，与预留记录同一时刻发生；同一次调用也固定了稍后推导 nid 的位置。
         inode.InodeNumber = ++context.InodeSerial;
         return ErofsPlannerStatus.Success;
     }

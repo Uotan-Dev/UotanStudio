@@ -129,10 +129,6 @@ internal sealed class ErofsPlannerTreeDriver
         _options = options;
         _compressPlanner = compressPlanner;
         _chunkPlanner = chunkPlanner;
-        // A compressed directory needs its payload bytes plus the record state of the dot entries; only the
-        // concrete directory module can produce them (IErofsDirectoryPayloadSource).
-        // 压缩目录需要自己的负载字节以及点项所需的记录状态；只有具体的目录模块能产出它们
-        // （IErofsDirectoryPayloadSource）。
         _payloadPlanner = directoryPlanner as ErofsDirectoryPlanner;
         _jobs = new ErofsMkfsJobQueue(Execute, options.Asynchronous);
     }
@@ -181,11 +177,6 @@ internal sealed class ErofsPlannerTreeDriver
         ArgumentNullException.ThrowIfNull(root);
         var status = ErofsPlannerStatus.Success;
         _root = root;
-        // The shared-xattr area and then the long-prefix table are loaded before the root inode is handled; on a small
-        // image both land in block 0 and shift every later record, so they run here and never after the walk or after
-        // the superblock checksum.
-        // 共享 xattr 区与随后的长前缀表在处理根 inode 之前装载；小镜像里两者都落在块 0 并平移之后的所有记录，
-        // 因此必须在这里执行，绝不放在遍历之后或超级块校验和之后。
         if (_options.PrepareXattrAreas)
         {
             status = _xattrPlanner.LoadSharedXattrs(_context);
@@ -202,9 +193,6 @@ internal sealed class ErofsPlannerTreeDriver
 
             if (_xattrPlanner is not IErofsPlannerXattrAreaWriter areaWriter)
             {
-                // The reserved areas cannot be read back through the contract; refusing beats writing an
-                // image whose xattr areas are structurally valid but empty.
-                // 预留区无法经契约读回；拒绝优于写出 xattr 区结构合法但内容为空的镜像。
                 return ErofsPlannerStatus.NotSupported;
             }
 
@@ -215,8 +203,6 @@ internal sealed class ErofsPlannerTreeDriver
             }
         }
 
-        // The root marks itself as its own parent so the visited test is a single pointer comparison.
-        // 根把自身标记为父节点，使“已访问”判定只是一次指针比较。
         _root.Parent = _root;
         _visited.Add(_root);
         status = HandleInode(_root);
@@ -239,11 +225,6 @@ internal sealed class ErofsPlannerTreeDriver
             _context.RootNid = ErofsNidAllocator.FixUpMetaBlockAddress(_context, rootHead, rootState.InMetabox);
             rootState.Nid = _context.RootNid;
             _root.Nid = _context.RootNid;
-            // The metadata block address starts at zero for a plain image and only moves when the root nid would
-            // not fit, so nothing moves it here. The planning context starts at -1 (the value that models a root
-            // record at offset 0), so the plain result is published once the root position proves it applies.
-            // 平坦镜像的元数据块地址从 0 开始，只在根 nid 装不下时移动，因此这里不改动它。规划上下文以 -1
-            // 起始（建模偏移 0 根记录的值），因此在根位置证明适用之后把平坦结果写回。
             if (!rootState.InMetabox && _context.MetaBlockAddress == -1)
             {
                 var manager = _context.Manager
@@ -266,8 +247,6 @@ internal sealed class ErofsPlannerTreeDriver
             {
                 if (!_visited.Add(child))
                 {
-                    // A hard link to an inode another directory already handled only adds a link.
-                    // 指向其他目录已处理 inode 的硬链接只增加一个链接数。
                     if (!_options.Rebuild)
                     {
                         child.Nlink++;
@@ -344,9 +323,6 @@ internal sealed class ErofsPlannerTreeDriver
             return _jobs.Go(new ErofsMkfsJob { Type = ErofsMkfsJobType.Nondirectory, Inode = state });
         }
 
-        // Directory entries are imported before the directory's link count and payload size are computed;
-        // the entries must exist first.
-        // 目录子项在计算目录的链接数与负载大小之前导入；子项必须先存在。
         if (!_options.Rebuild)
         {
             status = _collector.CollectChildren(inode);
@@ -356,8 +332,6 @@ internal sealed class ErofsPlannerTreeDriver
             }
         }
 
-        // The directory module reads the dot-omitted flag from the inode, not from the options.
-        // 目录模块从 inode 而不是从选项读取省略点项标志。
         inode.DotOmitted = _options.DotOmitted;
         status = _directoryPlanner.PrepareDirectoryInode(_context, inode);
         if (ErofsPlannerStatus.Failed(status))
@@ -365,10 +339,6 @@ internal sealed class ErofsPlannerTreeDriver
             return status;
         }
 
-        // Directory preparation may widen the record after the width decision (the link count exceeding the
-        // 16-bit limit belongs to that step); mirror the width it decided into the record state.
-        // 目录准备可能在宽度判定之后拓宽记录（链接数超过 16 位上限的规则属于该步骤）；
-        // 把它最终决定的宽度镜像进记录状态。
         if (inode.InodeISize != 0 && inode.InodeISize != state.InodeIsize)
         {
             state.InodeIsize = inode.InodeISize;
@@ -390,8 +360,6 @@ internal sealed class ErofsPlannerTreeDriver
 
         if (IsUndecidedLayout(inode.DataLayout))
         {
-            // A directory starts as FLAT_INLINE, and the compression planner decides whether it keeps a compressed layout.
-            // 目录先采用 FLAT_INLINE，再由压缩规划器决定它是否保持压缩布局。
             inode.DataLayout = ErofsDataLayout.Inline;
             if (_options.CompressDirectories)
             {
@@ -411,11 +379,6 @@ internal sealed class ErofsPlannerTreeDriver
             state.Layout = inode.DataLayout;
             if (state.Layout == ErofsDataLayout.Compressed)
             {
-                // The inline-tail decision is keyed on the layout-compression flag, which for the planned state is
-                // this flag; forgetting it would flip a compressed directory back to the plain layout when it carries
-                // no inline data.
-                // 内联尾部判定依据布局压缩标志，在规划状态中即本标志；漏置会在压缩目录没有内联数据
-                // 时把它翻回平坦布局。
                 state.IsCompressed = true;
                 state.ExtentIsize = inode.ExtentISize;
             }
@@ -437,8 +400,6 @@ internal sealed class ErofsPlannerTreeDriver
         }
         else
         {
-            // A compressed directory carries no separate tail: its payload is packed as a fragment.
-            // 压缩目录不携带独立尾部：其负载作为 fragment 打包。
             state.InlineSize = 0;
         }
         status = _inodePlanner.PrepareInodeBuffer(_context, inode, state);
@@ -447,8 +408,6 @@ internal sealed class ErofsPlannerTreeDriver
             return status;
         }
 
-        // The record must not be written before the directory payload exists.
-        // 在目录负载存在之前不得写出记录。
         var head = state.Head
             ?? throw new InvalidOperationException("A directory record must be reserved before it is deferred.");
         head.Operations = ErofsBufferOps.SkipWrite;
@@ -510,14 +469,10 @@ internal sealed class ErofsPlannerTreeDriver
         {
             if (state.InlineHead is not null)
             {
-                // An inline compressed tail licenses the compressed-tail-packing feature bit.
-                // 内联压缩尾部许可压缩尾内联特性位。
                 _compressPlanner?.MarkZtailpacking();
             }
             else if (state.InlineSize > 0)
             {
-                // The tail did not fit beside the record, so it takes its own block.
-                // 尾部没能放在记录旁，因此占用自己的块。
                 var tailStatus = _compressPlanner is null
                     ? ErofsPlannerStatus.NotSupported
                     : _compressPlanner.WriteCompressedTailEnd(_context, inode, state);
@@ -537,17 +492,9 @@ internal sealed class ErofsPlannerTreeDriver
         var inode = (ErofsInode)(state.Owner
             ?? throw new InvalidOperationException("A directory job must carry its inode as the record owner."));
 
-        // Each child nid is resolved while a directory block is generated. The directory module owns the block
-        // generation, so the driver resolves the same nids in the same child order immediately before the payload is
-        // written; the mapping side effect happens at the same point of the walk.
-        // 子项 nid 在生成目录块时逐个解析。目录块生成归目录模块所有，因此驱动在写出负载之前按同一子项顺序解析
-        // 同一批 nid；映射副作用发生在遍历的同一位置。
         foreach (var child in inode.Children)
         {
             var childState = StateOf(child);
-            // The record state owns the "unallocated" marker; the model's nid defaults to zero, which is a
-            // meaningful slot for the allocator only after it was assigned here.
-            // “未分配”标记归记录状态所有；模型的 nid 默认为零，该零值只有在这里被赋值之后才对分配器有意义。
             var assigned = childState.Nid != ErofsLayoutConstants.UnallocatedNid
                 ? childState.Nid
                 : child.Nid != 0
@@ -558,9 +505,6 @@ internal sealed class ErofsPlannerTreeDriver
             child.Nid = nid;
         }
 
-        // A compressed directory is handed to the compression module, and every other layout keeps the
-        // unencoded writer.
-        // 压缩目录交给压缩模块，其余布局仍走未编码写出器。
         IErofsDirectoryPayloadSource? payloadSource = null;
         if (state.Layout == ErofsDataLayout.Compressed && _payloadPlanner is not null)
         {
@@ -616,10 +560,6 @@ internal sealed class ErofsPlannerTreeDriver
             return status;
         }
 
-        // A retry rewrites the whole file through the plain writer, which for a chunk-size build
-        // turns it into a chunk-based file instead of a flat one.
-        // 重试会把整个文件改由平坦写出方重写，而在启用 chunk 大小的构建下
-        // 该入口产出 chunk-based 文件而不是平坦文件。
         return _chunkPlanner is null ? WriteFileData(inode, state) : WriteChunkedFile(inode, state);
     }
 
@@ -790,8 +730,6 @@ internal sealed class ErofsPlannerTreeDriver
         var tail = new byte[length];
         if (_context.Device is not IErofsPlannerByteSink)
         {
-            // A dry run only needs the layout; reading the bytes would be wasted work.
-            // 试运行只需要布局；读取字节只是浪费工作。
             return tail;
         }
         try
@@ -802,8 +740,6 @@ internal sealed class ErofsPlannerTreeDriver
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A missing tail leaves the buffer zero-filled; the sink, when present, reports the mismatch
-            // through the record it writes. 缺失的尾部保持零填充；存在出口时由写出的记录暴露该不一致。
             _ = exception;
         }
 
@@ -848,10 +784,6 @@ internal sealed class ErofsPlannerTreeDriver
 
     private bool IsRoot(ErofsInode inode) => ReferenceEquals(inode, _root);
 
-    // A prepared directory is marked with the undecided sentinel (5); the directory module uses the last byte
-    // value (7) for the same sentinel, so every layout past the defined enum means undecided.
-    // 已准备目录用未决定哨兵（5）标记；目录模块对同一哨兵使用最后一个字节值（7），
-    // 因此任何超出已定义枚举的布局都表示尚未决定。
     private static bool IsUndecidedLayout(ErofsDataLayout layout) => (byte)layout >= (byte)DirectoryLayoutUndecided;
 
     /// <summary>Link in the single directory-write chain the walk advances.

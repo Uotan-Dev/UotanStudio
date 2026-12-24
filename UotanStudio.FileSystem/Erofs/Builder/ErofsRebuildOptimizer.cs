@@ -44,11 +44,6 @@ internal static class ErofsRebuildOptimizer
         ArgumentNullException.ThrowIfNull(captured);
         options.CancellationToken = token;
         options.OptimizeCompression = true;
-        // The search ranks candidate encoder levels sampled from the source image and keeps the smallest complete
-        // build, so it runs on whichever engine the caller selected: the estimates describe codec behaviour, not the
-        // layout, and the winning candidate is published by the same engine that produced it.
-        // 该搜索对取自源镜像的候选编码器等级排序并保留最小的完整构建，因此在调用方选定的引擎上运行：估算描述的是
-        // 编解码器行为而非布局，胜出候选由产出它的同一引擎发布。
         var targetSize = captured.SourceFilesystemBytes ?? 0;
         var estimates = Rebuild(options, captured);
         if (estimates.Count == 0 || targetSize <= 0)

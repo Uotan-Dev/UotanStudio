@@ -52,16 +52,6 @@ internal static class ErofsPlannerImageBuilder
             return ErofsPlannerStatus.InvalidArgument;
         }
 
-        // Options with no counterpart in this planner are refused instead of being silently approximated: a
-        // secondary algorithm and a bare inode-share request all change bytes nobody here can produce. A geometry
-        // option the caller contradicted also fails before the image is created.
-        // 本规划器没有对应实现的选项一律拒绝而不是静默近似：第二算法与不带前缀的 inode 共享请求都会改变这里无法产出的
-        // 字节。调用方自相矛盾的几何选项也在创建镜像之前失败。
-        // A bare IshareXattrs request is refused: the compat bit is published together with a non-zero ishare
-        // prefix id, and a zero id is invalid on disk. Fingerprints are planned, so the pair request is accepted
-        // while the lone switch is not.
-        // 单独的 IshareXattrs 请求被拒绝：该 compat 位与非零 ishare 前缀 id 一起发布，零 id 在盘上无效。指纹已纳入
-        // 规划，因此成对请求被接受，而单独该开关不被接受。
         if (options.SecondaryAlgorithm is { } secondaryAlgorithm)
         {
             if (secondaryAlgorithm == options.Algorithm || !options.Compress
@@ -111,30 +101,17 @@ internal static class ErofsPlannerImageBuilder
             return ErofsPlannerStatus.NotSupported;
         }
 
-        // The index form is derived per inode from the layout planned here; explicit extent-index, forced two-byte
-        // compact and nlink-one advise declarations are not accepted, so no request can contradict that derivation.
-        // 索引形态由本规划器按自己规划的布局逐 inode 推导；显式 extent 索引、强制两字节紧凑与 nlink-one advise 声明
-        // 不被接受，因此没有请求会与规划器自身的推导相矛盾。
 
-        // A metabox build forces TailPacking off during validation; in that layout an uncompressed tail is still
-        // inlined beside the record, so the switch has no on-disk meaning there.
-        // metabox 构建在校验时被迫关闭 TailPacking；在该布局下未压缩尾部仍内联在记录旁，因此该开关没有盘上含义。
         if (!options.TailPacking && !options.Metabox)
         {
             return ErofsPlannerStatus.NotSupported;
         }
 
-        // Directory data in the metadata zone is invalid without inode metadata in the zone: directory data there requires inode metadata in
-        // the metadata zone.
-        // 缺少 inode 元数据区时目录数据区无效：区内存放目录数据要求元数据区内也有 inode 元数据。
         if (options.DirectoryDataInMetazone && !options.Metazone)
         {
             return ErofsPlannerStatus.NotSupported;
         }
 
-        // The container may only be encoded with the algorithm this build configured: this planner owns one encoder
-        // for that algorithm.
-        // 容器只能用本次构建配置的算法编码：本规划器只拥有该算法的一个编码器。
         if (options.MetaboxAlgorithm is { } metaboxAlgorithm && metaboxAlgorithm != options.Algorithm)
         {
             return ErofsPlannerStatus.NotSupported;
@@ -155,8 +132,6 @@ internal static class ErofsPlannerImageBuilder
             metaboxPclusterBlocks = metaboxPclusterSize / options.BlockSize;
         }
 
-        // Invalid exclusion rules must fail before the output file is created.
-        // 非法的排除规则必须在创建输出文件之前失败。
         var exclusions = new ErofsExclusions(options.ExcludePaths ?? [], options.ExcludeRegexes ?? []);
         exclusions.Validate();
         var inclusions = new ErofsInclusions(options.IncludePaths, options.IncludeRegexes);
@@ -176,13 +151,6 @@ internal static class ErofsPlannerImageBuilder
 
         var dataUnit = options.DataUnit;
 
-        // Compress-hint rules are loaded after the exclusion rules and before the compression module initializes.
-        // A rule that names a larger pcluster raises the build maximum, which the configuration records, the
-        // big-pcluster feature bit and the codec dictionary sizes below must already observe. This planner configures
-        // one compression configuration, so a rule may only name index 0; any other index fails the load.
-        // 压缩提示规则在排除规则之后、压缩模块初始化之前载入。指名更大 pcluster 的规则会提升构建最大值，
-        // 下方的配置记录、big-pcluster 特性位与编解码器字典大小必须已经看到它。本规划器只配置一组压缩配置，因此规则
-        // 只能指名下标 0；其它下标一律让载入失败。
         if (options.BlockSize <= 0)
         {
             return ErofsPlannerStatus.InvalidArgument;
@@ -197,17 +165,12 @@ internal static class ErofsPlannerImageBuilder
             return hintStatus;
         }
 
-        // The default pcluster size keeps the caller's value while only the maximum moves, so a file no rule
-        // overrides keeps the caller's default.
-        // 默认 pcluster 大小保留调用方取值，只有最大值移动，因此规则未覆盖的文件仍使用调用方给出的默认值。
         var defaultPclusterBlocks = currentPclusterBlocks;
         if (options.Compress && hints.MaximumPclusterBlocks > currentPclusterBlocks)
         {
             var raised = (long)hints.MaximumPclusterBlocks * options.BlockSize;
             if (raised > ErofsOptions.MaximumPclusterSize)
             {
-                // The maximum pcluster may not exceed the format's pcluster size limit.
-                // 最大 pcluster 不得超过格式的 pcluster 大小上限。
                 return ErofsPlannerStatus.InvalidArgument;
             }
 
@@ -216,10 +179,6 @@ internal static class ErofsPlannerImageBuilder
 
         var hintSourceRoot = hints.IsEmpty ? string.Empty : Path.GetFullPath(sourcePath);
 
-        // A container pcluster cannot exceed the build's maximum pcluster, so a multi-block container pcluster
-        // needs a wider maximum pcluster as well; a hint that raised the maximum therefore licenses a wider container as well.
-        // 容器 pcluster 不得超过本次构建的最大 pcluster，因此多块容器 pcluster 必须同时给出更宽的最大值；提升过最大值的提示
-        // 同样许可更宽的容器。
         if (options.Compress && options.Metabox)
         {
             var dataPclusterSize = options.MaxPclusterSize == 0 ? options.BlockSize : options.MaxPclusterSize;
@@ -235,11 +194,6 @@ internal static class ErofsPlannerImageBuilder
             return ErofsPlannerStatus.InvalidArgument;
         }
 
-        // Chunk and blob device validation: a chunk is a power of two no smaller than one block, a blob device
-        // needs a chunk size and can only be expressed by the 8-byte chunk index, and chunk data goes on device 1
-        // whenever the image declares extra devices.
-        // chunk 与 blob 设备的校验规则：chunk 是不小于一个块的二次幂，blob 设备需要 chunk 大小且只能由 8 字节
-        // chunk 索引表达，而只要镜像声明了额外设备，chunk 数据就放在设备 1。
         var chunkBits = 0;
         var chunkDeclared = options.ChunkSize != 0;
         if (chunkDeclared)
@@ -252,13 +206,6 @@ internal static class ErofsPlannerImageBuilder
             chunkBits = BitOperations.Log2((uint)options.ChunkSize);
         }
 
-        // Dedupe asks for encoded-pcluster comparison, which a build without a codec cannot perform, so the
-        // request turns into chunk-based data deduplication with a chunk of exactly one block. INCOMPAT_CHUNKED_FILE
-        // is deliberately not raised: only an explicit chunk size sets it while options are validated, so the image is
-        // chunk-addressed while its superblock declares nothing.
-        // 去重要求编码后 pcluster 比较，没有编解码器的构建做不到，因此该请求转成每个 chunk 恰为一块的 chunk 式
-        // 数据去重。INCOMPAT_CHUNKED_FILE 刻意不置起：只有显式 chunk 大小在选项校验时置起它，因此镜像是 chunk 寻址的
-        // 而超级块什么都不声明。
         if (chunkBits == 0 && !options.Compress
             && (options.Dedup || options.DedupeMode == ErofsDedupeMode.Pcluster))
         {
@@ -333,9 +280,6 @@ internal static class ErofsPlannerImageBuilder
         }
         else if (options.ExtraDeviceCount > 0 && options.ChunkSize > 0)
         {
-            // A fresh build cannot declare an extra device without a blob device, because the chunk data would have
-            // no destination at all.
-            // 全新构建不能声明额外设备却不给 blob 设备，因为 chunk 数据将完全没有去处。
             return ErofsPlannerStatus.NotSupported;
         }
 
@@ -352,16 +296,10 @@ internal static class ErofsPlannerImageBuilder
             return ErofsPlannerStatus.NotSupported;
         }
 
-        // One timestamp is kept for the whole image: the compact-inode epoch and the superblock build time are the
-        // same value while the 48-bit layout is off.
-        // 整张镜像共用一个时间戳：48 位布局关闭时，紧凑 inode 的纪元与超级块构建时间是同一个值。
         var buildTime = options.BuildTime ?? (ulong)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
         using var stream = new FileStream(outputPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         var sink = new ErofsPlannerImageSink(stream);
-        // The compact-inode epoch is the build time itself while the 48-bit layout is off, and the superblock's
-        // relative build time is the number of seconds added to it, which stays zero for a fixed build time.
-        // 48 位布局关闭时紧凑 inode 纪元即构建时间本身，而超级块的相对构建时间是加到它之上的秒数，固定构建时间下为 0。
         var context = new ErofsPlanContext(blockBits, sink)
         {
             Epoch = buildTime,
@@ -371,17 +309,12 @@ internal static class ErofsPlannerImageBuilder
         var use48Bit = options.Use48BitLayout || SourceNeeds48BitUpgrade(sourcePath, options);
         if (use48Bit)
         {
-            // The 48-bit layout splits the pinned build time into an epoch plus a remainder before anything is allocated.
-            // 48 位布局在分配任何内容之前把固定的构建时间拆成纪元加余数。
             context.PromoteTo48Bit();
         }
 
         context.Manager = ErofsBufferManager.Create(context, 0);
         context.Manager.DataUnit = dataUnit;
 
-        // The metabox and zone managers are created before the first inode is planned; creating them here reserves
-        // nothing, so the allocation order is untouched.
-        // 元数据盒与区管理器在规划首个 inode 之前创建；此处创建它们不预留任何块，分配顺序不变。
         using var metadata = new ErofsMetaboxPlanner(context, new ErofsMetadataPlanOptions
         {
             Metabox = options.Metabox,
@@ -397,8 +330,6 @@ internal static class ErofsPlannerImageBuilder
             return status;
         }
 
-        // The algorithm set and its feature bits are known before block 0 is reserved.
-        // 算法集合与特性位在预留块 0 之前就已确定。
         ErofsCompressPlanner? compressPlanner = null;
         if (options.Compress)
         {
@@ -410,11 +341,6 @@ internal static class ErofsPlannerImageBuilder
             }
         }
 
-        // With fragments set, a staged packed file is created with or without a codec: a fragments request without
-        // compression still carries the long-prefix table in that file, raises the fragments bit and publishes
-        // packed_nid. Only the encoding needs a codec, so the staged bytes are stored verbatim.
-        // 开启 fragments 时，无论是否配置编解码器都会创建暂存的 packed 文件：请求 fragments 但没有压缩的构建仍把长前缀表
-        // 承载在该文件里，置起 fragments 位并发布 packed_nid。需要编解码器的只是编码，因此暂存的字节按明文存放。
         ErofsPackedInodePlanner? packedPlanner = null;
         if (!options.Compress && options.Fragments)
         {
@@ -423,9 +349,6 @@ internal static class ErofsPlannerImageBuilder
 
         var settings = new ErofsSuperBlockPlanSettings
         {
-            // Disabling the checksum clears the superblock checksum compat bit, so no CRC is written and the field stays zero;
-            // the timestamp compat bit is always published.
-            // 关闭校验和会清除超级块校验和 compat 位，因此不写 CRC 且该字段保持为零；时间戳 compat 位始终发布。
             FeatureCompat = ErofsSuperblock.CompatMtime
                 | (options.SuperblockChecksum ? ErofsSuperblock.CompatSbChecksum : 0U),
             Uuid = options.Uuid is { Length: > 0 } uuid ? new ReadOnlyMemory<byte>(uuid) : ReadOnlyMemory<byte>.Empty,
@@ -435,12 +358,6 @@ internal static class ErofsPlannerImageBuilder
             FixedNanoseconds = options.BuildTimeNanoseconds,
             AvailableComprAlgorithms = compressPlanner?.AvailableComprAlgorithms ?? 0,
             Lz4MaxDistance = compressPlanner?.Lz4MaxDistance ?? 0,
-            // The metabox bit has to be visible before the superblock is reserved, because it is what grows the slot
-            // to 144 bytes and for the first extended slot. 元数据盒位必须在预留超级块之前可见，因为它决定把槽位
-            // 扩到 144 字节并为首个扩展槽留位。
-            // A chunk size raises INCOMPAT_CHUNKED_FILE while the options are validated, before anything is allocated,
-            // so the declaration is visible to the whole build.
-            // chunk 大小在选项校验时、分配任何内容之前置起 INCOMPAT_CHUNKED_FILE，因此整个构建都能看到该声明。
             FeatureIncompat = (compressPlanner?.FeatureIncompat ?? 0)
                 | (packedPlanner?.FeatureIncompat ?? 0)
                 | (options.Metabox ? ErofsSuperblock.IncompatMetabox : 0)
@@ -457,8 +374,6 @@ internal static class ErofsPlannerImageBuilder
 
         if (compressPlanner is not null)
         {
-            // Compression configuration records are attached behind the reserved superblock.
-            // 压缩配置记录附着在已预留的超级块之后。
             var head = superBlock.SuperBlockHead
                 ?? throw new InvalidOperationException("The compression records need the reserved superblock.");
             status = compressPlanner.BuildCompressionConfigs(head);
@@ -468,9 +383,6 @@ internal static class ErofsPlannerImageBuilder
             }
         }
 
-        // The blob stream is opened before the device table and the shared xattr areas, and receives the chunks in
-        // walk order.
-        // blob 流在设备表与共享 xattr 区之前打开，按遍历顺序接收 chunk。
         ErofsChunkPlanner? chunkPlanner = null;
         if (chunkBits != 0)
         {
@@ -489,9 +401,6 @@ internal static class ErofsPlannerImageBuilder
 
         using var chunkScope = chunkPlanner;
 
-        // The device table is reserved between the blob stream and the shared-xattr census, so its slot block lands
-        // behind the superblock and the compression records instead of behind every data block.
-        // 设备表在 blob 流与共享 xattr 普查之间预留，因此其槽位块落在超级块与压缩记录之后，而不是所有数据块之后。
         status = superBlock.ReserveDeviceTable(context);
         if (ErofsPlannerStatus.Failed(status))
         {
@@ -512,31 +421,12 @@ internal static class ErofsPlannerImageBuilder
             TimestampPolicy = timestampPolicy
                 ?? options.TimestampPolicy
                 ?? (options.BuildTime is not null ? ErofsTimestampPolicy.Fixed : ErofsTimestampPolicy.None),
-            // Unless extended attributes are disabled, the host attributes of every inode are scanned, and the census that
-            // decides the shared area reads the same values before the walk.
-            // 除非关闭扩展属性，否则对每个 inode 扫描宿主属性，且决定共享区的普查在遍历之前读取同一组值。
             ReadHostXattrs = !options.DisableExtendedAttributes && options.InlineXattrTolerance >= 0,
-            // The explicit mapping is the cross-platform source: a host without user.* attributes (Windows)
-            // still produces the same image when the caller names the attributes per path.
-            // 显式映射是跨平台来源：没有 user.* 属性的宿主（Windows）只要调用方按路径给出属性，仍能产出相同镜像。
             FileXattrs = options.DisableExtendedAttributes || options.InlineXattrTolerance < 0
                 ? null
                 : options.FileXattrs,
-            // Exclusion rules prune the tree during import, so the packed inode, the directory
-            // table and every offset are computed from the same filtered tree.
-            // 排除规则在导入时裁剪目录树，因此 packed inode、目录表与每个偏移都由相同的
-            // 已过滤树算出。
             Exclusions = exclusions,
-            // The source manifest replaces the host representation wherever it names a path: the planner then publishes
-            // the recorded kind, identity, permissions, timestamp, link target, device number, hard-link grouping and
-            // attributes, so an extraction on a host that refuses symbolic links, device nodes or FIFOs still rebuilds
-            // the exact same image.
-            // 只要清单指名了路径，它便取代宿主表示：规划器随后发布记录的类型、身份、权限、时间戳、链接目标、设备号、
-            // 硬链接归组与属性，因此在不支持符号链接、设备节点或 FIFO 的宿主上解包，仍能重建出完全相同的镜像。
             SourceEntries = options.SourceEntries,
-            // Host paths that differ from their image names resolve the visited entry through the image path and
-            // image name the manifest records, so a host-side rename still publishes the recorded entry.
-            // 与镜像名不同的宿主路径把访问到的条目解析到清单记录的镜像路径与镜像名，使宿主侧重命名仍发布记录的条目。
             SourceHostPaths = options.SourceHostPaths,
         });
 
@@ -546,8 +436,6 @@ internal static class ErofsPlannerImageBuilder
             return ErofsPlannerStatus.Failed(status) ? status : ErofsPlannerStatus.InvalidArgument;
         }
 
-        // The shared-xattr census enumerates every path lazily, so the tree must be complete before the walk starts.
-        // 共享 xattr 普查会惰性枚举全部路径，因此整棵树必须在遍历开始前就收集完毕。
         status = collector.CollectAll(root);
         if (ErofsPlannerStatus.Failed(status))
         {
@@ -557,37 +445,18 @@ internal static class ErofsPlannerImageBuilder
         ErofsPlannerTreeFilters.ApplyInclusions(root, inclusions);
         ErofsPlannerTreeFilters.ApplyOverlayMetadata(root, options.StripOverlayMetadata);
 
-        // FsConfig / FileContexts / FsConfigPath / FileContextsPath rewrite uid, gid, permissions and the SELinux
-        // label per image path; the walk must see the rewritten values because they decide the record width and
-        // the payload bytes, and the shared-xattr census runs after this point.
-        // FsConfig / FileContexts / FsConfigPath / FileContextsPath 按镜像路径改写 uid、gid、权限与 SELinux 标签；
-        // 遍历必须看到改写后的值，因为它们决定记录宽度与负载字节，而共享 xattr 普查在此之后运行。
         ErofsPlannerMetadataOverrides.Apply(root, options);
         ApplyModeOverrides(root);
-        // The manifest is the authority for ownership and permissions, so the values it recorded are restored over an
-        // fs_config or file_contexts override that named the same path. The importer parameters applied while the
-        // inode was collected (root-owner override, fixed ids, id offsets) are already folded into those values.
-        // 清单是属主与权限的权威，因此在此恢复其记录的值，覆盖同一路径上的 fs_config 或 file_contexts 覆盖。收集
-        // inode 时应用的导入参数（属主全部设为 root、固定 id、id 偏移）已折进这些值。
         collector.RestoreManifestIdentity();
 
         var paths = new List<ErofsInode>();
         CollectPaths(root, paths);
 
-        // Dot omission is off by default; the advise bit that shares its name never omits the dot entries on its
-        // own.
-        // 点项省略默认关闭；与之同名的 advise 位本身从不省略点项。
         var xattrPlanner = new ErofsXattrPlanner(paths, options.XattrNameFilter, options.InlineXattrTolerance,
             plainPrefixes: false, fragments: options.Fragments, metadata: metadata);
 
-        // A staged packed file exists for a fragment build before anything is flushed, and the long name prefix
-        // table is appended to that file.
-        // fragment 构建在刷出任何内容之前已有暂存的 packed 文件，长名字前缀表追加到该文件中。
         xattrPlanner.AttachPackedInode(compressPlanner?.PackedInode ?? packedPlanner?.Inode);
 
-        // Long name prefixes and the ishare prefix are registered before the census, so the census sees the
-        // shortened names and the shared area matches the prefix table.
-        // 长名字前缀与 ishare 前缀在普查之前注册，因此普查看到的是截短后的名字，共享区与前缀表保持一致。
         if (options.XattrNamePrefixes is { Count: > 0 } namePrefixes)
         {
             foreach (var prefix in namePrefixes)
@@ -600,10 +469,6 @@ internal static class ErofsPlannerImageBuilder
             }
         }
 
-        // The ishare prefix registers the name and publishes ishare_xattrs with its table position; every
-        // regular file then carries the sha256: fingerprint during the walk.
-        // ishare 前缀登记该名称并以它的表内位置发布 ishare_xattrs；随后遍历中的每个常规文件都携带
-        // sha256: 指纹。
         if (!string.IsNullOrEmpty(options.IshareXattrPrefix))
         {
             var ishare = xattrPlanner.SetIshareXattrPrefix(options.IshareXattrPrefix);
@@ -620,21 +485,12 @@ internal static class ErofsPlannerImageBuilder
             Asynchronous = true,
             CompressFiles = compressPlanner is not null,
             CompressDirectories = options.CompressDirectories,
-            // Compressing directories sets grouped_dirdata as well, so every directory payload is packed only after the whole tree
-            // was walked; the packed staging order and the metadata block map depend on it.
-            // 压缩目录同时置起 grouped_dirdata，因此每个目录负载都在整棵树遍历完之后才打包；暂存区的顺序与元数据块布局
-            // 都取决于此。
             GroupedDirectoryData = options.CompressDirectories,
         };
         var inodePlanner = new ErofsInodePlanner(new ErofsInodePlannerOptions
         {
             InodeFormat = options.InodeFormat,
             NoDataInline = !options.InlineData,
-            // The compact inode format implies ignoring mtime: the timestamp is clamped to the epoch instead of
-            // widening a record the caller asked to keep compact. Every other format keeps the strict per-file
-            // mtime, which is what an inexpressible attribute then reports as an error.
-            // 紧凑 inode 形态隐含忽略 mtime：时间戳被钳到纪元，而不是拓宽调用方要求保持紧凑的记录。
-            // 其余形态保持严格的逐文件 mtime，无法表达时正是它报告错误。
             IgnoreMtime = options.InodeFormat == ErofsInodeFormat.Compact,
             XattrPlanner = xattrPlanner,
             CompressMetaSource = compressPlanner,
@@ -651,11 +507,6 @@ internal static class ErofsPlannerImageBuilder
             return status;
         }
 
-        // When the prefix table goes into the packed inode, the fragments bit is raised during the prefix flush, so
-        // it has to be set before the packed inode is built. A build whose fragments already committed that bit is
-        // unaffected.
-        // 前缀表落进 packed inode 时，fragments 位在刷出前缀的过程中置起，因此它必须在构建 packed inode 之前置起。
-        // 已由提交的 fragment 置起该位的构建不受影响。
         if (xattrPlanner.RaisedFragments)
         {
             if (compressPlanner is not null)
@@ -668,11 +519,6 @@ internal static class ErofsPlannerImageBuilder
             }
         }
 
-        // After the whole tree was walked and before the packed inode is built, the staged chunks are appended to
-        // the primary image and the base every chunk address is rebased through is published; with a blob device,
-        // only that device's block count is published.
-        // 整棵树遍历之后、构建 packed inode 之前，暂存的 chunk 被追加到主镜像并发布每个 chunk 地址重定基所用的基准；
-        // 存在 blob 设备时只发布该设备的块数。
         if (chunkPlanner is not null)
         {
             status = chunkPlanner.DumpBlobs(context, out var blobDevices);
@@ -699,9 +545,6 @@ internal static class ErofsPlannerImageBuilder
             }
         }
 
-        // The metadata box is flushed first: the container inode and its payload are allocated before the packed
-        // inode and before the zone reservation.
-        // 先刷出元数据盒：容器 inode 与其负载都在 packed inode 与元数据区预留之前分配。
         status = metadata.FlushMetabox(inodePlanner, compressPlanner, settings.FixedNanoseconds);
         if (ErofsPlannerStatus.Failed(status))
         {
@@ -712,9 +555,6 @@ internal static class ErofsPlannerImageBuilder
 
         if (compressPlanner is not null)
         {
-            // The packed inode is built from the staged fragments before the device table and the primary block
-            // count are published.
-            // packed inode 在发布设备表与主设备块数之前由暂存的 fragment 构建。
             status = compressPlanner.FlushPackedInode(context, inodePlanner);
             if (ErofsPlannerStatus.Failed(status))
             {
@@ -729,8 +569,6 @@ internal static class ErofsPlannerImageBuilder
         }
         else if (packedPlanner is not null)
         {
-            // The build has no codec, so only the staged prefix table is published.
-            // 本次构建没有编解码器，因此只有暂存的前缀表需要发布。
             status = packedPlanner.FlushPackedInode(context, inodePlanner);
             if (ErofsPlannerStatus.Failed(status))
             {
@@ -742,22 +580,16 @@ internal static class ErofsPlannerImageBuilder
 
         if (chunkPlanner is { SavedByDeduplication: > 0 } chunkSaver)
         {
-            // The dedupe statistic accumulates every reuse, whichever subsystem found it.
-            // 去重统计累加每一次复用，无论由哪个子系统发现。
             options.SavedByDeduplication = checked((options.SavedByDeduplication ?? 0)
                 + (long)chunkSaver.SavedByDeduplication);
         }
 
-        // The whole zone is moved to the end of the image, and meta_blkaddr is published.
-        // 整个元数据区被搬到镜像末尾，并发布 meta_blkaddr。
         status = metadata.FlushMetazone();
         if (ErofsPlannerStatus.Failed(status))
         {
             return status;
         }
 
-        // Feature bits and superblock fields the walk decided, injected before the superblock is built.
-        // 遍历决定的特性位与超级块字段，在超级块组装之前注入。
         settings.FeatureCompat = settings.FeatureCompat
             | (xattrPlanner.RaisedXattrFilter ? ErofsSuperblock.CompatXattrFilter : 0U)
             | (xattrPlanner.MarkedPlainXattrPrefix ? ErofsSuperblock.CompatPlainXattrPfx : 0U)
@@ -768,17 +600,9 @@ internal static class ErofsPlannerImageBuilder
             | (xattrPlanner.MarkedXattrPrefixes ? ErofsSuperblock.IncompatXattrPrefixes : 0U)
             | (context.Has48Bit ? ErofsSuperblock.Incompat48Bit : 0U);
 
-        // The device-table bit is raised only when the superblock is built, so the word compared against an explicit
-        // request must already carry it for a build that reserved a table.
-        // 设备表位只在组装超级块时置起，因此对预留了设备表的构建，用于与显式请求比较的字必须已经带上该位。
         var derivedIncompat = settings.FeatureIncompat
             | (deviceSlots.Count > 0 ? ErofsSuperblock.IncompatDeviceTable : 0U);
 
-        // An explicit declaration is accepted only when it equals the words this plan derived: publishing a requested
-        // bit the layout does not need, or hiding one it does need, would describe structures the image does not carry,
-        // so neither a missing nor an extra bit may be silently dropped or fabricated.
-        // 显式声明只有在与本次规划推导的字完全相等时才被接受：发布布局不需要的请求位，或隐藏布局需要的位，都会描述镜像
-        // 并不携带的结构，因此缺少与多余的位都不得被静默丢弃或伪造。
         if (!options.Features.IsAuto
             && (options.Features.CompatBits != settings.FeatureCompat
                 || options.Features.IncompatBits != derivedIncompat))
@@ -791,9 +615,6 @@ internal static class ErofsPlannerImageBuilder
         settings.XattrPrefixCount = xattrPlanner.PrefixCount;
         settings.IshareXattrPrefixId = (byte)(xattrPlanner.IshareXattrPrefixId ?? 0);
 
-        // The primary-device block count is published from mapbh(NULL) after the last allocation, then the device
-        // table is written and every buffer is flushed.
-        // 在最后一次分配之后用 mapbh(NULL) 发布主设备块数，然后写设备表并刷出全部缓冲。
         status = superBlock.WriteDeviceTable(context);
         if (ErofsPlannerStatus.Failed(status))
         {
@@ -813,9 +634,6 @@ internal static class ErofsPlannerImageBuilder
             return status;
         }
 
-        // The primary device is finally truncated to the block count it published, which removes the bytes a
-        // revoked reservation left behind.
-        // 最后把主设备截断到它发布的块数，从而去掉被撤销预留留下的字节。
         stream.SetLength((long)(superBlock.PrimaryDeviceBlocks * (ulong)options.BlockSize));
         stream.Flush();
         return ErofsPlannerStatus.Success;
@@ -876,27 +694,15 @@ internal static class ErofsPlannerImageBuilder
             PclusterBlocksDefault = defaultPclusterBlocks,
             Hints = hints,
             SourceRoot = sourceRoot,
-            // Maximum decompressed extent: positive caps one decompressed extent, negative forces non-aligned extents on
-            // codecs that support them; zero keeps the default.
-            // 最大解压 extent：正值限制单个解压 extent，负值在支持的编解码器上强制非对齐 extent；0 为默认值。
             MaxCompressedExtentSize = unchecked((int)options.MaxCompressedExtentSize),
             Ztailpacking = options.CompressedTailPacking,
             CompressFiles = true,
-            // Compressed directories: the directory module must also hand over its payload through IErofsDirectoryPayloadSource,
-            // otherwise the compressed-directory write refuses the build.
-            // 压缩目录：目录模块还必须经 IErofsDirectoryPayloadSource 交出负载，否则压缩目录写出会拒绝构建。
             CompressDirectories = options.CompressDirectories,
             Fragments = options.Fragments,
-            // Packed inode pcluster size: the packed inode may use a wider cluster than the rest of the build,
-            // and the value must stay within what the build allows.
-            // packed inode 的 pcluster 大小：packed inode 可以使用比整次构建更宽的簇，但必须落在构建允许的范围内。
             PclusterBlocksPacked = options.PackedPclusterSize == 0
                 ? 0
                 : options.PackedPclusterSize / options.BlockSize,
             AllFragments = options.AllFilesAsFragments,
-            // Dedupe compares encoded pclusters; this planner reaches that pass through the pcluster dedupe
-            // dimension and the whole-file Dedup switch.
-            // 去重比较编码 pcluster；本规划器经 pcluster 去重维度与整文件 Dedup 开关到达该流程。
             DedupePclusters = options.Dedup || options.DedupeMode == ErofsDedupeMode.Pcluster,
             FragmentDedupe = options.FragmentDedupeMode == ErofsFragmentDedupeMode.Full,
             NoZCompact = options.UseLegacyCompressionIndexes,

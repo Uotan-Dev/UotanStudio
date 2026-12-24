@@ -90,9 +90,6 @@ internal static class ErofsCompressIndexWriter
         ArgumentNullException.ThrowIfNull(extents);
         if (geometry.Has48Bit && state.IdataSize == 0)
         {
-            // 48-bit images without an inline tail start with the encoded extent form and only fall back to the
-            // lcluster rows when the extent metadata would be larger than the full index area.
-            // 48 位镜像在没有内联尾部时先尝试编码 extent 形态，只有 extent 元数据大于完整索引区时才回退到逻辑簇行。
             var encoded = WriteExtents(state, extents, geometry);
             if (encoded is { } result)
             {
@@ -241,11 +238,6 @@ internal static class ErofsCompressIndexWriter
                 }
             }
 
-            // The record is the leading part of struct: plen, pstart_lo, pstart_hi, lstart_lo and
-            // lstart_hi in declaration order. A four-byte record keeps only plen, because the whole file's first
-            // physical address is stored once in the eight-byte prefix instead.
-            // 记录是 struct  的前缀，按声明顺序为 plen、pstart_lo、pstart_hi、lstart_lo 与 lstart_hi。
-            // 四字节记录只保留 plen，因为整个文件的首个物理地址改由八字节前缀统一存放。
             var row = buffer.AsSpan(cursor, recordSize);
             row.Clear();
             BinaryPrimitives.WriteUInt32LittleEndian(row, plen);
@@ -289,16 +281,9 @@ internal static class ErofsCompressIndexWriter
         var blockBits = geometry.BlockBits;
         var d0 = 0;
         var d1 = (uint)((clusterOfs + count) >> blockBits);
-        // Every emitted row records the extent's starting cluster offset: the value is set before the loop and the
-        // local cursor advanced inside is never written back to the row; it is only meaningful for the head row, but
-        // the bytes are visible.
-        // 发出的每一行都写上该 extent 起始的簇偏移：该值在循环之前设置，循环里推进的局部游标从不回写到行；
-        // 该值只对头行有意义，但字节是可见的。
         var rowClusterOfs = (ushort)clusterOfs;
         if (d1 == 0)
         {
-            // The whole extent lives inside the current lcluster, so no trailing non-head row is written.
-            // 整个 extent 位于当前逻辑簇内，因此不写出尾随 non-head 行。
             var type = extent.Raw
                 ? ZErofsLclusterIndex.LclusterTypePlain
                 : extent.AlgorithmFormat == state.AlgorithmHead1
@@ -326,8 +311,6 @@ internal static class ErofsCompressIndexWriter
             else if (d0 != 0)
             {
                 type = ZErofsLclusterIndex.LclusterTypeNonHead;
-                // A distance at or above the compressed-block-count marker would be read as a compressed block count.
-                // 大于等于压缩块数标记的距离会被读成压缩块数。
                 var delta = d0 >= ZErofsLclusterIndex.LiD0CblkCnt ? ZErofsLclusterIndex.LiD0CblkCnt - 1 : d0;
                 value = (uint)((ushort)delta | ((uint)(ushort)d1 << 16));
             }
@@ -388,8 +371,6 @@ internal static class ErofsCompressIndexWriter
             && (state.Advise & ZErofsMapHeader.AdviseExtents) != 0)
         {
             var recordSize = ZErofsMapHeader.ExtentRecordSize(state.Advise);
-            // The bytes between the header and the extent area are zeroed so the image does not depend on stale heap
-            // contents. 映射头与 extent 区之间的字节被清零，使镜像不依赖堆中的残留内容。
             var extentBase = (int)ErofsPlannerMath.RoundUpMultiple((ulong)(state.InodeIsize + state.XattrIsize + MapHeaderSize),
                 (ulong)recordSize) - (state.InodeIsize + state.XattrIsize);
             buffer.AsSpan(0, extentBase).Clear();
@@ -438,8 +419,6 @@ internal static class ErofsCompressIndexWriter
 
         if (state.LclusterBits > 14)
         {
-            // The packed form spends no bits on a lcluster size above 16 KiB.
-            // 紧凑形态没有为超过 16 KiB 的逻辑簇大小留位。
             return ErofsPlannerStatus.NotSupported;
         }
 
@@ -489,8 +468,6 @@ internal static class ErofsCompressIndexWriter
         var address = (uint)(pstart >> geometry.BlockBits);
         if (!geometry.HasBigPcluster)
         {
-            // Prior to big pcluster the block address was bumped once coming into the first head.
-            // big pcluster 之前，首个 head 进入时会先把块地址加一。
             address -= 1;
             dummyHead = true;
         }
@@ -508,8 +485,6 @@ internal static class ErofsCompressIndexWriter
             if (compacted4bEnd == 0 && state.IdataSize != 0
                 && state.IdataType != ErofsCompressIdataType.Raw)
             {
-                // The reader derives the tail length from the trailing 2-byte pack instead of the map header.
-                // 读取方改为从尾部 2 字节包推导尾部长度，而不是从映射头。
                 state.IdataType = ErofsCompressIdataType.CompressedEndOf2B;
             }
 
@@ -533,8 +508,6 @@ internal static class ErofsCompressIndexWriter
 
         if (compacted4bEnd != 0)
         {
-            // The final pack is padded with zeroed vectors, which encode as plain rows with a zero offset.
-            // 最后一个包用零向量填充，它们编码为偏移为零的 plain 行。
             Array.Clear(vectors);
             input = ParseLegacyIndexes(vectors, 1, buffer, input);
             output = WriteCompactedIndexes(buffer, vectors, ref address, 4, state.LclusterBits, true,
@@ -583,7 +556,6 @@ internal static class ErofsCompressIndexWriter
             throw new InvalidOperationException("A compacted pack must be four or two bytes wide.");
         }
 
-        // A compressed-block-count marker needs twelve low bits.
         var loBits = Math.Max(lclusterBits, 12);
         var encodeBits = ((vectorCount * destinationSize * 8) - 32) / vectorCount;
         var blockAddress = address;

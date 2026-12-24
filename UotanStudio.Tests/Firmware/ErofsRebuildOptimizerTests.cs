@@ -123,9 +123,6 @@ public sealed class ErofsRebuildOptimizerTests : IDisposable
             new ErofsOptions { BuildTime = 1700000000UL, Uuid = new byte[16] }, profile, Token);
 
         Assert.Empty(report);
-        // The optimizer publishes through whichever engine the caller selected, so the single-build fallback has to be
-        // compared with the planner rather than with the legacy engine.
-        // 优化器经调用方选定的引擎发布，因此单次构建回退必须与规划器比较。
         var expected = Path.Combine(_root, "no-codecs-expected.img");
         new ErofsBuilder().Build(directory, expected, new ErofsOptions
         {

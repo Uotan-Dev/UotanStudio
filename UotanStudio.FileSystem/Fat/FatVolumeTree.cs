@@ -6,10 +6,10 @@ namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
 /// Shared bounded directory walk, file copy and tree extraction over a mounted FAT-family volume. The
-/// on-disk decoding belongs to the managed DiscUtils file system; this class only enforces the limits the
+/// on-disk decoding belongs to the managed the managed filesystem implementation file system; this class only enforces the limits the
 /// firmware pipeline requires for untrusted images: an entry-count ceiling, a depth ceiling, a cumulative
 /// output budget, and per-file backing checks supplied by the calling parser.
-/// <para>FAT 家族卷挂载之后共用的有界目录遍历、文件复制与整树解包。磁盘解码由托管的 DiscUtils
+/// <para>FAT 家族卷挂载之后共用的有界目录遍历、文件复制与整树解包。磁盘解码由托管的托管文件系统实现
 /// 文件系统完成，本类只负责固件流水线面对不可信镜像时必须施加的约束：条目数上限、深度上限、累计输出预算，
 /// 以及由调用方解析器提供的逐文件数据区间校验。</para>
 /// </summary>

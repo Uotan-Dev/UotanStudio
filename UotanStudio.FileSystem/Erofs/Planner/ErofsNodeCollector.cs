@@ -193,9 +193,6 @@ internal sealed partial class ErofsNodeCollector
             }
         }
 
-        // Children are indexed by their parent once, so a directory the host cannot enumerate, or a whole subtree the
-        // host does not carry at all, is still imported in the name order the walk establishes.
-        // 子项按父目录索引一次，因此宿主无法枚举的目录、甚至宿主完全没有的整棵子树，仍按遍历建立的名字顺序导入。
         foreach (var entry in _manifest.Values)
         {
             if (entry.Path.Length == 0)
@@ -286,9 +283,6 @@ internal sealed partial class ErofsNodeCollector
             return ErofsPlannerStatus.Success;
         }
 
-        // A caller that collected the tree itself (the shared-xattr census runs before the walk) already
-        // filled the list; appending a second set would duplicate entries.
-        // 自行收集整树的调用方（共享 xattr 普查先于遍历）已经填好列表；再追加一批会产生重复条目。
         if (directory.Children.Count != 0)
         {
             return ErofsPlannerStatus.Success;
@@ -297,12 +291,6 @@ internal sealed partial class ErofsNodeCollector
         var parentImagePath = _imagePaths.TryGetValue(directory, out var imagePath) ? imagePath : string.Empty;
         var parentHostPath = RelativeHostPath(directory.FullPath);
 
-        // A directory the manifest names is imported even when the host carries nothing for it, because the manifest
-        // decided the kind; only a directory neither side knows is missing. An existing host directory is still
-        // enumerated, since the host owns the visited names and, for a regular file, the content; a name the host had
-        // to rename is looked up through the manifest's host-path map instead.
-        // 清单指名的目录即使在宿主上完全不存在也要导入，因为类型由清单决定；只有双方都不知道的目录才算缺失。宿主上
-        // 存在的目录仍会被枚举，因为访问到的名字与常规文件内容由宿主提供；宿主不得不重命名的名字改经清单的宿主路径表解析。
         var hostDirectory = Directory.Exists(directory.FullPath);
         if (!hostDirectory && LookupEntry(parentImagePath) is not { Kind: FileSystemSourceEntryKind.Directory })
         {
@@ -340,9 +328,6 @@ internal sealed partial class ErofsNodeCollector
                     continue;
                 }
 
-                // A live edit plan is the membership authority: a host entry it did not project must not reach the
-                // image, and this test composes with the exclusion rules rather than replacing them.
-                // 活动编辑计划是成员集合的权威：它未投影的宿主条目绝不能进入镜像，本判定与排除规则叠加而不是替换。
                 if (Rebuilding.FileSystemEditPlan.Current is { } plan && !plan.Includes(childFullPath))
                 {
                     continue;
@@ -354,11 +339,6 @@ internal sealed partial class ErofsNodeCollector
             }
         }
 
-        // The manifest also decides which entries exist. A path it names that the host does not carry at all — a
-        // symbolic link, a device node, a FIFO or a socket an unsupporting extraction never wrote — is merged here so
-        // the walk publishes it; a host entry the manifest does not name keeps the inherited-attribute rule.
-        // 清单同时决定存在哪些条目。它指名而宿主完全没有的路径——不支持这些类型的解包从未写出的符号链接、设备节点、
-        // FIFO 或套接字——在此并入，使遍历发布它；清单未指名的宿主条目沿用属性继承规则。
         if (_manifestChildren.TryGetValue(parentImagePath, out var manifestChildren))
         {
             foreach (var manifestEntry in manifestChildren)
@@ -375,10 +355,6 @@ internal sealed partial class ErofsNodeCollector
                     continue;
                 }
 
-                // The host contributes only the content here, so the path is assembled even when nothing exists at it;
-                // a manifest entry the extraction renamed resolves through its recorded host-relative path.
-                // 宿主在此只贡献内容，因此即使该位置什么都没有也照样拼出路径；解包重命名过的清单条目改经其记录的宿主相对
-                // 路径解析。
                 var childHostPath = ResolveChildHostPath(childImagePath, parentHostPath, childName);
                 var childFullPath = Path.GetFullPath(Path.Combine(_sourceRoot,
                     childHostPath.Replace('/', Path.DirectorySeparatorChar)));
@@ -391,9 +367,6 @@ internal sealed partial class ErofsNodeCollector
             }
         }
 
-        // Sorting here keeps the relative order a name-ordered walk produces while making the walk independent of
-        // the host enumeration order.
-        // 在此排序保持真实子项按名字的相对顺序，同时让遍历不依赖宿主枚举顺序。
         entries.Sort(static (left, right) => CompareNames(left.Name, right.Name));
         foreach (var entry in entries)
         {
@@ -403,10 +376,6 @@ internal sealed partial class ErofsNodeCollector
                 return status;
             }
 
-            // The entry keeps its resolved image name even when the inode is shared with an earlier hard link; the
-            // child list holds one instance per entry and this list carries their names in step.
-            // 即使与更早的硬链接共享 inode，条目也保留解析出的镜像名；子项表按条目持有一个实例，
-            // 本列表同步携带它们的名字。
             directory.Children.Add(child!);
             directory.ChildEntryNames.Add(entry.Name);
         }
@@ -575,9 +544,6 @@ internal sealed partial class ErofsNodeCollector
             _hardlinks[(metadata.Device, metadata.Inode)] = inode;
         }
 
-        // The shared-xattr census runs before the walk starts, so every attribute must already hang on the inode
-        // when the node is created rather than when the walk reaches it.
-        // 共享 xattr 普查在遍历开始前运行，因此属性必须在创建节点时而不是遍历到达时挂到 inode 上。
         var xattrStatus = BindXattrs(inode, imagePath);
         if (ErofsPlannerStatus.Failed(xattrStatus))
         {
@@ -614,10 +580,6 @@ internal sealed partial class ErofsNodeCollector
         if (!_options.HardDereference && entry.Kind != FileSystemSourceEntryKind.Directory
             && entry.HardlinkGroup is { } group && _manifestHardlinks.TryGetValue(group, out var alias))
         {
-            // A manifest group is the only hard-link identity here: the host (device, inode) pair belongs to the
-            // extraction, which writes every alias as its own file, so it must not merge or split the recorded group.
-            // 此处唯一的硬链接身份是清单分组：宿主 (device, inode) 对属于解包产物（它把每个别名写成独立文件），因此
-            // 既不能归并也不能拆分已记录的分组。
             node = alias;
             return ErofsPlannerStatus.Success;
         }
@@ -633,16 +595,11 @@ internal sealed partial class ErofsNodeCollector
             case FileSystemSourceEntryKind.RegularFile:
                 if (!TryReadContentLength(fullPath, out size))
                 {
-                    // A regular file's content is the one thing the manifest never carries, so a name without a
-                    // body is an incomplete extraction rather than something to publish empty.
-                    // 常规文件的内容是清单唯一不携带的东西，因此只有名字没有正文意味着解包不完整，而不是应当发布空文件。
                     return ErofsPlannerStatus.InputOutput;
                 }
 
                 break;
             default:
-                // A directory, a device node, a FIFO and a socket all publish a zero size.
-                // 目录、设备节点、FIFO 与套接字都发布零长度。
                 break;
         }
 
@@ -651,10 +608,6 @@ internal sealed partial class ErofsNodeCollector
         uid = unchecked(uid + _options.UidOffset);
         gid = unchecked(gid + _options.GidOffset);
 
-        // The recorded time enters the inheritance rule as host metadata does, so a fixed timestamp policy still
-        // stamps the build time on every inode and an ignore-mtime policy still clamps a future one.
-        // 记录的时间与宿主元数据一样进入继承规则，因此固定时间戳策略仍给每个 inode 印上构建时间，忽略 mtime 策略仍把未来的
-        // 时间钳到构建时间。
         var (mtime, mtimeNanoseconds) = ApplyTimestampPolicy(entry.MtimeSeconds, entry.MtimeNanoseconds);
         var mode = (entry.Mode & ErofsInode.ModeTypeMask) != 0
             ? entry.Mode
@@ -684,9 +637,6 @@ internal sealed partial class ErofsNodeCollector
                 inode.SymlinkTarget = symlinkTarget;
                 break;
             default:
-                // The device number is recorded for both device kinds and stays zero for a FIFO or a socket, which is
-                // what is published for them.
-                // 设备号只对两种设备类型有记录，FIFO 与套接字保持为零。
                 inode.DeviceMode = mode;
                 inode.IsDevice = true;
                 inode.DeviceRdev = entry.Rdev;
@@ -741,10 +691,6 @@ internal sealed partial class ErofsNodeCollector
 
         if (entries is { Count: > 0 })
         {
-            // The registry re-sorts every node's list into key-then-value byte order, but the shared-area census reads
-            // the list as recorded, so the same order is established here once for both views.
-            // 登记表会把每个节点的列表重排为键后值的字节序，而共享区普查按记录顺序读取列表，因此在此为两种视角统一建立
-            // 同一顺序。
             ErofsHostXattrReader.SortEntries(entries);
             inode.XattrEntries = entries;
         }
@@ -969,9 +915,6 @@ internal sealed partial class ErofsNodeCollector
                     Mtime = lastWrite > DateTime.UnixEpoch
                         ? new DateTimeOffset(lastWrite).ToUnixTimeSeconds()
                         : 0,
-                    // A POSIX host reports 0755 for a directory, 0644 for a regular file and 0777 for a symlink once
-                    // the tree is normalised, so the fallback publishes the same values instead of zero.
-                    // 归一后的 POSIX 宿主对目录报 0755、常规文件报 0644、符号链接报 0777；回退直接发布同一组值而不是零。
                     Mode = isReparse
                         ? (ushort)(ErofsInode.ModeSymlink | 0x1FF)
                         : isDirectory
@@ -979,10 +922,6 @@ internal sealed partial class ErofsNodeCollector
                             : (ushort)(ErofsInode.ModeRegularFile | 0x1A4),
                 };
 
-                // Hard links are one inode, which is merged by (st_dev, st_ino); Windows exposes the same
-                // identity as the volume serial number plus the file index, so a linked tree merges identically.
-                // 硬链接是同一个 inode，按 (st_dev, st_ino) 合并；Windows 以卷序列号加文件索引给出同一身份，
-                // 因此带硬链接的树会同样合并。
                 if (!isReparse && !isDirectory && TryReadWindowsIdentity(fullPath, out var device, out var identity))
                 {
                     metadata.Device = device;

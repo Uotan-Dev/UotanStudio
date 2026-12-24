@@ -120,8 +120,6 @@ internal sealed class ErofsPlanContext
     /// </summary>
     internal void PromoteTo48Bit()
     {
-        // Arithmetic: build_time = epoch; epoch = max(0, build_time - UINT32_MAX); build_time -= epoch.
-        // 算术：build_time = epoch；epoch = max(0, build_time - UINT32_MAX)；build_time -= epoch。
         BuildTime = unchecked((uint)Epoch);
         var excess = (long)BuildTime - uint.MaxValue;
         Epoch = (ulong)(excess > 0 ? excess : 0);

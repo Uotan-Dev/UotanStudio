@@ -139,8 +139,6 @@ internal sealed class ErofsCompressHintTable
             var sizeText = NextToken(line, ref position, "\t ");
             if (sizeText is null)
             {
-                // A line of blanks has no first field at all, so it is treated as blank instead of failing.
-                // 仅由空白的行完全没有字段，因此被当作空行而不是失败。
                 continue;
             }
 
@@ -148,8 +146,6 @@ internal sealed class ErofsCompressHintTable
             var pattern = NextToken(line, ref position, "\n");
             if (pattern is null)
             {
-                // A line that carries only one field after the size names a pattern without a configuration.
-                // 大小之后只有一个字段的行给出模式而不给出压缩配置。
                 pattern = algorithmText;
                 algorithmText = null;
             }
@@ -209,8 +205,6 @@ internal sealed class ErofsCompressHintTable
 
         if (maximum > currentPclusterBlocks)
         {
-            // Warn when a matching rule raises the maximum pcluster size.
-            // 命中规则抬高最大 pcluster 大小时发出警告。
             options.AddBuildWarning(
                 $"EROFS compress hints update the maximum pcluster size to {maximum} blocks.");
         }

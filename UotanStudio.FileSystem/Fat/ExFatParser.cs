@@ -6,8 +6,8 @@ using UotanStudio.Diagnostics;
 namespace UotanStudio.FileSystem.Fat;
 
 /// <summary>
-/// Read-only view over an exFAT volume image, decoding through the managed DiscUtils exFAT implementation behind bounded-input guards: a structural boot-record check, ceilings on the sector geometry and the allocation table, and the shared entry-count and depth limits of the directory walk.
-/// <para>exFAT 卷镜像的只读视图，磁盘解码委托给托管的 DiscUtils exFAT 实现，并加有不可信输入约束：结构化引导记录校验、扇区几何与文件分配表上限，以及目录遍历共用的条目数与深度上限。</para>
+/// Read-only view over an exFAT volume image, decoding through the managed the managed filesystem implementation exFAT implementation behind bounded-input guards: a structural boot-record check, ceilings on the sector geometry and the allocation table, and the shared entry-count and depth limits of the directory walk.
+/// <para>exFAT 卷镜像的只读视图，磁盘解码委托给托管的托管文件系统实现 exFAT 实现，并加有不可信输入约束：结构化引导记录校验、扇区几何与文件分配表上限，以及目录遍历共用的条目数与深度上限。</para>
 /// </summary>
 public sealed class ExFatParser : IDisposable
 {

@@ -353,7 +353,6 @@ internal static class Ext4PlannerPopulator
     {
         ArgumentNullException.ThrowIfNull(fs);
         ArgumentNullException.ThrowIfNull(request);
-        // The populate stage uses a 022 umask.
         fs.Umask = 0x12;
         var cancellationToken = request.CancellationToken;
         if (!fs.ExtentsEnabled)
@@ -1209,7 +1208,6 @@ internal static class Ext4PlannerPopulator
             {
                 if (extent.LogicalBlock + extent.Length <= blockCount)
                 {
-                    // Earlier extents already covered this logical range.
                 }
                 else
                 {
@@ -1370,7 +1368,6 @@ internal static class Ext4PlannerPopulator
                         var filename = pathPrefix + "/" + name;
                         if (name.StartsWith("lost+found", StringComparison.Ordinal))
                         {
-                            // The configure stage updates only the SELinux label for lost+found.
                             SetSelinuxXattr(fs, entryInode, filename, selinux);
                         }
                         else
@@ -1479,8 +1476,6 @@ internal static class Ext4PlannerPopulator
         }
         else
         {
-            // The built-in default fs_config strips one leading slash and tests the directory bit on the mode
-            // before permissions are rewritten; unmatched paths fall back to 0:0 with 0755/0644.
             var builtinPath = lookupName.Length > 0 && lookupName[0] == '/' ? lookupName[1..] : lookupName;
             var isDirectory = (inode.Mode & TypeMask) == 0x4000;
             var entry = F2fsSloadDefaultFsConfig.Resolve(builtinPath, isDirectory);

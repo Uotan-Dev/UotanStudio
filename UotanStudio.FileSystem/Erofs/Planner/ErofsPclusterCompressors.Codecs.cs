@@ -81,9 +81,6 @@ internal sealed class ErofsMicroLzmaPclusterCompressor : ErofsPclusterCompressor
         }
 
         var offered = Math.Min(sourceSize, source.Length);
-        // The reused encoder entry point takes an array, so the offered span is copied once per pcluster; the
-        // match finder dominates the cost, not this copy.
-        // 复用的编码器入口接受数组，因此每个 pcluster 复制一次提供的跨度；开销由匹配查找器主导，而非这次复制。
         var input = ArrayPool<byte>.Shared.Rent(offered);
         source[..offered].CopyTo(input);
         var scratch = ArrayPool<byte>.Shared.Rent(destination.Length);
@@ -93,9 +90,6 @@ internal sealed class ErofsMicroLzmaPclusterCompressor : ErofsPclusterCompressor
             var best = Encode(input, 0, accepted, scratch, destination.Length);
             if (best <= 0)
             {
-                // Halve until a prefix fits. A one-byte span always fits a destination of at least one block,
-                // so reaching zero means the destination is unusable.
-                // 折半直到某个前缀放得下。一个块的预算总能装下一字节跨度，降到零说明目标不可用。
                 while (best <= 0 && accepted > 1)
                 {
                     accepted = Math.Max(1, accepted / 2);
@@ -108,10 +102,6 @@ internal sealed class ErofsMicroLzmaPclusterCompressor : ErofsPclusterCompressor
                 }
             }
 
-            // Grow the accepted prefix while its frame still fits, then bisect the last gap so the answer is the
-            // longest fitting prefix, which is the length the fill-the-destination contract carries over.
-            // 只要帧仍放得下就扩大接受的前缀，随后二分最后一段空隙，使答案是最长可容纳前缀，即填满目标的契约所携带的
-            // 长度。
             var low = accepted;
             while (low < offered)
             {
@@ -244,8 +234,6 @@ internal sealed class ErofsZstdPclusterCompressor : ErofsPclusterCompressor, IEr
         }
         catch (CompressionException)
         {
-            // ZSTD_error_dstSize_tooSmall maps to the -ENOSPC branch, which the caller retries as "no real gain".
-            // ZSTD_error_dstSize_tooSmall 对应 -ENOSPC 分支，调用方按「没有真实收益」处理。
             return ErofsPlannerStatus.NoSpace;
         }
     }

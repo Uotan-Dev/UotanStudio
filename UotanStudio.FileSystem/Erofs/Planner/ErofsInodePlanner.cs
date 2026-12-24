@@ -144,8 +144,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return status;
         }
 
-        // The ignore-mtime rule clamps the timestamp as a side effect of deciding the width.
-        // “忽略 mtime”规则在判定宽度的同时把时间戳钳位，这里把结果写回模型。
         if (limits.Mtime != MtimeOf(context, inode))
         {
             inode.CTime = unchecked((ulong)limits.Mtime);
@@ -198,10 +196,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             inode.ExtentISize = state.ExtentIsize;
         }
 
-        // The record is reserved from the metadata box, the metadata zone or the image manager. The allocator reads
-        // that manager from the context, so the context is pointed at the record's manager for the duration of the
-        // call; every other consumer keeps reading the image manager. 记录从元数据盒、元数据区或镜像管理器预留，
-        // 分配器经上下文读取该管理器，因此调用期间把上下文指向记录所属管理器，其余消费者仍读取镜像管理器。
         var recordManager = _options.Metadata?.RecordManager(IsSpecialIdentifier(inode)) ?? manager;
         var swapped = !ReferenceEquals(recordManager, manager);
         var writer = new ErofsInodeRecordWriter(this, context, inode, state);
@@ -228,18 +222,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return status;
         }
 
-        // The record's block is pinned at nid lookup, not when the record is reserved: a block created here stays
-        // pending, so a later data allocation takes the address in front of it and the metadata block only lands behind
-        // that data. Pinning at reservation instead put the record first and shifted both the data extents and every
-        // following nid (visible with a small block size, where one record block and one multi-block file compete for
-        // the same address). The nid lookup resolves the owning manager from the block, while a lookup through the
-        // image manager only sees plain records, so only a record in the metadata box or the metadata zone is pinned
-        // here, in its own manager; a plain record stays pending until its nid is looked up.
-        // 记录块在查找 nid 时才钉住，而不是在预留记录时：此处新建的块保持待定，之后的数据分配取得它前面的地址，
-        // 元数据块只落在那批数据之后。若在预留时钉住则记录抢先落位，数据 extent 与随后每个 nid 都会平移
-        // （块较小时一个记录块与一个多块文件争同一地址，因而可见）。nid 查找会从块解析所属管理器，而从镜像管理器
-        // 进入的查找只看到普通记录，因此只有元数据盒或元数据区中的记录才在此处、在其所属管理器中钉住；
-        // 普通记录保持待定，等其 nid 被查找时再钉住。
         if (swapped)
         {
             _options.Metadata?.MapHead(state.Head);
@@ -275,9 +257,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
 
         int status;
         var dataHead = state.DataHead;
-        // The tail block is reserved through the metadata-zone manager, where only a directory payload may live; an
-        // already reserved head is ballooned in its own manager.
-        // 经元数据区管理器预留尾块（只有目录负载可能位于元数据区）；已预留的头则在其所属管理器中气球扩张。
         var dataManager = dataHead is null
             ? _options.Metadata?.DataManager(inode.IsDirectory) ?? manager
             : ErofsMetaboxPlanner.OwnerOf(dataHead, manager);
@@ -354,13 +333,8 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
                 $"The inode record of '{inode.FullPath}' must have a nid before it is written.");
         }
 
-        // The record is written to the image for a plain record, to the container store for a box resident
-        // and to the zone store for a zone resident.
-        // 普通记录写镜像，盒常驻写容器存储，区常驻写区存储。
         var recordManager = ErofsMetaboxPlanner.OwnerOf(head, manager);
         var position = recordManager.Tell(head, false);
-        // A metadata-box record uses base 0 and every other record uses the metadata block address shifted by the block size.
-        // 元数据盒记录使用基准 0，对其余记录使用经块大小位移的元数据块地址。
         var slot = state.InMetabox
             ? unchecked((state.Nid & ErofsLayoutConstants.NidMask) << ErofsLayoutConstants.SlotBits)
             : ErofsNidAllocator.GetSlotPosition(context, state.Nid);
@@ -370,8 +344,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
                 $"The reserved inode record at {position} does not match its nid slot at {slot}.");
         }
 
-        // Flat block-address mapping runs before the record is serialized; the busy status leaves the whole block pending.
-        // 平坦块地址映射在记录序列化之前运行；忙碌状态让整个块保持待定。
         int status;
         if (_options.Metadata is { } metadata)
         {
@@ -385,9 +357,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
         switch (state.Layout)
         {
             case ErofsDataLayout.ChunkBased:
-                // The chunk format word is finalized before the record is serialized, so any widening has
-                // already happened; the index table itself is written further below.
-                // chunk 格式字在记录序列化之前已是终值；索引表本身在下方写出。
                 if (_options.ChunkPlanner is not { } chunkPlanner)
                 {
                     return ErofsPlannerStatus.NotSupported;
@@ -407,8 +376,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             default:
                 if (inode.DeviceId != 0)
                 {
-                    // A multi-device block address is rebased through the device table, which is not planned here.
-                    // 多设备块地址要经设备表重定基，本轮不规划。
                     return ErofsPlannerStatus.NotSupported;
                 }
 
@@ -426,9 +393,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
         }
         else
         {
-            // Compact records store the non-negative delta against the epoch in a 32-bit field; the
-            // subtraction wraps exactly like the C assignment to the on-disk little-endian word.
-            // 紧凑记录把相对 epoch 的非负增量存进 32 位字段；减法按 C 赋值到盘上小端字的方式回绕。
             inode.Generation = unchecked((uint)(inode.CTime - context.Epoch));
         }
 
@@ -471,11 +435,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
 
         if (state.Layout == ErofsDataLayout.ChunkBased)
         {
-            // The chunk index table starts at the record base rounded up to one entry, which is four bytes for
-            // the block map and eight for the chunk index, while the reservation above rounded the same offset up
-            // to eight bytes for the compressed extent area.
-            // 索引表自记录基点向一个表项取整处开始，块映射为四字节、chunk 索引为八字节，
-            // 而上方的预留为压缩 extent 区把同一偏移向八字节取整。
             var chunkPlanner = _options.ChunkPlanner
                 ?? throw new InvalidOperationException("A chunk-based record needs the chunk module to write its index.");
             var unit = inode.UsesChunkIndexes ? ErofsInode.ChunkIndexEntrySize : ErofsInode.BlockMapEntrySize;
@@ -491,10 +450,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return WriteBytes(recordManager, position + tableOffset, table);
         }
 
-        // The compression metadata starts at the record base rounded up to eight bytes;
-        // the bytes in between stay zero.
-        // 压缩元数据自记录基点向八字节取整处开始；
-        // 两者之间的字节保持为零。
         var metaOffset = ErofsPlannerMath.RoundUpMultiple((ulong)(state.InodeIsize + state.XattrIsize), 8);
         var meta = new byte[state.ExtentIsize];
         if (_options.CompressMetaSource is not { } source)
@@ -534,8 +489,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return;
         }
 
-        // The null block address is all ones, so its high half is 0xFFFF and that is the value the slot receives.
-        // 空块地址为全一，因此其高半部是 0xFFFF，也正是该槽收到的值。
         BinaryPrimitives.WriteUInt16LittleEndian(record[BlockAddressHighHalfOffset..], ushort.MaxValue);
     }
 
@@ -584,9 +537,6 @@ internal sealed class ErofsInodePlanner : IErofsInodePlanner
             return false;
         }
 
-        // The on-disk block address carries a device id above bit 48; a nonzero device id therefore
-        // needs the wide form exactly like an address above 32 bits does.
-        // 盘上块地址在第 48 位以上携带设备号；非零设备号因此与超过 32 位的地址一样需要宽形态。
         return inode.DeviceId != 0;
     }
 

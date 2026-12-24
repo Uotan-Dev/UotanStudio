@@ -382,9 +382,6 @@ internal sealed class ErofsBufferManager
                 break;
             }
 
-            // The end of the block is decided before its heads are flushed, so a head that balloons a later
-            // block during its own flush cannot move this block's padding.
-            // 块末尾在其各头刷出之前就已确定，因此刷出期间让后续块气球的头不会移动本块的填充位置。
             MapBlockInternal(block);
             var blockAddress = block.BlockAddress + _context.BlockRoundUp(block.Buffers.Offset);
             var skip = false;
@@ -485,8 +482,6 @@ internal sealed class ErofsBufferManager
         var mapped = block.BlockAddress != ErofsLayoutConstants.NullAddress;
         if (ReferenceEquals(block.Sibling.Next, block.Sibling.Prev))
         {
-            // The bucket coordinate is looked up by the sentinel, which resolves it to the array and bucket index.
-            // 桶坐标经哨兵查表得出，结果落到对应数组与下标。
             if (_bucketSlots.TryGetValue(block.Sibling.Next, out var slot))
             {
                 var slotType = (ErofsBufferType)(slot / (2 * blockSize));
@@ -529,8 +524,6 @@ internal sealed class ErofsBufferManager
         candidate = null;
         if (alignSize == blockSize)
         {
-            // Requests aligned to a whole block always start a fresh block.
-            // 按整块对齐的请求总是新起一个块。
             return ErofsPlannerStatus.Success;
         }
 
@@ -542,8 +535,6 @@ internal sealed class ErofsBufferManager
         var end = DataUnit > 1 ? (usedBase + alignSize) - 1 : blockSize;
         if (DataUnit <= 1 && size + inlineExt >= (ulong)blockSize)
         {
-            // A request larger than a block cannot live in the mapped row.
-            // 大于一个块的请求不可能待在已映射行里。
             --mapped;
         }
 
@@ -558,15 +549,10 @@ internal sealed class ErofsBufferManager
                 Ensure(!ErofsBufferList.IsEmpty(bucket), "A watermeter bit must name a non-empty bucket.");
                 var current = ErofsBufferList.BlockOf(bucket.Next);
 
-                // The last mapped block is tried on its own after the row scan, so skip it here.
-                // 最后一个已映射块在行扫描之后单独尝试，因此此处跳过它。
                 if (mapped != 0 && NextBlock(current).BlockAddress == ErofsLayoutConstants.NullAddress)
                 {
                     Ensure(ReferenceEquals(current, _lastMappedBlock),
                         "Only the last mapped block may directly precede the unmapped tail.");
-                    // The sibling is compared against the bucket head because the next link can yield that head
-                    // when the block is alone in its bucket; the identity is checked before recovering the block.
-                    // sibling 与桶头比较，因为当块独占桶时下一链接会给出桶头；先比较身份再取回块。
                     var nextSibling = ErofsBufferList.Next(current.Sibling);
                     if (ReferenceEquals(nextSibling, bucket))
                     {
@@ -746,8 +732,6 @@ internal sealed class ErofsBufferManager
         var blockAddress = 0UL;
 
         Ensure(alignSize > 0 && (alignSize & (alignSize - 1)) == 0, "A buffer alignment must be a power of two.");
-        // Inline data must never span block boundaries, so a reader can always reach it with one block read.
-        // 内联数据绝不能跨越块边界，这样读取方总能用一次块读取得它。
         if ((_context.BlockOffset(alignedOffset + increment + blockMask) + inlineExt) > blockMask)
         {
             return ErofsPlannerStatus.NoSpace;

@@ -974,10 +974,6 @@ internal static class ErofsCompression
             return codec.DictionarySize;
         }
 
-        // A zero pcluster budget means the block size (no pcluster cap was requested), so the derived dictionary has
-        // to resolve it the same way; using the raw zero would collapse the default window onto its 1 KiB floor.
-        // 零 pcluster 预算表示块大小（未给出 pcluster 上限时），派生的字典必须同样解析；直接使用零会把默认窗口
-        // 塌到 1 KiB 下限。
         var pclusterBudget = options.MaxPclusterSize == 0 ? options.BlockSize : options.MaxPclusterSize;
         return codec.Algorithm switch
         {

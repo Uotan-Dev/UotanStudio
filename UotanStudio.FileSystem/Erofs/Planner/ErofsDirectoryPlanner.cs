@@ -91,34 +91,21 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
 
         EnsureChildEntries(directory, plan);
 
-        // i_nlink starts at two for the implicit "." and ".." links and gains one per subdirectory; the dot entries
-        // themselves are added later, when the table is finalized.
-        // i_nlink 从两个隐式链接（"." 与 ".."）起步，并为每个子目录加一；点项本身稍后定案时加入。
         var linkCount = 2UL + (ulong)plan.ChildDirectoryCount;
         Ensure((ulong)plan.SubdirectoryCount + 2 >= linkCount,
             "The directory link count exceeds what its child table can account for.");
 
-        // The local directory is imported by the tree driver before this method runs, so the table the driver handed
-        // over replaces the import. The rebuild, incremental and whiteout branches belong to build modes this planner
-        // does not model.
-        // 宿主目录由树驱动在本方法之前导入，因此由驱动交来的表替代该导入。rebuild、增量与 whiteout 分支属于本规划器
-        // 尚未建模的构建模式。
         var status = PrepareDirectoryFile(context, directory);
         if (status < ErofsPlannerStatus.Success)
         {
             return status;
         }
 
-        // The root/incremental 48-bit fallback belongs to an incremental build.
-        // 根/增量 48 位回退属于增量构建。
         directory.Nlink = linkCount;
 
         var width = ResolveInodeWidth(directory);
         if (linkCount > ushort.MaxValue && width == ErofsInode.CompactSize)
         {
-            // Too many subdirectories for the compact 16-bit nlink: either widen the record or, when the dot
-            // entries are omitted anyway, publish nlink one instead.
-            // 子目录数超出紧凑 16 位 nlink：要么拓宽记录，要么在本来省略点项时直接发布 nlink 一。
             if (directory.DotOmitted)
             {
                 directory.InodeISize = ErofsInode.ExtendedSize;
@@ -157,8 +144,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         var dotOmitted = directory.DotOmitted;
         if (!dotOmitted)
         {
-            // "." points at the directory itself and ".." at its parent.
-            // "." 指向目录自身，".." 指向其父目录。
             AddDentry(plan, ".", directory, ErofsInode.FileTypeDirectory, isDot: true);
         }
 
@@ -169,8 +154,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             MergeSort(plan.Head, 0);
         }
 
-        // Count the dot entries: nr_subdirs += 1 + !dot_omitted.
-        // 统计点项：nr_subdirs += 1 + !dot_omitted。
         var remainingEntries = (ulong)plan.SubdirectoryCount + 1 + (dotOmitted ? 0UL : 1UL);
         var blockSize = (ulong)context.BlockSize;
         var size = 0UL;
@@ -180,8 +163,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             var entryLength = (ulong)dentry.NameLength + (ulong)DirentSize;
             if (context.BlockOffset(size) + entryLength > blockSize)
             {
-                // Entries never cross a block: the gap before the next block is added to i_size.
-                // 条目不跨块：下一块之前的空余被计入 i_size。
                 size = ErofsPlannerMath.RoundUpPowerOfTwo(size, blockSize);
             }
 
@@ -194,14 +175,9 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
 
         directory.Size = size;
 
-        // Any earlier layout decision is invalidated with the undecided marker, so compression planning knows it
-        // still has to run.
-        // 用未决定标记作废先前决定的布局，使压缩规划知道自己仍需运行。
         directory.DataLayout = UndecidedLayout;
         plan.Finalised = true;
 
-        // The child order of the model has to follow the sorted dirent order, because the tree walk reads that list.
-        // 模型的子项顺序必须跟随排序后的 dirent 顺序，因为树遍历读的正是该表。
         ReorderChildren(directory, plan);
         return ErofsPlannerStatus.Success;
     }
@@ -238,15 +214,10 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 "The directory table is not finalized: prepare the directory before writing its payload.");
         }
 
-        // The directory payload reservation picks the manager that owns its blocks: sending directory data into the
-        // metadata zone routes a directory's blocks there.
-        // 目录负载的预留选择拥有其块的管理器：把目录数据送入元数据区即把目录的块路由到那里。
         var manager = _metadata?.DataManager(isDirectory: true) ?? ManagerOrThrow();
         var blockSize = context.BlockSize;
         if (state.IsCompressed)
         {
-            // A compressed directory is handed to the compression module, which owns compressed directory output.
-            // 压缩目录交给压缩模块，压缩目录输出归该模块负责。
             return ErofsPlannerStatus.NotSupported;
         }
 
@@ -263,16 +234,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         var blockCount = (int)(remaining >> context.BlockBits);
         var cursor = plan.Head.Next;
 
-        // This combination cannot be built. A directory payload with its own blocks is allocated in the metadata zone,
-        // so the record claims device 1 in its flat block address; the record itself lives in the metabox and is
-        // therefore flushed before the metazone start block is published, so the flush reports the busy status and the
-        // block stays pending forever. The box is then read at its unterminated file length and the image carries
-        // zeroed records (container size 21224 instead of 24576, mode read back as 0). Refusing is the only result
-        // that is a usable image.
-        // 该组合无法构建：目录负载自有数据块时被分配进元数据区，记录因此在其平坦块地址中声明设备号 1；
-        // 而记录本身位于元数据盒，会在元数据区起始块发布之前被刷出，于是刷出返回忙碌状态，该块永久留作待定。
-        // 随后盒按其未终结的文件长度读取，镜像中出现全零记录（容器 21224 而非 24576，模式读回为 0）。
-        // 拒绝是唯一仍产出可用镜像的结果。
         if (blockCount != 0 && _metadata is { DirectoryDataInMetazone: true, HasMetabox: true })
         {
             throw new FileSystemUnsupportedFeatureException(
@@ -281,13 +242,9 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 + "Metabox together with DirectoryDataInMetazone for a directory larger than one block.");
         }
 
-        // Unencoded data: idata_size = i_size % blksiz, then allocate the block-aligned prefix.
-        // 未编码数据：idata_size = i_size % blksiz，然后分配按块对齐的前缀。
         var position = 0UL;
         if (blockCount == 0)
         {
-            // With nblocks == 0 the inode has only tail-end data.
-            // nblocks == 0 时表示该 inode 只有尾部数据。
             var empty = EnsureFlatIdata(directory);
             empty.BlockAddress = uint.MaxValue;
             empty.Blocks = 0;
@@ -317,15 +274,11 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                 _metadata?.MarkMetazoneData(directory);
             }
 
-            // Writes at the head's start position and advances block by block.
-            // 从头数据的起始位置逐块写出。
             position = manager.Tell(head, false);
             Ensure(position != ErofsLayoutConstants.NullAddress,
                 "The directory data position must be known before its payload is written.");
         }
 
-        // Dot entries are resolved while the first block is generated, i.e. after the data block was
-        // allocated and pinned. 点项在生成首个块时解析，即数据块已分配并钉住之后。
         ResolveDotEntryNids(context, directory, state, plan);
 
         if (blockCount != 0)
@@ -347,9 +300,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             }
         }
 
-        // The tail-end bytes stay in memory, to be inlined behind the record
-        // or written into a tail block.
-        // 尾部字节留在内存中：要么内联到记录之后，要么写进尾块。
         if (inlineSize != 0)
         {
             Ensure(!ReferenceEquals(cursor, plan.Head),
@@ -409,8 +359,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         var inlineSize = size % blockSize;
         var blockCount = size / blockSize;
 
-        // Dot entries are resolved while the first block is generated.
-        // 在生成首个块时解析点项。
         ResolveDotEntryNids(context, directory, state, plan);
 
         var buffer = new byte[size];
@@ -452,11 +400,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         }
 
         plan.ChildrenImported = true;
-        // A hard link gives one inode record several directory entries, so the name cannot live on the inode: the
-        // importer stores one name per entry in a list parallel to Children. A tree assembled by hand leaves that
-        // list empty, and each child's own name is the entry name.
-        // 硬链接让同一个 inode 记录拥有多个目录条目，因此名字不能存放在 inode 上：导入器把每个条目的名字放在与
-        // Children 平行的列表中。手工构造的树保持该列表为空，此时每个子 inode 自身的名字即条目名。
         var entryNames = directory.ChildEntryNames;
         if (entryNames.Count != 0 && entryNames.Count != directory.Children.Count)
         {
@@ -468,9 +411,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         {
             var child = directory.Children[index];
             var name = entryNames.Count == 0 ? child.Name : entryNames[index];
-            // A "." or ".." record that reached the subdirectory list is dropped; the tree driver never imports them,
-            // so this only guards a hand-built tree.
-            // 混进子目录表的 "." 或 ".." 会被摘除；树驱动从不导入它们，因此这里只防御手工构造的树。
             if (IsDotOrDotDot(name))
             {
                 continue;
@@ -517,9 +457,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
     private static void ReorderChildren(ErofsInode directory, DirectoryPlan plan)
     {
         var ordered = new List<ErofsInode>(plan.SubdirectoryCount);
-        // The dentry list carries the names itself, while the model keeps those names in a list parallel to Children,
-        // so both sides move together and stay positionally aligned.
-        // dentry 表自身携带名字，而模型的这些名字放在与 Children 平行的列表中，因此两侧一起移动才能保持位置对齐。
         var names = new List<string>(plan.SubdirectoryCount);
         for (var node = plan.Head.Next; !ReferenceEquals(node, plan.Head); node = node.Next)
         {
@@ -637,9 +574,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
     private static void FillDirectoryBlock(ErofsPlanContext context, DirectoryPlan plan, ref ErofsListNode cursor,
         int blockLength, Span<byte> destination)
     {
-        // p = used = 0, then whole entries (12 + namelen) are counted until the block would overflow; the entry that
-        // overflows is not part of this block but its nid is still resolved.
-        // p = used = 0，然后按整项（12 + namelen）累加直到块会溢出；溢出的条目不属于本块，但其 nid 仍被解析。
         var blockSize = context.BlockSize;
         var first = cursor;
         var current = cursor;
@@ -870,8 +804,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             var pivot = EntryOf(great.Value);
             great.Value = great.Value!.Next;
 
-            // le[1] starts as the pivot alone and le[0] empty.
-            // le[1] 起始只含枢轴，le[0] 为空。
             var less = new ErofsListNode();
             var equal = new ErofsListNode();
             equal.Next = pivot.Links;
@@ -889,8 +821,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                     continue;
                 }
 
-                // Equal and smaller entries leave the remaining chain; greater ones keep it.
-                // 相等与更小的条目离开剩余链；更大的条目留在链上。
                 var successor = entry.Links.Next;
                 greatPosition.Value = successor;
                 ErofsBufferList.AddTail(entry.Links, comparison < 0 ? less : equal);
@@ -911,9 +841,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
                     break;
                 }
 
-                // No run was separated, so the next byte decides: walk the equal bucket and move every entry it
-                // can order without a recursive call.
-                // 没有分离出剩余段，因此由下一个字节决定：遍历相等桶，把下一字节即可定序的条目移走。
                 pivot = EntryOf(equal.Next);
                 var current = pivot.Links.Next;
                 while (!ReferenceEquals(current, equal))

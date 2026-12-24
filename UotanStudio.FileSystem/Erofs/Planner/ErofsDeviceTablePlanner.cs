@@ -118,9 +118,6 @@ internal sealed class ErofsDeviceTablePlanner
         {
             if (device.Tag.Length > ErofsDeviceSlot.TagSize)
             {
-                // The on-disk slot cannot express this: the tag is a fixed 64-byte array. Truncating a digest would
-                // silently change the device identity, so the reservation is refused instead.
-                // 盘上槽位无法表达该情况：tag 是固定 64 字节数组。截断摘要会静默改变设备身份，因此拒绝预留。
                 return ErofsPlannerStatus.NotSupported;
             }
         }
@@ -133,8 +130,6 @@ internal sealed class ErofsDeviceTablePlanner
             return allocated;
         }
 
-        // Reservation: map the block, install the skip-write handler, devt_slotoff = btell / 128.
-        // 预留：映射该块、安装跳过写出的处理器，devt_slotoff = btell / 128。
         manager.MapBlock(head.Block);
         head.Operations = ErofsBufferOps.SkipWrite;
         SlotOffset = unchecked((ushort)(manager.Tell(head, false) / ErofsLayoutConstants.DeviceSlotSize));
@@ -165,9 +160,6 @@ internal sealed class ErofsDeviceTablePlanner
 
         if (_head is null)
         {
-            // Both paths return before the table is written, so a repeated call neither rewrites the table nor moves
-            // s_total_blocks.
-            // 两条路径都在写出该表之前返回，因此重复调用既不重写该表，也不改动 s_total_blocks。
             return deviceTableDeclared ? ErofsPlannerStatus.Success : ErofsPlannerStatus.InvalidArgument;
         }
 
@@ -181,11 +173,6 @@ internal sealed class ErofsDeviceTablePlanner
         var buffer = new byte[ErofsLayoutConstants.DeviceSlotSize];
         foreach (var device in _devices)
         {
-            // The slot is built from nblocks, the device's own block count and its tag, and nblocks then advances by
-            // that block count. The high halves are written unconditionally, because the on-disk struct always has
-            // them; only the reader gates them on INCOMPAT_48BIT.
-            // 槽位由 nblocks、该设备自身块数与 tag 组装，随后 nblocks 推进该块数。高半部分无条件写出，
-            // 因为盘上结构体始终包含它们；只有读取方以 INCOMPAT_48BIT 为条件启用。
             var slot = new ErofsDeviceSlot
             {
                 Tag = device.Tag.ToArray(),
@@ -204,8 +191,6 @@ internal sealed class ErofsDeviceTablePlanner
             blocks += device.Blocks;
         }
 
-        // The head is dropped directly, which frees the block after counting it as metadata.
-        // 该头被直接丢弃，在计入元数据块之后释放该块。
         manager.Drop(_head, false);
         _head = null;
 

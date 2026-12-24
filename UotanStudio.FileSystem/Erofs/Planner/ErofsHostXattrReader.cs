@@ -68,9 +68,6 @@ internal static unsafe partial class ErofsHostXattrReader
             return status;
         }
 
-        // The sort key keeps the raw name bytes so a name that does not round-trip through UTF-8 is ordered the
-        // way the system reported it instead of the way the replacement characters happen to compare.
-        // 排序键保留原始名称字节，使无法经 UTF-8 往返的名称按系统报告的顺序排列，而不是按替换字符碰巧比较的结果。
         var ordered = new List<(byte[] Key, ErofsXattrEntry Entry)>(names.Count);
         foreach (var nameBytes in names)
         {
@@ -78,8 +75,6 @@ internal static unsafe partial class ErofsHostXattrReader
             var valueStatus = ReadValue(path, name, out var value);
             if (valueStatus == -ErrorNoData)
             {
-                // An attribute that vanished between the list and the value read is skipped.
-                // 在名称列表与取值之间消失的属性会被跳过。
                 continue;
             }
 
@@ -137,9 +132,6 @@ internal static unsafe partial class ErofsHostXattrReader
         var length = ListXattr(path, null, 0);
         if (length < 0)
         {
-            // A filesystem without xattr support and a file without attributes are the same answer as far as
-            // the image is concerned, so -ENODATA and -ENOTSUP are treated alike.
-            // 对镜像而言，不支持 xattr 的文件系统与没有属性的文件给出同一答案，因此 -ENODATA 与 -ENOTSUP 同样处理。
             var error = Marshal.GetLastPInvokeError();
             return error is ErrorNoData or ErrorNotSupported ? ErofsPlannerStatus.Success : -error;
         }
@@ -178,9 +170,6 @@ internal static unsafe partial class ErofsHostXattrReader
             var terminator = Array.IndexOf(buffer, (byte)0, cursor, limit - cursor);
             if (terminator < 0)
             {
-                // The system call always terminates every name; stopping instead of reading past the list keeps a
-                // malformed buffer from inventing an attribute.
-                // 系统调用总会终止每个名称；在此停止而不是越过列表继续读取，避免畸形缓冲区凭空造出属性。
                 break;
             }
 
@@ -206,8 +195,6 @@ internal static unsafe partial class ErofsHostXattrReader
 
         if (length == 0)
         {
-            // A zero-length value is a real attribute and must be stored with its empty value.
-            // 零长度值是真实属性，必须带着空值存储。
             return ErofsPlannerStatus.Success;
         }
 
@@ -230,9 +217,6 @@ internal static unsafe partial class ErofsHostXattrReader
 
         if (read > buffer.Length)
         {
-            // The value grew between the probe and the read; recording the new length without growing the buffer
-            // would overrun it, so the read repeats at the reported size.
-            // 值在探测与读取之间变长；只记录新长度会越界写缓冲区，因此按报告尺寸重读一次。
             if (read > MaxValueBytes)
             {
                 return ErofsPlannerStatus.Overflow;
@@ -262,11 +246,6 @@ internal static unsafe partial class ErofsHostXattrReader
     private static int CompareBuffers(ReadOnlySpan<byte> leftKey, ReadOnlySpan<byte> leftValue,
         ReadOnlySpan<byte> rightKey, ReadOnlySpan<byte> rightValue)
     {
-        // Compares the whole key/value buffer (key, NUL, value) byte-wise over the common length and then compares
-        // the two lengths. Key bytes never contain NUL, so an unequal key decides the order first; equal keys leave
-        // the values and the value lengths to compare.
-        // 先按公共长度逐字节比较整个键值缓冲区（键、NUL、值），再比较两个长度。
-        // 键字节不含 NUL，因此键不相等即决定顺序；键相等时再比较值与值长度。
         var common = Math.Min(leftKey.Length, rightKey.Length);
         for (var i = 0; i < common; i++)
         {

@@ -299,9 +299,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
         _settings = settings ?? ErofsSuperBlockPlanSettings.UpstreamDefault;
         _deviceTable = new ErofsDeviceTablePlanner(context, image);
 
-        // An explicit slot count also decides the size before the reservation, which is how an incremental build
-        // with no reserved superblock head can still write a superblock of the recorded size.
-        // 显式槽数也决定预留之前的尺寸，这正是没有预留超级块头的增量构建仍能写出已记录尺寸超级块的方式。
         if (_settings.SuperBlockExtSlotCount is { } slots)
         {
             _superBlockSize = SuperBlockSizeOf(slots);
@@ -340,8 +337,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
         EnsureSizeCoversFeatures(size);
         _superBlockSize = size;
 
-        // Allocate a Meta buffer with no size and mark it skip-write.
-        // 分配一个零尺寸的 Meta 缓冲并标记为跳过写出。
         var head = manager.Allocate(ErofsBufferType.Meta, 0, 0, out var allocated);
         if (head is null)
         {
@@ -350,8 +345,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
 
         head.Operations = ErofsBufferOps.SkipWrite;
 
-        // Balloon the buffer to EROFS_SUPER_OFFSET + sbi->sb_size.
-        // 把缓冲气球扩张到 EROFS_SUPER_OFFSET + sbi->sb_size。
         var ballooned = manager.Balloon(head, (ulong)(ErofsLayoutConstants.SuperOffset + size));
         if (ballooned < 0)
         {
@@ -359,8 +352,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
             return ballooned;
         }
 
-        // Map the block and require it to sit at tell position zero; otherwise fail with -EFAULT.
-        // 映射该块并要求其位于位移零处；否则以 -EFAULT 失败。
         manager.MapBlock(head.Block);
         if (manager.Tell(head, false) != 0)
         {
@@ -386,32 +377,17 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
         var manager = ManagerOrThrow();
         var primaryDeviceBlocks = ResolvePrimaryDeviceBlocks();
 
-        // The wide form is selected by the values, never by the declared feature.
-        // 宽形由数值决定，绝不由已声明的特性决定。
         var wideRoot = (primaryDeviceBlocks > uint.MaxValue) || (context.RootNid > ushort.MaxValue);
         var sharedWord = wideRoot ? (ushort)(primaryDeviceBlocks >> 32) : (ushort)context.RootNid;
         var superblock = BuildSuperBlock(context, primaryDeviceBlocks, wideRoot);
 
-        // Copy sbi->sb_size bytes of the struct into a block-sized zero buffer at EROFS_SUPER_OFFSET and write only
-        // that prefix, so the rest of block 0 keeps whatever the device already holds.
-        // 把结构体的 sbi->sb_size 字节复制进 EROFS_SUPER_OFFSET 处的块尺寸零缓冲，只写出该前缀，因此块 0 的其余部分
-        // 保留设备原有内容。
         var body = new byte[_superBlockSize];
         superblock.WriteTo(body);
 
-        // The shared word is the root nid until the block count or the root nid needs the wide form, then it becomes
-        // the block-count high half. The declared 48bit feature does not decide the word on its own: an image that
-        // declares 48bit while both values fit keeps the root nid here and leaves rootnid_8b zero. The shared
-        // serializer picks the word from the feature flag, so the value is written explicitly here.
-        // 共用字先是根 nid，仅当块数或根 nid 需要宽形时才替换为块计数高半。已声明的 48bit 特性本身不决定该字：声明了
-        // 48bit 但两个值都装得下时，这里仍保留根 nid 并让 rootnid_8b 为零。共享序列化器按特性位选字，因此此处显式
-        // 写出该值。
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(RootNidFieldOffset), sharedWord);
         var buffer = new byte[ErofsLayoutConstants.SuperOffset + _superBlockSize];
         body.CopyTo(buffer, ErofsLayoutConstants.SuperOffset);
 
-        // Write at the head's tell position, or at 0 when there is no head (incremental builds).
-        // 写到缓冲头的位移处；没有头时（增量构建）写 0。
         var position = _superBlockHead is null ? 0UL : manager.Tell(_superBlockHead, false);
         if (position != 0)
         {
@@ -420,8 +396,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
 
         var written = ErofsPlannerImageIo.Write(_image, position, buffer);
 
-        // Drop the superblock head even when the write failed, so the buffer never stays attached.
-        // 即使写入失败也丢弃超级块头，因此该缓冲绝不保持附着。
         if (_superBlockHead is not null)
         {
             manager.Drop(_superBlockHead, false);
@@ -433,8 +407,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
             return written;
         }
 
-        // Compute the checksum only when the compat word advertises it.
-        // 只在 compat 字声明校验和时才计算校验和。
         return WriteSuperBlockChecksum();
     }
 
@@ -489,14 +461,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
         var featureIncompat = ResolveFeatureIncompat();
         var hasCompressionConfigs = (featureIncompat & ErofsSuperblock.IncompatCompressCfgs) != 0;
 
-        // The wide root nid and the block-count high half are stored together only when one of the two fields would
-        // overflow: `if (blocks > UINT32_MAX || root_nid > UINT16_MAX)`. A 16-bit root nid therefore leaves
-        // rootnid_8b zero.
-        // 宽根 nid 与块计数高半只在这两个字段之一会溢出时一起存储：
-        // `if (blocks > UINT32_MAX || root_nid > UINT16_MAX)`。因此 16 位的根 nid 会让 rootnid_8b 保持为零。
-        // The word shared by s_root_nid and s_blocks_hi is written explicitly in WriteSuperBlock, because the shared
-        // serializer chooses it from the feature flag instead.
-        // s_root_nid 与 s_blocks_hi 的共用字由 WriteSuperBlock 显式写入，因为共享序列化器改按特性位选择它。
 
         var uuid = new byte[UuidSize];
         CopyPadded(_settings.Uuid.Span, uuid);
@@ -505,45 +469,28 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
 
         return new ErofsSuperblock
         {
-            // `.magic`, `.blkszbits`, `.rb.rootnid_2b` and `.sb_extslots`.
-            // `.magic`、`.blkszbits`、`.rb.rootnid_2b` 与 `.sb_extslots`。
             BlockSizeBits = (byte)context.BlockBits,
             SbExtSlots = (byte)((_superBlockSize - ErofsSuperblock.SuperblockSize) / ErofsSuperblock.ExtSlotSize),
             RootNid = (ushort)rootNid,
             BlocksHi = wideRoot ? (ushort)(primaryDeviceBlocks >> 32) : (ushort)0,
 
-            // `.feature_compat` is written with the checksum bit masked out; the checksum step sets it again.
-            // `.feature_compat` 写出时屏蔽校验和位；计算校验和时再置回。
             FeatureCompat = _settings.FeatureCompat & ~ErofsSuperblock.CompatSbChecksum,
 
-            // `.inos`, `.epoch`, `.fixed_nsec` and `.blocks_lo`.
-            // `.inos`、`.epoch`、`.fixed_nsec` 与 `.blocks_lo`。
             Inos = context.InodeSerial,
             BuildTime = context.Epoch,
             BuildTimeNsec = _settings.FixedNanoseconds,
             Blocks = (uint)primaryDeviceBlocks,
 
-            // `.meta_blkaddr` (an s32, so an unfixed address reads back as 0xFFFFFFFF) and `.xattr_blkaddr`.
-            // `.meta_blkaddr`（s32，因此尚未定址时读回 0xFFFFFFFF）与 `.xattr_blkaddr`。
             MetaBlkAddr = unchecked((uint)context.MetaBlockAddress),
             XattrBlkAddr = _settings.XattrBlockAddress,
 
-            // `.uuid` and `.volume_name`.
-            // `.uuid` 与 `.volume_name`。
             Uuid = uuid,
             VolumeName = string.Empty,
             VolumeNameBytes = volumeName,
 
-            // `.feature_incompat` and the `.u1` union, which carries the compressor bitmap only when compilation
-            // configuration records follow the superblock.
-            // `.feature_incompat` 与 `.u1` 联合体；只有当超级块后跟随压缩配置记录时后者才承载压缩器位图。
             FeatureIncompat = featureIncompat,
             AvailableComprAlgs = hasCompressionConfigs ? _settings.AvailableComprAlgorithms : _settings.Lz4MaxDistance,
 
-            // `.extra_devices`, `.devt_slotoff`, `.dirblkbits`, `.xattr_prefix_count`, `.xattr_prefix_start`,
-            // `.packed_nid`, `.ishare_xattr_prefix_id` (masked to its low seven bits) and `.build_time`.
-            // `.extra_devices`、`.devt_slotoff`、`.dirblkbits`、`.xattr_prefix_count`、`.xattr_prefix_start`、
-            // `.packed_nid`、`.ishare_xattr_prefix_id`（截取低 7 位）与 `.build_time`。
             ExtraDevices = (ushort)_deviceTable.ExtraDevices,
             DevtSlotoff = _deviceTable.SlotOffset,
             DirBlkBits = _settings.DirectoryBlockBits,
@@ -553,8 +500,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
             IshareXattrPrefixId = (byte)(_settings.IshareXattrPrefixId & LongPrefixMask),
             BuildTime32 = context.BuildTime,
 
-            // `.rootnid_8b` and `.metabox_nid`, stored only when the wide-root and metabox fields are present.
-            // `.rootnid_8b` 与 `.metabox_nid`，仅在宽根与 metabox 字段存在时存储。
             RootNid8b = wideRoot ? rootNid : 0,
             MetaBoxNid = _settings.MetaboxNid,
         };
@@ -638,8 +583,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
         }
         else
         {
-            // Derive it as roundup(the final block count, fsalignblks).
-            // 按 roundup(最终块数, fsalignblks) 推导。
             var tail = ManagerOrThrow().MapBlock(null);
             var alignment = _settings.FileSystemAlignBlocks < 1 ? 1u : _settings.FileSystemAlignBlocks;
             blocks = ErofsPlannerMath.RoundUpMultiple(tail, alignment);
@@ -661,9 +604,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
             return ErofsPlannerStatus.Success;
         }
 
-        // The first 1024 bytes are skipped so that boot sectors and other oddities can live there; when the block
-        // itself is no wider than that offset the whole block size is used.
-        // 跳过前 1024 字节，以便那里可以安放引导扇区等异物；块本身不比该偏移更宽时使用整个块尺寸。
         var blockSize = _context.BlockSize;
         var length = blockSize > ErofsLayoutConstants.SuperOffset
             ? blockSize - ErofsLayoutConstants.SuperOffset
@@ -680,14 +620,10 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
             return DefaultFault;
         }
 
-        // The checksum feature is turned on before hashing, so the bit is part of the hashed bytes.
-        // 先打开校验和特性再求哈希，因此该位参与被哈希的字节。
         var featureCompat = BinaryPrimitives.ReadUInt32LittleEndian(region.AsSpan(RegionCompatOffset))
             | ErofsSuperblock.CompatSbChecksum;
         BinaryPrimitives.WriteUInt32LittleEndian(region.AsSpan(RegionCompatOffset), featureCompat);
 
-        // The CRC uses the crc32c_le convention whose register seed is ~0.
-        // CRC 采用寄存器初值为 ~0 的 crc32c_le 约定。
         var crc = Crc32c.Compute(region, Crc32c.InitialSeed);
         BinaryPrimitives.WriteUInt32LittleEndian(region.AsSpan(RegionChecksumOffset), crc);
 

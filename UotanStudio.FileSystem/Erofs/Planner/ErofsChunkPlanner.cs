@@ -277,9 +277,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
 
         using (handle)
         {
-            // The descriptor is asked where its data starts. A file that is fully sparse takes one big chunk whose size
-            // covers the whole file, so the merge below never re-derives a smaller granularity.
-            // 向描述符询问数据起点。整个文件都是洞时改用覆盖全文件的单个大 chunk，使下方的归并不再推导更小的粒度。
             if (!ErofsSourceHoleProbe.TryFindData(handle, 0, out _))
             {
                 chunkBits = Ilog2(inode.Size - 1) + 1;
@@ -383,10 +380,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
             _indexes[inode] = entries;
             inode.DeviceId = _currentDeviceId;
             var chunkState = inode.Idata is ErofsChunkIdata existingState ? existingState : new ErofsChunkIdata();
-            // gives u.chunkformat its forced value before  runs, and that
-            // function only ORs the index form in; the merge below then fills the chunk-size bits.
-            // 在调用  之前先给 u.chunkformat 赋上被强制的值，该函数只再或上索引形态，
-            // 下方的归并随后填入 chunk 大小位。
             chunkState.ChunkFormat = format;
             chunkState.DeviceId = _currentDeviceId;
             inode.Idata = chunkState;
@@ -448,9 +441,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
             chunkState.ChunkFormat |= ErofsInode.ChunkFormat48Bit;
         }
 
-        // The model keeps the resolved start blocks so a caller can inspect the plan; serialization reads the
-        // format word only, so this never changes the emitted bytes.
-        // 模型保存解析后的首块以便调用方检查规划；序列化只读格式字，因此这绝不改变写出的字节。
         var starts = new ulong[count];
         var mask = (chunkState.ChunkFormat & ErofsInode.ChunkFormat48Bit) != 0
             ? (1UL << 48) - 1
@@ -556,9 +546,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
         var devices = new List<(uint DeviceId, ulong Blocks)>();
         blobDevices = devices;
 
-        // With extra devices the chunks live in the blob device file itself, so only its block count is published;
-        // the primary image keeps nothing but metadata. 存在额外设备时 chunk 就在 blob 设备文件里，因此只发布其块数；
-        // 主镜像除元数据外不再有任何内容。
         if (_options.HasExtraDevices)
         {
             foreach (var blobStream in _blobs)
@@ -745,9 +732,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
             return null;
         }
 
-        // Every new chunk is registered in the digest map whether or not the lookup step is enabled, so the map only
-        // ever grows.
-        // 无论查表步骤是否启用，新 chunk 都会登记进摘要映射，因此该映射只增不减。
         _deviceChunks[(key, deviceId)] = chunk;
         return chunk;
     }
@@ -1027,8 +1011,6 @@ internal static partial class ErofsSourceHoleProbe
             return true;
         }
 
-        // Only ENXIO means "a hole runs to the end of the file"; any other failure is treated as data.
-        // 只有 ENXIO 表示“空洞延伸到文件末尾”；其他失败一律按数据处理。
         return Marshal.GetLastPInvokeError() != NoSuchDeviceOrAddress;
     }
 

@@ -96,9 +96,6 @@ public static partial class FileSystemPreservation
         }
         if (actual.Count != plan.Entries.Count)
         {
-            // Naming the first entries that exist on only one side is what makes this failure actionable: the counts
-            // alone cannot tell a dropped child from an extra one.
-            // 指名只在一侧存在的首批条目，才能让该失败可行动：仅有计数无法区分丢失的子项与多出的条目。
             var missing = plan.Entries.Keys.Where(path => !actual.ContainsKey(path)).Take(4).ToArray();
             var extra = actual.Keys.Where(path => !plan.Entries.ContainsKey(path)).Take(4).ToArray();
             throw new FileSystemCorruptedException(

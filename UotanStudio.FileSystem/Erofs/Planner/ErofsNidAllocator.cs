@@ -43,18 +43,7 @@ internal static class ErofsNidAllocator
             var metaOffset = 0L;
             if (!inMetabox)
             {
-                // The metadata base is the metadata block address shifted by the block size with a signed meta_blkaddr, so the
-                // not-yet-decided value -1 lands one block before the image start.
-                // 元数据基准以带符号的 meta_blkaddr 经块大小位移计算，因此尚未决定的值 -1
-                // 落在镜像起点前一个块的位置。
                 metaOffset = (long)context.Position(unchecked((ulong)(long)context.MetaBlockAddress));
-                // The comparison is signed, and the guard belongs to the metadata zone (m2gr), not the metadata
-                // box: the invariant is off >= meta_offset unless m2gr is set. With meta_blkaddr still at -1 a
-                // zone-backed build legitimately places records at small offsets, so an unsigned compare against the
-                // sign-extended value would reject every such record.
-                // 比较是有符号的，且守卫属于元数据区（m2gr）而非元数据盒：该不变式是 off &gt;= meta_offset，
-                // 除非置起了 m2gr。meta_blkaddr 仍为 -1 时，带元数据区的构建本来就会把记录放在小偏移上，
-                // 若把该值符号扩展后按无符号比较，会把这些记录全部误判为越界。
                 if ((long)offset < metaOffset && !context.HasMetazone)
                 {
                     throw new InvalidOperationException(
@@ -80,8 +69,6 @@ internal static class ErofsNidAllocator
         }
         else if (!context.Has48Bit && nid > ErofsLayoutConstants.MaxCompactRootNid)
         {
-            // A 16-bit rootnid field cannot address this record, so the image keeps the nid it already
-            // published for the root. 16 位 rootnid 字段无法寻址该记录，因此镜像沿用已公布给根目录的 nid。
             return context.RootNid;
         }
 
@@ -125,8 +112,6 @@ internal static class ErofsNidAllocator
                     throw new InvalidOperationException(
                         "A root record at offset 0 contradicts the metadata-box state asserted here.");
                 }
-                // NID 0 stays free, so a root at offset 0 moves the base one block before the image start.
-                // NID 0 保持空闲，因此偏移 0 的根把基准挪到镜像起点前一个块。
                 metaOffset = -(long)blockSize;
             }
             else if (offset > rootNidMaxOffset)

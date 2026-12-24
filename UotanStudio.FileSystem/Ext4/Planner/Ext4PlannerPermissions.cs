@@ -356,7 +356,6 @@ internal static class Ext4PlannerSelinux
             }
             catch (InvalidDataException error) when (error.Message.Contains("Multiple specifications", StringComparison.Ordinal))
             {
-                // Duplicate specifications stay accepted; later rules override earlier ones during lookup.
             }
         }
 

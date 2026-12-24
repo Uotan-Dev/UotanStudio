@@ -492,36 +492,16 @@ internal static class ErofsRebuildMetadata
     {
         var options = Restore(parameters);
 
-        // The planner derives the superblock declaration from the layout it actually lays out and only accepts an
-        // explicit request that matches that derivation, so an inherited source word would be rejected while a
-        // cleared one lets it publish exactly what the same tree and options imply.
-        // 规划器按自己实际铺出的布局推导超级块声明，只接受与推导结果一致的显式请求，因此继承的源特性字会被拒绝，而清除后
-        // 它发布的正是同一棵树与同一组选项所蕴含的内容。
         options.Features = ErofsFeatureSet.Auto;
         options.FeaturesAuthoritative = false;
         options.DotOmitted = ErofsTriStateFeature.Auto;
 
-        // The index width is decided per build while the source recorded it per inode, so the recorded per-inode
-        // shapes are the only evidence: the wide form is planned only when a recorded compressed inode
-        // actually used it, and an uncompressed source is unaffected because no index is written at all.
-        // 索引宽度按构建决定，而源按 inode 记录，因此已记录的逐 inode 形态是唯一证据：只有当某个已记录的
-        // 压缩 inode 确实使用了宽形态时才按它规划；未压缩的源不受影响，因为根本不写索引。
         options.UseLegacyCompressionIndexes = parameters.Inodes.Any(inode => inode.Compressed && !inode.CompactIndexes);
 
-        // Compression is a property of the payload, not of the label: a source whose inodes carry no compressed payload
-        // is rebuilt without compression even when its superblock already advertises the LZ4 distance, so the rebuild
-        // keeps the source's character instead of compressing files the source stored plainly. A profile without inode
-        // records keeps the restored dimension because nothing better is known.
-        // 压缩是负载的属性而非标签的属性：inode 不携带压缩负载的源即使超级块已声明 LZ4 距离也不压缩重建，使重建保持源的
-        // 性质，而不是把源按明文存放的文件压缩。不携带 inode 记录的档案保持还原的维度，因为没有更可靠的依据。
         options.Compress = parameters.Inodes.Count == 0
             ? parameters.Compress
             : parameters.Inodes.Any(inode => inode.Compressed);
 
-        // Per-inode records and their companions describe how the source laid each payload out. A rebuild from the
-        // host tree must not consume them: nothing here replays an inode number, an advise bit or a record width.
-        // 逐 inode 记录及其伴随维度描述源如何铺设每个负载。从宿主树重建不得消费它们：这里不重放 inode 编号、
-        // advise 位或记录宽度。
         options.SourceInodes = null;
         options.SourceInodesByPath = null;
         options.SourceMetaBlkAddr = 0;
@@ -533,18 +513,8 @@ internal static class ErofsRebuildMetadata
         options.SourceMetaboxCompressed = false;
         options.SourceMetaboxAlgorithm = null;
 
-        // Each collected inode keeps its own timestamp unless fixed times are asked for; the preserved rebuild
-        // restores the source build time for the superblock and keeps the extracted tree's times for files, which is
-        // what the source recorded because extraction restored them.
-        // 除非要求固定时间，每个已收集 inode 保留自身的时间戳；保留式重建只为超级块还原源构建时间，
-        // 文件时间取自解包目录树，而那正是源记录的值，因为解包已还原它们。
         options.TimestampPolicy = Planner.ErofsTimestampPolicy.None;
 
-        // A long name prefix is expressible: the planner registers it in table
-        // order, so a name that needed a record on the source still encodes against one. The ishare prefix is
-        // registered by the ishare request itself instead of standing in this list.
-        // 长名称前缀是可表达的：规划器按表序登记它，因此源上需要记录的属性名仍按记录编码。
-        // ishare 前缀由 ishare 请求本身登记，不进入本列表。
         if (parameters.XattrPrefixes is { Count: > 0 } prefixes)
         {
             var names = prefixes

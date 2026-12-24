@@ -981,8 +981,6 @@ public sealed class ErofsOptions
 
         ValidateSecondaryCodec();
 
-        // Sixteen zero bytes are written when no label is given, so an empty label stays empty.
-        // 没有给出卷标时写十六个零字节，因此空卷标保持为空。
         if (ExtraDeviceCount < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(ExtraDeviceCount), ExtraDeviceCount,

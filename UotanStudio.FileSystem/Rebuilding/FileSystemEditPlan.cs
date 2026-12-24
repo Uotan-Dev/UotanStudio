@@ -57,9 +57,6 @@ internal sealed class FileSystemEditPlan
             PreservedInodeEntry selected;
             if (originals.TryGetValue(image, out var original) && ((original.Mode & 0xF000) == 0x4000) == directory)
             {
-                // A symbolic link the extraction materialized as a real link keeps the recorded kind and target, so a
-                // host that supports links and a host that stores the target as placeholder text rebuild identically.
-                // 解包建为真实链接的符号链接保留记录的类型与目标，因此支持链接的宿主与把目标存为占位文本的宿主重建结果相同。
                 selected = Copy(original, image, original.Mode);
             }
             else

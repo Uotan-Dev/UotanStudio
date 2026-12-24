@@ -60,12 +60,6 @@ public class ErofsCompressionConfigurationTests
             if (algorithm == ErofsCompressionAlgorithm.Zstd) Assert.InRange(configuration[1], (byte)0, (byte)10);
             Assert.All(configuration[2..].ToArray(), value => Assert.Equal(0, value));
         }
-        // The records begin right after the superblock slot and end before the metadata area; a metabox build
-        // additionally publishes the container bit and keeps its inodes inside that container, so the root nid of
-        // the superblock carries the metabox marker instead of a block-0 inode offset (
-        // was verified byte-for-byte for -m 4096 with all three codecs).
-        // 记录紧跟超级块槽位、结束于元数据区之前；metabox 构建还会发布容器位并把 inode 放进容器，因此其超级块根 nid
-        // 携带 metabox 标记而不是块 0 的 inode 偏移（-m 4096 + 三种编解码器已逐字节验证）。
         Assert.Equal(ErofsSuperblock.SuperblockOffset + ErofsSuperblock.SuperblockSize + superblock.SbExtSlots * 16,
             configurationOffset);
         Assert.InRange(configurationOffset + 2 + length, configurationOffset,

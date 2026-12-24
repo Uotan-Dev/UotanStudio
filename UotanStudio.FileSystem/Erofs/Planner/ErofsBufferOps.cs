@@ -42,8 +42,6 @@ internal sealed class ErofsDropDirectlyOps : ErofsBufferOps
     /// <inheritdoc/>
     internal override int Flush(ErofsBufferHead head, bool abort)
     {
-        // The abort flag is ignored here: dropping is the same in both directions.
-        // 此处忽略 abort 标志：无论是否放弃，丢弃动作相同。
         _ = abort;
         GenericEnd(head);
         return ErofsPlannerStatus.Success;
@@ -57,9 +55,6 @@ internal sealed class ErofsSkipWriteOps : ErofsBufferOps
     /// <inheritdoc/>
     internal override int Flush(ErofsBufferHead head, bool abort)
     {
-        // The handler reports the busy status and touches neither argument; the flush path turns that into a
-        // deferral unless it is aborting, in which case it swaps this handler for the drop handler first.
-        // 本处理器返回忙碌状态且不触碰任何参数；刷出路径据此延后，除非正在放弃——此时会先把本处理器换成丢弃处理器。
         _ = head;
         _ = abort;
         return ErofsPlannerStatus.DeviceBusy;

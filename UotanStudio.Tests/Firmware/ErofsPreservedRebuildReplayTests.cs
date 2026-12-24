@@ -34,9 +34,6 @@ public class ErofsPreservedRebuildReplayTests
         var rebuilt = await File.ReadAllBytesAsync(rebuiltPath, TestContext.Current.CancellationToken);
         var rebuiltLayout = LayoutOf(rebuilt);
 
-        // The guarantee is content and attributes, not the recorded block sizes: the ported planner lays the payload
-        // out again, so the assertion is that the compressed strategy and the manifest attributes survived.
-        // 保证的是内容与属性，而非已记录的块大小：规划器重新铺设负载，因此断言的是压缩策略与清单属性得以保留。
         Assert.NotEqual(0, sourceLayout.DataLayout);
         Assert.NotEqual(0, rebuiltLayout.DataLayout);
         using var parser = new ErofsParser(rebuilt);
@@ -71,9 +68,6 @@ public class ErofsPreservedRebuildReplayTests
         var rebuilt = await File.ReadAllBytesAsync(rebuiltPath, TestContext.Current.CancellationToken);
         var rebuiltLayout = LayoutOf(rebuilt);
 
-        // A source built with the legacy engine is not reproduced byte for byte either: only the content, ownership,
-        // permissions and extended attributes are guaranteed, so those are what this test asserts.
-        // 源镜像不会被逐字节复刻：只有内容、属主、权限与扩展属性受保证，因此本测试断言这些维度。
         Assert.NotEqual(0, sourceLayout.DataLayout);
         Assert.NotEqual(0, rebuiltLayout.DataLayout);
         using var parser = new ErofsParser(rebuilt);

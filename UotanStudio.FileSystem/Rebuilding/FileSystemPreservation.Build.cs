@@ -219,21 +219,8 @@ public static partial class FileSystemPreservation
                     }
 
                     FileSystemPackingOptions.ApplyErofsFeatureKeys(options, erofsOptions, inheritedWords: null);
-                    // The edit plan is the manifest authority: it already merged the recorded ownership, permissions
-                    // and attributes with every requested edit, so the planner is fed those instead of reading them
-                    // from a host that may not carry them at all.
-                    // 编辑计划即清单权威：它已把记录的属主、权限与属性同每个请求的编辑合并，因此把这些喂给规划器，
-                    // 而不是让规划器从可能根本承载不了它们的宿主读取。
                     ApplyManifestMetadata(erofsOptions, inputDirectory);
 
-                    // The rebuild uses the planner as its only layout engine: it consumes the manifest the edit plan
-                    // exposes, so the host supplies only regular-file contents and the visited hierarchy, and a host
-                    // without symbolic-link, device-node or FIFO support still reproduces the image byte for byte. A
-                    // host-side rename recorded by the plan is resolved through SourceHostPaths, so it is honoured as
-                    // well.
-                    // 重建由唯一的布局引擎规划器承担：它消费编辑计划暴露的清单，宿主只提供常规文件内容与访问到的层级，
-                    // 因此即便宿主不支持符号链接、设备节点或 FIFO 也能逐字节复现镜像。编辑计划记录的宿主侧重命名经
-                    // SourceHostPaths 解析，因此同样生效。
                     var plan = FileSystemEditPlan.Current;
                     var fixedTimes = plan is not null && ManifestTimesAreFixed(erofsOptions, plan);
                     erofsOptions.TimestampPolicy = fixedTimes
@@ -257,11 +244,6 @@ public static partial class FileSystemPreservation
                     }
 
                     var declarationReport = new Dictionary<string, string>(StringComparer.Ordinal);
-                    // The planner publishes to a path, so the stream target is fed from a staged image in the
-                    // caller's temporary directory; the copy keeps every bounded-output check in force because it
-                    // writes through the same stream the build uses.
-                    // 规划器只按路径发布，因此流目标由调用方临时目录中的暂存镜像喂入；拷贝仍写进构建使用的同一条流，
-                    // 使所有有界输出校验继续生效。
                     var staged = TempFileHelper.CreateScratchPathIn(temporaryDirectory, ".uotan-erofs-planned");
                     try
                     {
@@ -509,10 +491,6 @@ public static partial class FileSystemPreservation
                 var imagePath = directory.ImagePath.Length == 0 ? name : directory.ImagePath + "/" + name;
                 if (!plan.Includes(path))
                 {
-                    // A host file whose name equals the image path of a renamed entry is not that entry: excluding it
-                    // by image path would also drop the real payload, so the collector skips it through the host map.
-                    // 名字等于某个重命名条目镜像路径的宿主文件并不是该条目：按镜像路径排除会连同真实负载一起丢弃，
-                    // 因此由收集器经宿主路径表跳过它。
                     if (!plan.Entries.ContainsKey(imagePath))
                     {
                         excluded.Add(imagePath);

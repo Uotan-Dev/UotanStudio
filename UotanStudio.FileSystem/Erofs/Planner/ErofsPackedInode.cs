@@ -89,8 +89,6 @@ internal sealed class ErofsPackedStaging
 
         if (start > Length)
         {
-            // A seek past the end leaves a sparse hole; a tmpfile reads it back as zeros.
-            // 越过末尾的 seek 留下稀疏空洞；tmpfile 读回时是零。
             Array.Clear(_buffer, (int)Length, (int)(start - Length));
         }
 
@@ -275,8 +273,6 @@ internal sealed class ErofsStreamFragmentSource : IErofsFragmentSource
                 }
                 catch (Exception exception) when (exception is IOException or NotSupportedException)
                 {
-                    // A stream that refuses to be repositioned after a failed read has already failed the build.
-                    // 读取失败后拒绝重定位的流已经使本次构建失败。
                 }
             }
         }
@@ -406,8 +402,6 @@ internal sealed class ErofsPackedInodePlanner
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(inodePlanner);
-        // No staged data or no fragments bit means there is nothing to publish at all.
-        // 没有暂存数据或没有 fragments 位，就完全没有需要发布的内容。
         if ((FeatureIncompat & ErofsSuperblock.IncompatFragments) == 0)
         {
             return ErofsPlannerStatus.Success;
@@ -433,9 +427,6 @@ internal sealed class ErofsPackedInodePlanner
         }
 
         inode.InodeISize = state.InodeIsize;
-        // The compression branch is what a codec licenses; without one the staged area is stored
-        // verbatim by the plain writer below.
-        // 编解码器许可的是压缩分支；没有它时暂存区由下方的明文写出方原样存放。
         status = WritePlain(context, Inode, inode, state);
         if (ErofsPlannerStatus.Failed(status))
         {
@@ -448,17 +439,12 @@ internal sealed class ErofsPackedInodePlanner
             return status;
         }
 
-        // A plain flat-inline packed inode never raises the compressed-tail-packing feature: that bit belongs to the
-        // compressed branch of record preparation, which this build does not enter.
-        // 明文的平坦内联 packed inode 绝不置起压缩尾内联特性：该位属于记录准备的压缩分支，而本次构建不会进入该分支。
         status = inodePlanner.WriteTailEnd(context, inode, state);
         if (ErofsPlannerStatus.Failed(status))
         {
             return status;
         }
 
-        // Fix the packed inode the moment it is fully reserved.
-        // 在 packed inode 完全预留时立即固定它。
         var nid = ErofsNidAllocator.LookupNid(context, state.Head, state.Nid, state.InMetabox, false);
         state.Nid = nid;
         inode.Nid = nid;
@@ -479,10 +465,6 @@ internal sealed class ErofsPackedInodePlanner
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(packed);
-        // The staging file has mode 0644 under the usual umask; nlink stays one and
-        // the packed inode is forced to the compact record.
-        // 暂存文件在常见 umask 下模式为 0644；nlink 保持为一，
-        // 且 packed inode 强制使用紧凑记录。
         return new ErofsInode
         {
             IsPacked = true,
@@ -525,9 +507,6 @@ internal sealed class ErofsPackedInodePlanner
         var blocks = size / blockSize;
         if (blocks == 0)
         {
-            // The null block address is recorded when the whole payload fits in the tail, which is the eight-byte
-            // prefix table of a build that committed no fragment.
-            // 整个负载都装得进尾部时记下空块地址；那正是没有提交任何 fragment 的构建的 8 字节前缀表。
             inode.Idata = new ErofsFlatIdata { BlockAddress = uint.MaxValue };
         }
         else

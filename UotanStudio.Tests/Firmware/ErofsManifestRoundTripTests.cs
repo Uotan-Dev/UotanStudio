@@ -82,9 +82,6 @@ public sealed class ErofsManifestRoundTripTests : IDisposable
             File.Delete(linkHost);
         }
 
-        // A host without symbolic-link support stores the target text in a placeholder file, which is exactly what
-        // extraction writes; the manifest, not that placeholder, has to decide the rebuilt entry's kind.
-        // 不支持符号链接的宿主把目标文本存进占位文件，正是解包写出的形态；决定重建条目类型的必须是清单而不是该占位文件。
         await File.WriteAllTextAsync(linkHost, "data.bin", Token);
 
         var rebuilt = Path.Combine(root, "rebuilt-link.img");
