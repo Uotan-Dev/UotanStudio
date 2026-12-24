@@ -14,13 +14,13 @@ public static class AssetCatalog
 {
     private static readonly Lazy<IReadOnlyList<AssetBundle>> All = new(CreateAll, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    /// <summary>The MiSans variable face decoded into memory at startup.
-    /// <para>启动时解码进内存的 MiSans 可变字形。</para>
+    /// <summary>The interface font variable face decoded into memory at startup.
+    /// <para>启动时解码进内存的界面字体可变字形。</para>
     /// </summary>
     public static AssetBundle MiSans => BundledManifest.Get(AssetNames.Bundles.MiSansFonts);
 
-    /// <summary>The JetBrains Mono upright and italic variable faces decoded into memory at startup.
-    /// <para>启动时解码进内存的 JetBrains Mono 正体与斜体可变字形。</para>
+    /// <summary>The monospace font upright and italic variable faces decoded into memory at startup.
+    /// <para>启动时解码进内存的等宽字体正体与斜体可变字形。</para>
     /// </summary>
     public static AssetBundle JetBrainsMono => BundledManifest.Get(AssetNames.Bundles.JetBrainsMonoFonts);
 

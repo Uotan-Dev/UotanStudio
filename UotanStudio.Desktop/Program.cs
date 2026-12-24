@@ -216,22 +216,22 @@ sealed class Program
         static argument => string.Equals(argument, "--mcp-root", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Configures and returns the Avalonia application builder using the persisted rendering preferences.
-    /// <para>使用持久化的渲染偏好配置并返回 Avalonia 应用构建器。</para>
+    /// Configures and returns the UI framework application builder using the persisted rendering preferences.
+    /// <para>使用持久化的渲染偏好配置并返回 UI 框架应用构建器。</para>
     /// </summary>
-    /// <returns>The configured Avalonia <see cref="AppBuilder"/>. <para>配置完成的 Avalonia <see cref="AppBuilder"/>。</para></returns>
+    /// <returns>The configured UI 框架 <see cref="AppBuilder"/>. <para>配置完成的 UI 框架 <see cref="AppBuilder"/>。</para></returns>
     public static AppBuilder BuildAvaloniaApp()
         => BuildAvaloniaApp(Services.SettingsPersistenceService.Instance.LoadSettings());
 
     /// <summary>
-    /// Configures and returns the Avalonia application builder from the supplied settings.
-    /// <para>根据给定的设置配置并返回 Avalonia 应用构建器。</para>
+    /// Configures and returns the UI framework application builder from the supplied settings.
+    /// <para>根据给定的设置配置并返回 UI 框架应用构建器。</para>
     /// </summary>
     /// <param name="settings">
     /// Persisted settings supplying the rendering preferences.
     /// <para>提供渲染偏好的持久化设置。</para>
     /// </param>
-    /// <returns>The configured Avalonia <see cref="AppBuilder"/>. <para>配置完成的 Avalonia <see cref="AppBuilder"/>。</para></returns>
+    /// <returns>The configured UI 框架 <see cref="AppBuilder"/>. <para>配置完成的 UI 框架 <see cref="AppBuilder"/>。</para></returns>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="settings"/> is null.
     /// <para>当 <paramref name="settings"/> 为 null 时抛出。</para>

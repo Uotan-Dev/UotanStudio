@@ -2,7 +2,7 @@ using DiscUtils.Registry;
 
 namespace UotanStudio.WindowsImage.Boot;
 
-/// <summary>Edits an offline Windows registry hive through managed DiscUtils APIs. <para>通过托管 DiscUtils API 编辑离线 Windows 注册表 hive。</para></summary>
+/// <summary>Edits an offline Windows registry hive through managed 托管文件系统实现 APIs. <para>通过托管托管文件系统实现 API 编辑离线 Windows 注册表 hive。</para></summary>
 public sealed class OfflineRegistryHive : IDisposable
 {
     private readonly RegistryHive _hive;

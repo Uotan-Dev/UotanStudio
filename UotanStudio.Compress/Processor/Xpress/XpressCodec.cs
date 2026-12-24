@@ -3,8 +3,8 @@ using DiscUtils.Compression;
 namespace UotanStudio.Compress.Processor.Xpress;
 
 /// <summary>
-/// Windows XPRESS block decoders (plain LZ77 and the Huffman variant) over the managed DiscUtils implementation.
-/// <para>基于托管 DiscUtils 实现的 Windows XPRESS 块解码器（普通 LZ77 与 Huffman 变体）。</para>
+/// Windows XPRESS block decoders (plain LZ77 and the Huffman variant) over the managed the managed filesystem implementation.
+/// <para>基于托管托管文件系统实现实现的 Windows XPRESS 块解码器（普通 LZ77 与 Huffman 变体）。</para>
 /// </summary>
 public static class XpressCodec
 {

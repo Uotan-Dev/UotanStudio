@@ -1,39 +1,6 @@
-/*
- * LoongArch64 vector kernels for UotanStudio.Hash.Simd.
- *
- * LSX (128-bit) and LASX (256-bit), integer only. Every routine is a leaf
- * function, position independent (no literal pools, no absolute addresses) so
- * its .text bytes can be copied to an executable page at run time. Arguments
- * follow the LP64D ABI: a0/r4, a1/r5, a2/r6; return value in a0.
- *
- * The managed wrapper peels byte heads until both pointers are naturally
- * aligned and hands the native kernels a length that is a multiple of the
- * register width, so no unaligned vector access ever happens here.
- *
- * Kernels (the 256 forms process 32 bytes or 16 words per iteration, the 128
- * forms 16 bytes or 8 words):
- *   la256_xor / la128_xor       (uint8_t *dst, const uint8_t *src, size_t n)
- *   la256_xor_const / la128_xor_const (uint8_t *dst, uint8_t value, size_t n)
- *   la256_sum / la128_sum       (const uint8_t *src, size_t n) -> uint32
- *   la256_xor_fold / la128_xor_fold (const uint16_t *src, size_t nwords) -> uint16
- *   la256_sum_words32 / la128_sum_words32 (const uint32_t *src, size_t nwords) -> uint32
- *   la256_add_bytes / la128_add_bytes, la256_sub_bytes / la128_sub_bytes
- *                                   (uint8_t *dst, const uint8_t *src, size_t n)
- *   la256_adler32 / la128_adler32   (const uint8_t *src, size_t n, uint32_t a,
- *                                    uint32_t b, const uint8_t *weights32, uint32_t *out)
- *   la256_gf_mul_xor / la128_gf_mul_xor
- *                                   (uint8_t *dst, const uint8_t *src, const uint8_t *low32,
- *                                    const uint8_t *high32, size_t n)
- *
- * The machine code bytes embedded in the managed emitters are produced from
- * this file with the native GNU as on a LoongArch64 host (default flags; the
- * assembler accepts x-prefixed LASX and v-prefixed LSX forms out of the box)
- * followed by objcopy -O binary --only-section=.text.
- */
 
     .text
 
-/* ---- LASX (256-bit) ---- */
 
     .globl la256_xor
 la256_xor:
@@ -62,9 +29,6 @@ la256_xor_const:
     b 1b
 2:  jr $ra
 
-/* Sum of bytes: interleave with zero vectors to widen b -> h -> w, keeping
- * four w-lane accumulators; the lanes are folded with scalar extraction once
- * after the loop. */
     .globl la256_sum
 la256_sum:
     xvreplgr2vr.b $xr24, $zero
@@ -123,7 +87,6 @@ la256_sum:
     add.d $a0, $a0, $t7
     jr $ra
 
-/* XOR-fold of native 16-bit words. */
     .globl la256_xor_fold
 la256_xor_fold:
     xvreplgr2vr.h $xr4, $zero
@@ -134,8 +97,7 @@ la256_xor_fold:
     addi.d $a0, $a0, 32
     addi.d $a1, $a1, -16
     b 1b
-2:  /* PICKVE2GR has no .h form: extract each w lane and split the two h
-     * halves with bstrpick. */
+2:
     xvpickve2gr.w $t0, $xr4, 0
     bstrpick.w $t1, $t0, 15, 0
     bstrpick.w $t2, $t0, 31, 16
@@ -177,7 +139,6 @@ la256_xor_fold:
     xor $a0, $a0, $t2
     jr $ra
 
-/* ---- LSX (128-bit) ---- */
 
     .globl la128_xor
 la128_xor:
@@ -279,8 +240,6 @@ la128_xor_fold:
     xor $a0, $a0, $t2
     jr $ra
 
-/* Sum of 32-bit words modulo 2^32. LASX consumes eight words per
- * iteration, LSX four; the lane accumulators are folded once at the end. */
     .globl la256_sum_words32
 la256_sum_words32:
     xvreplgr2vr.w $xr16, $zero
@@ -327,7 +286,6 @@ la128_sum_words32:
     add.w $a0, $a0, $t3
     jr $ra
 
-/* dst += src and dst -= src over byte elements, whole blocks only. */
     .globl la256_add_bytes
 la256_add_bytes:
 1:  addi.d $t8, $zero, 32
@@ -384,8 +342,6 @@ la128_sub_bytes:
     b 1b
 2:  jr $ra
 
-/* Adler-32 block update, 32 bytes per iteration. a0=src, a1=bytes,
- * a2=a, a3=b, a4=32-byte weight table (32..1), a5=out[2]. */
     .globl la256_adler32
 la256_adler32:
     xvreplgr2vr.b $xr24, $zero
@@ -544,9 +500,6 @@ la128_adler32:
     st.w $a3, $a5, 4
     jr $ra
 
-/* GF(2^8) multiply-by-constant XORed into dst. a0=dst, a1=src,
- * a2=low nibble tables (32 bytes, replicated), a3=high tables,
- * a4=bytes (multiple of 32/16). */
     .globl la256_gf_mul_xor
 la256_gf_mul_xor:
     beqz $a4, 9f
@@ -595,8 +548,6 @@ la128_gf_mul_xor:
     b 1b
 9:  jr $ra
 
-/* Execution-coherence probes for the managed emitters; not used in
- * production. Each returns a0 + constant. */
     .globl la_probe_add7
 la_probe_add7:
     addi.d $a0, $a0, 7

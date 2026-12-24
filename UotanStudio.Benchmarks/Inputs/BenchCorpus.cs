@@ -41,12 +41,12 @@ public enum PayloadKind
 /// culture or machine identity reaches the payload bytes — so two machines produce byte-identical corpora for
 /// the same <see cref="PayloadKind"/> and size. The same <c>(kind, mebibytes)</c> pair is materialized at most
 /// once per process: buffers are cached in memory, and the files under <see cref="HostRoot"/> are written once
-/// and deliberately survive process exit so repeated BenchmarkDotNet runs reuse them. At process exit each
+/// and deliberately survive process exit so repeated the benchmark framework runs reuse them. At process exit each
 /// payload file is removed exactly once, and only after a sibling <c>.claim</c> marker proves this class wrote
 /// it, so a file that pre-existed the process is never deleted.</para>
 /// <para>语料仅由固定算术常量生成：环境随机源、时钟、路径、区域性与机器标识都不会进入载荷字节，因此两台机器对相同的
 /// <see cref="PayloadKind"/> 与尺寸会产生逐字节一致的语料。同一 <c>(kind, mebibytes)</c> 组合在每个进程内至多实体化一次：
-/// 缓冲区常驻内存缓存，<see cref="HostRoot"/> 下的文件只写入一次并刻意在进程退出后保留，以便重复运行 BenchmarkDotNet 时复用。
+/// 缓冲区常驻内存缓存，<see cref="HostRoot"/> 下的文件只写入一次并刻意在进程退出后保留，以便重复运行基准框架时复用。
 /// 进程退出时每个载荷文件只被删除一次，且必须先由同名 <c>.claim</c> 标记证明是本类写入的，因此进程启动前已存在的文件绝不会被删除。</para>
 /// </summary>
 internal static class BenchCorpus

@@ -1,9 +1,9 @@
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Constants of the DevEco-style OpenHarmony mirror path: the UI Test control socket, the gRPC video
+/// Constants of the OpenHarmony mirror path: the UI Test control socket, the gRPC video
 /// socket published by the pushed device capture library, and the input key codes it injects.
-/// <para>DevEco 风格 OpenHarmony 投屏路径的常量：UI Test 控制 socket、推送到设备的采集库发布的 gRPC 视频
+/// <para>设备工具链风格 OpenHarmony 投屏路径的常量：UI Test 控制 socket、推送到设备的采集库发布的 gRPC 视频
 /// socket，以及它注入的输入键码。</para>
 /// </summary>
 /// <remarks>

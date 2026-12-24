@@ -20,7 +20,7 @@ public class AssetManifestParsingTests
     [Fact]
     public void Parse_SingleWellFormedRow_ReturnsOneBundleHoldingThatEntry()
     {
-        var manifest = Utf8(Header, Row("fonts", "MiSans-Regular.ttf", "8122324", Digest));
+        var manifest = Utf8(Header, Row("fonts", "Interface-Regular.ttf", "8122324", Digest));
 
         var bundles = AssetManifest.Parse(manifest);
 
@@ -31,7 +31,7 @@ public class AssetManifestParsingTests
         Assert.Equal("fonts", bundle.Key);
         var entry = Assert.Single(bundle.Entries);
         Assert.Equal("fonts", entry.Bundle);
-        Assert.Equal("MiSans-Regular.ttf", entry.Path);
+        Assert.Equal("Interface-Regular.ttf", entry.Path);
         Assert.Equal(8_122_324L, entry.Length);
         Assert.Equal(Digest, entry.Sha256);
         Assert.Equal(AssetEncoding.Zstd, entry.Encoding);
@@ -43,14 +43,14 @@ public class AssetManifestParsingTests
     {
         var manifest = Utf8(
             Header,
-            Row("fonts", "MiSans-Regular.ttf", "8122324", Digest),
-            Row("fonts", "MiSans-Bold.ttf", "8009316", Digest),
+            Row("fonts", "Interface-Regular.ttf", "8122324", Digest),
+            Row("fonts", "Interface-Bold.ttf", "8009316", Digest),
             Row("delivery", "update-binary-arm64", "2002464", Digest));
 
         var bundles = AssetManifest.Parse(manifest);
 
         Assert.Equal(2, bundles.Count);
-        Assert.Equal(["MiSans-Bold.ttf", "MiSans-Regular.ttf"], bundles["fonts"].Entries.Select(static entry => entry.Path).ToArray());
+        Assert.Equal(["Interface-Bold.ttf", "Interface-Regular.ttf"], bundles["fonts"].Entries.Select(static entry => entry.Path).ToArray());
         Assert.Equal(["update-binary-arm64"], bundles["delivery"].Entries.Select(static entry => entry.Path).ToArray());
     }
 
@@ -58,19 +58,19 @@ public class AssetManifestParsingTests
     public void Parse_CrLfSeparatedRows_IgnoresTheTrailingCarriageReturn()
     {
         var manifest = Encoding.UTF8.GetBytes(
-            string.Join("\r\n", Header, Row("fonts", "MiSans-Bold.ttf", "8009316", Digest)));
+            string.Join("\r\n", Header, Row("fonts", "Interface-Bold.ttf", "8009316", Digest)));
 
         var bundles = AssetManifest.Parse(manifest);
 
         var entry = Assert.Single(bundles["fonts"].Entries);
-        Assert.Equal("MiSans-Bold.ttf", entry.Path);
+        Assert.Equal("Interface-Bold.ttf", entry.Path);
         Assert.Equal(8_009_316L, entry.Length);
     }
 
     [Fact]
     public void Parse_FiveColumns_ThrowsInvalidDataException()
     {
-        AssertRejected(Utf8(Header, string.Join('\t', "fonts", "MiSans-Regular.ttf", "8122324", Digest, "zstd")));
+        AssertRejected(Utf8(Header, string.Join('\t', "fonts", "Interface-Regular.ttf", "8122324", Digest, "zstd")));
     }
 
     [Theory]
@@ -81,7 +81,7 @@ public class AssetManifestParsingTests
     [InlineData("268435457")]
     public void Parse_UnusableLength_ThrowsInvalidDataException(string length)
     {
-        AssertRejected(Utf8(Header, Row("fonts", "MiSans-Regular.ttf", length, Digest)));
+        AssertRejected(Utf8(Header, Row("fonts", "Interface-Regular.ttf", length, Digest)));
     }
 
     [Theory]
@@ -91,13 +91,13 @@ public class AssetManifestParsingTests
     [InlineData("g1120f0a849bc0aa5048daae2a3c0f6eecd828b5b33fce682a9622833f5feea6")]
     public void Parse_UnusableSha256_ThrowsInvalidDataException(string sha256)
     {
-        AssertRejected(Utf8(Header, Row("fonts", "MiSans-Regular.ttf", "8122324", sha256)));
+        AssertRejected(Utf8(Header, Row("fonts", "Interface-Regular.ttf", "8122324", sha256)));
     }
 
     [Fact]
     public void Parse_RepeatedBundleAndPath_ThrowsInvalidDataException()
     {
-        var row = Row("fonts", "MiSans-Bold.ttf", "8009316", Digest);
+        var row = Row("fonts", "Interface-Bold.ttf", "8009316", Digest);
 
         AssertRejected(Utf8(Header, row, row));
     }
@@ -129,13 +129,13 @@ public class AssetManifestParsingTests
     [Fact]
     public void Parse_UnsupportedEncoding_ThrowsInvalidDataException()
     {
-        AssertRejected(Utf8(Header, Row("fonts", "MiSans-Bold.ttf", "8009316", Digest, "gzip")));
+        AssertRejected(Utf8(Header, Row("fonts", "Interface-Bold.ttf", "8009316", Digest, "gzip")));
     }
 
     [Fact]
     public void Parse_UnknownOrigin_ThrowsInvalidDataException()
     {
-        AssertRejected(Utf8(Header, Row("fonts", "MiSans-Bold.ttf", "8009316", Digest, "zstd", "vendored")));
+        AssertRejected(Utf8(Header, Row("fonts", "Interface-Bold.ttf", "8009316", Digest, "zstd", "vendored")));
     }
 
     [Fact]

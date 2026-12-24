@@ -200,9 +200,6 @@ public sealed class MetadataJsonTests : IDisposable
         var result = await new ErofsFormatHandler().PackAsync(extracted, output, Token);
         Assert.True(result.Success, result.Summary);
 
-        // The rebuild derives the superblock words from the layout it produces rather than replaying the source
-        // declaration, so an uncompressed rebuild declares exactly the checksum and the mtime compat bits.
-        // 重建按实际产出的布局推导超级块字，而不是重放源声明，因此未压缩的重建只声明校验和与 mtime 兼容位。
         var rebuilt = ErofsSuperblock.FromImage(File.ReadAllBytes(output));
         Assert.True(rebuilt.HasCompatChecksum);
         Assert.Equal(0u, rebuilt.FeatureIncompat);

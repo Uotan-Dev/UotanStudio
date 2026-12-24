@@ -77,9 +77,6 @@ public static class DtbFormat
             }
         }
 
-        // Missing block sizes are derived from total_size: pre-v3 headers carry no size_dt_strings and
-        // pre-v17 headers carry no size_dt_struct, while a zero size_dt_struct in any header is treated
-        // the same way so truncated/corrupted headers still parse where possible.
         var stringsSize = header.Version >= 3
             ? (int)header.SizeDtStrings
             : (int)header.TotalSize - (int)header.OffsetDtStrings;
@@ -120,11 +117,8 @@ public static class DtbFormat
 
 
         var stringOffsets = new Dictionary<string, int>(StringComparer.Ordinal);
-        // The strings block starts with the first property name at offset 0 and has no leading NUL.
         List<byte> stringsBytes = [];
 
-        // An existing NUL-terminated string found at *any* byte offset, including a suffix of an earlier entry
-        // (e.g. "eg" inside "reg"), is reused, so scan the bytes.
         int GetStringOffset(string name)
         {
             if (stringOffsets.TryGetValue(name, out var cached))

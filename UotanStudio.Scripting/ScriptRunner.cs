@@ -6,8 +6,8 @@ using UotanStudio.Scripting.Apis;
 namespace UotanStudio.Scripting;
 
 /// <summary>
-/// Executes one untrusted script inside a hardened Jint engine and returns a bounded result.
-/// <para>在加固后的 Jint 引擎中执行一段不可信脚本，并返回有界结果。</para>
+/// Executes one untrusted script inside a hardened the script engine engine and returns a bounded result.
+/// <para>在加固后的脚本引擎引擎中执行一段不可信脚本，并返回有界结果。</para>
 /// </summary>
 public static class ScriptRunner
 {

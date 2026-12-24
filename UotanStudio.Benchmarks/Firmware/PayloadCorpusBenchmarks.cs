@@ -15,14 +15,14 @@ namespace UotanStudio.Benchmarks.Firmware;
 /// 使编解码吞吐不再只能从针对不可压缩伪随机字节的单次 BZip2 测量中读取。</para>
 /// <para>Input comes from <see cref="BenchCorpus"/> instead of a local <c>Random</c> buffer, because random bytes only
 /// expose the worst case of every codec and make a codec ranking unreadable. Every benchmark returns a value
-/// BenchmarkDotNet prints, so the result table proves bytes were actually produced. There is no compression-level
+/// the benchmark framework prints, so the result table proves bytes were actually produced. There is no compression-level
 /// sweep in this class because <see cref="PayloadBuilder"/> exposes no level knob: the stream codecs go through
 /// <c>PayloadBuilder.Compression.cs</c> with a pinned <c>MaxDegreeOfParallelism = 1</c> and
 /// <c>DictionarySize = 1 &lt;&lt; 20</c>, and the Zstd slot path pins <c>ZstdLevel = 3</c> in
 /// <c>PayloadBuilder.Parallel.cs</c>. The codec itself is therefore the only compression dimension the public builder
 /// surface can vary.</para>
 /// <para>输入来自 <see cref="BenchCorpus"/> 而非本地 <c>Random</c> 缓冲区，因为随机字节只暴露每种编解码器的最坏情况，
-/// 使编解码排名无法解读。每个基准都返回 BenchmarkDotNet 会打印的值，因此结果表可证明确实产出了字节。本类不包含压缩级别扫描，
+/// 使编解码排名无法解读。每个基准都返回基准框架会打印的值，因此结果表可证明确实产出了字节。本类不包含压缩级别扫描，
 /// 因为 <see cref="PayloadBuilder"/> 没有暴露级别旋钮：流式编解码器经 <c>PayloadBuilder.Compression.cs</c> 固定
 /// <c>MaxDegreeOfParallelism = 1</c> 与 <c>DictionarySize = 1 &lt;&lt; 20</c>，Zstd 槽位路径在
 /// <c>PayloadBuilder.Parallel.cs</c> 中固定 <c>ZstdLevel = 3</c>。因此编解码器本身是公开构建器接口唯一能改变的压缩维度。</para>

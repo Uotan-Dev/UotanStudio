@@ -38,7 +38,7 @@ public sealed record AgcCertificate(string CertId, string CertName, string CertT
 /// <param name="Type">Profile type (debug/release). <para>Profile 类型（debug/release）。</para></param>
 public sealed record AgcProvision(string ProvisionId, string ProvisionName, string BundleName, string Type);
 
-/// <summary>Token exchange result of the DevEco login flow. <para>DevEco 登录流程的令牌交换结果。</para></summary>
+/// <summary>Token exchange result of the 设备工具链 login flow. <para>设备工具链登录流程的令牌交换结果。</para></summary>
 /// <param name="AccessToken">Long-lived access token carried as the <c>oauth2Token</c> header.
 /// <para>作为 <c>oauth2Token</c> 头携带的长效访问令牌。</para></param>
 /// <param name="UserId">Account user id carried as the <c>uid</c> header.

@@ -148,9 +148,6 @@ internal static class RockchipExtractor
         if (selectedNames is { Count: > 0 } &&
             BinaryPrimitives.ReadUInt32LittleEndian(tagBytes) == RkFwHeader.MagicRkfw)
         {
-            // The RKFW listing includes the embedded RKAF partitions with absolute offsets; a selected nested
-            // entry must come from that table. When a nested partition is selected the whole embedded image is
-            // left out, because its file and the nested entries' directory share the same name.
             var preview = PreviewRkfw(imagePath).Entries;
             var nestedSelected = preview.Any(entry =>
                 entry.Name.StartsWith("embedded-update.img/", StringComparison.OrdinalIgnoreCase) &&

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-//
 // Copyright (C) 2023, Alibaba Cloud
 // Copyright (C) 2023, Gao Xiang <xiang@kernel.org>
 // Dual-licensed under GPL-2.0+ OR MIT; this distribution selects MIT.
@@ -146,9 +145,6 @@ public sealed class KiteDeflateEncoder
     private readonly uint[] _distFreqs = new uint[DistTableSize32];
     private readonly uint[] _levelFreqs = new uint[LensTableSize];
     private readonly KiteHuffmanTable[] _tables = [new KiteHuffmanTable(), new KiteHuffmanTable()];
-    // The buffer reserves one spare slot: when the slow path ends on the input boundary with a pending lazy match,
-    // one symbol is written past MaxSymbols and read back from the same block, so the extra slot keeps that access
-    // in bounds.
     private readonly KiteSymbol[] _symbolsBuffer = new KiteSymbol[MaxSymbols + 1];
     private readonly int _level;
     private readonly int _dictionarySize;
@@ -794,7 +790,6 @@ public sealed class KiteDeflateEncoder
         Array.Clear(_mainFreqs);
         Array.Clear(_distFreqs);
 
-        // Only the first table is cleared; the alternating table is rewritten before it is used.
         var t = _tables[0];
 
         Array.Clear(t.MainCodes);

@@ -2,10 +2,10 @@ using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Compress.Processor.Lzma;
 /// <summary>
-/// LZMA1 encoder stream over the Lzma.Net managed encoder: plaintext written to it is encoded into the stream given to
+/// LZMA1 encoder stream over the managed LZMA codec encoder: plaintext written to it is encoded into the stream given to
 /// the constructor, and the coder properties the engine chose stay readable through <see cref="Properties"/> so a
 /// container can record them alongside the payload instead of guessing them back.
-/// <para>LZMA1 编码器流，基于 Lzma.Net 托管编码器：写入其中的明文会被编码并写入构造时给定的流，而引擎选定的编码器属性
+/// <para>LZMA1 编码器流，基于托管 LZMA 编解码器托管编码器：写入其中的明文会被编码并写入构造时给定的流，而引擎选定的编码器属性
 /// 仍可通过 <see cref="Properties"/> 读取，因此容器可以把它们与载荷一起记录，而不必事后反推。</para>
 /// </summary>
 /// <remarks>

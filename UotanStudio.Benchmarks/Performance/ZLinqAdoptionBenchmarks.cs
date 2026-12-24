@@ -5,11 +5,11 @@ namespace UotanStudio.Benchmarks.Performance;
 
 /// <summary>
 /// Compares the per-item query shapes the DEX writer, the EROFS builder and the filesystem metadata
-/// generator run once per class, per field and per inode against the same shapes over a ZLinq value
+/// generator run once per class, per field and per inode against the same shapes over a value-enumerated LINQ value
 /// enumerable, so the adoption decision rests on measured allocation and time instead of the raw LINQ
 /// call-site count.
 /// <para>把 DEX 写入器、EROFS 构建器与文件系统元数据生成器按类、按字段、按 inode 执行的逐项查询形状，与
-/// 同样的形状在 ZLinq 值枚举上的实现对比，使采用决定建立在实测分配与耗时之上，而不是 LINQ 调用点数量。</para>
+/// 同样的形状在值枚举查询值枚举上的实现对比，使采用决定建立在实测分配与耗时之上，而不是 LINQ 调用点数量。</para>
 /// </summary>
 [MemoryDiagnoser]
 [SimpleJob(warmupCount: 1, iterationCount: 3)]

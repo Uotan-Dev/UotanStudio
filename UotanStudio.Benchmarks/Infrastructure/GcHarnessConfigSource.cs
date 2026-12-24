@@ -26,23 +26,23 @@ public sealed class GcHarnessConfigSource : IConfigSource
 }
 
 /// <summary>
-/// Points BenchmarkDotNet at an <see cref="IConfigSource"/> through an assembly-level attribute.
-/// <para>通过程序集级特性把 BenchmarkDotNet 指向一个 <see cref="IConfigSource"/>。</para>
+/// Points the benchmark framework at an <see cref="IConfigSource"/> through an assembly-level attribute.
+/// <para>通过程序集级特性把基准框架指向一个 <see cref="IConfigSource"/>。</para>
 /// </summary>
 /// <remarks>
-/// BenchmarkDotNet resolves a benchmark type's configuration only from <c>IConfigSource</c> attributes on
+/// the benchmark framework resolves a benchmark type's configuration only from <c>IConfigSource</c> attributes on
 /// the type and on its assembly; it never scans an assembly for <c>IConfigSource</c> implementations, so a
 /// source class that is merely present stays dead code. A <see cref="ConfigAttribute"/> on a benchmark type
 /// cannot reach <see cref="GcHarness"/> either, because attribute arguments accept constant types only and a
 /// configuration factory returns a non-constant value. This attribute is what makes one shared configuration
 /// reach every benchmark class instead of one hand-written holder per file.
-/// <para>BenchmarkDotNet 只从基准类型及其程序集上的 <c>IConfigSource</c> 特性解析配置，从不扫描程序集里的
+/// <para>基准框架只从基准类型及其程序集上的 <c>IConfigSource</c> 特性解析配置，从不扫描程序集里的
 /// <c>IConfigSource</c> 实现，因此仅「存在」的来源类型是死代码。基准类型上的 <see cref="ConfigAttribute"/>
 /// 同样无法触达 <see cref="GcHarness"/>，因为特性实参只接受常量类型，而配置工厂返回的是非常量值。
 /// 本特性正是让唯一共用配置覆盖全部基准类、而不是每个文件各写一个持有者的原因。</para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
-[SuppressMessage("Design", "CA1019:Define accessors for attribute arguments", Justification = "The source type is only needed when BenchmarkDotNet instantiates the source.")]
+[SuppressMessage("Design", "CA1019:Define accessors for attribute arguments", Justification = "The source type is only needed when the benchmark framework instantiates the source.")]
 public sealed class ConfigSourceAttribute : Attribute, IConfigSource
 {
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]

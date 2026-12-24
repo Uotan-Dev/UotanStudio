@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-//
 // Copyright (C) 2023, Alibaba Cloud
 // Copyright (C) 2023, Gao Xiang <xiang@kernel.org>
 // Dual-licensed under GPL-2.0+ OR MIT; this distribution selects MIT.

@@ -10,9 +10,9 @@ using UotanStudio.Comm.Protocols.Hdc;
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// UI Test control channel of the DevEco-style mirror path: gesture RPC over the forwarded JSON socket and
+/// UI Test control channel of the mirror path: gesture RPC over the forwarded JSON socket and
 /// key / text injection over the device shell.
-/// <para>DevEco 风格投屏路径的 UI Test 控制通道：经转发 JSON socket 的手势 RPC，以及经设备 shell 的按键与
+/// <para>设备工具链风格投屏路径的 UI Test 控制通道：经转发 JSON socket 的手势 RPC，以及经设备 shell 的按键与
 /// 文本注入。</para>
 /// </summary>
 /// <remarks>
@@ -253,8 +253,7 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
 
         throw new IOException(
             $"设备 {_connectKey} 的 UI Test 控制 socket {_device.ControlEndpoint} 在 "
-            + $"{OhscrcpyConstants.ControlConnectTimeoutMs} ms 内没有接受连接：{last?.Message}。如果该设备上还开着 DevEco "
-            + "Studio 投屏或其它投屏标签，请先关闭，再重新开始投屏。",
+            + $"{OhscrcpyConstants.ControlConnectTimeoutMs} ms 内没有接受连接：{last?.Message}。如果该设备上还开着设备工具链的投屏或其它投屏标签，请先关闭，再重新开始投屏。",
             last);
     }
 

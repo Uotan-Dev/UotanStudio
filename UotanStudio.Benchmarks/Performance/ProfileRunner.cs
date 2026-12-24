@@ -17,10 +17,10 @@ namespace UotanStudio.Benchmarks.Performance;
 /// allocation and CPU figures, so a before/after pair for one change is reproducible from the command line.
 /// <para>在 <see cref="RuntimeProfile"/> 下运行一个命名的端到端工作负载，并打印停顿、回收、分配与 CPU 数值，
 /// 使某次改动的前后对照可以从命令行复现。</para>
-/// <para>BenchmarkDotNet answers "how fast and how many bytes per operation"; this runner answers the two
+/// <para>the benchmark framework answers "how fast and how many bytes per operation"; this runner answers the two
 /// questions its diagnoser cannot: how long the mutator actually stalled, and which types the garbage came
 /// from. Both are needed before a change that trades allocation for reuse can be called an improvement.</para>
-/// <para>BenchmarkDotNet 回答「每次操作多快、多少字节」；本运行器回答它诊断器无法回答的两个问题：应用线程实际
+/// <para>基准框架回答「每次操作多快、多少字节」；本运行器回答它诊断器无法回答的两个问题：应用线程实际
 /// 停顿了多久，以及垃圾来自哪些类型。把「用复用换分配」称为改进之前，这两个问题都必须有答案。</para>
 /// </summary>
 internal static class ProfileRunner

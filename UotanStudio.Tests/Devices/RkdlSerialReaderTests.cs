@@ -1,5 +1,5 @@
 using UotanStudio.Comm.Devices.Discovery;
-using Xunit;
+using Xunit;
 
 
 namespace UotanStudio.Tests.Devices;

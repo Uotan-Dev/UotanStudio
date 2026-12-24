@@ -7,14 +7,14 @@ namespace UotanStudio.Benchmarks.Compression;
 
 /// <summary>
 /// Sweeps compression settings through the public <see cref="CompressionService"/> entry points so the
-/// speed-versus-ratio tradeoff of each codec is readable straight off one BenchmarkDotNet table.
+/// speed-versus-ratio tradeoff of each codec is readable straight off one the benchmark framework table.
 /// <para>通过 <see cref="CompressionService"/> 公共入口扫描压缩设置，使每个编解码器的速度与压缩比权衡可直接从
-/// 一张 BenchmarkDotNet 表读出。</para>
+/// 一张基准框架表读出。</para>
 /// </summary>
 /// <remarks>
-/// Each benchmark method returns the produced byte count, which BenchmarkDotNet prints next to the elapsed
+/// Each benchmark method returns the produced byte count, which the benchmark framework prints next to the elapsed
 /// time; dividing it by the fixed 4 MiB plaintext gives the ratio without a second run.
-/// <para>每个基准方法返回产出的字节数，BenchmarkDotNet 会将其与耗时并列打印；除以固定的 4 MiB 明文即得压缩比，
+/// <para>每个基准方法返回产出的字节数，基准框架会将其与耗时并列打印；除以固定的 4 MiB 明文即得压缩比，
 /// 无需第二次运行。</para>
 /// <para>四组设置按轴拆成四个方法，而不是把四轴放进同一个 <c>[Params]</c> 集合：合并后组合数为
 /// 11 × 19 × 2 = 418，超过每类 200 的组合上限，而拆分后每个方法各自在 200 以内。各组行数在方法
@@ -48,11 +48,11 @@ public class LevelSweepBenchmarks
     /// <value>
     /// <c>text</c> (compressible) and <c>compressed</c> (incompressible), because a codec that wins on text can
     /// lose on high-entropy input where every level degenerates to a store. The axis is a string rather than the
-    /// corpus <c>PayloadKind</c> enum because BenchmarkDotNet requires <see cref="ParamsAttribute"/> members to
+    /// corpus <c>PayloadKind</c> enum because the benchmark framework requires <see cref="ParamsAttribute"/> members to
     /// be public, and that enum is internal to this assembly.
     /// <para><c>text</c>（可压缩）与 <c>compressed</c>（不可压缩）：在文本上占优的编解码器，在各级别都退化为
     /// 直接存储的高熵输入上可能反而落后。该轴用字符串而非语料的 <c>PayloadKind</c> 枚举，因为
-    /// BenchmarkDotNet 要求 <see cref="ParamsAttribute"/> 成员为 public，而该枚举在本程序集内为 internal。</para>
+    /// 基准框架要求 <see cref="ParamsAttribute"/> 成员为 public，而该枚举在本程序集内为 internal。</para>
     /// </value>
     [Params("text", "compressed")]
     public string Corpus { get; set; } = "text";

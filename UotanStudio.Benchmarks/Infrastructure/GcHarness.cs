@@ -5,13 +5,13 @@ using BenchmarkDotNet.Jobs;
 namespace UotanStudio.Benchmarks.Infrastructure;
 
 /// <summary>
-/// Shared BenchmarkDotNet configuration surface for the benchmark baseline.
-/// <para>基准测试基线共用的 BenchmarkDotNet 配置面。</para>
+/// Shared the benchmark framework configuration surface for the benchmark baseline.
+/// <para>基准测试基线共用的基准框架配置面。</para>
 /// </summary>
 /// <remarks>
-/// The members express garbage-collection and reporting settings; BenchmarkDotNet applies the job GC
+/// The members express garbage-collection and reporting settings; the benchmark framework applies the job GC
 /// settings in the generated child process, so nothing here claims to have verified them in-process.
-/// <para>这里的成员只负责表达垃圾回收与报告设置；作业的 GC 设置由 BenchmarkDotNet 在生成的子进程中应用，
+/// <para>这里的成员只负责表达垃圾回收与报告设置；作业的 GC 设置由基准框架在生成的子进程中应用，
 /// 因此本类型不声称已在进程内验证过这些设置。</para>
 /// </remarks>
 public static class GcHarness
@@ -84,8 +84,8 @@ public static class GcHarness
     /// <param name="mode">One of <see cref="GcModes"/>.
     /// <para><see cref="GcModes"/> 中的一个模式。</para></param>
     /// <returns>A job whose identifier is the mode name itself, so result tables stay legible without
-    /// decoding BenchmarkDotNet's generated defaults.
-    /// <para>标识符即模式名称的作业，使结果表格无需解码 BenchmarkDotNet 生成的默认值即可阅读。</para></returns>
+    /// decoding the benchmark framework's generated defaults.
+    /// <para>标识符即模式名称的作业，使结果表格无需解码基准框架生成的默认值即可阅读。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="mode"/> is not a known GC mode; the exception message names the rejected value.
     /// <para>当 <paramref name="mode"/> 不是已知的 GC 模式时抛出；异常信息中会写出被拒绝的值。</para></exception>
     public static Job WithGcMode(this Job job, string mode)
@@ -93,10 +93,10 @@ public static class GcHarness
 
     /// <summary>
     /// Builds the global configuration every benchmark type reports through: memory diagnoser, artifacts
-    /// under <c>UotanStudio.Benchmarks/artifacts</c>, and BenchmarkDotNet's default exporters, loggers
+    /// under <c>UotanStudio.Benchmarks/artifacts</c>, and the benchmark framework's default exporters, loggers
     /// and column providers.
     /// <para>构建所有基准类型共用的全局配置：内存诊断器、位于 <c>UotanStudio.Benchmarks/artifacts</c> 的产物目录，
-    /// 以及 BenchmarkDotNet 的默认导出器、日志器与列提供器。</para>
+    /// 以及基准框架的默认导出器、日志器与列提供器。</para>
     /// </summary>
     /// <returns>A configuration carrying the shared reporting surface, and no job unless the caller adds one.
     /// <para>只承载共用报告面的配置；除调用方自行添加外不含任何作业。</para></returns>

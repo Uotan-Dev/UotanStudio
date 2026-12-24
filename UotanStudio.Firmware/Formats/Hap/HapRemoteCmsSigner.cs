@@ -11,8 +11,8 @@ internal static class HapRemoteCmsSigner
 {
     /// <summary>
     /// Builds the attached CMS and obtains the signature from a remote service over the DER-encoded signed
-    /// attributes, matching DevEco's <c>ISigner.getSignature(signedAttr, ...)</c> contract.
-    /// <para>构造 attached CMS，并通过 DER 编码的已签属性向远端服务取签名，与 DevEco 的
+    /// attributes, matching the device toolchain's <c>ISigner.getSignature(signedAttr, ...)</c> contract.
+    /// <para>构造 attached CMS，并通过 DER 编码的已签属性向远端服务取签名，与设备工具链的
     /// <c>ISigner.getSignature(signedAttr, ...)</c> 契约一致。</para></summary>
     /// <param name="digestMessage">Encoded digest message to encapsulate. <para>需封装的摘要消息。</para></param>
     /// <param name="signer">Leaf certificate matching the remote key. <para>与远端密钥匹配的叶子证书。</para></param>

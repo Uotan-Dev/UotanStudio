@@ -11,13 +11,13 @@ public static class AssetNames
     /// </summary>
     public static class Bundles
     {
-        /// <summary>The MiSans variable face the interface is set in.
-        /// <para>界面使用的 MiSans 可变字形。</para>
+        /// <summary>The interface font variable face the interface is set in.
+        /// <para>界面使用的界面字体可变字形。</para>
         /// </summary>
         public const string MiSansFonts = "fonts/misans";
 
-        /// <summary>The JetBrains Mono variable faces used for code, hex, log and terminal views.
-        /// <para>用于代码、十六进制、日志与终端视图的 JetBrains Mono 可变字形。</para>
+        /// <summary>The monospace font variable faces used for code, hex, log and terminal views.
+        /// <para>用于代码、十六进制、日志与终端视图的等宽字体可变字形。</para>
         /// </summary>
         public const string JetBrainsMonoFonts = "fonts/jetbrains-mono";
 
@@ -36,20 +36,20 @@ public static class AssetNames
     public static class Fonts
     {
         /// <summary>
-        /// The MiSans variable face. Its single <c>wght</c> axis spans every weight the UI needs.
-        /// <para>MiSans 可变字形。其唯一的 <c>wght</c> 轴覆盖界面需要的全部字重。</para>
+        /// The interface font variable face. Its single <c>wght</c> axis spans every weight the UI needs.
+        /// <para>界面字体可变字形。其唯一的 <c>wght</c> 轴覆盖界面需要的全部字重。</para>
         /// </summary>
         public const string Variable = "MiSansVF.ttf";
 
         /// <summary>
-        /// The upright JetBrains Mono variable face used for code, hex, log and terminal views.
-        /// <para>用于代码、十六进制、日志与终端视图的 JetBrains Mono 正体可变字形。</para>
+        /// The upright monospace font variable face used for code, hex, log and terminal views.
+        /// <para>用于代码、十六进制、日志与终端视图的等宽字体正体可变字形。</para>
         /// </summary>
         public const string Monospace = "JetBrainsMonoVF.ttf";
 
         /// <summary>
-        /// The italic JetBrains Mono variable face used for italic syntax tokens in editors.
-        /// <para>用于编辑器中斜体语法词元的 JetBrains Mono 斜体可变字形。</para>
+        /// The italic monospace font variable face used for italic syntax tokens in editors.
+        /// <para>用于编辑器中斜体语法词元的等宽字体斜体可变字形。</para>
         /// </summary>
         public const string MonospaceItalic = "JetBrainsMonoItalicVF.ttf";
     }

@@ -9,11 +9,11 @@ namespace UotanStudio.Benchmarks.Infrastructure;
 /// workload runs.
 /// <para>进程内运行时剖析器：在工作负载运行期间采集停顿时间、逐代回收次数、已分配字节、按类型分解的分配采样，
 /// 以及运行时自带的 CPU 与 GC 时间计数器。</para>
-/// <para>BenchmarkDotNet's memory diagnoser already reports bytes-per-operation and collections-per-operation,
+/// <para>the benchmark framework's memory diagnoser already reports bytes-per-operation and collections-per-operation,
 /// but it reports neither how long the runtime actually stalled the mutator nor what share of the wall clock
 /// was spent inside the collector, and those two are what a memory-for-CPU trade-off has to be judged on.
 /// This type closes that gap by subscribing to the runtime's own events rather than by sampling from outside.</para>
-/// <para>BenchmarkDotNet 的内存诊断器已经报告每次操作的字节数与回收次数，但它既不报告运行时真正让应用线程停顿了
+/// <para>基准框架的内存诊断器已经报告每次操作的字节数与回收次数，但它既不报告运行时真正让应用线程停顿了
 /// 多久，也不报告壁钟时间里有多大比例花在收集器内部，而这两项正是「用内存换 CPU」这类取舍必须被判断的部分。
 /// 本类型通过订阅运行时自身的事件而不是从外部采样来补上这个缺口。</para>
 /// </summary>

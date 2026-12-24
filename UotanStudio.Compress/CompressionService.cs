@@ -121,8 +121,8 @@ public static class CompressionService
     /// <para>定位在明文起始处的可读源流，读取到流末尾且不会被本调用关闭。</para></param>
     /// <param name="output">Writable destination for the encoded bytes; it is flushed and finalized by the codec but left open for the caller.
     /// <para>编码字节的写入目标；由编解码器刷新并写出结尾结构，但保持打开交由调用方处理。</para></param>
-    /// <param name="format">Target container. <see cref="CompressionFormat.None"/> copies the input verbatim; gzip, zlib, deflate, Brotli, bzip2 and LZ4 frame go through their streaming encoders, while XZ, LZMA, Zstandard, LZ4 legacy and LZOP use their dedicated block-frame writers. The XZ writer delegates straight to the Lzma.Net container stream and keeps no temporary file of its own.
-    /// <para>目标容器格式。<see cref="CompressionFormat.None"/> 原样复制输入；gzip、zlib、deflate、Brotli、bzip2 与 LZ4 帧走各自的流式编码器，而 XZ、LZMA、Zstandard、LZ4 传统格式与 LZOP 使用专用的块帧写出路径。XZ 写出器直接委派给 Lzma.Net 的容器流，自身不保留任何临时文件。</para></param>
+    /// <param name="format">Target container. <see cref="CompressionFormat.None"/> copies the input verbatim; gzip, zlib, deflate, Brotli, bzip2 and LZ4 frame go through their streaming encoders, while XZ, LZMA, Zstandard, LZ4 legacy and LZOP use their dedicated block-frame writers. The XZ writer delegates straight to the managed LZMA codec container stream and keeps no temporary file of its own.
+    /// <para>目标容器格式。<see cref="CompressionFormat.None"/> 原样复制输入；gzip、zlib、deflate、Brotli、bzip2 与 LZ4 帧走各自的流式编码器，而 XZ、LZMA、Zstandard、LZ4 传统格式与 LZOP 使用专用的块帧写出路径。XZ 写出器直接委派给托管 LZMA 编解码器的容器流，自身不保留任何临时文件。</para></param>
     /// <param name="options">Optional tuning; <see langword="null"/> keeps every codec default.
     /// <para>可选调优参数；为 <see langword="null"/> 时全部采用编解码器默认值。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> or <paramref name="output"/> is <see langword="null"/>.

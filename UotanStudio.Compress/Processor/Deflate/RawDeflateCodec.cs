@@ -101,10 +101,10 @@ public static class RawDeflateCodec
     /// <remarks>
     /// IMGDIFF2 patches record both the level and the strategy and the applier must reproduce the exact compressed
     /// bytes of the recorded chunk. The in-box encoder cannot express the recorded strategy at these levels, so this
-    /// entry is backed by the SharpCompress encoder the library already carries for bzip2; callers outside this
+    /// entry is backed by the compression backend encoder the library already carries for bzip2; callers outside this
     /// library still depend only on this facade.
     /// <para>IMGDIFF2 补丁同时记录等级与策略，应用端必须复现记录块完全相同的压缩字节。内置编码器在这些等级上无法表达
-    /// 记录的策略，因此该入口由本库为 bzip2 已携带的 SharpCompress 编码器实现；库外调用方仍然只依赖本门面。</para>
+    /// 记录的策略，因此该入口由本库为 bzip2 已携带的压缩后端编码器实现；库外调用方仍然只依赖本门面。</para>
     /// </remarks>
     public static Stream CreateExactEncodingStream(Stream destination, int compressionLevel, int compressionStrategy)
     {

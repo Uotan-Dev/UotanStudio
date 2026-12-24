@@ -5,10 +5,10 @@ namespace UotanStudio.Mirroring;
 
 /// <summary>
 /// Translates the scrcpy control messages produced by <see cref="ScrcpyControlMessageWriter"/> into
-/// <see cref="OhscrcpyControlAction"/> values for the DevEco-style OpenHarmony mirror path, so the existing
+/// <see cref="OhscrcpyControlAction"/> values for the OpenHarmony mirror path, so the existing
 /// mirror UI keeps its single input encoding for both device families.
 /// <para>把 <see cref="ScrcpyControlMessageWriter"/> 产生的 scrcpy 控制消息翻译为 <see cref="OhscrcpyControlAction"/>
-/// 值，供 DevEco 风格的 OpenHarmony 投屏路径使用，使现有投屏界面在两类设备上继续使用同一套输入编码。</para>
+/// 值，供  OpenHarmony 投屏路径使用，使现有投屏界面在两类设备上继续使用同一套输入编码。</para>
 /// </summary>
 /// <remarks>
 /// Only the message families the mirror view emits are translated: touch, scroll, key code, text,

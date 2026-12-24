@@ -206,7 +206,7 @@ internal static partial class OhscrcpyServerManager
             throw new IOException(
                 $"设备未在 {ControlDaemonReadyBudgetMs} ms 内保持 UI Test 控制守护进程运行"
                 + $"（{OhscrcpyConstants.UiTestExecutable} {OhscrcpyConstants.UiTestDaemonCommand}）。"
-                + "请解锁设备、关闭其它 UI Test 会话（DevEco Studio 的投屏也算一个）后重新开始投屏。");
+                + "请解锁设备、关闭其它 UI Test 会话（设备工具链的投屏也算一个）后重新开始投屏。");
         }
 
         logSink?.Invoke(

@@ -4,7 +4,7 @@ using Avalonia.Threading;
 
 namespace UotanStudio.Benchmarks.Infrastructure;
 
-/// <summary>One dispatcher for benchmarks that build Avalonia controls, including third-party caches with thread affinity.<para>为构建 Avalonia 控件的基准测试提供单一调度器，包含有线程亲和性的第三方缓存。</para></summary>
+/// <summary>One dispatcher for benchmarks that build UI 框架 controls, including third-party caches with thread affinity.<para>为构建 UI 框架控件的基准测试提供单一调度器，包含有线程亲和性的第三方缓存。</para></summary>
 public sealed class NodeEditorUiFixture : IAsyncDisposable
 {
     private readonly HeadlessUnitTestSession _session = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
@@ -37,12 +37,12 @@ public sealed class NodeEditorUiFixture : IAsyncDisposable
     public ValueTask DisposeAsync() => _session.DisposeAsync();
 }
 
-/// <summary>The minimal Avalonia application the headless session builds its controls on.<para>无头会话构建控件所依赖的最小 Avalonia 应用。</para></summary>
+/// <summary>The minimal UI 框架 application the headless session builds its controls on.<para>无头会话构建控件所依赖的最小 UI 框架应用。</para></summary>
 public sealed class HeadlessTestApp : Application
 {
 }
 
-/// <summary>Marks a type used by Avalonia headless sessions.<para>标记无头会话使用的类型。</para></summary>
+/// <summary>Marks a type used by UI 框架 headless sessions.<para>标记无头会话使用的类型。</para></summary>
 internal static class HeadlessApplicationFactory
 {
     /// <summary>Gets the application type a headless session starts.<para>获取无头会话启动的应用类型。</para></summary>

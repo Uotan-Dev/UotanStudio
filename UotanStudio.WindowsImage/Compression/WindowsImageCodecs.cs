@@ -25,7 +25,7 @@ public static class WindowsImageCodecs
     /// <summary>Decompresses one XPRESS Huffman block into an exact-size destination. <para>将一个 XPRESS Huffman 块解压到精确大小的目标。</para></summary>
     public static int DecompressXpressHuffman(ReadOnlySpan<byte> compressed, Span<byte> destination) => XpressCodec.DecompressHuffman(compressed, destination);
 
-    /// <summary>Decompresses one LZX stream using the managed DiscUtils implementation. <para>使用托管 DiscUtils 实现解压一个 LZX 流。</para></summary>
+    /// <summary>Decompresses one LZX stream using the managed 托管文件系统实现 implementation. <para>使用托管托管文件系统实现实现解压一个 LZX 流。</para></summary>
     /// <param name="compressed">The compressed block stream. <para>压缩块流。</para></param>
     /// <param name="uncompressedLength">The exact expected output length. <para>预期的精确输出长度。</para></param>
     /// <returns>The decompressed bytes. <para>解压后的字节。</para></returns>

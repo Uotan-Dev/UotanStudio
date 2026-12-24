@@ -5,9 +5,9 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
     /// <para>bzip2 流每块携带的数据校验和的契约。</para>
     /// </summary>
     /// <remarks>
-    /// Vendored from SharpZipLib 1.4.2 (MIT). Only <see cref="BZip2Crc"/> implements it in this subset; the interface is
+    /// The BZip2 implementation is distributed under the MIT license. Only <see cref="BZip2Crc"/> implements it in this subset; the interface is
     /// kept so the encoder and decoder reference a checksum by contract rather than by concrete type.
-    /// <para>vendored 自 SharpZipLib 1.4.2（MIT）。本子集只有 <see cref="BZip2Crc"/> 实现它；保留接口是为了让编码器与
+    /// <para>BZip2 实现按 MIT 许可分发。本子集只有 <see cref="BZip2Crc"/> 实现它；保留接口是为了让编码器与
     /// 解码器按契约而不是按具体类型引用校验和。</para>
     /// </remarks>
     internal interface IChecksum

@@ -1,6 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
-using Xunit;
+using Xunit;
 
 
 namespace UotanStudio.Tests.Devices;

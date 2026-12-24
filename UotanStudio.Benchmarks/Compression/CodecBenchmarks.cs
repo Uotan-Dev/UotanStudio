@@ -46,11 +46,11 @@ public class CodecBenchmarks
     /// <value>
     /// One of the corpus kind names accepted by <see cref="BenchCorpus.Bytes"/>: <c>text</c>, <c>executable</c>,
     /// <c>compressed</c> and <c>zero</c>. The axis is a string rather than the corpus
-    /// <c>PayloadKind</c> enum because BenchmarkDotNet requires <see cref="ParamsAttribute"/> members to be
+    /// <c>PayloadKind</c> enum because the benchmark framework requires <see cref="ParamsAttribute"/> members to be
     /// public, and that enum is internal to this assembly, so a public property cannot expose it.
     /// <para><see cref="BenchCorpus.Bytes"/> 接受的语料类别名之一：<c>text</c>、<c>executable</c>、
     /// <c>compressed</c> 与 <c>zero</c>。该轴用字符串而非语料的 <c>PayloadKind</c> 枚举，因为
-    /// BenchmarkDotNet 要求 <see cref="ParamsAttribute"/> 成员为 public，而该枚举在本程序集内为 internal，
+    /// 基准框架要求 <see cref="ParamsAttribute"/> 成员为 public，而该枚举在本程序集内为 internal，
     /// 公共属性无法暴露它。</para>
     /// </value>
     [Params("text", "executable", "compressed", "zero")]

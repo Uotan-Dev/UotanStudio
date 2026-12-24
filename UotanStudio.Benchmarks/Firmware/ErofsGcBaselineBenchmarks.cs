@@ -346,17 +346,17 @@ public enum ErofsTreeShape
 /// 自身不声明任何 GC 特性。</para>
 /// </summary>
 /// <remarks>
-/// The harness exposes the job and the global configuration as two separate members, and BenchmarkDotNet's
+/// The harness exposes the job and the global configuration as two separate members, and the benchmark framework's
 /// <c>[Config]</c> takes a single <see cref="IConfig"/>, so this type is the join point.
-/// <para>harness 把作业与全局配置暴露为两个独立成员，而 BenchmarkDotNet 的 <c>[Config]</c> 只接受一个
+/// <para>harness 把作业与全局配置暴露为两个独立成员，而基准框架的 <c>[Config]</c> 只接受一个
 /// <see cref="IConfig"/>，因此本类型是二者的衔接点。</para>
 /// Jobs accumulate rather than replace, so a GC comparison is expressed by calling
-/// <see cref="ManualConfig.AddJob(Job[])"/> once per mode here: BenchmarkDotNet then runs every benchmark
+/// <see cref="ManualConfig.AddJob(Job[])"/> once per mode here: the benchmark framework then runs every benchmark
 /// method once per job and reports each as its own row, while the class keeps its single
 /// <c>[Config]</c> attribute. A class-level <c>[Config]</c> merges with any assembly-level configuration
 /// source instead of replacing it, so the jobs added here are additional to whatever the assembly declares.
 /// <para>作业是累加而非替换，因此 GC 对比只需在此按模式各调用一次
-/// <see cref="ManualConfig.AddJob(Job[])"/>：BenchmarkDotNet 随后会对每个基准方法按作业各运行一次，
+/// <see cref="ManualConfig.AddJob(Job[])"/>：基准框架随后会对每个基准方法按作业各运行一次，
 /// 并把每次运行分别报告为独立行，而本类仍只保留一个 <c>[Config]</c> 特性。类级 <c>[Config]</c> 会与程序集级
 /// 配置来源合并而非替换，因此此处添加的作业是在程序集所声明内容之上的追加。</para>
 /// This class is the costliest in the project, so the number of stacked modes is bounded by runtime rather

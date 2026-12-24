@@ -12,10 +12,6 @@
     <ProjectReference Include="..\UotanStudio.Net\UotanStudio.Net.csproj" />
   </ItemGroup>
 
-  <!-- 一个资源包 = 一个 zstd 帧。四个帧与两个清单都随版本库保存，逻辑名必须写完整字面量：
-       %(Filename)%(Extension) 拼不出 fonts/misans 这种带一级目录的 bundle 键。 -->
-  <!-- One frame per bundle. All four frames and both manifests ship with the repository; logical names must be
-       complete literals because %(Filename)%(Extension) cannot rebuild a bundle key such as fonts/misans. -->
   <ItemGroup>
     <EmbeddedResource Include="Assets\frames\fonts\misans.zst">
       <LogicalName>assets/fonts/misans.zst</LogicalName>

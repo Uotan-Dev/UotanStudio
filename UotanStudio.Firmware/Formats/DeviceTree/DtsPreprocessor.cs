@@ -701,7 +701,6 @@ public sealed class DtsPreprocessor
 
                     return true;
                 case "line":
-                    // Line markers carry no DTS meaning; consuming them keeps them out of the parsed text.
                     return true;
                 default:
                     return false;

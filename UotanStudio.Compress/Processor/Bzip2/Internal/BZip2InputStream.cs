@@ -22,7 +22,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
 #if VECTORIZE_MEMORY_MOVE
         private static readonly int VectorSize = System.Numerics.Vector<byte>.Count;
-#endif // VECTORIZE_MEMORY_MOVE
+#endif
 
         #endregion Constants
 
@@ -709,7 +709,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
                         arrayPart.CopyTo(yy, j - VectorSize + 1);
                         j -= VectorSize;
                     }
-#endif // VECTORIZE_MEMORY_MOVE
+#endif
 
                     while (j > 0)
                     {

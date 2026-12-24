@@ -5,14 +5,14 @@ using UotanStudio.Compress.Shared.IO;
 namespace UotanStudio.Compress.Processor.Lzma;
 
 /// <summary>
-/// LZMA coder over the Lzma.Net managed encoder, configured with exactly the coder-property axes the caller supplies: an
+/// LZMA coder over the managed LZMA codec encoder, configured with exactly the coder-property axes the caller supplies: an
 /// axis that is left out keeps the encoder default, because writing a default of ours would change the bytes a format
 /// already committed to disk.
-/// <para>LZMA coder，基于 Lzma.Net 托管编码器，只按调用方实际提供的属性轴配置：未提供的属性轴保持编码器自身的默认值，
+/// <para>LZMA coder，基于托管 LZMA 编解码器托管编码器，只按调用方实际提供的属性轴配置：未提供的属性轴保持编码器自身的默认值，
 /// 因为由本库写入默认值会改变格式已经写入磁盘的字节。</para>
 /// </summary>
 /// <remarks>
-/// Lzma.Net keeps its raw LZMA1 coder internal, so this type drives the public MicroLZMA frame form and rewrites its
+/// the managed LZMA codec keeps its raw LZMA1 coder internal, so this type drives the public MicroLZMA frame form and rewrites its
 /// leading byte: a MicroLZMA frame is a plain LZMA1 range-coded stream whose first byte 0x00 is replaced by the bitwise
 /// negation of the properties byte, which is exactly the difference between the two framings this library needs.
 /// Emitting the plain form therefore means flipping that one byte back.
@@ -20,7 +20,7 @@ namespace UotanStudio.Compress.Processor.Lzma;
 /// pooled-encoder contract the callers rely on.
 /// The MicroLZMA options express the match strategy as a preset. The algorithm selector and the fast-byte count are
 /// folded into that preset, so output can differ byte-for-byte from frames written with other MicroLZMA settings.
-/// <para>Lzma.Net 把裸 LZMA1 coder 保持为 internal，因此本类型驱动公开的 MicroLZMA 帧形态并改写其首字节：MicroLZMA 帧就是
+/// <para>托管 LZMA 编解码器把裸 LZMA1 coder 保持为 internal，因此本类型驱动公开的 MicroLZMA 帧形态并改写其首字节：MicroLZMA 帧就是
 /// 普通 LZMA1 区间编码流，只是首字节 0x00 被属性字节的按位取反替代，这恰好是本库需要的两种封装之间唯一的差别。
 /// 因此要产出普通形态，只需把那一个字节翻回去。
 /// 已配置的编码器会跨调用保留，只有 <see cref="Configure"/> 运行时才替换，这正是调用方依赖的池化契约。

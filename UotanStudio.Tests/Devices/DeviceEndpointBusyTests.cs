@@ -2,7 +2,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Services.Devices;
-using Xunit;
+using Xunit;
 
 
 namespace UotanStudio.Tests.Devices;

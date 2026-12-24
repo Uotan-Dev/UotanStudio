@@ -4,8 +4,8 @@ using DiscLzx = DiscUtils.Compression.Lzx;
 namespace UotanStudio.Compress.Processor.Lzx;
 
 /// <summary>
-/// Windows LZX stream and block decompression over the managed DiscUtils implementation.
-/// <para>基于托管 DiscUtils 实现的 Windows LZX 流与块解压。</para>
+/// Windows LZX stream and block decompression over the managed the managed filesystem implementation.
+/// <para>基于托管托管文件系统实现实现的 Windows LZX 流与块解压。</para>
 /// </summary>
 public static class LzxCodec
 {

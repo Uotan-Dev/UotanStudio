@@ -423,8 +423,8 @@ public class DatDeliveryBenchmarks
 
 /// <summary>
 /// Guarantees that every scratch directory a sparse or DAT benchmark materialized is removed, including
-/// when BenchmarkDotNet does not reach <c>[GlobalCleanup]</c>.
-/// <para>保证稀疏与 DAT 基准实体化的每个暂存目录都会被删除，包括 BenchmarkDotNet 未能执行
+/// when the benchmark framework does not reach <c>[GlobalCleanup]</c>.
+/// <para>保证稀疏与 DAT 基准实体化的每个暂存目录都会被删除，包括基准框架未能执行
 /// <c>[GlobalCleanup]</c> 的情况。</para>
 /// <para>Each benchmark process materializes a GB-scale DAT scratch tree in its <c>[GlobalSetup]</c>.
 /// Relying on <c>[GlobalCleanup]</c> alone is not sufficient: a host that is torn down after a failed

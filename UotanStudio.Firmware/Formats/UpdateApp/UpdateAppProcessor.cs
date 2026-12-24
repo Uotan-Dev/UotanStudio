@@ -187,8 +187,6 @@ internal static class UpdateAppProcessor
 
                 var expectedHeaderCrc = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset));
                 BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(HeaderChecksumOffset), 0);
-                // Huawei covers the canonical 98-byte header; the checksum table after it is not hashed.
-                // Older UotanStudio builds hashed the whole header, so that convention stays readable.
                 var actualHeaderCrc = Crc16CcittReversed.Compute(header.AsSpan(0, CanonicalHeaderSize));
                 if (actualHeaderCrc != expectedHeaderCrc && Crc16CcittReversed.Compute(header) != expectedHeaderCrc)
                     throw new InvalidDataException($"UPDATE.APP header CRC mismatch at 0x{headerStart:X}.");

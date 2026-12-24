@@ -19,10 +19,10 @@ public sealed record AgcCallContext(string AccessToken, string UserId, string Te
 }
 
 /// <summary>
-/// REST client for the AGC (AppGallery Connect) signing-material services DevEco Studio drives during automatic
+/// REST client for the AGC (AppGallery Connect) signing-material services the device toolchain drives during automatic
 /// signing: team resolution, device registration, debug certificate and provisioning profile management, and the
 /// signed-URL exchange for material downloads.
-/// <para>AGC（AppGallery Connect）签名材料服务的 REST 客户端，覆盖 DevEco Studio 自动签名驱动的团队解析、
+/// <para>AGC（AppGallery Connect）签名材料服务的 REST 客户端，覆盖设备工具链自动签名驱动的团队解析、
 /// 设备注册、调试证书与 Profile 管理，以及材料下载的签名 URL 交换。</para>
 /// </summary>
 /// <remarks>
@@ -39,12 +39,12 @@ public static class AgcClient
     /// <summary>API origin for the connect services. <para>connect 服务的 API 源站。</para></summary>
     public const string ApiOrigin = "https://connect-api.cloud.huawei.com";
 
-    /// <summary>Origin of the DevEco login and token exchange services.
-    /// <para>DevEco 登录与令牌交换服务的源站。</para></summary>
+    /// <summary>Origin of the device toolchain login and token exchange services.
+    /// <para>设备工具链登录与令牌交换服务的源站。</para></summary>
     public const string AuthOrigin = "https://cn.devecostudio.huawei.com";
 
-    /// <summary>Application id DevEco presents during login; <c>1009</c> is the DevEco Studio id.
-    /// <para>登录时 DevEco 呈报的应用 ID；<c>1009</c> 为 DevEco Studio。</para></summary>
+    /// <summary>Application id the device toolchain presents during login; <c>1009</c> is the device toolchain id.
+    /// <para>登录时设备工具链呈报的应用 ID；<c>1009</c> 为设备工具链。</para></summary>
     public const string LoginAppId = "1009";
 
     /// <summary>Maximum accepted response body size in bytes. <para>可接受的响应体最大字节数。</para></summary>
