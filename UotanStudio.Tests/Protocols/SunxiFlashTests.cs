@@ -115,6 +115,50 @@ public sealed class SunxiFlashTests : IDisposable
         Assert.Throws<InvalidDataException>(() => SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public void Plan_Load_RejectsMbrPartitionStartingBeyondThe32BitSectorField()
+    {
+        var path = WriteImage(
+            ("sunxi_mbr.fex", "12345678", "1234567890___MBR", BuildMbr(("rootfs", 0x1_0000_0000ul, 8))),
+            ("rootfs.fex", "DATAFILE", "xxxxxxxxxxxxxxxx", new byte[512]));
+
+        Assert.Throws<InvalidDataException>(() => SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Plan_Load_RejectsMbrPartitionWhoseFinalFlashTransferLeavesThe32BitSectorField()
+    {
+        var path = WriteImage(
+            ("sunxi_mbr.fex", "12345678", "1234567890___MBR", BuildMbr(("rootfs", 0xFFFFFF80ul, 129))),
+            ("rootfs.fex", "DATAFILE", "xxxxxxxxxxxxxxxx", new byte[(64 * 1024) + 1]));
+
+        Assert.Throws<InvalidDataException>(() => SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Plan_Load_RejectsMbrPartitionWhoseSectorCapacityOverflows()
+    {
+        var path = WriteImage(
+            ("sunxi_mbr.fex", "12345678", "1234567890___MBR", BuildMbr(("rootfs", 0x1000, ulong.MaxValue))),
+            ("rootfs.fex", "DATAFILE", "xxxxxxxxxxxxxxxx", new byte[1024]));
+
+        Assert.Throws<InvalidDataException>(() => SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Plan_Load_AcceptsAPartitionWhoseSingleFlashTransferStartsAtTheSectorCeiling()
+    {
+        var path = WriteImage(
+            ("sunxi_mbr.fex", "12345678", "1234567890___MBR", BuildMbr(("rootfs", 0xFFFFFFFFul, 1))),
+            ("rootfs.fex", "DATAFILE", "xxxxxxxxxxxxxxxx", new byte[512]));
+
+        using var plan = SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken);
+
+        var partition = Assert.Single(plan.Steps, step => step.Kind == SunxiFlashStepKind.Partition);
+        Assert.Equal(uint.MaxValue, partition.FirstSector);
+        Assert.Equal(512, partition.ByteCount);
+    }
+
     [Theory]
     [InlineData(SunxiFlashMode.FullErase, 0x12u)]
     [InlineData(SunxiFlashMode.PartitionErase, 0x11u)]
@@ -341,12 +385,82 @@ public sealed class SunxiFlashTests : IDisposable
             null, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Flasher_Execute_TocModeOnEmmc_FallsBackToTheDefaultToc0Image()
+    {
+        var path = WriteImage(
+            ("sunxi_mbr.fex", "12345678", "1234567890___MBR", BuildMbr()),
+            ("toc1.fex", "12345678", "TOC1_00000000000", new byte[2048]),
+            ("toc0.fex", "12345678", "TOC0_00000000000", new byte[1024]));
+        var transport = new FakeTransport();
+        QueueQueries(transport, secure: 1, storage: 2);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        transport.QueueResponse();
+        using var plan = SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken);
+        var progress = new ProgressLog();
+
+        await new SunxiFlasher(plan, new SunxiFlashOptions { FlashConfirmation = "FLASH" })
+            .ExecuteAsync(new SunxiFesSession(transport), progress, TestContext.Current.CancellationToken);
+
+        Assert.Contains(progress.Reports, report => report.Phase == "download" && report.Target == "toc1.fex");
+        Assert.Contains(progress.Reports, report => report.Phase == "download" && report.Target == "toc0.fex");
+        Assert.Contains(transport.Writes, frame => frame.Length == 20 && Read16(frame) == 0x0206
+            && Read32(frame, 12) == ((uint)SunxiFesDataTag.Boot0 | SunxiEfexConstants.TransferFinishTag));
+        Assert.Equal(0x020F, Read16(transport.Writes[^1]));
+    }
+
+    [Fact]
+    public async Task Flasher_Execute_WritesASinglePartitionFrameAtTheSectorCeiling()
+    {
+        var path = WriteImage(
+            ("sunxi_mbr.fex", "12345678", "1234567890___MBR", BuildMbr(("rootfs", 0xFFFFFFFFul, 1))),
+            ("rootfs.fex", "DATAFILE", "xxxxxxxxxxxxxxxx", new byte[512]),
+            ("u-boot-efex.fex", "12345678", "UBOOT_0000000000", BuildUboot()),
+            ("boot0_spinor.fex", "12345678", "1234567890BNOR_0", new byte[1024]));
+        var transport = new FakeTransport();
+        QueueQueries(transport);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        transport.QueueResponse();
+        QueueDownload(transport);
+        QueueVerifyValue(transport, 1, 1);
+        transport.QueueResponse();
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        QueueDownload(transport);
+        QueueVerifyStatus(transport);
+        transport.QueueResponse();
+        using var plan = SunxiFlashPlan.Load(path, TestContext.Current.CancellationToken);
+
+        await new SunxiFlasher(plan, new SunxiFlashOptions { FlashConfirmation = "FLASH" })
+            .ExecuteAsync(new SunxiFesSession(transport), null, TestContext.Current.CancellationToken);
+
+        var frame = Assert.Single(transport.Writes, candidate => candidate.Length == 20
+            && Read16(candidate) == 0x0206
+            && Read32(candidate, 12) == ((uint)SunxiFesDataTag.Flash | SunxiEfexConstants.TransferFinishTag));
+        Assert.Equal(0xFFFFFFFFu, Read32(frame, 4));
+        Assert.Equal(512u, Read32(frame, 8));
+        Assert.Equal(0x020F, Read16(transport.Writes[^1]));
+    }
+
     [Theory]
     [InlineData(SunxiBootFileMode.Normal, SunxiStorageKind.Spinor, SunxiBootImageRole.Boot0NormalNor)]
     [InlineData(SunxiBootFileMode.Normal, SunxiStorageKind.Nand, SunxiBootImageRole.Boot0NormalNand)]
     [InlineData(SunxiBootFileMode.Normal, SunxiStorageKind.Emmc, SunxiBootImageRole.Boot0NormalCard)]
     [InlineData(SunxiBootFileMode.Normal, SunxiStorageKind.Ufs, SunxiBootImageRole.Boot0NormalUfs)]
     [InlineData(SunxiBootFileMode.Toc, SunxiStorageKind.Spinor, SunxiBootImageRole.Boot0TocNor)]
+    [InlineData(SunxiBootFileMode.Toc, SunxiStorageKind.Emmc, SunxiBootImageRole.Boot0TocDefault)]
+    [InlineData(SunxiBootFileMode.Toc, SunxiStorageKind.Emmc3, SunxiBootImageRole.Boot0TocDefault)]
+    [InlineData(SunxiBootFileMode.Toc, SunxiStorageKind.Emmc0, SunxiBootImageRole.Boot0TocDefault)]
     [InlineData(SunxiBootFileMode.Package, SunxiStorageKind.Emmc, SunxiBootImageRole.Boot0NormalCard)]
     public void BootSelector_MatchesTheBoot0Variant(SunxiBootFileMode mode, SunxiStorageKind storage,
         SunxiBootImageRole expected)
@@ -361,6 +475,23 @@ public sealed class SunxiFlashTests : IDisposable
             SunxiStorageKind.Spinor));
         Assert.False(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot1Toc, null,
             SunxiStorageKind.Spinor));
+    }
+
+    [Fact]
+    public void BootSelector_TocDefaultRole_ExcludesStorageWithADedicatedTocImage()
+    {
+        Assert.True(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot0TocDefault, null,
+            SunxiStorageKind.Emmc));
+        Assert.False(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot0TocDefault,
+            SunxiBootFileMode.Normal, SunxiStorageKind.Emmc));
+        Assert.False(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot0TocDefault,
+            SunxiBootFileMode.Toc, SunxiStorageKind.Spinor));
+        Assert.False(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot0TocDefault,
+            SunxiBootFileMode.Toc, SunxiStorageKind.Sdcard));
+        Assert.False(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot0TocDefault,
+            SunxiBootFileMode.Toc, SunxiStorageKind.Nand));
+        Assert.False(SunxiBootImageSelector.Matches(SunxiBootImageRole.Boot0TocDefault,
+            SunxiBootFileMode.Toc, SunxiStorageKind.Ufs));
     }
 
     [Theory]

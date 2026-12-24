@@ -26,6 +26,7 @@ public sealed class SunxiEfexProtocolTests
         Assert.Equal(32, firstHeader.Length);
         Assert.Equal("AWUC", Encoding.ASCII.GetString(firstHeader, 0, 4));
         Assert.Equal(16u, BinaryPrimitives.ReadUInt32LittleEndian(firstHeader.AsSpan(8)));
+        Assert.Equal(16u, BinaryPrimitives.ReadUInt32LittleEndian(firstHeader.AsSpan(18)));
         Assert.Equal(0x0C, firstHeader[15]);
         Assert.Equal(0x12, firstHeader[16]);
 
@@ -695,6 +696,20 @@ public sealed class SunxiEfexProtocolTests
         await Assert.ThrowsAsync<InvalidDataException>(() => handoff.StartServiceAsync(session,
             new SunxiServiceImages(BuildUbootImage(0x4A000000, 0x200, "sun50iw9"),
                 new byte[SunxiFesHandoff.DeviceTreeSlotLength + 1]), 1,
+            TestContext.Current.CancellationToken));
+        Assert.Empty(transport.Writes);
+    }
+
+    [Fact]
+    public async Task Handoff_StartService_RejectsComponentSlotsAboveTheAddressSpace()
+    {
+        var transport = new FakeTransport();
+        var session = new SunxiFelSession(transport);
+        var handoff = new SunxiFesHandoff(_ => throw new NotSupportedException(), TimeSpan.Zero, TimeSpan.Zero,
+            TimeSpan.Zero);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => handoff.StartServiceAsync(session,
+            new SunxiServiceImages(BuildUbootImage(0xFFFFF000, 0x200, "sun50iw9")), 1,
             TestContext.Current.CancellationToken));
         Assert.Empty(transport.Writes);
     }

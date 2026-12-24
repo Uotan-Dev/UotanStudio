@@ -20,8 +20,10 @@ internal static class SunxiEfexFrames
 
     /// <summary>
     /// Writes the 32-byte bulk request header. The device reads the payload length from offset 8, the
-    /// command-package length from offset 15 and the request type from the first command byte.
-    /// <para>写入 32 字节批量请求头。设备从偏移 8 读取负载长度、从偏移 15 读取命令包长度、从命令首字节读取请求类型。</para>
+    /// command-package length from offset 15 and the request type from the first command byte; the payload
+    /// length is repeated at offset 18 the way the vendor reference tool writes it.
+    /// <para>写入 32 字节批量请求头。设备从偏移 8 读取负载长度、从偏移 15 读取命令包长度、从命令首字节读取
+    /// 请求类型；负载长度按厂商参考工具的写法在偏移 18 处重复一次。</para>
     /// </summary>
     /// <param name="destination">Destination span of at least 32 bytes. <para>至少 32 字节的目标跨度。</para></param>
     /// <param name="request">Request type, <see cref="WriteRequest"/> or <see cref="ReadRequest"/>.
@@ -35,6 +37,7 @@ internal static class SunxiEfexFrames
         BinaryPrimitives.WriteUInt32LittleEndian(header[8..], (uint)length);
         header[15] = SunxiEfexConstants.CommandLength;
         header[16] = request;
+        BinaryPrimitives.WriteUInt32LittleEndian(header[18..], (uint)length);
     }
 
     /// <summary>

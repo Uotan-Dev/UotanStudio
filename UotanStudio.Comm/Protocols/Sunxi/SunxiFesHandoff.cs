@@ -351,8 +351,9 @@ public sealed class SunxiFesHandoff
     /// <exception cref="ArgumentException">The U-Boot image is empty or <paramref name="attempts"/> is not
     /// positive. <para>U-Boot 镜像为空，或 <paramref name="attempts"/> 不是正数。</para></exception>
     /// <exception cref="InvalidDataException">The U-Boot image is not a <c>u-boot</c> image, is too short to carry
-    /// the work-mode field, or a component exceeds its memory slot.
-    /// <para>U-Boot 镜像不是 <c>u-boot</c> 镜像、短于工作模式字段，或某个组件超出其内存槽位。</para></exception>
+    /// the work-mode field, its component slots overflow the 32-bit address space, or a component exceeds its memory
+    /// slot. <para>U-Boot 镜像不是 <c>u-boot</c> 镜像、短于工作模式字段、组件槽位越过 32 位地址空间，或某个组件
+    /// 超出其内存槽位。</para></exception>
     /// <exception cref="TimeoutException">No attempt produced a device answering the FES handshake.
     /// <para>没有任何一次尝试得到应答 FES 握手的设备。</para></exception>
     public async Task<SunxiFesSession> StartServiceAsync(SunxiFelSession session, SunxiServiceImages images,
@@ -373,9 +374,9 @@ public sealed class SunxiFesHandoff
                 + $"{WorkModeOffset + sizeof(uint)} bytes.");
         }
 
-        var componentBase = checked(header.RunAddress + (uint)UbootSlotLength);
-        var systemConfigBase = checked(componentBase + (uint)DeviceTreeSlotLength);
-        var boardConfigBase = checked(systemConfigBase + (uint)SysConfigSlotLength);
+        var componentBase = AddComponentBase(header.RunAddress, UbootSlotLength);
+        var systemConfigBase = AddComponentBase(componentBase, DeviceTreeSlotLength);
+        var boardConfigBase = AddComponentBase(systemConfigBase, SysConfigSlotLength);
         await WriteComponentAsync(session, componentBase, images.DeviceTree, DeviceTreeSlotLength, "device tree",
             cancellationToken).ConfigureAwait(false);
         await WriteComponentAsync(session, systemConfigBase, images.SysConfig, SysConfigSlotLength,
@@ -421,6 +422,19 @@ public sealed class SunxiFesHandoff
         }
 
         await session.WriteAsync(address, data, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static uint AddComponentBase(uint baseAddress, int offset)
+    {
+        var address = (ulong)baseAddress + (ulong)offset;
+        if (address > uint.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"The U-Boot component slots overflow the 32-bit address space from base 0x{baseAddress:X8} "
+                + $"at offset 0x{offset:X}.");
+        }
+
+        return (uint)address;
     }
 
     /// <summary>

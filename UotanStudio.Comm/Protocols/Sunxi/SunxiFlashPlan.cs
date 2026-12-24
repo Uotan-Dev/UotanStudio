@@ -122,11 +122,14 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
 
     /// <summary>
     /// Loads an Allwinner image and builds its download plan. A vendor <c>IMAGEWTY</c> package is rejected when it
-    /// carries no Sunxi MBR, a payload above its partition capacity, duplicate boot variants or an undecodable
-    /// payload; a card image is rejected when its GPT pair does not validate. Both shapes are distinguished by the
-    /// bytes themselves, never by the file name.
+    /// carries no Sunxi MBR, a payload above its partition capacity, duplicate boot variants, an undecodable
+    /// payload, a partition capacity outside the 64-bit payload range, or a partition whose 64 KiB flash transfers
+    /// leave the 32-bit sector address field; a card image is rejected when its GPT pair does not validate or one
+    /// of its partitions leaves that field. Both shapes are distinguished by the bytes themselves, never by the
+    /// file name.
     /// <para>加载全志镜像并构建下载计划。厂商 <c>IMAGEWTY</c> 包在缺少 Sunxi MBR、负载超出分区容量、带有重复
-    /// 引导变体或负载无法解码时被拒绝；卡镜像在其 GPT 主备对未通过校验时被拒绝。两种形态由字节自身区分，
+    /// 引导变体、负载无法解码、分区容量越过 64 位负载范围，或分区的 64 KiB 闪存传输越过 32 位扇区地址字段时
+    /// 被拒绝；卡镜像在其 GPT 主备对未通过校验，或某个分区越过该地址字段时被拒绝。两种形态由字节自身区分，
     /// 绝不依据文件名。</para>
     /// </summary>
     /// <param name="imagePath">Vendor package or card image file. <para>厂商包或卡镜像文件。</para></param>
@@ -135,8 +138,9 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
     /// <exception cref="FileNotFoundException">The image file does not exist. <para>镜像文件不存在。</para></exception>
     /// <exception cref="InvalidDataException">The container is neither a valid IMAGEWTY image nor an Allwinner card
     /// image, carries no Sunxi MBR, carries duplicate boot variants, names a payload the container cannot satisfy,
-    /// or holds a GPT that does not validate. <para>容器既不是有效 IMAGEWTY 镜像也不是全志卡镜像、没有 Sunxi MBR、
-    /// 带有重复引导变体、点名的负载在容器中无法满足，或持有的 GPT 未通过校验。</para></exception>
+    /// declares a partition capacity or sector-addressed flash range outside the addressable field, or holds a GPT
+    /// that does not validate. <para>容器既不是有效 IMAGEWTY 镜像也不是全志卡镜像、没有 Sunxi MBR、带有重复引导
+    /// 变体、点名的负载在容器中无法满足、分区容量或按扇区寻址的闪存传输越出可寻址范围，或持有的 GPT 未通过校验。</para></exception>
     /// <exception cref="OperationCanceledException">The token was canceled. <para>令牌被取消。</para></exception>
     public static SunxiFlashPlan Load(string imagePath, CancellationToken cancellationToken = default)
     {
@@ -186,7 +190,8 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
     /// <returns>The partition steps, or <see langword="null"/> when the file is not a card image.
     /// <para>分区步骤；文件不是卡镜像时为 <see langword="null"/>。</para></returns>
     /// <exception cref="InvalidDataException">The file looks like a card image but one partition starts past the
-    /// 32-bit FES address field. <para>文件看似卡镜像，但有分区起始位置越过 32 位 FES 地址字段。</para></exception>
+    /// 32-bit FES address field, or its 64 KiB flash transfers leave that field. <para>文件看似卡镜像，但分区起始位置
+    /// 或其 64 KiB 闪存传输越过 32 位 FES 地址字段。</para></exception>
     private static List<SunxiFlashStep>? TryBuildCardImageSteps(FileStream container,
         Dictionary<int, SunxiPartitionSource> sources, CancellationToken cancellationToken)
     {
@@ -215,12 +220,7 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
                 continue;
             }
 
-            if (partition.FirstLba > uint.MaxValue)
-            {
-                throw new InvalidDataException(
-                    $"Partition '{partition.Name}' starts at sector {partition.FirstLba}, beyond the 32-bit FES "
-                    + "address field.");
-            }
+            ValidateFlashTransferRange(partition.Name, partition.FirstLba, partition.ContentLength);
 
             sources[index] = SunxiPartitionSource.CreateRaw(container, partition.ByteOffset, partition.ContentLength,
                 partition.Name);
@@ -344,14 +344,9 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
                 continue;
             }
 
-            if (partition.FirstSector > uint.MaxValue)
-            {
-                throw new InvalidDataException(
-                    $"Partition '{partition.Name}' starts at sector {partition.FirstSector}, beyond the "
-                    + $"32-bit FES address field.");
-            }
+            ValidateFlashStart(partition.Name, partition.FirstSector);
 
-            var capacity = checked((long)partition.SectorCount * SunxiEfexConstants.SectorSize);
+            var capacity = ComputePartitionCapacity(partition.Name, partition.SectorCount);
             SunxiPartitionSource source;
             if (sources.TryGetValue(entryIndex, out var existing))
             {
@@ -379,6 +374,7 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
                 sources[entryIndex] = source;
             }
 
+            ValidateFlashTransferRange(partition.Name, partition.FirstSector, source.Length);
             steps.Add(new SunxiFlashStep(SunxiFlashStepKind.Partition, partition.Name, SunxiFesDataTag.Flash,
                 (uint)partition.FirstSector, source.Length, entryIndex));
         }
@@ -393,6 +389,46 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
                 AllwinnerImageItem.Boot0Ufs, AllwinnerImageItem.Toc0, AllwinnerImageItem.Toc0SdCard,
                 AllwinnerImageItem.Toc0Nand, AllwinnerImageItem.Toc0Nor, AllwinnerImageItem.Toc0Ufs]);
         return (steps, missing);
+    }
+
+    private static long ComputePartitionCapacity(string name, ulong sectorCount)
+    {
+        if (sectorCount > (ulong)(long.MaxValue / SunxiEfexConstants.SectorSize))
+        {
+            throw new InvalidDataException(
+                $"Partition '{name}' declares {sectorCount} sectors, whose byte capacity exceeds the 64-bit "
+                + "payload range.");
+        }
+
+        return (long)sectorCount * SunxiEfexConstants.SectorSize;
+    }
+
+    private static void ValidateFlashStart(string name, ulong firstSector)
+    {
+        if (firstSector > uint.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"Partition '{name}' starts at sector {firstSector}, beyond the 32-bit FES address field.");
+        }
+    }
+
+    private static void ValidateFlashTransferRange(string name, ulong firstSector, long byteCount)
+    {
+        ValidateFlashStart(name, firstSector);
+        if (byteCount <= 0)
+        {
+            return;
+        }
+
+        var transferOffset = (ulong)((byteCount - 1) / SunxiEfexConstants.MaximumTransfer)
+            * (ulong)(SunxiEfexConstants.MaximumTransfer / SunxiEfexConstants.SectorSize);
+        var lastSector = firstSector + transferOffset;
+        if (lastSector > uint.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"Partition '{name}' needs a 64 KiB flash transfer at sector {lastSector}, beyond the 32-bit FES "
+                + "address field.");
+        }
     }
 
     private static void AppendBootSteps(List<SunxiFlashStep> steps, ImageWtyHeader header,

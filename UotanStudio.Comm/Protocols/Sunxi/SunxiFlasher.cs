@@ -254,7 +254,11 @@ public sealed class SunxiFlasher
                 .ConfigureAwait(false);
             await session.DownloadChunkAsync(current, (uint)written, flags, buffer.AsMemory(0, written),
                 cancellationToken).ConfigureAwait(false);
-            current = checked(current + (uint)(sectorAddressed ? written / SunxiEfexConstants.SectorSize : written));
+            if (offset + written < step.ByteCount)
+            {
+                current = checked(current + (uint)(sectorAddressed ? written / SunxiEfexConstants.SectorSize : written));
+            }
+
             offset += written;
             if (offset - reported >= 4 * 1024 * 1024 || last)
             {

@@ -76,7 +76,8 @@ public enum SunxiBootImageRole
     /// <summary>Normal or packaged UFS boot0. <para>正常或打包启动的 UFS boot0。</para></summary>
     Boot0NormalUfs,
 
-    /// <summary>TOC boot0 for an unrecognized storage type. <para>存储类型未识别时使用的 TOC boot0。</para></summary>
+    /// <summary>TOC boot0 for a storage kind without its own TOC image: the eMMC variants or an unreported
+    /// storage word. <para>没有专用 TOC 镜像的存储类型（eMMC 各变体或未上报的存储字）所用的 TOC boot0。</para></summary>
     Boot0TocDefault,
 
     /// <summary>TOC SD boot0. <para>TOC SD boot0。</para></summary>
@@ -161,7 +162,7 @@ public static class SunxiBootImageSelector
             SunxiBootImageRole.Boot0NormalNor => IsNormalOrPackage(mode) && storage == SunxiStorageKind.Spinor,
             SunxiBootImageRole.Boot0NormalUfs => IsNormalOrPackage(mode) && storage == SunxiStorageKind.Ufs,
             SunxiBootImageRole.Boot0TocDefault => mode is not SunxiBootFileMode.Normal
-                and not SunxiBootFileMode.Package && storage is null,
+                and not SunxiBootFileMode.Package && UsesDefaultTocBoot0(storage),
             SunxiBootImageRole.Boot0TocSd => IsTocOrUnreported(mode)
                 && storage is SunxiStorageKind.Sdcard or SunxiStorageKind.Sd1,
             SunxiBootImageRole.Boot0TocNand => IsTocOrUnreported(mode)
@@ -182,4 +183,7 @@ public static class SunxiBootImageSelector
 
     private static bool IsTocOrUnreported(SunxiBootFileMode? mode) => mode is not SunxiBootFileMode.Normal
         and not SunxiBootFileMode.Package;
+
+    private static bool UsesDefaultTocBoot0(SunxiStorageKind? storage) => storage is null
+        or SunxiStorageKind.Emmc or SunxiStorageKind.Emmc3 or SunxiStorageKind.Emmc0;
 }
