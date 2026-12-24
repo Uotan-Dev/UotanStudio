@@ -24,8 +24,8 @@ license: MIT
 ## 入口
 
 ```text
-UotanStudio.Assets/Assets/frames/fonts/misans.zst           MiSans 包帧
-UotanStudio.Assets/Assets/frames/fonts/jetbrains-mono.zst   JetBrains Mono 包帧
+UotanStudio.Assets/Assets/frames/fonts/misans.zst           字体包帧
+UotanStudio.Assets/Assets/frames/fonts/jetbrains-mono.zst   等宽字体包帧
 UotanStudio.Assets/Assets/frames/firmware/magic.zst         magic 包帧（负载由 MagicGen 生成）
 UotanStudio.Assets/Assets/frames/mirroring.zst              设备端原生文件包帧
 UotanStudio.Assets/Assets/manifest.tsv                      完整文件行清单
@@ -49,7 +49,7 @@ Test-Path UotanStudio.Assets/Assets/manifest.tsv
 
 1. 字体：备齐对应字形的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
 2. `firmware/magic`：`UotanStudio.Firmware.MagicGen` 写出 `Assets/firmware/magic/CompiledMagicData.zst`；解出负载、用 `AssetPack` 重打 `frames/firmware/magic.zst`，刷新两份清单里 `firmware/magic` 的行。
-3. `mirroring`：设备端文件来自 DevEco Studio（见 `UotanStudio.Assets/Assets/ohos/README.md` 与仓库外的 DevEco 提取脚本），重打 `frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。
+3. `mirroring`：设备端原生文件（见 `UotanStudio.Assets/Assets/ohos/README.md`；提取脚本在仓库外），重打 `frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。
 4. 新 bundle 还要补 `AssetNames.Bundles`、对应条目名常量、`AssetCatalog` 属性与 csproj 的一条 `EmbeddedResource`，`LogicalName` 写完整字面量 `assets/<bundle>.zst`，因为 bundle 键带 `/` 时元数据拼不出来。
 5. `delivery` 不随包分发，只走 `AssetSyncService` 在线同步，不进这两个清单。
 

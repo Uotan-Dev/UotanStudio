@@ -3,7 +3,7 @@
 `ImageBrowserSession` owns an opened filesystem parser or `ArchiveBrowser`, its flat
 entry index, and any additional raw or sparse source stream. It returns
 `ImageBrowserEntry` data and extracts selected relative paths. It has no ViewModel,
-Avalonia, document navigation, message-bus or localization-service dependency.
+UI framework, document navigation, message-bus or localization-service dependency.
 The caller may supply the existing localized unrecognized-image message to `Open`.
 
 The implementation is grouped by responsibility:

@@ -3,7 +3,7 @@
 ## Boundary
 
 - 本库是**可写位置根**的唯一契约与唯一默认值来源：设置、密钥、日志、缓存、刮擦目录都从它解析。
-- 叶子库：**不得**引用任何其他 UotanStudio 项目（连 `Hash`/`Diagnostics` 也不引用），不得引用 Avalonia 或任何 UI。
+- 叶子库：**不得**引用任何其他 UotanStudio 项目（连 `Hash`/`Diagnostics` 也不引用），不得引用 UI 框架或任何 UI。
 - 只放路径契约与平台约定默认值，不放文件读写、不建目录工厂（`Directory.CreateDirectory` 只允许出现在 `PathRoots.TempRoot` 的就绪保障里）。
 
 ## 契约

@@ -48,7 +48,7 @@
 
 ## 压缩能力入口
 
-通用压缩由 `UotanStudio.Compress` 提供：`CompressionService` 负责算法选择与流/字节数组的压缩解压，`Files/CompressionFile` 负责文件生命周期、取消、大小上限、进度与原子发布，`CompressionFormats` 是格式名称、别名、扩展名与能力的统一来源，`Detection/CompressionDetector` 负责字节与流头部识别。不要在调用方复制格式列表或头部探测逻辑。
+通用压缩由 `UotanStudio.Compress` 提供：`CompressionService` 负责算法选择与流/字节数组的压缩解压，`Files/CompressionFile` 负责文件生命周期、取消、大小上限、进度与原子发布，`CompressionFormats` 是格式名称、别名、扩展名与能力的统一来源，`Shared/Detection/CompressionDetector` 负责字节与流头部识别。不要在调用方复制格式列表或头部探测逻辑。
 
 `CompressFormatHandler` 位于 `Application/Formats`，把这些能力接入固件格式处理流程，并走 `UotanStudio.Core.Repacking.RepackMetadata`。它消费 `UotanStudio.Compress` 的公开入口，各格式目录内的领域压缩簇继续由该格式自己解析。
 
@@ -57,8 +57,8 @@
 CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身不等同于压缩算法。`.cpio.gz`、`.tar.xz` 等输入由归档与压缩能力组合处理。
 
 - `Application/Containers/ContainerStructureAnalyzer`：新建项目的 ZIP 容器列表只把扩展名为 `.bin` 且前缀通过 `Formats/Gpt/GptHeaderProbe` 严格校验（主头 CRC、分区条目数组 CRC、唯一标识与非重叠范围、至少一个合法非空分区）的成员展开为 `gpt_main.img`（保护性 MBR、主 GPT 头部与条目数组）、每个分区一份 `<分区名>.img` 以及 `gpt_backup.img`（备份条目数组与备份头部），按磁盘顺序显示；普通 `.bin` 成员与其他归档格式不受影响。`Formats/Gpt/GptFormatHandler.UnpackAsync` 对独立整盘镜像也切出这些镜像并保留 `gpt-partitions.tsv` 清单。
-- `Formats/Cpio/ArchiveBrowser.cs`：统一浏览和选择性提取入口，包括第三方归档读取路径及单文件压缩浏览。第三方容器经 `RecursiveAI.OneArchive` 读取，覆盖 ZIP（含 APK/HAP/HSP/APP 这类基于 ZIP 的包）、RAR（含 RAR5）、7z、TAR、CPIO、AR、CAB 与 ISO；ARJ、ACE、ARC、LZW 与 compress (.Z) 没有后端读取器，不在 `SupportsPath` 声明的扩展名内。
-- `Shared/Archive/Models`、`Shared/Archive/Extraction`、`Shared/Archive/Writing`：归档条目、提取策略和写入选项。
+- 多格式归档浏览与选择性提取入口由 `UotanStudio.Archive` 的 `ArchiveBrowser` 提供（含单文件压缩浏览）。第三方容器经 `RecursiveAI.OneArchive` 读取，覆盖 ZIP（含 APK/HAP/HSP/APP 这类基于 ZIP 的包）、RAR（含 RAR5）、7z、TAR、CPIO、AR、CAB 与 ISO；ARJ、ACE、ARC、LZW 与 compress (.Z) 没有后端读取器，不在 `SupportsPath` 声明的扩展名内。
+- 归档条目、异常、提取策略、写入选项与 CPIO/TAR 读取栈位于 `UotanStudio.Archive` 的 `Models`、`Extraction`、`Writing`、`Cpio`、`Tar` 目录；本库保留 CPIO/TAR 写入器与格式处理器。
 - `Formats/Cpio/`、`Formats/Tar/`：分别实现 CPIO 与 TAR 读写，两个格式目录彼此独立，TAR 不嵌套在 CPIO 目录下。
 - `Formats/Cpio/CpioArchive.cs` 承载 CPIO/TAR 读写行为，`Formats/Cpio/CpioArchiveEditor.cs` 负责编辑，`Formats/Cpio/CpioFormatHandler.cs` 负责格式接入。
 
@@ -69,7 +69,7 @@ CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身�
 | 输入 | 现状与原因 |
 | --- | --- |
 | `.7z` | 注册表没有 7z 处理器，格式识别与容器分析都不会命中 |
-| `.rar`（含 RAR5） | 注册表没有 RAR 处理器；`Formats/Cpio/ArchiveBrowser` 的第三方浏览路径只是独立浏览入口，不参与格式注册、创建子项目的容器分析与按条目提取 |
+| `.rar`（含 RAR5） | 注册表没有 RAR 处理器；`UotanStudio.Archive.ArchiveBrowser` 的第三方浏览路径只是独立浏览入口，不参与格式注册、创建子项目的容器分析与按条目提取 |
 | `.iso` | ISO/UDF 归 `UotanStudio.WindowsImage`，本库不注册该格式 |
 | `.img.xz` / `.img.bz2` | 组合扩展名没有对应处理器；通用“压缩文件”入口只处理单文件压缩流，不会产出可导入的镜像条目 |
 

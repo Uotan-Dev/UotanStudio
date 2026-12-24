@@ -19,14 +19,14 @@
 - `--mcp` 伴随在 GUI 启动前 `Task.Run`，设备经 `DesktopDeviceManagerGateway`、签名经 `DeliveryKeyProvider`、审计经 `McpToolCallLog`；不要在 Desktop 复制工具实现。`--mcp-root`/`--allow-flash` 由 `UotanStudio.Mcp` 的 `McpServerConfig.Parse` 读取；伴随模式未带显式 `--mcp-root` 时使用持久化的 `McpExposeRootDirectory` 作为沙箱根（空白回退不受限沙箱并关闭刷写门控），不依赖进程工作目录。`Main` 在读取设置前先调用一次 `AppPaths.MigrateLegacyLocations`，日志目录取 `AppPaths.Logs`。
 - `--open-screen-mirror <serial>` 写入 `App.StartupScreenMirrorSerial`（`Array.IndexOf`，区分大小写且必须有后继参数）；文件参数只取 `File.Exists` 的路径，由宿主决定打开解决方案还是文档。不要从 `args` 删除参数，也不要在 `Program` 里做项目打开。
 - GUI 启动在 `BuildAvaloniaApp` 前调用宿主 `Services.Launch.DesktopInstanceRelay.Start`：首个进程持有 `AppPaths.Root/desktop-instance.lock` 并监听命名管道，后续普通 GUI 启动把文件与投屏参数转发给该实例后返回 0；转发失败时仍降级启动窗口而不是丢弃文件。`--mcp` 伴随进程跳过单实例，因为它独占客户端 stdio 通道。
-- `BuildAvaloniaApp` 保留 `[STAThread]`、`UsePlatformDetect`、默认字体 `fonts:UotanStudio/MiSansVF#MiSans VF` 与 Dock 合并范围 `ActiveDocument`；默认字体指向宿主在 `App.Initialize` 注册的 zstd 字体集合（`UotanStudio/Fonts/ZstdEmbeddedFontCollection`），这些会影响宿主资源路径与停靠行为。
-- Linux 在 `UsePlatformDetect` 之后调用 `UseWaylandWithFallback`（`Avalonia.Wayland` 包），有可用 compositor 时走原生 Wayland，否则回退 X11；该调用只有 `OperatingSystem.IsLinux()` 分支可达，NativeAOT 按 RID 折叠该判断并剔除其它 RID 的 Wayland/`NWayland` 程序集。
+- `BuildAvaloniaApp` 保留 `[STAThread]`、`UsePlatformDetect`、默认字体 `fonts:UotanStudio/MiSansVF#MiSans VF` 与停靠布局合并范围 `ActiveDocument`；默认字体指向宿主在 `App.Initialize` 注册的 zstd 字体集合（`UotanStudio/Fonts/ZstdEmbeddedFontCollection`），这些会影响宿主资源路径与停靠行为。
+- Linux 在 `UsePlatformDetect` 之后调用 `UseWaylandWithFallback`（Wayland 后端包），有可用 compositor 时走原生 Wayland，否则回退 X11；该调用只有 `OperatingSystem.IsLinux()` 分支可达，NativeAOT 按 RID 折叠该判断并剔除其它 RID 的 Wayland/`NWayland` 程序集。
 - 持久化的 `forceVulkanRenderingBackend` 在启动时转换成平台选项：Windows 请求 `Win32RenderingMode.Vulkan`、Linux/X11 请求 `X11RenderingMode.Vulkan`，两者都以软件渲染兜底；macOS 无 Vulkan 时不请求，设置页只负责持久化并提示重启。
 - `Logger.Sink` 只过滤 `LogArea.Binding` 的 Warning；不要依赖它掩盖新增绑定/裁剪警告。GUI 路径没有控制台，诊断写 `LogService`，不要写 `Console.WriteLine`。
 
 ## 发布与验证
 
-- 交叉原生脚本在 `build/cross-natives/`：`build.sh` 构建 onigwrap 与 Porta.Pty，`build-porta-pty.sh` 只构建 Porta.Pty，两者都由 `onig-native.yml` 与 `ci.yml` 在交叉镜像内以 `bash /work/src/build/cross-natives/...` 调用。
+- 交叉原生脚本在 `build/cross-natives/`：`build.sh` 构建正则引擎与终端原生桥，`build-porta-pty.sh` 只构建终端原生桥，两者都由 `onig-native.yml` 与 `ci.yml` 在交叉镜像内以 `bash /work/src/build/cross-natives/...` 调用。
 - 发布以 `.github/workflows/release.yml` 为准：八个 RID（`win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`linux-musl-arm64`、`osx-x64`、`osx-arm64`），`dotnet publish ... -c Release -r <rid> --self-contained`。musl 两个 RID 在 .NET SDK 的 Linux musl 容器内发布（glibc runner 缺 musl 工具链）。`PublishAot` 由 csproj 声明，不要再用命令行 `-p:PublishAot=true` 传入：那会把属性变成全局属性传给所有被引用项目。Release 默认 `DebugType=none`（不产 PDB），与 CI 一致。`Properties/PublishProfiles/FolderProfile.pubxml` 是本机 win-x64/单文件配置，不代表 CI。
 - `workflow_dispatch` 的 `rid` 输入可指定单个 RID 或逗号分隔的多个 RID，留空与 tag 推送都全量发布六个 RID；`prepare` job 校验 RID、去重并生成 `include` 矩阵交给 `build`，非法 RID 直接失败。
 - 两个交叉工作流的资产选择必须按“前缀 + RID 后缀”匹配，不能拼 SDK 版本：`Private.SourceBuilt.Artifacts` 资产带的是 source-build 版本（`11.0.100-rtm.26561.199`），拼 `Artifacts.<sdk 版本>.` 会得到 `null`，随后 `curl` 把字面量 `null` 当主机名（`Could not resolve host: null`）。x64 SDK 版本同样要从社区 tag 取前三段，不能直接用 tag。交叉镜像以 `--skipemulation` 构建、不带 qemu，且不设 `WORKDIR`：容器脚本必须先 `cd /work/src`。riscv64 用 cross JIT，不需要模拟器；`loongarch-publish.yml` 使用 qemu，需 `tdnf install qemu-user-static-loongarch64`（二进制名带 `-static` 后缀）。

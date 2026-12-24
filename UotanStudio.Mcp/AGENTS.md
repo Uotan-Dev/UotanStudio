@@ -4,7 +4,7 @@
 
 ## 边界
 
-- 本项目只引用 `UotanStudio.Firmware`、`UotanStudio.Comm`、`UotanStudio.Pipeline`、`UotanStudio.Net` 与 `ModelContextProtocol`；不得引用 Avalonia 宿主 `UotanStudio` 或 `UotanStudio.Desktop`。依赖方向是宿主/Desktop 指向本项目。HTTP 下载一律经 `UotanStudio.Net` 的公共 API，不在本项目内自建下载管线。
+- 本项目只引用 `UotanStudio.Firmware`、`UotanStudio.Comm`、`UotanStudio.Pipeline`、`UotanStudio.Net` 与 `ModelContextProtocol`；不得引用 UI 框架宿主 `UotanStudio` 或 `UotanStudio.Desktop`。依赖方向是宿主/Desktop 指向本项目。HTTP 下载一律经 `UotanStudio.Net` 的公共 API，不在本项目内自建下载管线。
 - 设备能力只经 `IDeviceManagerGateway`（契约在 `UotanStudio.Comm/Devices/Hosting/`）。本项目不自带设备实现：无桌面宿主时使用 Comm 的 `DeviceSessionGateway`，桌面伴随模式使用宿主 `DesktopDeviceManagerGateway`。两者都只经 Comm 的 `DeviceController` 持有设备，本项目不得自行打开 socket、串口或 USB 句柄。
 - `IBootProtocolGateway` 是公共契约，由真正持有裸设备访问的一侧实现：宿主适配层转发到活动 `DeviceMonitorService` 的 EDL/MTK 会话，Comm 的 `DeviceSessionGateway` 服务无头运行。新增 boot 协议能力时扩展该契约并在这两处实现，不要在本项目复制第二套会话代码。
 - 一次性 shell/属性读取不持有租约：先经 `DeviceController.SettledDevices`/`SettleByKeyAsync`（server 目标经 `SettleLease`）让 Comm 持有设备，再只经 `DeviceController.Commands.ExecuteAsync` 提交指令并取回结果。`RunAdbService` 的 `shell:` 服务因此由捕获结果物化；其它服务与多步事务走租约路径。

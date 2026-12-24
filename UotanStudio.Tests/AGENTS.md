@@ -4,7 +4,7 @@
 
 ## 宿主与命令
 
-- 本目录是唯一可执行的 xUnit v3 测试宿主，跑 Microsoft.Testing.Platform（由根 `global.json` 选定）。项目级与解决方案级入口分别是 `--project` 与 `--solution`；测试按目录分组，固件测试在 `Firmware/` 下，架构门在 `Architecture/` 下（`UotanStudio.Tests.Architecture` 命名空间）。
+- 本目录是唯一可执行的测试宿主，跑 Microsoft.Testing.Platform（由根 `global.json` 选定）。项目级与解决方案级入口分别是 `--project` 与 `--solution`；测试按目录分组，固件测试在 `Firmware/` 下，架构门在 `Architecture/` 下（`UotanStudio.Tests.Architecture` 命名空间）。
 - 架构门只保留结构检查：项目引用方向、命名空间归属与解决方案成员；新增项目或移动目录后必须同步 `ProjectReferenceDirectionGuardTests`、`NamespaceOwnershipGuardTests`、`SolutionMembershipGuardTests` 的清单。
 - 定向跑优先用原生简单过滤器 `--filter-class`、`--filter-method`、`--filter-namespace`、`--filter-trait`，并且每条都带 `--minimum-expected-tests 1`，防止选择器失效时把"零测试"当成成功：
 
@@ -25,7 +25,7 @@
 ## 写法
 
 - 测试名用 `Method_Scenario_ExpectedBehavior`，按 Arrange/Act/Assert 组织。优先验证真实格式互操作性、失败回滚、取消与边界，而不是只断言内部对象往返。
-- 异步测试用 `async Task` + `await` + `TestContext.Current.CancellationToken`。测试方法里禁止 `.Result`、`.Wait()` 与 `.GetAwaiter().GetResult()`；同步等待只能留在明确的同步基础设施边界，且不得因此触发 xUnit analyzer 报警。
+- 异步测试用 `async Task` + `await` + `TestContext.Current.CancellationToken`。测试方法里禁止 `.Result`、`.Wait()` 与 `.GetAwaiter().GetResult()`；同步等待只能留在明确的同步基础设施边界，且不得因此触发测试框架 analyzer 报警。
 - 断言的偏移与长度要从几何推导，不要从被测缓冲区自身的长度反推；`out` 参数的 `TryParse` 在拒绝分支仍可能保留已解析值，别断言零。
 - 本目录不使用行间 `//` 或 `/* */` 注释。跳过原因必须来自代码里的 `Skip = "…"` 文案，夹具意图写在测试名与断言里。
 - 测试不引用整镜像内存型构建 API；需要内存镜像字节时经 `InMemoryImage` 走流式重载构建。生产代码必须走文件路径或流式重载。不要用项目级 `NoWarn` 掩盖生产警告、空引用、裁剪或异步问题。

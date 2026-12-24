@@ -13,7 +13,6 @@
   </a>
   <img src="https://img.shields.io/badge/License-GPL--3.0-orange?style=for-the-badge" alt="GPL-3.0"/>
   <img src="https://img.shields.io/badge/.NET-11-5C2D91?style=for-the-badge" alt=".NET 11"/>
-  <img src="https://img.shields.io/badge/Avalonia-12.2-1E9AE0?style=for-the-badge" alt="Avalonia 12.2"/>
   <img src="https://img.shields.io/badge/Platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-2f6f4f?style=for-the-badge" alt="Platforms"/>
  </div>
 </div>
@@ -39,6 +38,7 @@ flowchart TD
  %%{init: {"theme":"base","themeVariables":{"background":"transparent","primaryColor":"#2d333b","primaryTextColor":"#e6edf3","primaryBorderColor":"#444c56","lineColor":"#768390","secondaryColor":"#22272e","tertiaryColor":"#22272e","edgeLabelBackground":"#2d333b","clusterBkg":"#22272e","clusterBorder":"#444c56","fontFamily":"-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif","fontSize":"14px"}}}%%
  Hash["UotanStudio.Hash<br/>校验和 · 哈希算法"]
  Compress["UotanStudio.Compress<br/>压缩 · 容器编解码"]
+ Archive["UotanStudio.Archive<br/>归档模型 · ZIP · 解包 · 归档浏览"]
  Assets["UotanStudio.Assets<br/>内嵌资源 · 清单"]
  Core["UotanStudio.Core<br/>共享流 · IO · 契约"]
  FileSystem["UotanStudio.FileSystem<br/>文件系统 · NTFS"]
@@ -50,7 +50,7 @@ flowchart TD
  Comm["UotanStudio.Comm<br/>ADB / HDC / Fastboot<br/>EDL / MTK / RKDL / Sunxi<br/>USB · TCP · UDP · 串口"]
  Mirroring["UotanStudio.Mirroring<br/>scrcpy 投屏协议"]
  Mcp["UotanStudio.Mcp<br/>内嵌 MCP 服务器"]
- Host["UotanStudio<br/>Avalonia 宿主"]
+ Host["UotanStudio<br/>桌面宿主"]
  Desktop["UotanStudio.Desktop<br/>桌面入口 · NativeAOT"]
  Tests["UotanStudio.Tests<br/>唯一测试宿主"]
 
@@ -63,9 +63,12 @@ flowchart TD
  WindowsImage --> Compress
  MagicGen --> Core
  Compress --> Hash
+ Archive --> Compress
+ Archive --> Core
  Assets --> Compress
  Assets --> Hash
  Firmware --> Core
+ Firmware --> Archive
  Firmware --> FileSystem
  Firmware --> Compress
  Firmware --> Assets
@@ -94,7 +97,7 @@ flowchart TD
 
 | 类别 | 格式 |
 | --- | --- |
-| 归档与压缩 | ZIP、CPIO；Brotli、Bzip2、Deflate、Gzip、LZ4、LZO、LZMA、XZ、Zlib、Zstd（压缩算法与容器编解码由 `UotanStudio.Compress` 提供） |
+| 归档与压缩 | ZIP、CPIO；Brotli、Bzip2、Deflate、Gzip、LZ4、LZO、LZMA、XZ、Zlib、Zstd（ZIP 容器由 `UotanStudio.Archive` 提供，压缩算法与流编解码由 `UotanStudio.Compress` 提供） |
 | 文件系统 | ext4、EROFS、F2FS、SquashFS、ROMFS、FAT12/16/32、exFAT、NTFS（托管读写适配） |
 | 分区与块设备 | GPT、Android LP（`super`）、sparse 镜像、按分区名读写的分区编辑器 |
 | OTA 与增量 | `payload.bin`、`.transfer.list` + `.new.dat`/`.new.dat.br` + `.patch.dat`、care_map |
@@ -108,7 +111,7 @@ flowchart TD
 
 `UotanStudio.WindowsImage` 通过纯托管适配器读取 ISO/UDF 和 WIM/ESD。真实 Win11 25H2 ISO 已验证 UDF 文件树、`sources/install.wim`（7,578,937,450 字节）和 6 个 WIM 索引。LZMS 编解码为纯托管实现，解码已通过固定参考样本；不包含 LGPL 或原生编解码二进制。库同时提供 LZMS 编码、WIM 重打包、CBS 离线事务、离线 BCD/SafeBoot 编辑与驱动注入。固件信息面板提供 ISO/UDF/WIM/ESD 索引展示，分区编辑器提供 GPT GUID 预设、GPT 三个位和 MBR Active。
 
-`UotanStudio.FileSystem` 负责现有 Android 文件系统实现和 MIT DiscUtils.Ntfs 适配；文件系统代码不依赖 Firmware，NTFS 操作基于可寻址流，可用于镜像文件和卸载后的裸设备。
+`UotanStudio.FileSystem` 负责现有 Android 文件系统实现和 MIT 托管 NTFS 适配；文件系统代码不依赖 Firmware，NTFS 操作基于可寻址流，可用于镜像文件和卸载后的裸设备。
 
 ## 🔌 设备通信
 
@@ -131,7 +134,7 @@ flowchart TD
 
 ## 🖥 工作区与自动化
 
-- Dock 工作区：项目资源管理器、打包设置、属性、输出/设备日志、终端、镜像管理，可停靠、可拖出
+- 可停靠工作区：项目资源管理器、打包设置、属性、输出/设备日志、终端、镜像管理，可停靠、可拖出
 - 编辑器：十六进制、文本/日志、文件管理、APK、ARSC、DEX、DTB、ELF、QCN、分区、清单、固件信息、Qualcomm 镜像
 - 工具窗口：烧录、文件与文件夹比较、校验器、密钥管理、APK 签名器、Boot 修补、插件管理器
 - 可视化编程：节点画布、工作流模板、复合节点、插件包导入与启停
@@ -150,7 +153,7 @@ dotnet format UotanStudio.slnx style --no-restore --verify-no-changes
 dotnet test --solution UotanStudio.slnx --no-restore
 ```
 
-定向测试使用 xunit.v3 原生过滤器：
+定向测试使用测试框架原生过滤器：
 
 ```bash
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build \
@@ -168,9 +171,5 @@ dotnet run -c Release --project UotanStudio.Benchmarks -- --filter <BenchmarkNam
 ## 🧾 许可与说明
 
 - 本项目在 GNU General Public License v3.0 下发布，详见 `LICENSE.txt`。
-- 关于对话框列出了本项目使用或参考的开源组件及其许可证；界面使用 MiSans 字体，字体版权归 Xiaomi Inc. 所有。
+- 随包字体与组件按各自许可证分发，许可信息见仓库内相关许可与声明文件。
 - 烧录、擦除、修补 Boot、解锁与绕过认证都会改变设备状态并可能使设备不可用。请使用自己的设备，先做完整备份，并确认你对目标设备拥有相应权限。
-
-## Star 历史
-
-[![UotanStudio](https://api.star-history.com/svg?repos=Uotan-Dev/UotanStudio&type=Date)](https://star-history.com/#Uotan-Dev/UotanStudio&Date)

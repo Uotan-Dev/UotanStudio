@@ -1,16 +1,8 @@
 # OpenHarmony 投屏设备端运行时
 
-本目录的来源是 UotanStudio 的 HDC 投屏在设备侧使用的二进制运行时：UI Test 控制代理与
+本目录保存 UotanStudio 的 HDC 投屏在设备侧使用的二进制运行时：UI Test 控制代理与
 `libscrcpy_server*.z.so`。它们由 `OhscrcpyServerManager` 在会话建立时按 UI Test 版本与
 CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
-
-## 来源
-
-- 本机 DevEco Studio：`26.0.1.450`（build `261.23567.138.36.2601450`）
-- 插件：`plugins/screen-mirroring/lib/hosScrcpy-1.0.20-beta.jar`
-- JAR SHA-256：`1cddd72380d6f8aad26f89dda16695bc842026ff5717b77056f9994b5e137dd3`
-- 提取方式：仓库外的 DevEco 提取脚本（默认读取 `C:\Program Files\Huawei\DevEco Studio`；按正则收集全部 `libscrcpy/*.so` 与 `uitest_agent*.so`，插件 17 条）
-- UI Test 代理：另 3 条来自 DevEco CLI 资源目录 `%LOCALAPPDATA%\Huawei\DevEcoStudio26.0\@deveco\vendor\deveco-cli\node_modules\@deveco\deveco-cli-common\src\resources\uitest`（文件名 `uitest_agent_v1.1.9.so`、`uitest_agent_v1.1.9.x86_64.so`、`uitest_agent_v1.2.2.so`），合计 20 条
 
 `libscrcpy_server0.z.so` 作为回退候选一并保留，其余 `libscrcpy_server*.z.so` 按文件名中的版本降序尝试。
 `uitest_agent_x86_1.1.9.so`、`uitest_agent_x86_1.1.12.so` 供 `x86_64` 设备使用。
@@ -29,7 +21,7 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 `mirroring` 在 `UotanStudio.Assets/Assets/manifest.tsv` 里的行是六列 `bundle`/`path`/长度/SHA-256/编码/来源，
 `path` 列就是下表中的纯文件名。
 
-当前随包的 20 条来自 DevEco 26.0.1.450：插件 JAR 17 条，CLI 资源目录 3 条；每条摘要也记录在 `manifest.tsv`。
+当前随包 20 条，每条摘要记录在 `manifest.tsv`。
 
 ## 文件与摘要
 
@@ -58,6 +50,6 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 
 ## 许可与再分发
 
-这些是华为 DevEco Studio 随附的设备端原生文件，不是 UotanStudio 的源码，也不在本仓库
-`LICENSE.txt` 的授权范围内。它们只作为互操作运行时随应用分发；从 DevEco 升级更新时用同一脚本重新提取，
+这些是设备端原生运行时文件，不是 UotanStudio 的源码，也不在本仓库
+`LICENSE.txt` 的授权范围内。它们只作为互操作运行时随应用分发；更新时用仓库外提取脚本重新生成，
 不要手工改动内容。项目本身不声称对这些二进制拥有版权。

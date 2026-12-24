@@ -3,10 +3,10 @@
 ## Boundary
 
 - Own managed ISO9660/UDF, WIM/ESD (compressed and solid resources), WIM repacking, CBS, offline registry and BCD editing, driver injection, and offline boot contracts; XPRESS/LZX/LZMS codec implementations live in `UotanStudio.Compress` (`Processor/Xpress`, `Processor/Lzx`, `Processor/Lzms`) and are consumed only through those types.
-- Reference Core, FileSystem, Compress, Diagnostics, and Hash only; MIT-licensed LTRData DiscUtils packages are the managed container and registry dependencies.
+- Reference Core, FileSystem, Compress, Diagnostics, and Hash only; MIT-licensed managed container and registry packages are the container and registry dependencies.
 - Do not invoke external binaries, native libraries, P/Invoke, or platform servicing and trust APIs.
 - Keep third-party types behind UotanStudio-owned adapters.
-- The LZMS port and its license files/attribution now live in `UotanStudio.Compress/Processor/Lzms/`; keep them there. Do not copy LGPL code; keep LZMS coding independent and managed.
+- The LZMS implementation and its license files live in `UotanStudio.Compress/Processor/Lzms/`; keep them there. Do not copy LGPL code; keep LZMS coding independent and managed.
 - Keep CBS catalogue parsing and digest verification inside the managed SHA-256 boundary; signature and trust verification fails loudly instead of claiming support.
 
 ## Safety

@@ -4,13 +4,13 @@
 
 ## 边界与可见性
 
-- 允许引用 `UotanStudio.Assets`、`UotanStudio.Compress`、`UotanStudio.Firmware`、`UotanStudio.Hash` 与 `UotanStudio.Net`；不得引用桌面宿主、界面或 `KeyLibraryService`，不依赖 Avalonia、Dock、Nodify 或桌面全局状态，启用 NativeAOT 兼容分析。新增引用前先确认它不会把宿主 UI 拉进来。
-- 不声明第三方压缩或加密包：压缩与 ZIP 容器走 Compress 门面（`CompressionService`/`ZipContainer`），校验和走 Hash。
+- 允许引用 `UotanStudio.Assets`、`UotanStudio.Compress`、`UotanStudio.Firmware`、`UotanStudio.Hash` 与 `UotanStudio.Net`；不得引用桌面宿主、界面或 `KeyLibraryService`，不依赖 UI 框架、停靠布局、节点画布引擎或桌面全局状态，启用 NativeAOT 兼容分析。新增引用前先确认它不会把宿主 UI 拉进来。
+- 不声明第三方压缩或加密包：压缩走 Compress 门面（`CompressionService`），ZIP 容器走 `UotanStudio.Archive.Zip.ZipContainer`，校验和走 Hash。
 - 工具包下载、GitHub 镜像选择与 Release 元数据经 `UotanStudio.Net`（`HttpDownload`、`GitHubReleaseClient`）完成；本库不复制镜像枚举、测速或版本归一化逻辑。
 - 签名私钥只经 `Delivery/Models/Signing.cs` 的 `IDeliverySigningKeyProvider` 注入。桌面侧适配在 `UotanStudio/Services/Delivery/`：`DeliveryKeyProvider`、`DeliveryPlanSerializer`、`DeliveryDynamicPartitions`。
 - 命名空间按源码分组：`Projects/` 下是 `UotanStudio.Pipeline.Projects`（含 `.Schemes` 与 `.Interactions`），`Delivery/` 下是 `UotanStudio.Pipeline.Delivery`；程序集为 `UotanStudio.Pipeline`。本库不提供类型转发，调用方直接引用本库并按上述命名空间解析类型；`UotanStudio.Services.Projects` 只是宿主的应用服务命名空间。
 - 交付对外入口是 `Delivery/Build/DeliveryService.cs`（公共门面，吃 `DeliveryPlan`）。宿主与 MCP 需要的构建/校验/容量/工具准备契约（`IDeliveryTools`、`DeliveryOutputService`、`DeliveryValidation`、`DeliverySuperBuilder`、`DeliveryPayloadBuilder`、`DeliverySuperCapacity`、`DeliveryPackageBuilder`、`DeliveryScriptGenerator`、`DiskSpaceEstimator`、`DeliveryPlanStore` 等）是公共契约；其余实现细节保持 internal。本库不向宿主或 MCP 开放 `InternalsVisibleTo`，只授予 `UotanStudio.Tests` 与 `UotanStudio.Benchmarks`。
-- 工程侧桌面兼容门面是宿主 `ProjectOperationsService`。不要在本库新增菜单项或改变编辑菜单的撤销目标；桌面流程、Dock 与文档关闭归宿主。宿主需要直接使用的 `VisualPluginPackage.BundleRoot`/`BundlePath`、`VisualPluginAsset.Snapshot`、`VisualPluginBundle.EnumerateScopes`、`ProjectDiagnostics.Write`、`WorkflowJsonContext`、`AtomicJsonFile`、`ProjectSession.CurrentProjectPath` 等成员保持 public。
+- 工程侧桌面兼容门面是宿主 `ProjectOperationsService`。不要在本库新增菜单项或改变编辑菜单的撤销目标；桌面流程、停靠布局与文档关闭归宿主。宿主需要直接使用的 `VisualPluginPackage.BundleRoot`/`BundlePath`、`VisualPluginAsset.Snapshot`、`VisualPluginBundle.EnumerateScopes`、`ProjectDiagnostics.Write`、`WorkflowJsonContext`、`AtomicJsonFile`、`ProjectSession.CurrentProjectPath` 等成员保持 public。
 - `VisualPlugins/` 的清单、节点/连接/资源上限与资源 SHA-256 也属于持久化契约；README 未覆盖这部分，改动前读该目录与相关测试。
 - csproj 设置 `GenerateDocumentationFile`，公共类型与成员要写中英双语 XML 注释；本项目不启用 `TreatWarningsAsErrors`，但不得用 `NoWarn` 隐藏新的文档或空引用警告。
 
@@ -67,7 +67,7 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 ```
 
 - 交付测试住在唯一测试宿主的 `UotanStudio.Tests/Delivery/`（命名空间 `UotanStudio.Tests.Delivery`）。工程会话与持久化改动没有自动化门禁，必须人工评审并跑 `UotanStudio.Tests.Architecture`。
-- 若重新补工程测试，应使用独立会话和纯数据工作区，不初始化 Avalonia；真实窗口生命周期属于宿主验证，不要在本库测试里启动 Dock 或 UI。
+- 若重新补工程测试，应使用独立会话和纯数据工作区，不初始化 UI 框架；真实窗口生命周期属于宿主验证，不要在本库测试里启动停靠布局或 UI。
 - 交付测试要覆盖失败回滚、取消、超限与字节身份，而不是只断言内部对象往返；把外部工具、真实设备与刷写结果留在仓库外验证。
 
 ## 未验证边界

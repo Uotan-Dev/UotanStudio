@@ -275,8 +275,8 @@ that snapshot on every pass except in `StartupFrozen` mode, where the startup
 pair is retained; explicit server shutdown re-syncs the snapshot in the other
 modes. Every discovery source, opener and host decision reads that one snapshot
 instead of probing on its own, and each snapshot change advances an epoch that
-discovered endpoints carry, so an open rejects an endpoint whose epoch no longer
-matches. Only a refused connection marks a server absent and inconclusive probes
+discovered endpoints carry, so an open rejects an endpoint whose epoch does not
+match. Only a refused connection marks a server absent and inconclusive probes
 keep the last state, so an inconclusive first watch pass cannot demote a
 conclusive startup probe. Non-default endpoints keep per-operation probes:
 positive results are cached for a short TTL, a refused connection is never
@@ -541,7 +541,7 @@ confirmation, not just a button.
 
 ## Validation
 
-Use the solution build and xUnit v3 tests with a nonzero test guard:
+Use the solution build and the test suite with a nonzero test guard:
 
 ```text
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug

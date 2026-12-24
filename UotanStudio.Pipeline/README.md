@@ -1,6 +1,6 @@
 # UotanStudio.Pipeline
 
-工程／解决方案生命周期与交付产出类库，面向 .NET 11，启用 NativeAOT 兼容分析。引用 `UotanStudio.Hash`、`UotanStudio.Compress`、`UotanStudio.Assets`、`UotanStudio.Firmware` 与 `UotanStudio.Net`，不依赖 Avalonia、Dock、Nodify、Comm 或桌面全局状态。
+工程／解决方案生命周期与交付产出类库，面向 .NET 11，启用 NativeAOT 兼容分析。引用 `UotanStudio.Hash`、`UotanStudio.Compress`、`UotanStudio.Assets`、`UotanStudio.Firmware` 与 `UotanStudio.Net`，不依赖 UI 框架、停靠布局、节点画布引擎、Comm 或桌面全局状态。
 
 命名空间按源码分组：`Projects/` 承载工程会话、`.uotan`／`.uotanfw`／`.uotannode` 持久化、方案快照、Scheme 与 VisualPlugins（`UotanStudio.Pipeline.Projects`，含 `.Schemes` 与 `.Interactions`）；`Delivery/` 承载交付计划校验与 Super／Payload／Recovery、DAT/BR、脚本、ZIP 包、校验和与交付工具准备（`UotanStudio.Pipeline.Delivery`）。程序集为 `UotanStudio.Pipeline`，不提供类型转发，调用方直接引用本库。
 
@@ -43,7 +43,7 @@ await session.CloseAsync(cancellationToken: cancellationToken);
 
 `SwitchSubProjectAsync` 默认先保存当前项目内容并保留已有页面记录，再应用目标项目设置和镜像。桌面门面关闭这一步额外保存，保存范围由宿主的自动保存策略决定。`CloseAsync` 默认经过宿主确认后清理项目、历史和数据主机状态；需要落盘时传 `persistProject: true`。已由桌面关闭流程确认并完成保存时，使用 `confirmChange: false` 避免再次提示。关闭不会删除磁盘工程。
 
-数据主机中的文档路径按指定根重新计算，另存为保持文档身份不变；桌面文档的路径由桌面适配器捕获。工作流执行、未知节点实例化策略、Dock 和实际文档关闭都属于宿主。
+数据主机中的文档路径按指定根重新计算，另存为保持文档身份不变；桌面文档的路径由桌面适配器捕获。工作流执行、未知节点实例化策略、停靠布局和实际文档关闭都属于宿主。
 
 ## 持久化保证和边界
 
@@ -73,4 +73,4 @@ await session.CloseAsync(cancellationToken: cancellationToken);
 
 ## 验证
 
-`UotanStudio.Tests/Projects` 验证独立生命周期、另存为边界、取消、历史格式读取和路径身份；`UotanStudio.Tests/Delivery` 验证交付计划校验、输出与脚本。与桌面兼容测试统一由 `UotanStudio.Tests` 运行；测试使用独立会话和纯数据工作区，不初始化 Avalonia。真实 Avalonia 窗口验证属于宿主人工验证。
+`UotanStudio.Tests/Projects` 验证独立生命周期、另存为边界、取消、历史格式读取和路径身份；`UotanStudio.Tests/Delivery` 验证交付计划校验、输出与脚本。与桌面兼容测试统一由 `UotanStudio.Tests` 运行；测试使用独立会话和纯数据工作区，不初始化 UI 框架。真实 UI 窗口验证属于宿主人工验证。

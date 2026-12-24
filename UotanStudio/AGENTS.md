@@ -4,11 +4,11 @@
 
 ## 边界与组合
 
-- 本目录只做 Avalonia 宿主；桌面入口、`[STAThread]` 与进程启动在 `UotanStudio.Desktop`，不要在这里新增 `Main`/`Program`。设备读写只经 Comm，宿主不开 USB/套接字/串口。
+- 本目录只做 UI 框架宿主；桌面入口、`[STAThread]` 与进程启动在 `UotanStudio.Desktop`，不要在这里新增 `Main`/`Program`。设备读写只经 Comm，宿主不开 USB/套接字/串口。
 - `Platforms/Android/` 保存 Android 平台适配源码（`SafWorkDirectory` 的 SAF 存储、`AndroidUsbOthBridge` 的 USB OTG 桥、`AndroidPathRoots` 与 `AndroidPlatformBootstrap` 的契约接线）：`UotanStudio.csproj` 默认把它们从 `Compile` 移除，只有宿主以 `net11.0-android` 为目标时才纳入。桌面构建不编译这些文件，它们也不得被桌面启动路径引用；仓库不提供 Android 发布目标或 CI 作业。
 - 只允许一个桌面 Shell：`ShellComposition` 在已附着工作区时抛 `InvalidOperationException`；`ProjectOperationsService.Instance` 与 `ProjectContextService.Instance` 是全局单例，不要建第二套。
 - 新增 ViewModel 必须登记到 `ViewModelViewRegistry`（AOT 安全、无反射）；新增编辑器还要登记 `DocumentOpenRegistry`，它同时是打开派发、会话恢复、清理与“打开方式”菜单的唯一来源。
-- 新增 XAML 使用当前 Avalonia API 与编译绑定（`AvaloniaUseCompiledBindingsByDefault=true`），避免已标记 obsolete 的属性，不要退回反射绑定。`IsRidAgnostic=false` 用于保留 Comm 原生资产的 RID，`AllowUnsafeBlocks` 用于 `FileAssociationService` 的源生成 `LibraryImport`，都不要顺手删。
+- 新增 XAML 使用当前 UI 框架 API 与编译绑定（`AvaloniaUseCompiledBindingsByDefault=true`），避免已标记 obsolete 的属性，不要退回反射绑定。`IsRidAgnostic=false` 用于保留 Comm 原生资产的 RID，`AllowUnsafeBlocks` 用于 `FileAssociationService` 的源生成 `LibraryImport`，都不要顺手删。
 - 跨 VM/View 通知走 `WeakReferenceMessenger` + `Messages/` 记录；App 注册，退出时 `UnregisterAll`。`async void` 只用于消息处理，并经 `RunMainRequestAsync` 记录异常；ViewModel 层 async void 方法若方法体全程自捕获异常并送入统一日志，亦属合法形态。`AppFeatures.AiAssistantEnabled` 恒为 `false`，不要启用或删除占位。
 - 容器入口：`App.Initialize` 用 `ServiceRegistration.Register` + `ServiceRegistration.BuildProvider` 建立 `Microsoft.Extensions.DependencyInjection` 容器，并交给 `ServiceHub` 保存；`App.Services` 暴露该容器，容器未建立时为 null。`Register` 是应用级单例的完整目录，新增应用级单例要同时补注册，否则 `ServiceHub` 解析不到它。所有注册必须使用显式工厂，禁止反射式 DI、程序集扫描、`ActivatorUtilities`、无工厂的 `AddSingleton<T>()` 与开放泛型注册：宿主视图模型的内部构造函数与公共无参构造函数并存，类型映射会静默选中无参重载而丢掉已注册依赖；开放泛型在 NativeAOT 下到运行时才失败且没有编译诊断。`BuildProvider` 仅在 Debug 下开 `ValidateOnBuild`，它只校验描述符级映射，工厂注册的依赖完整性目前只由 `DependencyInjectionBoundaryGuardTests` 冻结注册形态（无解析级覆盖）；发布验证仍按根 `AGENTS.md` 的命令执行。
 - 静态门面统一“容器优先、测试回退”：`LanguageService.Instance`、`LogService.Instance`、`ProjectOperationsService.Instance`、`SettingsPersistenceService.Instance` 先查 `ServiceHub`，容器未初始化或正在构建该注册时返回惰性默认实例；不启动容器的测试可直接运行。四个门面各自的 `Default` 只返回惰性默认实例、不查容器，`ServiceRegistration` 的注册工厂必须使用 `Default`：容器直接解析该类型时，工厂若调用 `Instance`，门面会经 `ServiceHub` 再次解析同一类型，被 DI 判为循环依赖。
@@ -19,7 +19,7 @@
 ## 分层与依赖
 
 - 依赖方向固定为 `Views` → `ViewModels` → 应用服务；`ViewModels` 不得引用 `Views`，`Services`（排除 `Services/Ui`）不得引用 `ViewModels` 或 `Views`。
-- `Services/Ui` 仅承载 Avalonia 绑定的 UI 服务（对话框、窗口交互、文档保存/通知、工作区自动保存与文档打开登记），可以引用 `ViewModels` 与 `Views`；业务逻辑不要放进这一层，也不要让非 UI 服务继续新增对它的依赖。
+- `Services/Ui` 仅承载 UI 框架绑定的 UI 服务（对话框、窗口交互、文档保存/通知、工作区自动保存与文档打开登记），可以引用 `ViewModels` 与 `Views`；业务逻辑不要放进这一层，也不要让非 UI 服务继续新增对它的依赖。
 - `UiAbstractions` 只放视图模型可依赖的契约（`EditorOpenMode`、`SyntaxLanguageRegistry`、`IWindowService`、`IWorkspaceDockFactory` 等），不得引用 `Views`；窗口与对话框由 `Views/UiWindowService` 实现，经 `ShellComposition`/App 注入。
 - `Views` 触达宿主行为只经 `ViewModels`、`UiAbstractions` 或 `Services.Ui`；直接导入其他应用服务命名空间的例外必须逐条登记在 `UotanStudio.Tests/Architecture/HostLayeringGuardTests.FrozenViewExceptions`，只列出该文件实际允许的命名空间集合，不要放宽整条规则。
 
@@ -48,9 +48,9 @@
 
 ## 启动与呈现
 
-- 启动顺序保持：`FirmwareFormatRegistry.RegisterAll()` → 语言初始化 → 运行期资源覆盖层装载（`AssetOverlayCoordinator.Start`，同步装载已有覆盖层、后台检测远程更新）→ 启动窗 → 内嵌资源解压（`SplashPhase.Resources`，MiSans 字体）→ 设置/主题/语言 → `McpExposureService.Apply` → 首次 USB 扫描（结果行 `DevicesFound`）→ `ShellComposition.CreateAsync` → 启动文件/投屏 → `Ready`。启动文件失败只记录日志，不阻断主窗口。
+- 启动顺序保持：`FirmwareFormatRegistry.RegisterAll()` → 语言初始化 → 运行期资源覆盖层装载（`AssetOverlayCoordinator.Start`，同步装载已有覆盖层、后台检测远程更新）→ 启动窗 → 内嵌资源解压（`SplashPhase.Resources`，内嵌字体）→ 设置/主题/语言 → `McpExposureService.Apply` → 首次 USB 扫描（结果行 `DevicesFound`）→ `ShellComposition.CreateAsync` → 启动文件/投屏 → `Ready`。启动文件失败只记录日志，不阻断主窗口。
 - 运行期资源覆盖层由 `Services/Assets/AssetOverlayCoordinator` 管理，资源版本不在运行期锁定：`Start()` 在首个窗口之前同步装载 `AppPaths.Root/assets/runtime/main` 下已提交的覆盖层并调用 `AssetStore.SetOverlay`，随后在线程池线程用 `AssetUpdateService`（`Ref="main"`，不设置 `ExpectedSourceVersion`/`ExpectedSourceRevision`）检测远程资源更新，成功后只在新状态可装载时重新装载覆盖层。装载或更新失败只记日志并使用已有覆盖层与内嵌资源，不得冒泡到启动路径或阻塞窗口；后台检测使用设置项 `AutoCheckUpdates`，关闭时记一条 Info 日志；`OnDesktopExit` 调 `Stop()` 取消后台检测。资源消费方仍只经 `AssetCatalog`/`AssetStore` 读取。
-- 启动窗必须尽早显示：`App.Initialize` 不得构造设备监视器（容器登记 `App.DefaultDeviceMonitor` 工厂）；`FirmwareFormatRegistry.RegisterAll()` 与插件能力探测在设置加载之后执行。`RegisterBundledFonts()` 必须保持在首个窗口之前：全局文本样式引用 MiSans，缺失字体会让启动窗首次布局直接抛异常。冷启动阶段以 `Debug` 级别写入 `[cold-start]` 行（含进程创建后的毫秒数），新增阻塞步骤要同步维护。
+- 启动窗必须尽早显示：`App.Initialize` 不得构造设备监视器（容器登记 `App.DefaultDeviceMonitor` 工厂）；`FirmwareFormatRegistry.RegisterAll()` 与插件能力探测在设置加载之后执行。`RegisterBundledFonts()` 必须保持在首个窗口之前：全局文本样式引用内嵌字体，缺失字体会让启动窗首次布局直接抛异常。冷启动阶段以 `Debug` 级别写入 `[cold-start]` 行（含进程创建后的毫秒数），新增阻塞步骤要同步维护。
 - 设备枚举（USB 总线清单与 adb/HDC 可用性探测）不得出现在启动关键路径：启动序列不等待扫描，`DeviceViewModel` 构造后只在后台线程解析并启动监视器、首次扫描完成再回填设备列表；停靠布局中的 `AdbLogViewModel`、`ImageViewModel` 等不得在构造函数里直接引用 `App.DeviceMonitor`，否则会把约 4 秒的监视器构造拉回 UI 线程。
 - 启动文件经 `LaunchRequestApplier`（`Services/Ui/Launch`）打开：`.uotan` 按工程打开，`.uotanfw`/`.uotannode` 打开其所属解决方案并切到对应子工程/节点工程，其余文件走 `WorkspaceVM.OpenDocumentAsync` 的文档链路；不得再把这些文件导入镜像清单（未打开工程时导入会被直接丢弃）。`DesktopInstanceRelay` 转发的后续启动复用同一条路径。
 - 文件关联由设置页显式应用；启动序列在后台调用 `FileAssociationService.EnsureRegistration`，仅当已注册且命令或扩展名映射与当前可执行文件不符时重注册，使搬移或重建后的可执行文件仍能打开关联文件。
@@ -68,5 +68,5 @@ dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
 ```
 
-- 触摸全局窗口、Dock、XAML 渲染或真实 FolderPicker 的改动没有可靠的自动化覆盖，必须人工验证，不能把编译通过写成界面已验证。
-- 共享 `WorkspacePanelService` 单例的 Dock 测试统一登记在禁用并行的 `Workspace panel state` 集合中，并在用例前后重置面板注册表；`UotanStudio.Tests.Services` 整命名空间可以直接作为门禁，无需按类单跑。
+- 触摸全局窗口、停靠布局、XAML 渲染或真实 FolderPicker 的改动没有可靠的自动化覆盖，必须人工验证，不能把编译通过写成界面已验证。
+- 共享 `WorkspacePanelService` 单例的停靠布局测试统一登记在禁用并行的 `Workspace panel state` 集合中，并在用例前后重置面板注册表；`UotanStudio.Tests.Services` 整命名空间可以直接作为门禁，无需按类单跑。

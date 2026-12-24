@@ -7,16 +7,16 @@
 
 ## 范围与依赖
 
-- Linux 上需要 libavcodec ≥59、libavutil ≥57（FFmpeg 5.1+）、libva、对应 GPU 的 VA 驱动、
+- Linux 上需要 libavcodec ≥59、libavutil ≥57、libva、对应 GPU 的 VA 驱动、
   可访问的 DRM render node，以及针对目标系统构建的桥接库。不是系统内置或纯托管实现，
-  不需要 GStreamer，也不启动 FFmpeg 命令行进程解码。
-- 托管 Media 项目零 NuGet 依赖、NativeAOT 兼容；原生 FFmpeg ABI 由编译器和链接器匹配，
+  不依赖额外的媒体框架，也不启动外部命令行解码进程。
+- 托管 Media 项目零 NuGet 依赖、NativeAOT 兼容；原生库 ABI 由编译器和链接器匹配，
   不在 C# 中复制 AVCodecContext/AVFrame/libva codec 结构的布局。
 - 支持驱动实际提供的 **8-bit 4:2:0 H.264、HEVC Main、AV1 Profile 0**。拒绝 10-bit、
   4:2:2/4:4:4 等不符合当前 NV12 输出接口的格式，不宣称 HDR/P010 支持。
 - `get_format` 仅返回 `AV_PIX_FMT_VAAPI`，接收帧再次验证 VAAPI 格式与硬件帧上下文。
   显式 VA 选择不回退软件。实际流 profile/尺寸/参考帧需求仍可能在首帧失败。
-- Auto 在 **初始化** 时依次尝试 VA → GStreamer 硬件 → GStreamer 软件。
+- Auto 在 **初始化** 时依次尝试 VA → 多媒体管线硬件 → 多媒体管线软件。
   已开始处理码流后不静默换后端，错误交给调用者重新选择／连接。
 - 省略 `VideoDecoderOptions.VaApiRenderNode` 时遍历 `/dev/dri/renderD*`；指定路径时只用该设备。
   capability probe 不缓存，设备权限或可见性改变后可以重试。
@@ -47,12 +47,10 @@ dotnet publish UotanStudio.Desktop -c Release -r linux-x64 \
 
 `UotanVaNativeLibrary` 指定的桥接库随项目引用传递到 Desktop/测试输出与发布目录。
 不指定时从系统动态库搜索路径加载，例如由发行版包安装到正常库目录。
-桥接库动态链接 FFmpeg，部署系统必须提供构建时对应 soname 的运行库；用 `ldd`
+桥接库动态链接原生音视频库，部署系统必须提供构建时对应 soname 的运行库；用 `ldd`
 核验依赖，不把不同发行版或架构的二进制混用。桥接不依赖 libswscale。
 
-FFmpeg 默认许可证为 LGPL 2.1+，启用 GPL 等组件会改变其许可条件。桥接不复制 FFmpeg
-实现代码；发行版打包、重分发运行库时须保留并遵守所选 FFmpeg 构建的许可和来源要求。
-这里没有把某个发行版的 GPL 构建宣称为 LGPL-only，也没有随源码提交 FFmpeg 二进制。
+原生音视频库默认许可证为 LGPL 2.1+，启用 GPL 等组件会改变其许可条件。桥接不复制其实现代码；发行版打包、重分发运行库时须保留并遵守所选构建的许可和来源要求。仓库不随源码提交原生二进制。
 
 ## 验证
 
@@ -60,7 +58,7 @@ CPU-only CTest 测试实际桥接代码的 ABI（2）、禁止软件格式、10-
 复制、奇数可见尺寸、持有帧描述、缓冲区边界与错误返回；`black-64x64.h264` 夹具缺失时该
 用例以退出码 77 跳过。它不证明 VA 硬件解码或零拷贝导出。
 
-无需构建 Avalonia 应用的托管侧契约测试位于 `UotanStudio.Tests`，按命名空间定向运行：
+无需构建 UI 框架应用的托管侧契约测试位于 `UotanStudio.Tests`，按命名空间定向运行：
 
 ```sh
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj \

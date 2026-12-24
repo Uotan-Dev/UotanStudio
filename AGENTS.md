@@ -17,10 +17,11 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 | `UotanStudio.Hash` | 校验和与摘要的唯一公共入口，叶子库 | [AGENTS.md](UotanStudio.Hash/AGENTS.md) |
 | `UotanStudio.Core` | 跨上下文流/IO、重打包元数据与通用格式契约；统一使用 `UotanStudio.Core.*` 命名空间 | [AGENTS.md](UotanStudio.Core/AGENTS.md) |
 | `UotanStudio.Net` | HTTP 下载、GitHub 镜像、Release/版本查询与 AGC 签名材料客户端，叶子库 | [AGENTS.md](UotanStudio.Net/AGENTS.md) |
-| `UotanStudio.Compress` | 通用压缩、解压与容器编解码 | [AGENTS.md](UotanStudio.Compress/AGENTS.md) |
+| `UotanStudio.Compress` | 通用压缩、解压与压缩流编解码 | [AGENTS.md](UotanStudio.Compress/AGENTS.md) |
+| `UotanStudio.Archive` | 归档模型、ZIP 容器、解包原语、CPIO/TAR 读取栈与多格式归档浏览 | [AGENTS.md](UotanStudio.Archive/AGENTS.md) |
 | `UotanStudio.DD` | 跨平台磁盘镜像探测、驱动策略与烧录/校验 | [AGENTS.md](UotanStudio.DD/AGENTS.md) |
 | `UotanStudio.Assets` | 内嵌二进制资源的统一存储、清单、准备/抽取门面与显式远程同步服务，叶子下层 | [AGENTS.md](UotanStudio.Assets/AGENTS.md) |
-| `UotanStudio.FileSystem` | 跨平台文件系统读取/重建与 NTFS 适配层，复用 MIT DiscUtils；统一使用 `UotanStudio.FileSystem.*` 命名空间 | [AGENTS.md](UotanStudio.FileSystem/AGENTS.md) |
+| `UotanStudio.FileSystem` | 跨平台文件系统读取/重建与 NTFS 适配层，复用 MIT 托管文件系统实现；统一使用 `UotanStudio.FileSystem.*` 命名空间 | [AGENTS.md](UotanStudio.FileSystem/AGENTS.md) |
 | `UotanStudio.WindowsImage` | Windows ISO/UDF、WIM/ESD、CBS、驱动注入与离线启动操作 | [AGENTS.md](UotanStudio.WindowsImage/AGENTS.md) |
 | `UotanStudio.Firmware` | Firmware 格式注册、Android/厂商固件、Payload、启动镜像与签名；引用独立 Core/FileSystem | [AGENTS.md](UotanStudio.Firmware/AGENTS.md) |
 | `UotanStudio.Firmware.MagicGen` | 构建期 magic(5) 规则表生成器 | [AGENTS.md](UotanStudio.Firmware.MagicGen/AGENTS.md) |
@@ -29,22 +30,23 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 | `UotanStudio.Media` | 音视频解码、投屏呈现与平台媒体后端 | [AGENTS.md](UotanStudio.Media/AGENTS.md) |
 | `UotanStudio.Pipeline` | 工程/解决方案生命周期与持久化；交付计划校验与 Super/Payload/Recovery 输出 | [AGENTS.md](UotanStudio.Pipeline/AGENTS.md) |
 | `UotanStudio.Mcp` | 内嵌 MCP 服务器与工具目录 | [AGENTS.md](UotanStudio.Mcp/AGENTS.md) |
-| `UotanStudio` | Avalonia 宿主：界面、ViewModel、项目会话与应用服务 | [AGENTS.md](UotanStudio/AGENTS.md) |
+| `UotanStudio` | 桌面 UI 宿主：界面、ViewModel、项目会话与应用服务 | [AGENTS.md](UotanStudio/AGENTS.md) |
 | `UotanStudio.Desktop` | 桌面入口、平台启动与 NativeAOT 发布 | [AGENTS.md](UotanStudio.Desktop/AGENTS.md) |
 | `UotanStudio.Tests` | 唯一可执行测试宿主 | [AGENTS.md](UotanStudio.Tests/AGENTS.md) |
-| `UotanStudio.Benchmarks` | BenchmarkDotNet 基准与性能剖析 | [AGENTS.md](UotanStudio.Benchmarks/AGENTS.md) |
+| `UotanStudio.Benchmarks` | 基准与性能剖析 | [AGENTS.md](UotanStudio.Benchmarks/AGENTS.md) |
 | `UotanStudio.RegexInfer` | 从输入/输出样例确定性推导正则 | [AGENTS.md](UotanStudio.RegexInfer/AGENTS.md) |
-| `UotanStudio.Scripting` | Jint 沙箱脚本引擎、白名单 API 契约与有界执行结果，叶子库 | [AGENTS.md](UotanStudio.Scripting/AGENTS.md) |
+| `UotanStudio.Scripting` | 沙箱脚本引擎、白名单 API 契约与有界执行结果，叶子库 | [AGENTS.md](UotanStudio.Scripting/AGENTS.md) |
 
 新增或删除子项目时，同步更新这张表与对应目录的 `AGENTS.md`；项目专属规则留在子文件，根文件只保留全局规则。
 
 ## 全局不变量
 
-- 依赖只向下：`Paths`、`Hash`、`Diagnostics` 与 `Net` 是最底层叶子（`Net` 不引用任何项目；`Diagnostics` 只放稳定错误码与异常契约，不引用任何业务项目，也不做本地化或日志写入；`Paths` 只放可写位置根契约与平台默认值，不引用任何项目）；可写位置根一律经 `UotanStudio.Paths` 的 `PathRoots` 解析，不得在别处复刻根目录推导，也不得把根快照进 `static` 初始化器；`Core` 引用 `Assets`、`Diagnostics` 与 `Hash`；`Compress` 引用 `Diagnostics` 与 `Hash`；`FileSystem` 引用 `Core`、`Compress`、`Diagnostics` 与 `Hash`；`WindowsImage` 引用 `Core`、`FileSystem`、`Compress`、`Diagnostics` 与 `Hash`；`DD` 只引用 `Compress` 与 `Hash`；`Assets` 引用 `Compress`、`Hash` 与 `Net`；`Firmware` 引用 `Assets`、`Compress`、`Core`、`Diagnostics`、`FileSystem` 与 `Hash`；`Comm` 引用 `Assets`、`Firmware` 与 `Hash`；`Mirroring` 引用 `Assets` 与 `Comm`；`Media` 不引用 `Comm`；`Pipeline` 引用 `Assets`、`Compress`、`Firmware`、`Hash` 与 `Net`，不引用宿主 UI 或 `KeyLibraryService`。新增 `ProjectReference` 前先确认方向，项目文件是最终事实。
+- 依赖只向下：`Paths`、`Hash`、`Diagnostics` 与 `Net` 是最底层叶子（`Net` 不引用任何项目；`Diagnostics` 只放稳定错误码与异常契约，不引用任何业务项目，也不做本地化或日志写入；`Paths` 只放可写位置根契约与平台默认值，不引用任何项目）；可写位置根一律经 `UotanStudio.Paths` 的 `PathRoots` 解析，不得在别处复刻根目录推导，也不得把根快照进 `static` 初始化器；`Core` 引用 `Assets`、`Diagnostics` 与 `Hash`；`Compress` 引用 `Diagnostics` 与 `Hash`；`Archive` 引用 `Compress`、`Core`、`Diagnostics` 与 `Hash`；`FileSystem` 引用 `Core`、`Compress`、`Diagnostics` 与 `Hash`；`WindowsImage` 引用 `Core`、`FileSystem`、`Compress`、`Diagnostics` 与 `Hash`；`DD` 引用 `Archive`、`Compress` 与 `Hash`；`Assets` 引用 `Compress`、`Hash` 与 `Net`；`Firmware` 引用 `Archive`、`Assets`、`Compress`、`Core`、`Diagnostics`、`FileSystem` 与 `Hash`；`Comm` 引用 `Assets`、`Firmware` 与 `Hash`；`Mirroring` 引用 `Assets` 与 `Comm`；`Media` 不引用 `Comm`；`Pipeline` 引用 `Assets`、`Compress`、`Firmware`、`Hash` 与 `Net`，不引用宿主 UI 或 `KeyLibraryService`。新增 `ProjectReference` 前先确认方向，项目文件是最终事实。
 - `Assets` 对 `Net` 的引用只服务于资源同步与运行期更新服务：`AssetCatalog`/`AssetStore` 默认只读内嵌帧，未显式调用 `AssetSyncService`/`AssetUpdateService` 不产生网络请求；宿主在启动期装载运行期覆盖层（`<Root>/assets/runtime/main`，不锁定资源版本）并在后台检测远程资源更新，失败只记日志并回退内嵌资源；`Firmware`、`Comm`、`Mirroring`、`Pipeline` 与宿主可引用 `Assets`。
-- `Scripting` 是只依赖 Jint 与 BCL 的叶子库，不引用任何业务项目；设备、镜像与 UI 的真实实现由宿主通过 `IFastbootScriptApi`/`IImageScriptApi`/`IUiScriptApi` 注入，脚本侧只消费白名单与 JSON 桥，不暴露 CLR、文件系统、网络或反射。
+- `Scripting` 是只依赖脚本引擎与 BCL 的叶子库，不引用任何业务项目；设备、镜像与 UI 的真实实现由宿主通过 `IFastbootScriptApi`/`IImageScriptApi`/`IUiScriptApi` 注入，脚本侧只消费白名单与 JSON 桥，不暴露 CLR、文件系统、网络或反射。
 - 异常消息一律中英分离：叶子库抛携带稳定错误码的异常（`模块.格式.原因`），英文诊断留在 `Exception.Message`；宿主在捕获处经 `UserError.DescribeAndLog` 把英文写入 `LogService`，弹窗只显示 `ErrorCode_*` 资源键对应的本地化文案。错误偏移附近的十六进制片段只进日志，且限长。
-- 校验和与摘要统一经 `UotanStudio.Hash` 计算，所有压缩与解压统一经 `UotanStudio.Compress`（公共门面或本库公开的格式域原语），ZIP 容器统一经 `Zip/ZipContainer`：任何其他生产项目不得构造 BCL 压缩流、不得直接调用 `ZipArchive`/`ZipFile`/`BrotliDecoder`、不得直连 `SharpCompress`/`Lzma.Net`/`ZopfliSharp`/`DiscUtils.Compression` 等第三方压缩类型、不得使用 `System.IO.Hashing` 或 MD5/SHA 摘要入口、不得自带 CRC 多项式表或私有压缩编解码实现。不设例外；该边界由 `CompressionHashBoundaryGuardTests` 守护。
+- 校验和与摘要统一经 `UotanStudio.Hash` 计算，所有压缩与解压统一经 `UotanStudio.Compress`（公共门面或本库公开的格式域原语），ZIP 容器统一经 `UotanStudio.Archive.Zip.ZipContainer`：任何其他生产项目不得构造 BCL 压缩流、不得直接调用 `ZipArchive`/`ZipFile`/`BrotliDecoder`、不得直连第三方压缩类型、不得使用 `System.IO.Hashing` 或 MD5/SHA 摘要入口、不得自带 CRC 多项式表或私有压缩编解码实现（`UotanStudio.Compress` 的 `Application/Packs/AssetPack` 是帧内存储式 ZIP 的唯一内部例外）。该边界由 `CompressionHashBoundaryGuardTests` 守护（豁免 `UotanStudio.Compress` 与 `UotanStudio.Archive/Zip/`）。
+- 归档条目模型、ZIP 容器、安全解包与多格式归档浏览统一经 `UotanStudio.Archive`（`ArchiveBrowser`、`ZipContainer`、`ArchiveEntry`、`CpioExtractor` 等）；CPIO/TAR 读取栈在该库，固件格式处理器与 CPIO/TAR 写入器留在 `UotanStudio.Firmware`，其他生产工程不得复制归档浏览或解包入口。
 - 设备读写（USB 句柄、TCP/UDP、串口、adb/HDC server 协议）只能由 `UotanStudio.Comm` 持有；宿主只消费 `DeviceController`/`DeviceLease`、`Contracts` 门面与公开协议客户端。scrcpy 归 `UotanStudio.Mirroring`，不属于 Comm 协议层。操作系统块设备（`\\.\PhysicalDriveN`、`/dev/*`）的整盘镜像烧录归 `UotanStudio.DD`，不经过 USB/串口协议层。
 - 设备扫描只注册 USB/adb/HDC 发现源，不处理 usbmuxd 端点；Apple 协议只经显式直连 USB 会话消费。
 - `DeliveryPlan` 是交付后端唯一输入契约；宿主负责采集与恢复界面状态，后端负责校验与生成输出，模式互斥只在现有校验路径维护。
@@ -58,13 +60,13 @@ UotanStudio 是面向 Android 固件、卡刷包、线刷工具和设备通信�
 - 指针声明与 `&`、`fixed`、`sizeof`、`stackalloc`→指针都必须在 `unsafe` 上下文中书写，生产代码的 `unsafe` 要求保持不变。
 - 启用 `GenerateDocumentationFile` 的项目必须为公共类型与成员提供中英双语 XML 注释；`CS1591` 与 `TreatWarningsAsErrors` 的差异见各项目文件。公共形态只由代码与 XML 注释声明，不维护 `PublicAPI.*.txt`。
 - 生产代码不得用项目级 `NoWarn` 隐藏新的生产警告，也不得用它掩盖可修复的空引用、裁剪或异步问题。裁剪兼容性优先修复真实调用链；避免在生产路径使用 `StackFrame.GetMethod()` 等需要反射元数据的 API，确需使用时要标注并验证裁剪边界，不能为了安静构建而全局禁用 IL2026。
-- LINQ 与 ZLinq：热路径可按需使用 ZLinq，但必须显式写 `AsValueEnumerable()`（不启用 `ZLinq.DropInGenerator`），以保留“哪些查询走 ZLinq”的可读边界。**不得**把 `List<T>`、`T[]` 上的 `.Where(...).ToList()` 改为 ZLinq：实测该形态慢约 2 倍且不减少分配（源为 `List<T>`/`T[]` 时 System.Linq 的链本就零分配），`.Where(...).ToArray()`/`.Count()`/`.FirstOrDefault()` 才按站点收益取舍。`UotanStudio.Tests` 不引入 ZLinq。ZLinq 的 `ValueEnumerable` 在 .NET 9+ 是 `ref struct`，不能跨 `await`/`yield`、不能作 `IEnumerable<T>` 参数、不能存入字段或装箱、不能在循环中重新赋值；遇到这些形态保持 System.Linq，或在链尾物化后再脱离。
+- LINQ 与值枚举查询：热路径可按需使用值枚举实现，但必须显式写 `AsValueEnumerable()`（不启用 DropInGenerator 生成器），以保留“哪些查询走值枚举”的可读边界。**不得**把 `List<T>`、`T[]` 上的 `.Where(...).ToList()` 改为值枚举实现：实测该形态慢约 2 倍且不减少分配（源为 `List<T>`/`T[]` 时 System.Linq 的链本就零分配），`.Where(...).ToArray()`/`.Count()`/`.FirstOrDefault()` 才按站点收益取舍。`UotanStudio.Tests` 不引入值枚举实现。值枚举的 `ValueEnumerable` 在 .NET 9+ 是 `ref struct`，不能跨 `await`/`yield`、不能作 `IEnumerable<T>` 参数、不能存入字段或装箱、不能在循环中重新赋值；遇到这些形态保持 System.Linq，或在链尾物化后再脱离。
 
 ### XML 注释
 
 - 标签顺序为 `<summary>`、`<typeparam>`、`<param>`、`<returns>`、`<exception>`、`<example>`；英文在前，中文置于同一标签的 `<para>` 中，接口实现可用 `<inheritdoc/>`。
 - 注释简述契约、参数边界、返回值、失败条件与副作用；用 `<paramref>`、`<c>`、`<see cref>` 标注代码标识符，不逐行复述实现。
-- 文档只说明当前契约。vendored 源文件保留许可证说明。
+- 文档只说明当前契约。随源码引入的源文件保留许可证说明。
 
 ## 构建与验证
 

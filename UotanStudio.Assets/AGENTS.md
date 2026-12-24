@@ -22,7 +22,7 @@
 | `fonts/misans` | `MiSansVF.ttf` | 版本库（字体源） |
 | `fonts/jetbrains-mono` | `JetBrainsMonoVF.ttf`、`JetBrainsMonoItalicVF.ttf` | 版本库（字体源） |
 | `firmware/magic` | `CompiledMagicData` | 版本库（MagicGen 生成） |
-| `mirroring` | `libscrcpy_server*.z.so`、`uitest_agent*.so` | 版本库（来自 DevEco Studio 设备端文件） |
+| `mirroring` | `libscrcpy_server*.z.so`、`uitest_agent*.so` | 版本库（设备端原生文件） |
 
 - 四个帧的物理位置都是 `Assets/frames/<bundle>.zst`，包括 `mirroring.zst`。稳定键在 `AssetNames.Bundles`/`AssetNames.Fonts`/`AssetNames.Mirroring` 与 `AssetCatalog`；改键或加文件要同步 csproj、帧、两个清单与消费方。
 
@@ -50,7 +50,7 @@
 
 1. 字体：备齐对应字形的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
 2. `firmware/magic`：`UotanStudio.Firmware.MagicGen` 把规则表写进 `Assets/firmware/magic/CompiledMagicData.zst`；再解出该负载、用 `AssetPack` 重打 `Assets/frames/firmware/magic.zst`，并刷新两份清单里 `firmware/magic` 的行。
-3. `mirroring`：设备端原生文件来自 DevEco Studio（见 `Assets/ohos/README.md`；提取脚本在仓库外），重打 `Assets/frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。`delivery` 仍只走运行期同步，不进这两个清单。
+3. `mirroring`：设备端原生文件（见 `Assets/ohos/README.md`；提取脚本在仓库外），重打 `Assets/frames/mirroring.zst` 并刷新两份清单里 `mirroring` 的行。`delivery` 仍只走运行期同步，不进这两个清单。
 4. 每个包都要核对：帧文件 SHA-256 等于 `packs.tsv` 的 `frameSha256`；帧解码长度等于 `zipLength`；每个条目解码长度与 SHA-256 等于 `manifest.tsv` 对应行。
 
 ## 失败语义与上限

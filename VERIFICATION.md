@@ -17,7 +17,7 @@ Windows x64、Debug 配置下的当前基线：
 | 托管维护工具测试 | EXT4 24、EROFS 42、F2FS 29 通过（见“托管维护工具”） |
 | SELinux file_contexts 引擎与三格式标签 | 引擎 140、EXT4 13、F2FS 14、EROFS 14 通过（见“SELinux file_contexts 引擎”） |
 | 本机客户机内核挂载/读写/一致性检查矩阵 | 18/18 通过（6 个 x86_64 内核 × 3 文件系统；见“本机客户机内核往返挂载矩阵”） |
-| NativeAOT win-x64 发布 | exit 0（本机缺 Windows SDK 基础库，发布时以临时 `LIB` 指向 NuGet `Microsoft.Windows.SDK.CPP.x64` 解出的 `um`/`ucrt` 库）；27 条既有 Avalonia Dock IL2026 警告，无新增 AOT/裁剪警告 |
+| NativeAOT win-x64 发布 | exit 0（本机缺 Windows SDK 基础库，发布时以临时 `LIB` 指向 NuGet `Microsoft.Windows.SDK.CPP.x64` 解出的 `um`/`ucrt` 库）；27 条既有 UI 框架/停靠布局 IL2026 警告，无新增 AOT/裁剪警告 |
 
 ## EXT4 镜像与能力
 
@@ -131,7 +131,7 @@ Windows x64、Debug 配置下的当前基线：
 - `SimdOps.IsFamilyAllowed` 同时尊重 `ForceSoftwareFallback`、`ProcessSoftwareFallback` 与 `ProcessIsaCeiling`；`Adler32`、`Crc32c`、`Crc32Register` 与 `AvbFecCodec` 均在分派入口调用它，x86 算法级门控统一使用 `SimdIsa.Avx2`（CRC 的 SSE4.2 指令属于 V3 基线）。
 - `SimdOpsEquivalenceTests` 显式调用每个内核，处理器不支持的内核静默回退标量，因此该套测试全绿不能推出某个 ISA 在本机执行过。
 - `SimdIsa.Avx10` 只用于指令族登记、分派顺序与 `Vector512<T>` 降级准入；仓库没有 AVX10 专属 intrinsic。
-- 四路交错 CRC（CPB、Rockchip CRC32、CRC16 ARC/CCITT）由 `UotanStudio.Tests/Firmware/CrcParallelEquivalenceTests.cs` 覆盖阈值两侧、长度 0–300000、随机 seed 与分块续算；8 MiB Release 临时基准：CPB 2.6–3.4×、CRC16 约 1.4×、Rockchip CRC32 约 1.2×（单机，未走 BenchmarkDotNet，冷 I/O 未计入）。非 Castagnoli CRC 未启用 PCLMULQDQ 折叠。
+- 四路交错 CRC（CPB、Rockchip CRC32、CRC16 ARC/CCITT）由 `UotanStudio.Tests/Firmware/CrcParallelEquivalenceTests.cs` 覆盖阈值两侧、长度 0–300000、随机 seed 与分块续算；8 MiB Release 临时基准：CPB 2.6–3.4×、CRC16 约 1.4×、Rockchip CRC32 约 1.2×（单机，未走基准框架，冷 I/O 未计入）。非 Castagnoli CRC 未启用 PCLMULQDQ 折叠。
 
 **LoongArch64 / RiscV64 发射内核**
 
@@ -178,7 +178,7 @@ GC 测量（Release，16 逻辑 CPU，合成分配负载）：
 
 EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 构建 1668.8–1789.6 ms，同规模 lz4 1837.6 ms，六次构建镜像 SHA-256 一致。
 
-ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicateGuard` 162.14 µs、分配 0.11 MB；`InterfaceRelocation` 441.46 µs、分配 0.480 MB。
+值枚举查询同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicateGuard` 162.14 µs、分配 0.11 MB；`InterfaceRelocation` 441.46 µs、分配 0.480 MB。
 
 ### 冷启动
 
@@ -186,7 +186,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 - win-x64 NativeAOT：启动窗 353–584 ms，主窗口 5243–5622 ms。
 - Debug（含 `[cold-start]` 埋点）：进程创建→启动窗约 1862–1901 ms。
-- AOT 分解（最快一次）：运行时初始化 52 ms、设置/迁移/日志/构建器 24 ms、Avalonia 平台初始化约 133 ms、App.axaml 加载 26 ms、DI 3 ms、字体/语言/启动窗构造 96 ms。
+- AOT 分解（最快一次）：运行时初始化 52 ms、设置/迁移/日志/构建器 24 ms、UI 框架平台初始化约 133 ms、App.axaml 加载 26 ms、DI 3 ms、字体/语言/启动窗构造 96 ms。
 
 ## 已知不稳定项与门控
 
@@ -232,7 +232,7 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 
 **内嵌资源与字体源**
 
-- 字体源中只有 MiSans 的源 TTF，JetBrains Mono 的两份可变字形源文件不在当前工作副本中。
+- 字体源中只有一套内嵌字体的源 TTF，另一套正/斜体可变字形源文件不在当前工作副本中。
 - 每个资源包只产出一个 zstd 帧（存储式 ZIP + zstd level 22 / windowLog 23），单包 ZIP 上限 256 MiB、单包条目上限 4096；`Assets/manifest.tsv` 与 `Assets/packs.tsv` 分别含四个包的 24 条文件行与 4 条包行。
 
 **界面与平台**
@@ -244,4 +244,4 @@ ZLinq 同作业对照：`PclusterBlockSum` 10.51 µs、分配 0；`FieldDuplicat
 - MSIX 打包、macOS .app 打包与打包态安装冒烟未验证；`AppPaths.MigrateLegacyLocations` 仅经单元测试覆盖。HAP 签名与 AGC 编排未经真实账号流量验证。
 - 除 win-x64 外的 RID 发布未在宿主全量上执行；`loongarch-publish.yml` 的虚拟化方案未执行过。
 - CI `dotnet test --solution` 路径与 Runner 机器未实测；Satori GC 的延迟与吞吐特性只在合成负载测量。
-- NativeAOT win-x64 发布成功（exit 0；27 条既有 Avalonia Dock IL2026 警告，文件系统相关 0 条）；发布产物启动冒烟未执行。
+- NativeAOT win-x64 发布成功（exit 0；27 条既有 UI 框架/停靠布局 IL2026 警告，文件系统相关 0 条）；发布产物启动冒烟未执行。

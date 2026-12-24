@@ -4,7 +4,7 @@
 
 ## 职责
 
-- 保存随包的二进制负载：MiSans 与 JetBrains Mono 可变字形、OpenHarmony 采集库与控制代理、magic(5) 规则表。本库不提供任何驱动包键，也不内嵌卡刷更新器。
+- 保存随包的二进制负载：内嵌字形、OpenHarmony 采集库与控制代理、magic(5) 规则表。本库不提供任何驱动包键，也不内嵌卡刷更新器。
 - 以“一个资源包一个帧”为单位内嵌、发布与解码：帧解出的是存储式 ZIP，压缩全部交给外层 zstd。
 - 解析两个内嵌清单：`manifest.tsv` 的文件行模型化为 `AssetEntry`，`packs.tsv` 的包行模型化为 `AssetPackInfo`，并给每个 bundle 一个只覆盖自身行的摘要。
 - 读包时先校验帧层（`zipLength` + `frameSha256`），再按 `manifest.tsv` 逐条目校验长度与 SHA-256，最后交出字节。
