@@ -22,10 +22,11 @@ public enum SpacemiTFlashScope
     BootChain,
 
     /// <summary>
-    /// Only the actions after the last <c>continue</c>: partition tables and images are written to a board that already
-    /// runs the U-Boot gadget, so the staging actions are never attempted.
-    /// <para>只执行最后一个 <c>continue</c> 之后的动作：向已运行 U-Boot gadget 的板卡写入分区表与镜像，因此绝不尝试
-    /// 暂存动作。</para>
+    /// Only the actions after the last <c>continue</c>: partition tables, images and post-handover device actions such
+    /// as staging the K3 EC firmware and issuing <c>oem ec:flash</c> run against a board that already runs the U-Boot
+    /// gadget, so the boot-chain staging and handover actions before it are never attempted.
+    /// <para>只执行最后一个 <c>continue</c> 之后的动作：向已运行 U-Boot gadget 的板卡写入分区表与镜像，并执行移交后的
+    /// 设备动作（如暂存 K3 EC 固件并发送 <c>oem ec:flash</c>），因此移交之前的引导链暂存与交接动作绝不尝试。</para>
     /// </summary>
     Storage
 }

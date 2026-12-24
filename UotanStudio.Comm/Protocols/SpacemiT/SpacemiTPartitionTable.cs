@@ -144,13 +144,16 @@ public sealed class SpacemiTPartitionTable
             }
 
             var images = ParseImages(entry["image"]);
+            var hidden = GetHiddenFlag(entry) ||
+                (format.Equals(SpacemiTConstants.PartitionFormatGpt, StringComparison.Ordinal) &&
+                 name.StartsWith("bootinfo", StringComparison.Ordinal));
             var partition = new SpacemiTPartitionEntry(
                 name,
                 TryParseSize(entry["offset"]),
                 TryParseSize(entry["size"]),
                 images,
                 TryGetString(entry, "compress")?.Trim(),
-                GetHiddenFlag(entry),
+                hidden,
                 ParseVolumeImages(entry["volume_images"]));
             partitions.Add(partition);
         }
@@ -169,9 +172,11 @@ public sealed class SpacemiTPartitionTable
 
     /// <summary>
     /// Reads the <c>hidden</c> flag the way the device parser does: a JSON boolean, or the exact
-    /// string <c>"true"</c>; anything else (including other strings) means not hidden.
+    /// string <c>"true"</c>; anything else (including other strings) means not hidden. A GPT entry whose
+    /// name begins with <c>bootinfo</c> is hidden even without the flag, as the device parser defaults it.
     /// <para>按设备端解析器的方式读取 <c>hidden</c> 标志：JSON 布尔值，或精确的字符串
-    /// <c>"true"</c>；其余任何值（包括其它字符串）均表示非隐藏。</para>
+    /// <c>"true"</c>；其余任何值（包括其它字符串）均表示非隐藏。GPT 条目中名称以 <c>bootinfo</c>
+    /// 开头的分区即使没有该标志也按隐藏处理，这是设备端解析器的默认行为。</para>
     /// </summary>
     private static bool GetHiddenFlag(JsonObject entry)
     {

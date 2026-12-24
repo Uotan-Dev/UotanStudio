@@ -1664,8 +1664,8 @@ public sealed class SpacemiTFlashTests : IDisposable
         new SpacemiTFlasher(SpacemiTFlashPackage.Load(_root), ConfirmedOptions()).Execute(
             session, _ => session, cancellationToken: TestContext.Current.CancellationToken);
 
-        AssertChunkedSequenceStartsWithBlockReset(transport, "big");
-        var roundTrip = DecompressMembersAfterLastReset(transport);
+        AssertChunkedSequenceStartsWithBlockReset(transport, "big", payload);
+        var roundTrip = SimulateDeviceWrittenContent(transport, "big");
         Assert.True(roundTrip.Length >= payload.Length);
         Assert.True(roundTrip.Length % 512 == 0);
         Assert.Equal(payload, roundTrip.AsSpan(0, payload.Length).ToArray());
@@ -1690,8 +1690,8 @@ public sealed class SpacemiTFlashTests : IDisposable
         new SpacemiTFlasher(SpacemiTFlashPackage.Load(_root), ConfirmedOptions()).Execute(
             session, _ => session, cancellationToken: TestContext.Current.CancellationToken);
 
-        AssertChunkedSequenceStartsWithBlockReset(transport, "big");
-        var roundTrip = DecompressMembersAfterLastReset(transport);
+        AssertChunkedSequenceStartsWithBlockReset(transport, "big", payload);
+        var roundTrip = SimulateDeviceWrittenContent(transport, "big");
         Assert.Equal(payload, roundTrip);
     }
 
@@ -1717,7 +1717,6 @@ public sealed class SpacemiTFlashTests : IDisposable
         var downloads = PairDownloadsWithPayloads(transport);
         Assert.Equal(2, downloads.Count);
         Assert.Equal(gzipFile, downloads[1].Payload);
-        Assert.DoesNotContain(downloads, pair => IsBlockResetPayload(pair.Payload));
     }
 
     /// <remarks>
@@ -1741,8 +1740,8 @@ public sealed class SpacemiTFlashTests : IDisposable
         new SpacemiTFlasher(SpacemiTFlashPackage.Load(_root), ConfirmedOptions()).Execute(
             session, _ => session, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(2, PairDownloadsWithPayloads(transport).Count(pair => IsBlockResetPayload(pair.Payload)));
-        Assert.Equal(payload, DecompressMembersAfterLastReset(transport));
+        Assert.Equal(2, PairDownloadsWithPayloads(transport).Count(pair => IsRawImageBlock(pair.Payload, payload)));
+        Assert.Equal(payload, SimulateDeviceWrittenContent(transport, "big"));
     }
 
     /// <remarks>
@@ -1817,31 +1816,54 @@ public sealed class SpacemiTFlashTests : IDisposable
         payload.Length >= 4 && payload[0] == 0x1f && payload[1] == 0x8b &&
         payload[2] == 0x08 && (payload[3] & 0x20) == 0;
 
-    private static bool IsBlockResetPayload(byte[] payload) =>
-        payload.Length == 512 && payload.All(b => b == 0);
 
-    private static void AssertChunkedSequenceStartsWithBlockReset(ScriptedTransport transport, string partition)
+    private static bool IsRawImageBlock(byte[] payload, byte[] content) =>
+        payload.Length == 512 && payload.AsSpan().SequenceEqual(content.AsSpan(0, 512));
+
+    private static void AssertChunkedSequenceStartsWithBlockReset(
+        ScriptedTransport transport, string partition, byte[] content)
     {
         var firstFlash = transport.Commands.IndexOf($"flash:{partition}");
         Assert.True(firstFlash > 0, $"flash:{partition} was never sent");
         var preceding = PairDownloadsWithPayloads(transport)
             .Where(pair => pair.CommandIndex < firstFlash)
             .ToList();
-        Assert.True(preceding.Count >= 2, "no block reset download before the first chunked flash");
-        Assert.True(IsBlockResetPayload(preceding[^1].Payload), "the download before the first chunked flash is not a 512-byte zero block");
+        Assert.True(preceding.Count >= 2, "no raw leading block download before the first chunked flash");
+        Assert.True(IsRawImageBlock(preceding[^1].Payload, content),
+            "the download before the first chunked flash is not the image's leading 512-byte block");
     }
 
-    private static byte[] DecompressMembersAfterLastReset(ScriptedTransport transport)
+    /// <summary>
+    /// Replays the device's append behavior from the recorded download/flash pairs: a raw payload resets the
+    /// partition offset and writes at the partition start, while consecutive gzip payloads for the same partition
+    /// decompress and append at the running offset; block-aligned members are asserted on the way.
+    /// <para>按记录的 download/flash 对重放设备端追加行为：raw 负载归零分区偏移并从分区起始写入，同一分区的
+    /// 连续 gzip 负载解压后按运行偏移追加；途中断言每个成员按块对齐。</para>
+    /// </summary>
+    private static byte[] SimulateDeviceWrittenContent(ScriptedTransport transport, string partition)
     {
         var downloads = PairDownloadsWithPayloads(transport);
-        var lastReset = downloads.FindLastIndex(pair => IsBlockResetPayload(pair.Payload));
-        Assert.True(lastReset >= 0, "no block reset download found");
         using var output = new MemoryStream();
-        foreach (var pair in downloads.Skip(lastReset + 1))
+        foreach (var pair in downloads)
         {
-            Assert.True(IsGzipMember(pair.Payload), $"download at command #{pair.CommandIndex} is not a gzip member");
+            var flashIndex = pair.CommandIndex + 1;
+            if (flashIndex >= transport.Commands.Count ||
+                transport.Commands[flashIndex] != $"flash:{partition}")
+            {
+                continue;
+            }
+
+            if (!IsGzipMember(pair.Payload))
+            {
+                output.SetLength(0);
+                output.Position = 0;
+                output.Write(pair.Payload);
+                continue;
+            }
+
             var raw = CompressionService.Decompress(pair.Payload, CompressionFormat.Gzip);
             Assert.Equal(0, raw.Length % 512);
+            output.Position = output.Length;
             output.Write(raw);
         }
 

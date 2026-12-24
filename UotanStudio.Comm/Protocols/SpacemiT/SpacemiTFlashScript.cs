@@ -240,6 +240,11 @@ public sealed class SpacemiTFlashScript
             throw new InvalidDataException("fastboot.yaml: the action name is empty.");
         }
 
+        if (mapping.Children.Count != 1)
+        {
+            throw new InvalidDataException("fastboot.yaml: an action must contain exactly one action type.");
+        }
+
         var body = mapping.Children.TryGetValue(keyNode, out var bodyNode) && bodyNode is YamlMappingNode inner
             ? inner
             : new YamlMappingNode();
@@ -274,18 +279,60 @@ public sealed class SpacemiTFlashScript
 
     private static TimeSpan? GetTimeout(YamlMappingNode body)
     {
-        if (body.Children.TryGetValue("timeout", out var node) && node is YamlMappingNode timeout)
+        if (!body.Children.TryGetValue(new YamlScalarNode("timeout"), out var node))
         {
-            var ms = GetInt(timeout, "milliseconds") ?? 0;
-            var seconds = GetInt(timeout, "seconds") ?? 0;
-            var minutes = GetInt(timeout, "minutes") ?? 0;
-            if (ms != 0 || seconds != 0 || minutes != 0)
-            {
-                return TimeSpan.FromMilliseconds(ms + 1000L * seconds + 60_000L * minutes);
-            }
+            return null;
         }
 
-        return null;
+        if (node is not YamlMappingNode timeout)
+        {
+            throw new InvalidDataException("fastboot.yaml: timeout must be a map.");
+        }
+
+        var hours = ReadTimeoutComponent(timeout, "hours");
+        var minutes = ReadTimeoutComponent(timeout, "minutes");
+        var seconds = ReadTimeoutComponent(timeout, "seconds");
+        var milliseconds = ReadTimeoutComponent(timeout, "milliseconds");
+        if (hours is null && minutes is null && seconds is null && milliseconds is null)
+        {
+            throw new InvalidDataException("fastboot.yaml: timeout must contain hours, minutes or seconds.");
+        }
+
+        long totalMs;
+        try
+        {
+            totalMs = checked((hours ?? 0) * 3_600_000L + (minutes ?? 0) * 60_000L + (seconds ?? 0) * 1000L + (milliseconds ?? 0));
+        }
+        catch (OverflowException e)
+        {
+            throw new InvalidDataException("fastboot.yaml: timeout is out of range.", e);
+        }
+
+        if (totalMs > int.MaxValue)
+        {
+            throw new InvalidDataException("fastboot.yaml: timeout is out of range.");
+        }
+
+        return totalMs == 0 ? null : TimeSpan.FromMilliseconds(totalMs);
+    }
+
+    private static int? ReadTimeoutComponent(YamlMappingNode timeout, string key)
+    {
+        if (!timeout.Children.TryGetValue(new YamlScalarNode(key), out var node))
+        {
+            return null;
+        }
+
+        if (node is not YamlScalarNode scalar ||
+            scalar.Value is not { } text ||
+            !int.TryParse(text, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var value) ||
+            value < 0)
+        {
+            throw new InvalidDataException($"fastboot.yaml: timeout '{key}' must be a non-negative integer.");
+        }
+
+        return value;
     }
 
     private static string? GetString(YamlMappingNode node, string key) =>

@@ -17,14 +17,15 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// gzip-chunked oversized images; an oversized image that is itself gzip is decompressed
 /// first so the chunked stream carries the same content a single-shot transfer would write.
 /// When <see cref="SpacemiTFlashOptions.VerifyAfterFlash"/> is set, each non-sparse partition
-/// is additionally read back and compared against the source image by SHA-256, except <c>env</c>
+/// is additionally read back and compared against the content written (a gzip source by its
+/// decompressed content) by SHA-256, except <c>env</c>
 /// (re-persisted by U-Boot with runtime state) and hidden block-device partitions
 /// (no device GPT entry to read back).
 /// <para>对 fastboot 会话执行 SpacemiT 烧录包：可选的 BootROM
 /// FSBL/U-Boot 暂存拉起、super speed 切换、分区表写入（<c>flash:gpt</c>/<c>flash:mtd</c>）
 /// 与逐分区镜像刷写（超大镜像按 gzip 分块传输）；本身即为 gzip 的超大镜像会先解压，
 /// 使分块流承载的内容与单次传输写入的内容一致。设置 <see cref="SpacemiTFlashOptions.VerifyAfterFlash"/>
-/// 时，每个非 sparse 分区会额外回读并与源镜像做 SHA-256 比对，<c>env</c>（U-Boot 会重存）
+/// 时，每个非 sparse 分区会额外回读并与写入内容（gzip 源为其解压内容）做 SHA-256 比对，<c>env</c>（U-Boot 会重存）
 /// 与块设备上的 hidden 分区（设备 GPT 无条目可回读）除外。</para>
 /// <para>本类型是 Fastboot 上层离线脚本编排：消费 <see cref="IOfflineFlashPlan"/> 标记的解包烧录包，
 /// 在调用方提供的 <see cref="FastbootSession"/> 上执行 <c>fastboot.yaml</c> 动作；它不注册新的 DeviceSessionKind，
@@ -39,20 +40,23 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// payloads always write at the partition start. The device floors the running decompressed
 /// append offset to the storage block size and rounds each raw write up to it, so every
 /// gzip chunk must decompress to a multiple of that block size (512 bytes on eMMC/SD) and
-/// each chunked sequence must start with one raw block write to zero the append offset.
+/// each chunked sequence must start by writing the image's leading block raw: that zeroes the
+/// append offset, and the device then advances it by that raw block so the first gzip member
+/// lands on the next block.
 /// <para>设备端契约：
 /// 以 gzip 魔数开头的下载负载会被透明解压；对同一分区连续多次携带 gzip 负载的
 /// <c>flash:&lt;分区&gt;</c> 调用会在设备端按解压后的运行偏移追加写入，直到分区名变化或
 /// 出现非 gzip 负载；非 gzip 的 sparse 负载由设备端 sparse 写入器处理；raw 负载始终从
 /// 分区起始处写入。设备端会把解压后的追加偏移向下取整到存储块大小，并把每次 raw 写入
 /// 向上取整到块边界，因此每个 gzip 分块必须解压为该块大小（eMMC/SD 上为 512 字节）的
-/// 倍数，且每个分块序列必须以一次 raw 块写入开头以清零追加偏移。</para>
+/// 倍数，且每个分块序列必须先以 raw 写入镜像起始块：该写入清零追加偏移，设备再按其长度推进偏移，
+/// 使第一个 gzip 成员落在下一个块。</para>
 /// <para>Host chunking strategy: the chunk budget reserves the gzip worst-case expansion and floors
-/// to the block size, the final chunk is zero-padded, the append offset is reset before each
-/// chunked sequence, an oversized gzip source is decompressed before chunking, and every
+/// to the block size, the final chunk is zero-padded, each chunked sequence opens by writing the
+/// image's leading block raw, an oversized gzip source is decompressed before chunking, and every
 /// compressed member is checked against the budget.</para>
-/// <para>宿主分块策略：分块预算预留 gzip 最坏膨胀并向下取整到块大小，末块补零，分块序列前
-/// 复位追加偏移，超大 gzip 源先解压再分块，且每个压缩成员都校验不超预算。</para>
+/// <para>宿主分块策略：分块预算预留 gzip 最坏膨胀并向下取整到块大小，末块补零，每个分块序列
+/// 以 raw 写入镜像起始块开始，超大 gzip 源先解压再分块，且每个压缩成员都校验不超预算。</para>
 /// </remarks>
 public sealed class SpacemiTFlasher
 {
@@ -82,8 +86,8 @@ public sealed class SpacemiTFlasher
     private readonly SpacemiTFlashOptions _options;
     private readonly Dictionary<string, string> _variables = new(StringComparer.Ordinal);
 
-    /// <summary>SHA-256 over the verified bytes of each source image, cached per target so a retried or repeated verify does not re-hash the file. <para>每个源镜像被校验字节的 SHA-256，按目标缓存，使重试或重复的校验不必重新哈希文件。</para></summary>
-    private readonly Dictionary<string, byte[]> _sourceDigests = new(StringComparer.Ordinal);
+    /// <summary>Verified content length and its SHA-256, cached per target and content kind so a repeated verify does not re-hash or re-decompress the image. <para>被校验内容长度与其 SHA-256，按目标与内容类型缓存，使重复校验不必重新哈希或重新解压镜像。</para></summary>
+    private readonly Dictionary<string, (long Length, byte[] Digest)> _sourceDigests = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Targets whose content the host cannot meaningfully verify by read-back even though the partition is readable:
@@ -116,12 +120,12 @@ public sealed class SpacemiTFlasher
 
     /// <summary>
     /// Runs the package script, or only the section <see cref="SpacemiTFlashOptions.Scope"/> selects: the boot-chain
-    /// section ends at the last <c>continue</c>, and the storage section never attempts a <c>stage</c> or <c>continue</c>.
+    /// section ends at the last <c>continue</c>, and the storage section runs only the actions after that handover.
     /// The supplied re-open handler is invoked whenever the device re-enumerates (after <c>continue</c> or an accepted
     /// super-speed switch): it must dispose the stale session and return a session for the re-enumerated device, or
     /// <see langword="null"/> when the device never re-appeared.
     /// <para>执行包脚本，或只执行 <see cref="SpacemiTFlashOptions.Scope"/> 选定的段落：引导链段落止于最后一个
-    /// <c>continue</c>，存储段落绝不尝试 <c>stage</c> 或 <c>continue</c>。设备重新枚举时（<c>continue</c> 或被接受的
+    /// <c>continue</c>，存储段落只执行移交之后的动作。设备重新枚举时（<c>continue</c> 或被接受的
     /// super speed 切换之后）调用传入的重开处理器：它必须释放过期会话并返回重新枚举设备的新会话；设备未重新出现时
     /// 返回 <see langword="null"/>。</para>
     /// </summary>
@@ -164,7 +168,7 @@ public sealed class SpacemiTFlasher
         {
             cancellationToken.ThrowIfCancellationRequested();
             var action = actions[index];
-            if (!RunsInScope(action, index, bootChainEnd))
+            if (!RunsInScope(index, bootChainEnd))
             {
                 continue;
             }
@@ -220,20 +224,18 @@ public sealed class SpacemiTFlasher
 
     /// <summary>
     /// Whether an action belongs to the requested scope: the boot-chain scope stops at the last <c>continue</c>, and the
-    /// storage scope never attempts a <c>stage</c> or <c>continue</c>, whose only purpose is to hand the board over to the
-    /// U-Boot gadget already running.
-    /// <para>判断动作是否属于所请求的范围：引导链范围在最后一个 <c>continue</c> 处结束；存储范围绝不尝试 <c>stage</c> 或
-    /// <c>continue</c>，因为它们唯一的作用是把板卡交给已经在运行的 U-Boot gadget。</para>
+    /// storage scope starts after it, so boot-chain staging and handover actions are never attempted again.
+    /// <para>判断动作是否属于所请求的范围：引导链范围在最后一个 <c>continue</c> 处结束；存储范围从它之后开始，
+    /// 因此引导链的暂存与移交动作绝不再次尝试。</para>
     /// </summary>
-    /// <param name="action">The action under consideration. <para>待判断的动作。</para></param>
     /// <param name="index">Its position in the script. <para>它在脚本中的位置。</para></param>
     /// <param name="bootChainEnd">Exclusive end index of the boot-chain section. <para>引导链段落的排他结束下标。</para></param>
     /// <returns><see langword="true"/> when the action runs in the current scope.
     /// <para>该动作在当前范围内执行时为 <see langword="true"/>。</para></returns>
-    private bool RunsInScope(SpacemiTFlashAction action, int index, int bootChainEnd) => _options.Scope switch
+    private bool RunsInScope(int index, int bootChainEnd) => _options.Scope switch
     {
         SpacemiTFlashScope.BootChain => index < bootChainEnd,
-        SpacemiTFlashScope.Storage => action is not (SpacemiTStageAction or SpacemiTContinueAction),
+        SpacemiTFlashScope.Storage => index >= bootChainEnd,
         _ => true
     };
 
@@ -461,7 +463,8 @@ public sealed class SpacemiTFlasher
         {
             using var stream = File.OpenRead(tablePath);
             session.DownloadData(stream, stream.Length, null, action.Timeout, cancellationToken).ThrowIfFailed();
-            session.ExecuteCommand(FastbootConstants.CommandFlash + table.Format).ThrowIfFailed();
+            SendWithTimeout(session, FastbootConstants.CommandFlash + table.Format, action.Timeout, cancellationToken)
+                .ThrowIfFailed();
             return true;
         });
 
@@ -603,6 +606,7 @@ public sealed class SpacemiTFlasher
     {
         var (entry, targetName, imagePath, length) = target;
         var wroteSparse = false;
+        var wroteDecompressed = false;
         RunWithRetry($"flash {targetName}", retry, skipFail: false, progress, targetName, () =>
         {
             using var stream = File.OpenRead(imagePath);
@@ -619,15 +623,16 @@ public sealed class SpacemiTFlasher
                 Report(progress, "flash-partition", targetName, $"flashing sparse image ({length} bytes)");
                 session.DownloadData(stream, length, CreateByteProgress(progress, "flash-partition", targetName, length), timeout, cancellationToken)
                     .ThrowIfFailed();
-                session.ExecuteCommand(FastbootConstants.CommandFlash + targetName).ThrowIfFailed();
+                SendWithTimeout(session, FastbootConstants.CommandFlash + targetName, timeout, cancellationToken).ThrowIfFailed();
                 return true;
             }
 
-            if (HasGzipHeader(stream) && length > maxDownload)
+            var isGzipSource = HasGzipHeader(stream);
+            if (isGzipSource && length > maxDownload)
             {
-                ResetChunkedWriteState(session, targetName, timeout, cancellationToken);
+                wroteDecompressed = true;
                 using var decompressed = CompressionService.CreateDecompressionStream(stream, CompressionFormat.Gzip);
-                FlashGzipChunks(session, targetName, decompressed, entry.Size > 0 ? entry.Size : -1,
+                FlashChunked(session, targetName, decompressed, entry.Size > 0 ? entry.Size : -1,
                     expectFullLength: false, maxDownload,
                     TryParseGzipLevel(entry.Compress) ?? _options.GzipLevel, timeout, progress, cancellationToken);
                 return true;
@@ -638,12 +643,12 @@ public sealed class SpacemiTFlasher
                 Report(progress, "flash-partition", targetName, $"flashing {length} bytes");
                 session.DownloadData(stream, length, CreateByteProgress(progress, "flash-partition", targetName, length), timeout, cancellationToken)
                     .ThrowIfFailed();
-                session.ExecuteCommand(FastbootConstants.CommandFlash + targetName).ThrowIfFailed();
+                SendWithTimeout(session, FastbootConstants.CommandFlash + targetName, timeout, cancellationToken).ThrowIfFailed();
+                wroteDecompressed = isGzipSource;
                 return true;
             }
 
-            ResetChunkedWriteState(session, targetName, timeout, cancellationToken);
-            FlashGzipChunks(session, targetName, stream, length, expectFullLength: true, maxDownload,
+            FlashChunked(session, targetName, stream, length, expectFullLength: true, maxDownload,
                 TryParseGzipLevel(entry.Compress) ?? _options.GzipLevel, timeout, progress, cancellationToken);
             return true;
         });
@@ -651,7 +656,15 @@ public sealed class SpacemiTFlasher
         if (_options.VerifyAfterFlash && !wroteSparse && !VerifySkippedTargets.Contains(targetName) &&
             !(tableFormat == SpacemiTConstants.PartitionFormatGpt && target.Entry.Hidden))
         {
-            VerifyFlash(session, targetName, imagePath, length, progress, cancellationToken);
+            if (wroteDecompressed)
+            {
+                VerifyDecompressedFlash(session, targetName, imagePath, entry.Size > 0 ? (long?)entry.Size : null, progress,
+                    cancellationToken);
+            }
+            else
+            {
+                VerifyFlash(session, targetName, imagePath, length, progress, cancellationToken);
+            }
         }
     }
 
@@ -673,7 +686,37 @@ public sealed class SpacemiTFlasher
         IProgress<SpacemiTFlashProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var sourceDigest = SourceImageDigest(targetName, imagePath, length);
+        var (contentLength, sourceDigest) = SourceImageDigest(targetName, imagePath, length);
+        VerifyReadBack(session, targetName, imagePath, contentLength, sourceDigest, progress, cancellationToken);
+    }
+
+    /// <remarks>
+    /// The device writes a gzip source as its decompressed content, so a gzip source is compared by that
+    /// content, capped at the table's partition size when one is declared and otherwise read to its end.
+    /// <para>设备把 gzip 源写为其解压后的内容，因此 gzip 源按该内容比对：分区表声明分区大小时以上限截断，
+    /// 否则读到流末尾。</para>
+    /// </remarks>
+    private void VerifyDecompressedFlash(
+        FastbootSession session,
+        string targetName,
+        string imagePath,
+        long? maximumBytes,
+        IProgress<SpacemiTFlashProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var (contentLength, sourceDigest) = DecompressedImageDigest(targetName, imagePath, maximumBytes, cancellationToken);
+        VerifyReadBack(session, targetName, imagePath, contentLength, sourceDigest, progress, cancellationToken);
+    }
+
+    private void VerifyReadBack(
+        FastbootSession session,
+        string targetName,
+        string imagePath,
+        long length,
+        byte[] sourceDigest,
+        IProgress<SpacemiTFlashProgress>? progress,
+        CancellationToken cancellationToken)
+    {
         var readDigest = Sha256.CreateAccumulator();
         byte[] readDigestBytes;
         try
@@ -699,9 +742,10 @@ public sealed class SpacemiTFlasher
     }
 
     /// <summary>Computes the SHA-256 over the first <paramref name="length"/> bytes of a source image, streaming and cached per target so repeated verify runs do not re-hash. <para>对源镜像前 <paramref name="length"/> 字节流式计算 SHA-256，按目标缓存，使重复校验不必重新哈希。</para></summary>
-    private byte[] SourceImageDigest(string targetName, string imagePath, long length)
+    private (long Length, byte[] Digest) SourceImageDigest(string targetName, string imagePath, long length)
     {
-        if (_sourceDigests.TryGetValue(targetName, out var cached))
+        var cacheKey = $"raw:{targetName}:{length.ToString(CultureInfo.InvariantCulture)}";
+        if (_sourceDigests.TryGetValue(cacheKey, out var cached))
         {
             return cached;
         }
@@ -748,8 +792,55 @@ public sealed class SpacemiTFlasher
             }
         }
 
-        _sourceDigests[targetName] = digest;
-        return digest;
+        var result = (Length: length, Digest: digest);
+        _sourceDigests[cacheKey] = result;
+        return result;
+    }
+
+    /// <summary>Computes the SHA-256 and length of the decompressed content a gzip source image writes, capped at <paramref name="maximumBytes"/> when the table declares a partition size, streaming and cached per target. <para>计算 gzip 源镜像写入的解压内容 SHA-256 与长度（分区表声明分区大小时以上限截断），流式计算并按目标缓存。</para></summary>
+    private (long Length, byte[] Digest) DecompressedImageDigest(
+        string targetName, string imagePath, long? maximumBytes, CancellationToken cancellationToken)
+    {
+        var maximumText = maximumBytes is { } maximum
+            ? maximum.ToString(CultureInfo.InvariantCulture)
+            : "*";
+        var cacheKey = $"gzip:{targetName}:{maximumText}";
+        if (_sourceDigests.TryGetValue(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
+        var accumulator = Sha256.CreateAccumulator();
+        long hashed = 0;
+        try
+        {
+            using var source = File.OpenRead(imagePath);
+            using var decompressed = CompressionService.CreateDecompressionStream(source, CompressionFormat.Gzip);
+            var buffer = new byte[64 * 1024];
+            while (maximumBytes is null || hashed < maximumBytes.Value)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var want = maximumBytes is { } remaining
+                    ? (int)Math.Min(buffer.Length, remaining - hashed)
+                    : buffer.Length;
+                var read = decompressed.Read(buffer, 0, want);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                accumulator.Append(buffer.AsSpan(0, read));
+                hashed += read;
+            }
+
+            var result = (Length: hashed, Digest: accumulator.GetHashAndReset());
+            _sourceDigests[cacheKey] = result;
+            return result;
+        }
+        finally
+        {
+            accumulator.Dispose();
+        }
     }
 
     /// <summary>
@@ -823,28 +914,33 @@ public sealed class SpacemiTFlasher
     }
 
     /// <remarks>
-    /// Every chunk must decompress to a multiple of the device storage block size: the device
-    /// floors the running decompressed append offset to that block and rounds each raw write up
-    /// to it, so an unaligned chunk would shift every following write and corrupt the image
-    /// (while the device's own per-chunk readback checksum still passes). The chunk budget
-    /// therefore floors the raw size to a block multiple, and the final chunk is zero-padded to
-    /// the next block boundary so the trailing partial block is written deterministically.
-    /// Both block alignment and compressibility assumptions are made explicit here. Requested levels 1-3 map to level 4 because
-    /// the BCL gzip Fastest band lacks the stored-block fallback that keeps incompressible
-    /// members within the zlib expansion bound (its output expands ~5.5% on random data).
-    /// <paramref name="expectFullLength"/> distinguishes exact-length raw sources, where an early
-    /// end of stream is a truncated image, from EOF-terminated decompressed streams whose total
-    /// length is only bounded by <paramref name="totalBytes"/>.
-    /// <para>每个分块必须解压为设备存储块大小的倍数：设备端把解压后的追加偏移向下取整到块，
-    /// 并把每次 raw 写入向上取整到块，未对齐的分块会使之后所有写入整体位移而损坏镜像（且设备端
-    /// 逐块的回读校验仍然通过）。因此分块预算向下取整到块的倍数，最后一个分块补零到下一块边界，
-    /// 使末尾不足一块的部分被确定性地写入。这里把块对齐与可压缩两个假设显式化。请求的
-    /// 1-3 级映射到 4 级：BCL gzip 的 Fastest 档缺少把不可压缩成员保持在 zlib 膨胀上界内的
-    /// stored 块回退（对随机数据输出膨胀约 5.5%）。
-    /// <paramref name="expectFullLength"/> 区分定长 raw 来源（提前读到流末尾即镜像被截断）与以
-    /// EOF 结束、仅以 <paramref name="totalBytes"/> 为上限的解压流。</para>
+    /// The device resets its gzip append offset to zero when a non-gzip payload arrives and then
+    /// advances that offset by the raw payload's length, so a fresh chunked sequence first writes
+    /// the image's leading 512-byte block as a raw payload: that both clears any stale offset from
+    /// an earlier attempt and lands the following first gzip member at the next block. Every later
+    /// chunk must decompress to a multiple of the device storage block size because the device floors
+    /// the running decompressed append offset to that block and rounds each raw write up to it; an
+    /// unaligned chunk would shift every following write and corrupt the image (while the device's own
+    /// per-chunk readback checksum still passes). The chunk budget therefore floors the raw size to a
+    /// block multiple, and the final chunk is zero-padded to the next block boundary so the trailing
+    /// partial block is written deterministically. Both block alignment and compressibility assumptions
+    /// are made explicit here. Requested levels 1-3 map to level 4 because the BCL gzip Fastest band
+    /// lacks the stored-block fallback that keeps incompressible members within the zlib expansion
+    /// bound (its output expands ~5.5% on random data).
+    /// <paramref name="expectFullLength"/> distinguishes exact-length raw sources, where an early end
+    /// of stream is a truncated image, from EOF-terminated decompressed streams whose total length is
+    /// only bounded by <paramref name="totalBytes"/>.
+    /// <para>设备在收到非 gzip 负载时先把 gzip 追加偏移归零，再按该 raw 负载的长度推进偏移，因此新的分块
+    /// 序列先把镜像起始的 512 字节块作为 raw 负载写入：这既清除上一次尝试遗留的偏移，又让紧随其后的
+    /// 第一个 gzip 成员落在下一个块。之后每个分块都必须解压为设备存储块大小的倍数，因为设备端把解压后的
+    /// 追加偏移向下取整到块，并把每次 raw 写入向上取整到块，未对齐的分块会使之后所有写入整体位移而损坏
+    /// 镜像（且设备端逐块的回读校验仍然通过）。因此分块预算向下取整到块的倍数，最后一个分块补零到下一块
+    /// 边界，使末尾不足一块的部分被确定性地写入。这里把块对齐与可压缩两个假设显式化。请求的 1-3 级映射到
+    /// 4 级：BCL gzip 的 Fastest 档缺少把不可压缩成员保持在 zlib 膨胀上界内的 stored 块回退（对随机数据
+    /// 输出膨胀约 5.5%）。<paramref name="expectFullLength"/> 区分定长 raw 来源（提前读到流末尾即镜像被
+    /// 截断）与以 EOF 结束、仅以 <paramref name="totalBytes"/> 为上限的解压流。</para>
     /// </remarks>
-    private void FlashGzipChunks(
+    private void FlashChunked(
         FastbootSession session,
         string partition,
         Stream source,
@@ -856,17 +952,78 @@ public sealed class SpacemiTFlasher
         IProgress<SpacemiTFlashProgress>? progress,
         CancellationToken cancellationToken)
     {
-        Report(progress, "flash-partition", partition,
-            totalBytes >= 0
-                ? $"image exceeds max-download-size {maxDownload}; flashing {totalBytes} bytes as block-aligned gzip chunks"
-                : $"image exceeds max-download-size {maxDownload}; flashing decompressed stream as block-aligned gzip chunks");
-
         var chunkBytes = checked((int)ComputeGzipChunkBytes(maxDownload));
         if (chunkBytes <= 0)
         {
             throw new FastbootException(FastbootResponseState.Fail,
                 $"max-download-size {maxDownload} is too small for block-aligned gzip chunking");
         }
+
+        var firstBlock = new byte[FlashBlockSizeBytes];
+        var firstLimit = totalBytes >= 0 ? (int)Math.Min(FlashBlockSizeBytes, totalBytes) : FlashBlockSizeBytes;
+        var firstRead = 0;
+        while (firstRead < firstLimit)
+        {
+            var filled = source.Read(firstBlock, firstRead, firstLimit - firstRead);
+            if (filled <= 0)
+            {
+                break;
+            }
+
+            firstRead += filled;
+        }
+
+        if (expectFullLength && firstRead < firstLimit)
+        {
+            throw new EndOfStreamException($"image ended early at {firstRead}/{totalBytes}");
+        }
+
+        if (firstRead < firstBlock.Length)
+        {
+            Array.Clear(firstBlock, firstRead, firstBlock.Length - firstRead);
+        }
+
+        using (var initial = new MemoryStream(firstBlock, writable: false))
+        {
+            session.DownloadData(initial, FlashBlockSizeBytes, null, timeout, cancellationToken).ThrowIfFailed();
+        }
+
+        SendWithTimeout(session, FastbootConstants.CommandFlash + partition, timeout, cancellationToken).ThrowIfFailed();
+
+        var remainingBytes = totalBytes >= 0 ? Math.Max(totalBytes - FlashBlockSizeBytes, 0) : -1;
+        if (remainingBytes == 0)
+        {
+            return;
+        }
+
+        FlashGzipChunks(session, partition, source, FlashBlockSizeBytes, remainingBytes, expectFullLength,
+            maxDownload, chunkBytes, gzipLevel, timeout, progress, cancellationToken);
+    }
+
+    /// <remarks>
+    /// Sends only the gzip members after <see cref="FlashChunked"/> has written the leading raw block;
+    /// see there for the alignment and expansion bounds this loop preserves.
+    /// <para>只发送 <see cref="FlashChunked"/> 写前导 raw 块之后的 gzip 成员；对齐与膨胀上界见该方法。</para>
+    /// </remarks>
+    private void FlashGzipChunks(
+        FastbootSession session,
+        string partition,
+        Stream source,
+        long baselineBytes,
+        long remainingBytes,
+        bool expectFullLength,
+        long maxDownload,
+        int chunkBytes,
+        int gzipLevel,
+        TimeSpan? timeout,
+        IProgress<SpacemiTFlashProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var imageBytes = remainingBytes >= 0 ? checked(baselineBytes + remainingBytes) : -1;
+        Report(progress, "flash-partition", partition,
+            imageBytes >= 0
+                ? $"image exceeds max-download-size {maxDownload}; flashing {imageBytes} bytes as block-aligned gzip chunks"
+                : $"image exceeds max-download-size {maxDownload}; flashing decompressed stream as block-aligned gzip chunks");
 
         var buffer = new byte[chunkBytes];
         var compressionLevel = gzipLevel switch
@@ -879,10 +1036,10 @@ public sealed class SpacemiTFlasher
 
         long sent = 0;
         var exhausted = false;
-        while (totalBytes < 0 ? !exhausted : sent < totalBytes)
+        while (remainingBytes < 0 ? !exhausted : sent < remainingBytes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var want = (int)Math.Min(chunkBytes, totalBytes < 0 ? chunkBytes : totalBytes - sent);
+            var want = (int)Math.Min(chunkBytes, remainingBytes < 0 ? chunkBytes : remainingBytes - sent);
             int read = 0;
             while (read < want)
             {
@@ -896,9 +1053,10 @@ public sealed class SpacemiTFlasher
                 read += filled;
             }
 
-            if (expectFullLength && exhausted && sent + read < totalBytes)
+            if (expectFullLength && exhausted && sent + read < remainingBytes)
             {
-                throw new EndOfStreamException($"image ended early at {sent + read}/{totalBytes}");
+                throw new EndOfStreamException(
+                    $"image ended early at {baselineBytes + sent + read}/{imageBytes}");
             }
 
             if (read == 0)
@@ -907,7 +1065,7 @@ public sealed class SpacemiTFlasher
             }
 
             sent += read;
-            var isFinalChunk = exhausted || (totalBytes >= 0 && sent >= totalBytes);
+            var isFinalChunk = exhausted || (remainingBytes >= 0 && sent >= remainingBytes);
             var payloadBytes = read;
             if (isFinalChunk)
             {
@@ -929,12 +1087,15 @@ public sealed class SpacemiTFlasher
             }
 
             session.DownloadData(compressed, compressed.Length,
-                    CreateScaledByteProgress(progress, partition, sent - read, read, compressed.Length, totalBytes),
+                    CreateScaledByteProgress(progress, partition, baselineBytes + sent - read, read, compressed.Length, imageBytes),
                     timeout, cancellationToken)
                 .ThrowIfFailed();
-            session.ExecuteCommand(FastbootConstants.CommandFlash + partition).ThrowIfFailed();
+            SendWithTimeout(session, FastbootConstants.CommandFlash + partition, timeout, cancellationToken)
+                .ThrowIfFailed();
             Report(progress, "flash-partition", partition,
-                totalBytes >= 0 ? $"gzip chunk sent, {sent}/{totalBytes} bytes" : $"gzip chunk sent, {sent} bytes");
+                imageBytes >= 0
+                    ? $"gzip chunk sent, {baselineBytes + sent}/{imageBytes} bytes"
+                    : $"gzip chunk sent, {baselineBytes + sent} bytes");
         }
     }
 
@@ -957,26 +1118,6 @@ public sealed class SpacemiTFlasher
         var headroom = GzipCompressBound(grossBudget) - grossBudget + GzipChunkSafetyMargin;
         var chunkBytes = Math.Min(Math.Max(grossBudget - headroom, 0), (long)int.MaxValue);
         return chunkBytes - chunkBytes % FlashBlockSizeBytes;
-    }
-
-    /// <summary>Writes one raw block of zeros to the partition so the device's running gzip append
-    /// offset restarts from the partition beginning before a fresh chunk sequence.
-    /// <para>向分区写入一个 raw 零块，使设备端的 gzip 追加偏移在新的分块序列开始前归零到分区起始。</para></summary>
-    /// <remarks>
-    /// The device keeps the append offset and last partition name in static state across
-    /// <c>flash</c> calls and only clears them when a non-gzip payload arrives, so a retryed or
-    /// re-run chunked sequence would otherwise continue at the stale offset of an earlier failed
-    /// attempt; the zero block is fully overwritten by the first chunk afterwards.
-    /// <para>设备端把追加偏移与上次分区名保存在跨 <c>flash</c> 调用的静态状态里，只在收到非 gzip
-    /// 负载时才清除；否则重试或重跑的分块序列会从上一次失败尝试遗留的偏移继续写入。零块随后会被
-    /// 第一个分块完整覆盖。</para>
-    /// </remarks>
-    private static void ResetChunkedWriteState(
-        FastbootSession session, string partition, TimeSpan? timeout, CancellationToken cancellationToken)
-    {
-        using var reset = new MemoryStream(new byte[FlashBlockSizeBytes], writable: false);
-        session.DownloadData(reset, FlashBlockSizeBytes, null, timeout, cancellationToken).ThrowIfFailed();
-        session.ExecuteCommand(FastbootConstants.CommandFlash + partition).ThrowIfFailed();
     }
 
     /// <summary>Conservative upper bound on the size of a gzip-compressed payload for
@@ -1040,7 +1181,8 @@ public sealed class SpacemiTFlasher
                 session.DownloadData(chunk, chunkLength,
                         CreateByteProgress(progress, "flash-partition", partition, totalBytes), timeout, cancellationToken)
                     .ThrowIfFailed();
-                session.ExecuteCommand(FastbootConstants.CommandFlash + partition).ThrowIfFailed();
+                SendWithTimeout(session, FastbootConstants.CommandFlash + partition, timeout, cancellationToken)
+                    .ThrowIfFailed();
                 sentBytes += chunkLength;
                 chunkCount++;
                 Report(progress, "flash-partition", partition, $"chunk done, {sentBytes}/{totalBytes} bytes");
@@ -1064,9 +1206,32 @@ public sealed class SpacemiTFlasher
         RunWithRetry($"flash {action.Partition}", action.Retry, action.SkipFail, progress, action.Partition, () =>
         {
             using var stream = File.OpenRead(file);
-            session.DownloadData(stream, stream.Length, CreateByteProgress(progress, "flash-partition", action.Partition, stream.Length), action.Timeout, cancellationToken)
-                .ThrowIfFailed();
-            session.ExecuteCommand(FastbootConstants.CommandFlash + action.Partition).ThrowIfFailed();
+            var maxDownload = session.GetMaxDownloadSize();
+            if (HasSparseHeader(stream) && stream.Length > maxDownload)
+            {
+                FlashResparseChunks(session, file, action.Partition, maxDownload, action.Timeout, progress, cancellationToken);
+                return true;
+            }
+
+            if (HasGzipHeader(stream) && stream.Length > maxDownload)
+            {
+                using var decompressed = CompressionService.CreateDecompressionStream(stream, CompressionFormat.Gzip);
+                FlashChunked(session, action.Partition, decompressed, -1, expectFullLength: false, maxDownload,
+                    _options.GzipLevel, action.Timeout, progress, cancellationToken);
+                return true;
+            }
+
+            if (stream.Length <= maxDownload)
+            {
+                session.DownloadData(stream, stream.Length, CreateByteProgress(progress, "flash-partition", action.Partition, stream.Length), action.Timeout, cancellationToken)
+                    .ThrowIfFailed();
+                SendWithTimeout(session, FastbootConstants.CommandFlash + action.Partition, action.Timeout, cancellationToken)
+                    .ThrowIfFailed();
+                return true;
+            }
+
+            FlashChunked(session, action.Partition, stream, stream.Length, expectFullLength: true, maxDownload,
+                _options.GzipLevel, action.Timeout, progress, cancellationToken);
             return true;
         });
     }
@@ -1080,7 +1245,8 @@ public sealed class SpacemiTFlasher
         RunWithRetry($"erase {action.Partition}", action.Retry, action.SkipFail, progress, action.Partition,
             () =>
             {
-                session.ErasePartition(action.Partition).ThrowIfFailed();
+                SendWithTimeout(session, FastbootConstants.CommandErase + action.Partition, action.Timeout, cancellationToken)
+                    .ThrowIfFailed();
                 return true;
             });
     }
@@ -1094,7 +1260,7 @@ public sealed class SpacemiTFlasher
         RunWithRetry("reboot", action.Retry, action.SkipFail, progress, null,
             () =>
             {
-                session.Reboot(action.Target).ThrowIfFailed();
+                session.Reboot(action.Target, action.Timeout).ThrowIfFailed();
                 return true;
             });
     }

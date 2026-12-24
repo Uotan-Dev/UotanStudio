@@ -54,13 +54,14 @@ public sealed class SpacemiTFlashOptions
     /// Gets or sets whether every flashed partition is read back over the device's
     /// <c>oem read</c> protocol and compared against the source image's first N bytes by SHA-256.
     /// Sparse-image writes are never verified (the expanded content differs from the file bytes);
+    /// a gzip source image is verified by its decompressed content, which is what the device writes;
     /// <c>env</c> is always skipped because U-Boot re-persists it with runtime state, and a
     /// block-device partition the tables mark
     /// hidden is skipped because it has no device GPT entry to read back — an MTD table has no
     /// hidden concept, so there every partition including <c>bootinfo</c> is verified.
     /// <para>获取或设置是否在烧写后对每个分区走设备端 <c>oem read</c> 回读，并与源镜像前 N 字节做
-    /// SHA-256 比对。sparse 镜像写入永不校验（展开后的内容与文件字节不同）；<c>env</c> 一律跳过，
-    /// 因为 U-Boot 会以运行时状态重存它；布局表标记 hidden 的
+    /// SHA-256 比对。sparse 镜像写入永不校验（展开后的内容与文件字节不同）；gzip 源镜像按其解压内容校验，
+    /// 因为那才是设备写入的内容；<c>env</c> 一律跳过，因为 U-Boot 会以运行时状态重存它；布局表标记 hidden 的
     /// 块设备分区也被跳过，因为设备 GPT 中没有可回读的条目——MTD 表没有 hidden 概念，那里包括
     /// <c>bootinfo</c> 在内的每个分区都会被校验。</para></summary>
     public bool VerifyAfterFlash { get; set; }
