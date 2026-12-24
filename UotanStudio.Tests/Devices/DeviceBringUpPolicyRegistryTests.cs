@@ -2,6 +2,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Devices.Services.Sessions;
+using UotanStudio.Comm.Protocols.WindowsPhone;
 using Xunit;
 
 
@@ -22,7 +23,7 @@ public sealed class DeviceBringUpPolicyRegistryTests
     {
         var registry = DeviceBringUpPolicyRegistry.Default;
 
-        Assert.Equal(["amlogic", "edl", "mtk", "sunxi", "unisoc"],
+        Assert.Equal(["amlogic", "edl", "mtk", "sunxi", "unisoc", "windowsphone"],
             registry.All.Select(policy => policy.ProtocolToken).Order(StringComparer.Ordinal));
     }
 
@@ -38,6 +39,7 @@ public sealed class DeviceBringUpPolicyRegistryTests
                 UotanStudio.Comm.Devices.Services.Sessions.SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
                 UotanStudio.Comm.Devices.Services.Sessions.UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
                 UotanStudio.Comm.Devices.Services.Sessions.AmlogicDeviceSessionFactory amlogic => amlogic.BringUpPolicy,
+                WindowsPhoneDeviceSessionFactory windowsPhone => windowsPhone.BringUpPolicy,
                 _ => null,
             })
             .Where(policy => policy is not null)
@@ -87,6 +89,18 @@ public sealed class DeviceBringUpPolicyRegistryTests
         Assert.False(amlogic.SupportsSerialTransport);
         Assert.False(registry.SupportsSerialTransport(ProtocolId.Amlogic));
         Assert.Equal(DeviceSessionKind.Amlogic, amlogic.SessionKind);
+    }
+
+    [Fact]
+    public void Default_WindowsPhoneIsRegisteredForItsNewCombiUsbInterfaceOnly()
+    {
+        var registry = DeviceBringUpPolicyRegistry.Default;
+        var windowsPhone = registry.Find(ProtocolId.WindowsPhone);
+
+        Assert.NotNull(windowsPhone);
+        Assert.False(windowsPhone.SupportsSerialTransport);
+        Assert.False(registry.SupportsSerialTransport(ProtocolId.WindowsPhone));
+        Assert.Equal(DeviceSessionKind.WindowsPhone, windowsPhone.SessionKind);
     }
 
     [Theory]

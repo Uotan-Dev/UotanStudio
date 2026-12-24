@@ -14,6 +14,7 @@ using UotanStudio.Comm.Protocols.Mtk.Discovery;
 using UotanStudio.Comm.Protocols.Sunxi;
 using UotanStudio.Comm.Protocols.Tegra;
 using UotanStudio.Comm.Protocols.Unisoc;
+using UotanStudio.Comm.Protocols.WindowsPhone;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
@@ -37,6 +38,7 @@ internal static class DefaultDeviceSessionFactories
         new SunxiDeviceSessionFactory(new SunxiBringUpPolicy()),
         new UnisocDeviceSessionFactory(new UnisocBringUpPolicy()),
         new AmlogicDeviceSessionFactory(new AmlogicBringUpPolicy()),
+        new WindowsPhoneDeviceSessionFactory(new WindowsPhoneBringUpPolicy()),
         new TegraDeviceSessionFactory()
     ];
 }

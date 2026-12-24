@@ -4,9 +4,9 @@ using UotanStudio.Comm.Protocols.Ftdi;
 namespace UotanStudio.Comm.Knowledge.Ports;
 
 /// <summary>
-/// Maps a USB device to its download or debug-bridge protocol from VID/PID bootrom signatures and
-/// interface descriptor triples.
-/// <para>依据 VID/PID 的 bootrom 特征与接口描述符三元组，把 USB 设备映射到其下载或调试桥协议。</para>
+/// Maps a USB device to its download, debug-bridge or normal-mode vendor protocol from VID/PID bootrom signatures,
+/// interface descriptor triples and the observed interface number.
+/// <para>依据 VID/PID 的 bootrom 特征、接口描述符三元组与已观测接口号，把 USB 设备映射到其下载、调试桥或正常模式厂商协议。</para>
 /// </summary>
 /// <remarks>
 /// The vendor/product half of the decision is not restated here: it belongs to
@@ -38,7 +38,16 @@ public static class UsbProtocolClassifier
 
         var vid = ReadHexSegment(devicePath, "vid_");
         var pid = ReadHexSegment(devicePath, "pid_");
-        return ClassifyBootrom(vid, pid);
+        var bootrom = ClassifyBootrom(vid, pid);
+        if (bootrom is not null)
+        {
+            return bootrom;
+        }
+
+        return ReadInterfaceNumber(devicePath) is byte interfaceNumber
+            && WindowsPhoneNormalModeTable.IsNewCombiInterface(vid, pid, interfaceNumber)
+                ? WindowsPhoneNormalModeTable.ProtocolToken
+                : null;
     }
 
     private static ushort ReadHexSegment(string path, string marker)
@@ -57,9 +66,10 @@ public static class UsbProtocolClassifier
 
     /// <summary>
     /// Classifies the device as <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c> or
-    /// <c>tegra</c> from its bootrom VID/PID pair, otherwise from the first interface matching a known
+    /// <c>tegra</c> from its bootrom VID/PID pair, then as <c>windowsphone</c> when it is a known Lumia normal-mode
+    /// pair observed on its NewCombi interface, otherwise from the first interface matching a known
     /// debug-bridge triple.
-    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或 <c>tegra</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
+    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或 <c>tegra</c>，再在已知 Lumia 正常模式组合观测到 NewCombi 接口时分类为 <c>windowsphone</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
     /// </summary>
     /// <param name="device">
     /// The enumerated USB device. <para>已枚举的 USB 设备。</para>
@@ -76,6 +86,10 @@ public static class UsbProtocolClassifier
         if (bridge is not null)
             return bridge;
 
+        var windowsPhone = ClassifyWindowsPhone(device);
+        if (windowsPhone is not null)
+            return windowsPhone;
+
         foreach (var iface in device.Interfaces)
         {
             var protocol = ClassifyInterface(iface.Class, iface.SubClass, iface.Protocol);
@@ -86,8 +100,8 @@ public static class UsbProtocolClassifier
             : null;
     }
 
-    /// <summary>Classifies from an explicit VID/PID pair and one interface triple, using the same rules as <see cref="Classify(UsbDeviceInfo)"/>, so topology nodes and endpoint inventory never disagree.
-    /// <para>按显式 VID/PID 与单个接口三元组分类，规则与 <see cref="Classify(UsbDeviceInfo)"/> 完全一致， 因此拓扑节点与端点清单的结论永不分歧。</para></summary>
+    /// <summary>Classifies from an explicit VID/PID pair and one interface triple, using the same rules as <see cref="Classify(UsbDeviceInfo)"/>, so topology nodes and endpoint inventory never disagree. Without an interface number the normal-mode Windows Phone NewCombi interface is not claimed.
+    /// <para>按显式 VID/PID 与单个接口三元组分类，规则与 <see cref="Classify(UsbDeviceInfo)"/> 完全一致， 因此拓扑节点与端点清单的结论永不分歧。未提供接口号时不认领正常模式 Windows Phone 的 NewCombi 接口。</para></summary>
     /// <param name="vendorId">USB vendor id.<para>USB 厂商 ID。</para></param>
     /// <param name="productId">USB product id, or null when the node carries none.
     /// <para>USB 产品 ID；节点未携带时为 null。</para></param>
@@ -101,11 +115,51 @@ public static class UsbProtocolClassifier
     /// <para>协议名；没有任何已知协议特征时返回 <see langword="null"/>。</para></returns>
     public static string? Classify(ushort vendorId, ushort? productId, byte? interfaceClass,
         byte? interfaceSubClass, byte? interfaceProtocol)
-        => ClassifyBootrom(vendorId, productId) ?? ClassifyFtdiBridge(vendorId, productId)
-            ?? ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol);
+        => Classify(vendorId, productId, interfaceClass, interfaceSubClass, interfaceProtocol, null);
+
+    /// <summary>Classifies from an explicit VID/PID pair, one interface triple and the observed interface number. A known Lumia normal-mode pair claims <c>windowsphone</c> only at the NewCombi interface number (MI_03, or MI_04 for the older combinations); MI_01 and MI_02 never match.
+    /// <para>按显式 VID/PID、单个接口三元组与已观测接口号分类。已知 Lumia 正常模式组合只在 NewCombi 接口号（MI_03，旧组合为 MI_04）上认领 <c>windowsphone</c>；MI_01 与 MI_02 绝不匹配。</para></summary>
+    /// <param name="vendorId">USB vendor id.<para>USB 厂商 ID。</para></param>
+    /// <param name="productId">USB product id, or null when the node carries none.
+    /// <para>USB 产品 ID；节点未携带时为 null。</para></param>
+    /// <param name="interfaceClass">bInterfaceClass, or null when unknown.
+    /// <para>bInterfaceClass；未知时为 null。</para></param>
+    /// <param name="interfaceSubClass">bInterfaceSubClass, or null when unknown.
+    /// <para>bInterfaceSubClass；未知时为 null。</para></param>
+    /// <param name="interfaceProtocol">bInterfaceProtocol, or null when unknown.
+    /// <para>bInterfaceProtocol；未知时为 null。</para></param>
+    /// <param name="interfaceNumber">Observed interface number, or null when unknown.
+    /// <para>已观测的接口号；未知时为 null。</para></param>
+    /// <returns>The protocol name, or <see langword="null"/> when nothing identifies a known protocol.
+    /// <para>协议名；没有任何已知协议特征时为 <see langword="null"/>。</para></returns>
+    public static string? Classify(ushort vendorId, ushort? productId, byte? interfaceClass,
+        byte? interfaceSubClass, byte? interfaceProtocol, byte? interfaceNumber)
+    {
+        var bootrom = ClassifyBootrom(vendorId, productId);
+        if (bootrom is not null)
+        {
+            return bootrom;
+        }
+
+        var bridge = ClassifyFtdiBridge(vendorId, productId);
+        if (bridge is not null)
+        {
+            return bridge;
+        }
+
+        return WindowsPhoneNormalModeTable.IsNewCombiInterface(vendorId, productId, interfaceNumber)
+            ? WindowsPhoneNormalModeTable.ProtocolToken
+            : ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol);
+    }
 
     /// <summary>Maps one interface triple to a debug-bridge protocol name.
     /// <para>把单个接口三元组映射到调试桥协议名。</para></summary>
+    /// <remarks>
+    /// The ADB gadget interface (<c>ff/42/01</c>) and the AOSP ADB Debug Cable interface (<c>DC/02/01</c>) both
+    /// answer the ADB protocol, so both classify as <c>adb</c>.
+    /// <para>ADB gadget 接口（<c>ff/42/01</c>）与 AOSP ADB Debug Cable 接口（<c>DC/02/01</c>）都应答 ADB 协议，
+    /// 因此都分类为 <c>adb</c>。</para>
+    /// </remarks>
     /// <param name="interfaceClass">bInterfaceClass.<para>bInterfaceClass。</para></param>
     /// <param name="interfaceSubClass">bInterfaceSubClass.<para>bInterfaceSubClass。</para></param>
     /// <param name="interfaceProtocol">bInterfaceProtocol.<para>bInterfaceProtocol。</para></param>
@@ -117,6 +171,7 @@ public static class UsbProtocolClassifier
         {
             (0xff, 0x50, 1) => "hdc",
             (0xff, 0x42, 1) => "adb",
+            (0xDC, 0x02, 1) => "adb",
             (0xff, 0x42, 3) => "fastboot",
             _ => null
         };
@@ -151,6 +206,83 @@ public static class UsbProtocolClassifier
     /// pair. <para>已验证的 bootrom 协议身份；没有已知协议声明该组合时为 <see langword="null"/>。</para></returns>
     public static ProtocolId? ClassifyBootromId(ushort vendorId, ushort? productId)
         => BootPortTable.ProtocolIdFor(vendorId, productId);
+
+    private static string? ClassifyWindowsPhone(UsbDeviceInfo device)
+    {
+        if (!WindowsPhoneNormalModeTable.TryGetNewCombiInterface(device.VendorId, device.ProductId, out var expected))
+        {
+            return null;
+        }
+
+        var observed = ReadInterfaceNumber(device.DevicePath) ?? ReadInterfaceNumber(device.DeviceInstanceId);
+        if (observed is byte interfaceNumber)
+        {
+            return interfaceNumber == expected ? WindowsPhoneNormalModeTable.ProtocolToken : null;
+        }
+
+        foreach (var iface in device.Interfaces)
+        {
+            if (iface.InterfaceNumber == expected)
+            {
+                return WindowsPhoneNormalModeTable.ProtocolToken;
+            }
+        }
+
+        foreach (var iface in device.EnumeratedInterfaces)
+        {
+            if (iface.InterfaceNumber == expected)
+            {
+                return WindowsPhoneNormalModeTable.ProtocolToken;
+            }
+        }
+
+        return null;
+    }
+
+    private static byte? ReadInterfaceNumber(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+
+        for (var index = 0; index + 4 < path.Length; index++)
+        {
+            if (path[index] is not ('m' or 'M') || path[index + 1] is not ('i' or 'I') || path[index + 2] != '_')
+            {
+                continue;
+            }
+
+            if (index > 0 && path[index - 1] is not ('&' or '#' or '\\' or '/'))
+            {
+                continue;
+            }
+
+            var high = HexValue(path[index + 3]);
+            var low = HexValue(path[index + 4]);
+            if (high < 0 || low < 0)
+            {
+                continue;
+            }
+
+            if (index + 5 < path.Length && HexValue(path[index + 5]) >= 0)
+            {
+                continue;
+            }
+
+            return (byte)((high << 4) | low);
+        }
+
+        return null;
+    }
+
+    private static int HexValue(char value) => value switch
+    {
+        >= '0' and <= '9' => value - '0',
+        >= 'a' and <= 'f' => value - 'a' + 10,
+        >= 'A' and <= 'F' => value - 'A' + 10,
+        _ => -1,
+    };
 
     /// <summary>
     /// Maps a bootrom VID/PID pair to <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c>

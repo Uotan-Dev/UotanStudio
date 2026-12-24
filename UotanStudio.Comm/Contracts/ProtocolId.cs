@@ -33,6 +33,8 @@ public readonly record struct ProtocolId
     public static ProtocolId Tegra { get; } = new("tegra");
     /// <summary>Gets the Amlogic USB burning protocol identity.<para>获取 Amlogic USB 烧录协议身份。</para></summary>
     public static ProtocolId Amlogic { get; } = new("amlogic");
+    /// <summary>Gets the Windows Phone (Nokia Care Suite JSON-RPC) protocol identity.<para>获取 Windows Phone（Nokia Care Suite JSON-RPC）协议身份。</para></summary>
+    public static ProtocolId WindowsPhone { get; } = new("windowsphone");
 
     /// <summary>
     /// Creates a protocol identity from a canonical token.
@@ -83,6 +85,7 @@ public readonly record struct ProtocolId
         DeviceSessionKind.Unisoc => Unisoc,
         DeviceSessionKind.Tegra => Tegra,
         DeviceSessionKind.Amlogic => Amlogic,
+        DeviceSessionKind.WindowsPhone => WindowsPhone,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported device session kind.")
     };
 
@@ -91,5 +94,5 @@ public readonly record struct ProtocolId
 
     private static bool IsKnown(string value) => value is
         "adb" or "hdc" or "fastboot" or "edl" or "mtk" or "rkdl" or "diag" or "sunxi" or "unisoc" or "tegra"
-            or "amlogic";
+            or "amlogic" or "windowsphone";
 }

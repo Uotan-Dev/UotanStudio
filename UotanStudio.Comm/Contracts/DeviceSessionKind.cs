@@ -68,5 +68,11 @@ public enum DeviceSessionKind
     /// <para>运行在厂商请求管道上的 Amlogic WorldCup USB 烧录会话；烧录阶段（boot ROM、SPL 或 <c>v2_burning</c> u-boot）
     /// 由身份交互确定。</para>
     /// </summary>
-    Amlogic
+    Amlogic,
+    /// <summary>
+    /// Read-only Nokia Care Suite JSON-RPC session on a Lumia normal-mode NewCombi USB interface (MI_03, or MI_04 on
+    /// older combinations).
+    /// <para>运行在 Lumia 正常模式 NewCombi USB 接口（MI_03，旧组合为 MI_04）上的只读 Nokia Care Suite JSON-RPC 会话。</para>
+    /// </summary>
+    WindowsPhone
 }

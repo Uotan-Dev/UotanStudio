@@ -27,8 +27,17 @@ public sealed class ProtocolIdTests
     [InlineData(DeviceSessionKind.Bootrom, "rkdl")]
     [InlineData(DeviceSessionKind.Diagnostic, "diag")]
     [InlineData(DeviceSessionKind.Tegra, "tegra")]
+    [InlineData(DeviceSessionKind.WindowsPhone, "windowsphone")]
     public void FromSessionKind_UsesCanonicalWireIdentity(DeviceSessionKind kind, string expected)
     {
         Assert.Equal(expected, ProtocolId.FromSessionKind(kind).Value);
+    }
+
+    [Fact]
+    public void WindowsPhone_IsAKnownProtocolIdentity()
+    {
+        Assert.Equal("windowsphone", ProtocolId.WindowsPhone.Value);
+        Assert.True(ProtocolId.TryParse("WindowsPhone", out var parsed));
+        Assert.Equal(ProtocolId.WindowsPhone, parsed);
     }
 }

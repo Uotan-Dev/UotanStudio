@@ -2,6 +2,7 @@ using System.Reflection;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Protocols.WindowsPhone;
 using Xunit;
 
 namespace UotanStudio.Tests.Devices;
@@ -76,6 +77,17 @@ public sealed class DiscoveryLifecycleSurfaceTests
         Assert.NotNull(types.GetMethod("SettleLease", [typeof(DeviceLease), typeof(DeviceSessionKind)]));
         Assert.NotNull(types.GetMethod("ReleaseSettledDeviceAsync",
             [typeof(DeviceEndpointId), typeof(CancellationToken)]));
+    }
+
+    [Fact]
+    public void DeviceControllerPublicSurface_ExposesTheWindowsPhoneInfoQuery()
+    {
+        var method = typeof(DeviceController).GetMethod(
+            "QueryWindowsPhoneInfoAsync",
+            [typeof(string), typeof(CancellationToken)]);
+
+        Assert.NotNull(method);
+        Assert.Equal(typeof(Task<WindowsPhoneDeviceInfo>), method!.ReturnType);
     }
 
     [Fact]

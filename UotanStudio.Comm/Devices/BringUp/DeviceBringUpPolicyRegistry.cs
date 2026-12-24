@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services.Sessions;
+using UotanStudio.Comm.Protocols.WindowsPhone;
 
 namespace UotanStudio.Comm.Devices.BringUp;
 
@@ -27,6 +28,7 @@ internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
                 SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
                 UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
                 AmlogicDeviceSessionFactory amlogic => amlogic.BringUpPolicy,
+                WindowsPhoneDeviceSessionFactory windowsPhone => windowsPhone.BringUpPolicy,
                 _ => null
             })
             .Where(static policy => policy is not null)
