@@ -1,5 +1,5 @@
 
-namespace UotanStudio.Firmware.Shared.Archive.Models;
+namespace UotanStudio.Archive.Models;
 
 /// <summary>
 /// One archive member shared by the readers, editors and extractors; its payload comes from

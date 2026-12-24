@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.Amlogic;

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Internal;
+namespace UotanStudio.Archive.Internal;
 
 internal static class PathPatternMatcher
 {

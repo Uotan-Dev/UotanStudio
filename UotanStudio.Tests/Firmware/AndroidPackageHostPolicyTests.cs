@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using UotanStudio.Archive;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Cpio;

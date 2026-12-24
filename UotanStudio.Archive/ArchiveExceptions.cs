@@ -1,6 +1,6 @@
 using UotanStudio.Diagnostics;
 
-namespace UotanStudio.Firmware.Shared.Archive;
+namespace UotanStudio.Archive;
 
 /// <summary>
 /// Base type for failures caused by damaged or unsupported archive container data thrown by this library.

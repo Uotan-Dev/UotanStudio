@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.RegularExpressions;
 
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core.Magic;
 using UotanStudio.Diagnostics;
 using UotanStudio.Firmware.Formats.BootImage.Components;

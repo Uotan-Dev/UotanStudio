@@ -1,18 +1,19 @@
+using UotanStudio.Archive.Cpio;
+using UotanStudio.Archive.Extraction;
+using UotanStudio.Archive.Models;
+using UotanStudio.Archive.Tar;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Formats.Detection;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Extraction;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using BackendArchive = RecursiveAI.OneArchive.Archive;
 using BackendArchiveFormat = RecursiveAI.OneArchive.ArchiveFormat;
 using BackendArchiveLimits = RecursiveAI.OneArchive.ArchiveLimits;
 using BackendArchiveOpenOptions = RecursiveAI.OneArchive.ArchiveOpenOptions;
 using BackendEntryKind = RecursiveAI.OneArchive.ArchiveEntryKind;
 
-namespace UotanStudio.Firmware.Formats.Cpio;
+namespace UotanStudio.Archive;
 
 /// <summary>
 /// Lists and extracts archives or compressed files without materializing payloads in memory.
@@ -274,7 +275,7 @@ public sealed class ArchiveBrowser : IDisposable
             }
 
             ArchiveFormat? format = null;
-            try { format = new CpioArchive().DetectFormat(source); }
+            try { format = ArchiveFormatDetector.Detect(source); }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or ArchiveException)
             {
                 if (Path.GetExtension(memberName).Equals(".tar", StringComparison.OrdinalIgnoreCase))
@@ -378,7 +379,10 @@ public sealed class ArchiveBrowser : IDisposable
             };
             yield break;
         }
-        foreach (var entry in new CpioArchive().ReadEntriesStreaming(_source, _archiveFormat))
+        var entries = _archiveFormat is ArchiveFormat.Tar or ArchiveFormat.Ustar
+            ? new TarArchiveReader().ReadEntriesStreaming(_source)
+            : new CpioArchiveReader().ReadEntriesStreaming(_source, _archiveFormat);
+        foreach (var entry in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             yield return new ArchiveEntry

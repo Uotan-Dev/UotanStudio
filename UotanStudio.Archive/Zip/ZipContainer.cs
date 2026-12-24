@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace UotanStudio.Compress.Formats.Zip;
+namespace UotanStudio.Archive.Zip;
 
 /// <summary>
 /// Opens and creates the ZIP archives used by this product, and owns the shared entry bounds, entry-name rules and

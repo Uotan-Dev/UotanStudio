@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

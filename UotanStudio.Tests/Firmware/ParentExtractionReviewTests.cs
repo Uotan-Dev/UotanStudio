@@ -1,14 +1,15 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using UotanStudio.Archive;
+using UotanStudio.Archive.Cpio;
+using UotanStudio.Archive.Extraction;
+using UotanStudio.Archive.Models;
 using UotanStudio.Core;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Nb0;
 using UotanStudio.Firmware.Formats.Oppo;
 using UotanStudio.Firmware.Formats.Oppo.Models;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Extraction;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;
@@ -102,7 +103,7 @@ public sealed class ParentExtractionReviewTests : IDisposable
     {
         using var archive = NewcArchive(NewcEntry("entry", "DATA"u8.ToArray()));
         using var source = new FragmentedReadStream(archive.ToArray(), seekable: false);
-        var reader = new UotanStudio.Firmware.Formats.Cpio.CpioArchiveReader();
+        var reader = new CpioArchiveReader();
         Assert.ThrowsAny<IOException>(() => reader.ReadEntriesStreaming(source,
             ArchiveFormat.NewAscii, 16, TestContext.Current.CancellationToken).ToArray());
         Assert.True(source.Position <= 19);
@@ -115,7 +116,7 @@ public sealed class ParentExtractionReviewTests : IDisposable
         using var source = new FragmentedReadStream(archive.ToArray(), seekable: false);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.Cancel();
-        var reader = new UotanStudio.Firmware.Formats.Cpio.CpioArchiveReader();
+        var reader = new CpioArchiveReader();
         Assert.ThrowsAny<OperationCanceledException>(() => reader.ReadEntriesStreaming(source,
             ArchiveFormat.NewAscii, 4096, cancellation.Token).ToArray());
         Assert.Equal(0, source.Position);

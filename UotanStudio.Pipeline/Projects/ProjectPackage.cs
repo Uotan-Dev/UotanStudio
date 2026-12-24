@@ -1,6 +1,6 @@
 using System.Buffers;
 
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 
 namespace UotanStudio.Pipeline.Projects;
 

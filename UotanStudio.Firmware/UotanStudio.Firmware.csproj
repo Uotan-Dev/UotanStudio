@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <PackageReference Include="Google.Protobuf" />
-    <PackageReference Include="RecursiveAI.OneArchive" />
     <PackageReference Include="Sdcb.SimdCodecs" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="YamlDotNet" />
@@ -17,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UotanStudio.Paths\UotanStudio.Paths.csproj" />
+    <ProjectReference Include="..\UotanStudio.Archive\UotanStudio.Archive.csproj" />
     <ProjectReference Include="..\UotanStudio.Core\UotanStudio.Core.csproj" />
     <ProjectReference Include="..\UotanStudio.FileSystem\UotanStudio.FileSystem.csproj" />
     <ProjectReference Include="..\UotanStudio.Assets\UotanStudio.Assets.csproj" />

@@ -1,21 +1,22 @@
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
+using UotanStudio.Archive;
+using UotanStudio.Archive.Cpio;
+using UotanStudio.Archive.Internal;
+using UotanStudio.Archive.Models;
+using UotanStudio.Archive.Writing;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Formats.Detection;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Processor.Bzip2;
 using UotanStudio.Compress.Processor.Lzma;
 using UotanStudio.Compress.Processor.Xz;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.FileSystem.Rebuilding;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Internal;
-using UotanStudio.Firmware.Shared.Archive.Models;
-using UotanStudio.Firmware.Shared.Archive.Writing;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Cpio;

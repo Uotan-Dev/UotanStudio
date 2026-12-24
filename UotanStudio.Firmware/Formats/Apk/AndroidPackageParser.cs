@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Text;
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Arsc;
 using UotanStudio.Firmware.Formats.AXml;

@@ -1,11 +1,11 @@
 using System.Formats.Tar;
 using System.IO.Compression;
 
+using UotanStudio.Archive;
+using UotanStudio.Archive.Models;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Services.Workspace.Documents;
 using UotanStudio.Tests.TestInfrastructure;
 using UotanStudio.UiAbstractions;

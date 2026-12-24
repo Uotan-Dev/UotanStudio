@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Paths;
 
 namespace UotanStudio.Comm.Protocols.Hdc;

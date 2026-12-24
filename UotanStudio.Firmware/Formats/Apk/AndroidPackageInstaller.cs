@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;

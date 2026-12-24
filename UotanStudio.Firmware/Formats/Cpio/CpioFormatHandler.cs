@@ -1,10 +1,11 @@
 using System.Text;
+using UotanStudio.Archive.Cpio;
+using UotanStudio.Archive.Extraction;
+using UotanStudio.Archive.Models;
 using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Metadata;
-using UotanStudio.Firmware.Shared.Archive.Extraction;
-using UotanStudio.Firmware.Shared.Archive.Models;
 
 namespace UotanStudio.Firmware.Formats.Cpio;
 

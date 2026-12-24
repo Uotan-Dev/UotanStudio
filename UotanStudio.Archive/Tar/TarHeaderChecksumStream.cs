@@ -1,6 +1,6 @@
 using UotanStudio.Hash.Sums;
 
-namespace UotanStudio.Firmware.Formats.Tar;
+namespace UotanStudio.Archive.Tar;
 
 /// <summary>
 /// Forward-only pass-through stream that validates every TAR header block's octal checksum while the

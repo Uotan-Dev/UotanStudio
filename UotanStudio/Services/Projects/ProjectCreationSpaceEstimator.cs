@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Firmware.Application.Containers;
 using UotanStudio.Firmware.Formats.Sparse.IO;
 using UotanStudio.Paths;

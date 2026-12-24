@@ -1,8 +1,8 @@
 using System.IO.Compression;
 using System.Text;
-
+using UotanStudio.Archive.Models;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
@@ -13,7 +13,6 @@ using UotanStudio.Firmware.Formats.BootImage.Parser;
 using UotanStudio.Firmware.Formats.BootWorkflow;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Patcher.Kernel;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Patcher;

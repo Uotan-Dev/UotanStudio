@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Models;
+namespace UotanStudio.Archive.Models;
 
 /// <summary>
 /// Format-neutral ownership, permission, device and timestamp metadata captured for one archive entry.

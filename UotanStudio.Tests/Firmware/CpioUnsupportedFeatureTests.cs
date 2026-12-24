@@ -1,12 +1,11 @@
 using System.IO.Hashing;
 using System.Security.Cryptography;
 using System.Text;
-
+using UotanStudio.Archive;
+using UotanStudio.Archive.Models;
 using UotanStudio.Compress.Processor.Xz;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 

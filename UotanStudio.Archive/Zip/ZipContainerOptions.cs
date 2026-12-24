@@ -1,4 +1,4 @@
-namespace UotanStudio.Compress.Formats.Zip;
+namespace UotanStudio.Archive.Zip;
 
 /// <summary>
 /// Bounds that <see cref="ZipContainer"/> applies while opening or creating a ZIP archive.

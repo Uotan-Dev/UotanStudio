@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
-
+using UotanStudio.Archive.Models;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Core;
@@ -11,7 +11,6 @@ using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Dz;
 using UotanStudio.Firmware.Formats.Nb0;
 using UotanStudio.Firmware.Formats.UpdateApp;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

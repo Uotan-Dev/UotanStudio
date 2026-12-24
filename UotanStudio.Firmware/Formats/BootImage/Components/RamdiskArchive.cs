@@ -1,9 +1,9 @@
+using UotanStudio.Archive;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Formats.Detection;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
 
 namespace UotanStudio.Firmware.Formats.BootImage.Components;
 

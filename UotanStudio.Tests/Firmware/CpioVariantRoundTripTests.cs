@@ -1,8 +1,8 @@
 using System.Text;
+using UotanStudio.Archive;
+using UotanStudio.Archive.Models;
+using UotanStudio.Archive.Writing;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Models;
-using UotanStudio.Firmware.Shared.Archive.Writing;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

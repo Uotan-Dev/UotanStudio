@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using UotanStudio.Archive.Models;
+using UotanStudio.Archive.Writing;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Ext4;
 using UotanStudio.FileSystem.Ext4.Builder;
 using UotanStudio.FileSystem.Metadata;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive.Models;
-using UotanStudio.Firmware.Shared.Archive.Writing;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

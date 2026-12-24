@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Archive.Models;
 using UotanStudio.Core;
 using UotanStudio.Core.Repacking;
 using UotanStudio.Firmware.Formats.BootImage;
 using UotanStudio.Firmware.Formats.BootImage.Formats;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive.Models;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

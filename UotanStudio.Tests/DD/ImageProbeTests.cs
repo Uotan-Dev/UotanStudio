@@ -1,7 +1,6 @@
 using System.IO.Compression;
-
+using UotanStudio.Archive.Zip;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.DD;
 using UotanStudio.DD.Images;

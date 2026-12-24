@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core;
 using UotanStudio.Paths;
 
@@ -45,8 +45,6 @@ internal sealed class RuuFormatHandler : IReadonlyFormatHandler
                 return false;
             }
 
-            // A ZIP at offset zero is accepted only for the .ruu extension: every firmware ZIP would otherwise
-            // be claimed as an HTC container, hiding the format that actually owns it.
             return header.Kind != RuuContainerKind.PlainZip
                 || Path.GetExtension(filePath).Equals(".ruu", StringComparison.OrdinalIgnoreCase);
         }

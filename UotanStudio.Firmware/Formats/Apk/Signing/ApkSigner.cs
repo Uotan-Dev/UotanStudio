@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Diagnostics;
 using UotanStudio.Hash.Digests;

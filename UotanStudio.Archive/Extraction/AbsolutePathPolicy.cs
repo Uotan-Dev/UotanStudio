@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Extraction;
+namespace UotanStudio.Archive.Extraction;
 
 /// <summary>
 /// How the extractor treats archive entries whose stored path is absolute.

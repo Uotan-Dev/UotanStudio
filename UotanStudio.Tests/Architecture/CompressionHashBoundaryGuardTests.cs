@@ -4,10 +4,11 @@ using Xunit;
 namespace UotanStudio.Tests.Architecture;
 
 /// <summary>
-/// Freezes the repository-wide rule that production code reaches compression only through <c>UotanStudio.Compress</c>
-/// and reaches checksums and digests only through <c>UotanStudio.Hash</c>, with no direct BCL or third-party calls.
-/// <para>冻结全仓规则：生产代码的压缩只经 <c>UotanStudio.Compress</c>，校验和与摘要只经 <c>UotanStudio.Hash</c>，
-/// 不得直接调用 BCL 或第三方压缩、哈希 API。</para>
+/// Freezes the repository-wide rule that production code reaches compression only through <c>UotanStudio.Compress</c>,
+/// except the ZIP container owned by <c>UotanStudio.Archive.Zip</c>, and reaches checksums and digests only through
+/// <c>UotanStudio.Hash</c>, with no direct BCL or third-party calls.
+/// <para>冻结全仓规则：除 <c>UotanStudio.Archive.Zip</c> 拥有的 ZIP 容器外，生产代码的压缩只经 <c>UotanStudio.Compress</c>，
+/// 校验和与摘要只经 <c>UotanStudio.Hash</c>，不得直接调用 BCL 或第三方压缩、哈希 API。</para>
 /// </summary>
 public partial class CompressionHashBoundaryGuardTests
 {
@@ -27,6 +28,11 @@ public partial class CompressionHashBoundaryGuardTests
 
             foreach (var (relativePath, content) in RepositoryLayout.SourceFiles(projectDirectory))
             {
+                if (relativePath.StartsWith("UotanStudio.Archive/Zip/", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 foreach (Match match in DirectCompressionPattern().Matches(StripComments(content)))
                 {
                     offenders.Add($"{relativePath}: {match.Value}");

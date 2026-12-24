@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Text;
+using UotanStudio.Archive.Internal;
+using UotanStudio.Archive.Models;
 using UotanStudio.Core;
-using UotanStudio.Firmware.Shared.Archive.Internal;
-using UotanStudio.Firmware.Shared.Archive.Models;
 
-namespace UotanStudio.Firmware.Shared.Archive.Extraction;
+namespace UotanStudio.Archive.Extraction;
 
 /// <summary>
 /// Writes archive entries to a destination directory with path-traversal, symbolic-link ancestry

@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core.IO;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;

@@ -2,8 +2,8 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Compress.Formats.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Firmware.Formats.Hap;
 using UotanStudio.Hash.Digests;
@@ -24,10 +24,10 @@ namespace UotanStudio.Services.Harmony;
 public sealed record HapSigningOutcome(string PackagePath, bool SignedNow, string BundleName);
 
 /// <summary>
-/// Orchestrates DevEco-style automatic signing for a HAP package: the offline material checks run first, then the
+/// Orchestrates automatic signing for a HAP package: the offline material checks run first, then the
 /// AGC flow provisions whatever is missing (login, team, device registration, keystore, certificate, profile), and
 /// finally the package is signed locally and handed back for installation.
-/// <para>编排 DevEco 风格的 HAP 自动签名：先跑离线材料检查，再经 AGC 流程补齐缺口（登录、团队、设备注册、
+/// <para>编排  HAP 自动签名：先跑离线材料检查，再经 AGC 流程补齐缺口（登录、团队、设备注册、
 /// keystore、证书、Profile），最后本地签名并交回安装。</para>
 /// </summary>
 /// <remarks>

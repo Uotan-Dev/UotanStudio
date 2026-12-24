@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Writing;
+namespace UotanStudio.Archive.Writing;
 
 /// <summary>
 /// Options that adjust entry metadata and framing when saving an archive; a null argument selects

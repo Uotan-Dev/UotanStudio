@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Extraction;
+namespace UotanStudio.Archive.Extraction;
 
 /// <summary>
 /// Immutable behaviour knobs for <see cref="CpioExtractor"/>: overwrite policy, path safety,

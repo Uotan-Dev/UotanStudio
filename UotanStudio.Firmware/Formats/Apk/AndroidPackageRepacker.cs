@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.IO.Compression;
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Repacking;
 

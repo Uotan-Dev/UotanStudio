@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Archive.Models;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Shared.Archive.Models;
 
-namespace UotanStudio.Firmware.Formats.Cpio;
+namespace UotanStudio.Archive.Cpio;
 
 internal static class CpioFieldParser
 {

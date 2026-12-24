@@ -1,5 +1,5 @@
+using UotanStudio.Archive;
 using UotanStudio.FileSystem;
-using UotanStudio.Firmware.Shared.Archive;
 using UotanStudio.Services;
 using Xunit;
 

@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Models;
+namespace UotanStudio.Archive.Models;
 
 /// <summary>
 /// Archive entry kind classified from the mode type bits (mask <c>0xF000</c>) and link handling.

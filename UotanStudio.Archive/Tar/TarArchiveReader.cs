@@ -1,8 +1,8 @@
 using System.Formats.Tar;
 using System.Text;
-using UotanStudio.Firmware.Shared.Archive.Models;
+using UotanStudio.Archive.Models;
 
-namespace UotanStudio.Firmware.Formats.Tar;
+namespace UotanStudio.Archive.Tar;
 
 /// <summary>
 /// Reads TAR archives through <c>System.Formats.Tar</c>, mapping entry types and PAX or vendor extended attributes.

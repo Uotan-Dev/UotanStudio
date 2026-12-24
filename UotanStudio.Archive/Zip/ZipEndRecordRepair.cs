@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 
-namespace UotanStudio.Compress.Formats.Zip;
+namespace UotanStudio.Archive.Zip;
 
 /// <summary>
 /// Bounded repair of the end-of-central-directory record before <see cref="ZipArchive"/> reads it.

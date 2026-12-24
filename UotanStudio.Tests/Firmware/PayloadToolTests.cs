@@ -1,4 +1,4 @@
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Firmware.Formats.Payload;
 using UotanStudio.Firmware.Formats.Payload.Builder;
 using UotanStudio.Tests.TestInfrastructure;

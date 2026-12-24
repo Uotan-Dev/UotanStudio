@@ -341,17 +341,17 @@ public sealed class BootPatchModeTests
     {
         var archive = new UotanStudio.Firmware.Formats.Cpio.CpioArchive();
         using var stream = new MemoryStream();
-        archive.SaveAll(stream, [.. entries.Select(e => new UotanStudio.Firmware.Shared.Archive.Models.ArchiveEntry
+        archive.SaveAll(stream, [.. entries.Select(e => new UotanStudio.Archive.Models.ArchiveEntry
         {
             Name = e.Name,
             Data = e.Data,
-            Metadata = new UotanStudio.Firmware.Shared.Archive.Models.ArchiveEntryMetadata
+            Metadata = new UotanStudio.Archive.Models.ArchiveEntryMetadata
             {
-                FileType = UotanStudio.Firmware.Shared.Archive.Models.CpioFileType.Regular,
+                FileType = UotanStudio.Archive.Models.CpioFileType.Regular,
                 UnixPermissions = 0x81ED,
                 LinkCount = 1
             }
-        })], UotanStudio.Firmware.Shared.Archive.Models.ArchiveFormat.NewAscii);
+        })], UotanStudio.Archive.Models.ArchiveFormat.NewAscii);
         return stream.ToArray();
     }
 

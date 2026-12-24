@@ -1,6 +1,6 @@
 using System.IO.Compression;
 
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Firmware.Formats.Dex;
 using UotanStudio.Firmware.Formats.Dex.Models;
 using Xunit;

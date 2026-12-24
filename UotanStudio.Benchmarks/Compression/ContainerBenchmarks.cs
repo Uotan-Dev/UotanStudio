@@ -1,11 +1,11 @@
 using BenchmarkDotNet.Attributes;
+using UotanStudio.Archive.Extraction;
+using UotanStudio.Archive.Models;
+using UotanStudio.Archive.Writing;
 using UotanStudio.Benchmarks.Inputs;
 using UotanStudio.Compress;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Firmware.Formats.Cpio;
-using UotanStudio.Firmware.Shared.Archive.Extraction;
-using UotanStudio.Firmware.Shared.Archive.Models;
-using UotanStudio.Firmware.Shared.Archive.Writing;
 
 namespace UotanStudio.Benchmarks.Compression;
 
@@ -99,8 +99,8 @@ public class ContainerBenchmarks
     public string Format { get; set; } = "cpio";
 
     /// <summary>
-    /// Gets the container dialect values for BenchmarkDotNet to read.
-    /// <para>获取供 BenchmarkDotNet 读取的容器方言取值。</para>
+    /// Gets the container dialect values for the benchmark framework to read.
+    /// <para>获取供基准框架读取的容器方言取值。</para>
     /// </summary>
     /// <value>The container combinations this class measures. <para>本类度量的容器组合。</para></value>
     public IEnumerable<string> FormatValues => FormatSource;
@@ -118,8 +118,8 @@ public class ContainerBenchmarks
     public int Entries { get; set; }
 
     /// <summary>
-    /// Gets the entry-count axis values for BenchmarkDotNet to read.
-    /// <para>获取供 BenchmarkDotNet 读取的条目数量轴取值。</para>
+    /// Gets the entry-count axis values for the benchmark framework to read.
+    /// <para>获取供基准框架读取的条目数量轴取值。</para>
     /// </summary>
     /// <value>The file counts this class sweeps. <para>本类扫描的文件数量。</para></value>
     public IEnumerable<int> EntryCounts => EntryCountValuesSource;
@@ -138,8 +138,8 @@ public class ContainerBenchmarks
     public int MebibytesPerEntry { get; set; }
 
     /// <summary>
-    /// Gets the payload-size axis values for BenchmarkDotNet to read.
-    /// <para>获取供 BenchmarkDotNet 读取的载荷尺寸轴取值。</para>
+    /// Gets the payload-size axis values for the benchmark framework to read.
+    /// <para>获取供基准框架读取的载荷尺寸轴取值。</para>
     /// </summary>
     /// <value>The per-file mebibyte counts this class sweeps. <para>本类扫描的每文件兆字节数。</para></value>
     public IEnumerable<int> PayloadMebibytes => PayloadMebibytesSource;

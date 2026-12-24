@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Shared.Archive.Models;
+namespace UotanStudio.Archive.Models;
 
 /// <summary>
 /// Archive container dialect selected by magic-byte detection or an explicit format hint.

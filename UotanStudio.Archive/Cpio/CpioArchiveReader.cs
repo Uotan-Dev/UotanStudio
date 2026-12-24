@@ -1,12 +1,11 @@
 using System.Text;
+using UotanStudio.Archive.Models;
 using UotanStudio.Core;
 using UotanStudio.Core.IO;
 using UotanStudio.Core.Streams;
 using UotanStudio.Diagnostics;
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Models;
 
-namespace UotanStudio.Firmware.Formats.Cpio;
+namespace UotanStudio.Archive.Cpio;
 
 /// <summary>
 /// Reads newc, crc, old ASCII, HP old ASCII, binary and HP binary CPIO archives with bounded, streaming payload views.

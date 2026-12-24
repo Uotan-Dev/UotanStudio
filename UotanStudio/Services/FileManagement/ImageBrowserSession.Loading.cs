@@ -1,3 +1,5 @@
+using UotanStudio.Archive;
+using UotanStudio.Archive.Models;
 using UotanStudio.Core;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.FileSystem.Erofs.Parser;
@@ -8,7 +10,6 @@ using UotanStudio.Firmware.Application.Formats;
 using UotanStudio.Firmware.Formats.Cpio;
 using UotanStudio.Firmware.Formats.Sparse;
 using UotanStudio.Firmware.Formats.Sparse.IO;
-using UotanStudio.Firmware.Shared.Archive.Models;
 
 namespace UotanStudio.Services.FileManagement;
 

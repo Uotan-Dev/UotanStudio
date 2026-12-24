@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
-using UotanStudio.Compress.Formats.Zip;
+using UotanStudio.Archive.Zip;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Processor.Zstd;
 using UotanStudio.Core;

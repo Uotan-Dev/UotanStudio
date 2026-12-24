@@ -1,4 +1,4 @@
-namespace UotanStudio.Firmware.Formats.Cpio;
+namespace UotanStudio.Archive.Cpio;
 
 internal static class CpioConstants
 {

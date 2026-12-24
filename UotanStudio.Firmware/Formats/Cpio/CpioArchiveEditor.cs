@@ -1,6 +1,6 @@
-using UotanStudio.Firmware.Shared.Archive;
-using UotanStudio.Firmware.Shared.Archive.Extraction;
-using UotanStudio.Firmware.Shared.Archive.Models;
+using UotanStudio.Archive;
+using UotanStudio.Archive.Extraction;
+using UotanStudio.Archive.Models;
 
 namespace UotanStudio.Firmware.Formats.Cpio;
 

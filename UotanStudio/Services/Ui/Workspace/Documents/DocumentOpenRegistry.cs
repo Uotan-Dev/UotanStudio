@@ -217,7 +217,7 @@ internal static class DocumentOpenRegistry
             {
                 var ext = Path.GetExtension(r.Path ?? string.Empty);
                 return DocumentFormatPolicy.IsFilesystemImageExtension(ext) || DocumentFormatPolicy.IsCpioArchiveExtension(ext)
-                    || UotanStudio.Firmware.Formats.Cpio.ArchiveBrowser.SupportsPath(r.Path ?? string.Empty);
+        || UotanStudio.Archive.ArchiveBrowser.SupportsPath(r.Path ?? string.Empty);
             },
             Open = static (w, r) => w.OpenFileSystemAsync(r.Path!, r.Activate),
             GetPath = vm => ((FileManagerEditorViewModel)vm).FilePath,
@@ -701,7 +701,7 @@ internal static class DocumentOpenRegistry
             return EditorOpenMode.Firmware;
         }
 
-        if (UotanStudio.Firmware.Formats.Cpio.ArchiveBrowser.SupportsPath(path))
+        if (UotanStudio.Archive.ArchiveBrowser.SupportsPath(path))
         {
             return EditorOpenMode.FileSystem;
         }
