@@ -145,8 +145,6 @@ public sealed partial class FastbootSession : IProtocolSession
     /// </summary>
     private readonly Lock _exchangeGate = new();
 
-    private int _usbOutMaxPacketSize = -1;
-
     /// <summary>Protocol identifier reported to the host layer. <para>上报给宿主层的协议标识符。</para></summary>
     /// <value>Always the literal <c>fastboot</c>. <para>始终为字面量 <c>fastboot</c>。</para></value>
     public string ProtocolName => "fastboot";
@@ -236,6 +234,44 @@ public sealed partial class FastbootSession : IProtocolSession
         }
 
         var response = ExecuteCommand(FastbootConstants.CommandGetVar + key);
+        return ApplyVariableResponse(key, useCache, response);
+    }
+
+    /// <summary>
+    /// Sends a getvar query with a bounded write and response timeout, resetting the transport when the
+    /// device stays silent so an ignored optional variable cannot wedge later commands.
+    /// <para>以有界的写入与响应超时发送 getvar 查询；设备保持沉默时重置传输，使被忽略的可选变量不会
+    /// 卡住后续命令。</para>
+    /// </summary>
+    /// <param name="key">Variable name without the <c>getvar:</c> prefix, matched case-sensitively in the cache. <para>不含 <c>getvar:</c> 前缀的变量名，在缓存中按大小写敏感匹配。</para></param>
+    /// <param name="useCache">When <see langword="true"/>, consults and updates the session getvar cache; a non-OKAY reply is never cached. <para>为 <see langword="true"/> 时查询并更新会话 getvar 缓存；非 OKAY 应答绝不写入缓存。</para></param>
+    /// <param name="timeoutMs">Timeout in milliseconds applied to the command write and the response wait. <para>应用于命令写入与响应等待的超时毫秒数。</para></param>
+    /// <returns>The reported value, or <see cref="string.Empty"/> when the device answers FAIL, times out, answers DATA or sends an unrecognized status. A timeout also resets the transport before returning. <para>设备上报的值；设备回答 FAIL、超时、回答 DATA 或发送无法识别的状态时返回 <see cref="string.Empty"/>。超时在返回前还会重置传输。</para></returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeoutMs"/> is zero or negative. <para><paramref name="timeoutMs"/> 为零或负数。</para></exception>
+    /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
+    public string GetVariable(string key, bool useCache, int timeoutMs)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutMs);
+        using var exchange = EnterExchange();
+        ThrowIfDisposed();
+        if (useCache && _varCache.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        SendCommand(FastbootConstants.CommandGetVar + key, timeoutMs);
+        var response = ReceiveResponse(timeoutMs);
+        if (response.State == FastbootResponseState.Timeout)
+        {
+            ResetTransportAfterAbandon();
+            return string.Empty;
+        }
+
+        return ApplyVariableResponse(key, useCache, response);
+    }
+
+    private string ApplyVariableResponse(string key, bool useCache, FastbootResponse response)
+    {
         if (response.State != FastbootResponseState.Success)
         {
             return string.Empty;
@@ -335,92 +371,6 @@ public sealed partial class FastbootSession : IProtocolSession
     /// </summary>
     /// <returns>The held exchange scope; disposing it releases one claim. <para>持有的交换作用域；释放时归还一次认领。</para></returns>
     private Lock.Scope EnterExchange() => _exchangeGate.EnterScope();
-
-    /// <summary>
-    /// Terminates a USB bulk OUT transfer whose byte count ends on a full maximum-size packet.
-    /// A bootloader gadget that waits for a short packet cannot complete such a transfer without a
-    /// following zero-length packet, so one is emitted whenever the written count is a positive
-    /// multiple of the OUT endpoint maximum packet size.
-    /// <para>结束以满尺寸最大包结尾的 USB 批量 OUT 传输。等待短包的 bootloader gadget 若没有后续
-    /// 零长度包就无法完成这种传输，因此当写入字节数为 OUT 端点最大包长的正整数倍时补发一个零长度包。</para>
-    /// </summary>
-    /// <param name="transferredBytes">Bytes accepted by the last bulk OUT write. <para>最后一次批量 OUT 写入接受的字节数。</para></param>
-    /// <param name="timeoutMs">Timeout for the terminating zero-length packet, in milliseconds. <para>终止零长度包的超时（毫秒）。</para></param>
-    private void TerminateUsbBulkTransfer(long transferredBytes, int timeoutMs)
-    {
-        if (transferredBytes <= 0)
-        {
-            return;
-        }
-
-        var maxPacketSize = GetUsbOutMaxPacketSize();
-        if (maxPacketSize <= 0 || transferredBytes % maxPacketSize != 0)
-        {
-            return;
-        }
-
-        if (!Transport.TryGetUsbSession(out var usb))
-        {
-            return;
-        }
-
-        try
-        {
-            usb.WriteZlp(timeoutMs);
-        }
-        catch (NotSupportedException)
-        {
-        }
-    }
-
-    /// <summary>
-    /// Resolves the bulk OUT endpoint maximum packet size once for this session from the USB
-    /// descriptor metadata, or zero when the transport is not a USB session or reports no size.
-    /// <para>从 USB 描述符元数据中为本会话解析一次批量 OUT 端点最大包长；传输不是 USB 会话或未报告大小时为零。</para>
-    /// </summary>
-    /// <returns>The OUT endpoint maximum packet size in bytes, or zero. <para>OUT 端点最大包长（字节），未知时为零。</para></returns>
-    private int GetUsbOutMaxPacketSize()
-    {
-        if (_usbOutMaxPacketSize >= 0)
-        {
-            return _usbOutMaxPacketSize;
-        }
-
-        _usbOutMaxPacketSize = 0;
-        if (!Transport.TryGetUsbSession(out var usb) || usb.EndpointOut == 0)
-        {
-            return _usbOutMaxPacketSize;
-        }
-
-        if (TryFindBulkOutMaxPacketSize(usb.DeviceInfo.Interfaces, usb.EndpointOut, out var maxPacketSize) ||
-            TryFindBulkOutMaxPacketSize(usb.DeviceInfo.EnumeratedInterfaces, usb.EndpointOut, out maxPacketSize))
-        {
-            _usbOutMaxPacketSize = maxPacketSize;
-        }
-
-        return _usbOutMaxPacketSize;
-    }
-
-    private static bool TryFindBulkOutMaxPacketSize(
-        IReadOnlyList<UsbInterfaceInfo> interfaces, byte endpointOut, out int maxPacketSize)
-    {
-        foreach (var iface in interfaces)
-        {
-            foreach (var endpoint in iface.Endpoints)
-            {
-                if (endpoint.EndpointAddress == endpointOut &&
-                    (endpoint.Attributes & 0x03) == 2 &&
-                    endpoint.MaxPacketSize > 0)
-                {
-                    maxPacketSize = endpoint.MaxPacketSize;
-                    return true;
-                }
-            }
-        }
-
-        maxPacketSize = 0;
-        return false;
-    }
 
     /// <summary>
     /// Disposes the session and the underlying transport.

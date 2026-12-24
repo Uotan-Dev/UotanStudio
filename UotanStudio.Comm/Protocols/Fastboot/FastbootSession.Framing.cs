@@ -92,7 +92,6 @@ public sealed partial class FastbootSession
             var written = Transport.Write(cmdBytes, 0, cmdBytes.Length, effectiveTimeoutMs);
             if (written == cmdBytes.Length)
             {
-                TerminateUsbBulkTransfer(written, effectiveTimeoutMs);
                 return;
             }
 

@@ -8,20 +8,19 @@ using Xunit;
 namespace UotanStudio.Tests.Protocols;
 
 /// <summary>
-/// Fastboot payload termination checks: a bulk OUT payload that ends on a full USB maximum-size packet
-/// must be followed by a zero-length packet so the bootloader gadget completes its download request.
-/// <para>Fastboot 负载终止校验：以满尺寸 USB 最大包结尾的批量 OUT 负载必须跟随一个零长度包，
-/// 使 bootloader gadget 完成其下载请求。</para>
+/// Fastboot payload transfer checks: the host follows the AOSP Linux fastboot semantics and never appends
+/// a zero-length packet after a bulk OUT payload, including payloads ending on a maximum-size packet boundary.
+/// <para>Fastboot 负载传输校验：宿主遵循 AOSP Linux fastboot 语义，在批量 OUT 负载之后绝不追加零长度包，
+/// 包括以最大包边界结尾的负载。</para>
 /// </summary>
 public sealed class FastbootPayloadTerminationTests
 {
     [Theory]
-    [InlineData(8192, 512, 1)]
-    [InlineData(8192, 64, 1)]
-    [InlineData(513, 512, 0)]
-    [InlineData(513, 64, 0)]
-    public async Task DownloadData_PayloadEndingOnPacketBoundary_TerminatesWithExpectedZlp(
-        int payloadLength, ushort maxPacketSize, int expectedZeroLengthPackets)
+    [InlineData(8192, 512)]
+    [InlineData(8192, 64)]
+    [InlineData(513, 512)]
+    [InlineData(513, 64)]
+    public async Task DownloadData_Payload_DoesNotEmitZeroLengthPacket(int payloadLength, ushort maxPacketSize)
     {
         var ct = TestContext.Current.CancellationToken;
         var usb = new ScriptedUsbSession(maxPacketSize);
@@ -32,7 +31,19 @@ public sealed class FastbootPayloadTerminationTests
 
         Assert.True(response.IsSuccess);
         Assert.Equal(payloadLength, usb.PayloadBytesWritten);
-        Assert.Equal(expectedZeroLengthPackets, usb.ZeroLengthPackets);
+        Assert.Equal(0, usb.ZeroLengthPackets);
+    }
+
+    [Fact]
+    public void GetVariable_WithBoundedTimeout_WhenDeviceIgnoresVariable_ResetsTransportAndReturnsEmpty()
+    {
+        var usb = new ScriptedUsbSession(512);
+        using var session = new FastbootSession(new UsbDeviceTransport(usb), timeoutMs: 2000);
+
+        var value = session.GetVariable("unlocked", useCache: false, timeoutMs: 50);
+
+        Assert.Equal(string.Empty, value);
+        Assert.Equal(1, usb.ResetCount);
     }
 
     private sealed class ScriptedUsbSession : IUsbDeviceSession
@@ -41,7 +52,6 @@ public sealed class FastbootPayloadTerminationTests
         private readonly ushort _maxPacketSize;
         private long _payloadLength;
         private long _payloadRemaining;
-        private bool _awaitingZeroLengthPacket;
 
         public ScriptedUsbSession(ushort maxPacketSize)
         {
@@ -49,6 +59,8 @@ public sealed class FastbootPayloadTerminationTests
         }
 
         public int ZeroLengthPackets { get; private set; }
+
+        public int ResetCount { get; private set; }
 
         public long PayloadBytesWritten { get; private set; }
 
@@ -103,14 +115,7 @@ public sealed class FastbootPayloadTerminationTests
                 PayloadBytesWritten += accepted;
                 if (_payloadRemaining == 0)
                 {
-                    if (_payloadLength % _maxPacketSize == 0)
-                    {
-                        _awaitingZeroLengthPacket = true;
-                    }
-                    else
-                    {
-                        _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY"));
-                    }
+                    _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY"));
                 }
 
                 return length;
@@ -120,6 +125,9 @@ public sealed class FastbootPayloadTerminationTests
             if (command == "getvar:max-download-size")
             {
                 _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY0x100000"));
+            }
+            else if (command == "getvar:unlocked")
+            {
             }
             else if (command.StartsWith("download:", StringComparison.Ordinal))
             {
@@ -138,11 +146,6 @@ public sealed class FastbootPayloadTerminationTests
         public void WriteZlp(int timeoutMs)
         {
             ZeroLengthPackets++;
-            if (_awaitingZeroLengthPacket)
-            {
-                _awaitingZeroLengthPacket = false;
-                _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY"));
-            }
         }
 
         public int ControlTransfer(UsbSetupPacket setupPacket, byte[]? buffer, int offset, int length, int timeoutMs)
@@ -160,6 +163,7 @@ public sealed class FastbootPayloadTerminationTests
 
         public void Reset()
         {
+            ResetCount++;
         }
 
         public Task<byte[]> ReadAsync(int length, int timeoutMs, CancellationToken cancellationToken = default)
