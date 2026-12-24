@@ -84,11 +84,12 @@ public sealed class MtkPreloaderImage
     /// <value>The located block, or <see langword="null"/>.<para>已定位的块，或 <see langword="null"/>。</para></value>
     public MtkPreloaderFlagBlock? FlagBlock { get; }
 
-    /// <summary>Gets whether the patch can be applied: a boot-region magic, a flag block and a code offset below <c>0x2000</c>.<para>获取是否可应用补丁：引导区魔数、标志块，且代码偏移低于 <c>0x2000</c>。</para></summary>
+    /// <summary>Gets whether the patch can be applied: a boot-region magic, a flag block, a code offset below <c>0x2000</c> and room for the code plus its reserved trailer.<para>获取是否可应用补丁：引导区魔数、标志块、代码偏移低于 <c>0x2000</c>，且区域为代码及其保留尾部留有空间。</para></summary>
     /// <value><see langword="true"/> when every prerequisite holds.<para>全部前提成立时为 <see langword="true"/>。</para></value>
     public bool CanPatch => Storage is MtkPreloaderStorage.EmmcBoot or MtkPreloaderStorage.UfsBoot or MtkPreloaderStorage.ComboBoot
         && FlagBlock is not null
-        && CodeOffset < MtkPreloaderConstants.CodeTarget;
+        && CodeOffset < MtkPreloaderConstants.CodeTarget
+        && FileSize - CodeOffset > MtkPreloaderConstants.TrailerReserve;
 }
 
 /// <summary>

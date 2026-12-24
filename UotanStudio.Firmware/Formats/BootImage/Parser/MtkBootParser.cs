@@ -1,5 +1,5 @@
+using System.Buffers.Binary;
 using System.Text;
-using UotanStudio.Core;
 using UotanStudio.Firmware.Formats.BootImage.Components;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 
@@ -218,100 +218,93 @@ public class MtkBootParser : IDisposable
 
     private void ExtractComponents(byte[] data)
     {
-        var pageSize = Header.PageSize > 0 ? Header.PageSize : 2048;
+        var pageSize = Header.PageSize > 0 ? Header.PageSize : 2048u;
 
-        if (Header.KernelSize > 0 && Header.KernelOffset > 0)
+        if (TryGetSectionBounds(Header.KernelSize, Header.KernelOffset, pageSize, data.Length, out var kernelOffset, out var kernelLength))
         {
-            var kernelOffset = AlignToPage(MtkHeaderSize + Header.KernelOffset, pageSize);
-            if (kernelOffset + Header.KernelSize <= data.Length)
-            {
-                Kernel = new byte[Header.KernelSize];
-                Array.Copy(data, kernelOffset, Kernel, 0, Header.KernelSize);
-            }
+            Kernel = new byte[kernelLength];
+            Array.Copy(data, (int)kernelOffset, Kernel, 0, kernelLength);
         }
 
-        if (Header.RamdiskSize > 0 && Header.RamdiskOffset > 0)
+        if (TryGetSectionBounds(Header.RamdiskSize, Header.RamdiskOffset, pageSize, data.Length, out var ramdiskOffset, out var ramdiskLength))
         {
-            var ramdiskOffset = AlignToPage(MtkHeaderSize + Header.RamdiskOffset, pageSize);
-            if (ramdiskOffset + Header.RamdiskSize <= data.Length)
-            {
-                Ramdisk = new byte[Header.RamdiskSize];
-                Array.Copy(data, ramdiskOffset, Ramdisk, 0, Header.RamdiskSize);
-            }
+            Ramdisk = new byte[ramdiskLength];
+            Array.Copy(data, (int)ramdiskOffset, Ramdisk, 0, ramdiskLength);
         }
 
-        if (Header.SecondSize > 0 && Header.SecondOffset > 0)
+        if (TryGetSectionBounds(Header.SecondSize, Header.SecondOffset, pageSize, data.Length, out var secondOffset, out var secondLength))
         {
-            var secondOffset = AlignToPage(MtkHeaderSize + Header.SecondOffset, pageSize);
-            if (secondOffset + Header.SecondSize <= data.Length)
-            {
-                Second = new byte[Header.SecondSize];
-                Array.Copy(data, secondOffset, Second, 0, Header.SecondSize);
-            }
+            Second = new byte[secondLength];
+            Array.Copy(data, (int)secondOffset, Second, 0, secondLength);
         }
 
-        if (Header.DtbSize > 0 && Header.DtbOffset > 0)
+        if (TryGetSectionBounds(Header.DtbSize, Header.DtbOffset, pageSize, data.Length, out var dtbOffset, out var dtbLength))
         {
-            var dtbOffset = AlignToPage(MtkHeaderSize + Header.DtbOffset, pageSize);
-            if (dtbOffset + Header.DtbSize <= data.Length)
-            {
-                Dtb = new byte[Header.DtbSize];
-                Array.Copy(data, dtbOffset, Dtb, 0, Header.DtbSize);
-            }
+            Dtb = new byte[dtbLength];
+            Array.Copy(data, (int)dtbOffset, Dtb, 0, dtbLength);
         }
     }
 
     private void ExtractComponentsFromStream(Stream stream)
     {
-        var pageSize = Header.PageSize > 0 ? Header.PageSize : 2048;
-        var fileLength = (uint)stream.Length;
+        var pageSize = Header.PageSize > 0 ? Header.PageSize : 2048u;
+        var fileLength = stream.Length;
 
-        if (Header.KernelSize > 0 && Header.KernelOffset > 0)
+        if (TryGetSectionBounds(Header.KernelSize, Header.KernelOffset, pageSize, fileLength, out var kernelOffset, out var kernelLength))
         {
-            var kernelOffset = AlignToPage(MtkHeaderSize + Header.KernelOffset, pageSize);
-            if (kernelOffset + Header.KernelSize <= fileLength)
-            {
-                Kernel = new byte[Header.KernelSize];
-                stream.Seek(kernelOffset, SeekOrigin.Begin);
-                stream.ReadExactly(Kernel);
-            }
+            Kernel = new byte[kernelLength];
+            stream.Seek(kernelOffset, SeekOrigin.Begin);
+            stream.ReadExactly(Kernel);
         }
 
-        if (Header.RamdiskSize > 0 && Header.RamdiskOffset > 0)
+        if (TryGetSectionBounds(Header.RamdiskSize, Header.RamdiskOffset, pageSize, fileLength, out var ramdiskOffset, out var ramdiskLength))
         {
-            var ramdiskOffset = AlignToPage(MtkHeaderSize + Header.RamdiskOffset, pageSize);
-            if (ramdiskOffset + Header.RamdiskSize <= fileLength)
-            {
-                Ramdisk = new byte[Header.RamdiskSize];
-                stream.Seek(ramdiskOffset, SeekOrigin.Begin);
-                stream.ReadExactly(Ramdisk);
-            }
+            Ramdisk = new byte[ramdiskLength];
+            stream.Seek(ramdiskOffset, SeekOrigin.Begin);
+            stream.ReadExactly(Ramdisk);
         }
 
-        if (Header.SecondSize > 0 && Header.SecondOffset > 0)
+        if (TryGetSectionBounds(Header.SecondSize, Header.SecondOffset, pageSize, fileLength, out var secondOffset, out var secondLength))
         {
-            var secondOffset = AlignToPage(MtkHeaderSize + Header.SecondOffset, pageSize);
-            if (secondOffset + Header.SecondSize <= fileLength)
-            {
-                Second = new byte[Header.SecondSize];
-                stream.Seek(secondOffset, SeekOrigin.Begin);
-                stream.ReadExactly(Second);
-            }
+            Second = new byte[secondLength];
+            stream.Seek(secondOffset, SeekOrigin.Begin);
+            stream.ReadExactly(Second);
         }
 
-        if (Header.DtbSize > 0 && Header.DtbOffset > 0)
+        if (TryGetSectionBounds(Header.DtbSize, Header.DtbOffset, pageSize, fileLength, out var dtbOffset, out var dtbLength))
         {
-            var dtbOffset = AlignToPage(MtkHeaderSize + Header.DtbOffset, pageSize);
-            if (dtbOffset + Header.DtbSize <= fileLength)
-            {
-                Dtb = new byte[Header.DtbSize];
-                stream.Seek(dtbOffset, SeekOrigin.Begin);
-                stream.ReadExactly(Dtb);
-            }
+            Dtb = new byte[dtbLength];
+            stream.Seek(dtbOffset, SeekOrigin.Begin);
+            stream.ReadExactly(Dtb);
         }
     }
 
-    private static uint ReadUInt32LE(byte[] data, int offset) => offset + 4 > data.Length ? 0 : data.ReadUInt32LE(offset);
+    private static bool TryGetSectionBounds(uint size, uint offset, uint pageSize, long sourceLength,
+        out long start, out int length)
+    {
+        start = 0;
+        length = 0;
+        if (size == 0 || offset == 0 || size > int.MaxValue || sourceLength < 0)
+        {
+            return false;
+        }
+
+        var alignment = pageSize > 0 ? pageSize : 2048u;
+        var relative = (ulong)MtkHeaderSize + offset;
+        var remainder = relative % alignment;
+        var aligned = remainder == 0 ? relative : relative + (alignment - remainder);
+        if (aligned + size > (ulong)sourceLength)
+        {
+            return false;
+        }
+
+        start = (long)aligned;
+        length = (int)size;
+        return true;
+    }
+
+    private static uint ReadUInt32LE(byte[] data, int offset)
+        => offset + 4 > data.Length ? 0 : BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
 
     private static string ReadString(byte[] data, int offset, int length)
     {
@@ -331,8 +324,6 @@ public class MtkBootParser : IDisposable
         var bytes = reader.ReadBytes(length);
         return Encoding.ASCII.GetString(bytes);
     }
-
-    private static uint AlignToPage(uint offset, uint pageSize) => Alignment.Up(offset, pageSize);
 
     /// <summary>
     /// Releases all resources used by the parser.

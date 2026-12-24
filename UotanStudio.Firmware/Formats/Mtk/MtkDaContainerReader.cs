@@ -122,11 +122,12 @@ internal static class MtkDaContainerReader
             }
             var entryRegion = U16(record, fixedLength - 4);
             var regionCount = U16(record, fixedLength - 2);
-            if (regionCount is 0 or > 10 || entryRegion >= regionCount)
+            if (regionCount is < 2 or > 10 || entryRegion >= regionCount)
             {
                 throw ErrorCodeTag.Tag(new InvalidDataException("A DA entry has an invalid region count or entry-region index."), FirmwareErrorCodes.UnsupportedFormat);
             }
             var regions = new MtkDaRegion[regionCount];
+            var usedDirectoryEnd = 108L + (long)(count - 1) * stride + fixedLength + regionCount * 20;
             for (var regionIndex = 0; regionIndex < regions.Length; regionIndex++)
             {
                 var data = record.AsSpan(fixedLength + regionIndex * 20, 20);
@@ -136,9 +137,11 @@ internal static class MtkDaContainerReader
                 var start = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
                 var signature = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
                 if ((long)offset + length > source.Length || signature > length
-                    || (length != 0 && offset < directoryEnd))
+                    || (length != 0 && (signature == length || offset < usedDirectoryEnd))
+                    || (ulong)address + length > (ulong)uint.MaxValue + 1
+                    || !IsValidStartOffset(offset, length, start, signature, v6))
                 {
-                    throw ErrorCodeTag.Tag(new InvalidDataException("A DA region overlaps metadata, exceeds its container or has an invalid signature length."), FirmwareErrorCodes.UnsupportedFormat);
+                    throw ErrorCodeTag.Tag(new InvalidDataException("A DA region overlaps metadata, exceeds its container, overflows its load range or has invalid signature or start offsets."), FirmwareErrorCodes.UnsupportedFormat);
                 }
                 regions[regionIndex] = new MtkDaRegion(offset, length, address, start, signature);
             }
@@ -150,4 +153,8 @@ internal static class MtkDaContainerReader
     }
 
     private static ushort U16(byte[] data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+
+    private static bool IsValidStartOffset(uint offset, uint length, uint start, uint signature, bool v6) =>
+        start <= length
+        || (v6 && signature <= length && (ulong)start == (ulong)offset + length - signature);
 }

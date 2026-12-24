@@ -20,10 +20,10 @@ namespace UotanStudio.Firmware.Formats.MtkBootRom;
 /// </remarks>
 public sealed class MtkBromLayoutHeader
 {
-    /// <summary>The eight-byte name a layout header starts with.
-    /// <para>布局头起始的八字节名称。</para>
+    /// <summary>The eight-byte NUL-padded name a layout header starts with.
+    /// <para>布局头起始的八字节、以 NUL 填充的名称。</para>
     /// </summary>
-    public static ReadOnlySpan<byte> Name => "BRLYT"u8;
+    public static ReadOnlySpan<byte> Name => "BRLYT\0\0\0"u8;
 
     /// <summary>The magic word carried at offset 20.
     /// <para>偏移 20 处的魔数。</para>

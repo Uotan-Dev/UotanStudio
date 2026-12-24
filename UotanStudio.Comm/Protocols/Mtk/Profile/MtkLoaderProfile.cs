@@ -100,7 +100,8 @@ public sealed class MtkLoaderProfile
             {
                 var entry = loader.Metadata.Entries[index];
                 entries.Add(new MtkDaDescriptor(index, entry.HardwareCode, entry.HardwareSubCode,
-                    entry.HardwareVersion, entry.SoftwareVersion, entry.PageSize, kind, entry.Regions));
+                    entry.HardwareVersion, entry.SoftwareVersion, entry.PageSize, entry.EntryRegionIndex, kind,
+                    entry.Regions));
             }
 
             return new MtkLoaderProfile(path, sha256Hex, loader.Metadata, entries);

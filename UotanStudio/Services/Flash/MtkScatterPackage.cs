@@ -211,6 +211,8 @@ public static class MtkScatterPackage
     {
         var profile = await MtkLoaderProfile.FromFileAsync(loaderPath, cancellationToken).ConfigureAwait(false);
         var entries = profile.Entries ?? throw new InvalidDataException("The loader profile exposes no entry directory.");
+        var containerEntries = profile.Container?.Entries
+            ?? throw new InvalidDataException("The loader profile exposes no container directory.");
         var usable = new List<MtkLoaderEntryInfo>(entries.Count);
         foreach (var entry in entries)
         {
@@ -219,7 +221,18 @@ public static class MtkScatterPackage
             {
                 throw new InvalidDataException("The loader profile contains a null entry descriptor.");
             }
-            if (entry.UsableRegionPair is not { } pair)
+            if (entry.EntryIndex < 0 || entry.EntryIndex >= containerEntries.Count)
+            {
+                throw new InvalidDataException("The loader profile entry index is outside its container directory.");
+            }
+            var metadata = containerEntries[entry.EntryIndex]
+                ?? throw new InvalidDataException("The loader container contains a null entry directory.");
+            var start = (int)metadata.EntryRegionIndex;
+            if (start == 0 && metadata.Regions.Count >= 3)
+            {
+                start = 1;
+            }
+            if (FindUsableRegionPair(metadata.Regions, start) is not { } pair)
             {
                 continue;
             }
@@ -227,6 +240,22 @@ public static class MtkScatterPackage
                 entry.HardwareVersion, entry.SoftwareVersion, pair.StageOne, pair.StageTwo));
         }
         return usable;
+    }
+
+    private static (int StageOne, int StageTwo)? FindUsableRegionPair(IReadOnlyList<MtkDaRegion> regions, int start)
+    {
+        if (start < 0 || start >= regions.Count || !MtkDaDescriptor.IsStageOneUsable(regions[start]))
+        {
+            return null;
+        }
+        for (var index = start + 1; index < regions.Count; index++)
+        {
+            if (MtkDaDescriptor.IsStageTwoUsable(regions[index]))
+            {
+                return (start, index);
+            }
+        }
+        return null;
     }
 
     private static IReadOnlyList<MtkScatterPackageRow> BuildRows(string directory, string root, MtkScatterStorage storage)

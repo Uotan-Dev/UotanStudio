@@ -133,28 +133,50 @@ public static class MtkPreloaderReader
         long length,
         CancellationToken cancellationToken)
     {
-        if (length > int.MaxValue)
-        {
-            throw ErrorCodeTag.Tag(new InvalidDataException("The preloader region is too large to scan."), FirmwareErrorCodes.UnsupportedFormat);
-        }
-
-        var buffer = new byte[(int)length];
-        source.Position = 0;
-        await source.ReadExactlyAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
-        var magic = MtkPreloaderConstants.FlagMagic;
-        var index = new ReadOnlySpan<byte>(buffer).IndexOf(magic);
-        if (index < 0)
+        var magicLength = MtkPreloaderConstants.FlagMagic.Length;
+        var bufferSize = (int)Math.Min(ScanBlockSize, length);
+        if (bufferSize < magicLength)
         {
             return null;
         }
 
-        if (index + MtkPreloaderConstants.FlagBlockLength > length)
+        var buffer = new byte[bufferSize];
+        var carryLength = 0;
+        long scanned = 0;
+        source.Position = 0;
+        while (scanned < length)
         {
-            throw ErrorCodeTag.Tag(new InvalidDataException("The preloader flag block is truncated."), FirmwareErrorCodes.UnsupportedFormat);
+            cancellationToken.ThrowIfCancellationRequested();
+            var requested = (int)Math.Min(buffer.Length - carryLength, length - scanned);
+            await source.ReadExactlyAsync(buffer.AsMemory(carryLength, requested), cancellationToken).ConfigureAwait(false);
+            var total = carryLength + requested;
+            var windowStart = scanned - carryLength;
+            var index = buffer.AsSpan(0, total).IndexOf(MtkPreloaderConstants.FlagMagic);
+            if (index >= 0)
+            {
+                var offset = windowStart + index;
+                if (offset + MtkPreloaderConstants.FlagBlockLength > length)
+                {
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The preloader flag block is truncated."), FirmwareErrorCodes.UnsupportedFormat);
+                }
+
+                source.Position = offset + MtkPreloaderConstants.LockStateOffsetInBlock;
+                var state = source.ReadByte();
+                if (state < 0)
+                {
+                    throw ErrorCodeTag.Tag(new InvalidDataException("The preloader flag block is truncated."), FirmwareErrorCodes.UnsupportedFormat);
+                }
+
+                return new MtkPreloaderFlagBlock(offset, MtkPreloaderConstants.FlagBlockLength, (byte)state);
+            }
+
+            var tail = Math.Min(magicLength - 1, total);
+            buffer.AsSpan(total - tail, tail).CopyTo(buffer);
+            carryLength = tail;
+            scanned += requested;
         }
 
-        var state = buffer[index + MtkPreloaderConstants.LockStateOffsetInBlock];
-        return new MtkPreloaderFlagBlock(index, MtkPreloaderConstants.FlagBlockLength, state);
+        return null;
     }
 
     internal static void ValidatePatchable(MtkPreloaderImage image)

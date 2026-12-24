@@ -45,11 +45,15 @@ public partial class MtkDaContainerTests
     [InlineData("truncated-table")]
     [InlineData("entry-magic")]
     [InlineData("regions-zero")]
+    [InlineData("regions-one")]
     [InlineData("regions-huge")]
     [InlineData("entry-index")]
     [InlineData("metadata-overlap")]
     [InlineData("region-overrun")]
     [InlineData("signature-overrun")]
+    [InlineData("signature-equal")]
+    [InlineData("start-overrun")]
+    [InlineData("address-overflow")]
     public void Read_InvalidMetadata_RejectsAndRestoresPosition(string corruption)
     {
         var data = Container(MtkDaDirectoryLayout.Modern);
@@ -62,11 +66,15 @@ public partial class MtkDaContainerTests
             case "truncated-table": data = data[..200]; break;
             case "entry-magic": data[108] = 0; break;
             case "regions-zero": Put16(data, 126, 0); break;
+            case "regions-one": Put16(data, 124, 0); Put16(data, 126, 1); break;
             case "regions-huge": Put16(data, 126, 11); break;
             case "entry-index": Put16(data, 124, 2); break;
             case "metadata-overlap": Put32(data, 128, 100); break;
             case "region-overrun": Put32(data, 128, uint.MaxValue); break;
             case "signature-overrun": Put32(data, 144, 33); break;
+            case "signature-equal": Put32(data, 144, 32); break;
+            case "start-overrun": Put32(data, 140, 33); break;
+            case "address-overflow": Put32(data, 136, 0xFFFFFFF0u); break;
         }
         using var source = new MemoryStream(data);
         source.Position = 3;
@@ -96,20 +104,70 @@ public partial class MtkDaContainerTests
     {
         var bytes = Container(MtkDaDirectoryLayout.Modern);
         Put16(bytes, 120, 0);
-        Put16(bytes, 122, 1);
+        Put16(bytes, 122, 2);
         Put16(bytes, 124, 0);
-        Put16(bytes, 126, 1);
-        Put32(bytes, 128, 1024);
-        Put32(bytes, 132, 0);
+        Put16(bytes, 126, 2);
+        Put32(bytes, 128, 4096);
+        Put32(bytes, 132, 2048);
         Put32(bytes, 136, 0);
         Put32(bytes, 140, 0);
-        Put32(bytes, 144, 0);
-        Array.Resize(ref bytes, 131072);
+        Put32(bytes, 144, 1024);
+        Put32(bytes, 148, 512);
+        Put32(bytes, 152, 64);
+        Put32(bytes, 156, 0);
+        Put32(bytes, 160, 0);
+        Put32(bytes, 164, 0);
+        Array.Resize(ref bytes, 0x40000);
         using var source = new MemoryStream(bytes);
 
         Assert.Throws<InvalidDataException>(() => MtkDaContainerReader.Read(source, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(MtkDaDirectoryLayout.Modern, MtkDaContainerReader.Read(source, MtkDaDirectoryLayout.Modern, TestContext.Current.CancellationToken).Layout);
         Assert.Equal(MtkDaDirectoryLayout.Legacy, MtkDaContainerReader.Read(source, MtkDaDirectoryLayout.Legacy, TestContext.Current.CancellationToken).Layout);
+    }
+
+    [Fact]
+    public void Read_V6AbsoluteStartOffset_AcceptedOnlyWithV6Header()
+    {
+        var bytes = Container(MtkDaDirectoryLayout.Modern);
+        Put32(bytes, 140, 1056);
+        using var v5Source = new MemoryStream(bytes);
+        Assert.Throws<InvalidDataException>(() => MtkDaContainerReader.Read(v5Source, MtkDaDirectoryLayout.Modern, TestContext.Current.CancellationToken));
+
+        "MTK_DA_v6"u8.CopyTo(bytes.AsSpan(32));
+        using var v6Source = new MemoryStream(bytes);
+        var container = MtkDaContainerReader.Read(v6Source, MtkDaDirectoryLayout.Modern, TestContext.Current.CancellationToken);
+
+        Assert.True(container.HeaderIndicatesV6);
+        Assert.Equal(1056u, container.Entries[0].Regions[0].StartOffset);
+    }
+
+    [Fact]
+    public void Read_ZeroLengthPlaceholderRegion_IsAccepted()
+    {
+        var bytes = Container(MtkDaDirectoryLayout.Modern);
+        Put32(bytes, 152, 0);
+        Put32(bytes, 160, 0);
+        Put32(bytes, 164, 0);
+        using var source = new MemoryStream(bytes);
+
+        var container = MtkDaContainerReader.Read(source, MtkDaDirectoryLayout.Modern, TestContext.Current.CancellationToken);
+
+        var region = container.Entries[0].Regions[1];
+        Assert.Equal(0u, region.Length);
+        Assert.Equal(1056u, region.FileOffset);
+        Assert.Equal(0u, region.SignatureLength);
+    }
+
+    [Fact]
+    public void Read_RegionInsideUnusedEntryStridePadding_IsAccepted()
+    {
+        var bytes = Container(MtkDaDirectoryLayout.Modern);
+        Put32(bytes, 128, 168);
+        using var source = new MemoryStream(bytes);
+
+        var container = MtkDaContainerReader.Read(source, MtkDaDirectoryLayout.Modern, TestContext.Current.CancellationToken);
+
+        Assert.Equal(168u, container.Entries[0].Regions[0].FileOffset);
     }
 
     private static byte[] Container(MtkDaDirectoryLayout layout, bool v6 = false)

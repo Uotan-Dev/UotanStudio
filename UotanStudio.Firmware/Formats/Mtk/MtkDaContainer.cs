@@ -47,8 +47,10 @@ public sealed record MtkDaRegion(uint FileOffset, uint Length, uint LoadAddress,
 /// <para>未经改写的页大小字段；零值原样保留。</para>
 /// </param>
 /// <param name="EntryRegionIndex">
-/// The entry-region index supplied by the container.
-/// <para>容器提供的条目-区域索引。</para>
+/// The raw entry-region index supplied by the container; when it is zero and the entry has at
+/// least three regions, reference loaders begin at region one because region zero is file info.
+/// <para>容器提供的原始条目-区域索引；为零且该条目至少有三个区域时，参考加载器从区域一开始执行，
+/// 因为区域零是文件信息。</para>
 /// </param>
 /// <param name="Regions">The validated, read-only region directory. <para>已通过校验的只读区域目录。</para></param>
 public sealed record MtkDaEntry(ushort HardwareCode, ushort HardwareSubCode, ushort HardwareVersion,

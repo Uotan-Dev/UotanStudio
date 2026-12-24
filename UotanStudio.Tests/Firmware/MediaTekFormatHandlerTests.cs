@@ -39,7 +39,7 @@ public sealed class MediaTekFormatHandlerTests : IDisposable
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(record + 8), 2);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(record + 12), 4096);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(record + 16), 0);
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(record + 18), 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(record + 18), 2);
             var region = record + 20;
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(region), (uint)(1024 + entry * 256));
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(region + 4), 64);

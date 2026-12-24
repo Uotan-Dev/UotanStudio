@@ -162,6 +162,46 @@ public sealed class MtkLkPreloaderTests
     }
 
     [Fact]
+    public async Task PreloaderReader_FlagBlockAcrossScanChunkBoundary_FindsBlock()
+    {
+        var directory = NewDirectory();
+        var path = Path.Combine(directory, "boot1-boundary.bin");
+        try
+        {
+            var region = new byte[0x20000];
+            "EMMC_BOOT"u8.CopyTo(region);
+            region[0x20D] = 0x08;
+            const int flagOffset = 65530;
+            Encoding.ASCII.GetBytes("AND_ROMINFO_v").CopyTo(region, flagOffset);
+            region[flagOffset + 0x4C] = 0x22;
+            File.WriteAllBytes(path, region);
+
+            var parsed = await MtkPreloaderReader.ReadAsync(path, TestContext.Current.CancellationToken);
+
+            Assert.Equal(MtkPreloaderStorage.EmmcBoot, parsed.Storage);
+            Assert.NotNull(parsed.FlagBlock);
+            Assert.Equal(flagOffset, parsed.FlagBlock!.Offset);
+            Assert.True(parsed.FlagBlock.IsLocked);
+            Assert.True(parsed.CanPatch);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PreloaderImage_CanPatch_RequiresTrailerRoom()
+    {
+        var flag = new MtkPreloaderFlagBlock(0x1000, 0x78, 0x22);
+        var exact = new MtkPreloaderImage("boot1.bin", 0x3800, MtkPreloaderStorage.EmmcBoot, 0x800, flag);
+        var room = new MtkPreloaderImage("boot1.bin", 0x3801, MtkPreloaderStorage.EmmcBoot, 0x800, flag);
+
+        Assert.False(exact.CanPatch);
+        Assert.True(room.CanPatch);
+    }
+
+    [Fact]
     public async Task PreloaderPatchService_LockedRegion_WritesUnlockedCopy()
     {
         var directory = NewDirectory();

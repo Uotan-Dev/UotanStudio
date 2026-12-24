@@ -8,10 +8,11 @@ namespace UotanStudio.Firmware.Formats.Mtk;
 
 /// <summary>
 /// Detection, metadata reading and unpacking entry point for MediaTek firmware descriptions:
-/// YAML scatter manifests, legacy XML scatter manifests and all-in-one download-agent containers.
+/// YAML scatter manifests, legacy-attribute and v6 element XML scatter manifests and all-in-one
+/// download-agent containers.
 /// DA security images (DA sec) are intentionally out of scope.
-/// <para>MediaTek 固件描述的检测、元数据读取与解包入口：YAML scatter 清单、legacy XML scatter 清单，
-/// 以及 all-in-one 下载代理容器。DA sec 安全镜像刻意不在范围内。</para>
+/// <para>MediaTek 固件描述的检测、元数据读取与解包入口：YAML scatter 清单、legacy 属性与 v6 元素布局的
+/// XML scatter 清单，以及 all-in-one 下载代理容器。DA sec 安全镜像刻意不在范围内。</para>
 /// </summary>
 internal sealed class MtkFormatHandler : IReadonlyFormatHandler
 {
@@ -20,6 +21,7 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
     private const int ManifestProbeChunkBytes = 64 * 1024;
     private const string ScatterYamlMarker = "MTK_PLATFORM_CFG";
     private const string ScatterXmlMarker = "<scatter";
+    private const string ScatterV6XmlMarker = "<storage_type";
     private const int MarkerOverlap = 15;
 
     /// <summary>Display name of the MediaTek description formats.
@@ -182,6 +184,11 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
                         {
                             foreach (var region in entry.Regions)
                             {
+                                if (region.Length == 0)
+                                {
+                                    continue;
+                                }
+
                                 cancellationToken.ThrowIfCancellationRequested();
                                 var name = $"da_{index:X2}_{entry.HardwareCode:X4}_{region.FileOffset:X8}.bin";
                                 var destination = Path.Combine(outputDirectory, name);
@@ -334,7 +341,8 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
             return MtkKind.ScatterYaml;
         }
 
-        if (text.IndexOf(ScatterXmlMarker, StringComparison.OrdinalIgnoreCase) >= 0)
+        if (text.IndexOf(ScatterXmlMarker, StringComparison.OrdinalIgnoreCase) >= 0
+            || text.IndexOf(ScatterV6XmlMarker, StringComparison.OrdinalIgnoreCase) >= 0)
         {
             return MtkKind.ScatterXml;
         }
@@ -363,9 +371,58 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
         };
         using var stream = File.OpenRead(filePath);
         using var reader = XmlReader.Create(stream, settings);
+        var partition = new Dictionary<string, string>(StringComparer.Ordinal);
+        var partitionDepth = -1;
+        var fieldName = "";
+        var fieldDepth = -1;
+        var fieldText = new StringBuilder();
+        var platformDepth = -1;
+        var platformText = new StringBuilder();
+        var sawV6Storage = false;
+        var sawPartitionIndex = false;
         while (reader.Read())
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA)
+            {
+                if (fieldName.Length > 0 && reader.Depth > fieldDepth)
+                {
+                    fieldText.Append(reader.Value);
+                }
+                else if (platformDepth >= 0 && reader.Depth > platformDepth)
+                {
+                    platformText.Append(reader.Value);
+                }
+
+                continue;
+            }
+
+            if (reader.NodeType == XmlNodeType.EndElement)
+            {
+                if (fieldName.Length > 0 && reader.Depth == fieldDepth)
+                {
+                    partition[fieldName] = fieldText.ToString().Trim();
+                    fieldName = "";
+                }
+                else if (platformDepth >= 0 && reader.Depth == platformDepth)
+                {
+                    if (string.IsNullOrEmpty(chip) && platformText.Length > 0)
+                    {
+                        chip = platformText.ToString().Trim();
+                    }
+
+                    platformDepth = -1;
+                }
+                else if (partitionDepth >= 0 && reader.Depth == partitionDepth)
+                {
+                    AddXmlPartition(images, partition);
+                    partition = new Dictionary<string, string>(StringComparer.Ordinal);
+                    partitionDepth = -1;
+                }
+
+                continue;
+            }
+
             if (reader.NodeType != XmlNodeType.Element)
             {
                 continue;
@@ -374,8 +431,26 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
             switch (reader.LocalName)
             {
                 case "platform":
-                    chip = reader["platform"] ?? "";
-                    project = reader["name"] ?? project;
+                    if (reader["platform"] is { Length: > 0 } platformAttribute)
+                    {
+                        chip = platformAttribute.Trim();
+                    }
+
+                    if (reader["name"] is { Length: > 0 } projectAttribute)
+                    {
+                        project = projectAttribute.Trim();
+                    }
+
+                    if (string.IsNullOrEmpty(reader["platform"]) && !reader.IsEmptyElement)
+                    {
+                        if (platformDepth < 0)
+                        {
+                            platformText.Clear();
+                        }
+
+                        platformDepth = reader.Depth;
+                    }
+
                     break;
                 case "image":
                     {
@@ -387,9 +462,71 @@ internal sealed class MtkFormatHandler : IReadonlyFormatHandler
 
                         break;
                     }
+                case "storage_type":
+                    sawV6Storage = true;
+                    break;
+                case "partition_index":
+                    sawPartitionIndex = true;
+                    if (reader.IsEmptyElement)
+                    {
+                        throw ErrorCodeTag.Tag(
+                            new InvalidDataException("A scatter XML partition_index lacks its required child fields."),
+                            FirmwareErrorCodes.UnsupportedFormat);
+                    }
+
+                    partition = new Dictionary<string, string>(StringComparer.Ordinal);
+                    partitionDepth = reader.Depth;
+                    break;
+                default:
+                    if (partitionDepth >= 0 && reader.Depth == partitionDepth + 1 && fieldName.Length == 0)
+                    {
+                        if (reader.IsEmptyElement)
+                        {
+                            partition[reader.LocalName] = "";
+                        }
+                        else
+                        {
+                            fieldName = reader.LocalName;
+                            fieldDepth = reader.Depth;
+                            fieldText.Clear();
+                        }
+                    }
+
+                    break;
             }
         }
 
+        if (sawV6Storage && !sawPartitionIndex)
+        {
+            throw ErrorCodeTag.Tag(
+                new InvalidDataException("A scatter XML storage_type declares no partition_index entries."),
+                FirmwareErrorCodes.UnsupportedFormat);
+        }
+
         return (chip, project, images);
+    }
+
+    private static void AddXmlPartition(List<string> images, Dictionary<string, string> partition)
+    {
+        foreach (var required in new[] { "is_download", "partition_name", "physical_start_addr", "file_name", "operation_type" })
+        {
+            if (!partition.ContainsKey(required))
+            {
+                throw ErrorCodeTag.Tag(
+                    new InvalidDataException($"A scatter XML partition_index lacks the required {required} field."),
+                    FirmwareErrorCodes.UnsupportedFormat);
+            }
+        }
+
+        if (!string.Equals(partition["is_download"], "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var file = partition["file_name"];
+        if (!string.IsNullOrEmpty(file) && !string.Equals(file, "NONE", StringComparison.OrdinalIgnoreCase))
+        {
+            images.Add(file);
+        }
     }
 }
