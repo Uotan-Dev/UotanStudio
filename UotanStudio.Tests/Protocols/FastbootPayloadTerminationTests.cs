@@ -1,0 +1,230 @@
+using System.Text;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Protocols.Fastboot;
+using UotanStudio.Comm.Transports.Abstractions;
+using UotanStudio.Comm.Transports.Usb.Abstractions;
+using Xunit;
+
+namespace UotanStudio.Tests.Protocols;
+
+/// <summary>
+/// Fastboot payload termination checks: a bulk OUT payload that ends on a full USB maximum-size packet
+/// must be followed by a zero-length packet so the bootloader gadget completes its download request.
+/// <para>Fastboot 负载终止校验：以满尺寸 USB 最大包结尾的批量 OUT 负载必须跟随一个零长度包，
+/// 使 bootloader gadget 完成其下载请求。</para>
+/// </summary>
+public sealed class FastbootPayloadTerminationTests
+{
+    [Theory]
+    [InlineData(8192, 512, 1)]
+    [InlineData(8192, 64, 1)]
+    [InlineData(513, 512, 0)]
+    [InlineData(513, 64, 0)]
+    public async Task DownloadData_PayloadEndingOnPacketBoundary_TerminatesWithExpectedZlp(
+        int payloadLength, ushort maxPacketSize, int expectedZeroLengthPackets)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var usb = new ScriptedUsbSession(maxPacketSize);
+        using var session = new FastbootSession(new UsbDeviceTransport(usb), timeoutMs: 2000);
+
+        var response = await Task.Run(
+            () => session.DownloadData(new byte[payloadLength], cancellationToken: ct), ct);
+
+        Assert.True(response.IsSuccess);
+        Assert.Equal(payloadLength, usb.PayloadBytesWritten);
+        Assert.Equal(expectedZeroLengthPackets, usb.ZeroLengthPackets);
+    }
+
+    private sealed class ScriptedUsbSession : IUsbDeviceSession
+    {
+        private readonly Queue<byte[]> _replies = new();
+        private readonly ushort _maxPacketSize;
+        private long _payloadLength;
+        private long _payloadRemaining;
+        private bool _awaitingZeroLengthPacket;
+
+        public ScriptedUsbSession(ushort maxPacketSize)
+        {
+            _maxPacketSize = maxPacketSize;
+        }
+
+        public int ZeroLengthPackets { get; private set; }
+
+        public long PayloadBytesWritten { get; private set; }
+
+        public int DefaultTimeoutMs => 2000;
+
+        public bool ResetReenumeratesDevice => false;
+
+        public UsbDeviceInfo DeviceInfo => CreateDeviceInfo();
+
+        public byte EndpointIn => 0x81;
+
+        public byte EndpointOut => 0x01;
+
+        public byte[] Read(int length) => throw new NotSupportedException();
+
+        public byte[] Read(int length, int timeoutMs) => throw new NotSupportedException();
+
+        public int ReadInto(byte[] buffer, int offset, int length) => throw new NotSupportedException();
+
+        public int ReadInto(byte[] buffer, int offset, int length, int timeoutMs)
+        {
+            if (!_replies.TryDequeue(out var reply))
+            {
+                return 0;
+            }
+
+            var copied = Math.Min(length, reply.Length);
+            reply.AsSpan(0, copied).CopyTo(buffer.AsSpan(offset));
+            if (copied < reply.Length)
+            {
+                _replies.Enqueue(reply[copied..]);
+            }
+
+            return copied;
+        }
+
+        public int ReadInto(Span<byte> buffer, int timeoutMs) => throw new NotSupportedException();
+
+        public UsbReadResult ReadPacket(byte[] buffer, int offset, int length, int timeoutMs)
+            => throw new NotSupportedException();
+
+        public long Write(byte[] data, int length) => throw new NotSupportedException();
+
+        public long Write(byte[] data, int length, int timeoutMs) => throw new NotSupportedException();
+
+        public long Write(byte[] data, int offset, int length, int timeoutMs)
+        {
+            if (_payloadRemaining > 0)
+            {
+                var accepted = (int)Math.Min(_payloadRemaining, length);
+                _payloadRemaining -= accepted;
+                PayloadBytesWritten += accepted;
+                if (_payloadRemaining == 0)
+                {
+                    if (_payloadLength % _maxPacketSize == 0)
+                    {
+                        _awaitingZeroLengthPacket = true;
+                    }
+                    else
+                    {
+                        _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY"));
+                    }
+                }
+
+                return length;
+            }
+
+            var command = Encoding.UTF8.GetString(data, offset, length);
+            if (command == "getvar:max-download-size")
+            {
+                _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY0x100000"));
+            }
+            else if (command.StartsWith("download:", StringComparison.Ordinal))
+            {
+                _payloadLength = Convert.ToInt64(command["download:".Length..], 16);
+                _payloadRemaining = _payloadLength;
+                _replies.Enqueue(Encoding.ASCII.GetBytes($"DATA{_payloadLength:x8}"));
+            }
+            else
+            {
+                _replies.Enqueue(Encoding.ASCII.GetBytes("FAILunexpected"));
+            }
+
+            return length;
+        }
+
+        public void WriteZlp(int timeoutMs)
+        {
+            ZeroLengthPackets++;
+            if (_awaitingZeroLengthPacket)
+            {
+                _awaitingZeroLengthPacket = false;
+                _replies.Enqueue(Encoding.ASCII.GetBytes("OKAY"));
+            }
+        }
+
+        public int ControlTransfer(UsbSetupPacket setupPacket, byte[]? buffer, int offset, int length, int timeoutMs)
+            => throw new NotSupportedException();
+
+        public void SetInterfaceAltSetting(byte interfaceNumber, byte altSetting) => throw new NotSupportedException();
+
+        public void SetConfiguration(byte configuration) => throw new NotSupportedException();
+
+        public UsbReadResult ReadInterrupt(byte endpointAddress, byte[] buffer, int offset, int length, int timeoutMs)
+            => throw new NotSupportedException();
+
+        public long WriteInterrupt(byte endpointAddress, byte[] data, int offset, int length, int timeoutMs)
+            => throw new NotSupportedException();
+
+        public void Reset()
+        {
+        }
+
+        public Task<byte[]> ReadAsync(int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<int> ReadIntoAsync(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<UsbReadResult> ReadPacketAsync(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<UsbReadResult> ReadPacketAsync(byte[] buffer, int offset, int length, int timeoutMs, IProgress<long>? progress, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<long> WriteAsync(byte[] data, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs, IProgress<long>? progress, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task WriteZlpAsync(int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task SetInterfaceAltSettingAsync(byte interfaceNumber, byte altSetting, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task SetConfigurationAsync(byte configuration, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<UsbReadResult> ReadInterruptAsync(byte endpointAddress, byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<long> WriteInterruptAsync(byte endpointAddress, byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task ResetAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<int> ControlTransferAsync(UsbSetupPacket setupPacket, byte[]? buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public void Dispose()
+        {
+        }
+
+        private UsbDeviceInfo CreateDeviceInfo() => new()
+        {
+            Interfaces =
+            [
+                new UsbInterfaceInfo
+                {
+                    InterfaceNumber = 0,
+                    Class = 0xff,
+                    SubClass = 0x42,
+                    Protocol = 0x03,
+                    Endpoints =
+                    [
+                        new UsbEndpointInfo { EndpointAddress = 0x01, Attributes = 0x02, MaxPacketSize = _maxPacketSize },
+                        new UsbEndpointInfo { EndpointAddress = 0x81, Attributes = 0x02, MaxPacketSize = _maxPacketSize },
+                    ],
+                },
+            ],
+        };
+    }
+}

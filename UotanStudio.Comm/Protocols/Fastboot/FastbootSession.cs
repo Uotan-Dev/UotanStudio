@@ -1,4 +1,5 @@
 using System.Buffers;
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Protocols.Common;
 using UotanStudio.Comm.Transports.Abstractions;
 
@@ -143,6 +144,8 @@ public sealed partial class FastbootSession : IProtocolSession
     /// 绝不得交错命令帧、负载分块或响应读取。</para>
     /// </summary>
     private readonly Lock _exchangeGate = new();
+
+    private int _usbOutMaxPacketSize = -1;
 
     /// <summary>Protocol identifier reported to the host layer. <para>上报给宿主层的协议标识符。</para></summary>
     /// <value>Always the literal <c>fastboot</c>. <para>始终为字面量 <c>fastboot</c>。</para></value>
@@ -332,6 +335,92 @@ public sealed partial class FastbootSession : IProtocolSession
     /// </summary>
     /// <returns>The held exchange scope; disposing it releases one claim. <para>持有的交换作用域；释放时归还一次认领。</para></returns>
     private Lock.Scope EnterExchange() => _exchangeGate.EnterScope();
+
+    /// <summary>
+    /// Terminates a USB bulk OUT transfer whose byte count ends on a full maximum-size packet.
+    /// A bootloader gadget that waits for a short packet cannot complete such a transfer without a
+    /// following zero-length packet, so one is emitted whenever the written count is a positive
+    /// multiple of the OUT endpoint maximum packet size.
+    /// <para>结束以满尺寸最大包结尾的 USB 批量 OUT 传输。等待短包的 bootloader gadget 若没有后续
+    /// 零长度包就无法完成这种传输，因此当写入字节数为 OUT 端点最大包长的正整数倍时补发一个零长度包。</para>
+    /// </summary>
+    /// <param name="transferredBytes">Bytes accepted by the last bulk OUT write. <para>最后一次批量 OUT 写入接受的字节数。</para></param>
+    /// <param name="timeoutMs">Timeout for the terminating zero-length packet, in milliseconds. <para>终止零长度包的超时（毫秒）。</para></param>
+    private void TerminateUsbBulkTransfer(long transferredBytes, int timeoutMs)
+    {
+        if (transferredBytes <= 0)
+        {
+            return;
+        }
+
+        var maxPacketSize = GetUsbOutMaxPacketSize();
+        if (maxPacketSize <= 0 || transferredBytes % maxPacketSize != 0)
+        {
+            return;
+        }
+
+        if (!Transport.TryGetUsbSession(out var usb))
+        {
+            return;
+        }
+
+        try
+        {
+            usb.WriteZlp(timeoutMs);
+        }
+        catch (NotSupportedException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Resolves the bulk OUT endpoint maximum packet size once for this session from the USB
+    /// descriptor metadata, or zero when the transport is not a USB session or reports no size.
+    /// <para>从 USB 描述符元数据中为本会话解析一次批量 OUT 端点最大包长；传输不是 USB 会话或未报告大小时为零。</para>
+    /// </summary>
+    /// <returns>The OUT endpoint maximum packet size in bytes, or zero. <para>OUT 端点最大包长（字节），未知时为零。</para></returns>
+    private int GetUsbOutMaxPacketSize()
+    {
+        if (_usbOutMaxPacketSize >= 0)
+        {
+            return _usbOutMaxPacketSize;
+        }
+
+        _usbOutMaxPacketSize = 0;
+        if (!Transport.TryGetUsbSession(out var usb) || usb.EndpointOut == 0)
+        {
+            return _usbOutMaxPacketSize;
+        }
+
+        if (TryFindBulkOutMaxPacketSize(usb.DeviceInfo.Interfaces, usb.EndpointOut, out var maxPacketSize) ||
+            TryFindBulkOutMaxPacketSize(usb.DeviceInfo.EnumeratedInterfaces, usb.EndpointOut, out maxPacketSize))
+        {
+            _usbOutMaxPacketSize = maxPacketSize;
+        }
+
+        return _usbOutMaxPacketSize;
+    }
+
+    private static bool TryFindBulkOutMaxPacketSize(
+        IReadOnlyList<UsbInterfaceInfo> interfaces, byte endpointOut, out int maxPacketSize)
+    {
+        foreach (var iface in interfaces)
+        {
+            foreach (var endpoint in iface.Endpoints)
+            {
+                if (endpoint.EndpointAddress == endpointOut &&
+                    (endpoint.Attributes & 0x03) == 2 &&
+                    endpoint.MaxPacketSize > 0)
+                {
+                    maxPacketSize = endpoint.MaxPacketSize;
+                    return true;
+                }
+            }
+        }
+
+        maxPacketSize = 0;
+        return false;
+    }
 
     /// <summary>
     /// Disposes the session and the underlying transport.

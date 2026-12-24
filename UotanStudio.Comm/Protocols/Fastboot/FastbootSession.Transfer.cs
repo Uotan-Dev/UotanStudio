@@ -182,6 +182,7 @@ public sealed partial class FastbootSession
             ArrayPool<byte>.Shared.Return(chunkBuffer);
         }
 
+        TerminateUsbBulkTransfer(bytesWritten, timeoutMs);
         var terminal = ReceiveResponse(timeoutMs, cancellationToken);
         _pendingDownloadBytes = 0;
         if (terminal.State is FastbootResponseState.Timeout)
@@ -262,6 +263,15 @@ public sealed partial class FastbootSession
                 }
 
                 remaining -= written;
+            }
+
+            try
+            {
+                TerminateUsbBulkTransfer(count, _timeoutMs);
+            }
+            catch (Exception)
+            {
+                return false;
             }
 
             return true;
