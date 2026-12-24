@@ -102,6 +102,7 @@ public partial class App : Application
         ServiceHub.Initialize(services);
         AccentPalette.Install(this);
         InstallWindowRounding();
+        Views.ToolTips.MorphingToolTipHost.Install();
         LogStartupMark("App.Initialize completed");
         WeakReferenceMessenger.Default.Register<App, LanguageStateChangedMessage>(this,
             static (app, message) => app.UpdateSemiThemeLocale(message.CultureName));

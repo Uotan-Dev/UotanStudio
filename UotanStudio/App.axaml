@@ -158,5 +158,12 @@
         <Style Selector="edit|TextEditor /template/ ScrollViewer">
             <Setter Property="behaviors:EditorSmoothScrollBehavior.IsSmoothScrollEnabled" Value="True" />
         </Style>
+        <Style Selector="Border.morphing-tooltip-card">
+            <Setter Property="Background" Value="{DynamicResource ToolTipBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ToolTipBorderBrush}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource ToolTipBorderThickness}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource ToolTipCornerRadius}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource ToolTipForeground}" />
+        </Style>
     </Application.Styles>
 </Application>
