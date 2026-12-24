@@ -45,7 +45,7 @@ public sealed partial class FlashBundleOrchestrator
                                 FirehoseSectorAddress.Parse(entry.StartSector),
                                 entry.NumPartitionSectors,
                                 entry.PhysicalPartitionNumber,
-                                cancellationToken).ConfigureAwait(false);
+                                cancellationToken, entry.PagesPerBlock).ConfigureAwait(false);
                             if (!response.IsAck)
                             {
                                 throw new EdlException(EdlErrorCode.EraseFailed,
@@ -781,7 +781,7 @@ public sealed partial class FlashBundleOrchestrator
             : null;
         var responseRaw = await RequireFirehose().ProgramCoreAsync(
             stream, startSector, numSectors, entry.Filename, entry.PhysicalPartitionNumber, cancellationToken,
-            RaiseChunk).ConfigureAwait(false);
+            RaiseChunk, entry.Label, entry.PagesPerBlock, entry.LastSector).ConfigureAwait(false);
         if (!responseRaw.IsAck)
         {
             throw new EdlException(EdlErrorCode.ProgramFailed,

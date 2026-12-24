@@ -218,7 +218,11 @@ public sealed partial class SaharaProtocol
         }
 
         var body = await ReadExactAsync((int)header.Length - 8, _timeoutMs, cancellationToken).ConfigureAwait(false);
-        ValidateCommand(header.Command, SaharaCommand.ExecuteResponse, header.Length, 16);
+        if (header.Command != SaharaCommand.ExecuteResponse)
+        {
+            throw new SaharaException($"Expected {SaharaCommand.ExecuteResponse}, got {header.Command}.");
+        }
+
         var echoedCommand = BinaryPrimitives.ReadUInt32LittleEndian(body);
         var length = BinaryPrimitives.ReadUInt32LittleEndian(body.AsSpan(4));
         if (echoedCommand != command || length > (uint)maximumLength)

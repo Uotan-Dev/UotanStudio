@@ -164,7 +164,7 @@ public static partial class FirehoseXmlBuilder
     internal static string BuildProgram(long sectorSizeInBytes, long numPartitionSectors,
         string filename, int physicalPartitionNumber, FirehoseSectorAddress startSector,
         string? label = null, int? slot = null, string? publicKey = null, string? token = null,
-        long pagesPerBlock = 0)
+        long pagesPerBlock = 0, long lastSector = 0)
     {
         var sb = new StringBuilder();
         sb.Append(EdlConstants.XmlHeader);
@@ -187,6 +187,11 @@ public static partial class FirehoseXmlBuilder
         if (pagesPerBlock > 0)
         {
             sb.Append($" PAGES_PER_BLOCK=\"{pagesPerBlock}\"");
+        }
+
+        if (lastSector > 0)
+        {
+            sb.Append($" last_sector=\"{lastSector}\"");
         }
 
         if (publicKey is not null && token is not null)

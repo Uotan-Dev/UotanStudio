@@ -94,14 +94,14 @@ public sealed partial class SaharaProtocol
     /// a bootrom that answers with more bytes than the request describes makes the host controller abort the transfer
     /// as a babble, which the host reports as a transfer overflow and the transport raises as a failed transfer,
     /// so a request sized to the 48-byte HELLO alone kills the flash the moment the target has queued a second copy of
-    /// it. Sizing the request for a whole burst keeps that case a normal read, and only the prefix is returned because
-    /// every packet this host dispatches is smaller than it; any surplus is a duplicate announcement of the same
-    /// handshake state and is dropped with a log line instead of being spliced into the next packet.
+    /// it. Sizing the request for a whole burst keeps that case a normal read. Only the leading packet is returned;
+    /// once its header names a known packet length, bytes past that packet are handed back to the transport so the next
+    /// read replays them in order, and when the transport cannot replay them they are dropped with a log line.
     /// <para>交给传输的读取宽度是 <see cref="PacketBurstBufferBytes"/> 而不是 <paramref name="bound"/>：bootrom 应答的
     /// 字节多于请求所描述的字节时，主机会以 babble 中止该次传输，主机将其报告为传输溢出，
     /// 传输层再把它抛成传输失败——因此只按 48 字节 HELLO 取宽度的请求，会在目标多排了一份 HELLO 时直接终止烧录。
-    /// 按一整批取宽度可以让这种情况仍是一次正常读取；只返回前缀是因为本主机分发的每个数据包都比它小，多余的字节属于
-    /// 同一握手状态的重复宣告，记录一行日志后丢弃，而不会拼进下一个数据包。</para>
+    /// 按一整批取宽度可以让这种情况仍是一次正常读取。只返回首个数据包；一旦其包头声明了已知包长，该包之后的字节
+    /// 会交还传输层供下一次读取按序回放，传输层无法回放时则记录一行日志后丢弃。</para>
     /// </remarks>
     /// <param name="bound">Upper bound for the prefix in bytes.
     /// <para>前缀字节数上限。</para></param>
@@ -157,30 +157,36 @@ public sealed partial class SaharaProtocol
                     continue;
                 }
 
-                var prefixRoom = bound - total;
-                if (n > prefixRoom)
+                total += n;
+                if (total < Marshal.SizeOf<SaharaPacketHeader>())
                 {
-                    var surplus = buf.AsSpan(total + prefixRoom, n - prefixRoom);
+                    continue;
+                }
+
+                var header = BytesToStruct<SaharaPacketHeader>(buf);
+                var expected = EdlProbeTransport.ExpectedSaharaPacketLength(header.Command);
+                var keep = expected != 0 && header.Length == (uint)expected && expected <= bound
+                    ? expected
+                    : Math.Min(bound, total);
+                if (total > keep)
+                {
+                    var surplus = buf.AsSpan(keep, total - keep);
                     if (_transport is ICommTransportPushBack pushBack)
                     {
                         pushBack.PushBack(surplus);
-                        Log($"The target answered with {n} byte(s) for a {prefixRoom}-byte packet request; keeping the " +
-                            $"prefix and pushing the {n - prefixRoom}-byte surplus back for the next read.");
+                        Log($"The target answered with {total} byte(s); keeping the {keep}-byte leading packet and " +
+                            $"pushing the {total - keep}-byte surplus back for the next read.");
                     }
                     else
                     {
-                        Log($"The target answered with {n} byte(s) for a {prefixRoom}-byte packet request; keeping the " +
-                            "prefix and dropping the queued surplus.");
+                        Log($"The target answered with {total} byte(s); keeping the {keep}-byte leading packet and " +
+                            $"dropping the {total - keep}-byte queued surplus.");
                     }
 
-                    n = prefixRoom;
+                    total = keep;
                 }
 
-                total += n;
-                if (total >= Marshal.SizeOf<SaharaPacketHeader>())
-                {
-                    return buf.AsSpan(0, total).ToArray();
-                }
+                return buf.AsSpan(0, total).ToArray();
             }
         }
         finally

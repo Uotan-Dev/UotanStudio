@@ -93,9 +93,16 @@ public sealed partial class FirehoseProtocol
     /// <param name="chunkProgress">Optional per-chunk progress callback raised after each raw payload block
     /// is accepted; <see langword="null"/> keeps the previous silent behaviour.
     /// <para>可选的逐块进度回调；每块原始载荷被接受后触发，为 <see langword="null"/> 时保持原有的无回调行为。</para></param>
+    /// <param name="label">Optional NAND partition label carried by a <c>&lt;program&gt;</c> command; only emitted on NAND.
+    /// <para>可选的 NAND 分区标签，随 <c>&lt;program&gt;</c> 命令下发；仅在 NAND 上输出。</para></param>
+    /// <param name="pagesPerBlock">Optional NAND pages-per-block override from the manifest; zero falls back to the configured hint.
+    /// <para>可选的清单 NAND 每块页数覆盖；为零时回退到配置的提示值。</para></param>
+    /// <param name="lastSector">Optional NAND last sector from the manifest; positive values are emitted.
+    /// <para>可选的清单 NAND 最后扇区；正数时输出。</para></param>
     internal async Task<FirehoseResponse> ProgramCoreAsync(Stream dataStream, FirehoseSectorAddress startSector,
         long numSectors, string filename, int physicalPartition, CancellationToken cancellationToken,
-        Action<EdlProgramChunkProgress>? chunkProgress = null)
+        Action<EdlProgramChunkProgress>? chunkProgress = null, string? label = null, long pagesPerBlock = 0,
+        long lastSector = 0)
     {
         ThrowIfDisposed();
         _programPayloadDigest = null;
@@ -139,9 +146,15 @@ public sealed partial class FirehoseProtocol
         var responseReceived = false;
         try
         {
+            var nand = Configuration.StorageType == FirehoseStorageType.Nand;
+            var pagesPerBlockHint = nand
+                ? pagesPerBlock > 0 ? pagesPerBlock : NandPagesPerBlockHint
+                : 0;
             var xml = FirehoseXmlBuilder.BuildProgram(Configuration.SectorSize, numSectors, filename, physicalPartition, startSector,
+                label: nand ? label : null,
                 slot: EffectiveSlot,
-                pagesPerBlock: NandPagesPerBlockHint);
+                pagesPerBlock: pagesPerBlockHint,
+                lastSector: nand ? lastSector : 0);
             var ready = await SendCommandAndWaitResponseAsync(xml, cancellationToken,
                 skipResponseAcknowledgement: Configuration.SkipResponseOnReadWrite ? SkipResponseAcknowledgement(true) : null);
             responseReceived = true;
@@ -375,14 +388,18 @@ public sealed partial class FirehoseProtocol
 
     /// <summary>Erases while the caller holds the operation lease.</summary>
     internal async Task<FirehoseResponse> EraseOwnedAsync(FirehoseSectorAddress startSector, long numSectors,
-        int physicalPartition, CancellationToken cancellationToken)
+        int physicalPartition, CancellationToken cancellationToken, long pagesPerBlock = 0)
     {
         ThrowIfDisposed();
         await RequireDestructiveCapabilityAsync(EdlFirehoseCommand.Erase, cancellationToken).ConfigureAwait(false);
         startSector.ValidateRange(numSectors);
         ValidateStorageRange(0, numSectors, physicalPartition);
+        var nand = Configuration.StorageType == FirehoseStorageType.Nand;
+        var pagesPerBlockHint = nand
+            ? pagesPerBlock > 0 ? pagesPerBlock : NandPagesPerBlockHint
+            : 0;
         var xml = FirehoseXmlBuilder.BuildErase(Configuration.SectorSize, numSectors, physicalPartition, startSector,
-            EffectiveSlot, NandPagesPerBlockHint);
+            EffectiveSlot, pagesPerBlockHint);
         return await SendCommandAndWaitResponseAsync(xml, cancellationToken, GetEraseTimeoutMs(),
             skipResponseAcknowledgement: Configuration.SkipResponseOnErase ? SkipResponseAcknowledgement(false) : null);
     }

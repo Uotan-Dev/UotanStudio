@@ -92,6 +92,27 @@ public sealed class SaharaBootstrapTests
         }
     }
 
+    [Fact]
+    public async Task Handshake_FirstReadReturnsSeveralQueuedPackets_ReplaysThemInOrder()
+    {
+        byte[] burst = [.. Hello(), .. ReadData(0, UploadedRangeBytes), .. EndOfImage(0), .. DoneResponse()];
+        var transport = new ScriptedSaharaTransport(silentUntilWoken: false, burst: burst);
+        using var programmer = new MemoryStream(new byte[UploadedRangeBytes]);
+        var sahara = new SaharaProtocol(transport);
+        try
+        {
+            var mode = await sahara.HandshakeAsync(programmer,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(SaharaMode.ImageTxPending, mode);
+            Assert.Equal(1, transport.ReadsBeforeFirstWrite(HelloPacketBytes));
+        }
+        finally
+        {
+            sahara.Dispose();
+        }
+    }
+
     private static byte[] Hello()
     {
         var packet = new byte[HelloPacketBytes];
@@ -140,22 +161,27 @@ public sealed class SaharaBootstrapTests
     /// <para>逐包提供脚本化的 Sahara 交换并记录每次读取请求的长度；链路以静默开始时，在主机写入 RESET_STATE_MACHINE
     /// 之前以零长度读应答。</para>
     /// </summary>
-    private sealed class ScriptedSaharaTransport : ICommTransport
+    private sealed class ScriptedSaharaTransport : ICommTransport, ICommTransportPushBack
     {
         private readonly Queue<byte[]> _packets = [];
+        private readonly Queue<byte[]> _pushBack = [];
         private readonly bool _silentUntilWoken;
         private byte[]? _carry;
         private bool _wakeSeen;
 
-        internal ScriptedSaharaTransport(bool silentUntilWoken, bool duplicateHello = false)
+        internal ScriptedSaharaTransport(bool silentUntilWoken, bool duplicateHello = false, byte[]? burst = null)
         {
             _silentUntilWoken = silentUntilWoken;
-            if (duplicateHello)
+            if (burst is not null)
             {
-                var burst = new byte[HelloPacketBytes * 2];
-                Hello().CopyTo(burst, 0);
-                Hello().CopyTo(burst, HelloPacketBytes);
                 _packets.Enqueue(burst);
+            }
+            else if (duplicateHello)
+            {
+                var duplicates = new byte[HelloPacketBytes * 2];
+                Hello().CopyTo(duplicates, 0);
+                Hello().CopyTo(duplicates, HelloPacketBytes);
+                _packets.Enqueue(duplicates);
             }
             else
             {
@@ -191,6 +217,11 @@ public sealed class SaharaBootstrapTests
                 return Task.FromResult(Serve(carry, buffer, offset, length));
             }
 
+            if (_pushBack.Count > 0)
+            {
+                return Task.FromResult(Serve(_pushBack.Dequeue(), buffer, offset, length));
+            }
+
             if ((_silentUntilWoken && !_wakeSeen) || _packets.Count == 0)
             {
                 return Task.FromResult(0);
@@ -219,6 +250,8 @@ public sealed class SaharaBootstrapTests
         public Stream GetStream() => throw new NotSupportedException();
 
         public void Dispose() { }
+
+        public void PushBack(ReadOnlySpan<byte> bytes) => _pushBack.Enqueue(bytes.ToArray());
 
         /// <summary>
         /// Counts the read requests issued before <paramref name="packetBytes"/> bytes were served by the first

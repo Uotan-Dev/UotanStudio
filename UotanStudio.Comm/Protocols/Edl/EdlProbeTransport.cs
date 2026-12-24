@@ -770,7 +770,7 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
         return start < bytes.Length && bytes[start] == (byte)'<';
     }
 
-    private static int ExpectedSaharaPacketLength(SaharaCommand command) => command switch
+    internal static int ExpectedSaharaPacketLength(SaharaCommand command) => command switch
     {
         SaharaCommand.Hello => 48,
         SaharaCommand.ReadData => 20,

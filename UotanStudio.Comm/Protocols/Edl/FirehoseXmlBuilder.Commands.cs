@@ -309,7 +309,7 @@ public static partial class FirehoseXmlBuilder
         sb.Append(EdlConstants.XmlHeader);
         sb.Append(EdlConstants.DataOpen);
         sb.Append($"<peek {sizeAttribute}=\"{sizeInBytes}\"");
-        sb.Append($" address=\"{EscapeXml(address)}\"");
+        sb.Append($" address64=\"{EscapeXml(address)}\"");
         sb.Append(" />\n");
         sb.Append(EdlConstants.DataClose);
         return sb.ToString();
