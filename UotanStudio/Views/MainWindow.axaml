@@ -18,15 +18,9 @@
    ExtendClientAreaTitleBarHeightHint="32"
    WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton, FullScreenButton">
 	<Window.Styles>
-		<!-- 隐藏 Avalonia 绘制的窗口标题文本，避免与顶部工具栏文本叠加影响可读性。
-		     Hide the Avalonia-drawn window title text so it does not overlap the top toolbar text. -->
 		<Style Selector="WindowDrawnDecorations /template/ TextBlock">
 			<Setter Property="IsVisible" Value="False" />
 		</Style>
-		<!-- 主窗口用自绘标题栏（TitleBar 网格自带图标），因此清掉全局样式给绘制标题区加的应用图标底图，
-		     避免同一图标出现两次。
-		     The main window draws its own title bar (the TitleBar grid carries the icon), so clear the app-icon
-		     backdrop the global style adds to the drawn title area and avoid showing the icon twice. -->
 		<Style Selector="WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel">
 			<Setter Property="Background" Value="Transparent" />
 		</Style>
@@ -47,25 +41,15 @@
 		<KeyBinding Gesture="Shift+F5" Command="{Binding MenuVM.StopWorkflowCommand}" />
 	</Window.KeyBindings>
 	<DockPanel>
-		<!-- 这里不要设 Background：Windows/macOS 依赖顶栏空白处穿透到下层标题栏，
-		     由系统以 HTCAPTION 处理拖动；一旦设了背景，Grid 自己成为命中目标，拖动就失效。
-		     Linux 需要命中测试才能收到双击，那一处背景在 MainWindow.axaml.cs 里按平台补上。
-		     Do not set Background here: on Windows/macOS the empty title bar area must fall through to the
-		     underlying title bar so the system can treat it as HTCAPTION and drag the window. Setting a
-		     background makes the Grid the hit-test target and breaks dragging. Linux needs hit-testing for
-		     the double-click gesture, so its background is applied per-platform in MainWindow.axaml.cs. -->
 		<Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="32">
 		<Grid x:Name="TitleBarControls" ColumnDefinitions="Auto,Auto,*,Auto"
 			  Margin="{OnPlatform Default='0,0,136,0', macOS='80,0,0,0'}">
-			<!-- 使用预缩放的 64px 位图并启用高质量插值，避免 Skia 从 1024px 直接缩到 18px 时细节糊掉。 -->
-			<!-- Use the pre-scaled 64px bitmap with high-quality interpolation; scaling 1024px straight down to 18px blurs the glyph edges. -->
 			<Image Grid.Column="0" Height="18" Margin="6,0,4,0" Source="/Assets/UotanStudio-64.png"
 				   HorizontalAlignment="Left" VerticalAlignment="Center"
 				   RenderOptions.BitmapInterpolationMode="HighQuality"
 				   IsVisible="{OnPlatform Default=True, macOS=False}"/>
 			<Menu Grid.Column="1" x:Name="TopMenu" HorizontalAlignment="Left">
 
-				<!-- 文件 / File -->
 				<MenuItem>
 					<MenuItem.Header>
 						<TextBlock Text="{DynamicResource Menu_File}" FontWeight="SemiBold" />
@@ -97,8 +81,6 @@
 						<MenuItem.Icon>
 							<avalonia:History Width="16" Height="16" />
 						</MenuItem.Icon>
-						<!-- 注意：不能用 ItemTemplate 嵌套 MenuItem（会容器套容器且外层无 Command 被禁用），
-						     须用 ItemContainerTheme 直接给生成的 MenuItem 容器设置 Header/Command。 -->
 						<MenuItem.ItemContainerTheme>
 							<ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
 								<Setter Property="Header" Value="{Binding DisplayName, x:DataType=vm:RecentProjectEntry}" />
@@ -156,7 +138,6 @@
 					</MenuItem>
 				</MenuItem>
 
-				<!-- 编辑 / Edit -->
 				<MenuItem>
 					<MenuItem.Header>
 						<TextBlock Text="{DynamicResource Menu_Edit}" FontWeight="SemiBold" />
@@ -211,7 +192,6 @@
 					</MenuItem>
 				</MenuItem>
 
-				<!-- 视图 / View -->
 				<MenuItem>
 					<MenuItem.Header>
 						<TextBlock Text="{DynamicResource Menu_View}" FontWeight="SemiBold" />
@@ -279,7 +259,6 @@
 					</MenuItem>
 				</MenuItem>
 
-				<!-- 窗口 / Window -->
 				<MenuItem>
 					<MenuItem.Header>
 						<TextBlock Text="{DynamicResource Menu_Window}" FontWeight="SemiBold" />
@@ -350,7 +329,6 @@
 					     Command="{Binding MenuVM.ResetWorkspaceLayoutCommand}" />
 				</MenuItem>
 
-				<!-- 管理 / Manage -->
 				<MenuItem>
 					<MenuItem.Header>
 						<TextBlock Text="{DynamicResource Menu_Manage}" FontWeight="SemiBold" />
@@ -383,7 +361,6 @@
 					</MenuItem>
 				</MenuItem>
 
-				<!-- 工具 / Tools -->
 				<MenuItem>
 				 <MenuItem.Header>
 				  <TextBlock Text="{DynamicResource Menu_Tools}" FontWeight="SemiBold" />
@@ -424,7 +401,6 @@
 				 </MenuItem>
 				</MenuItem>
 
-				<!-- 帮助 / Help -->
 				<MenuItem>
 					<MenuItem.Header>
 						<TextBlock Text="{DynamicResource Menu_Help}" FontWeight="SemiBold" />
@@ -458,11 +434,6 @@
 					   VerticalAlignment="Center" Margin="16 0 12 0" TextTrimming="CharacterEllipsis"
 					   IsHitTestVisible="False" />
 			<Menu Grid.Column="3" x:Name="DeviceSelectorMenu" VerticalAlignment="Center" Margin="0,0,4,0">
-				<!-- 重启下拉框：与设备管理器同 5 个重启目标。菜单项是纯命令项（ToggleType 默认 None，
-				     不绑定 IsChecked/IsSelected），点击即执行，任何一项都不会保持选中或打勾外观。 -->
-				<!-- Reboot dropdown: the same five targets as the device manager. The items are plain
-				     command entries (ToggleType defaults to None, no IsChecked/IsSelected binding), so a
-				     click executes immediately and no item ever keeps a selected or checked look. -->
 				<MenuItem x:Name="RebootSelector" Height="28" Padding="8,2"
 						  IsEnabled="{Binding DeviceVM.HasSelectedDevice}"
 						  ToolTip.Tip="{DynamicResource Device_Reboot}"
@@ -473,11 +444,6 @@
 							<avalonia:ChevronDown Grid.Column="1" Width="12" Height="12" />
 						</Grid>
 					</MenuItem.Header>
-					<!-- 图标走菜单项标准的 Icon 槽、文字左对齐；ToggleType 仍为默认 None，
-					     也没有 IsChecked/IsSelected 绑定，所以任何一项都不会出现勾选或选中态。 -->
-					<!-- Icons use the standard MenuItem.Icon slot with left-aligned text; ToggleType stays
-					     at its default None and nothing binds IsChecked/IsSelected, so no item can ever
-					     show a checked or selected look. -->
 					<MenuItem Header="{DynamicResource Device_RebootSystem}"
 							  Command="{Binding DeviceVM.RebootCommand}" CommandParameter="system">
 						<MenuItem.Icon>
@@ -516,20 +482,17 @@
 					<MenuItem.Header>
 						<Grid ColumnDefinitions="16,*,12" ColumnSpacing="8" MinWidth="132" MaxWidth="280">
 							<avalonia:Mobile Width="16" Height="16" />
-							<!-- 未选中时显示占位文本，选中后显示设备名（两块互斥切换，保留本地化资源引用）。 -->
 							<TextBlock Grid.Column="1" Text="{DynamicResource Device_Select}"
 									   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
 									   IsVisible="{Binding DeviceVM.HasSelectedDevice, Converter={x:Static BoolConverters.Not}}" />
-							<TextBlock Grid.Column="1" Text="{Binding DeviceVM.SelectedDeviceName}"
+							<TextBlock Grid.Column="1" Text="{Binding DeviceVM.SelectedDeviceSerial}"
 									   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
 									   IsVisible="{Binding DeviceVM.HasSelectedDevice}" />
 							<avalonia:ChevronDown Grid.Column="2" Width="12" Height="12" />
 						</Grid>
 					</MenuItem.Header>
-					<!-- 空态：未检测到设备时显示禁用占位项。 -->
 					<MenuItem Header="{DynamicResource Device_NoDevices}" IsEnabled="False"
 							  IsVisible="{Binding DeviceVM.HasDevices, Converter={x:Static BoolConverters.Not}}" />
-					<!-- 设备项由代码后置直接插入此处，与底部入口同级。 -->
 					<Separator />
 					<MenuItem x:Name="DeviceSelectorManagerItem" Header="{DynamicResource Menu_DeviceManager}"
 							  Command="{Binding MenuVM.OpenDeviceCommand}">
@@ -546,7 +509,6 @@
 					   TextTrimming="CharacterEllipsis" />
 		</Grid>
 
-		<!-- 主内容页面区域 -->
 		<views:MainView x:Name="MainContentView" />
 	</DockPanel>
 </Window>

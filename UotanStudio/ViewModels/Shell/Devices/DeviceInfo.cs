@@ -493,16 +493,15 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         {
             if (SetProperty(ref field, value))
             {
-                OnPropertyChanged(nameof(ListTitle));
                 OnPropertyChanged(nameof(DisplayName));
             }
         }
     } = FtdiFallbackModel(endpoints);
 
     /// <summary>
-    /// Human-readable USB device name from the system USB topology (for example <c>GX-CHIP</c>), preferred for
-    /// the list and detail headings over the protocol-reported model. Empty when no topology node matches.
-    /// <para>来自系统 USB 拓扑的可读设备名称（例如 <c>GX-CHIP</c>），在列表与详情标题中优先于协议上报的型号；
+    /// Human-readable USB device name from the system USB topology (for example <c>GX-CHIP</c>), shown in
+    /// <see cref="DisplayName"/> over the protocol-reported model. Empty when no topology node matches.
+    /// <para>来自系统 USB 拓扑的可读设备名称（例如 <c>GX-CHIP</c>），在 <see cref="DisplayName"/> 中优先于协议上报的型号；
     /// 没有匹配的拓扑节点时为空。</para>
     /// </summary>
     public string UsbDeviceName
@@ -512,7 +511,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         {
             if (SetProperty(ref field, value))
             {
-                OnPropertyChanged(nameof(ListTitle));
                 OnPropertyChanged(nameof(DisplayName));
             }
         }
@@ -633,16 +631,16 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
     /// <summary>
     /// Device list entry title: the USB device name when known, then the model, otherwise the serial.
-    /// <para>设备列表条目标题：优先 USB 设备名称，其次型号，都未知时回退序列号。</para>
+    /// Always the display serial so two identical models stay distinguishable in the list.
+    /// <para>设备列表条目标题：始终显示序列号，使列表中的两台同型号设备仍可区分。</para>
     /// </summary>
-    public string ListTitle => !string.IsNullOrEmpty(UsbDeviceName) ? UsbDeviceName
-        : !string.IsNullOrEmpty(Model) ? Model : SerialDisplay;
+    public string ListTitle => SerialDisplay;
 
     /// <summary>
-    /// Device list entry subtitle: serial plus state for the entry's second row.
-    /// <para>设备列表条目副标题：序列号与状态的组合，供条目第二行显示。</para>
+    /// Device list entry subtitle: the current state for the entry's second row.
+    /// <para>设备列表条目副标题：当前状态，供条目第二行显示。</para>
     /// </summary>
-    public string ListSubtitle => string.IsNullOrEmpty(State) ? SerialDisplay : $"{SerialDisplay} · {State}";
+    public string ListSubtitle => State;
 
     /// <summary>
     /// Identity shown when a destructive action must name its exact target: the display name plus the

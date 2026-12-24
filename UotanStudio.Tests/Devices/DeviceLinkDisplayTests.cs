@@ -75,19 +75,20 @@ public class DeviceLinkDisplayTests
     }
 
     [Fact]
-    public void SelectedDeviceName_SlotEnrichmentAfterSelection_UpdatesTopSelectorText()
+    public void SelectedDeviceSerial_SelectedDeviceStateChanges_ShowsDisplaySerial()
     {
         using var viewModel = new DeviceViewModel(monitorDevices: false);
-        var device = Create(DeviceProtocolKind.Adb, DeviceTransportKind.Usb, "device");
+        var device = Create(DeviceProtocolKind.Adb, DeviceTransportKind.Usb, "device", "5xm0225c18001159");
+        device.Model = "Pixel 9";
         viewModel.Devices.Add(device);
         viewModel.SelectedDevice = device;
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
 
-        device.Slot = "Slot A";
+        device.State = "offline";
 
-        Assert.Contains(nameof(DeviceViewModel.SelectedDeviceName), changed);
-        Assert.Contains("Android Slot A", viewModel.SelectedDeviceName, StringComparison.Ordinal);
+        Assert.Contains(nameof(DeviceViewModel.SelectedDeviceSerial), changed);
+        Assert.Equal("5XM0225C18001159", viewModel.SelectedDeviceSerial);
     }
 
     [Theory]
@@ -307,7 +308,7 @@ public class DeviceLinkDisplayTests
 
         Assert.Equal("5xm0225c18001159", device.Serial);
         Assert.Equal("5XM0225C18001159", device.SerialDisplay);
-        Assert.Equal("5XM0225C18001159 · device", device.ListSubtitle);
+        Assert.Equal("device", device.ListSubtitle);
         Assert.Equal("5XM0225C18001159", device.ListTitle);
     }
 

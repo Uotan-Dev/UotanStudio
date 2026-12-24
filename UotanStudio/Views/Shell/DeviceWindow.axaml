@@ -1,8 +1,3 @@
-<!-- 最小宽度取工具栏最宽状态：9 个 32 宽动作按钮 + 两处分隔线 + 16 间距 + 500 宽的远程连接面板
-     + 工具栏左右各 20 内边距，合计 922；配合下面的隐藏横向滚动条，缩窄时不会出现按钮与远程面板互相压盖。 -->
-<!-- The minimum width follows the widest toolbar state: nine 32-wide action buttons, two dividers, the 16 column
-     spacing, the 500-wide remote panel and the toolbar's 20-per-side padding, 922 in total; together with the hidden
-     horizontal scrollbar below, narrowing cannot overlap the actions with the remote panel. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -24,15 +19,11 @@
         x:Class="UotanStudio.Views.Shell.DeviceWindow"
         x:DataType="vm:DeviceViewModel">
     <Window.Resources>
-        <!-- 卡片圆角与描边沿用密钥管理器的 6px 口径，两处面板观感一致。 -->
-        <!-- Card radius/stroke follow the key manager's 6px value so both panels look alike. -->
         <CornerRadius x:Key="DeviceCardCornerRadius">6</CornerRadius>
         <SolidColorBrush x:Key="DeviceCardBackgroundBrush" Color="{DynamicResource CardBackground}" />
         <SolidColorBrush x:Key="DeviceCardBorderBrush" Color="{DynamicResource BorderForegroundColor}" />
     </Window.Resources>
     <Window.Styles>
-        <!-- 排版基线：密钥管理器同为 13px 正文 + 32px 控件高度。 -->
-        <!-- Typography baseline: 13px body text and 32px controls, matching the key manager. -->
         <Style Selector="TextBlock">
             <Setter Property="FontSize" Value="13" />
         </Style>
@@ -42,21 +33,16 @@
         <Style Selector="Button">
             <Setter Property="FontSize" Value="13" />
         </Style>
-        <!-- 带文字的动作按钮 -->
         <Style Selector="Button.DeviceActionButton">
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="12,0" />
         </Style>
-        <!-- 纯图标按钮：与动作按钮同高，保证工具栏基线一致 -->
-        <!-- Icon-only buttons: keep the same height as action buttons for a consistent toolbar baseline. -->
         <Style Selector="Button.DeviceIconButton">
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
         </Style>
-        <!-- 彩色图标在禁用时退为次要文本色，避免红色仍显得像可操作状态。 -->
-        <!-- Colored icons fall back to the secondary text colour when disabled, so red does not imply actionability. -->
         <Style Selector="Button.device-disconnect :is(avalonia|TDesignIconBase)">
             <Setter Property="Stroke1" Value="Red" />
         </Style>
@@ -69,13 +55,11 @@
             <Setter Property="Margin" Value="4,0" />
             <Setter Property="Background" Value="{StaticResource DeviceCardBorderBrush}" />
         </Style>
-        <!-- 模式徽标通用样式 -->
         <Style Selector="Border.ModeChip">
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="6,1" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- 设备列表条目卡片（对应密钥列表的条目卡片） -->
         <Style Selector="Border.DeviceEntryCard">
             <Setter Property="CornerRadius" Value="{StaticResource DeviceCardCornerRadius}" />
             <Setter Property="Padding" Value="10,8" />
@@ -88,7 +72,6 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
-        <!-- 详情区间行卡片样式 -->
         <Style Selector="Border.InfoCard">
             <Setter Property="CornerRadius" Value="{StaticResource DeviceCardCornerRadius}" />
             <Setter Property="Padding" Value="14,12" />
@@ -117,13 +100,7 @@
     </Window.Styles>
 
         <Grid RowDefinitions="32,*">
-        <!-- 标题栏区域保持空置且不绘制遮罩，确保窗口在初始化期间仍可拖动。 -->
-        <!-- The title-bar row stays empty and uncovered so the window remains draggable during initialization. -->
         <DockPanel Grid.Row="1">
-            <!-- 顶部工具栏：设备会话操作按用途分组。横向滚动条完全隐藏——窗口最小宽度已保证工具栏整排放下，
-                 隐藏后滚动条不会压在按钮下沿。 -->
-            <!-- Top toolbar: device session actions grouped by purpose. The horizontal scrollbar stays hidden: the
-                 window minimum width already fits the whole row, and hiding it keeps the bar off the button baseline. -->
             <Border DockPanel.Dock="Top" Padding="20,6"
                     BorderBrush="{StaticResource DeviceCardBorderBrush}" BorderThickness="0,0,0,1">
                 <ScrollViewer x:Name="DeviceToolbarScrollViewer"
@@ -151,8 +128,6 @@
                                     ToolTip.Tip="{DynamicResource Device_RebootBootloader}">
                                 <avalonia:Cpu Width="16" Height="16" />
                             </Button>
-                            <!-- Fastbootd 是用户空间 fastboot：ADB 走 reboot fastboot，Fastboot 走 reboot-fastboot。 -->
-                            <!-- Fastbootd is userspace fastboot: ADB uses reboot fastboot, Fastboot uses reboot-fastboot. -->
                             <Button Classes="DeviceIconButton"
                                     Command="{Binding RebootCommand}"
                                     CommandParameter="fastbootd"
@@ -175,8 +150,6 @@
                                 <avalonia:Download Width="16" Height="16" />
                             </Button>
                             <Border Classes="ToolbarDivider" />
-                            <!-- 快速固件操作：命令按选中设备协议启用（CanExecute）。 -->
-                            <!-- Quick firmware operations: enabled by the selected device protocol (CanExecute). -->
                             <Button Classes="DeviceIconButton"
                                     Command="{Binding OpenAdbShellCommand}"
                                     ToolTip.Tip="{DynamicResource Device_OpenAdbShell}">
@@ -244,13 +217,9 @@
                 </ScrollViewer>
             </Border>
 
-            <!-- 底部进度条显示扫描或连接操作的忙碌状态。 -->
-            <!-- The bottom progress bar indicates an active scan or connection operation. -->
             <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" IsVisible="{Binding IsDeviceOperationBusy}" Height="3" />
 
-            <!-- 左右两栏主区域 -->
             <Grid Margin="20,20,4,16" ColumnDefinitions="300,*" ColumnSpacing="20">
-                <!-- ===== 左栏：设备列表 ===== -->
                 <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBlock Text="{DynamicResource Device_List}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -263,7 +232,6 @@
                     </Grid>
 
                     <Grid Grid.Row="1">
-                        <!-- 空状态提示 -->
                         <StackPanel IsVisible="{Binding HasNoDevices}"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Spacing="6">
@@ -277,7 +245,6 @@
                                        TextAlignment="Center" TextWrapping="Wrap" MaxWidth="220" />
                         </StackPanel>
 
-                        <!-- 全部设备 -->
                         <ListBox Classes="DeviceList smooth-scroll"
                                  ItemsSource="{Binding Devices}"
                                  SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
@@ -311,7 +278,6 @@
                                             </ContextMenu>
                                         </Border.ContextMenu>
                                         <StackPanel Spacing="4" VerticalAlignment="Center">
-                                            <!-- 标题：型号（未知时为序列号）+ 模式/传输徽标 -->
                                             <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
                                                 <TextBlock Grid.Column="0" Text="{Binding ListTitle}"
                                                            FontWeight="Medium" TextTrimming="CharacterEllipsis"
@@ -346,7 +312,6 @@
                                                             IsVisible="{Binding IsAmlogic}">
                                                         <TextBlock Text="{Binding AmlogicBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
-                                                    <!-- 链接端口/传输类型 -->
                                                     <Border Classes="ModeChip"
                                                             Background="{DynamicResource SemiColorPrimaryLight}"
                                                             BorderBrush="{DynamicResource SemiColorPrimaryPointerover}"
@@ -356,7 +321,6 @@
                                                     </Border>
                                                 </StackPanel>
                                             </Grid>
-                                            <!-- 副标题：序列号 + 状态 -->
                                             <TextBlock Text="{Binding ListSubtitle}" FontSize="12" Opacity="0.65"
                                                        TextTrimming="CharacterEllipsis"
                                                        ToolTip.Tip="{Binding DisplayName}" />
@@ -368,9 +332,7 @@
                     </Grid>
                 </Grid>
 
-                <!-- ===== 右栏：设备详情 ===== -->
                 <Grid Grid.Column="1">
-                    <!-- 占位提示 -->
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6"
                                 IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNull}}">
                         <avalonia:Device Width="44" Height="44" Opacity="0.25"
@@ -379,21 +341,18 @@
                                    Opacity="0.5" HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- 详情内容 -->
                     <ScrollViewer IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
                                   HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto" AllowAutoHide="True">
                         <StackPanel Margin="0,0,16,0" Spacing="12" MaxWidth="720" HorizontalAlignment="Stretch">
                             <TextBlock Text="{DynamicResource Device_Detail}" FontWeight="SemiBold" />
 
-                            <!-- 设备详情（绑定 SelectedDevice） -->
                             <StackPanel Spacing="12" DataContext="{Binding SelectedDevice}">
-                            <!-- 头部：名称 + 徽标 + 连接选择 -->
                             <Border Classes="InfoCard">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="8">
-                                        <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}" />
+                                        <TextBlock Text="{Binding SerialDisplay}" FontSize="15" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SerialDisplay}" />
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
                                                     IsVisible="{Binding HasSystemInfo}">
@@ -457,7 +416,6 @@
                                 </Grid>
                             </Border>
 
-                            <!-- 通用信息 -->
                             <Border Classes="InfoCard">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_DeviceInfo}" />
@@ -468,8 +426,6 @@
                                         <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
                                                              Text="{Binding SerialDisplay}" />
 
-                                        <!-- 品牌始终由 USB 厂商 ID 兜底；型号仅在设备或协议确实上报时显示。 -->
-                                        <!-- Brand always has a USB-vendor fallback; model appears only when a device or protocol reports one. -->
                                         <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_Brand}" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
@@ -516,9 +472,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- FTDI 桥接芯片：独立换行卡片，样式与 ADB 信息卡片区分开。 -->
-                            <!-- FTDI bridges: standalone wrapped cards, visually distinct from the ADB
-                                 information cards. -->
                             <StackPanel Spacing="8" IsVisible="{Binding IsFtdiBridge}">
                                 <TextBlock Text="{DynamicResource UsbTree_SectionEeprom}"
                                            FontWeight="SemiBold" />
@@ -535,7 +488,6 @@
                                 </ContentControl>
                             </StackPanel>
 
-                            <!-- 系统信息（ADB/HDC 共用） -->
                             <Border Classes="InfoCard" IsVisible="{Binding HasSystemInfo}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_SystemOverview}" />
@@ -610,7 +562,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- 资源使用（电池/内存/存储） -->
                             <Border Classes="InfoCard" IsVisible="{Binding HasSystemInfo}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_ResourceOverview}" />
@@ -645,7 +596,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Fastboot 模式信息 -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsFastboot}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_FastbootInfo}" />
@@ -693,7 +643,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- EDL 模式信息 -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsEdl}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_EdlInfo}" />
@@ -788,7 +737,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- RKDL 模式信息 -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsRkdl}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_RkdlInfo}" />
@@ -817,8 +765,6 @@
                                                    Text="{Binding Model}"
                                                    IsVisible="{Binding Model, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
 
-                                        <!-- READ_CHIP_INFO 读到的 SoC 名称；未读到时整行隐藏。 -->
-                                        <!-- The SoC name read by READ_CHIP_INFO; the row hides when nothing was read. -->
                                         <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_RkdlSoc}"
                                                    IsVisible="{Binding HasRkdlInfo}" />
@@ -829,12 +775,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- MTK 模式信息：硬件代码与安全位来自一次只读 Boot ROM 握手，值为技术串，标签走资源。
-                                 两个版本字节由同一次握手顺带读取，目标不上报时对应行隐藏。 -->
-                            <!-- MTK mode info: the hardware code and security bits come from one read-only Boot ROM
-                                 handshake; the values are technical strings and the labels come from resources. The two
-                                 version bytes come along with the same handshake, and a row hides when the target
-                                 reported no version. -->
                             <Border Classes="InfoCard" IsVisible="{Binding IsMtk}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_MtkInfo}" />
@@ -869,8 +809,6 @@
                                                    Text="{Binding MtkBootRomVersion}"
                                                    IsVisible="{Binding MtkBootRomVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
 
-                                        <!-- MEID 与 SOCID 由同一次握手顺带读回，目标不上报时整行隐藏，不显示占位符。 -->
-                                        <!-- MEID and SOCID ride along with the same handshake; a target that reports none hides the row instead of showing a placeholder. -->
                                         <TextBlock Grid.Row="5" Grid.Column="0" Classes="CardLabel"
                                                    Text="{DynamicResource Device_MtkMeid}"
                                                    IsVisible="{Binding MtkMeidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
@@ -897,9 +835,6 @@
             </Grid>
         </DockPanel>
 
-        <!-- 设备监视器启动并完成首次扫描前遮住内容区；顶部 32px 是扩展标题栏，必须留空才能拖动窗口。 -->
-        <!-- Covers the content area until the device monitor finishes its first scan; the top 32 px is the
-             extended title bar and must stay hit-testable so the window remains draggable. -->
         <Border Grid.Row="1" IsVisible="{Binding IsInitializing}" IsHitTestVisible="{Binding IsInitializing}"
                 ZIndex="10" Background="{DynamicResource CardBackground}" Opacity="0.92">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="360">

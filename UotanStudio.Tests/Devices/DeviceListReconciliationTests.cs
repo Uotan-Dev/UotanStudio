@@ -81,7 +81,7 @@ public sealed class DeviceListReconciliationTests
     }
 
     [Fact]
-    public void UsbDeviceName_PrecedesModelAndSerial_InListTitleAndDisplayName()
+    public void ListTitle_AlwaysShowsSerial_WhileDisplayNameKeepsName()
     {
         using var viewModel = new DeviceViewModel(monitorDevices: false);
         viewModel.ReconcileDevices([Group("usb:amlogic", "123456", DeviceProtocolKind.Amlogic, "usb:amlogic")]);
@@ -90,11 +90,11 @@ public sealed class DeviceListReconciliationTests
 
         device.UsbDeviceName = "GX-CHIP";
 
-        Assert.Equal("GX-CHIP", device.ListTitle);
+        Assert.Equal("123456", device.ListTitle);
         Assert.StartsWith("GX-CHIP (", device.DisplayName, StringComparison.Ordinal);
 
         device.UsbDeviceName = string.Empty;
-        Assert.Equal("ReportedModel", device.ListTitle);
+        Assert.Equal("123456", device.ListTitle);
         Assert.StartsWith("ReportedModel (", device.DisplayName, StringComparison.Ordinal);
 
         device.Model = string.Empty;
@@ -154,7 +154,7 @@ public sealed class DeviceListReconciliationTests
         viewModel.ApplyUsbDeviceNames(topology);
 
         Assert.Equal("GX-CHIP", viewModel.Devices[0].UsbDeviceName);
-        Assert.Equal("GX-CHIP", viewModel.Devices[0].ListTitle);
+        Assert.Equal("123456", viewModel.Devices[0].ListTitle);
     }
 
     private static IReadOnlyList<DetectedDevice> AmlogicGroup(string key, string serial)

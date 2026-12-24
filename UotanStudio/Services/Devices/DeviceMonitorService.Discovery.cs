@@ -319,21 +319,10 @@ public sealed partial class DeviceMonitorService
 
         foreach (var target in hdcTargets)
         {
-            var hdcTransport = MapServerTransport(target.TargetTransport);
-            if (hdcTransport == DeviceTransportKind.Unknown) continue;
-            devices.Add(new DetectedDevice
+            if (HdcDevice(target, usbInfos) is { } device)
             {
-                Key = "hdc:" + target.Address,
-                Serial = target.Address,
-                PhysicalId = hdcTransport == DeviceTransportKind.Usb
-                    ? FindServerUsbIdentity(usbInfos, target.Address, DeviceProtocolKind.Hdc) : null,
-                Endpoint = target,
-                Protocol = DeviceProtocolKind.Hdc,
-                Transport = hdcTransport,
-                State = target.State?.Equals("Connected", StringComparison.OrdinalIgnoreCase) == true ? "device"
-                    : target.State?.Equals("Unauthorized", StringComparison.OrdinalIgnoreCase) == true
-                        ? "unauthorized" : "offline",
-            });
+                devices.Add(device);
+            }
         }
 
         var resolvedEndpoints = adbDevices
@@ -342,8 +331,11 @@ public sealed partial class DeviceMonitorService
             .ToHashSet(StringComparer.Ordinal);
         foreach (var target in adbDevices)
         {
-            devices.Add(AdbDevice(target, usbInfos,
-                target.AliasAddress ?? (resolvedEndpoints.Contains(target.Address) ? target.Address : null)));
+            if (AdbDevice(target, usbInfos,
+                target.AliasAddress ?? (resolvedEndpoints.Contains(target.Address) ? target.Address : null)) is { } device)
+            {
+                devices.Add(device);
+            }
         }
 
         foreach (var target in ManualNetworkTargets.OrderByDescending(IsManualNetworkTargetVerified))
@@ -440,11 +432,18 @@ public sealed partial class DeviceMonitorService
     /// <param name="target">The adb server endpoint to project. <para>要投影的 adb server 端点。</para></param>
     /// <param name="usbInfos">Direct-USB device information used to resolve a physical identity. <para>用于解析物理身份的直接 USB 设备信息。</para></param>
     /// <param name="networkAlias">Network endpoint resolved for this target, or null when absent. <para>为该目标解析出的网络端点；缺失时为 null。</para></param>
-    /// <returns>The device row for the target. <para>该目标对应的设备行。</para></returns>
-    private static DetectedDevice AdbDevice(DeviceEndpoint target, IReadOnlyList<UsbDeviceInfo> usbInfos,
+    /// <returns>The device row for the target, or <see langword="null"/> when the server reports it offline; offline targets are filtered out instead of producing a row.
+    /// <para>该目标对应的设备行；server 报告其离线时为 <see langword="null"/>；离线目标会被过滤而不生成设备行。</para></returns>
+    internal static DetectedDevice? AdbDevice(DeviceEndpoint target, IReadOnlyList<UsbDeviceInfo> usbInfos,
         string? networkAlias)
     {
         var transport = MapServerTransport(target.TargetTransport);
+        var state = AdbServerState(target.State);
+        if (IsOfflineServerState(state))
+        {
+            return null;
+        }
+
         LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
             $"adb server channel device: {target.Address} ({transport})");
         return new DetectedDevice
@@ -457,9 +456,83 @@ public sealed partial class DeviceMonitorService
             Endpoint = target,
             Protocol = DeviceProtocolKind.Adb,
             Transport = transport,
-            State = target.State?.ToLowerInvariant() ?? "offline",
+            State = state,
         };
     }
+
+    /// <summary>
+    /// Projects one HDC server target into a device row and filters out targets reported offline.
+    /// <para>把一条 HDC server 目标投影为设备行，并过滤掉离线目标。</para>
+    /// </summary>
+    /// <param name="target">The HDC server endpoint to project. <para>要投影的 HDC server 端点。</para></param>
+    /// <param name="usbInfos">Direct-USB device information used to resolve a physical identity. <para>用于解析物理身份的直接 USB 设备信息。</para></param>
+    /// <returns>The device row for the target, or <see langword="null"/> when the target is offline or its link class is unsupported.
+    /// <para>该目标对应的设备行；目标离线或链路类别不受支持时为 <see langword="null"/>。</para></returns>
+    internal static DetectedDevice? HdcDevice(DeviceEndpoint target, IReadOnlyList<UsbDeviceInfo> usbInfos)
+    {
+        var transport = MapServerTransport(target.TargetTransport);
+        if (transport == DeviceTransportKind.Unknown)
+        {
+            return null;
+        }
+
+        var state = HdcServerState(target.State);
+        if (IsOfflineServerState(state))
+        {
+            return null;
+        }
+
+        return new DetectedDevice
+        {
+            Key = "hdc:" + target.Address,
+            Serial = target.Address,
+            PhysicalId = transport == DeviceTransportKind.Usb
+                ? FindServerUsbIdentity(usbInfos, target.Address, DeviceProtocolKind.Hdc) : null,
+            Endpoint = target,
+            Protocol = DeviceProtocolKind.Hdc,
+            Transport = transport,
+            State = state,
+        };
+    }
+
+    /// <summary>
+    /// Normalizes the ADB server state text used by device rows; a missing state reads as offline.
+    /// <para>规范化设备行使用的 ADB server 状态文本；缺失状态按离线处理。</para>
+    /// </summary>
+    /// <param name="state">State text reported by the ADB server. <para>ADB server 上报的状态文本。</para></param>
+    /// <returns>The normalized state text. <para>规范化后的状态文本。</para></returns>
+    internal static string AdbServerState(string? state) => state?.Trim().ToLowerInvariant() ?? "offline";
+
+    /// <summary>
+    /// Maps the HDC verbose listing state to the device row state; only connected and unauthorized targets stay visible.
+    /// <para>把 HDC 详细列表状态映射为设备行状态；只有已连接与未授权目标保持可见。</para>
+    /// </summary>
+    /// <param name="state">State text reported by the HDC server. <para>HDC server 上报的状态文本。</para></param>
+    /// <returns><c>device</c>, <c>unauthorized</c>, or <c>offline</c>. <para><c>device</c>、<c>unauthorized</c> 或 <c>offline</c>。</para></returns>
+    internal static string HdcServerState(string? state)
+    {
+        var normalized = state?.Trim();
+        if (string.Equals(normalized, "Connected", StringComparison.OrdinalIgnoreCase))
+        {
+            return "device";
+        }
+
+        if (string.Equals(normalized, "Unauthorized", StringComparison.OrdinalIgnoreCase))
+        {
+            return "unauthorized";
+        }
+
+        return "offline";
+    }
+
+    /// <summary>
+    /// Whether a server-reported or mapped target state represents an offline row that the device manager hides.
+    /// <para>server 上报或映射后的目标状态是否表示设备管理器隐藏的离线行。</para>
+    /// </summary>
+    /// <param name="state">State text to test. <para>待检查的状态文本。</para></param>
+    /// <returns><see langword="true"/> for an offline state. <para>状态为离线时为 <see langword="true"/>。</para></returns>
+    internal static bool IsOfflineServerState(string? state)
+        => string.Equals(state?.Trim(), "offline", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Maps server-reported link text to a transport kind, matching the label case-insensitively and

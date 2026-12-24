@@ -140,13 +140,13 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Forwards a change of the selected device entry to the computed name and detail text, so the top
+    /// Forwards a change of the selected device entry to the computed serial and detail text, so the top
     /// selector and the detail panel follow later enrichment such as the detected slot.
-    /// <para>把选中设备条目的变更转发到计算出的名称与详情文本，使顶部选择器与详情面板跟随槽位等后续补充信息。</para>
+    /// <para>把选中设备条目的变更转发到计算出的序列号与详情文本，使顶部选择器与详情面板跟随槽位等后续补充信息。</para>
     /// </summary>
     private void OnSelectedDevicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        OnPropertyChanged(nameof(SelectedDeviceName));
+        OnPropertyChanged(nameof(SelectedDeviceSerial));
     }
 
     internal void NotifyConnectionChanged(DeviceInfo device)
@@ -176,7 +176,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private void NotifySelectedDeviceProperties()
     {
         OnPropertyChanged(nameof(ShowSelectPlaceholder));
-        OnPropertyChanged(nameof(SelectedDeviceName));
+        OnPropertyChanged(nameof(SelectedDeviceSerial));
         OnPropertyChanged(nameof(CanOpenAdbShell));
         OnPropertyChanged(nameof(CanFastbootReadInfo));
         OnPropertyChanged(nameof(CanRebootToFastbootd));
@@ -247,8 +247,8 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
 
     /// <summary>
     /// Gets whether a device is selected (the top-bar selector switches between the
-    /// device name and the placeholder text based on this).
-    /// <para>获取是否已选中设备（用于顶栏选择器切换显示设备名或占位文本）。</para>
+    /// device serial and the placeholder text based on this).
+    /// <para>获取是否已选中设备（用于顶栏选择器切换显示设备序列号或占位文本）。</para>
     /// </summary>
     public bool HasSelectedDevice => SelectedDevice is not null;
 
@@ -259,11 +259,11 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     public bool ShowSelectPlaceholder => HasDevices && !HasSelectedDevice;
 
     /// <summary>
-    /// Gets the display name of the selected device (empty when none; keeps the top-bar
+    /// Gets the display serial of the selected device (empty when none; keeps the top-bar
     /// header binding free of null-path errors).
-    /// <para>获取当前选中设备的显示名称（未选中时为空，供顶栏头部绑定避免空路径）。</para>
+    /// <para>获取当前选中设备用于显示的序列号（未选中时为空，供顶栏头部绑定避免空路径）。</para>
     /// </summary>
-    public string SelectedDeviceName => SelectedDevice?.DisplayName ?? string.Empty;
+    public string SelectedDeviceSerial => SelectedDevice?.SerialDisplay ?? string.Empty;
 
     /// <summary>
     /// Selects the specified device (top-bar selector entry point, sharing the same
