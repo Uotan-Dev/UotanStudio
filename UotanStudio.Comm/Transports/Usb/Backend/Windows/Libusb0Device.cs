@@ -11,10 +11,10 @@ using static UotanStudio.Comm.Transports.Usb.Backend.Windows.Win32API;
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
 /// <summary>
-/// Drives an interface bound to <c>libusb0.sys</c> (libusb-win32) through its documented IOCTL protocol, with no
+/// Drives an interface bound to <c>libusb0.sys</c> (the system USB driver-win32) through its documented IOCTL protocol, with no
 /// external native DLL dependency. This is the backend used by Amlogic's WorldCup Device driver on Windows, which
 /// registers the generic USB device interface GUID and therefore cannot be opened through WinUSB.
-/// <para>通过 libusb-win32 公开的 IOCTL 协议直接驱动绑定在 <c>libusb0.sys</c> 上的接口，不依赖外部原生 DLL。
+/// <para>通过系统 USB 驱动-win32 公开的 IOCTL 协议直接驱动绑定在 <c>libusb0.sys</c> 上的接口，不依赖外部原生 DLL。
 /// Amlogic 的 WorldCup Device 驱动在 Windows 上注册的是通用 USB 设备接口 GUID，无法经 WinUSB 打开，正是本后端的服务对象。</para>
 /// </summary>
 internal sealed class Libusb0Device : UsbDevice
@@ -23,8 +23,8 @@ internal sealed class Libusb0Device : UsbDevice
     /// <para>共享 <c>libusb_request</c> 头的大小：超时字段加 20 字节联合体。</para>
     private const int RequestSize = 24;
 
-    /// <summary><c>LIBUSB_MAX_READ_WRITE</c> imposed by libusb0.sys on a single bulk transfer.</summary>
-    /// <para>libusb0.sys 对单次批量传输施加的 <c>LIBUSB_MAX_READ_WRITE</c> 上限。</para>
+    /// <summary><c>LIBUSB_MAX_READ_WRITE</c> imposed by the system USB driver on a single bulk transfer.</summary>
+    /// <para>系统 USB 驱动对单次批量传输施加的 <c>LIBUSB_MAX_READ_WRITE</c> 上限。</para>
     private const int MaxTransferBytes = 0x10000;
 
     private const int DefaultIoTimeoutMs = 1000;
@@ -94,13 +94,13 @@ internal sealed class Libusb0Device : UsbDevice
     public override byte EndpointOut => _endpointOut;
 
     /// <summary>
-    /// Opens the exact libusb-win32 interface path, reads its descriptors, claims the interface and binds a bulk
-    /// IN/OUT pair. A non-libusb0 node fails its cached-configuration or descriptor query and reports the native
+    /// Opens the exact the system USB driver-win32 interface path, reads its descriptors, claims the interface and binds a bulk
+    /// IN/OUT pair. A non-the system USB driver node fails its cached-configuration or descriptor query and reports the native
     /// error so the finder can fall back to the other backends. When another handle already claimed the interface,
     /// the claim is shared rather than failed: <c>libusb0.sys</c> tracks the claim per interface, not per handle,
     /// so this handle can still transfer while the original owner keeps the claim.
-    /// <para>打开精确的 libusb-win32 接口路径，读取描述符、声明接口并绑定一对批量 IN/OUT 端点。
-    /// 非 libusb0 节点会在缓存配置或描述符查询上失败并上报原生错误，使查找器可以回退到其它后端。
+    /// <para>打开精确的系统 USB 驱动-win32 接口路径，读取描述符、声明接口并绑定一对批量 IN/OUT 端点。
+    /// 非系统 USB 驱动节点会在缓存配置或描述符查询上失败并上报原生错误，使查找器可以回退到其它后端。
     /// 当其它句柄已经声明该接口时不判失败而复用该声明：<c>libusb0.sys</c> 按接口而非按句柄记录声明，
     /// 因此本句柄在原先的持有者保留声明期间仍能正常传输。</para>
     /// </summary>
@@ -110,7 +110,7 @@ internal sealed class Libusb0Device : UsbDevice
     {
         int Fail(string step, int error)
         {
-            OpenFailureDetail = $"libusb0 {step} failed with native error {error}.";
+            OpenFailureDetail = $"The system USB driver {step} failed with native error {error}.";
             UsbTrace.LogFormatted($"Libusb0Device: open of [{DevicePath}] failed at {step} with native error {error}.");
             Dispose();
             return error;
@@ -287,8 +287,6 @@ internal sealed class Libusb0Device : UsbDevice
 
             if (type is 1 or 2)
             {
-                // Class and vendor requests share the same vendor IOCTL pair in libusb0.sys.
-                // 类请求与厂商请求在 libusb0.sys 中共用同一对 vendor IOCTL。
                 WriteUnion(request, 4, type, recipient, setupPacket.Request, setupPacket.Value, setupPacket.Index);
                 code = isIn ? IoVendorRead : IoVendorWrite;
             }
@@ -296,46 +294,46 @@ internal sealed class Libusb0Device : UsbDevice
             {
                 switch (setupPacket.Request)
                 {
-                    case 0x00: // GET_STATUS
+                    case 0x00:
                         WriteUnion(request, 4, recipient, setupPacket.Index);
                         code = IoGetStatus;
                         break;
-                    case 0x01: // CLEAR_FEATURE
+                    case 0x01:
                         WriteUnion(request, 4, recipient, setupPacket.Value, setupPacket.Index);
                         code = IoClearFeature;
                         break;
-                    case 0x03: // SET_FEATURE
+                    case 0x03:
                         WriteUnion(request, 4, recipient, setupPacket.Value, setupPacket.Index);
                         code = IoSetFeature;
                         break;
-                    case 0x06: // GET_DESCRIPTOR
+                    case 0x06:
                         WriteUnion(request, 4, (uint)(setupPacket.Value >> 8), (uint)(setupPacket.Value & 0xFF),
                             setupPacket.Index, recipient);
                         code = IoGetDescriptor;
                         break;
-                    case 0x07: // SET_DESCRIPTOR
+                    case 0x07:
                         WriteUnion(request, 4, (uint)(setupPacket.Value >> 8), (uint)(setupPacket.Value & 0xFF),
                             setupPacket.Index, recipient);
                         code = IoSetDescriptor;
                         break;
-                    case 0x08: // GET_CONFIGURATION
+                    case 0x08:
                         code = IoGetConfiguration;
                         break;
-                    case 0x09: // SET_CONFIGURATION
+                    case 0x09:
                         WriteUnion(request, 4, setupPacket.Value);
                         code = IoSetConfiguration;
                         break;
-                    case 0x0A: // GET_INTERFACE
+                    case 0x0A:
                         WriteUnion(request, 4, setupPacket.Index);
                         code = IoGetInterface;
                         break;
-                    case 0x0B: // SET_INTERFACE
+                    case 0x0B:
                         WriteUnion(request, 4, setupPacket.Index, setupPacket.Value);
                         code = IoSetInterface;
                         break;
                     default:
                         throw new NotSupportedException(
-                            $"libusb0.sys does not expose a dedicated IOCTL for standard request 0x{setupPacket.Request:X2}.");
+                            $"The system USB driver does not expose a dedicated IOCTL for standard request 0x{setupPacket.Request:X2}.");
                 }
             }
 
@@ -594,9 +592,9 @@ internal sealed class Libusb0Device : UsbDevice
     private void ReleaseHandle() => _fileHandle.DangerousRelease();
 
     /// <summary>
-    /// Executes one overlapped libusb0 IOCTL with a bounded completion wait. The driver enforces the transfer timeout
+    /// Executes one overlapped the system USB driver IOCTL with a bounded completion wait. The driver enforces the transfer timeout
     /// carried in <c>libusb_request</c>; the overlapped event keeps every call cancel-safe against handle disposal.
-    /// <para>执行一条重叠的 libusb0 IOCTL 并做有界等待。驱动依据 <c>libusb_request</c> 中的超时字段约束传输，
+    /// <para>执行一条重叠的系统 USB 驱动 IOCTL 并做有界等待。驱动依据 <c>libusb_request</c> 中的超时字段约束传输，
     /// 重叠事件则保证每次调用在句柄释放面前可安全收尾。</para>
     /// </summary>
     private (bool Success, uint Transferred, int Error) Ioctl(uint code, byte[]? inBuffer, IntPtr outBuffer, int outLength)

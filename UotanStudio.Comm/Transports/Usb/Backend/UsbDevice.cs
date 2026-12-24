@@ -446,8 +446,8 @@ internal enum UsbDeviceType
     Harmony = 7,
 
     /// <summary>
-    /// Windows libusb-win32 (libusb0.sys) backend.
-    /// <para>Windows libusb-win32（libusb0.sys）后端。</para>
+    /// Windows the system USB driver-win32 (the system USB driver) backend.
+    /// <para>Windows 系统 USB 驱动-win32（系统 USB 驱动）后端。</para>
     /// </summary>
     Libusb0 = 8
 }

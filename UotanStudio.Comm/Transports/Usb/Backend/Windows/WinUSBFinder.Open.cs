@@ -196,12 +196,12 @@ internal static partial class WinUSBFinder
         };
         if (libusbDev.CreateHandle() == 0)
         {
-            UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice opened [{path}] through libusb0.sys.");
+            UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice opened [{path}] through the system USB driver.");
             return libusbDev;
         }
 
         libusbDev.Dispose();
-        UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice WinUSB and libusb0 open failed for [{path}] - reported with metadata only.");
+        UsbTrace.LogFormatted($"WinUSBFinder: ProbeDevice WinUSB and the system USB driver open failed for [{path}] - reported with metadata only.");
         return AttachEnumeratedSerial(winDev, serial);
     }
 
@@ -280,7 +280,7 @@ internal static partial class WinUSBFinder
                         return null;
                     }
 
-                    UsbTrace.LogFormatted($"WinUSBFinder: opened [{path}] through the remembered libusb0.sys backend.");
+                    UsbTrace.LogFormatted($"WinUSBFinder: opened [{path}] through the remembered system USB driver backend.");
                     return libusb;
                 }
 

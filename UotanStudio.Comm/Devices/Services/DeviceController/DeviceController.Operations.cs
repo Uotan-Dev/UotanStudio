@@ -205,9 +205,6 @@ public sealed partial class DeviceController
             _settled.TryGet(id, out settled);
         }
 
-        // An earlier operation on the same stable key may already have settled this endpoint. Reusing that
-        // device avoids a second exclusive USB handle (which libusb0.sys refuses to claim) and keeps the
-        // single-writer endpoint reservation intact.
         if (settled is null && _settled is not null)
         {
             foreach (var candidate in _settled.Snapshot)

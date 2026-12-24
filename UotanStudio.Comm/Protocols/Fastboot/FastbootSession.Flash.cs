@@ -385,8 +385,6 @@ public sealed partial class FastbootSession
         }
         catch (UsbDeviceDisconnectedException)
         {
-            // The command frame was fully written before the read failed: bootloaders such as this one
-            // reset the USB link while handling reboot and never send OKAY. The reset is the acknowledgement.
             DisconnectAfterReboot();
             response = new FastbootResponse { State = FastbootResponseState.Success };
         }
