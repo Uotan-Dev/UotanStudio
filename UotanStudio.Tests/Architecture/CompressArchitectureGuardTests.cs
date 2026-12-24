@@ -18,7 +18,7 @@ public partial class CompressArchitectureGuardTests
     /// Layer names in dependency order, most dependent first. A layer may reference the layers after it and never one before it.
     /// <para>按依赖顺序排列的层名，依赖方在前。某一层可以引用它之后的层，绝不能引用它之前的层。</para>
     /// </summary>
-    private static readonly string[] Layers = ["Application", "Formats", "Processor", "Shared", "Models"];
+    private static readonly string[] Layers = ["Application", "Processor", "Shared", "Models"];
 
     /// <summary>
     /// The only files allowed directly under the project root, all of them facade entry points.
@@ -41,8 +41,10 @@ public partial class CompressArchitectureGuardTests
         "UotanStudio.Compress.Contracts",
         "UotanStudio.Compress.Files",
         "UotanStudio.Compress.Zip",
+        "UotanStudio.Compress.Formats.Zip",
         "UotanStudio.Compress.Packs",
         "UotanStudio.Compress.Detection",
+        "UotanStudio.Compress.Formats.Detection",
     ];
 
     [Fact]
@@ -136,7 +138,6 @@ public partial class CompressArchitectureGuardTests
         var offenders = RepositoryLayout.SourceFiles(ProjectDirectory)
             .Where(entry => !RootFacadeFiles.Contains(entry.RelativePath))
             .Where(entry => entry.RelativePath.StartsWith("UotanStudio.Compress/Application/", StringComparison.Ordinal)
-                || entry.RelativePath.StartsWith("UotanStudio.Compress/Formats/", StringComparison.Ordinal)
                 || entry.RelativePath.StartsWith("UotanStudio.Compress/Shared/", StringComparison.Ordinal)
                 || entry.RelativePath.StartsWith("UotanStudio.Compress/Models/", StringComparison.Ordinal))
             .Where(entry => CompressNamespaceAttribute().Matches(entry.Content)

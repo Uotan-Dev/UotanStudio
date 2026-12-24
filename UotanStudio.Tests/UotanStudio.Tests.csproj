@@ -32,6 +32,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="BsDiff" />
+    <PackageReference Include="LZ4.Managed" />
     <PackageReference Include="TLS" />
   </ItemGroup>
 

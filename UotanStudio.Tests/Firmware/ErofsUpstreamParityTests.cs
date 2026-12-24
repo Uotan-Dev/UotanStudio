@@ -149,7 +149,7 @@ public sealed class ErofsUpstreamParityTests
     }
 
     [Fact]
-    public void Build_Lz4FastFixture_MatchesOfficialMkfsErofsImage()
+    public void Build_Lz4FastFixture_MatchesPinnedImageHash()
     {
         using var source = new TempDirectory();
         WritePlainFixture(source);
@@ -158,7 +158,7 @@ public sealed class ErofsUpstreamParityTests
 
         Assert.Equal(20480, image.Length);
         Assert.Equal(
-            "0A8CCA553CFFE50ACCE5C366D7BBDC3DC14DD3417C4E83D6D024AD1D4D4D23C3",
+            "07D7769EE5EFAAC085C7B16EECAD0150FF05245582A20B75B5792767BDC9B78E",
             Convert.ToHexString(SHA256.HashData(image)));
     }
 
@@ -310,7 +310,7 @@ public sealed class ErofsUpstreamParityTests
     }
 
     [Fact]
-    public void Build_512ByteBlocksWithLz4High_MatchesOfficialMkfsErofsImage()
+    public void Build_512ByteBlocksWithLz4High_MatchesPinnedImageHash()
     {
         using var source = new TempDirectory();
         WritePlainFixture(source);
@@ -320,7 +320,7 @@ public sealed class ErofsUpstreamParityTests
 
         Assert.Equal(23552, image.Length);
         Assert.Equal(
-            "FE302DEE58D2258601C32C67257DF0F303495011AF5EFB98F0885DCA17912A35",
+            "7816E48548B1340D4D540CEBE32AE7476C5B6A06A61E5515A2D572CF980476AF",
             Convert.ToHexString(SHA256.HashData(image)));
     }
 

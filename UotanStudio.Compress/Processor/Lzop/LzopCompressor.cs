@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using UotanStudio.Compress.Models.Abstractions;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Shared.Concurrency;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.Streams;
 
 namespace UotanStudio.Compress.Processor.Lzop;
@@ -28,9 +29,7 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
     /// <value>
     /// A read-only span of <c>89 4C 5A 4F 00 0D 0A 1A 0A</c> compared against the first bytes of a payload.
     /// <para>只读跨度，内容为 <c>89 4C 5A 4F 00 0D 0A 1A 0A</c>，用于与数据起始字节比对。</para></value>
-    public static ReadOnlySpan<byte> Magic => [0x89, 0x4C, 0x5A, 0x4F, 0x00, 0x0D, 0x0A, 0x1A, 0x0A];
-
-    private const int MagicSize = 9;
+    public static ReadOnlySpan<byte> Magic => CompressionFormats.GetInfo(CompressionFormat.Lzop)?.Magic ?? Array.Empty<byte>();
 
     private const uint MaximumBlockSize = 64 * 1024 * 1024;
     private const int M2MaxOffset = 0x0800;
@@ -66,7 +65,7 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
     /// <returns>
     /// <see langword="true"/> when the first nine bytes equal <see cref="Magic"/>; the header and block structure beyond it are not examined.
     /// <para>前九字节与 <see cref="Magic"/> 相同时为 <see langword="true"/>；其后的头部与块结构不做检查。</para></returns>
-    public static bool IsLzopFormat(byte[]? data) => data is { Length: >= MagicSize } && data.AsSpan(0, MagicSize).SequenceEqual(Magic);
+    public static bool IsLzopFormat(byte[]? data) => data is not null && CompressionDetector.MatchesFormatSignature(CompressionFormat.Lzop, data);
 
     /// <summary>Decompresses an LZOP file into its original bytes.
     /// <para>将 LZOP 文件解压为原始字节。</para></summary>
@@ -143,7 +142,7 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
 
         try
         {
-            var magic = ReadBytes(input, MagicSize, "magic");
+            var magic = ReadBytes(input, Magic.Length, "magic");
             if (!magic.AsSpan().SequenceEqual(Magic))
                 throw new CompressionException(CompressErrorCodes.MagicInvalid, "Invalid LZOP data: the magic does not match.");
 

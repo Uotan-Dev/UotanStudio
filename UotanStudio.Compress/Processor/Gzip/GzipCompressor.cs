@@ -5,6 +5,7 @@ using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Shared.Buffers;
 using UotanStudio.Compress.Shared.Codecs;
 using UotanStudio.Compress.Shared.Concurrency;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 using UotanStudio.Compress.Shared.Streams;
 namespace UotanStudio.Compress.Processor.Gzip;
@@ -276,5 +277,5 @@ public sealed class GzipCompressor : ICompressionMethod, IByteArrayCompressor, I
     /// <returns>
     /// <see langword="true"/> when at least two bytes are present and start with <c>1F 8B</c>; <see langword="false"/> for a <see langword="null"/> or shorter buffer. The compression-method byte that follows is not checked.
     /// <para>缓冲区至少有两个字节且以 <c>1F 8B</c> 开头时为 <see langword="true"/>；<see langword="null"/> 或更短的缓冲区为 <see langword="false"/>。其后表示压缩方法的字节不做校验。</para></returns>
-    public static bool IsGzipFormat(byte[] data) => data is { Length: >= 2 } && data[0] == 0x1F && data[1] == 0x8B;
+    public static bool IsGzipFormat(byte[] data) => data is { Length: >= 2 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Gzip, data);
 }

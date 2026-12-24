@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using LZ4.Managed;
 using UotanStudio.Compress.Processor.Lz4;
 using UotanStudio.Core;
 using UotanStudio.FileSystem;

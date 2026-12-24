@@ -1,14 +1,15 @@
 using UotanStudio.Compress.Models.Abstractions;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 using XZ = LzmaNet;
 namespace UotanStudio.Compress.Processor.Xz;
 
 /// <summary>
 /// XZ container codec: LZMA2 payload wrapped in the standard stream header, block, padding, index and footer layout
-/// with a CRC-32 or CRC-64 check over the uncompressed data, provided by the Lzma.Net container implementation.
+/// with a CRC-32 or CRC-64 check over the uncompressed data, provided by the managed LZMA container implementation.
 /// <para>XZ 容器编解码器：把 LZMA2 负载包装为标准的流头、块、填充、索引与尾部布局，并对未压缩数据计算 CRC-32 或
-/// CRC-64 校验；容器实现由 Lzma.Net 提供。</para>
+/// CRC-64 校验；容器实现由托管 LZMA 编解码器提供。</para>
 /// </summary>
 /// <remarks>
 /// The container framing comes from the XZ container implementation: the stream header, the block header, the dictionary property
@@ -17,9 +18,9 @@ namespace UotanStudio.Compress.Processor.Xz;
 /// silently accepted, because a reader that stops exactly at the declared container boundary (a squashfs xz block) is the
 /// shape the format-domain callers pass in. This type remains the only source of the <c>.xz</c> container in the
 /// repository.
-/// The repository takes its LZMA from one package, Lzma.Net, on two different container forms: this type drives
+/// The repository takes its LZMA from one package, the managed LZMA codec, on two different container forms: this type drives
 /// the public <c>LzmaNet.Xz*</c> container, while <see cref="UotanStudio.Compress.Processor.Lzma.LzmaCompressor"/> drives
-/// the plain LZMA1 stream and assembles the <c>.lzma</c> LZMA-alone frame itself, because Lzma.Net keeps
+/// the plain LZMA1 stream and assembles the <c>.lzma</c> LZMA-alone frame itself, because the managed LZMA codec keeps
 /// <c>LzmaNet.Lzma.*</c> internal and exposes only the MicroLZMA frame form and the <c>LzmaAlone*</c> streams
 /// publicly.
 /// Sharing a package does not make the two interchangeable. An <c>.xz</c> container carries a stream header, block
@@ -34,9 +35,9 @@ namespace UotanStudio.Compress.Processor.Xz;
 /// <para>容器框架由 XZ 容器实现提供：流头、块头、字典属性编码、块校验、索引与尾部都来自容器实现。解码比「读到末尾为止」的朴素循环更严格：容器之后跟有无关字节会按损坏拒绝，
 /// 而不是静默接受，因为恰好停在容器声明边界（squashfs 的 xz 块）结束的读取器正是格式域调用方传入的形态。本类型仍是仓库内
 /// <c>.xz</c> 容器的唯一来源。</para>
-/// <para>全仓 LZMA 由同一个包 Lzma.Net 提供，但落在两种不同的容器形态上：本类型驱动公开的 <c>LzmaNet.Xz*</c> 容器，
+/// <para>全仓 LZMA 由同一个包托管 LZMA 编解码器提供，但落在两种不同的容器形态上：本类型驱动公开的 <c>LzmaNet.Xz*</c> 容器，
 /// 而 <see cref="UotanStudio.Compress.Processor.Lzma.LzmaCompressor"/> 驱动普通 LZMA1 流并自行拼装 <c>.lzma</c> LZMA-alone
-/// 帧，因为 Lzma.Net 把 <c>LzmaNet.Lzma.*</c> 保持为 internal，只公开 MicroLZMA 帧形态与 <c>LzmaAlone*</c> 流。</para>
+/// 帧，因为托管 LZMA 编解码器把 <c>LzmaNet.Lzma.*</c> 保持为 internal，只公开 MicroLZMA 帧形态与 <c>LzmaAlone*</c> 流。</para>
 /// <para>同一个包并不代表两者可以互换。<c>.xz</c> 容器带流头、块头、填充、索引与尾部，并对未压缩数据计算 CRC-32 或
 /// CRC-64 校验，外加 LZMA2 分块框架；本库其余部分使用的 MicroLZMA 形态则是前面带一个取反属性字节的区间编码流：没有块结构、
 /// 没有索引、没有尾部，也没有容器校验。要在这种形态上重建容器，就得在这里自己写 v1.0 流头与块头、LZMA2 属性编码、块校验、
@@ -225,19 +226,12 @@ public sealed class XzCompressor : ICompressionMethod, IByteArrayCompressor, IBy
     /// <para>检测数据是否为 XZ 格式（魔数 FD 37 7A 58 5A 00）。</para>
     /// </summary>
     /// <param name="data">
-    /// Leading bytes of a candidate payload; must be a non-<see langword="null"/> array.
-    /// <para>候选数据的前若干字节；必须是非 <see langword="null"/> 的数组。</para></param>
+    /// Leading bytes of a candidate payload; <see langword="null"/> or buffers shorter than six bytes are rejected.
+    /// <para>候选数据的前若干字节；为 <see langword="null"/> 或长度不足六字节时判定不通过。</para></param>
     /// <returns>
     /// <see langword="true"/> when six or more bytes match the full magic, including the trailing format-flag byte; the stream flags and block structure are not examined.
     /// <para>字节数不少于六个且与完整魔数（含末尾的格式标志字节）一致时为 <see langword="true"/>；不检查流标志与块结构。</para></returns>
-    /// <exception cref="NullReferenceException"><paramref name="data"/> is <see langword="null"/>; the length is read without a null check.
-    /// <para><paramref name="data"/> 为 <see langword="null"/>；读取长度前未做空值检查。</para></exception>
-    public static bool IsXzFormat(byte[] data)
-    {
-        return data.Length >= 6 &&
-               data[0] == 0xFD && data[1] == 0x37 && data[2] == 0x7A &&
-               data[3] == 0x58 && data[4] == 0x5A && data[5] == 0x00;
-    }
+    public static bool IsXzFormat(byte[] data) => data is { Length: >= 6 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Xz, data);
 
     /// <summary>
     /// Builds the container options from the codec arguments, clamping the dictionary to the range the container

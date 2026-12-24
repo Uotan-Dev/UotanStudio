@@ -1,3 +1,4 @@
+using LZ4.Managed;
 using UotanStudio.Compress.Processor.Lz4;
 using Xunit;
 

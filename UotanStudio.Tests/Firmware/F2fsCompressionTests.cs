@@ -139,9 +139,9 @@ public class F2fsCompressionTests
     /// <remarks>
     /// The LZ4 level axis maps the F2FS values 0/1/3/5/9 onto LZ4HC 0/3/6/9/12, so the rows asking for 9 run the
     /// optimal parser (LZ4HC level 12). The recorded vectors pin the resulting blocks; this payload compresses to a
-    /// 19435-byte block at level 9.
+    /// 30622-byte block at level 0 and a 19433-byte block at level 9.
     /// <para>LZ4 等级轴把 F2FS 的 0/1/3/5/9 映射到 LZ4HC 的 0/3/6/9/12，因此请求「9」的行跑的是最优解析器（LZ4HC 12 级）。
-    /// 记录的向量固定其产出块；该载荷在 9 级下压缩为 19435 字节的块。</para>
+    /// 记录的向量固定其产出块；该载荷在 0 级下压缩为 30622 字节的块，在 9 级下压缩为 19433 字节的块。</para>
     /// </remarks>
     [Theory]
     [InlineData("ramp", CompressionAlgorithm.Lz4, 0, 546, "3dfbec526d6b5488711b00785613db7e7e6f12fac2070394a0573c239a1a876c")]
@@ -150,9 +150,9 @@ public class F2fsCompressionTests
     [InlineData("ramp", CompressionAlgorithm.Zstd, 0, 301, "87755dc634cffc273ffaf8edf6eb68d5de99f200ae2b9b2ca0b692cbd93c6ef9")]
     [InlineData("ramp", CompressionAlgorithm.Zstd, 3, 301, "87755dc634cffc273ffaf8edf6eb68d5de99f200ae2b9b2ca0b692cbd93c6ef9")]
     [InlineData("ramp", CompressionAlgorithm.Zstd, 9, 301, "87755dc634cffc273ffaf8edf6eb68d5de99f200ae2b9b2ca0b692cbd93c6ef9")]
-    [InlineData("mixed", CompressionAlgorithm.Lz4, 0, 30815, "046856359c9989a475f872566191f219fc96dc77e7fbd248ecb41849de33f189")]
+    [InlineData("mixed", CompressionAlgorithm.Lz4, 0, 30646, "c150ff59ed87c07bff87665d58b2efbe9c088890cb61331edf7ba9f0bf2cb2ad")]
     [InlineData("mixed", CompressionAlgorithm.Lz4, 3, 19495, "ba1b89b06e1cd8dbfc431ad953a2b94cb76274573a2ce01e88e26d2201439d81")]
-    [InlineData("mixed", CompressionAlgorithm.Lz4, 9, 19459, "ac8b26b8701ddef03a4408f4c4db36e6392057d28bd19c0c5b90246fae425689")]
+    [InlineData("mixed", CompressionAlgorithm.Lz4, 9, 19457, "19532f085eb9d1903a0d8224f38d640fc13e8dbf823291260f1c0c428221e074")]
     [InlineData("mixed", CompressionAlgorithm.Zstd, 0, 9829, "63f8a5fe4ab3376a64bc73794fac2fd073c6e3d34b71106dba217c37a8a49e93")]
     [InlineData("mixed", CompressionAlgorithm.Zstd, 3, 9829, "63f8a5fe4ab3376a64bc73794fac2fd073c6e3d34b71106dba217c37a8a49e93")]
     [InlineData("mixed", CompressionAlgorithm.Zstd, 9, 10723, "4027677f490afaebc973bab392770651beeeacd9755dfb91b9fca0bf901b67f1")]

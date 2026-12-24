@@ -3,6 +3,7 @@ using System.IO.Compression;
 using UotanStudio.Compress.Models.Abstractions;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Shared.Concurrency;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 namespace UotanStudio.Compress.Processor.Zstd;
 
@@ -511,9 +512,5 @@ public sealed class ZstdCompressor : ICompressionMethod, IByteArrayCompressor, I
     /// <para>要检查的缓冲区；为 <see langword="null"/> 或少于四字节时永不判为 zstd。</para></param>
     /// <returns><see langword="true"/> when the leading four bytes carry the zstd frame magic.
     /// <para>前四字节携带 zstd 帧魔数时返回 <see langword="true"/>。</para></returns>
-    public static bool IsZstdFormat(byte[] data)
-    {
-        return data is { Length: >= 4 } &&
-               data[0] == 0x28 && data[1] == 0xB5 && data[2] == 0x2F && data[3] == 0xFD;
-    }
+    public static bool IsZstdFormat(byte[] data) => data is { Length: >= 4 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Zstd, data);
 }

@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using UotanStudio.Compress;
-using UotanStudio.Compress.Formats.Detection;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Processor.Lzop;
+using UotanStudio.Compress.Shared.Detection;
 using Xunit;
 
 namespace UotanStudio.Tests.Firmware;

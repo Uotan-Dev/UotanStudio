@@ -23,10 +23,10 @@ public sealed class ErofsInterlacedReachabilityTests
     private const int BlockSize = 4096;
 
     private const string InterlacedFragmentsImageHash =
-        "081CE0A7BF58CDC85C24DE274C4A34B85774AB0262AD49904A41287E01689428";
+        "B0CA49EB0F18814492CBD7D96B182A48FB5639C8D59A54C25BB769AD3A36195B";
 
     [Fact]
-    public void Build_FragmentsEnabledWithCompression_MatchesTheOfficialImageHash()
+    public void Build_FragmentsEnabledWithCompression_MatchesThePinnedImageHash()
     {
         using var source = new TempDirectory();
         source.WriteBytes("data.bin", MixedPayload(BlockSize * 9, 13));

@@ -31,10 +31,10 @@ public sealed class ErofsPclusterConformanceTests
     private const ulong PinnedBuildTime = 1_700_000_000UL;
 
     private const string BigPclusterDenseImageHash =
-        "2ED47C19099EB8F23C4A2549BADDD3A9688D8D379AC8FE0E072636693D14AFD9";
+        "21CFB485057DA8F4B79CE611411CC6492E862247D38DB38346408ECAC872C57D";
 
     private const string ByteGranularTailImageHash =
-        "6ADF69BC0084C079A50304E8CCF753FB9BF05927266373CE49BF66225C3C0230";
+        "2C6FB2A60454172822DD9C145A610ECD8057A462754024B99CF5DDD6DC8AB998";
 
     [Theory]
     [InlineData(false)]
@@ -62,7 +62,7 @@ public sealed class ErofsPclusterConformanceTests
     }
 
     [Fact]
-    public void Build_BigPclusterDense_MatchesTheOfficialImageHash()
+    public void Build_BigPclusterDense_MatchesThePinnedImageHash()
     {
         var payload = TextLikePayload(1024 * 1024 + 401);
         using var source = new TempDirectory();

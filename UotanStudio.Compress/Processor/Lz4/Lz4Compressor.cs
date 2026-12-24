@@ -1,6 +1,8 @@
 using System.Buffers;
+using LZ4.Managed;
 using UotanStudio.Compress.Models.Abstractions;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 using UotanStudio.Compress.Shared.Streams;
 namespace UotanStudio.Compress.Processor.Lz4;
@@ -426,11 +428,7 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
     /// <returns>
     /// <see langword="true"/> when four or more bytes start with the frame magic; the frame descriptor, block data and checksum are not examined, so a positive result is a hint rather than a validation.
     /// <para>字节数不少于四个且以帧魔数开头时为 <see langword="true"/>；不检查帧描述符、块数据和校验和，因此命中只是提示而非校验通过。</para></returns>
-    public static bool IsLz4Format(byte[] data)
-    {
-        return data is { Length: >= 4 } &&
-               data[0] == 0x04 && data[1] == 0x22 && data[2] == 0x4D && data[3] == 0x18;
-    }
+    public static bool IsLz4Format(byte[] data) => data is { Length: >= 4 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Lz4, data);
 
     /// <summary>
     /// Detects whether the data is in LZ4 legacy format (magic 02 21 4C 18).
@@ -442,11 +440,7 @@ public sealed class Lz4Compressor : ICompressionMethod, IByteArrayCompressor, IB
     /// <returns>
     /// <see langword="true"/> when four or more bytes start with the legacy magic; block headers beyond the magic are not examined.
     /// <para>字节数不少于四个且以传统格式魔数开头时为 <see langword="true"/>；魔数之后的块头不做检查。</para></returns>
-    public static bool IsLz4LegacyFormat(byte[] data)
-    {
-        return data is { Length: >= 4 } &&
-               data[0] == 0x02 && data[1] == 0x21 && data[2] == 0x4C && data[3] == 0x18;
-    }
+    public static bool IsLz4LegacyFormat(byte[] data) => data is { Length: >= 4 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Lz4Legacy, data);
 
     /// <summary>
     /// Decodes a standard LZ4 frame whose declared content size is known straight into an array of exactly that size.

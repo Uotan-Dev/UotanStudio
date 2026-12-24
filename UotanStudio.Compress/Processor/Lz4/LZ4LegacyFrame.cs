@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using LZ4.Managed;
 
 namespace UotanStudio.Compress.Processor.Lz4;
 

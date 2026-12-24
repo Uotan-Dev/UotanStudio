@@ -1,18 +1,12 @@
 using System.Buffers.Binary;
 using UotanStudio.Compress.Models.Definitions;
 
-namespace UotanStudio.Compress.Formats.Detection;
+namespace UotanStudio.Compress.Shared.Detection;
 
 /// <summary>Detects compression framing from bytes or a stream header without selecting a codec by extension.
 /// <para>从字节或流头部检测压缩封装，不按扩展名选择编解码器。</para></summary>
 public static class CompressionDetector
 {
-    private static readonly byte[] MagicGzip = [0x1F, 0x8B];
-    private static readonly byte[] MagicZstd = [0x28, 0xB5, 0x2F, 0xFD];
-    private static readonly byte[] MagicBzip2 = [0x42, 0x5A, 0x68];
-    private static readonly byte[] MagicXz = [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00];
-    private static readonly byte[] MagicLzop = [0x89, 0x4C, 0x5A, 0x4F, 0x00, 0x0D, 0x0A, 0x1A, 0x0A];
-
     /// <summary>Detects the compression format from the leading bytes of a buffer.
     /// <para>根据缓冲区的前导字节检测压缩格式。</para></summary>
     /// <param name="data">Buffer to inspect. <para>要检查的缓冲区。</para></param>
@@ -38,46 +32,43 @@ public static class CompressionDetector
             return CompressionFormat.None;
         }
 
-
-        if (StartsWith(data, MagicGzip))
+        if (MatchesFormatSignature(CompressionFormat.Gzip, data))
         {
             return CompressionFormat.Gzip;
         }
 
-        if (StartsWith(data, MagicZstd))
+        if (MatchesFormatSignature(CompressionFormat.Zstd, data))
         {
             return CompressionFormat.Zstd;
         }
 
-        if (StartsWith(data, MagicBzip2))
+        if (MatchesFormatSignature(CompressionFormat.Bzip2, data))
         {
             return CompressionFormat.Bzip2;
         }
 
-        if (StartsWith(data, MagicXz))
+        if (MatchesFormatSignature(CompressionFormat.Xz, data))
         {
             return CompressionFormat.Xz;
         }
 
-        if (StartsWith(data, MagicLzop))
+        if (MatchesFormatSignature(CompressionFormat.Lzop, data))
         {
             return CompressionFormat.Lzop;
         }
 
-
         if (data.Length >= 4)
         {
-            if (data[0] == 0x04 && data[1] == 0x22 && data[2] == 0x4D && data[3] == 0x18)
+            if (MatchesFormatSignature(CompressionFormat.Lz4, data))
             {
                 return CompressionFormat.Lz4;
             }
 
-            if (data[0] == 0x02 && data[1] == 0x21 && data[2] == 0x4C && data[3] == 0x18)
+            if (MatchesFormatSignature(CompressionFormat.Lz4Legacy, data))
             {
                 return CompressionFormat.Lz4Legacy;
             }
         }
-
 
         return IsLzmaFormat(data) ? CompressionFormat.Lzma : IsZlibFormat(data) ? CompressionFormat.Zlib : CompressionFormat.None;
     }
@@ -101,38 +92,38 @@ public static class CompressionDetector
             return CompressionFormat.None;
         }
 
-        if (data[0] == 0x1F && data[1] == 0x8B)
+        if (MatchesFormatSignature(CompressionFormat.Gzip, data))
         {
             return CompressionFormat.Gzip;
         }
 
-        if (data[0] == 0x02 && data[1] == 0x21 && data[2] == 0x4C && data[3] == 0x18)
+        if (MatchesFormatSignature(CompressionFormat.Lz4Legacy, data))
         {
             return CompressionFormat.Lz4Legacy;
         }
 
-        if (data[0] == 0x04 && data[1] == 0x22 && data[2] == 0x4D && data[3] == 0x18)
+        if (MatchesFormatSignature(CompressionFormat.Lz4, data))
         {
             return CompressionFormat.Lz4;
         }
 
-        if (data.Length >= 6 && data[0] == 0xFD && data[1] == 0x37 && data[2] == 0x7A
-            && data[3] == 0x58 && data[4] == 0x5A && data[5] == 0x00)
+        if (MatchesFormatSignature(CompressionFormat.Xz, data))
         {
             return CompressionFormat.Xz;
         }
 
-        if (data[0] == (byte)'B' && data[1] == (byte)'Z' && data[2] == (byte)'h')
+        if (MatchesFormatSignature(CompressionFormat.Bzip2, data))
         {
             return CompressionFormat.Bzip2;
         }
 
-        if (data[0] == 0x28 && data[1] == 0xB5 && data[2] == 0x2F && data[3] == 0xFD)
+        if (MatchesFormatSignature(CompressionFormat.Zstd, data))
         {
             return CompressionFormat.Zstd;
         }
 
-        if (data[0] == 0x89 && data[1] == 0x4C && data[2] == 0x5A && data[3] == 0x4F)
+        var lzopMagic = CompressionFormats.GetInfo(CompressionFormat.Lzop)?.Magic;
+        if (lzopMagic is { Length: >= 4 } && data.StartsWith(lzopMagic.AsSpan(0, 4)))
         {
             return CompressionFormat.Lzop;
         }
@@ -184,22 +175,22 @@ public static class CompressionDetector
         return Detect(buffer.AsSpan(0, read));
     }
 
-    private static bool StartsWith(ReadOnlySpan<byte> data, byte[] magic)
+    /// <summary>Tests only the leading signature or leading-byte heuristic of one format, never full detection.
+    /// <para>只检查单一格式的前导签名或前导字节启发式，不做完整探测。</para></summary>
+    internal static bool MatchesFormatSignature(CompressionFormat format, ReadOnlySpan<byte> data)
     {
-        if (data.Length < magic.Length)
+        if (format == CompressionFormat.Zlib)
         {
-            return false;
+            return IsZlibFormat(data);
         }
 
-        for (var i = 0; i < magic.Length; i++)
+        if (format == CompressionFormat.Lzma)
         {
-            if (data[i] != magic[i])
-            {
-                return false;
-            }
+            return IsLzmaFormat(data);
         }
 
-        return true;
+        var magic = CompressionFormats.GetInfo(format)?.Magic;
+        return magic is { Length: > 0 } && data.StartsWith(magic);
     }
 
     /// <summary>
@@ -257,5 +248,4 @@ public static class CompressionDetector
 
         return (cmf & 0x0F) == 8 && (cmf >> 4) <= 7 && ((cmf << 8) | flg) % 31 == 0;
     }
-
 }

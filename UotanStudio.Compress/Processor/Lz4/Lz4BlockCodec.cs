@@ -1,3 +1,6 @@
+using System.Buffers;
+using LZ4.Managed;
+
 namespace UotanStudio.Compress.Processor.Lz4;
 
 /// <summary>
@@ -138,6 +141,15 @@ public static class Lz4BlockCodec
     /// codec default. <para>搜索步长，<c>1</c> 产出最密的块；小于 1 的值使用编解码器默认值。</para></param>
     /// <returns>Encoded byte count, or zero when the source or destination is empty or no input byte fits.
     /// <para>编码字节数；源或目标为空、或连一个输入字节都放不下时为零。</para></returns>
+    /// <remarks>
+    /// The package block encoder reports whole blocks only, so the prefix is located by exponential probing and a
+    /// binary search: every probe encodes into a scratch buffer sized to <see cref="MaximumOutputSize"/>, because a
+    /// destination capped at the frame limit would change which sequences the encoder accepts. The accepted prefix is
+    /// encoded once more into <paramref name="destination"/>.
+    /// <para>包块编码器只报告整块结果，因此前缀通过指数探测与二分搜索定位：每次探测都编码进按
+    /// <see cref="MaximumOutputSize"/> 分配的暂存缓冲，因为把目标限制到帧上限会改变编码器接受的序列。被接受的前缀随后
+    /// 再编码一次写入 <paramref name="destination"/>。</para>
+    /// </remarks>
     public static int EncodeFastDestSize(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, int acceleration)
     {
         consumed = 0;
@@ -146,7 +158,8 @@ public static class Lz4BlockCodec
             return 0;
         }
 
-        return LZ4Codec.CompressDestSize(source, destination, out consumed, acceleration);
+        return CompressDestSize(source, destination, out consumed, acceleration, level: 0,
+            highCompression: false, favorDecompressionSpeed: false);
     }
 
     /// <summary>
@@ -163,9 +176,18 @@ public static class Lz4BlockCodec
     /// <para>发出的块所解码出的最长输入前缀；没有任何内容装得下时为零。</para></param>
     /// <param name="level">High-compression level on the block encoder's scale.
     /// <para>采用块编解码器尺度的压缩级别。</para></param>
+    /// <param name="favorDecompressionSpeed">High-compression levels 10-12 only : trades some ratio for faster
+    /// decompression. <para>仅 10-12 级生效：以少量压缩率换取更快的解压。</para></param>
     /// <returns>Encoded byte count, or zero when the source or destination is empty or no input byte fits.
     /// <para>编码字节数；源或目标为空、或连一个输入字节都放不下时为零。</para></returns>
-    public static int EncodeHighDestSize(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, int level)
+    /// <remarks>
+    /// The prefix search follows <see cref="EncodeFastDestSize(ReadOnlySpan{byte}, Span{byte}, out int, int)"/> and
+    /// runs the high-compression encoder for every probe.
+    /// <para>前缀搜索方式与 <see cref="EncodeFastDestSize(ReadOnlySpan{byte}, Span{byte}, out int, int)"/> 相同，
+    /// 每次探测都运行高压缩编码器。</para>
+    /// </remarks>
+    public static int EncodeHighDestSize(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed, int level,
+        bool favorDecompressionSpeed = false)
     {
         consumed = 0;
         if (source.IsEmpty || destination.IsEmpty)
@@ -173,8 +195,106 @@ public static class Lz4BlockCodec
             return 0;
         }
 
-        return LZ4Codec.CompressHCDestSize(source, destination, out consumed, level);
+        return CompressDestSize(source, destination, out consumed, LZ4Codec.DefaultAcceleration, level,
+            highCompression: true, favorDecompressionSpeed);
     }
+
+    private static int CompressDestSize(ReadOnlySpan<byte> source, Span<byte> destination, out int consumed,
+        int acceleration, int level, bool highCompression, bool favorDecompressionSpeed)
+    {
+        consumed = 0;
+        var bound = LZ4Codec.CompressBound(source.Length);
+        if (destination.Length >= bound)
+        {
+            var direct = CompressBlock(source, destination, acceleration, level, highCompression, favorDecompressionSpeed);
+            if (direct > 0)
+            {
+                consumed = source.Length;
+            }
+
+            return direct;
+        }
+
+        var scratch = ArrayPool<byte>.Shared.Rent(bound);
+        try
+        {
+            var scratchSpan = scratch.AsSpan(0, bound);
+            var whole = CompressBlock(source, scratchSpan, acceleration, level, highCompression, favorDecompressionSpeed);
+            if (whole > 0 && whole <= destination.Length)
+            {
+                scratchSpan[..whole].CopyTo(destination);
+                consumed = source.Length;
+                return whole;
+            }
+
+            var accepted = 0;
+            var lastLength = source.Length - 1;
+            for (var probe = 1; probe <= lastLength;
+                 probe = (int)Math.Min((long)probe * 2, lastLength))
+            {
+                if (Probe(source, probe, scratchSpan, destination.Length, acceleration, level, highCompression,
+                        favorDecompressionSpeed) <= 0)
+                {
+                    break;
+                }
+
+                accepted = probe;
+                if (probe == lastLength)
+                {
+                    break;
+                }
+            }
+
+            if (accepted == 0)
+            {
+                return 0;
+            }
+
+            var low = accepted;
+            var high = (int)Math.Min((long)accepted * 2, lastLength);
+            while (low < high)
+            {
+                var middle = low + ((high - low + 1) / 2);
+                if (Probe(source, middle, scratchSpan, destination.Length, acceleration, level, highCompression,
+                        favorDecompressionSpeed) > 0)
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle - 1;
+                }
+            }
+
+            var written = CompressBlock(source[..low], destination, acceleration, level, highCompression,
+                favorDecompressionSpeed);
+            if (written <= 0 || written > destination.Length)
+            {
+                return 0;
+            }
+
+            consumed = low;
+            return written;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
+    }
+
+    private static int Probe(ReadOnlySpan<byte> source, int prefixLength, Span<byte> scratch, int frameLimit,
+        int acceleration, int level, bool highCompression, bool favorDecompressionSpeed)
+    {
+        var written = CompressBlock(source[..prefixLength], scratch, acceleration, level, highCompression,
+            favorDecompressionSpeed);
+        return written > 0 && written <= frameLimit ? written : 0;
+    }
+
+    private static int CompressBlock(ReadOnlySpan<byte> source, Span<byte> destination, int acceleration, int level,
+        bool highCompression, bool favorDecompressionSpeed)
+        => highCompression
+            ? LZ4Codec.CompressHC(source, destination, level, favorDecompressionSpeed)
+            : LZ4Codec.Compress(source, destination, acceleration);
 
     /// <summary>
     /// Decompresses one frameless LZ4 block.

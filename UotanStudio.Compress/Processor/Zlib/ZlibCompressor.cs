@@ -4,6 +4,7 @@ using UotanStudio.Compress.Models.Abstractions;
 using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Shared.Codecs;
 using UotanStudio.Compress.Shared.Concurrency;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 using UotanStudio.Compress.Shared.Streams;
 
@@ -274,11 +275,5 @@ public sealed class ZlibCompressor : ICompressionMethod, IByteArrayCompressor, I
     /// <para>要检查的缓冲区；为 <see langword="null"/> 或少于两字节时永不匹配。</para></param>
     /// <returns><see langword="true"/> when the two header bytes pass the zlib checksum heuristic.
     /// <para>头部两字节通过 zlib 校验启发式时返回 <see langword="true"/>。</para></returns>
-    public static bool IsZlibFormat(byte[] data)
-    {
-        return data is { Length: >= 2 } &&
-               (data[0] & 0x0F) == 8 &&
-               (data[0] >> 4) <= 7 &&
-               (((data[0] << 8) | data[1]) % 31) == 0;
-    }
+    public static bool IsZlibFormat(byte[] data) => data is { Length: >= 2 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Zlib, data);
 }

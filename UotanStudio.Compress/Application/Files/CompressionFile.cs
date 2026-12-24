@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using UotanStudio.Compress.Formats.Detection;
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 using UotanStudio.Compress.Shared.Streams;
 

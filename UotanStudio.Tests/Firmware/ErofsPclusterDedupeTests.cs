@@ -23,10 +23,12 @@ public sealed class ErofsPclusterDedupeTests
 
     private const ulong PinnedBuildTime = 1_700_000_000UL;
 
-    /// <summary>SHA-256 of the reference image for the whole-file dedupe fixture, built with
-    /// <c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>.
-    /// <para>整文件去重夹具的基准镜像 SHA-256（<c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>）。</para></summary>
-    private const string OfficialDedupeImageHash = "054D80B9BC6F80CBFF95FDF24ED05952F8F2437645CB6C94F57106948775983D";
+    /// <summary>SHA-256 of the pinned image for the whole-file dedupe fixture, whose layout follows
+    /// <c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c> with the <c>LZ4.Managed</c> backend;
+    /// the compressed LZ4 bytes differ from a native liblz4 build.
+    /// <para>整文件去重夹具固定镜像的 SHA-256：其布局遵循 <c>-b4096 -zlz4 -C4096 -E dedupe,nosbcrc -T1700000000 -U0 --all-root</c>，
+    /// 压缩字节由 <c>LZ4.Managed</c> 后端产生，因此与原生 liblz4 构建不同。</para></summary>
+    private const string PinnedDedupeImageHash = "D82695D44D62E296EBE360C4382019B82D61A0C3E6A3F05F341ECE6D386AD907";
 
     [Fact]
     public void Build_TwoIdenticalCompressibleFilesWithPclusterMode_ReusesEncodedFrames()
@@ -94,7 +96,7 @@ public sealed class ErofsPclusterDedupeTests
     /// plaintext that <c>a.bin</c> owns. <para>除字节一致性外，本用例还读回两个文件：复用 inode 的 head lcluster 把其
     /// pcluster 标记为部分引用，因此其 8192 字节 extent 只解出 <c>a.bin</c> 所拥有的 12288 字节明文的前 8192 字节。</para></remarks>
     [Fact]
-    public void Build_WholeFileDedupeFixture_MatchesTheOfficialImageHash()
+    public void Build_WholeFileDedupeFixture_MatchesThePinnedImageHash()
     {
         var first = Compressible(3 * BlockSize);
         using var source = new TempDirectory();
@@ -106,7 +108,7 @@ public sealed class ErofsPclusterDedupeTests
         var image = InMemoryImage.Erofs(source.Path, options);
 
         Assert.NotNull(options.SavedByDeduplication);
-        Assert.Equal(OfficialDedupeImageHash, Convert.ToHexString(SHA256.HashData(image)));
+        Assert.Equal(PinnedDedupeImageHash, Convert.ToHexString(SHA256.HashData(image)));
         using var parser = new ErofsParser(image);
         var a = parser.ReadFileBytes("a.bin");
         var b = parser.ReadFileBytes("b.bin");

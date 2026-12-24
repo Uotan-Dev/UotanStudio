@@ -3,22 +3,23 @@ using UotanStudio.Compress.Models.Definitions;
 using UotanStudio.Compress.Processor.Bzip2.Internal;
 using UotanStudio.Compress.Shared.Buffers;
 using UotanStudio.Compress.Shared.Concurrency;
+using UotanStudio.Compress.Shared.Detection;
 using UotanStudio.Compress.Shared.IO;
 using UotanStudio.Compress.Shared.Streams;
 
 namespace UotanStudio.Compress.Processor.Bzip2;
 
 /// <summary>
-/// BZip2 codec over the vendored <c>ICSharpCode.SharpZipLib.BZip2</c> sources, writing the standard <c>BZh9</c>
+/// BZip2 codec over the bundled BZip2 sources, writing the standard <c>BZh9</c>
 /// stream layout at the largest 900 kB block setting; concatenation of independent streams is supported on read.
-/// <para>BZip2 编解码器，基于 vendored 的 <c>ICSharpCode.SharpZipLib.BZip2</c> 源码，按标准 <c>BZh9</c> 流布局
+/// <para>BZip2 编解码器，基于内置 BZip2 源码，按标准 <c>BZh9</c> 流布局
 /// 以最大 900 kB 块设置写出；读取时支持独立流的串接。</para>
 /// </summary>
 /// <remarks>
-/// The vendored tree is the bzip2 implementation, so compression can run one
+/// The bundled sources are the bzip2 implementation, so compression can run one
 /// independent stream per 1 MiB chunk on the thread pool. Every chunk is a self-contained bzip2 stream appended in
 /// chunk order, which keeps the decode path unchanged: the reader already walks concatenated streams.
-/// <para>vendored 实现使压缩可以在线程池上按 1 MiB 块各写一个独立流。
+/// <para>内置实现使压缩可以在线程池上按 1 MiB 块各写一个独立流。
 /// 每块都是自包含的 bzip2 流并按块序拼接，因此解码路径不变：读取端本就按串接流遍历。</para>
 /// </remarks>
 public sealed class Bzip2Compressor : ICompressionMethod, IByteArrayCompressor, IByteArrayDecompressor, IStreamCompressor, IStreamDecompressor, IIncrementalCompressionSource, IIncrementalDecompressionSource
@@ -198,7 +199,7 @@ public sealed class Bzip2Compressor : ICompressionMethod, IByteArrayCompressor, 
     /// <para>候选数据的前若干字节；不足三个字节即可判定不是该格式。</para></param>
     /// <returns><see langword="true"/> when the buffer starts with <c>BZh</c>; <see langword="false"/> for a <see langword="null"/> or short buffer. The block-size digit that follows is not checked.
     /// <para>缓冲区以 <c>BZh</c> 开头时为 <see langword="true"/>；<see langword="null"/> 或长度不足时为 <see langword="false"/>。其后表示块大小的数字字符不做校验。</para></returns>
-    public static bool IsBzip2Format(byte[] data) => data is { Length: >= 3 } && data[0] == 0x42 && data[1] == 0x5A && data[2] == 0x68;
+    public static bool IsBzip2Format(byte[] data) => data is { Length: >= 3 } && CompressionDetector.MatchesFormatSignature(CompressionFormat.Bzip2, data);
 
     /// <summary>
     /// Opens a reader that walks every concatenated bzip2 stream in the source.
@@ -208,9 +209,9 @@ public sealed class Bzip2Compressor : ICompressionMethod, IByteArrayCompressor, 
     /// <para>位于首个流魔数处的可读 bzip2 数据。</para></param>
     /// <returns>A readable stream of decoded bytes; an empty payload yields a stream that immediately ends, because a
     /// zero-length payload carries no stream to decode, while a source whose first bytes are not a bzip2 magic fails
-    /// inside the vendored reader.
+    /// inside the bundled reader.
     /// <para>解码字节的可读流；空载荷会产生立即结束的流，因为零长度载荷不含可解码的流；首字节不是 bzip2 魔数的源
-    /// 会在 vendored 读取器内失败。</para></returns>
+    /// 会在内置读取器内失败。</para></returns>
     private static Stream CreateDecoder(Stream source)
     {
         var probe = new byte[3];
