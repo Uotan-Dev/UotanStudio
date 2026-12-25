@@ -10,6 +10,7 @@ public sealed partial class MtkSession
     private const int LegacyTableProbeTimeoutMs = 60000;
     private const int LegacyTableScanChunkBytes = 1024 * 1024;
     private const int LegacyTableScanLimitBytes = 32 * 1024 * 1024;
+    private const long LegacyTableFixedOffset = 0x380000;
 
     /// <summary>
     /// Reads the partition table of one Legacy region, detecting whether the region prefixes its table with a
@@ -61,6 +62,106 @@ public sealed partial class MtkSession
         try
         {
             return await ReadLegacyPartitionTableOwnedAsync(partitionId, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operation.Release();
+        }
+    }
+
+    /// <summary>
+    /// Discovers one Legacy region's partition table through the complete read-only chain: GPT or MBR at the
+    /// region head or a bounded forward window, then an on-disk PMT at the tail, then the Legacy DA 0xA5 PMT
+    /// response for the user region.
+    /// <para>通过完整的只读链路发现某个 Legacy 区域的分区表：区域头部或有界前向窗口中的 GPT/MBR，随后尾部磁盘 PMT，
+    /// 最后用户区的 Legacy DA 0xA5 PMT 应答。</para>
+    /// </summary>
+    /// <remarks>
+    /// Every source performs its own strict validation, so a signature match inside payload data never becomes a
+    /// table. The DA 0xA5 request is only issued when the GPT/MBR and on-disk PMT probes both fail, and a DA that
+    /// does not implement it is reported honestly rather than treated as an empty disk. Nothing is written or
+    /// repaired.
+    /// <para>每个来源都执行各自的严格校验，因此负载数据中偶然出现的签名不会成为分区表。仅当 GPT/MBR 与尾部磁盘 PMT
+    /// 探测都失败时才发出 DA 0xA5 请求；不支持该命令的 DA 会被如实上报，而不是当成空盘。不写入、不修复。</para>
+    /// </remarks>
+    /// <param name="partitionId">Explicit discovered Legacy physical region, normally <see cref="MtkLegacyEmmcRegion.User"/>.
+    /// <para>显式指定的已发现 Legacy 物理区域，通常为 <see cref="MtkLegacyEmmcRegion.User"/>。</para></param>
+    /// <param name="cancellationToken">Cancellation propagated to every storage exchange.
+    /// <para>取消信号会传播到每一次存储交换。</para></param>
+    /// <returns>The first validated partition-table observation, naming the source that supplied it.
+    /// <para>首个通过校验的分区表观测，并标明其来源。</para></returns>
+    /// <exception cref="InvalidOperationException">Storage is not ready, has not been discovered, or <paramref name="partitionId"/> is not a discovered region.
+    /// <para>存储未就绪、尚未发现，或 <paramref name="partitionId"/> 不是已发现的区域。</para></exception>
+    /// <exception cref="InvalidDataException">No recognised partition table was found by any source.
+    /// <para>所有来源均未找到可识别的分区表。</para></exception>
+    /// <exception cref="NotSupportedException">NOR/NAND page geometry does not define a block-device layout.
+    /// <para>NOR/NAND 页几何信息未定义块设备布局。</para></exception>
+    /// <exception cref="MtkProtocolException">A storage exchange faulted the session.
+    /// <para>某次存储交换使会话进入 fault 状态。</para></exception>
+    public async Task<MtkLegacyPartitionDiscovery> DiscoverLegacyPartitionTableAsync(byte partitionId,
+        CancellationToken cancellationToken = default)
+    {
+        await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var failures = new List<string>();
+            try
+            {
+                var table = await ReadLegacyPartitionTableOwnedAsync(partitionId, cancellationToken)
+                    .ConfigureAwait(false);
+                var kind = table.Kind == PartitionTableKind.Gpt
+                    ? MtkPartitionDiscoveryKind.Gpt
+                    : MtkPartitionDiscoveryKind.Mbr;
+                return new MtkLegacyPartitionDiscovery(kind, partitionId, table.TableOffset, table, null);
+            }
+            catch (InvalidDataException error)
+            {
+                failures.Add("GPT/MBR: " + error.Message);
+            }
+
+            try
+            {
+                var gpt = await ReadLegacyGptBackupAtOwnedAsync(partitionId, 0, cancellationToken)
+                    .ConfigureAwait(false);
+                var table = new MtkLegacyPartitionTableSnapshot(LegacyStorage!, partitionId, 0,
+                    MtkBromLayoutHeader.None, PartitionTableKind.Gpt, gpt, null);
+                return new MtkLegacyPartitionDiscovery(MtkPartitionDiscoveryKind.GptBackup, partitionId, 0,
+                    table, null);
+            }
+            catch (Exception error) when (error is InvalidDataException or ArgumentOutOfRangeException)
+            {
+                failures.Add("GPT backup: " + error.Message);
+            }
+
+            try
+            {
+                var (pmt, offset) = await ReadLegacyDiskPmtOwnedAsync(partitionId, cancellationToken)
+                    .ConfigureAwait(false);
+                return new MtkLegacyPartitionDiscovery(MtkPartitionDiscoveryKind.DiskPmt, partitionId, offset,
+                    null, pmt);
+            }
+            catch (InvalidDataException error)
+            {
+                failures.Add("disk PMT: " + error.Message);
+            }
+
+            if (partitionId == MtkLegacyEmmcRegion.User)
+            {
+                try
+                {
+                    var pmt = await ReadLegacyDaPmtOwnedAsync(cancellationToken).ConfigureAwait(false);
+                    return new MtkLegacyPartitionDiscovery(MtkPartitionDiscoveryKind.DaPmt, partitionId, -1,
+                        null, pmt);
+                }
+                catch (InvalidDataException error)
+                {
+                    failures.Add("DA PMT: " + error.Message);
+                }
+            }
+
+            throw new InvalidDataException(
+                "No recognised partition table was found in region " + MtkLegacyEmmcRegion.Describe(partitionId) +
+                ": " + string.Join(" | ", failures));
         }
         finally
         {
@@ -168,6 +269,21 @@ public sealed partial class MtkSession
         }
 
         var limit = Math.Min(region.CapacityBytes, tableOffset + LegacyTableScanLimitBytes);
+        if (LegacyTableFixedOffset >= tableOffset + head.Length
+            && LegacyTableFixedOffset + LegacyTableProbeBytes <= limit
+            && LegacyTableFixedOffset + LegacyTableProbeBytes <= region.CapacityBytes)
+        {
+            var fixedProbe = new byte[LegacyTableProbeBytes];
+            await ReadLegacyProbeOwnedAsync(partitionId, LegacyTableFixedOffset, fixedProbe, cancellationToken)
+                .ConfigureAwait(false);
+            if (PartitionTableScanner.TryFind(fixedProbe, LegacyTableFixedOffset, region.CapacityBytes,
+                    out found, out kind))
+            {
+                return (true, found, kind, LegacyTableFixedOffset + LegacyTableProbeBytes - tableOffset,
+                    fixedProbe, LegacyTableFixedOffset);
+            }
+        }
+
         var chunk = new byte[LegacyTableScanChunkBytes];
         var cursor = tableOffset + head.Length;
         while (cursor + LegacyTableScanChunkBytes <= limit)
@@ -202,6 +318,39 @@ public sealed partial class MtkSession
             if (output.Written != destination.Length)
             {
                 throw new InvalidDataException("The Legacy GPT block read was incomplete.");
+            }
+        }
+    }
+
+    private async Task<GptTable> ReadLegacyGptBackupAtOwnedAsync(byte partitionId, long tableOffset,
+        CancellationToken cancellationToken)
+    {
+        RequireState(MtkSessionState.LegacyStorageReady);
+        cancellationToken.ThrowIfCancellationRequested();
+        var storage = LegacyStorage ?? throw new InvalidOperationException("Legacy storage has not been discovered.");
+        if (storage.Kind is MtkXFlashStorageKind.Nor or MtkXFlashStorageKind.Nand)
+        {
+            throw new NotSupportedException("Raw flash page geometry does not define a GPT block-device layout.");
+        }
+
+        var region = storage.Regions.Single(candidate => candidate.PartitionId == partitionId);
+        var blockCount = (ulong)((region.CapacityBytes - tableOffset) / LegacyGptBlockSize);
+        if (blockCount < 6)
+        {
+            throw new InvalidDataException("The Legacy region is too small to hold a GPT backup copy.");
+        }
+
+        return await GptReader.ReadBackupCopyAsync(ReadBlocksAsync, LegacyGptBlockSize, blockCount,
+                cancellationToken).ConfigureAwait(false);
+
+        async ValueTask ReadBlocksAsync(long offset, Memory<byte> destination, CancellationToken token)
+        {
+            using var output = new UotanStudio.Comm.Protocols.Common.FixedBufferWriteStream(destination);
+            await TransferLegacyStorageOwnedAsync(false, partitionId, checked(tableOffset + offset),
+                destination.Length, output, LegacyGptReadTimeoutMs, null, token, nor: false).ConfigureAwait(false);
+            if (output.Written != destination.Length)
+            {
+                throw new InvalidDataException("The Legacy GPT backup block read was incomplete.");
             }
         }
     }

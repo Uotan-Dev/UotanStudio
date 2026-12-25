@@ -219,6 +219,64 @@ public static partial class GptReader
         return builder.Finish();
     }
 
+    /// <summary>
+    /// Reads and validates the backup GPT copy alone when the primary header is unavailable, preserving the same
+    /// header CRC, geometry, entry-array CRC, identity, range and overlap checks as the paired reader.
+    /// <para>当主 GPT 头部不可用时，仅读取并校验备份 GPT 副本；保留与双副本读取器相同的头部 CRC、几何、
+    /// 条目数组 CRC、标识、范围与重叠校验。</para>
+    /// </summary>
+    /// <param name="readBlocks">Exact reader of the selected device address space. <para>所选设备地址空间的精确读取委托。</para></param>
+    /// <param name="blockSize">Explicit logical block size, a power of two from 512 through 65536.
+    /// <para>显式逻辑块大小，须为 512 至 65536 之间 2 的幂。</para></param>
+    /// <param name="blockCount">Explicit capacity in blocks. <para>显式的块容量。</para></param>
+    /// <param name="cancellationToken">Cancellation propagated through every read.
+    /// <para>贯穿每次读取传递的取消令牌。</para></param>
+    /// <returns>A metadata snapshot derived solely from the validated backup copy.
+    /// <para>仅由通过校验的备份副本得出的元数据快照。</para></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="readBlocks"/> is null.
+    /// <para><paramref name="readBlocks"/> 为 null。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException">The block size or block count is outside the supported range.
+    /// <para>块大小或块数量超出支持范围。</para></exception>
+    /// <exception cref="InvalidDataException">The backup header or entry array fails validation.
+    /// <para>备份头部或条目数组未通过校验。</para></exception>
+    /// <exception cref="OperationCanceledException">The token was cancelled.
+    /// <para>令牌已被取消。</para></exception>
+    public static async Task<GptTable> ReadBackupCopyAsync(GptBlockReader readBlocks, int blockSize,
+        ulong blockCount, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(readBlocks);
+        ValidateGeometry(blockSize, blockCount);
+        cancellationToken.ThrowIfCancellationRequested();
+        var backupLba = blockCount - 1;
+        var header = new byte[blockSize];
+        await readBlocks(checked((long)(backupLba * (uint)blockSize)), header, cancellationToken)
+            .ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var backup = ParseHeader(header, blockSize, blockCount, backupLba, null, null, null);
+        using var builder = new TableBuilder(backup, backup, blockSize, blockCount);
+        var left = new byte[65536];
+        var total = (long)backup.Count * backup.Size;
+        for (long offset = 0; offset < total;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var used = (int)Math.Min(left.Length, total - offset);
+            var transfer = checked((used + blockSize - 1) / blockSize * blockSize);
+            await readBlocks(checked((long)(backup.ArrayLba * (uint)blockSize) + offset),
+                left.AsMemory(0, transfer), cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            for (var position = 0; position < used; position += (int)backup.Size)
+            {
+                var entry = left.AsSpan(position, (int)backup.Size);
+                builder.Append(checked((int)((offset + position) / backup.Size)), entry, entry);
+            }
+
+            offset += used;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return builder.Finish();
+    }
+
     private static void ValidateGeometry(int blockSize, ulong blockCount)
     {
         if (blockSize is < 512 or > 65536 || (blockSize & (blockSize - 1)) != 0)
