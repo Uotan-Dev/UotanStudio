@@ -75,6 +75,7 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
     private int _pendingAckSequence;
     private TaskCompletionSource? _pendingAck;
     private Exception? _fault;
+    private Guid? _partnerGuid;
     private bool _handshakeReplied;
     private int _started;
     private int _disposed;
@@ -105,6 +106,23 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
             lock (_stateGate)
             {
                 return _connectionBufferSize;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the partner GUID advertised by the phone's latest handshake payload, or <see langword="null"/> before a
+    /// phone handshake arrived. This is the phone's own GUID, not the GUID this session advertises in its reply.
+    /// <para>获取手机最新握手负载宣告的伙伴 GUID；手机握手到达前为 <see langword="null"/>。这是手机自身的 GUID，
+    /// 不是本会话在应答中宣告的 GUID。</para>
+    /// </summary>
+    public Guid? PartnerGuid
+    {
+        get
+        {
+            lock (_stateGate)
+            {
+                return _partnerGuid;
             }
         }
     }
@@ -553,7 +571,7 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
                 IpOverUsbTransferFrame frame;
                 try
                 {
-                    frame = IpOverUsbTransfer.UnpackTransfer(raw);
+                    frame = IpOverUsbTransfer.UnpackReceivedTransfer(raw);
                 }
                 catch (InvalidDataException)
                 {
@@ -617,6 +635,7 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
         var reply = false;
         lock (_stateGate)
         {
+            _partnerGuid = handshake.PartnerGuid;
             if (!_handshakeReplied)
             {
                 _handshakeReplied = true;

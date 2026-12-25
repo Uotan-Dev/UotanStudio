@@ -85,7 +85,7 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
 A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
-(`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`, `WindowsPhoneBringUpPolicy`); the registry composes them as an explicit array, so
+ (`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`, `WindowsPhoneBringUpPolicy`, `IpOverUsbBringUpPolicy`); the registry composes them as an explicit array, so
 trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
 serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
 `ISerialArrivalPolicy` instead of teaching the controller about those bytes.
@@ -430,12 +430,17 @@ behaviour, timing and the SPL one-shot large-memory limit remain unverified here
 
 A Lumia in normal mode exposes a composite device whose WPD/MTP function is MI_00, IpOverUsb is MI_01 and
 the Nokia Care Suite JSON-RPC (NewCombi) function is MI_03, or MI_04 on older combinations. Only the NewCombi
-function classifies as `windowsphone`; MI_01 and MI_02 never do. The known VID/PID pairs and their NewCombi
-interface number live once in `Knowledge/Ports/WindowsPhoneNormalModeTable.cs` (0x0421:0x0661, 0x0421:0x06FC and
-0x045E:0x0A00 at MI_03; 0x0421:0x0660, 0x0421:0x0713 and 0x045E:0x0A01 at MI_04). Windows enumerates each WinUSB
-function as its own device entry, and the metadata-only path hardcodes `Interfaces[0].InterfaceNumber` to 0, so
-the classifier reads the MI number from `DevicePath`/`DeviceInstanceId` (and only falls back to the observed
-interface list when the path carries no MI number) before consulting that table.
+function classifies as `windowsphone`, and only the MI_01 function of the verified pairs (0x0421:0x0661,
+0x0421:0x06FC and 0x045E:0x0A00) classifies as `ipoverusb`; MI_02 never classifies as either. The known VID/PID
+pairs and their interface numbers live once in `Knowledge/Ports/WindowsPhoneNormalModeTable.cs` (NewCombi at MI_03
+for 0x0421:0x0661, 0x0421:0x06FC and 0x045E:0x0A00 and at MI_04 for 0x0421:0x0660, 0x0421:0x0713 and
+0x045E:0x0A01; IpOverUsb at MI_01 only for the three MI_03 pairs, because the older MI_04 combinations have no
+verified IpOverUsb observation). Windows enumerates each WinUSB function as its own device entry, and the
+metadata-only path hardcodes `Interfaces[0].InterfaceNumber` to 0, so the classifier reads the MI number from
+`DevicePath`/`DeviceInstanceId` (and only falls back to the observed interface list when the path carries no MI
+number) before consulting that table. The Lumia 925 MI_01 evidence is the Windows Device Recovery Tool interface
+GUID `{26fedc4e-6ac3-4241-9e4d-e3d4b2c5c534}` and bulk OUT 0x05 / IN 0x84, the vendor interface 1 of the reference
+IpOverUsb client.
 
 `Protocols/WindowsPhone` builds every request as one ASCII JSON-RPC 2.0 object with `Utf8JsonWriter`
 (`jsonrpc`, `id`, `method`, then `params` with optional `SubscriptionId` before `MessageVersion: 0`), sends it
@@ -454,6 +459,32 @@ transport failures and cancellation propagate. The read-only methods are `ReadOp
 it afterwards through the operation loan. A read-only probe on a Lumia 925 (0x0421:0x0661, MI_03 at bulk OUT
 0x09 / IN 0x88) returned every listed field; `SubscriptionId: 1` answers a JSON-RPC error on a single-SIM device,
 which leaves `SecondarySerialNumber` empty.
+
+### IpOverUsb, Sirep and CoreCon notes
+
+`Protocols/WindowsPhone` also implements the IpOverUsb tunnel on MI_01 (`ProtocolId.IpOverUsb`, token
+`ipoverusb`): 9-byte transfer and command headers, zlib CRC-32 over the declared transfer length, reliable
+sequences 1 through 255 acknowledged by `CMD_ACK`, host-opened stream ids with bit 31 set, the 36-byte partner
+handshake and SOCKS4 CONNECT on each tunnel stream. The phone pads a received transfer beyond its declared length
+(the Lumia 925 handshake capture is 55 bulk bytes declaring length 54 with a trailing zero byte, CRC valid over the
+first 54 bytes), so `IpOverUsbTransfer.UnpackReceivedTransfer` takes the declared length, checks the CRC and wraps
+commands from those bytes only, accepting a declared length that is a multiple of 512 with or without the pad;
+the strict `UnpackTransfer` stays the host-send framing. `IpOverUsbSession` stores the phone's handshake partner
+GUID (`PartnerGuid`) and negotiated `ConnectionBufferSize` separately from the GUID the host advertises in its reply.
+
+`IpOverUsbDeviceSession.ReadInfoAsync` reports the phone's partner GUID and negotiated connection buffer size, then
+probes Sirep on port 29817 (`Eci0` connect through `SirepClient`) and CoreCon on port 6791 (transport byte echo plus
+u32 zero, `0x01`/`0x01` client handshake, command 1 system information parsed through `CoreConProtocol`). Each
+optional probe has its own 4-second wait and a fresh tunnel stream: a refused, timed-out or malformed probe leaves
+only its own fields at their defaults and records an English diagnostic in `SirepStatus`/`CoreConStatus`, while
+caller cancellation propagates and no probe launches a process or writes a file on the phone. `DeviceSessionKind.IpOverUsb`,
+its factory and `IpOverUsbBringUpPolicy` (USB only, no serial transport) are registered in the default sets, and
+`DeviceController.QueryIpOverUsbInfoAsync` borrows or brings up the settled endpoint for the read like the Windows
+Phone query.
+
+Read-only hardware probe note: on a Lumia 925 (0x0421:0x0661, MI_01 at bulk OUT 0x05 / IN 0x84) the phone sends
+its handshake repeatedly; whether Sirep or CoreCon answers without first launching the client is recorded in the
+session verification notes.
 
 ## GPT observation options
 

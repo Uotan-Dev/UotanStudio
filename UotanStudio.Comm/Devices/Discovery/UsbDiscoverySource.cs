@@ -55,8 +55,8 @@ public sealed class UsbDiscoverySource : IDeviceDiscoverySource
     /// <value>The stable name of this discovery source. <para>该发现源的稳定名称。</para></value>
     public string Name => SourceName;
 
-    /// <summary>Enumerates backend USB devices and projects each into a <c>direct-usb</c> endpoint stamped with the current route epoch; endpoints of a protocol the fixed route mode suppresses are dropped.
-    /// <para>枚举后端的 USB 设备并把每个设备投影为盖上当前路由 epoch 的 <c>direct-usb</c> 端点；固定路由模式所抑制协议的端点会被丢弃。</para></summary>
+    /// <summary>Enumerates backend USB devices and projects each into a <c>direct-usb</c> endpoint stamped with the current route epoch; endpoints of a protocol the fixed route mode suppresses are dropped, and a Lumia old Combi (MI_02) endpoint is dropped when the same physical device also enumerates its NewCombi (MI_03) endpoint.
+    /// <para>枚举后端的 USB 设备并把每个设备投影为盖上当前路由 epoch 的 <c>direct-usb</c> 端点；固定路由模式所抑制协议的端点会被丢弃，同一物理设备同时枚举到 NewCombi（MI_03）端点时，其旧 Combi（MI_02）端点也会被丢弃。</para></summary>
     /// <param name="cancellationToken">Cancels USB enumeration; it is re-checked once enumeration completes.
     /// <para>取消 USB 枚举；枚举完成后会再次检查取消。</para></param>
     /// <returns>The surviving direct-USB endpoints in enumeration order.
@@ -82,7 +82,11 @@ public sealed class UsbDiscoverySource : IDeviceDiscoverySource
         }
 
         var probedSerials = await ProbeMissingFastbootSerialsAsync(devices, cancellationToken).ConfigureAwait(false);
-        return [.. devices.Select(device => Project(device, probedSerials.GetValueOrDefault(device.DevicePath), routeEpoch)).Where(endpoint => !IsSuppressed(endpoint.Protocol, adbSuppressed, hdcSuppressed))];
+        var projected = devices
+            .Select(device => Project(device, probedSerials.GetValueOrDefault(device.DevicePath), routeEpoch))
+            .Where(endpoint => !IsSuppressed(endpoint.Protocol, adbSuppressed, hdcSuppressed))
+            .ToArray();
+        return SuppressShadowedOldCombi(projected);
     }
 
     /// <summary>
@@ -179,6 +183,100 @@ public sealed class UsbDiscoverySource : IDeviceDiscoverySource
         "hdc" => hdcSuppressed,
         _ => false
     };
+
+    /// <summary>
+    /// Drops each old Combi (MI_02) endpoint whose physical device also enumerates a NewCombi (MI_03) endpoint. A
+    /// phone exposing only the old Combi endpoint keeps it as the <c>windowsphone</c> fallback; entities are grouped
+    /// by the container id first, then by vendor/product plus serial, then by the instance-id parent prefix, never by
+    /// enumeration order.
+    /// <para>丢弃同一物理设备同时枚举到 NewCombi（MI_03）端点时的旧 Combi（MI_02）端点。只暴露旧 Combi 端点的手机保留它作为
+    /// <c>windowsphone</c> 回退；物理分组先按容器 ID、再按厂商/产品加序列号、最后按实例 ID 父前缀，绝不使用枚举顺序。</para>
+    /// </summary>
+    /// <param name="endpoints">The projected direct-USB endpoints. <para>已投影的直连 USB 端点。</para></param>
+    /// <returns>The endpoints without shadowed old Combi entries. <para>去掉被遮蔽旧 Combi 条目后的端点。</para></returns>
+    private static IReadOnlyList<DeviceEndpoint> SuppressShadowedOldCombi(IReadOnlyList<DeviceEndpoint> endpoints)
+    {
+        var newCombiGroups = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var endpoint in endpoints)
+        {
+            if (endpoint.UsbInfo is { } info && UsbProtocolClassifier.IsNewCombiNode(info)
+                && PhysicalGroupKey(info) is { } group)
+            {
+                newCombiGroups.Add(group);
+            }
+        }
+
+        if (newCombiGroups.Count == 0)
+        {
+            return endpoints;
+        }
+
+        return [.. endpoints.Where(endpoint =>
+            endpoint.UsbInfo is not { } info
+            || !UsbProtocolClassifier.IsOldCombiNode(info)
+            || UsbProtocolClassifier.IsNewCombiNode(info)
+            || PhysicalGroupKey(info) is not { } group
+            || !newCombiGroups.Contains(group))];
+    }
+
+    private static string? PhysicalGroupKey(UsbDeviceInfo device)
+    {
+        if (device.ContainerId is { } container && container != Guid.Empty)
+        {
+            return $"container:{container:N}";
+        }
+
+        if (UsbPhysicalIdentity.FromSerial(device.VendorId, device.ProductId, device.SerialNumber) is { } serialKey)
+        {
+            return serialKey;
+        }
+
+        var instancePrefix = InstanceParentPrefix(device.DeviceInstanceId) ?? InstanceParentPrefix(device.DevicePath);
+        return instancePrefix is null ? null : $"parent:{instancePrefix}";
+    }
+
+    private static string? InstanceParentPrefix(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var normalized = path;
+        if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal))
+        {
+            normalized = normalized[4..];
+        }
+
+        var interfaceGuid = normalized.IndexOf("#{", StringComparison.Ordinal);
+        if (interfaceGuid >= 0)
+        {
+            normalized = normalized[..interfaceGuid];
+        }
+
+        normalized = normalized.Replace('#', '\\');
+        var instanceSeparator = normalized.LastIndexOf('\\');
+        if (instanceSeparator <= 0 || instanceSeparator == normalized.Length - 1)
+        {
+            return null;
+        }
+
+        var hardware = normalized[..instanceSeparator];
+        var instance = normalized[(instanceSeparator + 1)..];
+        var interfaceMarker = hardware.LastIndexOf("&MI_", StringComparison.OrdinalIgnoreCase);
+        if (interfaceMarker >= 0)
+        {
+            hardware = hardware[..interfaceMarker];
+        }
+
+        var childMarker = instance.LastIndexOf('&');
+        if (childMarker > 0)
+        {
+            instance = instance[..childMarker];
+        }
+
+        return hardware + "\\" + instance;
+    }
 
     /// <summary>
     /// Memoizes the fastboot <c>getvar serialno</c> probe by physical identity, caching only

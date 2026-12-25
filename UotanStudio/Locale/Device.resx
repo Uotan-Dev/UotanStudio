@@ -339,9 +339,6 @@
   <data name="Device_AmlogicVerifyAfterFlash" xml:space="preserve">
     <value>Verify written blocks after flashing</value>
   </data>
-  <data name="Device_WindowsPhoneInfo" xml:space="preserve">
-    <value>Windows Phone Info</value>
-  </data>
   <data name="Device_WpModel" xml:space="preserve">
     <value>Model</value>
   </data>
@@ -374,6 +371,30 @@
   </data>
   <data name="Device_WpPublicId" xml:space="preserve">
     <value>Public ID</value>
+  </data>
+  <data name="Device_IpOverUsbInfo" xml:space="preserve">
+    <value>IpOverUsb info</value>
+  </data>
+  <data name="Device_IpPartnerGuid" xml:space="preserve">
+    <value>Partner GUID</value>
+  </data>
+  <data name="Device_IpBufferSize" xml:space="preserve">
+    <value>Connection buffer</value>
+  </data>
+  <data name="Device_IpSirepStatus" xml:space="preserve">
+    <value>Sirep status</value>
+  </data>
+  <data name="Device_IpCoreConStatus" xml:space="preserve">
+    <value>CoreCon status</value>
+  </data>
+  <data name="Device_IpOsVersion" xml:space="preserve">
+    <value>OS version</value>
+  </data>
+  <data name="Device_WpConnected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Device_WpUnavailable" xml:space="preserve">
+    <value>Unavailable</value>
   </data>
   <data name="Device_Serial" xml:space="preserve">
     <value>Serial</value>

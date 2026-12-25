@@ -28,6 +28,7 @@ public sealed class ProtocolIdTests
     [InlineData(DeviceSessionKind.Diagnostic, "diag")]
     [InlineData(DeviceSessionKind.Tegra, "tegra")]
     [InlineData(DeviceSessionKind.WindowsPhone, "windowsphone")]
+    [InlineData(DeviceSessionKind.IpOverUsb, "ipoverusb")]
     public void FromSessionKind_UsesCanonicalWireIdentity(DeviceSessionKind kind, string expected)
     {
         Assert.Equal(expected, ProtocolId.FromSessionKind(kind).Value);
@@ -39,5 +40,14 @@ public sealed class ProtocolIdTests
         Assert.Equal("windowsphone", ProtocolId.WindowsPhone.Value);
         Assert.True(ProtocolId.TryParse("WindowsPhone", out var parsed));
         Assert.Equal(ProtocolId.WindowsPhone, parsed);
+    }
+
+    [Fact]
+    public void IpOverUsb_IsAKnownProtocolIdentity()
+    {
+        Assert.Equal("ipoverusb", ProtocolId.IpOverUsb.Value);
+        Assert.True(ProtocolId.TryParse("IpOverUsb", out var parsed));
+        Assert.Equal(ProtocolId.IpOverUsb, parsed);
+        Assert.Equal(ProtocolId.IpOverUsb, ProtocolId.FromSessionKind(DeviceSessionKind.IpOverUsb));
     }
 }

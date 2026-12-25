@@ -103,6 +103,7 @@ internal sealed class DeviceSessionLifecycleAdapter : IDeviceSession
             "tegra" => DeviceSessionKind.Tegra,
             "amlogic" => DeviceSessionKind.Amlogic,
             "windowsphone" => DeviceSessionKind.WindowsPhone,
+            "ipoverusb" => DeviceSessionKind.IpOverUsb,
             _ => DeviceSessionKind.Adb
         };
     }

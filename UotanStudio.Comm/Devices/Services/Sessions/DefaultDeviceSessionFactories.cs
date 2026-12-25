@@ -39,6 +39,7 @@ internal static class DefaultDeviceSessionFactories
         new UnisocDeviceSessionFactory(new UnisocBringUpPolicy()),
         new AmlogicDeviceSessionFactory(new AmlogicBringUpPolicy()),
         new WindowsPhoneDeviceSessionFactory(new WindowsPhoneBringUpPolicy()),
+        new IpOverUsbDeviceSessionFactory(new IpOverUsbBringUpPolicy()),
         new TegraDeviceSessionFactory()
     ];
 }

@@ -419,6 +419,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Tegra => DeviceSessionKind.Tegra,
         DeviceProtocolKind.Amlogic => DeviceSessionKind.Amlogic,
         DeviceProtocolKind.WindowsPhone => DeviceSessionKind.WindowsPhone,
+        DeviceProtocolKind.IpOverUsb => DeviceSessionKind.IpOverUsb,
         _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unknown device protocol.")
     };
 
@@ -470,6 +471,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Ftdi => "ftdi",
         DeviceProtocolKind.Amlogic => "amlogic",
         DeviceProtocolKind.WindowsPhone => "windowsphone",
+        DeviceProtocolKind.IpOverUsb => "ipoverusb",
         _ => throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unexpected protocol kind.")
     };
 

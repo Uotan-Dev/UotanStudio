@@ -339,9 +339,6 @@
   <data name="Device_AmlogicVerifyAfterFlash" xml:space="preserve">
     <value>烧录后校验已写入块</value>
   </data>
-  <data name="Device_WindowsPhoneInfo" xml:space="preserve">
-    <value>Windows Phone 信息</value>
-  </data>
   <data name="Device_WpModel" xml:space="preserve">
     <value>型号</value>
   </data>
@@ -374,6 +371,30 @@
   </data>
   <data name="Device_WpPublicId" xml:space="preserve">
     <value>公共 ID</value>
+  </data>
+  <data name="Device_IpOverUsbInfo" xml:space="preserve">
+    <value>IpOverUsb 信息</value>
+  </data>
+  <data name="Device_IpPartnerGuid" xml:space="preserve">
+    <value>Partner GUID</value>
+  </data>
+  <data name="Device_IpBufferSize" xml:space="preserve">
+    <value>连接缓冲区</value>
+  </data>
+  <data name="Device_IpSirepStatus" xml:space="preserve">
+    <value>Sirep 状态</value>
+  </data>
+  <data name="Device_IpCoreConStatus" xml:space="preserve">
+    <value>CoreCon 状态</value>
+  </data>
+  <data name="Device_IpOsVersion" xml:space="preserve">
+    <value>系统版本</value>
+  </data>
+  <data name="Device_WpConnected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="Device_WpUnavailable" xml:space="preserve">
+    <value>不可用</value>
   </data>
   <data name="Device_Serial" xml:space="preserve">
     <value>序列号</value>

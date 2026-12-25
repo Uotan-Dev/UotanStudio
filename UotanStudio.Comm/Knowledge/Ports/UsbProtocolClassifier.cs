@@ -44,10 +44,20 @@ public static class UsbProtocolClassifier
             return bootrom;
         }
 
-        return ReadInterfaceNumber(devicePath) is byte interfaceNumber
-            && WindowsPhoneNormalModeTable.IsNewCombiInterface(vid, pid, interfaceNumber)
-                ? WindowsPhoneNormalModeTable.ProtocolToken
-                : null;
+        if (ReadInterfaceNumber(devicePath) is not byte interfaceNumber)
+        {
+            return null;
+        }
+
+        if (WindowsPhoneNormalModeTable.IsIpOverUsbInterface(vid, pid, interfaceNumber))
+        {
+            return WindowsPhoneNormalModeTable.IpOverUsbProtocolToken;
+        }
+
+        return WindowsPhoneNormalModeTable.IsNewCombiInterface(vid, pid, interfaceNumber)
+            || WindowsPhoneNormalModeTable.IsOldCombiInterface(vid, pid, interfaceNumber)
+            ? WindowsPhoneNormalModeTable.ProtocolToken
+            : null;
     }
 
     private static ushort ReadHexSegment(string path, string marker)
@@ -66,10 +76,11 @@ public static class UsbProtocolClassifier
 
     /// <summary>
     /// Classifies the device as <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c> or
-    /// <c>tegra</c> from its bootrom VID/PID pair, then as <c>windowsphone</c> when it is a known Lumia normal-mode
-    /// pair observed on its NewCombi interface, otherwise from the first interface matching a known
-    /// debug-bridge triple.
-    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或 <c>tegra</c>，再在已知 Lumia 正常模式组合观测到 NewCombi 接口时分类为 <c>windowsphone</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
+    /// <c>tegra</c> from its bootrom VID/PID pair, then as <c>ipoverusb</c> on the <c>MI_01</c> interface of a verified
+    /// Lumia normal-mode pair, as <c>windowsphone</c> on its NewCombi interface (<c>MI_03</c>, or <c>MI_04</c> on the older
+    /// pairs) or on the old Combi interface (<c>MI_02</c>, used only when NewCombi is absent), otherwise from the first
+    /// interface matching a known debug-bridge triple.
+    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或 <c>tegra</c>，再在已验证 Lumia 正常模式组合的 <c>MI_01</c> 接口上分类为 <c>ipoverusb</c>、在 NewCombi 接口（<c>MI_03</c>，旧组合为 <c>MI_04</c>）或旧 Combi 接口（<c>MI_02</c>，仅在 NewCombi 缺失时使用）上分类为 <c>windowsphone</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
     /// </summary>
     /// <param name="device">
     /// The enumerated USB device. <para>已枚举的 USB 设备。</para>
@@ -117,8 +128,8 @@ public static class UsbProtocolClassifier
         byte? interfaceSubClass, byte? interfaceProtocol)
         => Classify(vendorId, productId, interfaceClass, interfaceSubClass, interfaceProtocol, null);
 
-    /// <summary>Classifies from an explicit VID/PID pair, one interface triple and the observed interface number. A known Lumia normal-mode pair claims <c>windowsphone</c> only at the NewCombi interface number (MI_03, or MI_04 for the older combinations); MI_01 and MI_02 never match.
-    /// <para>按显式 VID/PID、单个接口三元组与已观测接口号分类。已知 Lumia 正常模式组合只在 NewCombi 接口号（MI_03，旧组合为 MI_04）上认领 <c>windowsphone</c>；MI_01 与 MI_02 绝不匹配。</para></summary>
+    /// <summary>Classifies from an explicit VID/PID pair, one interface triple and the observed interface number. A known Lumia normal-mode pair claims <c>windowsphone</c> only at the NewCombi interface number (MI_03, or MI_04 for the older combinations) or at the old Combi interface (MI_02) of the current combinations; a verified pair claims <c>ipoverusb</c> only at MI_01. Discovery suppresses a shadowed old Combi endpoint when the same physical device also enumerates its NewCombi endpoint.
+    /// <para>按显式 VID/PID、单个接口三元组与已观测接口号分类。已知 Lumia 正常模式组合只在 NewCombi 接口号（MI_03，旧组合为 MI_04）或当前组合的旧 Combi 接口（MI_02）上认领 <c>windowsphone</c>；已验证组合只在 MI_01 上认领 <c>ipoverusb</c>。同一物理设备同时枚举 NewCombi 时，发现层会抑制被遮蔽的旧 Combi 端点。</para></summary>
     /// <param name="vendorId">USB vendor id.<para>USB 厂商 ID。</para></param>
     /// <param name="productId">USB product id, or null when the node carries none.
     /// <para>USB 产品 ID；节点未携带时为 null。</para></param>
@@ -147,7 +158,13 @@ public static class UsbProtocolClassifier
             return bridge;
         }
 
+        if (WindowsPhoneNormalModeTable.IsIpOverUsbInterface(vendorId, productId, interfaceNumber))
+        {
+            return WindowsPhoneNormalModeTable.IpOverUsbProtocolToken;
+        }
+
         return WindowsPhoneNormalModeTable.IsNewCombiInterface(vendorId, productId, interfaceNumber)
+            || WindowsPhoneNormalModeTable.IsOldCombiInterface(vendorId, productId, interfaceNumber)
             ? WindowsPhoneNormalModeTable.ProtocolToken
             : ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol);
     }
@@ -209,34 +226,142 @@ public static class UsbProtocolClassifier
 
     private static string? ClassifyWindowsPhone(UsbDeviceInfo device)
     {
-        if (!WindowsPhoneNormalModeTable.TryGetNewCombiInterface(device.VendorId, device.ProductId, out var expected))
+        var hasNewCombi = WindowsPhoneNormalModeTable.TryGetNewCombiInterface(device.VendorId, device.ProductId,
+            out var newCombi);
+        var hasOldCombi = WindowsPhoneNormalModeTable.TryGetOldCombiInterface(device.VendorId, device.ProductId,
+            out var oldCombi);
+        var hasIpOverUsb = WindowsPhoneNormalModeTable.TryGetIpOverUsbInterface(device.VendorId, device.ProductId,
+            out var ipOverUsb);
+        if (!hasNewCombi && !hasOldCombi && !hasIpOverUsb)
         {
             return null;
         }
 
-        var observed = ReadInterfaceNumber(device.DevicePath) ?? ReadInterfaceNumber(device.DeviceInstanceId);
+        var observed = ObservedInterfaceNumber(device);
         if (observed is byte interfaceNumber)
         {
-            return interfaceNumber == expected ? WindowsPhoneNormalModeTable.ProtocolToken : null;
-        }
+            if (hasIpOverUsb && interfaceNumber == ipOverUsb)
+            {
+                return WindowsPhoneNormalModeTable.IpOverUsbProtocolToken;
+            }
 
-        foreach (var iface in device.Interfaces)
-        {
-            if (iface.InterfaceNumber == expected)
+            if (hasNewCombi && interfaceNumber == newCombi)
             {
                 return WindowsPhoneNormalModeTable.ProtocolToken;
+            }
+
+            return hasOldCombi && interfaceNumber == oldCombi ? WindowsPhoneNormalModeTable.ProtocolToken : null;
+        }
+
+        if (hasIpOverUsb)
+        {
+            foreach (var iface in device.Interfaces)
+            {
+                if (iface.InterfaceNumber == ipOverUsb)
+                {
+                    return WindowsPhoneNormalModeTable.IpOverUsbProtocolToken;
+                }
+            }
+
+            foreach (var iface in device.EnumeratedInterfaces)
+            {
+                if (iface.InterfaceNumber == ipOverUsb)
+                {
+                    return WindowsPhoneNormalModeTable.IpOverUsbProtocolToken;
+                }
+            }
+        }
+
+        if (hasNewCombi)
+        {
+            if (MatchesObservedInterface(device, newCombi))
+            {
+                return WindowsPhoneNormalModeTable.ProtocolToken;
+            }
+        }
+
+        if (hasOldCombi && MatchesObservedInterface(device, oldCombi))
+        {
+            return WindowsPhoneNormalModeTable.ProtocolToken;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the composite interface number carried by the device path or PnP instance id.
+    /// <para>读取设备路径或 PnP 实例 ID 携带的复合接口号。</para>
+    /// </summary>
+    /// <param name="device">The enumerated USB device. <para>已枚举的 USB 设备。</para></param>
+    /// <returns>The observed interface number, or <see langword="null"/> when neither path carries one.
+    /// <para>已观测的接口号；两个路径都不携带时为 <see langword="null"/>。</para></returns>
+    internal static byte? ObservedInterfaceNumber(UsbDeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        return ReadInterfaceNumber(device.DevicePath) ?? ReadInterfaceNumber(device.DeviceInstanceId);
+    }
+
+    /// <summary>
+    /// Reports whether one enumerated USB node is the NewCombi interface of its own pair, reading the interface
+    /// number from the node path and falling back to its observed interface tables.
+    /// <para>报告一个已枚举 USB 节点是否为其所属组合的 NewCombi 接口：优先从节点路径读取接口号，缺失时回退到
+    /// 已观测接口表。</para>
+    /// </summary>
+    /// <param name="device">The enumerated USB device. <para>已枚举的 USB 设备。</para></param>
+    /// <returns><see langword="true"/> when the node is the pair's NewCombi interface. <para>节点为该组合的 NewCombi 接口时为 <see langword="true"/>。</para></returns>
+    internal static bool IsNewCombiNode(UsbDeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (!WindowsPhoneNormalModeTable.TryGetNewCombiInterface(device.VendorId, device.ProductId, out var expected))
+        {
+            return false;
+        }
+
+        return ObservedInterfaceNumber(device) is byte observed
+            ? observed == expected
+            : MatchesObservedInterface(device, expected);
+    }
+
+    /// <summary>
+    /// Reports whether one enumerated USB node is the old Combi interface of its own pair, reading the interface
+    /// number from the node path and falling back to its observed interface tables.
+    /// <para>报告一个已枚举 USB 节点是否为其所属组合的旧 Combi 接口：优先从节点路径读取接口号，缺失时回退到
+    /// 已观测接口表。</para>
+    /// </summary>
+    /// <param name="device">The enumerated USB device. <para>已枚举的 USB 设备。</para></param>
+    /// <returns><see langword="true"/> when the node is the pair's old Combi interface. <para>节点为该组合的旧 Combi 接口时为 <see langword="true"/>。</para></returns>
+    internal static bool IsOldCombiNode(UsbDeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (!WindowsPhoneNormalModeTable.TryGetOldCombiInterface(device.VendorId, device.ProductId, out var expected))
+        {
+            return false;
+        }
+
+        return ObservedInterfaceNumber(device) is byte observed
+            ? observed == expected
+            : MatchesObservedInterface(device, expected);
+    }
+
+    private static bool MatchesObservedInterface(UsbDeviceInfo device, byte interfaceNumber)
+    {
+        foreach (var iface in device.Interfaces)
+        {
+            if (iface.InterfaceNumber == interfaceNumber)
+            {
+                return true;
             }
         }
 
         foreach (var iface in device.EnumeratedInterfaces)
         {
-            if (iface.InterfaceNumber == expected)
+            if (iface.InterfaceNumber == interfaceNumber)
             {
-                return WindowsPhoneNormalModeTable.ProtocolToken;
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     private static byte? ReadInterfaceNumber(string? path)

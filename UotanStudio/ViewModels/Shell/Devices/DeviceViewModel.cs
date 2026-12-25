@@ -747,6 +747,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
                         or DeviceProtocolKind.Hdc or DeviceProtocolKind.Edl
                         or DeviceProtocolKind.Rkdl
                         or DeviceProtocolKind.WindowsPhone
+                        or DeviceProtocolKind.IpOverUsb
                     || (x.Protocol is DeviceProtocolKind.Mtk && x.State is "brom" or "preloader"))
                 .Where(ShouldEnrich)
                 .ToList();

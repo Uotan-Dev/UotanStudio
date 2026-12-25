@@ -35,6 +35,8 @@ public readonly record struct ProtocolId
     public static ProtocolId Amlogic { get; } = new("amlogic");
     /// <summary>Gets the Windows Phone (Nokia Care Suite JSON-RPC) protocol identity.<para>获取 Windows Phone（Nokia Care Suite JSON-RPC）协议身份。</para></summary>
     public static ProtocolId WindowsPhone { get; } = new("windowsphone");
+    /// <summary>Gets the Windows Phone IpOverUsb tunnel protocol identity.<para>获取 Windows Phone IpOverUsb 隧道协议身份。</para></summary>
+    public static ProtocolId IpOverUsb { get; } = new("ipoverusb");
 
     /// <summary>
     /// Creates a protocol identity from a canonical token.
@@ -86,6 +88,7 @@ public readonly record struct ProtocolId
         DeviceSessionKind.Tegra => Tegra,
         DeviceSessionKind.Amlogic => Amlogic,
         DeviceSessionKind.WindowsPhone => WindowsPhone,
+        DeviceSessionKind.IpOverUsb => IpOverUsb,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported device session kind.")
     };
 
@@ -94,5 +97,5 @@ public readonly record struct ProtocolId
 
     private static bool IsKnown(string value) => value is
         "adb" or "hdc" or "fastboot" or "edl" or "mtk" or "rkdl" or "diag" or "sunxi" or "unisoc" or "tegra"
-            or "amlogic" or "windowsphone";
+            or "amlogic" or "windowsphone" or "ipoverusb";
 }

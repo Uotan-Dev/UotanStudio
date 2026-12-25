@@ -4042,7 +4042,6 @@ internal static class LocaleKeySets
         "Device_AmlogicPostFlashReboot",
         "Device_AmlogicPostFlashPowerOff",
         "Device_AmlogicVerifyAfterFlash",
-        "Device_WindowsPhoneInfo",
         "Device_WpModel",
         "Device_WpProductCode",
         "Device_WpOperator",
@@ -4054,6 +4053,14 @@ internal static class LocaleKeySets
         "Device_WpWlanMac",
         "Device_WpBluetoothMac",
         "Device_WpPublicId",
+        "Device_IpOverUsbInfo",
+        "Device_IpPartnerGuid",
+        "Device_IpBufferSize",
+        "Device_IpSirepStatus",
+        "Device_IpCoreConStatus",
+        "Device_IpOsVersion",
+        "Device_WpConnected",
+        "Device_WpUnavailable",
     ];
 
     internal static readonly string[] Interaction =

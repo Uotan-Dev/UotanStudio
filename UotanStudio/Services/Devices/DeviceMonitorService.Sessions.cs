@@ -74,6 +74,7 @@ public sealed partial class DeviceMonitorService
         "tegra" => DeviceSessionKind.Tegra,
         "amlogic" => DeviceSessionKind.Amlogic,
         "windowsphone" => DeviceSessionKind.WindowsPhone,
+        "ipoverusb" => DeviceSessionKind.IpOverUsb,
         _ => throw new NotSupportedException("The endpoint protocol '" + (token ?? "null") + "' has no session kind.")
     };
 

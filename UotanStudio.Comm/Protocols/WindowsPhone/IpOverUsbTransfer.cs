@@ -147,6 +147,68 @@ internal static class IpOverUsbTransfer
                 $"The IpOverUsb transfer CRC-32 does not match: declared 0x{declaredCrc:X8}, computed 0x{computedCrc:X8}.");
         }
 
+        return ParseCommands(raw, totalLength);
+    }
+
+    /// <summary>
+    /// Unpacks one transfer received from the phone. The declared length drives the CRC and command walk; any bytes
+    /// after the declared length are the phone's pad byte or bulk-read padding and are ignored, matching the reference
+    /// receiver's <c>raw[:length]</c>. A declared length that is a multiple of 512 is accepted with or without the
+    /// trailing pad byte.
+    /// <para>解包从手机收到的一条传输。声明长度决定 CRC 与命令遍历；声明长度之后的字节视为手机的填充字节或批量读取
+    /// 填充并忽略，与参考接收方的 <c>raw[:length]</c> 一致。声明长度为 512 的倍数时，无论是否带有尾随填充字节都能接受。</para>
+    /// </summary>
+    /// <param name="raw">Wire bytes of one received transfer, possibly followed by padding. <para>一条收到的传输线上字节，后面可能带有填充。</para></param>
+    /// <returns>The sequence and commands of the transfer. <para>该传输的序号与命令。</para></returns>
+    /// <exception cref="InvalidDataException">The buffer is shorter than the declared transfer, the declared length is out of range, the CRC does not match, or a command header or command length is malformed. <para>缓冲区短于声明的传输、声明长度越界、CRC 不匹配，或命令头/命令长度非法。</para></exception>
+    public static IpOverUsbTransferFrame UnpackReceivedTransfer(ReadOnlySpan<byte> raw)
+    {
+        if (raw.Length < IpOverUsbConstants.TransferHeaderSize)
+        {
+            throw new InvalidDataException(
+                $"An IpOverUsb transfer needs at least {IpOverUsbConstants.TransferHeaderSize} header bytes; {raw.Length} were supplied.");
+        }
+
+        var declaredLength = BinaryPrimitives.ReadUInt32LittleEndian(raw);
+        if (declaredLength < IpOverUsbConstants.TransferHeaderSize)
+        {
+            throw new InvalidDataException(
+                $"The IpOverUsb transfer length {declaredLength} is smaller than the {IpOverUsbConstants.TransferHeaderSize}-byte header.");
+        }
+
+        if (declaredLength > IpOverUsbConstants.MaxTransferLength)
+        {
+            throw new InvalidDataException(
+                $"The IpOverUsb transfer length {declaredLength} exceeds the {IpOverUsbConstants.MaxTransferLength}-byte limit.");
+        }
+
+        var totalLength = (int)declaredLength;
+        if (raw.Length < totalLength)
+        {
+            throw new InvalidDataException(
+                $"The IpOverUsb transfer declares {totalLength} bytes; only {raw.Length} were supplied (truncated).");
+        }
+
+        var declaredCrc = BinaryPrimitives.ReadUInt32LittleEndian(raw[4..]);
+        var computedCrc = ComputeCrcWithZeroedField(raw[..totalLength]);
+        if (computedCrc != declaredCrc)
+        {
+            throw new InvalidDataException(
+                $"The IpOverUsb transfer CRC-32 does not match: declared 0x{declaredCrc:X8}, computed 0x{computedCrc:X8}.");
+        }
+
+        return ParseCommands(raw, totalLength);
+    }
+
+    /// <summary>
+    /// Walks the commands inside the declared transfer bytes. <para>遍历声明传输字节内的命令。</para>
+    /// </summary>
+    /// <param name="raw">The received bytes, at least <paramref name="totalLength"/> long. <para>收到的字节，至少长 <paramref name="totalLength"/>。</para></param>
+    /// <param name="totalLength">The validated declared transfer length. <para>已校验的声明传输长度。</para></param>
+    /// <returns>The sequence and commands of the transfer. <para>该传输的序号与命令。</para></returns>
+    /// <exception cref="InvalidDataException">A command header or command length is malformed. <para>命令头或命令长度非法。</para></exception>
+    private static IpOverUsbTransferFrame ParseCommands(ReadOnlySpan<byte> raw, int totalLength)
+    {
         var commands = new List<IpOverUsbCommand>();
         var offset = IpOverUsbConstants.TransferHeaderSize;
         while (offset < totalLength)

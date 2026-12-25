@@ -63,6 +63,13 @@ public enum DeviceProtocolKind
     /// 安全状态、SIM 锁与网络地址。</para>
     /// </summary>
     WindowsPhone,
+    /// <summary>
+    /// Windows Phone (Nokia Lumia) normal-mode MI_01 interface; the IpOverUsb protocol exposes the phone's
+    /// USB partner GUID, connection buffer, Sirep/CoreCon status and OS version.
+    /// <para>Windows Phone（诺基亚 Lumia）正常模式的 MI_01 接口；IpOverUsb 协议提供手机的 USB 伙伴 GUID、
+    /// 连接缓冲区、Sirep/CoreCon 状态与系统版本。</para>
+    /// </summary>
+    IpOverUsb,
     /// <summary>FTDI EEPROM-backed bridge chip; it carries no download protocol but exposes an editable configuration area.<para>FTDI EEPROM 型桥接芯片；不承载下载协议，但提供可编辑的配置区。</para></summary>
     Ftdi,
 }
@@ -175,6 +182,7 @@ public sealed class DetectedDevice
         DeviceProtocolKind.Tegra => "Tegra",
         DeviceProtocolKind.Amlogic => "Amlogic",
         DeviceProtocolKind.WindowsPhone => "Windows Phone",
+        DeviceProtocolKind.IpOverUsb => "IpOverUsb",
         DeviceProtocolKind.Ftdi => "FTDI",
         _ => throw new ArgumentOutOfRangeException(nameof(Protocol), Protocol, "Unexpected protocol kind.")
     };

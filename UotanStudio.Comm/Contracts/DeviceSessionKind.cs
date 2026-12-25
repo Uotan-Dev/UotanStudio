@@ -74,5 +74,12 @@ public enum DeviceSessionKind
     /// older combinations).
     /// <para>运行在 Lumia 正常模式 NewCombi USB 接口（MI_03，旧组合为 MI_04）上的只读 Nokia Care Suite JSON-RPC 会话。</para>
     /// </summary>
-    WindowsPhone
+    WindowsPhone,
+    /// <summary>
+    /// Windows Phone IpOverUsb tunnel session on the Lumia normal-mode IpOverUsb USB function (MI_01), which carries
+    /// the Sirep and CoreCon protocols over tunnelled SOCKS4 streams.
+    /// <para>运行在 Lumia 正常模式 IpOverUsb USB 功能（MI_01）上的 Windows Phone IpOverUsb 隧道会话，它经隧道
+    /// SOCKS4 流承载 Sirep 与 CoreCon 协议。</para>
+    /// </summary>
+    IpOverUsb
 }

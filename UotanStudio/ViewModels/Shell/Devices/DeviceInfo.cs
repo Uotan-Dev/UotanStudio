@@ -26,16 +26,58 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// </summary>
     public DeviceInfo(DetectedDevice device, DeviceViewModel? owner = null) : this([device], owner) { }
 
-    /// <summary>Verified protocol endpoints for this physical device.
-    /// <para>本物理设备已验证的协议端点。</para>
+    /// <summary>Verified protocol endpoints for this physical device, with the default leader first.
+    /// <para>本物理设备已验证的协议端点，默认主导端点排在最前。</para>
     /// </summary>
-    public IReadOnlyList<DetectedDevice> Connections { get; } = endpoints.Count > 0
-        ? endpoints.ToArray() : throw new ArgumentException("A device requires an endpoint.", nameof(endpoints));
+    public IReadOnlyList<DetectedDevice> Connections { get; } = NormalizeConnections(endpoints);
 
     /// <summary>The selected endpoint used for device operations.
     /// <para>用于设备操作的已选端点。</para>
     /// </summary>
-    public DetectedDevice Device { get; private set; } = endpoints[0];
+    public DetectedDevice Device { get; private set; } = NormalizeConnections(endpoints)[0];
+
+    /// <summary>
+    /// Orders the endpoints so the default connection is the one the card presents first. A Windows Phone in
+    /// normal mode exposes both its Nokia Care Suite information interface and its IpOverUsb MI_01 tunnel, and the
+    /// Windows Phone interface is the primary identity, so it leads the group instead of the tunnel.
+    /// <para>排序端点，使默认连接就是卡片优先呈现的那一个。正常模式下的 Windows Phone 同时暴露 Nokia Care Suite
+    /// 信息接口与 IpOverUsb MI_01 隧道，而 Windows Phone 接口才是主身份，因此由它而不是隧道作为主导端点。</para>
+    /// </summary>
+    /// <param name="endpoints">The endpoints of one physical device. <para>同一物理设备的端点。</para></param>
+    /// <returns>The ordered endpoints. <para>排序后的端点。</para></returns>
+    private static DetectedDevice[] NormalizeConnections(IReadOnlyList<DetectedDevice> endpoints)
+    {
+        if (endpoints.Count == 0)
+        {
+            throw new ArgumentException("A device requires an endpoint.", nameof(endpoints));
+        }
+
+        if (endpoints.Count > 1 && endpoints[0].Protocol == DeviceProtocolKind.IpOverUsb)
+        {
+            for (var index = 1; index < endpoints.Count; index++)
+            {
+                if (endpoints[index].Protocol != DeviceProtocolKind.WindowsPhone)
+                {
+                    continue;
+                }
+
+                var ordered = new DetectedDevice[endpoints.Count];
+                ordered[0] = endpoints[index];
+                var target = 1;
+                for (var source = 0; source < endpoints.Count; source++)
+                {
+                    if (source != index)
+                    {
+                        ordered[target++] = endpoints[source];
+                    }
+                }
+
+                return ordered;
+            }
+        }
+
+        return [.. endpoints];
+    }
 
     /// <summary>
     /// The device target passed to device-facing services; it follows the currently selected endpoint.
@@ -75,6 +117,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             }
             if (connection is null || ReferenceEquals(Device, connection)) return;
             RememberSystemDetails(Device);
+            RememberEndpointBadges(Device);
             Device = connection;
             ResetSystemDetails();
             if (_systemDetailsByEndpoint.TryGetValue(connection.Key, out var remembered))
@@ -107,6 +150,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             WpWlanMac = string.Empty;
             WpBluetoothMac = string.Empty;
             WpPublicId = string.Empty;
+            IpPartnerGuid = string.Empty;
+            IpBufferSize = string.Empty;
+            IpSirepStatus = string.Empty;
+            IpCoreConStatus = string.Empty;
+            IpOsVersion = string.Empty;
             EdlSerialPort = string.Empty;
             EdlSaharaVersion = string.Empty;
             EdlMaxCommandLength = string.Empty;
@@ -124,7 +172,12 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             {
                 nameof(Device), nameof(SelectedConnection), nameof(Serial), nameof(SerialDisplay), nameof(State), nameof(StateLabel),
                 nameof(Mode), nameof(Protocol), nameof(Transport), nameof(DisplayName),
-                nameof(ListTitle), nameof(ListSubtitle), nameof(LinkPort), nameof(UsbIds),
+                nameof(ListTitle), nameof(ListSubtitle), nameof(ListMode), nameof(ListTransport),
+                nameof(ListHasSystemInfo), nameof(ListIsWindowsPhone), nameof(ListIsFastboot), nameof(ListFastbootBadge),
+                nameof(ListIsEdl), nameof(ListEdlBadge), nameof(ListIsRkdl), nameof(ListRkdlBadge),
+                nameof(ListHasDiagnosticConnection), nameof(ListDiagnosticBadge),
+                nameof(ListIsSunxi), nameof(ListSunxiBadge), nameof(ListIsAmlogic), nameof(ListAmlogicBadge),
+                nameof(ListIsMtk), nameof(ListMtkBadge), nameof(LinkPort), nameof(UsbIds),
                 nameof(VendorName), nameof(HasDistinctVendorName), nameof(IsAdb), nameof(IsHdc), nameof(HasSystemInfo),
                 nameof(IsFastboot), nameof(SupportsFastbootd), nameof(FastbootStage), nameof(FastbootBadge),
                 nameof(IsEdl), nameof(IsRkdl), nameof(RkdlBadge),
@@ -138,6 +191,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(WpOperator), nameof(WpSoftwareVersion), nameof(WpHardwareVersion), nameof(WpSerialNumber),
                 nameof(WpSecurityMode), nameof(WpSimLock), nameof(WpProductionDone), nameof(WpWlanMac),
                 nameof(WpBluetoothMac), nameof(WpPublicId),
+                nameof(IsIpOverUsb), nameof(HasIpOverUsbInfo), nameof(IpPartnerGuid), nameof(IpBufferSize),
+                nameof(IpSirepStatus), nameof(IpCoreConStatus), nameof(IpOsVersion),
                 nameof(IsUsb), nameof(IsNetwork), nameof(IsSerial), nameof(CanManageConnection),
                 nameof(EdlProtocol), nameof(HasEdlProtocol), nameof(EdlBadge),
                 nameof(EdlSaharaVersion), nameof(EdlMaxCommandLength), nameof(EdlFirehoseVersion),
@@ -160,6 +215,37 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// 读到的型号与版本。</para>
     /// </summary>
     private readonly Dictionary<string, SystemDetails> _systemDetailsByEndpoint = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Protocol-stage readings kept per endpoint for the left device list, so switching the selected connection in
+    /// the detail pane never changes how the physical device's row is displayed.
+    /// <para>为左侧设备列表按端点保留的协议阶段读数，使在详情面板切换所选连接时，物理设备所在行的显示保持不变。</para>
+    /// </summary>
+    private readonly Dictionary<string, BadgeDetails> _badgeDetailsByEndpoint = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Protocol-stage readings that can enrich a list badge.
+    /// <para>可用于丰富列表徽章的协议阶段读数。</para>
+    /// </summary>
+    /// <param name="SunxiMode">Allwinner handshake mode. <para>全志模式。</para></param>
+    /// <param name="UnisocStage">UNISOC loader stage. <para>紫光展锐加载阶段。</para></param>
+    /// <param name="AmlogicStage">Amlogic boot stage. <para>晶晨启动阶段。</para></param>
+    /// <param name="AmlogicUsbMode">Amlogic USB identity shape. <para>晶晨 USB 身份形态。</para></param>
+    private sealed record BadgeDetails(string SunxiMode, string UnisocStage, string AmlogicStage, string AmlogicUsbMode)
+    {
+        /// <summary>An endpoint with no stage readings yet.
+        /// <para>尚无阶段读数的端点。</para></summary>
+        public static BadgeDetails Empty { get; } = new(string.Empty, string.Empty, string.Empty, string.Empty);
+    }
+
+    /// <summary>
+    /// Captures the protocol-stage readings of the endpoint the selection is leaving, so the device row can keep
+    /// showing them after another endpoint is chosen.
+    /// <para>捕获所选端点离开前的协议阶段读数，使设备行在其后选择另一端点时仍能显示这些值。</para>
+    /// </summary>
+    /// <param name="endpoint">The endpoint being left. <para>正在离开的端点。</para></param>
+    private void RememberEndpointBadges(DetectedDevice endpoint)
+        => _badgeDetailsByEndpoint[endpoint.Key] = new BadgeDetails(SunxiMode, UnisocStage, AmlogicStage, AmlogicUsbMode);
 
     /// <summary>
     /// One endpoint's system-information readings.
@@ -321,6 +407,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             _systemDetailsByEndpoint.TryAdd(key, details);
         }
 
+        foreach (var (key, badges) in previous._badgeDetailsByEndpoint)
+        {
+            _badgeDetailsByEndpoint.TryAdd(key, badges);
+        }
+
         previous.RememberSystemDetails(previous.Device);
         if (string.Equals(Device.Key, previous.Device.Key, StringComparison.Ordinal))
         {
@@ -456,6 +547,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 Device.State = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ListSubtitle));
+                OnPropertyChanged(nameof(ListRkdlBadge));
+                OnPropertyChanged(nameof(ListAmlogicBadge));
                 OnPropertyChanged(nameof(IsFastbootd));
                 OnPropertyChanged(nameof(StateLabel));
                 OnPropertyChanged(nameof(DisplayName));
@@ -529,18 +622,22 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
     /// <summary>
     /// Human-readable USB device name from the system USB topology (for example <c>GX-CHIP</c>), shown in
-    /// <see cref="DisplayName"/> only when no protocol model is known. Empty when no topology node matches.
+    /// <see cref="DisplayName"/> only when no protocol model is known and used as the device list title for an
+    /// Amlogic endpoint so it reads the gadget name instead of its <c>VID:PID</c> fallback serial. Empty when no
+    /// topology node matches.
     /// <para>来自系统 USB 拓扑的可读设备名称（例如 <c>GX-CHIP</c>），仅在未知协议型号时用于
-    /// <see cref="DisplayName"/>；没有匹配的拓扑节点时为空。</para>
+    /// <see cref="DisplayName"/>，并作为 Amlogic 端点的设备列表标题，使其显示 gadget 名称而不是回退的
+    /// <c>VID:PID</c> 序列号；没有匹配的拓扑节点时为空。</para>
     /// </summary>
     public string UsbDeviceName
     {
         get;
         set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref field, value) && PrimaryIsAmlogic)
             {
-                OnPropertyChanged(nameof(DisplayName));
+                OnPropertyChanged(nameof(ListTitle));
+                OnPropertyChanged(nameof(ListSubtitle));
             }
         }
     } = string.Empty;
@@ -619,7 +716,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 : IsRkdl ? RkdlStageLabel(State)
                 : IsUnisoc ? UnisocStateLabel(State)
                 : IsAmlogic ? AmlogicStateLabel(State)
-                : IsWindowsPhone ? WindowsPhoneStateLabel(State)
+                : IsWindowsPhone || IsIpOverUsb ? WindowsPhoneStateLabel(State)
                 : State;
             return HasDetectedSlot && IsReadyState(State) ? $"{label} {Slot}" : label;
         }
@@ -672,18 +769,195 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     private bool HasModelName => !string.IsNullOrWhiteSpace(Model) && !string.Equals(Model, "--", StringComparison.Ordinal);
 
     /// <summary>
-    /// Device list entry title: the model when known, otherwise the display serial.
-    /// <para>设备列表条目标题：已知型号时显示型号，否则显示序列号。</para>
+    /// Device list entry title: the primary endpoint's model when known, otherwise the USB topology device name
+    /// for an Amlogic endpoint (for example <c>GX-CHIP</c>), otherwise its display serial. It stays fixed to the
+    /// physical device while the detail pane switches between its connections.
+    /// <para>设备列表条目标题：主导端点已知型号时显示型号，Amlogic 端点其次显示 USB 拓扑设备名（例如
+    /// <c>GX-CHIP</c>），否则显示序列号；详情面板切换连接时保持物理设备身份不变。</para>
     /// </summary>
-    public string ListTitle => HasModelName ? Model : SerialDisplay;
+    public string ListTitle => HasPrimaryModelName ? PrimaryModel
+        : ListUsesUsbDeviceName ? UsbDeviceName
+        : PrimarySerialDisplay;
 
     /// <summary>
-    /// Device list entry subtitle: the serial plus state while the model is the title, otherwise only the
-    /// state so the serial is not repeated.
-    /// <para>设备列表条目副标题：标题为型号时显示序列号与状态，否则只显示状态以避免重复序列号。</para>
+    /// Whether the list title takes the USB topology device name: only an Amlogic endpoint whose topology name was
+    /// resolved, so other protocols keep their serial-based title.
+    /// <para>列表标题是否采用 USB 拓扑设备名：仅限已解析出拓扑名称的 Amlogic 端点，其它协议保持基于序列号的标题。</para>
     /// </summary>
-    public string ListSubtitle => !HasModelName ? State
-        : string.IsNullOrEmpty(State) ? SerialDisplay : $"{SerialDisplay} · {State}";
+    private bool ListUsesUsbDeviceName => PrimaryIsAmlogic && UsbDeviceName.Length > 0;
+
+    /// <summary>
+    /// Whether the primary endpoint is an Amlogic burning endpoint.
+    /// <para>主导端点是否为 Amlogic 烧录端点。</para>
+    /// </summary>
+    private bool PrimaryIsAmlogic => PrimaryDevice.Protocol == DeviceProtocolKind.Amlogic;
+
+    /// <summary>
+    /// Device list entry subtitle: the primary endpoint serial plus state while the model is the title,
+    /// otherwise only the state so the serial is not repeated.
+    /// <para>设备列表条目副标题：标题为主导端点型号时显示其序列号与状态，否则只显示状态以避免重复序列号。</para>
+    /// </summary>
+    public string ListSubtitle => !HasPrimaryModelName ? PrimaryDevice.State
+        : string.IsNullOrEmpty(PrimaryDevice.State) ? PrimarySerialDisplay : $"{PrimarySerialDisplay} · {PrimaryDevice.State}";
+
+    /// <summary>The primary endpoint of this physical device: the fixed connection the left list describes.
+    /// <para>本物理设备的主导端点：左侧列表所描述的固定连接。</para></summary>
+    private DetectedDevice PrimaryDevice => Connections[0];
+
+    private bool IsPrimarySelected => ReferenceEquals(Device, PrimaryDevice);
+
+    private string PrimarySerialDisplay => AdbTargetInfo.IsMdnsInstanceName(PrimaryDevice.Serial)
+        ? PrimaryDevice.Serial
+        : PrimaryDevice.Serial.ToUpperInvariant();
+
+    private string PrimaryModel => IsPrimarySelected
+        ? Model
+        : _systemDetailsByEndpoint.TryGetValue(PrimaryDevice.Key, out var details)
+            ? details.Model
+            : FtdiFallbackModel(PrimaryDevice);
+
+    private bool HasPrimaryModelName => !string.IsNullOrWhiteSpace(PrimaryModel) &&
+        !string.Equals(PrimaryModel, "--", StringComparison.Ordinal);
+
+    private BadgeDetails PrimaryBadgeDetails => IsPrimarySelected
+        ? new BadgeDetails(SunxiMode, UnisocStage, AmlogicStage, AmlogicUsbMode)
+        : _badgeDetailsByEndpoint.TryGetValue(PrimaryDevice.Key, out var badges)
+            ? badges
+            : BadgeDetails.Empty;
+
+    /// <summary>Protocol badge text of the left device row, fixed to the primary endpoint.
+    /// <para>左侧设备行显示的协议徽章文本，固定取自主导端点。</para>
+    /// </summary>
+    public string ListMode => PrimaryDevice.Protocol switch
+    {
+        DeviceProtocolKind.Adb when !PrimaryDevice.UsesServer => "Android",
+        DeviceProtocolKind.Hdc when !PrimaryDevice.UsesServer => "HarmonyOS",
+        _ => PrimaryDevice.ProtocolLabel
+    };
+
+    /// <summary>Whether the primary endpoint exposes system information (ADB or HDC).
+    /// <para>主导端点是否提供系统信息（ADB 或 HDC）。</para>
+    /// </summary>
+    public bool ListHasSystemInfo => PrimaryDevice.Protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Hdc;
+
+    /// <summary>Whether the primary endpoint is a Windows Phone (Nokia Lumia) phone in normal mode.
+    /// <para>主导端点是否为正常模式下的 Windows Phone（诺基亚 Lumia）手机。</para>
+    /// </summary>
+    public bool ListIsWindowsPhone => PrimaryDevice.Protocol == DeviceProtocolKind.WindowsPhone;
+
+    /// <summary>Whether the primary endpoint is a Fastboot device.
+    /// <para>主导端点是否为 Fastboot 设备。</para>
+    /// </summary>
+    public bool ListIsFastboot => PrimaryDevice.Protocol == DeviceProtocolKind.Fastboot;
+
+    /// <summary>Fastboot badge text of the left device row.
+    /// <para>左侧设备行显示的 Fastboot 徽章文本。</para>
+    /// </summary>
+    public string ListFastbootBadge => FastbootBadgeFor(PrimaryDevice);
+
+    /// <summary>Whether the primary endpoint is an EDL device.
+    /// <para>主导端点是否为 EDL 设备。</para>
+    /// </summary>
+    public bool ListIsEdl => PrimaryDevice.Protocol == DeviceProtocolKind.Edl;
+
+    /// <summary>EDL badge text of the left device row.
+    /// <para>左侧设备行显示的 EDL 徽章文本。</para>
+    /// </summary>
+    public string ListEdlBadge => HasEdlProtocolFor(PrimaryDevice)
+        ? $"Qualcomm · {DescribeEdlProtocol(PrimaryDevice.EdlProtocol)}"
+        : "Qualcomm";
+
+    /// <summary>Whether the primary endpoint is an RKDL device.
+    /// <para>主导端点是否为瑞芯微 RKDL 设备。</para>
+    /// </summary>
+    public bool ListIsRkdl => PrimaryDevice.Protocol == DeviceProtocolKind.Rkdl;
+
+    /// <summary>Rockchip badge text of the left device row.
+    /// <para>左侧设备行显示的瑞芯微徽章文本。</para>
+    /// </summary>
+    public string ListRkdlBadge => RkdlBadgeFor(PrimaryDevice);
+
+    /// <summary>Whether any connection of this physical device is a DIAG diagnostic port.
+    /// <para>本物理设备的任一端点是否为 DIAG 诊断端口。</para>
+    /// </summary>
+    public bool ListHasDiagnosticConnection => PrimaryDevice.Protocol == DeviceProtocolKind.Diagnostic ||
+        Connections.Any(static connection => connection.Protocol == DeviceProtocolKind.Diagnostic);
+
+    /// <summary>Diagnostic badge text of the left device row.
+    /// <para>左侧设备行显示的诊断徽章文本。</para>
+    /// </summary>
+    public string ListDiagnosticBadge => "Qualcomm · Diag";
+
+    /// <summary>Whether the primary endpoint is an Allwinner FEL or FES target.
+    /// <para>主导端点是否为全志 FEL 或 FES 设备。</para>
+    /// </summary>
+    public bool ListIsSunxi => PrimaryDevice.Protocol == DeviceProtocolKind.Sunxi;
+
+    /// <summary>Allwinner badge text of the left device row.
+    /// <para>左侧设备行显示的全志徽章文本。</para>
+    /// </summary>
+    public string ListSunxiBadge => ListIsSunxi && PrimaryBadgeDetails.SunxiMode.Length > 0
+        ? $"Sunxi · {PrimaryBadgeDetails.SunxiMode}"
+        : "Sunxi";
+
+    /// <summary>Whether the primary endpoint is an Amlogic USB Burning Tool target.
+    /// <para>主导端点是否为晶晨 Amlogic USB 烧录工具目标。</para>
+    /// </summary>
+    public bool ListIsAmlogic => PrimaryDevice.Protocol == DeviceProtocolKind.Amlogic;
+
+    /// <summary>Amlogic badge text of the left device row.
+    /// <para>左侧设备行显示的晶晨徽章文本。</para>
+    /// </summary>
+    public string ListAmlogicBadge
+    {
+        get
+        {
+            if (!ListIsAmlogic)
+            {
+                return "Amlogic";
+            }
+
+            List<string> parts = ["Amlogic"];
+            var badges = PrimaryBadgeDetails;
+            if (badges.AmlogicUsbMode.Length > 0)
+            {
+                parts.Add(badges.AmlogicUsbMode);
+            }
+
+            var stage = badges.AmlogicStage.Length > 0
+                ? badges.AmlogicStage
+                : DescribeAmlogicState(PrimaryDevice.State);
+            if (stage.Length > 0)
+            {
+                parts.Add(stage);
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>Whether the primary endpoint is a MediaTek target.
+    /// <para>主导端点是否为联发科 MTK 目标。</para>
+    /// </summary>
+    public bool ListIsMtk => PrimaryDevice.Protocol == DeviceProtocolKind.Mtk;
+
+    /// <summary>MediaTek badge text of the left device row.
+    /// <para>左侧设备行显示的 MediaTek 徽章文本。</para>
+    /// </summary>
+    public string ListMtkBadge => "MediaTek";
+
+    /// <summary>Transport label of the left device row, fixed to the primary endpoint.
+    /// <para>左侧设备行显示的传输标签，固定取自主导端点。</para>
+    /// </summary>
+    public string ListTransport => PrimaryDevice.Transport switch
+    {
+        DeviceTransportKind.Tcp or DeviceTransportKind.Udp => "Network",
+        DeviceTransportKind.Serial => "Serial",
+        DeviceTransportKind.Usb when IsPrimarySelected && EdlSerialPort.Length > 0 =>
+            $"{Services.LanguageService.Instance.GetString("Device_TransportSerial")} ({EdlSerialPort})",
+        DeviceTransportKind.Usb => "USB",
+        _ => "Unknown",
+    };
 
     /// <summary>
     /// Identity shown when a destructive action must name its exact target: the display name plus the
@@ -853,14 +1127,21 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// "SpacemiT · U-Boot"。两个阶段的烧录方式不同——FDL 仍需把 FSBL 与 U-Boot 暂存进内存——所以徽章不能用一个
     /// 标签把两者混为一谈。</para>
     /// </summary>
-    public string FastbootBadge => !IsFastboot ? "Fastboot"
-        : !IsSpacemiTFastboot ? "Fastboot"
-        : Device.FastbootStage switch
+    public string FastbootBadge => FastbootBadgeFor(Device);
+
+    private static string FastbootBadgeFor(DetectedDevice device) => device.Protocol != DeviceProtocolKind.Fastboot ? "Fastboot"
+        : !IsSpacemiTFastbootDevice(device) ? "Fastboot"
+        : device.FastbootStage switch
         {
             SpacemiTBootStage.BromFdl => "SpacemiT · FDL",
             SpacemiTBootStage.Uboot => "SpacemiT · U-Boot",
             _ => "SpacemiT"
         };
+
+    private static bool IsSpacemiTFastbootDevice(DetectedDevice device) =>
+        device.Protocol == DeviceProtocolKind.Fastboot &&
+        device.VendorId == SpacemiTConstants.UsbVendorId &&
+        device.ProductId == SpacemiTConstants.UsbProductId;
 
     /// <summary>
     /// Rockchip badge text: appends the USB stage from the device state, so a freshly scanned boot ROM reads as
@@ -893,6 +1174,27 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
             return string.Equals(State, "bootrom", StringComparison.OrdinalIgnoreCase) ? "RKDL · BootROM" : "RKDL";
         }
+    }
+
+    private static string RkdlBadgeFor(DetectedDevice device)
+    {
+        if (device.Protocol != DeviceProtocolKind.Rkdl)
+        {
+            return "RKDL";
+        }
+
+        if (string.Equals(device.State, "maskrom", StringComparison.OrdinalIgnoreCase))
+        {
+            return "RKDL · MaskROM";
+        }
+
+        if (string.Equals(device.State, "usbplug", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(device.Serial?.Trim(), RockchipLoaderSerialMarker, StringComparison.OrdinalIgnoreCase))
+        {
+            return "RKDL · USBPlug";
+        }
+
+        return string.Equals(device.State, "bootrom", StringComparison.OrdinalIgnoreCase) ? "RKDL · BootROM" : "RKDL";
     }
 
     /// <summary>
@@ -942,6 +1244,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasEdlProtocol));
                 OnPropertyChanged(nameof(EdlBadge));
+                OnPropertyChanged(nameof(ListEdlBadge));
             }
         }
     }
@@ -949,12 +1252,15 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <summary>Whether Sahara or Firehose has been verified for this endpoint.
     /// <para>该端点是否已验证 Sahara 或 Firehose。</para>
     /// </summary>
-    public bool HasEdlProtocol => IsEdl && EdlProtocol != EdlProtocolState.Unknown;
+    public bool HasEdlProtocol => HasEdlProtocolFor(Device);
+
+    private static bool HasEdlProtocolFor(DetectedDevice device) =>
+        device.Protocol == DeviceProtocolKind.Edl && device.EdlProtocol != EdlProtocolState.Unknown;
 
     /// <summary>
     /// EDL badge text: appends the Sahara/Firehose mode after Qualcomm once verified, using the readable
     /// protocol name rather than the enum member name.
-    /// <para>EDL 徽章文本：已校验协议时在 Qualcomm 后追加 Sahara/Firehose 模式，使用可读的协议名而非枚举成员名。</para>
+    /// <para>EDL 徽章文本：已校验协议时在 Qualcomm 后追加 Sahara/Firehose 模式，使用可读的协议名而非枚举成员名称。</para>
     /// </summary>
     public string EdlBadge => HasEdlProtocol ? $"Qualcomm · {DescribeEdlProtocol(EdlProtocol)}" : "Qualcomm";
 
@@ -1340,6 +1646,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(SunxiBadge));
+                OnPropertyChanged(nameof(ListSunxiBadge));
             }
         }
     } = string.Empty;
@@ -1478,6 +1785,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             {
                 OnPropertyChanged(nameof(HasAmlogicStage));
                 OnPropertyChanged(nameof(AmlogicBadge));
+                OnPropertyChanged(nameof(ListAmlogicBadge));
                 OnPropertyChanged(nameof(StateLabel));
             }
         }
@@ -1591,6 +1899,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             if (SetProperty(ref field, value))
             {
                 OnPropertyChanged(nameof(AmlogicBadge));
+                OnPropertyChanged(nameof(ListAmlogicBadge));
             }
         }
     } = string.Empty;
@@ -1760,6 +2069,77 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
         OnPropertyChanged(nameof(HasWindowsPhoneInfo));
     }
+
+    /// <summary>
+    /// Whether this endpoint is the MI_01 IpOverUsb interface of a Windows Phone (Nokia Lumia) phone in normal mode.
+    /// <para>该端点是否为正常模式下 Windows Phone（诺基亚 Lumia）手机的 MI_01 IpOverUsb 接口。</para>
+    /// </summary>
+    public bool IsIpOverUsb => Device.Protocol == DeviceProtocolKind.IpOverUsb;
+
+    /// <summary>
+    /// Whether the IpOverUsb information section belongs to this card. The section is present for every IpOverUsb
+    /// endpoint because the protocol is served in normal mode alongside the Windows Phone information interface.
+    /// <para>本卡片的 IpOverUsb 信息区是否属于该端点。每个 IpOverUsb 端点都显示该区，因为该协议与 Windows Phone
+    /// 信息接口一样在正常模式下提供。</para>
+    /// </summary>
+    public bool HasIpOverUsbInfo => IsIpOverUsb;
+
+    /// <summary>
+    /// USB partner GUID the interface reported, formatted as a hyphenated GUID; empty when unreported or all zero.
+    /// <para>接口上报的 USB 伙伴 GUID，按带连字符的 GUID 格式显示；未上报或全零时为空。</para>
+    /// </summary>
+    public string IpPartnerGuid { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Connection buffer size in bytes; empty when the interface reported zero.
+    /// <para>连接缓冲区字节数；接口上报为零时为空。</para></summary>
+    public string IpBufferSize { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Localized Sirep connection status; empty until read.
+    /// <para>本地化的 Sirep 连接状态；读取前为空。</para></summary>
+    public string IpSirepStatus { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>Localized CoreCon availability status; empty until read.
+    /// <para>本地化的 CoreCon 可用状态；读取前为空。</para></summary>
+    public string IpCoreConStatus { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>OS version as <c>major.minor.build</c>; empty when all components are zero or until read.
+    /// <para>以 <c>主版本.次版本.内部版本</c> 显示的系统版本；各分量全为零或读取前为空。</para></summary>
+    public string IpOsVersion { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>
+    /// Publishes the information one IpOverUsb MI_01 read returned: partner GUID, connection buffer, Sirep and
+    /// CoreCon status and OS version. Unreported values display empty, the connection buffer hides zero, and the
+    /// status fields render only the localized connected/unavailable text rather than raw diagnostics. Called on
+    /// the UI thread after the background read completed.
+    /// <para>发布一次 IpOverUsb MI_01 读取返回的信息：伙伴 GUID、连接缓冲区、Sirep 与 CoreCon 状态及系统版本。
+    /// 未上报的值显示为空，连接缓冲区为零时隐藏，状态字段只渲染本地化的已连接/不可用文本而不展示原始诊断。
+    /// 后台读取完成后在 UI 线程调用。</para>
+    /// </summary>
+    /// <param name="info">The interface information the endpoint reported. <para>端点上报的接口信息。</para></param>
+    internal void ApplyIpOverUsbInfo(IpOverUsbDeviceInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        IpPartnerGuid = info.PartnerGuid == Guid.Empty
+            ? string.Empty
+            : info.PartnerGuid.ToString("D");
+        IpBufferSize = info.ConnectionBufferSize > 0
+            ? info.ConnectionBufferSize.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : string.Empty;
+        IpSirepStatus = FormatIpConnectionStatus(info.SirepConnected);
+        IpCoreConStatus = FormatIpConnectionStatus(info.CoreConAvailable);
+        IpOsVersion = info.OsMajor != 0 || info.OsMinor != 0 || info.OsBuild != 0
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{info.OsMajor}.{info.OsMinor}.{info.OsBuild}")
+            : string.Empty;
+        OnPropertyChanged(nameof(HasIpOverUsbInfo));
+    }
+
+    /// <summary>Renders a reported IpOverUsb connection flag as the localized connected/unavailable text.
+    /// <para>把上报的 IpOverUsb 连接标记渲染为本地化的已连接/不可用文本。</para></summary>
+    /// <param name="connected">The observed connection flag. <para>观察到的连接标记。</para></param>
+    /// <returns>The localized status text. <para>本地化状态文本。</para></returns>
+    private static string FormatIpConnectionStatus(bool connected)
+        => Services.LanguageService.Instance.GetString(connected ? "Device_WpConnected" : "Device_WpUnavailable");
 
     /// <summary>Renders an optional reported flag as the localized true/false text; null stays empty.
     /// <para>把可选上报标记渲染为本地化的真/假文本；null 保持为空。</para></summary>
@@ -1972,6 +2352,12 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     private static string FtdiFallbackModel(IReadOnlyList<DetectedDevice> endpoints)
     {
         var usb = endpoints.Count > 0 ? endpoints[0].Endpoint?.Usb : null;
+        return usb is null ? string.Empty : FtdiFallbackModel(usb.VendorId, usb.ProductId);
+    }
+
+    private static string FtdiFallbackModel(DetectedDevice device)
+    {
+        var usb = device.Endpoint?.Usb;
         return usb is null ? string.Empty : FtdiFallbackModel(usb.VendorId, usb.ProductId);
     }
 

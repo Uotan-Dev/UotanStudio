@@ -306,6 +306,7 @@ public sealed partial class DeviceMonitorService
                     DeviceProtocolKind.Ftdi => "bridge",
                     DeviceProtocolKind.Amlogic => "connected",
                     DeviceProtocolKind.WindowsPhone => "connected",
+                    DeviceProtocolKind.IpOverUsb => "connected",
                     _ => string.Empty,
                 },
                 VendorId = info.VendorId,
@@ -565,6 +566,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Ftdi => "ftdi",
         DeviceProtocolKind.Amlogic => "amlogic",
         DeviceProtocolKind.WindowsPhone => "windowsphone",
+        DeviceProtocolKind.IpOverUsb => "ipoverusb",
         _ => string.Empty
     };
 
@@ -588,6 +590,7 @@ public sealed partial class DeviceMonitorService
         "ftdi" => DeviceProtocolKind.Ftdi,
         "amlogic" => DeviceProtocolKind.Amlogic,
         "windowsphone" => DeviceProtocolKind.WindowsPhone,
+        "ipoverusb" => DeviceProtocolKind.IpOverUsb,
         _ => null
     };
 
@@ -620,10 +623,12 @@ public sealed partial class DeviceMonitorService
     /// <summary>
     /// Puts the row carrying a dialable address first so a merged group defaults to the endpoint the
     /// server lists directly. For an FTDI bridge group the physical USB parent endpoint is put first so its
-    /// serial and identity name the card instead of a vendor COM-port or interface child; discovery order is
-    /// kept otherwise.
+    /// serial and identity name the card instead of a vendor COM-port or interface child; for a Windows Phone in
+    /// normal mode the Nokia Care Suite information interface is put before the IpOverUsb MI_01 tunnel so the
+    /// Windows Phone identity leads the group; discovery order is kept otherwise.
     /// <para>把带可拨号地址的行放到组首，使合并组默认使用 server 直接列出的端点。FTDI 桥接设备组把物理 USB 父节点
-    /// 放到组首，使卡片的序列号与身份来自设备本身而不是厂商串口或接口子节点；其他情况保持发现顺序。</para>
+    /// 放到组首，使卡片的序列号与身份来自设备本身而不是厂商串口或接口子节点；正常模式下的 Windows Phone 把
+    /// Nokia Care Suite 信息接口放到 IpOverUsb MI_01 隧道之前，使 Windows Phone 身份主导该组；其他情况保持发现顺序。</para>
     /// </summary>
     /// <param name="group">The device rows sharing one physical identity. <para>属于同一物理身份的设备行。</para></param>
     /// <returns>The reordered device rows. <para>重排后的设备行。</para></returns>
@@ -641,6 +646,15 @@ public sealed partial class DeviceMonitorService
             if (physical is not null && !ReferenceEquals(physical, group[0]))
             {
                 return [physical, .. group.Where(device => !ReferenceEquals(device, physical))];
+            }
+        }
+
+        if (group.Count > 1 && group[0].Protocol == DeviceProtocolKind.IpOverUsb)
+        {
+            var phone = group.FirstOrDefault(device => device.Protocol == DeviceProtocolKind.WindowsPhone);
+            if (phone is not null && !ReferenceEquals(phone, group[0]))
+            {
+                return [phone, .. group.Where(device => !ReferenceEquals(device, phone))];
             }
         }
 
@@ -851,6 +865,7 @@ public sealed partial class DeviceMonitorService
             "ftdi" => DeviceProtocolKind.Ftdi,
             "amlogic" => DeviceProtocolKind.Amlogic,
             "windowsphone" => DeviceProtocolKind.WindowsPhone,
+            "ipoverusb" => DeviceProtocolKind.IpOverUsb,
             _ => null
         };
 

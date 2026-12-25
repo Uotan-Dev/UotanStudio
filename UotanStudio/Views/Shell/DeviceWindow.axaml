@@ -285,46 +285,46 @@
                                                            ToolTip.Tip="{Binding ListTitle}" />
                                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding HasSystemInfo}">
-                                                        <TextBlock Text="{Binding Mode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListHasSystemInfo}">
+                                                        <TextBlock Text="{Binding ListMode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsWindowsPhone}">
-                                                        <TextBlock Text="{Binding Mode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsWindowsPhone}">
+                                                        <TextBlock Text="{Binding ListMode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsFastboot}">
-                                                        <TextBlock Text="{Binding FastbootBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsFastboot}">
+                                                        <TextBlock Text="{Binding ListFastbootBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsEdl}">
-                                                        <TextBlock Text="{Binding EdlBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsEdl}">
+                                                        <TextBlock Text="{Binding ListEdlBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsRkdl}">
-                                                        <TextBlock Text="{Binding RkdlBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsRkdl}">
+                                                        <TextBlock Text="{Binding ListRkdlBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding HasDiagnosticConnection}">
-                                                        <TextBlock Text="{Binding DiagnosticBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListHasDiagnosticConnection}">
+                                                        <TextBlock Text="{Binding ListDiagnosticBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsSunxi}">
-                                                        <TextBlock Text="{Binding SunxiBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsSunxi}">
+                                                        <TextBlock Text="{Binding ListSunxiBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsAmlogic}">
-                                                        <TextBlock Text="{Binding AmlogicBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsAmlogic}">
+                                                        <TextBlock Text="{Binding ListAmlogicBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding IsMtk}">
-                                                        <TextBlock Text="{Binding MtkBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
+                                                            IsVisible="{Binding ListIsMtk}">
+                                                        <TextBlock Text="{Binding ListMtkBadge}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip"
                                                             Background="{DynamicResource SemiColorPrimaryLight}"
                                                             BorderBrush="{DynamicResource SemiColorPrimaryPointerover}"
                                                             BorderThickness="1">
-                                                        <TextBlock Text="{Binding Transport}" FontSize="10"
+                                                        <TextBlock Text="{Binding ListTransport}" FontSize="10"
                                                                    Foreground="{DynamicResource SemiColorPrimaryPointerover}" />
                                                     </Border>
                                                 </StackPanel>
@@ -490,7 +490,7 @@
 
                             <Border Classes="InfoCard" IsVisible="{Binding IsWindowsPhone}">
                                 <StackPanel>
-                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_WindowsPhoneInfo}" />
+                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_DeviceInfo}" />
                                     <Grid ColumnDefinitions="150,*"
                                           RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                           RowSpacing="8">
@@ -549,6 +549,41 @@
                                         <SelectableTextBlock Grid.Row="10" Grid.Column="1" Classes="CardValue"
                                                              Text="{Binding WpPublicId}" TextWrapping="Wrap"
                                                              ToolTip.Tip="{Binding WpPublicId}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="InfoCard" IsVisible="{Binding IsIpOverUsb}">
+                                <StackPanel>
+                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_IpOverUsbInfo}" />
+                                    <Grid ColumnDefinitions="150,*"
+                                          RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                                          RowSpacing="8">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_IpPartnerGuid}" />
+                                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
+                                                              Text="{Binding IpPartnerGuid}" TextWrapping="Wrap"
+                                                              ToolTip.Tip="{Binding IpPartnerGuid}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_IpBufferSize}" />
+                                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
+                                                              Text="{Binding IpBufferSize}" TextWrapping="Wrap"
+                                                              ToolTip.Tip="{Binding IpBufferSize}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_IpSirepStatus}" />
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
+                                                              Text="{Binding IpSirepStatus}" TextWrapping="Wrap"
+                                                              ToolTip.Tip="{Binding IpSirepStatus}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_IpCoreConStatus}" />
+                                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
+                                                              Text="{Binding IpCoreConStatus}" TextWrapping="Wrap"
+                                                              ToolTip.Tip="{Binding IpCoreConStatus}" />
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_IpOsVersion}" />
+                                        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue"
+                                                              Text="{Binding IpOsVersion}" TextWrapping="Wrap"
+                                                              ToolTip.Tip="{Binding IpOsVersion}" />
                                     </Grid>
                                 </StackPanel>
                             </Border>

@@ -651,7 +651,7 @@ internal sealed class SirepClient
 
             await _stream.FlushAsync(token).ConfigureAwait(false);
             var reply = await SirepProtocol.ReadPacketAsync(_stream, token).ConfigureAwait(false);
-            ValidateReply(reply, SirepProtocol.PflOperation, transactionId);
+            ValidateReply(reply, transactionId);
             _ = SirepProtocol.EnsureSuccess(SirepProtocol.PflOperation, reply.Payload, 0);
         }, cancellationToken);
     }
@@ -680,7 +680,7 @@ internal sealed class SirepClient
             while (true)
             {
                 var reply = await SirepProtocol.ReadPacketAsync(_stream, token).ConfigureAwait(false);
-                ValidateReply(reply, SirepProtocol.GflOperation, transactionId);
+                ValidateReply(reply, transactionId);
                 var chunk = SirepProtocol.ParseGetFileReply(reply.Payload);
                 if (chunk.Kind == SirepFileChunkKind.Data)
                 {
@@ -730,7 +730,7 @@ internal sealed class SirepClient
             await _stream.WriteAsync(request, token).ConfigureAwait(false);
             await _stream.FlushAsync(token).ConfigureAwait(false);
             var reply = await SirepProtocol.ReadPacketAsync(_stream, token).ConfigureAwait(false);
-            ValidateReply(reply, operation, transactionId);
+            ValidateReply(reply, transactionId);
             return reply;
         }, cancellationToken);
     }
@@ -776,21 +776,22 @@ internal sealed class SirepClient
         }
     }
 
-    /// <summary>Validates the reply kind, operation and transaction id. <para>校验应答种类、操作与事务 ID。</para></summary>
+    /// <summary>
+    /// Validates the reply kind and transaction id. The reply operation tag is deliberately not compared: the phone
+    /// answers with its own tag (a Lumia 925 replies to <c>Eci0</c> with <c>Rspn</c> operation <c>Ger0</c> and a
+    /// non-negative status payload), and the reference client ignores that tag, so requiring it would reject a valid
+    /// reply.
+    /// <para>校验应答种类与事务 ID。特意不比较应答操作标记：手机以自身标记作答（Lumia 925 对 <c>Eci0</c> 回复 <c>Rspn</c>
+    /// 操作 <c>Ger0</c> 与非负状态负载），参考客户端忽略该标记，强制比较会拒绝合法应答。</para>
+    /// </summary>
     /// <param name="reply">The reply frame. <para>应答帧。</para></param>
-    /// <param name="operation">The expected operation. <para>期望的操作。</para></param>
     /// <param name="transactionId">The expected transaction id. <para>期望的事务 ID。</para></param>
-    /// <exception cref="InvalidDataException">The envelope does not match the request. <para>信封与请求不匹配。</para></exception>
-    private static void ValidateReply(SirepPacket reply, string operation, uint transactionId)
+    /// <exception cref="InvalidDataException">The reply is not a response or echoes another transaction id. <para>应答不是响应帧或回显了另一个事务 ID。</para></exception>
+    private static void ValidateReply(SirepPacket reply, uint transactionId)
     {
         if (!string.Equals(reply.Kind, SirepProtocol.ResponseKind, StringComparison.Ordinal))
         {
             throw new InvalidDataException($"Expected a Sirep {SirepProtocol.ResponseKind} frame; received {reply.Kind}.");
-        }
-
-        if (!string.Equals(reply.Operation, operation, StringComparison.Ordinal))
-        {
-            throw new InvalidDataException($"Expected a Sirep reply for {operation}; received {reply.Operation}.");
         }
 
         if (reply.TransactionId != transactionId)

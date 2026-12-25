@@ -29,6 +29,7 @@ internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
                 UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
                 AmlogicDeviceSessionFactory amlogic => amlogic.BringUpPolicy,
                 WindowsPhoneDeviceSessionFactory windowsPhone => windowsPhone.BringUpPolicy,
+                IpOverUsbDeviceSessionFactory ipOverUsb => ipOverUsb.BringUpPolicy,
                 _ => null
             })
             .Where(static policy => policy is not null)
