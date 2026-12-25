@@ -13,8 +13,12 @@
   dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-method UotanStudio.Tests.Architecture.SolutionMembershipGuardTests.EveryRepositoryProject_IsDeclaredInTheSolution --minimum-expected-tests 1
   dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter "FullyQualifiedName~ErofsTests" --minimum-expected-tests 1
   dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build -c Debug --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
+  dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --no-restore -c Debug --output Minimal --no-ansi --no-progress --no-banner --show-stdout None --show-stderr None
   dotnet test --solution UotanStudio.slnx --no-restore
   ```
+
+- 测试集为精简后的代表集：75 个测试文件 / 742 个测试方法（1337 个用例），按目录类别保留端到端、契约与安全边界用例（Firmware 31 文件 385 方法、Protocols 8/111、Devices 3/59、Services 4/24、Compress 1/23、Delivery 3/18、Architecture 6/17、WindowsImage 2/17、Mirroring 2/16、Assets 1/15、Usb 2/11、DD 1/8、Net 2/8、Workflow 1/8、Shell 1/6、Scripting 2/4、Views 1/4，以及 FileSystem/Media/Models/ViewModels 各 1/2）。新增测试优先补到对应类别的代表文件或新增同类文件，不再恢复已删除的组合矩阵。
+- 全量运行统一追加 `--output Minimal --no-ansi --no-progress --no-banner --show-stdout None --show-stderr None`，只输出摘要与失败详情；需要完整日志时用 `--output Normal` 覆盖。
 
 - 同一命令不得把原生 `--filter-*` 与 `--filter` 或 `--filter-query` 混用。传统 `--filter` 只为 VSTest 过滤表达式和 CI 脚本保留。过滤后返回零条时先检查选择器，不得归为测试代码失败。
 - `--no-build` 只对当前字节负责：改过生产代码后先重建再跑，否则跑的是旧 dll；共享工作树里并行会话重写 `bin/` 会伪造出大批失败，判定前先确认加载的字节与源码一致。
