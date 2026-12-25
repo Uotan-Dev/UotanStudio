@@ -10,7 +10,7 @@ using static UotanStudio.Comm.Transports.Usb.Backend.Windows.WinUSBAPI;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-internal partial class WinUSBDevice : UsbDevice
+internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
 {
     private const int WinUsbDefaultTimeoutMs = UsbTransferPolicies.WinUsbDefaultTimeoutMs;
     private const int ERROR_SEM_TIMEOUT = 121;
@@ -492,6 +492,23 @@ internal partial class WinUSBDevice : UsbDevice
     {
         _winUsbHandle.Dispose();
         _fileHandle.Dispose();
+    }
+
+    /// <summary>
+    /// Closes the WinUSB interface handle and opens the same device path again, which is how the Amlogic SPL
+    /// receives one <c>WR_LARGE_MEM</c> control per opened handle.
+    /// <para>关闭 WinUSB 接口句柄并在同一设备路径上重新打开，使 Amlogic SPL 每个已打开句柄接收一次
+    /// <c>WR_LARGE_MEM</c> 控制。</para>
+    /// </summary>
+    public void Reopen()
+    {
+        _winUsbHandle.Dispose();
+        _fileHandle.Dispose();
+        var result = CreateHandle();
+        if (result != 0)
+        {
+            throw new Win32Exception(result, OpenFailureDetail);
+        }
     }
 
     /// <summary>

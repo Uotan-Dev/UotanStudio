@@ -143,7 +143,7 @@ public sealed partial class DeviceController
         var options = signal.Options;
         try
         {
-            if (policy is ISerialArrivalPolicy arrival)
+            if (signal.Intent != DeviceBringUpIntent.AttachExistingStage && policy is ISerialArrivalPolicy arrival)
             {
                 options = arrival.PrepareSerialArrival(serial, signal.Intent, signal.Options, cancellationToken);
             }
@@ -186,7 +186,8 @@ public sealed partial class DeviceController
 
                 var session = await factory.CreateAsync(endpoint, transport, options, cancellationToken)
                     .ConfigureAwait(false);
-                if (policy is ISerialArrivalPolicy arrivalPolicy)
+                if (signal.Intent != DeviceBringUpIntent.AttachExistingStage &&
+                    policy is ISerialArrivalPolicy arrivalPolicy)
                 {
                     await arrivalPolicy.CompleteSerialHandshakeAsync(session, cancellationToken).ConfigureAwait(false);
                 }
