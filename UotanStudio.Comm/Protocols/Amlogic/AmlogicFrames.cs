@@ -50,22 +50,23 @@ internal static class AmlogicFrames
     }
 
     /// <summary>
-    /// Writes the 16-byte <c>WR_LARGE_MEM</c> header: destination address, piece size, piece checksum and sequence.
-    /// <para>写入 16 字节 <c>WR_LARGE_MEM</c> 头：目标地址、片段大小、片段校验和与序号。</para>
+    /// Writes the 16-byte <c>WR_LARGE_MEM</c> header the vendor tool sends: destination address, piece size, the
+    /// 16-bit one's-complement checksum of the piece in the low half of the third word and a zero reserved word.
+    /// <para>写入厂商工具发送的 16 字节 <c>WR_LARGE_MEM</c> 头：目标地址、片段大小、第三字低半部承载的片段 16 位一补数校验和，
+    /// 以及一个为零的保留字。</para>
     /// </summary>
     /// <param name="destination">Destination span of at least 16 bytes. <para>至少 16 字节的目标跨度。</para></param>
     /// <param name="address">Destination address of the piece. <para>片段的目标地址。</para></param>
     /// <param name="size">Piece size in bytes. <para>片段字节数。</para></param>
-    /// <param name="checksum">16-bit one's-complement checksum of the piece. <para>片段的 16 位一补数校验和。</para></param>
-    /// <param name="sequence">Sequence number of the control transfer. <para>控制传输的序号。</para></param>
-    public static void WriteLargeMemHeader(Span<byte> destination, uint address, uint size, ushort checksum,
-        uint sequence)
+    /// <param name="checksum">16-bit one's-complement checksum of the piece, zero-extended into the 32-bit word.
+    /// <para>片段的 16 位一补数校验和，零扩展进 32 位字。</para></param>
+    public static void WriteLargeMemHeader(Span<byte> destination, uint address, uint size, ushort checksum)
     {
         var header = destination[..16];
         BinaryPrimitives.WriteUInt32LittleEndian(header, address);
         BinaryPrimitives.WriteUInt32LittleEndian(header[4..], size);
         BinaryPrimitives.WriteUInt32LittleEndian(header[8..], checksum);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[12..], sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[12..], 0);
     }
 
     /// <summary>
@@ -259,25 +260,10 @@ internal interface IAmlogicTransport
 }
 
 /// <summary>
-/// Transport that can reopen its interface handle between <c>WR_LARGE_MEM</c> controls. The SPL accepts one
-/// large-memory control per opened handle, so each 64 KiB piece runs on a fresh handle.
-/// <para>能在 <c>WR_LARGE_MEM</c> 控制之间重新打开接口句柄的传输。SPL 每个已打开句柄只接受一次大内存控制，
-/// 因此每个 64 KiB 片段都在新句柄上运行。</para>
-/// </summary>
-internal interface IAmlogicTransportRearm
-{
-    /// <summary>Reopens the interface handle before the next control can use it.
-    /// <para>在下一个控制使用接口句柄前重新打开它。</para></summary>
-    /// <param name="cancellationToken">Cancels the reopen. <para>取消重开。</para></param>
-    /// <returns>A task that completes after the interface is reopened. <para>接口重新打开后完成的任务。</para></returns>
-    Task RearmAsync(CancellationToken cancellationToken);
-}
-
-/// <summary>
 /// Adapter that runs the Amlogic session over an opened USB device session.
 /// <para>把 Amlogic 会话跑在已打开的 USB 设备会话之上的适配器。</para>
 /// </summary>
-internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicTransport, IAmlogicTransportRearm
+internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicTransport
 {
     /// <inheritdoc/>
     public ushort ProductId => session.DeviceInfo.ProductId;
@@ -337,10 +323,4 @@ internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicT
         destination.AsSpan(0, Math.Min(read, destination.Length)).CopyTo(buffer.Span);
         return read;
     }
-
-    /// <inheritdoc/>
-    public Task RearmAsync(CancellationToken cancellationToken)
-        => session is IUsbDeviceSessionReopenable reopenable
-            ? reopenable.ReopenAsync(cancellationToken)
-            : Task.CompletedTask;
 }

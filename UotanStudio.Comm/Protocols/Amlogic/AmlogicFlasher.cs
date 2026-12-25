@@ -24,12 +24,12 @@ internal sealed class AmlogicFlasher
 
     private const uint ParameterMagic = 0x3412CDAB;
     private const uint ParameterHeader = 0x200;
-    private const uint ParameterDdrCommand = 0xC0E0;
-    private const uint ParameterUbootCommand = 0xC0E1;
+    private const uint CheckParameterCommand = 0xC0E0;
+    private const uint RunParameterCommand = 0xC0E1;
     private const uint ParameterReadyMagic = 0x7856EFAB;
-    private const int DdrParameterBytes = 100;
-    private const int UbootParameterBytes = 36;
-    private const int CheckParameterBytes = 64;
+    private const int CheckParameterBytes = 100;
+    private const int RunParameterBytes = 36;
+    private const int CheckParameterWindow = 64;
     private const int CheckParameterAttempts = 20;
     private const int CheckParameterDelayMs = 100;
 
@@ -174,23 +174,24 @@ internal sealed class AmlogicFlasher
         var ubootEntry = FindBootEntry("UBOOT");
         var ddrEntry = FindBootEntry("DDR");
         progress?.Report(new AmlogicFlashProgress("load",
-            $"GXL SPL handoff: loading '{ubootEntry.Name}' at 0x{ubootLoad:X8} and '{ddrEntry.Name}' at "
-            + $"0x{ddrLoad:X8} with BL2 parameters at 0x{parameterAddress:X8}.", 0, 0));
+            $"GXL SPL handoff: loading '{ddrEntry.Name}' at 0x{ddrLoad:X8}, then '{ubootEntry.Name}' at "
+            + $"0x{ubootLoad:X8} with BL2 parameters at 0x{parameterAddress:X8}.", 0, 0));
 
-        await WriteBootEntryAsync(ubootEntry, ubootLoad, progress, cancellationToken).ConfigureAwait(false);
         await WriteBootEntryAsync(ddrEntry, ddrLoad, progress, cancellationToken).ConfigureAwait(false);
-        var ubootChecksum = await ComputeEntryWordSumAsync(ubootEntry, cancellationToken).ConfigureAwait(false);
-        var ddrParameters = BuildParameterBlock(ParameterDdrCommand, ubootLoad,
-            checked((uint)ubootEntry.SizeBytes), ubootChecksum, DdrParameterBytes);
-        await WriteParameterBlockAsync(parameterAddress, ddrParameters, "c0e0", progress, cancellationToken)
+        var ddrSum = await ComputeEntryWordSumAsync(ddrEntry, cancellationToken).ConfigureAwait(false);
+        var checkParameter = BuildParameterBlock(CheckParameterCommand, ddrLoad,
+            checked((uint)ddrEntry.SizeBytes), ddrSum, CheckParameterBytes);
+        await WriteParameterBlockAsync(parameterAddress, checkParameter, "c0e0", progress, cancellationToken)
             .ConfigureAwait(false);
+        progress?.Report(new AmlogicFlashProgress("load",
+            $"Running the DDR stage loaded at 0x{ddrLoad:X8}.", 0, 0));
         await _session.RunAsync(ddrRun, cancellationToken).ConfigureAwait(false);
         await WaitForParameterReadyAsync(parameterAddress, progress, cancellationToken).ConfigureAwait(false);
 
-        await WriteBootEntryAsync(ddrEntry, ddrLoad, progress, cancellationToken).ConfigureAwait(false);
-        var ubootParameters = BuildParameterBlock(ParameterUbootCommand, ubootLoad,
-            checked((uint)ddrEntry.SizeBytes), null, UbootParameterBytes);
-        await WriteParameterBlockAsync(parameterAddress, ubootParameters, "c0e1", progress, cancellationToken)
+        await WriteBootEntryAsync(ubootEntry, ubootLoad, progress, cancellationToken).ConfigureAwait(false);
+        var runParameter = BuildParameterBlock(RunParameterCommand, ubootLoad,
+            checked((uint)ubootEntry.SizeBytes), null, RunParameterBytes);
+        await WriteParameterBlockAsync(parameterAddress, runParameter, "c0e1", progress, cancellationToken)
             .ConfigureAwait(false);
         progress?.Report(new AmlogicFlashProgress("romboot",
             $"Starting the loaded U-Boot through the GXL SPL c0e1 handoff at 0x{ddrRun:X8}.", 0, 0));
@@ -280,15 +281,23 @@ internal sealed class AmlogicFlasher
     {
         for (var attempt = 0; attempt < CheckParameterAttempts; attempt++)
         {
-            await _session.RearmForSplAsync(cancellationToken).ConfigureAwait(false);
-            var data = await _session.ReadMemoryAsync(address, CheckParameterBytes, cancellationToken)
+            var data = await _session.ReadMemoryAsync(address, CheckParameterWindow, cancellationToken)
                 .ConfigureAwait(false);
             var magic = BinaryPrimitives.ReadUInt32LittleEndian(data);
             var result = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12));
-            if (magic == ParameterReadyMagic && result == 0)
+            if (magic == ParameterReadyMagic)
             {
+                if (result != 0)
+                {
+                    var srcAddSum = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(36));
+                    var generatedAddSum = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(40));
+                    throw new AmlogicProtocolException(
+                        $"The DDR stage rejected the c0e0 check parameter at 0x{address:X8}: runResult "
+                        + $"0x{result:X8}, srcAddSum 0x{srcAddSum:X8}, generatedAddSum 0x{generatedAddSum:X8}.");
+                }
+
                 progress?.Report(new AmlogicFlashProgress("romboot",
-                    $"BL2 acknowledged the c0e0 parameter block at 0x{address:X8} with magic "
+                    $"The DDR stage acknowledged the c0e0 check parameter at 0x{address:X8} with magic "
                     + $"0x{magic:X8}.", 0, 0));
                 return;
             }
@@ -300,7 +309,7 @@ internal sealed class AmlogicFlasher
         }
 
         throw new AmlogicProtocolException(
-            $"The GXL BL2 did not replace the c0e0 parameter magic at 0x{address:X8} with "
+            $"The DDR stage did not set the c0e0 check parameter magic at 0x{address:X8} to "
             + $"0x{ParameterReadyMagic:X8}; the SPL handoff did not run and no storage write was sent.");
     }
 

@@ -70,24 +70,14 @@ internal sealed class AmlogicSession
         return _identify;
     }
 
-    /// <summary>Reopens the transport handle at the SPL so the next large-memory control gets a fresh handle.
-    /// <para>在 SPL 上重新打开传输句柄，使下一次大内存控制使用新句柄。</para></summary>
-    /// <param name="cancellationToken">Cancels the reopen. <para>取消重开。</para></param>
-    /// <returns>A task that completes after the handle was reopened. <para>句柄重开后完成的任务。</para></returns>
-    internal async Task RearmForSplAsync(CancellationToken cancellationToken)
-    {
-        if (Stage == AmlogicBootStage.Spl && _transport is IAmlogicTransportRearm rearmer)
-        {
-            await rearmer.RearmAsync(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
     /// <summary>
-    /// Streams a boot image into RAM with <c>WR_LARGE_MEM</c>. The payload is split into pieces of at most 64 KiB and
-    /// each piece carries its own 16-bit one's-complement checksum; a whole-image checksum stalls the device after the
-    /// first 512-byte packet.
-    /// <para>用 <c>WR_LARGE_MEM</c> 把引导镜像流入 RAM。负载按不超过 64 KiB 的片段切分，每个片段带自己的 16 位一补数校验和；
-    /// 整镜像校验和会让设备在首个 512 字节包之后停住。</para>
+    /// Streams a boot image into RAM with <c>WR_LARGE_MEM</c>. The payload is split into pieces of at most 64 KiB; each
+    /// piece gets one control transfer with a 16-byte header carrying the piece address, size and 16-bit
+    /// one's-complement checksum, followed by 4 KiB bulk blocks that add up to the piece. The vendor tool issues
+    /// every piece on the same open handle with that header layout.
+    /// <para>用 <c>WR_LARGE_MEM</c> 把引导镜像流入 RAM。负载按不超过 64 KiB 的片段切分；每个片段发一次控制传输，
+    /// 16 字节头携带片段地址、大小与 16 位一补数校验和，随后是该片段合计的 4 KiB 批量块。厂商工具在同一句柄上以该头部
+    /// 布局发送每个片段。</para>
     /// </summary>
     /// <param name="address">Destination address in device memory. <para>设备内存中的目标地址。</para></param>
     /// <param name="source">Readable stream positioned at the first payload byte. <para>定位在负载首字节的可读流。</para></param>
@@ -106,18 +96,13 @@ internal sealed class AmlogicSession
         var buffer = new byte[AmlogicConstants.LargeMemoryPiece];
         var header = new byte[16];
         var completed = 0L;
-        var sequence = 0u;
-        var rearmer = Stage == AmlogicBootStage.Spl && _transport is IAmlogicTransportRearm splRearm
-            ? splRearm
-            : null;
         while (completed < length)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var piece = (int)Math.Min(AmlogicConstants.LargeMemoryPiece, length - completed);
             await ReadExactlyAsync(source, buffer.AsMemory(0, piece), cancellationToken).ConfigureAwait(false);
             var checksum = AmlogicChecksums.PieceSum(buffer.AsSpan(0, piece));
-            AmlogicFrames.WriteLargeMemHeader(header, checked(address + (uint)completed), (uint)piece, checksum,
-                sequence);
+            AmlogicFrames.WriteLargeMemHeader(header, checked(address + (uint)completed), (uint)piece, checksum);
             var transferSize = Math.Min(AmlogicConstants.LargeMemoryBlock, piece);
             var blocks = (piece + transferSize - 1) / transferSize;
             await _transport.ControlOutAsync((byte)AmlogicRequest.WriteLargeMem,
@@ -138,12 +123,7 @@ internal sealed class AmlogicSession
             }
 
             completed += piece;
-            sequence++;
             progress?.Report(completed);
-            if (rearmer is not null)
-            {
-                await rearmer.RearmAsync(cancellationToken).ConfigureAwait(false);
-            }
         }
     }
 
