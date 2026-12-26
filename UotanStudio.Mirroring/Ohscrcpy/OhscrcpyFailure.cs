@@ -49,6 +49,11 @@ internal static class OhscrcpyFailure
             return false;
         }
 
+        if (IsHdcSessionLost(error))
+        {
+            return true;
+        }
+
         for (Exception? current = error; current is not null; current = current.InnerException)
         {
             if (current is SocketException or HttpRequestException or TimeoutException or EndOfStreamException)
@@ -70,6 +75,67 @@ internal static class OhscrcpyFailure
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Reports whether the HDC session itself has faulted and can no longer open channels. A body read timeout or
+    /// a transport break faults the shared message loop, after which every HDC operation reports
+    /// <c>Connection not established</c> with the original fault preserved as its inner exception.
+    /// <para>判断 HDC 会话本身是否已故障、无法再打开通道。报文体读取超时或传输中断会使共享消息循环故障，
+    /// 此后每次 HDC 操作都会报告 <c>Connection not established</c>，并把原始故障保留为内部异常。</para>
+    /// </summary>
+    /// <param name="error">Any error raised by an HDC command, transfer or forward.
+    /// <para>来自 HDC 命令、文件传输或转发的错误。</para></param>
+    /// <returns><see langword="true"/> when the HDC session is dead and retrying on the same session cannot help.
+    /// <para>当 HDC 会话已死亡、在同一会话上重试无济于事时为 <see langword="true"/>。</para></returns>
+    internal static bool IsHdcSessionLost(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        for (Exception? current = error; current is not null; current = current.InnerException)
+        {
+            if (current is InvalidOperationException && Contains(current.Message, "Connection not established"))
+            {
+                return true;
+            }
+
+            if (current is IOException &&
+                (Contains(current.Message, "HDC frame body timed out")
+                    || Contains(current.Message, "HDC frame truncated by timeout")
+                    || Contains(current.Message, "HDC idle read timeout")
+                    || Contains(current.Message, "HDC USB session reset by peer")
+                    || Contains(current.Message, "HDC USB session did not become idle")
+                    || Contains(current.Message, "Incomplete HDC transport write")
+                    || Contains(current.Message, "HDC write deadline exceeded")))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Returns the deepest HDC diagnostic in an exception chain so a lost-session message keeps the real cause
+    /// instead of only <c>Connection not established</c>.
+    /// <para>返回异常链中最深层的 HDC 诊断，使会话丢失消息保留真正原因，而不只是
+    /// <c>Connection not established</c>。</para>
+    /// </summary>
+    /// <param name="error">The error raised by the lost session. <para>丢失会话抛出的错误。</para></param>
+    /// <returns>The HDC diagnostic text, or the outermost message when no specific diagnostic exists.
+    /// <para>HDC 诊断文本；没有特定诊断时返回最外层消息。</para></returns>
+    internal static string DescribeHdcCause(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        Exception? cause = null;
+        for (Exception? current = error; current is not null; current = current.InnerException)
+        {
+            if (IsHdcSessionLost(current) || current is SocketException or TimeoutException or IOException)
+            {
+                cause = current;
+            }
+        }
+
+        return Snippet((cause ?? error).Message);
     }
 
     /// <summary>

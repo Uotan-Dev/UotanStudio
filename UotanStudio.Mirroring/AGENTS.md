@@ -27,7 +27,7 @@
 - `Connect` 在会话存活期最多重试 20 次、间隔 250 ms；只对 socket 未就绪重试。非 0 哑字节立即失败；握手失败时把服务端 `ERROR:` 行折进 `IOException`，不要吞掉原始异常。
 - 所有从设备读取的长度都必须有界：视频访问单元 ≤32 MiB、音频包 ≤4 MiB、设备剪贴板 ≤1 MiB、写入剪贴板 UTF-8 ≤300 字节、UI Test JSON 响应 ≤1 MiB、`uinput` 文本 ≤4096 字节。越界抛异常，不截断续读。
 - 视频、音频、控制 socket 由调用方分别泵取；本层只转发。服务端日志经 `logSink` 回调，可能来自后台线程，不得依赖宿主 `LogService`。
-- 剪贴板消息、控制消息与显示电源消息必须使用 `ScrcpyControlMessageWriter` 的编码；`SET_DISPLAY_POWER` 后必须带布尔字节，否则服务端会把下一条消息首字节当标志并错位。
+- 剪贴板消息、控制消息与显示电源消息必须使用 `ScrcpyControlMessageWriter` 的编码；`ScrcpyControlMessageWriter.SetDisplayPower` 之后必须带布尔字节，否则服务端会把下一条消息首字节当标志并错位。
 - ohscrcpy（HDC 目标）既不是 scrcpy 兼容流，也不是已安装的 HAP：设备端是推送到 `/data/local/tmp` 的采集 `.so`，由 `/system/bin/uitest start-daemon singleness --extension-name ...` 作为 UI Test 扩展加载。`OhscrcpyConstants` 固定了 `uitest` 路径、设备目录、扩展名前缀、gRPC 路径、Unix/TCP 端点与版本门槛；改这些常量必须同步替换资源仓库 `ohos/device` 下的库并重新 prepare。
 - 设备准备顺序固定：探测 UI Test 版本（低于 `MinimumUiTestVersion` 失败；视频 socket 是否走 Unix 只由 `UnixSocketMinimumVersion` 决定）→ 复用或启动不带扩展的 `uitest start-daemon singleness` 控制守护进程；需要新建控制守护进程时按版本与架构选择控制代理（`uitest > 6.0.2.1` 选 `uitest_agent_1.2.6.so`，其余按 1.1.3/1.1.5/1.1.12，`x86_64` 固定 `uitest_agent_x86_1.1.12.so`），替换前备份并在清理时恢复 → 从物化出的 `mirroring` 包选择与设备架构/版本匹配的采集库，以唯一文件名推送到 `/data/local/tmp` → 启动扩展：`uitest start-daemon singleness --extension-name <唯一名> -scale 1 -frameRate ... -bitRate ... -p 5000 -iFrameInterval ... -repeatInterval ...`。
 - `MirrorSessionFacade.StartOhscrcpyOverHdcSession` 负责探测、推送与进程启动，设备 socket 只经 Comm `HdcForwardTunnel` 转发到回环端口；直连会话使用会话转发管理器，server 会话使用 `fport`。两道闸门相互独立，与设备端插件一致：**视频按 UI Test 版本**（`> UnixSocketMinimumVersion` 转发 `localabstract:scrcpy_grpc_socket`，否则 `tcp:5000`），**控制按实际选中的控制代理版本**（`≥ UnixControlAgentMinimumVersion`（1.2.0）转发 `localabstract:uitest_socket`，否则 `tcp:8012`）。因此 `x86_64` 设备即使 UI Test 已用 Unix 视频 socket，控制仍走 `tcp:8012`（它只有 1.1.12 代理）。代理名、代理版本与控制端点统一由 `UiTestDeviceInfo`（`ControlAgentFileName`/`ControlAgentVersion`/`ControlEndpoint`）给出，`EnsureControlDaemon` 推送的就是该代理，不要把选择逻辑散落到调用方。
@@ -40,19 +40,12 @@
 
 ```text
 dotnet build UotanStudio.Mirroring/UotanStudio.Mirroring.csproj --nologo
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.OhscrcpyControlChannelTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.OhscrcpyServerManagerTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.OhscrcpyClientTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.ScrcpyToOhscrcpyControlAdapterTests --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.MirrorProtocolRegressionTests --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.MirrorSessionFacadeTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.ScrcpyVideoMetadataTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.ScrcpyClientConnectTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.ScrcpyServerProtocolOptionsTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Devices.HdcSessionRoutingTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.ScrcpyControlMessageTests --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Mirroring.OhscrcpyDeviceAssetsTests --minimum-expected-tests 1
 ```
 
-- 单元验证范围：gRPC 帧与 `ReplyMessage` 解析、SPS 几何（`UotanStudio.Tests.Mirroring.OhscrcpyControlChannelTests`）；控制代理/采集库选择与设备启动命令构造（`OhscrcpyServerManagerTests`）；客户端 gRPC 解复用、视频元数据与控制分发（`OhscrcpyClientTests`）；scrcpy 控制消息到 UI Test JSON/uinput 的映射（`ScrcpyToOhscrcpyControlAdapterTests`）；facade 参数、端口与采集参数校验（`MirrorSessionFacadeTests`）；HDC 会话路由决策（`UotanStudio.Tests.Devices.HdcSessionRoutingTests`，覆盖 server 拥有目标、无 server 与 ServerOnly 拒绝直连）。
+- 单元验证范围：scrcpy 连接阶段的视频/音频/控制通道协商与首帧保护（`MirrorProtocolRegressionTests`）；facade 参数校验、端口与采集参数边界以及读帧超时（`MirrorSessionFacadeTests`）；`mirroring` 包的物化目录（`OhscrcpyDeviceAssetsTests`）。gRPC 帧与 `ReplyMessage` 解析、SPS 几何、控制代理/采集库选择、设备启动命令构造与 scrcpy 控制消息映射没有仓库内测试。
 - 直连控制/转发全链路（`fport` → gRPC/UI Test JSON）没有自动化覆盖，须人工评审与真机验证。
 - server 会话的投屏链路（server 路由的 shell 探测、sync 文件推送与 `fport` 回退）从未被自动化覆盖；推送、转发与控制没有硬件通过记录，不能写成已验证。
 - scrcpy 的真实投屏结论目前来自模拟器回环端口；设备→客户端剪贴板推送未在硬件上观察到，不能写成已验证。

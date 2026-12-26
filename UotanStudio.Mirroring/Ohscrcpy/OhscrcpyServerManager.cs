@@ -370,8 +370,11 @@ internal static partial class OhscrcpyServerManager
             }
             catch (Exception error) when (IsTransportLost(error))
             {
+                var cause = OhscrcpyFailure.DescribeHdcCause(error);
                 throw new IOException(
-                    $"部署 {libraryName} 时 HDC 会话丢失；请重新连接目标后再开始投屏。",
+                    $"部署 {libraryName} 时 HDC 会话丢失（{cause}）；请重新连接目标后再开始投屏。"
+                    + $" HDC session was lost while deploying {libraryName} ({cause}); reconnect the target before "
+                    + "starting mirroring again.",
                     error);
             }
             catch (Exception error)
@@ -410,6 +413,13 @@ internal static partial class OhscrcpyServerManager
     {
         if (session is null || handle is null)
         {
+            return;
+        }
+
+        if (!session.IsConnected)
+        {
+            logSink?.Invoke("HDC session is no longer connected; skipping control daemon cleanup. "
+                + "HDC 会话已断开，跳过控制守护进程清理。");
             return;
         }
 
@@ -459,6 +469,13 @@ internal static partial class OhscrcpyServerManager
     {
         if (session is null || handle is null)
         {
+            return;
+        }
+
+        if (!session.IsConnected)
+        {
+            logSink?.Invoke("HDC session is no longer connected; skipping capture extension cleanup. "
+                + "HDC 会话已断开，跳过采集扩展清理。");
             return;
         }
 
@@ -828,7 +845,9 @@ internal static partial class OhscrcpyServerManager
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 last = error;
-                if (!OhscrcpyFailure.IsConnectionFailure(error) || attempt + 1 >= ProbeAttempts)
+                if (OhscrcpyFailure.IsHdcSessionLost(error) ||
+                    !OhscrcpyFailure.IsConnectionFailure(error) ||
+                    attempt + 1 >= ProbeAttempts)
                 {
                     break;
                 }
@@ -920,6 +939,13 @@ internal static partial class OhscrcpyServerManager
     private static void RemoveRemoteFiles(
         IHdcDeviceSession session, string remotePath, string remoteLogPath, Action<string>? logSink)
     {
+        if (!session.IsConnected)
+        {
+            logSink?.Invoke("HDC session is no longer connected; skipping pushed capture file cleanup. "
+                + "HDC 会话已断开，跳过推送采集文件清理。");
+            return;
+        }
+
         try
         {
             OhscrcpyShell.Run(session, $"rm -f {remotePath} {remoteLogPath}");
@@ -961,6 +987,11 @@ internal static partial class OhscrcpyServerManager
 
     private static bool IsTransportLost(Exception error)
     {
+        if (OhscrcpyFailure.IsHdcSessionLost(error))
+        {
+            return true;
+        }
+
         for (Exception? current = error; current is not null; current = current.InnerException)
         {
             if (current is ObjectDisposedException or SocketException)

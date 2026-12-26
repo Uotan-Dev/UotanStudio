@@ -263,10 +263,9 @@ public sealed record ScrcpyAudioFrame(long Pts, byte[] Data) : IDisposable
 /// 解出分帧视频并交换控制消息。</para>
 /// </summary>
 /// <remarks>
-/// Sockets are opened in the server's expected order: video, (optional)
-/// audio, control. The first socket carries the dummy byte, the 64-byte
-/// device name, the 4-byte video codec id and the first 12-byte session
-/// packet before the framed stream.
+/// Enabled sockets open in video, audio, control order. The first carries the optional dummy byte
+/// and 64-byte device name. Each media socket carries its own codec id when stream metadata is
+/// enabled; only video has an initial 12-byte session packet.
 /// Every subsequent session packet on the video socket is consumed by
 /// <see cref="ReadFrame"/> before the next media packet, so
 /// <see cref="VideoMetadata"/> always describes the size the encoder is
@@ -275,8 +274,8 @@ public sealed record ScrcpyAudioFrame(long Pts, byte[] Data) : IDisposable
 /// All lengths read from the device are bounded: frame payloads are capped
 /// at <see cref="MaxFrameLength"/>, clipboard text at 1 MiB; violations throw
 /// rather than allocate unbounded buffers.
-/// <para>socket 按服务端预期的顺序打开：视频、（可选）音频、控制。首个 socket 在分帧码流之前
-/// 承载哑字节、64 字节设备名、4 字节视频编码标识与首个 12 字节会话包。
+/// <para>仅按视频、音频、控制顺序打开已启用的 socket。首条连接承载可选的哑字节与 64 字节设备名。
+/// 启用流元数据时，各媒体连接分别携带编码标识，仅视频连接有首个 12 字节会话包。
 /// 视频 socket 上后续到达的会话包都由 <see cref="ReadFrame"/> 在下一个媒体包之前消费掉，
 /// 因此 <see cref="VideoMetadata"/> 始终描述编码器实际产出的尺寸；<see cref="SessionEpoch"/>
 /// 记录这些替换的次数，供需要重建解码器的使用方判断。
@@ -303,8 +302,8 @@ internal sealed class ScrcpyClient : IDisposable
     private Stream? _audioStream;
     private Stream? _controlStream;
 
-    /// <summary>Delay between video socket attempts while the server process boots.
-    /// <para>服务端进程启动期间，视频 socket 重试之间的等待。</para></summary>
+    /// <summary>Delay between first socket attempts while the server boots.
+    /// <para>服务端启动期间，首个 socket 的重试间隔。</para></summary>
     private const int SocketRetryDelayMs = 50;
 
     /// <summary>Initializes the client over an established device session; call <see cref="Connect"/> once the server is running. The session owns the streams returned by <c>OpenServiceStream</c>.
@@ -400,8 +399,8 @@ internal sealed class ScrcpyClient : IDisposable
     public ScrcpyAudioMetadata? AudioMetadata { get; private set; }
 
     /// <summary>
-    /// Whether the server explicitly disabled audio by sending a codec identifier of <c>0</c> or <c>1</c>.
-    /// <para>服务端是否通过发送值为 <c>0</c> 或 <c>1</c> 的编码标识显式禁用音频。</para>
+    /// Whether codec id <c>0</c> disabled optional audio while video remains available.
+    /// <para>服务端是否用编码标识 <c>0</c> 禁用了可选音频，同时保留视频。</para>
     /// </summary>
     /// <value>
     /// <see langword="true"/> when audio was disabled by the server; the audio stream is then closed and not read.
@@ -420,14 +419,12 @@ internal sealed class ScrcpyClient : IDisposable
     public bool IsControlConnected => _controlStream is not null;
 
     /// <summary>
-    /// Connects the sockets in server order and reads the stream metadata. The video socket is retried
-    /// until <paramref name="timeoutMs"/> elapses because the server creates its sockets only after the
-    /// device runtime has booted.
-    /// <para>按服务端要求的顺序连接 socket 并读取流元数据。视频 socket 会在 <paramref name="timeoutMs"/>
-    /// 内持续重试，因为服务端要等设备运行时完成启动后才创建 socket。</para>
+    /// Opens enabled sockets in server order, retrying the first until the server is ready, then reads metadata.
+    /// <para>按服务端顺序打开已启用的 socket，重试首个连接直到服务端就绪，再读取元数据。</para>
     /// </summary>
-    /// <param name="timeoutMs">Budget for the initial video socket wait, and per-read timeout in
-    /// milliseconds. <para>初始视频 socket 等待的总预算，同时作为单次读取超时（毫秒）。</para></param>
+    /// <param name="timeoutMs">First socket wait budget and per-read timeout in milliseconds.
+    /// <para>首个 socket 的等待预算与单次读取超时（毫秒）。</para></param>
+    /// <exception cref="InvalidOperationException">No socket is enabled. <para>未启用任何通道。</para></exception>
     /// <exception cref="InvalidDataException">Thrown when the handshake fails. <para>握手失败时抛出。</para></exception>
     public void Connect(int timeoutMs = 10000)
     {
@@ -444,25 +441,31 @@ internal sealed class ScrcpyClient : IDisposable
 
     private void ConnectCore(int timeoutMs)
     {
-        _videoStream = OpenVideoStream(timeoutMs);
+        _options.ValidateChannels();
+        var endpoint = "localabstract:" + _options.SocketName;
+        var first = OpenFirstStream(endpoint, timeoutMs);
+        if (_options.Video)
+        {
+            _videoStream = first;
+        }
 
         if (_options.Audio)
         {
-            _audioStream = _open("localabstract:" + _options.SocketName);
-
+            _audioStream = _options.Video ? _open(endpoint) : first;
         }
 
         if (_options.Control)
         {
-            _controlStream = _open("localabstract:" + _options.SocketName);
+            _controlStream = _options.Video || _options.Audio ? _open(endpoint) : first;
         }
+
         if (_options.SendDeviceMeta)
         {
-            var name = ReadExact(_videoStream, ScrcpyConstants.DeviceNameLength, timeoutMs);
+            var name = ReadExact(first, ScrcpyConstants.DeviceNameLength, timeoutMs);
             DeviceName = Encoding.UTF8.GetString(name.AsSpan().TrimEnd((byte)0));
         }
 
-        if (_options.SendStreamMeta)
+        if (_videoStream is not null && _options.SendStreamMeta)
         {
             var codec = ReadStreamCodecId(_videoStream, timeoutMs, "video");
             var session = ReadExact(_videoStream, ScrcpyConstants.HeaderLength, timeoutMs);
@@ -471,36 +474,38 @@ internal sealed class ScrcpyClient : IDisposable
 
         if (_audioStream is not null && _options.SendStreamMeta)
         {
-            var codecId = ReadStreamCodecId(_audioStream, timeoutMs, "audio");
+            var codecId = ReadStreamCodecId(_audioStream, timeoutMs, "audio", allowDisabled: _options.Video);
             if (codecId == ScrcpyConstants.StreamDisabledByServer)
             {
                 AudioDisabledByServer = true;
                 _audioStream.Dispose();
                 _audioStream = null;
             }
-            else AudioMetadata = new ScrcpyAudioMetadata(codecId);
+            else
+            {
+                AudioMetadata = new ScrcpyAudioMetadata(codecId);
+            }
         }
     }
 
     /// <summary>
-    /// Reads the 4-byte codec identifier that opens a stream and rejects the two disable sentinels.
-    /// <para>读取每条流开头的 4 字节编码标识，并拒绝两个禁用哨兵值。</para>
+    /// Reads the 4-byte codec id. Only optional audio may return a disabled sentinel.
+    /// <para>读取 4 字节编码标识，仅允许可选音频返回禁用标记。</para>
     /// </summary>
     /// <param name="stream">The socket carrying the stream header. <para>承载流头部的 socket。</para></param>
     /// <param name="timeoutMs">Per-read timeout in milliseconds. <para>单次读取超时（毫秒）。</para></param>
     /// <param name="streamName">Stream name used in the failure text. <para>失败文本中使用的流名称。</para></param>
-    /// <returns>The codec four-character code announced by the server.
-    /// <para>服务端宣告的编码四字符码。</para></returns>
+    /// <param name="allowDisabled">Allow codec id 0 for an optional stream. <para>允许可选流返回编码标识 0。</para></param>
+    /// <returns>The codec id or an allowed disable sentinel. <para>编码标识或允许的禁用标记。</para></returns>
     /// <exception cref="InvalidDataException">
-    /// The server disabled this stream (identifier 0) or reported a device-side configuration error
-    /// (identifier 1), and the stream cannot be consumed.
-    /// <para>服务端禁用了该流（标识 0）或上报了设备侧配置错误（标识 1），该流无法消费。</para>
+    /// The server disabled a required stream or reported a configuration error.
+    /// <para>服务端禁用了必需流或报告配置错误。</para>
     /// </exception>
-    private uint ReadStreamCodecId(Stream stream, int timeoutMs, string streamName)
+    private uint ReadStreamCodecId(Stream stream, int timeoutMs, string streamName, bool allowDisabled = false)
     {
         var header = ReadExact(stream, ScrcpyConstants.StreamMetaLength, timeoutMs);
         var codecId = BinaryPrimitives.ReadUInt32BigEndian(header);
-        if (codecId == ScrcpyConstants.StreamDisabledByServer)
+        if (codecId == ScrcpyConstants.StreamDisabledByServer && !allowDisabled)
         {
             throw new InvalidDataException(
                 $"The device disabled the {streamName} stream. 设备已禁用 {streamName} 流。");
@@ -565,18 +570,17 @@ internal sealed class ScrcpyClient : IDisposable
     }
 
     /// <summary>
-    /// Opens the video socket and consumes the readiness byte, retrying until the launch budget runs
+    /// Opens the first enabled socket and consumes the readiness byte, retrying until the launch budget runs
     /// out. The server publishes its abstract sockets only after the device runtime has started, so an
     /// early attempt is answered by the daemon with an accepted-then-closed stream rather than a refusal.
-    /// <para>打开视频 socket 并消费就绪字节，在启动预算耗尽前持续重试。服务端要等设备运行时启动后才发布
+    /// <para>打开首个已启用的 socket 并消费就绪字节，在启动预算耗尽前持续重试。服务端要等设备运行时启动后才发布
     /// 其 abstract socket，因此过早的尝试会被守护进程以“先接受、再关闭”的流回应，而不是直接拒绝。</para>
     /// </summary>
+    /// <param name="endpoint">Forwarded server socket. <para>转发的服务端 socket。</para></param>
     /// <param name="timeoutMs">Total wait budget in milliseconds. <para>总等待预算（毫秒）。</para></param>
-    /// <returns>The ready video socket with the dummy byte already consumed.
-    /// <para>已消费哑字节、可供读取的视频 socket。</para></returns>
-    private Stream OpenVideoStream(int timeoutMs)
+    /// <returns>The first socket after the optional dummy byte. <para>已处理可选哑字节的首个 socket。</para></returns>
+    private Stream OpenFirstStream(string endpoint, int timeoutMs)
     {
-        var endpoint = "localabstract:" + _options.SocketName;
         var deadline = Environment.TickCount64 + Math.Max(timeoutMs, 1);
         while (true)
         {
@@ -598,11 +602,16 @@ internal sealed class ScrcpyClient : IDisposable
                 Thread.Sleep(SocketRetryDelayMs);
                 continue;
             }
+            catch
+            {
+                stream?.Dispose();
+                throw;
+            }
 
             if (dummy != 0)
             {
                 stream.Dispose();
-                throw new InvalidDataException("Expected 0x00 dummy byte on the video socket.");
+                throw new InvalidDataException("Expected 0x00 dummy byte on the first socket.");
             }
 
             return stream;

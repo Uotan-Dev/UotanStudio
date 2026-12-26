@@ -138,8 +138,8 @@ public sealed class ScrcpyServerOptions
 
     /// <summary>Whether the server sends a dummy byte before metadata.
     /// <para>服务端是否在元数据前发送哑字节。</para></summary>
-    /// <value>When <see langword="true"/> the client consumes and verifies a leading 0x00 byte on the video socket.
-    /// <para>为 <see langword="true"/> 时客户端会在视频 socket 上消费并校验一个前导 0x00 字节。</para></value>
+    /// <value>When enabled the client verifies a leading 0x00 byte on the first enabled socket.
+    /// <para>启用时客户端会在首个已启用的 socket 上消费并校验一个前导 0x00 字节。</para></value>
     public bool SendDummyByte { get; init; } = true;
 
     /// <summary>Whether the server sends the 64-byte device name.
@@ -151,13 +151,20 @@ public sealed class ScrcpyServerOptions
     /// <summary>Whether the server announces each stream with a codec identifier.
     /// <para>服务端是否用编码标识符宣告每条流。</para></summary>
     /// <value>
-    /// Passed to the server as <c>send_stream_meta</c>. When <see langword="true"/> the client reads the
-    /// 4-byte video codec id, then the first 12-byte session packet carrying the size the encoder actually
-    /// produces, and the 4-byte audio codec id on the audio socket.
-    /// <para>以 <c>send_stream_meta</c> 传给服务端。为 <see langword="true"/> 时客户端先读取 4 字节视频编码标识，
-    /// 随后读取承载编码器实际产出尺寸的首个 12 字节会话包，并在音频 socket 上读取 4 字节音频编码标识。</para>
+    /// Passed to the server as <c>send_stream_meta</c>. When enabled, each active media socket carries a
+    /// 4-byte codec id. Only video carries an additional 12-byte session packet describing its dimensions.
+    /// <para>以 <c>send_stream_meta</c> 传给服务端。启用时每条已开启的媒体通道都有 4 字节编码标识，
+    /// 仅视频通道会再发送一个表示画面尺寸的 12 字节会话包。</para>
     /// </value>
     public bool SendStreamMeta { get; init; } = true;
+
+    internal void ValidateChannels()
+    {
+        if (!Video && !Audio && !Control)
+        {
+            throw new InvalidOperationException("At least one scrcpy channel must be enabled.");
+        }
+    }
 
     /// <summary>Validates the options and builds the ordered server argument list (args[0] is the version).
     /// <para>校验选项并构建有序的服务端参数列表（args[0] 为版本号）。</para></summary>
@@ -167,8 +174,10 @@ public sealed class ScrcpyServerOptions
     /// <para><see cref="Scid"/> 超过 <see cref="int.MaxValue"/>，或采集上限（<see cref="VideoBitRate"/>、 <see cref="AudioBitRate"/>、<see cref="MaxFps"/>、<see cref="MaxSize"/>）超出允许范围。</para></exception>
     /// <exception cref="ArgumentException">The codec, encoder name or log level is not one of the supported values.
     /// <para>编解码器、编码器名称或日志级别不属于支持的取值。</para></exception>
+    /// <exception cref="InvalidOperationException">No channel is enabled. <para>未启用任何通道。</para></exception>
     public string[] BuildArguments()
     {
+        ValidateChannels();
         if (Scid > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(Scid));
         if (VideoCodec is not ("h264" or "h265" or "av1")) throw new ArgumentException("Unsupported video codec.", nameof(VideoCodec));
         if (AudioCodec is not ("aac" or "opus" or "flac" or "raw")) throw new ArgumentException("Unsupported audio codec.", nameof(AudioCodec));
