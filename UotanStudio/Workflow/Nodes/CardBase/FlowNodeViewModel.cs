@@ -356,11 +356,25 @@ public partial class FlowNodeViewModel : ViewModelBase, INodePosition
         Output.CollectionChanged += (_, e) => SetConnectorDirection(e, isInput: false);
     }
 
-    private static void SetConnectorDirection(NotifyCollectionChangedEventArgs e, bool isInput)
+    private void SetConnectorDirection(NotifyCollectionChangedEventArgs e, bool isInput)
     {
-        if (e.NewItems is null) return;
+        if (e.OldItems is not null)
+        {
+            foreach (NodeConnectorViewModel connector in e.OldItems)
+            {
+                if (ReferenceEquals(connector.OwnerNode, this))
+                {
+                    connector.OwnerNode = null;
+                }
+            }
+        }
+        if (e.NewItems is null)
+        {
+            return;
+        }
         foreach (NodeConnectorViewModel connector in e.NewItems)
         {
+            connector.OwnerNode = this;
             connector.IsInput = isInput;
             if (isInput && connector.PortType != NodePortType.Flow && connector.MaxConnections == 0)
             {

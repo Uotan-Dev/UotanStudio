@@ -46,7 +46,7 @@ public static class CompositeBoundaryAnalyzer
             .ToDictionary(pair => pair.port, pair => pair.node);
         var crossingInputs = connections.Where(edge => edge.Source is not null && edge.Target is not null
             && inputOwners.ContainsKey(edge.Target) && !outputOwners.ContainsKey(edge.Source));
-        foreach (var group in crossingInputs.GroupBy(edge => (edge.Source, edge.Target!.PortType,
+        foreach (var group in crossingInputs.GroupBy(edge => (edge.Source, edge.Target!.SemanticType,
                      Choices: string.Join("\u001f", edge.Target.Choices.Select(choice => choice.Value)))))
         {
             var targets = group.Select(edge => edge.Target!).Distinct().ToArray();
@@ -66,14 +66,15 @@ public static class CompositeBoundaryAnalyzer
         }
         foreach (var (port, node) in inputOwners)
         {
-            if (connections.Any(edge => ReferenceEquals(edge.Target, port)))
+            if (NodeEndpointPolicy.IsStaticSetting(port) || connections.Any(edge => ReferenceEquals(edge.Target, port)))
             {
                 continue;
             }
             var definition = Define(node, port, true);
             var missing = port.InitialValue is null || port.InitialValue is string text && string.IsNullOrWhiteSpace(text);
             definition.Required = port.PortType != NodePortType.Flow && missing && port.IsRequired;
-            if (definition.Required || port.ExposeOnComposite || port.PortType == NodePortType.Flow)
+            if (definition.Required || port.ExposeOnComposite || port.PortType == NodePortType.Flow
+                || nodes is [CompositeNodeViewModel])
             {
                 inputs.Add(definition);
             }
@@ -92,7 +93,7 @@ public static class CompositeBoundaryAnalyzer
             }
             else if (edges.Length == 0)
             {
-                if (port.PortType == NodePortType.Flow || port.ExposeOnComposite)
+                if (port.PortType == NodePortType.Flow || port.ExposeOnComposite || nodes is [CompositeNodeViewModel])
                 {
                     outputs.Add(definition);
                 }
@@ -113,7 +114,7 @@ public static class CompositeBoundaryAnalyzer
         {
             Id = (input ? "in-" : "out-") + Convert.ToHexStringLower(digest.AsSpan(0, 12)),
             Name = $"{node.LocalizedTitle} / {port.LocalizedTitle}",
-            PortType = port.PortType.ToString(),
+            PortType = port.SemanticType.ToString(),
             NodeInstanceId = node.InstanceId,
             PortId = port.StableId,
             IsSensitive = port.IsSensitive,

@@ -13,7 +13,7 @@ public static class InteractionSchemaResolver
     {
         var nodes = sourceNodes.ToArray();
         var connections = sourceConnections.ToArray();
-        foreach (var field in nodes.OfType<InteractionNodeViewModel>().Where(node => node.TypeKey.StartsWith("UI.Field.", StringComparison.Ordinal)))
+        foreach (var field in nodes.OfType<InteractionNodeViewModel>().Where(node => node.TypeKey == "UI.Field.Create"))
         {
             var sensitivity = field.Input.Single(port => port.Title == "Sensitive");
             field.Input.Single(port => port.Title == "Default").IsSensitive = sensitivity.InitialValue is true
@@ -60,7 +60,7 @@ public static class InteractionSchemaResolver
                 {
                     return true;
                 }
-                if (!node.TypeKey.StartsWith("UI.Field.", StringComparison.Ordinal))
+                if (node.TypeKey != "UI.Field.Create")
                 {
                     return false;
                 }

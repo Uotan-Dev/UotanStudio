@@ -22,11 +22,12 @@ internal static class NodeEndpointPolicy
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
         {
             ["Flow.Condition.Branch"] = Titles("Condition"),
+            ["Flow.Condition.Compare"] = Titles("Left", "Right"),
+            ["Flow.Condition.Boolean"] = Titles("Left", "Right"),
+            ["Flow.Condition.Switch"] = Titles("Value"),
+            ["Flow.Collection.Loop"] = Titles("Count"),
+            ["Data.Value.Encode"] = Titles("Text"),
             ["Flow.Applicability.Gate"] = Titles("Compatible", "Original State Matches", "Desired State Matches"),
-            ["Device.Cmd"] = Titles("Command"),
-            ["Config.Edit"] = Titles("Text"),
-            ["Config.FileContexts.Edit"] = Titles("Text"),
-            ["Config.FsConfig.Edit"] = Titles("Text"),
             ["File.Text.Publish"] = Titles("Text"),
             ["Image.Edit.CollectText"] = Titles("Text"),
             ["Image.Text"] = Titles("Text"),
@@ -77,6 +78,13 @@ internal static class NodeEndpointPolicy
 
         return true;
     }
+
+    internal static bool IsStaticSetting(NodeConnectorViewModel port)
+        => UotanStudio.Workflow.Execution.WorkflowEffects.IsSelector(port) || (port.OwnerNode?.TypeKey, port.Title) is
+            ("Flow.Condition.Switch", "Cases")
+            or ("Flow.Condition.Compare" or "Flow.Condition.Boolean", "Operator")
+            or ("Flow.Loop.While" or "Flow.Loop.DoWhile", "Condition")
+            or ("Data.List.Map", "Operation");
 
     private static IReadOnlySet<string> Titles(params string[] titles)
         => new HashSet<string>(titles, StringComparer.Ordinal);

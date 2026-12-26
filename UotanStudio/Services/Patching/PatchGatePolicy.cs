@@ -40,7 +40,8 @@ internal static class PatchGatePolicy
             }
         }
 
-        foreach (var controller in nodes.Where(node => node.TypeKey is "Flow.Collection.Loop" or "Flow.Execution.Parallel"))
+        foreach (var controller in nodes.Where(node => node.FlowKind is NodeFlowKind.Loop or NodeFlowKind.Parallel
+                     or NodeFlowKind.ForEach or NodeFlowKind.While or NodeFlowKind.DoWhile))
         {
             var body = Reach(Edges(controller.InstanceId, flow).Where(edge => edge.Connector != "Completed")
                 .Select(edge => edge.Target.InstanceId), flow);

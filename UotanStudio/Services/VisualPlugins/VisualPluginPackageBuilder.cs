@@ -80,6 +80,10 @@ public static class VisualPluginPackageBuilder
                 Version = "1.0.0",
                 Author = author.Trim(),
                 RequiredNodeTypes = [.. nodes.Select(node => node.TypeKey)
+                    .Concat(nodes.SelectMany(node => node.Input)
+                        .Where(port => NodeEndpointPolicy.IsStaticSetting(port) && port.Title is "Condition" or "Operation")
+                        .Select(port => port.InitialValue as string).OfType<string>()
+                        .Where(key => !string.IsNullOrWhiteSpace(key)))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.OrdinalIgnoreCase)],
                 Capabilities = [.. Enum.GetValues<NodeCapability>()
@@ -96,7 +100,7 @@ public static class VisualPluginPackageBuilder
             var boundary = CompositeBoundaryAnalyzer.Analyze(nodes, connections);
             package.Inputs = [.. boundary.Inputs];
             package.Outputs = [.. boundary.Outputs];
-            foreach (var port in package.Inputs.Where(port => portable && port.PortType == nameof(NodePortType.Path)
+            foreach (var port in package.Inputs.Where(port => portable && IsPathType(port.PortType)
                          && LooksAbsolutePath(port.DefaultValue)))
             {
                 port.DefaultValue = null;
@@ -287,12 +291,15 @@ public static class VisualPluginPackageBuilder
         })]
     };
 
+    private static bool IsPathType(string type)
+        => Enum.TryParse<NodePortType>(type, true, out var parsed)
+            && NodePortSemantics.PresentationType(parsed) == NodePortType.Path;
+
     private static void RemoveMachineSpecificPathDefaults(WorkflowSnapshot graph)
     {
         foreach (var node in graph.Nodes)
         {
-            foreach (var port in node.InputPorts.Where(port =>
-                         string.Equals(port.PortType, nameof(NodePortType.Path), StringComparison.OrdinalIgnoreCase)))
+            foreach (var port in node.InputPorts.Where(port => IsPathType(port.PortType)))
             {
                 RemoveAbsoluteValue(node.InputInitialValuesByPortId, port.Id);
                 RemoveAbsoluteValue(node.InputInitialValues, port.Title);

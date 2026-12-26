@@ -18,17 +18,11 @@ internal static class NodeParameterSchema
         {
             "Firmware.Cpio.Pack" => ["Input Dir"],
             "Validation.Signature.Verify" => ["Firmware"],
-            "Boot.CommandLine.Edit" => ["Image", "Parameter", "Output Path"],
             "Firmware.Cpio.Unpack" => ["Archive Path"],
-            "Device.Property.Read" => ["Device", "Name"],
-            "Device.Partition.Flash" => ["Device", "Partition", "Image"],
-            "Device.Power.Reboot" or "Device.Slot.Query" or "Device.Slot.Switch" => ["Device"],
-            "Device.Partition.Erase" => ["Device", "Partition"],
             "File.Binary.Read" or "File.Artifact.Open" => ["Path"],
             "Input.File" => ["Path"],
             "Data.Value.Convert" => ["Input"],
             "Data.Value.Compare" => ["Data A", "Data B"],
-            "Network.File.Download" => ["URL", "Output Path"],
             "File.Artifact.Publish" => ["Path"],
             _ => []
         };

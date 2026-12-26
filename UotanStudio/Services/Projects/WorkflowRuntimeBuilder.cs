@@ -20,6 +20,11 @@ internal static class WorkflowRuntimeBuilder
 
         foreach (var dto in snapshot.Nodes)
         {
+            if (VisualPluginValidation.IsNonLocalNode(dto.TypeKey))
+            {
+                errors.Add(LanguageService.Instance.GetString("Node_LocalOnly") + " " + dto.TypeKey);
+                continue;
+            }
             if (!WorkflowReconstruction.TryCreateNode(dto, out var node,
                     restoreInstanceId: restoreInstanceIds))
             {
@@ -29,6 +34,10 @@ internal static class WorkflowRuntimeBuilder
 
             WorkflowReconstruction.RestoreInitialValues(node, dto.InputInitialValues,
                 dto.InputInitialValuesByPortId);
+            if (node is SwitchNodeViewModel && dto.OutputPorts is { Count: > 0 })
+            {
+                SwitchNodeViewModel.RestoreOutputs(node, dto.OutputPorts.Select(port => port?.Title ?? string.Empty));
+            }
 
             node.Location = new Avalonia.Point(dto.X, dto.Y);
             nodes.Add(node);

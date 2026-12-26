@@ -77,7 +77,17 @@ public partial class NodeEditorViewModel
             }
 
             WorkflowTemplates.Add(new WorkflowTemplateItem(template.Name, template.Summary,
-                new RelayCommand(() => ImportTemplate(WorkflowTemplateCatalog.CreatePackage(key)))));
+                new RelayCommand(() =>
+                {
+                    if (Nodes.Any(node => node is Workflow.Nodes.StartNodeViewModel))
+                    {
+                        ExecutionStatus = Services.LanguageService.Instance.GetString("Node_Safety_TemplateEntry");
+                        IsExecutionLogExpanded = true;
+                        AppendExecutionLog(ExecutionStatus);
+                        return;
+                    }
+                    ImportTemplate(WorkflowTemplateCatalog.CreatePackage(key));
+                })));
         }
     }
 }

@@ -12,15 +12,10 @@ public enum NodeCategory
     /// </summary>
     Firmware,
     /// <summary>
-    /// Flash operation node.
-    /// <para>烧录操作节点。</para>
-    /// </summary>
-    Flash,
-    /// <summary>
     /// Data processing node.
     /// <para>数据处理节点。</para>
     /// </summary>
-    Data,
+    Data = 2,
     /// <summary>
     /// Flow control node.
     /// <para>流程控制节点。</para>

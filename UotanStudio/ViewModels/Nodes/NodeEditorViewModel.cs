@@ -302,6 +302,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         {
             if (SetProperty(ref field, value))
             {
+                OnPropertyChanged(nameof(SelectedSafety));
                 WeakReferenceMessenger.Default.Send(new NodeSelectionChangedMessage(value));
             }
         }
@@ -444,8 +445,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         PendingConnection = new PendingConnectionViewModel(this);
         RefreshVisibleToolbox();
         WeakReferenceMessenger.Default.Register<NodeEditorActionMessage>(this, OnNodeEditorAction);
-        WeakReferenceMessenger.Default.Register<DeviceModificationPolicyChangedMessage>(this,
-            (_, _) => OnDescriptorsChanged(this, EventArgs.Empty));
         LanguageService.Instance.LanguageChanged += OnLanguageChanged;
         NodeFactoryRegistrar.DescriptorsChanged += OnDescriptorsChanged;
     }
@@ -464,6 +463,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
+        OnPropertyChanged(nameof(SelectedSafety));
         foreach (var node in Nodes)
         {
             node.RefreshLocalization();
@@ -766,10 +766,11 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         LanguageService.Instance.GetString("Node_Category_" + (NodeFactoryRegistrar.Descriptors.FirstOrDefault(
             descriptor => descriptor.TypeKey == node.TypeKey)?.CategoryPath ?? "Composite"))));
 
-    /// <summary>Gets the common type key, or a localized mixed-value label when selected nodes differ.
-    /// <para>获取共有类型键；所选节点不同时返回本地化的混合值标签。</para>
-    /// </summary>
+    /// <summary>Gets the common type key or mixed label.<para>获取共同类型键或混合选区标签。</para></summary>
     public string SelectedTypeDisplay => CommonSelectionDisplay(nodes => nodes.Select(node => node.TypeKey));
+
+    /// <summary>Current operation and preview restrictions.<para>当前操作的风险与预览限制。</para></summary>
+    public string SelectedSafety => SelectedNode is { } node ? WorkflowEffects.DescribeNode(node) : string.Empty;
 
     /// <summary>Gets whether every selected node supports project-image editing.
     /// <para>获取是否每个所选节点都支持工程镜像编辑。</para>
@@ -889,7 +890,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
 
         var common = _selectedNodes
             .SelectMany(node => node.Input)
-            .GroupBy(port => (port.Title, port.PortType))
+            .GroupBy(port => (port.Title, port.PortType, port.SemanticType))
             .Where(group => group.Count() == _selectedNodes.Count)
             .OrderBy(group => group.Key.Title, StringComparer.Ordinal);
 
@@ -911,11 +912,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     {
         var commands = ports
             .Where(port => !Equals(port.InitialValue, value))
-            .Select(port => (IEditorCommand)new PropertyChangeCommand(
-                $"Edit input {port.Title}",
-                propertyValue => port.InitialValue = propertyValue,
-                port.InitialValue,
-                value))
+            .Select(port => CreateInputEdit(port, ReadTrackedValue(port, nameof(port.InitialValue)), value))
             .ToList();
         if (commands.Count == 0) return;
 
@@ -957,6 +954,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     {
         (FlowNodeViewModel node, "SelectedImage") => node.SelectedImage,
         (FlowNodeViewModel node, "CustomName") => node.CustomName,
+        (NodeConnectorViewModel { OwnerNode: SwitchNodeViewModel node, Title: "Cases" } connector, "InitialValue")
+            => new SwitchState(connector.InitialValue, [.. node.Output]),
         (NodeConnectorViewModel connector, "InitialValue") => connector.InitialValue,
         _ => null
     };
@@ -995,6 +994,11 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         var original = _trackedPropertyValues.GetValueOrDefault(key);
         _trackedPropertyValues[key] = current;
         if (_suppressPropertyTracking || Equals(original, current)) return;
+        if (target is NodeConnectorViewModel input && original is SwitchState)
+        {
+            Record(CreateInputEdit(input, original, input.InitialValue));
+            return;
+        }
 
         var setter = (object? value) =>
         {
@@ -1594,6 +1598,10 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             throw new InvalidDataException(string.Join(Environment.NewLine, errors));
         }
         var graph = BuildEditableGraph(package.Graph, restoreInstanceIds: false);
+        if (Nodes.OfType<StartNodeViewModel>().Any() && graph.Nodes.OfType<StartNodeViewModel>().Any())
+        {
+            throw new InvalidDataException(LanguageService.Instance.GetString("Node_Safety_TemplateEntry"));
+        }
         if (graph.Nodes.Count == 0)
         {
             throw new InvalidDataException(LanguageService.Instance.GetString("Node_Graph_Empty"));
@@ -1657,7 +1665,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         NodeFactoryRegistrar.DescriptorsChanged -= OnDescriptorsChanged;
         PluginWorkspace.Dispose();
         WeakReferenceMessenger.Default.Unregister<NodeEditorActionMessage>(this);
-        WeakReferenceMessenger.Default.Unregister<DeviceModificationPolicyChangedMessage>(this);
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _runCts?.Cancel();

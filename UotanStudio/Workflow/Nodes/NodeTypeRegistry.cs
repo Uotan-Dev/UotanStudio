@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using UotanStudio.Pipeline.Projects;
 
 namespace UotanStudio.Workflow.Nodes;
 
@@ -21,6 +22,10 @@ public static class NodeTypeRegistry
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(typeKey);
         ArgumentNullException.ThrowIfNull(factory);
+        if (VisualPluginValidation.IsNonLocalNode(typeKey))
+        {
+            throw new ArgumentException("This workflow node domain is no longer supported.", nameof(typeKey));
+        }
         _factories[typeKey] = factory;
     }
 

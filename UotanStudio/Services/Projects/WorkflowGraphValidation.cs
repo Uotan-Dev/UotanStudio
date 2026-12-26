@@ -10,8 +10,12 @@ internal static class WorkflowGraphValidation
     internal static string? ValidateConnection(IReadOnlyList<FlowNodeViewModel> nodes,
         IReadOnlyList<NodeConnectionViewModel> connections, NodeConnectorViewModel? source, NodeConnectorViewModel? target)
     {
-        var sourceNode = nodes.FirstOrDefault(node => source is not null && node.Output.Contains(source));
-        var targetNode = nodes.FirstOrDefault(node => target is not null && node.Input.Contains(target));
+        if (source is null || target is null)
+        {
+            return Text("Node_Graph_MissingEndpoint");
+        }
+        var sourceNode = nodes.FirstOrDefault(node => node.Output.Contains(source));
+        var targetNode = nodes.FirstOrDefault(node => node.Input.Contains(target));
         if (sourceNode is null || targetNode is null)
         {
             return Text("Node_Graph_MissingEndpoint");
@@ -20,7 +24,11 @@ internal static class WorkflowGraphValidation
         {
             return Text("Node_Connection_SameNode");
         }
-        if (!NodeDataUtil.CanConnect(source!.PortType, target!.PortType))
+        if (NodeEndpointPolicy.IsStaticSetting(target))
+        {
+            return Text("Node_Graph_StaticSetting");
+        }
+        if (!NodeDataUtil.CanConnect(source, target))
         {
             return Text("Node_Connection_Incompatible");
         }
@@ -38,7 +46,8 @@ internal static class WorkflowGraphValidation
 
     internal static IReadOnlyList<WorkflowGraphIssue> Validate(IReadOnlyList<FlowNodeViewModel> nodes,
         IReadOnlyList<NodeConnectionViewModel> connections, bool forExecution = false,
-        bool deferConditionalRequirements = false, bool requireEntryExit = false)
+        bool deferConditionalRequirements = false, bool requireEntryExit = false, bool preview = false,
+        IEnumerable<string>? entries = null)
     {
         List<WorkflowGraphIssue> issues = [];
         var identities = new HashSet<string>(StringComparer.Ordinal);
@@ -87,7 +96,11 @@ internal static class WorkflowGraphValidation
                 {
                     error = Text("Node_Connection_SameNode");
                 }
-                else if (!NodeDataUtil.CanConnect(source.PortType, target.PortType))
+                else if (NodeEndpointPolicy.IsStaticSetting(target))
+                {
+                    error = Text("Node_Graph_StaticSetting");
+                }
+                else if (!NodeDataUtil.CanConnect(source, target))
                 {
                     error = Text("Node_Connection_Incompatible");
                 }
@@ -142,6 +155,11 @@ internal static class WorkflowGraphValidation
         ValidateEntryExit(nodes, connections, accepted, owners, requireEntryExit, issues);
         if (forExecution)
         {
+            ValidateControlFlow(nodes, accepted, owners, connected, issues);
+            if (issues.Count == 0)
+            {
+                WorkflowSafety.Validate(nodes, accepted, issues, preview, entries);
+            }
             var deferred = deferConditionalRequirements
                 ? ConditionalFlowDescendants(nodes, accepted, owners)
                 : [];
@@ -163,6 +181,78 @@ internal static class WorkflowGraphValidation
             }
         }
         return issues;
+    }
+
+    private static void ValidateControlFlow(IReadOnlyList<FlowNodeViewModel> nodes,
+        IReadOnlyList<NodeConnectionViewModel> edges, IReadOnlyDictionary<NodeConnectorViewModel, FlowNodeViewModel> owners,
+        HashSet<NodeConnectorViewModel> connected, List<WorkflowGraphIssue> issues)
+    {
+        foreach (var node in nodes)
+        {
+            var error = node.TypeKey switch
+            {
+                "Flow.Condition.Switch" => SwitchNodeViewModel.GetError(node),
+                "Flow.Condition.Compare" or "Flow.Condition.Boolean" => ConditionNodes.GetError(node),
+                "Data.List.Map" => CompositeOperation.GetError(node, condition: false),
+                "Flow.Loop.While" or "Flow.Loop.DoWhile" => CompositeOperation.GetError(node, condition: true),
+                _ => null
+            };
+            if (error is not null)
+            {
+                issues.Add(new(node, error));
+            }
+            if (node.FlowKind is NodeFlowKind.Loop or NodeFlowKind.While or NodeFlowKind.DoWhile)
+            {
+                var counted = node.FlowKind == NodeFlowKind.Loop;
+                var port = node.Input.FirstOrDefault(input => input.Title == (counted ? "Count" : "Limit"));
+                if (port is null || connected.Contains(port) || counted && port.InitialValue is null)
+                {
+                    continue;
+                }
+                var value = NodeDataUtil.ToDouble(port.InitialValue, double.NaN);
+                if (!double.IsFinite(value) || value != Math.Truncate(value) || value < (counted ? 0 : 1)
+                    || value > NodeExecutionEngine.MaxLoopIterations)
+                {
+                    issues.Add(new(node, Text(counted ? "Node_Graph_InvalidLoopCount" : "Node_Graph_InvalidLoopLimit")));
+                }
+            }
+        }
+
+        if (!nodes.Any(node => node.FlowKind is NodeFlowKind.Break or NodeFlowKind.Continue))
+        {
+            return;
+        }
+        var incoming = edges.Where(edge => edge.Source!.PortType == NodePortType.Flow)
+            .ToLookup(edge => owners[edge.Target!], edge => edge.Source!);
+        foreach (var jump in nodes.Where(node => node.FlowKind is NodeFlowKind.Break or NodeFlowKind.Continue))
+        {
+            HashSet<FlowNodeViewModel> scopes = [];
+            HashSet<FlowNodeViewModel> visited = [jump];
+            Queue<FlowNodeViewModel> pending = new();
+            pending.Enqueue(jump);
+            var outside = false;
+            while (pending.TryDequeue(out var current))
+            {
+                outside |= !incoming.Contains(current);
+                foreach (var origin in incoming[current])
+                {
+                    var parent = owners[origin];
+                    if (origin.FlowRole == NodeFlowRole.Body && parent.FlowKind is NodeFlowKind.Loop
+                        or NodeFlowKind.ForEach or NodeFlowKind.While or NodeFlowKind.DoWhile)
+                    {
+                        scopes.Add(parent);
+                    }
+                    else if (visited.Add(parent))
+                    {
+                        pending.Enqueue(parent);
+                    }
+                }
+            }
+            if (outside || scopes.Count != 1)
+            {
+                issues.Add(new(jump, Text(scopes.Count == 0 ? "Node_Graph_OutsideLoop" : "Node_Graph_AmbiguousLoop")));
+            }
+        }
     }
 
     private static void ValidateEntryExit(IReadOnlyList<FlowNodeViewModel> nodes,
@@ -211,7 +301,7 @@ internal static class WorkflowGraphValidation
             .ToDictionary(group => group.Key, group => group.Select(edge => owners[edge.Target!]).ToArray());
         HashSet<FlowNodeViewModel> deferred = [];
         var pending = new Queue<FlowNodeViewModel>(nodes
-            .Where(node => node.TypeKey is "Flow.Condition.Branch" or "Flow.Applicability.Gate")
+            .Where(node => node.FlowKind is NodeFlowKind.Branch or NodeFlowKind.Switch)
             .SelectMany(node => flow.GetValueOrDefault(node) ?? []));
         while (pending.TryDequeue(out var node))
         {
@@ -228,7 +318,7 @@ internal static class WorkflowGraphValidation
     }
 
     internal static IReadOnlyList<WorkflowGraphIssue> ValidateRuntime(IReadOnlyList<FlowNodeViewModel> nodes,
-        IReadOnlyList<NodeConnection> connections)
+        IReadOnlyList<NodeConnection> connections, bool preview = false, IEnumerable<string>? entries = null)
     {
         List<WorkflowGraphIssue> issues = [];
         var byId = nodes.GroupBy(node => node.InstanceId).ToDictionary(group => group.Key, group => group.First());
@@ -248,7 +338,7 @@ internal static class WorkflowGraphValidation
                 edges.Add(new(output, input));
             }
         }
-        issues.AddRange(Validate(nodes, edges, forExecution: true, deferConditionalRequirements: true));
+        issues.AddRange(Validate(nodes, edges, forExecution: true, deferConditionalRequirements: true, preview: preview, entries: entries));
         return issues;
     }
 

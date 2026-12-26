@@ -69,38 +69,23 @@ public sealed record NodeDescriptor(
     /// <value>The description resource key, or null when no description is declared.<para>说明文本的资源键；未声明时为 null。</para></value>
     public string? DescriptionResourceKey { get; init; }
 
-    /// <summary>Risk level used for toolbox labelling, derived from confirmation and declared capabilities unless explicitly set.<para>工具箱标签使用的风险等级；未显式指定时由确认要求与声明的能力推导。</para></summary>
-    /// <value>Destructive when <see cref="RequiresConfirmation"/> is true, Caution when risky capabilities are declared, otherwise None.<para><see cref="RequiresConfirmation"/> 为 true 时为 Destructive；声明了风险能力时为 Caution；否则为 None。</para></value>
     public NodeRiskLevel RiskLevel
     {
-        get => _explicitRiskLevel ?? ComputeRiskLevel(Capabilities, RequiresConfirmation);
+        get => _explicitRiskLevel ?? ComputeRiskLevel(Capabilities);
         init => _explicitRiskLevel = value;
     }
 
-    private static NodeRiskLevel ComputeRiskLevel(NodeCapability capabilities, bool requiresConfirmation)
+    private static NodeRiskLevel ComputeRiskLevel(NodeCapability capabilities)
     {
-        if (requiresConfirmation || (capabilities & NodeCapability.MutatesDevice) != 0)
-        {
-            return NodeRiskLevel.Destructive;
-        }
-
         const NodeCapability riskyCapabilities = NodeCapability.ProducesArtifact | NodeCapability.PublishesFile
-            | NodeCapability.RequiresNetwork | NodeCapability.StagedWrite;
+            | NodeCapability.StagedWrite;
         return (capabilities & riskyCapabilities) != 0 ? NodeRiskLevel.Caution : NodeRiskLevel.None;
     }
 
-    /// <summary>Whether the node mutates device state and therefore needs explicit consent before a run.<para>节点是否会改变设备状态，因而运行前需要明确同意。</para></summary>
-    /// <value>True when a run must be confirmed first.<para>运行前必须先确认时为 True。</para></value>
-    public bool RequiresConfirmation { get; init; }
-
-    /// <summary>Device protocol states the node can operate in; declared for policy, not enforced while authoring.<para>节点可运行的设备协议状态；按策略声明，编辑期不强制。</para></summary>
-    /// <value>The required device state declaration.<para>所要求的设备状态声明。</para></value>
-    public DeviceRequiredState RequiredDeviceState { get; init; } = DeviceRequiredState.None;
-
     /// <summary>
     /// Declared object family for the second toolbox level. Two-segment keys whose second segment names the
-    /// operation rather than the object, such as <c>Config.Edit</c>, must declare the object explicitly.
-    /// <para>声明的二级工具箱对象族。第二段是动作而非对象名的两段式键（如 <c>Config.Edit</c>）必须显式声明对象。</para>
+    /// operation rather than the object, must declare the object explicitly.
+    /// <para>声明的二级工具箱对象族。第二段是动作而非对象名的两段式键必须显式声明对象。</para>
     /// </summary>
     /// <value>The declared family, or null to derive it from the type key.<para>声明的对象族名；为 null 时由类型键推导。</para></value>
     public string? DeclaredFamily { get; init; }
@@ -114,8 +99,6 @@ public sealed record NodeDescriptor(
     public IReadOnlyList<string> SearchKeywords => TypeKey switch
     {
         "Binary.Search" => [TypeKey, CategoryPath, Family, "hexpatch", "hex", "binary"],
-        "Config.Edit" => [TypeKey, CategoryPath, Family, "build.prop", "property"],
-        "Device.Partition.Flash" => [TypeKey, CategoryPath, Family, "boot", "bootloader", "super", "fastboot"],
         _ => [TypeKey, CategoryPath, Family]
     };
 }
@@ -125,31 +108,8 @@ public enum NodeRiskLevel
 {
     /// <summary>No elevated risk is declared.<para>未声明额外风险。</para></summary>
     None,
-    /// <summary>May produce artifacts, publish files, access the network or mutate a device.<para>可能产生产物、发布文件、访问网络或改变设备状态。</para></summary>
+    /// <summary>May produce artifacts, publish files or stage changes.<para>可能产生产物、发布文件或暂存修改。</para></summary>
     Caution,
-    /// <summary>Mutates device state and requires explicit confirmation before a run.<para>会改变设备状态，运行前必须明确确认。</para></summary>
-    Destructive
-}
-
-[Flags]
-public enum DeviceRequiredState
-{
-    /// <summary>No device transport is required.<para>不需要任何设备传输。</para></summary>
-    None = 0,
-    /// <summary>ADB (system, recovery or sideload).<para>ADB（system、recovery 或 sideload）。</para></summary>
-    Adb = 1 << 0,
-    /// <summary>Fastboot (bootloader or fastbootd).<para>Fastboot（bootloader 或 fastbootd）。</para></summary>
-    Fastboot = 1 << 1,
-    /// <summary>Qualcomm EDL (9008).<para>高通 EDL（9008）。</para></summary>
-    Edl = 1 << 2,
-    /// <summary>Rockchip bootrom or loader.<para>瑞芯微 bootrom 或 loader。</para></summary>
-    Rkdl = 1 << 3,
-    /// <summary>MediaTek BootROM or download agent.<para>联发科 BootROM 或下载代理。</para></summary>
-    Mtk = 1 << 4,
-    /// <summary>OpenHarmony HDC over USB or the local hdc server.<para>经 USB 或本机 hdc server 的 OpenHarmony HDC。</para></summary>
-    Hdc = 1 << 5,
-    /// <summary>Every supported device transport.<para>所有受支持的设备传输。</para></summary>
-    AnyDevice = Adb | Fastboot | Edl | Rkdl | Mtk | Hdc
 }
 
 [Flags]
@@ -157,11 +117,7 @@ public enum NodeCapability
 {
     None = 0,
     ControlFlow = 1 << 0,
-    RequiresDevice = 1 << 1,
-    ReadsDevice = 1 << 2,
-    MutatesDevice = 1 << 3,
     ProducesArtifact = 1 << 4,
-    RequiresNetwork = 1 << 5,
     PatchOperation = 1 << 6,
     PatchSafe = 1 << 7,
     StagedWrite = 1 << 8,

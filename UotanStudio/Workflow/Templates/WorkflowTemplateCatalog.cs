@@ -1,5 +1,6 @@
 using Avalonia;
 using UotanStudio.Pipeline.Projects;
+using UotanStudio.Services.Projects;
 using UotanStudio.Services.VisualPlugins;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Registry;
@@ -7,100 +8,26 @@ using UotanStudio.Workflow.Registry;
 namespace UotanStudio.Workflow.Templates;
 
 /// <summary>
-/// Builds importable visual-plugin packages from the built-in <see cref="WorkflowTemplate"/> entries. Each template
-/// maps to an ordered list of registered node type keys; a key missing from the current node catalog is skipped so a
-/// trimmed or plugin-reduced host still creates a usable package.
-/// <para>由内置 <see cref="WorkflowTemplate"/> 条目构建可导入的可视化插件包。每个模板映射到一组有序的已注册节点类型键；
-/// 当前节点目录中缺失的键会被跳过，使精简或插件裁剪后的宿主仍能创建可用的包。</para>
+/// Builds importable templates from registered nodes and validates every declared edge before export.
+/// <para>由已注册节点构建可导入模板，导出前校验每条声明的连线。</para>
 /// </summary>
 public static class WorkflowTemplateCatalog
 {
-    private const double HorizontalSpacing = 320;
-
-    private const string CompletedPortTitle = "Completed";
-
-    private const string FlowPortTitle = "Flow";
+    private const double HorizontalSpacing = 240;
 
     private static readonly IReadOnlyList<string> KeysList = Array.AsReadOnly(
         [.. WorkflowTemplates.All.Select(template => template.Key)]);
 
-    private static readonly IReadOnlyDictionary<string, string[]> TypeKeysByTemplate =
-        new Dictionary<string, string[]>(StringComparer.Ordinal)
-        {
-            ["image-repack"] =
-            [
-                "Resource.Project.Image",
-                "Container.Open",
-                "Container.Close",
-                "File.Artifact.Publish"
-            ],
-            ["boot-cmdline"] =
-            [
-                "Resource.Project.Image",
-                "Container.Open",
-                "Boot.CommandLine.Edit",
-                "Container.Close",
-                "Validation.Signature.Verify",
-                "File.Artifact.Publish"
-            ],
-            ["config-edit"] =
-            [
-                "Resource.Project.Image",
-                "Container.Open",
-                "Config.Edit",
-                "Container.Close",
-                "Validation.Data.Hash",
-                "File.Artifact.Publish"
-            ],
-            ["partition-backup"] =
-            [
-                "Device.Target.Select",
-                "Device.Partition.Read",
-                "Validation.Data.Hash",
-                "File.Artifact.Publish"
-            ],
-            ["safe-flash"] =
-            [
-                "Device.Target.Select",
-                "Device.Table.Read",
-                "Validation.Data.Hash",
-                "Device.Partition.Flash",
-                "Device.Power.Reboot"
-            ],
-            ["ota-extract"] =
-            [
-                "Network.File.Download",
-                "Validation.Data.Hash",
-                "Container.Open",
-                "File.Artifact.Publish"
-            ],
-            ["wizard-boot-patch"] =
-            [
-                "UI.Form.Create",
-                "UI.Field.Create",
-                "UI.Dialog",
-                "Resource.Project.Image",
-                "Container.Open",
-                "Config.Edit",
-                "Container.Close",
-                "Validation.Signature.Verify",
-                "UI.Result.Read"
-            ]
-        };
-
     /// <summary>
-    /// Gets the seven built-in template keys in catalog order; the returned list cannot be modified.
-    /// <para>按目录顺序取得七个内置模板键；返回的列表不可修改。</para>
+    /// Gets the four built-in template keys in catalog order; the returned list cannot be modified.
+    /// <para>按目录顺序取得四个内置模板键；返回的列表不可修改。</para>
     /// </summary>
     /// <value>A read-only list of template keys. <para>模板键的只读列表。</para></value>
     public static IReadOnlyList<string> Keys => KeysList;
 
     /// <summary>
-    /// Creates a workflow-template package for one built-in key. Registers all node factories first, instantiates the
-    /// template's type keys in order at horizontally increasing positions, and connects adjacent nodes only when the
-    /// first node exposes a <c>Completed</c> flow output and the second node a <c>Flow</c> flow input.
-    /// <para>按内置键创建工作流模板包。先注册全部节点工厂，再按模板的类型键顺序在水平递增的位置创建节点；仅当前一个节点有
-    /// <c>Completed</c> 流输出且后一个节点有 <c>Flow</c> 流输入时才连接相邻节点。</para>
+    /// Creates a template with typed data bindings and explicit execution dependencies.
+    /// <para>创建带有强类型数据绑定与显式执行依赖的模板。</para>
     /// </summary>
     /// <param name="templateKey">Exact, case-sensitive template key. <para>区分大小写的模板键。</para></param>
     /// <returns>A validated <see cref="VisualPluginKind.WorkflowTemplate"/> package whose description is the template summary.
@@ -110,50 +37,109 @@ public static class WorkflowTemplateCatalog
     public static VisualPluginPackage CreatePackage(string templateKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(templateKey);
-        if (!WorkflowTemplates.TryGet(templateKey, out var template) || template is null
-            || !TypeKeysByTemplate.TryGetValue(templateKey, out var typeKeys))
+        if (!WorkflowTemplates.TryGet(templateKey, out var template) || template is null)
         {
             throw new ArgumentException($"Unknown workflow template key '{templateKey}'.", nameof(templateKey));
         }
 
         NodeFactoryRegistrar.RegisterAll();
-        var factories = new Dictionary<string, Func<FlowNodeViewModel>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var descriptor in NodeFactoryRegistrar.Descriptors)
+        var graph = new TemplateGraph();
+        switch (templateKey)
         {
-            factories.TryAdd(descriptor.TypeKey, descriptor.Factory);
+            case "image-repack":
+                graph.BuildImageWorkflow(templateKey);
+                break;
+            default:
+                throw new InvalidOperationException($"Missing workflow graph for template '{templateKey}'.");
         }
 
-        List<FlowNodeViewModel> nodes = [];
-        List<NodeConnectionViewModel> connections = [];
-        foreach (var typeKey in typeKeys)
+        var issues = WorkflowGraphValidation.Validate(graph.Nodes, graph.Connections, requireEntryExit: true);
+        if (issues.Count > 0)
         {
-            if (!factories.TryGetValue(typeKey, out var factory))
-            {
-                continue;
-            }
-
-            var node = factory();
-            node.Location = new Point(nodes.Count * HorizontalSpacing, 0);
-            if (nodes.Count > 0)
-            {
-                var previous = nodes[^1];
-                var source = previous.Output.FirstOrDefault(port => string.Equals(port.Title, CompletedPortTitle, StringComparison.Ordinal)
-                    && port.PortType == NodePortType.Flow);
-                var target = node.Input.FirstOrDefault(port => string.Equals(port.Title, FlowPortTitle, StringComparison.Ordinal)
-                    && port.PortType == NodePortType.Flow);
-                if (source is not null && target is not null)
-                {
-                    connections.Add(new NodeConnectionViewModel(source, target));
-                }
-            }
-
-            nodes.Add(node);
+            throw new InvalidDataException(string.Join(Environment.NewLine, issues.Select(issue => issue.DisplayText)));
         }
-
         var package = VisualPluginPackageBuilder.Create(template.Name, template.Key,
-            VisualPluginKind.WorkflowTemplate, nodes, connections, "UotanStudio");
+            VisualPluginKind.WorkflowTemplate, graph.Nodes, graph.Connections, "UotanStudio");
         package.Manifest.Description = template.Summary;
         return package;
+    }
+
+    private sealed class TemplateGraph
+    {
+        private readonly IReadOnlyDictionary<string, NodeDescriptor> _descriptors =
+            NodeFactoryRegistrar.Descriptors.ToDictionary(descriptor => descriptor.TypeKey, StringComparer.Ordinal);
+
+        internal List<FlowNodeViewModel> Nodes { get; } = [];
+        internal List<NodeConnectionViewModel> Connections { get; } = [];
+
+        private FlowNodeViewModel Add(string typeKey)
+        {
+            var node = _descriptors[typeKey].Factory();
+            node.Location = new Point(Nodes.Count * HorizontalSpacing, 0);
+            Nodes.Add(node);
+            return node;
+        }
+
+        private void Connect(FlowNodeViewModel source, string output, FlowNodeViewModel target, string input)
+        {
+            var from = source.Output.Single(port => port.Title == output);
+            var to = target.Input.Single(port => port.Title == input);
+            Connections.Add(new NodeConnectionViewModel(from, to));
+        }
+
+        private void Then(FlowNodeViewModel source, FlowNodeViewModel target)
+            => Connect(source, "Completed", target, "Flow");
+
+        private static void Configure(FlowNodeViewModel node, string title, object? value)
+            => node.Input.Single(port => port.Title == title).InitialValue = value;
+
+        private FlowNodeViewModel OpenFile(FlowNodeViewModel source, string output)
+        {
+            var file = Add(FileObjectNodeViewModel.FileObjectTypeKey);
+            Connect(source, output, file, "Path");
+            return file;
+        }
+
+        private FlowNodeViewModel Hash(FlowNodeViewModel file)
+        {
+            var hash = Add("Validation.Data.Hash");
+            Connect(file, "Artifact", hash, "Data");
+            return hash;
+        }
+
+        private void Finish(FlowNodeViewModel previous) => Then(previous, Add(EndNodeViewModel.EndTypeKey));
+
+        internal void BuildImageWorkflow(string key)
+        {
+            var start = Add(StartNodeViewModel.StartTypeKey);
+            var image = Add("Resource.Project.Image");
+            var open = Add("Container.Open");
+            Connect(image, "Path", open, "Source");
+            Then(start, open);
+            var close = Add("Container.Close");
+            Connect(open, "Output Dir", close, "Input Dir");
+            Then(open, close);
+            Finish(close);
+        }
+
+        private FlowNodeViewModel AddWizard(FlowNodeViewModel start)
+        {
+            var field = Add("UI.Field.Create");
+            Configure(field, "Required", true);
+            Configure(field, "Label", Services.LanguageService.Instance.GetString("Node_Safety_BootValue"));
+            var form = Add("UI.Form.Create");
+            var dialog = Add("UI.Dialog");
+            Then(start, dialog);
+            var result = Add("UI.Result.Read");
+            Configure(result, "Field ID", field.Input.Single(port => port.Title == "Field ID").InitialValue);
+            Connect(field, "Component", form, "Content");
+            Connect(form, "Form", dialog, "Form");
+            Connect(dialog, "Submitted", result, "Flow");
+            Connect(dialog, "Cancelled", Add(EndNodeViewModel.EndTypeKey), "Flow");
+            Connect(dialog, "TimedOut", Add(EndNodeViewModel.EndTypeKey), "Flow");
+            Connect(dialog, "Values", result, "Values");
+            return result;
+        }
     }
 
     /// <summary>

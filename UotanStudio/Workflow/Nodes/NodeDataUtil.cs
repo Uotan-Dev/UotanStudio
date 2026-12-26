@@ -3,8 +3,6 @@ using System.Globalization;
 using System.Text;
 using UotanStudio.Paths;
 using UotanStudio.Pipeline.Projects;
-using UotanStudio.Services.Devices;
-using UotanStudio.ViewModels.Shell.Devices;
 
 namespace UotanStudio.Workflow.Nodes;
 
@@ -29,34 +27,46 @@ internal static class NodeDataUtil
     /// </summary>
     internal const long MaxStagedBytes = 16L * 1024 * 1024 * 1024;
 
-    /// <summary>Determines whether two port types can be connected: <see cref="NodePortType.Flow"/> connects only to <see cref="NodePortType.Flow"/>, while every other port type connects to every non-flow port type, including <see cref="NodePortType.Any"/>.
-    /// <para>判断两个端口类型是否可以连接：<see cref="NodePortType.Flow"/> 只能与 <see cref="NodePortType.Flow"/> 连接；其余端口类型之间均可互相连接，包括 <see cref="NodePortType.Any"/>。</para></summary>
-    /// <param name="source">The source (output) port type.<para>源端口（输出）类型。</para></param>
-    /// <param name="target">The target (input) port type.<para>目标端口（输入）类型。</para></param>
-    /// <returns>Whether the connection is allowed.<para>是否可以连接。</para></returns>
-    public static bool CanConnect(NodePortType source, NodePortType target)
-        => source == NodePortType.Flow || target == NodePortType.Flow
-            ? source == NodePortType.Flow && target == NodePortType.Flow
-            : true;
+    /// <summary>Checks the semantic types of an output and an input, independently of their editors.
+    /// <para>检查输出与输入的业务类型，不依赖它们使用的编辑器。</para></summary>
+    /// <param name="source">Output connector. <para>输出端口。</para></param>
+    /// <param name="target">Input connector. <para>输入端口。</para></param>
+    /// <returns>Whether the types are compatible. <para>类型是否兼容。</para></returns>
+    public static bool CanConnect(NodeConnectorViewModel source, NodeConnectorViewModel target)
+        => !NodeEndpointPolicy.IsStaticSetting(target) && CanConnect(source.SemanticType, target.SemanticType);
 
-    /// <summary>Converts a port value to a <see cref="DetectedDevice"/>: <see cref="DetectedDevice"/> values are returned as-is; <see cref="DeviceInfo"/> values yield their <see cref="DeviceInfo.Device"/>; anything else yields <c>null</c>.
-    /// <para>把端口值转换为 <see cref="DetectedDevice"/>：值为 <see cref="DetectedDevice"/> 时原样返回； 值为 <see cref="DeviceInfo"/> 时返回其 <see cref="DeviceInfo.Device"/>；其余返回 <c>null</c>。</para></summary>
-    /// <param name="value">The port value.<para>端口值。</para></param>
-    /// <returns>The device handle; <c>null</c> when not convertible.
-    /// <para>设备句柄；无法转换时返回 <c>null</c>。</para></returns>
-    public static DetectedDevice? ToDevice(object? value)
+    /// <summary>Allows exact matches, ordinary data wildcards and one-way widening of compatible values.
+    /// <para>允许同类型连接、普通数据通配以及兼容值的单向拓宽。</para></summary>
+    /// <param name="source">Output type. <para>输出类型。</para></param>
+    /// <param name="target">Input type. <para>输入类型。</para></param>
+    /// <returns>Whether the connection is allowed. <para>是否允许连接。</para></returns>
+    public static bool CanConnect(NodePortType source, NodePortType target)
     {
-        return value switch
+        if (source == target)
         {
-            DetectedDevice device => device,
-            DeviceInfo info => info.Device,
-            _ => null
+            return true;
+        }
+        if (source == NodePortType.Flow || target == NodePortType.Flow || target == NodePortType.ByteValue)
+        {
+            return false;
+        }
+
+        return (source, target) switch
+        {
+            (NodePortType.Any, _) or (_, NodePortType.Any) => true,
+            (NodePortType.Artifact or NodePortType.ByteValue, NodePortType.Data) => true,
+            (NodePortType.ImagePath, NodePortType.FilePath) => true,
+            (NodePortType.ImageList, NodePortType.FileList) => true,
+            (NodePortType.FilePath or NodePortType.DirectoryPath or NodePortType.ImagePath, NodePortType.Path) => true,
+            (NodePortType.FileList or NodePortType.DirectoryList or NodePortType.ImageList
+                or NodePortType.TextList or NodePortType.NumberList, NodePortType.List) => true,
+            _ => false
         };
     }
 
     /// <summary>
-    /// Converts a port value to a byte array for node execution.
-    /// <para>把端口值转换为节点执行所需的字节数组。</para>
+    /// Converts a direct value to bytes and rejects files and streams without reading them.
+    /// <para>转换直接值为字节，拒绝文件和流且不读取其内容。</para>
     /// </summary>
     /// <param name="value">
     /// The port value.
@@ -68,14 +78,16 @@ internal static class NodeDataUtil
     /// </returns>
     public static byte[]? ToBytes(object? value, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (RequiresStreaming(value))
+        {
+            throw new InvalidOperationException("File and stream inputs require a streaming operation. Supply a direct value instead.");
+        }
         return value switch
         {
             null => null,
             byte[] bytes when bytes.Length <= MaxInMemoryBytes => bytes,
             byte[] => throw new InvalidDataException("The in-memory node data limit was exceeded. Use a file artifact for large inputs."),
-            UotanStudio.Pipeline.Projects.FileArtifact artifact => ReadFileBytes(artifact.Path, cancellationToken),
-            UotanStudio.Pipeline.Projects.StreamArtifact artifact => ReadArtifactBytes(artifact, cancellationToken),
-            string text when File.Exists(text) => ReadFileBytes(text, cancellationToken),
             string text => EncodeText(text),
             _ => EncodeText(Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty)
         };
@@ -90,9 +102,8 @@ internal static class NodeDataUtil
     /// <returns>An owned readable stream, or <c>null</c> when the value is absent.
     /// <para>由调用方持有的可读流；值为空时为 <c>null</c>。</para></returns>
     /// <remarks>
-    /// A caller that only needs a bounded view should use this overload instead of <see cref="ToBytes"/>: the byte
-    /// overload still refuses payloads above <see cref="MaxInMemoryBytes"/>.
-    /// <para>只需要有界视图的调用方应使用本重载而不是 <see cref="ToBytes"/>：字节重载仍会拒绝超过 <see cref="MaxInMemoryBytes"/> 的载荷。</para>
+    /// Use this method for file-backed inputs; <see cref="ToBytes"/> accepts only direct values.
+    /// <para>文件输入必须使用本方法；<see cref="ToBytes"/> 只接受直接值。</para>
     /// </remarks>
     public static Stream? OpenRead(object? value)
     {
@@ -113,25 +124,11 @@ internal static class NodeDataUtil
     }
 
     /// <summary>
-    /// Determines whether a port value must travel as a stream instead of a materialized byte array: artifacts and raw
-    /// streams always stream, and a plain file path streams once the file exceeds <see cref="MaxInMemoryBytes"/>.
-    /// <para>判断端口值是否必须作为流传输而不是物化字节数组：工件与裸流一律流式处理，普通文件路径在文件超过
-    /// <see cref="MaxInMemoryBytes"/> 后改走流式。</para>
+    /// Files and streams always travel by reference, including empty and small files.
+    /// <para>文件和流始终按引用传递，包括空文件和小文件。</para>
     /// </summary>
-    /// <param name="value">The port value. <para>端口值。</para></param>
-    /// <returns><see langword="true"/> when the caller must use <see cref="OpenRead"/> instead of <see cref="ToBytes"/>.
-    /// <para>调用方必须改用 <see cref="OpenRead"/> 而不是 <see cref="ToBytes"/> 时为 <see langword="true"/>。</para></returns>
     internal static bool RequiresStreaming(object? value)
-    {
-        return value switch
-        {
-            StreamArtifact => true,
-            FileArtifact => true,
-            Stream => true,
-            string text => File.Exists(text) && TryGetPathLength(text) is { } length && length > MaxInMemoryBytes,
-            _ => false
-        };
-    }
+        => value is StreamArtifact or FileArtifact or Stream || value is string path && File.Exists(path);
 
     /// <summary>
     /// Reads the payload length of a port value without opening or materializing the payload.
@@ -413,87 +410,6 @@ internal static class NodeDataUtil
         }
     }
 
-    private static byte[] ReadArtifactBytes(UotanStudio.Pipeline.Projects.StreamArtifact artifact, CancellationToken cancellationToken)
-    {
-        if (artifact.Length is { } length && length > MaxInMemoryBytes)
-        {
-            throw new InvalidDataException("The in-memory node data limit was exceeded. Stream the artifact instead of materializing it.");
-        }
-
-        using var stream = artifact.OpenRead();
-        using var buffer = new MemoryStream();
-        var chunk = new byte[128 * 1024];
-        var total = 0;
-        int read;
-        while ((read = stream.Read(chunk, 0, chunk.Length)) != 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            total = checked(total + read);
-            if (total > MaxInMemoryBytes)
-            {
-                throw new InvalidDataException("The in-memory node data limit was exceeded. Stream the artifact instead of materializing it.");
-            }
-            buffer.Write(chunk, 0, read);
-        }
-        return buffer.ToArray();
-    }
-
-    internal static byte[] ReadFileBytes(string path, CancellationToken cancellationToken)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            64 * 1024, FileOptions.SequentialScan);
-        var bytes = AllocateFileBuffer(stream.Length);
-        var offset = 0;
-        while (offset < bytes.Length)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var read = stream.Read(bytes.AsSpan(offset));
-            if (read == 0)
-            {
-                throw new EndOfStreamException("The node input file changed while reading.");
-            }
-            offset += read;
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        if (stream.ReadByte() != -1)
-        {
-            throw new InvalidDataException("The node input file changed while reading.");
-        }
-        return bytes;
-    }
-
-    internal static async Task<byte[]> ReadFileBytesAsync(string path, CancellationToken cancellationToken)
-    {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var bytes = AllocateFileBuffer(stream.Length);
-        var offset = 0;
-        while (offset < bytes.Length)
-        {
-            var read = await stream.ReadAsync(bytes.AsMemory(offset), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-            {
-                throw new EndOfStreamException("The node input file changed while reading.");
-            }
-            offset += read;
-        }
-        var extra = new byte[1];
-        if (await stream.ReadAsync(extra, cancellationToken).ConfigureAwait(false) != 0)
-        {
-            throw new InvalidDataException("The node input file changed while reading.");
-        }
-        return bytes;
-    }
-
-    private static byte[] AllocateFileBuffer(long length)
-    {
-        if (length > MaxInMemoryBytes)
-        {
-            throw new InvalidDataException("The in-memory node data limit was exceeded. Use a file artifact for large inputs.");
-        }
-        return new byte[checked((int)length)];
-    }
-
     private static byte[] EncodeText(string text)
     {
         if (Encoding.UTF8.GetByteCount(text) > MaxInMemoryBytes)
@@ -558,6 +474,32 @@ internal static class NodeDataUtil
             System.Collections.IEnumerable enumerable => [.. enumerable.Cast<object?>()],
             _ => []
         };
+    }
+
+    internal static IReadOnlyList<object?> ToBoundedList(object? value, int limit, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        if (value is string || value is not System.Collections.IEnumerable items)
+        {
+            throw new InvalidDataException("Expected a list input.");
+        }
+        if (items is System.Collections.ICollection collection && collection.Count > limit
+            || items is IReadOnlyCollection<object?> readOnly && readOnly.Count > limit)
+        {
+            throw new InvalidDataException($"List exceeds {limit} elements.");
+        }
+        List<object?> result = [];
+        foreach (var item in items)
+        {
+            token.ThrowIfCancellationRequested();
+            if (result.Count == limit)
+            {
+                throw new InvalidDataException($"List exceeds {limit} elements.");
+            }
+            result.Add(item);
+        }
+        return result;
     }
 
     /// <summary>Converts a port value to a 32-bit integer, returning <paramref name="fallback"/> on failure.

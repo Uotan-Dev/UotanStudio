@@ -80,10 +80,6 @@ internal static class WorkflowReconstruction
         {
             node.CustomName = dto.CustomName;
         }
-        if (dto.MapGraph is { } mapGraph && node is ListMapNodeViewModel map)
-        {
-            map.MapGraph = mapGraph;
-        }
         RestoreInstanceId(node, dto, restoreInstanceId);
         return true;
     }

@@ -11,38 +11,22 @@ public class NodeMetadataTests
 {
     private static readonly string[] MetadataKeys =
     [
-        "Node_Desc_Device_Partition_Flash",
-        "Node_Desc_Device_Partition_Read",
         "Node_Desc_Firmware_Container_Unpack",
         "Node_Desc_Firmware_Container_Pack",
         "Node_Desc_Validation_Data_Hash",
         "Node_Desc_Validation_Signature_Verify",
-        "Node_Desc_Network_File_Download",
         "Node_Desc_Flow_Condition_Branch",
         "Node_Desc_Flow_Collection_Loop",
         "Node_Desc_Flow_Execution_Parallel",
         "Node_Desc_File_Artifact_Publish",
-        "Node_Desc_Config_Edit",
         "Node_Desc_Resource_Project_Image",
-        "Node_Desc_Device_Target_Select",
         "Node_Desc_Resource_Asset_Read",
         "Node_Risk_None",
         "Node_Risk_Caution",
-        "Node_Risk_Destructive",
         "Node_Flow_Execution_Retry",
         "Node_Data_Record_Collect",
         "Node_Desc_Flow_Execution_Retry",
         "Node_Desc_Data_Record_Collect",
-        "Node_Desc_Device_Match_Select",
-        "Node_Device_Match_Select",
-        "Node_Device_File_Push",
-        "Node_Device_File_Pull",
-        "Node_Device_Shell",
-        "Node_Device_Command",
-        "Node_Desc_Device_File_Push",
-        "Node_Desc_Device_File_Pull",
-        "Node_Desc_Device_Shell",
-        "Node_Desc_Device_Command",
         "Node_Data_Bytes_Transform",
         "Node_Data_Cipher",
         "Node_Data_Codec",
@@ -51,23 +35,16 @@ public class NodeMetadataTests
     ];
 
     [Theory]
-    [InlineData("Device.Write", "Node_Risk_Destructive")]
-    [InlineData("Device.Read", "Node_Risk_None")]
     [InlineData("Container.Open", "Node_Risk_Caution")]
     [InlineData("Container.Close", "Node_Risk_Caution")]
     [InlineData("Validation.Data.Hash", "Node_Risk_None")]
     [InlineData("Validation.Signature.Verify", "Node_Risk_None")]
-    [InlineData("Network.File.Download", "Node_Risk_Caution")]
     [InlineData("Flow.Condition.Branch", "Node_Risk_None")]
     [InlineData("Flow.Collection.Loop", "Node_Risk_None")]
     [InlineData("Flow.Execution.Parallel", "Node_Risk_None")]
     [InlineData("File.Artifact.Publish", "Node_Risk_Caution")]
-    [InlineData("Config.Edit", "Node_Risk_Caution")]
     [InlineData("Resource.Project.Image", "Node_Risk_None")]
-    [InlineData("Device.Source", "Node_Risk_None")]
     [InlineData("Resource.Asset", "Node_Risk_None")]
-    [InlineData("Device.Power", "Node_Risk_Destructive")]
-    [InlineData("Device.Cmd", "Node_Risk_Destructive")]
     public void Descriptors_CriticalTypeKeys_DeclareDescriptionAndRiskKeys(string typeKey, string expectedRiskKey)
     {
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
@@ -78,24 +55,16 @@ public class NodeMetadataTests
         Assert.Contains(descriptionKey, LocaleKeySets.Node);
         Assert.Contains(expectedRiskKey, LocaleKeySets.Node);
 
-        var destructive = descriptor.RequiresConfirmation
-            || descriptor.Capabilities.HasFlag(NodeCapability.MutatesDevice);
         var caution = descriptor.Capabilities.HasFlag(NodeCapability.ProducesArtifact)
             || descriptor.Capabilities.HasFlag(NodeCapability.PublishesFile)
-            || descriptor.Capabilities.HasFlag(NodeCapability.RequiresNetwork)
             || descriptor.Capabilities.HasFlag(NodeCapability.StagedWrite);
 
         switch (expectedRiskKey)
         {
-            case "Node_Risk_Destructive":
-                Assert.True(destructive);
-                break;
             case "Node_Risk_Caution":
-                Assert.False(destructive);
                 Assert.True(caution);
                 break;
             default:
-                Assert.False(destructive);
                 Assert.False(caution);
                 break;
         }
@@ -114,38 +83,22 @@ public class NodeMetadataTests
     }
 
     [Theory]
-    [InlineData("Node_Desc_Device_Partition_Flash")]
-    [InlineData("Node_Desc_Device_Partition_Read")]
     [InlineData("Node_Desc_Firmware_Container_Unpack")]
     [InlineData("Node_Desc_Firmware_Container_Pack")]
     [InlineData("Node_Desc_Validation_Data_Hash")]
     [InlineData("Node_Desc_Validation_Signature_Verify")]
-    [InlineData("Node_Desc_Network_File_Download")]
     [InlineData("Node_Desc_Flow_Condition_Branch")]
     [InlineData("Node_Desc_Flow_Collection_Loop")]
     [InlineData("Node_Desc_Flow_Execution_Parallel")]
     [InlineData("Node_Desc_File_Artifact_Publish")]
-    [InlineData("Node_Desc_Config_Edit")]
     [InlineData("Node_Desc_Resource_Project_Image")]
-    [InlineData("Node_Desc_Device_Target_Select")]
     [InlineData("Node_Desc_Resource_Asset_Read")]
     [InlineData("Node_Risk_None")]
     [InlineData("Node_Risk_Caution")]
-    [InlineData("Node_Risk_Destructive")]
     [InlineData("Node_Flow_Execution_Retry")]
     [InlineData("Node_Data_Record_Collect")]
     [InlineData("Node_Desc_Flow_Execution_Retry")]
     [InlineData("Node_Desc_Data_Record_Collect")]
-    [InlineData("Node_Desc_Device_Match_Select")]
-    [InlineData("Node_Device_Match_Select")]
-    [InlineData("Node_Device_File_Push")]
-    [InlineData("Node_Device_File_Pull")]
-    [InlineData("Node_Device_Shell")]
-    [InlineData("Node_Device_Command")]
-    [InlineData("Node_Desc_Device_File_Push")]
-    [InlineData("Node_Desc_Device_File_Pull")]
-    [InlineData("Node_Desc_Device_Shell")]
-    [InlineData("Node_Desc_Device_Command")]
     public void NodeMetadataKey_IsDefinedInBothDictionaries(string key)
     {
         Assert.Contains(key, LocaleKeySets.Node);
@@ -155,8 +108,7 @@ public class NodeMetadataTests
 
     [Theory]
     [InlineData("Node_Risk_None", "Safe", "安全只读")]
-    [InlineData("Node_Risk_Caution", "Writes output or uses network", "会写出文件或使用网络")]
-    [InlineData("Node_Risk_Destructive", "Destructive device operation", "危险设备操作，可能不可恢复")]
+    [InlineData("Node_Risk_Caution", "Writes or stages local files", "写出或暂存本地文件")]
     [InlineData("Node_Flow_Execution_Retry", "Retry", "重试")]
     [InlineData("Node_Data_Record_Collect", "Collect record", "汇总记录")]
     public void NodePolicyLabel_HasExpectedEnglishAndChineseText(string key, string english, string chinese)
@@ -169,7 +121,6 @@ public class NodeMetadataTests
     [InlineData("Flow.Execution.Retry", "Body", "Completed")]
     [InlineData("Data.Record.Collect", "Record", "Count")]
     [InlineData("Data.List.Op", "List", "Count")]
-    [InlineData("Device.Source", "Device", "Matched")]
     public void BridgeNode_IsRegisteredWithExpectedOutputs(string typeKey, string firstOutput, string secondOutput)
     {
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
@@ -198,7 +149,7 @@ public class NodeMetadataTests
     public void EffectfulNodes_ExposeFailedFlowBranch()
     {
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
-            item => item.TypeKey == "Device.Write");
+            item => item.TypeKey == "File.Bytes.Write");
         var node = descriptor.Factory();
 
         var failed = Assert.Single(node.Output, port => port.PortType == NodePortType.Flow
@@ -212,8 +163,7 @@ public class NodeMetadataTests
     {
         var expected = new[]
         {
-            "image-repack", "boot-cmdline", "config-edit",
-            "partition-backup", "safe-flash", "ota-extract", "wizard-boot-patch"
+            "image-repack"
         };
 
         Assert.Equal(expected, WorkflowTemplates.All.Select(template => template.Key));
@@ -222,8 +172,6 @@ public class NodeMetadataTests
             Assert.False(string.IsNullOrWhiteSpace(template.Name));
             Assert.NotEmpty(template.Steps);
         });
-        Assert.True(WorkflowTemplates.TryGet("safe-flash", out var safeFlash));
-        Assert.Contains(safeFlash!.RiskNotes, note => note.Contains("运行前需确认", StringComparison.Ordinal));
         Assert.False(WorkflowTemplates.TryGet("missing-template", out _));
     }
 

@@ -52,6 +52,7 @@ internal sealed class WorkspaceWorkflowDocuments(WorkspaceViewModel workspace) :
             cancellationToken.ThrowIfCancellationRequested();
             var document = RequireOpen(snapshot);
             if (document is not ISearchableDocument { SupportsSearchReplacement: true } searchable
+                || !string.IsNullOrWhiteSpace(searchable.FilePath)
                 || searchable.Editor?.IsReadOnly == true)
             {
                 throw Error("Node_Document_ReadOnly");
@@ -79,14 +80,16 @@ internal sealed class WorkspaceWorkflowDocuments(WorkspaceViewModel workspace) :
     private static WorkflowDocumentSnapshot Snapshot(IDockable document)
     {
         var searchable = document as ISearchableDocument;
-        var text = searchable?.SearchText;
+        var path = searchable?.FilePath ?? string.Empty;
+        var directValue = string.IsNullOrWhiteSpace(path);
+        var text = directValue ? searchable?.SearchText : null;
         if (text?.Length > MaximumWorkflowTextLength)
         {
             throw Error("Node_Document_TooLarge");
         }
-        return new(document, document.Id ?? string.Empty, searchable?.FilePath ?? string.Empty,
+        return new(document, document.Id ?? string.Empty, path,
             document.GetType().Name, text,
-            searchable?.SupportsSearchReplacement == true && searchable.Editor?.IsReadOnly != true);
+            directValue && searchable?.SupportsSearchReplacement == true && searchable.Editor?.IsReadOnly != true);
     }
 
     private IDockable RequireOpen(WorkflowDocumentSnapshot snapshot)

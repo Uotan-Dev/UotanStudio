@@ -60,9 +60,6 @@
   </resheader>  <data name="Node_Toolbox" xml:space="preserve">
     <value>工具箱</value>
   </data>
-  <data name="Node_Toolbox_Destructive" xml:space="preserve">
-    <value>可能修改设备</value>
-  </data>
   <data name="Node_Properties" xml:space="preserve">
     <value>属性</value>
   </data>
@@ -117,6 +114,48 @@
   <data name="Node_Graph_InvalidIdentity" xml:space="preserve">
     <value>节点标识或位置无效，或标识重复。</value>
   </data>
+  <data name="Node_Effect_Pure" xml:space="preserve">
+    <value>本地计算</value>
+  </data>
+  <data name="Node_Effect_ReadsFile" xml:space="preserve">
+    <value>读取本地数据</value>
+  </data>
+  <data name="Node_Effect_StagedWrite" xml:space="preserve">
+    <value>暂存变更，正式运行成功后发布</value>
+  </data>
+  <data name="Node_Effect_WritesFile" xml:space="preserve">
+    <value>直接写入主机或工作区</value>
+  </data>
+  <data name="Node_Effect_Interaction" xml:space="preserve">
+    <value>交互或通知</value>
+  </data>
+  <data name="Node_Effect_Unknown" xml:space="preserve">
+    <value>未知或动态操作</value>
+  </data>
+  <data name="Node_Safety_Preview" xml:space="preserve">
+    <value>预览已拒绝：{0}。</value>
+  </data>
+  <data name="Node_Safety_NoEntry" xml:space="preserve">
+    <value>“{0}”存在未受开始节点控制的执行路径。请接入控制线，并移除旁路。</value>
+  </data>
+  <data name="Node_Safety_BootValue" xml:space="preserve">
+    <value>启动参数值</value>
+  </data>
+  <data name="Node_Safety_Allowed" xml:space="preserve">
+    <value>允许预览</value>
+  </data>
+  <data name="Node_Safety_Control" xml:space="preserve">
+    <value>必须连接受开始节点控制的执行线。</value>
+  </data>
+  <data name="Node_Safety_Composite" xml:space="preserve">
+    <value>按内部实际操作递归检查；运行前请校验工作流。</value>
+  </data>
+  <data name="Node_Safety_TemplateEntry" xml:space="preserve">
+    <value>画布已有开始节点。请在空白节点项目中插入完整模板，避免新增独立执行路径。</value>
+  </data>
+  <data name="Node_LocalOnly" xml:space="preserve">
+    <value>此工作流包含已移除的设备或联网操作。请改用本地文件处理节点。</value>
+  </data>
   <data name="Node_Graph_InvalidPort" xml:space="preserve">
     <value>端口标识或连接数量限制无效。</value>
   </data>
@@ -169,7 +208,7 @@
     <value>停止</value>
   </data>
   <data name="Node_ImportTemplate" xml:space="preserve">
-    <value>导入模板或复合节点</value>
+    <value>导入工作流模板或复合节点</value>
   </data>
   <data name="Node_ExportTemplate" xml:space="preserve">
     <value>导出工作流模板</value>
@@ -184,7 +223,7 @@
     <value>复合节点</value>
   </data>
   <data name="Node_ImportSucceeded" xml:space="preserve">
-    <value>已导入工作流模板</value>
+    <value>已添加到节点画布</value>
   </data>
   <data name="Node_TemplateExported" xml:space="preserve">
     <value>已导出工作流模板</value>
@@ -222,120 +261,6 @@
   <data name="Node_Validation_VBMeta_Sign" xml:space="preserve">
     <value>签名 VBMeta</value>
   </data>
-  <data name="Node_Boot_CommandLine_Edit" xml:space="preserve">
-    <value>编辑 boot 命令行</value>
-  </data>
-  <data name="Node_Device_Target_Select" xml:space="preserve">
-    <value>选择设备</value>
-  </data>
-  <data name="Node_Device_Property_Read" xml:space="preserve">
-    <value>获取设备属性</value>
-  </data>
-  <data name="Node_Device_Partition_Flash" xml:space="preserve">
-    <value>刷入分区</value>
-  </data>
-  <data name="Node_Device_Power_Reboot" xml:space="preserve">
-    <value>重启设备</value>
-  </data>
-  <data name="Node_Device_Table_Read" xml:space="preserve">
-    <value>获取分区表</value>
-  </data>
-  <data name="Node_Device_Partition_Read" xml:space="preserve">
-    <value>回读分区</value>
-  </data>
-  <data name="Node_Device_Shell_Command" xml:space="preserve">
-    <value>执行 Shell 命令</value>
-  </data>
-  <data name="Node_Device_Partition_Erase" xml:space="preserve">
-    <value>擦除分区</value>
-  </data>
-  <data name="Node_Device_Slot_Query" xml:space="preserve">
-    <value>查询活动槽位</value>
-  </data>
-  <data name="Node_Device_Slot_Switch" xml:space="preserve">
-    <value>切换活动槽位</value>
-  </data>
-  <data name="Node_Device_Edl_Flash" xml:space="preserve">
-    <value>EDL 刷入分区</value>
-  </data>
-  <data name="Node_Device_Edl_Erase" xml:space="preserve">
-    <value>EDL 擦除分区</value>
-  </data>
-  <data name="Node_Device_Edl_Backup" xml:space="preserve">
-    <value>EDL 备份分区</value>
-  </data>
-  <data name="Node_Device_Edl_RepairGpt" xml:space="preserve">
-    <value>EDL 修复 GPT</value>
-  </data>
-  <data name="Node_Device_Edl_UfsProvision" xml:space="preserve">
-    <value>EDL UFS 配置</value>
-  </data>
-  <data name="Node_Device_Edl_UfsReset" xml:space="preserve">
-    <value>EDL UFS 复位</value>
-  </data>
-  <data name="Node_Device_Edl_ReadPartition" xml:space="preserve">
-    <value>EDL 回读分区</value>
-  </data>
-  <data name="Node_Device_Rkdl_Flash" xml:space="preserve">
-    <value>RKDL 刷入分区</value>
-  </data>
-  <data name="Node_Device_Rkdl_ReadPartition" xml:space="preserve">
-    <value>RKDL 回读分区</value>
-  </data>
-  <data name="Node_Device_Rkdl_Wait" xml:space="preserve">
-    <value>等待 RKDL 设备</value>
-  </data>
-  <data name="Node_Device_Adb_Push" xml:space="preserve">
-    <value>ADB 推送文件</value>
-  </data>
-  <data name="Node_Device_Adb_Pull" xml:space="preserve">
-    <value>ADB 拉取文件</value>
-  </data>
-  <data name="Node_Device_Fastboot_GetVariable" xml:space="preserve">
-    <value>Fastboot 读取变量</value>
-  </data>
-  <data name="Node_Device_Wait_ForDevice" xml:space="preserve">
-    <value>等待设备</value>
-  </data>
-  <data name="Node_Device_Mtk_Session" xml:space="preserve">
-    <value>MTK 会话</value>
-  </data>
-  <data name="Node_Device_Mtk_Operation" xml:space="preserve">
-    <value>MTK 操作</value>
-  </data>
-  <data name="Node_Device_Mtk_Wait" xml:space="preserve">
-    <value>等待 MTK 设备</value>
-  </data>
-  <data name="Node_Device_Hdc_Wait" xml:space="preserve">
-    <value>等待 HDC</value>
-  </data>
-  <data name="Node_Device_Hdc_Shell" xml:space="preserve">
-    <value>HDC Shell</value>
-  </data>
-  <data name="Node_Device_Hdc_Push" xml:space="preserve">
-    <value>HDC 推送</value>
-  </data>
-  <data name="Node_Device_Hdc_Pull" xml:space="preserve">
-    <value>HDC 拉取</value>
-  </data>
-  <data name="Node_Device_Hdc_Install" xml:space="preserve">
-    <value>HDC 安装</value>
-  </data>
-  <data name="Node_Device_Hdc_Uninstall" xml:space="preserve">
-    <value>HDC 卸载</value>
-  </data>
-  <data name="Node_Device_Hdc_Property" xml:space="preserve">
-    <value>HDC 属性</value>
-  </data>
-  <data name="Node_Device_Hdc_Forward" xml:space="preserve">
-    <value>HDC 端口转发</value>
-  </data>
-  <data name="Node_Device_Hdc_Remount" xml:space="preserve">
-    <value>HDC 重新挂载</value>
-  </data>
-  <data name="Node_Device_Hdc_Disconnect" xml:space="preserve">
-    <value>HDC 断开</value>
-  </data>
   <data name="Node_File_Binary_Read" xml:space="preserve">
     <value>读取文件</value>
   </data>
@@ -344,6 +269,12 @@
   </data>
   <data name="Node_Resource_Project_Image" xml:space="preserve">
     <value>工程镜像</value>
+  </data>
+  <data name="Node_Data_Value_Encode" xml:space="preserve">
+    <value>文本转字节</value>
+  </data>
+  <data name="Node_Desc_Data_Value_Encode" xml:space="preserve">
+    <value>将文本编码为 UTF-8 字节，或将十六进制、Base64 文本解码为字节。文件路径按普通文本处理。</value>
   </data>
   <data name="Node_Data_Value_Convert" xml:space="preserve">
     <value>格式转换</value>
@@ -354,8 +285,164 @@
   <data name="Node_Data_Value_Compare" xml:space="preserve">
     <value>比较</value>
   </data>
-  <data name="Node_Network_File_Download" xml:space="preserve">
-    <value>联网下载</value>
+  <data name="Node_Flow_Condition_Compare" xml:space="preserve">
+    <value>数值比较</value>
+  </data>
+  <data name="Node_Flow_Condition_Boolean" xml:space="preserve">
+    <value>布尔运算</value>
+  </data>
+  <data name="Node_Flow_Condition_Switch" xml:space="preserve">
+    <value>多路分支</value>
+  </data>
+  <data name="Node_Flow_Collection_ForEach" xml:space="preserve">
+    <value>遍历列表</value>
+  </data>
+  <data name="Node_Flow_Loop_While" xml:space="preserve">
+    <value>条件循环</value>
+  </data>
+  <data name="Node_Flow_Loop_DoWhile" xml:space="preserve">
+    <value>先执行后判断</value>
+  </data>
+  <data name="Node_Flow_Loop_Break" xml:space="preserve">
+    <value>跳出循环</value>
+  </data>
+  <data name="Node_Flow_Loop_Continue" xml:space="preserve">
+    <value>跳过本次循环</value>
+  </data>
+  <data name="Node_Desc_Flow_Condition_Compare" xml:space="preserve">
+    <value>按所选运算符比较左右两个数值，返回真或假。</value>
+  </data>
+  <data name="Node_Desc_Flow_Condition_Boolean" xml:space="preserve">
+    <value>对两个布尔值进行逻辑运算。“非”只使用左值。</value>
+  </data>
+  <data name="Node_Desc_Flow_Condition_Switch" xml:space="preserve">
+    <value>执行与输入值匹配的分支。没有匹配项时，执行默认分支。</value>
+  </data>
+  <data name="Node_Desc_Flow_Collection_ForEach" xml:space="preserve">
+    <value>依次为每个列表项执行循环体，提供当前项和从 0 开始的索引。</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_While" xml:space="preserve">
+    <value>每轮开始前将索引传给条件流程。仅当结果为真时执行循环体。</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_DoWhile" xml:space="preserve">
+    <value>先执行一次循环体，再将下一轮的索引传给条件流程。结果为真时继续循环。</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_Break" xml:space="preserve">
+    <value>退出最内层循环，从该循环的“完成”端口继续执行。</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_Continue" xml:space="preserve">
+    <value>跳过最内层循环本轮剩余的操作，继续下一轮判断。</value>
+  </data>
+  <data name="Node_Desc_Data_List_Map" xml:space="preserve">
+    <value>对每个列表项执行所选的映射流程，按原顺序返回结果列表。</value>
+  </data>
+  <data name="Node_Conn_Left" xml:space="preserve">
+    <value>左值</value>
+  </data>
+  <data name="Node_Conn_Right" xml:space="preserve">
+    <value>右值</value>
+  </data>
+  <data name="Node_Conn_Operator" xml:space="preserve">
+    <value>运算符</value>
+  </data>
+  <data name="Node_Conn_Cases" xml:space="preserve">
+    <value>分支值</value>
+  </data>
+  <data name="Node_Conn_List" xml:space="preserve">
+    <value>列表</value>
+  </data>
+  <data name="Node_Conn_Results" xml:space="preserve">
+    <value>结果列表</value>
+  </data>
+  <data name="Node_Conn_Index" xml:space="preserve">
+    <value>索引</value>
+  </data>
+  <data name="Node_Conn_Item" xml:space="preserve">
+    <value>当前项</value>
+  </data>
+  <data name="Node_Conn_Limit" xml:space="preserve">
+    <value>循环次数上限</value>
+  </data>
+  <data name="Node_Conn_MapOperation" xml:space="preserve">
+    <value>映射流程</value>
+  </data>
+  <data name="Node_Conn_LoopCondition" xml:space="preserve">
+    <value>条件流程</value>
+  </data>
+  <data name="Node_Choice_Equal" xml:space="preserve">
+    <value>等于</value>
+  </data>
+  <data name="Node_Choice_NotEqual" xml:space="preserve">
+    <value>不等于</value>
+  </data>
+  <data name="Node_Choice_Less" xml:space="preserve">
+    <value>小于</value>
+  </data>
+  <data name="Node_Choice_LessOrEqual" xml:space="preserve">
+    <value>小于或等于</value>
+  </data>
+  <data name="Node_Choice_Greater" xml:space="preserve">
+    <value>大于</value>
+  </data>
+  <data name="Node_Choice_GreaterOrEqual" xml:space="preserve">
+    <value>大于或等于</value>
+  </data>
+  <data name="Node_Choice_And" xml:space="preserve">
+    <value>与</value>
+  </data>
+  <data name="Node_Choice_Or" xml:space="preserve">
+    <value>或</value>
+  </data>
+  <data name="Node_Choice_Xor" xml:space="preserve">
+    <value>异或</value>
+  </data>
+  <data name="Node_Choice_Not" xml:space="preserve">
+    <value>非</value>
+  </data>
+  <data name="Node_Choice_NoComposite" xml:space="preserve">
+    <value>无可用复合节点</value>
+  </data>
+  <data name="Node_Hint_SwitchCases" xml:space="preserve">
+    <value>每行输入一个分支值，匹配时区分大小写。</value>
+  </data>
+  <data name="Node_Error_SwitchCases" xml:space="preserve">
+    <value>请输入 1 至 64 个不重复的分支值，每行一个。每个值的长度须为 1 至 256 个 UTF-16 代码单元。</value>
+  </data>
+  <data name="Node_Error_ConditionOperator" xml:space="preserve">
+    <value>条件运算符无效。</value>
+  </data>
+  <data name="Node_Error_MapOperation" xml:space="preserve">
+    <value>请选择已安装的只读复合节点。该节点必须只有一个数据输入和一个数据输出。</value>
+  </data>
+  <data name="Node_Error_LoopCondition" xml:space="preserve">
+    <value>请选择已安装的只读复合节点。该节点必须只有一个数值输入和一个布尔输出。</value>
+  </data>
+  <data name="Node_Graph_InvalidConditionResult" xml:space="preserve">
+    <value>循环条件必须返回布尔值。</value>
+  </data>
+  <data name="Node_Graph_ExecutionLimit" xml:space="preserve">
+    <value>工作流的执行步数或嵌套深度超出上限。</value>
+  </data>
+  <data name="Node_Graph_LoopLimit" xml:space="preserve">
+    <value>循环次数超出上限。</value>
+  </data>
+  <data name="Node_Graph_OutsideLoop" xml:space="preserve">
+    <value>“跳出循环”和“跳过本次循环”只能在循环体内使用。</value>
+  </data>
+  <data name="Node_Graph_InvalidLoopCount" xml:space="preserve">
+    <value>循环次数必须是 0 至 10000 之间的整数。</value>
+  </data>
+  <data name="Node_Graph_InvalidLoopLimit" xml:space="preserve">
+    <value>循环次数上限必须是 1 至 10000 之间的整数。</value>
+  </data>
+  <data name="Node_Conn_DefaultBranch" xml:space="preserve">
+    <value>默认分支</value>
+  </data>
+  <data name="Node_Graph_StaticSetting" xml:space="preserve">
+    <value>配置项只能在属性面板中设置，不能通过连线或复合接口覆盖。</value>
+  </data>
+  <data name="Node_Graph_AmbiguousLoop" xml:space="preserve">
+    <value>跳转节点只能属于一个循环体。</value>
   </data>
   <data name="Node_Flow_Condition_Branch" xml:space="preserve">
     <value>条件分支</value>
@@ -420,9 +507,6 @@
   <data name="Node_Conn_LegacyOutputPath" xml:space="preserve">
     <value>旧版输出路径</value>
   </data>
-  <data name="Node_Conn_ExpectedSHA256" xml:space="preserve">
-    <value>预期 SHA-256</value>
-  </data>
   <data name="Node_Conn_TimeoutSeconds" xml:space="preserve">
     <value>超时（秒）</value>
   </data>
@@ -444,9 +528,6 @@
   <data name="Node_Conn_Mode" xml:space="preserve">
     <value>模式</value>
   </data>
-  <data name="Node_Conn_Device" xml:space="preserve">
-    <value>设备</value>
-  </data>
   <data name="Node_Conn_Status" xml:space="preserve">
     <value>状态</value>
   </data>
@@ -465,23 +546,11 @@
   <data name="Node_Conn_Progress" xml:space="preserve">
     <value>进度</value>
   </data>
-  <data name="Node_Conn_URL" xml:space="preserve">
-    <value>下载地址</value>
-  </data>
-  <data name="Node_Conn_RequestHeaders" xml:space="preserve">
-    <value>请求头</value>
-  </data>
-  <data name="Node_Conn_SourceURL" xml:space="preserve">
-    <value>实际来源地址</value>
-  </data>
   <data name="Node_Conn_Bytes" xml:space="preserve">
     <value>字节数</value>
   </data>
   <data name="Node_PortType_Any" xml:space="preserve">
     <value>任意</value>
-  </data>
-  <data name="Node_PortType_Device" xml:space="preserve">
-    <value>设备</value>
   </data>
   <data name="Node_PortType_Flow" xml:space="preserve">
     <value>流程</value>
@@ -509,9 +578,6 @@
   </data>
   <data name="Node_Conn_Completed" xml:space="preserve">
     <value>完成</value>
-  </data>
-  <data name="Node_Conn_Bootloader" xml:space="preserve">
-    <value>引导程序</value>
   </data>
   <data name="Node_Conn_Cipher" xml:space="preserve">
     <value>密码</value>
@@ -549,9 +615,6 @@
   <data name="Node_Conn_Offset" xml:space="preserve">
     <value>偏移</value>
   </data>
-  <data name="Node_Conn_Serial" xml:space="preserve">
-    <value>序列号</value>
-  </data>
   <data name="Node_Conn_Signature" xml:space="preserve">
     <value>签名</value>
   </data>
@@ -563,12 +626,6 @@
   </data>
   <data name="Node_Conn_Slice" xml:space="preserve">
     <value>切片</value>
-  </data>
-  <data name="Node_Conn_SlotA" xml:space="preserve">
-    <value>插槽 A</value>
-  </data>
-  <data name="Node_Conn_SlotB" xml:space="preserve">
-    <value>插槽 B</value>
   </data>
   <data name="Node_Conn_Summary" xml:space="preserve">
     <value>摘要</value>
@@ -591,26 +648,11 @@
   <data name="Node_Conn_BootImage" xml:space="preserve">
     <value>boot 镜像</value>
   </data>
-  <data name="Node_Conn_Command" xml:space="preserve">
-    <value>命令</value>
-  </data>
-  <data name="Node_Conn_LocalPath" xml:space="preserve">
-    <value>本地路径</value>
-  </data>
-  <data name="Node_Conn_RemotePath" xml:space="preserve">
-    <value>远程路径</value>
-  </data>
   <data name="Node_Conn_Package" xml:space="preserve">
     <value>安装包</value>
   </data>
   <data name="Node_Conn_Bundle" xml:space="preserve">
     <value>应用包</value>
-  </data>
-  <data name="Node_Conn_LocalPort" xml:space="preserve">
-    <value>本地端口</value>
-  </data>
-  <data name="Node_Conn_RemotePort" xml:space="preserve">
-    <value>远程端口</value>
   </data>
   <data name="Node_PluginWorkspace" xml:space="preserve">
     <value>自动化流工作区</value>
@@ -789,9 +831,6 @@
   <data name="Node_Choice_EditHeader" xml:space="preserve">
     <value>编辑头部</value>
   </data>
-  <data name="Node_Config_Edit" xml:space="preserve">
-    <value>编辑配置</value>
-  </data>
   <data name="Node_Patch_ConfigTargetHint" xml:space="preserve">
     <value>JSON Pointer 或 XPath。init.rc 请用 Selector。</value>
   </data>
@@ -964,7 +1003,7 @@
     <value>预览补丁</value>
   </data>
   <data name="Node_Patch_PreviewHint" xml:space="preserve">
-    <value>执行校验并显示待应用变更，不发布文件。</value>
+    <value>预览本地计算、文件读取和暂存变更，不发布文件。</value>
   </data>
   <data name="Node_Patch_PreviewFinished" xml:space="preserve">
     <value>补丁预览完成，未修改原文件。</value>
@@ -1575,9 +1614,6 @@
   <data name="Node_Patch_InitRcReferencesHint" xml:space="preserve">
     <value>检查动作及服务 onrestart 中的 start、stop、restart、enable 和 exec_start。外部服务由调用者声明，每行填写一个原始名称，不读取 import 文件。依赖属性的参数保留为未解析状态。本地同名服务视为歧义，包括无法确定加载顺序的 override 情况。布尔结果仅覆盖这些具名引用，不代表完整 init 语义、其他命令、接口、类或可启动性通过。数量为检查的命令数。可连接断言节点，在存在未解析引用时阻止发布。</value>
   </data>
-  <data name="Node_Config_FsConfig_Edit" xml:space="preserve">
-    <value>编辑 UotanStudio fs_config</value>
-  </data>
   <data name="Node_Conn_ImagePath" xml:space="preserve">
     <value>镜像内路径</value>
   </data>
@@ -1743,11 +1779,56 @@
   <data name="Node_Status_WaitingForInput" xml:space="preserve">
     <value>等待用户输入</value>
   </data>
+  <data name="Node_Category_Files" xml:space="preserve">
+    <value>文件操作</value>
+  </data>
+  <data name="Node_Category_Lists" xml:space="preserve">
+    <value>列表与映射</value>
+  </data>
+  <data name="Node_Category_Bytes" xml:space="preserve">
+    <value>二进制数据</value>
+  </data>
+  <data name="Node_Data_List_FromText" xml:space="preserve">
+    <value>文本拆分为列表</value>
+  </data>
+  <data name="Node_Data_List_FromDirectory" xml:space="preserve">
+    <value>列出目录内容</value>
+  </data>
+  <data name="Node_Data_List_ElementAt" xml:space="preserve">
+    <value>按索引取列表项</value>
+  </data>
+  <data name="Node_Data_List_Count" xml:space="preserve">
+    <value>统计列表项</value>
+  </data>
+  <data name="Node_Data_List_Map" xml:space="preserve">
+    <value>列表映射</value>
+  </data>
+  <data name="Node_Data_Bytes_Concat" xml:space="preserve">
+    <value>拼接字节</value>
+  </data>
+  <data name="Node_Data_Bytes_Slice" xml:space="preserve">
+    <value>截取字节</value>
+  </data>
+  <data name="Node_Data_Bytes_Swap" xml:space="preserve">
+    <value>转换字节序</value>
+  </data>
+  <data name="Node_Data_Cipher_Encrypt" xml:space="preserve">
+    <value>加密数据</value>
+  </data>
+  <data name="Node_Data_Cipher_Decrypt" xml:space="preserve">
+    <value>解密数据</value>
+  </data>
+  <data name="Node_Data_Compression_Compress" xml:space="preserve">
+    <value>压缩数据</value>
+  </data>
+  <data name="Node_Data_Compression_Decompress" xml:space="preserve">
+    <value>解压数据</value>
+  </data>
   <data name="Node_Category_Inputs" xml:space="preserve">
     <value>输入与资源</value>
   </data>
   <data name="Node_Category_Data" xml:space="preserve">
-    <value>文件与数据</value>
+    <value>数值与记录</value>
   </data>
   <data name="Node_Category_Validation" xml:space="preserve">
     <value>检测与校验</value>
@@ -1757,9 +1838,6 @@
   </data>
   <data name="Node_Category_Firmware" xml:space="preserve">
     <value>固件与镜像</value>
-  </data>
-  <data name="Node_Category_Device" xml:space="preserve">
-    <value>设备操作</value>
   </data>
   <data name="Node_Category_Flow" xml:space="preserve">
     <value>流程控制</value>
@@ -1775,9 +1853,6 @@
   </data>
   <data name="Node_Group_FirmwareConfig" xml:space="preserve">
     <value>固件与配置</value>
-  </data>
-  <data name="Node_Group_Device" xml:space="preserve">
-    <value>设备操作</value>
   </data>
   <data name="Node_Group_DataFiles" xml:space="preserve">
     <value>数据与文件</value>
@@ -1829,15 +1904,6 @@
   </data>
   <data name="Node_Family_Super" xml:space="preserve">
     <value>Super</value>
-  </data>
-  <data name="Node_Family_Target" xml:space="preserve">
-    <value>设备选择</value>
-  </data>
-  <data name="Node_Family_Property" xml:space="preserve">
-    <value>设备属性</value>
-  </data>
-  <data name="Node_Family_Power" xml:space="preserve">
-    <value>电源与重启</value>
   </data>
   <data name="Node_Family_Binary" xml:space="preserve">
     <value>二进制文件</value>
@@ -1905,62 +1971,14 @@
   <data name="Node_Family_Search" xml:space="preserve">
     <value>二进制搜索</value>
   </data>
-  <data name="Node_Family_Shell" xml:space="preserve">
-    <value>Shell 命令</value>
-  </data>
-  <data name="Node_Family_Slot" xml:space="preserve">
-    <value>设备槽位</value>
-  </data>
-  <data name="Node_Family_Table" xml:space="preserve">
-    <value>分区表</value>
-  </data>
   <data name="Node_Family_VBMeta" xml:space="preserve">
     <value>VBMeta</value>
-  </data>
-  <data name="Node_Family_Adb" xml:space="preserve">
-    <value>ADB</value>
-  </data>
-  <data name="Node_Family_Edl" xml:space="preserve">
-    <value>高通 EDL</value>
-  </data>
-  <data name="Node_Family_Fastboot" xml:space="preserve">
-    <value>Fastboot</value>
-  </data>
-  <data name="Node_Family_Hdc" xml:space="preserve">
-    <value>HDC</value>
-  </data>
-  <data name="Node_Family_Mtk" xml:space="preserve">
-    <value>联发科</value>
-  </data>
-  <data name="Node_Family_Rkdl" xml:space="preserve">
-    <value>瑞芯微烧录</value>
-  </data>
-  <data name="Node_Family_Wait" xml:space="preserve">
-    <value>设备等待</value>
   </data>
   <data name="Node_Interaction_UnsupportedHost" xml:space="preserve">
     <value>此工作流需要支持用户交互的宿主，尚未执行任何操作。</value>
   </data>
   <data name="Node_Interaction_RecursiveGraph" xml:space="preserve">
     <value>工作流包含递归引用或嵌套层级过深的复合节点。</value>
-  </data>
-  <data name="Node_Destructive_Title" xml:space="preserve">
-    <value>破坏性设备操作确认</value>
-  </data>
-  <data name="Node_Destructive_Message" xml:space="preserve">
-    <value>本次运行包含以下破坏性设备操作，执行后可能无法恢复。请确认继续。</value>
-  </data>
-  <data name="Node_Destructive_Confirm" xml:space="preserve">
-    <value>确认执行</value>
-  </data>
-  <data name="Node_Destructive_Cancel" xml:space="preserve">
-    <value>取消</value>
-  </data>
-  <data name="Node_Destructive_Rejected" xml:space="preserve">
-    <value>工作流包含破坏性设备操作，未获得用户确认，已拒绝执行。</value>
-  </data>
-  <data name="Node_Destructive_UnsupportedHost" xml:space="preserve">
-    <value>当前宿主无法进行交互确认，包含破坏性设备操作的工作流不会执行。</value>
   </data>
   <data name="Node_Connection_SameDirection" xml:space="preserve">
     <value>无法连线：两个端口方向相同。</value>
@@ -1992,18 +2010,6 @@
   <data name="Node_PortType_Artifact" xml:space="preserve">
     <value>文件产物</value>
   </data>
-  <data name="Node_Toolbox_Presets" xml:space="preserve">
-    <value>从预设创建</value>
-  </data>
-  <data name="Node_Preset_Flash_boot" xml:space="preserve">
-    <value>刷入 boot 分区</value>
-  </data>
-  <data name="Node_Preset_Flash_bootloader" xml:space="preserve">
-    <value>刷入 bootloader 分区</value>
-  </data>
-  <data name="Node_Preset_Flash_super" xml:space="preserve">
-    <value>刷入 super 分区</value>
-  </data>
   <data name="Node_File_Artifact_Open" xml:space="preserve">
     <value>打开文件产物</value>
   </data>
@@ -2015,15 +2021,6 @@
   </data>
   <data name="Node_Pack_RequiresMetadata" xml:space="preserve">
     <value>此目录没有重打包元数据。如需新建 CPIO 归档，请使用“打包 CPIO”节点。</value>
-  </data>
-  <data name="Node_Network_Timeout" xml:space="preserve">
-    <value>下载超时。</value>
-  </data>
-  <data name="Node_Device_InvalidInput" xml:space="preserve">
-    <value>设备操作缺少有效的设备、分区或输入文件。</value>
-  </data>
-  <data name="Node_Device_RebootFailed" xml:space="preserve">
-    <value>设备拒绝了重启请求。</value>
   </data>
   <data name="Node_Category_Workspace" xml:space="preserve">
     <value>工作区操作</value>
@@ -2094,24 +2091,6 @@
   <data name="Node_Container_Close" xml:space="preserve">
     <value>关闭容器</value>
   </data>
-  <data name="Node_Device_Read" xml:space="preserve">
-    <value>从设备读取</value>
-  </data>
-  <data name="Node_Desc_Device_Read" xml:space="preserve">
-    <value>从已连接设备读取属性、分区表、镜像或文件。</value>
-  </data>
-  <data name="Node_Device_Write" xml:space="preserve">
-    <value>写入设备</value>
-  </data>
-  <data name="Node_Desc_Device_Write" xml:space="preserve">
-    <value>向已连接设备刷写镜像或推送文件；运行前需要确认。</value>
-  </data>
-  <data name="Node_Device_Power" xml:space="preserve">
-    <value>设备电源与传输</value>
-  </data>
-  <data name="Node_Desc_Device_Power" xml:space="preserve">
-    <value>重启、管理 A/B 槽位、等待端点或管理 HDC 映射。</value>
-  </data>
   <data name="Node_Desc_Container_Open" xml:space="preserve">
     <value>把固件容器、super 镜像或归档解包到目录；格式自动探测。</value>
   </data>
@@ -2121,35 +2100,11 @@
   <data name="Node_Patch_MissingRelativePath" xml:space="preserve">
     <value>工作区文件操作需要填写相对路径。</value>
   </data>
-  <data name="Node_Desc_Device_Erase" xml:space="preserve">
-    <value>擦除已连接设备上的分区；运行前需要确认。</value>
-  </data>
-  <data name="Node_Device_Erase" xml:space="preserve">
-    <value>设备擦除</value>
-  </data>
-  <data name="Node_Desc_Device_Source" xml:space="preserve">
-    <value>按选择或匹配规则确定目标设备。</value>
-  </data>
   <data name="Node_Container_Inspect" xml:space="preserve">
     <value>检查容器</value>
   </data>
   <data name="Node_Desc_Container_Inspect" xml:space="preserve">
     <value>只读查看容器或镜像结构，不写出任何文件。</value>
-  </data>
-  <data name="Node_Device_Source" xml:space="preserve">
-    <value>设备来源</value>
-  </data>
-  <data name="Node_Device_Cmd" xml:space="preserve">
-    <value>设备命令</value>
-  </data>
-  <data name="Node_Desc_Device_Exec" xml:space="preserve">
-    <value>备份 EDL 分区、修复 GPT、配置 UFS，或丢弃待生效的 UFS 配置。</value>
-  </data>
-  <data name="Node_Device_Exec" xml:space="preserve">
-    <value>设备维护</value>
-  </data>
-  <data name="Node_Desc_Device_Cmd" xml:space="preserve">
-    <value>执行 shell 命令、Fastboot 查询或 HDC 包操作，或驱动联发科维护代理。</value>
   </data>
   <data name="Node_Resource_Asset" xml:space="preserve">
     <value>包内资源</value>
@@ -2190,12 +2145,6 @@
   <data name="Node_Graph_NoEndPath" xml:space="preserve">
     <value>该节点无法到达任何结束节点。</value>
   </data>
-<data name="Node_Desc_Device_Partition_Flash" xml:space="preserve">
-    <value>将所选镜像刷入设备分区。</value>
-  </data>
-  <data name="Node_Desc_Device_Partition_Read" xml:space="preserve">
-    <value>回读设备分区并保存为本地镜像。</value>
-  </data>
   <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
     <value>将固件容器解包为组成镜像。</value>
   </data>
@@ -2208,14 +2157,11 @@
   <data name="Node_Desc_Validation_Signature_Verify" xml:space="preserve">
     <value>验证输入数据的 AVB 签名是否有效。</value>
   </data>
-  <data name="Node_Desc_Network_File_Download" xml:space="preserve">
-    <value>从 URL 下载文件并作为工作流输入。</value>
-  </data>
   <data name="Node_Desc_Flow_Condition_Branch" xml:space="preserve">
     <value>根据条件选择一条执行分支。</value>
   </data>
   <data name="Node_Desc_Flow_Collection_Loop" xml:space="preserve">
-    <value>对集合中的每个项重复执行一组节点。</value>
+    <value>按指定次数执行循环体，索引从 0 开始。</value>
   </data>
   <data name="Node_Desc_Flow_Execution_Parallel" xml:space="preserve">
     <value>并行执行多个节点分支。</value>
@@ -2223,14 +2169,8 @@
   <data name="Node_Desc_File_Artifact_Publish" xml:space="preserve">
     <value>将产出数据发布为文件产物。</value>
   </data>
-  <data name="Node_Desc_Config_Edit" xml:space="preserve">
-    <value>编辑暂存镜像中的配置文件或属性。</value>
-  </data>
   <data name="Node_Desc_Resource_Project_Image" xml:space="preserve">
     <value>将所选工程镜像作为工作流输入提供。</value>
-  </data>
-  <data name="Node_Desc_Device_Target_Select" xml:space="preserve">
-    <value>为后续设备节点选择目标设备。</value>
   </data>
   <data name="Node_Desc_Resource_Asset_Read" xml:space="preserve">
     <value>读取内嵌资源并将字节提供给工作流。</value>
@@ -2239,10 +2179,7 @@
     <value>安全只读</value>
   </data>
   <data name="Node_Risk_Caution" xml:space="preserve">
-    <value>会写出文件或使用网络</value>
-  </data>
-  <data name="Node_Risk_Destructive" xml:space="preserve">
-    <value>危险设备操作，可能不可恢复</value>
+    <value>写出或暂存本地文件</value>
   </data>
   <data name="Node_Flow_Execution_Retry" xml:space="preserve">
     <value>重试</value>
@@ -2255,36 +2192,6 @@
   </data>
   <data name="Node_Desc_Data_Record_Collect" xml:space="preserve">
     <value>把多个命名值汇总为一条记录并输出字段数。</value>
-  </data>
-  <data name="Node_Desc_Device_Match_Select" xml:space="preserve">
-    <value>按序列号或协议选择匹配的连接设备。</value>
-  </data>
-  <data name="Node_Device_Match_Select" xml:space="preserve">
-    <value>选择匹配设备</value>
-  </data>
-  <data name="Node_Device_File_Push" xml:space="preserve">
-    <value>发送文件到设备</value>
-  </data>
-  <data name="Node_Device_File_Pull" xml:space="preserve">
-    <value>从设备拉取文件</value>
-  </data>
-  <data name="Node_Device_Shell" xml:space="preserve">
-    <value>设备 shell</value>
-  </data>
-  <data name="Node_Device_Command" xml:space="preserve">
-    <value>执行命令</value>
-  </data>
-  <data name="Node_Desc_Device_File_Push" xml:space="preserve">
-    <value>将本地文件或目录发送到选中的 ADB 或 HDC 设备。</value>
-  </data>
-  <data name="Node_Desc_Device_File_Pull" xml:space="preserve">
-    <value>从 ADB 或 HDC 设备拉取远端文件到本地路径。</value>
-  </data>
-  <data name="Node_Desc_Device_Shell" xml:space="preserve">
-    <value>在 ADB 或 HDC 设备上执行 shell 命令并返回输出。</value>
-  </data>
-  <data name="Node_Desc_Device_Command" xml:space="preserve">
-    <value>在匹配的设备端点上执行 shell、变量查询、安装或卸载操作。</value>
   </data>
   <data name="Node_Data_Bytes_Transform" xml:space="preserve">
     <value>字节变换</value>

@@ -159,13 +159,6 @@ public sealed class SchemeRunResult
     public string? ErrorMessage { get; init; }
 
     /// <summary>
-    /// Device stages that ran; their effects are reported and never rolled back.
-    /// <para>已运行的设备阶段；其影响只被报告，绝不会被回滚。</para>
-    /// </summary>
-    /// <value>Stage ids of device stages that executed or failed.<para>已执行或失败的设备阶段 ID。</para></value>
-    public IReadOnlyList<string> DeviceStageIds { get; init; } = [];
-
-    /// <summary>
     /// Every path published by the run, including artifacts reused from earlier runs.
     /// <para>本次运行发布的全部路径，包含从先前运行复用的产物。</para>
     /// </summary>
@@ -271,8 +264,8 @@ public sealed record SchemeRunOptions
 }
 
 /// <summary>
-/// Executes a scheme stage by stage, one independent engine per stage, and never rolls a device stage back.
-/// <para>逐阶段执行 Scheme，每阶段使用独立引擎，并且从不对设备阶段执行回滚。</para>
+/// Executes a scheme stage by stage, one independent local engine per stage.
+/// <para>逐阶段执行 Scheme，每阶段使用独立的本地引擎。</para>
 /// </summary>
 public sealed class SchemeRunner
 {
@@ -352,6 +345,33 @@ public sealed class SchemeRunner
                 }
             }
 
+            var graphs = new Dictionary<string, WorkflowSnapshot>(StringComparer.Ordinal);
+            foreach (var stage in package.Stages.Skip(resumeIndex))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (completedById.ContainsKey(stage.Id))
+                {
+                    continue;
+                }
+                var graph = ResolveSnapshot(stage, options);
+                if (graph is null)
+                {
+                    return Failure($"Project workflow '{stage.ProjectWorkflowName}' was not resolved.");
+                }
+                if (graph.Nodes.Any(node => VisualPluginValidation.IsNonLocalNode(node.TypeKey)))
+                {
+                    return Failure(LanguageService.Instance.GetString("Node_LocalOnly"));
+                }
+                foreach (var node in graph.Nodes)
+                {
+                    if (node.CompositePackage is { } child && VisualPluginValidation.Validate(child).FirstOrDefault() is { } error)
+                    {
+                        return Failure(error);
+                    }
+                }
+                graphs.Add(stage.Id, graph);
+            }
+
             Dictionary<string, object?> stageOutputs = new(StringComparer.Ordinal);
             List<SchemeStageResult> results = new(package.Stages.Count);
             string? failedStageId = null;
@@ -377,7 +397,7 @@ public sealed class SchemeRunner
                     continue;
                 }
 
-                var stageResult = await RunStageAsync(package, stage, options, stageOutputs, assets.Paths,
+                var stageResult = await RunStageAsync(package, stage, graphs[stage.Id], options, stageOutputs, assets.Paths,
                         cancellationToken)
                     .ConfigureAwait(false);
                 results.Add(stageResult);
@@ -423,10 +443,6 @@ public sealed class SchemeRunner
                 FailedStageId = failedStageId,
                 ErrorMessage = results.Select(result => result.ErrorMessage)
                     .FirstOrDefault(message => !string.IsNullOrEmpty(message)),
-                DeviceStageIds = [.. results
-                    .Where(result => result.Kind == SchemeStageKind.Device
-                        && result.Status is SchemeStageStatus.Executed or SchemeStageStatus.Failed)
-                    .Select(result => result.StageId)],
                 ArtifactPaths = [.. results.SelectMany(result => result.ArtifactPaths).Distinct(StringComparer.Ordinal)]
             };
         }
@@ -489,16 +505,10 @@ public sealed class SchemeRunner
             $"Scheme asset '{package.Assets[0].Id}' is not materialized; supply asset paths or the scheme directory.");
     }
 
-    private async Task<SchemeStageResult> RunStageAsync(SchemePackage package, SchemeStage stage,
+    private async Task<SchemeStageResult> RunStageAsync(SchemePackage package, SchemeStage stage, WorkflowSnapshot snapshot,
         SchemeRunOptions options, IReadOnlyDictionary<string, object?> previousOutputs,
         IReadOnlyDictionary<string, string> assetPaths, CancellationToken cancellationToken)
     {
-        var snapshot = ResolveSnapshot(stage, options);
-        if (snapshot is null)
-        {
-            return FailedStage(stage, $"Stage '{stage.Id}' has no embedded graph and project workflow " +
-                $"'{stage.ProjectWorkflowName}' was not resolved.");
-        }
         try
         {
             snapshot.EnsureSupportedVersion();

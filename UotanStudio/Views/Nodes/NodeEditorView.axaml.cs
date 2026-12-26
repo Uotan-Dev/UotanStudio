@@ -616,7 +616,6 @@ public partial class NodeEditorView : UserControl
             : null;
         if (button is null
             || button.Command is not null
-            || button.Tag is "toolbox-preset"
             || button.DataContext is not NodeToolboxItem item
             || !e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
         {

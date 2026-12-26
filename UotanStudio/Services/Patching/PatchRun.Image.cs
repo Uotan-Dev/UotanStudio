@@ -1,5 +1,4 @@
 using UotanStudio.Firmware.Shared.Patching;
-using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Services.Patching;
 
@@ -108,45 +107,9 @@ public sealed partial class PatchRun
         }
     }
 
-    /// <summary>Reads a configuration from the current image overlay and retains its original image dependency.<para>从当前镜像叠加视图读取配置，并保留其原始镜像依赖。</para></summary>
-    /// <param name="path">The confined image file path.<para>受限的镜像文件路径。</para></param>
-    /// <param name="format">The image container format selector.<para>镜像容器格式选择器。</para></param>
-    /// <param name="imagePath">The configuration path inside the image.<para>镜像内的配置路径。</para></param>
-    /// <param name="token">The cancellation token.<para>取消令牌。</para></param>
-    /// <returns>The decoded text document with its observed hash.<para>带观测哈希的解码文本文档。</para></returns>
-    public async Task<PatchTextDocument> ReadImageTextAsync(string path, string format, string imagePath, CancellationToken token)
-    {
-        await _gate.WaitAsync(token).ConfigureAwait(false);
-        string? temporary = null;
-        try
-        {
-            CheckOpen();
-            path = Normalize(path);
-            var source = await ResolveReadAsync(path, token).ConfigureAwait(false);
-            var identity = Current(path, await OriginalAsync(path, token).ConfigureAwait(false));
-            await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
-            await VerifyAsync().ConfigureAwait(false);
-            temporary = NewStagingPath();
-            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                await Task.Run(() => ImageConfigurationReader.Extract(input, format, imagePath, output, token), token).ConfigureAwait(false);
-            }
-            await VerifyAsync().ConfigureAwait(false);
-            return await PatchFileService.ReadAsync(temporary, token).ConfigureAwait(false);
-
-            async Task VerifyAsync()
-            {
-                input.Position = 0;
-                var hash = Convert.ToHexString(await Sha256.ComputeHashAsync(input, token).ConfigureAwait(false));
-                if (input.Length != identity.Length || hash != identity.Sha256) { throw new PatchConflictException(path); }
-            }
-        }
-        finally
-        {
-            if (temporary is not null) { TryDelete(temporary); }
-            _gate.Release();
-        }
-    }
+    internal Task CopyImageFileAsync(string path, string format, string imagePath, Stream destination, CancellationToken token)
+        => CopyFromOverlayAsync(path, destination,
+            (input, output) => ImageConfigurationReader.Extract(input, format, imagePath, output, token), token);
 }
 
 /// <summary>One configuration edit with an optional SHA-256 guard for the current extracted bytes.<para>一条配置编辑，可带针对当前已提取字节的 SHA-256 守卫。</para></summary>

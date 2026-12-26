@@ -14,31 +14,12 @@
              x:DataType="vm:NodeEditorViewModel">
     <UserControl.Resources>
         <DataTemplate x:Key="ToolboxOperationTemplate" DataType="{x:Type vm:NodeToolboxItem}">
-            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,1">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,1">
                 <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                         Padding="6,4" Click="OnToolboxItemClicked">
                     <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
                 </Button>
-                <Button Grid.Column="1" Content="…" Width="28" Padding="0"
-                        Margin="4,0,0,0"
-                        VerticalAlignment="Stretch"
-                        VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
-                        IsVisible="{Binding HasPresets}"
-                        ToolTip.Tip="{DynamicResource Node_Toolbox_Presets}" Tag="toolbox-preset">
-                    <Button.Flyout>
-                        <Flyout>
-                            <ItemsControl ItemsSource="{Binding Presets}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:NodeToolboxPreset}">
-                                        <Button Content="{Binding Name}" Command="{Binding CreateCommand}"
-                                                HorizontalAlignment="Stretch" Margin="0,2" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <Button Grid.Column="2" Content="{Binding FavoriteGlyph}" Command="{Binding ToggleFavoriteCommand}" Width="28"
+                <Button Grid.Column="1" Content="{Binding FavoriteGlyph}" Command="{Binding ToggleFavoriteCommand}" Width="28"
                         Classes.favorite="{Binding IsFavorite}"
                         Margin="4,0,0,0"
                         VerticalAlignment="Stretch"
@@ -194,10 +175,10 @@
         </Style>
         <Style Selector="nodify|Connection">
             <Setter Property="Stroke" Value="{DynamicResource SemiColorPrimary}" />
+            <Setter Property="Fill" Value="{DynamicResource SemiColorPrimary}" />
         </Style>
-        <Style Selector="nodify|Connection.selected">
-            <Setter Property="Stroke" Value="{DynamicResource SemiColorPrimary}" />
-            <Setter Property="StrokeThickness" Value="4" />
+        <Style Selector="nodify|PendingConnection /template/ nodify|Connection">
+            <Setter Property="Fill" Value="{DynamicResource NodePendingStrokeBrush}" />
         </Style>
         <Style Selector="nodify|PendingConnection">
             <Setter Property="Background" Value="{DynamicResource NodePendingBackgroundBrush}" />
@@ -695,6 +676,9 @@
                                             FontSize="13" TextWrapping="Wrap" />
                             </Grid>
 
+                            <TextBlock Text="{Binding SelectedSafety}" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_Location}"
                                            FontSize="11"
@@ -922,15 +906,16 @@
 
                 <nodify:NodifyEditor.ConnectionTemplate>
                     <DataTemplate DataType="{x:Type nodeVm:NodeConnectionViewModel}">
-                        <nodify:Connection Source="{Binding Source.Anchor}"
-                                           Classes.selected="{Binding IsSelected}"
-                                           Target="{Binding Target.Anchor}" />
+                        <views:NodeWireConnection Source="{Binding Source.Anchor}"
+                                                  OutputPort="{Binding Source}"
+                                                  IsWireSelected="{Binding IsSelected}"
+                                                  Target="{Binding Target.Anchor}" />
                     </DataTemplate>
                 </nodify:NodifyEditor.ConnectionTemplate>
 
                 <nodify:NodifyEditor.PendingConnectionTemplate>
                     <DataTemplate DataType="{x:Type nodeVm:PendingConnectionViewModel}">
-                        <nodify:PendingConnection
+                        <views:NodeWirePreview
                             StartedCommand="{Binding StartCommand}"
                             CompletedCommand="{Binding FinishCommand}"
                             EnablePreview="True"

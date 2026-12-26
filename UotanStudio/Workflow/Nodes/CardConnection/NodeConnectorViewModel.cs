@@ -11,6 +11,8 @@ namespace UotanStudio.Workflow.Nodes;
 /// </summary>
 public partial class NodeConnectorViewModel : ConnectorViewModelBase
 {
+    internal FlowNodeViewModel? OwnerNode { get; set; }
+
     internal bool IsEditingLocked { get; set; }
 
     /// <summary>Whether the current invocation obtains this input from a connection.</summary>
@@ -221,7 +223,7 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
     /// <summary>Whether the browse action must select a folder.
     /// <para>浏览操作是否必须选择目录。</para>
     /// </summary>
-    public bool IsDirectoryPath { get; init; }
+    public bool IsDirectoryPath { get; set; }
 
     /// <summary>Suggested suffix used by output file pickers.
     /// <para>输出文件选择器使用的建议后缀。</para>
@@ -330,10 +332,20 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
     public bool IsInput { get; set; }
 
     /// <summary>
-    /// Gets or sets the port type, used to constrain connection compatibility; defaults to <see cref="NodePortType.Any"/>.
-    /// <para>获取或设置该端口的类型，用于约束连接兼容性；默认 <see cref="NodePortType.Any"/>。</para>
+    /// Gets or sets the presentation type used by the port editor and icon.
+    /// <para>获取或设置端口编辑器与图标使用的表现类型。</para>
     /// </summary>
     public NodePortType PortType { get; set; } = NodePortType.Any;
+
+    /// <summary>Gets the connection type, defaulting to <see cref="PortType"/> for unspecialized ports.
+    /// <para>获取连线使用的业务类型，未特化的端口沿用 <see cref="PortType"/>。</para>
+    /// </summary>
+    public NodePortType SemanticType => SemanticTypeOverride ?? NodePortSemantics.Resolve(this);
+
+    /// <summary>Preserves a published port’s semantic type on a composite node.
+    /// <para>保留组合节点对外发布端口的原始业务类型。</para>
+    /// </summary>
+    internal NodePortType? SemanticTypeOverride { get; init; }
 
     /// <summary>Schema-provided display label, independent of runtime endpoint identity.
     /// <para>schema 提供的显示标签，独立于运行时端点标识。</para>
@@ -431,8 +443,6 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
         "Output Archive" => "OutputArchive",
         "Output Path" => "OutputPath",
         "Signed APK" => "SignedApk",
-        "Slot A" => "SlotA",
-        "Slot B" => "SlotB",
         "Super Path" => "SuperPath",
         "To Sparse" => "ToSparse",
         "Transfer List" => "TransferList",

@@ -60,26 +60,47 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>Reads original or staged text, recording the original dependency for conflict checks.<para>读取原始或暂存文本，并记录原始依赖用于冲突检查。</para></summary>
-    /// <param name="path">The confined path to read.<para>要读取的受限路径。</para></param>
-    /// <param name="token">The cancellation token.<para>取消令牌。</para></param>
-    /// <returns>The decoded text document with its observed hash.<para>带观测哈希的解码文本文档。</para></returns>
-    public async Task<PatchTextDocument> ReadTextAsync(string path, CancellationToken token)
+    internal Task CopyFileAsync(string path, Stream destination, CancellationToken token)
+        => CopyFromOverlayAsync(path, destination, null, token);
+
+    private async Task CopyFromOverlayAsync(string path, Stream destination, Action<Stream, Stream>? extract,
+        CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             CheckOpen();
             path = Normalize(path);
-            var readPath = await ResolveReadAsync(path, token).ConfigureAwait(false);
-            var document = await PatchFileService.ReadAsync(readPath, token).ConfigureAwait(false);
-            if (!_files.ContainsKey(path) && _reads[path].Sha256 != document.Sha256)
+            var source = await ResolveReadAsync(path, token).ConfigureAwait(false);
+            var identity = Current(path, await OriginalAsync(path, token).ConfigureAwait(false));
+            PatchPath.RejectLinks(source);
+            await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 131_072, true);
+            await VerifyAsync().ConfigureAwait(false);
+            input.Position = 0;
+            if (extract is null)
             {
-                throw new PatchConflictException(path);
+                await CopyExactAsync(input, destination, identity.Length, path, token).ConfigureAwait(false);
             }
-            return document;
+            else
+            {
+                await Task.Run(() => extract(input, destination), token).ConfigureAwait(false);
+            }
+            await VerifyAsync().ConfigureAwait(false);
+
+            async Task VerifyAsync()
+            {
+                input.Position = 0;
+                var hash = Convert.ToHexString(await Sha256.ComputeHashAsync(input, token).ConfigureAwait(false));
+                if (input.Length != identity.Length || hash != identity.Sha256)
+                {
+                    throw new PatchConflictException(path);
+                }
+            }
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Hashes a file without buffering it and includes it in the read dependency set.<para>不对文件整体缓冲地计算哈希，并将其纳入读取依赖集合。</para></summary>
@@ -100,7 +121,7 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>Stages encoded configuration, retaining a bounded before/after preview.<para>暂存编码后的配置，并保留有界的变更前后可视内容。</para></summary>
+    /// <summary>Stages encoded configuration, previewing only the supplied text.<para>暂存编码后的配置，仅预览直接提供的文本。</para></summary>
     /// <param name="path">The confined target path.<para>受限的目标路径。</para></param>
     /// <param name="text">The configuration text to encode.<para>要编码的配置文本。</para></param>
     /// <param name="encoding">The encoding name for the text.<para>文本的编码名称。</para></param>
@@ -119,18 +140,11 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
             var temporary = NewStagingPath();
             await PatchFileService.WriteNewAsync(temporary, text, encoding, token).ConfigureAwait(false);
             var after = await IdentifyAsync(temporary, token).ConfigureAwait(false);
-            string? beforePreview = null;
-            if (original.Exists && original.Length <= 16 * 1024 * 1024)
+            if (original.Exists && (await IdentifyAsync(path, token).ConfigureAwait(false)).Sha256 != original.Sha256)
             {
-                try
-                {
-                    var before = await PatchFileService.ReadAsync(path, token).ConfigureAwait(false);
-                    if (before.Sha256 != original.Sha256) { throw new PatchConflictException(path); }
-                    beforePreview = PreviewText(before.Text);
-                }
-                catch (Exception error) when (error is System.Text.DecoderFallbackException or InvalidDataException) { }
+                throw new PatchConflictException(path);
             }
-            SetPending(new PendingFile(path, original, after, temporary, beforePreview, PreviewText(text)));
+            SetPending(new PendingFile(path, original, after, temporary, null, PreviewText(text)));
         }
         finally { _gate.Release(); }
     }
@@ -440,6 +454,13 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
     {
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 131_072, true);
         await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131_072, true);
+        await CopyExactAsync(input, output, length, source, token).ConfigureAwait(false);
+        await output.FlushAsync(token).ConfigureAwait(false);
+        output.Flush(true);
+    }
+
+    private static async Task CopyExactAsync(Stream input, Stream output, long length, string source, CancellationToken token)
+    {
         var buffer = new byte[131_072];
         var remaining = length;
         while (remaining > 0)
@@ -450,8 +471,6 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
             remaining -= read;
         }
         if (await input.ReadAsync(buffer.AsMemory(0, 1), token).ConfigureAwait(false) != 0) { throw new PatchConflictException(source); }
-        await output.FlushAsync(token).ConfigureAwait(false);
-        output.Flush(true);
     }
 
     private static string Normalize(string path)

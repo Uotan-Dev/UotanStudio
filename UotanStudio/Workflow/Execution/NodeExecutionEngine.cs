@@ -13,7 +13,7 @@ namespace UotanStudio.Workflow.Execution;
 /// Node workflow execution engine. Schedules nodes via topological sort (Kahn's algorithm); supports async execution, cancellation, and a state machine.
 /// <para>节点工作流执行引擎。基于拓扑排序（Kahn 算法）调度节点，支持异步执行、取消、状态机。</para>
 /// </summary>
-public sealed class NodeExecutionEngine
+public sealed partial class NodeExecutionEngine
 {
     /// <summary>
     /// Maximum iterations per Loop node execution, guarding misconfigured looping workflows from running forever.
@@ -150,6 +150,7 @@ public sealed class NodeExecutionEngine
             node.ExecutionError = string.Empty;
             foreach (var input in node.Input)
             {
+                input.HasRuntimeSource = false;
                 input.IsRuntimeSensitive = false;
                 input.Data = input.InitialValue;
             }
@@ -168,7 +169,18 @@ public sealed class NodeExecutionEngine
         bool ownsPatches,
         CancellationToken token)
     {
-        var result = await ExecuteGraphAsync(nodes, connections, options, token).ConfigureAwait(false);
+        ExecutionResult result;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            result = await ExecuteGraphAsync(nodes, connections, options, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _log.Write(LogLevel.Warn, "Engine", "Execution cancelled");
+            RecordUnreachedComposites(nodes, CompositeSkipReason.NotReached);
+            result = ExecutionResult.Cancelled();
+        }
         return await CompletePatchesAsync(result, ownsPatches, token).ConfigureAwait(false);
     }
 
@@ -186,12 +198,8 @@ public sealed class NodeExecutionEngine
                 return RejectPreflight(nodes, string.Join(Environment.NewLine, errors));
             }
         }
-        var interactionError = WorkflowInteractionPreflight.Validate(nodes, _interactions, _documents is not null);
-        if (interactionError is not null)
-        {
-            return RejectPreflight(nodes, interactionError);
-        }
-        var graphIssues = WorkflowGraphValidation.ValidateRuntime(nodes, connections ?? []);
+        var graphIssues = WorkflowGraphValidation.ValidateRuntime(nodes, connections ?? [], _patches!.Preview,
+            options.SharedPatches is null ? null : options.EntryActivation?.Keys);
         if (graphIssues.Count > 0)
         {
             RecordUnreachedComposites(nodes, CompositeSkipReason.PreflightRejected);
@@ -204,15 +212,11 @@ public sealed class NodeExecutionEngine
             }
             return RejectPreflight(nodes, string.Join(Environment.NewLine, graphIssues.Select(issue => issue.DisplayText)));
         }
-        var destructiveError = await WorkflowInteractionPreflight.ConfirmDestructiveAsync(nodes, _interactions, token).ConfigureAwait(false);
-        if (destructiveError is not null)
+        token.ThrowIfCancellationRequested();
+        var interactionError = WorkflowInteractionPreflight.Validate(nodes, _interactions, _documents is not null);
+        if (interactionError is not null)
         {
-            return RejectPreflight(nodes, destructiveError);
-        }
-        var patchPolicy = PatchWorkflowPolicy.Inspect(nodes);
-        if (_patches!.Preview && !patchPolicy.Safe)
-        {
-            return RejectPreflight(nodes, LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"));
+            return RejectPreflight(nodes, interactionError);
         }
         _log.Write(LogLevel.Info, "Engine", $"Starting execution with {nodes.Count} nodes, {connections?.Count ?? 0} connections");
 
@@ -225,15 +229,6 @@ public sealed class NodeExecutionEngine
 
         _log.Write(LogLevel.Debug, "Engine", $"Topological order computed: {order.Count} nodes");
 
-        var completed = 0;
-        var total = order.Count;
-        List<string> failedNodes = [];
-        var failLock = new object();
-        var aborted = false;
-        var terminated = false;
-        var ended = false;
-        string? terminationReason = null;
-        var byId = nodes.ToDictionary(n => n.InstanceId);
         var flowOut = BuildFlowEdges(nodes, connections);
         var gateError = PatchGatePolicy.Validate(nodes, connections, flowOut);
         if (gateError is not null)
@@ -241,169 +236,41 @@ public sealed class NodeExecutionEngine
             return RejectPreflight(nodes, gateError);
         }
 
-        HashSet<string> handledByFlow = [];
-        var skippedByBranch = GetInactiveEntryNodes(options.EntryActivation, connections);
-        HashSet<string> skippedByFailure = [];
-
-        foreach (var node in order)
+        Scope root;
+        try
         {
-            if (token.IsCancellationRequested)
-            {
-                _log.Write(LogLevel.Warn, "Engine", "Execution cancelled by user");
-                aborted = true;
-                break;
-            }
-
-            if (handledByFlow.Contains(node.InstanceId))
-            {
-                completed++;
-                continue;
-            }
-
-            if (skippedByBranch.Contains(node.InstanceId))
-            {
-                RecordSkippedComposite(node, CompositeSkipReason.Condition);
-                node.ExecutionStatus = NodeExecutionStatus.Skipped;
-                NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
-                _log.Write(LogLevel.Debug, "Engine", $"Node '{node.InstanceId}' skipped by branch condition");
-                completed++;
-                continue;
-            }
-
-            if (skippedByFailure.Contains(node.InstanceId))
-            {
-                RecordSkippedComposite(node, CompositeSkipReason.UpstreamFailure);
-                node.ExecutionStatus = NodeExecutionStatus.Skipped;
-                NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
-                _log.Write(LogLevel.Debug, "Engine", $"Node '{node.InstanceId}' skipped because a predecessor node failed");
-                completed++;
-                continue;
-            }
-
-            bool succeeded;
-            try
-            {
-                succeeded = await ExecuteSingleNodeAsync(node, byId, connections, token,
-                    p => SafeReportProgress(completed, total, p)).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                _log.Write(LogLevel.Warn, "Engine", "Execution cancelled by user");
-                aborted = true;
-                break;
-            }
-            catch (WorkflowTerminatedException termination)
-            {
-                _log.Write(LogLevel.Warn, "Engine", $"Execution terminated: {termination.Message}");
-                terminated = true;
-                terminationReason = termination.Reason;
-                break;
-            }
-            if (!succeeded)
-            {
-                lock (failLock) { failedNodes.Add(node.InstanceId); }
-
-                var failedFlow = FlowOutput(node, NodeFlowRole.Failed);
-                HashSet<FlowNodeViewModel> errorBranch = [];
-                if (failedFlow is not null)
-                {
-                    errorBranch = CollectFlowReachable(node, failedFlow.Title, flowOut);
-                    var alternate = node.Output
-                        .Where(port => port.PortType == NodePortType.Flow && !ReferenceEquals(port, failedFlow))
-                        .SelectMany(port => CollectFlowReachable(node, port.Title, flowOut))
-                        .ToHashSet();
-                    alternate.ExceptWith(errorBranch);
-                    foreach (var target in alternate)
-                    {
-                        skippedByBranch.Add(target.InstanceId);
-                    }
-                    foreach (var target in errorBranch)
-                    {
-                        skippedByFailure.Remove(target.InstanceId);
-                    }
-                    _log.Write(LogLevel.Info, "Engine",
-                        $"Node '{node.InstanceId}' failed; activated error branch with {errorBranch.Count} node(s)");
-                }
-
-                if (errorBranch.Count == 0)
-                {
-                    switch (options.FailurePolicy)
-                    {
-                        case ExecutionFailurePolicy.FailFast:
-                            aborted = true;
-                            break;
-                        case ExecutionFailurePolicy.SkipDependents:
-                            MarkDownstreamSkipped(node, byId, connections, skippedByFailure);
-                            break;
-                    }
-                }
-
-                if (aborted)
-                    break;
-            }
-
-            completed++;
-            var progress = (double)completed / Math.Max(1, total);
-            ProgressChanged?.Invoke(this, progress);
-
-            if (succeeded)
-            {
-                if (node is EndNodeViewModel)
-                {
-                    ended = true;
-                    break;
-                }
-                try
-                {
-                    if (await ApplyFlowControlAsync(node, byId, connections, order, flowOut, token,
-                        handledByFlow, skippedByBranch, skippedByFailure, failedNodes, failLock, options).ConfigureAwait(false))
-                    {
-                        aborted = true;
-                        break;
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    _log.Write(LogLevel.Warn, "Engine", "Execution cancelled during flow control dispatch");
-                    aborted = true;
-                    break;
-                }
-                catch (WorkflowTerminatedException termination)
-                {
-                    _log.Write(LogLevel.Warn, "Engine", $"Execution terminated during flow dispatch: {termination.Message}");
-                    terminated = true;
-                    terminationReason = termination.Reason;
-                    break;
-                }
-            }
+            root = Plan(order, connections ?? [], token);
+        }
+        catch (InvalidDataException error)
+        {
+            return RejectPreflight(nodes, error.Message);
         }
 
-        if (ended)
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var dispatch = new Dispatch(this, options, GetInactiveEntryNodes(options.EntryActivation, connections),
+            Budgets.GetValue(_patches!, static _ => new ExecutionBudget()), stop);
+        try
         {
-            foreach (var unprocessed in order)
+            var signal = await dispatch.RunAsync(root).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (signal == Signal.End)
             {
-                if (unprocessed.ExecutionStatus is NodeExecutionStatus.Idle or NodeExecutionStatus.Pending)
-                {
-                    RecordSkippedComposite(unprocessed, CompositeSkipReason.NotReached);
-                    unprocessed.ExecutionStatus = NodeExecutionStatus.Skipped;
-                    NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(unprocessed));
-                }
+                SkipPending(order, CompositeSkipReason.NotReached);
+            }
+            return dispatch.Result(signal);
+        }
+        catch (WorkflowTerminatedException termination)
+        {
+            _log.Write(LogLevel.Warn, "Engine", $"Execution terminated: {termination.Message}");
+            return ExecutionResult.Terminated(termination.Reason);
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                RecordUnreachedComposites(nodes, CompositeSkipReason.NotReached);
             }
         }
-        var result = terminated
-            ? ExecutionResult.Terminated(terminationReason)
-            : aborted && failedNodes.Count == 0
-            ? ExecutionResult.Cancelled()
-            : aborted
-                ? ExecutionResult.Failed("Execution stopped after a node failure", failedNodes)
-            : failedNodes.Count > 0
-                ? nodes.Any(node => node.ExecutionStatus == NodeExecutionStatus.Succeeded)
-                    ? ExecutionResult.PartiallySucceeded(failedNodes)
-                    : ExecutionResult.Failed("No nodes completed successfully", failedNodes)
-                : ExecutionResult.Succeeded(total);
-
-        RecordUnreachedComposites(nodes, CompositeSkipReason.NotReached);
-        return result;
     }
 
     private async Task<ExecutionResult> CompletePatchesAsync(ExecutionResult result, bool ownsPatches, CancellationToken token)
@@ -555,23 +422,10 @@ public sealed class NodeExecutionEngine
         return map;
     }
 
-    /// <summary>
-    /// Executes a single node: injects data flow, updates the state machine, and records failures.
-    /// <para>执行单个节点：注入数据流、更新状态机并记录失败原因。</para>
-    /// </summary>
-    /// <param name="node">The node to execute.<para>要执行的节点。</para></param>
-    /// <param name="byId">Nodes indexed by instance ID for flow lookup.<para>按实例 ID 索引、用于查找数据流的节点。</para></param>
-    /// <param name="connections">Connections supplying the node's input data.<para>为节点提供输入数据的连接。</para></param>
-    /// <param name="token">Cancellation token for the run.<para>本次运行的取消令牌。</para></param>
-    /// <param name="progress">Receives the node's local progress reports.<para>接收该节点上报的局部进度。</para></param>
-    /// <returns><c>true</c> when the node completed without an error.<para>节点无错误完成时为 <c>true</c>。</para></returns>
-    private async Task<bool> ExecuteSingleNodeAsync(
-        FlowNodeViewModel node,
-        IReadOnlyDictionary<string, FlowNodeViewModel> byId,
-        IReadOnlyList<NodeConnection>? connections,
-        CancellationToken token,
-        Action<double> progress)
+    private async Task<bool> ExecuteSingleNodeAsync(Step step, CancellationToken token, Action<double> progress,
+        Func<INodeExecutionContext, Task> dispatch, ExecutionBudget budget)
     {
+        var node = step.Node;
         node.ExecutionStatus = NodeExecutionStatus.Running;
         NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
 
@@ -584,9 +438,21 @@ public sealed class NodeExecutionEngine
             {
                 compositeInvocation = _patches.BeginComposite(composite);
             }
-            FlowInputs(node, byId, connections);
+            token.ThrowIfCancellationRequested();
+            budget.Charge();
+            FlowInputs(step);
+            var effect = WorkflowEffects.Classify(node, true);
+            if (node is not CompositeNodeViewModel && effect != WorkflowEffects.Classify(node))
+            {
+                throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Graph_StaticSetting"));
+            }
+            if (_patches!.Preview && node is not CompositeNodeViewModel && !effect.CanPreview())
+            {
+                throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"));
+            }
             foreach (var input in node.Input)
             {
+                ValidateRuntimeValue(input);
                 if (input.IsRequired && input.PortType != NodePortType.Flow
                     && input.IsVisibleWhen?.Invoke(node) != false
                     && (input.Data is null || input.Data is string value && string.IsNullOrWhiteSpace(value)))
@@ -603,7 +469,13 @@ public sealed class NodeExecutionEngine
                 }, _resources.Push, _documents);
             _log.Write(LogLevel.Info, "Engine", $"Executing node '{node.Title}' (id={node.InstanceId})");
             await node.ExecuteAsync(context).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            foreach (var output in node.Output)
+            {
+                ValidateRuntimeValue(output);
+            }
 
+            await dispatch(context).ConfigureAwait(false);
             node.ExecutionStatus = NodeExecutionStatus.Succeeded;
             NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
             _log.Write(LogLevel.Debug, "Engine", $"Node '{node.InstanceId}' completed");
@@ -641,256 +513,22 @@ public sealed class NodeExecutionEngine
         }
     }
 
-    /// <summary>
-    /// Applies control-flow semantics for branch, gate, loop and parallel nodes, skipping untaken sub-graphs and
-    /// running the rest. Other nodes only mark disabled output ports as skipped.
-    /// <para>按分支、门控、循环与并行节点应用控制流语义：未选中的子图标记为跳过，其余子图继续执行。其他节点仅把被关闭的输出端口标记为跳过。</para>
-    /// </summary>
-    /// <param name="node">The node whose control flow is applied.<para>需要应用控制流语义的节点。</para></param>
-    /// <param name="byId">Nodes indexed by instance ID.<para>按实例 ID 索引的节点。</para></param>
-    /// <param name="connections">Connections defining the workflow graph.<para>定义工作流图的连接。</para></param>
-    /// <param name="topologicalOrder">Execution order used to build each sub-graph scope.<para>用于构造各子图执行顺序的拓扑序。</para></param>
-    /// <param name="flowOut">Control-flow edges keyed by source instance ID.<para>以源实例 ID 为键的控制流边。</para></param>
-    /// <param name="token">Cancellation token for the run.<para>本次运行的取消令牌。</para></param>
-    /// <param name="handledByFlow">Receives instance IDs covered by a flow sub-graph.<para>接收被子图覆盖的实例 ID。</para></param>
-    /// <param name="skippedByBranch">Receives instance IDs skipped as untaken branches.<para>接收因分支未选中而跳过的实例 ID。</para></param>
-    /// <param name="skippedByFailure">Receives instance IDs skipped after a failure.<para>接收失败后跳过的实例 ID。</para></param>
-    /// <param name="failedNodes">Receives instance IDs of nodes that failed.<para>接收失败节点的实例 ID。</para></param>
-    /// <param name="failLock">Serialises writes to the failure collections.<para>为失败集合的写入加锁。</para></param>
-    /// <param name="options">Options shared by the scopes this node executes.<para>本节点执行的各作用域共用的选项。</para></param>
-    /// <returns><c>true</c> when the downstream scopes were executed here.<para>下游作用域在本方法内执行完毕时为 <c>true</c>。</para></returns>
-    private async Task<bool> ApplyFlowControlAsync(
-        FlowNodeViewModel node,
-        IReadOnlyDictionary<string, FlowNodeViewModel> byId,
-        IReadOnlyList<NodeConnection>? connections,
-        List<FlowNodeViewModel> topologicalOrder,
-        Dictionary<string, List<(string Connector, FlowNodeViewModel Target)>> flowOut,
-        CancellationToken token,
-        HashSet<string> handledByFlow,
-        HashSet<string> skippedByBranch,
-        HashSet<string> skippedByFailure,
-        List<string> failedNodes,
-        object failLock,
-        NodeExecutionOptions options)
+    private static void ValidateRuntimeValue(NodeConnectorViewModel port)
     {
-        var flowKind = node.FlowKind;
-        if (flowKind == NodeFlowKind.None)
+        if (port.Data is not { } value)
         {
-            HashSet<FlowNodeViewModel> inactive = [];
-            HashSet<FlowNodeViewModel> active = [];
-            foreach (var output in node.Output.Where(port => port.PortType == NodePortType.Flow))
-            {
-                var reachable = CollectFlowReachable(node, output.Title, flowOut);
-                if (output.Data is false || output.FlowRole == NodeFlowRole.Failed)
-                {
-                    inactive.UnionWith(reachable);
-                }
-                else
-                {
-                    active.UnionWith(reachable);
-                }
-            }
-            inactive.ExceptWith(active);
-            foreach (var target in inactive)
-            {
-                skippedByBranch.Add(target.InstanceId);
-            }
-        }
-        switch (flowKind)
-        {
-            case NodeFlowKind.Branch:
-                {
-                    var trueConnector = FlowOutput(node, NodeFlowRole.True);
-                    var falseConnector = FlowOutput(node, NodeFlowRole.False);
-                    var trueTitle = trueConnector?.Title ?? string.Empty;
-                    var falseTitle = falseConnector?.Title ?? string.Empty;
-                    var condition = NodeDataUtil.ToBool(trueConnector?.Data, false);
-                    var untakenTitle = condition ? falseTitle : trueTitle;
-                    var untaken = CollectFlowReachable(node, untakenTitle, flowOut);
-                    var takenTitle = condition ? trueTitle : falseTitle;
-                    var taken = CollectFlowReachable(node, takenTitle, flowOut);
-                    untaken.ExceptWith(taken);
-                    foreach (var target in untaken) skippedByBranch.Add(target.InstanceId);
-                    if (untaken.Count > 0)
-                    {
-                        _log.Write(LogLevel.Info, "Engine",
-                            $"Branch '{node.InstanceId}' took '{(condition ? trueTitle : falseTitle)}', skipping {untaken.Count} downstream node(s)");
-                    }
-                    break;
-                }
-            case NodeFlowKind.Loop:
-                {
-                    var requested = NodeDataUtil.ToInt(node.ReadInput("Count"), 0);
-                    var iterations = Math.Clamp(requested, 0, MaxLoopIterations);
-                    if (requested > MaxLoopIterations)
-                    {
-                        _log.Write(LogLevel.Warn, "Engine",
-                            $"Loop '{node.InstanceId}' requested {requested} iterations, clamped to {MaxLoopIterations}");
-                    }
-                    var bodyTitle = FlowOutput(node, NodeFlowRole.Body)?.Title ?? string.Empty;
-                    var completedTitle = FlowOutput(node, NodeFlowRole.Completed)?.Title ?? string.Empty;
-                    var body = CollectFlowReachable(node, bodyTitle, flowOut);
-                    var completed = CollectFlowReachable(node, completedTitle, flowOut);
-                    body.ExceptWith(completed);
-                    if (body.Count == 0) break;
-                    if (iterations == 0)
-                    {
-                        foreach (var bodyNode in body)
-                        {
-                            skippedByBranch.Add(bodyNode.InstanceId);
-                        }
-                        break;
-                    }
-
-                    var bodyOrder = topologicalOrder.Where(body.Contains).ToList();
-                    _log.Write(LogLevel.Info, "Engine",
-                        $"Loop '{node.InstanceId}' iterating body of {bodyOrder.Count} node(s) for {iterations} iteration(s)");
-
-                    var delayMs = Math.Max(0, NodeDataUtil.ToInt(node.ReadInput("DelayMs"), 0));
-                    for (var i = 0; i < iterations; i++)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (delayMs > 0)
-                        {
-                            await Task.Delay(delayMs, token).ConfigureAwait(false);
-                        }
-                        node.WriteOutput("Index", i);
-                        _log.Write(LogLevel.Debug, "Engine", $"Loop '{node.InstanceId}' iteration {i + 1}/{iterations}");
-                        var scope = await ExecuteScopeAsync(bodyOrder, byId, connections, flowOut,
-                            token, skippedByFailure, options).ConfigureAwait(false);
-                        failedNodes.AddRange(scope.FailedNodes);
-                        skippedByFailure.UnionWith(scope.SkippedByFailure);
-                        if (scope.Stop)
-                        {
-                            return true;
-                        }
-                    }
-
-                    foreach (var bodyNode in body) handledByFlow.Add(bodyNode.InstanceId);
-                    break;
-                }
-            case NodeFlowKind.Parallel:
-                {
-                    var branchConnectors = node.Output.Where(c => c.PortType == NodePortType.Flow).ToList();
-                    if (branchConnectors.Count == 0) break;
-
-                    List<(string Connector, HashSet<FlowNodeViewModel> Nodes)> branches = [];
-                    foreach (var connector in branchConnectors)
-                    {
-                        var branch = CollectFlowReachable(node, connector.Title, flowOut);
-                        if (branch.Count > 0)
-                            branches.Add((connector.Title, branch));
-                    }
-
-                    var ownership = branches
-                        .SelectMany(branch => branch.Nodes.Select(branchNode => (branchNode, branch.Connector)))
-                        .GroupBy(item => item.branchNode.InstanceId)
-                        .ToDictionary(group => group.Key, group => group.Count());
-                    List<Task<ScopeExecutionResult>> tasks = [];
-                    var stop = 0;
-                    foreach (var (connectorTitle, allBranchNodes) in branches)
-                    {
-                        var branch = allBranchNodes.Where(branchNode => ownership[branchNode.InstanceId] == 1).ToHashSet();
-                        var branchOrder = topologicalOrder.Where(branch.Contains).ToList();
-                        foreach (var branchNode in branch)
-                        {
-                            handledByFlow.Add(branchNode.InstanceId);
-                        }
-                        _log.Write(LogLevel.Info, "Engine",
-                            $"Parallel '{node.InstanceId}' dispatching branch '{connectorTitle}' with {branchOrder.Count} node(s)");
-                        var inheritedFailures = new HashSet<string>(skippedByFailure);
-                        tasks.Add(Task.Run(() => ExecuteScopeAsync(branchOrder, byId, connections, flowOut,
-                            token, inheritedFailures, options, () => Volatile.Read(ref stop) != 0,
-                            () => Interlocked.Exchange(ref stop, 1)), token));
-                    }
-                    var results = await Task.WhenAll(tasks).ConfigureAwait(false);
-                    foreach (var result in results)
-                    {
-                        failedNodes.AddRange(result.FailedNodes);
-                        skippedByFailure.UnionWith(result.SkippedByFailure);
-                    }
-                    if (results.Any(result => result.Stop))
-                    {
-                        return true;
-                    }
-                    break;
-                }
+            return;
         }
 
-        return false;
-    }
-
-    private sealed record ScopeExecutionResult(List<string> FailedNodes, HashSet<string> SkippedByFailure, bool Stop);
-
-    private async Task<ScopeExecutionResult> ExecuteScopeAsync(List<FlowNodeViewModel> order,
-        IReadOnlyDictionary<string, FlowNodeViewModel> byId, IReadOnlyList<NodeConnection>? connections,
-        Dictionary<string, List<(string Connector, FlowNodeViewModel Target)>> flowOut,
-        CancellationToken token, HashSet<string> inheritedFailures, NodeExecutionOptions options,
-        Func<bool>? shouldStop = null, Action? stopOthers = null)
-    {
-        var members = order.ToHashSet();
-        var scopedFlow = flowOut.ToDictionary(pair => pair.Key,
-            pair => pair.Value.Where(edge => members.Contains(edge.Target)).ToList());
-        HashSet<string> handled = [];
-        HashSet<string> skipped = [];
-        var failures = new HashSet<string>(inheritedFailures);
-        List<string> failed = [];
-        var scopeLock = new object();
-        foreach (var node in order)
+        var type = port.SemanticType;
+        if (type == NodePortType.ByteValue && value is not byte[])
         {
-            foreach (var input in node.Input)
+            if (port.IsInput && !port.HasRuntimeSource && !port.IsRequired && value is string { Length: 0 })
             {
-                input.IsRuntimeSensitive = false;
-                input.Data = input.InitialValue;
+                return;
             }
-            foreach (var output in node.Output)
-            {
-                output.IsRuntimeSensitive = false;
-                output.Data = null;
-            }
+            throw new InvalidDataException(LanguageService.Instance.GetString("Node_Connection_Incompatible"));
         }
-        foreach (var node in order)
-        {
-            token.ThrowIfCancellationRequested();
-            if (shouldStop?.Invoke() == true)
-            {
-                return new ScopeExecutionResult(failed, failures, true);
-            }
-            if (handled.Contains(node.InstanceId))
-            {
-                continue;
-            }
-            if (skipped.Contains(node.InstanceId) || failures.Contains(node.InstanceId))
-            {
-                node.ExecutionStatus = NodeExecutionStatus.Skipped;
-                NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
-                RecordSkippedComposite(node, skipped.Contains(node.InstanceId)
-                    ? CompositeSkipReason.Condition : CompositeSkipReason.UpstreamFailure);
-                continue;
-            }
-            var succeeded = await ExecuteSingleNodeAsync(node, byId, connections, token,
-                progress => SafeReportProgress(0, 1, progress)).ConfigureAwait(false);
-            if (!succeeded)
-            {
-                failed.Add(node.InstanceId);
-                if (options.FailurePolicy == ExecutionFailurePolicy.SkipDependents)
-                {
-                    MarkDownstreamSkipped(node, byId, connections, failures);
-                }
-                if (options.FailurePolicy == ExecutionFailurePolicy.FailFast)
-                {
-                    stopOthers?.Invoke();
-                    return new ScopeExecutionResult(failed, failures, true);
-                }
-            }
-            else if (await ApplyFlowControlAsync(node, byId, connections, order, scopedFlow, token,
-                         handled, skipped, failures, failed, scopeLock, options).ConfigureAwait(false))
-            {
-                stopOthers?.Invoke();
-                return new ScopeExecutionResult(failed, failures, true);
-            }
-        }
-        return new ScopeExecutionResult(failed, failures, false);
     }
 
     private static HashSet<string> GetInactiveEntryNodes(IReadOnlyDictionary<string, bool>? entries,
@@ -927,14 +565,6 @@ public sealed class NodeExecutionEngine
         return skipped;
     }
 
-    private void MarkNodeSkipped(FlowNodeViewModel node, string reason)
-    {
-        RecordSkippedComposite(node, CompositeSkipReason.UpstreamFailure);
-        node.ExecutionStatus = NodeExecutionStatus.Skipped;
-        NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
-        _log.Write(LogLevel.Debug, "Engine", $"Node '{node.InstanceId}' skipped because {reason}");
-    }
-
     private void RecordSkippedComposite(FlowNodeViewModel node, CompositeSkipReason reason)
     {
         if (node is CompositeNodeViewModel composite)
@@ -957,21 +587,13 @@ public sealed class NodeExecutionEngine
     private ExecutionResult RejectPreflight(IReadOnlyList<FlowNodeViewModel> nodes, string error)
     {
         RecordUnreachedComposites(nodes, CompositeSkipReason.PreflightRejected);
-        var result = ExecutionResult.Failed(error);
+        var result = ExecutionResult.Failed(error, [.. nodes.Where(node => node.ExecutionStatus == NodeExecutionStatus.Failed)
+            .Select(node => node.InstanceId)]);
         result.CompositeExecutions = _patches!.CompositeExecutions;
         result.CompositeReportTruncated = _patches.CompositeReportTruncated;
         return result;
     }
 
-    /// <summary>
-    /// Collects the downstream nodes reachable via control-flow edges from the given Flow output port of the start
-    /// node (breadth-first, excluding the start node itself).
-    /// <para>从指定节点的某个 Flow 输出端口出发，沿控制流边广度优先收集可达的下游节点集合（不含起始节点本身）。</para>
-    /// </summary>
-    /// <param name="start">The node the traversal begins from.<para>遍历的起始节点。</para></param>
-    /// <param name="outputConnector">Title of the output port the edges start at.<para>边所出自的输出端口标题。</para></param>
-    /// <param name="flowOut">Control-flow edges keyed by source instance ID.<para>以源实例 ID 为键的控制流边。</para></param>
-    /// <returns>The reachable downstream nodes.<para>可达的下游节点集合。</para></returns>
     /// <summary>
     /// Finds the flow output carrying the given role, or <see langword="null"/> when the node declares none.
     /// <para>按角色查找流输出端口；节点未声明该角色时为 <see langword="null"/>。</para>
@@ -981,60 +603,6 @@ public sealed class NodeExecutionEngine
     /// <returns>The matching output port.<para>匹配的输出端口。</para></returns>
     private static NodeConnectorViewModel? FlowOutput(FlowNodeViewModel node, NodeFlowRole role)
         => node.Output.FirstOrDefault(port => port.PortType == NodePortType.Flow && port.FlowRole == role);
-
-    private static HashSet<FlowNodeViewModel> CollectFlowReachable(
-        FlowNodeViewModel start, string outputConnector,
-        Dictionary<string, List<(string Connector, FlowNodeViewModel Target)>> flowOut)
-    {
-        HashSet<FlowNodeViewModel> visited = [];
-        if (!flowOut.TryGetValue(start.InstanceId, out var edges)) return visited;
-
-        var queue = new Queue<FlowNodeViewModel>();
-        foreach (var (connector, target) in edges)
-        {
-            if (!string.Equals(connector, outputConnector, StringComparison.Ordinal)) continue;
-            if (ReferenceEquals(target, start) || visited.Add(target)) queue.Enqueue(target);
-        }
-
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            if (!flowOut.TryGetValue(current.InstanceId, out var outgoing)) continue;
-            foreach (var (_, target) in outgoing)
-            {
-                if (!ReferenceEquals(target, start) && visited.Add(target)) queue.Enqueue(target);
-            }
-        }
-        return visited;
-    }
-
-    private static void MarkDownstreamSkipped(
-        FlowNodeViewModel failed,
-        IReadOnlyDictionary<string, FlowNodeViewModel> byId,
-        IReadOnlyList<NodeConnection>? connections,
-        HashSet<string> skipped)
-    {
-        if (connections is null) return;
-
-        var outgoing = connections
-            .Where(connection => connection.SourceInstanceId == failed.InstanceId)
-            .Select(connection => connection.TargetInstanceId)
-            .Where(byId.ContainsKey)
-            .ToArray();
-        var queue = new Queue<string>(outgoing);
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            if (!skipped.Add(current)) continue;
-            foreach (var next in connections
-                .Where(connection => connection.SourceInstanceId == current)
-                .Select(connection => connection.TargetInstanceId)
-                .Where(byId.ContainsKey))
-            {
-                queue.Enqueue(next);
-            }
-        }
-    }
 
     /// <summary>
     /// Requests execution stop.
@@ -1046,40 +614,26 @@ public sealed class NodeExecutionEngine
         _cts?.Cancel();
     }
 
-    /// <summary>
-    /// Copies the output port values connected to the target node's inputs into the corresponding input ports,
-    /// establishing data flow between nodes.
-    /// <para>把连接到 <paramref name="target"/> 节点输入端口的输出端口值复制到对应输入端口，建立节点间数据流。</para>
-    /// </summary>
-    /// <param name="target">The target node about to execute.<para>将要执行的目标节点。</para></param>
-    /// <param name="byId">Mapping from node instance ID to the node it identifies.<para>节点实例 ID 到对应节点的映射。</para></param>
-    /// <param name="connections">Connection list (source → target).<para>连接列表（源→目标）。</para></param>
-    private static void FlowInputs(FlowNodeViewModel target, IReadOnlyDictionary<string, FlowNodeViewModel> byId, IReadOnlyList<NodeConnection>? connections)
+    private static void FlowInputs(Step step)
     {
-        foreach (var input in target.Input)
+        foreach (var edge in step.Inputs)
         {
-            input.HasRuntimeSource = false;
-            if (input is { Data: null } && input.InitialValue is not null)
+            var input = edge.Input;
+            var output = edge.Output;
+            if (!NodeDataUtil.CanConnect(output, input))
             {
-                input.Data = input.InitialValue;
+                throw new InvalidDataException(LanguageService.Instance.GetString("Node_Connection_Incompatible"));
             }
-        }
-
-        if (connections == null) return;
-
-        foreach (var conn in connections)
-        {
-            if (conn.TargetInstanceId != target.InstanceId) continue;
-            if (!byId.TryGetValue(conn.SourceInstanceId, out var sourceNode)) continue;
-            var sourceConnector = WorkflowGraphValidation.ResolvePort(sourceNode.Output, conn.SourcePortId, conn.SourceConnector);
-            var targetConnector = WorkflowGraphValidation.ResolvePort(target.Input, conn.TargetPortId, conn.TargetConnector);
-            if (sourceConnector != null && targetConnector != null
-                && (sourceConnector.Data is not null || targetConnector.PortType != NodePortType.Flow))
+            input.IsRuntimeSensitive |= output.IsSensitive || output.IsRuntimeSensitive;
+            if (input.PortType == NodePortType.Flow)
             {
-                targetConnector.IsRuntimeSensitive |= sourceConnector.IsSensitive || sourceConnector.IsRuntimeSensitive;
-                targetConnector.HasRuntimeSource = true;
-                targetConnector.Data = sourceConnector.Data;
+                input.Data = input.HasRuntimeSource && input.Data is true || Dispatch.Enabled(edge);
             }
+            else
+            {
+                input.Data = edge.Source.Node.ExecutionStatus == NodeExecutionStatus.Failed ? null : output.Data;
+            }
+            input.HasRuntimeSource = true;
         }
     }
 

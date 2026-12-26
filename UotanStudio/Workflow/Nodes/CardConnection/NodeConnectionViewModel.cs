@@ -47,5 +47,11 @@ public partial class NodeConnectionViewModel : ViewModelBase
     {
         Source = source;
         Target = target;
+
+        if (target.IsSensitive && source.OwnerNode is { TypeKey: "Data.Value.Encode" } encoder)
+        {
+            source.IsSensitive = true;
+            encoder.Input.Single(port => port.Title == "Text").IsSensitive = true;
+        }
     }
 }

@@ -126,7 +126,7 @@ public partial class NodeEditorViewModel
     }
 
     /// <summary>Clears stale validation and execution errors on a node after a graph edit.</summary>
-    private static void ClearNodeValidation(FlowNodeViewModel node)
+    private void ClearNodeValidation(FlowNodeViewModel node)
     {
         if (!node.HasValidationError && node.ExecutionError.Length == 0)
         {
@@ -134,6 +134,10 @@ public partial class NodeEditorViewModel
         }
         node.ValidationMessage = string.Empty;
         node.ExecutionError = string.Empty;
+        if (FailedNodes.Contains(node))
+        {
+            FailedNodes = [.. FailedNodes.Where(failed => failed != node)];
+        }
     }
 
     /// <summary>Clears stale validation on both endpoints of the added or removed connections.</summary>

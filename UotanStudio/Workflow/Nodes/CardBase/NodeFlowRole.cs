@@ -26,7 +26,13 @@ public enum NodeFlowRole
 
     /// <summary>Branch taken when the node fails; the engine skips it on success.
     /// <para>节点失败时被激活的分支；成功时引擎会跳过该分支。</para></summary>
-    Failed = 5
+    Failed = 5,
+
+    /// <summary>Case control flow.<para>匹配分支。</para></summary>
+    Case = 6,
+
+    /// <summary>Default control flow.<para>默认分支。</para></summary>
+    Default = 7
 }
 
 /// <summary>
@@ -46,5 +52,23 @@ public enum NodeFlowKind
     Loop = 2,
 
     /// <summary>Runs the branches of both flow outputs concurrently. <para>并行执行两个流输出的分支。</para></summary>
-    Parallel = 3
+    Parallel = 3,
+
+    /// <summary>Switch control flow.<para>按值选择分支。</para></summary>
+    Switch = 4,
+
+    /// <summary>ForEach control flow.<para>逐项遍历。</para></summary>
+    ForEach = 5,
+
+    /// <summary>While control flow.<para>先判断再循环。</para></summary>
+    While = 6,
+
+    /// <summary>DoWhile control flow.<para>先循环再判断。</para></summary>
+    DoWhile = 7,
+
+    /// <summary>Break control flow.<para>退出当前循环。</para></summary>
+    Break = 8,
+
+    /// <summary>Continue control flow.<para>转到下一轮。</para></summary>
+    Continue = 9
 }
