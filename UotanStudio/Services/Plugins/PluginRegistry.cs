@@ -80,8 +80,17 @@ public sealed class PluginRegistry : IPluginRegistry
     public void RegisterNode(NodeDescriptor descriptor, VisualPluginPackage? package = null)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
+        if (package is not null)
+        {
+            var errors = VisualPluginValidation.Validate(package);
+            if (errors.Count != 0)
+            {
+                throw new InvalidDataException(string.Join(Environment.NewLine, errors));
+            }
+        }
         lock (_lock)
         {
+            NodeTypeRegistry.Register(descriptor.TypeKey, descriptor.Factory);
             _pluginDescriptors[descriptor.TypeKey] = descriptor;
             if (package is null)
             {
@@ -91,7 +100,6 @@ public sealed class PluginRegistry : IPluginRegistry
             {
                 _pluginPackages[descriptor.TypeKey] = package;
             }
-            NodeTypeRegistry.Register(descriptor.TypeKey, descriptor.Factory);
         }
         DescriptorsChanged?.Invoke(this, EventArgs.Empty);
     }

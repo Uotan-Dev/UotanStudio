@@ -94,6 +94,14 @@ public static partial class VisualPluginValidation
         return errors;
     }
 
+    /// <summary>Identifies retired non-local workflow domains, including older node names.
+    /// <para>识别已移除的非本地工作流类型域，包括旧节点名称。</para></summary>
+    /// <param name="typeKey">Stored node key.<para>保存的节点类型键。</para></param>
+    /// <returns>True for a device or network node.<para>设备或网络节点返回真。</para></returns>
+    public static bool IsNonLocalNode(string? typeKey) =>
+        typeKey?.StartsWith("Device.", StringComparison.OrdinalIgnoreCase) == true
+        || typeKey?.StartsWith("Network.", StringComparison.OrdinalIgnoreCase) == true;
+
     private static IReadOnlyList<string> ValidateCore(VisualPluginPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
@@ -296,6 +304,13 @@ public static partial class VisualPluginValidation
             ValidatePublicPorts(package.Outputs, false, nodesById, errors);
         }
 
+        if (manifest.RequiredNodeTypes.Any(IsNonLocalNode) || graph.Nodes.Any(node => IsNonLocalNode(node.TypeKey))
+            || manifest.Capabilities.Any(name => name.Trim().ToUpperInvariant() is "REQUIRESDEVICE" or "MUTATESDEVICE" or "READSDEVICE" or "REQUIRESNETWORK")
+            || manifest.Permissions?.Any(name => PluginPermissions.TryParse(name, out var permission)
+                && permission != PluginPermission.FileWrite) == true)
+        {
+            errors.Add("Only local workflow nodes are supported. Device and network nodes have been removed.");
+        }
         var declaredTypes = manifest.RequiredNodeTypes.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var typeKey in graph.Nodes.Select(node => node.TypeKey).Where(typeKey => !string.IsNullOrWhiteSpace(typeKey)))
         {
@@ -392,8 +407,10 @@ public static partial class VisualPluginValidation
     internal static bool IsValidPluginId(string? id) => id is not null && PluginIdPattern().IsMatch(id);
 
     private static bool IsKnownPortType(string value) => value is
-        "Any" or "Device" or "Flow" or "Path" or "Data" or "Text" or "Number" or "Boolean" or "PatchWorkspace" or "PatchAsset"
-        or "ImageEdits" or "UiComponent" or "UiForm" or "Record" or "List" or "Artifact";
+        "Any" or "Flow" or "Path" or "Data" or "Text" or "Number" or "Boolean" or "PatchWorkspace" or "PatchAsset"
+        or "ImageEdits" or "UiComponent" or "UiForm" or "Record" or "List" or "Artifact" or "Document"
+        or "FilePath" or "DirectoryPath" or "ImagePath" or "FileList" or "DirectoryList" or "ImageList"
+        or "TextList" or "NumberList" or "ByteValue";
 
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]{2,127}$", RegexOptions.CultureInvariant)]
     private static partial Regex PluginIdPattern();

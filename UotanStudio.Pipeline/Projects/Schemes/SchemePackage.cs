@@ -225,6 +225,10 @@ public sealed class SchemePackage
             {
                 errors.Add($"Duplicate scheme stage id '{stage.Id}'.");
             }
+            if (!Enum.IsDefined(stage.Kind))
+            {
+                errors.Add($"Unsupported stage kind in local workflow '{stage.Id}'.");
+            }
             var hasGraph = stage.Graph is { Nodes.Count: > 0 } || stage.Graph is { Connections.Count: > 0 };
             if (!hasGraph && string.IsNullOrWhiteSpace(stage.ProjectWorkflowName))
             {

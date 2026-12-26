@@ -1,8 +1,8 @@
 namespace UotanStudio.Pipeline.Projects.Schemes;
 
 /// <summary>
-/// Execution kind declared by a scheme stage; the runner reports it and never rolls a device stage back.
-/// <para>Scheme 阶段声明的执行类型；运行器只报告该类型，从不对设备阶段执行回滚。</para>
+/// Execution kind of a local workflow stage.
+/// <para>本地工作流阶段声明的执行类型。</para>
 /// </summary>
 public enum SchemeStageKind
 {
@@ -12,11 +12,8 @@ public enum SchemeStageKind
     /// <summary>Stage that owns patch writes.<para>承担补丁写入的阶段。</para></summary>
     Patch,
 
-    /// <summary>Stage that talks to a device; its effects are reported, never rolled back.<para>与设备通信的阶段；其影响只被报告，不会被回滚。</para></summary>
-    Device,
-
     /// <summary>Stage that verifies earlier effects.<para>校验先前影响的阶段。</para></summary>
-    Verify
+    Verify = 3
 }
 
 /// <summary>
