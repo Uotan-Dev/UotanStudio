@@ -33,7 +33,7 @@ internal static class UnisocConstants
     /// <para>承载 <see cref="MaximumPayload"/> 字节负载的一条转义后的线上帧大小。</para></summary>
     public const int MaximumEncodedFrame = 2 * (4 + MaximumPayload + 2) + 2;
 
-    /// <summary>Wire size of the fixed 72-code-unit partition name field. <para>定长 72 码元分区名字段的线上大小。</para></summary>
+    /// <summary>Byte length of the 36-code-unit name field. <para>定长 36 码元分区名字段的字节数。</para></summary>
     public const int PartitionNameSize = 72;
 
     /// <summary>Wire size of one native partition-table record. <para>原生分区表一条记录的线上大小。</para></summary>
@@ -127,7 +127,8 @@ public enum UnisocCommand : ushort
     /// <summary>Erases flash by address or by partition name. <para>按地址或分区名擦除闪存。</para></summary>
     EraseFlash = 0x0A,
 
-    /// <summary>Rebuilds the partition table from an ExtTable sent beforehand. <para>按预先下发的 ExtTable 重建分区表。</para></summary>
+    /// <summary>Rebuilds the partition table from inline records or a previously staged vendor table.
+    /// <para>按随命令发送的记录或预先下发的厂商扩展表重建分区表。</para></summary>
     Repartition = 0x0B,
 
     /// <summary>Sends the vendor ExtTable (partition type/alias/size records) before a repartition.

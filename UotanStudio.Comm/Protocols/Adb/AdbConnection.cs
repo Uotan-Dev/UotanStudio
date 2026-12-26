@@ -744,12 +744,22 @@ internal sealed class AdbConnection : IDisposable
     /// <param name="stream">The stream to close. <para>要关闭的流。</para></param>
     internal void CloseStream(AdbStream stream)
     {
-        lock (_lock) { _streams.Remove(stream.LocalId); }
-        if (!UsesServer && stream.RemoteId != 0)
+        if (ForgetStream(stream) && !UsesServer && stream.RemoteId != 0)
         {
             Send(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId));
         }
     }
+
+    internal bool ForgetStream(AdbStream stream)
+    {
+        lock (_lock)
+        {
+            return _streams.Remove(stream.LocalId);
+        }
+    }
+
+    internal ValueTask AcknowledgeReadAsync(AdbStream stream) =>
+        SendAsync(AdbMessaging.BuildOkay(stream.LocalId, stream.RemoteId), _loopCancellation.Token, stream);
 
     /// <summary>
     /// Closes the specified stream and notifies the peer when the stream was acknowledged, without holding a thread.
@@ -758,8 +768,7 @@ internal sealed class AdbConnection : IDisposable
     /// <param name="stream">The stream to close. <para>要关闭的流。</para></param>
     internal async ValueTask CloseStreamAsync(AdbStream stream)
     {
-        lock (_lock) { _streams.Remove(stream.LocalId); }
-        if (!UsesServer && stream.RemoteId != 0)
+        if (ForgetStream(stream) && !UsesServer && stream.RemoteId != 0)
         {
             await SendAsync(AdbMessaging.BuildClose(stream.LocalId, stream.RemoteId), CancellationToken.None)
                 .ConfigureAwait(false);
@@ -815,6 +824,7 @@ internal sealed class AdbConnection : IDisposable
     /// </summary>
     /// <param name="message">The message to send. <para>要发送的消息。</para></param>
     /// <param name="cancellationToken">Cancels the queue wait and both writes. <para>取消排队与两次写入。</para></param>
+    /// <param name="ackStream">Suppress a queued OKAY if its stream has closed. <para>流已关闭时丢弃排队的 OKAY。</para></param>
     /// <exception cref="ObjectDisposedException">The connection is disposed. <para>连接已被释放。</para></exception>
     /// <exception cref="TimeoutException">The message did not reach the transport within the transport deadline
     /// while <paramref name="cancellationToken"/> stayed unset.
@@ -823,7 +833,7 @@ internal sealed class AdbConnection : IDisposable
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     /// <exception cref="IOException">The transport accepted fewer bytes than requested; the connection is closed.
     /// <para>传输接受的字节数少于请求值；连接已被关闭。</para></exception>
-    private async ValueTask SendAsync(AdbMessage message, CancellationToken cancellationToken)
+    private async ValueTask SendAsync(AdbMessage message, CancellationToken cancellationToken, AdbStream? ackStream = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TransportDeadlineMs);
@@ -840,6 +850,11 @@ internal sealed class AdbConnection : IDisposable
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+            if (ackStream is { IsClosed: true })
+            {
+                return;
+            }
+
             var header = AdbMessaging.SerializeHeader(message, PeerVersion);
             try
             {
@@ -1810,7 +1825,7 @@ internal sealed class AdbConnection : IDisposable
                         await HandleOkayAsync(message, cancellationToken).ConfigureAwait(false);
                         break;
                     case AdbCommand.Wrte:
-                        await HandleWriteAsync(message, cancellationToken).ConfigureAwait(false);
+                        await HandleWriteAsync(message).ConfigureAwait(false);
                         break;
                     case AdbCommand.Clse:
                         HandleClose(message);
@@ -2047,15 +2062,12 @@ internal sealed class AdbConnection : IDisposable
     /// <summary>
     /// Handles the WRTE message from the peer. A WRTE without both ids, one whose remote id does not match the local
     /// stream's established peer id, or one naming no open local stream is ignored as the protocol requires; an open
-    /// stream receives the payload and is acknowledged with the matching OKAY, while a closed stream is answered with
-    /// a CLSE.
+    /// stream returns OKAY on consumption, while a rejected payload receives CLSE.
     /// <para>处理来自对端的 WRTE 消息。缺少任一标识、远端标识与本流已确立对端标识不符，或未指向本地已打开流的
-    /// WRTE 按协议要求忽略；已打开的流接收负载并回送匹配的 OKAY，已关闭的流则以 CLSE 应答。</para>
+    /// WRTE 按协议要求忽略；负载消费后才回送 OKAY，拒收负载则以 CLSE 应答。</para>
     /// </summary>
     /// <param name="message">The WRTE message. <para>WRTE 消息。</para></param>
-    /// <param name="cancellationToken">Cancels the acknowledgement or the close reply.
-    /// <para>取消确认或关闭应答。</para></param>
-    private async ValueTask HandleWriteAsync(AdbMessage message, CancellationToken cancellationToken)
+    private async ValueTask HandleWriteAsync(AdbMessage message)
     {
         if (message.Arg0 == 0 || message.Arg1 == 0)
         {
@@ -2073,15 +2085,10 @@ internal sealed class AdbConnection : IDisposable
             return;
         }
 
-        if (stream.IsClosed)
+        if (!stream.TryEnqueueData(message.Payload ?? []))
         {
             await CloseStreamAsync(stream).ConfigureAwait(false);
-            return;
         }
-
-        stream.EnqueueData(message.Payload ?? []);
-        await SendAsync(AdbMessaging.BuildOkay(stream.LocalId, stream.RemoteId), cancellationToken)
-            .ConfigureAwait(false);
     }
 
     /// <summary>

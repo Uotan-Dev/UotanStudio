@@ -1565,6 +1565,8 @@ public static class EdlMaintenanceOperations
     /// <para>显式 LUN；为 <see langword="null"/> 时按名扫描。</para></param>
     /// <param name="cancellationToken">Cancels the resolution, the write and the reset.
     /// <para>取消解析、写入与复位。</para></param>
+    /// <param name="confirmedSnapshot">If supplied, require the same session, LUN geometry, slot and GPT as at confirmation.
+    /// <para>提供确认快照时，要求同一会话、LUN 几何、槽位及 GPT。</para></param>
     /// <returns>The written range and the reset evidence. <para>已写入范围与复位证据。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
     /// <para><paramref name="session"/> 为 <see langword="null"/>。</para></exception>
@@ -1576,7 +1578,8 @@ public static class EdlMaintenanceOperations
     /// <exception cref="KeyNotFoundException">No readable GPT carries the <c>misc</c> partition.
     /// <para>所有可读 GPT 中都没有 <c>misc</c> 分区。</para></exception>
     public static async Task<EdlBootloaderControlResult> WriteBootloaderControlAndResetAsync(EdlSession session,
-        ReadOnlyMemory<byte> imageBytes, int? lun, CancellationToken cancellationToken)
+        ReadOnlyMemory<byte> imageBytes, int? lun, CancellationToken cancellationToken,
+        FirehoseGptSnapshot? confirmedSnapshot = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (imageBytes.IsEmpty)
@@ -1587,6 +1590,13 @@ public static class EdlMaintenanceOperations
         var firehose = RequireInitializedFirehose(session);
         var (snapshot, entry) = await ResolvePartitionSnapshotAsync(firehose, BootloaderControlPartition, lun,
             cancellationToken).ConfigureAwait(false);
+        if (confirmedSnapshot is not null && (!ReferenceEquals(confirmedSnapshot.Owner, firehose)
+            || confirmedSnapshot.Geometry != snapshot.Geometry || confirmedSnapshot.Slot != snapshot.Slot
+            || confirmedSnapshot.Table.MetadataSha256 != snapshot.Table.MetadataSha256))
+        {
+            throw new InvalidDataException("The confirmed misc GPT or storage binding changed; nothing was written.");
+        }
+
         var sectorSize = snapshot.Geometry.SectorSize;
         var capacityBytes = entry.ByteLength;
         if (imageBytes.Length > capacityBytes)

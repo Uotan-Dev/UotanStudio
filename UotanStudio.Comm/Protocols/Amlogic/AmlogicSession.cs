@@ -166,23 +166,27 @@ internal sealed class AmlogicSession
     }
 
     /// <summary>
-    /// Runs the AMLC boot-ROM handshake: the device asks for one blob of the FIP through an 18-byte CBW, the client
+    /// Accepts a 512-byte AMLC command or an exact 18-byte unpadded header, never partial padding. The client
     /// answers <c>OKAY</c> and streams 64 KiB chunks, and the handshake ends with the <c>AMLS</c> trailer carrying the
-    /// sequence and the summed checksum.
-    /// <para>运行 AMLC boot ROM 握手：设备经 18 字节 CBW 索取 FIP 的一段，客户端答复 <c>OKAY</c> 并流式发送 64 KiB 分块，
-    /// 最后以携带序号与校验和之和的 <c>AMLS</c> 尾部结束。</para>
+    /// sequence and the summed checksum for each request. BL2 END requires a previously acknowledged trailer.
+    /// <para>仅接受 512 字节 AMLC 包或恰好 18 字节的无填充头，拒绝部分填充。客户端答复 <c>OKAY</c>，按 64 KiB 分块传输，
+    /// 每次请求以携带序号与校验和的 <c>AMLS</c> 尾部结束。至少一次尾部获确认后才接受 BL2 END。</para>
     /// </summary>
     /// <param name="fip">Seekable stream over the DDR and U-Boot FIP. <para>DDR 与 U-Boot FIP 的可寻址流。</para></param>
     /// <param name="cancellationToken">Cancels between chunks and between handshake commands. <para>在分块之间与握手命令之间取消。</para></param>
     /// <returns>A task that completes when the boot ROM reports BL2 END. <para>boot ROM 上报 BL2 结束时完成的任务。</para></returns>
-    /// <exception cref="AmlogicStageTransitionException">The stage reported an error code or a short packet.
-    /// <para>阶段上报错误码或短包。</para></exception>
-    /// <exception cref="AmlogicProtocolException">The stage does not answer the AMLC requests. <para>阶段不应答 AMLC 请求。</para></exception>
+    /// <exception cref="AmlogicProtocolException">The stage, request, FIP range or acknowledgement is invalid.
+    /// <para>阶段、请求、FIP 范围或确认包无效。</para></exception>
     public async Task AmlcBootAsync(Stream fip, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(fip);
         AmlogicStagePolicy.Require(Stage, AmlogicRequest.AmlcStart);
-        if (fip.CanSeek && fip.Length > MaximumFipBytes)
+        if (!fip.CanSeek || !fip.CanRead)
+        {
+            throw new AmlogicProtocolException("The boot FIP must be readable and seekable.");
+        }
+
+        if (fip.Length > MaximumFipBytes)
         {
             throw new AmlogicProtocolException(
                 $"The boot FIP is {fip.Length} bytes, above the {MaximumFipBytes}-byte handshake limit.");
@@ -199,34 +203,46 @@ internal sealed class AmlogicSession
                 AmlogicConstants.ControlTimeoutMs, cancellationToken).ConfigureAwait(false);
             var read = await _transport.BulkReadAsync(cbw, AmlogicConstants.BulkTimeoutMs, cancellationToken)
                 .ConfigureAwait(false);
-            if (read < 18)
+            if (read is not (AmlogicConstants.AmlcHeaderBytes or AmlogicConstants.CommandReplyBytes))
             {
-                throw new AmlogicStageTransitionException(
-                    $"The AMLC handshake returned a {read}-byte CBW; the gadget stopped answering.", Stage);
+                throw new AmlogicProtocolException($"Invalid AMLC command length: {read} bytes.");
+            }
+
+            if (!cbw.AsSpan(0, 4).SequenceEqual("AMLC"u8))
+            {
+                throw new AmlogicProtocolException("The boot ROM returned an invalid AMLC signature.");
             }
 
             var requestType = cbw[17];
             if (requestType == 1)
             {
+                if (command == 0)
+                {
+                    throw new AmlogicProtocolException("BL2 END arrived before any FIP transfer was acknowledged.");
+                }
+
                 await WriteOkayAsync(okay, "the BL2 end reply", cancellationToken).ConfigureAwait(false);
                 return;
             }
 
             if (requestType != 0)
             {
-                throw new AmlogicStageTransitionException(
-                    $"The AMLC handshake reported error code {requestType}.", Stage);
+                throw new AmlogicProtocolException($"The AMLC handshake reported error code {requestType}.");
+            }
+
+            if ((cbw[16] & 0x80) != 0)
+            {
+                throw new AmlogicProtocolException("The requested AMLC download variant is not supported.");
             }
 
             var sequence = BinaryPrimitives.ReadUInt32LittleEndian(cbw.AsSpan(4));
             var dataSize = BinaryPrimitives.ReadUInt32LittleEndian(cbw.AsSpan(8));
             var offset = BinaryPrimitives.ReadUInt32LittleEndian(cbw.AsSpan(12));
             var checksumRequested = (cbw[16] & 1) == 0;
-            if ((long)offset + dataSize > fip.Length)
+            if (dataSize == 0 || (long)offset + dataSize > fip.Length)
             {
-                throw new AmlogicStageTransitionException(
-                    $"The AMLC handshake asked for {dataSize} bytes at offset {offset}, past the {fip.Length}-byte FIP.",
-                    Stage);
+                throw new AmlogicProtocolException(
+                    $"Invalid AMLC request for {dataSize} bytes at offset {offset} in a {fip.Length}-byte FIP.");
             }
 
             await WriteOkayAsync(okay, "the data request", cancellationToken).ConfigureAwait(false);
@@ -247,16 +263,16 @@ internal sealed class AmlogicSession
                     AmlogicConstants.BulkTimeoutMs, cancellationToken).ConfigureAwait(false);
                 if (written != chunk)
                 {
-                    throw new AmlogicStageTransitionException(
-                        $"The USB backend accepted {written} of {chunk} AMLC chunk bytes.", Stage);
+                    throw new AmlogicProtocolException(
+                        $"The USB backend accepted {written} of {chunk} AMLC chunk bytes.");
                 }
 
                 var cswRead = await _transport.BulkReadAsync(csw, AmlogicConstants.BulkTimeoutMs, cancellationToken)
                     .ConfigureAwait(false);
-                if (cswRead < 4 || !csw.AsSpan(0, 4).SequenceEqual("OKAY"u8))
+                if (!IsAmlcOkay(csw, cswRead))
                 {
-                    throw new AmlogicStageTransitionException(
-                        $"The AMLC chunk at offset {offset + completed} was not acknowledged.", Stage);
+                    throw new AmlogicProtocolException(
+                        $"The AMLC chunk at offset {offset + completed} was not acknowledged.");
                 }
 
                 if (checksumRequested)
@@ -275,22 +291,24 @@ internal sealed class AmlogicSession
                 cancellationToken).ConfigureAwait(false);
             if (trailerWritten != trailer.Length)
             {
-                throw new AmlogicStageTransitionException(
-                    $"The USB backend accepted {trailerWritten} of {trailer.Length} AMLS trailer bytes.", Stage);
+                throw new AmlogicProtocolException(
+                    $"The USB backend accepted {trailerWritten} of {trailer.Length} AMLS trailer bytes.");
             }
 
             var finalRead = await _transport.BulkReadAsync(csw, AmlogicConstants.BulkTimeoutMs, cancellationToken)
                 .ConfigureAwait(false);
-            if (finalRead < 4 || !csw.AsSpan(0, 4).SequenceEqual("OKAY"u8))
+            if (!IsAmlcOkay(csw, finalRead))
             {
-                throw new AmlogicStageTransitionException(
-                    "The AMLC handshake did not acknowledge the AMLS trailer.", Stage);
+                throw new AmlogicProtocolException("The AMLC handshake did not acknowledge the AMLS trailer.");
             }
         }
 
-        throw new AmlogicStageTransitionException(
-            $"The AMLC handshake asked for more than {MaximumHandshakeCommands} commands; it is looping.", Stage);
+        throw new AmlogicProtocolException(
+            $"The AMLC handshake asked for more than {MaximumHandshakeCommands} commands; it is looping.");
     }
+
+    private static bool IsAmlcOkay(ReadOnlySpan<byte> csw, int read) =>
+        read == AmlogicConstants.AmlcPacket && csw[..4].SequenceEqual("OKAY"u8);
 
     /// <summary>
     /// Reads raw device memory with <c>READ_MEM</c>, in transfers of at most 64 bytes.
@@ -476,8 +494,8 @@ internal sealed class AmlogicSession
             .ConfigureAwait(false);
         if (written != okay.Length)
         {
-            throw new AmlogicStageTransitionException(
-                $"The USB backend accepted {written} of {okay.Length} AMLC acknowledgement bytes for {context}.", Stage);
+            throw new AmlogicProtocolException(
+                $"The USB backend accepted {written} of {okay.Length} AMLC acknowledgement bytes for {context}.");
         }
     }
 

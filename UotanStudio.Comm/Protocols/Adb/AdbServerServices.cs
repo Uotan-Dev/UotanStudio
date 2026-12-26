@@ -762,11 +762,14 @@ public sealed class AdbServerServices(string serial, string host = "127.0.0.1", 
     /// <para>本地文件不存在。</para></exception>
     /// <exception cref="IOException">The device reported FAIL for the sync operation.
     /// <para>设备对该 sync 操作返回 FAIL。</para></exception>
+    /// <exception cref="InvalidDataException">The UTF-8 path including the mode exceeds 1024 bytes.
+    /// <para>含模式字段的 UTF-8 路径超过 1024 字节。</para></exception>
     public void Push(string localPath, string remotePath)
     {
+        var sendTarget = AdbSyncClient.EncodeRequestPath(remotePath, ",33188");
         using Stream stream = Open("sync:");
         using var input = File.OpenRead(localPath);
-        Send(stream, "SEND", Encoding.UTF8.GetBytes($"{remotePath},33188"));
+        Send(stream, "SEND", sendTarget);
         var buffer = new byte[65536];
         int count;
         while ((count = input.Read(buffer)) != 0) Send(stream, "DATA", buffer.AsSpan(0, count));

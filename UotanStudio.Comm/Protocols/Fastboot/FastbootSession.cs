@@ -1,5 +1,6 @@
 using System.Buffers;
 using UotanStudio.Comm.Protocols.Common;
+using UotanStudio.Comm.Protocols.Fastboot.Transport;
 using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Fastboot;
@@ -163,7 +164,9 @@ public sealed partial class FastbootSession : IProtocolSession
     internal FastbootSession(ICommTransport transport, int? timeoutMs = null)
     {
         Transport = transport ?? throw new ArgumentNullException(nameof(transport));
-        _timeoutMs = timeoutMs ?? FastbootConstants.DefaultResponseTimeoutSeconds * 1000;
+        _timeoutMs = timeoutMs ?? (transport is IRequestResponseCarrier { IsRequestResponse: true }
+            ? FastbootUdpTransport.DefaultPacketTimeoutMs
+            : FastbootConstants.DefaultResponseTimeoutSeconds * 1000);
     }
 
     /// <summary>
@@ -182,18 +185,13 @@ public sealed partial class FastbootSession : IProtocolSession
     /// <para>发送原始 fastboot 命令并返回解析后的响应；等待终止帧期间会响应取消令牌。</para>
     /// </summary>
     /// <param name="command">Raw command text as sent on the wire (e.g. <c>getvar:product</c>); no validation or framing is added. <para>线上原样发送的命令文本（如 <c>getvar:product</c>）；不追加校验或成帧。</para></param>
-    /// <param name="cancellationToken">Cancels the wait for the terminal frame between transport reads; the command frame write itself is bounded by the transfer timeout only. <para>在传输读取之间取消对终止帧的等待；命令帧写入本身仅受传输超时约束。</para></param>
+    /// <param name="cancellationToken">Cancels UDP command and response retries, or the wait between reads on other transports. <para>取消 UDP 命令与应答的重试，或在其他传输的读取之间取消等待。</para></param>
     /// <returns>The parsed terminal response; INFO frames encountered while waiting are consumed into its status lines. <para>解析后的终态响应；等待期间遇到的 INFO 帧会被消费进其状态行。</para></returns>
     /// <exception cref="ArgumentException">The encoded command exceeds the fastboot frame length limit. <para>编码后的命令超过 fastboot 帧长度上限。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled. <para><paramref name="cancellationToken"/> 被取消。</para></exception>
     /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
     public FastbootResponse ExecuteCommand(string command, CancellationToken cancellationToken)
-    {
-        using var exchange = EnterExchange();
-        ThrowIfDisposed();
-        SendCommand(command);
-        return ReceiveResponse(cancellationToken: cancellationToken);
-    }
+        => ExecuteCommand(command, null, cancellationToken);
 
     /// <summary>
     /// Sends one raw fastboot command and receives its response under the session exchange gate,
@@ -209,7 +207,7 @@ public sealed partial class FastbootSession : IProtocolSession
     {
         using var exchange = EnterExchange();
         ThrowIfDisposed();
-        SendCommand(command);
+        SendCommand(command, null, cancellationToken);
         return ReceiveResponse(responseTimeoutMs, cancellationToken);
     }
 

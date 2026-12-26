@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
@@ -109,6 +110,7 @@ public readonly struct SyncEntry64(uint mode, ulong dev, ulong inode, uint nlink
 internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxChunk = AdbSyncClient.DefaultMaxChunk) : IAdbSyncClient
 {
     private const int V1HeaderSize = 8;
+    private const int MaxSyncRequestPathLength = 1024;
 
     /// <summary>Byte width of a sync response id, the leading <c>DATA</c>/<c>DONE</c>/<c>FAIL</c> marker.
     /// <para>sync 响应标识的字节宽度，即开头的 <c>DATA</c>/<c>DONE</c>/<c>FAIL</c> 标记。</para></summary>
@@ -160,6 +162,24 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
         return _stream;
     }
 
+    private static void ValidateRequestPath(string remotePath, string suffix = "")
+    {
+        ArgumentNullException.ThrowIfNull(remotePath);
+        if (remotePath.Length > MaxSyncRequestPathLength ||
+            Encoding.UTF8.GetByteCount(remotePath) + Encoding.UTF8.GetByteCount(suffix) > MaxSyncRequestPathLength)
+        {
+            throw new InvalidDataException($"Sync path including any mode exceeds the {MaxSyncRequestPathLength}-byte limit.");
+        }
+    }
+
+    internal static byte[] EncodeRequestPath(string remotePath, string suffix = "")
+    {
+        ValidateRequestPath(remotePath, suffix);
+        return Encoding.UTF8.GetBytes(remotePath + suffix);
+    }
+
+    private static string LegacyModeSuffix(uint mode) => "," + mode.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>Stats a remote file/directory.<para>异步查询单个远端文件或目录状态。</para></summary>
     /// <param name="remotePath">Device-side path to stat.<para>待查询的设备侧路径。</para></param>
     /// <param name="cancellationToken">Cancels the request or the reply wait.
@@ -179,8 +199,9 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     {
         ArgumentNullException.ThrowIfNull(remotePath);
 
+        var pathBytes = EncodeRequestPath(remotePath);
         var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(BuildV1Packet(SyncIds.Stat, Encoding.UTF8.GetBytes(remotePath)), cancellationToken)
+        await stream.WriteAsync(BuildV1Packet(SyncIds.Stat, pathBytes), cancellationToken)
             .ConfigureAwait(false);
 
         await ReadExactIntoAsync(stream, _headerScratch, IdSize, cancellationToken).ConfigureAwait(false);
@@ -229,8 +250,9 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     {
         ArgumentNullException.ThrowIfNull(remotePath);
 
+        var pathBytes = EncodeRequestPath(remotePath);
         var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(BuildV1Packet(SyncIds.List, Encoding.UTF8.GetBytes(remotePath)), cancellationToken)
+        await stream.WriteAsync(BuildV1Packet(SyncIds.List, pathBytes), cancellationToken)
             .ConfigureAwait(false);
 
         var entries = new List<SyncEntry>();
@@ -288,7 +310,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     /// <param name="localPath">Existing local file opened for reading.
     /// <para>以只读方式打开的已存在本地文件。</para></param>
     /// <param name="remotePath">Destination path on the device.<para>设备上的目标路径。</para></param>
-    /// <param name="mode">Unix permission bits, sent as octal.<para>以八进制发送的 Unix 权限位。</para></param>
+    /// <param name="mode">Unix mode, encoded as decimal text for v1 or a binary field for v2.<para>Unix 模式，v1 使用十进制文本，v2 使用二进制字段。</para></param>
     /// <param name="mtime">Device-side modification timestamp in seconds.
     /// <para>设备侧修改时间（秒）。</para></param>
     /// <param name="cancellationToken">Cancels the push between packets.
@@ -312,7 +334,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
         bool dryRun = false)
     {
         ArgumentNullException.ThrowIfNull(localPath);
-        ArgumentNullException.ThrowIfNull(remotePath);
+        ValidateRequestPath(remotePath, Capabilities.SendRecvV2 ? string.Empty : LegacyModeSuffix(mode));
 
         await using var fs = File.OpenRead(localPath);
         await PushStreamAsync(fs, remotePath, mode, mtime, cancellationToken, compression, dryRun).ConfigureAwait(false);
@@ -322,7 +344,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     /// <param name="source">Read to end-of-stream in this client's chunk sizes; ownership stays with the holder of the stream.
     /// <para>按本客户端的块大小读至流末尾；所有权仍归流的原持有者。</para></param>
     /// <param name="remotePath">Destination path on the device.<para>设备上的目标路径。</para></param>
-    /// <param name="mode">Unix permission bits, sent as octal.<para>以八进制发送的 Unix 权限位。</para></param>
+    /// <param name="mode">Unix mode, encoded as decimal text for v1 or a binary field for v2.<para>Unix 模式，v1 使用十进制文本，v2 使用二进制字段。</para></param>
     /// <param name="mtime">Device-side modification timestamp in seconds; <c>0</c> means the current UTC time.
     /// <para>设备侧修改时间（秒）；<c>0</c> 表示传输时的当前 UTC 时间。</para></param>
     /// <param name="cancellationToken">Cancels the push between packets.
@@ -348,7 +370,6 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
         if (mtime == 0)
         {
             mtime = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -366,7 +387,8 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
             return;
         }
 
-        var sendTarget = $"{remotePath},0{Convert.ToString(mode, 8)}";
+        var sendTarget = EncodeRequestPath(remotePath, LegacyModeSuffix(mode));
+        var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
         var stopwatch = Stopwatch.StartNew();
         long totalBytes = 0;
         var chunks = 0;
@@ -374,7 +396,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
             $"push start remote='{remotePath}' mode=0{Convert.ToString(mode, 8)} mtime={mtime}.");
         try
         {
-            await stream.WriteAsync(BuildV1Packet(SyncIds.Send, Encoding.UTF8.GetBytes(sendTarget)), cancellationToken)
+            await stream.WriteAsync(BuildV1Packet(SyncIds.Send, sendTarget), cancellationToken)
                 .ConfigureAwait(false);
 
             var packet = _packet ??= new byte[V1HeaderSize + _outChunk];
@@ -436,6 +458,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
         ArgumentNullException.ThrowIfNull(remotePath);
         ArgumentNullException.ThrowIfNull(localPath);
 
+        ValidateRequestPath(remotePath);
         await using var fs = File.Create(localPath);
         await PullStreamAsync(remotePath, fs, cancellationToken, compression).ConfigureAwait(false);
     }
@@ -463,7 +486,6 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
         if (Capabilities.SendRecvV2)
         {
             await PullStreamV2Async(remotePath, destination, Capabilities.ResolveCompression(compression),
@@ -471,11 +493,13 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
             return;
         }
 
+        var pathBytes = EncodeRequestPath(remotePath);
+        var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
         var stopwatch = Stopwatch.StartNew();
         long totalBytes = 0;
         var chunks = 0;
         CommTrace.State("adb-sync", $"pull start remote='{remotePath}'.");
-        await stream.WriteAsync(BuildV1Packet(SyncIds.Recv, Encoding.UTF8.GetBytes(remotePath)), cancellationToken)
+        await stream.WriteAsync(BuildV1Packet(SyncIds.Recv, pathBytes), cancellationToken)
             .ConfigureAwait(false);
 
         while (true)

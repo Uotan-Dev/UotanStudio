@@ -330,6 +330,18 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
                 result.IsSuccess = true;
                 return result;
             }
+            if (input.HazardGeometry is { } confirmed)
+            {
+                foreach (var (lun, geometry) in confirmed)
+                {
+                    var current = await firehose.GetStorageGeometryOwnedAsync(lun, cancellationToken).ConfigureAwait(false);
+                    if (current != geometry || current.SectorSize != sectorSize)
+                    {
+                        throw new InvalidDataException("Storage geometry changed after package confirmation.");
+                    }
+                }
+            }
+
             if (!await ExecuteBundleAsync(options, progress, cancellationToken, result, firehose, filteredPrograms,
                     filteredPatches, filteredWipes, ufsProvision, sources, sectorSize).ConfigureAwait(false))
             {

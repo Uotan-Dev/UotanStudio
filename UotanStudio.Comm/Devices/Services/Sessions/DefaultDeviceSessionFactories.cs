@@ -228,6 +228,7 @@ internal sealed class BootromDeviceSessionFactory : IDeviceSessionFactory
 /// </summary>
 internal sealed class DiagnosticDeviceSessionFactory : IDeviceSessionFactory
 {
+    internal IDeviceBringUpPolicy BringUpPolicy { get; } = new DiagBringUpPolicy();
     public DeviceSessionKind Kind => DeviceSessionKind.Diagnostic;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport,

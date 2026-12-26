@@ -309,8 +309,8 @@ public sealed partial class MtkSession : IProtocolSession
     }
 
     /// <summary>
-    /// Performs the complemented-byte handshake and reads hardware identity and security flags.
-    /// <para>执行反码字节握手，并读取硬件身份信息与安全标志。</para>
+    /// Reuses a verified bootloader identity or completes the four-byte complemented handshake before querying it.
+    /// <para>复用已确认的引导加载器身份，或在完成四字节反码握手之后查询身份。</para>
     /// </summary>
     /// <param name="cancellationToken">
     /// The operation cancellation token.
@@ -477,8 +477,8 @@ public sealed partial class MtkSession : IProtocolSession
         }
     }
 
-    /// <summary>Runs the complemented-byte boot handshake, using the relaxed resynchronization only when descriptor evidence proves a non-Boot-ROM USB product id.
-    /// <para>执行反码字节 boot 握手；仅当描述符证据证明是非 Boot ROM 的 USB 产品 ID 时，才使用宽松重同步。</para></summary>
+    /// <summary>Requires all four complemented replies, including after a preloader or serial wake-up.
+    /// <para>要求完整的四个反码应答，预加载器或串口唤醒后也不例外。</para></summary>
     /// <remarks>Both paths retry a bounded number of times and restart from the first byte after a mismatch. The
     /// Boot ROM path adds a short backoff and drains stale input between attempts, because a port that has just
     /// enumerated commonly drops the first byte; the relaxed path keeps its bare 0xA0 warm-up instead.
@@ -487,35 +487,26 @@ public sealed partial class MtkSession : IProtocolSession
     /// <param name="cancellationToken">The operation cancellation token. <para>操作取消令牌。</para></param>
     private async Task RunBootHandshakeOwnedAsync(CancellationToken cancellationToken)
     {
-        if (!UsesRelaxedBootHandshake)
+        var wakeUp = UsesRelaxedBootHandshake;
+        if (wakeUp)
         {
-            for (var attempt = 0; attempt < BootHandshakeAttempts; attempt++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (await TryRunStrictBootHandshakeAttemptOwnedAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    return;
-                }
-
-                await DiscardHandshakeInputOwnedAsync(cancellationToken).ConfigureAwait(false);
-                await Task.Delay(HandshakeRetryBackoffMs, cancellationToken).ConfigureAwait(false);
-            }
-
-            throw new MtkProtocolException(
-                $"The boot handshake echo did not match after {BootHandshakeAttempts} attempts.");
+            await WriteAsync([BootHandshakeCommand[0]], _handshakeTimeoutMs, cancellationToken).ConfigureAwait(false);
+            await TryConsumeWakeUpEchoOwnedAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await WriteAsync([BootHandshakeCommand[0]], _handshakeTimeoutMs, cancellationToken).ConfigureAwait(false);
-        await TryConsumeWakeUpEchoOwnedAsync(cancellationToken).ConfigureAwait(false);
         for (var attempt = 0; attempt < BootHandshakeAttempts; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (await TryRunRelaxedBootHandshakeAttemptOwnedAsync(cancellationToken).ConfigureAwait(false))
+            if (await TryRunStrictBootHandshakeAttemptOwnedAsync(cancellationToken).ConfigureAwait(false))
             {
                 return;
             }
 
             await DiscardHandshakeInputOwnedAsync(cancellationToken).ConfigureAwait(false);
+            if (!wakeUp)
+            {
+                await Task.Delay(HandshakeRetryBackoffMs, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         throw new MtkProtocolException(
@@ -579,22 +570,11 @@ public sealed partial class MtkSession : IProtocolSession
     {
         try
         {
-            for (var index = 0; index < BootHandshakeCommand.Length; index++)
+            foreach (var value in BootHandshakeCommand)
             {
-                var value = BootHandshakeCommand[index];
                 await WriteAsync([value], _handshakeTimeoutMs, cancellationToken).ConfigureAwait(false);
                 var reply = await ReadHandshakeByteOwnedAsync(cancellationToken).ConfigureAwait(false);
-                if (reply is not { } observed)
-                {
-                    return false;
-                }
-
-                if (index == 0 && observed == value)
-                {
-                    return true;
-                }
-
-                if (observed != (byte)(value ^ 0xFF))
+                if (reply != (byte)(value ^ 0xFF))
                 {
                     return false;
                 }
@@ -621,39 +601,6 @@ public sealed partial class MtkSession : IProtocolSession
         productId == 0x0003
         || (_usbVendorId == 0x0FCE
             && productId is 0xF200 or 0xD1E9 or 0xD1E2 or 0xD1EC or 0xD1DD);
-
-    private async Task<bool> TryRunRelaxedBootHandshakeAttemptOwnedAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            for (var index = 0; index < BootHandshakeCommand.Length; index++)
-            {
-                var value = BootHandshakeCommand[index];
-                await WriteAsync([value], _handshakeTimeoutMs, cancellationToken).ConfigureAwait(false);
-                var reply = await ReadHandshakeByteOwnedAsync(cancellationToken).ConfigureAwait(false);
-                if (reply is not { } observed)
-                {
-                    return false;
-                }
-
-                if (index == 0 && observed == value)
-                {
-                    return true;
-                }
-
-                if (observed != (byte)(value ^ 0xFF))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-        catch (Exception error) when (error is TimeoutException or MtkProtocolException)
-        {
-            return false;
-        }
-    }
 
     /// <summary>Consumes the single unaltered echo a preloader returns for the bare wake-up byte, tolerating a
     /// silent port. Timeouts are expected: a Boot ROM port answers with the complement instead and a port that has

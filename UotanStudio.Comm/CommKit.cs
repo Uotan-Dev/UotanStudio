@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Protocols.Fastboot.Transport;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Core;
 
@@ -343,5 +344,7 @@ internal sealed class CommKit : ICommKit
     /// <param name="timeoutMs">The per-transmission timeout in milliseconds. <para>单次传输的超时毫秒数。</para></param>
     /// <param name="maxTransmissionAttempts">The maximum number of transmission attempts. <para>最大传输尝试次数。</para></param>
     /// <returns>A Fastboot UDP transport for the endpoint. <para>面向该端点的 Fastboot UDP 传输。</para></returns>
-    public Protocols.Fastboot.Transport.FastbootUdpTransport CreateFastbootUdpTransport(string host, int port = 5554, int timeoutMs = 1000, int maxTransmissionAttempts = 10) => new(host, port, timeoutMs, maxTransmissionAttempts);
+    public FastbootUdpTransport CreateFastbootUdpTransport(string host, int port = 5554,
+        int timeoutMs = FastbootUdpTransport.DefaultAttemptTimeoutMs,
+        int maxTransmissionAttempts = FastbootUdpTransport.DefaultTransmissionAttempts) => new(host, port, timeoutMs, maxTransmissionAttempts);
 }

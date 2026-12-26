@@ -36,13 +36,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// </summary>
     public DetectedDevice Device { get; private set; } = NormalizeConnections(endpoints)[0];
 
-    /// <summary>
-    /// Orders the endpoints so the default connection is the one the card presents first. A Windows Phone in
-    /// normal mode exposes both its Nokia Care Suite information interface and its IpOverUsb MI_01 tunnel, and the
-    /// Windows Phone interface is the primary identity, so it leads the group instead of the tunnel.
-    /// <para>排序端点，使默认连接就是卡片优先呈现的那一个。正常模式下的 Windows Phone 同时暴露 Nokia Care Suite
-    /// 信息接口与 IpOverUsb MI_01 隧道，而 Windows Phone 接口才是主身份，因此由它而不是隧道作为主导端点。</para>
-    /// </summary>
+    /// <summary>Use the same leader as discovery. <para>与发现层使用相同的主导端点。</para></summary>
     /// <param name="endpoints">The endpoints of one physical device. <para>同一物理设备的端点。</para></param>
     /// <returns>The ordered endpoints. <para>排序后的端点。</para></returns>
     private static DetectedDevice[] NormalizeConnections(IReadOnlyList<DetectedDevice> endpoints)
@@ -52,31 +46,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             throw new ArgumentException("A device requires an endpoint.", nameof(endpoints));
         }
 
-        if (endpoints.Count > 1 && endpoints[0].Protocol == DeviceProtocolKind.IpOverUsb)
-        {
-            for (var index = 1; index < endpoints.Count; index++)
-            {
-                if (endpoints[index].Protocol != DeviceProtocolKind.WindowsPhone)
-                {
-                    continue;
-                }
-
-                var ordered = new DetectedDevice[endpoints.Count];
-                ordered[0] = endpoints[index];
-                var target = 1;
-                for (var source = 0; source < endpoints.Count; source++)
-                {
-                    if (source != index)
-                    {
-                        ordered[target++] = endpoints[source];
-                    }
-                }
-
-                return ordered;
-            }
-        }
-
-        return [.. endpoints];
+        return [.. DeviceMonitorService.OrderGroupLeader(endpoints)];
     }
 
     /// <summary>
@@ -120,24 +90,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             RememberEndpointBadges(Device);
             Device = connection;
             ResetSystemDetails();
-            if (_systemDetailsByEndpoint.TryGetValue(connection.Key, out var remembered))
-            {
-                RestoreSystemDetails(remembered);
-            }
-            MtkHardware = string.Empty;
-            MtkFirmware = string.Empty;
-            MtkSecurityBits = string.Empty;
-            MtkBootLoaderVersion = string.Empty;
-            MtkBootRomVersion = string.Empty;
-            MtkMeidHex = string.Empty;
-            MtkSocidHex = string.Empty;
-            SunxiMode = string.Empty;
-            UnisocStage = string.Empty;
-            AmlogicStage = string.Empty;
-            AmlogicVersion = string.Empty;
-            AmlogicChipId = string.Empty;
-            AmlogicUsbMode = string.Empty;
-            AmlogicRequiresPassword = false;
             WpModel = string.Empty;
             WpProductCode = string.Empty;
             WpOperator = string.Empty;
@@ -155,6 +107,23 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             IpSirepStatus = string.Empty;
             IpCoreConStatus = string.Empty;
             IpOsVersion = string.Empty;
+            MtkHardware = string.Empty;
+            MtkFirmware = string.Empty;
+            MtkSecurityBits = string.Empty;
+            MtkBootLoaderVersion = string.Empty;
+            MtkBootRomVersion = string.Empty;
+            MtkMeidHex = string.Empty;
+            MtkSocidHex = string.Empty;
+            SunxiMode = string.Empty;
+            UnisocStage = string.Empty;
+            AmlogicStage = string.Empty;
+            AmlogicVersion = string.Empty;
+            AmlogicChipId = string.Empty;
+            AmlogicUsbMode = string.Empty;
+            AmlogicRequiresPassword = false;
+            IsUnisocSecureBoot = false;
+            RkdlChipName = string.Empty;
+            EdlProtocol = default;
             EdlSerialPort = string.Empty;
             EdlSaharaVersion = string.Empty;
             EdlMaxCommandLength = string.Empty;
@@ -168,6 +137,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             EdlSectorSize = string.Empty;
             EdlCapacity = string.Empty;
             EdlMaxPayload = string.Empty;
+            if (_systemDetailsByEndpoint.TryGetValue(connection.Key, out var remembered))
+            {
+                RestoreSystemDetails(remembered);
+            }
             foreach (var property in new[]
             {
                 nameof(Device), nameof(SelectedConnection), nameof(Serial), nameof(SerialDisplay), nameof(State), nameof(StateLabel),
@@ -182,8 +155,13 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(IsFastboot), nameof(SupportsFastbootd), nameof(FastbootStage), nameof(FastbootBadge),
                 nameof(IsEdl), nameof(IsRkdl), nameof(RkdlBadge),
                 nameof(IsDiagnostic), nameof(HasDiagnosticConnection), nameof(DiagnosticBadge), nameof(DiagPortPath),
+                nameof(DiagTransport), nameof(DiagState), nameof(DiagSerial), nameof(DiagUsbIds), nameof(DiagEndpointKey),
+                nameof(DiagBasebandSummary), nameof(DiagNvSummary), nameof(DiagEfsSummary), nameof(DiagLogSummary),
+                nameof(DiagChipPlatform), nameof(DiagModemVersion), nameof(DiagBuildId),
+                nameof(DiagImei), nameof(DiagMeid), nameof(DiagDeviceSerial), nameof(DiagNvStatus),
+                nameof(DiagEfs2Status), nameof(DiagLogStatus),
                 nameof(IsSunxi), nameof(SunxiMode), nameof(SunxiBadge),
-                nameof(IsUnisoc), nameof(UnisocStage), nameof(UnisocBadge),
+                nameof(IsUnisoc), nameof(UnisocStage), nameof(UnisocBadge), nameof(IsUnisocSecureBoot),
                 nameof(IsAmlogic), nameof(AmlogicStage), nameof(HasAmlogicStage), nameof(AmlogicBadge),
                 nameof(AmlogicVersion), nameof(AmlogicChipId), nameof(HasAmlogicChipId), nameof(AmlogicUsbMode),
                 nameof(AmlogicRequiresPassword), nameof(HasAmlogicStatus),
@@ -201,7 +179,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(EdlSectorSize), nameof(EdlCapacity), nameof(EdlMaxPayload),
                 nameof(IsMtk), nameof(MtkBadge), nameof(HasMtkInfo), nameof(MtkHardware), nameof(MtkFirmware),
                 nameof(MtkSecurityBits), nameof(MtkBootLoaderVersion), nameof(MtkBootRomVersion),
-                nameof(MtkMeidHex), nameof(MtkSocidHex)
+                nameof(MtkMeidHex), nameof(MtkSocidHex), nameof(RkdlChipName), nameof(HasRkdlInfo)
             })
                 OnPropertyChanged(property);
             owner?.NotifyConnectionChanged(this);
@@ -301,7 +279,48 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         string DiskText,
         bool HasSu,
         string DiskType,
-        string IsUserspace);
+        string IsUserspace)
+    {
+        internal WindowsPhoneDeviceInfo? Phone { get; init; }
+        internal IpOverUsbDeviceInfo? Tunnel { get; init; }
+        internal DiagInfoSnapshot? Diag { get; init; }
+        internal string SunxiMode { get; init; } = string.Empty;
+        internal string UnisocStage { get; init; } = string.Empty;
+        internal bool IsUnisocSecureBoot { get; init; }
+        internal string AmlogicStage { get; init; } = string.Empty;
+        internal string AmlogicVersion { get; init; } = string.Empty;
+        internal string AmlogicChipId { get; init; } = string.Empty;
+        internal string AmlogicUsbMode { get; init; } = string.Empty;
+        internal bool AmlogicRequiresPassword { get; init; }
+        internal string MtkHardware { get; init; } = string.Empty;
+        internal string MtkFirmware { get; init; } = string.Empty;
+        internal string MtkSecurityBits { get; init; } = string.Empty;
+        internal string MtkBootLoaderVersion { get; init; } = string.Empty;
+        internal string MtkBootRomVersion { get; init; } = string.Empty;
+        internal string MtkMeidHex { get; init; } = string.Empty;
+        internal string MtkSocidHex { get; init; } = string.Empty;
+        internal string RkdlChipName { get; init; } = string.Empty;
+        internal EdlProtocolState EdlProtocol { get; init; }
+        internal string EdlSerialPort { get; init; } = string.Empty;
+        internal string EdlSaharaVersion { get; init; } = string.Empty;
+        internal string EdlMaxCommandLength { get; init; } = string.Empty;
+        internal string EdlFirehoseVersion { get; init; } = string.Empty;
+        internal string EdlProgrammer { get; init; } = string.Empty;
+        internal string EdlStorageType { get; init; } = string.Empty;
+        internal string EdlStorageSerial { get; init; } = string.Empty;
+        internal string EdlStorageFirmware { get; init; } = string.Empty;
+        internal string EdlStorageManufacturer { get; init; } = string.Empty;
+        internal string EdlPageSize { get; init; } = string.Empty;
+        internal string EdlSectorSize { get; init; } = string.Empty;
+        internal string EdlCapacity { get; init; } = string.Empty;
+        internal string EdlMaxPayload { get; init; } = string.Empty;
+        internal bool Collected { get; init; }
+    }
+
+    private WindowsPhoneDeviceInfo? _phone;
+    private IpOverUsbDeviceInfo? _tunnel;
+    private DiagInfoSnapshot? _diag;
+    internal bool HasCollectedDetails { get; private set; }
 
     /// <summary>
     /// Stores the given endpoint's current readings, keeping a snapshot already captured for it when the panel
@@ -327,7 +346,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <returns><see langword="true"/> when every field still holds its reset value.
     /// <para>全部字段仍为复位值时为 true。</para></returns>
     private static bool IsBlankSystemDetails(SystemDetails details)
-        => details.Model.Length == 0
+        => !details.Collected && details.Phone is null && details.Tunnel is null
+            && details.Model.Length == 0
             && details.Brand.Length == 0
             && details.SystemVersion.Length == 0
             && details.SdkVersion.Length == 0
@@ -358,7 +378,43 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     private SystemDetails CaptureSystemDetails() => new(
         Model, Brand, SystemVersion, SdkVersion, CodeName, CpuAbi, CpuCode, Kernel, Resolution, Density,
         BoardId, BlStatus, Slot, CompileVersion, VndkVersion, PowerOnTime, BatteryLevel, BatteryText,
-        MemLevel, MemText, DiskLevel, DiskText, HasSu, DiskType, IsUserspace);
+        MemLevel, MemText, DiskLevel, DiskText, HasSu, DiskType, IsUserspace)
+    {
+        Phone = _phone,
+        Tunnel = _tunnel,
+        Diag = _diag,
+        SunxiMode = SunxiMode,
+        UnisocStage = UnisocStage,
+        IsUnisocSecureBoot = IsUnisocSecureBoot,
+        AmlogicStage = AmlogicStage,
+        AmlogicVersion = AmlogicVersion,
+        AmlogicChipId = AmlogicChipId,
+        AmlogicUsbMode = AmlogicUsbMode,
+        AmlogicRequiresPassword = AmlogicRequiresPassword,
+        MtkHardware = MtkHardware,
+        MtkFirmware = MtkFirmware,
+        MtkSecurityBits = MtkSecurityBits,
+        MtkBootLoaderVersion = MtkBootLoaderVersion,
+        MtkBootRomVersion = MtkBootRomVersion,
+        MtkMeidHex = MtkMeidHex,
+        MtkSocidHex = MtkSocidHex,
+        RkdlChipName = RkdlChipName,
+        EdlProtocol = EdlProtocol,
+        EdlSerialPort = EdlSerialPort,
+        EdlSaharaVersion = EdlSaharaVersion,
+        EdlMaxCommandLength = EdlMaxCommandLength,
+        EdlFirehoseVersion = EdlFirehoseVersion,
+        EdlProgrammer = EdlProgrammer,
+        EdlStorageType = EdlStorageType,
+        EdlStorageSerial = EdlStorageSerial,
+        EdlStorageFirmware = EdlStorageFirmware,
+        EdlStorageManufacturer = EdlStorageManufacturer,
+        EdlPageSize = EdlPageSize,
+        EdlSectorSize = EdlSectorSize,
+        EdlCapacity = EdlCapacity,
+        EdlMaxPayload = EdlMaxPayload,
+        Collected = HasCollectedDetails
+    };
 
     /// <summary>
     /// Restores an endpoint's previously captured readings after the selection moved to it.
@@ -392,6 +448,46 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         HasSu = details.HasSu;
         DiskType = details.DiskType;
         IsUserspace = details.IsUserspace;
+        HasCollectedDetails = details.Collected;
+        _diag = details.Diag;
+        SunxiMode = details.SunxiMode;
+        UnisocStage = details.UnisocStage;
+        IsUnisocSecureBoot = details.IsUnisocSecureBoot;
+        AmlogicStage = details.AmlogicStage;
+        AmlogicVersion = details.AmlogicVersion;
+        AmlogicChipId = details.AmlogicChipId;
+        AmlogicUsbMode = details.AmlogicUsbMode;
+        AmlogicRequiresPassword = details.AmlogicRequiresPassword;
+        MtkHardware = details.MtkHardware;
+        MtkFirmware = details.MtkFirmware;
+        MtkSecurityBits = details.MtkSecurityBits;
+        MtkBootLoaderVersion = details.MtkBootLoaderVersion;
+        MtkBootRomVersion = details.MtkBootRomVersion;
+        MtkMeidHex = details.MtkMeidHex;
+        MtkSocidHex = details.MtkSocidHex;
+        RkdlChipName = details.RkdlChipName;
+        EdlProtocol = details.EdlProtocol;
+        EdlSerialPort = details.EdlSerialPort;
+        EdlSaharaVersion = details.EdlSaharaVersion;
+        EdlMaxCommandLength = details.EdlMaxCommandLength;
+        EdlFirehoseVersion = details.EdlFirehoseVersion;
+        EdlProgrammer = details.EdlProgrammer;
+        EdlStorageType = details.EdlStorageType;
+        EdlStorageSerial = details.EdlStorageSerial;
+        EdlStorageFirmware = details.EdlStorageFirmware;
+        EdlStorageManufacturer = details.EdlStorageManufacturer;
+        EdlPageSize = details.EdlPageSize;
+        EdlSectorSize = details.EdlSectorSize;
+        EdlCapacity = details.EdlCapacity;
+        EdlMaxPayload = details.EdlMaxPayload;
+        if (details.Phone is { } phone)
+        {
+            ApplyWindowsPhoneInfo(phone);
+        }
+        if (details.Tunnel is { } tunnel)
+        {
+            ApplyIpOverUsbInfo(tunnel);
+        }
     }
 
     /// <summary>
@@ -402,9 +498,13 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <param name="previous">The row this one replaces. <para>被本行替换掉的行。</para></param>
     internal void AdoptCollectedDetails(DeviceInfo previous)
     {
-        foreach (var (key, details) in previous._systemDetailsByEndpoint)
+        previous.RememberSystemDetails(previous.Device);
+        foreach (var endpoint in Connections)
         {
-            _systemDetailsByEndpoint.TryAdd(key, details);
+            if (previous._systemDetailsByEndpoint.TryGetValue(endpoint.Key, out var details))
+            {
+                _systemDetailsByEndpoint.TryAdd(endpoint.Key, details);
+            }
         }
 
         foreach (var (key, badges) in previous._badgeDetailsByEndpoint)
@@ -412,10 +512,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             _badgeDetailsByEndpoint.TryAdd(key, badges);
         }
 
-        previous.RememberSystemDetails(previous.Device);
-        if (string.Equals(Device.Key, previous.Device.Key, StringComparison.Ordinal))
+        if (_systemDetailsByEndpoint.TryGetValue(Device.Key, out var current))
         {
-            RestoreSystemDetails(previous.CaptureSystemDetails());
+            RestoreSystemDetails(current);
         }
         if (UsbDeviceName.Length == 0)
         {
@@ -428,7 +527,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// after a later switch away and back.
     /// <para>记录详情补全刚刚为所选端点写入了读数，使之后切走再切回时面板仍能显示它们。</para>
     /// </summary>
-    internal void RememberSelectedEndpointDetails() => RememberSystemDetails(Device);
+    internal void RememberSelectedEndpointDetails()
+    {
+        HasCollectedDetails = true;
+        RememberSystemDetails(Device);
+    }
 
     /// <summary>
     /// Clears the system-information fields shared by ADB and HDC when the selected endpoint changes. Without
@@ -438,6 +541,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// 仍会显示上一协议读到的型号、版本与资源数据，而详情面板此时已不适用于该端点。</para></summary>
     internal void ResetSystemDetails()
     {
+        HasCollectedDetails = false;
+        _phone = null;
+        _tunnel = null;
+        _diag = null;
         Model = IsFtdiBridge ? FtdiFallbackModel(Device.VendorId, Device.ProductId) : string.Empty;
         Brand = FallbackVendorBrand(Device);
         SystemVersion = string.Empty;
@@ -475,7 +582,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             if (current.Key != next.Key || current.Serial != next.Serial ||
                 current.State != next.State || current.Protocol != next.Protocol ||
                 current.Transport != next.Transport || current.EdlProtocol != next.EdlProtocol ||
-                current.FastbootStage != next.FastbootStage)
+                current.FastbootStage != next.FastbootStage || current.BoundSerialPort != next.BoundSerialPort ||
+                current.ServerUsb?.DevicePath != next.ServerUsb?.DevicePath)
                 return false;
         }
         return true;
@@ -593,6 +701,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => "Network",
         DeviceTransportKind.Serial => "Serial",
+        DeviceTransportKind.Usb when LinkSource.BoundSerialPort is { Length: > 0 } port =>
+            $"{Services.LanguageService.Instance.GetString("Device_TransportSerial")} ({port})",
         DeviceTransportKind.Usb when ReferenceEquals(LinkSource, Device) && EdlSerialPort.Length > 0 =>
             $"{Services.LanguageService.Instance.GetString("Device_TransportSerial")} ({EdlSerialPort})",
         DeviceTransportKind.Usb => "USB",
@@ -620,6 +730,13 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         }
     } = FtdiFallbackModel(endpoints);
 
+    /// <summary>Observed functions of this composite device. <para>此复合设备实际枚举出的接口。</para></summary>
+    public string CompositeInterfaces
+    {
+        get;
+        internal set => SetProperty(ref field, value);
+    } = string.Empty;
+
     /// <summary>
     /// Human-readable USB device name from the system USB topology (for example <c>GX-CHIP</c>), shown in
     /// <see cref="DisplayName"/> only when no protocol model is known and used as the device list title for an
@@ -634,7 +751,12 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         get;
         set
         {
-            if (SetProperty(ref field, value) && PrimaryIsAmlogic)
+            if (!SetProperty(ref field, value))
+            {
+                return;
+            }
+            OnPropertyChanged(nameof(DisplayName));
+            if (PrimaryIsAmlogic)
             {
                 OnPropertyChanged(nameof(ListTitle));
                 OnPropertyChanged(nameof(ListSubtitle));
@@ -979,6 +1101,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => LinkSource.NetworkAlias ?? LinkSource.Serial,
         DeviceTransportKind.Serial => LinkSource.Key,
         DeviceTransportKind.Usb when ReferenceEquals(LinkSource, Device) && EdlSerialPort.Length > 0 => EdlSerialPort,
+        DeviceTransportKind.Usb when LinkSource.IsQualcommComposite => LinkSource.BoundSerialPort ?? UsbDevicePath(),
         DeviceTransportKind.Usb => AppendDiagPath(UsbDevicePath()),
         _ => "Unknown",
     };
@@ -1015,10 +1138,15 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>已记录的设备路径；发现阶段未发布路径时为 <c>USB</c>。</para></returns>
     private string UsbDevicePath()
     {
-        var path = LinkSource.Endpoint?.Usb?.Path;
+        var path = LinkSource.UsbInfo?.DevicePath ?? LinkSource.Endpoint?.Usb?.Path;
         if (!string.IsNullOrWhiteSpace(path))
         {
             return path;
+        }
+
+        if (LinkSource.IsQualcommComposite)
+        {
+            return "USB";
         }
 
         foreach (var connection in Connections)
@@ -1448,23 +1576,137 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         get
         {
-            if (Device.Protocol == DeviceProtocolKind.Diagnostic && Device.Endpoint?.Usb?.Path is { Length: > 0 } own)
-            {
-                return own;
-            }
-
-            foreach (var connection in Connections)
-            {
-                if (connection.Protocol == DeviceProtocolKind.Diagnostic &&
-                    connection.Endpoint?.Usb?.Path is { Length: > 0 } path)
-                {
-                    return path;
-                }
-            }
-
-            return string.Empty;
+            var diag = IsDiagnostic ? Device : Connections.FirstOrDefault(static endpoint =>
+                endpoint.Protocol == DeviceProtocolKind.Diagnostic);
+            return diag?.BoundSerialPort ?? diag?.Endpoint?.Usb?.Path ?? diag?.UsbInfo?.DevicePath ?? string.Empty;
         }
     }
+
+    /// <summary>
+    /// Transport reported by the discovered DIAG endpoint, independent of the selected endpoint.
+    /// <para>发现到的 DIAG 端点报告的传输方式，与当前选中的端点无关。</para>
+    /// </summary>
+    public string DiagTransport => DiagnosticEndpoint?.Transport switch
+    {
+        DeviceTransportKind.Usb => "USB",
+        DeviceTransportKind.Serial => "Serial",
+        DeviceTransportKind.Tcp or DeviceTransportKind.Udp => "Network",
+        _ => "Unknown"
+    };
+
+    /// <summary>State reported by the discovered DIAG endpoint.<para>发现到的 DIAG 端点报告的状态。</para></summary>
+    public string DiagState => DiagnosticEndpoint?.State ?? string.Empty;
+
+    /// <summary>Serial or display identity reported by the DIAG endpoint.<para>DIAG 端点报告的序列号或显示标识。</para></summary>
+    public string DiagSerial => DiagnosticEndpoint?.Serial ?? string.Empty;
+
+    /// <summary>VID:PID of the DIAG endpoint when it is a USB endpoint.<para>DIAG USB 端点的 VID:PID。</para></summary>
+    public string DiagUsbIds => DiagnosticEndpoint is { VendorId: not 0 } endpoint
+        ? $"{endpoint.VendorId:X04}:{endpoint.ProductId:X04}"
+        : string.Empty;
+
+    /// <summary>Stable key of the DIAG endpoint.<para>DIAG 端点的稳定键。</para></summary>
+    public string DiagEndpointKey => DiagnosticEndpoint?.Key ?? string.Empty;
+
+    /// <summary>
+    /// Describes the availability of generic baseband identity data without claiming a vendor-specific query was run.
+    /// <para>描述通用基带身份数据的可用性，不虚构已执行厂商专用查询。</para>
+    /// </summary>
+    public string DiagBasebandSummary => Services.LanguageService.Instance.GetString("Device_DiagBasebandUnavailable");
+
+    /// <summary>
+    /// Describes the supported numbered-NV capability; no NV item is read automatically.
+    /// <para>描述已支持的编号 NV 能力；不会自动读取任何 NV 条目。</para>
+    /// </summary>
+    public string DiagNvSummary => Services.LanguageService.Instance.GetString("Device_DiagNvSummary");
+
+    /// <summary>
+    /// Describes the supported read-only EFS2 capability; no file is read automatically.
+    /// <para>描述已支持的只读 EFS2 能力；不会自动读取任何文件。</para>
+    /// </summary>
+    public string DiagEfsSummary => Services.LanguageService.Instance.GetString("Device_DiagEfsSummary");
+
+    /// <summary>
+    /// Describes the log-frame collection state of the device manager.
+    /// <para>描述设备管理器的日志帧采集状态。</para>
+    /// </summary>
+    public string DiagLogSummary => Services.LanguageService.Instance.GetString("Device_DiagLogSummary");
+
+    /// <summary>Chip platform named by the baseband version directory; the unavailable marker until the DIAG pass
+    /// read it.
+    /// <para>基带版本目录所命名的芯片平台；DIAG 读取到之前显示暂不可用标记。</para></summary>
+    public string DiagChipPlatform => DiagValue(_diag?.ChipPlatform);
+
+    /// <summary>Baseband build string the device reports over DIAG; the unavailable marker until the DIAG pass
+    /// read it.
+    /// <para>设备经 DIAG 上报的基带构建字符串；DIAG 读取到之前显示暂不可用标记。</para></summary>
+    public string DiagModemVersion => DiagValue(_diag?.ModemVersion);
+
+    /// <summary>Baseband build stamp the version response carries; the unavailable marker until the DIAG pass
+    /// read it.
+    /// <para>版本应答携带的基带构建时间戳；DIAG 读取到之前显示暂不可用标记。</para></summary>
+    public string DiagBuildId => DiagValue(_diag?.BuildId);
+
+    /// <summary>IMEI read from the numbered NV item; the unavailable marker when the item is inactive on the
+    /// target or the DIAG pass has not read it yet.
+    /// <para>从编号 NV 条目读出的 IMEI；条目在目标上未激活或 DIAG 尚未读到时显示暂不可用标记。</para></summary>
+    public string DiagImei => DiagValue(_diag?.Imei);
+
+    /// <summary>MEID read from the numbered NV item; the unavailable marker when the item is inactive on the
+    /// target or the DIAG pass has not read it yet.
+    /// <para>从编号 NV 条目读出的 MEID；条目在目标上未激活或 DIAG 尚未读到时显示暂不可用标记。</para></summary>
+    public string DiagMeid => DiagValue(_diag?.Meid);
+
+    /// <summary>Serial identity of the selected DIAG endpoint.
+    /// <para>当前选中 DIAG 端点的设备序列号。</para></summary>
+    public string DiagDeviceSerial => IsDiagnostic ? DiagValue(DiagSerial) : UnavailableDiagValue;
+
+    /// <summary>NV read capability observed by the DIAG probe; the unavailable marker when the probe reached no
+    /// conclusion. <para>DIAG 探测观察到的 NV 读取能力；探测没有得出结论时显示暂不可用标记。</para></summary>
+    public string DiagNvStatus => FormatDiagStatus(_diag?.NvReadable, "Device_DiagNvReadable", "Device_DiagNvNotReadable");
+
+    /// <summary>EFS2 accessibility observed by the DIAG probe; the unavailable marker when the probe reached no
+    /// conclusion. <para>DIAG 探测观察到的 EFS2 访问能力；探测没有得出结论时显示暂不可用标记。</para></summary>
+    public string DiagEfs2Status => FormatDiagStatus(_diag?.Efs2Accessible, "Device_DiagEfsAccessible", "Device_DiagEfsNotAccessible");
+
+    /// <summary>Log stream state owned by the device manager.
+    /// <para>设备管理器持有的日志流状态。</para></summary>
+    public string DiagLogStatus => Services.LanguageService.Instance.GetString("Device_DiagLogInactive");
+
+    private string UnavailableDiagValue => Services.LanguageService.Instance.GetString("Device_DiagUnavailable");
+
+    private string DiagValue(string? value) => string.IsNullOrEmpty(value) ? UnavailableDiagValue : value;
+
+    private string FormatDiagStatus(bool? status, string trueKey, string falseKey)
+        => Services.LanguageService.Instance.GetString(status switch
+        {
+            true => trueKey,
+            false => falseKey,
+            _ => "Device_DiagUnavailable",
+        });
+
+    /// <summary>Applies the read-only DIAG device information of the selected endpoint.
+    /// <para>应用当前选中端点的只读 DIAG 设备信息。</para></summary>
+    /// <param name="snapshot">The information read from the endpoint. <para>从端点读到的信息。</para></param>
+    internal void ApplyDiagInfo(DiagInfoSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        _diag = snapshot;
+        HasCollectedDetails = true;
+        foreach (var property in new[]
+        {
+            nameof(DiagNvStatus), nameof(DiagEfs2Status), nameof(DiagDeviceSerial), nameof(DiagChipPlatform),
+            nameof(DiagModemVersion), nameof(DiagBuildId), nameof(DiagImei), nameof(DiagMeid),
+            nameof(DiagLogStatus)
+        })
+        {
+            OnPropertyChanged(property);
+        }
+    }
+
+    private DetectedDevice? DiagnosticEndpoint => IsDiagnostic
+        ? Device
+        : Connections.FirstOrDefault(static endpoint => endpoint.Protocol == DeviceProtocolKind.Diagnostic);
 
     /// <summary>
     /// Whether the device is a MediaTek target.
@@ -2048,6 +2290,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     internal void ApplyWindowsPhoneInfo(WindowsPhoneDeviceInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
+        _phone = info;
         WpModel = info.ManufacturerModelName ?? string.Empty;
         WpProductCode = info.ProductCode ?? string.Empty;
         WpOperator = info.OperatorName ?? string.Empty;
@@ -2119,6 +2362,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     internal void ApplyIpOverUsbInfo(IpOverUsbDeviceInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
+        _tunnel = info;
         IpPartnerGuid = info.PartnerGuid == Guid.Empty
             ? string.Empty
             : info.PartnerGuid.ToString("D");

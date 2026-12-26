@@ -39,58 +39,144 @@ public static class DiagConstants
     /// <summary>
     /// DIAG subsystem dispatch response command. <para>DIAG 子系统分发响应命令号。</para>
     /// </summary>
-    public const byte SubsysDispatchResponse = 0x4C;
+    public const byte SubsysDispatchResponse = SubsysDispatchRequest;
 
-    /// <summary>
-    /// The EFS2 diagnostics subsystem identifier inside a subsys dispatch envelope.
-    /// <para>子系统分发包络中的 EFS2 诊断子系统标识。</para>
-    /// </summary>
-    public const ushort Efs2SubsystemId = 13;
+    /// <summary>EFS2: Standard subsystem. <para>EFS2：标准子系统。</para></summary>
+    public const ushort Efs2SubsystemId = 0x13;
 
-    /// <summary>EFS2 op: peek a fixed-size region of EFS state. <para>EFS2 操作：读取 EFS 状态摘要。</para></summary>
-    public const ushort Efs2Peek = 0;
+    /// <summary>EFS2: Alternate subsystem. <para>EFS2：备用子系统。</para></summary>
+    public const ushort Efs2AlternateSubsystemId = 0x3E;
 
-    /// <summary>EFS2 op: stat a file by path. <para>EFS2 操作：按路径查询文件状态。</para></summary>
-    public const ushort Efs2StatFile = 2;
+    /// <summary>EFS2: Negotiate parameters. <para>EFS2：协商参数。</para></summary>
+    public const ushort Efs2Hello = 0;
 
-    /// <summary>EFS2 op: stat a directory by path. <para>EFS2 操作：按路径查询目录状态。</para></summary>
-    public const ushort Efs2StatDirectory = 3;
+    /// <summary>EFS2: Open a file. <para>EFS2：打开文件。</para></summary>
+    public const ushort Efs2Open = 2;
 
-    /// <summary>EFS2 op: put a file (create or truncate). <para>EFS2 操作：写入文件（创建或截断）。</para></summary>
-    public const ushort Efs2PutFile = 4;
+    /// <summary>EFS2: Close a file. <para>EFS2：关闭文件。</para></summary>
+    public const ushort Efs2Close = 3;
 
-    /// <summary>EFS2 op: get a file. <para>EFS2 操作：读取文件。</para></summary>
-    public const ushort Efs2GetFile = 5;
+    /// <summary>EFS2: Read a file chunk. <para>EFS2：读取文件块。</para></summary>
+    public const ushort Efs2Read = 4;
 
-    /// <summary>EFS2 op: list a directory. <para>EFS2 操作：列目录。</para></summary>
-    public const ushort Efs2ListDirectory = 6;
+    /// <summary>EFS2: Write a file chunk. <para>EFS2：写入文件块。</para></summary>
+    public const ushort Efs2Write = 5;
 
-    /// <summary>EFS2 op: delete a file. <para>EFS2 操作：删除文件。</para></summary>
+    /// <summary>EFS2: Unlink a file. <para>EFS2：删除文件。</para></summary>
     public const ushort Efs2DeleteFile = 8;
 
-    /// <summary>EFS2 op: make a directory. <para>EFS2 操作：创建目录。</para></summary>
+    /// <summary>EFS2: Make a directory. <para>EFS2：创建目录。</para></summary>
     public const ushort Efs2MakeDirectory = 9;
 
-    /// <summary>EFS2 op: remove a directory. <para>EFS2 操作：删除目录。</para></summary>
+    /// <summary>EFS2: Remove a directory. <para>EFS2：删除目录。</para></summary>
     public const ushort Efs2RemoveDirectory = 10;
 
-    /// <summary>EFS2 op: read the EFS sync state. <para>EFS2 操作：读取 EFS 同步状态。</para></summary>
-    public const ushort Efs2SyncStatus = 14;
+    /// <summary>EFS2: Open a directory. <para>EFS2：打开目录。</para></summary>
+    public const ushort Efs2OpenDirectory = 11;
 
-    /// <summary>EFS2 op: read an NV item by id through the EFS2 shim. <para>EFS2 操作：经 EFS2 垫片读取 NV 条目。</para></summary>
-    public const ushort Efs2NvRead = 16;
+    /// <summary>EFS2: Read a directory entry. <para>EFS2：读取目录项。</para></summary>
+    public const ushort Efs2ReadDirectory = 12;
 
-    /// <summary>EFS2 op: write an NV item by id through the EFS2 shim. <para>EFS2 操作：经 EFS2 垫片写入 NV 条目。</para></summary>
-    public const ushort Efs2NvWrite = 17;
+    /// <summary>EFS2: Close a directory. <para>EFS2：关闭目录。</para></summary>
+    public const ushort Efs2CloseDirectory = 13;
 
-    /// <summary>EFS2 op: factory reset the EFS. <para>EFS2 操作：恢复出厂 EFS。</para></summary>
-    public const ushort Efs2FactoryReset = 20;
+    /// <summary>EFS2: Stat a path. <para>EFS2：查询路径状态。</para></summary>
+    public const ushort Efs2StatFile = 15;
+
+    /// <summary>EFS2: Stat a directory path. <para>EFS2：查询目录状态。</para></summary>
+    public const ushort Efs2StatDirectory = Efs2StatFile;
+
+    /// <summary>EFS2: Store an item file. <para>EFS2：写入条目文件。</para></summary>
+    public const ushort Efs2PutFile = 38;
+
+    /// <summary>EFS2: Retrieve an item file. <para>EFS2：读取条目文件。</para></summary>
+    public const ushort Efs2GetFile = 39;
+
+    /// <summary>EFS2: Query a pending synchronization. <para>EFS2：查询在途同步状态。</para></summary>
+    public const ushort Efs2SyncStatus = 49;
+
+    /// <summary>
+    /// DIAG version number request; the response repeats the same command byte (DIAG_VERNO_F).
+    /// <para>DIAG 版本号请求；应答重复同一命令字节（DIAG_VERNO_F）。</para>
+    /// </summary>
+    public const byte VersionRequest = 0x00;
+
+    /// <summary>
+    /// DIAG extended build id request; the response repeats the same command byte (DIAG_EXT_BUILD_ID_F).
+    /// <para>DIAG 扩展 Build ID 请求；应答重复同一命令字节（DIAG_EXT_BUILD_ID_F）。</para>
+    /// </summary>
+    public const byte ExtBuildIdRequest = 0x7C;
+
+    /// <summary>
+    /// Reports whether a response command byte is one of the DIAG error responses a device answers instead of
+    /// the requested reply: bad command, bad parameter, bad length, bad mode, locked SPC mode or missing
+    /// security privileges.
+    /// <para>判断应答命令字节是否为设备代替所请求应答而返回的 DIAG 错误响应：命令错误、参数错误、长度错误、
+    /// 模式错误、SPC 锁定或缺少安全权限。</para>
+    /// </summary>
+    /// <param name="command">The response command byte. <para>应答命令字节。</para></param>
+    /// <returns><see langword="true"/> for the six defined error responses.
+    /// <para>六种已定义的错误响应返回 <see langword="true"/>。</para></returns>
+    public static bool IsErrorResponse(byte command) => command is 0x13 or 0x14 or 0x15 or 0x18 or 0x42 or 0x47;
 
     /// <summary>
     /// NV item id of the six-digit Service Programming Code (SPC).
     /// <para>六位服务编程码（SPC）的 NV 条目号。</para>
     /// </summary>
     public const ushort NvSpcItemId = 0x1177;
+
+    /// <summary>NV item id of the Station Class Mark (NV_SCM_I).
+    /// <para>站点类别标记的 NV 条目号（NV_SCM_I）。</para></summary>
+    public const ushort NvStationClassMarkItemId = 4;
+
+    /// <summary>NV item id of the mobile CAI revision (NV_MOB_CAI_REV_I).
+    /// <para>移动台 CAI 版本的 NV 条目号（NV_MOB_CAI_REV_I）。</para></summary>
+    public const ushort NvMobileCaiRevisionItemId = 6;
+
+    /// <summary>NV item id of the mobile firmware revision (NV_MOB_FIRM_REV_I).
+    /// <para>移动台固件版本的 NV 条目号（NV_MOB_FIRM_REV_I）。</para></summary>
+    public const ushort NvMobileFirmwareRevisionItemId = 7;
+
+    /// <summary>NV item id of the mobile model (NV_MOB_MODEL_I).
+    /// <para>移动台型号的 NV 条目号（NV_MOB_MODEL_I）。</para></summary>
+    public const ushort NvMobileModelItemId = 8;
+
+    /// <summary>NV item id of the user equipment IMEI (NV_UE_IMEI_I).
+    /// <para>用户设备 IMEI 的 NV 条目号（NV_UE_IMEI_I）。</para></summary>
+    public const ushort NvUeImeiItemId = 550;
+
+    /// <summary>NV item id of the IMEI carried by targets that expose the identifier under its own item.
+    /// <para>把该标识放在独立条目下的目标所用的 IMEI 条目号。</para></summary>
+    public const ushort NvImeiItemId = 457;
+
+    /// <summary>NV item id of the MEID (NV_MEID_I).
+    /// <para>MEID 的 NV 条目号（NV_MEID_I）。</para></summary>
+    public const ushort NvMeidItemId = 1943;
+
+    /// <summary>NV item id of the modem-side MEID.
+    /// <para>调制解调器侧 MEID 的 NV 条目号。</para></summary>
+    public const ushort NvMeidModemItemId = 5598;
+
+    /// <summary>
+    /// NV items probed in order to decide whether numbered NV items can be read; these four identity items are
+    /// provisioned on every target and their values repeat the fields of the version response.
+    /// <para>依次探测以判定编号 NV 条目是否可读的条目；这四个身份条目在每个目标上都已预置，其值与版本应答的
+    /// 同名字段一致。</para>
+    /// </summary>
+    public static IReadOnlyList<ushort> NvReadProbeItemIds { get; } =
+        [NvMobileFirmwareRevisionItemId, NvMobileModelItemId, NvMobileCaiRevisionItemId, NvStationClassMarkItemId];
+
+    /// <summary>
+    /// Fixed length of the version response payload: command byte followed by the packed version structure.
+    /// <para>版本应答负载的定长：命令字节之后紧跟打包的版本结构。</para>
+    /// </summary>
+    public const int VersionResponseBytes = 55;
+
+    /// <summary>
+    /// Length of the extended build id response prefix: the command byte followed by the two identity words.
+    /// <para>扩展 Build ID 应答前缀的长度：命令字节后接两个身份字。</para>
+    /// </summary>
+    public const int BuildIdPrefixBytes = 9;
 
     /// <summary>
     /// Maximum NV data payload DIAG carries for one item (classic NV items are 128 bytes).

@@ -63,12 +63,12 @@ zero-dependency leaves that every upper layer may reference.
 
 | Boundary | Code | Responsibility |
 | --- | --- | --- |
-| OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`, and `UsbBackendLayoutGuardTests` enforces both rules. |
+| OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
 | Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,WindowsPhone,SpacemiT,Tegra,Diag,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
 | Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds) plus the immutable observed-USB value types they expose (`UsbDeviceInfo`, `UsbEndpointDetails`, `UsbApiKind`, `PhysicalDeviceIdentity`). No internal dependencies. |
 | Routing | `Routing/` | TCP server liveness probes (`DebugBridgeRoute`), server endpoint facts (`DebugBridgeEndpoints`), the route epoch (`RouteEpoch`) and route-local identity correlation (`PhysicalObservationCorrelation`). Routed session opening stays in `Devices/Services/DebugBridgeSessionOpener`, which consumes this leaf. |
-| Knowledge | `Knowledge/` | Vendor, port and stage facts that upper layers read: the boot-port table (`BootPortTable`), its range rules (`RockchipBootromRule`, `NvidiaRcmRule`), the descriptor classifier (`UsbProtocolClassifier`) and the driver-binding observation (`DriverBindingObservation`). Data lives here once and consumers delegate to it; `KnowledgeLayerGuardTests` keeps the layer a leaf. |
+| Knowledge | `Knowledge/` | Vendor, port and stage facts that upper layers read: the boot-port table (`BootPortTable`), its range rules (`RockchipBootromRule`, `NvidiaRcmRule`), the descriptor classifier (`UsbProtocolClassifier`) and the driver-binding observation (`DriverBindingObservation`). Data lives here once and consumers delegate to it. |
 | Inventory | `Devices/Discovery` | Separate USB and server discovery sources; exact endpoint identity and reported state. |
 | Controller | `Devices/Services` | Snapshot generation, exact route opening, key-based leases (`OpenLeaseByKeyAsync`), adopted server-session leases (`AdoptSession`), and exclusive endpoint leases. |
 
@@ -85,15 +85,17 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
 A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
- (`EdlBringUpPolicy`, `MtkBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`, `WindowsPhoneBringUpPolicy`, `IpOverUsbBringUpPolicy`); the registry composes them as an explicit array, so
+ (`EdlBringUpPolicy`, `MtkBringUpPolicy`, `DiagBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`, `WindowsPhoneBringUpPolicy`, `IpOverUsbBringUpPolicy`); the registry composes them as an explicit array, so
 trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
 serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
 `ISerialArrivalPolicy` instead of teaching the controller about those bytes.
 
+On Qualcomm 05C6:90DB, only MI_00 (DIAG) and MI_05 (ADB) are communication endpoints. DIAG uses the
+exact bound serial port when present, otherwise its own native USB interface. Other functions are topology only.
+
 Vendor specifics live in each protocol's policy: the UNISOC CHECK_BAUD header and its arrival budgets are in
 `UnisocBringUpPolicy`, and the MTK boot handshake completion is in `MtkBringUpPolicy`. Every arrival path calls
-`BringUpAsync`; the public surface carries no vendor-named entry point, which `DiscoveryLifecycleSurfaceTests`
-enforces.
+`BringUpAsync`; the public surface carries no vendor-named entry point.
 
 ### Custody: settled devices, commands and streams
 
@@ -193,6 +195,28 @@ VID/PID or enumeration order is not sufficient. ADB and HDC server
 serial/connect keys are authoritative. An offline or unauthorized server target
 must not silently become a direct USB target.
 
+## Wire-level completion and compatibility
+
+- Fastboot `download` requires `DATA` with the exact eight-digit requested size, the complete payload and a
+  terminal `OKAY`. An early `OKAY` does not authorize `flash`, `boot` or `update-super`. UDP uses a short
+  initial Query and a one-minute default retransmission budget thereafter; explicit deadlines still apply.
+- Direct ADB acknowledges a `WRTE` when the reader takes its chunk. A rejected chunk closes that stream,
+  not the entire connection. Sync paths are bounded by their UTF-8 size (including the v1 SEND mode suffix).
+- Use `DeviceController.OpenNetworkHdcSession(host, port, requireEncryption: true)` to require encrypted HDC
+  TCP. A failed negotiation does not retry in plaintext. The two-argument overload retains ordinary direct
+  TCP. Server routing leaves daemon authentication to the running HDC server. File transfer selects the large
+  buffer only when supported; an empty `FILE_BEGIN` selects the stable transfer size.
+- Rockchip default reset tolerates a confirmed disconnect before the first reply. A short, stale or malformed
+  status that cannot be recovered is not proof of reset. Explicit reset subcodes require a matching status.
+- DIAG EFS2 uses `4B`, a one-byte subsystem (`0x13` by default; select `0x3E` explicitly), then a little-endian
+  16-bit operation. Use the typed file and directory methods for handle management. `SendEfs2Async` only
+  permits supported non-mutating commands and returns the entire operation body including its errno field.
+  The parameterless status query is unsupported: `GET_SYNC_STATUS` requires a prior `SYNC_NO_WAIT` token.
+- Unisoc repartitioning requires `ApplyRepartition`, both confirmations and an explicit `RepartitionFormat`.
+  `DirectMiB` encodes the PAC partitions as 76-byte records in `REPARTITION`; `VendorExtTable` stages the
+  validated grouped table first. Neither format is tried as a fallback. Call `RepartitionAsync(plan, options,
+  cancellationToken)` rather than the unconfirmed byte-array overload.
+
 ## Host signing identity
 
 A server route performs no host-side signing: the running `adb`/`hdc` server owns
@@ -208,7 +232,7 @@ one authorizes all of them:
 Key paths and widths are platform-specific. Only the **user identity** is created
 when its file is absent (`LoadOrCreate()`); an `ADB_VENDOR_KEYS` entry is read-only
 (`Load()`) and a key file that exists but cannot be parsed fails instead of being
-replaced. Sidecar repair is the one addition: a missing or stale `.pub` is
+replaced. The only write path is sidecar repair: a missing or stale `.pub` is
 rewritten from the private key, because the HDC handshake reads `hdckey.pub` and
 the daemon rejects the handshake with `E000005` when it is unusable.
 
@@ -253,12 +277,19 @@ HDC-only; MTK SLA/DAA authentication is unrelated and uses
 `IMtkBootResourceProvider` (implemented by `MtkFileBootResourceProvider` and
 `MtkDirectoryKeyStore`).
 
+Encrypted HDC TCP (`encrypt_tcp`, requested through
+`DeviceController.OpenNetworkHdcSession(host, port, requireEncryption: true)`) does not go through
+`SignToken`: the daemon's state-3 handshake must confirm `encrypttcp=1` and `authtype=1`, its state-6
+handshake carries a Base64 envelope holding a 32-byte PSK RSA-OAEP-encrypted (SHA-1) to the host public key,
+`HdcAuthentication.DecryptTcpPsk` unwraps it with the host private key, and `HdcTcpTransport.UpgradeAsync`
+runs a TLS 1.3 handshake (`TLS_AES_128_GCM_SHA256`, external PSK identity `Client_identity`, no resumption)
+whose flights are grouped into `AUTH_SSL_TLS_PSK` handshake envelopes by `HdcTlsHandshakeStream`; the final
+authorization response must arrive over the encrypted channel with `daemonauthstatus=SUCCESS`, otherwise the
+connection fails and is disposed without a plaintext retry. `SignToken` itself implements only
+`Rsa3072Sha512` and `RsaEncrypt`.
+
 Deliberately not implemented:
 
-- HDC `AuthVerifyType.PskTlsAes128GcmSha256` (`AUTH_SSL_TLS_PSK`, where the daemon
-  RSA-OAEP-encrypts a session PSK to the host public key). It is negotiated only in
-  builds with `HDC_SUPPORT_ENCRYPT_TCP`, and `SignToken` fails closed on it. Such a
-  daemon also rejects a plaintext `AUTH_SIGNATURE`, which this client cannot answer.
 - ADB's client-certificate selection against the device's `AdbKey-0` CA-issuer list,
   which matters only when a device authorizes several host keys and the TLS session
   must pick the matching one.
@@ -395,7 +426,8 @@ whose `wValue`/`wIndex` live in the last four bytes of a 68-byte buffer, `TPL_ST
 carries the 32-byte `CmdData_WriteMedia` packet: retry counter, chunk length, media sequence `16 * chunkIndex` at
 offset 8, the 32-bit word-sum checksum at offset 12, algorithm `0x00EF` and acknowledgement length `0x0200`,
 followed by the chunk and a `Continue:32`/`OK!!` poll. The AMLC handshake (`0x50`/`0x60`) streams the DDR+U-Boot
-FIP through an 18-byte CBW, 64 KiB `0x60` chunks and a 512-byte `AMLS` trailer.
+FIP through an `AMLC` CBW (18-byte header or 512-byte full packet), 64 KiB `0x60` chunks and a 512-byte
+`AMLS` trailer. A malformed request is a protocol failure, not a successful device handoff.
 
 The stage matrix is enforced before every request. The SPL runs `aml_tiny_usbtool`: it answers identify,
 large-memory writes, jumps and the textual command, but wedges on raw reads, the media channel, the password
@@ -517,7 +549,7 @@ phrase `WIPE` (public on `WipeConfirmation.RequiredPhrase`, which the host reads
 prepared, and a request spanning the whole reported storage additionally needs
 `FlashBundleOptions.AllowEntireStorageWipe`; both gates are refused with no command document built, so the
 device sees nothing. `SkipWipe` drops the manifest's `<wipe>` entries before they are parsed
-(`FlashBundleOrchestrator.Package.cs:134`), so a skipped run carries no wipe preview, no evidence item and no
+(`FlashBundleOrchestrator.Package.cs`), so a skipped run carries no wipe preview, no evidence item and no
 `WipeEntriesProcessed` count; only `WipeFirstSectors`, which is a separate request, is still honoured in that run.
 
 ## NAND geometry on the wire
@@ -557,7 +589,7 @@ unknown-license resource out of a package, and the licensing obligation for anyt
 the user.
 
 `Protocols/Edl/Programmer/EdlProgrammerFolderScanner.cs` turns a user-selected loader folder into catalog
-rows, and the host now drives it: `UotanStudio/Services/Flash/EdlProgrammerDirectoryService.cs` scans the
+rows, and the host drives it: `UotanStudio/Services/Flash/EdlProgrammerDirectoryService.cs` scans the
 folder, builds an `EdlProgrammerCatalog` and asks `EdlRuleProgrammerSelector` for a verdict against the Sahara
 identity discovery already recorded. It is `internal` and reachable only through `InternalsVisibleTo`, so the
 naming parse and the hashing stay the single producer; the host neither re-parses a file name nor recomputes a
@@ -579,6 +611,8 @@ manifest directory, falling back to the path as given.
 one `SaharaProtocol.HandshakeAsync(IReadOnlyDictionary<uint, Stream>)` exchange that answers whichever id the
 target requests, and dispose the streams again. The single-image overload of `InitializeOwnedAsync` delegates
 through the same dictionary path keyed by the `Firehose` identifier, so one image traverses one code path.
+After `DONE`, silence is not completion. An explicit `PENDING` can complete the exchange only for the
+opted-in single Firehose image; a multi-image exchange requires the next `HELLO` or a final `COMPLETE`.
 
 ## Implemented but deliberately not surfaced in the host
 
@@ -605,20 +639,13 @@ Use the solution build and the test suite with a nonzero test guard:
 
 ```text
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter "FullyQualifiedName~UotanStudio.Tests.Comm" --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter "FullyQualifiedName~UotanStudio.Tests.Devices|FullyQualifiedName~HeadlessControllerGatewayTests" --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Protocols --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Devices --minimum-expected-tests 1
 ```
 
-Real-input tests are opt-in through an environment variable each, and skip with that variable named in the
-reason when it is unset: `UOTAN_SELINUX_POLICY_SAMPLE`, `UOTAN_ELF_FIREHOSE_SAMPLE`,
-`UOTAN_SAMSUNG_DAT_MERGE_ORACLE`, `UOTAN_SAMSUNG_PAYLOAD_MERGE_ORACLE`, `UOTAN_HOS_UPDATE_APP_SAMPLE`,
-`UOTAN_MAGISKBOOT_ORACLE`, `UOTAN_EROFS_CORPUS` and
-`UOTAN_SAHARA_MANIFEST_SAMPLE` (a vendor `qsahara_device_programmer.xml`); the sample index and resolver live
-in `UotanStudio.Tests/TestInfrastructure/`. There is no environment switch that selects a live
-ADB or HDC target: a device test that finds no target skips, and hardware-side behaviour is therefore not part of
-the solution gate. Do not stop a server, claim its USB interface, deploy scrcpy, flash, install or reboot a
-connected device as part of routine validation.
+The suite contains no environment-variable gating and no skipped cases: real vendor samples, native tools and
+hardware verification run outside the repository and are not part of the solution gate. Do not stop a server,
+claim its USB interface, deploy scrcpy, flash, install or reboot a connected device as part of routine
+validation.
 
-Windows-only builds do not prove Linux/macOS backend behavior or
-NativeAOT runtime behavior. Tests skipped for absent equipment remain skipped,
-not passed.
+Windows-only builds do not prove Linux/macOS backend behavior or NativeAOT runtime behavior.

@@ -27,3 +27,11 @@ public interface IRequestResponseCarrier
     /// 始终返回 <see langword="true"/>。</para></value>
     bool IsRequestResponse => true;
 }
+
+/// <summary>Allows cancellation while waiting for an acknowledgement or a reply.
+/// <para>允许在等待确认或应答时取消。</para></summary>
+internal interface ICancellableFastbootCarrier : IRequestResponseCarrier
+{
+    int Read(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken);
+    long Write(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken);
+}

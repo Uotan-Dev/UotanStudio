@@ -1,4 +1,8 @@
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using Tls;
+using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Tcp;
@@ -14,8 +18,11 @@ internal sealed class HdcTcpTransport : ICommTransport
     private const int DefaultReadTimeoutMs = 60_000;
 
     private TcpClient _client;
-    private NetworkStream? _stream;
+    private Stream? _stream;
     private bool _disposed;
+
+    internal bool RequireEncryption { get; }
+    internal bool IsEncrypted => _stream is TlsStream;
 
     /// <summary>
     /// Gets the remote host name or IP address.
@@ -42,7 +49,8 @@ internal sealed class HdcTcpTransport : ICommTransport
     /// <param name="host">Host name or IP address of the HDC daemon. <para>HDC 守护进程的主机名或 IP 地址。</para></param>
     /// <param name="port">TCP port of the HDC daemon. <para>HDC 守护进程的 TCP 端口。</para></param>
     /// <param name="connectTimeoutMs">Connection timeout in milliseconds; defaults to 5000. <para>连接超时（毫秒），默认 5000。</para></param>
-    public HdcTcpTransport(string host, int port = 8710, int connectTimeoutMs = 5000)
+    /// <param name="requireEncryption">Reject unencrypted authentication. <para>拒绝明文认证。</para></param>
+    public HdcTcpTransport(string host, int port = 8710, int connectTimeoutMs = 5000, bool requireEncryption = false)
     {
         if (string.IsNullOrWhiteSpace(host))
         {
@@ -61,7 +69,67 @@ internal sealed class HdcTcpTransport : ICommTransport
 
         Host = host;
         Port = port;
+        RequireEncryption = requireEncryption;
         _client = CreateAndConnect(connectTimeoutMs);
+    }
+
+    internal async Task UpgradeAsync(HdcAuthentication authentication, byte[] envelope, uint sessionId,
+        CancellationToken cancellationToken)
+    {
+        if (!RequireEncryption || GetConnectedStream() is not NetworkStream network)
+        {
+            throw new InvalidOperationException("HDC encryption was not requested or is already active.");
+        }
+
+        using var configuration = CreateConfiguration(authentication, envelope);
+        var carrier = new HdcTlsHandshakeStream(network, sessionId);
+        var tls = new TlsStream(carrier, configuration);
+        try
+        {
+            await tls.HandshakeAsync(cancellationToken).ConfigureAwait(false);
+            if (tls.ConnectionInfo is not
+                {
+                    Protocol: TlsProtocols.Tls13, IsResumed: false,
+                    RemoteCertificate: null, RemoteRawPublicKey: null
+                } info
+                || !info.PskIdentity.Span.SequenceEqual("Client_identity"u8))
+            {
+                throw new CryptographicException("HDC TLS did not authenticate with the external PSK.");
+            }
+
+            await carrier.FinishAsync(cancellationToken).ConfigureAwait(false);
+            if (Interlocked.CompareExchange(ref _stream, tls, network) != network)
+            {
+                throw new IOException("HDC TCP was closed during TLS negotiation.");
+            }
+        }
+        catch
+        {
+            network.Dispose();
+            await tls.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private TlsConfiguration CreateConfiguration(HdcAuthentication authentication, byte[] envelope)
+    {
+        var key = authentication.DecryptTcpPsk(envelope);
+        try
+        {
+            return TlsConfiguration.CreateClient(new TlsClientOptions
+            {
+                TargetHost = Host,
+                EnabledProtocols = TlsProtocols.Tls13,
+                CipherSuites = [TlsCipherSuite.TLS_AES_128_GCM_SHA256],
+                PskIdentity = "Client_identity"u8.ToArray(),
+                PskKey = key,
+                AllowResumption = false,
+            });
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+        }
     }
 
     private TcpClient CreateAndConnect(int connectTimeoutMs)
@@ -94,8 +162,8 @@ internal sealed class HdcTcpTransport : ICommTransport
     }
 
     /// <summary>
-    /// Connects the transport, re-establishing the TCP connection if it was disconnected.
-    /// <para>连接传输，若已断开则重新建立 TCP 连接。</para>
+    /// Reconnects plaintext transports. Encrypted connections require a new session after disconnect.
+    /// <para>重连明文传输。加密连接断开后必须创建新会话。</para>
     /// </summary>
     public void Connect()
     {
@@ -105,7 +173,16 @@ internal sealed class HdcTcpTransport : ICommTransport
             return;
         }
 
+        RequirePlaintextReconnect();
         _client = CreateAndConnect(connectTimeoutMs: 5000);
+    }
+
+    private void RequirePlaintextReconnect()
+    {
+        if (RequireEncryption)
+        {
+            throw new InvalidOperationException("Reopen the HDC session to negotiate a fresh TCP PSK.");
+        }
     }
 
     /// <summary>
@@ -119,19 +196,18 @@ internal sealed class HdcTcpTransport : ICommTransport
             return;
         }
 
-        _stream?.Dispose();
-        _stream = null;
-        _client?.Dispose();
+        CloseConnection();
         _client = null!;
     }
 
     /// <summary>
-    /// Resets the transport by disconnecting and reconnecting.
-    /// <para>通过断开并重新连接来重置传输。</para>
+    /// Resets a plaintext transport. Encrypted connections reject in-place resets.
+    /// <para>重置明文传输。加密连接拒绝原地重置。</para>
     /// </summary>
     public void Reset()
     {
         ThrowIfDisposed();
+        RequirePlaintextReconnect();
         Disconnect();
         _client = CreateAndConnect(connectTimeoutMs: 5000);
     }
@@ -158,6 +234,11 @@ internal sealed class HdcTcpTransport : ICommTransport
         }
 
         var stream = GetConnectedStream();
+        if (stream is TlsStream)
+        {
+            return ReadAsync(buffer, offset, length, timeoutMs).GetAwaiter().GetResult();
+        }
+
         var previousTimeout = stream.ReadTimeout;
         var started = Environment.TickCount64;
         stream.ReadTimeout = Math.Max(1, timeoutMs);
@@ -231,6 +312,11 @@ internal sealed class HdcTcpTransport : ICommTransport
     {
         ValidateBuffer(data, offset, length);
         var stream = GetConnectedStream();
+        if (stream is TlsStream)
+        {
+            return WriteAsync(data, offset, length, timeoutMs).GetAwaiter().GetResult();
+        }
+
         var previousTimeout = stream.WriteTimeout;
         stream.WriteTimeout = timeoutMs;
         try
@@ -276,8 +362,8 @@ internal sealed class HdcTcpTransport : ICommTransport
     }
 
     /// <summary>
-    /// Returns the underlying <see cref="NetworkStream"/> of the TCP connection.
-    /// <para>返回 TCP 连接底层的 <see cref="NetworkStream"/>。</para>
+    /// Returns the active stream, including TLS after negotiation.
+    /// <para>返回活动流，协商后返回 TLS 流。</para>
     /// </summary>
     /// <returns>The live network stream. <para>活动的网络流。</para></returns>
     public Stream GetStream() => GetConnectedStream();
@@ -294,13 +380,18 @@ internal sealed class HdcTcpTransport : ICommTransport
         }
 
         _disposed = true;
-        _stream?.Dispose();
-        _stream = null;
-        _client?.Dispose();
+        CloseConnection();
         GC.SuppressFinalize(this);
     }
 
-    private NetworkStream GetConnectedStream()
+    private void CloseConnection()
+    {
+        var stream = Interlocked.Exchange(ref _stream, null);
+        _client?.Dispose();
+        stream?.Dispose();
+    }
+
+    private Stream GetConnectedStream()
     {
         ThrowIfDisposed();
         return _stream ?? throw new InvalidOperationException("HDC TCP transport is not connected.");

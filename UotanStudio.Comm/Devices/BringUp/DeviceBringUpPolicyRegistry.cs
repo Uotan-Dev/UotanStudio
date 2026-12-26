@@ -25,6 +25,7 @@ internal sealed class DeviceBringUpPolicyRegistry : IDeviceBringUpPolicyRegistry
             {
                 EdlDeviceSessionFactory edl => edl.BringUpPolicy,
                 MtkDeviceSessionFactory mtk => mtk.BringUpPolicy,
+                DiagnosticDeviceSessionFactory diagnostic => diagnostic.BringUpPolicy,
                 SunxiDeviceSessionFactory sunxi => sunxi.BringUpPolicy,
                 UnisocDeviceSessionFactory unisoc => unisoc.BringUpPolicy,
                 AmlogicDeviceSessionFactory amlogic => amlogic.BringUpPolicy,

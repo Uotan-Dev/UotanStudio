@@ -32,6 +32,7 @@ public sealed partial class FastbootSession
         }
 
         DownloadData(metadataImage, metadataImage.Length, progress, null, cancellationToken).ThrowIfFailed();
+        cancellationToken.ThrowIfCancellationRequested();
         return ExecuteCommand(wipe
             ? FastbootConstants.CommandUpdateSuper + partition + ":wipe"
             : FastbootConstants.CommandUpdateSuper + partition);
@@ -268,6 +269,7 @@ public sealed partial class FastbootSession
         using var exchange = EnterExchange();
         ThrowIfDisposed();
         DownloadData(stream, length, progress, null, cancellationToken).ThrowIfFailed();
+        cancellationToken.ThrowIfCancellationRequested();
         return ExecuteCommand(FastbootConstants.CommandBoot);
     }
 
@@ -350,6 +352,7 @@ public sealed partial class FastbootSession
         var target = resolveSlot ? ResolvePartitionWithSlot(partition) : partition;
         FlashPartitionPreflight.Validate(this, target, length, options ?? FlashPartitionOptions.Default, cancellationToken);
         DownloadData(stream, length, progress, null, cancellationToken).ThrowIfFailed();
+        cancellationToken.ThrowIfCancellationRequested();
         return ExecuteCommand(FastbootConstants.CommandFlash + target);
     }
 

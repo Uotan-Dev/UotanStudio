@@ -112,6 +112,24 @@ public sealed class ClassifierBoundaryTests
     }
 
     [Theory]
+    [InlineData(0, "diag")]
+    [InlineData(5, "adb")]
+    public void Classify_Qualcomm90DbObservedInterface_UsesExactFunctionRoute(byte interfaceNumber,
+        string expected)
+    {
+        Assert.Equal(expected, UsbProtocolClassifier.Classify(0x05C6, 0x90DB, 0xff, 0xff, 0x30, interfaceNumber));
+    }
+
+    [Fact]
+    public void Classify_Qualcomm90DbUnknownInterface_DoesNotGuessProtocol()
+    {
+        Assert.Null(UsbProtocolClassifier.Classify(0x05C6, 0x90DB, 0xff, 0xff, 0x30, 1));
+        Assert.Equal("diag", UsbProtocolClassifier.ClassifyPath(@"\\?\USB#VID_05C6&PID_90DB#MI_00#{g}"));
+        Assert.Equal("adb", UsbProtocolClassifier.ClassifyPath(@"\\?\USB#VID_05C6&PID_90DB#MI_05#{g}"));
+        Assert.Null(UsbProtocolClassifier.ClassifyPath(@"\\?\USB#VID_05C6&PID_90DB#MI_01#{g}"));
+    }
+
+    [Theory]
     [InlineData(0xff, 0x50, 1, "hdc")]
     [InlineData(0xff, 0x42, 1, "adb")]
     [InlineData(0xff, 0x42, 3, "fastboot")]

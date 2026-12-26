@@ -54,12 +54,14 @@ internal static class NokiaCareSuiteProtocol
     /// <para>把完整的 JSON-RPC 响应解析为其 <c>result</c> 对象。</para>
     /// </summary>
     /// <param name="payload">Response bytes, optionally followed by NUL padding. <para>响应字节，末尾可选带 NUL 填充。</para></param>
-    /// <returns>The parsed response whose <c>result</c> object can be queried by property name.
-    /// <para>已解析的响应，可按属性名查询其 <c>result</c> 对象。</para></returns>
+    /// <param name="expectedId">Current request id. <para>当前请求编号。</para></param>
+    /// <param name="requireId">Require a correlated reply after an uncertain write. <para>写入结果不明确时必须核对回复编号。</para></param>
+    /// <returns>Null for an unrelated reply, otherwise the parsed response.
+    /// <para>不相关的回复返回空值，否则返回已解析的响应。</para></returns>
     /// <exception cref="NokiaCareSuiteProtocolException">The bytes are not valid JSON, the root is not an object,
     /// an <c>error</c> member is present, or no object <c>result</c> member exists.
     /// <para>字节不是合法 JSON、根不是对象、存在 <c>error</c> 成员，或没有对象类型的 <c>result</c> 成员。</para></exception>
-    internal static NokiaCareSuiteResponse ParseResponse(ReadOnlyMemory<byte> payload)
+    internal static NokiaCareSuiteResponse? ParseResponse(ReadOnlyMemory<byte> payload, int expectedId, bool requireId)
     {
         var length = TrimTrailingPadding(payload.Span);
         if (length == 0)
@@ -84,6 +86,14 @@ internal static class NokiaCareSuiteProtocol
             if (root.ValueKind != JsonValueKind.Object)
             {
                 throw new NokiaCareSuiteProtocolException("The Nokia Care Suite response root is not an object.");
+            }
+
+            if (root.TryGetProperty("id", out var id)
+                ? id.ValueKind != JsonValueKind.Number || !id.TryGetInt32(out var value) || value != expectedId
+                : requireId)
+            {
+                document.Dispose();
+                return null;
             }
 
             if (root.TryGetProperty("error", out var error))

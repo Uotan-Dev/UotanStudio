@@ -97,8 +97,10 @@ public sealed partial class FastbootSession
     /// <para>本次下载的线上超时，覆盖会话默认；为 <see langword="null"/> 时沿用会话默认。作用于每次传输写入与尾部应答。</para></param>
     /// <param name="cancellationToken">Checked before every chunk read; cancelling aborts the download mid-payload.
     /// <para>每次读取分块前检查；取消会在传输中途终止下载。</para></param>
-    /// <returns>The terminal device response after the payload. A DATA reply announcing fewer bytes than requested is zero-filled up to the announced size, drained, and returned with its text rewritten; a DATA reply announcing more, or a terminal reply that never arrives, resets the transport before returning, because the bootloader's download state machine cannot be satisfied from this side.
-    /// <para>负载传输后的设备终态响应。DATA 应答声明的字节数少于请求时，先按声明尺寸补零并排空，再返回 改写文本后的响应；DATA 应答声明得更多，或终态应答始终未到达时，先重置传输再返回，因为 bootloader 的下载状态机已无法从本端满足。</para></returns>
+    /// <returns>Success requires a matching DATA length, a complete payload write and a final OKAY.
+    /// A premature OKAY, mismatched length or second DATA fails the download and resets the link.
+    /// <para>仅在 DATA 长度匹配、负载完整写入并收到尾部 OKAY 时成功。提前收到 OKAY、长度不符或
+    /// 再次收到 DATA 时，下载失败并重置链路。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is not in 1..<see cref="uint.MaxValue"/>.
     /// <para><paramref name="length"/> 不在 1 到 <see cref="uint.MaxValue"/> 范围内。</para></exception>
     /// <exception cref="FastbootException">The payload exceeds the negotiated max-download-size, or the transport short-wrote a chunk.
@@ -118,6 +120,8 @@ public sealed partial class FastbootSession
             throw new ArgumentOutOfRangeException(nameof(length));
         }
 
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
         var timeoutMs = (int?)timeout?.TotalMilliseconds ?? _timeoutMs;
         var maxDownloadSize = GetMaxDownloadSize();
         if (length > maxDownloadSize)
@@ -126,71 +130,122 @@ public sealed partial class FastbootSession
                 $"download payload {length} exceeds max-download-size {maxDownloadSize}");
         }
 
-        SendCommand(FastbootConstants.CommandDownload + length.ToString("x8"), timeoutMs);
-
-        var rawResponse = ReceiveResponse(timeoutMs, cancellationToken);
-        if (rawResponse.State != FastbootResponseState.Data)
-        {
-            return rawResponse;
-        }
-
-        if (rawResponse.DataSize > length)
-        {
-            ResetTransportAfterAbandon();
-            rawResponse.Text = $"download size mismatch: requested {length}, device accepted {rawResponse.DataSize}";
-            return rawResponse;
-        }
-
-        _pendingDownloadBytes = rawResponse.DataSize;
-        if (rawResponse.DataSize != length)
-        {
-            AbortDownload(sent: 0);
-            rawResponse.Text = $"download size mismatch: requested {length}, device accepted {rawResponse.DataSize}";
-            return rawResponse;
-        }
-
-        var chunkBuffer = ArrayPool<byte>.Shared.Rent(FastbootConstants.TransferChunkSize);
-        long bytesWritten = 0;
+        cancellationToken.ThrowIfCancellationRequested();
+        FastbootResponse initial;
         try
         {
-            while (bytesWritten < length)
+            SendCommand(FastbootConstants.CommandDownload + length.ToString("x8"), timeoutMs, cancellationToken);
+            initial = ReceiveResponse(timeoutMs, cancellationToken);
+        }
+        catch
+        {
+            ResetTransportAfterAbandon();
+            throw;
+        }
+
+        if (initial.State == FastbootResponseState.Fail && initial.ReceivedTerminalFrame)
+        {
+            return initial;
+        }
+
+        if (initial.State != FastbootResponseState.Data || initial.DataSize != length)
+        {
+            ResetTransportAfterAbandon();
+            if (initial.State is FastbootResponseState.Success or FastbootResponseState.Data)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var toRead = (int)Math.Min(FastbootConstants.TransferChunkSize, length - bytesWritten);
-                var read = stream.Read(chunkBuffer, 0, toRead);
-                if (read <= 0)
-                {
-                    throw new EndOfStreamException($"Stream ended early at {bytesWritten}/{length}");
-                }
+                var message = initial.State == FastbootResponseState.Data
+                    ? $"download size mismatch: requested {length}, device accepted {initial.DataSize}"
+                    : "download returned OKAY before the DATA phase";
+                return DownloadProtocolFailure(initial, message);
+            }
 
-                var written = Transport.Write(chunkBuffer, 0, read, timeoutMs);
-                if (written != read)
-                {
-                    throw new FastbootException(FastbootResponseState.Fail, $"Short write: {written}/{read}");
-                }
+            return initial;
+        }
 
-                bytesWritten += written;
-                progress?.Report(bytesWritten);
+        _pendingDownloadBytes = length;
+        long bytesWritten = 0;
+        var writeInProgress = false;
+        try
+        {
+            var chunkBuffer = ArrayPool<byte>.Shared.Rent(FastbootConstants.TransferChunkSize);
+            try
+            {
+                while (bytesWritten < length)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var toRead = (int)Math.Min(FastbootConstants.TransferChunkSize, length - bytesWritten);
+                    var read = stream.Read(chunkBuffer, 0, toRead);
+                    if (read <= 0)
+                    {
+                        throw new EndOfStreamException($"Stream ended early at {bytesWritten}/{length}");
+                    }
+
+                    writeInProgress = true;
+                    var written = WriteTransport(chunkBuffer, 0, read, timeoutMs, cancellationToken);
+                    if (written != read)
+                    {
+                        throw new FastbootException(FastbootResponseState.Fail, $"Short write: {written}/{read}");
+                    }
+
+                    writeInProgress = false;
+                    bytesWritten += written;
+                    progress?.Report(bytesWritten);
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(chunkBuffer);
             }
         }
         catch
         {
-            AbortDownload(bytesWritten);
+            if (writeInProgress)
+            {
+                ResetTransportAfterAbandon();
+            }
+            else
+            {
+                AbortDownload(bytesWritten);
+            }
+
             throw;
         }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(chunkBuffer);
-        }
 
-        var terminal = ReceiveResponse(timeoutMs, cancellationToken);
-        _pendingDownloadBytes = 0;
-        if (terminal.State is FastbootResponseState.Timeout)
+        FastbootResponse terminal;
+        try
+        {
+            terminal = ReceiveResponse(timeoutMs, cancellationToken);
+        }
+        catch
         {
             ResetTransportAfterAbandon();
+            throw;
         }
 
-        return MergeAccumulatedInfo(terminal, rawResponse);
+        _pendingDownloadBytes = 0;
+        if (!IsDownloadTerminal(terminal))
+        {
+            ResetTransportAfterAbandon();
+            if (terminal.State == FastbootResponseState.Data)
+            {
+                terminal = DownloadProtocolFailure(terminal, "download returned a second DATA instead of OKAY or FAIL");
+            }
+        }
+
+        return MergeAccumulatedInfo(terminal, initial);
+    }
+
+    private static bool IsDownloadTerminal(FastbootResponse response) =>
+        response.ReceivedTerminalFrame && response.State is FastbootResponseState.Success or FastbootResponseState.Fail;
+
+    private static FastbootResponse DownloadProtocolFailure(FastbootResponse response, string message)
+    {
+        response.State = FastbootResponseState.Fail;
+        response.DataSize = 0;
+        response.ReceivedTerminalFrame = false;
+        response.Info = message;
+        response.Text = message;
+        return response;
     }
 
     /// <summary>
@@ -233,17 +288,19 @@ public sealed partial class FastbootSession
             return;
         }
 
-        if (remaining > 0 && !ZeroFill(remaining))
+        try
         {
-            ResetTransportAfterAbandon();
-            return;
+            if (Transport.IsConnected && (remaining == 0 || ZeroFill(remaining))
+                && IsDownloadTerminal(ReceiveResponse(Math.Min(_timeoutMs, AbortDrainTimeoutMs))))
+            {
+                return;
+            }
+        }
+        catch (Exception)
+        {
         }
 
-        var drain = ReceiveResponse(Math.Min(_timeoutMs, AbortDrainTimeoutMs));
-        if (drain.State is not (FastbootResponseState.Success or FastbootResponseState.Fail or FastbootResponseState.Unknown))
-        {
-            ResetTransportAfterAbandon();
-        }
+        ResetTransportAfterAbandon();
     }
 
     /// <summary>
@@ -319,36 +376,40 @@ public sealed partial class FastbootSession
     /// 在已失败的恢复路径上会被吞掉。</para>
     /// </summary>
     /// <returns><see langword="true"/> when the transport was reset and remains usable for a retry;
-    /// <see langword="false"/> when it was disconnected because its reset would invalidate the session.
-    /// <para>传输已复位且仍可重试时为 <see langword="true"/>；因复位会使会话失效而改为断开链路时为
+    /// <see langword="false"/> when disconnected, the reset failed or it would invalidate the session.
+    /// <para>传输已复位且仍可重试时为 <see langword="true"/>；已断链、复位失败或复位会使会话失效时为
     /// <see langword="false"/>。</para></returns>
     private bool ResetTransportAfterAbandonCore()
     {
         _pendingBytes.Clear();
         _preReadResponse = null;
         InvalidateMaxDownloadSize();
-        if (Transport.TryGetUsbSession(out var usb) && usb.ResetReenumeratesDevice)
+        if (_disposed || !Transport.IsConnected)
+        {
+            return false;
+        }
+
+        if (!Transport.TryGetUsbSession(out var usb) || !usb.ResetReenumeratesDevice)
         {
             try
             {
-                Transport.Disconnect();
+                Transport.Reset();
+                return Transport.IsConnected;
             }
             catch (Exception)
             {
             }
-
-            return false;
         }
 
         try
         {
-            Transport.Reset();
+            Transport.Disconnect();
         }
         catch (Exception)
         {
         }
 
-        return true;
+        return false;
     }
 
     /// <summary>
@@ -457,7 +518,7 @@ public sealed partial class FastbootSession
                 var read = TakePendingBytes(chunkBuffer, 0, toRead);
                 if (read < toRead)
                 {
-                    read += Transport.Read(chunkBuffer, read, toRead - read, _timeoutMs);
+                    read += ReadTransport(chunkBuffer, read, toRead - read, _timeoutMs, cancellationToken);
                 }
 
                 if (read <= 0)
@@ -505,7 +566,7 @@ public sealed partial class FastbootSession
             return;
         }
 
-        if (!TryDrainUpload(remaining, buffer))
+        if (!Transport.IsConnected || !TryDrainUpload(remaining, buffer))
         {
             ResetTransportAfterAbandon();
             return;

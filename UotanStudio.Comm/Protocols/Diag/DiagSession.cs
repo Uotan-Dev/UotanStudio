@@ -26,15 +26,15 @@ public sealed record DiagNvItem(ushort Id, byte[] Data)
 }
 
 /// <summary>
-/// A read-only session over a DIAG transport: sends framed requests and awaits the matching reply.
+/// A session over a DIAG transport: sends framed requests and awaits the matching reply.
 /// The caller owns the transport; the session never disposes it.
-/// <para>基于 DIAG 传输的只读会话：发送封帧请求并等待匹配应答。调用方持有传输；会话绝不释放它。</para>
+/// <para>基于 DIAG 传输的会话：发送封帧请求并等待匹配应答。调用方持有传输；会话绝不释放它。</para>
 /// </summary>
 public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs = null) : IDisposable
 {
     private readonly ICommTransport _transport = transport ?? throw new ArgumentNullException(nameof(transport));
     private readonly int _timeoutMs = timeoutMs ?? DiagConstants.DefaultTimeoutMs;
-    private readonly Lock _wireGate = new();
+    private readonly SemaphoreSlim _wireGate = new(1, 1);
     private bool _disposed;
 
     /// <summary>Bound on bytes received without a single complete frame before the port is declared to not be
@@ -54,7 +54,23 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
         var frame = DiagHdlcCodec.Encode(request, withCrc: true);
+        var command = request[0];
+        await _wireGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            return await ExchangeFrameAsync(frame, command, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _wireGate.Release();
+        }
+    }
+
+    private async Task<byte[]> ExchangeFrameAsync(byte[] frame, byte command, CancellationToken cancellationToken)
+    {
         var written = await _transport.WriteAsync(frame, 0, frame.Length, _timeoutMs, cancellationToken)
             .ConfigureAwait(false);
         if (written != frame.Length)
@@ -62,27 +78,33 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
             throw new DiagException("The transport short-wrote a DIAG request.");
         }
 
-        return await ReceiveReplyAsync(request[0], cancellationToken).ConfigureAwait(false);
+        return await ReceiveReplyAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Receives the reply frame whose command byte matches the request command or its response variant (request plus
-    /// one, the convention other DIAG stacks use), scanning the raw wire for frames terminated by the trailing
+    /// one for legacy requests only), scanning the raw wire for frames terminated by the trailing
     /// <c>0x7E</c> flag and discarding every other frame (for example the log frames a modem streams continuously on
-    /// the DIAG port) until the matching reply or the deadline arrives.
-    /// <para>接收命令字节与请求命令或其应答变体（请求加一，其他 DIAG 栈采用的惯例）匹配的应答帧：在原始线上按
+    /// the DIAG port) until the matching reply arrives. A DIAG error response ends the wait at once: a device that
+    /// refuses the request answers with one of the six error responses instead of the requested reply, and waiting
+    /// for the deadline after that only delays the failure.
+    /// <para>接收命令字节与请求命令或其应答变体（仅旧命令可用请求加一）匹配的应答帧：在原始线上按
     /// 尾部 <c>0x7E</c> 界符扫描完整帧并丢弃其余帧（例如调制解调器在 DIAG 端口上持续外发的日志帧），直到匹配的
-    /// 应答或期限到达。</para>
+    /// 应答到达。DIAG 错误响应会立即结束等待：设备拒绝请求时返回的是六种错误响应之一而不是所请求的应答，
+    /// 此后继续等到期限只会推迟失败。</para>
     /// </summary>
     /// <param name="requestCommand">The request's command byte. <para>请求的命令字节。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
     /// <returns>The reply payload starting at the command byte.
     /// <para>以命令字节开始的应答负载。</para></returns>
-    /// <exception cref="DiagException">The deadline expired before a matching frame arrived, or the wire flooded with
-    /// unframed bytes. <para>期限内在匹配帧到达前耗尽，或线路被无帧字节灌满。</para></exception>
+    /// <exception cref="DiagException">The device answered a DIAG error response, the deadline expired before a
+    /// matching frame arrived, or the wire flooded with unframed bytes.
+    /// <para>设备返回了 DIAG 错误响应、期限内在匹配帧到达前耗尽，或线路被无帧字节灌满。</para></exception>
     private async Task<byte[]> ReceiveReplyAsync(byte requestCommand, CancellationToken cancellationToken)
     {
-        var responseVariant = (byte)(requestCommand + 1);
+        var responseVariant = requestCommand == DiagConstants.SubsysDispatchRequest
+            ? DiagConstants.SubsysDispatchResponse
+            : (byte)(requestCommand + 1);
         var buffer = new byte[4096];
         var received = new List<byte>();
         var discarded = 0;
@@ -124,10 +146,24 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
                 }
 
                 if (DiagHdlcCodec.TryDecode(segment, withCrc: true, verifyCrc: true, out var payload)
-                    && payload is not null && payload.Length > 0
-                    && (payload[0] == requestCommand || payload[0] == responseVariant))
+                    && payload is { Length: > 0 })
                 {
-                    return payload;
+                    if (payload[0] == requestCommand || payload[0] == responseVariant)
+                    {
+                        return payload;
+                    }
+
+                    if (DiagConstants.IsErrorResponse(payload[0]))
+                    {
+                        var echoed = payload.Length > 1 ? payload[1] : (byte?)null;
+                        throw new DiagException(
+                            $"DIAG rejected the request 0x{requestCommand:X2} with error response 0x{payload[0]:X2}"
+                            + (echoed is { } value ? $" (echoed 0x{value:X2})." : ".") +
+                            $" {discarded} other frame(s) were discarded before it.")
+                        {
+                            RejectionCode = payload[0],
+                        };
+                    }
                 }
 
                 discarded++;
@@ -146,7 +182,10 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
         }
 
         throw new DiagException(
-            $"The DIAG reply deadline expired before a frame with command byte 0x{requestCommand:X2} or 0x{responseVariant:X2} arrived; {discarded} other frame(s) were discarded.");
+            $"The DIAG reply deadline expired before a frame with command byte 0x{requestCommand:X2} or 0x{responseVariant:X2} arrived; {discarded} other frame(s) were discarded.")
+        {
+            TimedOut = true,
+        };
     }
 
     /// <summary>
@@ -170,7 +209,10 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
         var (echo, data, status) = DiagNvPacket.DecodeReadResponse(reply.AsSpan(1));
         if (status != 0)
         {
-            throw new DiagException($"The device rejected the NV read of item {itemId} with status {status}.");
+            throw new DiagException($"The device rejected the NV read of item {itemId} with status {status}.")
+            {
+                NvStatus = status,
+            };
         }
 
         if (echo != itemId)
@@ -350,38 +392,6 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
         }
 
         return refused;
-    }
-
-    /// <summary>
-    /// Sends one EFS2 subsystem operation and returns its body after the result header.
-    /// <para>发送一个 EFS2 子系统操作并返回结果头之后的操作体。</para>
-    /// </summary>
-    /// <param name="opcode">The EFS2 opcode. <para>EFS2 操作码。</para></param>
-    /// <param name="body">The operation body after the dispatch header.
-    /// <para>分发头之后的操作体。</para></param>
-    /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
-    /// <returns>The reply body after the 4-byte result header.
-    /// <para>4 字节结果头之后的应答体。</para></returns>
-    /// <exception cref="DiagException">The reply was not a dispatch response for the EFS2 subsystem
-    /// or reported an error. <para>应答不是 EFS2 子系统的分发响应或报告了错误。</para></exception>
-    public async Task<byte[]> SendEfs2Async(ushort opcode, ReadOnlyMemory<byte> body,
-        CancellationToken cancellationToken = default)
-    {
-        var request = DiagSubsysPacket.EncodeRequest(DiagConstants.Efs2SubsystemId, opcode, body.Span);
-        var reply = await ExchangeAsync(request, cancellationToken).ConfigureAwait(false);
-        var (subsystem, echo, replyBody) = DiagSubsysPacket.DecodeResponse(reply);
-        if (subsystem != DiagConstants.Efs2SubsystemId || echo != opcode)
-        {
-            throw new DiagException($"The EFS2 reply echoed subsystem {subsystem} opcode {echo}.");
-        }
-
-        var header = Efs2ResultHeader.Decode(replyBody);
-        if (!header.Succeeded)
-        {
-            throw new DiagException($"The EFS2 operation {opcode} failed with error {header.Error}.");
-        }
-
-        return replyBody[4..];
     }
 
     private void ThrowIfDisposed()

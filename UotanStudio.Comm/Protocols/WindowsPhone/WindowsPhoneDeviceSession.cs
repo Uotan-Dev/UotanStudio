@@ -11,14 +11,16 @@ namespace UotanStudio.Comm.Protocols.WindowsPhone;
 /// </summary>
 /// <remarks>
 /// The session borrows the USB session the controller leased and never disposes it. Requests are serialized, message
-/// ids start at 0 and increase by one per method; a response that errors, lacks a result object, or omits a property
+/// ids start at 0 and increase by one per transmission; a response that errors, lacks a result object, or omits a property
 /// leaves only that field empty so one unsupported method never hides the other fields. Transport failures and
 /// cancellation still propagate.
-/// <para>会话借用控制器租用的 USB 会话，绝不释放它。请求串行执行，消息 ID 从 0 开始且每方法递增一；应答返回错误、
+/// <para>会话借用控制器租用的 USB 会话，绝不释放它。请求串行执行，消息 ID 从 0 开始且每次发送递增一；应答返回错误、
 /// 缺少 result 对象或缺少属性时只让对应字段留空，使单个不受支持的方法不会遮蔽其他字段。传输失败与取消仍向上传播。</para>
 /// </remarks>
 public sealed class WindowsPhoneDeviceSession : IDisposable
 {
+    private const int ReplyProbeTimeoutMs = 400;
+    private const int RetryWriteTimeoutMs = 1500;
     private readonly IUsbDeviceSession _usb;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private int _nextMessageId;
@@ -235,18 +237,36 @@ public sealed class WindowsPhoneDeviceSession : IDisposable
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-            var id = _nextMessageId++;
-            var request = NokiaCareSuiteProtocol.BuildRequest(id, method, subscriptionId);
-            var written = await _usb.WriteAsync(request, 0, request.Length, WindowsPhoneConstants.TransferTimeoutMs,
-                cancellationToken).ConfigureAwait(false);
-            if (written != request.Length)
+            for (var attempt = 0; ; attempt++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                var id = _nextMessageId++;
+                var request = NokiaCareSuiteProtocol.BuildRequest(id, method, subscriptionId);
+                var writeTimeout = attempt == 0 ? WindowsPhoneConstants.TransferTimeoutMs : RetryWriteTimeoutMs;
+                var written = await _usb.WriteAsync(request, 0, request.Length, writeTimeout,
+                    cancellationToken).ConfigureAwait(false);
+                if (written == request.Length || written == 0)
+                {
+                    var response = await ReadResponseAsync(method, id, written == 0, attempt != 0, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (response is not null)
+                    {
+                        return response;
+                    }
+
+                    if (attempt == 0)
+                    {
+                        CommTrace.Debug("windowsphone", $"No reply after zero-byte write for {method}; retrying once.");
+                        continue;
+                    }
+                }
+
+                var device = _usb.DeviceInfo;
                 throw new IOException(
                     $"The USB backend accepted {written} of {request.Length} bytes of the Nokia Care Suite request "
-                    + $"'{method}'.");
+                    + $"'{method}' (attempt {attempt + 1}, {device.ApiName}/{device.SourceDeviceType}, "
+                    + $"{device.VendorId:X4}:{device.ProductId:X4}, OUT 0x{_usb.EndpointOut:X2}, IN 0x{_usb.EndpointIn:X2}).");
             }
-
-            return await ReadResponseAsync(method, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -254,7 +274,8 @@ public sealed class WindowsPhoneDeviceSession : IDisposable
         }
     }
 
-    private async Task<NokiaCareSuiteResponse> ReadResponseAsync(string method, CancellationToken cancellationToken)
+    private async Task<NokiaCareSuiteResponse?> ReadResponseAsync(string method, int id, bool probing, bool retried,
+        CancellationToken cancellationToken)
     {
         var buffer = new byte[WindowsPhoneConstants.ReadBufferBytes];
         using var collected = new MemoryStream();
@@ -268,7 +289,8 @@ public sealed class WindowsPhoneDeviceSession : IDisposable
             }
 
             var limit = Math.Min(buffer.Length, remaining);
-            var read = await _usb.ReadIntoAsync(buffer, 0, limit, WindowsPhoneConstants.TransferTimeoutMs,
+            var timeout = probing && collected.Length == 0 ? ReplyProbeTimeoutMs : WindowsPhoneConstants.TransferTimeoutMs;
+            var read = await _usb.ReadIntoAsync(buffer, 0, limit, timeout,
                 cancellationToken).ConfigureAwait(false);
             if (read < 0 || read > limit)
             {
@@ -281,6 +303,12 @@ public sealed class WindowsPhoneDeviceSession : IDisposable
             {
                 if (collected.Length == 0)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (probing)
+                    {
+                        return null;
+                    }
+
                     throw new IOException(
                         $"The device returned no bytes for the Nokia Care Suite method '{method}'.");
                 }
@@ -293,7 +321,13 @@ public sealed class WindowsPhoneDeviceSession : IDisposable
             var partial = collected.ToArray();
             if (!NokiaCareSuiteProtocol.IsIncompleteResponse(partial))
             {
-                return NokiaCareSuiteProtocol.ParseResponse(partial);
+                var response = NokiaCareSuiteProtocol.ParseResponse(partial, id, probing || retried);
+                if (response is not null)
+                {
+                    return response;
+                }
+
+                collected.SetLength(0);
             }
         }
 

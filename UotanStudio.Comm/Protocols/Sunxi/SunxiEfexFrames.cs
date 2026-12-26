@@ -191,6 +191,12 @@ internal static class SunxiEfexFrames
     /// <returns><see langword="true"/> for byte addressing, <see langword="false"/> for sector addressing.
     /// <para>按字节寻址时为 <see langword="true"/>，按扇区寻址时为 <see langword="false"/>。</para></returns>
     public static bool IsByteAddressed(SunxiFesDataTag tag) => ((uint)tag & SunxiEfexConstants.DataTagMask) != 0;
+
+    internal static bool FitsFesRange(uint address, ulong byteCount, bool byteAddressed)
+    {
+        var available = (ulong)uint.MaxValue - address + 1;
+        return byteCount <= (byteAddressed ? available : available * SunxiEfexConstants.SectorSize);
+    }
 }
 
 /// <summary>

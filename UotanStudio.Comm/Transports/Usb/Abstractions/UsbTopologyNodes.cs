@@ -43,7 +43,8 @@ public static class UsbTopologyNodes
             ? InferKind(node.InstanceId, ifaceClass, interfaceNumber, vendorId)
             : node.Kind;
         var protocol = vendorId is ushort vendor
-            ? ClassifyProtocol(vendor, productId, ifaceClass, ifaceSubClass, ifaceProtocol) ?? node.Protocol
+            ? UsbProtocolClassifier.Classify(vendor, productId, ifaceClass, ifaceSubClass, ifaceProtocol,
+                node.InterfaceNumber ?? interfaceNumber) ?? node.Protocol
             : node.Protocol;
 
         return node with
@@ -170,11 +171,4 @@ public static class UsbTopologyNodes
 
         return vendorId is not null ? UsbTopologyNodeKind.Device : UsbTopologyNodeKind.Unknown;
     }
-
-    private static string? ClassifyProtocol(ushort? vendorId, ushort? productId, byte? interfaceClass,
-        byte? interfaceSubClass, byte? interfaceProtocol)
-        => vendorId is ushort vendor && UsbProtocolClassifier.Classify(vendor, productId ?? 0,
-            interfaceClass, interfaceSubClass, interfaceProtocol) is string protocol
-            ? protocol
-            : null;
 }

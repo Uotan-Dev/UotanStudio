@@ -8,9 +8,9 @@ namespace UotanStudio.Comm.Protocols.Amlogic;
 /// The stage decides which vendor requests are legal: the boot ROM answers only the raw memory and AMLC
 /// requests, the SPL (<c>aml_tiny_usbtool</c>) answers raw memory reads and writes, large-memory writes, RUN and
 /// textual commands but has no media channel and cannot run the AMLC handshake, and only a <c>v2_burning</c>
-/// u-boot answers every request.
+/// u-boot provides the media channel. AMLC is reserved for the boot ROM.
 /// <para>阶段决定哪些厂商请求合法：boot ROM 只应答裸内存与 AMLC 请求；SPL（<c>aml_tiny_usbtool</c>）应答裸内存读写、
-/// 大内存写、RUN 与文本命令，但没有媒体通道也不能执行 AMLC 握手；只有 <c>v2_burning</c> u-boot 应答全部请求。</para>
+/// 大内存写、RUN 与文本命令，但没有媒体通道也不能执行 AMLC 握手；只有 <c>v2_burning</c> u-boot 提供媒体通道，AMLC 仅限 boot ROM。</para>
 /// </remarks>
 public enum AmlogicBootStage
 {
@@ -217,7 +217,10 @@ internal static class AmlogicConstants
     /// <summary>Sequence step of consecutive media chunks. <para>连续媒体分块的序号步长。</para></summary>
     public const uint MediaSequenceStep = 16;
 
-    /// <summary>Size of one AMLC CBW/CSW exchange. <para>单次 AMLC CBW/CSW 交互的大小。</para></summary>
+    /// <summary>Length of an unpadded AMLC command header. <para>未填充的 AMLC 命令头长度。</para></summary>
+    public const int AmlcHeaderBytes = 18;
+
+    /// <summary>Size of a padded AMLC status word. <para>带填充的 AMLC 状态包长度。</para></summary>
     public const int AmlcPacket = 16;
 
     /// <summary>Size of the AMLC final packet that carries the <c>AMLS</c> trailer. <para>携带 <c>AMLS</c> 尾部的 AMLC 结束包大小。</para></summary>
@@ -419,10 +422,10 @@ public sealed class AmlogicStageTransitionException : IOException
 /// <remarks>
 /// The matrix follows the vendor flow: the boot ROM answers the raw memory and AMLC requests, the SPL answers
 /// raw memory reads and writes, large-memory writes, RUN and textual commands, while the media channel, password
-/// request and AMLC handshake wedge it, and a <c>v2_burning</c> u-boot answers everything. A wrong request at the
+/// request and AMLC handshake wedge it. A <c>v2_burning</c> u-boot no longer needs AMLC. A wrong request at the
 /// SPL costs a physical power-cycle, so the check runs before the first byte of every request.
 /// <para>该矩阵与厂商流程一致：boot ROM 应答裸内存与 AMLC 请求；SPL 应答裸内存读写、大内存写、RUN 与文本命令，而对媒体通道、
-/// 密码请求与 AMLC 握手会卡死；<c>v2_burning</c> u-boot 应答全部请求。在 SPL 上发错请求需要物理断电恢复，因此每次请求的首字节之前都会运行该检查。</para>
+/// 密码请求与 AMLC 握手会卡死；<c>v2_burning</c> u-boot 不再需要 AMLC。在 SPL 上发错请求需要物理断电恢复，因此每次请求的首字节之前都会运行该检查。</para>
 /// </remarks>
 internal static class AmlogicStagePolicy
 {
@@ -461,7 +464,7 @@ internal static class AmlogicStagePolicy
             or AmlogicRequest.RunInAddr or AmlogicRequest.AmlcStart or AmlogicRequest.AmlcCommand,
         AmlogicBootStage.Spl => request is AmlogicRequest.IdentifyHost or AmlogicRequest.ReadMem
             or AmlogicRequest.WriteLargeMem or AmlogicRequest.RunInAddr or AmlogicRequest.TplCommand,
-        AmlogicBootStage.V2Burning => true,
+        AmlogicBootStage.V2Burning => request is not (AmlogicRequest.AmlcStart or AmlogicRequest.AmlcCommand),
         _ => request is AmlogicRequest.IdentifyHost
     };
 

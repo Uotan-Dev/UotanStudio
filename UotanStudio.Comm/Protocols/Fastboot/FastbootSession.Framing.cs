@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Diagnostics;
-using System.Globalization;
 using System.Text;
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Protocols.Fastboot.Transport;
 using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Fastboot;
@@ -77,7 +77,8 @@ public sealed partial class FastbootSession
     /// <param name="command">Command text to encode and write as a single frame. <para>要编码并按单帧写入的命令文本。</para></param>
     /// <param name="timeoutMs">Transfer timeout in milliseconds; <see langword="null"/> keeps the session timeout.
     /// <para>传输超时毫秒数；为 <see langword="null"/> 时沿用会话超时。</para></param>
-    internal void SendCommand(string command, int? timeoutMs)
+    /// <param name="cancellationToken">Cancels UDP retries. <para>取消 UDP 重试。</para></param>
+    internal void SendCommand(string command, int? timeoutMs, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         using var exchange = EnterExchange();
@@ -90,7 +91,7 @@ public sealed partial class FastbootSession
         var effectiveTimeoutMs = timeoutMs ?? _timeoutMs;
         for (var attempt = 1; ; attempt++)
         {
-            var written = Transport.Write(cmdBytes, 0, cmdBytes.Length, effectiveTimeoutMs);
+            var written = WriteTransport(cmdBytes, 0, cmdBytes.Length, effectiveTimeoutMs, cancellationToken);
             if (written == cmdBytes.Length)
             {
                 return;
@@ -184,6 +185,16 @@ public sealed partial class FastbootSession
     /// <see langword="false"/>。</para></returns>
     private bool ResetTransportAfterCommandWriteFailure() => ResetTransportAfterAbandonCore();
 
+    private long WriteTransport(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken)
+        => Transport is ICancellableFastbootCarrier carrier
+            ? carrier.Write(data, offset, length, timeoutMs, cancellationToken)
+            : Transport.Write(data, offset, length, timeoutMs);
+
+    private int ReadTransport(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken)
+        => Transport is ICancellableFastbootCarrier carrier
+            ? carrier.Read(buffer, offset, length, timeoutMs, cancellationToken)
+            : Transport.Read(buffer, offset, length, timeoutMs);
+
     /// <summary>Receives and parses a fastboot protocol response.
     /// <para>接收并解析 fastboot 协议响应。</para></summary>
     /// <remarks>
@@ -271,7 +282,7 @@ public sealed partial class FastbootSession
 
                 var readTimeoutMs = Math.Max(1, (int)Math.Min(int.MaxValue,
                     ((remainingTicks * 1000) + Stopwatch.Frequency - 1) / Stopwatch.Frequency));
-                var readLen = Transport.Read(buffer, 0, FastbootConstants.ResponseBufferSize, readTimeoutMs);
+                var readLen = ReadTransport(buffer, 0, FastbootConstants.ResponseBufferSize, readTimeoutMs, cancellationToken);
                 if (readLen <= 0)
                 {
                     zeroReads++;
@@ -416,21 +427,16 @@ public sealed partial class FastbootSession
             return consumed;
         }
 
-        var dataEnd = FindDataEnd(pending, offset + 4);
-        if (dataEnd < 0)
+        if (!FastbootFrameCodec.TryDecode(pending, offset, out var data) && !messageBounded)
         {
             return 0;
         }
 
-        var dataHex = DecodeUtf8(pending, offset + 4, dataEnd).Trim();
-        var dataSize = ParseDataSizeHex(dataHex);
-        if (dataSize < 0)
+        if (data.DataSize is not { } dataSize || pending[(offset + 12)..].ContainsAnyExcept(ResponseDelimiters))
         {
             response.State = FastbootResponseState.Fail;
-            response.Info = dataHex;
-            response.Text = dataSize == -2
-                ? $"data size too large {dataHex}"
-                : "data size malformed: " + dataHex;
+            response.Info = "Expected DATA followed by exactly eight hexadecimal digits and optional padding.";
+            response.Text = response.Info;
             return available;
         }
 
@@ -494,27 +500,6 @@ public sealed partial class FastbootSession
     }
 
     /// <summary>
-    /// Finds the end of the DATA size field. The DATA prefix is followed by exactly 8 hex digits
-    /// (optionally NUL-padded to the packet), so the field ends at the first NUL/CR/LF within the
-    /// next 8 bytes, or exactly 8 digits once that many bytes are buffered; anything shorter means
-    /// more bytes are still required.
-    /// <para>查找 DATA 尺寸字段结尾。DATA 前缀后固定写 8 个十六进制数字（可按包补 NUL），
-    /// 因此字段结束于随后 8 字节内的首个 NUL/CR/LF，或凑满 8 个数字时恰为 8 字节处；
-    /// 更短则说明还需要更多字节。</para>
-    /// </summary>
-    private static int FindDataEnd(ReadOnlySpan<byte> pending, int start)
-    {
-        var limit = Math.Min(pending.Length, start + 8);
-        var stop = pending[start..limit].IndexOfAny(ResponseDelimiters);
-        if (stop >= 0)
-        {
-            return start + stop;
-        }
-
-        return pending.Length >= start + 8 ? start + 8 : -1;
-    }
-
-    /// <summary>
     /// Finds the end of an INFO/TEXT payload: the first NUL/CR/LF delimiter. When the frame carries
     /// no delimiter at all (a TCP frame without padding), the next status prefix terminates it;
     /// until one of the two is observed more bytes are required.
@@ -548,34 +533,6 @@ public sealed partial class FastbootSession
         }
 
         return Encoding.UTF8.GetString(pending[start..end]);
-    }
-
-    /// <summary>
-    /// Parses the DATA frame hex size field. The field must be at most 8 hex digits and
-    /// must not exceed <see cref="FastbootConstants.SparseMaxDownloadSize"/>.
-    /// <para>解析 DATA 帧的 16 进制尺寸字段。该字段最多 8 个 16 进制数字，
-    /// 且不得超过 <see cref="FastbootConstants.SparseMaxDownloadSize"/>。</para>
-    /// </summary>
-    /// <returns>The parsed size, or -1 when malformed, or -2 when too large.
-    /// <para>解析出的尺寸；格式错误返回 -1，过大返回 -2。</para></returns>
-    private static long ParseDataSizeHex(string dataHex)
-    {
-        if (dataHex.Length is 0 or > 8)
-        {
-            return -1;
-        }
-
-        for (var i = 0; i < dataHex.Length; i++)
-        {
-            if (!Uri.IsHexDigit(dataHex[i]))
-            {
-                return -1;
-            }
-        }
-
-        return !long.TryParse(dataHex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var size)
-            ? -1
-            : size > FastbootConstants.SparseMaxDownloadSize ? -2 : size;
     }
 
     private static bool IsPrefixAt(ReadOnlySpan<byte> s, int index, char a, char b, char c, char d)

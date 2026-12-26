@@ -215,7 +215,18 @@ public sealed partial class DeviceController
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is outside 1..65535.
     /// <para><paramref name="port"/> 不在 1..65535 范围内。</para></exception>
     public HdcSession OpenNetworkHdcSession(string host, int port)
-        => new(new HdcTcpTransport(host, port));
+        => OpenNetworkHdcSession(host, port, requireEncryption: false);
+
+    /// <summary>Opens a direct HDC TCP session with an explicit encryption policy. Connect before use and
+    /// dispose the session even if negotiation fails. A required encrypted connection never falls back to plaintext.
+    /// <para>按指定加密策略打开 HDC TCP 直连会话。使用前需连接，协商失败后也要释放会话；要求加密时不回退到明文。</para></summary>
+    /// <param name="host">Daemon host name or IP address. <para>守护进程主机名或 IP 地址。</para></param>
+    /// <param name="port">Daemon TCP port. <para>守护进程 TCP 端口。</para></param>
+    /// <param name="requireEncryption">Require the HDC encrypted TCP handshake when true.
+    /// <para>为真时必须完成 HDC 加密 TCP 握手。</para></param>
+    /// <returns>An unconnected session owned by the caller. <para>由调用方负责释放的未连接会话。</para></returns>
+    public HdcSession OpenNetworkHdcSession(string host, int port, bool requireEncryption)
+        => new(new HdcTcpTransport(host, port, requireEncryption: requireEncryption));
 
     /// <summary>
     /// Opens a direct fastboot session to a fastboot-over-TCP target at <c>host:port</c>. Unlike the ADB and

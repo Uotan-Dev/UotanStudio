@@ -1,7 +1,23 @@
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
+/// <summary>One destructive action resolved from the retained package and device preflight.
+/// <para>从保留的清单与设备预检结果中解析出的一项破坏性操作。</para></summary>
+/// <param name="Manifest">Manifest file name. <para>清单文件名。</para></param>
+/// <param name="Kind">Erase, wipe or UFS provisioning. <para>擦除、清零或 UFS 配置。</para></param>
+/// <param name="Geometry">Observed physical storage, absent for UFS provisioning. <para>设备上报的物理存储，UFS 配置时为空。</para></param>
+/// <param name="Start">Resolved first sector. <para>解析后的起始扇区。</para></param>
+/// <param name="Count">Number of sectors. <para>扇区数量。</para></param>
+/// <param name="Leading">True for the additional leading-sector zeroing pass. <para>是否为附加的前导扇区清零。</para></param>
+public sealed record FlashBundleHazard(string Manifest, FlashBundleItemKind Kind, FirehoseStorageGeometry? Geometry,
+    long Start, long Count, bool Leading = false);
+
 public sealed partial class FlashBundleOrchestrator
 {
+    /// <summary>Optional final gate for <see cref="FlashPackageAsync"/>. Invoked once under the operation lease
+    /// after all device preflights, before any storage writes. It must not call back into the session.
+    /// <para>整包烧录的可选最终确认。在全部设备预检后、首次存储写入前持操作租约调用一次，不得回调会话。</para></summary>
+    public Func<IReadOnlyList<FlashBundleHazard>, CancellationToken, Task<bool>>? ConfirmPackageAsync { get; init; }
+
     /// <summary>Captures and preflights an ordered package before storage writes, retaining parsed manifests and source handles until completion. Device preflight and execution share one operation lease. This does not prevent in-place file changes on every platform.
     /// <para>在存储写入前按顺序捕获并预检整个包，直到完成为止保留已解析的清单与源句柄。 设备预检与执行共享同一个操作租约。这不能在所有平台上阻止文件被就地修改。</para></summary>
     /// <param name="bundles">One to 256 manifests. All must use the same DryRun mode. UFS provisioning is permitted only in the final manifest. Collections must not be mutated during synchronous capture. At most 1024 source handles and 65536 selected program/patch entries are retained.
@@ -76,13 +92,26 @@ public sealed partial class FlashBundleOrchestrator
                 return results.AsReadOnly();
             }
 
-            using var operation = await RequireFirehose().EnterOperationAsync(cancellationToken).ConfigureAwait(false);
+            var firehose = RequireFirehose();
+            using var operation = await firehose.EnterOperationAsync(cancellationToken).ConfigureAwait(false);
+            List<FlashBundleHazard>? hazards = ConfirmPackageAsync is null ? null : [];
             for (var i = 0; i < options.Length; i++)
             {
                 var result = await RunBundleAsync(options[i], null, true, cancellationToken,
                     prepared[i], operationOwned: true).ConfigureAwait(false);
                 RequirePreflight(result, i);
+                if (hazards is not null)
+                {
+                    await CollectHazardsAsync(firehose, prepared[i], options[i], hazards, cancellationToken).ConfigureAwait(false);
+                }
             }
+
+            if (hazards is not null && !await ConfirmPackageAsync!(hazards.AsReadOnly(), cancellationToken).ConfigureAwait(false))
+            {
+                throw new OperationCanceledException("Package confirmation declined.", cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
             for (var i = 0; i < options.Length; i++)
             {
                 var result = await RunBundleAsync(options[i], progress, false, cancellationToken,
@@ -102,6 +131,83 @@ public sealed partial class FlashBundleOrchestrator
                 input.Dispose();
             }
         }
+    }
+
+    private static async Task CollectHazardsAsync(FirehoseProtocol firehose, PreparedBundle input,
+        FlashBundleOptions options, List<FlashBundleHazard> hazards, CancellationToken token)
+    {
+        var name = Path.GetFileName(options.RawProgramPath);
+        var sectorSize = firehose.Configuration.SectorSize;
+        var geometries = new Dictionary<int, FirehoseStorageGeometry>();
+        async Task<FirehoseStorageGeometry> GeometryAsync(int lun)
+        {
+            if (!geometries.TryGetValue(lun, out var geometry))
+            {
+                geometry = await firehose.GetStorageGeometryOwnedAsync(lun, token).ConfigureAwait(false);
+                if (geometry.PhysicalPartitionNumber != lun || geometry.SectorSize != sectorSize)
+                {
+                    throw new InvalidDataException("Package geometry does not match the selected storage.");
+                }
+
+                geometries.Add(lun, geometry);
+            }
+
+            return geometry;
+        }
+
+        var touched = new SortedSet<int>();
+        if (!options.SkipProgram)
+        {
+            foreach (var program in input.Programs)
+            {
+                token.ThrowIfCancellationRequested();
+                var lun = program.PhysicalPartitionNumber;
+                if (string.IsNullOrEmpty(program.Filename))
+                {
+                    if (program.NumPartitionSectors <= 0)
+                    {
+                        continue;
+                    }
+
+                    var geometry = await GeometryAsync(lun).ConfigureAwait(false);
+                    var start = geometry.ResolveRange(program.StartSector, program.NumPartitionSectors);
+                    hazards.Add(new(name, FlashBundleItemKind.Erase, geometry, start, program.NumPartitionSectors));
+                }
+
+                touched.Add(lun);
+            }
+        }
+
+        foreach (var entry in input.Wipes)
+        {
+            var geometry = await GeometryAsync(entry.PhysicalPartitionNumber).ConfigureAwait(false);
+            var start = entry.EntireStorage ? 0 : geometry.ResolveRange(entry.StartSector, entry.NumPartitionSectors);
+            var count = entry.EntireStorage ? geometry.SectorCount : entry.NumPartitionSectors;
+            entry.ConfirmedGeometry = geometry;
+            hazards.Add(new(name, FlashBundleItemKind.Wipe, geometry, start, count));
+        }
+
+        if (!options.SkipWipe && options.WipeFirstSectors > 0 && touched.Count > 0)
+        {
+            if (options.WipePhysicalPartitions is { Length: > 0 } targets)
+            {
+                touched = [.. targets];
+            }
+
+            foreach (var lun in touched)
+            {
+                var geometry = await GeometryAsync(lun).ConfigureAwait(false);
+                geometry.ResolveRange("0", options.WipeFirstSectors);
+                hazards.Add(new(name, FlashBundleItemKind.Wipe, geometry, 0, options.WipeFirstSectors, Leading: true));
+            }
+        }
+
+        if (input.Ufs is not null)
+        {
+            hazards.Add(new(name, FlashBundleItemKind.UfsProvision, null, 0, 0));
+        }
+
+        input.HazardGeometry = geometries;
     }
 
     private static void RequirePreflight(FlashBundleResult result, int index)
@@ -161,6 +267,8 @@ public sealed partial class FlashBundleOrchestrator
         UfsProvisionPlan? Ufs, FlashBundleSources? Sources,
         List<WipeManifestEntry> Wipes, List<RawProgramEntry>? AbsentPrograms = null) : IDisposable
     {
+        internal IReadOnlyDictionary<int, FirehoseStorageGeometry>? HazardGeometry { get; set; }
+
         public void Dispose() => Sources?.Dispose();
     }
 }

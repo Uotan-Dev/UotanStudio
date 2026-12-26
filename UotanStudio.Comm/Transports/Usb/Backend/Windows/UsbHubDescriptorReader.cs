@@ -60,6 +60,7 @@ internal static class UsbHubDescriptorReader
     /// <para><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION</c>，报告单个集线器端口设备的请求。</para>
     /// </summary>
     private const uint IoctlUsbGetNodeConnectionInformation = 0x22040C;
+    private const uint IoctlUsbGetDescriptorFromNodeConnection = 0x220410;
 
     /// <summary><c>IOCTL_USB_GET_NODE_INFORMATION</c>, the request that reports a hub's descriptor including its
     /// port count.
@@ -228,6 +229,73 @@ internal static class UsbHubDescriptorReader
         finally
         {
             Win32API.CloseHandle(hubHandle);
+        }
+    }
+
+    internal static string? ReadCompositeSerial(string instanceId, ushort vendorId, ushort productId)
+    {
+        if (!OperatingSystem.IsWindows() || !UsbPnpNative.TryLocateDevNode(instanceId, out var function) ||
+            !UsbPnpNative.TryGetParent(function, out var parent) ||
+            UsbPnpNative.GetDeviceId(parent) is not { } parentId ||
+            UsbPnpNative.ReadProperties(parent, parentId).DriverKeyName is not { Length: > 0 } driverKey ||
+            !TryOpenDeviceHub(parentId, out var handle, out _, out _))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!TryReadPortCount(handle, out var ports))
+            {
+                return null;
+            }
+
+            var port = 1u;
+            while (port <= Math.Min(ports, MaxHubPorts) &&
+                !string.Equals(TryReadPortDriverKeyName(handle, port), driverKey, StringComparison.OrdinalIgnoreCase))
+            {
+                port++;
+            }
+            if (port > Math.Min(ports, MaxHubPorts))
+            {
+                return null;
+            }
+
+            var request = new byte[ExRequestBytes];
+            var response = new byte[ResponseBytes];
+            BinaryPrimitives.WriteUInt32LittleEndian(request, port);
+            const int serialIndex = DescriptorOffset + 16;
+            if (!Win32API.DeviceIoControl(handle, IoctlUsbGetNodeConnectionInformationEx, request,
+                (uint)request.Length, response, (uint)response.Length, out var count, IntPtr.Zero) ||
+                count <= serialIndex || !MatchesDevice(response, vendorId, productId) || response[serialIndex] == 0)
+            {
+                return null;
+            }
+
+            const int header = 12;
+            const int capacity = 255;
+            var descriptor = new byte[header + capacity];
+            BinaryPrimitives.WriteUInt32LittleEndian(descriptor, port);
+            descriptor[4] = 0x80;
+            descriptor[5] = 6;
+            descriptor[6] = response[serialIndex];
+            descriptor[7] = 3;
+            BinaryPrimitives.WriteUInt16LittleEndian(descriptor.AsSpan(8), 0x0409);
+            BinaryPrimitives.WriteUInt16LittleEndian(descriptor.AsSpan(10), capacity);
+            if (!Win32API.DeviceIoControl(handle, IoctlUsbGetDescriptorFromNodeConnection, descriptor,
+                (uint)descriptor.Length, response, (uint)response.Length, out count, IntPtr.Zero) ||
+                count < header + 4 || response[header] < 4 || (response[header] & 1) != 0 ||
+                header + response[header] > count)
+            {
+                return null;
+            }
+
+            var serial = UsbStringDescriptor.Decode(response[header..], response[header]);
+            return string.IsNullOrWhiteSpace(serial) || serial.Any(char.IsControl) ? null : serial;
+        }
+        finally
+        {
+            Win32API.CloseHandle(handle);
         }
     }
 

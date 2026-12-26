@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Text;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Abstractions;
+using UotanStudio.Comm.Transports.Tcp;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
@@ -17,6 +18,15 @@ public sealed class HdcConnection : IDisposable
     /// <para>默认 I/O 超时（毫秒）。</para>
     /// </summary>
     private const int DefaultTimeoutMs = 5000;
+
+    /// <summary>
+    /// Idle timeout for reading one frame body. Bulk IN transfers can pause for several seconds while the device
+    /// starts a UI Test daemon or loads a capture library, so a body read must tolerate a longer silent window
+    /// than the header wait before faulting the whole session.
+    /// <para>读取单个报文体的空闲超时。设备启动 UI Test 守护进程或加载采集库时批量 IN 传输可能静默数秒，
+    /// 因此在判定整条会话故障之前，报文体读取必须比报文头等待容忍更长的静默窗口。</para>
+    /// </summary>
+    internal const int FrameBodyIdleTimeoutMs = 30_000;
 
     /// <summary>
     /// Client version text sent in the handshake and advertised in <c>supportfeatures</c>.
@@ -82,6 +92,8 @@ public sealed class HdcConnection : IDisposable
     private uint _peerVersion;
     private string? _peerBanner;
     private bool _connected;
+    private Exception? _fault;
+    private readonly int _frameBodyIdleTimeoutMs;
     private bool _disposed;
     private string _echoedHostVersion = "";
     private IReadOnlyDictionary<string, string> _peerCapabilities = new Dictionary<string, string>();
@@ -175,9 +187,24 @@ public sealed class HdcConnection : IDisposable
     /// <param name="transport">The device transport. <para>设备传输。</para></param>
     /// <param name="authentication">The HDC host authentication identity. <para>HDC 主机认证身份。</para></param>
     public HdcConnection(ICommTransport transport, HdcAuthentication authentication)
+        : this(transport, authentication, FrameBodyIdleTimeoutMs)
     {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="HdcConnection"/> class with an explicit frame-body idle timeout.
+    /// <para>使用指定的报文体空闲超时初始化 <see cref="HdcConnection"/> 类的新实例。</para>
+    /// </summary>
+    /// <param name="transport">The device transport. <para>设备传输。</para></param>
+    /// <param name="authentication">The HDC host authentication identity. <para>HDC 主机认证身份。</para></param>
+    /// <param name="frameBodyIdleTimeoutMs">Idle timeout for reading one frame body in milliseconds.
+    /// <para>读取单个报文体的空闲超时（毫秒）。</para></param>
+    internal HdcConnection(ICommTransport transport, HdcAuthentication authentication, int frameBodyIdleTimeoutMs)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameBodyIdleTimeoutMs);
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _authentication = authentication ?? throw new ArgumentNullException(nameof(authentication));
+        _frameBodyIdleTimeoutMs = frameBodyIdleTimeoutMs;
     }
 
     /// <summary>
@@ -195,6 +222,19 @@ public sealed class HdcConnection : IDisposable
     /// <param name="cancellationToken">Cancels the stale-block drain and the authentication rounds; the caller breaks an already blocked device read by disposing the transport. <para>取消陈旧块排空与认证轮次；已被阻塞的设备读取由调用方释放传输来打断。</para></param>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled during setup. <para><paramref name="cancellationToken"/> 在建立期间被触发。</para></exception>
     private void Connect(CancellationToken cancellationToken)
+    {
+        try
+        {
+            ConnectCore(cancellationToken);
+        }
+        catch when (_transport is HdcTcpTransport { RequireEncryption: true })
+        {
+            _transport.Dispose();
+            throw;
+        }
+    }
+
+    private void ConnectCore(CancellationToken cancellationToken)
     {
         if (_transport is UsbDeviceTransport directUsb)
             Transports.Usb.Core.UsbAccessPolicy.RequireDirect(0xff, 0x50, 1,
@@ -224,6 +264,9 @@ public sealed class HdcConnection : IDisposable
         }
 
         var connectKey = ResolveConnectKey();
+        var secureTcp = _transport as HdcTcpTransport;
+        var requireEncryption = secureTcp is { RequireEncryption: true };
+        var encryptionConfirmed = false;
         Send(new HdcMessage(HdcCommand.Handshake, 0, _sessionId,
             HdcDaemonCodec.Handshake(0, _sessionId, connectKey, BuildHandshakeCapabilities(), ClientVersion)));
         var authenticated = false;
@@ -253,9 +296,47 @@ public sealed class HdcConnection : IDisposable
             _peerBanner = HdcConstants.HandshakeMessage;
             _peerVersion = HdcConstants.ProtocolVersion;
             _echoedHostVersion = handshake.Version;
+            if (requireEncryption && handshake.State == 2)
+            {
+                throw new InvalidDataException("Encrypted HDC TCP cannot use signature authentication.");
+            }
+
+            if (handshake.State == HdcTlsHandshakeStream.AuthState)
+            {
+                if (!encryptionConfirmed || secureTcp is not { RequireEncryption: true, IsEncrypted: false })
+                {
+                    throw new InvalidDataException("Unexpected HDC TLS-PSK handshake.");
+                }
+
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(1, authDeadline - Environment.TickCount64)));
+                try
+                {
+                    secureTcp.UpgradeAsync(_authentication, handshake.Buffer, handshake.SessionId, deadline.Token)
+                        .GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException ex) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException("HDC TLS handshake deadline exceeded.", ex);
+                }
+
+                continue;
+            }
+
             if (handshake.State == 3)
             {
                 TryDecodeCapabilities(handshake.Buffer, out var requestCapabilities);
+                if (requireEncryption)
+                {
+                    if (encryptionConfirmed || requestCapabilities.GetValueOrDefault("encrypttcp") != "1"
+                        || requestCapabilities.GetValueOrDefault("authtype") != "1")
+                    {
+                        throw new InvalidDataException("HDC daemon did not confirm encrypted TCP authentication.");
+                    }
+
+                    encryptionConfirmed = true;
+                }
+
                 verifyType = requestCapabilities.TryGetValue("authtype", out var algorithm) ? algorithm switch
                 {
                     "1" => HdcAuthVerifyType.Rsa3072Sha512,
@@ -298,6 +379,11 @@ public sealed class HdcConnection : IDisposable
 
                     throw new HdcAuthorizationException(AuthorizationCode(diagnostic),
                         diagnostic.Length > 0 ? diagnostic : "HDC device did not authorize this host.");
+                }
+
+                if (requireEncryption && (secureTcp is not { IsEncrypted: true } || authorization != "SUCCESS"))
+                {
+                    throw new InvalidDataException("HDC requires an authenticated encrypted TCP authorization response.");
                 }
 
                 _pendingAuthorizationMessage = null;
@@ -624,7 +710,8 @@ public sealed class HdcConnection : IDisposable
     /// </summary>
     /// <returns>The encoded capability TLV. <para>编码后的能力 TLV。</para></returns>
     private byte[] BuildHandshakeCapabilities()
-        => BuildHandshakeCapabilities(_transport is UsbDeviceTransport ? "USB" : "TCP", ResolveHostOsType());
+        => BuildHandshakeCapabilities(_transport is UsbDeviceTransport ? "USB" : "TCP", ResolveHostOsType(),
+            _transport is HdcTcpTransport { RequireEncryption: true });
 
     /// <summary>
     /// Encodes the capability TLV for one handshake: the RSA-3072-SHA512 auth declaration and the
@@ -636,13 +723,15 @@ public sealed class HdcConnection : IDisposable
     /// <para>vendor 连接名称：<c>USB</c>、<c>TCP</c>、<c>UART</c> 或 <c>BT</c>。</para></param>
     /// <param name="hostOs">Vendor host OS name such as <c>win</c>, <c>linux</c> or <c>mac</c>.
     /// <para>vendor 主机系统名称，例如 <c>win</c>、<c>linux</c> 或 <c>mac</c>。</para></param>
+    /// <param name="requireEncryption">Require TLS-PSK over TCP. <para>要求 TCP 使用 TLS-PSK。</para></param>
     /// <returns>The encoded capability TLV.<para>编码后的能力 TLV。</para></returns>
-    internal static byte[] BuildHandshakeCapabilities(string connectionType, string hostOs)
+    internal static byte[] BuildHandshakeCapabilities(string connectionType, string hostOs, bool requireEncryption = false)
     {
+        var features = $"{ClientVersion},{connectionType},{hostOs},heartbeat";
         Dictionary<string, string> capabilities = new(StringComparer.Ordinal)
         {
             ["authtype"] = "1",
-            ["supportfeatures"] = $"{ClientVersion},{connectionType},{hostOs},heartbeat",
+            ["supportfeatures"] = requireEncryption && connectionType == "TCP" ? features + ",encrypt_tcp" : features,
         };
         return HdcCapabilities.Encode(capabilities);
     }
@@ -761,7 +850,7 @@ public sealed class HdcConnection : IDisposable
 
     private byte[] ReadBody(int length)
     {
-        try { return ReadExact(length, DefaultTimeoutMs); }
+        try { return ReadExact(length, _frameBodyIdleTimeoutMs); }
         catch (TimeoutException ex) { throw new IOException("HDC frame body timed out.", ex); }
     }
 
@@ -937,6 +1026,7 @@ public sealed class HdcConnection : IDisposable
             streams = [.. _streams.Values];
             _streams.Clear();
             _connected = false;
+            _fault ??= ex;
         }
 
         foreach (var stream in streams)
@@ -1034,9 +1124,12 @@ public sealed class HdcConnection : IDisposable
     /// </summary>
     private void EnsureConnected()
     {
-        if (!_connected)
+        lock (_streamsLock)
         {
-            throw new InvalidOperationException("Connection not established. Call Connect() first.");
+            if (!_connected)
+            {
+                throw new InvalidOperationException("Connection not established. Call Connect() first.", _fault);
+            }
         }
     }
 

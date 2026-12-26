@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 
@@ -459,6 +460,12 @@ internal static partial class WinUSBFinder
                 device.DeviceInstanceId = instanceId;
                 var containerId = cached is { ContainerRead: true } ? cached.ContainerId : ReadContainerId(instanceId);
                 device.ContainerId = containerId;
+                if (string.IsNullOrWhiteSpace(device.SerialNumber) &&
+                    UsbProtocolClassifier.IsQualcommComposite(device.VendorId, device.ProductId) &&
+                    UsbProtocolClassifier.ClassifyPath(path) is "adb" or "diag")
+                {
+                    device.SerialNumber = UsbHubDescriptorReader.ReadCompositeSerial(instanceId, device.VendorId, device.ProductId);
+                }
                 if (!string.IsNullOrWhiteSpace(device.SerialNumber))
                 {
                     UsbSerialCache.Remember(path, instanceId, device.SerialNumber, Environment.TickCount64);

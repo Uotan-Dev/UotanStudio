@@ -25,6 +25,9 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
     /// <summary>Default bounded wait for one optional Sirep or CoreCon probe, in milliseconds. <para>单项可选 Sirep 或 CoreCon 探测的默认有界等待（毫秒）。</para></summary>
     internal const int DefaultProbeTimeoutMs = 4000;
 
+    /// <summary>Default bounded wait for the Sirep <c>Eci0</c> reply once its stream is open, in milliseconds. The phone's Sirep service serves one client at a time: it answers within milliseconds when it is free and not at all while it is still finishing a previous session, so a longer wait only delays the status. <para>Sirep 流打开后等待 <c>Eci0</c> 应答的默认有界等待（毫秒）。手机的 Sirep 服务一次只服务一个客户端：空闲时数毫秒内应答，仍在收尾上一个会话时完全不应答，因此更长的等待只会推迟状态。</para></summary>
+    internal const int DefaultSirepReplyTimeoutMs = 2000;
+
     private const int ProbeStreamCloseTimeoutMs = 1000;
     private const int MaximumStatusLength = 240;
     private const int MaximumCoreConBodyLength = 4096;
@@ -32,12 +35,14 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
 
     private readonly IpOverUsbSession _session;
     private readonly int _probeTimeoutMs;
+    private readonly int _sirepReplyTimeoutMs;
     private int _disposed;
 
-    private IpOverUsbDeviceSession(IpOverUsbSession session, int probeTimeoutMs)
+    private IpOverUsbDeviceSession(IpOverUsbSession session, int probeTimeoutMs, int sirepReplyTimeoutMs)
     {
         _session = session;
         _probeTimeoutMs = probeTimeoutMs;
+        _sirepReplyTimeoutMs = sirepReplyTimeoutMs;
     }
 
     /// <summary>
@@ -51,7 +56,7 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
     /// <param name="cancellationToken">Cancels the handshake wait; the tunnel is disposed before cancellation propagates. <para>取消握手等待；取消向上传播前会先释放隧道。</para></param>
     /// <returns>The ready tunnel session. <para>就绪的隧道会话。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="usb"/> is <see langword="null"/>. <para><paramref name="usb"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="TimeoutException">No phone handshake arrived within two wait windows. <para>两个等待窗口内未收到手机握手。</para></exception>
+    /// <exception cref="TimeoutException">No phone handshake arrived within the wait window. <para>等待窗口内未收到手机握手。</para></exception>
     /// <exception cref="IOException">The USB transport failed before the handshake completed. <para>握手完成前 USB 传输失败。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled. <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     internal static Task<IpOverUsbDeviceSession> OpenAsync(IUsbDeviceSession usb, CancellationToken cancellationToken = default)
@@ -67,7 +72,7 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
     /// <returns>The ready tunnel session. <para>就绪的隧道会话。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="usb"/> is <see langword="null"/>. <para><paramref name="usb"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="ArgumentOutOfRangeException">A timeout is not positive. <para>某个超时不是正数。</para></exception>
-    /// <exception cref="TimeoutException">No phone handshake arrived within two wait windows. <para>两个等待窗口内未收到手机握手。</para></exception>
+    /// <exception cref="TimeoutException">No phone handshake arrived within the wait window. <para>等待窗口内未收到手机握手。</para></exception>
     /// <exception cref="IOException">The USB transport failed before the handshake completed. <para>握手完成前 USB 传输失败。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled. <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     internal static async Task<IpOverUsbDeviceSession> OpenAsync(IUsbDeviceSession usb, int commandTimeoutMs,
@@ -81,7 +86,7 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
         try
         {
             await tunnel.StartAsync(cancellationToken).ConfigureAwait(false);
-            return new IpOverUsbDeviceSession(tunnel, probeTimeoutMs);
+            return new IpOverUsbDeviceSession(tunnel, probeTimeoutMs, Math.Min(probeTimeoutMs, DefaultSirepReplyTimeoutMs));
         }
         catch
         {
@@ -92,10 +97,12 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Reports the phone's handshake partner GUID and negotiated connection buffer size, then probes Sirep and
-    /// CoreCon over separate tunnel streams. A failed or unavailable probe leaves only its own fields at their
-    /// defaults and records an English diagnostic in its status string; the call itself still returns.
-    /// <para>报告手机握手的伙伴 GUID 与协商连接缓冲区大小，随后经独立隧道流探测 Sirep 与 CoreCon。探测失败或不可用时只让
-    /// 其自身字段保持默认值，并在其状态字符串中记录英文诊断；调用本身仍会返回。</para>
+    /// CoreCon concurrently over separate tunnel streams so one slow service does not delay the other's result. A
+    /// failed or unavailable probe leaves only its own fields at their defaults and records an English diagnostic in
+    /// its status string; the call itself still returns.
+    /// <para>报告手机握手的伙伴 GUID 与协商连接缓冲区大小，随后经独立隧道流并发探测 Sirep 与 CoreCon，使某个响应缓慢的
+    /// 服务不会拖延另一项的结果。探测失败或不可用时只让其自身字段保持默认值，并在其状态字符串中记录英文诊断；调用本身
+    /// 仍会返回。</para>
     /// </summary>
     /// <param name="cancellationToken">Cancels the probes; a signaled token propagates. <para>取消探测；令牌触发时向上传播。</para></param>
     /// <returns>The collected facts and probe diagnostics. <para>收集到的事实与探测诊断。</para></returns>
@@ -112,9 +119,9 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
             PartnerGuid = partnerGuid,
             ConnectionBufferSize = _session.ConnectionBufferSize,
         };
-        await ProbeSirepAsync(info, cancellationToken).ConfigureAwait(false);
+        await Task.WhenAll(ProbeSirepAsync(info, cancellationToken), ProbeCoreConAsync(info, cancellationToken))
+            .ConfigureAwait(false);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        await ProbeCoreConAsync(info, cancellationToken).ConfigureAwait(false);
         return info;
     }
 
@@ -146,11 +153,14 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
         timeout.CancelAfter(_probeTimeoutMs);
         Stream? stream = null;
         var stage = "opening the tunnel stream";
+        var waitMs = _probeTimeoutMs;
         try
         {
             stream = await _session.OpenStreamAsync(SirepPort, IPAddress.Loopback, timeout.Token).ConfigureAwait(false);
             stage = "waiting for the Eci0 reply";
-            var client = new SirepClient(stream, _probeTimeoutMs);
+            waitMs = _sirepReplyTimeoutMs;
+            timeout.CancelAfter(waitMs);
+            var client = new SirepClient(stream, waitMs);
             await client.ConnectAsync(SirepProtocol.DefaultClientId, timeout.Token).ConfigureAwait(false);
             info.SirepConnected = true;
             info.SirepStatus = $"Sirep Eci0 accepted on port {SirepPort}.";
@@ -158,7 +168,7 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             info.SirepConnected = false;
-            info.SirepStatus = $"The Sirep probe timed out after {_probeTimeoutMs} ms while {stage}.";
+            info.SirepStatus = $"The Sirep probe timed out after {waitMs} ms while {stage}.";
         }
         catch (OperationCanceledException)
         {

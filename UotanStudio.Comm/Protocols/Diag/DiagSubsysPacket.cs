@@ -9,6 +9,8 @@ namespace UotanStudio.Comm.Protocols.Diag;
 /// </summary>
 public static class DiagSubsysPacket
 {
+    internal static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
     /// <summary>
     /// Encodes a subsystem dispatch request: command byte, subsystem id, subsystem command.
     /// <para>编码子系统分发请求：命令字节、子系统号、子系统命令。</para>
@@ -22,17 +24,18 @@ public static class DiagSubsysPacket
     /// <para>以 0x4B 命令字节开头的完整请求负载。</para></returns>
     public static byte[] EncodeRequest(ushort subsystemId, ushort subsystemCommand, ReadOnlySpan<byte> body)
     {
-        var payload = new byte[5 + body.Length];
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(subsystemId, (ushort)byte.MaxValue);
+        var payload = new byte[checked(4 + body.Length)];
         payload[0] = DiagConstants.SubsysDispatchRequest;
-        BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(1), subsystemId);
-        BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(3), subsystemCommand);
-        body.CopyTo(payload.AsSpan(5));
+        payload[1] = (byte)subsystemId;
+        BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(2), subsystemCommand);
+        body.CopyTo(payload.AsSpan(4));
         return payload;
     }
 
     /// <summary>
-    /// Decodes a subsystem dispatch response: the payload starts at the 0x4C command byte.
-    /// <para>解码子系统分发响应：负载从 0x4C 命令字节开始。</para>
+    /// Decodes a subsystem dispatch response: the payload starts at the 0x4B command byte.
+    /// <para>解码子系统分发响应：负载从 0x4B 命令字节开始。</para>
     /// </summary>
     /// <param name="payload">The payload starting at the command byte.
     /// <para>从命令字节开始的负载。</para></param>
@@ -42,19 +45,17 @@ public static class DiagSubsysPacket
     /// carries a foreign command byte. <para>负载短于分发头或命令字节不符。</para></exception>
     public static (ushort SubsystemId, ushort SubsystemCommand, byte[] Body) DecodeResponse(ReadOnlySpan<byte> payload)
     {
-        if (payload.Length < 5 || payload[0] != DiagConstants.SubsysDispatchResponse)
+        if (payload.Length < 4 || payload[0] != DiagConstants.SubsysDispatchResponse)
         {
             throw new InvalidDataException("The response is not a subsystem dispatch reply.");
         }
 
-        return (BinaryPrimitives.ReadUInt16LittleEndian(payload.Slice(1)),
-            BinaryPrimitives.ReadUInt16LittleEndian(payload.Slice(3)),
-            payload.Slice(5).ToArray());
+        return (payload[1], BinaryPrimitives.ReadUInt16LittleEndian(payload[2..]), payload[4..].ToArray());
     }
 
     /// <summary>
-    /// Encodes an EFS2 string argument: length-prefixed and NUL-terminated.
-    /// <para>编码 EFS2 字符串参数：长度前缀并以 NUL 结尾。</para>
+    /// Encodes an EFS2 string argument: UTF-8 with a trailing NUL.
+    /// <para>编码 EFS2 字符串参数：UTF-8 编码并以 NUL 结尾。</para>
     /// </summary>
     /// <param name="value">The path or name to encode. <para>待编码的路径或名称。</para></param>
     /// <returns>The encoded argument. <para>编码后的参数。</para></returns>
@@ -62,26 +63,29 @@ public static class DiagSubsysPacket
     /// <para>编码结果超出路径上限。</para></exception>
     public static byte[] EncodeEfsString(string value)
     {
-        var bytes = new byte[Encoding.UTF8.GetByteCount(value) + 1];
-        Encoding.UTF8.GetBytes(value, bytes.AsSpan(..^1));
-        bytes[^1] = 0;
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(bytes.Length, DiagConstants.MaxEfsPathBytes);
-        var payload = new byte[2 + bytes.Length];
-        BinaryPrimitives.WriteUInt16LittleEndian(payload, (ushort)bytes.Length);
-        bytes.CopyTo(payload.AsSpan(2));
-        return payload;
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.Contains('\0'))
+        {
+            throw new ArgumentException("An EFS string cannot contain NUL.", nameof(value));
+        }
+
+        var length = StrictUtf8.GetByteCount(value);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(length, DiagConstants.MaxEfsPathBytes, nameof(value));
+        var bytes = new byte[length + 1];
+        StrictUtf8.GetBytes(value, bytes);
+        return bytes;
     }
 }
 
 /// <summary>
-/// The EFS2 result header every operation reply carries: reply opcode, error and reserved field.
-/// <para>每个 EFS2 操作应答携带的结果头：应答操作码、错误码与保留字段。</para>
+/// Represents the 32-bit errno at the command-specific offset in an EFS2 reply.
+/// <para>表示 EFS2 应答中位于命令指定偏移的 32 位错误码。</para>
 /// </summary>
-public readonly record struct Efs2ResultHeader(ushort Error)
+public readonly record struct Efs2ResultHeader(uint Error)
 {
     /// <summary>
-    /// Decodes the 4-byte result header (error, reserved).
-    /// <para>解码 4 字节结果头（错误码、保留字段）。</para>
+    /// Decodes the 4-byte errno field.
+    /// <para>解码 4 字节错误码字段。</para>
     /// </summary>
     /// <param name="body">The reply body. <para>应答体。</para></param>
     /// <returns>The decoded header. <para>解码后的头。</para></returns>
@@ -94,7 +98,7 @@ public readonly record struct Efs2ResultHeader(ushort Error)
             throw new InvalidDataException("The EFS2 reply is shorter than its result header.");
         }
 
-        return new Efs2ResultHeader(BinaryPrimitives.ReadUInt16LittleEndian(body));
+        return new Efs2ResultHeader(BinaryPrimitives.ReadUInt32LittleEndian(body));
     }
 
     /// <summary>

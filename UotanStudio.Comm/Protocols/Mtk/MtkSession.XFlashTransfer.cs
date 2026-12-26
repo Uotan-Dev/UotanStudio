@@ -28,8 +28,8 @@ public sealed partial class MtkSession
     /// <para><paramref name="destination"/> 不可写。</para></exception>
     /// <exception cref="InvalidOperationException">Storage is not ready or has not been discovered.
     /// <para>存储未就绪或尚未发现。</para></exception>
-    /// <exception cref="MtkProtocolException">A frame violates the range, packet size or protocol; the session faults.
-    /// <para>某帧违反范围、包大小或协议约定；会话进入 fault 状态。</para></exception>
+    /// <exception cref="MtkProtocolException">A frame violates the range, channel limit or protocol; the session faults.
+    /// <para>某帧违反范围、通道上限或协议约定；会话进入故障状态。</para></exception>
     /// <exception cref="TimeoutException">A frame or the whole cooperative exchange exceeded its deadline.
     /// <para>某帧或整次协作式交换超出截止时间。</para></exception>
     /// <exception cref="OperationCanceledException">The caller cancelled at any cooperative point.
@@ -82,7 +82,7 @@ public sealed partial class MtkSession
             storage.ReadPacketLength, length, destination, progress, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task ReadXFlashRangeAsync(byte[] parameters, int maximumPacketLength, long length, Stream destination,
+    private async Task ReadXFlashRangeAsync(byte[] parameters, int readPacketLength, long length, Stream destination,
         IProgress<long>? progress, CancellationToken cancellationToken)
     {
         var channel = _xflash ?? throw new InvalidOperationException("XFlash was not initialized.");
@@ -93,7 +93,8 @@ public sealed partial class MtkSession
             var idleFrames = 0;
             while (transferred < length)
             {
-                var frame = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+                var frame = await channel.ReceiveStorageAsync(length - transferred, readPacketLength, cancellationToken)
+                    .ConfigureAwait(false);
                 ThrowIfDisposed();
                 if (frame.DataType != 1)
                 {
@@ -116,10 +117,6 @@ public sealed partial class MtkSession
                 if (frame.Payload.Length < 5)
                 {
                     throw new MtkProtocolException("Storage read ended before the requested data was received.");
-                }
-                if (frame.Payload.Length > maximumPacketLength || frame.Payload.Length > length - transferred)
-                {
-                    throw new MtkProtocolException("The storage data frame violates the requested range or negotiated packet size.");
                 }
                 await destination.WriteAsync(frame.Payload, cancellationToken).ConfigureAwait(false);
                 await SendXFlashWordAsync(channel, 0, cancellationToken).ConfigureAwait(false);

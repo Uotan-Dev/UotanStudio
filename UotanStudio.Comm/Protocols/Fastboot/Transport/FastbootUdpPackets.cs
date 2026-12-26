@@ -4,12 +4,13 @@ using System.Net.Sockets;
 
 namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 
-internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, int perAttemptTimeoutMs = 500)
+internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, int perAttemptTimeoutMs = FastbootUdpTransport.DefaultAttemptTimeoutMs)
 {
     private const int HeaderSize = 4;
     private const ushort HostMaxPacketSize = 8192;
     private const ushort MinPacketSize = 512;
     private const int ConnectAttempts = 4;
+    private const int CancellationPollMs = 50;
     private const int MaxErrorPayloadBytes = 4096;
 
     private int _sequence;
@@ -67,23 +68,26 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
         _sequence = nextSequence;
     }
 
-    internal int Read(UdpClient client, byte[] output, int offset, int length, int timeoutBudgetMs = 0)
+    internal int Read(UdpClient client, byte[] output, int offset, int length, int timeoutBudgetMs = 0, CancellationToken cancellationToken = default)
     {
         Exchange(client, PacketId.Fastboot, PacketFlag.None, (ushort)_sequence, [], 0, 0, maxAttempts, false,
-            output, offset, length, out var next, out var written, timeoutBudgetMs);
+            output, offset, length, out var next, out var written, timeoutBudgetMs, cancellationToken);
         _sequence = next;
         return written;
     }
 
-    internal void Write(UdpClient client, byte[] data, int offset, int length, int timeoutBudgetMs = 0)
+    internal void Write(UdpClient client, byte[] data, int offset, int length, int timeoutBudgetMs = 0, CancellationToken cancellationToken = default)
     {
+        var deadline = timeoutBudgetMs is > 0 and < FastbootUdpTransport.DefaultPacketTimeoutMs
+            ? Environment.TickCount64 + timeoutBudgetMs
+            : long.MaxValue;
         var sent = 0;
         do
         {
             var chunk = Math.Min(length - sent, _maxDataLength);
             var flag = sent + chunk < length ? PacketFlag.Continuation : PacketFlag.None;
             Exchange(client, PacketId.Fastboot, flag, (ushort)_sequence, data, offset + sent, chunk, maxAttempts, true,
-                null, 0, 0, out var next, out _, timeoutBudgetMs);
+                null, 0, 0, out var next, out _, timeoutBudgetMs, cancellationToken, deadline);
             _sequence = next;
             sent += chunk;
         }
@@ -104,14 +108,34 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
             : $"Fastboot target reported an error: {message}";
     }
 
+    private static bool WaitForReply(Socket socket, long attemptDeadline, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var remaining = attemptDeadline - Environment.TickCount64;
+            if (remaining <= 0)
+            {
+                return false;
+            }
+
+            var sliceMs = Math.Min(remaining, cancellationToken.CanBeCanceled ? CancellationPollMs : int.MaxValue / 1000);
+            if (socket.Poll((int)sliceMs * 1000, SelectMode.SelectRead))
+            {
+                return true;
+            }
+        }
+    }
+
     private byte[] Exchange(
         UdpClient client, PacketId id, PacketFlag flag, ushort sequence, byte[] data, int offset, int length,
         int attempts, bool requireEmpty, byte[]? output, int outputOffset, int outputLength,
-        out ushort nextSequence, out int written, int timeoutBudgetMs = 0)
+        out ushort nextSequence, out int written, int timeoutBudgetMs = 0, CancellationToken cancellationToken = default,
+        long writeDeadline = long.MaxValue)
     {
         List<byte>? collected = output is null && !requireEmpty ? [] : null;
         List<byte>? errorPayload = null;
-        var deadline = timeoutBudgetMs > 0 ? Environment.TickCount64 + timeoutBudgetMs : long.MaxValue;
+        var deadline = timeoutBudgetMs > 0 ? Math.Min(writeDeadline, Environment.TickCount64 + timeoutBudgetMs) : long.MaxValue;
         written = 0;
         while (true)
         {
@@ -133,17 +157,18 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
             var valid = false;
             for (var attempt = 0; attempt < attempts; attempt++)
             {
-                var remaining = deadline - Environment.TickCount64;
-                if (remaining <= 0)
+                cancellationToken.ThrowIfCancellationRequested();
+                var now = Environment.TickCount64;
+                if (now >= deadline)
                 {
                     break;
                 }
 
-                client.Client.ReceiveTimeout = (int)Math.Max(1, Math.Min(_perAttemptTimeoutMs, remaining));
+                var attemptDeadline = Math.Min(deadline, now + _perAttemptTimeoutMs);
                 client.Send(packet, packetSize, endpoint);
                 try
                 {
-                    while (true)
+                    while (WaitForReply(client.Client, attemptDeadline, cancellationToken))
                     {
                         IPEndPoint from = new(IPAddress.Any, 0);
                         var response = client.Receive(ref from);
@@ -253,6 +278,12 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
 
             if (!valid)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Environment.TickCount64 >= deadline)
+                {
+                    throw new IOException($"Fastboot UDP exchange exceeded its {timeoutBudgetMs} ms timeout.");
+                }
+
                 throw new IOException($"Failed to receive a response after {attempts} transmission attempts.");
             }
         }

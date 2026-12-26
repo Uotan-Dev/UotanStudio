@@ -119,10 +119,18 @@ public sealed partial class DeviceController
             return Task.CompletedTask;
         }
 
+        var batch = requests.ToArray();
+        foreach (var request in batch)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ArgumentNullException.ThrowIfNull(request);
+            SunxiFesSession.ValidateUploadRange(request.FirstSector, request.ByteCount);
+        }
+
         return RunSunxiAsync(deviceKey, async (session, token) =>
         {
             RequireSunxiFes(session);
-            foreach (var request in requests)
+            foreach (var request in batch)
             {
                 token.ThrowIfCancellationRequested();
                 var directory = Path.GetDirectoryName(Path.GetFullPath(request.DestinationPath)) ?? string.Empty;

@@ -16,6 +16,9 @@ internal static class HdcTransferEngine
     /// </summary>
     internal const int ChunkSourceBufferSize = HdcConstants.MaxPayloadSizeStable - 64;
 
+    private const int FeatureBytes = 8;
+    private const byte HugeBufferFlag = 1;
+
     /// <summary>
     /// Characters a daemon-reported path segment may never contain; the set is fixed for the process,
     /// so the per-entry receive loop scans against one cached instance.
@@ -128,8 +131,7 @@ internal static class HdcTransferEngine
     internal static void SendStreamBody(IHdcTaskChannel channel, Stream source, long fileSize, bool compress,
         Action<long, long>? progress, CancellationToken ct)
     {
-        Expect(channel, HdcCommand.FileBegin, ct);
-        SendData(channel, source, fileSize, HdcCommand.FileData, compress, progress, ct);
+        SendFileData(channel, source, fileSize, compress, progress, ct);
         var finish = Expect(channel, HdcCommand.FileFinish, ct);
         if (finish.Payload is not [1]) throw new InvalidDataException("Invalid HDC file completion.");
         channel.SendCommand(HdcCommand.FileFinish, [0]);
@@ -215,8 +217,7 @@ internal static class HdcTransferEngine
             var config = CreateSendConfig(input, remotePath, input.Length, holdTimestamp, compress);
             config.OptionalName = root.Name + "/" + Path.GetRelativePath(root.FullName, file.FullName).Replace('\\', '/');
             channel.SendCommand(HdcCommand.FileCheck, HdcTransferCodec.EncodeConfig(config));
-            Expect(channel, HdcCommand.FileBegin, ct);
-            SendData(channel, input, input.Length, HdcCommand.FileData, compress, progress, ct);
+            SendFileData(channel, input, input.Length, compress, progress, ct);
             if (Expect(channel, HdcCommand.FileFinish, ct).Payload is not [1])
                 throw new InvalidDataException("Invalid HDC directory file completion.");
         }
@@ -296,7 +297,13 @@ internal static class HdcTransferEngine
         Action<long, long>? progress, CancellationToken ct)
     {
         if (config.FileSize < 0) throw new InvalidDataException("Invalid HDC file size.");
-        channel.SendCommand(HdcCommand.FileBegin, []);
+        var features = new byte[FeatureBytes];
+        if (channel.SupportsHugeBuffer)
+        {
+            features[0] = HugeBufferFlag;
+        }
+
+        channel.SendCommand(HdcCommand.FileBegin, features);
         long received = 0;
         while (received < config.FileSize || config.FileSize == 0)
         {
@@ -317,6 +324,21 @@ internal static class HdcTransferEngine
         channel.SendCommand(HdcCommand.FileFinish, [1]);
     }
 
+    private static void SendFileData(IHdcTaskChannel channel, Stream source, long length, bool compress,
+        Action<long, long>? progress, CancellationToken ct)
+    {
+        var features = Expect(channel, HdcCommand.FileBegin, ct).Payload;
+        var hugeBuffer = features switch
+        {
+            null or [] => false,
+            { Length: FeatureBytes } => channel.SupportsHugeBuffer && (features[0] & HugeBufferFlag) != 0,
+            _ => throw new InvalidDataException("Invalid HDC FILE_BEGIN feature length.")
+        };
+
+        var limit = hugeBuffer ? HdcConstants.MaxPayloadSize : HdcConstants.MaxPayloadSizeStable;
+        SendData(channel, source, length, HdcCommand.FileData, compress, progress, ct, limit * 4 / 5);
+    }
+
     /// <summary>
     /// Streams one file as ordered offset-tagged chunks.
     /// <para>将单个文件按有序的偏移标记数据块流式发送。</para>
@@ -331,15 +353,19 @@ internal static class HdcTransferEngine
     /// <param name="ct">Cancels between chunks. <para>在数据块之间取消。</para></param>
     internal static void SendData(IHdcTaskChannel channel, Stream source, long length, HdcCommand command,
         bool compress, Action<long, long>? progress, CancellationToken ct)
+        => SendData(channel, source, length, command, compress, progress, ct, ChunkSourceBufferSize);
+
+    private static void SendData(IHdcTaskChannel channel, Stream source, long length, HdcCommand command,
+        bool compress, Action<long, long>? progress, CancellationToken ct, int chunkSize)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(ChunkSourceBufferSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(chunkSize);
         long offset = 0;
         try
         {
             do
             {
                 ct.ThrowIfCancellationRequested();
-                var count = (int)Math.Min(ChunkSourceBufferSize, length - offset);
+                var count = (int)Math.Min(chunkSize, length - offset);
                 source.ReadExactly(buffer.AsSpan(0, count));
                 channel.SendCommand(command, HdcTransferCodec.EncodeChunk(offset, buffer.AsSpan(0, count), compress));
                 offset += count;

@@ -34,6 +34,22 @@ public enum UnisocCompletionMode
     PowerOff = 2,
 }
 
+/// <summary>Specifies the repartition protocol supported by the selected FDL2.
+/// <para>指定所选 FDL2 支持的重分区协议。</para></summary>
+public enum UnisocRepartitionFormat
+{
+    /// <summary>No format selected; repartitioning is refused. <para>未选择格式，拒绝重分区。</para></summary>
+    Unspecified = 0,
+
+    /// <summary>Sends 76-byte partition records with MiB sizes directly in REPARTITION.
+    /// <para>在 REPARTITION 中直接发送每条 76 字节、大小以 MiB 计的分区记录。</para></summary>
+    DirectMiB = 1,
+
+    /// <summary>Stages the PAC ExtTable before sending an empty REPARTITION.
+    /// <para>先下发 PAC 扩展表，再发送空载荷的 REPARTITION。</para></summary>
+    VendorExtTable = 2,
+}
+
 /// <summary>
 /// Options of one flash pass. Destructive values require the exact confirmation phrases; validation happens before
 /// any device I/O, so an unconfirmed request never writes a byte.
@@ -76,16 +92,20 @@ public sealed record UnisocFlashOptions
     /// <para>重建分区表的单独确认；该操作销毁所有分区边界，必须等于 <see cref="RepartitionConfirmationPhrase"/> 才会执行。</para></summary>
     public string? RepartitionConfirmation { get; init; }
 
-    /// <summary>Gets whether the plan's ExtTable should be applied. <para>获取是否应用计划的 ExtTable。</para></summary>
+    /// <summary>Gets whether to rebuild the partition table. <para>获取是否重建分区表。</para></summary>
     public bool ApplyRepartition { get; init; }
+
+    /// <summary>Gets the explicit FDL2 format; it is never inferred from package contents.
+    /// <para>获取显式选择的 FDL2 格式，不根据包内容推断。</para></summary>
+    public UnisocRepartitionFormat RepartitionFormat { get; init; }
 
     /// <summary>
     /// Validates the options and returns the confirmed flash phrase for the destructive calls.
     /// <para>校验选项并返回已确认的刷写短语，供破坏性调用使用。</para>
     /// </summary>
     /// <returns>The confirmed flash confirmation phrase. <para>已确认的刷写确认短语。</para></returns>
-    /// <exception cref="InvalidOperationException">The flash confirmation is missing or wrong, or the full-erase
-    /// mode lacks the wipe confirmation. <para>刷写确认缺失或错误，或全擦模式缺少擦除确认。</para></exception>
+    /// <exception cref="InvalidOperationException">A required confirmation or repartition format is missing or invalid.
+    /// <para>必需的确认短语或重分区格式缺失或无效。</para></exception>
     public string Validate()
     {
         var confirmation = FlashConfirmation;
@@ -98,6 +118,19 @@ public sealed record UnisocFlashOptions
             !string.Equals(WipeConfirmation, WipeConfirmationPhrase, StringComparison.Ordinal))
         {
             throw new InvalidOperationException("The full erase request is not confirmed with the exact phrase.");
+        }
+
+        if (ApplyRepartition)
+        {
+            if (!string.Equals(RepartitionConfirmation, RepartitionConfirmationPhrase, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The repartition request is not confirmed with the exact phrase.");
+            }
+
+            if (RepartitionFormat is not (UnisocRepartitionFormat.DirectMiB or UnisocRepartitionFormat.VendorExtTable))
+            {
+                throw new InvalidOperationException("Select the repartition format supported by the target FDL2.");
+            }
         }
 
         return confirmation;

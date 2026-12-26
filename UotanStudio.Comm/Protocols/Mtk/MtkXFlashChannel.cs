@@ -107,7 +107,20 @@ internal sealed class MtkXFlashChannel
     internal Task<(uint DataType, byte[] Payload)> ReceiveAsync(CancellationToken cancellationToken)
         => ReceiveAsync(_maximumPayload, cancellationToken);
 
-    internal async Task<(uint DataType, byte[] Payload)> ReceiveAsync(int maximumPayload, CancellationToken cancellationToken)
+    internal Task<(uint DataType, byte[] Payload)> ReceiveAsync(int maximumPayload, CancellationToken cancellationToken)
+        => ReceiveFrameAsync(maximumPayload, _maximumPayload, cancellationToken);
+
+    internal Task<(uint DataType, byte[] Payload)> ReceiveStorageAsync(long remaining, int readPacketLength,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(remaining);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readPacketLength);
+        var limit = (int)Math.Min(_maximumPayload, Math.Max(4L, remaining));
+        return ReceiveFrameAsync(limit, readPacketLength, cancellationToken);
+    }
+
+    private async Task<(uint DataType, byte[] Payload)> ReceiveFrameAsync(int maximumPayload, int readPacketLength,
+        CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPayload);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumPayload, _maximumPayload);
@@ -127,7 +140,7 @@ internal sealed class MtkXFlashChannel
                 throw new MtkProtocolException("XFlash payload exceeds the configured receive limit.");
             }
             var payload = new byte[(int)length];
-            await ReadExactlyAsync(payload, started, cancellationToken).ConfigureAwait(false);
+            await ReadExactlyAsync(payload, started, cancellationToken, readPacketLength).ConfigureAwait(false);
             return (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)), payload);
         }
         catch
@@ -137,16 +150,18 @@ internal sealed class MtkXFlashChannel
         }
     }
 
-    private async Task ReadExactlyAsync(byte[] buffer, long started, CancellationToken cancellationToken)
+    private async Task ReadExactlyAsync(byte[] buffer, long started, CancellationToken cancellationToken,
+        int maximumRead = int.MaxValue)
     {
         var offset = 0;
         while (offset < buffer.Length)
         {
             RequireReady(cancellationToken);
-            var count = await _transport.ReadAsync(buffer, offset, buffer.Length - offset,
+            var requested = Math.Min(maximumRead, buffer.Length - offset);
+            var count = await _transport.ReadAsync(buffer, offset, requested,
                 RemainingTime(started), cancellationToken).ConfigureAwait(false);
             RequireReady(cancellationToken);
-            if (count <= 0 || count > buffer.Length - offset)
+            if (count <= 0 || count > requested)
             {
                 throw new MtkProtocolException("Truncated XFlash frame.");
             }

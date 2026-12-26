@@ -206,6 +206,8 @@ internal interface ICommKit
     /// <param name="port">The fastboot UDP port. <para>fastboot UDP 端口。</para></param>
     /// <param name="timeoutMs">Per-transmission timeout in milliseconds. <para>单次传输超时（毫秒）。</para></param>
     /// <param name="maxTransmissionAttempts">Maximum transmission attempts. <para>最大传输尝试次数。</para></param>
-    /// <returns>An unconnected UDP transport. <para>未连接的 UDP 传输。</para></returns>
-    FastbootUdpTransport CreateFastbootUdpTransport(string host, int port = 5554, int timeoutMs = 1000, int maxTransmissionAttempts = 10);
+    /// <returns>A connected UDP transport. <para>已连接的 UDP 传输。</para></returns>
+    FastbootUdpTransport CreateFastbootUdpTransport(string host, int port = 5554,
+        int timeoutMs = FastbootUdpTransport.DefaultAttemptTimeoutMs,
+        int maxTransmissionAttempts = FastbootUdpTransport.DefaultTransmissionAttempts);
 }

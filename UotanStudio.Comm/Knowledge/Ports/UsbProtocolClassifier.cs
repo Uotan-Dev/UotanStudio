@@ -49,6 +49,11 @@ public static class UsbProtocolClassifier
             return null;
         }
 
+        if (IsQualcommComposite(vid, pid))
+        {
+            return QualcommFunction(interfaceNumber);
+        }
+
         if (WindowsPhoneNormalModeTable.IsIpOverUsbInterface(vid, pid, interfaceNumber))
         {
             return WindowsPhoneNormalModeTable.IpOverUsbProtocolToken;
@@ -59,6 +64,12 @@ public static class UsbProtocolClassifier
             ? WindowsPhoneNormalModeTable.ProtocolToken
             : null;
     }
+
+    /// <summary>Identifies the Qualcomm 90DB composite layout. <para>识别高通 90DB 复合接口布局。</para></summary>
+    public static bool IsQualcommComposite(ushort vendorId, ushort? productId)
+        => QualcommDiagProfile.IsComposite(vendorId, productId);
+
+    private static string? QualcommFunction(byte number) => QualcommDiagProfile.ProtocolForInterface(number);
 
     private static ushort ReadHexSegment(string path, string marker)
     {
@@ -96,6 +107,11 @@ public static class UsbProtocolClassifier
         var bridge = ClassifyFtdiBridge(device.VendorId, device.ProductId);
         if (bridge is not null)
             return bridge;
+
+        if (IsQualcommComposite(device.VendorId, device.ProductId) && ObservedInterfaceNumber(device) is byte number)
+        {
+            return QualcommFunction(number);
+        }
 
         var windowsPhone = ClassifyWindowsPhone(device);
         if (windowsPhone is not null)
@@ -156,6 +172,11 @@ public static class UsbProtocolClassifier
         if (bridge is not null)
         {
             return bridge;
+        }
+
+        if (IsQualcommComposite(vendorId, productId) && interfaceNumber is byte number)
+        {
+            return QualcommFunction(number);
         }
 
         if (WindowsPhoneNormalModeTable.IsIpOverUsbInterface(vendorId, productId, interfaceNumber))

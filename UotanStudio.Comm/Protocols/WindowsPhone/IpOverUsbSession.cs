@@ -48,6 +48,9 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
     /// <summary>Maximum attempts for one reliable transfer before it fails. <para>一条可靠传输失败前的最多尝试次数。</para></summary>
     public const int ReliableAttempts = 5;
 
+    /// <summary>Gap between repeats of the handshake request while the phone handshake is still pending, at most a quarter of the wait window. <para>手机握手仍未到达时重复握手请求的间隔，至多为等待窗口的四分之一。</para></summary>
+    public const int HandshakeRequestIntervalMs = 1000;
+
     /// <summary>Longest the reader waits for one bulk-IN transfer before looping. <para>读取循环每次批量 IN 传输的最长等待。</para></summary>
     public const int MaximumReadPollMs = 1000;
 
@@ -128,16 +131,18 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts the bulk-IN reader and waits for the phone handshake, sending a handshake request when the phone
-    /// stays silent for one wait window. When the phone handshake arrives the session replies with its own
-    /// handshake, stores the negotiated connection buffer size and completes.
-    /// <para>启动批量 IN 读取循环并等待手机握手；手机沉默一个等待窗口时主动发送握手请求。收到手机握手后，
-    /// 会话以自身握手应答、保存协商出的连接缓冲区大小并完成。</para>
+    /// Starts the bulk-IN reader and sends the handshake request at once, repeating it every
+    /// <see cref="HandshakeRequestIntervalMs"/> while the phone handshake is pending, because the phone answers a
+    /// request within milliseconds but never sends its handshake unprompted. When the phone handshake arrives the
+    /// session replies with its own handshake, stores the negotiated connection buffer size and completes.
+    /// <para>启动批量 IN 读取循环并立即发送握手请求；手机握手待定期间每隔 <see cref="HandshakeRequestIntervalMs"/>
+    /// 重发一次，因为手机会在数毫秒内应答请求却从不主动发送握手。收到手机握手后，会话以自身握手应答、保存协商出的
+    /// 连接缓冲区大小并完成。</para>
     /// </summary>
     /// <param name="cancellationToken">Cancels the wait; the reader is stopped when the session fails to start. <para>取消等待；启动失败时会停止读取循环。</para></param>
     /// <returns>A task that completes when the handshake is complete. <para>握手完成时完成的任务。</para></returns>
     /// <exception cref="InvalidOperationException">The session was already started. <para>会话已启动。</para></exception>
-    /// <exception cref="TimeoutException">No phone handshake arrived within two wait windows. <para>两个等待窗口内未收到手机握手。</para></exception>
+    /// <exception cref="TimeoutException">No phone handshake arrived within one wait window. <para>一个等待窗口内未收到手机握手。</para></exception>
     /// <exception cref="ObjectDisposedException">The session was disposed. <para>会话已释放。</para></exception>
     /// <exception cref="IOException">The USB transport failed before the handshake completed. <para>握手完成前 USB 传输失败。</para></exception>
     public async Task StartAsync(CancellationToken cancellationToken = default)
@@ -153,21 +158,24 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
         _readerTask = Task.Run(() => ReadLoopAsync(readerCts.Token), CancellationToken.None);
         try
         {
-            if (await TryAwaitHandshakeAsync(cancellationToken).ConfigureAwait(false))
+            var requestIntervalMs = Math.Max(1, Math.Min(HandshakeRequestIntervalMs, _commandTimeoutMs / 4));
+            bool completed;
+            var waitedMs = 0;
+            do
             {
-                return;
+                await SendUnreliableAsync(
+                    [new IpOverUsbCommand(IpOverUsbConstants.CmdHandshake, IpOverUsbConstants.HandshakeTagRequest, _handshake.ToPayload())],
+                    cancellationToken).ConfigureAwait(false);
+                completed = await TryAwaitHandshakeAsync(requestIntervalMs, cancellationToken).ConfigureAwait(false);
+                waitedMs += requestIntervalMs;
             }
+            while (!completed && waitedMs < _commandTimeoutMs);
 
-            await SendUnreliableAsync(
-                [new IpOverUsbCommand(IpOverUsbConstants.CmdHandshake, IpOverUsbConstants.HandshakeTagRequest, _handshake.ToPayload())],
-                cancellationToken).ConfigureAwait(false);
-            if (await TryAwaitHandshakeAsync(cancellationToken).ConfigureAwait(false))
+            if (!completed)
             {
-                return;
+                throw new TimeoutException(
+                    $"The phone did not answer the IpOverUsb handshake request within the {_commandTimeoutMs} ms wait window.");
             }
-
-            throw new TimeoutException(
-                $"The phone did not complete the IpOverUsb handshake within two {_commandTimeoutMs} ms wait windows.");
         }
         catch
         {
@@ -303,7 +311,6 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
                 }
                 catch (Exception)
                 {
-                    // Closing is best effort during disposal; the phone releases the streams with the tunnel.
                 }
             }
         }
@@ -400,7 +407,6 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
         }
         catch (Exception)
         {
-            // A synchronous Dispose cannot wait; a failed close only leaves the stream for the phone to expire.
         }
     }
 
@@ -414,7 +420,6 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
         }
         catch (Exception)
         {
-            // Flow-control acknowledgements are best effort; a session fault has already failed the data path.
         }
     }
 
@@ -447,7 +452,6 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
                     }
                     catch (TimeoutException)
                     {
-                        // The same sequence is retransmitted; a late ACK still completes the shared task.
                     }
                 }
 
@@ -506,11 +510,11 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
         }
     }
 
-    private async Task<bool> TryAwaitHandshakeAsync(CancellationToken cancellationToken)
+    private async Task<bool> TryAwaitHandshakeAsync(int waitMs, CancellationToken cancellationToken)
     {
         try
         {
-            await _handshakeCompleted.Task.WaitAsync(TimeSpan.FromMilliseconds(_commandTimeoutMs), cancellationToken).ConfigureAwait(false);
+            await _handshakeCompleted.Task.WaitAsync(TimeSpan.FromMilliseconds(waitMs), cancellationToken).ConfigureAwait(false);
             return true;
         }
         catch (TimeoutException)
@@ -575,7 +579,6 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
                 }
                 catch (InvalidDataException)
                 {
-                    // Corrupt or truncated bulk data is ignored like the reference client; a reliable retransmission supplies a good copy.
                     continue;
                 }
 
@@ -935,7 +938,6 @@ internal sealed class IpOverUsbStream : Stream
                 }
                 catch (Exception)
                 {
-                    // The tunnel may already be gone; the stream is removed locally either way.
                 }
             }
         }

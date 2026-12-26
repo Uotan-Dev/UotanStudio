@@ -306,7 +306,6 @@ public sealed partial class SaharaProtocol
         var waitingForDone = false;
         var waitingForHello = false;
         var helloCount = 1;
-        var imagesCompleted = 0;
         var rejectedImageRecovered = false;
 
         while (!handshakeComplete)
@@ -320,19 +319,8 @@ public sealed partial class SaharaProtocol
             }
             else
             {
-                try
-                {
-                    headerData = await ReadExactAsync(Marshal.SizeOf<SaharaPacketHeader>(), _timeoutMs, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (EdlException ex) when (ex.ErrorCode == EdlErrorCode.ReadPortTimeout
-                    && (waitingForDone || waitingForHello) && imagesCompleted > 0)
-                {
-                    Log("Read timed out while waiting for the next packet after completed image transfers; " +
-                        "the device most likely switched to Firehose. Completing the handshake.");
-                    handshakeComplete = true;
-                    break;
-                }
+                headerData = await ReadExactAsync(Marshal.SizeOf<SaharaPacketHeader>(), _timeoutMs, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             var header = BytesToStruct<SaharaPacketHeader>(headerData);
@@ -409,7 +397,6 @@ public sealed partial class SaharaProtocol
                                 if (await TryResetTargetAndAwaitHelloAsync(cancellationToken).ConfigureAwait(false)
                                     is { } restartHello)
                                 {
-                                    imagesCompleted = 0;
                                     waitingForDone = false;
                                     waitingForHello = false;
                                     mode = restartHello.Mode;
@@ -435,7 +422,6 @@ public sealed partial class SaharaProtocol
                             };
                         }
 
-                        imagesCompleted++;
                         var done = new SaharaDonePacket { Command = SaharaCommand.Done, Length = (uint)Marshal.SizeOf<SaharaDonePacket>() };
                         await WriteStructAsync(done, cancellationToken);
                         waitingForDone = true;

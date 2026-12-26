@@ -114,13 +114,9 @@ public sealed class UnisocFlasher
         var confirmation = options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
 
-        var applyRepartition = options.ApplyRepartition && plan.ExtTable is not null;
-        if (applyRepartition &&
-            !string.Equals(options.RepartitionConfirmation, UnisocFlashOptions.RepartitionConfirmationPhrase,
-                StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("The repartition request is not confirmed with the exact phrase.");
-        }
+        var repartition = options.ApplyRepartition
+            ? UnisocStorageSession.RepartitionRequest.Prepare(options, plan.Partitions, plan.ExtTable)
+            : null;
 
         var selected = selectedNames is null
             ? plan.Images.Select(image => image.Name).ToArray()
@@ -156,9 +152,9 @@ public sealed class UnisocFlasher
 
             await EnsureFdl2Async(plan, cancellationToken).ConfigureAwait(false);
             var storage = RequireStorage();
-            if (applyRepartition)
+            if (repartition is not null)
             {
-                await storage.RepartitionAsync(plan.ExtTable!, cancellationToken).ConfigureAwait(false);
+                await storage.ApplyRepartitionAsync(repartition, cancellationToken).ConfigureAwait(false);
             }
 
             var targets = await ResolvePartitionsAsync(cancellationToken).ConfigureAwait(false);

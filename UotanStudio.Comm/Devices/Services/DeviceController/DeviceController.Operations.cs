@@ -224,12 +224,65 @@ public sealed partial class DeviceController
         {
             var lease = OpenLeaseByKeyAsync(request.DeviceKey, request.Kind, null, cancellationToken)
                 .ConfigureAwait(false).GetAwaiter().GetResult()
+                ?? OpenDiscoveredEndpoint(request.DeviceKey, request.Kind, cancellationToken)
                 ?? throw new IOException("The device '" + request.DeviceKey + "' is no longer present.");
             settled = Settled.Settle(lease, request.Kind);
         }
 
         return Track(settled.Borrow(wait, cancellationToken));
     }
+
+    /// <summary>
+    /// Opens the discovered endpoint that carries the key when the native USB open answered nothing. An endpoint
+    /// bound to a USB-serial driver, such as a diagnostic port served by the vendor's serial driver, cannot be
+    /// opened by key, but the transport opener reaches it through the serial route its own bring-up policy allows,
+    /// exactly as the snapshot-based open does for a host that settles the device itself. The open is retried while
+    /// a concurrent refresh retires the snapshot it started from.
+    /// <para>当原生 USB 打开没有任何结果时，打开携带该键的已发现端点。被 USB 转串口驱动绑定的端点（例如由厂商
+    /// 串口驱动承载的诊断端口）无法按键打开，但传输开启器可经其自身拉起策略允许的串口路由到达它，与宿主自行稳定
+    /// 设备时使用的基于快照的打开完全一致。并发刷新使起手的快照过期时会重试打开。</para>
+    /// </summary>
+    /// <param name="deviceKey">The stable device key or address of the requested endpoint.
+    /// <para>所请求端点的稳定设备键或地址。</para></param>
+    /// <param name="kind">Session kind selecting the protocol factory. <para>用于选择协议工厂的会话类型。</para></param>
+    /// <param name="cancellationToken">Cancels the open. <para>取消打开。</para></param>
+    /// <returns>The opened lease, or <see langword="null"/> when no discovered endpoint carries the key.
+    /// <para>已打开的租约；没有已发现端点携带该键时为 <see langword="null"/>。</para></returns>
+    private DeviceLease? OpenDiscoveredEndpoint(string deviceKey, DeviceSessionKind kind,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            DeviceSnapshot snapshot;
+            DeviceEndpoint? endpoint;
+            lock (_gate)
+            {
+                snapshot = _snapshot;
+                endpoint = snapshot.Endpoints.FirstOrDefault(candidate =>
+                    string.Equals(candidate.Address, deviceKey, StringComparison.Ordinal) ||
+                    string.Equals(candidate.UsbInfo?.DeviceKey, deviceKey, StringComparison.Ordinal));
+            }
+
+            if (endpoint is null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return OpenAsync(snapshot, endpoint.Id, kind, cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult();
+            }
+            catch (InvalidOperationException) when (attempt < DiscoveredOpenAttempts && !ReferenceEquals(snapshot, Snapshot))
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Number of snapshot opens attempted for one loan while a concurrent refresh keeps retiring the snapshot.
+    /// <para>并发刷新不断使快照过期时，一次借用最多尝试的快照打开次数。</para>
+    /// </summary>
+    private const int DiscoveredOpenAttempts = 3;
 
     /// <summary>
     /// The loans one lease handed out, in the order they were issued. A ledger is only reachable while it holds at least

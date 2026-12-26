@@ -247,17 +247,21 @@ public sealed class WindowsPhoneIpOverUsbTests
 
         Assert.Equal(PhonePartnerGuid, session.PartnerGuid);
         Assert.Equal(16000, session.ConnectionBufferSize);
-        var reply = fake.Frames
+        var sent = fake.Frames
             .Where(frame => frame.Sequence == 0)
             .SelectMany(frame => frame.Commands)
-            .Single(command => command.Command == IpOverUsbConstants.CmdHandshake
-                && command.Tag == IpOverUsbConstants.HandshakeTagReply);
+            .ToArray();
+        var reply = sent.Single(command => command.Command == IpOverUsbConstants.CmdHandshake
+            && command.Tag == IpOverUsbConstants.HandshakeTagReply);
         var handshake = IpOverUsbHandshake.Parse(reply.Payload);
         Assert.Equal(1u, handshake.Version);
         Assert.Equal(4u, handshake.PartnerTransferBuffers);
         Assert.Equal(65535u, handshake.PartnerTransferBufferSize);
         Assert.Equal(16u, handshake.ConnectionBuffers);
         Assert.Equal(16000u, handshake.ConnectionBufferSize);
+        var request = Assert.Single(sent, command => command.Command == IpOverUsbConstants.CmdHandshake
+            && command.Tag == IpOverUsbConstants.HandshakeTagRequest);
+        Assert.Equal(IpOverUsbHandshake.PayloadSize, request.Payload.Length);
     }
 
     [Fact]
@@ -359,6 +363,64 @@ public sealed class WindowsPhoneIpOverUsbTests
     }
 
     [Fact]
+    public async Task IpOverUsbSession_Start_PhoneSilent_SendsTheRequestFirstAndRepeatsItUntilTheWindowEnds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var fake = new PhoneUsbFake(blockingRead: true);
+        await using var session = new IpOverUsbSession(fake, commandTimeoutMs: 200);
+
+        var failure = await Assert.ThrowsAsync<TimeoutException>(() => session.StartAsync(ct));
+
+        Assert.Contains("handshake", failure.Message, StringComparison.OrdinalIgnoreCase);
+        var requests = fake.Frames
+            .Where(frame => frame.Sequence == 0)
+            .SelectMany(frame => frame.Commands)
+            .Where(command => command.Command == IpOverUsbConstants.CmdHandshake
+                && command.Tag == IpOverUsbConstants.HandshakeTagRequest)
+            .ToArray();
+        Assert.Equal(4, requests.Length);
+        Assert.All(requests, request => Assert.Equal(IpOverUsbHandshake.PayloadSize, request.Payload.Length));
+        await fake.ReadCancelled.WaitAsync(TimeSpan.FromSeconds(2), ct);
+    }
+
+    [Fact]
+    public async Task ReadInfo_SirepReplyHeldUntilCoreConFinished_ProbesOverlapAndBothConnect()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var responder = new PhoneResponder();
+        var coreConFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var fake = new PhoneUsbFake((frame, device) => HoldSirepUntilCoreConFinished(frame, device, responder, coreConFinished));
+        fake.Enqueue(RealHandshakeCapture);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(fake, ct);
+
+        var info = await session.ReadInfoAsync(ct);
+
+        Assert.True(info.SirepConnected);
+        Assert.True(responder.SirepRequestSeen);
+        Assert.True(info.CoreConAvailable);
+        Assert.Equal(15137u, info.OsBuild);
+    }
+
+    [Fact]
+    public async Task ReadInfo_SirepAcceptsWithoutAnswering_ReportsTheReplyWindowAndKeepsCoreCon()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var responder = new PhoneResponder();
+        using var fake = new PhoneUsbFake((frame, device) => frame.Commands.Any(command =>
+                command.Payload.Length >= 4 && command.Payload.AsSpan(0, 4).SequenceEqual("Srp0"u8))
+            || responder.Handle(frame, device));
+        fake.Enqueue(RealHandshakeCapture);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(fake, commandTimeoutMs: 2000, probeTimeoutMs: 600, ct);
+
+        var info = await session.ReadInfoAsync(ct);
+
+        Assert.False(info.SirepConnected);
+        Assert.Contains("600 ms while waiting for the Eci0 reply", info.SirepStatus, StringComparison.Ordinal);
+        Assert.True(info.CoreConAvailable);
+        Assert.Equal(15137u, info.OsBuild);
+    }
+
+    [Fact]
     public async Task Factory_CreateAsync_ReturnsIpOverUsbSessionForObservedEndpoint()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -398,6 +460,35 @@ public sealed class WindowsPhoneIpOverUsbTests
             factory.CreateAsync(endpoint, new OwnedDeviceTransport<IUsbDeviceSession>(fake), CancellationToken.None));
 
         Assert.Equal(0, fake.WriteCount);
+    }
+
+    private static bool HoldSirepUntilCoreConFinished(IpOverUsbTransferFrame frame, PhoneUsbFake device,
+        PhoneResponder responder, TaskCompletionSource coreConFinished)
+    {
+        foreach (var command in frame.Commands)
+        {
+            if (command.Command == IpOverUsbConstants.CmdData && command.Payload.Length == 9
+                && command.Payload[0] == 0x04 && command.Payload[1] == 0x01
+                && BinaryPrimitives.ReadUInt16BigEndian(command.Payload.AsSpan(2)) == SirepPort)
+            {
+                var phoneStreamId = command.Tag ^ IpOverUsbConstants.StreamIdFlipMask;
+                _ = coreConFinished.Task.ContinueWith(
+                    _ => device.Enqueue(IpOverUsbTransfer.PackTransfer(0,
+                    [
+                        new IpOverUsbCommand(IpOverUsbConstants.CmdData, phoneStreamId, Socks4AcceptReply),
+                    ])),
+                    CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                return true;
+            }
+        }
+
+        var acknowledge = responder.Handle(frame, device);
+        if (responder.CoreConSystemInfoRequested)
+        {
+            coreConFinished.TrySetResult();
+        }
+
+        return acknowledge;
     }
 
     private static UsbDeviceInfo CreateDevice(ushort vendorId, ushort productId, string interfaceSegment)

@@ -347,6 +347,26 @@ public sealed class HdcAuthentication : IDisposable
         throw new NotSupportedException($"HDC authentication algorithm {verifyType} is not implemented.");
     }
 
+    internal byte[] DecryptTcpPsk(ReadOnlySpan<byte> envelope)
+    {
+        var ciphertext = new byte[_rsa.KeySize / 8];
+        if (envelope.Length != System.Buffers.Text.Base64.GetMaxEncodedToUtf8Length(ciphertext.Length)
+            || System.Buffers.Text.Base64.DecodeFromUtf8(envelope, ciphertext, out var consumed, out var written)
+                != System.Buffers.OperationStatus.Done || consumed != envelope.Length || written != ciphertext.Length)
+        {
+            throw new InvalidDataException("Invalid HDC encrypted PSK envelope.");
+        }
+
+        var key = _rsa.Decrypt(ciphertext, RSAEncryptionPadding.OaepSHA1);
+        if (key.Length != 32)
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw new CryptographicException("HDC requires a 32-byte TCP PSK.");
+        }
+
+        return key;
+    }
+
     /// <summary>Builds the <c>buf</c> payload of the HDC handshake public-key message: the local host name, the <c>\f</c> separator (<c>HDC_HOST_DAEMON_BUF_SEPARATOR</c>), and the PEM <c>SubjectPublicKeyInfo</c> block with its single trailing newline. The daemon splits on the first <c>\f</c>, shows the prefix as the requesting host in its authorization prompt, and keeps the remainder as the known-hosts record, so neither the label nor a stray newline may be invented here.
     /// <para>构建 HDC 握手公钥消息的 <c>buf</c> 负载：本机主机名、<c>\f</c> 分隔符（<c>HDC_HOST_DAEMON_BUF_SEPARATOR</c>）、以及带单个结尾换行的 PEM <c>SubjectPublicKeyInfo</c> 块。守护进程按第一个 <c>\f</c> 切分，把前缀作为请求主机显示在授权提示中，并把余下部分作为已知主机记录保存，因此这里的标注与换行都不能自行编造。</para></summary>
     /// <returns>The UTF-8 encoded handshake payload.<para>UTF-8 编码的握手负载。</para></returns>

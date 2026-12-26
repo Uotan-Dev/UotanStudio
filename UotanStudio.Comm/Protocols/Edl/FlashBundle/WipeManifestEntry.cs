@@ -13,6 +13,16 @@ public sealed class WipeManifestEntry
     /// <value>The literal <c>Zeros16KB.bin</c>. <para>字面值 <c>Zeros16KB.bin</c>。</para></value>
     public const string DefaultZeroFilename = "Zeros16KB.bin";
 
+    internal FirehoseStorageGeometry? ConfirmedGeometry { get; set; }
+
+    internal void RequireConfirmedGeometry(FirehoseStorageGeometry? current)
+    {
+        if (ConfirmedGeometry is not null && ConfirmedGeometry != current)
+        {
+            throw new InvalidDataException("Storage geometry changed after wipe confirmation.");
+        }
+    }
+
     /// <summary>
     /// Gets or sets the sector size in bytes declared by the wipe element.
     /// <para>获取或设置 wipe 元素声明的扇区大小（字节）。</para>

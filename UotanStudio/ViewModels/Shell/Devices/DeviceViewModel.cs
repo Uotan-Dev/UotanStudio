@@ -54,13 +54,6 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private const long EnrichmentRefreshMilliseconds = 30_000;
 
     /// <summary>
-    /// Endpoints whose detail pass already ran to completion for the currently selected connection, so switching
-    /// back to an endpoint that was read once neither clears the panel nor asks the device again.
-    /// <para>当前所选连接上已完成详情补全的端点，使切回已读过的端点时既不清空面板，也不再次向设备查询。</para>
-    /// </summary>
-    private readonly HashSet<string> _enrichedEndpoints = new(StringComparer.Ordinal);
-
-    /// <summary>
     /// Window in milliseconds during which a selected endpoint a scan no longer reports keeps the selection instead of
     /// handing it to another device; it covers the gap a mode switch opens between the node that leaves and the node
     /// that replaces it.
@@ -504,7 +497,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     /// <param name="device">The row whose selected endpoint is checked. <para>要检查其已选端点的设备行。</para></param>
     /// <returns><see langword="true"/> when the endpoint needs no further pass.
     /// <para>该端点无需再次补全时为 true。</para></returns>
-    private bool IsEndpointEnriched(DeviceInfo device) => _enrichedEndpoints.Contains(device.Device.Key);
+    private static bool IsEndpointEnriched(DeviceInfo device) => device.HasCollectedDetails;
 
     /// <summary>
     /// Records that the detail pass for the row's selected endpoint completed, so switching back to that endpoint
@@ -512,11 +505,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     /// <para>记录该行已选端点的详情补全已完成，使切回该端点时既不再打开设备，也不会留下空面板。</para>
     /// </summary>
     /// <param name="device">The row whose selected endpoint was enriched. <para>已补全的行。</para></param>
-    internal void MarkSelectedEndpointEnriched(DeviceInfo device)
-    {
-        _enrichedEndpoints.Add(device.Device.Key);
-        device.RememberSelectedEndpointDetails();
-    }
+    internal void MarkSelectedEndpointEnriched(DeviceInfo device) => device.RememberSelectedEndpointDetails();
 
     /// <summary>
     /// Claims the detail pass for one row under the device-wide debounce window.
@@ -610,7 +599,9 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
             {
                 replacement.AdoptCollectedDetails(match);
                 var selectedEndpoint = group.FirstOrDefault(endpoint => endpoint.Key == match.Device.Key);
-                if (selectedEndpoint is not null)
+                var wasFallback = match.Device.IsQualcommComposite && !match.HasMultipleConnections &&
+                    replacement.Device.Protocol == DeviceProtocolKind.Adb;
+                if (selectedEndpoint is not null && !wasFallback)
                 {
                     replacement.SelectedConnection = selectedEndpoint;
                 }
@@ -748,6 +739,7 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
                         or DeviceProtocolKind.Rkdl
                         or DeviceProtocolKind.WindowsPhone
                         or DeviceProtocolKind.IpOverUsb
+                        or DeviceProtocolKind.Diagnostic
                     || (x.Protocol is DeviceProtocolKind.Mtk && x.State is "brom" or "preloader"))
                 .Where(ShouldEnrich)
                 .ToList();

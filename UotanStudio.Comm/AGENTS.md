@@ -10,7 +10,7 @@
 - `Routing/DebugBridgeRoute` 只以普通 TCP 探测 adb/HDC server 是否存在；只有连接被拒绝表示 server 不存在，超时/协议失败保持上次状态。正值缓存 2 秒，拒绝不缓存。控制器在首次探测前按 `DeviceCommunicationConfiguration.RouteMode` 固定 `Auto`/`ServerOnly`/`DirectOnly`/`StartupFrozen` 模式，并把启动探测结果写成一份不可变快照；发现、开启、宿主决策都读这一份快照，快照变化推进 epoch 并盖在端点上，打开时 epoch 不符即拒绝而不是静默改路。`StartupFrozen` 不刷新快照。
 - server 的 serial/connect key 是权威身份。目标存在、离线或未授权时仍属于 server 管理的目标；协议错误不得自动回退 USB。HDC 只服务其列表实际包含的 connect key，未注册键才允许直连。`ServerOnly` 一律拒绝直连，`DirectOnly`/`StartupFrozen` 在 server 监听时拒绝直写而不是切换；跨路由打开同一物理设备会被拒绝，旧 server 租约在 server 消失时由监视循环释放。`DeviceEndpointId(Source,Transport,Address)` 区分发现来源。
 - `UsbPhysicalIdentity.ServerPhysicalId` 只在精确序列号、实例 ID 尾部或仅大小写差异且唯一候选时返回物理标识；VID/PID、枚举顺序与列表位置绝不用于映射。
-- 设备发现只有一条生命周期：盘点 → 到达信号 → 驱动占用裁决 → 拉起 → 稳定持有。拉起只有一个公开入口 `DeviceController.BringUpAsync`，协议差异只允许出现在各协议自己的 `*BringUpPolicy` 里；**不得新增厂商命名的公开入口**（如 `HandshakeMtk*`、`HandshakeUnisoc*`、`OpenVcomLeaseAsync`、`ResolveMtkSerialPort`），串口能力不得写成通用组件内的协议白名单。`DiscoveryLifecycleSurfaceTests` 冻结公开面。
+- 设备发现只有一条生命周期：盘点 → 到达信号 → 驱动占用裁决 → 拉起 → 稳定持有。拉起只有一个公开入口 `DeviceController.BringUpAsync`，协议差异只允许出现在各协议自己的 `*BringUpPolicy` 里；**不得新增厂商命名的公开入口**（如 `HandshakeMtk*`、`HandshakeUnisoc*`、`OpenVcomLeaseAsync`、`ResolveMtkSerialPort`），串口能力不得写成通用组件内的协议白名单。该公开面没有自动化门禁，只能靠评审。
 - 设备稳定后由 Comm 持有：`SettleAsync`/`SettleByKeyAsync`/`SettleLease` 之后，`DeviceLease.DisposeAsync` 的语义是"归还借用"而不是拆机；只有 `SettledDeviceRegistry` 自身的释放走 `DisposeOwnedAsync` 真正拆除。宿主只经 `Commands`（单条指令）、`Operations`（多步操作的作用域借用）与 `Streams`（shell/logcat/文件传输/投屏，按 `DeviceStreamCapability` 仲裁并发）访问设备；不得对已稳定设备再次 `OpenAsync`，也不得长期持有租约。
 - 传输压缩统一经 `UotanStudio.Compress`：ADB sync v2 的 zstd/LZ4 走 `CompressionService` 增量流，HDC 传输的 LZ4 块走 `Methods/Lz4/Lz4BlockCodec` 的格式域原语，校验和走 `UotanStudio.Hash`。本项目 csproj 不声明压缩类包，也不自带压缩或校验和实现。
 
@@ -39,26 +39,26 @@
 ## 文档与验证
 
 - 本库设置 `GenerateDocumentationFile`、`TreatWarningsAsErrors` 与 `AllowUnsafeBlocks`；公共类型和成员必须有中英双语 XML 注释。`IsRidAgnostic=false` 保留宿主集成的 RID 传播；宿主只经公共契约消费本库，本库不向宿主或任何生产项目开放 `InternalsVisibleTo`，只保留对 `UotanStudio.Tests` 与 `UotanStudio.Benchmarks` 的测试授权。
-- 真实设备测试优先只读；重启、刷写、提权、安装、卸载、清日志或清数据只在用户明确要求且已隔离时执行。缺少环境变量或设备时跳过并写明原因，跳过不等于通过。
+- 真实设备验证优先只读；重启、刷写、提权、安装、卸载、清日志或清数据只在用户明确要求且已隔离时执行。真实设备、外部样本与原生工具验证在仓库外完成，不进入测试套件；未执行的验证在报告中标记为未验证，不写成通过。
 - 定向验证：
 
 ```text
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Devices --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Protocols --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Architecture.DependencyInjectionBoundaryGuardTests --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
 ```
 
-- 设备 I/O 归属与 scrcpy 分离没有自动架构门禁，只能靠评审；Windows-only 构建与测试不证明 Linux/macOS 后端或 NativeAOT 行为。
+- 设备 I/O 归属、USB 后端目录布局、Knowledge 叶子层与 scrcpy 分离没有自动架构门禁，只能靠评审；Windows-only 构建与测试不证明 Linux/macOS 后端或 NativeAOT 行为。
 
 ### 架构评审清单（新增协议/策略/流能力）
 
 新增或改动协议、`IDeviceBringUpPolicy`、会话工厂或流能力时，逐一核对并在评审中勾验下列文档位置，使注释与实现同步并只描述当前契约：
 
-- [ ] 新增协议：在 `README.md` 的「Layers」表登记其 `Protocols/` 目录；若有 VID/PID 枚举分类，同步 `Protocols/BootPort/BootPortTable.cs`（协议与 (VID,PID) 映射的单一事实来源）。
+- [ ] 新增协议：在 `README.md` 的「Layers」表登记其 `Protocols/` 目录；若有 VID/PID 枚举分类，同步 `Knowledge/Ports/BootPortTable.cs`（协议与 (VID,PID) 映射的单一事实来源）。
 - [ ] 新增 `IDeviceBringUpPolicy`：在 `README.md` 的 BringUpPolicy 清单与 `Devices/BringUp/DeviceBringUpPolicyRegistry.cs` 的显式数组中同时登记；若协议走串口回退，确认 `CommDeviceTransportOpener` 经策略分派而不写厂商分支。
-- [ ] 新增会话工厂或 `DeviceSessionKind`：同步 `Devices/Services/Sessions/DefaultDeviceSessionFactories.All`、`README.md` 的会话与工厂说明，并核对冻结公开面的 `DiscoveryLifecycleSurfaceTests` 是否需要显式更新断言（不是放宽）。
+- [ ] 新增会话工厂或 `DeviceSessionKind`：同步 `Devices/Services/Sessions/DefaultDeviceSessionFactories.All`、`README.md` 的会话与工厂说明。
 - [ ] 改 `DeviceStreamCapability`（新流类型、MaxConcurrent、AllowsCommandsDuringStream）：同步 `README.md` 中 ADB/HDC 的流类型与并发通道数描述，并核对 `Devices/Streams/DeviceStreamCapability.cs` 的 `For(...)` 分派与 `Devices/Streams/IDeviceStreamPort.cs` 契约。
 - [ ] 新增或改名公开成员：补齐中英双语 XML 注释；文档只描述当前契约。
-- [ ] 新增平台后端：只在 `Transports/Usb/Backend/<OS>/` 下建目录，并在 `UsbBackendLayoutGuardTests.OperatingSystemAdapters` 中登记该操作系统名；厂商行为一律进 `Protocols/<Vendor>/`，不得在 `Backend/` 下建厂商目录（`UsbBackendLayoutGuardTests` 会直接失败）。后端适配器继承根目录的 `UsbDevice`，不得复制传输机制。
+- [ ] 新增平台后端：只在 `Transports/Usb/Backend/<OS>/` 下建目录，目录名只允许操作系统名（`Windows`、`Linux`、`MacOS`、`Android`、`Harmony`）；厂商行为一律进 `Protocols/<Vendor>/`，不得在 `Backend/` 下建厂商目录。后端适配器继承根目录的 `UsbDevice`，不得复制传输机制。
 - [ ] 真机、Linux/macOS 后端与 NativeAOT 行为未被 Windows-only 构建证明；未执行的验证在报告中标记为跳过，不写成通过。

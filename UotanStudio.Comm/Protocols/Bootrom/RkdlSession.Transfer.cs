@@ -569,7 +569,13 @@ public sealed partial class RkdlSession
     private RkdlCsw ReadCsw(uint tag, bool recovery = false, int? timeoutMs = null)
     {
         var buffer = new byte[RkdlFrame.CswLength];
-        var n = Transport.Read(buffer, 0, buffer.Length, timeoutMs ?? _timeoutMs);
+        var timeout = timeoutMs ?? _timeoutMs;
+        var n = Transport.Read(buffer, 0, buffer.Length, timeout);
+        return ValidateOrRecoverCsw(tag, buffer, n, recovery, timeout);
+    }
+
+    private RkdlCsw ValidateOrRecoverCsw(uint tag, byte[] buffer, int n, bool recovery, int timeoutMs)
+    {
         if (n == buffer.Length && RkdlCsw.TryParse(buffer, tag, out var csw))
         {
             CommTrace.Payload("rkdl", $"CSW in, tag 0x{tag:X8}", buffer);
@@ -587,7 +593,7 @@ public sealed partial class RkdlSession
         var totalRead = 0;
         while (tryCount > 0 && totalRead < 16 * 1024)
         {
-            n = Transport.Read(buffer, 0, buffer.Length, timeoutMs ?? _timeoutMs);
+            n = Transport.Read(buffer, 0, buffer.Length, timeoutMs);
             totalRead += n;
             if (n == buffer.Length && RkdlCsw.TryParse(buffer, tag, out csw))
             {

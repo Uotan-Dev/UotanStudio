@@ -290,6 +290,9 @@ public sealed partial class DeviceMonitorService
                 Serial = serial ?? $"{info.VendorId:X4}:{info.ProductId:X4}",
                 PhysicalId = PhysicalIdFor(info, serial),
                 Endpoint = usbEndpoint,
+                BoundSerialPort = protocol == DeviceProtocolKind.Diagnostic &&
+                    UsbProtocolClassifier.IsQualcommComposite(info.VendorId, info.ProductId)
+                    ? _controller.ResolveBoundSerialPort(info) : null,
                 Protocol = protocol.Value,
                 Transport = DeviceTransportKind.Usb,
                 State = protocol.Value switch
@@ -331,9 +334,12 @@ public sealed partial class DeviceMonitorService
             .Where(target => target.AliasAddress is not null)
             .Select(target => target.AliasAddress!)
             .ToHashSet(StringComparer.Ordinal);
+        var adbInventory = adbDevices.Length > 0 && usbInfos.Any(static info =>
+            UsbProtocolClassifier.IsQualcommComposite(info.VendorId, info.ProductId))
+            ? ListUsbDevices() : usbInfos;
         foreach (var target in adbDevices)
         {
-            if (AdbDevice(target, usbInfos,
+            if (AdbDevice(target, adbInventory,
                 target.AliasAddress ?? (resolvedEndpoints.Contains(target.Address) ? target.Address : null)) is { } device)
             {
                 devices.Add(device);
@@ -446,14 +452,21 @@ public sealed partial class DeviceMonitorService
             return null;
         }
 
+        var physicalId = transport == DeviceTransportKind.Usb
+            ? FindServerUsbIdentity(usbInfos, target.Address, DeviceProtocolKind.Adb) : null;
+        var composite = physicalId is null ? null : usbInfos.FirstOrDefault(info =>
+            UsbProtocolClassifier.IsQualcommComposite(info.VendorId, info.ProductId) &&
+            UsbProtocolClassifier.Classify(info) == "adb" && UsbPhysicalIdentity.Of(info, info.SerialNumber) == physicalId);
         LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
             $"adb server channel device: {target.Address} ({transport})");
         return new DetectedDevice
         {
             Key = "adb:" + target.Address,
             Serial = target.Address,
-            PhysicalId = transport == DeviceTransportKind.Usb
-                ? FindServerUsbIdentity(usbInfos, target.Address, DeviceProtocolKind.Adb) : null,
+            PhysicalId = physicalId,
+            ServerUsb = composite,
+            VendorId = composite?.VendorId ?? 0,
+            ProductId = composite?.ProductId ?? 0,
             NetworkAlias = networkAlias,
             Endpoint = target,
             Protocol = DeviceProtocolKind.Adb,
@@ -625,15 +638,22 @@ public sealed partial class DeviceMonitorService
     /// server lists directly. For an FTDI bridge group the physical USB parent endpoint is put first so its
     /// serial and identity name the card instead of a vendor COM-port or interface child; for a Windows Phone in
     /// normal mode the Nokia Care Suite information interface is put before the IpOverUsb MI_01 tunnel so the
-    /// Windows Phone identity leads the group; discovery order is kept otherwise.
+    /// Windows Phone identity leads the group. Qualcomm 90DB prefers ADB; otherwise discovery order is kept.
     /// <para>把带可拨号地址的行放到组首，使合并组默认使用 server 直接列出的端点。FTDI 桥接设备组把物理 USB 父节点
     /// 放到组首，使卡片的序列号与身份来自设备本身而不是厂商串口或接口子节点；正常模式下的 Windows Phone 把
-    /// Nokia Care Suite 信息接口放到 IpOverUsb MI_01 隧道之前，使 Windows Phone 身份主导该组；其他情况保持发现顺序。</para>
+    /// Nokia Care Suite 信息接口放到 IpOverUsb MI_01 隧道之前，使 Windows Phone 身份主导该组；高通 90DB 优先 ADB，其他情况保持发现顺序。</para>
     /// </summary>
     /// <param name="group">The device rows sharing one physical identity. <para>属于同一物理身份的设备行。</para></param>
     /// <returns>The reordered device rows. <para>重排后的设备行。</para></returns>
-    private static IReadOnlyList<DetectedDevice> OrderGroupLeader(IReadOnlyList<DetectedDevice> group)
+    internal static IReadOnlyList<DetectedDevice> OrderGroupLeader(IReadOnlyList<DetectedDevice> group)
     {
+        if (group.Count > 1 && group.Any(static device => device.IsQualcommComposite))
+        {
+            var adb = group.FirstOrDefault(static device => device.Protocol == DeviceProtocolKind.Adb);
+            return adb is null || ReferenceEquals(adb, group[0])
+                ? group : [adb, .. group.Where(device => !ReferenceEquals(device, adb))];
+        }
+
         var alias = group.FirstOrDefault(device => device.NetworkAlias is not null)?.NetworkAlias;
         if (alias is not null && group[0].Serial != alias)
         {

@@ -140,17 +140,17 @@ public sealed class SunxiFesSession : SunxiEfexSession
         }
 
         var byteAddressed = SunxiEfexFrames.IsByteAddressed(tag);
+        ValidateRange(address, (ulong)data.Length, byteAddressed);
         var offset = 0;
-        var current = address;
         while (offset < data.Length)
         {
+            var current = AddressAt(address, offset, byteAddressed);
             var length = Math.Min(SunxiEfexConstants.MaximumTransfer, data.Length - offset);
             var last = offset + length == data.Length;
             var flags = (uint)tag | (last ? SunxiEfexConstants.TransferFinishTag : 0u);
             var payload = SunxiEfexFrames.BuildFesTransferPayload(current, (uint)length, flags);
             await TransferAsync(SunxiEfexCommand.FesDown, payload, data.Slice(offset, length), null,
                 cancellationToken, timeoutMilliseconds).ConfigureAwait(false);
-            current = checked(current + (byteAddressed ? (uint)length : (uint)(length / SunxiEfexConstants.SectorSize)));
             offset += length;
         }
     }
@@ -215,20 +215,14 @@ public sealed class SunxiFesSession : SunxiEfexSession
             throw new ArgumentException("A FES stream upload needs a writable stream.", nameof(destination));
         }
 
-        if (byteCount <= 0 || byteCount % SunxiEfexConstants.SectorSize != 0)
-        {
-            throw new ArgumentException(
-                $"A FES stream upload reads whole sectors: {byteCount} is not a positive multiple of " +
-                $"{SunxiEfexConstants.SectorSize}.", nameof(byteCount));
-        }
-
+        ValidateUploadRange(startSector, byteCount);
         var remaining = byteCount;
-        var current = startSector;
         var completed = 0L;
         var buffer = new byte[SunxiEfexConstants.MaximumTransfer];
         while (remaining > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var current = AddressAt(startSector, completed, byteAddressed: false);
             var length = (int)Math.Min(buffer.Length, remaining);
             var last = length == remaining;
             var flags = (uint)SunxiFesDataTag.Flash | (last ? SunxiEfexConstants.TransferFinishTag : 0u);
@@ -238,7 +232,6 @@ public sealed class SunxiFesSession : SunxiEfexSession
             await destination.WriteAsync(buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
             completed += length;
             progress?.Report(completed);
-            current = checked(current + (uint)(length / SunxiEfexConstants.SectorSize));
             remaining -= length;
         }
     }
@@ -318,22 +311,45 @@ public sealed class SunxiFesSession : SunxiEfexSession
         return destination;
     }
 
+    internal static void ValidateUploadRange(uint startSector, long byteCount)
+    {
+        if (byteCount <= 0 || byteCount % SunxiEfexConstants.SectorSize != 0)
+        {
+            throw new ArgumentException(
+                $"A FES stream upload reads whole sectors: {byteCount} is not a positive multiple of " +
+                $"{SunxiEfexConstants.SectorSize}.", nameof(byteCount));
+        }
+
+        ValidateRange(startSector, (ulong)byteCount, byteAddressed: false);
+    }
+
+    private static void ValidateRange(uint address, ulong byteCount, bool byteAddressed)
+    {
+        if (!SunxiEfexFrames.FitsFesRange(address, byteCount, byteAddressed))
+        {
+            throw new OverflowException($"The FES range of {byteCount} bytes at 0x{address:X8} exceeds the 32-bit address space.");
+        }
+    }
+
+    private static uint AddressAt(uint address, long offset, bool byteAddressed) =>
+        checked((uint)(address + (byteAddressed ? offset : offset / SunxiEfexConstants.SectorSize)));
+
     private async Task UploadCoreAsync(SunxiEfexCommand command, uint address, Memory<byte> destination,
         SunxiFesDataTag tag, bool alwaysByteAddressed, CancellationToken cancellationToken,
         int? timeoutMilliseconds)
     {
         var byteAddressed = alwaysByteAddressed || SunxiEfexFrames.IsByteAddressed(tag);
+        ValidateRange(address, (ulong)destination.Length, byteAddressed);
         var offset = 0;
-        var current = address;
         while (offset < destination.Length)
         {
+            var current = AddressAt(address, offset, byteAddressed);
             var length = Math.Min(SunxiEfexConstants.MaximumTransfer, destination.Length - offset);
             var last = offset + length == destination.Length;
             var flags = (uint)tag | (last ? SunxiEfexConstants.TransferFinishTag : 0u);
             var payload = SunxiEfexFrames.BuildFesTransferPayload(current, (uint)length, flags);
             await TransferAsync(command, payload, null, destination.Slice(offset, length),
                 cancellationToken, timeoutMilliseconds).ConfigureAwait(false);
-            current = checked(current + (byteAddressed ? (uint)length : (uint)(length / SunxiEfexConstants.SectorSize)));
             offset += length;
         }
     }
@@ -372,14 +388,19 @@ public sealed class SunxiFesSession : SunxiEfexSession
     /// Compares a storage range against a CRC in the service.
     /// <para>在服务内把存储区间与 CRC 比较。</para>
     /// </summary>
-    /// <param name="address">Storage address to verify. <para>待校验的存储地址。</para></param>
+    /// <param name="address">First 512-byte sector to verify. <para>待校验区间的首个 512 字节扇区。</para></param>
     /// <param name="size">Byte count to verify. <para>待校验的字节数。</para></param>
     /// <param name="cancellationToken">Cancels the verification. <para>取消本次校验。</para></param>
     /// <returns>The flag and CRC words reported by the device. <para>设备上报的标志与 CRC 字。</para></returns>
+    /// <exception cref="OverflowException">The range exceeds the 32-bit sector address space.
+    /// <para>区间超出 32 位扇区地址空间。</para></exception>
     public Task<SunxiFesVerifyResult> VerifyValueAsync(uint address, ulong size,
-        CancellationToken cancellationToken = default) =>
-        VerifyAsync(SunxiEfexCommand.VerifyValue, SunxiEfexFrames.BuildFesVerifyValuePayload(address, size),
+        CancellationToken cancellationToken = default)
+    {
+        ValidateRange(address, size, byteAddressed: false);
+        return VerifyAsync(SunxiEfexCommand.VerifyValue, SunxiEfexFrames.BuildFesVerifyValuePayload(address, size),
             cancellationToken);
+    }
 
     /// <summary>
     /// Queries the status of a previous tagged transfer.
@@ -442,9 +463,17 @@ public sealed class SunxiFesSession : SunxiEfexSession
     /// <param name="timeoutMilliseconds">Acknowledgement timeout, or <see langword="null"/> for the transport
     /// default. <para>确认超时；<see langword="null"/> 表示使用传输默认值。</para></param>
     internal Task DownloadChunkAsync(uint address, uint length, uint flags, ReadOnlyMemory<byte> data,
-        CancellationToken cancellationToken, int? timeoutMilliseconds = null) =>
-        TransferAsync(SunxiEfexCommand.FesDown, SunxiEfexFrames.BuildFesTransferPayload(address, length, flags),
+        CancellationToken cancellationToken, int? timeoutMilliseconds = null)
+    {
+        if (length == 0 || length > SunxiEfexConstants.MaximumTransfer || length != data.Length)
+        {
+            throw new ArgumentException("A FES chunk must match its declared length and contain 1 to 65536 bytes.", nameof(length));
+        }
+
+        ValidateRange(address, length, SunxiEfexFrames.IsByteAddressed((SunxiFesDataTag)flags));
+        return TransferAsync(SunxiEfexCommand.FesDown, SunxiEfexFrames.BuildFesTransferPayload(address, length, flags),
             data, null, cancellationToken, timeoutMilliseconds);
+    }
 
     private async Task<SunxiFesVerifyResult> VerifyAsync(SunxiEfexCommand command, byte[] payload,
         CancellationToken cancellationToken)

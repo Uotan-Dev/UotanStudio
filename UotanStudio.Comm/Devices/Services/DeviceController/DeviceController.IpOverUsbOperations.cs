@@ -31,7 +31,7 @@ public sealed partial class DeviceController
     /// <exception cref="ArgumentException"><paramref name="deviceKey"/> is blank. <para><paramref name="deviceKey"/> 为空白。</para></exception>
     /// <exception cref="IOException">The selected device does not carry an IpOverUsb session, the endpoint no longer
     /// opens, or the USB transfer failed. <para>所选设备不携带 IpOverUsb 会话、端点已无法打开，或 USB 传输失败。</para></exception>
-    /// <exception cref="TimeoutException">The tunnel handshake did not complete within its wait windows.
+    /// <exception cref="TimeoutException">The tunnel handshake did not complete within its wait window.
     /// <para>隧道握手未在其等待窗口内完成。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>

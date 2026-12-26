@@ -192,7 +192,7 @@ public static class FastbootFrameCodec
             return false;
         }
 
-        var field = DecodeUtf8(frame[contentStart..dataEnd]).Trim();
+        var field = DecodeUtf8(frame[contentStart..dataEnd]);
         var (size, status) = ParseDataSize(field);
         result = new FastbootFrame(kind, field, size, status);
         return true;
@@ -202,13 +202,13 @@ public static class FastbootFrameCodec
     /// Parses a DATA frame's hexadecimal size field without integer overflow or sign wraparound.
     /// <para>解析 DATA 帧的十六进制尺寸字段，不发生整数溢出或符号回绕。</para>
     /// </summary>
-    /// <param name="field">The trimmed hexadecimal text. <para>去空白后的十六进制文本。</para></param>
+    /// <param name="field">Exactly eight hexadecimal digits. <para>恰好八位十六进制数字。</para></param>
     /// <returns>The size and the parse status. The size is <see langword="null"/> on malformed input
     /// and for an out-of-range value. <para>尺寸与解析状态；格式错误或越界时尺寸为
     /// <see langword="null"/>。</para></returns>
     public static (long? Size, FastbootFrame.DataSizeParseStatus Status) ParseDataSize(string field)
     {
-        if (field.Length is 0 or > 8)
+        if (field.Length != 8)
         {
             return (null, FastbootFrame.DataSizeParseStatus.Malformed);
         }

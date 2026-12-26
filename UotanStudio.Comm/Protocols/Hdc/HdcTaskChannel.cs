@@ -14,6 +14,10 @@ internal interface IHdcTaskChannel
     /// <para>本地关闭、对端关闭或发生故障后为 <see langword="true"/>。</para></value>
     bool IsClosed { get; }
 
+    /// <summary>Direct channels support large file buffers; server channels require the greeting feature tag.
+    /// <para>直连通道支持大文件缓冲；服务端通道还需问候帧声明对应能力。</para></summary>
+    bool SupportsHugeBuffer => true;
+
     /// <summary>
     /// Reads the next command envelope within a wait budget.
     /// <para>在等待预算内读取下一个命令信封。</para>

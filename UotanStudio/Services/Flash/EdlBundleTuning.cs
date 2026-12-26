@@ -59,4 +59,8 @@ public sealed record EdlBundleTuning
     /// </summary>
     /// <value>Default false; when off, wipe requests covering the whole storage are refused and only that request is affected. <para>默认 false；关闭时整盘范围的擦写请求一律被拒绝，只影响该条请求。</para></value>
     public bool AllowEntireStorageWipe { get; init; }
+
+    internal Func<IReadOnlyList<Comm.Protocols.Edl.FlashBundle.FlashBundleHazard>, CancellationToken, Task<bool>>?
+        ConfirmPackageAsync
+    { get; init; }
 }

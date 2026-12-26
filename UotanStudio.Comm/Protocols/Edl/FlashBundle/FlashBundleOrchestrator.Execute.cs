@@ -212,6 +212,7 @@ public sealed partial class FlashBundleOrchestrator
                 try
                 {
                     var geometry = await ResolveWipeGeometryAsync(firehose, entry, cancellationToken).ConfigureAwait(false);
+                    entry.RequireConfirmedGeometry(geometry);
                     var authorized = FlashBundleWipeCommand.TryPrepare(entry, options, geometry, out var built, out var refusal);
                     if (!authorized || built is null)
                     {

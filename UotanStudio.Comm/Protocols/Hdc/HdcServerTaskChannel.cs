@@ -23,11 +23,15 @@ internal sealed class HdcServerTaskChannel : IHdcTaskChannel, IDisposable
     private bool _closed;
     private bool _disposed;
 
-    private HdcServerTaskChannel(TcpClient client)
+    private HdcServerTaskChannel(TcpClient client, byte[] greeting)
     {
         _client = client;
         _stream = client.GetStream();
+        SupportsHugeBuffer = greeting[11] == (byte)'H';
     }
+
+    /// <inheritdoc/>
+    public bool SupportsHugeBuffer { get; }
 
     /// <summary>Gets whether the channel reached its end of stream.
     /// <para>获取通道是否已到达流末尾。</para></summary>
@@ -56,8 +60,8 @@ internal sealed class HdcServerTaskChannel : IHdcTaskChannel, IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(connectKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
         if (command.Contains('\0')) throw new ArgumentException("HDC task command must not contain NUL.", nameof(command));
-        var client = await server.OpenConnectionAsync(connectKey, cancellationToken).ConfigureAwait(false);
-        var channel = new HdcServerTaskChannel(client);
+        var (client, greeting) = await server.OpenWithGreetingAsync(connectKey, cancellationToken).ConfigureAwait(false);
+        var channel = new HdcServerTaskChannel(client, greeting);
         try
         {
             channel.WriteText(command);

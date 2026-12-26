@@ -87,7 +87,7 @@ internal static class FlashEdlBundleService
                         await EdlMaintenanceOperations.InitializeSessionAsync(session, programmerPath, initialization, null,
                             ct).ConfigureAwait(false);
                     }
-                    return await ExecuteAllAsync(session, options, progress, chunkProgress, ct).ConfigureAwait(false);
+                    return await ExecuteAllAsync(session, options, progress, chunkProgress, tuning, ct).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -157,7 +157,7 @@ internal static class FlashEdlBundleService
                 ?? throw new InvalidOperationException("The serial connector returned no EDL session.");
             cancellationToken.ThrowIfCancellationRequested();
             await InspectAllAsync(session, options, cancellationToken).ConfigureAwait(false);
-            return await ExecuteAllAsync(session, options, progress, chunkProgress, cancellationToken).ConfigureAwait(false);
+            return await ExecuteAllAsync(session, options, progress, chunkProgress, tuning, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -276,9 +276,9 @@ internal static class FlashEdlBundleService
 
     private static async Task<IReadOnlyList<string>> ExecuteAllAsync(EdlSession session, FlashBundleOptions[] options,
         IProgress<FlashBundleProgress>? progress, IProgress<EdlProgramChunkProgress>? chunkProgress,
-        CancellationToken ct)
+        EdlBundleTuning? tuning, CancellationToken ct)
     {
-        var orchestrator = new FlashBundleOrchestrator(session);
+        var orchestrator = new FlashBundleOrchestrator(session) { ConfirmPackageAsync = tuning?.ConfirmPackageAsync };
         if (chunkProgress is not null)
         {
             orchestrator.ProgramChunkProgress += (_, chunk) => chunkProgress.Report(chunk);

@@ -11,8 +11,12 @@ namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 /// <para>基于 UDP 的 Fastboot 传输，完整实现 Fastboot over Network 线协议
 /// （包头、序号、握手、基于超时的重传）。</para>
 /// </summary>
-internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCarrier, ICommTransportCapabilities
+internal sealed class FastbootUdpTransport : ICommTransport, ICancellableFastbootCarrier, ICommTransportCapabilities
 {
+    internal const int DefaultAttemptTimeoutMs = 500;
+    internal const int DefaultPacketTimeoutMs = 60_000;
+    internal const int DefaultTransmissionAttempts = DefaultPacketTimeoutMs / DefaultAttemptTimeoutMs;
+
     private static readonly TransportCapabilities Capabilities = new(
         CarriesUtf8Text: false,
         ShortReadIsMessageBoundary: true,
@@ -58,7 +62,8 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="port">UDP port of the fastboot service; defaults to 5554. <para>fastboot 服务的 UDP 端口，默认 5554。</para></param>
     /// <param name="timeoutMs">Per-transmission timeout in milliseconds; defaults to 500. <para>单次传输超时（毫秒），默认 500。</para></param>
     /// <param name="maxTransmissionAttempts">Maximum transmission attempts per packet; defaults to 120. <para>每包最大传输尝试次数，默认 120。</para></param>
-    public FastbootUdpTransport(string host, int port = 5554, int timeoutMs = 500, int maxTransmissionAttempts = 120)
+    public FastbootUdpTransport(string host, int port = 5554, int timeoutMs = DefaultAttemptTimeoutMs,
+        int maxTransmissionAttempts = DefaultTransmissionAttempts)
     {
         if (string.IsNullOrWhiteSpace(host))
         {
@@ -145,15 +150,20 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
         _ioLock.Wait();
         try
         {
-            _client?.Dispose();
-            _client = null;
-            _packets.Reset();
-            _connected = false;
+            DisconnectCore();
         }
         finally
         {
             _ioLock.Release();
         }
+    }
+
+    private void DisconnectCore()
+    {
+        _client?.Dispose();
+        _client = null;
+        _packets.Reset();
+        _connected = false;
     }
 
     /// <summary>
@@ -177,6 +187,11 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="timeoutMs">Deadline in milliseconds for the whole read; each transmission attempt waits the configured per-transmission timeout. <para>整个读取的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
     /// <returns>The number of bytes read. <para>实际读取的字节数。</para></returns>
     public int Read(byte[] buffer, int offset, int length, int timeoutMs)
+        => Read(buffer, offset, length, timeoutMs, CancellationToken.None);
+
+    /// <summary>Reads a reply and disconnects on cancellation during an exchange to discard stale retries.
+    /// <para>读取应答；在交换期间取消时断开，以丢弃迟到的重传应答。</para></summary>
+    public int Read(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken)
     {
         ValidateBuffer(buffer, offset, length);
         if (length == 0)
@@ -184,11 +199,16 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
             return 0;
         }
 
-        _ioLock.Wait();
+        _ioLock.Wait(cancellationToken);
         try
         {
             var client = GetClient();
-            return _packets.Read(client, buffer, offset, length, timeoutMs);
+            return _packets.Read(client, buffer, offset, length, timeoutMs, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            DisconnectCore();
+            throw;
         }
         finally
         {
@@ -207,7 +227,7 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="cancellationToken">A cancellation token. <para>取消令牌。</para></param>
     /// <returns>A task that resolves to the number of bytes read. <para>返回实际读取字节数的任务。</para></returns>
     public Task<int> ReadAsync(byte[] buffer, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
-        => Task.Run(() => Read(buffer, offset, length, timeoutMs), cancellationToken);
+        => Task.Run(() => Read(buffer, offset, length, timeoutMs, cancellationToken), cancellationToken);
 
     /// <summary>
     /// Sends fastboot data as UDP packets, waiting for the acknowledgements after each packet.
@@ -216,17 +236,27 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="data">The data to write. <para>待写入数据。</para></param>
     /// <param name="offset">The offset into <paramref name="data"/> at which to start. <para><paramref name="data"/> 中的起始偏移量。</para></param>
     /// <param name="length">The number of bytes to write. <para>写入字节数。</para></param>
-    /// <param name="timeoutMs">Deadline in milliseconds for the whole write; each transmission attempt waits the configured per-transmission timeout. <para>整个写入的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
+    /// <param name="timeoutMs">Per-packet budget in milliseconds. A positive budget shorter than the standard minute also bounds the whole write. <para>每包超时预算（毫秒）；短于标准一分钟的正预算还限制整次写入。</para></param>
     /// <returns>The number of bytes written. <para>实际写入的字节数。</para></returns>
     public long Write(byte[] data, int offset, int length, int timeoutMs)
+        => Write(data, offset, length, timeoutMs, CancellationToken.None);
+
+    /// <summary>Writes a request and disconnects on cancellation during an exchange to discard stale acknowledgements.
+    /// <para>写入请求；在交换期间取消时断开，以丢弃迟到的确认。</para></summary>
+    public long Write(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken)
     {
         ValidateBuffer(data, offset, length);
-        _ioLock.Wait();
+        _ioLock.Wait(cancellationToken);
         try
         {
             var client = GetClient();
-            _packets.Write(client, data, offset, length, timeoutMs);
+            _packets.Write(client, data, offset, length, timeoutMs, cancellationToken);
             return length;
+        }
+        catch (OperationCanceledException)
+        {
+            DisconnectCore();
+            throw;
         }
         finally
         {
@@ -241,11 +271,11 @@ internal sealed class FastbootUdpTransport : ICommTransport, IRequestResponseCar
     /// <param name="data">The data to write. <para>待写入数据。</para></param>
     /// <param name="offset">The offset into <paramref name="data"/> at which to start. <para><paramref name="data"/> 中的起始偏移量。</para></param>
     /// <param name="length">The number of bytes to write. <para>写入字节数。</para></param>
-    /// <param name="timeoutMs">Deadline in milliseconds for the whole write; each transmission attempt waits the configured per-transmission timeout. <para>整个写入的截止时间（毫秒）；每次传输尝试等待配置的单次传输超时。</para></param>
+    /// <param name="timeoutMs">Per-packet budget in milliseconds. A positive budget shorter than the standard minute also bounds the whole write. <para>每包超时预算（毫秒）；短于标准一分钟的正预算还限制整次写入。</para></param>
     /// <param name="cancellationToken">A cancellation token. <para>取消令牌。</para></param>
     /// <returns>A task that resolves to the number of bytes written. <para>返回实际写入字节数的任务。</para></returns>
     public Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs, CancellationToken cancellationToken = default)
-        => Task.Run(() => Write(data, offset, length, timeoutMs), cancellationToken);
+        => Task.Run(() => Write(data, offset, length, timeoutMs, cancellationToken), cancellationToken);
 
     /// <summary>
     /// The UDP transport has no byte stream; a <see cref="Stream"/> adapter is not supported.

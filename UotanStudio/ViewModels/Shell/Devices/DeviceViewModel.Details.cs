@@ -68,10 +68,35 @@ public partial class DeviceViewModel
         DeviceProtocolKind.Sunxi => EnrichSunxiInfoAsync(device),
         DeviceProtocolKind.Unisoc => EnrichUnisocInfoAsync(device),
         DeviceProtocolKind.Amlogic => EnrichAmlogicInfoAsync(device),
+        DeviceProtocolKind.Diagnostic => EnrichDiagInfoAsync(device),
         DeviceProtocolKind.WindowsPhone => EnrichWindowsPhoneInfoAsync(device),
         DeviceProtocolKind.IpOverUsb => EnrichIpOverUsbInfoAsync(device),
         _ => Task.CompletedTask,
     };
+
+    private const int DiagInfoTimeoutMs = 10_000;
+
+    private async Task EnrichDiagInfoAsync(DeviceInfo device)
+    {
+        var endpoint = device.Device;
+        try
+        {
+            using var timeout = new CancellationTokenSource(DiagInfoTimeoutMs);
+            var snapshot = await App.DeviceMonitor.QueryDiagInfoAsync(endpoint, timeout.Token).ConfigureAwait(true);
+            if (!ReferenceEquals(device.Device, endpoint))
+            {
+                return;
+            }
+
+            device.ApplyDiagInfo(snapshot);
+            MarkSelectedEndpointEnriched(device);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _log.Write(LogLevel.Debug, "DeviceManager",
+                $"DIAG information query for {endpoint.Key} failed: {exception.GetType().Name}: {exception.Message}");
+        }
+    }
 
     /// <summary>
     /// <para>仅对尚未识别过模式的全志端点做一次只读身份握手，把 FEL/FES 写进设备徽章；两种模式以相同的
@@ -752,7 +777,24 @@ public partial class DeviceViewModel
         foreach (var device in Devices)
         {
             device.UsbDeviceName = ResolveUsbDeviceName(device, nodes);
+            device.CompositeInterfaces = DescribeCompositeInterfaces(device, nodes);
         }
+    }
+
+    internal static string DescribeCompositeInterfaces(DeviceInfo device, IReadOnlyList<UsbTopologyNode> nodes)
+    {
+        var endpoint = device.Connections.FirstOrDefault(static item => item.IsQualcommComposite);
+        if (endpoint?.UsbInfo?.ContainerId is not Guid container || container == Guid.Empty)
+        {
+            return string.Empty;
+        }
+
+        var functions = nodes.Where(node => node.ContainerId == container && node.InterfaceNumber.HasValue &&
+            node.VendorId == endpoint.VendorId && node.ProductId == endpoint.ProductId)
+            .OrderBy(node => node.InterfaceNumber)
+            .Select(node => string.Join(" · ", new[] { $"MI_{node.InterfaceNumber:X2}",
+                FirstNonBlank(node.FriendlyName, node.Description), node.DriverService }.Where(value => !string.IsNullOrWhiteSpace(value))));
+        return string.Join(Environment.NewLine, functions);
     }
 
     /// <summary>

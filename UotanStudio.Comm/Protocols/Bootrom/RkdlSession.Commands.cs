@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Bootrom;
 
@@ -194,33 +195,40 @@ public sealed partial class RkdlSession
     /// <param name="subCode">A <see cref="RkdlResetSubCode"/> value (default none). <para><see cref="RkdlResetSubCode"/> 子码（默认无）。</para></param>
     /// <returns>0 when the reset command completed, or when the transport dropped before the CSW arrived for the
     /// default sub code. <para>复位命令完成时返回 0；默认子码下传输在 CSW 到达前断开时同样返回 0。</para></returns>
-    /// <exception cref="RkdlException">The session is disposed, the CSW could not be validated for a reset with an
-    /// explicit sub code, or the CSW reported failure. <para>会话已释放、带显式子码的复位无法校验 CSW，或 CSW 报告失败。</para></exception>
+    /// <exception cref="RkdlException">The CBW write was short, the CSW failed validation after recovery, or the
+    /// device reported failure. <para>CBW 写入不完整、恢复后仍无法校验 CSW，或设备报告失败。</para></exception>
     /// <remarks>
-    /// A plain DEVICE_RESET re-enumerates the device, so the CSW often never reaches the host; for this sub code
-    /// alone, the corresponding read and CSW-open failures are treated as success. Resets that carry a sub code keep
-    /// failing closed because power-off and mask-ROM resets are only observable through their CSW.
-    /// <para>普通 DEVICE_RESET 会让设备重新枚举，CSW 往往根本到不了主机；仅对该子码把相应的读取与 CSW 打开失败
-    /// 视为成功。带子码的复位仍保持失败即报错，因为关机与回到 Mask ROM 只能通过 CSW 观测。</para>
+    /// Only a plain reset may disconnect before the first CSW read returns any bytes. A timeout or an
+    /// invalid reply is not proof of re-enumeration. Explicit sub codes require a matching CSW.
+    /// <para>仅普通复位允许在首次读取 CSW 返回任何字节前明确断开。超时或无效应答不能证明设备重新枚举。
+    /// 带显式子码的复位必须收到匹配的 CSW。</para>
     /// </remarks>
     public int ResetDevice(byte subCode = RkdlResetSubCode.None)
     {
         ThrowIfDisposed();
         var cbw = new RkdlCbw(RkdlCommand.DeviceReset, RkdlFrame.DirectionOut, 0,
             RkdlFrame.CbwcbLengthShort, subCode: subCode);
+        var allowDisconnect = subCode == RkdlResetSubCode.None && Transport.IsConnected;
         WriteCbw(cbw);
-        RkdlCsw csw;
+        var buffer = new byte[RkdlFrame.CswLength];
+        int count;
         try
         {
-            csw = ReadCsw(cbw.Tag, recovery: true);
+            count = Transport.Read(buffer, 0, buffer.Length, _timeoutMs);
         }
-        catch (RkdlException) when (subCode == RkdlResetSubCode.None)
+        catch (UsbDeviceDisconnectedException) when (allowDisconnect && !Transport.IsConnected)
         {
-            CommTrace.State("rkdl", "DEVICE_RESET left no readable CSW; treating the default reset as accepted.");
+            count = 0;
+        }
+
+        if (count == 0 && allowDisconnect && !Transport.IsConnected)
+        {
+            CommTrace.State("rkdl", "Device disconnected before the default reset CSW arrived.");
             InvalidateFlashGeometry();
             return 0;
         }
 
+        var csw = ValidateOrRecoverCsw(cbw.Tag, buffer, count, recovery: true, _timeoutMs);
         InvalidateFlashGeometry();
         return !csw.IsSuccess ? throw new RkdlException(RkdlError.DeviceReset, $"DEVICE_RESET failed, CSW status = {csw.Status}.") : 0;
     }

@@ -89,7 +89,7 @@ public sealed class HdcServerClient(string host = "127.0.0.1", int? port = null)
     internal async Task<TcpClient> OpenConnectionAsync(string connectKey, CancellationToken cancellationToken)
         => await OpenAsync(connectKey, cancellationToken).ConfigureAwait(false);
 
-    private async Task<(TcpClient Client, byte[] Greeting)> OpenWithGreetingAsync(string connectKey, CancellationToken ct)
+    internal async Task<(TcpClient Client, byte[] Greeting)> OpenWithGreetingAsync(string connectKey, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(connectKey);

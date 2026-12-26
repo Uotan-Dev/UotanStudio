@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Text;
 using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Firmware.Formats.Pac;
 
 namespace UotanStudio.Comm.Protocols.Unisoc;
 
@@ -26,28 +28,169 @@ public sealed class UnisocStorageSession
         _session = session;
     }
 
-    /// <summary>
-    /// Applies a serialized vendor ExtTable and rebuilds the device partition table. This destroys every partition
-    /// boundary, so callers must have obtained an explicit confirmation and a full backup first.
-    /// <para>下发厂商 ExtTable 并重建设备分区表。该操作销毁所有分区边界，调用方必须已获得显式确认并完成完整备份。</para>
-    /// </summary>
-    /// <param name="extTable">The serialized ExtTable bytes from the PAC scheme. <para>来自 PAC scheme 的 ExtTable 字节。</para></param>
-    /// <param name="cancellationToken">Cancels the exchange. <para>取消本次交互。</para></param>
-    /// <exception cref="UnisocProtocolException">The device refused; the session has faulted.
-    /// <para>设备拒绝；会话已失效。</para></exception>
-    public async Task RepartitionAsync(byte[] extTable, CancellationToken cancellationToken)
+    /// <summary>Rejects the legacy request because raw bytes carry neither a format nor confirmation.
+    /// <para>拒绝旧式请求，因为原始字节不包含格式选择或确认。</para></summary>
+    /// <param name="extTable">The vendor table. <para>厂商表。</para></param>
+    /// <param name="cancellationToken">Cancels the request. <para>取消请求。</para></param>
+    /// <returns>A failed task; no command is sent. <para>失败的任务，不发送命令。</para></returns>
+    public Task RepartitionAsync(byte[] extTable, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(extTable);
-        if (extTable.Length is < 4 or > 1024 * 1024)
+        if (cancellationToken.IsCancellationRequested)
         {
-            throw new ArgumentOutOfRangeException(nameof(extTable), extTable.Length,
-                "An ExtTable must be between 4 bytes and 1 MiB.");
+            return Task.FromCanceled(cancellationToken);
         }
 
-        await _session.SendAndExpectAckAsync(UnisocCommand.SendExtTable, extTable,
+        return Task.FromException(new InvalidOperationException(
+            "Repartitioning requires an explicit FDL2 format and confirmations. Use the plan and options overload."));
+    }
+
+    /// <summary>Rebuilds all partition boundaries using the explicitly selected FDL2 format.
+    /// <para>使用显式选择的 FDL2 格式重建全部分区边界。</para></summary>
+    /// <param name="plan">The source PAC layout. <para>源 PAC 布局。</para></param>
+    /// <param name="options">Requires repartitioning enabled and both FLASH and REPARTITION confirmations.
+    /// <para>必须启用重分区并提供 FLASH 和 REPARTITION 两个确认短语。</para></param>
+    /// <param name="cancellationToken">Cancels the exchange. <para>取消本次交互。</para></param>
+    /// <returns>A task completing after the final ACK. <para>收到最终 ACK 后完成的任务。</para></returns>
+    /// <exception cref="InvalidOperationException">The request is not enabled or confirmed, or the format is unspecified.
+    /// <para>未启用或确认请求，或未指定格式。</para></exception>
+    /// <exception cref="InvalidDataException">The selected table is missing or invalid. <para>选定的表缺失或无效。</para></exception>
+    /// <exception cref="UnisocProtocolException">An exchange failed. <para>交互失败。</para></exception>
+    public Task RepartitionAsync(UnisocFlashPlan plan, UnisocFlashOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ApplyRepartitionAsync(RepartitionRequest.Prepare(options, plan.Partitions, plan.ExtTable), cancellationToken);
+    }
+
+    internal async Task ApplyRepartitionAsync(RepartitionRequest request, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_session.Stage != UnisocBootStage.Fdl2)
+        {
+            throw new InvalidOperationException("Repartitioning requires an FDL2 connection.");
+        }
+
+        var payload = request.Payload;
+        if (request.Format == UnisocRepartitionFormat.VendorExtTable)
+        {
+            await _session.SendAndExpectAckAsync(UnisocCommand.SendExtTable, payload,
+                _session.EraseTimeoutMs, cancellationToken).ConfigureAwait(false);
+            payload = ReadOnlyMemory<byte>.Empty;
+            if (cancellationToken.IsCancellationRequested)
+            {
+                _session.Fault();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+
+        await _session.SendAndExpectAckAsync(UnisocCommand.Repartition, payload,
             _session.EraseTimeoutMs, cancellationToken).ConfigureAwait(false);
-        await _session.SendAndExpectAckAsync(UnisocCommand.Repartition, ReadOnlyMemory<byte>.Empty,
-            _session.EraseTimeoutMs, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal sealed class RepartitionRequest
+    {
+        private RepartitionRequest(UnisocRepartitionFormat format, byte[] payload)
+        {
+            Format = format;
+            Payload = payload;
+        }
+
+        internal UnisocRepartitionFormat Format { get; }
+        internal ReadOnlyMemory<byte> Payload { get; }
+
+        internal static RepartitionRequest Prepare(UnisocFlashOptions options, IReadOnlyList<SprdPacPartition> partitions,
+            byte[]? extTable)
+        {
+            if (!options.ApplyRepartition)
+            {
+                throw new InvalidOperationException("Repartitioning is not enabled.");
+            }
+
+            options.Validate();
+            var payload = options.RepartitionFormat switch
+            {
+                UnisocRepartitionFormat.DirectMiB => EncodePartitions(partitions),
+                UnisocRepartitionFormat.VendorExtTable => CopyExtTable(extTable),
+                _ => throw new InvalidOperationException("Unsupported repartition format.")
+            };
+            return new RepartitionRequest(options.RepartitionFormat, payload);
+        }
+
+        private static byte[] EncodePartitions(IReadOnlyList<SprdPacPartition> partitions)
+        {
+            const int unit = 1024 * 1024;
+            const int stride = UnisocConstants.PartitionRecordSize;
+            if (partitions.Count == 0 || partitions.Count > UnisocConstants.MaximumPayload / stride)
+            {
+                throw new InvalidDataException("The direct partition table must fill a non-empty single BSL frame.");
+            }
+
+            var payload = new byte[partitions.Count * stride];
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < partitions.Count; i++)
+            {
+                var part = partitions[i];
+                ValidateName(part.id);
+                if (!names.Add(part.id))
+                {
+                    throw new InvalidDataException($"Duplicate partition name '{part.id}'.");
+                }
+
+                var size = part.size / unit;
+                var valid = part.fillsRemainingSpace
+                    ? i == partitions.Count - 1 && part.size == 0
+                    : part.size > 0 && part.size % unit == 0 && size < UnisocConstants.RemainingCapacityMarker;
+                if (!valid)
+                {
+                    throw new InvalidDataException($"Invalid MiB size or remaining-capacity position for '{part.id}'.");
+                }
+
+                var record = payload.AsSpan(i * stride, stride);
+                Encoding.Unicode.GetBytes(part.id, record[..UnisocConstants.PartitionNameSize]);
+                BinaryPrimitives.WriteUInt32LittleEndian(record[UnisocConstants.PartitionNameSize..],
+                    part.fillsRemainingSpace ? UnisocConstants.RemainingCapacityMarker : (uint)size);
+            }
+
+            return payload;
+        }
+
+        private static byte[] CopyExtTable(byte[]? source)
+        {
+            if (source is null || source.Length is < 4 or > UnisocConstants.MaximumPayload)
+            {
+                throw new InvalidDataException("A PAC ExtTable must fit in a single BSL frame.");
+            }
+
+            var table = source.AsSpan().ToArray();
+            var count = BinaryPrimitives.ReadUInt32LittleEndian(table);
+            if (count is 0 or > 16 || table.Length <= 4 + 12 * count)
+            {
+                throw new InvalidDataException("Invalid or empty PAC ExtTable header.");
+            }
+
+            var offset = 4 + 12 * (int)count;
+            for (var i = 0; i < count; i++)
+            {
+                var header = table.AsSpan(4 + 12 * i, 12);
+                var length = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
+                if (BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) != offset ||
+                    length % 152 != 0 || length > table.Length - offset)
+                {
+                    throw new InvalidDataException("Invalid PAC ExtTable group extent.");
+                }
+
+                offset += (int)length;
+            }
+
+            if (offset != table.Length)
+            {
+                throw new InvalidDataException("Unexpected bytes after the PAC ExtTable groups.");
+            }
+
+            return table;
+        }
     }
 
     /// <summary>

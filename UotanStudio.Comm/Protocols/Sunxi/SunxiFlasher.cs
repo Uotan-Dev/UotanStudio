@@ -249,7 +249,7 @@ public sealed class SunxiFlasher
             cancellationToken.ThrowIfCancellationRequested();
             var length = (int)Math.Min(buffer.Length, step.ByteCount - offset);
             var last = offset + length == step.ByteCount;
-            var flags = (uint)step.Tag | SunxiEfexConstants.TransferFinishTag;
+            var flags = (uint)step.Tag | (last ? SunxiEfexConstants.TransferFinishTag : 0u);
             var written = await _plan.ExtractSegmentAsync(step, offset, buffer, cancellationToken)
                 .ConfigureAwait(false);
             await session.DownloadChunkAsync(current, (uint)written, flags, buffer.AsMemory(0, written),

@@ -1,5 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.SpacemiT;
 
@@ -147,6 +148,11 @@ public sealed class DetectedDevice
     /// <summary>USB product ID, zero for non-USB endpoints.<para>USB 产品 ID，非 USB 端点为 0。</para></summary>
     /// <value>The USB product identifier.<para>USB 产品标识。</para></value>
     public ushort ProductId { get; init; }
+    internal string? BoundSerialPort { get; init; }
+    internal UsbDeviceInfo? ServerUsb { get; init; }
+    internal UsbDeviceInfo? UsbInfo => ServerUsb ?? Endpoint?.UsbInfo;
+    internal bool IsQualcommComposite => UsbProtocolClassifier.IsQualcommComposite(VendorId, ProductId);
+
     /// <summary>Display name of this endpoint.<para>该端点的显示名称。</para></summary>
     /// <value>The display text of this endpoint.<para>该端点的显示文本。</para></value>
     public string DisplayName => Transport is DeviceTransportKind.Tcp or DeviceTransportKind.Udp
@@ -155,7 +161,9 @@ public sealed class DetectedDevice
 
     /// <summary>Connection choice for one physical device that exposes several protocols.<para>一台物理设备暴露多种协议时用于区分连接的标签。</para></summary>
     /// <value>The protocol, transport and serial label.<para>协议、传输与序列号组成的标签。</para></value>
-    public string ConnectionLabel => $"{ProtocolLabel} · {Transport} · {Serial}";
+    public string ConnectionLabel => BoundSerialPort is { Length: > 0 } port
+        ? $"{ProtocolLabel} · {port} · {Serial}"
+        : $"{ProtocolLabel} · {Transport} · {Serial}";
 
     /// <summary>Whether discovery identified a debug bridge server endpoint.<para>发现过程是否识别出调试桥 server 端点。</para></summary>
     /// <value><see langword="true"/> when the endpoint was found through a server.<para>端点经 server 发现时为 <see langword="true"/>。</para></value>
@@ -211,6 +219,38 @@ public sealed partial class DeviceMonitorService : IDisposable
     /// 持有租约。</para>
     /// </summary>
     internal DeviceController Controller => _controller;
+
+    /// <summary>Reads the device information of a selected DIAG endpoint with bounded read-only requests: the baseband
+    /// build and version responses, a numbered NV readability probe, the IMEI and MEID items and a listing of the
+    /// EFS2 root directory, all through one scoped Comm lease. Nothing is written to the device.
+    /// <para>以有界的只读请求读取当前选中 DIAG 端点的设备信息：基带构建与版本应答、编号 NV 可读性探测、IMEI 与 MEID
+    /// 条目以及 EFS2 根目录列出，全部经同一次 Comm 作用域租约完成。不向设备写入任何内容。</para></summary>
+    /// <param name="device">The selected DIAG endpoint. <para>选中的 DIAG 端点。</para></param>
+    /// <param name="cancellationToken">Cancels every request of the pass. <para>取消本轮的全部请求。</para></param>
+    /// <returns>The observed information, empty for every value the device did not provide.
+    /// <para>观察到的信息；设备未提供的值均为空。</para></returns>
+    /// <exception cref="IOException">The endpoint could not be opened. <para>端点无法打开。</para></exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signaled.
+    /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
+    internal async Task<DiagInfoSnapshot> QueryDiagInfoAsync(DetectedDevice device, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (device.Protocol != DeviceProtocolKind.Diagnostic)
+        {
+            throw new ArgumentException("The endpoint must be a DIAG device.", nameof(device));
+        }
+
+        var info = await _controller.Diag.QueryDeviceInfoAsync(device.Key, cancellationToken).ConfigureAwait(false);
+        var build = info.Build?.BuildInfo ?? string.Empty;
+        return new DiagInfoSnapshot(info.NvReadable, info.Efs2Accessible)
+        {
+            ChipPlatform = info.Version?.ChipPlatform ?? string.Empty,
+            ModemVersion = build,
+            BuildId = info.Version?.CompiledAt is { Length: > 0 } compiled ? compiled : build,
+            Imei = info.Imei ?? string.Empty,
+            Meid = info.Meid ?? string.Empty,
+        };
+    }
 
     private static HdcDeviceService HdcOperations => HdcDeviceService.FromSettings();
 

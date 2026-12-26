@@ -65,6 +65,7 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
     private readonly byte[]? _serverReadBuffer;
     private readonly int _serverReadBufferSize;
     private int _queuedBytes;
+    private int _pendingAcks;
     private bool _serverBufferReturned;
     private bool _disposed;
 
@@ -202,27 +203,25 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
     }
 
     /// <summary>
-    /// Enqueues incoming data from the peer.
-    /// <para>将来自对端的数据入队。</para>
+    /// Accepts a WRTE without waiting for its consumer. Only dequeued chunks release a peer credit.
+    /// <para>接收 WRTE 时不等待消费者；仅在负载出队后才允许对端继续发送。</para>
     /// </summary>
     /// <param name="payload">The data payload.<para>数据负载。</para></param>
-    internal void EnqueueData(byte[] payload)
+    /// <returns>False if the peer must receive CLSE instead of OKAY. <para>应回送 CLSE 而非 OKAY 时返回假。</para></returns>
+    internal bool TryEnqueueData(byte[] payload)
     {
         lock (_lock)
         {
             if (_closed)
             {
-                return;
+                return false;
             }
 
-            if (_queuedBytes + payload.Length > _receiveBudgetBytes || _incoming.Count >= MaxQueuedChunks)
+            if (payload.Length > _receiveBudgetBytes - _queuedBytes || _incoming.Count + _pendingAcks >= MaxQueuedChunks)
             {
-                IsFaulted = true;
-                Fault = new IOException(
-                    $"ADB stream receive buffer limit exceeded ({_receiveBudgetBytes} bytes, {MaxQueuedChunks} chunks).");
-                _closed = true;
-                Release(_dataAvailable);
-                return;
+                MarkFaulted(new IOException(
+                    $"ADB stream receive buffer limit exceeded ({_receiveBudgetBytes} bytes, {MaxQueuedChunks} chunks)."));
+                return false;
             }
 
             _queuedBytes += payload.Length;
@@ -230,6 +229,7 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
         }
 
         Release(_dataAvailable);
+        return true;
     }
 
     /// <summary>
@@ -733,14 +733,15 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
     }
 
     /// <summary>
-    /// Takes the next queued payload, clearing the data signal only once the queue has emptied.
-    /// <para>取出下一个排队负载，仅在队列已空时清除数据信号。</para>
+    /// Takes one WRTE and releases its credit outside the queue lock. A closed stream drains without ACKs.
+    /// <para>取出一个 WRTE 并在队列锁外归还发送额度；已关闭流排空队列时不再发送确认。</para>
     /// </summary>
     /// <param name="chunk">The payload taken from the queue.<para>从队列取出的负载。</para></param>
     /// <returns><see langword="true"/> when a payload was queued. <para>队列中存在负载时为
     /// <see langword="true"/>。</para></returns>
-    private bool TryDequeue(out byte[]? chunk)
+    private bool TryDequeue([NotNullWhen(true)] out byte[]? chunk)
     {
+        bool startAcknowledgements;
         lock (_lock)
         {
             if (_incoming.Count == 0)
@@ -751,7 +752,40 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
 
             chunk = _incoming.Dequeue();
             _queuedBytes -= chunk.Length;
-            return true;
+            startAcknowledgements = !_closed && ++_pendingAcks == 1;
+        }
+
+        if (startAcknowledgements)
+        {
+            _ = FlushAcknowledgementsAsync();
+        }
+
+        return true;
+    }
+
+    private async Task FlushAcknowledgementsAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await _connection.AcknowledgeReadAsync(this).ConfigureAwait(false);
+                lock (_lock)
+                {
+                    if (--_pendingAcks == 0 || _closed)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!IsClosed)
+            {
+                MarkFaulted(ex);
+                _connection.ForgetStream(this);
+            }
         }
     }
 

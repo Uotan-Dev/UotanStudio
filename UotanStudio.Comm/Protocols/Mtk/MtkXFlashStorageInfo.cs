@@ -158,8 +158,8 @@ public sealed class MtkXFlashStorageInfo
     /// </value>
     public int WritePacketLength { get; }
     /// <summary>
-    /// Gets the agent's bounded read packet length in bytes.
-    /// <para>获取代理有界读取包长度（以字节为单位）。</para>
+    /// Gets the maximum bytes per storage payload read. One logical frame may require multiple reads.
+    /// <para>获取存储负载单次读取的字节上限。一个逻辑帧可能需要多次读取。</para>
     /// </summary>
     /// <value>
     /// At most 1 MiB, block-aligned for eMMC/UFS/NOR; NAND reports a byte limit greater than four status bytes.

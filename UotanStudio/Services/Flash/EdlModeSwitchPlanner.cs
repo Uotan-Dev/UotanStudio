@@ -62,6 +62,66 @@ public static class EdlModeSwitchPlanner
     /// <para>请求 bootloader 启动 fastboot 守护进程的 misc 镜像名。</para></summary>
     public const string FastbootdBootImage = "misc_tofastbootd.img";
 
+    internal const int ControlImageBytes = 8192;
+    private const int CommandLength = 32;
+    private const int RecoveryOffset = 64;
+    private const int RecoveryLength = 768;
+
+    internal static async Task<byte[]?> ReadControlImageAsync(string path, EdlRebootTarget target,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            ControlImageBytes, FileOptions.Asynchronous);
+        if (stream.Length != ControlImageBytes)
+        {
+            return null;
+        }
+
+        var image = new byte[ControlImageBytes];
+        await stream.ReadExactlyAsync(image, cancellationToken).ConfigureAwait(false);
+        return stream.Length == ControlImageBytes && MatchesTarget(image, target) ? image : null;
+    }
+
+    internal static bool MatchesTarget(ReadOnlySpan<byte> image, EdlRebootTarget target)
+    {
+        if (image.Length != ControlImageBytes)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> recovery = "boot-recovery"u8;
+        ReadOnlySpan<byte> fastboot = "boot-fastboot"u8;
+        ReadOnlySpan<byte> fastbootArgs = "recovery\n--fastboot\n"u8;
+        return target switch
+        {
+            EdlRebootTarget.Recovery => image.StartsWith(recovery) && !image[recovery.Length..].ContainsAnyExcept((byte)0),
+            EdlRebootTarget.Fastbootd => (image.StartsWith(fastboot) && !image[fastboot.Length..].ContainsAnyExcept((byte)0))
+                || (image.StartsWith(recovery) && !image[recovery.Length..RecoveryOffset].ContainsAnyExcept((byte)0)
+                    && image[RecoveryOffset..].StartsWith(fastbootArgs)
+                    && !image[(RecoveryOffset + fastbootArgs.Length)..].ContainsAnyExcept((byte)0)),
+            _ => false
+        };
+    }
+
+    internal static bool TryApplyControlFields(ReadOnlySpan<byte> image, EdlRebootTarget target, Span<byte> existing)
+    {
+        if (existing.Length != ControlImageBytes || !MatchesTarget(image, target))
+        {
+            return false;
+        }
+
+        var command = existing[..CommandLength];
+        var recovery = existing.Slice(RecoveryOffset, RecoveryLength);
+        if (command.ContainsAnyExcept((byte)0) || recovery.ContainsAnyExcept((byte)0))
+        {
+            return false;
+        }
+
+        image[..CommandLength].CopyTo(command);
+        image.Slice(RecoveryOffset, RecoveryLength).CopyTo(recovery);
+        return true;
+    }
+
     /// <summary>
     /// Builds the plan for one target mode. Storage type does not change the sequence, because the bootloader
     /// control block write is addressed by partition name rather than by a hard-coded logical unit.

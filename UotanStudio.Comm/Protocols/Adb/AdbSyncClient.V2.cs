@@ -35,9 +35,6 @@ internal sealed partial class AdbSyncClient
     /// <summary>Byte width of the sync_recv_v2 setup message. <para>sync_recv_v2 setup 消息的字节宽度。</para></summary>
     private const int V2RecvSetupSize = 8;
 
-    /// <summary>Longest path accepted in a sync request. <para>sync 请求接受的最长路径。</para></summary>
-    private const uint MaxSyncRequestPathLength = 1024;
-
     /// <summary>Bounded count of in-flight compressed blocks between the wire loop and the codec task.
     /// <para>线上循环与编解码任务之间在途压缩块的有界数量。</para></summary>
     private const int CodecChannelCapacity = 16;
@@ -54,8 +51,9 @@ internal sealed partial class AdbSyncClient
             return legacy is null ? null : SyncEntry64FromEntry(legacy.Value);
         }
 
+        var pathBytes = EncodeRequestPath(remotePath);
         var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(BuildV1Packet(SyncIds.StatV2, Encoding.UTF8.GetBytes(remotePath)), cancellationToken)
+        await stream.WriteAsync(BuildV1Packet(SyncIds.StatV2, pathBytes), cancellationToken)
             .ConfigureAwait(false);
 
         var id = await ReadV2ResponseIdAsync(stream, "STAT", cancellationToken).ConfigureAwait(false);
@@ -92,8 +90,9 @@ internal sealed partial class AdbSyncClient
             return [.. legacy.Select(SyncEntry64FromEntry)];
         }
 
+        var pathBytes = EncodeRequestPath(remotePath);
         var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(BuildV1Packet(SyncIds.ListV2, Encoding.UTF8.GetBytes(remotePath)), cancellationToken)
+        await stream.WriteAsync(BuildV1Packet(SyncIds.ListV2, pathBytes), cancellationToken)
             .ConfigureAwait(false);
 
         var entries = new List<SyncEntry64>();
@@ -212,13 +211,7 @@ internal sealed partial class AdbSyncClient
     private async ValueTask PushStreamV2Async(Stream source, string remotePath, uint mode, uint mtime,
         AdbSyncCompression codec, bool dryRun, CancellationToken cancellationToken)
     {
-        var pathBytes = Encoding.UTF8.GetBytes(remotePath);
-        if (pathBytes.Length > MaxSyncRequestPathLength)
-        {
-            throw new InvalidDataException(
-                $"Sync push path length {pathBytes.Length} exceeds the {MaxSyncRequestPathLength}-byte limit.");
-        }
-
+        var pathBytes = EncodeRequestPath(remotePath);
         var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
         var flags = Capabilities.ResolveFlags(codec, dryRun);
         var stopwatch = Stopwatch.StartNew();
@@ -320,13 +313,7 @@ internal sealed partial class AdbSyncClient
     private async ValueTask PullStreamV2Async(string remotePath, Stream destination, AdbSyncCompression codec,
         CancellationToken cancellationToken)
     {
-        var pathBytes = Encoding.UTF8.GetBytes(remotePath);
-        if (pathBytes.Length > MaxSyncRequestPathLength)
-        {
-            throw new InvalidDataException(
-                $"Sync pull path length {pathBytes.Length} exceeds the {MaxSyncRequestPathLength}-byte limit.");
-        }
-
+        var pathBytes = EncodeRequestPath(remotePath);
         var stream = await EnsureStreamAsync(cancellationToken).ConfigureAwait(false);
         var flags = Capabilities.ResolveFlags(codec, dryRun: false);
         var stopwatch = Stopwatch.StartNew();

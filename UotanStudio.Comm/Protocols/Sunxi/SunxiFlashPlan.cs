@@ -420,14 +420,10 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
             return;
         }
 
-        var transferOffset = (ulong)((byteCount - 1) / SunxiEfexConstants.MaximumTransfer)
-            * (ulong)(SunxiEfexConstants.MaximumTransfer / SunxiEfexConstants.SectorSize);
-        var lastSector = firstSector + transferOffset;
-        if (lastSector > uint.MaxValue)
+        if (!SunxiEfexFrames.FitsFesRange((uint)firstSector, (ulong)byteCount, byteAddressed: false))
         {
             throw new InvalidDataException(
-                $"Partition '{name}' needs a 64 KiB flash transfer at sector {lastSector}, beyond the 32-bit FES "
-                + "address field.");
+                $"Partition '{name}' spans {byteCount} bytes from sector {firstSector}, beyond the 32-bit FES address field.");
         }
     }
 
