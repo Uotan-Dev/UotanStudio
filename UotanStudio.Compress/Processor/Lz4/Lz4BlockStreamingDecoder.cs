@@ -1,4 +1,5 @@
 using UotanStudio.Compress.Models.Definitions;
+using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Compress.Processor.Lz4;
 
@@ -192,8 +193,12 @@ public static class Lz4BlockStreamingDecoder
                 var source = (_historyPosition - offset) & (HistorySize - 1);
                 var run = Math.Min(Math.Min(HistorySize - source, HistorySize - _historyPosition), offset);
                 var count = (int)Math.Min(length, Math.Min(run, _outputBuffer.Length - _bufferCount));
-                _history.AsSpan(source, count).CopyTo(_outputBuffer.AsSpan(_bufferCount, count));
-                _outputBuffer.AsSpan(_bufferCount, count).CopyTo(_history.AsSpan(_historyPosition, count));
+                SimdOps.CopyNonOverlapping(
+                    _outputBuffer.AsSpan(_bufferCount, count),
+                    _history.AsSpan(source, count));
+                SimdOps.CopyNonOverlapping(
+                    _history.AsSpan(_historyPosition, count),
+                    _outputBuffer.AsSpan(_bufferCount, count));
                 _historyPosition = (_historyPosition + count) & (HistorySize - 1);
                 _bufferCount += count;
                 Written += count;
@@ -220,7 +225,7 @@ public static class Lz4BlockStreamingDecoder
             while (!data.IsEmpty)
             {
                 var count = Math.Min(data.Length, _outputBuffer.Length - _bufferCount);
-                data[..count].CopyTo(_outputBuffer.AsSpan(_bufferCount, count));
+                SimdOps.CopyNonOverlapping(_outputBuffer.AsSpan(_bufferCount, count), data[..count]);
                 AppendHistory(data[..count]);
                 _bufferCount += count;
                 Written += count;
@@ -237,7 +242,7 @@ public static class Lz4BlockStreamingDecoder
             while (!data.IsEmpty)
             {
                 var count = Math.Min(data.Length, HistorySize - _historyPosition);
-                data[..count].CopyTo(_history.AsSpan(_historyPosition, count));
+                SimdOps.CopyNonOverlapping(_history.AsSpan(_historyPosition, count), data[..count]);
                 _historyPosition = (_historyPosition + count) & (HistorySize - 1);
                 data = data[count..];
             }

@@ -8,7 +8,7 @@
 
 | 目录 | 职责 |
 | --- | --- |
-| `Formats/` | 统一格式层。根下 `FormatHandlerBase` 定义处理器基类，`FormatRegistry` 是内置处理器的注册入口；每个格式各占一个目录 |
+| `Formats/` | 统一格式层。根下 `FormatHandlerBase` 定义处理器基类，`Application/Formats/FirmwareFormatRegistry` 是内置处理器的注册入口；每个格式各占一个目录 |
 | `Shared/` | 不归任何单一格式所有、被多个格式消费的原语：归档模型、复合文档、补丁器、ELF 读取、Android 元数据读取、跨格式编排 |
 | `Application/` | 组合层：`Formats` 注册与组装、`Containers` 容器结构分析与成员提取、`Equivalence` 等价性报告 |
 | `UotanStudio.Core` | 共享基础能力位于独立项目；Firmware 只消费其公开契约 |
@@ -25,7 +25,7 @@
 | `ReadonlyFormatHandlerBase` | 只读格式：检测、元数据与解包，从不打包 |
 | `PackableFormatHandlerBase` | 可打包格式，重写 `PackAsync` 提供自己的编码器 |
 
-`Formats/FormatRegistry` 是内置处理器的唯一组装入口，集中注册全部格式处理器。`UotanStudio.Core.FormatDetector` 只面向已注册的 `IReadonlyFormatHandler`，不构造具体格式实现。新增格式时在该注册表中登记，并在 `FirmwareNamespaceFolderTests` 与 `FirmwareArchitectureGuardTests` 的结构断言下保持目录与命名空间一致。
+`Application/Formats/FirmwareFormatRegistry` 是内置处理器的唯一组装入口，集中注册全部格式处理器。`UotanStudio.Core.FormatDetector` 只面向已注册的 `IReadonlyFormatHandler`，不构造具体格式实现。新增格式时在该注册表中登记，并保持目录与命名空间一致：`UotanStudio.Tests/Architecture/NamespaceOwnershipGuardTests` 检查生产源文件的命名空间以所属程序集根开头。
 
 格式目录按名称区分两类：通用格式使用格式名（`Gpt`、`Sparse`、`Avb`、`Payload`、`Cpio`、`Tar`、`BootImage`、`Apk`、`Dex`、`Hap`、`Qcn`、`DeviceTree` 等）；厂商专有格式使用「厂商+格式后缀」（`AllwinnerCardImage`、`AllwinnerImageWty`、`MtkPreloader`、`MtkLk`、`HarmonyUpdateBin`），或厂商名加子目录（`Mtk`、`Oppo`、`NTPi`、`Nb0`）。
 
@@ -73,7 +73,7 @@ CPIO 和 TAR 是归档格式，描述文件成员及其元数据；它们本身�
 | `.iso` | ISO/UDF 归 `UotanStudio.WindowsImage`，本库不注册该格式 |
 | `.img.xz` / `.img.bz2` | 组合扩展名没有对应处理器；通用“压缩文件”入口只处理单文件压缩流，不会产出可导入的镜像条目 |
 
-上表描述的是**不支持**的现状，不是已实现能力：不要为这些扩展名在调用方另写后缀判断；要真正支持时按本文件“格式处理器”一节新增处理器、在 `Formats/FormatRegistry` 登记，并补相应测试与文档。
+上表描述的是**不支持**的现状，不是已实现能力：不要为这些扩展名在调用方另写后缀判断；要真正支持时按本文件“格式处理器”一节新增处理器、在 `Application/Formats/FirmwareFormatRegistry` 登记，并补相应测试与文档。
 
 ## 内部职责分类
 

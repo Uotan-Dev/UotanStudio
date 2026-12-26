@@ -45,6 +45,41 @@ public sealed class BootCmdlineService
     /// <para><paramref name="bootPath"/> 处不存在 boot 镜像。</para></exception>
     public BootCmdlinePlan CreatePlan(string bootPath, string key, string? value)
     {
+        var normalizedValue = NormalizeParameter(key, value);
+        var header = BootHeaderSource.Read(bootPath);
+        var original = header.CommandLine ?? string.Empty;
+        return new BootCmdlinePlan(bootPath, key, normalizedValue, original, Edit(original, key, normalizedValue),
+        [
+            "Edits the boot header command line only; vendor_boot bootconfig, dtboot and cmdline30 aliases are unchanged",
+            "The parameter is not interpreted, so a misspelled or unsupported name is written as given",
+            "Real-device acceptance of the resulting command line requires separate validation"
+        ]);
+    }
+
+    /// <summary>Edits a directly supplied image and publishes it atomically.<para>编辑直接提供的镜像字节并原子发布。</para></summary>
+    /// <param name="image">Direct boot image value.<para>直接传入的启动镜像值。</para></param>
+    /// <param name="key">Command line key.<para>命令行参数名。</para></param>
+    /// <param name="value">Replacement, or null for removal.<para>替换值，空值表示移除。</para></param>
+    /// <param name="outputPath">Output image path.<para>输出镜像路径。</para></param>
+    /// <param name="cancellationToken">Cancels before publication.<para>发布前可取消。</para></param>
+    /// <returns>Original and updated command lines.<para>原始及更新后的命令行。</para></returns>
+    public static async Task<(string Original, string Updated)> ApplyValueAsync(byte[] image, string key, string? value,
+        string outputPath, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(image);
+        var normalizedValue = NormalizeParameter(key, value);
+        using var parser = new BootImageParser();
+        parser.Parse(image);
+        var original = parser.Header.CommandLine ?? string.Empty;
+        var updated = Edit(original, key, normalizedValue);
+        parser.Header.CommandLine = updated;
+        await BootImagePacker.FromParser(parser).PackToFileAsync(outputPath, cancellationToken).ConfigureAwait(false);
+        return (original, updated);
+    }
+
+    private static string? NormalizeParameter(string key, string? value)
+    {
         ValidateKey(key);
         var normalizedValue = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         if (normalizedValue is not null)
@@ -52,8 +87,11 @@ public sealed class BootCmdlineService
             ValidateValue(normalizedValue);
         }
 
-        var header = BootHeaderSource.Read(bootPath);
-        var original = header.CommandLine ?? string.Empty;
+        return normalizedValue;
+    }
+
+    private static string Edit(string original, string key, string? normalizedValue)
+    {
         var tokens = original.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Where(token => !MatchesKey(token, key))
             .ToList();
@@ -62,12 +100,7 @@ public sealed class BootCmdlineService
             tokens.Add($"{key}={normalizedValue}");
         }
 
-        return new BootCmdlinePlan(bootPath, key, normalizedValue, original, string.Join(' ', tokens),
-        [
-            "Edits the boot header command line only; vendor_boot bootconfig, dtboot and cmdline30 aliases are unchanged",
-            "The parameter is not interpreted, so a misspelled or unsupported name is written as given",
-            "Real-device acceptance of the resulting command line requires separate validation"
-        ]);
+        return string.Join(' ', tokens);
     }
 
     /// <summary>Applies a plan and publishes the repacked boot image, replacing an existing destination file.

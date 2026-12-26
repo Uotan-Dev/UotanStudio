@@ -4,7 +4,6 @@ using System.Text;
 using UotanStudio.Diagnostics;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
-using YamlDotNet.RepresentationModel;
 
 namespace UotanStudio.Firmware.Formats.Mtk;
 
@@ -31,91 +30,122 @@ public static class MtkScatterReader
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         using var text = new StreamReader(source, new UTF8Encoding(false, true), false, 4096, leaveOpen: true);
-        var content = new StringBuilder();
-        var buffer = new char[4096];
-        int count;
-        while ((count = text.Read(buffer)) != 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (content.Length > 1024 * 1024 - count)
-            {
-                throw Invalid("Scatter text exceeds the 1048576-character limit.");
-            }
-            content.Append(buffer, 0, count);
-        }
-        using var input = new StringReader(content.ToString());
-        var yaml = new YamlStream();
+        using var input = new BoundedReader(text, cancellationToken);
         try
         {
-            yaml.Load(new BoundedParser(new Parser(input), cancellationToken));
+            var parser = new BoundedParser(new Parser(input), cancellationToken);
+            parser.Consume<StreamStart>();
+            parser.Consume<DocumentStart>();
+            parser.Consume<SequenceStart>();
+            var info = ReadHeader(parser, "MTK_PLATFORM_CFG");
+            var storages = ReadLayouts(parser, info);
+            parser.Consume<SequenceEnd>();
+            parser.Consume<DocumentEnd>();
+            parser.Consume<StreamEnd>();
+            Span<char> tail = stackalloc char[1024];
+            while (input.Read(tail) != 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return new MtkScatterDocument(Required(info, "config_version"), Required(info, "platform"),
+                Required(info, "project"), info, storages.AsReadOnly());
         }
         catch (YamlException exception)
         {
             throw ErrorCodeTag.Tag(new InvalidDataException("Invalid scatter YAML.", exception), FirmwareErrorCodes.UnsupportedFormat);
         }
-        if (yaml.Documents.Count != 1 || yaml.Documents[0].RootNode is not YamlSequenceNode root
-            || root.Children.Count < 2)
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadHeader(IParser parser, string expected)
+    {
+        parser.Consume<MappingStart>();
+        string? general = null;
+        IReadOnlyDictionary<string, string>? info = null;
+        while (!parser.TryConsume<MappingEnd>(out _))
         {
-            throw Invalid("Scatter requires one document with a platform header and layouts.");
+            switch (parser.Consume<Scalar>().Value)
+            {
+                case "general" when general is null:
+                    general = parser.Consume<Scalar>().Value;
+                    break;
+                case "info" when info is null:
+                    parser.Consume<SequenceStart>();
+                    info = ReadFields(parser);
+                    parser.Consume<SequenceEnd>();
+                    break;
+                default:
+                    throw Invalid("Unsupported or duplicate scatter header field.");
+            }
         }
-        var general = Map(root.Children[0]);
-        RequireKeys(general, "general", "info");
-        if (Scalar(general["general"]) != "MTK_PLATFORM_CFG")
+        if (general != expected || info is null)
         {
-            throw Invalid("Unexpected scatter platform header.");
+            throw Invalid("Invalid scatter header or missing info.");
         }
-        var info = SingleInfo(general["info"]);
-        var version = Required(info, "config_version");
+        return info;
+    }
+
+    private static List<MtkScatterStorage> ReadLayouts(IParser parser, IReadOnlyDictionary<string, string> info)
+    {
         var storages = new List<MtkScatterStorage>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var totalPartitions = 0;
-        if (Map(root.Children[1]).ContainsKey("partition_index"))
+        do
         {
-            storages.Add(Storage(Required(info, "storage"), info, root.Children.Skip(1), ref totalPartitions));
-        }
-        else
-        {
-            foreach (var node in root.Children.Skip(1))
+            if (storages.Count >= 8)
             {
-                var layout = Map(node);
-                RequireKeys(layout, "storage_type", "description");
-                var name = Scalar(layout["storage_type"]);
-                if (storages.Count >= 8 || !names.Add(name)
-                    || layout["description"] is not YamlSequenceNode description || description.Children.Count < 2)
-                {
-                    throw Invalid("Invalid, duplicate or excessive scatter storage layouts.");
-                }
-                var header = Map(description.Children[0]);
-                RequireKeys(header, "general", "info");
-                if (Scalar(header["general"]) != "MTK_STORAGE_CFG")
-                {
-                    throw Invalid("Unexpected scatter storage header.");
-                }
-                var fields = SingleInfo(header["info"]);
-                if (Required(fields, "storage") != name)
-                {
-                    throw Invalid("Scatter storage names disagree.");
-                }
-                storages.Add(Storage(name, fields, description.Children.Skip(1), ref totalPartitions));
+                throw Invalid("Too many scatter storage layouts.");
             }
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        return new MtkScatterDocument(version, Required(info, "platform"), Required(info, "project"),
-            info, storages.AsReadOnly());
+            parser.Consume<MappingStart>();
+            var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+            MtkScatterStorage? storage = null;
+            while (!parser.TryConsume<MappingEnd>(out _))
+            {
+                var key = parser.Consume<Scalar>().Value;
+                if (key == "description" && parser.TryConsume<SequenceStart>(out _))
+                {
+                    if (storage is not null || fields.ContainsKey(key))
+                    {
+                        throw Invalid("Duplicate scatter description.");
+                    }
+                    var header = ReadHeader(parser, "MTK_STORAGE_CFG");
+                    storage = ReadStorage(parser, header, ref totalPartitions);
+                    parser.Consume<SequenceEnd>();
+                }
+                else
+                {
+                    AddField(fields, key, parser.Consume<Scalar>().Value);
+                }
+            }
+            if (storage is null && storages.Count == 0)
+            {
+                storages.Add(ReadStorage(parser, info, ref totalPartitions, new ReadOnlyDictionary<string, string>(fields)));
+                break;
+            }
+            if (storage is null || fields.Count != 1 || Required(fields, "storage_type") != storage.Name
+                || !names.Add(storage.Name))
+            {
+                throw Invalid("Invalid or duplicate scatter storage layout.");
+            }
+            storages.Add(storage);
+        } while (parser.Current is not SequenceEnd);
+        return storages;
     }
 
-    private static MtkScatterStorage Storage(string name, IReadOnlyDictionary<string, string> fields,
-        IEnumerable<YamlNode> entries, ref int totalPartitions)
+    private static MtkScatterStorage ReadStorage(IParser parser, IReadOnlyDictionary<string, string> fields,
+        ref int totalPartitions, IReadOnlyDictionary<string, string>? first = null)
     {
+        var name = Required(fields, "storage");
         var partitions = new List<MtkScatterPartition>();
         var indices = new HashSet<uint>();
-        foreach (var node in entries)
+        while (first is not null || parser.Current is not SequenceEnd)
         {
             if (++totalPartitions > 4096)
             {
                 throw Invalid("Too many scatter partitions.");
             }
-            var entry = Fields(node);
+            var entry = first ?? ReadFields(parser);
+            first = null;
             var index = Required(entry, "partition_index");
             if (!index.StartsWith("SYS", StringComparison.Ordinal)
                 || !uint.TryParse(index.AsSpan(3), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
@@ -137,47 +167,24 @@ public static class MtkScatterReader
         return new MtkScatterStorage(name, Required(fields, "boot_channel"), blockSize, fields, partitions.AsReadOnly());
     }
 
-    private static IReadOnlyDictionary<string, string> SingleInfo(YamlNode node)
+    private static IReadOnlyDictionary<string, string> ReadFields(IParser parser)
     {
-        if (node is not YamlSequenceNode sequence || sequence.Children.Count != 1)
+        parser.Consume<MappingStart>();
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        while (!parser.TryConsume<MappingEnd>(out _))
         {
-            throw Invalid("Scatter info must contain exactly one mapping.");
+            AddField(fields, parser.Consume<Scalar>().Value, parser.Consume<Scalar>().Value);
         }
-        return Fields(sequence.Children[0]);
+        return new ReadOnlyDictionary<string, string>(fields);
     }
 
-    private static Dictionary<string, YamlNode> Map(YamlNode node)
+    private static void AddField(Dictionary<string, string> fields, string key, string value)
     {
-        if (node is not YamlMappingNode map || map.Children.Count > 64)
+        if (fields.Count >= 64 || key.Length > 128 || !fields.TryAdd(key, value))
         {
-            throw Invalid("Expected a bounded scatter mapping.");
-        }
-        var fields = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
-        foreach (var pair in map.Children)
-        {
-            var key = Scalar(pair.Key);
-            if (key.Length > 128 || !fields.TryAdd(key, pair.Value))
-            {
-                throw Invalid("Invalid or duplicate scatter field.");
-            }
-        }
-        return fields;
-    }
-
-    private static IReadOnlyDictionary<string, string> Fields(YamlNode node) =>
-        new ReadOnlyDictionary<string, string>(Map(node).ToDictionary(pair => pair.Key, pair => Scalar(pair.Value), StringComparer.Ordinal));
-
-    private static void RequireKeys(Dictionary<string, YamlNode> fields, string first, string second)
-    {
-        if (fields.Count != 2 || !fields.ContainsKey(first) || !fields.ContainsKey(second))
-        {
-            throw Invalid("Unsupported scatter container fields.");
+            throw Invalid("Invalid, duplicate or excessive scatter field.");
         }
     }
-
-    private static string Scalar(YamlNode node) =>
-        node is YamlScalarNode { Value: { } value } && value.Length <= 4096
-            ? value : throw Invalid("Expected a bounded scalar scatter field.");
 
     private static string Required(IReadOnlyDictionary<string, string> fields, string key) =>
         fields.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
@@ -199,6 +206,38 @@ public static class MtkScatterReader
     }
 
     private static InvalidDataException Invalid(string message) => new(message);
+
+    private sealed class BoundedReader(TextReader inner, CancellationToken cancellationToken) : TextReader
+    {
+        private int _remaining = 1024 * 1024;
+
+        public override int Peek()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return inner.Peek();
+        }
+
+        public override int Read()
+        {
+            Span<char> buffer = stackalloc char[1];
+            return Read(buffer) == 0 ? -1 : buffer[0];
+        }
+
+        public override int Read(char[] buffer, int index, int count) => Read(buffer.AsSpan(index, count));
+
+        public override int Read(Span<char> buffer)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = inner.Read(buffer[..Math.Min(buffer.Length, _remaining + 1)]);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count > _remaining)
+            {
+                throw Invalid("Scatter text exceeds the 1048576-character limit.");
+            }
+            _remaining -= count;
+            return count;
+        }
+    }
 
     private sealed class BoundedParser(IParser inner, CancellationToken cancellationToken) : IParser
     {
